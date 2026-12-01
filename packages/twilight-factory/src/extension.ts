@@ -7,6 +7,7 @@ import { chatContext } from "./chat-context.js";
 import { registerConflictResolver, startConflictResolver } from "./conflict-resolver.js";
 import { showIssue } from "./issue-view.js";
 import { pullRequestPane } from "./pr-pane.js";
+import { isFull, reviewBar, reviewSize, unreviewedLines } from "./review-bar.js";
 import { registerRedFixer, startRedFixer } from "./red-fixer.js";
 import { openRunMenu } from "./run-menu.js";
 import { registerSpecReviewer, type SpecEdit, specEdit, startSpecReviewer } from "./spec-reviewer.js";
@@ -71,6 +72,9 @@ const currentState = async (token: string, repo: string, onRed: (run: FailedRun)
   }
   return state;
 };
+
+// The rip cord: what a full review bar does is undecided (#178). Stopping merges or runs changes the state machine, which needs Kevin's approval.
+const pullRipCord = (_lines: number) => undefined;
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
@@ -141,6 +145,8 @@ export default function tfExtension(pi: ExtensionAPI) {
         gh.issueDetail(gh.client(await githubToken(() => undefined)), await githubRepo(ctx.cwd), number),
       ),
     ctx => void openRunMenu(ctx, kind => startManualRun(ctx, kind)),
+    // The review view (#180) opens from here.
+    ctx => ctx.ui.notify("tf: the review view is not built yet", "info"),
   );
   let state: string | undefined;
   chatContext(pi, { repo: githubRepo, github: async () => gh.client(await githubToken(() => undefined)), state: () => state });
@@ -150,11 +156,24 @@ export default function tfExtension(pi: ExtensionAPI) {
     pane.status("SIGN_IN");
   };
 
+  const showReview = async (ctx: ExtensionContext) => {
+    const size = reviewSize();
+    try {
+      const lines = await unreviewedLines(ctx.cwd);
+      pane.review({ text: reviewBar(lines, size), full: isFull(lines, size) });
+      if (isFull(lines, size)) { pullRipCord(lines); }
+    } catch (error) {
+      pane.review({ text: `review: ${message(error).split("\n")[0]}`, full: true });
+    }
+  };
+
   const show = async (ctx: ExtensionContext) => {
     const showState = (text: string) => {
       state = text;
       pane.status(text);
     };
+    // Reads only git, so it shows while signed out.
+    void showReview(ctx);
     let token: string;
     let repo: string;
     try {
