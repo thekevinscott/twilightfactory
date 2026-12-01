@@ -48,3 +48,19 @@ test("The issue's drilldown lists its notices with their times", async ({ termin
   await expectTerminal(term.getByText('The pane shows tf notices.')).toBeVisible();
   await vi.waitFor(() => expect(term.getByText(/\d\d:\d\d:\d\d\s+#85 merged: removed \.worktrees\/branch-85/).cells.length).toBeGreaterThan(0));
 });
+
+// Startup removes .worktrees/old, which names no pull request; #85's merge then fails to pull main. Both notices stay in chat.
+test('Notices that stay in chat do not replace each other', async ({ terminal }) => {
+  const repo = repoWithMergedWorktree();
+  git(repo, 'worktree', 'add', '-q', '.worktrees/old', '-b', 'old', 'main');
+  git(repo, 'update-ref', 'refs/remotes/origin/old', 'old');
+  const { term } = await startTf(terminal, {
+    fixture: 'notices/merged',
+    cwd: repo,
+    env: { GH_TOKEN: 'gho_notices', TF_POLL_MS: '50' },
+    cols: 160,
+  });
+  await expectTerminal(term.getByText('tf: did not pull main')).toBeVisible({ timeout: 15_000 });
+  await expectTerminal(term.getByText('tf: old merged into main: removed .worktrees/old')).toBeVisible({ timeout: 15_000 });
+  await expectTerminal(term.getByText('tf: did not pull main')).toBeVisible();
+});
