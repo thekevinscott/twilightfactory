@@ -7,6 +7,7 @@ import { chatContext } from "./chat-context.js";
 import { registerConflictResolver, startConflictResolver } from "./conflict-resolver.js";
 import { pullRequestPane } from "./pr-pane.js";
 import { registerRedFixer, startRedFixer } from "./red-fixer.js";
+import { openRunMenu } from "./run-menu.js";
 import { appConfigFile, githubToken, NoClientIdError, type Verification } from "./token.js";
 import { type ClosedPullRequest, pullMain, sweepWorktrees } from "./worktrees.js";
 
@@ -129,7 +130,13 @@ export default function tfExtension(pi: ExtensionAPI) {
   let timer: NodeJS.Timeout | undefined;
   let events: gh.EventSource | undefined;
   let agents: { dispose: () => void }[] = [];
-  const pane = pullRequestPane();
+  let session: ExtensionContext | undefined;
+  const pane = pullRequestPane({
+    onStatus: () => {
+      const ctx = session;
+      if (ctx) { void openRunMenu(ctx, kind => startManualRun(ctx, kind)); }
+    },
+  });
   let state: string | undefined;
   chatContext(pi, { repo: githubRepo, github: async () => gh.client(await githubToken(() => undefined)), state: () => state });
 
@@ -162,10 +169,20 @@ export default function tfExtension(pi: ExtensionAPI) {
     ]);
   };
 
+  // Dispatched like tf's own runs, so the state machine sees an ordinary run.
+  const startManualRun = async (ctx: ExtensionContext, kind: gh.Kind) => {
+    const token = await githubToken(signIn(ctx));
+    const repo = await githubRepo(ctx.cwd);
+    const app = await gh.readAppConfig(appConfigFile());
+    await gh.startRun(gh.dispatchClient(token, app), repo, kind);
+    void show(ctx);
+  };
+
   pi.on("session_start", async (_event, ctx) => {
     if (!ctx.hasUI) {
       return;
     }
+    session = ctx;
     pane.attach(ctx);
     agents = [registerRedFixer(pi), registerConflictResolver(pi)];
     void show(ctx);
@@ -196,5 +213,6 @@ export default function tfExtension(pi: ExtensionAPI) {
     await events?.stop();
     events = undefined;
     pane.dispose();
+    session = undefined;
   });
 }

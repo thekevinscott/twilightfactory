@@ -34,7 +34,7 @@ const label = (state: string): string => {
 // Overflow drops rows from the top, so the newest open issues, next to the input box, stay in view.
 const shownPulls = (pulls: IssueStatus[], max: number) => (pulls.length > max ? pulls.slice(-(max - 1)) : pulls);
 
-const rows = (pulls: IssueStatus[], theme: Theme, max: number, selected: number | undefined, width: number): string[] => {
+const rows = (pulls: IssueStatus[], theme: Theme, max: number, selected: number | "status" | undefined, width: number): string[] => {
   const numberWidth = Math.max(...pulls.map(pr => `#${pr.number}`.length));
   const shown = shownPulls(pulls, max);
   const more = shown.length < pulls.length ? [theme.fg("dim", ` +${pulls.length - shown.length} more`)] : [];
@@ -49,7 +49,7 @@ const rows = (pulls: IssueStatus[], theme: Theme, max: number, selected: number 
 
 // tf's state, then the most recently closed issues, then the open ones, pinned to the top of Pi. Newest open is on the bottom row.
 // A blank header of the same height keeps chat, and tf's notices, from starting under it.
-export const pullRequestPane = () => {
+export const pullRequestPane = ({ onStatus }: { onStatus?: () => void } = {}) => {
   let pulls: IssueStatus[] = [];
   let state = "…";
   let error: string | undefined;
@@ -58,20 +58,21 @@ export const pullRequestPane = () => {
   let close: (() => void) | undefined;
   let stopListening: (() => void) | undefined;
   // By number, so the highlight follows the pull request across refreshes.
-  let selected: number | undefined;
+  let selected: number | "status" | undefined;
 
   const focused = () => handle?.isFocused() ?? false;
   const shown = () => shownPulls(pulls, paneRows(tui?.terminal.rows ?? 0) - 2);
+  const selectable = () => ["status" as const, ...(error === undefined ? shown().map(pr => pr.number) : [])];
   const move = (step: number) => {
-    const visible = shown();
-    const index = visible.findIndex(pr => pr.number === selected);
-    selected = visible[Math.min(Math.max(index + step, 0), visible.length - 1)]?.number;
+    const visible = selectable();
+    const index = visible.indexOf(selected ?? "status");
+    selected = visible[Math.min(Math.max(index + step, 0), visible.length - 1)];
     tui?.requestRender();
   };
 
   const focus = () => {
-    if (shown().every(pr => pr.number !== selected)) {
-      selected = shown().at(-1)?.number;
+    if (selected === undefined || !selectable().includes(selected)) {
+      selected = selectable().at(-1);
     }
     handle?.focus();
   };
@@ -82,11 +83,24 @@ export const pullRequestPane = () => {
       error === undefined
         ? rows(pulls, theme, paneRows(height) - 2, highlight, width)
         : [theme.fg("error", ` issues: ${error}`)];
-    return [` ${label(state)}`, ...lines, theme.fg("borderMuted", "─".repeat(width))].map(line =>
+    const status = ` ${label(state)}`;
+    return [highlight === "status" ? theme.inverse(status) : status, ...lines, theme.fg("borderMuted", "─".repeat(width))].map(line =>
       truncateToWidth(line, width),
     );
   };
   const update = () => tui?.requestRender();
+
+  const handleInput = (data: string) => {
+    if (matchesKey(data, Key.up)) {
+      move(-1);
+    } else if (matchesKey(data, Key.down)) {
+      move(1);
+    } else if (matchesKey(data, Key.enter) && selected === "status") {
+      onStatus?.();
+    } else if (matchesKey(data, Key.escape)) {
+      handle?.unfocus();
+    }
+  };
 
   return {
     attach: (ctx: ExtensionContext) => {
@@ -100,8 +114,7 @@ export const pullRequestPane = () => {
       // Up from an empty input box takes the pane, so Up no longer opens prompt history there.
       stopListening = ctx.ui.onTerminalInput(data => {
         const inEditor = editor !== null && tui !== undefined && focusedComponent(tui) === editor;
-        const hasRows = error === undefined && pulls.length > 0;
-        if (!(inEditor && hasRows && matchesKey(data, Key.up) && ctx.ui.getEditorText() === "")) {
+        if (!(inEditor && matchesKey(data, Key.up) && ctx.ui.getEditorText() === "")) {
           return;
         }
         focus();
@@ -117,15 +130,7 @@ export const pullRequestPane = () => {
             invalidate() {
               // Rendering reads live state; nothing is cached.
             },
-            handleInput(data: string) {
-              if (matchesKey(data, Key.up)) {
-                move(-1);
-              } else if (matchesKey(data, Key.down)) {
-                move(1);
-              } else if (matchesKey(data, Key.escape)) {
-                handle?.unfocus();
-              }
-            },
+            handleInput,
             render: (width: number) => render(width, ui.terminal.rows, theme),
           };
         },
