@@ -186,7 +186,7 @@ export default function tfExtension(pi: ExtensionAPI) {
   });
   const issueList = (issues: number[]) => issues.map(issue => `#${issue}`).join(", ");
   const agentLines = () => [
-    ...(fixer.working() ? [`red fixer on ${redIssues.length > 0 ? issueList(redIssues) : "main"}`] : []),
+    ...(fixer.working() ? [`fixer on ${redIssues.length > 0 ? issueList(redIssues) : "main"}`] : []),
     ...[...resolving.entries()].map(([key, closes]) => (closes.length > 0 ? `${key.description} (closes ${issueList(closes)})` : `${key.description}`)),
   ];
   chatContext(pi, { repo: githubRepo, github: async () => gh.client(await githubToken(() => undefined)), state: () => state, agents: agentLines });
@@ -210,10 +210,10 @@ export default function tfExtension(pi: ExtensionAPI) {
   const show = async (ctx: ExtensionContext) => {
     const showState = (text: string, running?: gh.Kind, fixing?: number[], lastRun?: number) => {
       state = text;
-      pane.status(text, running, fixing);
-      // Red with a moved head means the fix landed (see the state machine).
+      // A failed run with a moved head means the fix landed (see the state machine).
       const phase = fixer.phase(lastRun, text === "GO_PLAIN" || text === "GO_MEASURED");
-      pane.agent(phase && `red fixer · ${phase}`);
+      pane.status(text, running, fixing, phase);
+      pane.agent(phase && `fixer · ${phase}`);
     };
     // Reads only git, so it shows while signed out.
     void showReview(ctx);
@@ -236,7 +236,7 @@ export default function tfExtension(pi: ExtensionAPI) {
         .then(({ state: next, running, fixing, lastRun }) => {
           showState(next, running, fixing, lastRun);
           if (next === "STOP" && fixing && fixing.length > 0) {
-            fixer.tend(ctx.cwd, gh.client(token), repo, fixing, error => ctx.ui.notify(`tf: red fixer: ${message(error)}`, "warning"));
+            fixer.tend(ctx.cwd, gh.client(token), repo, fixing, error => ctx.ui.notify(`tf: fixer: ${message(error)}`, "warning"));
           }
         }, (error: unknown) => showState(`error: ${message(error)}`)).then(() => releases.check(token, repo)),
       showRedIssues(token, repo).catch((error: unknown) => pane.fail(message(error))),
