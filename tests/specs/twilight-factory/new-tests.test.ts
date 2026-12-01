@@ -142,3 +142,13 @@ test('A changed spec file with no new tests has no group', async () => {
   expect(tests.map(({ name }) => name)).toEqual(['arrives']);
   expect(tree).toEqual(['tests/specs/loud.test.ts', '  - arrives']);
 });
+
+test('Spec files anywhere under the top-level tests/ count, and packages/*/tests do not', async () => {
+  const body = spec(`test('is new', () => { expect(1).toBe(1); });`);
+  const { outline: tree } = await treeOf({}, {
+    'tests/specs/a.test.ts': body,
+    'tests/e2e/flow.test.ts': body,
+    'packages/x/tests/unit.test.ts': body,
+  });
+  expect(tree).toEqual(['tests/e2e/flow.test.ts', '  - is new', 'tests/specs/a.test.ts', '  - is new']);
+});
