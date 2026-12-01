@@ -1,7 +1,7 @@
 import { type ExtensionContext, getMarkdownTheme, type Theme } from "@earendil-works/pi-coding-agent";
 import { Key, type KeyId, Markdown, matchesKey, truncateToWidth } from "@earendil-works/pi-tui";
 import type { IssueDetail, IssueStatus } from "twilight-gh";
-import { issueIcon } from "./issue-rows.js";
+import { issueIcon, type Notice } from "./issue-rows.js";
 
 // Header, byline and rule above the scrolling part; the key hint below it. An attached agent adds a row.
 const CHROME_ROWS = 4;
@@ -45,6 +45,15 @@ const subIssueLines = ({ issue, working, conflicted }: EpicView, theme: Theme, w
   ];
 };
 
+const noticeLines = (notices: Notice[], theme: Theme, width: number): string[] =>
+  notices.length === 0
+    ? []
+    : [
+        ` ${theme.bold("Notices")}`,
+        ...notices.map(({ time, text }) => ` ${theme.fg("dim", time.toLocaleTimeString("en-GB"))}  ${text}`),
+        rule(theme, width),
+      ];
+
 const content = (issue: IssueDetail, theme: Theme, width: number): { body: string[]; comments: string[] } => {
   const markdown = (text: string) => [...new Markdown(text, 1, 0, getMarkdownTheme()).render(width)];
   const comments = issue.comments.flatMap(comment => [
@@ -72,6 +81,7 @@ export const showIssue = (
   load: () => Promise<IssueDetail>,
   epic: () => EpicView | undefined,
   agent: IssueAgent,
+  notices: () => Notice[] = () => [],
 ): Promise<void> =>
   ctx.ui.custom<void>(
     (tui, theme, _keybindings, done) => {
@@ -147,7 +157,7 @@ export const showIssue = (
         if (issue === undefined) { return [theme.fg("dim", " loading…")]; }
         if (cached?.width !== width) { cached = { width, ...content(issue, theme, width) }; }
         const children = epic();
-        return [...cached.body, ...(children ? subIssueLines(children, theme, width) : []), ...cached.comments];
+        return [...noticeLines(notices(), theme, width), ...cached.body, ...(children ? subIssueLines(children, theme, width) : []), ...cached.comments];
       };
 
       return {

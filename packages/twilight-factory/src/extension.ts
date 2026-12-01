@@ -7,6 +7,7 @@ import { githubRepo } from "./github-repo.js";
 import { conflictedIssues, registerConflictResolver, startConflictResolver } from "./conflict-resolver.js";
 import { drilldownAgent, issueAgents, registerIssueAgent } from "./issue-agent.js";
 import { showIssue } from "./issue-view.js";
+import { chatNotices, noticeRouter } from "./notices.js";
 import { pullRequestPane } from "./pr-pane.js";
 import { isFull, reviewBar, reviewSize, unreviewedLines } from "./review-bar.js";
 import { redFixerOwner, registerRedFixer } from "./red-fixer.js";
@@ -77,7 +78,7 @@ const pullRequestEvents = async (
   cwd: string,
   onVerification: (verification: Verification) => void,
   onError: (error: unknown) => void,
-  onInfo: (text: string) => void,
+  onNotice: (text: string) => void,
   conflicts: { start: (pr: gh.ConflictedPullRequest) => Promise<void>; show: (issues: number[]) => void },
   onSpecEdit: (edit: SpecEdit) => Promise<void>,
   interval: number,
@@ -89,7 +90,7 @@ const pullRequestEvents = async (
   const sweep = async () => {
     const lines = await sweepWorktrees(cwd, await closedBranches(github, repo));
     for (const line of lines) {
-      if (!shown.has(line)) { onInfo(`tf: ${line}`); }
+      if (!shown.has(line)) { onNotice(line); }
       shown.add(line);
     }
   };
@@ -106,7 +107,7 @@ const pullRequestEvents = async (
   events.on<gh.ClosedPullRequest>("pull_request.closed", async ({ data }) => {
     if (data.merged) {
       const lines = await pullMain(cwd);
-      for (const line of lines) { onInfo(`tf: ${line}`); }
+      for (const line of lines) { onNotice(line); }
     }
     await sweep();
     const edit = data.merged ? await specEdit(github, repo, data.number) : undefined;
@@ -120,10 +121,11 @@ export default function tfExtension(pi: ExtensionAPI) {
   let timer: NodeJS.Timeout | undefined;
   let events: gh.EventSource | undefined;
   let agents: { dispose: () => void }[] = [];
+  const toChat = chatNotices(pi);
   const releases = releaseCheck(due => pane.release(due));
   const pane = pullRequestPane(
-    (ctx, number, epic) =>
-      showIssue(ctx, number, async () => gh.issueDetail(gh.client(await githubToken(() => undefined)), await githubRepo(ctx.cwd), number), epic, drilldownAgent(pi, ctx, dispatched, number, () => dispatch(ctx, number))),
+    (ctx, number, epic, notices) =>
+      showIssue(ctx, number, async () => gh.issueDetail(gh.client(await githubToken(() => undefined)), await githubRepo(ctx.cwd), number), epic, drilldownAgent(pi, ctx, dispatched, number, () => dispatch(ctx, number)), notices),
     ctx => void openRunMenu(ctx, kind => startManualRun(ctx, kind)),
     ctx => {
       const id = fixer.runId();
@@ -184,7 +186,6 @@ export default function tfExtension(pi: ExtensionAPI) {
     ...dispatched.working().map(issue => `agent on #${issue}`),
   ];
   chatContext(pi, { repo: githubRepo, github: async () => gh.client(await githubToken(() => undefined)), state: () => state, agents: agentLines });
-
   const signIn = (ctx: ExtensionContext) => ({ userCode, verificationUri }: Verification) => {
     ctx.ui.setWidget("tf-sign-in", [`Sign in to GitHub: enter ${userCode} at ${verificationUri}`]);
     pane.status("SIGN_IN");
@@ -257,25 +258,26 @@ export default function tfExtension(pi: ExtensionAPI) {
     agents = [registerRedFixer(pi), registerConflictResolver(pi), registerSpecReviewer(pi), registerIssueAgent(pi)];
     void show(ctx);
     const onError = (error: unknown) => ctx.ui.notify(`tf: ${message(error)}`, "warning");
-    const onInfo = (text: string) => ctx.ui.notify(text, "info");
+    const onNotice = noticeRouter(pane.notice, async n => gh.closingIssues(gh.client(await githubToken(() => undefined)), await githubRepo(ctx.cwd), n), toChat, onError);
     const onConflict = async (pr: gh.ConflictedPullRequest) => {
       await startResolver(ctx, pr, onError);
-      onInfo(`tf: #${pr.number} has conflicts: started the conflict resolver`);
+      onNotice(`#${pr.number} has conflicts: started the conflict resolver`);
     };
     const onSpecEdit = async (edit: SpecEdit) => {
       await startSpecReviewer(pi, ctx.cwd, edit);
-      onInfo(`tf: #${edit.number} changed specs: started the spec reviewer`);
+      onNotice(`#${edit.number} changed specs: started the spec reviewer`);
     };
     timing(ctx.cwd)
       .then(({ poll, refresh }) => {
         // Shut down while the config loaded.
         if (agents.length === 0) { return; }
         timer = setInterval(() => void show(ctx), refresh);
-        return pullRequestEvents(ctx.cwd, signIn(ctx), onError, onInfo, { start: onConflict, show: pane.conflicted }, onSpecEdit, poll);
+        return pullRequestEvents(ctx.cwd, signIn(ctx), onError, onNotice, { start: onConflict, show: pane.conflicted }, onSpecEdit, poll);
       })
       .then(source => {
         if (source === undefined || timer === undefined) { return; }
         events = source;
+        source.on<gh.ClosedPullRequest>("pull_request.closed", ({ data }) => (data.merged ? pane.merged(data.number) : undefined));
         return source.start();
       })
       .catch(error => {
