@@ -25,8 +25,8 @@ test('It marks an open issue whose closing pull request conflicts with 💥', as
   await expectTerminal(term.getByText(/#39\s+🟢\s+Nobody is working on this/)).toBeVisible();
 }, 30_000);
 
-// #41 reads dirty on the first conflict check and clean on every later one, as if the resolver pushed a fix.
-// The slower poll keeps 💥 on screen long enough to see.
+// #41 reads dirty on the first four conflict checks and clean on every later one, as if the resolver pushed a fix.
+// 🟠 hides 💥 while the resolver runs, and on a loaded runner it can outlast one poll, so 💥 lasts four 3s polls.
 test('It turns 💥 back into 🟢 once the pull request no longer conflicts', async ({ terminal }) => {
   const { term } = startTf(terminal, {
     fixture: 'pr-pane/conflict-cleared',
