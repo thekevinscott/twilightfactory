@@ -1,0 +1,24 @@
+[
+  {
+    "number": 41,
+    "node_id": "PR_node41",
+    "title": "Fix the red run",
+    "body": "Fixes #40",
+    "html_url": "https://github.com/thekevinscott/twilightfactory/pull/41",
+    "draft": false,
+    "user": {
+      "login": "thekevinbot"
+    },
+    "head": {
+      "ref": "red-7"
+    },
+    "base": {
+      "ref": "main"
+    },
+    "labels": [],
+    "created_at": "2099-01-01T00:00:00Z",
+    "updated_at": "2099-01-01T00:00:00Z",
+    "closed_at": null,
+    "merged_at": null
+  }
+]
