@@ -9,7 +9,7 @@ import {
   truncateToWidth,
 } from "@earendil-works/pi-tui";
 import type { IssueStatus, Kind } from "twilight-gh";
-import { issueRows, shownRows, treeRows } from "./issue-rows.js";
+import { issueRows, type Notice, shownRows, treeRows } from "./issue-rows.js";
 import type { EpicView } from "./issue-view.js";
 import type { FixPhase } from "./red-fixer.js";
 import { label, loud, type ReviewBar, rule, statusRow } from "./status-row.js";
@@ -39,7 +39,7 @@ const onStatusRow = (s: Selection | undefined): s is "status" | "agent" | "revie
 // tf's state, then the most recently closed issues, then the open ones, pinned to the top of Pi. Newest open is on the bottom row.
 // A blank header of the same height keeps chat, and tf's notices, from starting under it.
 export const pullRequestPane = (
-  open: (ctx: ExtensionContext, number: number, epic: () => EpicView | undefined) => Promise<void>,
+  open: (ctx: ExtensionContext, number: number, epic: () => EpicView | undefined, notices: () => Notice[]) => Promise<void>,
   openStatus: (ctx: ExtensionContext) => void,
   openAgent: (ctx: ExtensionContext) => void,
   openReview: (ctx: ExtensionContext) => void,
@@ -51,6 +51,7 @@ export const pullRequestPane = (
   const expanded = new Set<number>();
   let working = new Set<number>();
   let conflicted = new Set<number>();
+  const notices = new Map<number, Notice[]>();
   let state = "…";
   let running: Kind | undefined;
   let fixing: number[] = [];
@@ -143,7 +144,7 @@ export const pullRequestPane = (
         const issue = pulls.find(pull => pull.number === number && pull.subIssues?.length);
         return issue && { issue, working, conflicted };
       };
-      void open(context, number, epic).then(focus);
+      void open(context, number, epic, () => notices.get(number) ?? []).then(focus);
     }
   };
 
@@ -159,7 +160,7 @@ export const pullRequestPane = (
     const highlight = focused() ? selected : undefined;
     const lines =
       error === undefined
-        ? issueRows(treeRows(pulls, expanded), expanded, working, conflicted, theme, height(terminalRows) - 2, highlight, width)
+        ? issueRows(treeRows(pulls, expanded), expanded, working, conflicted, theme, height(terminalRows) - 2, highlight, width, notices)
         : [theme.fg("error", ` issues: ${error}`)];
     const status = statusRow(` ${loud(label(state, running, fixing, phase), theme)}`, agent, review, releaseDue, theme, highlight, width);
     return [status, ...lines, rule(width, theme, focused())].map(line =>
@@ -270,6 +271,12 @@ export const pullRequestPane = (
     },
     conflicted: (numbers: number[]) => {
       conflicted = new Set(numbers);
+      update();
+    },
+    notice: (numbers: number[], text: string) => {
+      const notice = { time: new Date(), text };
+      const unique = new Set(numbers);
+      for (const number of unique) { notices.set(number, [...(notices.get(number) ?? []), notice]); }
       update();
     },
     fail: (message: string) => {

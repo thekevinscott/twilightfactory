@@ -12,7 +12,7 @@ const pane = async (terminal) => (await startTf(terminal, { fixture: 'pr-pane/re
 const git = (cwd: string, ...args: string[]) =>
   execFileSync('git', ['-c', 'user.name=tf', '-c', 'user.email=tf@example.com', ...args], { cwd, encoding: 'utf8' }).trim();
 
-// #85 closes after tf starts, and its worktree's commit is already on origin/main, so tf removes it and says so.
+// #85 merges after tf starts. Its main has no upstream, so tf says in chat that it did not pull main.
 const repoWithMergedWorktree = () => {
   const repo = mkdtempSync(path.join(tmpdir(), 'tf-pr-pane-'));
   git(repo, 'init', '-q', '-b', 'main');
@@ -86,7 +86,7 @@ test('It keeps chat below the pane, so a notice is not covered', async ({ termin
     cols: 120,
   });
   await expectTerminal(term.getByText(/#91\s+🟢\s+Open and in review/)).toBeVisible();
-  await expectTerminal(term.getByText('tf: #85 merged: removed .worktrees/branch-85')).toBeVisible();
+  await expectTerminal(term.getByText('tf: did not pull main')).toBeVisible();
 });
 
 // The tall fixture has 40 open issues, #140 down to #101. Below the pane: 20 rows of chat, Pi's input box (3) and Pi's footer (2).
