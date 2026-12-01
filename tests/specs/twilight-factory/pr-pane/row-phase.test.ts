@@ -19,9 +19,21 @@ const withFixer = async (terminal, fixture: string, token: string) =>
     rows: 40,
   })).term;
 
+const asksTheModel = ({ url }: { url: string }) => url.includes('/chat/completions');
+
+// Once the fixer asks the model, the session switches to a fixture that lists #40, as if the fixer filed it.
 // The fake model's first turn runs `sleep 5`, so the fixer is still at work on #40.
 test('An issue row with an agent at work shows the fixing phase', async ({ terminal }) => {
-  const term = await withFixer(terminal, 'working', 'gho_row_fixing');
+  const requests = await proxyRequests();
+  const { term } = await startTf(terminal, {
+    fixture: 'red-fixer/working',
+    log: requests.log,
+    env: { GH_TOKEN: 'gho_row_fixing', PI_CODING_AGENT_DIR: agentDir(), TF_REFRESH_MS: '200' },
+    cols: 120,
+    rows: 40,
+  });
+  await requests.next(asksTheModel);
+  proxyEnv('red-fixer/working-filed', requests.log);
   await expectTerminal(term.getByText(/#40\s+🟠\s+main is red at aaa\s+fixing/)).toBeVisible({ timeout: 15_000 });
   await expectTerminal(term.getByText(/#39\s+🟢\s+Nobody is working on this\s+\S/)).notToBeVisible();
 }, 45_000);
