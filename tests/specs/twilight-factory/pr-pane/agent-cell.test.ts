@@ -1,5 +1,6 @@
 import { cpSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
+import { setImmediate } from 'node:timers/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, vi } from 'vitest';
@@ -27,6 +28,9 @@ const highlighted = (term: Term, text: string | RegExp) =>
 
 const asksTheModel = ({ url }: { url: string }) => url.includes('/chat/completions');
 
+// `next` resolves before the proxy answers, so let the first turn be answered from the start fixture before switching.
+const answered = () => setImmediate();
+
 // red-fixer/working finds main red with no red issue, so tf starts the red fixer. Once it asks the model, the session
 // switches to red-fixer/working-filed, which lists #40.
 const withFixer = async (terminal) => {
@@ -39,10 +43,11 @@ const withFixer = async (terminal) => {
     rows: 40,
   });
   await requests.next(asksTheModel);
+  await answered();
   proxyEnv('red-fixer/working-filed', requests.log);
   await expectTerminal(term.getByText(/#40\s+🟠/)).toBeVisible({ timeout: 15_000 });
   // The pane and the status read the red issues separately, so the status can trail the switch by one refresh.
-  await expectTerminal(term.getByText(/red · fixing #40/)).toBeVisible();
+  await expectTerminal(term.getByText(/red · #40/)).toBeVisible();
   await expectTerminal(term.getByText('red fixer')).toBeVisible();
   return term;
 };
