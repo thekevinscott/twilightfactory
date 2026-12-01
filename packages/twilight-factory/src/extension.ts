@@ -11,6 +11,7 @@ import { pullRequestPane } from "./pr-pane.js";
 import { isFull, reviewBar, reviewSize, unreviewedLines } from "./review-bar.js";
 import { redFixerOwner, registerRedFixer } from "./red-fixer.js";
 import { releaseCheck } from "./release.js";
+import { pausedLine, unlessRateLimit } from "./status-row.js";
 import { openReview } from "./review-view.js";
 import { openRunMenu } from "./run-menu.js";
 import { registerSpecReviewer, type SpecEdit, specEdit, startSpecReviewer } from "./spec-reviewer.js";
@@ -109,7 +110,7 @@ const pullRequestEvents = async (
     sources: [gh.pullRequestOpened(), gh.pullRequestClosed(), gh.pullRequestConflicted({ onConflicting: conflictedIssues(github, repo, conflicts.show, onError) })],
     interval,
     onError: (error, event) =>
-      onError(event ? new Error(`${event.type} #${(event.data as gh.PullRequest).number}: ${message(error)}`) : error),
+      onError(event && !gh.isRateLimit(error) ? new Error(`${event.type} #${(event.data as gh.PullRequest).number}: ${message(error)}`) : error),
   });
   events.on<gh.PullRequest>("pull_request.opened", ({ data }) => gh.enableAutoMerge(github, data));
   events.on<gh.ClosedPullRequest>("pull_request.closed", async ({ data }) => {
@@ -231,11 +232,11 @@ export default function tfExtension(pi: ExtensionAPI) {
         .then(({ state: next, running, fixing, lastRun }) => {
           showState(next, running, fixing, lastRun);
           if (next === "STOP" && fixing && fixing.length > 0) {
-            fixer.tend(ctx.cwd, gh.client(token), repo, fixing, error => ctx.ui.notify(`tf: red fixer: ${message(error)}`, "warning"));
+            fixer.tend(ctx.cwd, gh.client(token), repo, fixing, unlessRateLimit(error => ctx.ui.notify(`tf: red fixer: ${message(error)}`, "warning")));
           }
-        }, (error: unknown) => showState(`error: ${message(error)}`)).then(() => releases.check(token, repo)),
-      showRedIssues(token, repo).catch((error: unknown) => pane.fail(message(error))),
-      gh.paneIssues(gh.client(token), repo).then(pane.show, (error: unknown) => pane.fail(message(error))),
+        }, (error: unknown) => showState(gh.isRateLimit(error) ? pausedLine(error) : `error: ${message(error)}`)).then(() => releases.check(token, repo)),
+      showRedIssues(token, repo).catch(unlessRateLimit(error => pane.fail(message(error)))),
+      gh.paneIssues(gh.client(token), repo).then(pane.show, unlessRateLimit(error => pane.fail(message(error)))),
     ]);
   };
 
@@ -255,7 +256,7 @@ export default function tfExtension(pi: ExtensionAPI) {
     pane.attach(ctx);
     agents = [registerRedFixer(pi), registerConflictResolver(pi), registerSpecReviewer(pi)];
     void show(ctx);
-    const onError = (error: unknown) => ctx.ui.notify(`tf: ${message(error)}`, "warning");
+    const onError = unlessRateLimit(error => ctx.ui.notify(`tf: ${message(error)}`, "warning"));
     const onInfo = (text: string) => ctx.ui.notify(text, "info");
     const onConflict = async (pr: gh.ConflictedPullRequest) => {
       await startResolver(ctx, pr, onError);

@@ -1,6 +1,6 @@
 import type { Theme } from "@earendil-works/pi-coding-agent";
 import { truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
-import type { Kind } from "twilight-gh";
+import { isRateLimit, type Kind, type RateLimitError } from "twilight-gh";
 import type { Selection } from "./pr-pane.js";
 
 const labels: Record<string, [dot: string, text: string]> = {
@@ -16,9 +16,17 @@ const labels: Record<string, [dot: string, text: string]> = {
 export const label = (state: string, running: Kind | undefined, fixing: number[]): string => {
   if (state === "STOP" && running) { return `🟡 tests running (${running})`; }
   if (state === "STOP" && fixing.length > 0) { return `🔴 red · #${fixing.join(" #")}`; }
+  if (state.startsWith("⏸")) { return state; }
   const known = labels[state];
   if (known) { return `${known[0]} ${known[1]}`; }
   return `🔴 ${state.replace(/ - https?:\/\/\S+$/, "")}`;
+};
+
+export const pausedLine = (error: RateLimitError) => `⏸ GitHub rate limit · resets ${error.reset.toTimeString().slice(0, 5)}`;
+
+// The pause shows once in the status, so the calls it refuses don't each warn.
+export const unlessRateLimit = (handle: (error: unknown) => void) => (error: unknown) => {
+  if (!isRateLimit(error)) { handle(error); }
 };
 
 export interface ReviewBar {
