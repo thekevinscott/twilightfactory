@@ -1,5 +1,5 @@
 import type { ExtensionContext, Theme } from "@earendil-works/pi-coding-agent";
-import { Key, matchesKey, truncateToWidth, type KeyId, type OverlayHandle, type TUI } from "@earendil-works/pi-tui";
+import { type Component, Key, matchesKey, truncateToWidth, type OverlayHandle, type TUI } from "@earendil-works/pi-tui";
 import type { IssueStatus } from "twilight-gh";
 
 // Chat keeps this many rows (about three turns); the pane gets what is left above it.
@@ -11,11 +11,11 @@ const MIN_PANE_ROWS = 4;
 
 const paneRows = (terminalRows: number) => Math.max(MIN_PANE_ROWS, terminalRows - CONVERSATION_ROWS - CHROME_ROWS);
 
-// Free in Pi's built-in keybindings on every platform.
-export const PANE_KEY: KeyId = "alt+r";
-
 const stateColor = { open: "accent", closed: "success" } as const;
 
+// Pi's TUI has getFocusedComponent; the TUI interface leaves it out.
+const focusedComponent = (ui: TUI) =>
+  (ui as TUI & { getFocusedComponent?: () => Component | null }).getFocusedComponent?.() ?? null;
 const labels: Record<string, [dot: string, text: string]> = {
   "…": ["⚪", "checking"],
   STOP: ["⚪", "waiting"],
@@ -56,6 +56,7 @@ export const pullRequestPane = () => {
   let tui: TUI | undefined;
   let handle: OverlayHandle | undefined;
   let close: (() => void) | undefined;
+  let stopListening: (() => void) | undefined;
   // By number, so the highlight follows the pull request across refreshes.
   let selected: number | undefined;
 
@@ -68,7 +69,13 @@ export const pullRequestPane = () => {
     tui?.requestRender();
   };
 
-  // The status row is never empty, so the pane is always shown.
+  const focus = () => {
+    if (shown().every(pr => pr.number !== selected)) {
+      selected = shown().at(-1)?.number;
+    }
+    handle?.focus();
+  };
+
   const render = (width: number, height: number, theme: Theme) => {
     const highlight = focused() ? selected : undefined;
     const lines =
@@ -89,9 +96,22 @@ export const pullRequestPane = () => {
         },
         render: (width: number) => render(width, ui.terminal.rows, theme).map(() => ""),
       }));
+      let editor: Component | null = null;
+      // Up from an empty input box takes the pane, so Up no longer opens prompt history there.
+      stopListening = ctx.ui.onTerminalInput(data => {
+        const inEditor = editor !== null && tui !== undefined && focusedComponent(tui) === editor;
+        const hasRows = error === undefined && pulls.length > 0;
+        if (!(inEditor && hasRows && matchesKey(data, Key.up) && ctx.ui.getEditorText() === "")) {
+          return;
+        }
+        focus();
+        return { consume: true };
+      });
       void ctx.ui.custom<void>(
         (ui, theme, _keybindings, done) => {
           tui = ui;
+          // Pi focuses its input box before extensions start.
+          editor = focusedComponent(ui);
           close = () => done();
           return {
             invalidate() {
@@ -102,7 +122,7 @@ export const pullRequestPane = () => {
                 move(-1);
               } else if (matchesKey(data, Key.down)) {
                 move(1);
-              } else if (matchesKey(data, Key.escape) || matchesKey(data, PANE_KEY)) {
+              } else if (matchesKey(data, Key.escape)) {
                 handle?.unfocus();
               }
             },
@@ -117,20 +137,6 @@ export const pullRequestPane = () => {
           },
         },
       );
-    },
-    // Pi only runs extension shortcuts from the input box, so the pane handles the key itself while focused.
-    toggle: () => {
-      if (!handle) {
-        return;
-      }
-      if (focused()) {
-        handle.unfocus();
-      } else {
-        if (shown().every(pr => pr.number !== selected)) {
-          selected = shown().at(-1)?.number;
-        }
-        handle.focus();
-      }
     },
     status: (text: string) => {
       state = text.split("\n")[0] ?? text;
@@ -147,6 +153,8 @@ export const pullRequestPane = () => {
       update();
     },
     dispose: () => {
+      stopListening?.();
+      stopListening = undefined;
       handle?.hide();
       close?.();
       handle = undefined;
