@@ -5,9 +5,11 @@ import * as gh from "twilight-gh";
 import { twilightStateMachine, type Inputs } from "twilight-state-machine";
 import { chatContext } from "./chat-context.js";
 import { registerConflictResolver, startConflictResolver } from "./conflict-resolver.js";
+import { showIssue } from "./issue-view.js";
 import { pullRequestPane } from "./pr-pane.js";
 import { registerRedFixer, startRedFixer } from "./red-fixer.js";
 import { openRunMenu } from "./run-menu.js";
+import { registerSpecReviewer, type SpecEdit, specEdit, startSpecReviewer } from "./spec-reviewer.js";
 import { appConfigFile, githubToken, NoClientIdError, type Verification } from "./token.js";
 import { type ClosedPullRequest, pullMain, sweepWorktrees } from "./worktrees.js";
 
@@ -93,6 +95,7 @@ const pullRequestEvents = async (
   onError: (error: unknown) => void,
   onInfo: (text: string) => void,
   onConflict: (pr: gh.ConflictedPullRequest) => Promise<void>,
+  onSpecEdit: (edit: SpecEdit) => Promise<void>,
 ) => {
   const github = gh.client(await githubToken(onVerification));
   const repo = await githubRepo(cwd);
@@ -121,6 +124,8 @@ const pullRequestEvents = async (
       if (pulled) { onInfo(`tf: ${pulled}`); }
     }
     await sweep();
+    const edit = data.merged ? await specEdit(github, repo, data.number) : undefined;
+    if (edit) { await onSpecEdit(edit); }
   });
   events.on<gh.ConflictedPullRequest>("pull_request.conflicted", ({ data }) => onConflict(data));
   return events;
@@ -130,13 +135,13 @@ export default function tfExtension(pi: ExtensionAPI) {
   let timer: NodeJS.Timeout | undefined;
   let events: gh.EventSource | undefined;
   let agents: { dispose: () => void }[] = [];
-  let session: ExtensionContext | undefined;
-  const pane = pullRequestPane({
-    onStatus: () => {
-      const ctx = session;
-      if (ctx) { void openRunMenu(ctx, kind => startManualRun(ctx, kind)); }
-    },
-  });
+  const pane = pullRequestPane(
+    (ctx, number) =>
+      showIssue(ctx, number, async () =>
+        gh.issueDetail(gh.client(await githubToken(() => undefined)), await githubRepo(ctx.cwd), number),
+      ),
+    ctx => void openRunMenu(ctx, kind => startManualRun(ctx, kind)),
+  );
   let state: string | undefined;
   chatContext(pi, { repo: githubRepo, github: async () => gh.client(await githubToken(() => undefined)), state: () => state });
 
@@ -182,9 +187,8 @@ export default function tfExtension(pi: ExtensionAPI) {
     if (!ctx.hasUI) {
       return;
     }
-    session = ctx;
     pane.attach(ctx);
-    agents = [registerRedFixer(pi), registerConflictResolver(pi)];
+    agents = [registerRedFixer(pi), registerConflictResolver(pi), registerSpecReviewer(pi)];
     void show(ctx);
     timer = setInterval(() => void show(ctx), REFRESH_MS);
     const onError = (error: unknown) => ctx.ui.notify(`tf: ${message(error)}`, "warning");
@@ -193,7 +197,11 @@ export default function tfExtension(pi: ExtensionAPI) {
       await startConflictResolver(pi, ctx.cwd, pr);
       onInfo(`tf: #${pr.number} has conflicts: started the conflict resolver`);
     };
-    pullRequestEvents(ctx.cwd, signIn(ctx), onError, onInfo, onConflict)
+    const onSpecEdit = async (edit: SpecEdit) => {
+      await startSpecReviewer(pi, ctx.cwd, edit);
+      onInfo(`tf: #${edit.number} changed specs: started the spec reviewer`);
+    };
+    pullRequestEvents(ctx.cwd, signIn(ctx), onError, onInfo, onConflict, onSpecEdit)
       .then(source => {
         if (timer === undefined) { return; }
         events = source;
@@ -213,6 +221,5 @@ export default function tfExtension(pi: ExtensionAPI) {
     await events?.stop();
     events = undefined;
     pane.dispose();
-    session = undefined;
   });
 }

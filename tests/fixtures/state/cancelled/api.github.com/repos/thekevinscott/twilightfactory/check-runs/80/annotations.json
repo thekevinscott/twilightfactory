@@ -1,0 +1,4 @@
+[
+  { "path": ".github", "start_line": 1, "end_line": 1, "annotation_level": "failure", "title": "", "message": "The run was canceled by @thekevinbot.", "raw_details": "" },
+  { "path": ".github", "start_line": 2, "end_line": 2, "annotation_level": "failure", "title": "", "message": "The operation was canceled.", "raw_details": "" }
+]

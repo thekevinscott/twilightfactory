@@ -73,3 +73,41 @@ export const runLine = (run: Run): string =>
     run.createdAt,
     run.url,
   ].join(" ");
+
+export interface IssueComment {
+  author: string;
+  createdAt: string;
+  body: string;
+}
+
+export interface IssueDetail {
+  number: number;
+  title: string;
+  url: string;
+  state: "open" | "closed";
+  author: string;
+  labels: string[];
+  body: string;
+  comments: IssueComment[];
+}
+
+export const issueDetail = async (github: Octokit, repo: string, number: number): Promise<IssueDetail> => {
+  const [{ data: issue }, { data: comments }] = await Promise.all([
+    github.rest.issues.get({ ...split(repo), issue_number: number }),
+    github.rest.issues.listComments({ ...split(repo), issue_number: number, per_page: 100 }),
+  ]);
+  return {
+    number: issue.number,
+    title: issue.title,
+    url: issue.html_url,
+    state: issue.state === "closed" ? "closed" : "open",
+    author: issue.user?.login ?? "",
+    labels: issue.labels.map(label => (typeof label === "string" ? label : (label.name ?? ""))).filter(Boolean),
+    body: issue.body ?? "",
+    comments: comments.map(comment => ({
+      author: comment.user?.login ?? "",
+      createdAt: comment.created_at,
+      body: comment.body ?? "",
+    })),
+  };
+};

@@ -1,0 +1,10 @@
+[
+  {
+    "sha": "0",
+    "additions": 1,
+    "deletions": 1,
+    "changes": 2,
+    "filename": "tests/specs/gh/conflicts.test.ts",
+    "status": "removed"
+  }
+]
