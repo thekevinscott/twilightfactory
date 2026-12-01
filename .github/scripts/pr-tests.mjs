@@ -22,7 +22,10 @@ const SHARED = [
 
 const LINT_ONLY = [/\.md$/, /^docs\//, /^LICENSE$/, /^biome\.jsonc$/, /^lefthook\.yml$/, /^\.gitignore$/, /^\.github\/workflows\//];
 
-// tests.yml runs only tests/ and test-proxy's tests; other packages' own tests never run in CI.
+// Packages whose tests/ folder is in tests/vitest.config.ts. Any change inside one also runs that folder.
+const TESTED_PACKAGES = ['gh', 'state-machine'];
+
+// Other packages' own tests are not in the vitest include, so they never run in CI.
 const OUTSIDE_SUITE = [/^packages\/[^/]+\/tests\//, /^packages\/[^/]+\/src\/.*\.test\.ts$/];
 
 const FULL = Symbol('full');
@@ -52,9 +55,15 @@ const source = (specs, prefix, name) => {
   return spec ? [spec, 'spec of the same name'] : [FULL, 'no spec of the same name'];
 };
 
+const packageTests = path => {
+  const pkg = path.match(/^packages\/(?<pkg>[^/]+)\//)?.groups.pkg;
+  return TESTED_PACKAGES.includes(pkg) ? `packages/${pkg}/tests/` : null;
+};
+
 const classify = (change, specs) => {
   const { path } = change;
   if (MAPPED[path]) { return [MAPPED[path], 'mapped']; }
+  if (packageTests(path) && path.startsWith(packageTests(path))) { return [packageTests(path), 'package test']; }
   if (SHARED.some(pattern => pattern.test(path))) { return [FULL, 'shared by every spec']; }
   if (LINT_ONLY.some(pattern => pattern.test(path))) { return [NOTHING, 'covered by lint only']; }
   if (OUTSIDE_SUITE.some(pattern => pattern.test(path))) { return [NOTHING, 'package test outside the spec suite']; }
@@ -78,7 +87,8 @@ export const select = (changes, specs) => {
   if (reasons.some(({ target }) => target === FULL)) {
     return { mode: 'full', specs: [], reasons };
   }
-  const targets = new Set(reasons.map(({ target }) => target).filter(target => target !== NOTHING));
+  const owned = changes.map(({ path }) => packageTests(path)).filter(Boolean);
+  const targets = new Set([...reasons.map(({ target }) => target).filter(target => target !== NOTHING), ...owned]);
   const covered = target => [...targets].some(other => other !== target && other.endsWith('/') && target.startsWith(other));
   const chosen = [...targets].filter(target => !covered(target)).sort();
   return { mode: chosen.length > 0 ? 'subset' : 'none', specs: chosen, reasons };
@@ -104,7 +114,9 @@ const main = () => {
 
   const { mode, specs: chosen, reasons } = select(changes, specs);
   for (const { path, target, why } of reasons) {
-    console.log(`${path} -> ${label(target)} (${why})`);
+    const own = packageTests(path);
+    const plus = own && own !== target ? `, plus ${own} (package tests)` : '';
+    console.log(`${path} -> ${label(target)} (${why})${plus}`);
   }
   console.log(`Mode: ${mode}`);
   for (const spec of chosen) { console.log(`  ${spec}`); }
