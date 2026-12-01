@@ -4,7 +4,7 @@ import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-a
 import * as gh from "twilight-gh";
 import { twilightStateMachine, type Inputs } from "twilight-state-machine";
 import { chatContext } from "./chat-context.js";
-import { loadConfig } from "./config.js";
+import { loadConfig, saveAutoMode } from "./config.js";
 import { conflictedIssues, registerConflictResolver, startConflictResolver } from "./conflict-resolver.js";
 import { showIssue } from "./issue-view.js";
 import { pullRequestPane } from "./pr-pane.js";
@@ -139,7 +139,14 @@ export default function tfExtension(pi: ExtensionAPI) {
       showIssue(ctx, number, async () =>
         gh.issueDetail(gh.client(await githubToken(() => undefined)), await githubRepo(ctx.cwd), number),
       ),
-    ctx => void openRunMenu(ctx, kind => startManualRun(ctx, kind)),
+    ctx =>
+      void openRunMenu(ctx, kind => startManualRun(ctx, kind), {
+        on: async () => (await loadConfig(ctx.cwd)).agents.auto,
+        set: async on => {
+          await saveAutoMode(ctx.cwd, on);
+          void show(ctx);
+        },
+      }),
     ctx => {
       const id = fixer.runId();
       if (id !== undefined) { openAgent(pi, ctx, id).catch((error: unknown) => ctx.ui.notify(`tf: ${message(error)}`, "warning")); }

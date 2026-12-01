@@ -1,13 +1,22 @@
 import { execFile } from "node:child_process";
-import { readFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
 import type { z } from "zod";
 
 export const CONFIG_FILE = ".twilightfactory.toml";
 
-// Settings land with the sibling sub-issues of #284; until then any key is unknown.
-const schema = (zod: typeof z) => zod.strictObject({});
+const schema = (zod: typeof z) =>
+  zod.strictObject({
+    agents: zod
+      .strictObject({
+        auto: zod.boolean().default(false),
+        skip_labels: zod.array(zod.string()).default(["icebox"]),
+        // This box has run out of memory with too many agents at once.
+        max: zod.int().positive().default(2),
+      })
+      .prefault({}),
+  });
 
 export type Config = z.infer<ReturnType<typeof schema>>;
 
@@ -22,10 +31,14 @@ const read = async (file: string): Promise<string | undefined> => {
   }
 };
 
+const configFile = async (cwd: string) => {
+  const { stdout } = await promisify(execFile)("git", ["rev-parse", "--show-toplevel"], { cwd });
+  return path.join(stdout.trim(), CONFIG_FILE);
+};
+
 // Parsers load lazily so the config never slows startup (#274).
 export const loadConfig = async (cwd: string): Promise<Config> => {
-  const { stdout } = await promisify(execFile)("git", ["rev-parse", "--show-toplevel"], { cwd });
-  const text = await read(path.join(stdout.trim(), CONFIG_FILE));
+  const text = await read(await configFile(cwd));
   const { parse, TomlError } = await import("smol-toml");
   let table: unknown;
   try {
@@ -40,4 +53,13 @@ export const loadConfig = async (cwd: string): Promise<Config> => {
     throw fail(`unknown key ${issue.keys.map(key => [...issue.path, key].join(".")).join(", ")}`);
   }
   throw fail(`${issue?.path.join(".")}: ${issue?.message}`);
+};
+
+// smol-toml writes the table back without the file's comments.
+export const saveAutoMode = async (cwd: string, auto: boolean): Promise<void> => {
+  const file = await configFile(cwd);
+  const { parse, stringify } = await import("smol-toml");
+  const table = parse((await read(file)) ?? "");
+  const agents = typeof table.agents === "object" && table.agents !== null && !Array.isArray(table.agents) ? table.agents : {};
+  await writeFile(file, stringify({ ...table, agents: { ...agents, auto } }));
 };

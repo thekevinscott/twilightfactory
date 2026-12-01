@@ -58,7 +58,33 @@ export const openIssues = async (github: Octokit, repo: string): Promise<IssueSu
     }));
 };
 
-export const pullRequestLine = (pr: PullRequestSummary): string =>
+export interface QueuedIssue {
+  number: number;
+  labels: string[];
+  body: string;
+  // An epic's open sub-issues, in GitHub's order.
+  subIssues?: number[];
+}
+
+export const issueQueue = async (github: Octokit, repo: string): Promise<QueuedIssue[]> => {
+  const { data } = await github.rest.issues.listForRepo({ ...split(repo), state: "open", per_page: 100 });
+  return Promise.all(
+    data
+      .filter(issue => !issue.pull_request)
+      .map(async issue => {
+        const queued = {
+          number: issue.number,
+          labels: issue.labels.map(label => (typeof label === "string" ? label : (label.name ?? ""))).filter(Boolean),
+          body: issue.body ?? "",
+        };
+        if (!issue.sub_issues_summary?.total) { return queued; }
+        const subs = await github.rest.issues.listSubIssues({ ...split(repo), issue_number: issue.number, per_page: 100 });
+        return Object.assign(queued, { subIssues: subs.data.filter(sub => sub.state === "open").map(sub => sub.number) });
+      }),
+  );
+};
+
+export const pullRequestLine =(pr: PullRequestSummary): string =>
   [`#${pr.number}`, pr.state, ...(pr.draft ? ["draft"] : []), JSON.stringify(pr.title), `by ${pr.author}`, `from ${pr.head}`, pr.url].join(" ");
 
 export const issueLine = (issue: IssueSummary): string =>
