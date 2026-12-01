@@ -26,9 +26,13 @@ test("Dragging the pane's bottom rule up shrinks the pane", async ({ terminal })
   await expect.poll(() => ruleRow(term)).toBe(before - 5);
 });
 
+// The pane starts as tall as chat's floor allows, so it is dragged up first to have room to grow.
 test("Dragging the pane's bottom rule down grows the pane, leaving chat a few rows", async ({ terminal }) => {
   const term = await tallPane(terminal);
-  const before = ruleRow(term);
+  const start = ruleRow(term);
+  drag(term, start, start - 10);
+  await expect.poll(() => ruleRow(term)).toBe(start - 10);
+  const before = start - 10;
   drag(term, before, before + 5);
   await expect.poll(() => ruleRow(term)).toBe(before + 5);
   drag(term, before + 5, ROWS - 1);
