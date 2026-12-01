@@ -28,7 +28,7 @@ export const isFull = (lines: number, { max }: ReviewSize) => lines >= max;
 
 export const reviewBar = (lines: number, size: ReviewSize) => {
   const filled = Math.min(size.chunks, Math.floor((lines * size.chunks) / size.max));
-  const boxes = [..."■".repeat(filled), ..."□".repeat(size.chunks - filled)].join(" ");
+  const boxes = `${"▰".repeat(filled)}${"▱".repeat(size.chunks - filled)}`;
   const bar = `review ${boxes} ${lines}/${size.max}`;
   return isFull(lines, size) ? `${bar} full` : bar;
 };
