@@ -1,0 +1,16 @@
+{
+  "providers": {
+    "fake": {
+      "baseUrl": "https://llm.fixture/v1",
+      "api": "openai-completions",
+      "apiKey": "fake",
+      "models": [{ "id": "fake" }]
+    },
+    "chat": {
+      "baseUrl": "https://chat.fixture/v1",
+      "api": "openai-completions",
+      "apiKey": "fake",
+      "models": [{ "id": "fake" }]
+    }
+  }
+}
