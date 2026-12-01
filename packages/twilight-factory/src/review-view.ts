@@ -4,8 +4,9 @@ import type { ExtensionContext, Theme } from "@earendil-works/pi-coding-agent";
 import { Input, Key, type KeyId, matchesKey, type TUI, truncateToWidth } from "@earendil-works/pi-tui";
 import type * as gh from "twilight-gh";
 import { tuicrPath } from "twilight-tuicr";
-import { type NewTest, newTests, type TestNode, testTree } from "./new-tests.js";
-import { type Body, leaves, testRows } from "./review-tree.js";
+import type { NewTest } from "./new-tests.js";
+import { groupedTests } from "./review-groups.js";
+import { type Body, type Section, stops, testRows } from "./review-tree.js";
 import { lastReviewedCommit, type ReviewComment, saveReview } from "./reviews.js";
 
 // Header and rule above the scrolling part; the key hint below it.
@@ -16,16 +17,15 @@ const short = (sha: string) => sha.slice(0, 7);
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 type Range =
-  | { kind: "review"; from: string; to: string; tests: NewTest[]; tree: TestNode[] }
+  | { kind: "review"; from: string; to: string; tests: NewTest[]; sections: Section[]; problem: string | undefined }
   | { kind: "empty"; text: string };
 
-const loadRange = async (cwd: string): Promise<Range> => {
+const loadRange = async (cwd: string, deps: ReviewDeps): Promise<Range> => {
   const to = (await promisify(execFile)("git", ["rev-parse", "refs/remotes/origin/main"], { cwd })).stdout.trim();
   const from = await lastReviewedCommit(cwd);
   if (from === undefined) { return { kind: "empty", text: "No review yet: reviews/ has no record to start from" }; }
   if (from === to) { return { kind: "empty", text: `Nothing to review: main is at ${short(to)}, already reviewed` }; }
-  const tests = await newTests(cwd, from, to);
-  return { kind: "review", from, to, tests, tree: testTree(tests) };
+  return { kind: "review", from, to, ...(await groupedTests(cwd, from, to, deps.github, deps.repo)) };
 };
 
 // tuicr draws on /dev/tty when given --stdout, so stdout carries only its export.
@@ -115,12 +115,14 @@ export const openReview = (ctx: ExtensionContext, deps: ReviewDeps): Promise<voi
       let input: Input | undefined;
       let busy = false;
       const expanded = new Set<number>();
+      const collapsed = new Set<number>();
       const comments = new Map<number, string[]>();
       const viewport = () => Math.max(1, tui.terminal.rows - CHROME_ROWS);
 
-      loadRange(ctx.cwd).then(
+      loadRange(ctx.cwd, deps).then(
         loaded => {
           range = loaded;
+          if (loaded.kind === "review") { note = loaded.problem; }
           tui.requestRender();
         },
         (error: unknown) => {
@@ -130,9 +132,8 @@ export const openReview = (ctx: ExtensionContext, deps: ReviewDeps): Promise<voi
       );
 
       const tests = () => (range?.kind === "review" ? range.tests : []);
-      // j/k step through the tests only; group headers are labels, not stops.
-      const order = () => (range?.kind === "review" ? leaves(range.tree) : []);
-      const current = () => order()[selected] ?? 0;
+      const order = () => (range?.kind === "review" ? stops(range.sections, collapsed) : []);
+      const stop = () => order()[selected];
 
       const testComments = (): ReviewComment[] =>
         tests().flatMap((test, index) => (comments.get(index) ?? []).map(text => ({ file: test.file, line: test.line, text })));
@@ -168,11 +169,12 @@ export const openReview = (ctx: ExtensionContext, deps: ReviewDeps): Promise<voi
       };
 
       const startComment = () => {
-        if (tests().length === 0) { return; }
+        const at = stop();
+        if (at?.kind !== "test") { return; }
         input = new Input();
         input.focused = true;
         input.onSubmit = value => {
-          if (value.trim()) { comments.set(current(), [...(comments.get(current()) ?? []), value.trim()]); }
+          if (value.trim()) { comments.set(at.index, [...(comments.get(at.index) ?? []), value.trim()]); }
           input = undefined;
           tui.requestRender();
         };
@@ -183,7 +185,7 @@ export const openReview = (ctx: ExtensionContext, deps: ReviewDeps): Promise<voi
       };
 
       const move = (to: number) => {
-        selected = Math.max(0, Math.min(to, tests().length - 1));
+        selected = Math.max(0, Math.min(to, order().length - 1));
       };
 
       const run = (task: () => Promise<void>) => {
@@ -201,14 +203,16 @@ export const openReview = (ctx: ExtensionContext, deps: ReviewDeps): Promise<voi
         [Key.up, () => move(selected - 1)],
         ["g", () => move(0)],
         [Key.home, () => move(0)],
-        ["G", () => move(tests().length - 1)],
-        [Key.end, () => move(tests().length - 1)],
+        ["G", () => move(order().length - 1)],
+        [Key.end, () => move(order().length - 1)],
         [Key.ctrl("d"), () => move(selected + Math.floor(viewport() / 2))],
         [Key.ctrl("u"), () => move(selected - Math.floor(viewport() / 2))],
         [
           Key.enter,
           () => {
-            if (tests().length > 0 && !expanded.delete(current())) { expanded.add(current()); }
+            const at = stop();
+            if (at?.kind === "section" && !collapsed.delete(at.section)) { collapsed.add(at.section); }
+            if (at?.kind === "test" && !expanded.delete(at.index)) { expanded.add(at.index); }
           },
         ],
         ["c", startComment],
@@ -222,7 +226,7 @@ export const openReview = (ctx: ExtensionContext, deps: ReviewDeps): Promise<voi
         if (failure !== undefined) { return { lines: [heading, theme.fg("error", ` ${failure}`)], rows: [] }; }
         if (range === undefined) { return { lines: [heading, theme.fg("dim", " loading…")], rows: [] }; }
         if (range.kind === "empty") { return { lines: [heading, ` ${range.text}`], rows: [] }; }
-        const table = testRows({ theme, tree: range.tree, selected, expanded, comments, input, width });
+        const table = testRows({ theme, sections: range.sections, collapsed, stop: stop(), expanded, comments, input, width });
         return { lines: [heading, ...table.lines, "", ...srcLines(theme, src)], rows: table.rows.map(row => row + 1) };
       };
 
