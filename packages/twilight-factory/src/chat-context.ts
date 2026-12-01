@@ -8,9 +8,11 @@ export interface ChatContextOptions {
   repo: (cwd: string) => Promise<string>;
   github: () => Promise<Octokit>;
   state: () => string | undefined;
+  // One line per agent tf is running.
+  agents: () => string[];
 }
 
-export const TOOLS = ["tf_state", "tf_pull_requests", "tf_issues", "tf_ci_runs"] as const;
+export const TOOLS = ["tf_state", "tf_pull_requests", "tf_issues", "tf_ci_runs", "tf_status", "tf_file_issue"] as const;
 
 const about = (cwd: string, repo: string) =>
   [
@@ -18,23 +20,33 @@ const about = (cwd: string, repo: string) =>
     `it decides when to start the ${gh.WORKFLOW} workflow on main, tracks whether main is green, and turns on auto-merge for new pull requests.`,
     `Project directory: ${cwd}`,
     `GitHub repository: ${repo}`,
-    `For live state call ${TOOLS.join(", ")}; each fetches from GitHub when called.`,
+    `For live state call ${TOOLS.filter(name => name !== "tf_file_issue").join(", ")}; each fetches from GitHub when called.`,
+    "",
+    "You are the orchestrator. Kevin talks to you here; agents do the coding.",
+    "- When Kevin raises a bug, request, idea or follow-up, file it right away with tf_file_issue. Don't ask first. One concern per issue, with Kevin's own words quoted in the body, plus links, run IDs or file paths as context.",
+    "- When Kevin asks what's going on, answer from tf_status: the state, the agents, issues, pull requests and CI runs on main.",
+    "- When an agent has a question, pass it to Kevin, and pass his answer back to the agent.",
+    "- You don't write code or edit files in this repository. Code changes go into an issue for an agent to pick up.",
   ].join("\n");
 
 const text = (lines: string[]) => ({ content: [{ type: "text" as const, text: lines.length > 0 ? lines.join("\n") : "none" }], details: {} });
 
-export const chatContext = (pi: ExtensionAPI, { repo, github, state }: ChatContextOptions) => {
-  let section: string | undefined;
+const section = (title: string, lines: string[]) => (lines.length > 0 ? [`${title}:`, ...lines.map(line => `  ${line}`)] : [`${title}: none`]);
+
+export const chatContext = (pi: ExtensionAPI, { repo, github, state, agents }: ChatContextOptions) => {
+  let prompt: string | undefined;
   let repoName: Promise<string> | undefined;
 
   pi.on("session_start", async (_event, ctx) => {
     repoName = repo(ctx.cwd);
-    section = about(ctx.cwd, await repoName.catch(error => `unknown (${(error as Error).message})`));
+    prompt = about(ctx.cwd, await repoName.catch(error => `unknown (${(error as Error).message})`));
   });
 
   pi.on("before_agent_start", event => {
-    if (section) { event.systemPromptOptions.sections.twilight_factory = section; }
+    if (prompt) { event.systemPromptOptions.sections.twilight_factory = prompt; }
   });
+
+  const target = async (cwd: string) => ({ octokit: await github(), name: await (repoName ?? repo(cwd)) });
 
   const fetchTool = (name: (typeof TOOLS)[number], description: string, lines: (github: Octokit, repo: string) => Promise<string[]>) =>
     pi.registerTool({
@@ -43,8 +55,15 @@ export const chatContext = (pi: ExtensionAPI, { repo, github, state }: ChatConte
       description,
       promptSnippet: description,
       parameters: Type.Object({}),
-      execute: async (_id, _params, _signal, _onUpdate, ctx) => text(await lines(await github(), await (repoName ?? repo(ctx.cwd)))),
+      execute: async (_id, _params, _signal, _onUpdate, ctx) => {
+        const { octokit, name: repoFullName } = await target(ctx.cwd);
+        return text(await lines(octokit, repoFullName));
+      },
     });
+
+  const issueLines = async (octokit: Octokit, name: string) => (await gh.openIssues(octokit, name)).map(gh.issueLine);
+  const pullRequestLines = async (octokit: Octokit, name: string) => (await gh.pullRequestSummaries(octokit, name)).map(gh.pullRequestLine);
+  const runLines = async (octokit: Octokit, name: string) => (await gh.recentRuns(octokit, name)).map(gh.runLine);
 
   pi.registerTool({
     name: "tf_state",
@@ -54,13 +73,37 @@ export const chatContext = (pi: ExtensionAPI, { repo, github, state }: ChatConte
     parameters: Type.Object({}),
     execute: async () => text([state() ?? "not known yet"]),
   });
-  fetchTool("tf_pull_requests", "Open pull requests and the last few closed ones, one per line.", async (octokit, name) =>
-    (await gh.pullRequestSummaries(octokit, name)).map(gh.pullRequestLine),
+  fetchTool("tf_pull_requests", "Open pull requests and the last few closed ones, one per line.", pullRequestLines);
+  fetchTool("tf_issues", "Open issues (not pull requests), one per line.", issueLines);
+  fetchTool("tf_ci_runs", `Recent ${gh.WORKFLOW} runs on main, newest first: kind, status, conclusion, head, URL.`, runLines);
+  fetchTool(
+    "tf_status",
+    "Everything at once for a status question: tf's state, the agents tf runs, open issues, pull requests and recent CI runs on main.",
+    async (octokit, name) => {
+      const [issues, pullRequests, runs] = await Promise.all([issueLines(octokit, name), pullRequestLines(octokit, name), runLines(octokit, name)]);
+      return [
+        `State: ${state() ?? "not known yet"}`,
+        ...section("Agents", agents()),
+        ...section("Open issues", issues),
+        ...section("Pull requests", pullRequests),
+        ...section(`${gh.WORKFLOW} runs on main`, runs),
+      ];
+    },
   );
-  fetchTool("tf_issues", "Open issues (not pull requests), one per line.", async (octokit, name) =>
-    (await gh.openIssues(octokit, name)).map(gh.issueLine),
-  );
-  fetchTool("tf_ci_runs", `Recent ${gh.WORKFLOW} runs on main, newest first: kind, status, conclusion, head, URL.`, async (octokit, name) =>
-    (await gh.recentRuns(octokit, name)).map(gh.runLine),
-  );
+  pi.registerTool({
+    name: "tf_file_issue",
+    label: "tf_file_issue",
+    description: "File a GitHub issue in this repository. Quote Kevin's own words in the body. Returns the issue number and URL.",
+    promptSnippet: "File a GitHub issue with Kevin's words in the body",
+    parameters: Type.Object({
+      title: Type.String({ description: "A short title naming one concern" }),
+      body: Type.String({ description: "Kevin's words, quoted, then any links, run IDs or file paths as context" }),
+      labels: Type.Optional(Type.Array(Type.String(), { description: "Labels to add, e.g. icebox" })),
+    }),
+    execute: async (_id, params, _signal, _onUpdate, ctx) => {
+      const { octokit, name } = await target(ctx.cwd);
+      const issue = await gh.createIssue(octokit, name, params);
+      return text([`Filed #${issue.number} ${issue.url}`]);
+    },
+  });
 };
