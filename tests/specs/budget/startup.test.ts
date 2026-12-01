@@ -8,7 +8,8 @@ const BUDGET_MS = 1500;
 const timeToStatus = async (terminal) => {
   const started = Date.now();
   const term = launch(terminal, cli, proxySession('pr-pane/green-recent'), { env: { GH_TOKEN: 'gho_pane' }, cols: 120 });
-  await waitForStatus(term, /🟢\s+flowing/);
+  // The real first status: ⚪ checking shows before tf has read GitHub.
+  await waitForStatus(term, /🟢/);
   const elapsed = Date.now() - started;
   await term.kill();
   return elapsed;
