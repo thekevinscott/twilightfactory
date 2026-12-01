@@ -2,7 +2,7 @@ import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-a
 import * as gh from "twilight-gh";
 import { twilightStateMachine, type Inputs } from "twilight-state-machine";
 import { chatContext } from "./chat-context.js";
-import { loadConfig, timing } from "./config.js";
+import { type Config, loadConfig, timing } from "./config.js";
 import { githubRepo } from "./github-repo.js";
 import { conflictedIssues, registerConflictResolver, startConflictResolver } from "./conflict-resolver.js";
 import { drilldownAgent, issueAgents, registerIssueAgent } from "./issue-agent.js";
@@ -113,6 +113,10 @@ const pullRequestEvents = async (
 };
 
 export default function tfExtension(pi: ExtensionAPI) {
+  // Git and the config start while Pi builds its TUI, so the first status needs only GitHub.
+  githubRepo(process.cwd()).catch(() => undefined);
+  let firstConfig: Promise<Config> | undefined = loadConfig(process.cwd());
+  firstConfig.catch(() => undefined);
   let timer: NodeJS.Timeout | undefined;
   let events: gh.EventSource | undefined;
   let agents: { dispose: () => void }[] = [];
@@ -219,10 +223,12 @@ export default function tfExtension(pi: ExtensionAPI) {
       return;
     }
     ctx.ui.setWidget("tf-sign-in", undefined);
+    const config = (ctx.cwd === process.cwd() && firstConfig) || loadConfig(ctx.cwd);
+    firstConfig = undefined;
     await Promise.all([
       // After the state, so the release check never holds it up.
       // A broken config holds tf back, as a broken app config does, rather than running on guessed settings.
-      loadConfig(ctx.cwd)
+      config
         .then(() => currentState(token, repo, run => fixer.start(ctx.cwd, run, gh.client(token), repo)))
         .then(({ state: next, running, fixing, lastRun }) => {
           showState(next, running, fixing, lastRun);

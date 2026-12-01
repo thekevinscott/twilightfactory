@@ -39,6 +39,7 @@ test("It shows tf's status on the pane's first row, above the issues", async ({ 
   const term = await pane(terminal);
   await expectTerminal(term.getByText(/#91\s+🟢/)).toBeVisible();
   await expectTerminal(term.getByText(/🟢\s+[▁▂▃#\d]{12} · tests running \(plain\)/)).toBeVisible();
+  await expectTerminal(term.getByText(/#90\s+🟢/)).toBeVisible();
   expect(term.getByText(/🟢\s+[▁▂▃#\d]{12} · tests running \(plain\)/).cells[0]?.row).toBe(0);
   expect(term.getByText(/#90\s+🟢/).cells[0]?.row).toBe(1);
 });
@@ -62,6 +63,7 @@ const rowOf = (term, text: string | RegExp) => term.getByText(text).cells[0]?.ro
 test('It lists the newest open issue last', async ({ terminal }) => {
   const term = await pane(terminal);
   await expectTerminal(term.getByText(/#90\s+🟢/)).toBeVisible();
+  await expectTerminal(term.getByText(/#91\s+🟢/)).toBeVisible();
   const order = ['#90', '#91'].map(number => rowOf(term, number));
   expect(order).toEqual([...order].sort((a, b) => a - b));
   expect(new Set(order).size).toBe(order.length);
@@ -72,6 +74,7 @@ test('It folds the oldest issues into "+N more" above the rest, keeping the newe
   const { term } = await startTf(terminal, { fixture: 'pr-pane/many', env: { GH_TOKEN: 'gho_pane' }, cols: 120, rows: 18 });
   await expectTerminal(term.getByText(/#112\s+🟢\s+Open issue 112/)).toBeVisible();
   await expectTerminal(term.getByText('+7 more')).toBeVisible();
+  await expectTerminal(term.getByText('#111')).toBeVisible();
   expect(rowOf(term, '+7 more')).toBeLessThan(rowOf(term, '#111'));
   expect(rowOf(term, '#111')).toBeLessThan(rowOf(term, '#112'));
   await expectTerminal(term.getByText('Open issue 107')).notToBeVisible();
