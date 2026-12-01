@@ -40,14 +40,52 @@ const runs = async (github: Octokit, repo: string, perPage: number): Promise<Run
   }));
 };
 
+// GitHub reports a job that hit `timeout-minutes` as cancelled, same as a manual cancel; only this annotation tells them apart.
+const TIMEOUT_ANNOTATION = "The job has exceeded the maximum execution time";
+
+const hitTimeout = async (github: Octokit, repo: string, runId: number): Promise<boolean> => {
+  const { data } = await github.rest.actions.listJobsForWorkflowRun({ ...split(repo), run_id: runId, per_page: 100 });
+  const cancelled = data.jobs.filter(job => job.conclusion === "cancelled");
+  for (const job of cancelled) {
+    const annotations = await github.rest.checks.listAnnotations({ ...split(repo), check_run_id: job.id, per_page: 100 });
+    if (annotations.data.some(annotation => annotation.message?.startsWith(TIMEOUT_ANNOTATION))) {
+      return true;
+    }
+  }
+  return false;
+};
+
+const settle = async (github: Octokit, repo: string, run: Run): Promise<Run> =>
+  run.status === "completed" && run.conclusion === "cancelled" && (await hitTimeout(github, repo, run.id))
+    ? { ...run, conclusion: "timed_out" }
+    : run;
+
+const isRed = (run: Run) => run.status === "completed" && (run.conclusion === "failure" || run.conclusion === "timed_out");
+
+// Cancelled, skipped and similar runs never finished testing, so tf acts as if they never happened.
+const tested = (run: Run) => run.status !== "completed" || run.conclusion === "success" || isRed(run);
+
+const newest = async (github: Octokit, repo: string, keep: (run: Run) => boolean, title = ""): Promise<Run | null> => {
+  const listedRuns = await runs(github, repo, 100);
+  for (const listed of listedRuns) {
+    if (!listed.displayTitle.includes(title)) {
+      continue;
+    }
+    const run = await settle(github, repo, listed);
+    if (keep(run)) {
+      return run;
+    }
+  }
+  return null;
+};
+
 export const recentRuns = (github: Octokit, repo: string, count = 10): Promise<Run[]> => runs(github, repo, count);
 
-export const lastRun = async (github: Octokit, repo: string): Promise<Run | null> =>
-  (await runs(github, repo, 1))[0] ?? null;
+export const lastRun = (github: Octokit, repo: string): Promise<Run | null> => newest(github, repo, tested);
 
 // A day holds at most 24 plain runs, so the last measured run is within the newest 100.
-export const lastMeasuredRun = async (github: Octokit, repo: string): Promise<Run | null> =>
-  (await runs(github, repo, 100)).find(run => run.displayTitle.includes("(measured)")) ?? null;
+export const lastMeasuredRun = (github: Octokit, repo: string): Promise<Run | null> =>
+  newest(github, repo, tested, "(measured)");
 
 export const head = async (github: Octokit, repo: string): Promise<string> =>
   (await github.rest.repos.getCommit({ ...split(repo), ref: "HEAD" })).data.sha;
@@ -99,12 +137,10 @@ export const recentIssues = async (github: Octokit, repo: string): Promise<Issue
   return [...open.data.filter(issue => !issue.pull_request && issue.closed_at === null), ...recentlyClosed].map(status);
 };
 
-const isRed = (run: Run) => run.status === "completed" && run.conclusion !== "success";
-
 // The fixer confirms with the kind of run that went red, so a speed or memory failure is re-measured.
 export const confirmFix = async (github: Octokit, repo: string): Promise<Kind> => {
-  const red = (await runs(github, repo, 100)).find(isRed);
-  if (red === undefined) {
+  const red = await newest(github, repo, isRed);
+  if (red === null) {
     throw new Error(`no red run of ${WORKFLOW} on main in ${repo}`);
   }
   const kind = red.displayTitle.includes("(measured)") ? "measured" : "plain";
