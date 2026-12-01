@@ -9,7 +9,7 @@ import {
   truncateToWidth,
 } from "@earendil-works/pi-tui";
 import type { IssueStatus } from "twilight-gh";
-import { type ReviewBar, statusRow } from "./status-row.js";
+import { type ReviewBar, rule, statusRow } from "./status-row.js";
 
 // Chat keeps this many rows (about three turns); the pane gets what is left above it.
 const CONVERSATION_ROWS = 20;
@@ -180,7 +180,7 @@ export const pullRequestPane = (
         ? rows(pulls, working, conflicted, theme, height(terminalRows) - 2, highlight, width)
         : [theme.fg("error", ` issues: ${error}`)];
     const status = statusRow(` ${label(state)}`, review, releaseDue, theme, highlight, width);
-    return [status, ...lines, theme.fg("borderMuted", "─".repeat(width))].map(line =>
+    return [status, ...lines, rule(width, theme, focused())].map(line =>
       truncateToWidth(line, width),
     );
   };

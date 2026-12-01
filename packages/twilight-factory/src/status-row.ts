@@ -7,6 +7,12 @@ export interface ReviewBar {
   full: boolean;
 }
 
+// The highlighted row alone did not show that Up had taken the keys.
+export const rule = (width: number, theme: Theme, focused: boolean) =>
+  focused
+    ? theme.fg("accent", "── ↑↓ move · Enter open · Esc back ".padEnd(width, "─"))
+    : theme.fg("borderMuted", "─".repeat(width));
+
 // The review bar is centered in the row, or pushed right of a long status. The release button sits at the right end.
 export const statusRow = (
   status: string,
