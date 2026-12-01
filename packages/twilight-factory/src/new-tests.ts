@@ -75,11 +75,12 @@ const testsIn = (file: string, text: string): NewTest[] => {
 
 const key = ({ describe, name }: NewTest) => JSON.stringify([...describe, name]);
 
-const SPECS = "tests/specs";
+// Only the top-level tests/; packages/*/tests belong to the src review.
+const TESTS = ":(top)tests";
 
 // Tests in the spec files at `to` whose name the same file did not have at `from`.
 export const newTests = async (cwd: string, from: string, to: string): Promise<NewTest[]> => {
-  const changed = (await git(cwd, "diff", "--name-only", "--diff-filter=AMR", from, to, "--", SPECS))
+  const changed = (await git(cwd, "diff", "--name-only", "--diff-filter=AMR", from, to, "--", TESTS))
     .split("\n")
     .filter(file => /\.test\.[cm]?[jt]sx?$/.test(file))
     .sort();
