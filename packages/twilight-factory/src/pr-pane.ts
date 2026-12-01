@@ -51,6 +51,7 @@ export const pullRequestPane = (
   const expanded = new Set<number>();
   let working = new Set<number>();
   let conflicted = new Set<number>();
+  let phases = new Map<number, string>();
   let state = "…";
   let running: Kind | undefined;
   let fixing: number[] = [];
@@ -159,7 +160,7 @@ export const pullRequestPane = (
     const highlight = focused() ? selected : undefined;
     const lines =
       error === undefined
-        ? issueRows(treeRows(pulls, expanded), expanded, working, conflicted, theme, height(terminalRows) - 2, highlight, width)
+        ? issueRows(treeRows(pulls, expanded), expanded, working, conflicted, phases, theme, height(terminalRows) - 2, highlight, width)
         : [theme.fg("error", ` issues: ${error}`)];
     const status = statusRow(` ${loud(label(state, running, fixing, phase), theme)}`, agent, review, releaseDue, theme, highlight, width);
     return [status, ...lines, rule(width, theme, focused())].map(line =>
@@ -270,6 +271,10 @@ export const pullRequestPane = (
     },
     conflicted: (numbers: number[]) => {
       conflicted = new Set(numbers);
+      update();
+    },
+    phases: (next: Map<number, string>) => {
+      phases = next;
       update();
     },
     fail: (message: string) => {
