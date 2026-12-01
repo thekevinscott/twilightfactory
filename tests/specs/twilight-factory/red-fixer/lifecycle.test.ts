@@ -62,6 +62,10 @@ test('When the fixer ends without a fix PR, tf resumes the same fixer session', 
   expect(message).toContain('red-7');
 }, 60_000);
 
+// tf also marks each resume with a comment on the issue, so only its question to Kevin counts here.
+const isAsk = ({ method, url, body }: { method: string; url: string; body: string }) =>
+  method === 'POST' && url.endsWith('/issues/40/comments') && body.includes('Kevin');
+
 // The first session and three resumes all end with the fix run still red; then tf asks Kevin on the issue and stops.
 test('After three resumes that leave the fix PR red, tf comments on the red issue and stops resuming', async ({ terminal }) => {
   const requests = await proxyRequests();
@@ -70,7 +74,7 @@ test('After three resumes that leave the fix PR red, tf comments on the red issu
     log: requests.log,
     env: { GH_TOKEN: 'gho_fix_run_red_cap', PI_CODING_AGENT_DIR: agentDir(), TF_REFRESH_MS: '200' },
   });
-  const comment = await requests.next(({ method, url }) => method === 'POST' && url.endsWith('/issues/40/comments'));
+  const comment = await requests.next(isAsk);
   expect(JSON.parse(comment.body).body).toContain('Kevin');
   expect(fixerTurns(requests.log)).toHaveLength(4);
   const isRuns = ({ url }: { url: string }) => url.includes('/actions/workflows/tests.yml/runs');
@@ -79,5 +83,5 @@ test('After three resumes that leave the fix PR red, tf comments on the red issu
     if (requestLog(requests.log).filter(isRuns).length < refreshes + 10) { throw new Error('too few refreshes'); }
   }, { timeout: 10_000 });
   expect(fixerTurns(requests.log)).toHaveLength(4);
-  expect(requestLog(requests.log).filter(({ method, url }) => method === 'POST' && url.endsWith('/issues/40/comments'))).toHaveLength(1);
+  expect(requestLog(requests.log).filter(isAsk)).toHaveLength(1);
 }, 90_000);

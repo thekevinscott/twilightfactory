@@ -1,6 +1,6 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import * as gh from "twilight-gh";
-import { agentOwner, pullRequestFollowUp } from "./agent-owner.js";
+import { agentOwner, pullRequestFollowUp, roundsInMemory } from "./agent-owner.js";
 import { registerAgent } from "./subagents.js";
 
 export const ISSUE_AGENT = "issue-agent";
@@ -26,12 +26,14 @@ const askKevin = (resumes: number) =>
 // One agent per issue, kept for the session so a second dispatch on the same issue does nothing.
 export const issueAgents = (pi: ExtensionAPI, onChange: () => void) => {
   const agents = new Map<number, ReturnType<typeof agentOwner>>();
+  const counts = new Map<number, { resumes: number }>();
   return {
     working: () => [...agents].filter(([, agent]) => agent.working()).map(([issue]) => issue),
     dispatch: (cwd: string, repo: string, issue: number) => {
       if (agents.has(issue)) { return Promise.resolve(); }
       const agent = agentOwner(pi, ISSUE_AGENT, onChange);
       agents.set(issue, agent);
+      counts.set(issue, { resumes: 0 });
       onChange();
       // One that failed to start can be dispatched again.
       return agent.start(cwd, task(repo, issue)).catch((error: unknown) => {
@@ -43,8 +45,11 @@ export const issueAgents = (pi: ExtensionAPI, onChange: () => void) => {
       for (const [issue, agent] of agents) {
         const followUp = () =>
           pullRequestFollowUp(github, repo, [issue], gh.PR_WORKFLOW, `No open pull request fixes #${issue}. Carry on from where you left off, and open one that says \`Fixes #${issue}\`.`);
-        const ask = (resumes: number) => gh.commentOnIssue(github, repo, issue, askKevin(resumes));
-        agent.tend(() => agent.resume(followUp, ask)).catch(onError);
+        const ask = async (resumes: number) => {
+          await gh.commentOnIssue(github, repo, issue, askKevin(resumes));
+        };
+        const rounds = roundsInMemory(counts.get(issue) ?? { resumes: 0 }, ask);
+        agent.tend(() => agent.resume(followUp, rounds)).catch(onError);
       }
     },
   };

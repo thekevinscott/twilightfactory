@@ -1,6 +1,6 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import * as gh from "twilight-gh";
-import { agentOwner, pullRequestFollowUp } from "./agent-owner.js";
+import { agentOwner, pullRequestFollowUp, roundsOnIssues } from "./agent-owner.js";
 import { registerAgent } from "./subagents.js";
 
 export const RED_FIXER = "red-fixer";
@@ -50,16 +50,12 @@ export const redFixerOwner = (pi: ExtensionAPI, onChange: () => void) => {
     if (!(run && failed(run))) { return; }
     const followUp = await fixerFollowUp(github, repo, run, issues);
     if (followUp === undefined || owner.started()) { return; }
-    fixed = run;
-    await owner.start(cwd, takeOver(run, issues, followUp));
+    await owner.takeOver(cwd, takeOver(run, issues, followUp), roundsOnIssues(github, repo, issues, askKevin)).finally(() => {
+      if (owner.started()) { fixed = run; }
+    });
   };
   const resume = (run: Run, github: GitHub, repo: string, issues: number[]) =>
-    owner.resume(
-      () => fixerFollowUp(github, repo, run, issues),
-      async resumes => {
-        await Promise.all(issues.map(issue => gh.commentOnIssue(github, repo, issue, askKevin(resumes))));
-      },
-    );
+    owner.resume(() => fixerFollowUp(github, repo, run, issues), roundsOnIssues(github, repo, issues, askKevin));
   return {
     working: owner.working,
     runId: owner.runId,
