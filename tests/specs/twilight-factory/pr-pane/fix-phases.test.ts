@@ -20,22 +20,29 @@ const withFixer = async (terminal, fixture: string, token: string) =>
   })).term;
 
 // The fake model's first turn runs `sleep 5`, so the fixer is still at work when #40 shows.
-test('The agent cell says fixing while the red fixer works, and the status no longer says fixing', async ({ terminal }) => {
+test('The agent cell says fixing while the fixer works, and the status says fixing and names the issue', async ({ terminal }) => {
   const term = await withFixer(terminal, 'working', 'gho_phase_fixing');
   await expectTerminal(term.getByText(/#40\s+🟠/)).toBeVisible({ timeout: 15_000 });
-  await expectTerminal(term.getByText('red fixer · fixing')).toBeVisible();
-  await expectTerminal(term.getByText(/🔴\s+red · #40/)).toBeVisible();
-  await expectTerminal(term.getByText(/red · fixing/)).notToBeVisible();
+  await expectTerminal(term.getByText(/(?<!red )fixer · fixing/)).toBeVisible();
+  await expectTerminal(term.getByText(/🟠\s+fixing #40/)).toBeVisible();
+  await expectTerminal(term.getByText(/red fixer|red · #40/)).notToBeVisible();
 }, 45_000);
 
 // The fixer stops after one turn; its PR #41 is open and the tests run at its head is still going.
 test('The agent cell says waiting once the fixer has stopped and its PR waits on its tests', async ({ terminal }) =>
-  expectTerminal((await withFixer(terminal, 'fix-testing', 'gho_phase_waiting')).getByText('red fixer · waiting')).toBeVisible({ timeout: 30_000 }), 45_000);
+  expectTerminal((await withFixer(terminal, 'fix-testing', 'gho_phase_waiting')).getByText(/(?<!red )fixer · waiting/)).toBeVisible({ timeout: 30_000 }), 45_000);
 
 // Every resume leaves the fix run red; after the third, tf asks Kevin on the issue.
 test('The agent cell says question once tf has asked Kevin about the fix', async ({ terminal }) =>
-  expectTerminal((await withFixer(terminal, 'fix-run-red', 'gho_phase_question')).getByText('red fixer · question')).toBeVisible({ timeout: 60_000 }), 90_000);
+  expectTerminal((await withFixer(terminal, 'fix-run-red', 'gho_phase_question')).getByText(/(?<!red )fixer · question/)).toBeVisible({ timeout: 60_000 }), 90_000);
+
+// The fixer gave up, so nothing works on the issue until Kevin answers.
+test('The status says stuck and waits on Kevin once tf has asked him about the fix', async ({ terminal }) =>
+  expectTerminal((await withFixer(terminal, 'fix-run-red', 'gho_phase_question')).getByText(/🔴\s+stuck · fixer gave up on #40 · waiting on Kevin/)).toBeVisible({ timeout: 60_000 }), 90_000);
+
+test('The status keeps saying fixing while the fixer has stopped and its PR waits on its tests', async ({ terminal }) =>
+  expectTerminal((await withFixer(terminal, 'fix-testing', 'gho_phase_waiting')).getByText(/🟠\s+fixing #40/)).toBeVisible({ timeout: 30_000 }), 45_000);
 
 // The first read of main's head matches the red run, so the fixer starts; after that, head has moved: the fix landed.
 test('The agent cell says completed once the fix has landed and main is not yet retested', async ({ terminal }) =>
-  expectTerminal((await withFixer(terminal, 'fix-landed', 'gho_phase_completed')).getByText('red fixer · completed')).toBeVisible({ timeout: 30_000 }), 45_000);
+  expectTerminal((await withFixer(terminal, 'fix-landed', 'gho_phase_completed')).getByText(/(?<!red )fixer · completed/)).toBeVisible({ timeout: 30_000 }), 45_000);
