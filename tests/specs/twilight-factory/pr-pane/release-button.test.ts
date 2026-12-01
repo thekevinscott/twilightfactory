@@ -49,6 +49,7 @@ const toRelease = async (term: Term) => {
 test('A green main with code changes since the last release lights the release button at the right of the status row', async ({ terminal }) => {
   const { term } = await pane(terminal, 'release-due');
   await expectTerminal(term.getByText('release due')).toBeVisible();
+  await expectTerminal(term.getByText('tests running')).toBeVisible();
   const cell = cellAt(term, 'release due');
   expect(cell?.row).toBe(cellAt(term, 'tests running')?.row);
   expect(cell?.col).toBeGreaterThan(COLS - 'release due'.length - 4);
