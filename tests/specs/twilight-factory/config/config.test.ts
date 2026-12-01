@@ -24,8 +24,8 @@ test('Without a config file tf shows its state as before', ({ terminal }) => sho
 
 test('An empty config file changes nothing', ({ terminal }) => shows(terminal, repoWith(''), /🔵\s+tests due/));
 
-test('An unknown key shows an error naming the key', ({ terminal }) =>
-  shows(terminal, repoWith('colour = "blue"\n'), /🔴\s+error: \.twilightfactory\.toml: unknown key colour/));
+test('An unknown key shows a warning naming the key and tf carries on', ({ terminal }) =>
+  shows(terminal, repoWith('colour = "blue"\n'), /🔵\s+tests due · ⚠ \.twilightfactory\.toml: unknown key colour/));
 
 test('A file that is not TOML shows an error with the line', ({ terminal }) =>
   shows(terminal, repoWith('# settings\nthis is not toml\n'), /🔴\s+error: \.twilightfactory\.toml: not valid TOML at line 2/));
