@@ -5,7 +5,7 @@ import type { Selection } from "./pr-pane.js";
 
 const labels: Record<string, [dot: string, text: string]> = {
   "…": ["⚪", "checking"],
-  STOP: ["⚪", "waiting"],
+  STOP: ["🟢", "flowing"],
   GO_PLAIN: ["🔵", "tests due"],
   GO_MEASURED: ["🔵", "tests due"],
   FILE_ISSUE: ["🔴", "red"],
