@@ -1,13 +1,14 @@
 # twilightfactory-cli
 
-A daemon per git repo, used from inside the Pi coding agent. It watches the default branch on
-the remote, runs configured shell commands when the head moves or on a timer,
-creates worktrees for local agents, and keeps the latest GitHub Actions run
-of each workflow on that branch. Nothing here pushes.
+`tf`: the Pi coding agent with the twilight factory extension. Run it in a
+repo's main checkout. About once a minute it reads GitHub and acts: it
+dispatches tests on `main` when they are due, starts a fixer agent when a run
+fails, turns on auto-merge for new pull requests, and starts agents for
+conflicts and spec changes. `tf context` explains the process it serves.
 
 ## Build
 
-Node 24 and pnpm. Bare `tf` also needs `pi` (the Pi coding agent) on PATH.
+Node 24 and pnpm. Pi comes in as a dependency.
 
 ```sh
 pnpm --dir packages/twilight-factory install
@@ -20,53 +21,63 @@ pnpm then skips that file and the install exits with an error.
 
 ## Run
 
-Every command acts on the git repo in the current directory. Install the
-`tf` command once, linked to this folder so rebuilds are picked up:
+Install the `tf` command once, linked to this folder so rebuilds are picked
+up:
 
 ```text
 pnpm add -g /path/to/twilightfactory/packages/twilight-factory
 ```
 
-Commands:
-
 ```text
-tf daemon           run the daemon in the foreground
-tf                  open pi with the factory extension
-tf status           print the same summary as text
-tf run <action>     run a configured action now, prints the run id
-tf log <run id>     print an action run's output
-tf agent "<prompt>" create an agent worktree
-tf stop             stop the daemon
+tf            open Pi with the factory extension, in the repo in the current directory
+tf context    print what twilight factory is, how it works and the rules agents follow
 ```
 
-All but `daemon` and `stop` find the daemon for the repo and start one in the
-background if none is running. A background daemon stays up until `stop`.
+Agents run through Claude (`pi-claude-bridge`);
+tf keeps a copy of Claude's binary in `.cache/` so reinstalling
+`node_modules` under a running tf does not break it.
 
-## Inside pi
+## GitHub sign-in
 
-Bare `tf` makes sure the daemon is up, then starts your installed `pi` in the
-repo root with `dist/extension.js` loaded. Your Pi login and settings apply.
-Options after `tf` go to pi, for example `tf --no-session`. The first one
-must start with a dash, so a mistyped command is never sent to a model as a
-prompt.
+tf takes the first token it finds: `GH_TOKEN`, `GITHUB_TOKEN`, `gh auth
+token`, then `$XDG_CONFIG_HOME/twilightfactory/github-token` (default
+`~/.config`). With none, it signs in through GitHub's device flow, which needs
+`TF_GITHUB_CLIENT_ID`, and saves the token to that file.
 
-Above the editor the extension shows the watched branch and head, the poll
-and timer intervals, the latest result of each action, and a count of
-workflow runs. Failed actions and failed workflow runs are in red, one line
-each. It updates as the daemon records things.
+## What tf does
 
-Commands:
+Every refresh, the state machine (`docs/state-machines/main.md` at the repo
+root) decides whether to dispatch `tests.yml` on `main` (plain or measured),
+start the fixer, or wait. Separately, tf polls pull requests:
 
-```text
-/tf-status            the same summary as tf status
-/tf-run [action]      run an action; no name opens a picker
-/tf-log [run id]      show a run's log; no id opens a picker of recent runs
-/tf-agent [prompt]    create an agent worktree; no prompt asks for one
-```
+- a newly opened pull request gets auto-merge (merge commit);
+- a conflicted one gets a conflict resolver agent;
+- a merged one fast-forwards the main checkout, runs `after_pull`, removes
+  worktrees under `.worktrees/` whose branch has merged, and starts the spec
+  reviewer if it changed files under `tests/specs/`.
 
-What these print goes into the Pi session but is not sent to the model. If
-the daemon stops while pi is open, run `tf status` in a shell and then
-`/reload` in pi.
+## In Pi
+
+Above the editor:
+
+- the status row: the state of `main` (tests due, running, fixing, stuck),
+  the review bar and the release button;
+- the pane of open issues and pull requests, with the issues agents are
+  working on marked. Arrow keys move, Enter opens, Escape leaves. From the
+  pane you can open an issue, start an agent on it, start a run by hand, open
+  the fixer's session, or cut a release from the last green commit.
+
+`/review` reviews the diff on `main` since the last review. Reviews are
+markdown files under `reviews/` in the repo; the review bar counts the lines
+changed on `main` since the newest one.
+
+## Where state comes from
+
+tf stores no state. Each refresh derives everything from GitHub (runs, pull
+requests, issues, labels, commit statuses), git (worktrees, branches,
+commits, `reviews/`) and the running processes. A restart changes nothing.
+Its only files are the GitHub token and app config, the cached Claude
+binary, and Node's compile cache under `$XDG_CACHE_HOME/twilightfactory/`.
 
 ## Config
 
@@ -95,16 +106,6 @@ A file that is not TOML, or a key with a value of the wrong type, shows as an
 error in the status and holds tf back until it is fixed. An unknown key only
 shows a warning in the pane; tf applies the keys it knows.
 
-## GitHub Actions
-
-The daemon runs `gh run list` for the watched branch and keeps the latest run
-of each workflow: name, status, conclusion, head and url. It only reads; it
-never starts, reruns or cancels a workflow. It asks at the poll interval, but
-not more than once a minute. `gh` picks the repo from the git remotes the way
-it does in a shell. If the remote is not GitHub, or `gh` is missing or not
-logged in, `tf status` says so in one line under `workflows` and the rest
-carries on.
-
 ## Starting test runs as a GitHub App
 
 With `$XDG_CONFIG_HOME/twilightfactory/github-app.json` (default
@@ -119,47 +120,3 @@ and nothing is started.
 
 The key is read from `github-app.pem` next to it, or from `privateKeyPath`
 (relative to the config file). The app needs Actions: read and write.
-
-## Where things are kept
-
-`$XDG_STATE_HOME/twilightfactory/<hash of repo path>/` (default
-`~/.local/state`), one JSON file per record:
-
-```text
-records/events/<id>.json
-records/actions/<id>/run.json   and output.log
-records/agents/<id>/run.json
-records/workflows/<workflow id>.json
-daemon.socket  daemon.lock  daemon.stderr
-```
-
-The daemon reads the records back with dirsql (tables `events`,
-`action_runs`, `agent_runs`, `workflow_runs`). The socket is in
-`$XDG_RUNTIME_DIR/twilightfactory/`.
-
-## Agents: not finished
-
-`agent` fetches the default branch, creates
-`.worktrees/agent-<id>` on a new branch `twilightfactory/agent-<id>`, records
-it, and stops. The agent itself is not run. botbox is a Python library with no
-command line, and this daemon is not Python, so there is nothing to call.
-
-## Try it on a throwaway repo
-
-```sh
-git init --bare -b main /tmp/tf/origin.git
-git clone /tmp/tf/origin.git /tmp/tf/work
-cd /tmp/tf/work
-printf 'poll_seconds = 2\n\n[[action]]\nname = "date"\ncommand = "date"\non = ["head"]\n\n[[action]]\nname = "fail"\ncommand = "false"\non = ["head"]\n' > twilightfactory.toml
-git add twilightfactory.toml
-git commit -m first
-git push origin main
-tf status
-git commit --allow-empty -m second
-git push origin main
-tf status
-tf
-tf stop
-```
-
-The second `status` shows a `head` event, `date` passed and `fail` failed.
