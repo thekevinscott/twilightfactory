@@ -19,7 +19,7 @@ const createsPullRequest = ({ url, body }: { url: string; body: string }) =>
 // request list shows #41 from the start; tf labels it on the first refresh that reads #40 open.
 test('The red fixer opens a pull request that tf labels run-ci', async ({ terminal }) => {
   const requests = await proxyRequests();
-  startTf(terminal, {
+  await startTf(terminal, {
     fixture: 'red-fixer/fixer-pr',
     log: requests.log,
     env: { GH_TOKEN: 'gho_fixer_pr', PI_CODING_AGENT_DIR: agentDir(), TF_POLL_MS: '1000', TF_REFRESH_MS: '1000' },

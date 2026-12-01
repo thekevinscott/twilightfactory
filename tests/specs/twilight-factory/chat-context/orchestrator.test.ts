@@ -1,0 +1,52 @@
+import { fileURLToPath } from 'node:url';
+import { expect as expectTerminal } from 'curtaincall';
+import { test } from 'curtaincall/vitest';
+import { expect } from 'vitest';
+
+const session = fileURLToPath(new URL('./session.mjs', import.meta.url));
+
+const chat = (terminal, { fixture = 'chat-context/repo', log, args = {} }: { fixture?: string; log?: string; args?: object }, ...tools: string[]) =>
+  terminal(['node', session, ...tools].join(' '), {
+    cols: 300,
+    env: { ...proxyEnv(fixture, log), GH_TOKEN: 'gho_chat', TOOL_ARGS: JSON.stringify(args) },
+  });
+
+test('It tells the chat it is the orchestrator and does not write code', async ({ terminal }) => {
+  const term = chat(terminal, {});
+  await expectTerminal(term.getByText('You are the orchestrator')).toBeVisible();
+  await expectTerminal(term.getByText("You don't write code")).toBeVisible();
+  await expectTerminal(term.getByText('tf_file_issue')).toBeVisible();
+});
+
+test('It registers the orchestrator tools', async ({ terminal }) => {
+  const term = chat(terminal, {});
+  await expectTerminal(term.getByText(/TOOLS .*tf_file_issue/)).toBeVisible();
+  await expectTerminal(term.getByText(/TOOLS .*tf_status/)).toBeVisible();
+});
+
+test("It files an issue with Kevin's words in the body", async ({ terminal }) => {
+  const requests = await proxyRequests();
+  const issue = { title: 'Status row flickers', body: 'Kevin: "the status row flickers when a run starts"' };
+  const term = chat(terminal, { fixture: 'chat-context/file-issue', log: requests.log, args: { tf_file_issue: issue } }, 'tf_file_issue');
+  const post = await requests.next(({ method, url }) => method === 'POST' && url.endsWith('/repos/thekevinscott/twilightfactory/issues'));
+  expect(JSON.parse(post.body as string)).toEqual(issue);
+  await expectTerminal(term.getByText('Filed #311 https://github.com/thekevinscott/twilightfactory/issues/311')).toBeVisible();
+});
+
+test('It files an issue with labels', async ({ terminal }) => {
+  const requests = await proxyRequests();
+  const issue = { title: 'Later', body: 'Kevin: "not now"', labels: ['icebox'] };
+  chat(terminal, { fixture: 'chat-context/file-issue', log: requests.log, args: { tf_file_issue: issue } }, 'tf_file_issue');
+  const post = await requests.next(({ method, url }) => method === 'POST' && url.endsWith('/repos/thekevinscott/twilightfactory/issues'));
+  expect(JSON.parse(post.body as string)).toEqual(issue);
+});
+
+test('It answers status across the state, agents, issues, pull requests and CI in one call', async ({ terminal }) => {
+  const term = chat(terminal, {}, 'tf_status');
+  await expectTerminal(term.getByText('RESULT tf_status')).toBeVisible();
+  await expectTerminal(term.getByText('State: not known yet')).toBeVisible();
+  await expectTerminal(term.getByText('Agents: none')).toBeVisible();
+  await expectTerminal(term.getByText('#55 "Fixture issue" [red]')).toBeVisible();
+  await expectTerminal(term.getByText('#101 open "Open fixture pull request"')).toBeVisible();
+  await expectTerminal(term.getByText('plain in_progress 1234567')).toBeVisible();
+});
