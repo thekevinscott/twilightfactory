@@ -12,7 +12,7 @@ import type { IssueStatus, Kind } from "twilight-gh";
 import { addNotice, issueRows, type Notice, shownRows, treeRows } from "./issue-rows.js";
 import type { EpicView } from "./issue-view.js";
 import type { FixPhase } from "./red-fixer.js";
-import { label, loud, type ReviewBar, rule, statusRow } from "./status-row.js";
+import { flowing, label, loud, type ReviewBar, river, rule, statusRow } from "./status-row.js";
 
 // Chat keeps this many rows (about three turns); the pane gets what is left above it.
 const CONVERSATION_ROWS = 20;
@@ -164,11 +164,12 @@ export const pullRequestPane = (
       error === undefined
         ? issueRows(treeRows(pulls, expanded), expanded, working, conflicted, phases, theme, height(terminalRows) - 2, highlight, width, notices)
         : [theme.fg("error", ` issues: ${error}`)];
-    const status = statusRow(` ${loud(label(state, running, fixing, phase), theme)}`, agent, review, releaseDue, theme, highlight, width);
+    const status = statusRow(` ${loud(label(state, running, fixing, phase, flow.text()), theme)}`, agent, review, releaseDue, theme, highlight, width);
     const bottom = rule(width, theme, focused(), typeof highlight === "number");
     return [status, ...lines, bottom].map(line => truncateToWidth(line, width));
   };
   const update = () => tui?.requestRender();
+  const flow = river(update);
 
   // Presses anywhere but the rule fall through to Pi's text selection.
   const handleMouse = (event: TuiMouseEvent) => {
@@ -246,6 +247,7 @@ export const pullRequestPane = (
       running = inProgress;
       fixing = issues;
       phase = fixPhase;
+      flow.flow(flowing(state, running, fixing));
       update();
     },
     agent: (name: string | undefined) => {
@@ -276,6 +278,7 @@ export const pullRequestPane = (
       conflicted = new Set(numbers);
       update();
     },
+    merged: flow.merged,
     phases: (next: Map<number, string>) => {
       phases = next;
       update();
@@ -286,6 +289,7 @@ export const pullRequestPane = (
       update();
     },
     dispose: () => {
+      flow.flow(false);
       stopListening?.();
       stopListening = undefined;
       handle?.hide();

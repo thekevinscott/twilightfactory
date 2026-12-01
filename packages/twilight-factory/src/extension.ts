@@ -273,6 +273,7 @@ export default function tfExtension(pi: ExtensionAPI) {
       .then(source => {
         if (source === undefined || timer === undefined) { return; }
         events = source;
+        source.on<gh.ClosedPullRequest>("pull_request.closed", ({ data }) => (data.merged ? pane.merged(data.number) : undefined));
         return source.start();
       })
       .catch(error => {
