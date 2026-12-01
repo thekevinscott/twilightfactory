@@ -8,7 +8,7 @@ import { conflictedIssues, registerConflictResolver, startConflictResolver } fro
 import { showIssue } from "./issue-view.js";
 import { pullRequestPane } from "./pr-pane.js";
 import { isFull, reviewBar, reviewSize, unreviewedLines } from "./review-bar.js";
-import { registerRedFixer, startRedFixer } from "./red-fixer.js";
+import { redFixerOwner, registerRedFixer } from "./red-fixer.js";
 import { releaseCheck } from "./release.js";
 import { openReview } from "./review-view.js";
 import { openRunMenu } from "./run-menu.js";
@@ -159,24 +159,12 @@ export default function tfExtension(pi: ExtensionAPI) {
   );
   let state: string | undefined;
   // Marks issues in the pane while an agent works on them: a fixer on the open red issues, a resolver on the issues its pull request closes.
-  const fixers = new Set<symbol>();
   let redIssues: number[] = [];
   const resolving = new Map<symbol, number[]>();
-  const showWorking = () => pane.working([...(fixers.size > 0 ? redIssues : []), ...[...resolving.values()].flat()]);
-  const startFixer = async (ctx: ExtensionContext, run: FailedRun) => {
-    const key = Symbol("red fixer");
-    fixers.add(key);
-    const done = () => {
-      fixers.delete(key);
-      showWorking();
-    };
-    await startRedFixer(pi, ctx.cwd, run, done).catch((error: unknown) => {
-      done();
-      throw error;
-    });
-  };
+  const showWorking = () => pane.working([...(fixer.working() ? redIssues : []), ...[...resolving.values()].flat()]);
+  const fixer = redFixerOwner(pi, showWorking);
   const showRedIssues = async (token: string, repo: string) => {
-    redIssues = fixers.size > 0 ? await gh.openRedIssues(gh.client(token), repo) : [];
+    redIssues = fixer.working() ? await gh.openRedIssues(gh.client(token), repo) : [];
     showWorking();
   };
   const startResolver = async (ctx: ExtensionContext, pr: gh.ConflictedPullRequest, onError: (error: unknown) => void) => {
@@ -242,8 +230,13 @@ export default function tfExtension(pi: ExtensionAPI) {
     ctx.ui.setWidget("tf-sign-in", undefined);
     await Promise.all([
       // After the state, so the release check never holds it up.
-      currentState(token, repo, run => startFixer(ctx, run))
-        .then(({ state: next, running, fixing }) => showState(next, running, fixing), (error: unknown) => showState(`error: ${message(error)}`)).then(() => releases.check(token, repo)),
+      currentState(token, repo, run => fixer.start(ctx.cwd, run))
+        .then(({ state: next, running, fixing }) => {
+          showState(next, running, fixing);
+          if (next === "STOP" && fixing && fixing.length > 0) {
+            fixer.tend(gh.client(token), repo, fixing, error => ctx.ui.notify(`tf: red fixer: ${message(error)}`, "warning"));
+          }
+        }, (error: unknown) => showState(`error: ${message(error)}`)).then(() => releases.check(token, repo)),
       showRedIssues(token, repo).catch((error: unknown) => pane.fail(message(error))),
       gh.recentIssues(gh.client(token), repo).then(pane.show, (error: unknown) => pane.fail(message(error))),
     ]);
