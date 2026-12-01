@@ -1,0 +1,29 @@
+name: Set up tests
+description: Builds the test image, installs the repo inside it, and lints.
+
+runs:
+  using: composite
+  steps:
+    # Not on npm: build it from GitHub at a pinned commit.
+    - uses: actions/checkout@v4
+      with:
+        repository: thekevinscott/curtaincall
+        ref: 38824c8e5e50fe0fb218c029eaa02682c20665b5 # main, after PR 57
+        path: .deps/curtaincall
+    - uses: extractions/setup-just@v3
+    # Install and build inside the test image: node-pty's native module must
+    # link against the container's glibc, not the runner's newer one.
+    - shell: bash
+      run: docker build -t tf-tests tests/docker
+    - shell: bash
+      env:
+        pnpm_config_frozen_lockfile: "false"
+      run: |
+        docker run --rm -u "$(id -u):$(id -g)" -v "$PWD:$PWD" -w "$PWD" \
+          -e pnpm_config_frozen_lockfile tf-tests bash -euc '
+            (cd .deps/curtaincall/packages/ts; pnpm install; pnpm run build)
+            pnpm pkg set devDependencies.curtaincall=link:./.deps/curtaincall/packages/ts
+            just install'
+    - name: Lint
+      shell: bash
+      run: docker run --rm -u "$(id -u):$(id -g)" -v "$PWD:$PWD" -w "$PWD" tf-tests just lint
