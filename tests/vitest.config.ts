@@ -1,10 +1,34 @@
 import { fileURLToPath } from "node:url";
-import { defineConfig } from "vitest/config";
+import { configDefaults, defineConfig } from "vitest/config";
 
+const setupFiles = [fileURLToPath(new URL("./setup.ts", import.meta.url))];
+
+// Budgets time tf, so they run first and alone: other files starting tf beside them slow every launch.
 export default defineConfig({
   test: {
-    include: ["tests/**/*.test.ts", "packages/test-proxy/tests/**/*.test.ts"],
-    setupFiles: [fileURLToPath(new URL("./setup.ts", import.meta.url))],
     testTimeout: 10_000,
+    projects: [
+      {
+        extends: true,
+        test: {
+          name: "budget",
+          include: ["tests/specs/budget/**/*.test.ts"],
+          setupFiles,
+          fileParallelism: false,
+          // Not 0: vitest runs a single-worker project with groupOrder 0 last.
+          sequence: { groupOrder: 1 },
+        },
+      },
+      {
+        extends: true,
+        test: {
+          name: "specs",
+          include: ["tests/**/*.test.ts", "packages/test-proxy/tests/**/*.test.ts"],
+          exclude: [...configDefaults.exclude, "tests/specs/budget/**"],
+          setupFiles,
+          sequence: { groupOrder: 2 },
+        },
+      },
+    ],
   },
 });
