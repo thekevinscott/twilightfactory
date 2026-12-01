@@ -9,6 +9,7 @@ import {
   truncateToWidth,
 } from "@earendil-works/pi-tui";
 import type { IssueStatus, Kind } from "twilight-gh";
+import { issueRows, shownRows, treeRows } from "./issue-rows.js";
 import { label, type ReviewBar, rule, statusRow } from "./status-row.js";
 
 // Chat keeps this many rows (about three turns); the pane gets what is left above it.
@@ -25,49 +26,13 @@ const paneRows = (terminalRows: number) => Math.max(MIN_PANE_ROWS, terminalRows 
 const fitPane = (wanted: number, terminalRows: number) =>
   Math.max(MIN_PANE_ROWS, Math.min(wanted, terminalRows - CHROME_ROWS - MIN_CONVERSATION_ROWS));
 
-const stateIcon = { open: "🟢", closed: "🟣" } as const;
-const WORKING_ICON = "🟠";
-const CONFLICT_ICON = "💥";
-
 // Pi's TUI has getFocusedComponent; the TUI interface leaves it out.
 const focusedComponent = (ui: TUI) =>
   (ui as TUI & { getFocusedComponent?: () => Component | null }).getFocusedComponent?.() ?? null;
 
-// Overflow drops rows from the top, so the newest open issues, next to the input box, stay in view.
-const shownPulls = (pulls: IssueStatus[], max: number) => (pulls.length > max ? pulls.slice(-(max - 1)) : pulls);
-
-// An agent at work wins over a conflict it is there to fix.
-const issueIcon = (pr: IssueStatus, working: Set<number>, conflicted: Set<number>) => {
-  if (working.has(pr.number)) { return WORKING_ICON; }
-  if (pr.state === "open" && conflicted.has(pr.number)) { return CONFLICT_ICON; }
-  return stateIcon[pr.state];
-};
-
 export type Selection = number | "status" | "agent" | "review" | "release";
 
 const onStatusRow = (s: Selection | undefined): s is "status" | "agent" | "review" | "release" => typeof s === "string";
-
-const rows = (
-  pulls: IssueStatus[],
-  working: Set<number>,
-  conflicted: Set<number>,
-  theme: Theme,
-  max: number,
-  selected: Selection | undefined,
-  width: number,
-): string[] => {
-  const numberWidth = Math.max(...pulls.map(pr => `#${pr.number}`.length));
-  const shown = shownPulls(pulls, max);
-  const more = shown.length < pulls.length ? [theme.fg("dim", ` +${pulls.length - shown.length} more`)] : [];
-  const lines = shown.map(pr => {
-    const number = theme.fg("dim", `#${pr.number}`.padEnd(numberWidth));
-    const icon = issueIcon(pr, working, conflicted);
-    const title = pr.state === "closed" ? theme.fg("dim", pr.title) : pr.title;
-    const line = ` ${number}  ${icon}  ${title}`;
-    return pr.number === selected ? theme.inverse(truncateToWidth(line, width, undefined, true)) : line;
-  });
-  return [...more, ...lines];
-};
 
 // tf's state, then the most recently closed issues, then the open ones, pinned to the top of Pi. Newest open is on the bottom row.
 // A blank header of the same height keeps chat, and tf's notices, from starting under it.
@@ -81,6 +46,8 @@ export const pullRequestPane = (
 ) => {
   let context: ExtensionContext | undefined;
   let pulls: IssueStatus[] = [];
+  // Epics start collapsed; this lasts for the session.
+  const expanded = new Set<number>();
   let working = new Set<number>();
   let conflicted = new Set<number>();
   let state = "…";
@@ -103,10 +70,10 @@ export const pullRequestPane = (
   const height = (terminalRows: number) =>
     draggedRows === undefined ? paneRows(terminalRows) : fitPane(draggedRows, terminalRows);
   const focused = () => handle?.isFocused() ?? false;
-  const shown = () => shownPulls(pulls, height(tui?.terminal.rows ?? 0) - 2);
-  const rowStops = () => ["status" as const, ...(error === undefined ? shown().map(pr => pr.number) : [])];
+  const shown = () => shownRows(treeRows(pulls, expanded), height(tui?.terminal.rows ?? 0) - 2);
+  const rowStops = () => ["status" as const, ...(error === undefined ? shown().map(row => row.issue.number) : [])];
   const statusCells = (): Selection[] => ["status", ...(agent === undefined ? [] : (["agent"] as const)), ...(review ? (["review"] as const) : []), "release"];
-  const selectable = (): Selection[] => [...statusCells(), ...(error === undefined ? shown().map(pr => pr.number) : [])];
+  const selectable = (): Selection[] => [...statusCells(), ...(error === undefined ? shown().map(row => row.issue.number) : [])];
   const move = (step: number) => {
     const visible = rowStops();
     const index = visible.indexOf(onStatusRow(selected) || selected === undefined ? "status" : selected);
@@ -118,7 +85,22 @@ export const pullRequestPane = (
     selected = visible[Math.min(Math.max(index + step, 0), visible.length - 1)];
     tui?.requestRender();
   };
+  // On an issue row, Right and Left open and close the tree; on a sub-issue, Left goes up to its epic.
+  const branch = (expand: boolean) => {
+    const row = shown().find(({ issue }) => issue.number === selected);
+    if (!row) { return; }
+    if (row.epic !== undefined) {
+      if (!expand) { selected = row.epic; }
+    } else if (row.issue.subIssues?.length) {
+      if (expand) { expanded.add(row.issue.number); } else { expanded.delete(row.issue.number); }
+    }
+    tui?.requestRender();
+  };
   const across = (step: number) => {
+    if (typeof selected === "number") {
+      branch(step > 0);
+      return;
+    }
     const cells = statusCells();
     const index = selected === undefined ? -1 : cells.indexOf(selected);
     if (index === -1) {
@@ -170,7 +152,7 @@ export const pullRequestPane = (
     const highlight = focused() ? selected : undefined;
     const lines =
       error === undefined
-        ? rows(pulls, working, conflicted, theme, height(terminalRows) - 2, highlight, width)
+        ? issueRows(treeRows(pulls, expanded), expanded, working, conflicted, theme, height(terminalRows) - 2, highlight, width)
         : [theme.fg("error", ` issues: ${error}`)];
     const status = statusRow(` ${label(state, running, fixing)}`, agent, review, releaseDue, theme, highlight, width);
     const bottom = rule(width, theme, focused(), typeof highlight === "number");

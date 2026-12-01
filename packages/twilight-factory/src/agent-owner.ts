@@ -46,6 +46,7 @@ export const agentOwner = (pi: ExtensionAPI, name: string, onChange: () => void)
   return {
     started: () => agent !== undefined,
     working: () => agent?.live ?? false,
+    asked: () => agent?.asked ?? false,
     // The agent's latest run, kept after it stops so it can still be opened.
     runId: () => agent?.id,
     start: (cwd: string, task: string) => {
