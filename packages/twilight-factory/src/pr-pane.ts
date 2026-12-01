@@ -2,7 +2,7 @@ import type { ExtensionContext, Theme } from "@earendil-works/pi-coding-agent";
 import { Key, matchesKey, truncateToWidth, type KeyId, type OverlayHandle, type TUI } from "@earendil-works/pi-tui";
 import type { IssueStatus } from "twilight-gh";
 
-// Rows of issues before the rest fold into "+N more"; the rule under them makes one more.
+// Rows of issues before the oldest fold into "+N more"; the rule under them makes one more.
 const MAX_ROWS = 10;
 
 // Free in Pi's built-in keybindings on every platform.
@@ -10,22 +10,23 @@ export const PANE_KEY: KeyId = "alt+r";
 
 const stateColor = { open: "accent", closed: "success" } as const;
 
-const shownPulls = (pulls: IssueStatus[]) => (pulls.length > MAX_ROWS ? pulls.slice(0, MAX_ROWS - 1) : pulls);
+// Overflow drops rows from the top, so the newest open issues, next to the input box, stay in view.
+const shownPulls = (pulls: IssueStatus[]) => (pulls.length > MAX_ROWS ? pulls.slice(-(MAX_ROWS - 1)) : pulls);
 
 const rows = (pulls: IssueStatus[], theme: Theme, selected: number | undefined, width: number): string[] => {
   const numberWidth = Math.max(...pulls.map(pr => `#${pr.number}`.length));
   const shown = shownPulls(pulls);
+  const more = shown.length < pulls.length ? [theme.fg("dim", ` +${pulls.length - shown.length} more`)] : [];
   const lines = shown.map(pr => {
     const number = theme.fg("dim", `#${pr.number}`.padEnd(numberWidth));
     const state = theme.fg(stateColor[pr.state], pr.state.padEnd(6));
     const line = ` ${number}  ${state}  ${pr.title}`;
     return pr.number === selected ? theme.inverse(truncateToWidth(line, width, undefined, true)) : line;
   });
-  if (shown.length < pulls.length) { lines.push(theme.fg("dim", ` +${pulls.length - shown.length} more`)); }
-  return lines;
+  return [...more, ...lines];
 };
 
-// Open issues and the most recently closed, pinned to the top of Pi.
+// The most recently closed issues, then the open ones, pinned to the top of Pi. Newest open is on the bottom row.
 // A blank header of the same height keeps chat, and tf's notices, from starting under it.
 export const pullRequestPane = () => {
   let pulls: IssueStatus[] = [];
@@ -102,13 +103,14 @@ export const pullRequestPane = () => {
         handle.unfocus();
       } else {
         if (shownPulls(pulls).every(pr => pr.number !== selected)) {
-          selected = shownPulls(pulls)[0]?.number;
+          selected = shownPulls(pulls).at(-1)?.number;
         }
         handle.focus();
       }
     },
     show: (next: IssueStatus[]) => {
-      pulls = next;
+      // recentIssues lists newest first.
+      pulls = [...next].reverse();
       error = undefined;
       update();
     },
