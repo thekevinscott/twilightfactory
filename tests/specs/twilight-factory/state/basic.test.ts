@@ -16,7 +16,7 @@ test('It shows a red dot when the last run failed', ({ terminal }) => shows(term
 
 test('It stays red and names the open red issue while the fix is under way', async ({ terminal }) => {
   const term = await shows(terminal, 'state/red-fixing', /🔴\s+red · fixing #237/);
-  await expectTerminal(term.getByText('flowing')).notToBeVisible();
+  await expectTerminal(term.getByText(/🟢\s+flowing/)).notToBeVisible();
 });
 
 test('It is not red when the last run was cancelled', ({ terminal }) => shows(terminal, 'state/cancelled', /🔵\s+tests due/));
