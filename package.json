@@ -12,7 +12,8 @@
     "twilight-state-machine": "link:./packages/state-machine",
     "twilight-tuicr": "link:./packages/tuicr",
     "vitest": "^5.1.1",
-    "wireit": "^0.15.0"
+    "wireit": "^0.15.0",
+    "yaml": "^2.9.1"
   },
   "scripts": {
     "build": "wireit",
