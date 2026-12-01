@@ -2,14 +2,14 @@ import { expect } from 'vitest';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
 
-type Term = ReturnType<typeof startTf>['term'];
+type Term = Awaited<ReturnType<typeof startTf>>['term'];
 
 const ROWS = 40;
 // Below the pane: chat, Pi's input box (3) and Pi's footer (2).
 
 // The tall fixture has 40 open issues, so the pane is always full.
 const tallPane = async (terminal) => {
-  const { term } = startTf(terminal, { fixture: 'pr-pane/tall', env: { GH_TOKEN: 'gho_pane' }, cols: 100, rows: ROWS });
+  const { term } = await startTf(terminal, { fixture: 'pr-pane/tall', env: { GH_TOKEN: 'gho_pane' }, cols: 100, rows: ROWS });
   await expectTerminal(term.getByText(/#140\s+🟢/)).toBeVisible();
   return term;
 };
