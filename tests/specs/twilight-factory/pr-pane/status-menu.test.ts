@@ -7,7 +7,7 @@ import { test } from 'curtaincall/vitest';
 
 type Term = ReturnType<typeof startTf>['term'];
 
-const ROW_COUNT = 7;
+const ROW_COUNT = 2;
 
 const isDispatch = ({ method, url }: { method: string; url: string }) =>
   method === 'POST' && url.endsWith('/actions/workflows/tests.yml/dispatches');
@@ -28,7 +28,7 @@ const pane = async (terminal) => {
     cols: 120,
     rows: 40,
   });
-  await expectTerminal(term.getByText(/#82\s+🟣/)).toBeVisible();
+  await expectTerminal(term.getByText(/#90\s+🟢/)).toBeVisible();
   await waitForStatus(term, /🟡\s+tests running \(plain\)/);
   return { term, requests };
 };
@@ -44,9 +44,9 @@ test('Up past the oldest row highlights the status row', async ({ terminal }) =>
   const { term } = await pane(terminal);
   toStatus(term);
   await expect.poll(() => reversed(term, 'tests running')).toBe(true);
-  expect(reversed(term, '#82')).toBe(false);
+  expect(reversed(term, '#90')).toBe(false);
   term.keyDown();
-  await expect.poll(() => reversed(term, '#82')).toBe(true);
+  await expect.poll(() => reversed(term, '#90')).toBe(true);
   expect(reversed(term, 'tests running')).toBe(false);
 });
 
