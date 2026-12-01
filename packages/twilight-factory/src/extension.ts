@@ -123,7 +123,7 @@ const pullRequestEvents = async (
     onError: (error, event) =>
       onError(event ? new Error(`${event.type} #${(event.data as gh.PullRequest).number}: ${message(error)}`) : error),
   });
-  events.on<gh.PullRequest>("pull_request.opened", ({ data }) => gh.enableAutoMerge(github, data));
+  events.on<gh.PullRequest>("pull_request.opened", ({ data }) => Promise.all([gh.enableAutoMerge(github, data), gh.labelRedFix(github, repo, data.number)]));
   events.on<gh.ClosedPullRequest>("pull_request.closed", async ({ data }) => {
     if (data.merged) {
       const pulled = await pullMain(cwd);
