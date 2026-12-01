@@ -81,8 +81,7 @@ test('Enter on the status still opens the run menu while an agent is attached', 
 }, 45_000);
 
 // A red issue is open, but this tf started no fixer for it.
-// The agent cell reads `red fixer · <phase>`; tf's own `tf: red fixer: …` warnings may still show below the pane.
 test('With no agent attached to the status, there is no agent cell', async ({ terminal }) => {
   const term = await waitForStatus((await startTf(terminal, { fixture: 'state/red-fixing', env: { GH_TOKEN: 'gho_footer' } })).term, /🔴\s+red · #237/);
-  await expectTerminal(term.getByText(/red fixer ·/)).notToBeVisible();
+  await expectTerminal(term.getByText('red fixer')).notToBeVisible();
 });
