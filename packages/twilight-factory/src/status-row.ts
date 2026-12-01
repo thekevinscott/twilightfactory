@@ -4,6 +4,8 @@ import type { Kind } from "twilight-gh";
 import type { Selection } from "./pr-pane.js";
 import type { FixPhase } from "./red-fixer.js";
 
+export { river } from "./river.js";
+
 const labels: Record<string, [dot: string, text: string]> = {
   "…": ["⚪", "checking"],
   GO_PLAIN: ["🔵", "tests due"],
@@ -43,9 +45,9 @@ export interface ReviewBar {
 }
 
 // The highlighted row alone did not show that Up had taken the keys.
-export const rule = (width: number, theme: Theme, focused: boolean) =>
+export const rule = (width: number, theme: Theme, focused: boolean, onIssue: boolean) =>
   focused
-    ? theme.fg("accent", "── ↑↓ move · Enter open · Esc back ".padEnd(width, "─"))
+    ? theme.fg("accent", `── ↑↓ move · Enter open · Esc back ${onIssue ? "· a agent " : ""}`.padEnd(width, "─"))
     : theme.fg("borderMuted", "─".repeat(width));
 
 // The agent attached to the status sits right of it. The review bar is centered in the row, or pushed right of a long status. The release button sits at the right end.

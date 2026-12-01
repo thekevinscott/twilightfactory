@@ -1,5 +1,6 @@
 const RIVER_WIDTH = 12;
-const FRAME_MS = 250;
+// Each frame re-renders all of Pi's TUI; at 4 fps the CI suite ran 60% slower.
+const FRAME_MS = 1000;
 
 const WAVES = ["▁", "▂", "▃"] as const;
 // 256-colour blues, dark to light.
@@ -9,18 +10,18 @@ const MARKER = 159;
 
 // Each bit drifts at its own speed, in cells per frame, so the band never moves in lockstep.
 const bits = [
-  { speed: 0.31, offset: 0, value: 0 },
-  { speed: 0.47, offset: 5, value: 1 },
-  { speed: 0.58, offset: 9, value: 1 },
-  { speed: 0.39, offset: 14, value: 0 },
+  { speed: 0.9, offset: 0, value: 0 },
+  { speed: 1.4, offset: 5, value: 1 },
+  { speed: 1.75, offset: 9, value: 1 },
+  { speed: 1.15, offset: 14, value: 0 },
 ];
 const LOOP = RIVER_WIDTH + 6;
-const MARKER_SPEED = 0.5;
+const MARKER_SPEED = 1.5;
 
 const blue = (shade: number, text: string) => `\x1b[38;5;${shade}m${text}\x1b[39m`;
 
 // Two waves at different speeds, so the surface swells rather than scrolls.
-const height = (x: number, frame: number) => (Math.sin(x * 0.9 - frame * 0.45) + 0.6 * Math.sin(x * 0.37 + frame * 0.23) + 1.6) / 3.2;
+const height = (x: number, frame: number) => (Math.sin(x * 0.9 - frame * 1.1) + 0.6 * Math.sin(x * 0.37 + frame * 0.6) + 1.6) / 3.2;
 
 const level = (h: number, steps: number) => Math.min(steps - 1, Math.max(0, Math.floor(h * steps)));
 
