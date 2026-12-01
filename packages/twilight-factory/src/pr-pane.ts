@@ -46,6 +46,7 @@ export const pullRequestPane = (
   let agent: string | undefined;
   let review: ReviewBar | undefined;
   let releaseDue = false;
+  let warning: string | undefined;
   let tui: TUI | undefined;
   let handle: OverlayHandle | undefined;
   let close: (() => void) | undefined;
@@ -149,7 +150,8 @@ export const pullRequestPane = (
       error === undefined
         ? issueRows(treeRows(fades.rows(pulls), expanded), expanded, working, conflicted, phases, fades.opacity, theme, height(terminalRows) - 2, highlight, width, notices)
         : [theme.fg("error", ` issues: ${error}`)];
-    const status = statusRow(` ${loud(label(state, running, fixing, phase, flow.text()), theme)}`, agent, review, releaseDue, theme, highlight, width);
+    const warned = warning === undefined ? "" : theme.fg("warning", ` · ⚠ ${warning}`);
+    const status = statusRow(` ${loud(label(state, running, fixing, phase, flow.text()), theme)}${warned}`, agent, review, releaseDue, theme, highlight, width);
     const bottom = rule(width, theme, focused(), typeof highlight === "number");
     return [status, ...lines, bottom].map(line => truncateToWidth(line, width));
   };
@@ -243,6 +245,10 @@ export const pullRequestPane = (
     review: (bar: ReviewBar | undefined) => {
       review = bar;
       if (selected === "review" && !bar) { selected = "status"; }
+      update();
+    },
+    warn: (text: string | undefined) => {
+      warning = text;
       update();
     },
     release: (due: boolean) => {

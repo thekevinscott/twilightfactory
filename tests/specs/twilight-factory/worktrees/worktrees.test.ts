@@ -90,6 +90,16 @@ test('It runs after_pull once it fast-forwards main', async ({ terminal }) => {
   expect(readFileSync(path.join(repo, 'built'), 'utf8').trim()).toBe(sha);
 });
 
+test('It runs after_pull when the config also has a key tf does not know', async ({ terminal }) => {
+  const repo = repoWith();
+  writeFileSync(path.join(repo, '.twilightfactory.toml'), 'after_pull = "git rev-parse --short HEAD > built"\nadded_later = true\n');
+  git(repo, 'add', '.twilightfactory.toml');
+  git(repo, 'commit', '-q', '-m', 'config');
+  const sha = upstreamAhead(repo);
+  await waitForStatus(await startIn(terminal, repo), 'tf: ran after_pull: git rev-parse --short HEAD > built');
+  expect(readFileSync(path.join(repo, 'built'), 'utf8').trim()).toBe(sha);
+});
+
 test('It shows when after_pull fails', async ({ terminal }) => {
   const repo = repoWith();
   writeFileSync(path.join(repo, '.twilightfactory.toml'), 'after_pull = "echo no compiler >&2; exit 3"\n');
