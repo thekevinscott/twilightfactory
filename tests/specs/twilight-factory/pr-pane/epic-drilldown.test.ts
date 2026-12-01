@@ -43,7 +43,10 @@ test("An epic's drilldown lists its sub-issues with their state and the epic's p
 test("A sub-issue's drilldown has no sub-issue list", async ({ terminal }) => {
   const { term } = await startTf(terminal, { fixture: 'pr-pane/epics', env: { GH_TOKEN: 'gho_epics' }, cols: 120, rows: 40 });
   await openEpic(term, '#120');
+  // The drilldown lists #121 too, so it has to be open before Escape and closed before the pane's #121 is waited on.
+  await expectTerminal(term.getByText('The epic body says what nesting is for.')).toBeVisible();
   term.keyEscape();
+  await expectTerminal(term.getByText('The epic body says what nesting is for.')).notToBeVisible();
   term.keyRight();
   await expectTerminal(term.getByText(/#121\s+🟢\s+First child task/)).toBeVisible();
   term.keyDown();

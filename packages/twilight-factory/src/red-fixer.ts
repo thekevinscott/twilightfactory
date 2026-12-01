@@ -8,7 +8,7 @@ export const RED_FIXER = "red-fixer";
 const systemPrompt = `You fix a red main branch. The last tests.yml run on main failed and no issue labeled \`red\` is open.
 
 1. Read the failed run's logs: \`gh run view <run id> --log-failed\`.
-2. File one issue labeled \`red\`. Name each failing test, link the run, and quote the assertion error. This tells tf a fix is under way.
+2. File one issue labeled \`red\`. List every failed job tf names below. For a job that failed in a test step, name each failing test and quote the assertion error. For a job that failed before its tests ran, say so, with the step and its error line, and say its specs are unverified. Link the run. This tells tf a fix is under way.
 3. Work in your own worktree from the main checkout: \`git worktree add .worktrees/red-<run id> -b red-<run id> origin/main\`. Never switch branches in the main checkout.
 4. Reproduce the failure by running only the failing test file locally, with COMPOSE_PROJECT_NAME set to your branch name. Never run the full suite.
 5. Fix the cause. Never revert commits.
@@ -19,11 +19,26 @@ interface Run { id: number; url: string; headSha: string }
 
 export type FixPhase = "fixing" | "question" | "waiting" | "completed";
 
-const task = (run: Run) =>
-  `Main is red. Failed tests.yml run ${run.id} at ${run.headSha}: ${run.url}`;
+const jobLine = (job: gh.FailedJob) => {
+  const line = `- ${job.name}: failed in step \`${job.step}\``;
+  if (job.testsRan) { return line; }
+  return job.error ? `${line} before its tests ran: ${job.error}` : `${line} before its tests ran`;
+};
+
+const jobLines = (jobs: gh.FailedJob[]) => {
+  if (jobs.length === 0) { return ""; }
+  const unrun = jobs.filter(job => !job.testsRan).map(job => job.name);
+  const unverified = unrun.length > 0
+    ? `\n\nThe specs in ${unrun.join(", ")} never ran, so they are unverified: they may fail too once the job gets past that step.`
+    : "";
+  return `\n\nFailed jobs:\n${jobs.map(jobLine).join("\n")}${unverified}`;
+};
+
+const task = (run: Run, jobs: gh.FailedJob[] = []) =>
+  `Main is red. Failed tests.yml run ${run.id} at ${run.headSha}: ${run.url}${jobLines(jobs)}`;
 
 export const registerRedFixer = (pi: ExtensionAPI): { dispose: () => void } =>
-  registerAgent(pi, RED_FIXER, { description: "Files a red issue for a failed run on main and pushes a fix.", systemPrompt });
+  registerAgent(pi, RED_FIXER, { description: "Files an issue for a failed run on main and pushes a fix.", systemPrompt });
 
 const failed = (run: gh.Run) => run.status === "completed" && (run.conclusion === "failure" || run.conclusion === "timed_out");
 
@@ -39,7 +54,7 @@ const takeOver = (run: Run, issues: number[], followUp: string) =>
   `${task(run)}\n\ntf restarted and lost the fixer that was working on this, so you take over. Red issue ${refs(issues)} is already filed; don't file another. ${followUp}`;
 
 const askKevin = (resumes: number) =>
-  `tf resumed the red fixer ${resumes} times and its fix PR is still not green. Kevin, this needs you.`;
+  `tf resumed the fixer ${resumes} times and its fix PR is still not green. Kevin, this needs you.`;
 
 // With no fixer of its own while main is red, as after a restart, tf starts a new one on where the last left off.
 export const redFixerOwner = (pi: ExtensionAPI, onChange: () => void) => {
@@ -66,9 +81,11 @@ export const redFixerOwner = (pi: ExtensionAPI, onChange: () => void) => {
       if (owner.asked()) { return "question"; }
       return owner.working() ? "fixing" : "waiting";
     },
-    start: (cwd: string, run: Run) => {
+    start: async (cwd: string, run: Run, github: GitHub, repo: string) => {
       fixed = run;
-      return owner.start(cwd, task(run));
+      // The fixer can still read the run's logs itself, so a failed lookup only costs it the summary.
+      const jobs = await gh.failedJobs(github, repo, run.id).catch(() => []);
+      return owner.start(cwd, task(run, jobs));
     },
     // Called while main is red and its red issue is open.
     tend: (cwd: string, github: GitHub, repo: string, issues: number[], onError: (error: unknown) => void) => {
