@@ -18,4 +18,7 @@ compose="docker compose -f tests/docker/compose.yaml"
 mkdir -p tests/docker/recordings
 trap '$compose down --volumes --remove-orphans >/dev/null 2>&1' EXIT
 # The container has just from apt, so the runner needs none.
-$compose run --rm --build tests just _test-host "$@"
+# CI builds the image once, from a layer cache, and names it in TF_TEST_IMAGE.
+build=--build
+[ -z "${TF_TEST_IMAGE:-}" ] || build=
+$compose run --rm $build tests just _test-host "$@"

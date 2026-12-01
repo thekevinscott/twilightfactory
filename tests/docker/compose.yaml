@@ -4,6 +4,7 @@
 services:
   tests:
     build: .
+    image: ${TF_TEST_IMAGE:-${COMPOSE_PROJECT_NAME}-tests}
     user: "${HOST_UID}:${HOST_GID}"
     working_dir: ${WORKTREE}
     environment:
