@@ -1,18 +1,8 @@
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { Command } from "commander";
-import {
-  type CreateAgentSessionRuntimeFactory,
-  createAgentSessionFromServices,
-  createAgentSessionRuntime,
-  createAgentSessionServices,
-  getAgentDir,
-  InteractiveMode,
-  SessionManager,
-  SettingsManager,
-} from "@earendil-works/pi-coding-agent";
+import type { CreateAgentSessionRuntimeFactory } from "@earendil-works/pi-coding-agent";
 import { stageClaudeExecutable } from "./claude-executable.js";
-import tfExtension from "./extension.js";
 
 const require = createRequire(import.meta.url);
 const { version, description } = require("../package.json") as {
@@ -39,6 +29,19 @@ program
   });
 
 program.action(async () => {
+  // Pi and the extension are about 2000 modules; `tf context`, `--help` and `--version` don't need them.
+  const [
+    {
+      createAgentSessionFromServices,
+      createAgentSessionRuntime,
+      createAgentSessionServices,
+      getAgentDir,
+      InteractiveMode,
+      SessionManager,
+      SettingsManager,
+    },
+    { default: tfExtension },
+  ] = await Promise.all([import("@earendil-works/pi-coding-agent"), import("./extension.js")]);
   const claudeExecutable = stageClaudeExecutable();
   if (claudeExecutable) { process.env.CLAUDE_BRIDGE_CLAUDE_EXECUTABLE ??= claudeExecutable; }
   const startCwd = process.cwd();
