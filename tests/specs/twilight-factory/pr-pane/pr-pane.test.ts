@@ -33,8 +33,8 @@ test('It shows every open issue in a pane at the top', async ({ terminal }) => {
 test("It shows tf's status on the pane's first row, above the issues", async ({ terminal }) => {
   const term = await pane(terminal);
   await expectTerminal(term.getByText(/#91\s+🟢/)).toBeVisible();
-  await expectTerminal(term.getByText(/🟢\s+flowing · tests running \(plain\)/)).toBeVisible();
-  expect(term.getByText(/🟢\s+flowing · tests running \(plain\)/).cells[0]?.row).toBe(0);
+  await expectTerminal(term.getByText(/🟢\s+[▁▂▃#\d]{12} · tests running \(plain\)/)).toBeVisible();
+  expect(term.getByText(/🟢\s+[▁▂▃#\d]{12} · tests running \(plain\)/).cells[0]?.row).toBe(0);
   expect(term.getByText(/#90\s+🟢/).cells[0]?.row).toBe(1);
 });
 
@@ -94,7 +94,7 @@ const tallPane = async (terminal, rows: number) => {
   const { term } = await startTf(terminal, { fixture: 'pr-pane/tall', env: { GH_TOKEN: 'gho_pane' }, cols: 100, rows });
   await expectTerminal(term.getByText(/#140\s+🟢/)).toBeVisible();
   // The issue rows can draw while the status row still reads `checking`; the state read lands later under load.
-  await waitForStatus(term, /🟢\s+flowing · tests running \(plain\)/);
+  await waitForStatus(term, /🟢\s+[▁▂▃#\d]{12} · tests running \(plain\)/);
   return term;
 };
 const line = (term, row: number) => term.getViewableBuffer()[row].join('');
@@ -102,7 +102,7 @@ const line = (term, row: number) => term.getViewableBuffer()[row].join('');
 test('It gives the pane the rows left after 20 rows of chat, folding the rest into +N more', async ({ terminal }) => {
   const term = await tallPane(terminal, 40);
   await expectTerminal(term.getByText('+28 more')).toBeVisible();
-  expect(line(term, 0)).toMatch(/🟢\s+flowing · tests running \(plain\)/);
+  expect(line(term, 0)).toMatch(/🟢\s+[▁▂▃#\d]{12} · tests running \(plain\)/);
   expect(line(term, 1)).toMatch(/\+28 more/);
   expect(line(term, 2)).toMatch(/#129\s+🟢/);
   expect(line(term, 13)).toMatch(/#140\s+🟢/);
@@ -112,7 +112,7 @@ test('It gives the pane the rows left after 20 rows of chat, folding the rest in
 test('It shrinks the pane to a few rows on a short terminal', async ({ terminal }) => {
   const term = await tallPane(terminal, 24);
   await expectTerminal(term.getByText('+39 more')).toBeVisible();
-  expect(line(term, 0)).toMatch(/🟢\s+flowing · tests running \(plain\)/);
+  expect(line(term, 0)).toMatch(/🟢\s+[▁▂▃#\d]{12} · tests running \(plain\)/);
   expect(line(term, 1)).toMatch(/\+39 more/);
   expect(line(term, 2)).toMatch(/#140\s+🟢/);
   expect(line(term, 3)).toMatch(/^─+$/);
