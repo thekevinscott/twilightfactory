@@ -119,6 +119,11 @@ export const pullRequestPane = (
   const move = (step: number) => {
     const visible = rowStops();
     const index = visible.indexOf(selected === undefined || selected === "review" ? "status" : selected);
+    // Down off the bottom row undoes the Up that took the pane.
+    if (step > 0 && index === visible.length - 1) {
+      handle?.unfocus();
+      return;
+    }
     selected = visible[Math.min(Math.max(index + step, 0), visible.length - 1)];
     tui?.requestRender();
   };
@@ -136,8 +141,14 @@ export const pullRequestPane = (
     handle?.focus();
   };
 
-  const enter = (data: string) => {
-    if (!(matchesKey(data, Key.enter) && context && selected !== undefined)) {
+  // Any other key returns focus to the input box and goes to it, so typing, Ctrl-C and Ctrl-D act as they do there.
+  const handBack = (data: string) => {
+    handle?.unfocus();
+    if (tui) { focusedComponent(tui)?.handleInput?.(data); }
+  };
+
+  const enter = () => {
+    if (!(context && selected !== undefined)) {
       return;
     }
     if (selected === "status") {
@@ -220,8 +231,10 @@ export const pullRequestPane = (
               const action = keyActions.find(([key]) => matchesKey(data, key));
               if (action) {
                 action[1]();
+              } else if (matchesKey(data, Key.enter)) {
+                enter();
               } else {
-                enter(data);
+                handBack(data);
               }
             },
             handleMouse,
