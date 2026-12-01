@@ -38,7 +38,9 @@ const { session } = await pi.createAgentSession({
 await session.bindExtensions({});
 
 const tools = process.argv.slice(2);
-faux.setResponses([...tools.map(name => fauxAssistantMessage(fauxToolCall(name, {}), { stopReason: 'toolUse' })), fauxAssistantMessage('done')]);
+// TOOL_ARGS maps a tool name to its call's arguments, as JSON in the environment so no shell quoting is needed.
+const args = JSON.parse(process.env.TOOL_ARGS ?? '{}');
+faux.setResponses([...tools.map(name => fauxAssistantMessage(fauxToolCall(name, args[name] ?? {}), { stopReason: 'toolUse' })), fauxAssistantMessage('done')]);
 await session.prompt('What is going on in this repo?');
 
 const out = [`TOOLS ${session.getActiveToolNames().filter(name => name.startsWith('tf_')).join(' ')}`];
