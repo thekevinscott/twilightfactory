@@ -2,6 +2,8 @@ import type { Octokit } from "@octokit/rest";
 
 // Conventions tf sets up in every repo.
 export const WORKFLOW = "tests.yml";
+// Agents check their pull requests with this one; tests.yml runs only on main and on fixes for a red main.
+export const PR_WORKFLOW = "pr-tests.yml";
 export const RED_LABEL = "red";
 
 export type Kind = "plain" | "measured";
@@ -24,10 +26,10 @@ const split = (repo: string) => {
 };
 
 // The workflow sets `run-name: Tests (${{ inputs.kind }})`, so the kind shows in the title.
-const runs = async (github: Octokit, repo: string, perPage: number, branch = "main"): Promise<Run[]> => {
+const runs = async (github: Octokit, repo: string, perPage: number, branch = "main", workflow = WORKFLOW): Promise<Run[]> => {
   const { data } = await github.rest.actions.listWorkflowRuns({
     ...split(repo),
-    workflow_id: WORKFLOW,
+    workflow_id: workflow,
     branch,
     per_page: perPage,
   });
@@ -67,8 +69,8 @@ const isRed = (run: Run) => run.status === "completed" && (run.conclusion === "f
 // Cancelled, skipped and similar runs never finished testing, so tf acts as if they never happened.
 const tested = (run: Run) => run.status !== "completed" || run.conclusion === "success" || isRed(run);
 
-const newest = async (github: Octokit, repo: string, keep: (run: Run) => boolean, title = "", branch = "main"): Promise<Run | null> => {
-  const listedRuns = await runs(github, repo, 100, branch);
+const newest = async (github: Octokit, repo: string, keep: (run: Run) => boolean, title = "", branch = "main", workflow = WORKFLOW): Promise<Run | null> => {
+  const listedRuns = await runs(github, repo, 100, branch, workflow);
   for (const listed of listedRuns) {
     if (!listed.displayTitle.includes(title)) {
       continue;
@@ -99,8 +101,8 @@ export const lastCompletedRun = (github: Octokit, repo: string): Promise<Run | n
 export const lastMeasuredRun = (github: Octokit, repo: string): Promise<Run | null> =>
   newest(github, repo, tested, "(measured)");
 
-export const lastBranchRun = (github: Octokit, repo: string, branch: string): Promise<Run | null> =>
-  newest(github, repo, tested, "", branch);
+export const lastBranchRun = (github: Octokit, repo: string, branch: string, workflow = WORKFLOW): Promise<Run | null> =>
+  newest(github, repo, tested, "", branch, workflow);
 
 export interface FixPullRequest {
   number: number;

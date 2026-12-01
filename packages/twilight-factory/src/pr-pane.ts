@@ -44,6 +44,7 @@ export const pullRequestPane = (
   openAgent: (ctx: ExtensionContext) => void,
   openReview: (ctx: ExtensionContext) => void,
   openRelease: (ctx: ExtensionContext) => void,
+  dispatch: (ctx: ExtensionContext, number: number) => void,
 ) => {
   let context: ExtensionContext | undefined;
   let pulls: IssueStatus[] = [];
@@ -164,9 +165,8 @@ export const pullRequestPane = (
         ? issueRows(treeRows(pulls, expanded), expanded, working, conflicted, phases, theme, height(terminalRows) - 2, highlight, width, notices)
         : [theme.fg("error", ` issues: ${error}`)];
     const status = statusRow(` ${loud(label(state, running, fixing, phase), theme)}`, agent, review, releaseDue, theme, highlight, width);
-    return [status, ...lines, rule(width, theme, focused())].map(line =>
-      truncateToWidth(line, width),
-    );
+    const bottom = rule(width, theme, focused(), typeof highlight === "number");
+    return [status, ...lines, bottom].map(line => truncateToWidth(line, width));
   };
   const update = () => tui?.requestRender();
 
@@ -222,6 +222,8 @@ export const pullRequestPane = (
                 action[1]();
               } else if (matchesKey(data, Key.enter)) {
                 enter();
+              } else if (data === "a" && context && typeof selected === "number") {
+                dispatch(context, selected);
               } else {
                 handBack(data);
               }
@@ -278,10 +280,7 @@ export const pullRequestPane = (
       phases = next;
       update();
     },
-    notice: (numbers: number[], text: string) => {
-      addNotice(notices, numbers, text);
-      update();
-    },
+    notice: (numbers: number[], text: string) => { addNotice(notices, numbers, text); update(); },
     fail: (message: string) => {
       error = message;
       update();

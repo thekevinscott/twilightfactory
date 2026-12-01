@@ -12,6 +12,8 @@ const schema = (zod: typeof z) =>
     refresh_ms: zod.number().int().positive().optional(),
     // The review bar's maximum: unreviewed lines that fill it.
     review_chunk_size: zod.number().int().positive().default(1000),
+    // A shell command run at the repo root each time tf fast-forwards main, e.g. to rebuild tf itself.
+    after_pull: zod.string().optional(),
   });
 
 export type Config = z.infer<ReturnType<typeof schema>>;
