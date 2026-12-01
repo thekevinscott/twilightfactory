@@ -49,7 +49,7 @@ export const chatContext = (pi: ExtensionAPI, { repo, github, state }: ChatConte
   pi.registerTool({
     name: "tf_state",
     label: "tf_state",
-    description: "The current state of tf's CI state machine, as shown in the footer.",
+    description: "The current state of tf's CI state machine, as shown at the top of the pane.",
     promptSnippet: "The current state of tf's CI state machine",
     parameters: Type.Object({}),
     execute: async () => text([state() ?? "not known yet"]),

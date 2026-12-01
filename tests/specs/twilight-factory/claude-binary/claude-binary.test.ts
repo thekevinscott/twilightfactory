@@ -16,7 +16,7 @@ test("It runs Claude from a copy of the binary that a node_modules reinstall can
     fixture: 'state/tests-due',
     env: { GH_TOKEN: 'gho_claude_binary', CLAUDE_BRIDGE_DEBUG: '1', CLAUDE_BRIDGE_DEBUG_PATH: log },
   });
-  // The bridge loads its config before Pi draws the footer.
+  // The bridge loads its config before tf draws its status.
   await waitForStatus(term, /🔵\s+tests due/);
   const executable = bridgeConfig(log).provider.pathToClaudeCodeExecutable;
   expect(executable).toEqual(expect.any(String));

@@ -4,8 +4,8 @@ import type { IssueStatus } from "twilight-gh";
 
 // Chat keeps this many rows (about three turns); the pane gets what is left above it.
 const CONVERSATION_ROWS = 20;
-// Pi's input box (3) and tf's footer (1).
-const CHROME_ROWS = 4;
+// Pi's input box (3). tf no longer draws a footer.
+const CHROME_ROWS = 3;
 // On a short terminal the pane shrinks to this, rule included, before chat does.
 const MIN_PANE_ROWS = 4;
 
@@ -15,6 +15,21 @@ const paneRows = (terminalRows: number) => Math.max(MIN_PANE_ROWS, terminalRows 
 export const PANE_KEY: KeyId = "alt+r";
 
 const stateColor = { open: "accent", closed: "success" } as const;
+
+const labels: Record<string, [dot: string, text: string]> = {
+  "…": ["⚪", "checking"],
+  STOP: ["⚪", "waiting"],
+  GO_PLAIN: ["🔵", "tests due"],
+  GO_MEASURED: ["🔵", "tests due"],
+  FILE_ISSUE: ["🔴", "red"],
+  SIGN_IN: ["🟡", "sign in to GitHub"],
+};
+
+const label = (state: string): string => {
+  const known = labels[state];
+  if (known) { return `${known[0]} ${known[1]}`; }
+  return `🔴 ${state.replace(/ - https?:\/\/\S+$/, "")}`;
+};
 
 // Overflow drops rows from the top, so the newest open issues, next to the input box, stay in view.
 const shownPulls = (pulls: IssueStatus[], max: number) => (pulls.length > max ? pulls.slice(-(max - 1)) : pulls);
@@ -32,10 +47,11 @@ const rows = (pulls: IssueStatus[], theme: Theme, max: number, selected: number 
   return [...more, ...lines];
 };
 
-// The most recently closed issues, then the open ones, pinned to the top of Pi. Newest open is on the bottom row.
+// tf's state, then the most recently closed issues, then the open ones, pinned to the top of Pi. Newest open is on the bottom row.
 // A blank header of the same height keeps chat, and tf's notices, from starting under it.
 export const pullRequestPane = () => {
   let pulls: IssueStatus[] = [];
+  let state = "…";
   let error: string | undefined;
   let tui: TUI | undefined;
   let handle: OverlayHandle | undefined;
@@ -44,7 +60,7 @@ export const pullRequestPane = () => {
   let selected: number | undefined;
 
   const focused = () => handle?.isFocused() ?? false;
-  const shown = () => shownPulls(pulls, paneRows(tui?.terminal.rows ?? 0) - 1);
+  const shown = () => shownPulls(pulls, paneRows(tui?.terminal.rows ?? 0) - 2);
   const move = (step: number) => {
     const visible = shown();
     const index = visible.findIndex(pr => pr.number === selected);
@@ -52,19 +68,18 @@ export const pullRequestPane = () => {
     tui?.requestRender();
   };
 
-  const empty = () => pulls.length === 0 && error === undefined;
+  // The status row is never empty, so the pane is always shown.
   const render = (width: number, height: number, theme: Theme) => {
     const highlight = focused() ? selected : undefined;
     const lines =
       error === undefined
-        ? rows(pulls, theme, paneRows(height) - 1, highlight, width)
+        ? rows(pulls, theme, paneRows(height) - 2, highlight, width)
         : [theme.fg("error", ` issues: ${error}`)];
-    return [...lines, theme.fg("borderMuted", "─".repeat(width))].map(line => truncateToWidth(line, width));
+    return [` ${label(state)}`, ...lines, theme.fg("borderMuted", "─".repeat(width))].map(line =>
+      truncateToWidth(line, width),
+    );
   };
-  const update = () => {
-    handle?.setHidden(empty());
-    tui?.requestRender();
-  };
+  const update = () => tui?.requestRender();
 
   return {
     attach: (ctx: ExtensionContext) => {
@@ -72,7 +87,7 @@ export const pullRequestPane = () => {
         invalidate() {
           // Rendering reads live state; nothing is cached.
         },
-        render: (width: number) => (empty() ? [] : render(width, ui.terminal.rows, theme).map(() => "")),
+        render: (width: number) => render(width, ui.terminal.rows, theme).map(() => ""),
       }));
       void ctx.ui.custom<void>(
         (ui, theme, _keybindings, done) => {
@@ -99,7 +114,6 @@ export const pullRequestPane = () => {
           overlayOptions: { anchor: "top-center", width: "100%", nonCapturing: true },
           onHandle: overlay => {
             handle = overlay;
-            overlay.setHidden(empty());
           },
         },
       );
@@ -117,6 +131,10 @@ export const pullRequestPane = () => {
         }
         handle.focus();
       }
+    },
+    status: (text: string) => {
+      state = text.split("\n")[0] ?? text;
+      update();
     },
     show: (next: IssueStatus[]) => {
       // recentIssues lists newest first.
