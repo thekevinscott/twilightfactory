@@ -6,10 +6,10 @@ import { expect } from 'vitest';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
 
-type Term = ReturnType<typeof startTf>['term'];
+type Term = Awaited<ReturnType<typeof startTf>>['term'];
 
 const COLS = 120;
-const ROW_COUNT = 7;
+const ROW_COUNT = 2;
 
 const git = (cwd: string, ...args: string[]) =>
   execFileSync('git', ['-c', 'user.name=tf', '-c', 'user.email=tf@example.com', ...args], { cwd, encoding: 'utf8' }).trim();
@@ -46,14 +46,14 @@ const reversed = (term: Term, text: string | RegExp) => {
 };
 
 const pane = async (terminal, repo: string, env: Record<string, string> = {}) => {
-  const { term } = startTf(terminal, {
+  const { term } = await startTf(terminal, {
     fixture: 'pr-pane/status-menu',
     cwd: repo,
     env: { GH_TOKEN: 'gho_pane', XDG_CONFIG_HOME: mkdtempSync(path.join(tmpdir(), 'tf-config-')), ...env },
     cols: COLS,
     rows: 40,
   });
-  await expectTerminal(term.getByText(/#82\s+🟣/)).toBeVisible();
+  await expectTerminal(term.getByText(/#90\s+🟢/)).toBeVisible();
   await waitForStatus(term, /🟡\s+tests running \(plain\)/);
   return term;
 };
@@ -115,6 +115,6 @@ test('Enter on the review bar opens the review view over the pane', async ({ ter
   term.keyEnter();
   await expectTerminal(term.getByText('New tests')).toBeVisible();
   await expectTerminal(term.getByText('No new tests in this range.')).toBeVisible();
-  expect(term.getByText(/#82\s+🟣/).cells).toHaveLength(0);
+  expect(term.getByText(/#90\s+🟢/).cells).toHaveLength(0);
   expect(term.getByText('tf: the review view is not built yet').cells).toHaveLength(0);
 });

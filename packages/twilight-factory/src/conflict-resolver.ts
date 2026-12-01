@@ -30,7 +30,7 @@ export const startConflictResolver = (
   cwd: string,
   pr: ConflictedPullRequest,
   onDone?: () => void,
-): Promise<void> =>
+): Promise<string | undefined> =>
   startAgent(pi, CONFLICT_RESOLVER, cwd, task(pr), onDone);
 
 // The issues closed by the conflicting pull requests. Polls report every time; GitHub is asked again only when the set changes.

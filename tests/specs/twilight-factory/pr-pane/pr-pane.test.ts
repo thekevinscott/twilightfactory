@@ -6,8 +6,8 @@ import { expect } from 'vitest';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
 
-// The fixture has two open issues, six closed ones listed in an order unlike their close times, and two pull requests.
-const pane = (terminal) => startTf(terminal, { fixture: 'pr-pane/recent', env: { GH_TOKEN: 'gho_pane' }, cols: 120, rows: 40 }).term;
+// The fixture has two open issues, six closed ones and two pull requests.
+const pane = async (terminal) => (await startTf(terminal, { fixture: 'pr-pane/recent', env: { GH_TOKEN: 'gho_pane' }, cols: 120, rows: 40 })).term;
 
 const git = (cwd: string, ...args: string[]) =>
   execFileSync('git', ['-c', 'user.name=tf', '-c', 'user.email=tf@example.com', ...args], { cwd, encoding: 'utf8' }).trim();
@@ -25,48 +25,45 @@ const repoWithMergedWorktree = () => {
 };
 
 test('It shows every open issue in a pane at the top', async ({ terminal }) => {
-  const term = pane(terminal);
+  const term = await pane(terminal);
   await expectTerminal(term.getByText(/#91\s+🟢\s+Open and in review/)).toBeVisible();
   await expectTerminal(term.getByText(/#90\s+🟢\s+Open since last week/)).toBeVisible();
 });
 
 test("It shows tf's status on the pane's first row, above the issues", async ({ terminal }) => {
-  const term = pane(terminal);
+  const term = await pane(terminal);
   await expectTerminal(term.getByText(/#91\s+🟢/)).toBeVisible();
   await expectTerminal(term.getByText(/🟡\s+tests running \(plain\)/)).toBeVisible();
   expect(term.getByText(/🟡\s+tests running \(plain\)/).cells[0]?.row).toBe(0);
-  expect(term.getByText(/#82\s+🟣/).cells[0]?.row).toBe(1);
+  expect(term.getByText(/#90\s+🟢/).cells[0]?.row).toBe(1);
 });
 
 test("It hides Pi's startup header and resource lists", async ({ terminal }) => {
-  const term = pane(terminal);
+  const term = await pane(terminal);
   await expectTerminal(term.getByText(/#91\s+🟢/)).toBeVisible();
   await expectTerminal(term.getByText('Pi can explain its own features')).notToBeVisible();
   await expectTerminal(term.getByText('[Extensions]')).notToBeVisible();
 });
 
-test('It shows the 5 most recently closed issues', async ({ terminal }) => {
-  const term = pane(terminal);
-  await expectTerminal(term.getByText(/#85\s+🟣\s+Closed on the 22nd/)).toBeVisible();
-  await expectTerminal(term.getByText(/#87\s+🟣\s+Closed on the 21st/)).toBeVisible();
-  await expectTerminal(term.getByText(/#89\s+🟣\s+Closed on the 20th/)).toBeVisible();
-  await expectTerminal(term.getByText(/#83\s+🟣\s+Closed on the 19th/)).toBeVisible();
-  await expectTerminal(term.getByText(/#82\s+🟣\s+Closed on the 18th/)).toBeVisible();
-  await expectTerminal(term.getByText('Closed on the 3rd')).notToBeVisible();
+test('It leaves closed issues out of the pane', async ({ terminal }) => {
+  const term = await pane(terminal);
+  await expectTerminal(term.getByText(/#90\s+🟢\s+Open since last week/)).toBeVisible();
+  await expectTerminal(term.getByText('🟣')).notToBeVisible();
+  await expectTerminal(term.getByText('Closed on the')).notToBeVisible();
 });
 
 const rowOf = (term, text: string | RegExp) => term.getByText(text).cells[0]?.row;
 
-test('It lists closed issues above open ones, with the newest open issue last', async ({ terminal }) => {
-  const term = pane(terminal);
-  await expectTerminal(term.getByText(/#82\s+🟣/)).toBeVisible();
-  const order = ['#82', '#83', '#89', '#87', '#85', '#90', '#91'].map(number => rowOf(term, number));
+test('It lists the newest open issue last', async ({ terminal }) => {
+  const term = await pane(terminal);
+  await expectTerminal(term.getByText(/#90\s+🟢/)).toBeVisible();
+  const order = ['#90', '#91'].map(number => rowOf(term, number));
   expect(order).toEqual([...order].sort((a, b) => a - b));
   expect(new Set(order).size).toBe(order.length);
 });
 
 test('It folds the oldest issues into "+N more" above the rest, keeping the newest by the input', async ({ terminal }) => {
-  const { term } = startTf(terminal, { fixture: 'pr-pane/many', env: { GH_TOKEN: 'gho_pane' }, cols: 120 });
+  const { term } = await startTf(terminal, { fixture: 'pr-pane/many', env: { GH_TOKEN: 'gho_pane' }, cols: 120 });
   await expectTerminal(term.getByText(/#112\s+🟢\s+Open issue 112/)).toBeVisible();
   await expectTerminal(term.getByText('+10 more')).toBeVisible();
   expect(rowOf(term, '+10 more')).toBeLessThan(rowOf(term, '#111'));
@@ -75,14 +72,14 @@ test('It folds the oldest issues into "+N more" above the rest, keeping the newe
 });
 
 test('It leaves pull requests out of the pane', async ({ terminal }) => {
-  const term = pane(terminal);
+  const term = await pane(terminal);
   await expectTerminal(term.getByText(/#91\s+🟢\s+Open and in review/)).toBeVisible();
   await expectTerminal(term.getByText('Open pull request')).notToBeVisible();
   await expectTerminal(term.getByText('Pull request closed on the 23rd')).notToBeVisible();
 });
 
 test('It keeps chat below the pane, so a notice is not covered', async ({ terminal }) => {
-  const { term } = startTf(terminal, {
+  const { term } = await startTf(terminal, {
     fixture: 'pr-pane/notice',
     cwd: repoWithMergedWorktree(),
     env: { GH_TOKEN: 'gho_pane', TF_POLL_MS: '50' },
@@ -94,8 +91,9 @@ test('It keeps chat below the pane, so a notice is not covered', async ({ termin
 
 // The tall fixture has 40 open issues, #140 down to #101. Below the pane: 20 rows of chat, Pi's input box (3) and Pi's footer (2).
 const tallPane = async (terminal, rows: number) => {
-  const { term } = startTf(terminal, { fixture: 'pr-pane/tall', env: { GH_TOKEN: 'gho_pane' }, cols: 100, rows });
+  const { term } = await startTf(terminal, { fixture: 'pr-pane/tall', env: { GH_TOKEN: 'gho_pane' }, cols: 100, rows });
   await expectTerminal(term.getByText(/#140\s+🟢/)).toBeVisible();
+  // The issue rows can draw while the status row still reads `checking`; the state read lands later under load.
   await waitForStatus(term, /🟡\s+tests running \(plain\)/);
   return term;
 };

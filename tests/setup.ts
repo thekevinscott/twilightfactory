@@ -27,16 +27,23 @@ const proxyEnv = (fixture: string, log?: string) => proxy.session(fixtures(fixtu
 // For code that runs in the test's own process: pass `session.fetch` to it, read `session.requests`.
 const proxySession = (fixture: string) => proxy.session(fixtures(fixture));
 
-// curtaincall has no cwd option, so `cwd` goes through `env -C`.
-const startTf = (terminal: TerminalFactory, { fixture, log, env = {}, cols, rows, cwd }: StartOptions) => {
-  const session = proxy.session(fixtures(fixture), log);
-  const command = cwd ? ['env', '-C', cwd, ...cli] : cli;
-  return { term: launch(terminal, command, session, { env, cols, rows }), log: session.id };
+// tf takes about 4s to start on a loaded CI runner, so curtaincall's 5s default is too tight.
+const waitForStatus = async (term: Terminal, status: RegExp | string) => {
+  await expectTerminal(term.getByText(status)).toBeVisible({ timeout: 15_000 });
+  return term;
 };
 
-const waitForStatus = async (term: Terminal, status: RegExp | string) => {
-  await expectTerminal(term.getByText(status)).toBeVisible();
-  return term;
+// The status row always ends in the release button.
+const statusRow = /\srelease(?: due)?\s*$/;
+
+// curtaincall has no cwd option, so `cwd` goes through `env -C`.
+// Returns once the status row is drawn, so a spec's first assertion does not also wait out tf's startup.
+const startTf = async (terminal: TerminalFactory, { fixture, log, env = {}, cols, rows, cwd }: StartOptions) => {
+  const session = proxy.session(fixtures(fixture), log);
+  const command = cwd ? ['env', '-C', cwd, ...cli] : cli;
+  const term = launch(terminal, command, session, { env, cols, rows });
+  await waitForStatus(term, statusRow);
+  return { term, log: session.id };
 };
 
 const requestLog = (log: string) => proxy.session(undefined, log).requests;

@@ -2,6 +2,7 @@ import { execFile } from "node:child_process";
 import { readdir, readlink } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
+import type { client } from "twilight-gh";
 
 const git = async (cwd: string, ...args: string[]) =>
   (await promisify(execFile)("git", args, { cwd, env: { ...process.env, GIT_TERMINAL_PROMPT: "0" } })).stdout.trim();
@@ -58,6 +59,20 @@ export interface ClosedPullRequest {
   number: number;
   merged: boolean;
 }
+
+// The newest pull request per branch, from the 100 most recently updated; older ones fall back to git.
+export const closedBranches = async (github: ReturnType<typeof client>, repo: string) => {
+  const [owner, name] = repo.split("/") as [string, string];
+  const { data } = await github.rest.pulls.list({ owner, repo: name, state: "all", sort: "updated", direction: "desc", per_page: 100 });
+  const seen = new Set<string>();
+  const closed = new Map<string, ClosedPullRequest>();
+  for (const pr of data) {
+    if (seen.has(pr.head.ref)) { continue; }
+    seen.add(pr.head.ref);
+    if (pr.closed_at !== null) { closed.set(pr.head.ref, { number: pr.number, merged: pr.merged_at !== null }); }
+  }
+  return closed;
+};
 
 // Why a worktree may go: its newest pull request closed, or its pushed branch is already in main.
 // A branch never pushed is someone's new work, even when it still points at main.

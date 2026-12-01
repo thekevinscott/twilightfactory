@@ -18,7 +18,7 @@ Fixture folders hold `<host>/<path>.json` (answers 200) and `<host>/<path>.<stat
 
 After the path's last segment, a file name can add, in this order:
 
-- `#<operation>`: only GraphQL requests with this operation name (`operationName`, or the name in `query Name(...)`).
+- `#<operation>`: only GraphQL requests with this operation name (`operationName`, or the name of the first operation in the query, after any fragments).
 - `?<query>`: only requests carrying these params, in any order and among others. For GraphQL, the request's variables count as params.
 - `@<n>`: one step of a sequence. Steps answer one per request, in order, and the last one repeats. Each session counts its own.
 

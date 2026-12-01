@@ -20,7 +20,7 @@ const statusOf = (number: number, state: gh.IssueStatus["state"]): gh.IssueStatu
   state,
 });
 
-// Answers by the `state` query parameter, so the order the two requests go out in doesn't matter.
+// Answers by the `state` query parameter.
 const fakeIssues = (open: unknown[], closed: unknown[]) => {
   const requests: string[] = [];
   const fetch = async (url: string) => {
@@ -31,8 +31,25 @@ const fakeIssues = (open: unknown[], closed: unknown[]) => {
   return { github: gh.client("token", { request: { fetch } }), requests };
 };
 
-test("recentIssues lists every open issue, then the 5 most recently closed, leaving out pull requests", async () => {
-  const day = (n: number) => `2026-11-${String(n).padStart(2, "0")}T00:00:00Z`;
+const day = (n: number) => `2026-11-${String(n).padStart(2, "0")}T00:00:00Z`;
+const iced = (issue: ReturnType<typeof apiIssue>, label: unknown = { name: "icebox" }) => ({
+  ...issue,
+  labels: [{ name: "bug" }, label],
+});
+
+test("paneIssues lists every open issue and asks only for open ones", async () => {
+  const { github, requests } = fakeIssues([apiIssue(1), apiIssue(2, null, true), apiIssue(3)], [apiIssue(10, day(10))]);
+  expect(await gh.paneIssues(github, repo)).toEqual([statusOf(1, "open"), statusOf(3, "open")]);
+  expect(requests).toEqual([`${api}/repos/${repo}/issues?state=open&per_page=100`]);
+});
+
+test("paneIssues leaves out issues labeled icebox", async () => {
+  const open = [apiIssue(1), iced(apiIssue(2)), iced(apiIssue(3), "icebox"), { ...apiIssue(4), labels: [{ name: "bug" }] }];
+  const { github } = fakeIssues(open, []);
+  expect(await gh.paneIssues(github, repo)).toEqual([statusOf(1, "open"), statusOf(4, "open")]);
+});
+
+test("closedIssues lists the 5 most recently closed, leaving out pull requests", async () => {
   // Sorted by last update, which is not the order they closed in. 11 and 16 are pull requests.
   const closed = [
     apiIssue(10, day(10)),
@@ -44,29 +61,18 @@ test("recentIssues lists every open issue, then the 5 most recently closed, leav
     apiIssue(16, day(16), true),
     apiIssue(17, day(9)),
   ];
-  const { github, requests } = fakeIssues([apiIssue(1), apiIssue(2, null, true), apiIssue(3)], closed);
-  expect(await gh.recentIssues(github, repo)).toEqual([
-    statusOf(1, "open"),
-    statusOf(3, "open"),
+  const { github, requests } = fakeIssues([apiIssue(1)], closed);
+  expect(await gh.closedIssues(github, repo)).toEqual([
     statusOf(15, "closed"),
     statusOf(13, "closed"),
     statusOf(12, "closed"),
     statusOf(10, "closed"),
     statusOf(17, "closed"),
   ]);
-  expect(requests.sort()).toEqual([
-    `${api}/repos/${repo}/issues?state=closed&sort=updated&direction=desc&per_page=100`,
-    `${api}/repos/${repo}/issues?state=open&per_page=100`,
-  ]);
+  expect(requests).toEqual([`${api}/repos/${repo}/issues?state=closed&sort=updated&direction=desc&per_page=100`]);
 });
 
-test("recentIssues leaves out issues labeled icebox, and still shows 5 closed", async () => {
-  const day = (n: number) => `2026-11-${String(n).padStart(2, "0")}T00:00:00Z`;
-  const iced = (issue: ReturnType<typeof apiIssue>, label: unknown = { name: "icebox" }) => ({
-    ...issue,
-    labels: [{ name: "bug" }, label],
-  });
-  const open = [apiIssue(1), iced(apiIssue(2)), iced(apiIssue(3), "icebox"), { ...apiIssue(4), labels: [{ name: "bug" }] }];
+test("closedIssues leaves out issues labeled icebox, and still lists 5", async () => {
   const closed = [
     apiIssue(10, day(10)),
     iced(apiIssue(11, day(20))),
@@ -75,10 +81,8 @@ test("recentIssues leaves out issues labeled icebox, and still shows 5 closed", 
     apiIssue(14, day(1)),
     apiIssue(15, day(15)),
   ];
-  const { github } = fakeIssues(open, closed);
-  expect(await gh.recentIssues(github, repo)).toEqual([
-    statusOf(1, "open"),
-    statusOf(4, "open"),
+  const { github } = fakeIssues([], closed);
+  expect(await gh.closedIssues(github, repo)).toEqual([
     statusOf(15, "closed"),
     statusOf(13, "closed"),
     statusOf(12, "closed"),
@@ -87,7 +91,28 @@ test("recentIssues leaves out issues labeled icebox, and still shows 5 closed", 
   ]);
 });
 
-test("recentIssues is empty when the repo has no issues", async () => {
+test("paneIssues and closedIssues are empty when the repo has no issues", async () => {
   const { github } = fakeIssues([], []);
-  expect(await gh.recentIssues(github, repo)).toEqual([]);
+  expect(await gh.paneIssues(github, repo)).toEqual([]);
+  expect(await gh.closedIssues(github, repo)).toEqual([]);
+});
+
+test("paneIssues nests sub-issues under their epic, with its progress, and drops them from the top level", async () => {
+  const epic = { ...apiIssue(5), sub_issues_summary: { total: 2, completed: 1, percent_completed: 50 } };
+  const open = [apiIssue(7), apiIssue(6), epic, apiIssue(1)];
+  const requests: string[] = [];
+  const fetch = async (url: string) => {
+    requests.push(url);
+    const body = url.includes("/issues/5/sub_issues") ? [apiIssue(6), apiIssue(8, day(8))] : open;
+    return new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
+  };
+  expect(await gh.paneIssues(gh.client("token", { request: { fetch } }), repo)).toEqual([
+    statusOf(7, "open"),
+    { ...statusOf(5, "open"), progress: { done: 1, total: 2 }, subIssues: [statusOf(6, "open"), statusOf(8, "closed")] },
+    statusOf(1, "open"),
+  ]);
+  expect(requests).toEqual([
+    `${api}/repos/${repo}/issues?state=open&per_page=100`,
+    `${api}/repos/${repo}/issues/5/sub_issues?per_page=100`,
+  ]);
 });

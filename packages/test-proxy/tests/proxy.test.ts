@@ -86,6 +86,17 @@ describe("findFixture", () => {
     expect(graphql("query Other { x }")).toBe('"anonymous"');
   });
 
+  test("a GraphQL query that opens with a fragment definition still picks <path>#<operation>.json", () => {
+    const operations = fixtureFolder({
+      "api.github.com/graphql.json": '"anonymous"',
+      "api.github.com/graphql#RepositoryInfo.json": '"repo"',
+    });
+    const graphql = (query: string) =>
+      findFixture(operations, "https://api.github.com/graphql", { body: JSON.stringify({ query, variables: {} }) })?.body.toString();
+    expect(graphql("fragment repo on Repository { id }\nquery RepositoryInfo($owner: String!) { repository { ...repo } }")).toBe('"repo"');
+    expect(graphql("fragment repo on Repository { id }\nquery { repository { ...repo } }")).toBe('"anonymous"');
+  });
+
   test("it finds nothing for a path with no file", () => {
     expect(findFixture(dir, "https://api.github.com/repos/a/none")).toBeUndefined();
     expect(findFixture(dir, "https://example.com/x")).toBeUndefined();
@@ -176,6 +187,14 @@ describe("startProxy", () => {
     const session = proxy.session(dir);
     await fetchThrough(session.env, "https://api.github.com/repos/a/b");
     expect((await session.next(({ url }) => url.endsWith("/a/b"))).method).toBe("GET");
+  });
+
+  test("next resolves after the answer is sent, so a fixture switch right after it leaves that answer alone", async () => {
+    const session = proxy.session(dir);
+    const answer = fetchThrough(session.env, "https://api.github.com/repos/a/b");
+    await session.next(({ url }) => url.endsWith("/a/b"));
+    proxy.session(fixtureFolder({ "api.github.com/repos/a/b.json": '{"name":"switched"}' }), session.id);
+    expect((await answer).body).toBe('{"name":"b"}');
   });
 
   test("session.fetch reaches the fixture over HTTPS in-process and logs to the session", async () => {
