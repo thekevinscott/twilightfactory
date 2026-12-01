@@ -1,0 +1,39 @@
+import { generateKeyPairSync } from "node:crypto";
+import { beforeEach, expect, test, vi } from "vitest";
+import * as gh from "../src/index.js";
+
+// Octokit binds console.warn and console.error when it loads, so they are replaced before any import runs.
+const printed = vi.hoisted(() => {
+  const lines: unknown[][] = [];
+  for (const level of ["debug", "info", "log", "warn", "error"] as const) {
+    console[level] = (...args: unknown[]) => { lines.push(args); };
+  }
+  return lines;
+});
+
+const { privateKey } = generateKeyPairSync("rsa", {
+  modulusLength: 2048,
+  privateKeyEncoding: { type: "pkcs1", format: "pem" },
+  publicKeyEncoding: { type: "spki", format: "pem" },
+});
+
+const fetch = async (url: string) => {
+  if (url.endsWith("/access_tokens")) {
+    return Response.json({ token: "ghs_installation", expires_at: "2099-01-01T00:00:00Z" }, { status: 201 });
+  }
+  return new Response(null, { status: 304, headers: { "x-github-request-id": "974E:122DE9" } });
+};
+
+beforeEach(() => {
+  printed.length = 0;
+});
+
+// tf draws Pi's UI on the terminal; Octokit's request log would print over it.
+test.for([
+  ["client", () => gh.client("token", { request: { fetch } })],
+  ["dispatchClient without an app", () => gh.dispatchClient("token", undefined, { request: { fetch } })],
+  ["dispatchClient with an app", () => gh.dispatchClient("token", { appId: "1", installationId: 2, privateKey }, { request: { fetch } })],
+] as const)("%s prints nothing for a 304", async ([, make]) => {
+  await expect(make().request("GET /repos/{owner}/{repo}/pulls/{n}", { owner: "o", repo: "r", n: 1 })).rejects.toMatchObject({ status: 304 });
+  expect(printed).toEqual([]);
+});
