@@ -3,10 +3,12 @@ import * as gh from "../src/index.js";
 
 interface Request { url: string; body: { query: string; variables: unknown } }
 
-const fake = (response: unknown) => {
+// Answers in order, one per request; the last repeats.
+const fake = (...responses: unknown[]) => {
   const requests: Request[] = [];
   const fetch = async (url: string, init: RequestInit) => {
     requests.push({ url, body: JSON.parse(init.body as string) });
+    const response = responses[Math.min(requests.length, responses.length) - 1];
     return new Response(JSON.stringify(response), { status: 200, headers: { "content-type": "application/json" } });
   };
   return { github: gh.client("token", { request: { fetch } }), requests };
@@ -33,6 +35,15 @@ test("enableAutoMerge skips a draft without asking GitHub", async () => {
 test("enableAutoMerge treats auto-merge that is already on as done", async () => {
   const { github } = fake(failed("Pull request is already in auto merge state"));
   expect(await gh.enableAutoMerge(github, { nodeId: "PR_node7", draft: false })).toBe("already-enabled");
+});
+
+test("enableAutoMerge merges with a merge commit when GitHub says the pull request is already clean", async () => {
+  const merged = { data: { mergePullRequest: { pullRequest: { number: 7 } } } };
+  const { github, requests } = fake(failed("Pull request Pull request is in clean status"), merged);
+  expect(await gh.enableAutoMerge(github, { nodeId: "PR_node7", draft: false })).toBe("merged");
+  expect(requests).toHaveLength(2);
+  expect(requests[1]!.body.query).toContain("mergePullRequest(");
+  expect(requests[1]!.body.variables).toEqual({ pullRequestId: "PR_node7", mergeMethod: "MERGE" });
 });
 
 test("enableAutoMerge rejects when GitHub refuses", async () => {

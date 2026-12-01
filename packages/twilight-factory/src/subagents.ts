@@ -94,13 +94,14 @@ const track = (pi: ExtensionAPI, id: string, pid: number) => {
   onComplete(pi, id, () => runners.delete(id));
 };
 
-export const startAgent = (
+// Resolves with the run id, which `resumeAgent` takes.
+const call = (
   pi: ExtensionAPI,
   name: string,
-  cwd: string,
-  task: string,
-  onDone: () => void = () => undefined,
-): Promise<void> =>
+  method: "spawn" | "resume",
+  params: Record<string, string>,
+  onDone: () => void,
+): Promise<string | undefined> =>
   new Promise((resolve, reject) => {
     stopRunnersOnExit();
     const requestId = randomUUID();
@@ -128,13 +129,24 @@ export const startAgent = (
         return;
       }
       if (id === undefined) { onDone(); }
-      resolve();
+      resolve(id);
     });
-    pi.events.emit("subagents:rpc:v1:request", {
-      version: 1,
-      requestId,
-      method: "spawn",
-      params: { agent: name, task, cwd },
-      source: { extension: "twilightfactory" },
-    });
+    pi.events.emit("subagents:rpc:v1:request", { version: 1, requestId, method, params, source: { extension: "twilightfactory" } });
   });
+
+export const startAgent = (
+  pi: ExtensionAPI,
+  name: string,
+  cwd: string,
+  task: string,
+  onDone: () => void = () => undefined,
+): Promise<string | undefined> => call(pi, name, "spawn", { agent: name, task, cwd }, onDone);
+
+// pi-subagents revives the run from its stored session file, so the agent keeps its context.
+export const resumeAgent = (
+  pi: ExtensionAPI,
+  name: string,
+  id: string,
+  message: string,
+  onDone: () => void = () => undefined,
+): Promise<string | undefined> => call(pi, name, "resume", { id, message }, onDone);
