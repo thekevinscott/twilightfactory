@@ -29,7 +29,7 @@ const pane = async (terminal, fixture: string) => {
     rows: 40,
   });
   await expectTerminal(term.getByText(/#91\s+🟢/)).toBeVisible();
-  await waitForStatus(term, /⚪\s+waiting/);
+  await waitForStatus(term, /🟡\s+tests running \(plain\)/);
   return { term, requests };
 };
 
@@ -50,20 +50,20 @@ test('A green main with code changes since the last release lights the release b
   const { term } = await pane(terminal, 'release-due');
   await expectTerminal(term.getByText('release due')).toBeVisible();
   const cell = cellAt(term, 'release due');
-  expect(cell?.row).toBe(cellAt(term, 'waiting')?.row);
+  expect(cell?.row).toBe(cellAt(term, 'tests running')?.row);
   expect(cell?.col).toBeGreaterThan(COLS - 'release due'.length - 4);
   expect(cell?.bold).toBe(true);
 });
 
 test('Only tests, docs, markdown and workflow changes since the last release leave the button quiet', async ({ terminal }) => {
   const { term } = await pane(terminal, 'release-docs-only');
-  await expectTerminal(term.getByText(/waiting.*release(?! due)/)).toBeVisible();
+  await expectTerminal(term.getByText(/tests running \(plain\).*release(?! due)/)).toBeVisible();
   await expectTerminal(term.getByText('release due')).notToBeVisible();
 });
 
 test('A red last completed run leaves the button quiet', async ({ terminal }) => {
   const { term } = await pane(terminal, 'release-red');
-  await expectTerminal(term.getByText(/waiting.*release(?! due)/)).toBeVisible();
+  await expectTerminal(term.getByText(/tests running \(plain\).*release(?! due)/)).toBeVisible();
   await expectTerminal(term.getByText('release due')).notToBeVisible();
 });
 
