@@ -96,6 +96,7 @@ test('It keeps chat below the pane, so a notice is not covered', async ({ termin
 const tallPane = async (terminal, rows: number) => {
   const { term } = startTf(terminal, { fixture: 'pr-pane/tall', env: { GH_TOKEN: 'gho_pane' }, cols: 100, rows });
   await expectTerminal(term.getByText(/#140\s+🟢/)).toBeVisible();
+  await waitForStatus(term, /⚪\s+waiting/);
   return term;
 };
 const line = (term, row: number) => term.getViewableBuffer()[row].join('');
