@@ -28,6 +28,9 @@ const TESTED_PACKAGES = ['gh', 'state-machine'];
 // Other packages' own tests are not in the vitest include, so they never run in CI.
 const OUTSIDE_SUITE = [/^packages\/[^/]+\/tests\//, /^packages\/[^/]+\/src\/.*\.test\.ts$/];
 
+// Spec files in the vitest include. An added or changed one runs repeatedly, so a timing flake shows before merge.
+const SPEC_FILE = [/^tests\/.*\.test\.ts$/, /^packages\/(?:gh|state-machine|test-proxy)\/tests\/.*\.test\.ts$/];
+
 const FULL = Symbol('full');
 const NOTHING = Symbol('nothing');
 
@@ -79,19 +82,26 @@ const classify = (change, specs) => {
   return [FULL, 'matches no rule'];
 };
 
+const repeated = changes =>
+  changes
+    .filter(({ status, path }) => status !== 'D' && SPEC_FILE.some(pattern => pattern.test(path)))
+    .map(({ path }) => path)
+    .sort();
+
 export const select = (changes, specs) => {
+  const repeat = repeated(changes);
   const reasons = changes.map(change => {
     const [target, why] = classify(change, specs);
     return { path: change.path, target, why };
   });
   if (reasons.some(({ target }) => target === FULL)) {
-    return { mode: 'full', specs: [], reasons };
+    return { mode: 'full', specs: [], repeat, reasons };
   }
   const owned = changes.map(({ path }) => packageTests(path)).filter(Boolean);
   const targets = new Set([...reasons.map(({ target }) => target).filter(target => target !== NOTHING), ...owned]);
   const covered = target => [...targets].some(other => other !== target && other.endsWith('/') && target.startsWith(other));
   const chosen = [...targets].filter(target => !covered(target)).sort();
-  return { mode: chosen.length > 0 ? 'subset' : 'none', specs: chosen, reasons };
+  return { mode: chosen.length > 0 ? 'subset' : 'none', specs: chosen, repeat, reasons };
 };
 
 const label = target => {
@@ -112,7 +122,7 @@ const main = () => {
     });
   const specs = git('ls-files', 'tests/specs/**/*.test.ts').split('\n').filter(Boolean);
 
-  const { mode, specs: chosen, reasons } = select(changes, specs);
+  const { mode, specs: chosen, repeat, reasons } = select(changes, specs);
   for (const { path, target, why } of reasons) {
     const own = packageTests(path);
     const plus = own && own !== target ? `, plus ${own} (package tests)` : '';
@@ -120,8 +130,10 @@ const main = () => {
   }
   console.log(`Mode: ${mode}`);
   for (const spec of chosen) { console.log(`  ${spec}`); }
+  console.log(`Repeat: ${repeat.length > 0 ? '' : 'none'}`);
+  for (const spec of repeat) { console.log(`  ${spec}`); }
   if (process.env.GITHUB_OUTPUT) {
-    appendFileSync(process.env.GITHUB_OUTPUT, `mode=${mode}\nspecs=${chosen.join(' ')}\n`);
+    appendFileSync(process.env.GITHUB_OUTPUT, `mode=${mode}\nspecs=${chosen.join(' ')}\nrepeat=${repeat.join(' ')}\n`);
   }
 };
 
