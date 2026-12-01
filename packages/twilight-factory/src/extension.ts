@@ -4,6 +4,7 @@ import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-a
 import * as gh from "twilight-gh";
 import { twilightStateMachine, type Inputs } from "twilight-state-machine";
 import { chatContext } from "./chat-context.js";
+import { loadConfig } from "./config.js";
 import { conflictedIssues, registerConflictResolver, startConflictResolver } from "./conflict-resolver.js";
 import { showIssue } from "./issue-view.js";
 import { pullRequestPane } from "./pr-pane.js";
@@ -226,7 +227,9 @@ export default function tfExtension(pi: ExtensionAPI) {
     ctx.ui.setWidget("tf-sign-in", undefined);
     await Promise.all([
       // After the state, so the release check never holds it up.
-      currentState(token, repo, run => fixer.start(ctx.cwd, run))
+      // A broken config holds tf back, as a broken app config does, rather than running on guessed settings.
+      loadConfig(ctx.cwd)
+        .then(() => currentState(token, repo, run => fixer.start(ctx.cwd, run)))
         .then(({ state: next, running, fixing }) => {
           showState(next, running, fixing);
           if (next === "STOP" && fixing && fixing.length > 0) {
