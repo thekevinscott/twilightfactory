@@ -1,4 +1,5 @@
 import type { QueuedIssue } from "twilight-gh";
+import { loadConfig, saveAutoMode } from "./config.js";
 
 const dependencies = (body: string): number[] =>
   body
@@ -21,3 +22,11 @@ export const readyIssues = (queue: QueuedIssue[], skipLabels: string[]): number[
     .map(issue => issue.number)
     .sort((a, b) => a - b);
 };
+
+export const autoToggle = (cwd: string, onChange: () => void) => ({
+  on: async () => (await loadConfig(cwd)).agents.auto,
+  set: async (on: boolean) => {
+    await saveAutoMode(cwd, on);
+    onChange();
+  },
+});
