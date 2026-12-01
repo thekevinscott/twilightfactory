@@ -51,6 +51,12 @@ Agents merge their own PRs.
 
 Any change to the state machine (`packages/state-machine`: its states, inputs, order of checks, or what tf does on a state) needs Kevin's explicit approval first. Propose it in an issue and wait. The approved machine is v2 in Kevin's vault note `Notes/new CI flow/dirsql markdown tests CI flow.md`.
 
+## No stored state
+
+tf stores no state. Everything is derived on each refresh from what already exists: GitHub (runs, PRs, issues, labels, comments, commit statuses), git (worktrees, branches, commits) and the OS (running processes). No in-memory record that decides what tf does, no JSON file, no database. A restart must change nothing. Screen-only state (selection, scroll, pane height) is the one exception. Any other stored state needs Kevin's explicit approval.
+
+Every state machine, including offline ones like the fixer, is documented in `docs/state-machines/`. A PR that changes a machine updates its doc.
+
 ## Issues
 
 When Kevin raises a bug, request, idea or follow-up, file a GitHub issue right away. Don't ask first.
