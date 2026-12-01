@@ -11,7 +11,7 @@ import {
 import type { IssueStatus, Kind } from "twilight-gh";
 import { addNotice, issueRows, type Notice, shownRows, treeRows } from "./issue-rows.js";
 import type { EpicView } from "./issue-view.js";
-import { fitPane, focusedComponent, paneRows } from "./pane-layout.js";
+import { fitPane, focusedComponent } from "./pane-layout.js";
 import type { FixPhase } from "./red-fixer.js";
 import { flowing, label, loud, type ReviewBar, river, rule, statusRow } from "./status-row.js";
 
@@ -55,8 +55,8 @@ export const pullRequestPane = (
   let draggedRows: number | undefined;
   let dragging = false;
 
-  const height = (terminalRows: number) =>
-    draggedRows === undefined ? paneRows(terminalRows) : fitPane(draggedRows, terminalRows);
+  // A cap, not a size: the pane draws only the rows it has, and chat takes the rest.
+  const height = (terminalRows: number) => fitPane(draggedRows ?? terminalRows, terminalRows);
   const focused = () => handle?.isFocused() ?? false;
   const shown = () => shownRows(treeRows(pulls, expanded), height(tui?.terminal.rows ?? 0) - 2);
   const rowStops = () => ["status" as const, ...(error === undefined ? shown().map(row => row.issue.number) : [])];
