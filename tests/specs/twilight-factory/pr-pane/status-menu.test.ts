@@ -28,7 +28,7 @@ const pane = async (terminal) => {
     cols: 120,
     rows: 40,
   });
-  await expectTerminal(term.getByText(/#82\s+closed/)).toBeVisible();
+  await expectTerminal(term.getByText(/#82\s+🟣/)).toBeVisible();
   await waitForStatus(term, /⚪\s+waiting/);
   return { term, requests };
 };
