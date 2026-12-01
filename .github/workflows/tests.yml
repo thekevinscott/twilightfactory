@@ -18,12 +18,18 @@ permissions:
   contents: read
 
 jobs:
+  # One run, one conclusion: GitHub fails the run if any shard fails.
   tests:
+    name: tests (${{ matrix.shard }}/4)
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     env:
       pnpm_config_frozen_lockfile: "false"
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup-tests
-      - run: just test
+      - run: just test --shard=${{ matrix.shard }}/4
