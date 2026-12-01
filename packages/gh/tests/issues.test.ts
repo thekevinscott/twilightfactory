@@ -37,16 +37,16 @@ const iced = (issue: ReturnType<typeof apiIssue>, label: unknown = { name: "iceb
   labels: [{ name: "bug" }, label],
 });
 
-test("openIssues lists every open issue and asks only for open ones", async () => {
+test("paneIssues lists every open issue and asks only for open ones", async () => {
   const { github, requests } = fakeIssues([apiIssue(1), apiIssue(2, null, true), apiIssue(3)], [apiIssue(10, day(10))]);
-  expect(await gh.openIssues(github, repo)).toEqual([statusOf(1, "open"), statusOf(3, "open")]);
+  expect(await gh.paneIssues(github, repo)).toEqual([statusOf(1, "open"), statusOf(3, "open")]);
   expect(requests).toEqual([`${api}/repos/${repo}/issues?state=open&per_page=100`]);
 });
 
-test("openIssues leaves out issues labeled icebox", async () => {
+test("paneIssues leaves out issues labeled icebox", async () => {
   const open = [apiIssue(1), iced(apiIssue(2)), iced(apiIssue(3), "icebox"), { ...apiIssue(4), labels: [{ name: "bug" }] }];
   const { github } = fakeIssues(open, []);
-  expect(await gh.openIssues(github, repo)).toEqual([statusOf(1, "open"), statusOf(4, "open")]);
+  expect(await gh.paneIssues(github, repo)).toEqual([statusOf(1, "open"), statusOf(4, "open")]);
 });
 
 test("closedIssues lists the 5 most recently closed, leaving out pull requests", async () => {
@@ -91,8 +91,8 @@ test("closedIssues leaves out issues labeled icebox, and still lists 5", async (
   ]);
 });
 
-test("openIssues and closedIssues are empty when the repo has no issues", async () => {
+test("paneIssues and closedIssues are empty when the repo has no issues", async () => {
   const { github } = fakeIssues([], []);
-  expect(await gh.openIssues(github, repo)).toEqual([]);
+  expect(await gh.paneIssues(github, repo)).toEqual([]);
   expect(await gh.closedIssues(github, repo)).toEqual([]);
 });

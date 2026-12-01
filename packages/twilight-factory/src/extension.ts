@@ -233,7 +233,7 @@ export default function tfExtension(pi: ExtensionAPI) {
       currentState(token, repo, run => startFixer(ctx, run))
         .then(({ state: next, running, fixing }) => showState(next, running, fixing), (error: unknown) => showState(`error: ${message(error)}`)).then(() => releases.check(token, repo)),
       showRedIssues(token, repo).catch((error: unknown) => pane.fail(message(error))),
-      gh.recentIssues(gh.client(token), repo).then(pane.show, (error: unknown) => pane.fail(message(error))),
+      gh.paneIssues(gh.client(token), repo).then(pane.show, (error: unknown) => pane.fail(message(error))),
     ]);
   };
 

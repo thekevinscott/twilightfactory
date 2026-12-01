@@ -259,7 +259,7 @@ export const pullRequestPane = (
       update();
     },
     show: (next: IssueStatus[]) => {
-      // recentIssues lists newest first.
+      // paneIssues lists newest first.
       pulls = [...next].reverse();
       error = undefined;
       update();
