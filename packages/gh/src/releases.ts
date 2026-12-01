@@ -1,0 +1,47 @@
+import type { Octokit } from "@octokit/rest";
+import { lastCompletedRun } from "./index.js";
+
+export interface ReleaseCandidate {
+  // The head of the newest completed tests run on main, which passed.
+  sha: string;
+  // Null when the repo has no release yet.
+  since: { tag: string; commits: number; files: string[] } | null;
+}
+
+const split = (repo: string) => {
+  const [owner = "", name = ""] = repo.split("/");
+  return { owner, repo: name };
+};
+
+const latestTag = async (github: Octokit, repo: string): Promise<string | null> => {
+  try {
+    return (await github.rest.repos.getLatestRelease(split(repo))).data.tag_name;
+  } catch (error) {
+    if ((error as { status?: number }).status === 404) { return null; }
+    throw error;
+  }
+};
+
+// Null while main is red or untested: nothing past a green commit is ever released.
+export const releaseCandidate = async (github: Octokit, repo: string): Promise<ReleaseCandidate | null> => {
+  const run = await lastCompletedRun(github, repo);
+  if (run?.conclusion !== "success") { return null; }
+  const tag = await latestTag(github, repo);
+  if (tag === null) { return { sha: run.headSha, since: null }; }
+  const { data } = await github.rest.repos.compareCommitsWithBasehead({ ...split(repo), basehead: `${tag}...${run.headSha}` });
+  return {
+    sha: run.headSha,
+    since: { tag, commits: data.ahead_by, files: (data.files ?? []).map(file => file.filename) },
+  };
+};
+
+export const createRelease = async (github: Octokit, repo: string, tag: string, sha: string): Promise<string> => {
+  const { data } = await github.rest.repos.createRelease({
+    ...split(repo),
+    tag_name: tag,
+    target_commitish: sha,
+    name: tag,
+    generate_release_notes: true,
+  });
+  return data.html_url;
+};

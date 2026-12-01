@@ -1,0 +1,91 @@
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { expect, vi } from 'vitest';
+import { expect as expectTerminal } from 'curtaincall';
+import { test } from 'curtaincall/vitest';
+
+type Term = ReturnType<typeof startTf>['term'];
+
+const COLS = 120;
+// In every fixture, main's head (c…) is still being tested, the run before it (b…) is the last completed one, and the latest release is v2026.11.01-aaaaaaa.
+const GREEN = 'b'.repeat(40);
+
+const isRelease = ({ method, url }: { method: string; url: string }) => method === 'POST' && url.endsWith('/releases');
+
+const cellAt = (term: Term, text: string | RegExp) => {
+  const [cell] = term.getByText(text).cells;
+  // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall has no public way to read a cell's style
+  return cell === undefined ? undefined : { ...cell, ...term._getCharAt(cell.row, cell.col) };
+};
+
+const pane = async (terminal, fixture: string) => {
+  const requests = await proxyRequests();
+  const { term } = startTf(terminal, {
+    fixture: `pr-pane/${fixture}`,
+    log: requests.log,
+    env: { GH_TOKEN: 'gho_pane', XDG_CONFIG_HOME: mkdtempSync(path.join(tmpdir(), 'tf-config-')) },
+    cols: COLS,
+    rows: 40,
+  });
+  await expectTerminal(term.getByText(/#91\s+open/)).toBeVisible();
+  await waitForStatus(term, /⚪\s+waiting/);
+  return { term, requests };
+};
+
+// The footer shows the worktree path, so the button is only ever looked for on the status row or by its due label.
+// Up takes the pane at the issue, Up again reaches the status row, Right moves to the button at its end.
+const toRelease = async (term: Term) => {
+  term.keyUp();
+  term.keyUp();
+  term.keyRight();
+  await vi.waitFor(() => {
+    if (!cellAt(term, 'release due')?.reverse) { throw new Error('the release button is not highlighted'); }
+  });
+};
+
+test('A green main with code changes since the last release lights the release button at the right of the status row', async ({ terminal }) => {
+  const { term } = await pane(terminal, 'release-due');
+  await expectTerminal(term.getByText('release due')).toBeVisible();
+  const cell = cellAt(term, 'release due');
+  expect(cell?.row).toBe(cellAt(term, 'waiting')?.row);
+  expect(cell?.col).toBeGreaterThan(COLS - 'release due'.length - 4);
+  expect(cell?.bold).toBe(true);
+});
+
+test('Only tests, docs, markdown and workflow changes since the last release leave the button quiet', async ({ terminal }) => {
+  const { term } = await pane(terminal, 'release-docs-only');
+  await expectTerminal(term.getByText(/waiting\s+release(?! due)/)).toBeVisible();
+  await expectTerminal(term.getByText('release due')).notToBeVisible();
+});
+
+test('A red last completed run leaves the button quiet', async ({ terminal }) => {
+  const { term } = await pane(terminal, 'release-red');
+  await expectTerminal(term.getByText(/waiting\s+release(?! due)/)).toBeVisible();
+  await expectTerminal(term.getByText('release due')).notToBeVisible();
+});
+
+test('Enter on the button shows the last green commit and the commits since the last release, and Esc cancels', async ({ terminal }) => {
+  const { term, requests } = await pane(terminal, 'release-due');
+  await expectTerminal(term.getByText('release due')).toBeVisible();
+  await toRelease(term);
+  term.keyEnter();
+  await expectTerminal(term.getByText(GREEN.slice(0, 7))).toBeVisible();
+  await expectTerminal(term.getByText('3 commits since v2026.11.01-aaaaaaa')).toBeVisible();
+  term.keyEscape();
+  await expectTerminal(term.getByText('3 commits since v2026.11.01-aaaaaaa')).notToBeVisible();
+  expect(requestLog(requests.log).filter(isRelease)).toEqual([]);
+});
+
+test('Confirming cuts a GitHub Release at the last green commit, not at main', async ({ terminal }) => {
+  const { term, requests } = await pane(terminal, 'release-due');
+  await expectTerminal(term.getByText('release due')).toBeVisible();
+  await toRelease(term);
+  term.keyEnter();
+  await expectTerminal(term.getByText('3 commits since v2026.11.01-aaaaaaa')).toBeVisible();
+  term.keyEnter();
+  const release = JSON.parse((await requests.next(isRelease)).body);
+  expect(release.target_commitish).toBe(GREEN);
+  expect(release.tag_name).toMatch(/^v\d{4}\.\d{2}\.\d{2}-bbbbbbb$/);
+  await expectTerminal(term.getByText(/tf: released v\d{4}\.\d{2}\.\d{2}-bbbbbbb/)).toBeVisible();
+});

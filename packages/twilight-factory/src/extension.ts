@@ -9,6 +9,7 @@ import { showIssue } from "./issue-view.js";
 import { pullRequestPane } from "./pr-pane.js";
 import { isFull, reviewBar, reviewSize, unreviewedLines } from "./review-bar.js";
 import { registerRedFixer, startRedFixer } from "./red-fixer.js";
+import { releaseCheck } from "./release.js";
 import { openReview } from "./review-view.js";
 import { openRunMenu } from "./run-menu.js";
 import { registerSpecReviewer, type SpecEdit, specEdit, startSpecReviewer } from "./spec-reviewer.js";
@@ -140,6 +141,7 @@ export default function tfExtension(pi: ExtensionAPI) {
   let timer: NodeJS.Timeout | undefined;
   let events: gh.EventSource | undefined;
   let agents: { dispose: () => void }[] = [];
+  const releases = releaseCheck(due => pane.release(due));
   const review = (ctx: ExtensionContext) =>
     openReview(ctx, { github: async () => gh.client(await githubToken(() => undefined)), repo: () => githubRepo(ctx.cwd) });
   const pane = pullRequestPane(
@@ -149,6 +151,11 @@ export default function tfExtension(pi: ExtensionAPI) {
       ),
     ctx => void openRunMenu(ctx, kind => startManualRun(ctx, kind)),
     ctx => void review(ctx),
+    ctx => void releases.confirm(ctx, async (tag, sha) => {
+        const url = await gh.createRelease(gh.client(await githubToken(signIn(ctx))), await githubRepo(ctx.cwd), tag, sha);
+        void show(ctx);
+        return url;
+      }),
   );
   let state: string | undefined;
   // Marks issues in the pane while an agent works on them: a fixer on the open red issues, a resolver on the issues its pull request closes.
@@ -195,9 +202,7 @@ export default function tfExtension(pi: ExtensionAPI) {
   };
   pi.registerCommand("review", {
     description: "Review main since the last review: new tests first, then src in tuicr",
-    handler: async (_args, ctx) => {
-      await review(ctx);
-    },
+    handler: (_args, ctx) => review(ctx),
   });
   chatContext(pi, { repo: githubRepo, github: async () => gh.client(await githubToken(() => undefined)), state: () => state });
 
@@ -236,9 +241,9 @@ export default function tfExtension(pi: ExtensionAPI) {
     }
     ctx.ui.setWidget("tf-sign-in", undefined);
     await Promise.all([
-      currentState(token, repo, run => startFixer(ctx, run)).then(showState, (error: unknown) =>
-        showState(`error: ${message(error)}`),
-      ),
+      // After the state, so the release check never holds it up.
+      currentState(token, repo, run => startFixer(ctx, run))
+        .then(showState, (error: unknown) => showState(`error: ${message(error)}`)).then(() => releases.check(token, repo)),
       showRedIssues(token, repo).catch((error: unknown) => pane.fail(message(error))),
       gh.recentIssues(gh.client(token), repo).then(pane.show, (error: unknown) => pane.fail(message(error))),
     ]);
