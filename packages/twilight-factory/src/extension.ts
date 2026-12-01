@@ -1,10 +1,9 @@
-import { execFile } from "node:child_process";
-import { promisify } from "node:util";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import * as gh from "twilight-gh";
 import { twilightStateMachine, type Inputs } from "twilight-state-machine";
 import { chatContext } from "./chat-context.js";
-import { loadConfig, timing } from "./config.js";
+import { type Config, loadConfig, timing } from "./config.js";
+import { githubRepo } from "./github-repo.js";
 import { conflictedIssues, registerConflictResolver, startConflictResolver } from "./conflict-resolver.js";
 import { showIssue } from "./issue-view.js";
 import { pullRequestPane } from "./pr-pane.js";
@@ -17,15 +16,6 @@ import { registerSpecReviewer, type SpecEdit, specEdit, startSpecReviewer } from
 import { openAgent } from "./subagents.js";
 import { appConfigFile, githubToken, NoClientIdError, type Verification } from "./token.js";
 import { closedBranches, pullMain, sweepWorktrees } from "./worktrees.js";
-
-const githubRepo = async (cwd: string): Promise<string> => {
-  const { stdout } = await promisify(execFile)("git", ["remote", "get-url", "origin"], { cwd });
-  const match = /github\.com[:/](?<name>.+?)(?:\.git)?$/.exec(stdout.trim());
-  if (!match?.groups?.name) {
-    throw new Error(`origin is not a GitHub repository: ${stdout.trim()}`);
-  }
-  return match.groups.name;
-};
 
 // GitHub can take a few seconds to list a dispatched run, so remember which head we already started.
 let startedFor: string | undefined;
@@ -126,6 +116,10 @@ const pullRequestEvents = async (
 };
 
 export default function tfExtension(pi: ExtensionAPI) {
+  // Git and the config start while Pi builds its TUI, so the first status needs only GitHub.
+  githubRepo(process.cwd()).catch(() => undefined);
+  let firstConfig: Promise<Config> | undefined = loadConfig(process.cwd());
+  firstConfig.catch(() => undefined);
   let timer: NodeJS.Timeout | undefined;
   let events: gh.EventSource | undefined;
   let agents: { dispose: () => void }[] = [];
@@ -227,10 +221,12 @@ export default function tfExtension(pi: ExtensionAPI) {
       return;
     }
     ctx.ui.setWidget("tf-sign-in", undefined);
+    const config = (ctx.cwd === process.cwd() && firstConfig) || loadConfig(ctx.cwd);
+    firstConfig = undefined;
     await Promise.all([
       // After the state, so the release check never holds it up.
       // A broken config holds tf back, as a broken app config does, rather than running on guessed settings.
-      loadConfig(ctx.cwd)
+      config
         .then(() => currentState(token, repo, run => fixer.start(ctx.cwd, run, gh.client(token), repo)))
         .then(({ state: next, running, fixing, lastRun }) => {
           showState(next, running, fixing, lastRun);
