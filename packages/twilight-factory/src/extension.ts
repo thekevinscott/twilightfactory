@@ -8,6 +8,7 @@ import { registerConflictResolver, startConflictResolver } from "./conflict-reso
 import { showIssue } from "./issue-view.js";
 import { pullRequestPane } from "./pr-pane.js";
 import { registerRedFixer, startRedFixer } from "./red-fixer.js";
+import { openRunMenu } from "./run-menu.js";
 import { registerSpecReviewer, type SpecEdit, specEdit, startSpecReviewer } from "./spec-reviewer.js";
 import { appConfigFile, githubToken, NoClientIdError, type Verification } from "./token.js";
 import { type ClosedPullRequest, pullMain, sweepWorktrees } from "./worktrees.js";
@@ -134,10 +135,12 @@ export default function tfExtension(pi: ExtensionAPI) {
   let timer: NodeJS.Timeout | undefined;
   let events: gh.EventSource | undefined;
   let agents: { dispose: () => void }[] = [];
-  const pane = pullRequestPane((ctx, number) =>
-    showIssue(ctx, number, async () =>
-      gh.issueDetail(gh.client(await githubToken(() => undefined)), await githubRepo(ctx.cwd), number),
-    ),
+  const pane = pullRequestPane(
+    (ctx, number) =>
+      showIssue(ctx, number, async () =>
+        gh.issueDetail(gh.client(await githubToken(() => undefined)), await githubRepo(ctx.cwd), number),
+      ),
+    ctx => void openRunMenu(ctx, kind => startManualRun(ctx, kind)),
   );
   let state: string | undefined;
   chatContext(pi, { repo: githubRepo, github: async () => gh.client(await githubToken(() => undefined)), state: () => state });
@@ -169,6 +172,15 @@ export default function tfExtension(pi: ExtensionAPI) {
       ),
       gh.recentIssues(gh.client(token), repo).then(pane.show, (error: unknown) => pane.fail(message(error))),
     ]);
+  };
+
+  // Dispatched like tf's own runs, so the state machine sees an ordinary run.
+  const startManualRun = async (ctx: ExtensionContext, kind: gh.Kind) => {
+    const token = await githubToken(signIn(ctx));
+    const repo = await githubRepo(ctx.cwd);
+    const app = await gh.readAppConfig(appConfigFile());
+    await gh.startRun(gh.dispatchClient(token, app), repo, kind);
+    void show(ctx);
   };
 
   pi.on("session_start", async (_event, ctx) => {

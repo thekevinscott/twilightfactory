@@ -31,7 +31,8 @@ test('Up from an empty input box focuses the pane and highlights the newest open
   await expect.poll(() => highlighted(term)).toEqual(['#91']);
 });
 
-test('Up and down move the highlight and stop at the ends', async ({ terminal }) => {
+// Up past #82 reaches the status row; see status-menu.test.ts.
+test('Up and down move the highlight and stop at the bottom', async ({ terminal }) => {
   const term = await pane(terminal);
   term.keyUp();
   await expect.poll(() => highlighted(term)).toEqual(['#91']);
@@ -40,7 +41,7 @@ test('Up and down move the highlight and stop at the ends', async ({ terminal })
   term.keyDown();
   term.keyDown();
   await expect.poll(() => highlighted(term)).toEqual(['#91']);
-  for (let i = 0; i < ROWS.length + 2; i += 1) {
+  for (let i = 0; i < ROWS.length - 1; i += 1) {
     term.keyUp();
   }
   await expect.poll(() => highlighted(term)).toEqual(['#82']);
