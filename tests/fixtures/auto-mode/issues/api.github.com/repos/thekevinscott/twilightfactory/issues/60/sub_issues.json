@@ -1,0 +1,32 @@
+[
+  {
+    "number": 61,
+    "node_id": "I_node61",
+    "title": "First step of the epic",
+    "body": null,
+    "html_url": "https://github.com/thekevinscott/twilightfactory/issues/61",
+    "state": "open",
+    "user": {
+      "login": "thekevinbot"
+    },
+    "labels": [],
+    "created_at": "2026-11-01T00:00:00Z",
+    "updated_at": "2026-11-24T23:00:00Z",
+    "closed_at": null
+  },
+  {
+    "number": 62,
+    "node_id": "I_node62",
+    "title": "Second step of the epic",
+    "body": null,
+    "html_url": "https://github.com/thekevinscott/twilightfactory/issues/62",
+    "state": "open",
+    "user": {
+      "login": "thekevinbot"
+    },
+    "labels": [],
+    "created_at": "2026-11-01T00:00:00Z",
+    "updated_at": "2026-11-24T23:00:00Z",
+    "closed_at": null
+  }
+]
