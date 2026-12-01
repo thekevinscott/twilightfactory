@@ -5,12 +5,12 @@ runs:
   using: composite
   steps:
     # Not on npm: build it from GitHub at a pinned commit.
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v5
       with:
         repository: thekevinscott/curtaincall
         ref: 38824c8e5e50fe0fb218c029eaa02682c20665b5 # main, after PR 57
         path: .deps/curtaincall
-    - uses: extractions/setup-just@v3
+    - uses: extractions/setup-just@v4
     # Install and build inside the test image: node-pty's native module must
     # link against the container's glibc, not the runner's newer one.
     - shell: bash
