@@ -10,6 +10,21 @@ export const PANE_KEY: KeyId = "alt+r";
 
 const stateColor = { open: "accent", closed: "success" } as const;
 
+const labels: Record<string, [dot: string, text: string]> = {
+  "…": ["⚪", "checking"],
+  STOP: ["⚪", "waiting"],
+  GO_PLAIN: ["🔵", "tests due"],
+  GO_MEASURED: ["🔵", "tests due"],
+  FILE_ISSUE: ["🔴", "red"],
+  SIGN_IN: ["🟡", "sign in to GitHub"],
+};
+
+const label = (state: string): string => {
+  const known = labels[state];
+  if (known) { return `${known[0]} ${known[1]}`; }
+  return `🔴 ${state.replace(/ - https?:\/\/\S+$/, "")}`;
+};
+
 const shownPulls = (pulls: IssueStatus[]) => (pulls.length > MAX_ROWS ? pulls.slice(0, MAX_ROWS - 1) : pulls);
 
 const rows = (pulls: IssueStatus[], theme: Theme, selected: number | undefined, width: number): string[] => {
@@ -25,10 +40,11 @@ const rows = (pulls: IssueStatus[], theme: Theme, selected: number | undefined, 
   return lines;
 };
 
-// Open issues and the most recently closed, pinned to the top of Pi.
+// tf's state, then open issues and the most recently closed, pinned to the top of Pi.
 // A blank header of the same height keeps chat, and tf's notices, from starting under it.
 export const pullRequestPane = () => {
   let pulls: IssueStatus[] = [];
+  let state = "…";
   let error: string | undefined;
   let tui: TUI | undefined;
   let handle: OverlayHandle | undefined;
@@ -44,16 +60,14 @@ export const pullRequestPane = () => {
     tui?.requestRender();
   };
 
-  const empty = () => pulls.length === 0 && error === undefined;
   const render = (width: number, theme: Theme) => {
     const highlight = focused() ? selected : undefined;
     const lines = error === undefined ? rows(pulls, theme, highlight, width) : [theme.fg("error", ` issues: ${error}`)];
-    return [...lines, theme.fg("borderMuted", "─".repeat(width))].map(line => truncateToWidth(line, width));
+    return [` ${label(state)}`, ...lines, theme.fg("borderMuted", "─".repeat(width))].map(line =>
+      truncateToWidth(line, width),
+    );
   };
-  const update = () => {
-    handle?.setHidden(empty());
-    tui?.requestRender();
-  };
+  const update = () => tui?.requestRender();
 
   return {
     attach: (ctx: ExtensionContext) => {
@@ -61,7 +75,7 @@ export const pullRequestPane = () => {
         invalidate() {
           // Rendering reads live state; nothing is cached.
         },
-        render: (width: number) => (empty() ? [] : render(width, theme).map(() => "")),
+        render: (width: number) => render(width, theme).map(() => ""),
       }));
       void ctx.ui.custom<void>(
         (ui, theme, _keybindings, done) => {
@@ -88,7 +102,6 @@ export const pullRequestPane = () => {
           overlayOptions: { anchor: "top-center", width: "100%", nonCapturing: true },
           onHandle: overlay => {
             handle = overlay;
-            overlay.setHidden(empty());
           },
         },
       );
@@ -106,6 +119,10 @@ export const pullRequestPane = () => {
         }
         handle.focus();
       }
+    },
+    status: (text: string) => {
+      state = text.split("\n")[0] ?? text;
+      update();
     },
     show: (next: IssueStatus[]) => {
       pulls = next;
