@@ -10,6 +10,7 @@ const registrations = () => {
         requests.push(request);
         request.result = { ok: true, registration: { dispose: () => undefined } };
       },
+      on: () => () => undefined,
     },
   } as unknown as Parameters<typeof registerConflictResolver>[0];
   registerConflictResolver(pi);

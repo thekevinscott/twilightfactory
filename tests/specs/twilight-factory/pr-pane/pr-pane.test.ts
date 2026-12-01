@@ -35,7 +35,7 @@ test("It shows tf's status on the pane's first row, above the issues", async ({ 
   await expectTerminal(term.getByText(/#91\s+open/)).toBeVisible();
   await expectTerminal(term.getByText(/⚪\s+waiting/)).toBeVisible();
   expect(term.getByText(/⚪\s+waiting/).cells[0]?.row).toBe(0);
-  expect(term.getByText(/#91\s+open/).cells[0]?.row).toBe(1);
+  expect(term.getByText(/#82\s+closed/).cells[0]?.row).toBe(1);
 });
 
 test("It hides Pi's startup header and resource lists", async ({ terminal }) => {
@@ -68,10 +68,10 @@ test('It lists closed issues above open ones, with the newest open issue last', 
 test('It folds the oldest issues into "+N more" above the rest, keeping the newest by the input', async ({ terminal }) => {
   const { term } = startTf(terminal, { fixture: 'pr-pane/many', env: { GH_TOKEN: 'gho_pane' }, cols: 120 });
   await expectTerminal(term.getByText(/#112\s+open\s+Open issue 112/)).toBeVisible();
-  await expectTerminal(term.getByText('+3 more')).toBeVisible();
-  expect(rowOf(term, '+3 more')).toBeLessThan(rowOf(term, '#104'));
-  expect(rowOf(term, '#104')).toBeLessThan(rowOf(term, '#112'));
-  await expectTerminal(term.getByText('Open issue 103')).notToBeVisible();
+  await expectTerminal(term.getByText('+10 more')).toBeVisible();
+  expect(rowOf(term, '+10 more')).toBeLessThan(rowOf(term, '#111'));
+  expect(rowOf(term, '#111')).toBeLessThan(rowOf(term, '#112'));
+  await expectTerminal(term.getByText('Open issue 110')).notToBeVisible();
 });
 
 test('It leaves pull requests out of the pane', async ({ terminal }) => {
@@ -92,7 +92,7 @@ test('It keeps chat below the pane, so a notice is not covered', async ({ termin
   await expectTerminal(term.getByText('tf: #85 merged: removed .worktrees/branch-85')).toBeVisible();
 });
 
-// The tall fixture has 40 open pull requests, #140 down to #101. Below the pane: 20 rows of chat, the input box (3) and the footer (1).
+// The tall fixture has 40 open issues, #140 down to #101. Below the pane: 20 rows of chat, Pi's input box (3) and Pi's footer (2).
 const tallPane = async (terminal, rows: number) => {
   const { term } = startTf(terminal, { fixture: 'pr-pane/tall', env: { GH_TOKEN: 'gho_pane' }, cols: 100, rows });
   await expectTerminal(term.getByText(/#140\s+open/)).toBeVisible();
@@ -102,16 +102,19 @@ const line = (term, row: number) => term.getViewableBuffer()[row].join('');
 
 test('It gives the pane the rows left after 20 rows of chat, folding the rest into +N more', async ({ terminal }) => {
   const term = await tallPane(terminal, 40);
-  await expectTerminal(term.getByText('+26 more')).toBeVisible();
-  expect(line(term, 13)).toMatch(/#127\s+open/);
-  expect(line(term, 14)).toMatch(/\+26 more/);
-  expect(line(term, 15)).toMatch(/^─+$/);
+  await expectTerminal(term.getByText('+28 more')).toBeVisible();
+  expect(line(term, 0)).toMatch(/⚪\s+waiting/);
+  expect(line(term, 1)).toMatch(/\+28 more/);
+  expect(line(term, 2)).toMatch(/#129\s+open/);
+  expect(line(term, 13)).toMatch(/#140\s+open/);
+  expect(line(term, 14)).toMatch(/^─+$/);
 });
 
 test('It shrinks the pane to a few rows on a short terminal', async ({ terminal }) => {
   const term = await tallPane(terminal, 24);
-  await expectTerminal(term.getByText('+38 more')).toBeVisible();
-  expect(line(term, 1)).toMatch(/#139\s+open/);
-  expect(line(term, 2)).toMatch(/\+38 more/);
+  await expectTerminal(term.getByText('+39 more')).toBeVisible();
+  expect(line(term, 0)).toMatch(/⚪\s+waiting/);
+  expect(line(term, 1)).toMatch(/\+39 more/);
+  expect(line(term, 2)).toMatch(/#140\s+open/);
   expect(line(term, 3)).toMatch(/^─+$/);
 });
