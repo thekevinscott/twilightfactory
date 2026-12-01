@@ -29,6 +29,20 @@ Terminal.prototype.kill = function kill(this: Terminal) {
   return gracefulKill.call(this);
 };
 
+// curtaincall drops the emulator's replies to queries, so Pi waits out its 100ms device-attributes timeout
+// on every start (#274). xterm answers as a real terminal would; send that to the program.
+interface Wired {
+  _screen: { onData: (listener: (data: string) => void) => void };
+  _child: { write: (data: string) => void };
+}
+const startQuiet = Terminal.prototype.start;
+Terminal.prototype.start = function start(this: Terminal) {
+  startQuiet.call(this);
+  const wired = this as unknown as Wired;
+  // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall keeps the emulator and pty private.
+  wired._screen.onData(data => wired._child.write(data));
+};
+
 const cli = ['node', fileURLToPath(new URL('../packages/twilight-factory/dist/cli.js', import.meta.url))];
 
 const proxy = await startProxy({
