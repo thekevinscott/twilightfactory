@@ -1,3 +1,4 @@
+import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal, type Terminal } from 'curtaincall';
 import type { TerminalFactory } from 'curtaincall/vitest';
@@ -20,7 +21,8 @@ const proxy = await startProxy({
   recordings: fileURLToPath(new URL('./docker/recordings', import.meta.url)),
 });
 afterAll(() => proxy.stop());
-const fixtures = (fixture: string) => fileURLToPath(new URL(`./fixtures/${fixture}`, import.meta.url));
+// An absolute path is a fixture folder the test built itself.
+const fixtures = (fixture: string) => (path.isAbsolute(fixture) ? fixture : fileURLToPath(new URL(`./fixtures/${fixture}`, import.meta.url)));
 
 const proxyEnv = (fixture: string, log?: string) => proxy.session(fixtures(fixture), log).env;
 

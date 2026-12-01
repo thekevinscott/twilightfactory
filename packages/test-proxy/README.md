@@ -40,6 +40,8 @@ llm.fixture/v1/chat/
   completions@2.json                        # turn 2 on: stop
 ```
 
+A `<fixture>.headers.json` next to a fixture file holds response headers for it, e.g. `issues.403.headers.json` with `{"x-ratelimit-remaining": "0"}`.
+
 Shells treat `?` and `#` specially, so quote these paths. A param value can't hold `/`.
 
 `session.env` sets `HTTPS_PROXY`, `HTTP_PROXY`, `NODE_USE_ENV_PROXY`, `NODE_EXTRA_CA_CERTS` and `SSL_CERT_FILE`, which covers Node, curl and Go programs like `gh`. The proxy tells sessions apart by mockttp's `metadata` proxy credentials, so one proxy serves every test in a file.
