@@ -26,7 +26,7 @@ const waitForRefreshes = async (log: string, count: number) => {
 // from earlier tf processes. The cap counts those, so this tf asks Kevin instead of starting a fourth round.
 test('When tf restarts after three resumes on the red issue, it asks Kevin instead of starting a fixer', async ({ terminal }) => {
   const requests = await proxyRequests();
-  startTf(terminal, {
+  await startTf(terminal, {
     fixture: 'red-fixer/restart-capped',
     log: requests.log,
     env: { GH_TOKEN: 'gho_restart_capped', PI_CODING_AGENT_DIR: agentDir(), TF_REFRESH_MS: '200' },
@@ -41,7 +41,7 @@ test('When tf restarts after three resumes on the red issue, it asks Kevin inste
 // #40 already holds tf's question to Kevin from an earlier process, so this tf neither starts a fixer nor asks again.
 test('When tf restarts after it already asked Kevin on the red issue, it stays quiet', async ({ terminal }) => {
   const requests = await proxyRequests();
-  startTf(terminal, {
+  await startTf(terminal, {
     fixture: 'red-fixer/restart-asked',
     log: requests.log,
     env: { GH_TOKEN: 'gho_restart_asked', PI_CODING_AGENT_DIR: agentDir(), TF_REFRESH_MS: '200' },
