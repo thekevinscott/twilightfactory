@@ -10,6 +10,7 @@ import {
 } from "@earendil-works/pi-tui";
 import type { IssueStatus, Kind } from "twilight-gh";
 import { issueRows, shownRows, treeRows } from "./issue-rows.js";
+import type { EpicView } from "./issue-view.js";
 import { label, type ReviewBar, rule, statusRow } from "./status-row.js";
 
 // Chat keeps this many rows (about three turns); the pane gets what is left above it.
@@ -37,7 +38,7 @@ const onStatusRow = (s: Selection | undefined): s is "status" | "agent" | "revie
 // tf's state, then the most recently closed issues, then the open ones, pinned to the top of Pi. Newest open is on the bottom row.
 // A blank header of the same height keeps chat, and tf's notices, from starting under it.
 export const pullRequestPane = (
-  open: (ctx: ExtensionContext, number: number) => Promise<void>,
+  open: (ctx: ExtensionContext, number: number, epic: () => EpicView | undefined) => Promise<void>,
   openStatus: (ctx: ExtensionContext) => void,
   openAgent: (ctx: ExtensionContext) => void,
   openReview: (ctx: ExtensionContext) => void,
@@ -135,7 +136,12 @@ export const pullRequestPane = (
     } else if (selected === "release") {
       openRelease(context);
     } else {
-      void open(context, selected).then(focus);
+      const number = selected;
+      const epic = () => {
+        const issue = pulls.find(pull => pull.number === number && pull.subIssues?.length);
+        return issue && { issue, working, conflicted };
+      };
+      void open(context, number, epic).then(focus);
     }
   };
 
