@@ -1,0 +1,65 @@
+{
+  "name": "twilight-tuicr",
+  "version": "0.30.0",
+  "description": "tuicr, pinned and checksummed, for twilightfactory's /review",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "build": "wireit",
+    "typecheck": "wireit",
+    "fetch-binary": "wireit"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.6",
+    "typescript": "^5.9.3",
+    "wireit": "^0.15.0"
+  },
+  "files": [
+    "dist/",
+    "bin/",
+    "SHA256SUMS",
+    "LICENSE"
+  ],
+  "wireit": {
+    "build": {
+      "command": "tsc -p tsconfig.json",
+      "files": [
+        "src/**/*.ts",
+        "tsconfig.json"
+      ],
+      "output": [
+        "dist/**"
+      ],
+      "packageLocks": [
+        "pnpm-lock.yaml"
+      ]
+    },
+    "typecheck": {
+      "command": "tsc -p tsconfig.json --noEmit",
+      "files": [
+        "src/**/*.ts",
+        "tsconfig.json"
+      ],
+      "output": [],
+      "packageLocks": [
+        "pnpm-lock.yaml"
+      ]
+    },
+    "fetch-binary": {
+      "command": "node dist/install.js",
+      "dependencies": [
+        "build"
+      ]
+    }
+  }
+}

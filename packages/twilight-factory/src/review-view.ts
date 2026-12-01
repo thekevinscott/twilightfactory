@@ -3,6 +3,7 @@ import { promisify } from "node:util";
 import type { ExtensionContext, Theme } from "@earendil-works/pi-coding-agent";
 import { Input, Key, type KeyId, matchesKey, type TUI, truncateToWidth } from "@earendil-works/pi-tui";
 import type * as gh from "twilight-gh";
+import { tuicrPath } from "twilight-tuicr";
 import { type NewTest, newTests, type TestNode, testTree } from "./new-tests.js";
 import { type Body, leaves, testRows } from "./review-tree.js";
 import { lastReviewedCommit, type ReviewComment, saveReview } from "./reviews.js";
@@ -30,7 +31,7 @@ const loadRange = async (cwd: string): Promise<Range> => {
 // tuicr draws on /dev/tty when given --stdout, so stdout carries only its export.
 const runTuicr = (cwd: string, from: string, to: string): Promise<string> =>
   new Promise((resolve, reject) => {
-    const command = process.env.TF_TUICR || "tuicr";
+    const command = process.env.TF_TUICR || tuicrPath();
     const child = spawn(command, ["-r", `${from}..${to}`, "--stdout", "--no-update-check"], {
       cwd,
       stdio: ["inherit", "pipe", "pipe"],
@@ -46,7 +47,7 @@ const runTuicr = (cwd: string, from: string, to: string): Promise<string> =>
     child.on("error", error =>
       reject(
         (error as NodeJS.ErrnoException).code === "ENOENT"
-          ? new Error(`${command} not found: install tuicr 0.30 or later, or set TF_TUICR`)
+          ? new Error(`${command} not found: run \`just install\` to fetch tuicr, or set TF_TUICR`)
           : error,
       ),
     );

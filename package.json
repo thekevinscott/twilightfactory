@@ -10,6 +10,7 @@
     "test-proxy": "link:./packages/test-proxy",
     "twilight-gh": "link:./packages/gh",
     "twilight-state-machine": "link:./packages/state-machine",
+    "twilight-tuicr": "link:./packages/tuicr",
     "vitest": "^5.1.1",
     "wireit": "^0.15.0"
   },
@@ -24,6 +25,7 @@
         "./packages/test-proxy:build",
         "./packages/state-machine:build",
         "./packages/gh:build",
+        "./packages/tuicr:build",
         "./packages/twilight-factory:build"
       ]
     },
@@ -32,6 +34,7 @@
         "./packages/test-proxy:typecheck",
         "./packages/state-machine:typecheck",
         "./packages/gh:typecheck",
+        "./packages/tuicr:typecheck",
         "./packages/twilight-factory:typecheck"
       ]
     }
