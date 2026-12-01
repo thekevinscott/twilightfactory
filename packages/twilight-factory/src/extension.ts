@@ -19,8 +19,6 @@ import { openAgent } from "./subagents.js";
 import { appConfigFile, githubToken, NoClientIdError, type Verification } from "./token.js";
 import { closedBranches, pullMain, sweepWorktrees } from "./worktrees.js";
 
-// GitHub can take a few seconds to list a dispatched run, so remember which head we already started.
-let startedFor: string | undefined;
 let fixingFor: number | undefined;
 
 type FailedRun = Pick<gh.Run, "id" | "url" | "headSha">;
@@ -47,10 +45,7 @@ const currentState = async (token: string, repo: string, onRed: (run: FailedRun)
   if (state === "GO_PLAIN" || state === "GO_MEASURED") {
     // GO_MEASURED can be decided before the state machine reads head.
     const sha = headSha ?? (await inputs.head());
-    if (sha !== startedFor) {
-      await gh.startRun(gh.dispatchClient(token, app), repo, state === "GO_PLAIN" ? "plain" : "measured");
-      startedFor = sha;
-    }
+    await gh.dispatchOnce(github, gh.dispatchClient(token, app), repo, sha, state === "GO_PLAIN" ? "plain" : "measured");
   }
   // FILE_ISSUE holds until the fixer files its issue, so start it once per failed run.
   const run = seen.lastRun;
