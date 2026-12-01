@@ -1,0 +1,14 @@
+diff --git a/bundle/chunk-4DA22WRU.js b/bundle/chunk-4DA22WRU.js
+index 7451f01b90c98fb794df82be0ca0fd7bf3e127e9..05319232e44676fe8f12e59e52e01d81f3be3827 100644
+--- a/bundle/chunk-4DA22WRU.js
++++ b/bundle/chunk-4DA22WRU.js
+@@ -8665,7 +8665,8 @@ async function showUpgradeNotice(ctx, stateDir = path15.join(getAgentDir(), "pi-
+   } catch {
+     return;
+   }
+-  if (previous === void 0 || previous > current) return;
++  // twilightfactory: record the version but never show the notice.
++  return;
+   const bullets = (await fs15.promises.readFile(changelogPath, "utf-8")).split(/^## /m).flatMap((section) => {
+     const released = versionNumber(/^\[([^\]]+)\]/.exec(section)?.[1]);
+     if (released === void 0 || released <= previous || released > current) return [];
