@@ -33,8 +33,8 @@ test('It shows every open issue in a pane at the top', async ({ terminal }) => {
 test("It shows tf's status on the pane's first row, above the issues", async ({ terminal }) => {
   const term = pane(terminal);
   await expectTerminal(term.getByText(/#91\s+🟢/)).toBeVisible();
-  await expectTerminal(term.getByText(/⚪\s+waiting/)).toBeVisible();
-  expect(term.getByText(/⚪\s+waiting/).cells[0]?.row).toBe(0);
+  await expectTerminal(term.getByText(/🟡\s+tests running \(plain\)/)).toBeVisible();
+  expect(term.getByText(/🟡\s+tests running \(plain\)/).cells[0]?.row).toBe(0);
   expect(term.getByText(/#82\s+🟣/).cells[0]?.row).toBe(1);
 });
 
@@ -104,7 +104,7 @@ const line = (term, row: number) => term.getViewableBuffer()[row].join('');
 test('It gives the pane the rows left after 20 rows of chat, folding the rest into +N more', async ({ terminal }) => {
   const term = await tallPane(terminal, 40);
   await expectTerminal(term.getByText('+28 more')).toBeVisible();
-  expect(line(term, 0)).toMatch(/⚪\s+waiting/);
+  expect(line(term, 0)).toMatch(/🟡\s+tests running \(plain\)/);
   expect(line(term, 1)).toMatch(/\+28 more/);
   expect(line(term, 2)).toMatch(/#129\s+🟢/);
   expect(line(term, 13)).toMatch(/#140\s+🟢/);
@@ -114,7 +114,7 @@ test('It gives the pane the rows left after 20 rows of chat, folding the rest in
 test('It shrinks the pane to a few rows on a short terminal', async ({ terminal }) => {
   const term = await tallPane(terminal, 24);
   await expectTerminal(term.getByText('+39 more')).toBeVisible();
-  expect(line(term, 0)).toMatch(/⚪\s+waiting/);
+  expect(line(term, 0)).toMatch(/🟡\s+tests running \(plain\)/);
   expect(line(term, 1)).toMatch(/\+39 more/);
   expect(line(term, 2)).toMatch(/#140\s+🟢/);
   expect(line(term, 3)).toMatch(/^─+$/);

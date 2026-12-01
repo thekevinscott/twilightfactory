@@ -1,6 +1,24 @@
 import type { Theme } from "@earendil-works/pi-coding-agent";
 import { truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
+import type { Kind } from "twilight-gh";
 import type { Selection } from "./pr-pane.js";
+
+const labels: Record<string, [dot: string, text: string]> = {
+  "…": ["⚪", "checking"],
+  STOP: ["⚪", "waiting"],
+  GO_PLAIN: ["🔵", "tests due"],
+  GO_MEASURED: ["🔵", "tests due"],
+  FILE_ISSUE: ["🔴", "red"],
+  SIGN_IN: ["🟡", "sign in to GitHub"],
+};
+
+// The state machine stops while a run is in progress, so tell that apart from other stops.
+export const label = (state: string, running: Kind | undefined): string => {
+  if (state === "STOP" && running) { return `🟡 tests running (${running})`; }
+  const known = labels[state];
+  if (known) { return `${known[0]} ${known[1]}`; }
+  return `🔴 ${state.replace(/ - https?:\/\/\S+$/, "")}`;
+};
 
 export interface ReviewBar {
   text: string;

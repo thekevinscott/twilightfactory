@@ -16,6 +16,8 @@ export interface Run {
   url: string;
 }
 
+export const runKind = (run: Pick<Run, "displayTitle">): Kind => (run.displayTitle.includes("(measured)") ? "measured" : "plain");
+
 const split = (repo: string) => {
   const [owner = "", name = ""] = repo.split("/");
   return { owner, repo: name };
@@ -197,7 +199,7 @@ export const confirmFix = async (github: Octokit, repo: string): Promise<Kind> =
   if (red === null) {
     throw new Error(`no red run of ${WORKFLOW} on main in ${repo}`);
   }
-  const kind = red.displayTitle.includes("(measured)") ? "measured" : "plain";
+  const kind = runKind(red);
   await startRun(github, repo, kind);
   return kind;
 };

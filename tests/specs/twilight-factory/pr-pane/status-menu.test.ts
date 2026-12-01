@@ -29,7 +29,7 @@ const pane = async (terminal) => {
     rows: 40,
   });
   await expectTerminal(term.getByText(/#82\s+🟣/)).toBeVisible();
-  await waitForStatus(term, /⚪\s+waiting/);
+  await waitForStatus(term, /🟡\s+tests running \(plain\)/);
   return { term, requests };
 };
 
@@ -43,17 +43,17 @@ const toStatus = (term: Term) => {
 test('Up past the oldest row highlights the status row', async ({ terminal }) => {
   const { term } = await pane(terminal);
   toStatus(term);
-  await expect.poll(() => reversed(term, 'waiting')).toBe(true);
+  await expect.poll(() => reversed(term, 'tests running')).toBe(true);
   expect(reversed(term, '#82')).toBe(false);
   term.keyDown();
   await expect.poll(() => reversed(term, '#82')).toBe(true);
-  expect(reversed(term, 'waiting')).toBe(false);
+  expect(reversed(term, 'tests running')).toBe(false);
 });
 
 test('Enter on the status row opens a menu of runs, and Esc closes it without dispatching', async ({ terminal }) => {
   const { term, requests } = await pane(terminal);
   toStatus(term);
-  await expect.poll(() => reversed(term, 'waiting')).toBe(true);
+  await expect.poll(() => reversed(term, 'tests running')).toBe(true);
   term.keyEnter();
   await expectTerminal(term.getByText('plain run')).toBeVisible();
   await expectTerminal(term.getByText('measured run')).toBeVisible();
@@ -65,7 +65,7 @@ test('Enter on the status row opens a menu of runs, and Esc closes it without di
 test('Picking a run dispatches tests.yml on main and says so', async ({ terminal }) => {
   const { term, requests } = await pane(terminal);
   toStatus(term);
-  await expect.poll(() => reversed(term, 'waiting')).toBe(true);
+  await expect.poll(() => reversed(term, 'tests running')).toBe(true);
   term.keyEnter();
   await expectTerminal(term.getByText('measured run')).toBeVisible();
   term.keyDown();

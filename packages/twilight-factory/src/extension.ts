@@ -34,7 +34,7 @@ let fixingFor: number | undefined;
 
 type FailedRun = Pick<gh.Run, "id" | "url" | "headSha">;
 
-const currentState = async (token: string, repo: string, onRed: (run: FailedRun) => Promise<void>): Promise<string> => {
+const currentState = async (token: string, repo: string, onRed: (run: FailedRun) => Promise<void>): Promise<{ state: string; running?: gh.Kind }> => {
   const github = gh.client(token);
   // Read on every refresh so a broken app config shows in the status rather than falling back to the user.
   const app = await gh.readAppConfig(appConfigFile());
@@ -72,7 +72,7 @@ const currentState = async (token: string, repo: string, onRed: (run: FailedRun)
       throw error;
     }
   }
-  return state;
+  return run && run.status !== "completed" ? { state, running: gh.runKind(run) } : { state };
 };
 
 // The rip cord: what a full review bar does is undecided (#178). Stopping merges or runs changes the state machine, which needs Kevin's approval.
@@ -223,9 +223,9 @@ export default function tfExtension(pi: ExtensionAPI) {
   };
 
   const show = async (ctx: ExtensionContext) => {
-    const showState = (text: string) => {
+    const showState = (text: string, running?: gh.Kind) => {
       state = text;
-      pane.status(text);
+      pane.status(text, running);
     };
     // Reads only git, so it shows while signed out.
     void showReview(ctx);
@@ -243,7 +243,7 @@ export default function tfExtension(pi: ExtensionAPI) {
     await Promise.all([
       // After the state, so the release check never holds it up.
       currentState(token, repo, run => startFixer(ctx, run))
-        .then(showState, (error: unknown) => showState(`error: ${message(error)}`)).then(() => releases.check(token, repo)),
+        .then(({ state: next, running }) => showState(next, running), (error: unknown) => showState(`error: ${message(error)}`)).then(() => releases.check(token, repo)),
       showRedIssues(token, repo).catch((error: unknown) => pane.fail(message(error))),
       gh.recentIssues(gh.client(token), repo).then(pane.show, (error: unknown) => pane.fail(message(error))),
     ]);

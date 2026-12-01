@@ -54,7 +54,7 @@ const pane = async (terminal, repo: string, env: Record<string, string> = {}) =>
     rows: 40,
   });
   await expectTerminal(term.getByText(/#82\s+🟣/)).toBeVisible();
-  await waitForStatus(term, /⚪\s+waiting/);
+  await waitForStatus(term, /🟡\s+tests running \(plain\)/);
   return term;
 };
 
@@ -67,7 +67,7 @@ test('The review bar sits centered in the status row', async ({ terminal }) => {
   const term = await pane(terminal, repoWith({ added: 600 }));
   const bar = 'review ▰▰▱▱ 600/1000';
   await expectTerminal(term.getByText(bar)).toBeVisible();
-  const [status] = term.getByText('waiting').cells;
+  const [status] = term.getByText('tests running').cells;
   const [cell] = term.getByText(bar).cells;
   expect(cell?.row).toBe(status?.row);
   expect(Math.abs((cell?.col ?? 0) - Math.floor((COLS - bar.length) / 2))).toBeLessThanOrEqual(1);
@@ -98,18 +98,18 @@ const toStatusRow = async (term: Term) => {
 test('Right from the status row highlights the review bar, and Left goes back', async ({ terminal }) => {
   const term = await pane(terminal, repoWith({ added: 600 }));
   await toStatusRow(term);
-  await expect.poll(() => reversed(term, 'waiting')).toBe(true);
+  await expect.poll(() => reversed(term, 'tests running')).toBe(true);
   term.keyRight();
   await expect.poll(() => reversed(term, 'review ▰▰▱▱')).toBe(true);
-  expect(reversed(term, 'waiting')).toBe(false);
+  expect(reversed(term, 'tests running')).toBe(false);
   term.keyLeft();
-  await expect.poll(() => reversed(term, 'waiting')).toBe(true);
+  await expect.poll(() => reversed(term, 'tests running')).toBe(true);
 });
 
 test('Enter on the review bar opens the review view over the pane', async ({ terminal }) => {
   const term = await pane(terminal, repoWith({ added: 600 }));
   await toStatusRow(term);
-  await expect.poll(() => reversed(term, 'waiting')).toBe(true);
+  await expect.poll(() => reversed(term, 'tests running')).toBe(true);
   term.keyRight();
   await expect.poll(() => reversed(term, 'review ▰▰▱▱')).toBe(true);
   term.keyEnter();

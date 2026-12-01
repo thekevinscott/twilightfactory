@@ -8,8 +8,8 @@ import {
   type TuiMouseEvent,
   truncateToWidth,
 } from "@earendil-works/pi-tui";
-import type { IssueStatus } from "twilight-gh";
-import { type ReviewBar, rule, statusRow } from "./status-row.js";
+import type { IssueStatus, Kind } from "twilight-gh";
+import { label, type ReviewBar, rule, statusRow } from "./status-row.js";
 
 // Chat keeps this many rows (about three turns); the pane gets what is left above it.
 const CONVERSATION_ROWS = 20;
@@ -32,20 +32,6 @@ const CONFLICT_ICON = "💥";
 // Pi's TUI has getFocusedComponent; the TUI interface leaves it out.
 const focusedComponent = (ui: TUI) =>
   (ui as TUI & { getFocusedComponent?: () => Component | null }).getFocusedComponent?.() ?? null;
-const labels: Record<string, [dot: string, text: string]> = {
-  "…": ["⚪", "checking"],
-  STOP: ["⚪", "waiting"],
-  GO_PLAIN: ["🔵", "tests due"],
-  GO_MEASURED: ["🔵", "tests due"],
-  FILE_ISSUE: ["🔴", "red"],
-  SIGN_IN: ["🟡", "sign in to GitHub"],
-};
-
-const label = (state: string): string => {
-  const known = labels[state];
-  if (known) { return `${known[0]} ${known[1]}`; }
-  return `🔴 ${state.replace(/ - https?:\/\/\S+$/, "")}`;
-};
 
 // Overflow drops rows from the top, so the newest open issues, next to the input box, stay in view.
 const shownPulls = (pulls: IssueStatus[], max: number) => (pulls.length > max ? pulls.slice(-(max - 1)) : pulls);
@@ -96,6 +82,7 @@ export const pullRequestPane = (
   let working = new Set<number>();
   let conflicted = new Set<number>();
   let state = "…";
+  let running: Kind | undefined;
   let error: string | undefined;
   let review: ReviewBar | undefined;
   let releaseDue = false;
@@ -179,7 +166,7 @@ export const pullRequestPane = (
       error === undefined
         ? rows(pulls, working, conflicted, theme, height(terminalRows) - 2, highlight, width)
         : [theme.fg("error", ` issues: ${error}`)];
-    const status = statusRow(` ${label(state)}`, review, releaseDue, theme, highlight, width);
+    const status = statusRow(` ${label(state, running)}`, review, releaseDue, theme, highlight, width);
     return [status, ...lines, rule(width, theme, focused())].map(line =>
       truncateToWidth(line, width),
     );
@@ -255,8 +242,9 @@ export const pullRequestPane = (
         },
       );
     },
-    status: (text: string) => {
+    status: (text: string, inProgress?: Kind) => {
       state = text.split("\n")[0] ?? text;
+      running = inProgress;
       update();
     },
     review: (bar: ReviewBar | undefined) => {
