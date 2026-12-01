@@ -213,6 +213,7 @@ export default function tfExtension(pi: ExtensionAPI) {
       const phase = fixer.phase(lastRun, text === "GO_PLAIN" || text === "GO_MEASURED");
       pane.status(text, running, fixing, phase);
       pane.agent(phase && `fixer · ${phase}`);
+      pane.phases(new Map(phase ? (fixing ?? []).map(issue => [issue, phase]) : []));
     };
     // Reads only git, so it shows while signed out.
     void showReview(ctx);
@@ -260,8 +261,7 @@ export default function tfExtension(pi: ExtensionAPI) {
     agents = [registerRedFixer(pi), registerConflictResolver(pi), registerSpecReviewer(pi)];
     void show(ctx);
     const onError = (error: unknown) => ctx.ui.notify(`tf: ${message(error)}`, "warning");
-    const closing = async (number: number) => gh.closingIssues(gh.client(await githubToken(() => undefined)), await githubRepo(ctx.cwd), number);
-    const onNotice = noticeRouter(pane.notice, closing, text => ctx.ui.notify(text, "info"), onError);
+    const onNotice = noticeRouter(pane.notice, async n => gh.closingIssues(gh.client(await githubToken(() => undefined)), await githubRepo(ctx.cwd), n), text => ctx.ui.notify(text, "info"), onError);
     const onConflict = async (pr: gh.ConflictedPullRequest) => {
       await startResolver(ctx, pr, onError);
       onNotice(`#${pr.number} has conflicts: started the conflict resolver`);

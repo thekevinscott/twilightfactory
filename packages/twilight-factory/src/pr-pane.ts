@@ -9,7 +9,7 @@ import {
   truncateToWidth,
 } from "@earendil-works/pi-tui";
 import type { IssueStatus, Kind } from "twilight-gh";
-import { issueRows, type Notice, shownRows, treeRows } from "./issue-rows.js";
+import { addNotice, issueRows, type Notice, shownRows, treeRows } from "./issue-rows.js";
 import type { EpicView } from "./issue-view.js";
 import type { FixPhase } from "./red-fixer.js";
 import { label, loud, type ReviewBar, rule, statusRow } from "./status-row.js";
@@ -52,6 +52,7 @@ export const pullRequestPane = (
   let working = new Set<number>();
   let conflicted = new Set<number>();
   const notices = new Map<number, Notice[]>();
+  let phases = new Map<number, string>();
   let state = "…";
   let running: Kind | undefined;
   let fixing: number[] = [];
@@ -160,7 +161,7 @@ export const pullRequestPane = (
     const highlight = focused() ? selected : undefined;
     const lines =
       error === undefined
-        ? issueRows(treeRows(pulls, expanded), expanded, working, conflicted, theme, height(terminalRows) - 2, highlight, width, notices)
+        ? issueRows(treeRows(pulls, expanded), expanded, working, conflicted, phases, theme, height(terminalRows) - 2, highlight, width, notices)
         : [theme.fg("error", ` issues: ${error}`)];
     const status = statusRow(` ${loud(label(state, running, fixing, phase), theme)}`, agent, review, releaseDue, theme, highlight, width);
     return [status, ...lines, rule(width, theme, focused())].map(line =>
@@ -273,10 +274,12 @@ export const pullRequestPane = (
       conflicted = new Set(numbers);
       update();
     },
+    phases: (next: Map<number, string>) => {
+      phases = next;
+      update();
+    },
     notice: (numbers: number[], text: string) => {
-      const notice = { time: new Date(), text };
-      const unique = new Set(numbers);
-      for (const number of unique) { notices.set(number, [...(notices.get(number) ?? []), notice]); }
+      addNotice(notices, numbers, text);
       update();
     },
     fail: (message: string) => {
