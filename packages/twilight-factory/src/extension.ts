@@ -1,10 +1,9 @@
-import { execFile } from "node:child_process";
-import { promisify } from "node:util";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import * as gh from "twilight-gh";
 import { twilightStateMachine, type Inputs } from "twilight-state-machine";
 import { chatContext } from "./chat-context.js";
 import { conflictedIssues, registerConflictResolver, startConflictResolver } from "./conflict-resolver.js";
+import { githubRepo } from "./github-repo.js";
 import { showIssue } from "./issue-view.js";
 import { pullRequestPane } from "./pr-pane.js";
 import { isFull, reviewBar, reviewSize, unreviewedLines } from "./review-bar.js";
@@ -18,15 +17,6 @@ import { type ClosedPullRequest, pullMain, sweepWorktrees } from "./worktrees.js
 
 const REFRESH_MS = Number(process.env.TF_REFRESH_MS) || 60 * 1000;
 const POLL_MS = Number(process.env.TF_POLL_MS) || 60 * 1000;
-
-const githubRepo = async (cwd: string): Promise<string> => {
-  const { stdout } = await promisify(execFile)("git", ["remote", "get-url", "origin"], { cwd });
-  const match = /github\.com[:/](?<name>.+?)(?:\.git)?$/.exec(stdout.trim());
-  if (!match?.groups?.name) {
-    throw new Error(`origin is not a GitHub repository: ${stdout.trim()}`);
-  }
-  return match.groups.name;
-};
 
 // GitHub can take a few seconds to list a dispatched run, so remember which head we already started.
 let startedFor: string | undefined;
@@ -138,6 +128,8 @@ const pullRequestEvents = async (
 };
 
 export default function tfExtension(pi: ExtensionAPI) {
+  // Starts git while Pi builds its TUI; show() and the pull request poll reuse the answer.
+  githubRepo(process.cwd()).catch(() => undefined);
   let timer: NodeJS.Timeout | undefined;
   let events: gh.EventSource | undefined;
   let agents: { dispose: () => void }[] = [];
