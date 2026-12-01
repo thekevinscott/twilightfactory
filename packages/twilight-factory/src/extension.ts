@@ -7,6 +7,7 @@ import { chatContext } from "./chat-context.js";
 import { registerConflictResolver, startConflictResolver } from "./conflict-resolver.js";
 import { pullRequestPane } from "./pr-pane.js";
 import { registerRedFixer, startRedFixer } from "./red-fixer.js";
+import { registerSpecReviewer, type SpecEdit, specEdit, startSpecReviewer } from "./spec-reviewer.js";
 import { appConfigFile, githubToken, NoClientIdError, type Verification } from "./token.js";
 import { type ClosedPullRequest, pullMain, sweepWorktrees } from "./worktrees.js";
 
@@ -92,6 +93,7 @@ const pullRequestEvents = async (
   onError: (error: unknown) => void,
   onInfo: (text: string) => void,
   onConflict: (pr: gh.ConflictedPullRequest) => Promise<void>,
+  onSpecEdit: (edit: SpecEdit) => Promise<void>,
 ) => {
   const github = gh.client(await githubToken(onVerification));
   const repo = await githubRepo(cwd);
@@ -120,6 +122,8 @@ const pullRequestEvents = async (
       if (pulled) { onInfo(`tf: ${pulled}`); }
     }
     await sweep();
+    const edit = data.merged ? await specEdit(github, repo, data.number) : undefined;
+    if (edit) { await onSpecEdit(edit); }
   });
   events.on<gh.ConflictedPullRequest>("pull_request.conflicted", ({ data }) => onConflict(data));
   return events;
@@ -167,7 +171,7 @@ export default function tfExtension(pi: ExtensionAPI) {
       return;
     }
     pane.attach(ctx);
-    agents = [registerRedFixer(pi), registerConflictResolver(pi)];
+    agents = [registerRedFixer(pi), registerConflictResolver(pi), registerSpecReviewer(pi)];
     void show(ctx);
     timer = setInterval(() => void show(ctx), REFRESH_MS);
     const onError = (error: unknown) => ctx.ui.notify(`tf: ${message(error)}`, "warning");
@@ -176,7 +180,11 @@ export default function tfExtension(pi: ExtensionAPI) {
       await startConflictResolver(pi, ctx.cwd, pr);
       onInfo(`tf: #${pr.number} has conflicts: started the conflict resolver`);
     };
-    pullRequestEvents(ctx.cwd, signIn(ctx), onError, onInfo, onConflict)
+    const onSpecEdit = async (edit: SpecEdit) => {
+      await startSpecReviewer(pi, ctx.cwd, edit);
+      onInfo(`tf: #${edit.number} changed specs: started the spec reviewer`);
+    };
+    pullRequestEvents(ctx.cwd, signIn(ctx), onError, onInfo, onConflict, onSpecEdit)
       .then(source => {
         if (timer === undefined) { return; }
         events = source;

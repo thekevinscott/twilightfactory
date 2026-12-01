@@ -1,0 +1,23 @@
+{
+  "number": 54,
+  "node_id": "PR_node54",
+  "title": "Changes only code",
+  "body": "Fixes #47",
+  "html_url": "https://github.com/thekevinscott/twilightfactory/pull/54",
+  "draft": false,
+  "user": {
+    "login": "thekevinbot"
+  },
+  "head": {
+    "ref": "branch-54",
+    "sha": "sha54"
+  },
+  "base": {
+    "ref": "main"
+  },
+  "created_at": "2026-01-01T00:00:00Z",
+  "updated_at": "2099-01-01T00:00:00Z",
+  "closed_at": "2099-01-01T00:00:00Z",
+  "merged_at": "2099-01-01T00:00:00Z",
+  "mergeable_state": "clean"
+}
