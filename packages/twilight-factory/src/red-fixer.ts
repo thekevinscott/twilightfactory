@@ -3,7 +3,6 @@ import { registerAgent, startAgent } from "./subagents.js";
 
 export const RED_FIXER = "red-fixer";
 
-// TODO(#92): once #92 lands, opt the fix PR into its own CI run with whatever marker #92 defines.
 const systemPrompt = `You fix a red main branch. The last tests.yml run on main failed and no issue labeled \`red\` is open.
 
 1. Read the failed run's logs: \`gh run view <run id> --log-failed\`.
@@ -11,8 +10,8 @@ const systemPrompt = `You fix a red main branch. The last tests.yml run on main 
 3. Work in your own worktree from the main checkout: \`git worktree add .worktrees/red-<run id> -b red-<run id> origin/main\`. Never switch branches in the main checkout.
 4. Reproduce the failure by running only the failing test file locally, with COMPOSE_PROJECT_NAME set to your branch name. Never run the full suite.
 5. Fix the cause. Never revert commits.
-6. Open a PR whose body says \`Fixes #<issue>\`, then \`gh pr merge <number> --auto --merge\`.
-7. Dispatch tests.yml on your branch (\`gh workflow run tests.yml --ref <branch> -f kind=plain\`) and wait for it. Only a green run on GitHub counts as fixed.
+6. Open a PR whose body says \`Fixes #<issue>\`, then \`gh pr merge <number> --auto --merge\`. tf labels it \`run-ci\` because it closes the red issue.
+7. Don't dispatch tests.yml yourself. The "Main is green" check dispatches it on each new head of a \`run-ci\` PR. Wait for that run (\`gh run list --workflow tests.yml --branch <branch>\`). Only a green run on GitHub counts as fixed.
 
 You get three attempts. An attempt ends when the GitHub run on your branch finishes. After a third red run, comment on the issue saying three fixes failed and Kevin needs to look, then stop.`;
 

@@ -4,7 +4,7 @@ import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-a
 import * as gh from "twilight-gh";
 import { twilightStateMachine, type Inputs } from "twilight-state-machine";
 import { chatContext } from "./chat-context.js";
-import { registerConflictResolver, startConflictResolver } from "./conflict-resolver.js";
+import { conflictedIssues, registerConflictResolver, startConflictResolver } from "./conflict-resolver.js";
 import { showIssue } from "./issue-view.js";
 import { pullRequestPane } from "./pr-pane.js";
 import { isFull, reviewBar, reviewSize, unreviewedLines } from "./review-bar.js";
@@ -100,7 +100,7 @@ const pullRequestEvents = async (
   onVerification: (verification: Verification) => void,
   onError: (error: unknown) => void,
   onInfo: (text: string) => void,
-  onConflict: (pr: gh.ConflictedPullRequest) => Promise<void>,
+  conflicts: { start: (pr: gh.ConflictedPullRequest) => Promise<void>; show: (issues: number[]) => void },
   onSpecEdit: (edit: SpecEdit) => Promise<void>,
 ) => {
   const github = gh.client(await githubToken(onVerification));
@@ -118,12 +118,12 @@ const pullRequestEvents = async (
   const events = gh.eventSource({
     github,
     repo,
-    sources: [gh.pullRequestOpened(), gh.pullRequestClosed(), gh.pullRequestConflicted()],
+    sources: [gh.pullRequestOpened(), gh.pullRequestClosed(), gh.pullRequestConflicted({ onConflicting: conflictedIssues(github, repo, conflicts.show, onError) })],
     interval: POLL_MS,
     onError: (error, event) =>
       onError(event ? new Error(`${event.type} #${(event.data as gh.PullRequest).number}: ${message(error)}`) : error),
   });
-  events.on<gh.PullRequest>("pull_request.opened", ({ data }) => gh.enableAutoMerge(github, data));
+  events.on<gh.PullRequest>("pull_request.opened", ({ data }) => Promise.all([gh.enableAutoMerge(github, data), gh.labelRedFix(github, repo, data.number)]));
   events.on<gh.ClosedPullRequest>("pull_request.closed", async ({ data }) => {
     if (data.merged) {
       const pulled = await pullMain(cwd);
@@ -133,7 +133,7 @@ const pullRequestEvents = async (
     const edit = data.merged ? await specEdit(github, repo, data.number) : undefined;
     if (edit) { await onSpecEdit(edit); }
   });
-  events.on<gh.ConflictedPullRequest>("pull_request.conflicted", ({ data }) => onConflict(data));
+  events.on<gh.ConflictedPullRequest>("pull_request.conflicted", ({ data }) => conflicts.start(data));
   return events;
 };
 
@@ -276,7 +276,7 @@ export default function tfExtension(pi: ExtensionAPI) {
       await startSpecReviewer(pi, ctx.cwd, edit);
       onInfo(`tf: #${edit.number} changed specs: started the spec reviewer`);
     };
-    pullRequestEvents(ctx.cwd, signIn(ctx), onError, onInfo, onConflict, onSpecEdit)
+    pullRequestEvents(ctx.cwd, signIn(ctx), onError, onInfo, { start: onConflict, show: pane.conflicted }, onSpecEdit)
       .then(source => {
         if (timer === undefined) { return; }
         events = source;
