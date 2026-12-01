@@ -14,7 +14,7 @@ import { openReview } from "./review-view.js";
 import { openRunMenu } from "./run-menu.js";
 import { registerSpecReviewer, type SpecEdit, specEdit, startSpecReviewer } from "./spec-reviewer.js";
 import { appConfigFile, githubToken, NoClientIdError, type Verification } from "./token.js";
-import { type ClosedPullRequest, pullMain, sweepWorktrees } from "./worktrees.js";
+import { closedBranches, pullMain, sweepWorktrees } from "./worktrees.js";
 
 const REFRESH_MS = Number(process.env.TF_REFRESH_MS) || 60 * 1000;
 const POLL_MS = Number(process.env.TF_POLL_MS) || 60 * 1000;
@@ -72,6 +72,8 @@ const currentState = async (token: string, repo: string, onRed: (run: FailedRun)
       throw error;
     }
   }
+  // Labels with the red issues the state read fetched; none were read while a run is going or main is green.
+  await gh.labelRedFixes(github, repo, seen.fixing ?? []);
   return run && run.status !== "completed" ? { state, running: gh.runKind(run) } : { state, fixing: seen.fixing };
 };
 
@@ -79,20 +81,6 @@ const currentState = async (token: string, repo: string, onRed: (run: FailedRun)
 const pullRipCord = (_lines: number) => undefined;
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
-
-// The newest pull request per branch, from the 100 most recently updated; older ones fall back to git.
-const closedBranches = async (github: ReturnType<typeof gh.client>, repo: string) => {
-  const [owner, name] = repo.split("/") as [string, string];
-  const { data } = await github.rest.pulls.list({ owner, repo: name, state: "all", sort: "updated", direction: "desc", per_page: 100 });
-  const seen = new Set<string>();
-  const closed = new Map<string, ClosedPullRequest>();
-  for (const pr of data) {
-    if (seen.has(pr.head.ref)) { continue; }
-    seen.add(pr.head.ref);
-    if (pr.closed_at !== null) { closed.set(pr.head.ref, { number: pr.number, merged: pr.merged_at !== null }); }
-  }
-  return closed;
-};
 
 // Polls only; webhooks need a registered hook or a smee channel.
 const pullRequestEvents = async (
@@ -102,7 +90,7 @@ const pullRequestEvents = async (
   onInfo: (text: string) => void,
   conflicts: { start: (pr: gh.ConflictedPullRequest) => Promise<void>; show: (issues: number[]) => void },
   onSpecEdit: (edit: SpecEdit) => Promise<void>,
-  stateRead: Promise<unknown>) => {
+) => {
   const github = gh.client(await githubToken(onVerification));
   const repo = await githubRepo(cwd);
   // A sweep repeats on every merge, so a worktree kept for the same reason is reported once.
@@ -118,7 +106,7 @@ const pullRequestEvents = async (
   const events = gh.eventSource({
     github,
     repo,
-    sources: [gh.pullRequestOpened(), gh.pullRequestClosed(), gh.pullRequestConflicted({ onConflicting: conflictedIssues(github, repo, conflicts.show, onError) }), gh.redFixLabeler(stateRead)],
+    sources: [gh.pullRequestOpened(), gh.pullRequestClosed(), gh.pullRequestConflicted({ onConflicting: conflictedIssues(github, repo, conflicts.show, onError) })],
     interval: POLL_MS,
     onError: (error, event) =>
       onError(event ? new Error(`${event.type} #${(event.data as gh.PullRequest).number}: ${message(error)}`) : error),
@@ -264,7 +252,7 @@ export default function tfExtension(pi: ExtensionAPI) {
     }
     pane.attach(ctx);
     agents = [registerRedFixer(pi), registerConflictResolver(pi), registerSpecReviewer(pi)];
-    const stateRead = show(ctx).catch(() => undefined);
+    void show(ctx);
     timer = setInterval(() => void show(ctx), REFRESH_MS);
     const onError = (error: unknown) => ctx.ui.notify(`tf: ${message(error)}`, "warning");
     const onInfo = (text: string) => ctx.ui.notify(text, "info");
@@ -276,7 +264,7 @@ export default function tfExtension(pi: ExtensionAPI) {
       await startSpecReviewer(pi, ctx.cwd, edit);
       onInfo(`tf: #${edit.number} changed specs: started the spec reviewer`);
     };
-    pullRequestEvents(ctx.cwd, signIn(ctx), onError, onInfo, { start: onConflict, show: pane.conflicted }, onSpecEdit, stateRead)
+    pullRequestEvents(ctx.cwd, signIn(ctx), onError, onInfo, { start: onConflict, show: pane.conflicted }, onSpecEdit)
       .then(source => {
         if (timer === undefined) { return; }
         events = source;

@@ -16,13 +16,13 @@ const createsPullRequest = ({ url, body }: { url: string; body: string }) =>
 
 // No red issue is open on the first read, so the fixer starts; later reads list #40, as if the fixer filed it.
 // The fake model's first turn runs `gh pr create`, its second stops. The proxy keeps no state, so the pull
-// request list shows #41 from the start; it counts as opened on the second poll.
+// request list shows #41 from the start; tf labels it on the first refresh that reads #40 open.
 test('The red fixer opens a pull request that tf labels run-ci', async ({ terminal }) => {
   const requests = await proxyRequests();
   startTf(terminal, {
     fixture: 'red-fixer/fixer-pr',
     log: requests.log,
-    env: { GH_TOKEN: 'gho_fixer_pr', PI_CODING_AGENT_DIR: agentDir(), TF_POLL_MS: '1000' },
+    env: { GH_TOKEN: 'gho_fixer_pr', PI_CODING_AGENT_DIR: agentDir(), TF_POLL_MS: '1000', TF_REFRESH_MS: '1000' },
   });
   const create = await requests.next(createsPullRequest);
   expect(JSON.parse(create.body).variables.input).toMatchObject({ headRefName: 'red-7', baseRefName: 'main', body: 'Fixes #40' });
