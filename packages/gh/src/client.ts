@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { throttling } from "@octokit/plugin-throttling";
+import Bottleneck from "bottleneck";
 import { Octokit } from "@octokit/rest";
 
 type Options = ConstructorParameters<typeof Octokit>[0];
@@ -31,6 +32,29 @@ const checkPaused = (pool: string) => {
   if (until !== undefined && until > Date.now()) { throw new RateLimitError(new Date(until)); }
 };
 
+type Headers = Record<string, string | number | undefined> | undefined;
+
+// The throttling plugin only reacts once the limit is hit. Below a fifth of the limit, each call waits its share of
+// the time to the reset, so the calls left last until then.
+const limiters = new Map<string, Bottleneck>();
+
+const limiter = (pool: string) => {
+  const existing = limiters.get(pool);
+  if (existing) { return existing; }
+  const created = new Bottleneck();
+  limiters.set(pool, created);
+  return created;
+};
+
+const pace = (pool: string, headers: Headers) => {
+  const remaining = Number(headers?.["x-ratelimit-remaining"]);
+  const limit = Number(headers?.["x-ratelimit-limit"]);
+  const reset = Number(headers?.["x-ratelimit-reset"]) * 1000;
+  if (!(remaining > 0 && limit > 0 && reset > 0)) { return; }
+  const minTime = remaining < limit / 5 ? Math.max(0, reset - Date.now()) / remaining : 0;
+  limiter(pool).updateSettings({ minTime });
+};
+
 const limitReset = (error: unknown): number | undefined => {
   const headers = (error as { response?: { headers?: Record<string, string | number | undefined> } }).response?.headers;
   if (String(headers?.["x-ratelimit-remaining"]) !== "0" || headers?.["x-ratelimit-reset"] === undefined) { return; }
@@ -52,8 +76,14 @@ export const pooled = (pool: string, options: Options = {}): Octokit => {
   octokit.hook.wrap("request", async (request, requestOptions) => {
     checkPaused(pool);
     try {
-      return await request(requestOptions);
+      const response = await limiter(pool).schedule(async () => {
+        checkPaused(pool);
+        return request(requestOptions);
+      });
+      pace(pool, response.headers);
+      return response;
     } catch (error) {
+      pace(pool, (error as { response?: { headers?: Headers } }).response?.headers);
       const reset = limitReset(error);
       if (reset === undefined) { throw error; }
       pausedUntil.set(pool, reset);
