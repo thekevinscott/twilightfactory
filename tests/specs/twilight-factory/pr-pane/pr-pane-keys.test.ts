@@ -7,8 +7,6 @@ type Term = ReturnType<typeof startTf>['term'];
 // Rows in the order the pane lists them; see the pr-pane/recent fixture.
 const ROWS = ['#91', '#90', '#88', '#85', '#87', '#89', '#83'];
 
-const toggle = (term: Term) => term.write('\x1br');
-
 const highlighted = (term: Term) =>
   ROWS.filter(number => {
     const [cell] = term.getByText(number).cells;
@@ -27,15 +25,15 @@ test('It highlights nothing until the pane has focus', async ({ terminal }) => {
   expect(highlighted(term)).toEqual([]);
 });
 
-test('Alt+R focuses the pane and highlights the first pull request', async ({ terminal }) => {
+test('Up from an empty input box focuses the pane and highlights the first pull request', async ({ terminal }) => {
   const term = await pane(terminal);
-  toggle(term);
+  term.keyUp();
   await expect.poll(() => highlighted(term)).toEqual(['#91']);
 });
 
 test('Up and down move the highlight and stop at the ends', async ({ terminal }) => {
   const term = await pane(terminal);
-  toggle(term);
+  term.keyUp();
   await expect.poll(() => highlighted(term)).toEqual(['#91']);
   term.keyDown();
   await expect.poll(() => highlighted(term)).toEqual(['#90']);
@@ -50,7 +48,7 @@ test('Up and down move the highlight and stop at the ends', async ({ terminal })
 
 test('Esc gives focus back to the input box', async ({ terminal }) => {
   const term = await pane(terminal);
-  toggle(term);
+  term.keyUp();
   await expect.poll(() => highlighted(term)).toEqual(['#91']);
   term.keyEscape();
   await expect.poll(() => highlighted(term)).toEqual([]);
@@ -58,12 +56,12 @@ test('Esc gives focus back to the input box', async ({ terminal }) => {
   await expectTerminal(term.getByText('typed after escape')).toBeVisible();
 });
 
-test('Alt+R again gives focus back to the input box', async ({ terminal }) => {
+test('Up with text in the input box stays in the input box', async ({ terminal }) => {
   const term = await pane(terminal);
-  toggle(term);
-  await expect.poll(() => highlighted(term)).toEqual(['#91']);
-  toggle(term);
-  await expect.poll(() => highlighted(term)).toEqual([]);
-  term.write('typed after toggle');
-  await expectTerminal(term.getByText('typed after toggle')).toBeVisible();
+  term.write('hello');
+  await expectTerminal(term.getByText('hello')).toBeVisible();
+  term.keyUp();
+  term.write('X');
+  await expectTerminal(term.getByText('Xhello')).toBeVisible();
+  expect(highlighted(term)).toEqual([]);
 });
