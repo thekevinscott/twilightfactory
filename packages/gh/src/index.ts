@@ -122,6 +122,19 @@ export const closingIssues = async (github: Octokit, repo: string, number: numbe
   return result.repository.pullRequest?.closingIssuesReferences.nodes.map(issue => issue.number) ?? [];
 };
 
+// "Main is green" judges a pull request with this label by its own tests.yml run rather than main's.
+export const RUN_CI_LABEL = "run-ci";
+
+// A pull request that closes an open red issue fixes main, so it opts into its own run.
+export const labelRedFix = async (github: Octokit, repo: string, number: number): Promise<boolean> => {
+  const red = await openRedIssues(github, repo);
+  if (red.length === 0) { return false; }
+  const closes = await closingIssues(github, repo, number);
+  if (closes.every(issue => !red.includes(issue))) { return false; }
+  await github.rest.issues.addLabels({ ...split(repo), issue_number: number, labels: [RUN_CI_LABEL] });
+  return true;
+};
+
 export interface PullRequestDetail {
   number: number;
   title: string;
