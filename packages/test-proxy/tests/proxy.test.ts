@@ -86,6 +86,17 @@ describe("findFixture", () => {
     expect(graphql("query Other { x }")).toBe('"anonymous"');
   });
 
+  test("a GraphQL query that opens with a fragment definition still picks <path>#<operation>.json", () => {
+    const operations = fixtureFolder({
+      "api.github.com/graphql.json": '"anonymous"',
+      "api.github.com/graphql#RepositoryInfo.json": '"repo"',
+    });
+    const graphql = (query: string) =>
+      findFixture(operations, "https://api.github.com/graphql", { body: JSON.stringify({ query, variables: {} }) })?.body.toString();
+    expect(graphql("fragment repo on Repository { id }\nquery RepositoryInfo($owner: String!) { repository { ...repo } }")).toBe('"repo"');
+    expect(graphql("fragment repo on Repository { id }\nquery { repository { ...repo } }")).toBe('"anonymous"');
+  });
+
   test("it finds nothing for a path with no file", () => {
     expect(findFixture(dir, "https://api.github.com/repos/a/none")).toBeUndefined();
     expect(findFixture(dir, "https://example.com/x")).toBeUndefined();

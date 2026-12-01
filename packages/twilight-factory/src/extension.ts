@@ -4,6 +4,7 @@ import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-a
 import * as gh from "twilight-gh";
 import { twilightStateMachine, type Inputs } from "twilight-state-machine";
 import { chatContext } from "./chat-context.js";
+import { loadConfig } from "./config.js";
 import { conflictedIssues, registerConflictResolver, startConflictResolver } from "./conflict-resolver.js";
 import { showIssue } from "./issue-view.js";
 import { pullRequestPane } from "./pr-pane.js";
@@ -13,6 +14,7 @@ import { releaseCheck } from "./release.js";
 import { openReview } from "./review-view.js";
 import { openRunMenu } from "./run-menu.js";
 import { registerSpecReviewer, type SpecEdit, specEdit, startSpecReviewer } from "./spec-reviewer.js";
+import { openAgent } from "./subagents.js";
 import { appConfigFile, githubToken, NoClientIdError, type Verification } from "./token.js";
 import { closedBranches, pullMain, sweepWorktrees } from "./worktrees.js";
 
@@ -138,6 +140,10 @@ export default function tfExtension(pi: ExtensionAPI) {
         gh.issueDetail(gh.client(await githubToken(() => undefined)), await githubRepo(ctx.cwd), number),
       ),
     ctx => void openRunMenu(ctx, kind => startManualRun(ctx, kind)),
+    ctx => {
+      const id = fixer.runId();
+      if (id !== undefined) { openAgent(pi, ctx, id).catch((error: unknown) => ctx.ui.notify(`tf: ${message(error)}`, "warning")); }
+    },
     ctx => void review(ctx),
     ctx => void releases.confirm(ctx, async (tag, sha) => {
         const url = await gh.createRelease(gh.client(await githubToken(signIn(ctx))), await githubRepo(ctx.cwd), tag, sha);
@@ -202,6 +208,9 @@ export default function tfExtension(pi: ExtensionAPI) {
     const showState = (text: string, running?: gh.Kind, fixing?: number[]) => {
       state = text;
       pane.status(text, running, fixing);
+      // The red fixer is attached to the status while main is red.
+      const red = text === "FILE_ISSUE" || (fixing?.length ?? 0) > 0;
+      pane.agent(red && fixer.runId() !== undefined ? "red fixer" : undefined);
     };
     // Reads only git, so it shows while signed out.
     void showReview(ctx);
@@ -218,15 +227,17 @@ export default function tfExtension(pi: ExtensionAPI) {
     ctx.ui.setWidget("tf-sign-in", undefined);
     await Promise.all([
       // After the state, so the release check never holds it up.
-      currentState(token, repo, run => fixer.start(ctx.cwd, run))
+      // A broken config holds tf back, as a broken app config does, rather than running on guessed settings.
+      loadConfig(ctx.cwd)
+        .then(() => currentState(token, repo, run => fixer.start(ctx.cwd, run)))
         .then(({ state: next, running, fixing }) => {
           showState(next, running, fixing);
           if (next === "STOP" && fixing && fixing.length > 0) {
-            fixer.tend(gh.client(token), repo, fixing, error => ctx.ui.notify(`tf: red fixer: ${message(error)}`, "warning"));
+            fixer.tend(ctx.cwd, gh.client(token), repo, fixing, error => ctx.ui.notify(`tf: red fixer: ${message(error)}`, "warning"));
           }
         }, (error: unknown) => showState(`error: ${message(error)}`)).then(() => releases.check(token, repo)),
       showRedIssues(token, repo).catch((error: unknown) => pane.fail(message(error))),
-      gh.recentIssues(gh.client(token), repo).then(pane.show, (error: unknown) => pane.fail(message(error))),
+      gh.paneIssues(gh.client(token), repo).then(pane.show, (error: unknown) => pane.fail(message(error))),
     ]);
   };
 

@@ -1,5 +1,5 @@
 diff --git a/bundle/chunk-4DA22WRU.js b/bundle/chunk-4DA22WRU.js
-index 7451f01b90c98fb794df82be0ca0fd7bf3e127e9..627d3568be77e367d08533b91e556cf5ea2a09ff 100644
+index 7451f01b90c98fb794df82be0ca0fd7bf3e127e9..de6bcaaf7325d1c6f0571cfb4d563f85fea25bf4 100644
 --- a/bundle/chunk-4DA22WRU.js
 +++ b/bundle/chunk-4DA22WRU.js
 @@ -615,11 +615,17 @@ function createAsyncJobTracker(pi, state, asyncDirRoot, options = {}) {
@@ -40,6 +40,21 @@ index 7451f01b90c98fb794df82be0ca0fd7bf3e127e9..627d3568be77e367d08533b91e556cf5
    const bullets = (await fs15.promises.readFile(changelogPath, "utf-8")).split(/^## /m).flatMap((section) => {
      const released = versionNumber(/^\[([^\]]+)\]/.exec(section)?.[1]);
      if (released === void 0 || released <= previous || released > current) return [];
+@@ -9358,6 +9365,14 @@ ${close}` }]
+     }),
+     pi.events.on(SUBAGENT_CONTROL_EVENT, controlEventHandler),
+     pi.events.on(SUBAGENT_STEERING_NOTICE_EVENT, steeringNoticeHandler),
++    // twilightfactory: tf opens the fleet inspector on one of its own runs; `opened` settles when it closes.
++    pi.events.on("pi-subagents:fleet-open:v1", (request) => {
++      request.opened = import("./chunk-G43SW4BT.js").then(({ openSubagentFleet, collectFleetSnapshot }) => {
++        const options = { asyncDirRoot: DIRS.async, resultsDir: DIRS.results, fleetKeybindings: config.fleetKeybindings, inspectorPlugins: () => getInspectorPlugins(pi) };
++        const initialKey = collectFleetSnapshot(state, options).items.find((item) => item.runId === request.runId)?.key;
++        return openSubagentFleet(request.ctx, state, { ...options, initialKey });
++      });
++    }),
+     herdrStatusBridge.dispose,
+     rpcBridge.dispose
+   ];
 diff --git a/bundle/chunk-F4NSLXB2.js b/bundle/chunk-F4NSLXB2.js
 index 20c90b06cd0c3cb3e19f513b901154783583773e..560e345eba86a45cff5120383565771935a8e126 100644
 --- a/bundle/chunk-F4NSLXB2.js

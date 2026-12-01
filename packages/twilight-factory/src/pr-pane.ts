@@ -43,9 +43,9 @@ const issueIcon = (pr: IssueStatus, working: Set<number>, conflicted: Set<number
   return stateIcon[pr.state];
 };
 
-export type Selection = number | "status" | "review" | "release";
+export type Selection = number | "status" | "agent" | "review" | "release";
 
-const onStatusRow = (s: Selection | undefined): s is "status" | "review" | "release" => s === "status" || s === "review" || s === "release";
+const onStatusRow = (s: Selection | undefined): s is "status" | "agent" | "review" | "release" => typeof s === "string";
 
 const rows = (
   pulls: IssueStatus[],
@@ -74,6 +74,7 @@ const rows = (
 export const pullRequestPane = (
   open: (ctx: ExtensionContext, number: number) => Promise<void>,
   openStatus: (ctx: ExtensionContext) => void,
+  openAgent: (ctx: ExtensionContext) => void,
   openReview: (ctx: ExtensionContext) => void,
   openRelease: (ctx: ExtensionContext) => void,
 ) => {
@@ -85,6 +86,7 @@ export const pullRequestPane = (
   let running: Kind | undefined;
   let fixing: number[] = [];
   let error: string | undefined;
+  let agent: string | undefined;
   let review: ReviewBar | undefined;
   let releaseDue = false;
   let tui: TUI | undefined;
@@ -102,7 +104,7 @@ export const pullRequestPane = (
   const focused = () => handle?.isFocused() ?? false;
   const shown = () => shownPulls(pulls, height(tui?.terminal.rows ?? 0) - 2);
   const rowStops = () => ["status" as const, ...(error === undefined ? shown().map(pr => pr.number) : [])];
-  const statusCells = (): Selection[] => ["status", ...(review ? (["review"] as const) : []), "release"];
+  const statusCells = (): Selection[] => ["status", ...(agent === undefined ? [] : (["agent"] as const)), ...(review ? (["review"] as const) : []), "release"];
   const selectable = (): Selection[] => [...statusCells(), ...(error === undefined ? shown().map(pr => pr.number) : [])];
   const move = (step: number) => {
     const visible = rowStops();
@@ -144,6 +146,8 @@ export const pullRequestPane = (
     }
     if (selected === "status") {
       openStatus(context);
+    } else if (selected === "agent") {
+      openAgent(context);
     } else if (selected === "review") {
       openReview(context);
     } else if (selected === "release") {
@@ -167,7 +171,7 @@ export const pullRequestPane = (
       error === undefined
         ? rows(pulls, working, conflicted, theme, height(terminalRows) - 2, highlight, width)
         : [theme.fg("error", ` issues: ${error}`)];
-    const status = statusRow(` ${label(state, running, fixing)}`, review, releaseDue, theme, highlight, width);
+    const status = statusRow(` ${label(state, running, fixing)}`, agent, review, releaseDue, theme, highlight, width);
     return [status, ...lines, rule(width, theme, focused())].map(line =>
       truncateToWidth(line, width),
     );
@@ -249,6 +253,11 @@ export const pullRequestPane = (
       fixing = redIssues;
       update();
     },
+    agent: (name: string | undefined) => {
+      agent = name;
+      if (selected === "agent" && name === undefined) { selected = "status"; }
+      update();
+    },
     review: (bar: ReviewBar | undefined) => {
       review = bar;
       if (selected === "review" && !bar) { selected = "status"; }
@@ -259,7 +268,7 @@ export const pullRequestPane = (
       update();
     },
     show: (next: IssueStatus[]) => {
-      // recentIssues lists newest first.
+      // paneIssues lists newest first.
       pulls = [...next].reverse();
       error = undefined;
       update();

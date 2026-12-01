@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { createRequire } from "node:module";
-import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 
 const require = createRequire(import.meta.url);
 
@@ -150,3 +150,11 @@ export const resumeAgent = (
   message: string,
   onDone: () => void = () => undefined,
 ): Promise<string | undefined> => call(pi, name, "resume", { id, message }, onDone);
+
+// Opens pi-subagents' fleet inspector on the run (patches/pi-subagents); settles when it closes.
+export const openAgent = async (pi: ExtensionAPI, ctx: ExtensionContext, id: string): Promise<void> => {
+  const request: { version: 1; runId: string; ctx: ExtensionContext; opened?: Promise<void> } = { version: 1, runId: id, ctx };
+  pi.events.emit("pi-subagents:fleet-open:v1", request);
+  if (!request.opened) { throw new Error("pi-subagents did not open its fleet inspector"); }
+  await request.opened;
+};

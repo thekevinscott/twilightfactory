@@ -102,18 +102,43 @@ export const lastMeasuredRun = (github: Octokit, repo: string): Promise<Run | nu
 export const lastBranchRun = (github: Octokit, repo: string, branch: string): Promise<Run | null> =>
   newest(github, repo, tested, "", branch);
 
-export interface BranchPullRequest {
+export interface FixPullRequest {
   number: number;
+  branch: string;
   headSha: string;
   merged: boolean;
 }
 
-// The newest open or merged pull request from the branch; one closed unmerged counts as none.
-export const branchPullRequest = async (github: Octokit, repo: string, branch: string): Promise<BranchPullRequest | null> => {
-  const { owner } = split(repo);
-  const { data } = await github.rest.pulls.list({ ...split(repo), head: `${owner}:${branch}`, state: "all", per_page: 100 });
-  const pr = data.find(item => item.head.ref === branch && (item.closed_at === null || item.merged_at !== null));
-  return pr ? { number: pr.number, headSha: pr.head.sha, merged: pr.merged_at !== null } : null;
+const fixPullRequestsQuery = `query FixPullRequests($owner: String!, $repo: String!, $number: Int!) {
+  repository(owner: $owner, name: $repo) {
+    issue(number: $number) {
+      closedByPullRequestsReferences(first: 50, includeClosedPrs: true) { nodes { number headRefName headRefOid merged closed } }
+    }
+  }
+}`;
+
+interface FixNode {
+  number: number;
+  headRefName: string;
+  headRefOid: string;
+  merged: boolean;
+  closed: boolean;
+}
+
+// The newest open or merged pull request that closes one of the issues; one closed unmerged counts as none.
+export const fixPullRequest = async (github: Octokit, repo: string, issues: number[]): Promise<FixPullRequest | null> => {
+  let found: FixPullRequest | null = null;
+  for (const number of issues) {
+    const result = await github.graphql<{
+      repository: { issue: { closedByPullRequestsReferences: { nodes: FixNode[] } } | null };
+    }>(fixPullRequestsQuery, { ...split(repo), number });
+    const nodes = result.repository.issue?.closedByPullRequestsReferences.nodes ?? [];
+    for (const node of nodes) {
+      if ((node.closed && !node.merged) || (found && found.number > node.number)) { continue; }
+      found = { number: node.number, branch: node.headRefName, headSha: node.headRefOid, merged: node.merged };
+    }
+  }
+  return found;
 };
 
 export const commentOnIssue = async (github: Octokit, repo: string, number: number, body: string): Promise<void> => {
@@ -214,25 +239,31 @@ const ICEBOX_LABEL = "icebox";
 // GitHub can't sort by close time, and the issues endpoint returns pull requests too, so read a wide margin and sort those.
 const CLOSED_SCANNED = 100;
 
-export const recentIssues = async (github: Octokit, repo: string): Promise<IssueStatus[]> => {
-  const [open, closed] = await Promise.all([
-    github.rest.issues.listForRepo({ ...split(repo), state: "open", per_page: 100 }),
-    github.rest.issues.listForRepo({ ...split(repo), state: "closed", sort: "updated", direction: "desc", per_page: CLOSED_SCANNED }),
-  ]);
-  const status = (issue: (typeof open.data)[number]): IssueStatus => ({
-    number: issue.number,
-    title: issue.title,
-    url: issue.html_url,
-    state: issue.closed_at === null ? "open" : "closed",
-  });
-  const iceboxed = (issue: (typeof open.data)[number]): boolean =>
-    issue.labels.some(label => (typeof label === "string" ? label : label.name) === ICEBOX_LABEL);
-  const shown = (issue: (typeof open.data)[number]): boolean => !(issue.pull_request || iceboxed(issue));
-  const recentlyClosed = closed.data
+type ApiIssue = Awaited<ReturnType<Octokit["rest"]["issues"]["listForRepo"]>>["data"][number];
+
+const issueStatus = (issue: ApiIssue): IssueStatus => ({
+  number: issue.number,
+  title: issue.title,
+  url: issue.html_url,
+  state: issue.closed_at === null ? "open" : "closed",
+});
+const iceboxed = (issue: ApiIssue): boolean =>
+  issue.labels.some(label => (typeof label === "string" ? label : label.name) === ICEBOX_LABEL);
+const shown = (issue: ApiIssue): boolean => !(issue.pull_request || iceboxed(issue));
+
+export const paneIssues = async (github: Octokit, repo: string): Promise<IssueStatus[]> => {
+  const open = await github.rest.issues.listForRepo({ ...split(repo), state: "open", per_page: 100 });
+  return open.data.filter(issue => shown(issue) && issue.closed_at === null).map(issueStatus);
+};
+
+// Not shown in the pane; kept for an old-issues view (#275).
+export const closedIssues = async (github: Octokit, repo: string): Promise<IssueStatus[]> => {
+  const closed = await github.rest.issues.listForRepo({ ...split(repo), state: "closed", sort: "updated", direction: "desc", per_page: CLOSED_SCANNED });
+  return closed.data
     .filter(issue => shown(issue) && issue.closed_at !== null)
     .sort((a, b) => Date.parse(b.closed_at!) - Date.parse(a.closed_at!))
-    .slice(0, CLOSED_SHOWN);
-  return [...open.data.filter(issue => shown(issue) && issue.closed_at === null), ...recentlyClosed].map(status);
+    .slice(0, CLOSED_SHOWN)
+    .map(issueStatus);
 };
 
 // The fixer confirms with the kind of run that went red, so a speed or memory failure is re-measured.
