@@ -1,12 +1,14 @@
 import { expect } from 'vitest';
 import { test } from 'curtaincall/vitest';
+import { launch } from 'test-proxy';
 
 const BUDGET_MS = 1500;
 
+// Launches tf directly: startTf waits for the status row itself, so it cannot time how long that takes.
 const timeToStatus = async (terminal) => {
   const started = Date.now();
-  const { term } = startTf(terminal, { fixture: 'pr-pane/green-recent', env: { GH_TOKEN: 'gho_pane' }, cols: 120 });
-  await waitForStatus(term, /⚪\s+waiting/);
+  const term = launch(terminal, cli, proxySession('pr-pane/green-recent'), { env: { GH_TOKEN: 'gho_pane' }, cols: 120 });
+  await waitForStatus(term, /🟢\s+flowing/);
   const elapsed = Date.now() - started;
   await term.kill();
   return elapsed;
