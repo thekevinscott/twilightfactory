@@ -6,7 +6,7 @@ import { expect, vi } from 'vitest';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
 
-type Term = ReturnType<typeof startTf>['term'];
+type Term = Awaited<ReturnType<typeof startTf>>['term'];
 
 const agentDir = () => {
   const dir = mkdtempSync(path.join(tmpdir(), 'tf-agent-'));
@@ -39,7 +39,7 @@ const highlighted = (term: Term) =>
 
 // #91 is the newest open issue, so Up from the input box selects it.
 const selectNewest = async (terminal: Parameters<typeof startTf>[0], fixture: string, log: string, token: string) => {
-  const { term } = startTf(terminal, {
+  const { term } = await startTf(terminal, {
     fixture,
     log,
     env: { GH_TOKEN: token, PI_CODING_AGENT_DIR: agentDir(), TF_REFRESH_MS: '200' },
