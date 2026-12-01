@@ -80,6 +80,8 @@ export const redFixerOwner = (pi: ExtensionAPI, onChange: () => void) => {
   };
   return {
     working: () => fixer?.live ?? false,
+    // The fixer's latest run, kept after it stops so it can still be opened.
+    runId: () => fixer?.id,
     start: (cwd: string, run: Run) => {
       fixer = { run, live: true, busy: false, resumes: 0, asked: false };
       return launch(fixer, done => startAgent(pi, RED_FIXER, cwd, task(run), done));

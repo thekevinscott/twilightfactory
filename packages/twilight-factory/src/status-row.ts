@@ -32,22 +32,24 @@ export const rule = (width: number, theme: Theme, focused: boolean) =>
     ? theme.fg("accent", "── ↑↓ move · Enter open · Esc back ".padEnd(width, "─"))
     : theme.fg("borderMuted", "─".repeat(width));
 
-// The review bar is centered in the row, or pushed right of a long status. The release button sits at the right end.
+// The agent attached to the status sits right of it. The review bar is centered in the row, or pushed right of a long status. The release button sits at the right end.
 export const statusRow = (
   status: string,
+  agent: string | undefined,
   bar: ReviewBar | undefined,
   releaseDue: boolean,
   theme: Theme,
   highlight: Selection | undefined,
   width: number,
 ) => {
-  const left = highlight === "status" ? theme.inverse(status) : status;
+  const agentCell = agent === undefined ? "" : `  ${highlight === "agent" ? theme.inverse(agent) : agent}`;
+  const left = `${highlight === "status" ? theme.inverse(status) : status}${agentCell}`;
   let line = left;
   if (bar) {
     const colored = theme.fg(bar.full ? "error" : "warning", bar.text);
     const shown = highlight === "review" ? theme.inverse(colored) : colored;
-    const start = Math.max(visibleWidth(status) + 2, Math.floor((width - visibleWidth(bar.text)) / 2));
-    line = `${left}${" ".repeat(start - visibleWidth(status))}${shown}`;
+    const start = Math.max(visibleWidth(left) + 2, Math.floor((width - visibleWidth(bar.text)) / 2));
+    line = `${left}${" ".repeat(start - visibleWidth(left))}${shown}`;
   }
   const button = releaseDue ? theme.bold(theme.fg("warning", "release due")) : theme.fg("dim", "release");
   const right = `${highlight === "release" ? theme.inverse(button) : button} `;
