@@ -21,7 +21,14 @@ const { version, description } = require("../package.json") as {
   description: string;
 };
 
-const OVERRIDES = { defaultProvider: "claude-bridge", defaultModel: "claude-opus-5-5", quietStartup: true } as const;
+// With no last-seen version, Pi takes it for a fresh install and shows no changelog.
+const OVERRIDES = {
+  defaultProvider: "claude-bridge",
+  defaultModel: "claude-opus-5-5",
+  quietStartup: true,
+  lastChangelogVersion: undefined,
+  extensionChangelogVersions: undefined,
+} as const;
 
 const program = new Command("tf").description(description).version(version);
 

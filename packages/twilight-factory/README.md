@@ -107,7 +107,7 @@ carries on.
 With `$XDG_CONFIG_HOME/twilightfactory/github-app.json` (default
 `~/.config`), tf starts `tests.yml` runs as that app, so they show the app as
 the actor. Everything else still uses your token. Without the file, runs start
-with your token. If the file is there but unusable, the footer shows the error
+with your token. If the file is there but unusable, the status at the top shows the error
 and nothing is started.
 
 ```json

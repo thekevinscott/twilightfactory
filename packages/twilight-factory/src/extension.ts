@@ -4,7 +4,6 @@ import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-a
 import * as gh from "twilight-gh";
 import { twilightStateMachine, type Inputs } from "twilight-state-machine";
 import { chatContext } from "./chat-context.js";
-import { stateDisplay } from "./footer.js";
 import { registerConflictResolver, startConflictResolver } from "./conflict-resolver.js";
 import { pullRequestPane } from "./pr-pane.js";
 import { registerRedFixer, startRedFixer } from "./red-fixer.js";
@@ -31,7 +30,7 @@ type FailedRun = Pick<gh.Run, "id" | "url" | "headSha">;
 
 const currentState = async (token: string, repo: string, onRed: (run: FailedRun) => Promise<void>): Promise<string> => {
   const github = gh.client(token);
-  // Read on every refresh so a broken app config shows in the footer rather than falling back to the user.
+  // Read on every refresh so a broken app config shows in the status rather than falling back to the user.
   const app = await gh.readAppConfig(appConfigFile());
   let headSha: string | undefined;
   const seen: { lastRun?: gh.Run | null } = {};
@@ -130,20 +129,19 @@ export default function tfExtension(pi: ExtensionAPI) {
   let timer: NodeJS.Timeout | undefined;
   let events: gh.EventSource | undefined;
   let agents: { dispose: () => void }[] = [];
-  const display = stateDisplay(pi);
   const pane = pullRequestPane();
   let state: string | undefined;
   chatContext(pi, { repo: githubRepo, github: async () => gh.client(await githubToken(() => undefined)), state: () => state });
 
   const signIn = (ctx: ExtensionContext) => ({ userCode, verificationUri }: Verification) => {
     ctx.ui.setWidget("tf-sign-in", [`Sign in to GitHub: enter ${userCode} at ${verificationUri}`]);
-    display.show("SIGN_IN");
+    pane.status("SIGN_IN");
   };
 
   const show = async (ctx: ExtensionContext) => {
     const showState = (text: string) => {
       state = text;
-      display.show(text);
+      pane.status(text);
     };
     let token: string;
     let repo: string;
@@ -168,7 +166,6 @@ export default function tfExtension(pi: ExtensionAPI) {
     if (!ctx.hasUI) {
       return;
     }
-    display.attach(ctx);
     pane.attach(ctx);
     agents = [registerRedFixer(pi), registerConflictResolver(pi)];
     void show(ctx);
@@ -186,7 +183,7 @@ export default function tfExtension(pi: ExtensionAPI) {
         return source.start();
       })
       .catch(error => {
-        // The state display already reports a missing client id.
+        // The status already reports a missing client id.
         if (!(error instanceof NoClientIdError)) { onError(error); }
       });
   });

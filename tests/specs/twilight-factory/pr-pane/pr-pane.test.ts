@@ -30,6 +30,21 @@ test('It shows every open issue in a pane at the top', async ({ terminal }) => {
   await expectTerminal(term.getByText(/#90\s+open\s+Open since last week/)).toBeVisible();
 });
 
+test("It shows tf's status on the pane's first row, above the issues", async ({ terminal }) => {
+  const term = pane(terminal);
+  await expectTerminal(term.getByText(/#91\s+open/)).toBeVisible();
+  await expectTerminal(term.getByText(/⚪\s+waiting/)).toBeVisible();
+  expect(term.getByText(/⚪\s+waiting/).cells[0]?.row).toBe(0);
+  expect(term.getByText(/#91\s+open/).cells[0]?.row).toBe(1);
+});
+
+test("It hides Pi's startup header and resource lists", async ({ terminal }) => {
+  const term = pane(terminal);
+  await expectTerminal(term.getByText(/#91\s+open/)).toBeVisible();
+  await expectTerminal(term.getByText('Pi can explain its own features')).notToBeVisible();
+  await expectTerminal(term.getByText('[Extensions]')).notToBeVisible();
+});
+
 test('It shows the 5 most recently closed issues', async ({ terminal }) => {
   const term = pane(terminal);
   await expectTerminal(term.getByText(/#85\s+closed\s+Closed on the 22nd/)).toBeVisible();
