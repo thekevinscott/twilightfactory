@@ -30,7 +30,7 @@ test('It marks an open issue whose closing pull request conflicts with 💥', as
 test('It turns 💥 back into 🟢 once the pull request no longer conflicts', async ({ terminal }) => {
   const { term } = startTf(terminal, {
     fixture: 'pr-pane/conflict-cleared',
-    env: { GH_TOKEN: 'gho_conflict_cleared', PI_CODING_AGENT_DIR: agentDir(), TF_POLL_MS: '1000' },
+    env: { GH_TOKEN: 'gho_conflict_cleared', PI_CODING_AGENT_DIR: agentDir(), TF_POLL_MS: '3000' },
     cols: 120,
     rows: 40,
   });
