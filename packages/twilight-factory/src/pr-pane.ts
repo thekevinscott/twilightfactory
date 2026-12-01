@@ -7,6 +7,7 @@ import {
   type TUI,
   type TuiMouseEvent,
   truncateToWidth,
+  visibleWidth,
 } from "@earendil-works/pi-tui";
 import type { IssueStatus } from "twilight-gh";
 
@@ -47,7 +48,9 @@ const label = (state: string): string => {
 // Overflow drops rows from the top, so the newest open issues, next to the input box, stay in view.
 const shownPulls = (pulls: IssueStatus[], max: number) => (pulls.length > max ? pulls.slice(-(max - 1)) : pulls);
 
-const rows = (pulls: IssueStatus[], theme: Theme, max: number, selected: number | "status" | undefined, width: number): string[] => {
+type Selection = number | "status" | "release";
+
+const rows = (pulls: IssueStatus[], theme: Theme, max: number, selected: Selection | undefined, width: number): string[] => {
   const numberWidth = Math.max(...pulls.map(pr => `#${pr.number}`.length));
   const shown = shownPulls(pulls, max);
   const more = shown.length < pulls.length ? [theme.fg("dim", ` +${pulls.length - shown.length} more`)] : [];
@@ -65,6 +68,7 @@ const rows = (pulls: IssueStatus[], theme: Theme, max: number, selected: number 
 export const pullRequestPane = (
   open: (ctx: ExtensionContext, number: number) => Promise<void>,
   openStatus: (ctx: ExtensionContext) => void,
+  openRelease: (ctx: ExtensionContext) => void,
 ) => {
   let context: ExtensionContext | undefined;
   let pulls: IssueStatus[] = [];
@@ -75,7 +79,8 @@ export const pullRequestPane = (
   let close: (() => void) | undefined;
   let stopListening: (() => void) | undefined;
   // By number, so the highlight follows the pull request across refreshes.
-  let selected: number | "status" | undefined;
+  let selected: Selection | undefined;
+  let releaseDue = false;
   // Set by dragging the bottom rule; lasts for the session.
   let draggedRows: number | undefined;
   let dragging = false;
@@ -87,13 +92,13 @@ export const pullRequestPane = (
   const selectable = () => ["status" as const, ...(error === undefined ? shown().map(pr => pr.number) : [])];
   const move = (step: number) => {
     const visible = selectable();
-    const index = visible.indexOf(selected ?? "status");
+    const index = visible.indexOf(selected === undefined || selected === "release" ? "status" : selected);
     selected = visible[Math.min(Math.max(index + step, 0), visible.length - 1)];
     tui?.requestRender();
   };
 
   const focus = () => {
-    if (selected === undefined || !selectable().includes(selected)) {
+    if (selected === undefined || !(selected === "release" || selectable().includes(selected))) {
       selected = selectable().at(-1);
     }
     handle?.focus();
@@ -105,8 +110,35 @@ export const pullRequestPane = (
     }
     if (selected === "status") {
       openStatus(context);
+    } else if (selected === "release") {
+      openRelease(context);
     } else {
       void open(context, selected).then(focus);
+    }
+  };
+
+  // Left and Right move between the two cells of the status row.
+  const across = (data: string) => {
+    if (matchesKey(data, Key.right) && selected === "status") {
+      selected = "release";
+    } else if (matchesKey(data, Key.left) && selected === "release") {
+      selected = "status";
+    } else {
+      return false;
+    }
+    tui?.requestRender();
+    return true;
+  };
+
+  const handleInput = (data: string) => {
+    if (matchesKey(data, Key.up)) {
+      move(-1);
+    } else if (matchesKey(data, Key.down)) {
+      move(1);
+    } else if (matchesKey(data, Key.escape)) {
+      handle?.unfocus();
+    } else if (!across(data)) {
+      enter(data);
     }
   };
 
@@ -117,7 +149,11 @@ export const pullRequestPane = (
         ? rows(pulls, theme, height(terminalRows) - 2, highlight, width)
         : [theme.fg("error", ` issues: ${error}`)];
     const status = ` ${label(state)}`;
-    return [highlight === "status" ? theme.inverse(status) : status, ...lines, theme.fg("borderMuted", "─".repeat(width))].map(line =>
+    const button = releaseDue ? theme.bold(theme.fg("warning", "release due")) : theme.fg("dim", "release");
+    const right = `${highlight === "release" ? theme.inverse(button) : button} `;
+    const left = truncateToWidth(highlight === "status" ? theme.inverse(status) : status, Math.max(0, width - visibleWidth(right) - 1));
+    const statusRow = `${left}${" ".repeat(Math.max(1, width - visibleWidth(left) - visibleWidth(right)))}${right}`;
+    return [statusRow, ...lines, theme.fg("borderMuted", "─".repeat(width))].map(line =>
       truncateToWidth(line, width),
     );
   };
@@ -169,17 +205,7 @@ export const pullRequestPane = (
             invalidate() {
               // Rendering reads live state; nothing is cached.
             },
-            handleInput(data: string) {
-              if (matchesKey(data, Key.up)) {
-                move(-1);
-              } else if (matchesKey(data, Key.down)) {
-                move(1);
-              } else if (matchesKey(data, Key.escape)) {
-                handle?.unfocus();
-              } else {
-                enter(data);
-              }
-            },
+            handleInput,
             handleMouse,
             render: (width: number) => render(width, ui.terminal.rows, theme),
           };
@@ -195,6 +221,10 @@ export const pullRequestPane = (
     },
     status: (text: string) => {
       state = text.split("\n")[0] ?? text;
+      update();
+    },
+    release: (due: boolean) => {
+      releaseDue = due;
       update();
     },
     show: (next: IssueStatus[]) => {

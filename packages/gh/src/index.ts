@@ -83,6 +83,9 @@ export const recentRuns = (github: Octokit, repo: string, count = 10): Promise<R
 
 export const lastRun = (github: Octokit, repo: string): Promise<Run | null> => newest(github, repo, tested);
 
+export const lastCompletedRun = (github: Octokit, repo: string): Promise<Run | null> =>
+  newest(github, repo, run => run.status === "completed" && tested(run));
+
 // A day holds at most 24 plain runs, so the last measured run is within the newest 100.
 export const lastMeasuredRun = (github: Octokit, repo: string): Promise<Run | null> =>
   newest(github, repo, tested, "(measured)");
@@ -152,3 +155,4 @@ export * from "./events.js";
 export * from "./pull-requests.js";
 export * from "./summaries.js";
 export * from "./app.js";
+export * from "./releases.js";

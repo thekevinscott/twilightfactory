@@ -8,6 +8,7 @@ import { registerConflictResolver, startConflictResolver } from "./conflict-reso
 import { showIssue } from "./issue-view.js";
 import { pullRequestPane } from "./pr-pane.js";
 import { registerRedFixer, startRedFixer } from "./red-fixer.js";
+import { confirmRelease, isDue } from "./release.js";
 import { openRunMenu } from "./run-menu.js";
 import { registerSpecReviewer, type SpecEdit, specEdit, startSpecReviewer } from "./spec-reviewer.js";
 import { appConfigFile, githubToken, NoClientIdError, type Verification } from "./token.js";
@@ -135,12 +136,20 @@ export default function tfExtension(pi: ExtensionAPI) {
   let timer: NodeJS.Timeout | undefined;
   let events: gh.EventSource | undefined;
   let agents: { dispose: () => void }[] = [];
+  // Null while main is not green; an Error from the last check is shown only when the button is pressed.
+  let release: gh.ReleaseCandidate | null | Error | undefined;
   const pane = pullRequestPane(
     (ctx, number) =>
       showIssue(ctx, number, async () =>
         gh.issueDetail(gh.client(await githubToken(() => undefined)), await githubRepo(ctx.cwd), number),
       ),
     ctx => void openRunMenu(ctx, kind => startManualRun(ctx, kind)),
+    ctx =>
+      void confirmRelease(ctx, release, async (tag, sha) => {
+        const url = await gh.createRelease(gh.client(await githubToken(signIn(ctx))), await githubRepo(ctx.cwd), tag, sha);
+        void show(ctx);
+        return url;
+      }),
   );
   let state: string | undefined;
   chatContext(pi, { repo: githubRepo, github: async () => gh.client(await githubToken(() => undefined)), state: () => state });
@@ -171,6 +180,16 @@ export default function tfExtension(pi: ExtensionAPI) {
         showState(`error: ${message(error)}`),
       ),
       gh.recentIssues(gh.client(token), repo).then(pane.show, (error: unknown) => pane.fail(message(error))),
+      gh.releaseCandidate(gh.client(token), repo).then(
+        candidate => {
+          release = candidate;
+          pane.release(isDue(candidate));
+        },
+        (error: unknown) => {
+          release = error instanceof Error ? error : new Error(String(error));
+          pane.release(false);
+        },
+      ),
     ]);
   };
 
