@@ -52,12 +52,12 @@ const toStatus = async (term: Term) => {
   term.keyUp();
   term.keyUp();
   term.keyUp();
-  await highlighted(term, /red · fixing/);
+  await highlighted(term, /red · #40/);
 };
 
 test('The red fixer gets its own cell on the status row, right of the status', async ({ terminal }) => {
   const term = await withFixer(terminal);
-  const status = cellAt(term, /red · fixing #40/);
+  const status = cellAt(term, /red · #40/);
   const agent = cellAt(term, 'red fixer');
   expect(agent?.row).toBe(status?.row);
   expect(agent?.col).toBeGreaterThan(status?.col ?? Number.POSITIVE_INFINITY);
@@ -68,7 +68,7 @@ test('Right from the status moves to the agent cell, and Enter there opens the r
   await toStatus(term);
   term.keyRight();
   await highlighted(term, 'red fixer');
-  expect(cellAt(term, /red · fixing/)?.reverse).toBe(false);
+  expect(cellAt(term, /red · #40/)?.reverse).toBe(false);
   term.keyEnter();
   await expectTerminal(term.getByText('Subagent fleet inspector')).toBeVisible();
   await expectTerminal(term.getByText('red-fixer')).toBeVisible();
@@ -81,7 +81,7 @@ test('Enter on the status still opens the run menu while an agent is attached', 
   term.keyRight();
   await highlighted(term, 'red fixer');
   term.keyLeft();
-  await highlighted(term, /red · fixing/);
+  await highlighted(term, /red · #40/);
   term.keyEnter();
   await expectTerminal(term.getByText('plain run')).toBeVisible();
   await expectTerminal(term.getByText('Subagent fleet inspector')).notToBeVisible();
@@ -89,6 +89,6 @@ test('Enter on the status still opens the run menu while an agent is attached', 
 
 // A red issue is open, but this tf started no fixer for it.
 test('With no agent attached to the status, there is no agent cell', async ({ terminal }) => {
-  const term = await waitForStatus(startTf(terminal, { fixture: 'state/red-fixing', env: { GH_TOKEN: 'gho_footer' } }).term, /🔴\s+red · fixing #237/);
+  const term = await waitForStatus(startTf(terminal, { fixture: 'state/red-fixing', env: { GH_TOKEN: 'gho_footer' } }).term, /🔴\s+red · #237/);
   await expectTerminal(term.getByText('red fixer')).notToBeVisible();
 });
