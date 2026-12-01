@@ -176,21 +176,21 @@ export default function tfExtension(pi: ExtensionAPI) {
     }
     ctx.ui.setWidget("tf-sign-in", undefined);
     await Promise.all([
-      currentState(token, repo, run => startRedFixer(pi, ctx.cwd, run)).then(showState, (error: unknown) =>
-        showState(`error: ${message(error)}`),
-      ),
+      currentState(token, repo, run => startRedFixer(pi, ctx.cwd, run))
+        .then(showState, (error: unknown) => showState(`error: ${message(error)}`))
+        // After the state, so the release check never holds it up.
+        .then(() => checkRelease(token, repo)),
       gh.recentIssues(gh.client(token), repo).then(pane.show, (error: unknown) => pane.fail(message(error))),
-      gh.releaseCandidate(gh.client(token), repo).then(
-        candidate => {
-          release = candidate;
-          pane.release(isDue(candidate));
-        },
-        (error: unknown) => {
-          release = error instanceof Error ? error : new Error(String(error));
-          pane.release(false);
-        },
-      ),
     ]);
+  };
+
+  const checkRelease = async (token: string, repo: string) => {
+    try {
+      release = await gh.releaseCandidate(gh.client(token), repo);
+    } catch (error) {
+      release = error instanceof Error ? error : new Error(String(error));
+    }
+    pane.release(isDue(release));
   };
 
   // Dispatched like tf's own runs, so the state machine sees an ordinary run.
