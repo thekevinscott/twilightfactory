@@ -24,6 +24,15 @@ const isRed = (run: Run) => run.conclusion === "failure" || run.conclusion === "
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
 
+const red = async <Args extends unknown[]>(inputs: Inputs<Args>, args: Args, lastRun: Run): Promise<State> => {
+  // Only the fix can merge while main is red, so a moved head means the fix landed and needs confirming.
+  if (lastRun.headSha !== (await inputs.head(...args))) {
+    const lastMeasuredRun = await inputs.lastMeasuredRun(...args);
+    return lastMeasuredRun !== null && isRed(lastMeasuredRun) ? "GO_MEASURED" : "GO_PLAIN";
+  }
+  return (await inputs.openRedIssue(...args)) ? "STOP" : "FILE_ISSUE";
+};
+
 export const state = async <Args extends unknown[]>(
   inputs: Inputs<Args>,
   args: Args,
@@ -37,7 +46,7 @@ export const state = async <Args extends unknown[]>(
     return "STOP";
   }
   if (isRed(lastRun)) {
-    return (await inputs.openRedIssue(...args)) ? "STOP" : "FILE_ISSUE";
+    return red(inputs, args, lastRun);
   }
   if (now.getTime() - new Date(lastRun.createdAt).getTime() < HOUR) {
     return "STOP";
