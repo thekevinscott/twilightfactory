@@ -77,6 +77,7 @@ export const pullRequestPane = (
   openAgent: (ctx: ExtensionContext) => void,
   openReview: (ctx: ExtensionContext) => void,
   openRelease: (ctx: ExtensionContext) => void,
+  dispatch: (ctx: ExtensionContext, number: number) => void,
 ) => {
   let context: ExtensionContext | undefined;
   let pulls: IssueStatus[] = [];
@@ -172,9 +173,8 @@ export const pullRequestPane = (
         ? rows(pulls, working, conflicted, theme, height(terminalRows) - 2, highlight, width)
         : [theme.fg("error", ` issues: ${error}`)];
     const status = statusRow(` ${label(state, running, fixing)}`, agent, review, releaseDue, theme, highlight, width);
-    return [status, ...lines, rule(width, theme, focused())].map(line =>
-      truncateToWidth(line, width),
-    );
+    const bottom = rule(width, theme, focused(), typeof highlight === "number");
+    return [status, ...lines, bottom].map(line => truncateToWidth(line, width));
   };
   const update = () => tui?.requestRender();
 
@@ -230,6 +230,8 @@ export const pullRequestPane = (
                 action[1]();
               } else if (matchesKey(data, Key.enter)) {
                 enter();
+              } else if (data === "a" && context && typeof selected === "number") {
+                dispatch(context, selected);
               } else {
                 handBack(data);
               }

@@ -6,6 +6,7 @@ import { twilightStateMachine, type Inputs } from "twilight-state-machine";
 import { chatContext } from "./chat-context.js";
 import { loadConfig } from "./config.js";
 import { conflictedIssues, registerConflictResolver, startConflictResolver } from "./conflict-resolver.js";
+import { issueAgents, registerIssueAgent } from "./issue-agent.js";
 import { showIssue } from "./issue-view.js";
 import { pullRequestPane } from "./pr-pane.js";
 import { isFull, reviewBar, reviewSize, unreviewedLines } from "./review-bar.js";
@@ -150,13 +151,19 @@ export default function tfExtension(pi: ExtensionAPI) {
         void show(ctx);
         return url;
       }),
+    (ctx, number) =>
+      void githubRepo(ctx.cwd)
+        .then(repo => issues.dispatch(ctx.cwd, repo, number))
+        .catch((error: unknown) => ctx.ui.notify(`tf: agent on #${number}: ${message(error)}`, "warning")),
   );
   let state: string | undefined;
-  // Marks issues in the pane while an agent works on them: a fixer on the open red issues, a resolver on the issues its pull request closes.
+  // Marks issues in the pane while an agent works on them: the fixer on the red issues, a resolver on its PR's issues, an issue's own agent.
   let redIssues: number[] = [];
   const resolving = new Map<symbol, number[]>();
-  const showWorking = () => pane.working([...(fixer.working() ? redIssues : []), ...[...resolving.values()].flat()]);
+  const showWorking = () =>
+    pane.working([...(fixer.working() ? redIssues : []), ...[...resolving.values()].flat(), ...issues.working()]);
   const fixer = redFixerOwner(pi, showWorking);
+  const issues = issueAgents(pi, showWorking);
   const showRedIssues = async (token: string, repo: string) => {
     redIssues = fixer.working() ? await gh.openRedIssues(gh.client(token), repo) : [];
     showWorking();
@@ -237,6 +244,7 @@ export default function tfExtension(pi: ExtensionAPI) {
           }
         }, (error: unknown) => showState(`error: ${message(error)}`)).then(() => releases.check(token, repo)),
       showRedIssues(token, repo).catch((error: unknown) => pane.fail(message(error))),
+      issues.tend(gh.client(token), repo, error => ctx.ui.notify(`tf: issue agent: ${message(error)}`, "warning")),
       gh.paneIssues(gh.client(token), repo).then(pane.show, (error: unknown) => pane.fail(message(error))),
     ]);
   };
@@ -255,7 +263,7 @@ export default function tfExtension(pi: ExtensionAPI) {
       return;
     }
     pane.attach(ctx);
-    agents = [registerRedFixer(pi), registerConflictResolver(pi), registerSpecReviewer(pi)];
+    agents = [registerRedFixer(pi), registerConflictResolver(pi), registerSpecReviewer(pi), registerIssueAgent(pi)];
     void show(ctx);
     timer = setInterval(() => void show(ctx), REFRESH_MS);
     const onError = (error: unknown) => ctx.ui.notify(`tf: ${message(error)}`, "warning");
