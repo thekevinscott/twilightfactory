@@ -1,5 +1,7 @@
 # Agents
 
+Run `tf context` before anything else. It explains how this repository works and why: merge by default, `main` is often red, and red gets fixed forward. Read it, then follow the rules below.
+
 ## Red/green TDD
 
 Every feature and fix starts with a failing test.
