@@ -9,7 +9,7 @@ Every feature and fix starts with a failing test.
 1. Write the new test first.
 2. Run only that test and watch it fail for the reason you expect.
 3. Write the code.
-4. Push. CI runs the full suite.
+4. Run lint and typecheck, open the PR ready with auto-merge on, and move on. CI runs the full suite on `main`.
 
 Step 2 is the only time to run tests locally. Never run the full suite locally: CI is the source of truth, and speed and memory numbers are only accurate there.
 
@@ -39,13 +39,13 @@ The repo requires one check, "Main is green", on purpose. It fails every pull re
 
 Open every PR body with one or two plain sentences on what the PR does and why, before the `Fixes #N` line. tf's review view shows that summary.
 
-Agents merge their own PRs.
+Agents merge their own PRs, and don't wait on CI to do it. Write the spec and the fix, run lint and typecheck, open the PR ready with auto-merge on, and move on to the next task. The hourly run on `main` tests the change. If it fails, tf's fixer fixes forward.
 
 - Open a finished PR ready, with auto-merge on: `gh pr merge <number> --auto --merge`. It merges right away.
 - While `tf` runs, it turns on auto-merge (merge commit) for every pull request opened in the repo, so this usually happens without you. It polls about once a minute, skips drafts, and misses pull requests opened while it was not running.
 - Avoid turning auto-merge off (`gh pr merge --disable-auto`).
 - Don't push work that isn't ready. If you have to push it early, open the PR as a draft (`gh pr create --draft`) and turn on auto-merge only after `gh pr ready`.
-- To check a PR, dispatch `pr-tests.yml` on your branch: `gh workflow run pr-tests.yml --ref <branch>`. It runs only the specs your diff against main touches (`.github/scripts/pr-tests.mjs` prints why), the full suite in four shards when the diff touches shared files, and only lint for docs. Then it runs each spec file you added or changed three more times, so a timing flake fails here instead of on main. Each step is capped at 5 minutes; over that, the run aborts. Use it instead of `tests.yml`, which always runs the full suite. Never use `--ref main` for either: only `tf` dispatches runs on main, because those runs belong to its state machine.
+- `pr-tests.yml` is an optional check. Never wait on it before opening or merging. To run it, dispatch it on your branch: `gh workflow run pr-tests.yml --ref <branch>`. It runs only the specs your diff against main touches (`.github/scripts/pr-tests.mjs` prints why), the full suite in four shards when the diff touches shared files, and only lint for docs. Then it runs each spec file you added or changed three more times, so a timing flake fails here instead of on main. Each step is capped at 5 minutes; over that, the run aborts. Use it instead of `tests.yml`, which always runs the full suite. Never use `--ref main` for either: only `tf` dispatches runs on main, because those runs belong to its state machine.
 
 ## State machine
 
