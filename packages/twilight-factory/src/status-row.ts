@@ -15,7 +15,7 @@ const labels: Record<string, [dot: string, text: string]> = {
 // The state machine also stops while a run is in progress or a red issue is open, so tell those apart from other stops.
 export const label = (state: string, running: Kind | undefined, fixing: number[]): string => {
   if (state === "STOP" && running) { return `🟡 tests running (${running})`; }
-  if (state === "STOP" && fixing.length > 0) { return `🔴 red · fixing #${fixing.join(" #")}`; }
+  if (state === "STOP" && fixing.length > 0) { return `🔴 red · #${fixing.join(" #")}`; }
   const known = labels[state];
   if (known) { return `${known[0]} ${known[1]}`; }
   return `🔴 ${state.replace(/ - https?:\/\/\S+$/, "")}`;
@@ -27,9 +27,9 @@ export interface ReviewBar {
 }
 
 // The highlighted row alone did not show that Up had taken the keys.
-export const rule = (width: number, theme: Theme, focused: boolean) =>
+export const rule = (width: number, theme: Theme, focused: boolean, onIssue: boolean) =>
   focused
-    ? theme.fg("accent", "── ↑↓ move · Enter open · Esc back ".padEnd(width, "─"))
+    ? theme.fg("accent", `── ↑↓ move · Enter open · Esc back ${onIssue ? "· a agent " : ""}`.padEnd(width, "─"))
     : theme.fg("borderMuted", "─".repeat(width));
 
 // The agent attached to the status sits right of it. The review bar is centered in the row, or pushed right of a long status. The release button sits at the right end.

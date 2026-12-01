@@ -2,6 +2,8 @@ import type { Octokit } from "@octokit/rest";
 
 // Conventions tf sets up in every repo.
 export const WORKFLOW = "tests.yml";
+// Agents check their pull requests with this one; tests.yml runs only on main and on fixes for a red main.
+export const PR_WORKFLOW = "pr-tests.yml";
 export const RED_LABEL = "red";
 
 export type Kind = "plain" | "measured";
@@ -24,10 +26,10 @@ const split = (repo: string) => {
 };
 
 // The workflow sets `run-name: Tests (${{ inputs.kind }})`, so the kind shows in the title.
-const runs = async (github: Octokit, repo: string, perPage: number, branch = "main"): Promise<Run[]> => {
+const runs = async (github: Octokit, repo: string, perPage: number, branch = "main", workflow = WORKFLOW): Promise<Run[]> => {
   const { data } = await github.rest.actions.listWorkflowRuns({
     ...split(repo),
-    workflow_id: WORKFLOW,
+    workflow_id: workflow,
     branch,
     per_page: perPage,
   });
@@ -67,8 +69,8 @@ const isRed = (run: Run) => run.status === "completed" && (run.conclusion === "f
 // Cancelled, skipped and similar runs never finished testing, so tf acts as if they never happened.
 const tested = (run: Run) => run.status !== "completed" || run.conclusion === "success" || isRed(run);
 
-const newest = async (github: Octokit, repo: string, keep: (run: Run) => boolean, title = "", branch = "main"): Promise<Run | null> => {
-  const listedRuns = await runs(github, repo, 100, branch);
+const newest = async (github: Octokit, repo: string, keep: (run: Run) => boolean, title = "", branch = "main", workflow = WORKFLOW): Promise<Run | null> => {
+  const listedRuns = await runs(github, repo, 100, branch, workflow);
   for (const listed of listedRuns) {
     if (!listed.displayTitle.includes(title)) {
       continue;
@@ -99,8 +101,8 @@ export const lastCompletedRun = (github: Octokit, repo: string): Promise<Run | n
 export const lastMeasuredRun = (github: Octokit, repo: string): Promise<Run | null> =>
   newest(github, repo, tested, "(measured)");
 
-export const lastBranchRun = (github: Octokit, repo: string, branch: string): Promise<Run | null> =>
-  newest(github, repo, tested, "", branch);
+export const lastBranchRun = (github: Octokit, repo: string, branch: string, workflow = WORKFLOW): Promise<Run | null> =>
+  newest(github, repo, tested, "", branch, workflow);
 
 export interface FixPullRequest {
   number: number;
@@ -232,6 +234,8 @@ export interface IssueStatus {
   title: string;
   url: string;
   state: "open" | "closed";
+  progress?: { done: number; total: number };
+  subIssues?: IssueStatus[];
 }
 
 const CLOSED_SHOWN = 5;
@@ -251,9 +255,25 @@ const iceboxed = (issue: ApiIssue): boolean =>
   issue.labels.some(label => (typeof label === "string" ? label : label.name) === ICEBOX_LABEL);
 const shown = (issue: ApiIssue): boolean => !(issue.pull_request || iceboxed(issue));
 
+const withSubIssues = async (github: Octokit, repo: string, issue: ApiIssue): Promise<IssueStatus> => {
+  const summary = issue.sub_issues_summary;
+  if (!summary?.total) { return issueStatus(issue); }
+  const { data } = await github.rest.issues.listSubIssues({ ...split(repo), issue_number: issue.number, per_page: 100 });
+  return {
+    ...issueStatus(issue),
+    progress: { done: summary.completed, total: summary.total },
+    subIssues: data.map(issueStatus),
+  };
+};
+
+// The issue list carries each epic's sub-issue counts, so only epics cost a request.
 export const paneIssues = async (github: Octokit, repo: string): Promise<IssueStatus[]> => {
   const open = await github.rest.issues.listForRepo({ ...split(repo), state: "open", per_page: 100 });
-  return open.data.filter(issue => shown(issue) && issue.closed_at === null).map(issueStatus);
+  const issues = await Promise.all(
+    open.data.filter(issue => shown(issue) && issue.closed_at === null).map(issue => withSubIssues(github, repo, issue)),
+  );
+  const nested = new Set(issues.flatMap(issue => issue.subIssues ?? []).map(sub => sub.number));
+  return issues.filter(issue => !nested.has(issue.number));
 };
 
 // Not shown in the pane; kept for an old-issues view (#275).

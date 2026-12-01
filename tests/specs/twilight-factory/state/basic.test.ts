@@ -15,7 +15,7 @@ test('It shows a yellow dot and the kind of run while a run is in progress', ({ 
 test('It shows a red dot when the last run failed', ({ terminal }) => shows(terminal, 'state/red', /🔴\s+red/));
 
 test('It stays red and names the open red issue while the fix is under way', async ({ terminal }) => {
-  const term = await shows(terminal, 'state/red-fixing', /🔴\s+red · fixing #237/);
+  const term = await shows(terminal, 'state/red-fixing', /🔴\s+red · #237/);
   await expectTerminal(term.getByText(/🟢\s+flowing/)).notToBeVisible();
 });
 

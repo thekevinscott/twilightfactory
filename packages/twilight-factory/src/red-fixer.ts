@@ -1,11 +1,9 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import * as gh from "twilight-gh";
-import { registerAgent, resumeAgent, startAgent } from "./subagents.js";
+import { agentOwner, pullRequestFollowUp } from "./agent-owner.js";
+import { registerAgent } from "./subagents.js";
 
 export const RED_FIXER = "red-fixer";
-
-// Resumes after the first session, before tf hands the red issue to Kevin.
-export const MAX_RESUMES = 3;
 
 const systemPrompt = `You fix a red main branch. The last tests.yml run on main failed and no issue labeled \`red\` is open.
 
@@ -19,6 +17,8 @@ const systemPrompt = `You fix a red main branch. The last tests.yml run on main 
 
 interface Run { id: number; url: string; headSha: string }
 
+export type FixPhase = "fixing" | "question" | "waiting" | "completed";
+
 const task = (run: Run) =>
   `Main is red. Failed tests.yml run ${run.id} at ${run.headSha}: ${run.url}`;
 
@@ -29,19 +29,10 @@ const failed = (run: gh.Run) => run.status === "completed" && (run.conclusion ==
 
 const refs = (issues: number[]) => issues.map(issue => `#${issue}`).join(", ");
 
-// What to tell a stopped fixer, or nothing while its fix PR is green, merged or still being tested.
-const fixerFollowUp = async (github: ReturnType<typeof gh.client>, repo: string, run: { id: number }, issues: number[]): Promise<string | undefined> => {
-  // By `Fixes #N`, since a fixer may name its branch something other than red-<run id>.
-  const pr = await gh.fixPullRequest(github, repo, issues);
-  if (!pr) {
-    return `No open pull request fixes ${refs(issues)}. Carry on from where you left off, and open one from red-${run.id}.`;
-  }
-  if (pr.merged) { return undefined; }
-  // A run for an older head is one the fixer has already answered with a push.
-  const fixRun = await gh.lastBranchRun(github, repo, pr.branch);
-  if (!fixRun || fixRun.headSha !== pr.headSha || !failed(fixRun)) { return undefined; }
-  return `The tests.yml run on fix PR #${pr.number} failed: run ${fixRun.id} at ${fixRun.headSha}, ${fixRun.url}. Read \`gh run view ${fixRun.id} --log-failed\`, fix it, and push to ${pr.branch}.`;
-};
+type GitHub = ReturnType<typeof gh.client>;
+
+const fixerFollowUp = (github: GitHub, repo: string, run: { id: number }, issues: number[]) =>
+  pullRequestFollowUp(github, repo, issues, gh.WORKFLOW, `No open pull request fixes ${refs(issues)}. Carry on from where you left off, and open one from red-${run.id}.`);
 
 // pi-subagents resumes only runs of its current session, and each tf start is a new session, so a new fixer takes over.
 const takeOver = (run: Run, issues: number[], followUp: string) =>
@@ -50,67 +41,44 @@ const takeOver = (run: Run, issues: number[], followUp: string) =>
 const askKevin = (resumes: number) =>
   `tf resumed the red fixer ${resumes} times and its fix PR is still not green. Kevin, this needs you.`;
 
-// tf owns the fixer until its fix PR is green: whenever the fixer stops short of that, tf resumes the same session.
 // With no fixer of its own while main is red, as after a restart, tf starts a new one on where the last left off.
 export const redFixerOwner = (pi: ExtensionAPI, onChange: () => void) => {
-  let fixer: { run: Run; id?: string; live: boolean; resumes: number; asked: boolean } | undefined;
-  let busy = false;
-  const launch = async (current: NonNullable<typeof fixer>, call: (done: () => void) => Promise<string | undefined>) => {
-    current.live = true;
-    const done = () => {
-      current.live = false;
-      onChange();
-    };
-    const id = await call(done).catch((error: unknown) => {
-      done();
-      throw error;
-    });
-    if (id !== undefined) { current.id = id; }
-  };
-  const takeOverFixer = async (cwd: string, github: ReturnType<typeof gh.client>, repo: string, issues: number[]) => {
+  const owner = agentOwner(pi, RED_FIXER, onChange);
+  let fixed: Run | undefined;
+  const takeOverFixer = async (cwd: string, github: GitHub, repo: string, issues: number[]) => {
     const run = await gh.lastRun(github, repo);
     if (!(run && failed(run))) { return; }
     const followUp = await fixerFollowUp(github, repo, run, issues);
-    if (followUp === undefined || fixer) { return; }
-    fixer = { run, live: true, resumes: 0, asked: false };
-    await launch(fixer, done => startAgent(pi, RED_FIXER, cwd, takeOver(run, issues, followUp), done));
+    if (followUp === undefined || owner.started()) { return; }
+    fixed = run;
+    await owner.start(cwd, takeOver(run, issues, followUp));
   };
-  const resume = async (current: NonNullable<typeof fixer>, id: string, github: ReturnType<typeof gh.client>, repo: string, issues: number[]) => {
-    const followUp = await fixerFollowUp(github, repo, current.run, issues);
-    if (followUp === undefined) { return; }
-    if (current.resumes >= MAX_RESUMES) {
-      current.asked = true;
-      await Promise.all(issues.map(issue => gh.commentOnIssue(github, repo, issue, askKevin(current.resumes))));
-      return;
-    }
-    current.resumes += 1;
-    await launch(current, done => resumeAgent(pi, RED_FIXER, id, followUp, done));
-  };
-  const tend = async (cwd: string, github: ReturnType<typeof gh.client>, repo: string, issues: number[]) => {
-    const current = fixer;
-    if (busy || current?.live || current?.asked) { return; }
-    busy = true;
-    try {
-      if (!current) {
-        await takeOverFixer(cwd, github, repo, issues);
-      } else if (current.id !== undefined) {
-        await resume(current, current.id, github, repo, issues);
-      }
-    } finally {
-      busy = false;
-    }
-  };
+  const resume = (run: Run, github: GitHub, repo: string, issues: number[]) =>
+    owner.resume(
+      () => fixerFollowUp(github, repo, run, issues),
+      async resumes => {
+        await Promise.all(issues.map(issue => gh.commentOnIssue(github, repo, issue, askKevin(resumes))));
+      },
+    );
   return {
-    working: () => fixer?.live ?? false,
-    // The fixer's latest run, kept after it stops so it can still be opened.
-    runId: () => fixer?.id,
+    working: owner.working,
+    runId: owner.runId,
+    // Only while main's last run is still the red one this fixer was started for.
+    phase: (lastRun: number | undefined, landed: boolean): FixPhase | undefined => {
+      if (!fixed || fixed.id !== lastRun) { return undefined; }
+      if (landed) { return "completed"; }
+      if (owner.asked()) { return "question"; }
+      return owner.working() ? "fixing" : "waiting";
+    },
     start: (cwd: string, run: Run) => {
-      fixer = { run, live: true, resumes: 0, asked: false };
-      return launch(fixer, done => startAgent(pi, RED_FIXER, cwd, task(run), done));
+      fixed = run;
+      return owner.start(cwd, task(run));
     },
     // Called while main is red and its red issue is open.
-    tend: (cwd: string, github: ReturnType<typeof gh.client>, repo: string, issues: number[], onError: (error: unknown) => void) => {
-      tend(cwd, github, repo, issues).catch(onError);
+    tend: (cwd: string, github: GitHub, repo: string, issues: number[], onError: (error: unknown) => void) => {
+      owner
+        .tend(() => (fixed ? resume(fixed, github, repo, issues) : takeOverFixer(cwd, github, repo, issues)))
+        .catch(onError);
     },
   };
 };

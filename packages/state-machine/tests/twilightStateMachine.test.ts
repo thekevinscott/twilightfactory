@@ -26,7 +26,7 @@ const measured2h = passed2h;
 const measured25h = run("completed", "success", 25 * HOURS, "zzz");
 
 const passed = (minutes: number, headSha = "aaa") => run("completed", "success", minutes, headSha);
-const failed = (minutes: number) => run("completed", "failure", minutes, "aaa");
+const failed = (minutes: number, headSha = "aaa") => run("completed", "failure", minutes, headSha);
 
 const cases: Case[] = [
   // No history
@@ -56,28 +56,33 @@ const cases: Case[] = [
   // Red
   {
     name: "failed 30 minutes ago, no red issue",
-    inputs: { lastRun: failed(30), lastMeasuredRun: measured25h, head: "bbb" },
-    outputs: { state: "FILE_ISSUE", fetched: ["lastRun", "openRedIssue"] },
+    inputs: { lastRun: failed(30), lastMeasuredRun: measured25h, head: "aaa" },
+    outputs: { state: "FILE_ISSUE", fetched: ["lastRun", "head", "openRedIssue"] },
   },
   {
     name: "failed two hours ago, new commits, no red issue",
     inputs: { lastRun: failed(2 * HOURS), lastMeasuredRun: measured25h, head: "bbb" },
-    outputs: { state: "FILE_ISSUE", fetched: ["lastRun", "openRedIssue"] },
+    outputs: { state: "GO_PLAIN", fetched: ["lastRun", "head", "lastMeasuredRun"] },
+  },
+  {
+    name: "failed two hours ago, new commits, measured run red",
+    inputs: { lastRun: failed(2 * HOURS), lastMeasuredRun: failed(2 * HOURS), head: "bbb" },
+    outputs: { state: "GO_MEASURED", fetched: ["lastRun", "head", "lastMeasuredRun"] },
   },
   {
     name: "failed 30 minutes ago, red issue open",
-    inputs: { lastRun: failed(30), lastMeasuredRun: measured25h, head: "bbb", openRedIssue: true },
-    outputs: { state: "STOP", fetched: ["lastRun", "openRedIssue"] },
+    inputs: { lastRun: failed(30), lastMeasuredRun: measured25h, head: "aaa", openRedIssue: true },
+    outputs: { state: "STOP", fetched: ["lastRun", "head", "openRedIssue"] },
   },
   {
     name: "failed two days ago, red issue open",
-    inputs: { lastRun: failed(48 * HOURS), lastMeasuredRun: measured25h, head: "bbb", openRedIssue: true },
-    outputs: { state: "STOP", fetched: ["lastRun", "openRedIssue"] },
+    inputs: { lastRun: failed(48 * HOURS), lastMeasuredRun: measured25h, head: "aaa", openRedIssue: true },
+    outputs: { state: "STOP", fetched: ["lastRun", "head", "openRedIssue"] },
   },
   {
     name: "failed measured run, no red issue",
-    inputs: { lastRun: failed(2 * HOURS), lastMeasuredRun: failed(2 * HOURS), head: "bbb" },
-    outputs: { state: "FILE_ISSUE", fetched: ["lastRun", "openRedIssue"] },
+    inputs: { lastRun: failed(2 * HOURS), lastMeasuredRun: failed(2 * HOURS), head: "aaa" },
+    outputs: { state: "FILE_ISSUE", fetched: ["lastRun", "head", "openRedIssue"] },
   },
 
   // Green again
@@ -177,7 +182,7 @@ test.for([
   ["lastRun", passed2h],
   ["head", passed2h],
   ["lastMeasuredRun", passed2h],
-  ["openRedIssue", failed(30)],
+  ["openRedIssue", failed(30, "bbb")],
 ] as const)("a failure fetching %s is fatal", async ([failing, lastRun]) => {
   const fetch = <Value>(name: string, value: Value) => async () => {
     if (name === failing) {
