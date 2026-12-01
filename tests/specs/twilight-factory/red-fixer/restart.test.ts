@@ -18,7 +18,7 @@ const text = ({ content }: Message) => (typeof content === 'string' ? content : 
 // comes from fix-main, not red-7, and says `Fixes #40`; its tests.yml run 9 at its head is red.
 test('When tf starts with a red fix PR and no fixer of its own, it starts a fixer on that PR', async ({ terminal }) => {
   const requests = await proxyRequests();
-  startTf(terminal, {
+  await startTf(terminal, {
     fixture: 'red-fixer/restart',
     log: requests.log,
     env: { GH_TOKEN: 'gho_restart', PI_CODING_AGENT_DIR: agentDir(), TF_REFRESH_MS: '200' },

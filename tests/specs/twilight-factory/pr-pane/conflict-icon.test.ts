@@ -15,7 +15,7 @@ const isConflictCheck = ({ method, url }: { method: string; url: string }) => me
 
 // Pull request #41 conflicts and closes #40. The fake model ends the resolver at once, so no agent is on it.
 test('It marks an open issue whose closing pull request conflicts with 💥', async ({ terminal }) => {
-  const { term } = startTf(terminal, {
+  const { term } = await startTf(terminal, {
     fixture: 'pr-pane/conflicted',
     env: { GH_TOKEN: 'gho_conflicted', PI_CODING_AGENT_DIR: agentDir(), TF_POLL_MS: '50' },
     cols: 120,
@@ -28,7 +28,7 @@ test('It marks an open issue whose closing pull request conflicts with 💥', as
 // #41 stays dirty until the spec has seen 💥, then the session switches to a fixture where it is clean,
 // as if the resolver pushed a fix.
 test('It turns 💥 back into 🟢 once the pull request no longer conflicts', async ({ terminal }) => {
-  const { term, log } = startTf(terminal, {
+  const { term, log } = await startTf(terminal, {
     fixture: 'pr-pane/conflicted',
     env: { GH_TOKEN: 'gho_conflict_cleared', PI_CODING_AGENT_DIR: agentDir(), TF_POLL_MS: '50' },
     cols: 120,
@@ -43,7 +43,7 @@ test('It turns 💥 back into 🟢 once the pull request no longer conflicts', a
 // The same conflict, but the fake model keeps the resolver busy running `sleep`.
 test('It shows 🟠 over 💥 while the conflict resolver works on the conflicted pull request', async ({ terminal }) => {
   const requests = await proxyRequests();
-  const { term } = startTf(terminal, {
+  const { term } = await startTf(terminal, {
     fixture: 'pr-pane/conflicted-resolving',
     log: requests.log,
     env: { GH_TOKEN: 'gho_conflicted_resolving', PI_CODING_AGENT_DIR: agentDir(), TF_POLL_MS: '50' },

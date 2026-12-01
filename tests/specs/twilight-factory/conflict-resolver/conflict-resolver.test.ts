@@ -17,7 +17,7 @@ const isConflictCheck = ({ method, url }: { method: string; url: string }) => me
 
 test('It starts one conflict resolver for a conflicted pull request that is not a draft', async ({ terminal }) => {
   const requests = await proxyRequests();
-  startTf(terminal, {
+  await startTf(terminal, {
     fixture: 'conflict-resolver/conflicted',
     log: requests.log,
     env: { GH_TOKEN: 'gho_conflict', PI_CODING_AGENT_DIR: agentDir(), TF_POLL_MS: '50' },

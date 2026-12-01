@@ -32,7 +32,7 @@ const repoWith = (added: number, config?: string) => {
 };
 
 const reviewBar = async (terminal, repo: string, env: Record<string, string> = {}) => {
-  const { term } = startTf(terminal, {
+  const { term } = await startTf(terminal, {
     fixture: 'pr-pane/status-menu',
     cwd: repo,
     env: { GH_TOKEN: 'gho_pane', XDG_CONFIG_HOME: mkdtempSync(path.join(tmpdir(), 'tf-config-')), ...env },
@@ -59,7 +59,7 @@ test('TF_REVIEW_MAX_LOC overrides review_chunk_size', async ({ terminal }) => {
 });
 
 test('A review_chunk_size that is not a positive whole number shows an error naming the key', async ({ terminal }) => {
-  const { term } = startTf(terminal, {
+  const { term } = await startTf(terminal, {
     fixture: 'pr-pane/status-menu',
     cwd: repoWith(600, 'review_chunk_size = "big"\n'),
     env: { GH_TOKEN: 'gho_pane', XDG_CONFIG_HOME: mkdtempSync(path.join(tmpdir(), 'tf-config-')) },

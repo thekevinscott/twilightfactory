@@ -5,7 +5,7 @@ import path from 'node:path';
 import { vi } from 'vitest';
 import { expect as expectTerminal } from 'curtaincall';
 
-export type Term = ReturnType<typeof startTf>['term'];
+export type Term = Awaited<ReturnType<typeof startTf>>['term'];
 
 const OLD_SPEC = `import { expect, test } from 'vitest';
 
@@ -130,7 +130,7 @@ export const fakeTuicr = () => {
 
 // Commands typed during startup are held in the editor, so Enter is pressed until the review opens.
 export const openReview = async (terminal, cwd: string, tuicr: string, log?: string, fixture = 'review/save') => {
-  const { term } = startTf(terminal, {
+  const { term } = await startTf(terminal, {
     fixture,
     log,
     cwd,
