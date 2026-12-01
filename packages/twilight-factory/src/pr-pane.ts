@@ -1,6 +1,6 @@
 import type { ExtensionContext, Theme } from "@earendil-works/pi-coding-agent";
 import { Key, matchesKey, truncateToWidth, type KeyId, type OverlayHandle, type TUI } from "@earendil-works/pi-tui";
-import type { PullRequestStatus } from "twilight-gh";
+import type { IssueStatus } from "twilight-gh";
 
 // Chat keeps this many rows (about three turns); the pane gets what is left above it.
 const CONVERSATION_ROWS = 20;
@@ -14,29 +14,27 @@ const paneRows = (terminalRows: number) => Math.max(MIN_PANE_ROWS, terminalRows 
 // Free in Pi's built-in keybindings on every platform.
 export const PANE_KEY: KeyId = "alt+r";
 
-const stateColor = { open: "accent", merged: "success", closed: "error" } as const;
+const stateColor = { open: "accent", closed: "success" } as const;
 
-const shownPulls = (pulls: PullRequestStatus[], max: number) =>
-  pulls.length > max ? pulls.slice(0, max - 1) : pulls;
+const shownPulls = (pulls: IssueStatus[], max: number) => (pulls.length > max ? pulls.slice(0, max - 1) : pulls);
 
-const rows = (pulls: PullRequestStatus[], theme: Theme, max: number, selected: number | undefined, width: number): string[] => {
+const rows = (pulls: IssueStatus[], theme: Theme, max: number, selected: number | undefined, width: number): string[] => {
   const numberWidth = Math.max(...pulls.map(pr => `#${pr.number}`.length));
   const shown = shownPulls(pulls, max);
   const lines = shown.map(pr => {
     const number = theme.fg("dim", `#${pr.number}`.padEnd(numberWidth));
     const state = theme.fg(stateColor[pr.state], pr.state.padEnd(6));
-    const draft = pr.draft ? theme.fg("dim", " (draft)") : "";
-    const line = ` ${number}  ${state}  ${pr.title}${draft}`;
+    const line = ` ${number}  ${state}  ${pr.title}`;
     return pr.number === selected ? theme.inverse(truncateToWidth(line, width, undefined, true)) : line;
   });
   if (shown.length < pulls.length) { lines.push(theme.fg("dim", ` +${pulls.length - shown.length} more`)); }
   return lines;
 };
 
-// Open pull requests and the most recently closed, pinned to the top of Pi.
+// Open issues and the most recently closed, pinned to the top of Pi.
 // A blank header of the same height keeps chat, and tf's notices, from starting under it.
 export const pullRequestPane = () => {
-  let pulls: PullRequestStatus[] = [];
+  let pulls: IssueStatus[] = [];
   let error: string | undefined;
   let tui: TUI | undefined;
   let handle: OverlayHandle | undefined;
@@ -59,7 +57,7 @@ export const pullRequestPane = () => {
     const lines =
       error === undefined
         ? rows(pulls, theme, paneRows(height) - 1, highlight, width)
-        : [theme.fg("error", ` pull requests: ${error}`)];
+        : [theme.fg("error", ` issues: ${error}`)];
     return [...lines, theme.fg("borderMuted", "─".repeat(width))].map(line => truncateToWidth(line, width));
   };
   const update = () => {
@@ -119,7 +117,7 @@ export const pullRequestPane = () => {
         handle.focus();
       }
     },
-    show: (next: PullRequestStatus[]) => {
+    show: (next: IssueStatus[]) => {
       pulls = next;
       error = undefined;
       update();
