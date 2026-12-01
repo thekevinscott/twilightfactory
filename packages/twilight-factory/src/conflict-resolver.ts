@@ -1,5 +1,5 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import type { ConflictedPullRequest } from "twilight-gh";
+import { type ConflictedPullRequest, type client, pullRequestDetails } from "twilight-gh";
 import { registerAgent, startAgent } from "./subagents.js";
 
 export const CONFLICT_RESOLVER = "conflict-resolver";
@@ -32,3 +32,21 @@ export const startConflictResolver = (
   onDone?: () => void,
 ): Promise<void> =>
   startAgent(pi, CONFLICT_RESOLVER, cwd, task(pr), onDone);
+
+// The issues closed by the conflicting pull requests. Polls report every time; GitHub is asked again only when the set changes.
+export const conflictedIssues = (
+  github: ReturnType<typeof client>,
+  repo: string,
+  onIssues: (issues: number[]) => void,
+  onError: (error: unknown) => void,
+) => {
+  let shown: string | undefined;
+  return (pulls: number[]) => {
+    const key = pulls.toSorted((a, b) => a - b).join(",");
+    if (key === shown) { return; }
+    shown = key;
+    pullRequestDetails(github, repo, pulls).then(details => {
+      if (key === shown) { onIssues(details.flatMap(pr => pr.closes)); }
+    }, onError);
+  };
+};

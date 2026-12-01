@@ -27,6 +27,7 @@ const fitPane = (wanted: number, terminalRows: number) =>
 
 const stateIcon = { open: "🟢", closed: "🟣" } as const;
 const WORKING_ICON = "🟠";
+const CONFLICT_ICON = "💥";
 
 // Pi's TUI has getFocusedComponent; the TUI interface leaves it out.
 const focusedComponent = (ui: TUI) =>
@@ -49,6 +50,13 @@ const label = (state: string): string => {
 // Overflow drops rows from the top, so the newest open issues, next to the input box, stay in view.
 const shownPulls = (pulls: IssueStatus[], max: number) => (pulls.length > max ? pulls.slice(-(max - 1)) : pulls);
 
+// An agent at work wins over a conflict it is there to fix.
+const issueIcon = (pr: IssueStatus, working: Set<number>, conflicted: Set<number>) => {
+  if (working.has(pr.number)) { return WORKING_ICON; }
+  if (pr.state === "open" && conflicted.has(pr.number)) { return CONFLICT_ICON; }
+  return stateIcon[pr.state];
+};
+
 export type Selection = number | "status" | "review" | "release";
 
 const onStatusRow = (s: Selection | undefined): s is "status" | "review" | "release" => s === "status" || s === "review" || s === "release";
@@ -56,6 +64,7 @@ const onStatusRow = (s: Selection | undefined): s is "status" | "review" | "rele
 const rows = (
   pulls: IssueStatus[],
   working: Set<number>,
+  conflicted: Set<number>,
   theme: Theme,
   max: number,
   selected: Selection | undefined,
@@ -66,7 +75,7 @@ const rows = (
   const more = shown.length < pulls.length ? [theme.fg("dim", ` +${pulls.length - shown.length} more`)] : [];
   const lines = shown.map(pr => {
     const number = theme.fg("dim", `#${pr.number}`.padEnd(numberWidth));
-    const icon = working.has(pr.number) ? WORKING_ICON : stateIcon[pr.state];
+    const icon = issueIcon(pr, working, conflicted);
     const title = pr.state === "closed" ? theme.fg("dim", pr.title) : pr.title;
     const line = ` ${number}  ${icon}  ${title}`;
     return pr.number === selected ? theme.inverse(truncateToWidth(line, width, undefined, true)) : line;
@@ -85,6 +94,7 @@ export const pullRequestPane = (
   let context: ExtensionContext | undefined;
   let pulls: IssueStatus[] = [];
   let working = new Set<number>();
+  let conflicted = new Set<number>();
   let state = "…";
   let error: string | undefined;
   let review: ReviewBar | undefined;
@@ -167,7 +177,7 @@ export const pullRequestPane = (
     const highlight = focused() ? selected : undefined;
     const lines =
       error === undefined
-        ? rows(pulls, working, theme, height(terminalRows) - 2, highlight, width)
+        ? rows(pulls, working, conflicted, theme, height(terminalRows) - 2, highlight, width)
         : [theme.fg("error", ` issues: ${error}`)];
     const status = statusRow(` ${label(state)}`, review, releaseDue, theme, highlight, width);
     return [status, ...lines, theme.fg("borderMuted", "─".repeat(width))].map(line =>
@@ -266,6 +276,10 @@ export const pullRequestPane = (
     },
     working: (numbers: number[]) => {
       working = new Set(numbers);
+      update();
+    },
+    conflicted: (numbers: number[]) => {
+      conflicted = new Set(numbers);
       update();
     },
     fail: (message: string) => {
