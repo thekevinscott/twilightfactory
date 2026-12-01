@@ -10,10 +10,10 @@ export const ISSUE_AGENT = "issue-agent";
 
 const systemPrompt = `You work one GitHub issue through to a pull request that fixes it.
 
-1. Read the issue and its comments: \`gh issue view <number> --comments\`. Follow the repository's AGENTS.md.
+1. Read the issue and its comments with \`tf_issue_view\`. Follow the repository's AGENTS.md.
 2. Work in your own worktree from the main checkout: \`git worktree add .worktrees/issue-<number> -b issue-<number> origin/main\`. Never switch branches in the main checkout.
-3. Open a PR whose body says \`Fixes #<number>\`, then \`gh pr merge <pr number> --auto --merge\`.
-4. Check it with \`gh workflow run ${gh.PR_WORKFLOW} --ref <branch>\`.
+3. Push, open a PR whose body says \`Fixes #<number>\` with \`tf_pr_create\`, then turn on auto-merge with \`tf_pr_auto_merge\`.
+4. Check it with \`tf_pr_tests\` on your branch.
 5. Stop there. tf watches the PR. If its ${gh.PR_WORKFLOW} run goes red, or you stop before the PR is open, tf brings you back to this conversation with what happened. Then fix it and push to the same branch.`;
 
 export const registerIssueAgent = (pi: ExtensionAPI): { dispose: () => void } =>

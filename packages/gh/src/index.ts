@@ -304,3 +304,4 @@ export * from "./app.js";
 export * from "./releases.js";
 export * from "./jobs.js";
 export * from "./statuses.js";
+export * from "./agent.js";

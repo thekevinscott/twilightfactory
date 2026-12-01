@@ -24,7 +24,7 @@ export const pullRequestFollowUp = async (
   // A run for an older head is one the agent has already answered with a push.
   const prRun = await gh.lastBranchRun(github, repo, pr.branch, workflow);
   if (!prRun || prRun.headSha !== pr.headSha || !failed(prRun)) { return undefined; }
-  return `The ${workflow} run on PR #${pr.number} failed: run ${prRun.id} at ${prRun.headSha}, ${prRun.url}. Read \`gh run view ${prRun.id} --log-failed\`, fix it, and push to ${pr.branch}.`;
+  return `The ${workflow} run on PR #${pr.number} failed: run ${prRun.id} at ${prRun.headSha}, ${prRun.url}. Read its logs with \`tf_run_logs\`, fix it, and push to ${pr.branch}.`;
 };
 
 // tf owns the agent until its PR is green: whenever the agent stops short of that, tf resumes the same session.
