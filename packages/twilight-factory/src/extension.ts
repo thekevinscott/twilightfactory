@@ -229,7 +229,7 @@ export default function tfExtension(pi: ExtensionAPI) {
       // After the state, so the release check never holds it up.
       // A broken config holds tf back, as a broken app config does, rather than running on guessed settings.
       config
-        .then(() => currentState(token, repo, run => fixer.start(ctx.cwd, run, gh.client(token), repo)))
+        .then(({ warning }) => currentState(token, repo, run => fixer.start(ctx.cwd, run, gh.client(token), repo)).finally(() => pane.warn(warning)))
         .then(({ state: next, running, fixing, lastRun }) => {
           showState(next, running, fixing, lastRun);
           if (next === "STOP" && fixing && fixing.length > 0) {

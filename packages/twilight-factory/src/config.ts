@@ -7,7 +7,7 @@ import type { z } from "zod";
 export const CONFIG_FILE = ".twilightfactory.toml";
 
 const schema = (zod: typeof z) =>
-  zod.strictObject({
+  zod.object({
     poll_ms: zod.number().int().positive().optional(),
     refresh_ms: zod.number().int().positive().optional(),
     // The review bar's maximum: unreviewed lines that fill it.
@@ -16,7 +16,7 @@ const schema = (zod: typeof z) =>
     after_pull: zod.string().optional(),
   });
 
-export type Config = z.infer<ReturnType<typeof schema>>;
+export type Config = z.infer<ReturnType<typeof schema>> & { warning?: string };
 
 const fail = (reason: string) => new Error(`${CONFIG_FILE}: ${reason}`);
 
@@ -30,23 +30,25 @@ const read = async (file: string): Promise<string | undefined> => {
 };
 
 // Parsers load lazily so the config never slows startup (#274).
+// Unknown keys only warn: a tf started before a PR added a key must still apply the keys it knows (#401).
 export const loadConfig = async (cwd: string): Promise<Config> => {
   const { stdout } = await promisify(execFile)("git", ["rev-parse", "--show-toplevel"], { cwd });
   const text = await read(path.join(stdout.trim(), CONFIG_FILE));
   const { parse, TomlError } = await import("smol-toml");
-  let table: unknown;
+  let table: Record<string, unknown>;
   try {
     table = parse(text ?? "");
   } catch (error) {
     throw error instanceof TomlError ? fail(`not valid TOML at line ${error.line}`) : error;
   }
-  const result = schema((await import("zod")).z).safeParse(table);
-  if (result.success) { return result.data; }
-  const [issue] = result.error.issues;
-  if (issue?.code === "unrecognized_keys") {
-    throw fail(`unknown key ${issue.keys.map(key => [...issue.path, key].join(".")).join(", ")}`);
+  const known = schema((await import("zod")).z);
+  const result = known.safeParse(table);
+  if (!result.success) {
+    const [issue] = result.error.issues;
+    throw fail(`${issue?.path.join(".")}: ${issue?.message}`);
   }
-  throw fail(`${issue?.path.join(".")}: ${issue?.message}`);
+  const unknown = Object.keys(table).filter(key => !(key in known.shape));
+  return unknown.length > 0 ? { ...result.data, warning: `${CONFIG_FILE}: unknown key ${unknown.join(", ")}` } : result.data;
 };
 
 const MINUTE = 60 * 1000;
