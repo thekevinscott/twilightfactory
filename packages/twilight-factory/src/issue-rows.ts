@@ -23,7 +23,7 @@ export const treeRows = (pulls: IssueStatus[], expanded: Set<number>): Row[] =>
 export const shownRows = (all: Row[], max: number) => (all.length > max ? all.slice(-(max - 1)) : all);
 
 // An agent at work wins over a conflict it is there to fix.
-const issueIcon = (pr: IssueStatus, working: Set<number>, conflicted: Set<number>) => {
+export const issueIcon = (pr: IssueStatus, working: Set<number>, conflicted: Set<number>) => {
   if (working.has(pr.number)) { return WORKING_ICON; }
   if (pr.state === "open" && conflicted.has(pr.number)) { return CONFLICT_ICON; }
   return stateIcon[pr.state];

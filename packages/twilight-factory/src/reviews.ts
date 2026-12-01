@@ -59,14 +59,12 @@ export interface Review {
   from: string;
   to: string;
   tests: ReviewComment[];
-  // tuicr's numbered comment lines, as it exported them.
-  src: string;
 }
 
 const localDate = (date: Date) =>
   `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 
-export const reviewMarkdown = ({ from, to, tests, src }: Review): string =>
+export const reviewMarkdown = ({ from, to, tests }: Review): string =>
   [
     "---",
     `commit: ${to}`,
@@ -77,10 +75,6 @@ export const reviewMarkdown = ({ from, to, tests, src }: Review): string =>
     "## Tests",
     "",
     ...(tests.length > 0 ? tests.map(({ file, line, text }) => `- \`${file}:${line}\` - ${text}`) : ["No comments."]),
-    "",
-    "## src",
-    "",
-    src.trim() || "No comments.",
     "",
   ].join("\n");
 
