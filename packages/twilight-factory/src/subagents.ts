@@ -34,9 +34,15 @@ export const registerAgent = (
     const quiet = notice as { agent?: string; quiet: boolean };
     if (quiet.agent === name) { quiet.quiet = true; }
   });
+  // The issues view marks what tf's agents work on, so they stay out of Pi's async widget (patches/pi-subagents).
+  const offWidget = pi.events.on("pi-subagents:widget-job:v1", (widgetRequest) => {
+    const job = widgetRequest as { agents: string[]; hidden: boolean };
+    if (job.agents.includes(name)) { job.hidden = true; }
+  });
   return {
     dispose: () => {
       off();
+      offWidget();
       registration.dispose();
     },
   };

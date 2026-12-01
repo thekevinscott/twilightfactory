@@ -182,6 +182,14 @@ test('Esc goes back to the chat', async ({ terminal }) => {
   await expectTerminal(term.getByText('claude-opus-5-5')).toBeVisible();
 });
 
+test("Ctrl-C goes back to the chat, as it cancels Pi's own dialogs", async ({ terminal }) => {
+  const { dir } = repo();
+  const term = await openReview(terminal, dir, fakeTuicr().script);
+  term.keyCtrlC();
+  await expectTerminal(term.getByText('New tests')).notToBeVisible();
+  await expectTerminal(term.getByText('claude-opus-5-5')).toBeVisible();
+});
+
 test('With nothing new since the last review it says so', async ({ terminal }) => {
   const { dir, head } = repo();
   writeFileSync(path.join(dir, `reviews/2026-11-02-${head.slice(0, 7)}.md`), `---\ncommit: ${head}\n---\n`);

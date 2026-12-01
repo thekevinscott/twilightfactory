@@ -7,9 +7,9 @@ import {
   type TUI,
   type TuiMouseEvent,
   truncateToWidth,
-  visibleWidth,
 } from "@earendil-works/pi-tui";
 import type { IssueStatus } from "twilight-gh";
+import { type ReviewBar, statusRow } from "./status-row.js";
 
 // Chat keeps this many rows (about three turns); the pane gets what is left above it.
 const CONVERSATION_ROWS = 20;
@@ -49,14 +49,9 @@ const label = (state: string): string => {
 // Overflow drops rows from the top, so the newest open issues, next to the input box, stay in view.
 const shownPulls = (pulls: IssueStatus[], max: number) => (pulls.length > max ? pulls.slice(-(max - 1)) : pulls);
 
-type Selection = number | "status" | "review" | "release";
+export type Selection = number | "status" | "review" | "release";
 
 const onStatusRow = (s: Selection | undefined): s is "status" | "review" | "release" => s === "status" || s === "review" || s === "release";
-
-export interface ReviewBar {
-  text: string;
-  full: boolean;
-}
 
 const rows = (
   pulls: IssueStatus[],
@@ -72,33 +67,11 @@ const rows = (
   const lines = shown.map(pr => {
     const number = theme.fg("dim", `#${pr.number}`.padEnd(numberWidth));
     const icon = working.has(pr.number) ? WORKING_ICON : stateIcon[pr.state];
-    const line = ` ${number}  ${icon}  ${pr.title}`;
+    const title = pr.state === "closed" ? theme.fg("dim", pr.title) : pr.title;
+    const line = ` ${number}  ${icon}  ${title}`;
     return pr.number === selected ? theme.inverse(truncateToWidth(line, width, undefined, true)) : line;
   });
   return [...more, ...lines];
-};
-
-// The review bar is centered in the row, or pushed right of a long status. The release button sits at the right end.
-const statusRow = (
-  status: string,
-  bar: ReviewBar | undefined,
-  releaseDue: boolean,
-  theme: Theme,
-  highlight: Selection | undefined,
-  width: number,
-) => {
-  const left = highlight === "status" ? theme.inverse(status) : status;
-  let line = left;
-  if (bar) {
-    const colored = theme.fg(bar.full ? "error" : "warning", bar.text);
-    const shown = highlight === "review" ? theme.inverse(colored) : colored;
-    const start = Math.max(visibleWidth(status) + 2, Math.floor((width - visibleWidth(bar.text)) / 2));
-    line = `${left}${" ".repeat(start - visibleWidth(status))}${shown}`;
-  }
-  const button = releaseDue ? theme.bold(theme.fg("warning", "release due")) : theme.fg("dim", "release");
-  const right = `${highlight === "release" ? theme.inverse(button) : button} `;
-  const head = truncateToWidth(line, Math.max(0, width - visibleWidth(right) - 1));
-  return `${head}${" ".repeat(Math.max(1, width - visibleWidth(head) - visibleWidth(right)))}${right}`;
 };
 
 // tf's state, then the most recently closed issues, then the open ones, pinned to the top of Pi. Newest open is on the bottom row.
@@ -136,6 +109,11 @@ export const pullRequestPane = (
   const move = (step: number) => {
     const visible = rowStops();
     const index = visible.indexOf(onStatusRow(selected) || selected === undefined ? "status" : selected);
+    // Down off the bottom row undoes the Up that took the pane.
+    if (step > 0 && index === visible.length - 1) {
+      handle?.unfocus();
+      return;
+    }
     selected = visible[Math.min(Math.max(index + step, 0), visible.length - 1)];
     tui?.requestRender();
   };
@@ -156,8 +134,14 @@ export const pullRequestPane = (
     handle?.focus();
   };
 
-  const enter = (data: string) => {
-    if (!(matchesKey(data, Key.enter) && context && selected !== undefined)) {
+  // Any other key returns focus to the input box and goes to it, so typing, Ctrl-C and Ctrl-D act as they do there.
+  const handBack = (data: string) => {
+    handle?.unfocus();
+    if (tui) { focusedComponent(tui)?.handleInput?.(data); }
+  };
+
+  const enter = () => {
+    if (!(context && selected !== undefined)) {
       return;
     }
     if (selected === "status") {
@@ -242,8 +226,10 @@ export const pullRequestPane = (
               const action = keyActions.find(([key]) => matchesKey(data, key));
               if (action) {
                 action[1]();
+              } else if (matchesKey(data, Key.enter)) {
+                enter();
               } else {
-                enter(data);
+                handBack(data);
               }
             },
             handleMouse,
