@@ -133,10 +133,8 @@ export default function tfExtension(pi: ExtensionAPI) {
   const review = (ctx: ExtensionContext) =>
     openReview(ctx, { github: async () => gh.client(await githubToken(() => undefined)), repo: () => githubRepo(ctx.cwd) });
   const pane = pullRequestPane(
-    (ctx, number) =>
-      showIssue(ctx, number, async () =>
-        gh.issueDetail(gh.client(await githubToken(() => undefined)), await githubRepo(ctx.cwd), number),
-      ),
+    (ctx, number, epic) =>
+      showIssue(ctx, number, async () => gh.issueDetail(gh.client(await githubToken(() => undefined)), await githubRepo(ctx.cwd), number), epic),
     ctx => void openRunMenu(ctx, kind => startManualRun(ctx, kind)),
     ctx => {
       const id = fixer.runId();
