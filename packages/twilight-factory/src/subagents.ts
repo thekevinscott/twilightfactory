@@ -34,9 +34,15 @@ export const registerAgent = (
     const quiet = notice as { agent?: string; quiet: boolean };
     if (quiet.agent === name) { quiet.quiet = true; }
   });
+  // The issues view marks what tf's agents work on, so they stay out of Pi's async widget (patches/pi-subagents).
+  const offWidget = pi.events.on("pi-subagents:widget-job:v1", (widgetRequest) => {
+    const job = widgetRequest as { agents: string[]; hidden: boolean };
+    if (job.agents.includes(name)) { job.hidden = true; }
+  });
   return {
     dispose: () => {
       off();
+      offWidget();
       registration.dispose();
     },
   };
@@ -73,22 +79,36 @@ const stopRunnersOnExit = () => {
   process.prependListener("SIGINT", onSigint);
 };
 
-// Forget a finished runner, so its pid is not signalled after the system reuses it.
-const track = (pi: ExtensionAPI, id: string, pid: number) => {
-  runners.set(id, pid);
+const onComplete = (pi: ExtensionAPI, id: string, done: () => void) => {
   const off = pi.events.on("subagent:async-complete", (event) => {
     const { id: doneId, runId } = event as { id?: string; runId?: string };
     if ((runId ?? doneId) !== id) { return; }
-    runners.delete(id);
     off();
+    done();
   });
 };
 
-export const startAgent = (pi: ExtensionAPI, name: string, cwd: string, task: string): Promise<void> =>
+// Forget a finished runner, so its pid is not signalled after the system reuses it.
+const track = (pi: ExtensionAPI, id: string, pid: number) => {
+  runners.set(id, pid);
+  onComplete(pi, id, () => runners.delete(id));
+};
+
+export const startAgent = (
+  pi: ExtensionAPI,
+  name: string,
+  cwd: string,
+  task: string,
+  onDone: () => void = () => undefined,
+): Promise<void> =>
   new Promise((resolve, reject) => {
     stopRunnersOnExit();
     const requestId = randomUUID();
     const pids = new Map<string, number>();
+    const started = (id: string, pid: number | undefined, success: boolean) => {
+      if (pid !== undefined) { track(pi, id, pid); }
+      if (success) { onComplete(pi, id, onDone); }
+    };
     const offStarted = pi.events.on("subagent:async-started", (event) => {
       const { id, pid } = event as { id: string; pid: number };
       pids.set(id, pid);
@@ -102,9 +122,13 @@ export const startAgent = (pi: ExtensionAPI, name: string, cwd: string, task: st
         data?: { details?: { asyncId?: string } };
       };
       const id = data?.details?.asyncId;
-      const pid = id === undefined ? undefined : pids.get(id);
-      if (id !== undefined && pid !== undefined) { track(pi, id, pid); }
-      if (success) { resolve(); } else { reject(new Error(`${name}: ${error?.message ?? "spawn failed"}`)); }
+      if (id !== undefined) { started(id, pids.get(id), success); }
+      if (!success) {
+        reject(new Error(`${name}: ${error?.message ?? "spawn failed"}`));
+        return;
+      }
+      if (id === undefined) { onDone(); }
+      resolve();
     });
     pi.events.emit("subagents:rpc:v1:request", {
       version: 1,

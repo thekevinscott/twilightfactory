@@ -103,6 +103,21 @@ test("lastRun reports a run in progress with an empty conclusion", async () => {
   expect(await gh.lastRun(github, repo)).toEqual({ ...run("Tests (plain)", 1, ""), status: "in_progress" });
 });
 
+test("recentRuns reads a run cancelled by a job timeout as timed_out", async () => {
+  const { github } = fakeSequence([
+    [{ workflow_runs: [apiRun("Tests (plain)", 3, "cancelled"), apiRun("Tests (plain)", 2, "cancelled"), apiRun("Tests (plain)", 1)] }, 200],
+    cancelledJob,
+    timeout,
+    cancelledJob,
+    manualCancel,
+  ]);
+  expect(await gh.recentRuns(github, repo)).toEqual([
+    run("Tests (plain)", 3, "timed_out"),
+    run("Tests (plain)", 2, "cancelled"),
+    run("Tests (plain)", 1),
+  ]);
+});
+
 test("lastMeasuredRun skips plain runs", async () => {
   const { github, requests } = fake({
     workflow_runs: [apiRun("Tests (plain)", 3), apiRun("Tests (measured)", 2), apiRun("Tests (measured)", 1)],

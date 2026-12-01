@@ -34,6 +34,24 @@ describe('Parsing', () => {
 });
 `;
 
+const TREE_SPEC = `import { describe, expect, it, test } from 'vitest';
+
+test('stands alone', () => {
+  expect(1).toBe(1);
+});
+
+describe('Outer', () => {
+  describe('Inner', () => {
+    it('goes deep', () => {
+      expect(2).toBe(2);
+    });
+  });
+  it('stays shallow', () => {
+    expect(3).toBe(3);
+  });
+});
+`;
+
 const EXPORT = `I reviewed your code and have the following comments. Please address them.
 
 1. \`src/add.ts:2\` - Name this better
@@ -41,7 +59,7 @@ const EXPORT = `I reviewed your code and have the following comments. Please add
 
 // Commit `reviewed` holds the old spec; a review record covers it; `head` adds tests and src on top.
 // origin pushes to a local bare repo, so saving a review needs no network.
-const repo = () => {
+const repo = (extra: Record<string, string> = {}) => {
   const dir = mkdtempSync(path.join(tmpdir(), 'tf-review-'));
   const git = (...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();
   const write = (file: string, text: string) => {
@@ -60,6 +78,7 @@ const repo = () => {
   git('commit', '-q', '-m', 'review');
   write('tests/specs/old.test.ts', OLD_SPEC + NEW_CASE);
   write('tests/specs/new.test.ts', NEW_SPEC);
+  for (const [file, text] of Object.entries(extra)) { write(file, text); }
   write('src/add.ts', 'export const add = (a: number, b: number) =>\n  a + b;\n');
   git('add', '.');
   git('commit', '-q', '-m', 'new tests');
@@ -114,13 +133,36 @@ test('/review takes over the window and starts with the new tests in a table', a
   const term = await openReview(terminal, dir, fakeTuicr().script);
   await expectTerminal(term.getByText(`${reviewed.slice(0, 7)}..${head.slice(0, 7)}`)).toBeVisible();
   await expectTerminal(term.getByText('3 new tests')).toBeVisible();
-  await expectTerminal(term.getByText('Parsing › reads a number')).toBeVisible();
-  await expectTerminal(term.getByText('Parsing › rejects junk')).toBeVisible();
+  await expectTerminal(term.getByText('Parsing')).toBeVisible();
+  await expectTerminal(term.getByText('reads a number')).toBeVisible();
+  await expectTerminal(term.getByText('rejects junk')).toBeVisible();
   await expectTerminal(term.getByText('It adds a new case')).toBeVisible();
   // biome-ignore lint/security/noSecrets: an assertion from the fixture spec, not a secret
   await expectTerminal(term.getByText("expect(Number('7')).toBe(7)")).toBeVisible();
   await expectTerminal(term.getByText('It keeps the old behaviour')).notToBeVisible();
   await expectTerminal(term.getByText('claude-opus-5-5')).notToBeVisible();
+});
+
+test('New tests show as a tree: the file, its describes nested under it, and the tests as leaves', async ({ terminal }) => {
+  const { dir } = repo({ 'tests/specs/tree.test.ts': TREE_SPEC });
+  const term = await openReview(terminal, dir, fakeTuicr().script);
+  await expectTerminal(term.getByText('6 new tests')).toBeVisible();
+  const rows = screen(term).split('\n');
+  const start = rows.findIndex(row => row.startsWith(' tests/specs/new.test.ts'));
+  expect(rows.slice(start, start + 12).map(row => row.match(/^ *(?:▸ )?\S+(?: \S+)*/)?.[0])).toEqual([
+    ' tests/specs/new.test.ts',
+    '   Parsing',
+    '     ▸ reads a number',
+    '     ▸ rejects junk',
+    ' tests/specs/old.test.ts',
+    '   ▸ It adds a new case',
+    ' tests/specs/tree.test.ts',
+    '   ▸ stands alone',
+    '   Outer',
+    '     Inner',
+    '       ▸ goes deep',
+    '     ▸ stays shallow',
+  ]);
 });
 
 test('j and Enter expand the selected test to its source, and Enter collapses it', async ({ terminal }) => {
@@ -178,6 +220,14 @@ test('Esc goes back to the chat', async ({ terminal }) => {
   const { dir } = repo();
   const term = await openReview(terminal, dir, fakeTuicr().script);
   term.keyEscape();
+  await expectTerminal(term.getByText('New tests')).notToBeVisible();
+  await expectTerminal(term.getByText('claude-opus-5-5')).toBeVisible();
+});
+
+test("Ctrl-C goes back to the chat, as it cancels Pi's own dialogs", async ({ terminal }) => {
+  const { dir } = repo();
+  const term = await openReview(terminal, dir, fakeTuicr().script);
+  term.keyCtrlC();
   await expectTerminal(term.getByText('New tests')).notToBeVisible();
   await expectTerminal(term.getByText('claude-opus-5-5')).toBeVisible();
 });

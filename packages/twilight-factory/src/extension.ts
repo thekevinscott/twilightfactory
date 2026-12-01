@@ -9,6 +9,7 @@ import { showIssue } from "./issue-view.js";
 import { pullRequestPane } from "./pr-pane.js";
 import { isFull, reviewBar, reviewSize, unreviewedLines } from "./review-bar.js";
 import { registerRedFixer, startRedFixer } from "./red-fixer.js";
+import { releaseCheck } from "./release.js";
 import { openReview } from "./review-view.js";
 import { openRunMenu } from "./run-menu.js";
 import { registerSpecReviewer, type SpecEdit, specEdit, startSpecReviewer } from "./spec-reviewer.js";
@@ -140,24 +141,68 @@ export default function tfExtension(pi: ExtensionAPI) {
   let timer: NodeJS.Timeout | undefined;
   let events: gh.EventSource | undefined;
   let agents: { dispose: () => void }[] = [];
+  const releases = releaseCheck(due => pane.release(due));
+  const review = (ctx: ExtensionContext) =>
+    openReview(ctx, { github: async () => gh.client(await githubToken(() => undefined)), repo: () => githubRepo(ctx.cwd) });
   const pane = pullRequestPane(
     (ctx, number) =>
       showIssue(ctx, number, async () =>
         gh.issueDetail(gh.client(await githubToken(() => undefined)), await githubRepo(ctx.cwd), number),
       ),
     ctx => void openRunMenu(ctx, kind => startManualRun(ctx, kind)),
-    // The review view (#180) opens from here.
-    ctx => ctx.ui.notify("tf: the review view is not built yet", "info"),
+    ctx => void review(ctx),
+    ctx => void releases.confirm(ctx, async (tag, sha) => {
+        const url = await gh.createRelease(gh.client(await githubToken(signIn(ctx))), await githubRepo(ctx.cwd), tag, sha);
+        void show(ctx);
+        return url;
+      }),
   );
   let state: string | undefined;
-  // The review bar (#178) opens the same view.
-  const review = (ctx: ExtensionContext) =>
-    openReview(ctx, { github: async () => gh.client(await githubToken(() => undefined)), repo: () => githubRepo(ctx.cwd) });
+  // Marks issues in the pane while an agent works on them: a fixer on the open red issues, a resolver on the issues its pull request closes.
+  const fixers = new Set<symbol>();
+  let redIssues: number[] = [];
+  const resolving = new Map<symbol, number[]>();
+  const showWorking = () => pane.working([...(fixers.size > 0 ? redIssues : []), ...[...resolving.values()].flat()]);
+  const startFixer = async (ctx: ExtensionContext, run: FailedRun) => {
+    const key = Symbol("red fixer");
+    fixers.add(key);
+    const done = () => {
+      fixers.delete(key);
+      showWorking();
+    };
+    await startRedFixer(pi, ctx.cwd, run, done).catch((error: unknown) => {
+      done();
+      throw error;
+    });
+  };
+  const showRedIssues = async (token: string, repo: string) => {
+    redIssues = fixers.size > 0 ? await gh.openRedIssues(gh.client(token), repo) : [];
+    showWorking();
+  };
+  const startResolver = async (ctx: ExtensionContext, pr: gh.ConflictedPullRequest, onError: (error: unknown) => void) => {
+    const key = Symbol(`resolver #${pr.number}`);
+    resolving.set(key, []);
+    const done = () => {
+      resolving.delete(key);
+      showWorking();
+    };
+    await startConflictResolver(pi, ctx.cwd, pr, done).catch((error: unknown) => {
+      done();
+      throw error;
+    });
+    const markClosed = async () => {
+      const github = gh.client(await githubToken(() => undefined));
+      const closes = await gh.closingIssues(github, await githubRepo(ctx.cwd), pr.number);
+      if (resolving.has(key)) {
+        resolving.set(key, closes);
+        showWorking();
+      }
+    };
+    void markClosed().catch(onError);
+  };
   pi.registerCommand("review", {
     description: "Review main since the last review: new tests first, then src in tuicr",
-    handler: async (_args, ctx) => {
-      await review(ctx);
-    },
+    handler: (_args, ctx) => review(ctx),
   });
   chatContext(pi, { repo: githubRepo, github: async () => gh.client(await githubToken(() => undefined)), state: () => state });
 
@@ -196,9 +241,10 @@ export default function tfExtension(pi: ExtensionAPI) {
     }
     ctx.ui.setWidget("tf-sign-in", undefined);
     await Promise.all([
-      currentState(token, repo, run => startRedFixer(pi, ctx.cwd, run)).then(showState, (error: unknown) =>
-        showState(`error: ${message(error)}`),
-      ),
+      // After the state, so the release check never holds it up.
+      currentState(token, repo, run => startFixer(ctx, run))
+        .then(showState, (error: unknown) => showState(`error: ${message(error)}`)).then(() => releases.check(token, repo)),
+      showRedIssues(token, repo).catch((error: unknown) => pane.fail(message(error))),
       gh.recentIssues(gh.client(token), repo).then(pane.show, (error: unknown) => pane.fail(message(error))),
     ]);
   };
@@ -223,7 +269,7 @@ export default function tfExtension(pi: ExtensionAPI) {
     const onError = (error: unknown) => ctx.ui.notify(`tf: ${message(error)}`, "warning");
     const onInfo = (text: string) => ctx.ui.notify(text, "info");
     const onConflict = async (pr: gh.ConflictedPullRequest) => {
-      await startConflictResolver(pi, ctx.cwd, pr);
+      await startResolver(ctx, pr, onError);
       onInfo(`tf: #${pr.number} has conflicts: started the conflict resolver`);
     };
     const onSpecEdit = async (edit: SpecEdit) => {

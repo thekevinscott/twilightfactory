@@ -60,12 +60,12 @@ const pane = async (terminal, repo: string, env: Record<string, string> = {}) =>
 
 test('The review bar fills one chunk per 250 unreviewed lines', async ({ terminal }) => {
   const term = await pane(terminal, repoWith({ added: 600 }));
-  await expectTerminal(term.getByText('review ■■□□ 600/1000')).toBeVisible();
+  await expectTerminal(term.getByText('review ▰▰▱▱ 600/1000')).toBeVisible();
 });
 
 test('The review bar sits centered in the status row', async ({ terminal }) => {
   const term = await pane(terminal, repoWith({ added: 600 }));
-  const bar = 'review ■■□□ 600/1000';
+  const bar = 'review ▰▰▱▱ 600/1000';
   await expectTerminal(term.getByText(bar)).toBeVisible();
   const [status] = term.getByText('waiting').cells;
   const [cell] = term.getByText(bar).cells;
@@ -75,33 +75,46 @@ test('The review bar sits centered in the status row', async ({ terminal }) => {
 
 test('With no review record the review bar is empty', async ({ terminal }) => {
   const term = await pane(terminal, repoWith({ added: 600, reviewed: false }));
-  await expectTerminal(term.getByText('review □□□□ 0/1000')).toBeVisible();
+  await expectTerminal(term.getByText('review ▱▱▱▱ 0/1000')).toBeVisible();
 });
 
 test('At the maximum the review bar is full and says so', async ({ terminal }) => {
   const term = await pane(terminal, repoWith({ added: 1200 }));
-  await expectTerminal(term.getByText('review ■■■■ 1200/1000 full')).toBeVisible();
+  await expectTerminal(term.getByText('review ▰▰▰▰ 1200/1000 full')).toBeVisible();
 });
 
 test('TF_REVIEW_CHUNKS and TF_REVIEW_MAX_LOC size the review bar', async ({ terminal }) => {
   const term = await pane(terminal, repoWith({ added: 60 }), { TF_REVIEW_CHUNKS: '2', TF_REVIEW_MAX_LOC: '100' });
-  await expectTerminal(term.getByText('review ■□ 60/100')).toBeVisible();
+  await expectTerminal(term.getByText('review ▰▱ 60/100')).toBeVisible();
 });
 
-test('Right from the status row highlights the review bar, and Enter on it says the review view is not built yet', async ({
-  terminal,
-}) => {
-  const term = await pane(terminal, repoWith({ added: 600 }));
-  await expectTerminal(term.getByText('review ■■□□')).toBeVisible();
+const toStatusRow = async (term: Term) => {
+  await expectTerminal(term.getByText('review ▰▰▱▱')).toBeVisible();
   for (let i = 0; i < ROW_COUNT + 1; i += 1) {
     term.keyUp();
   }
+};
+
+test('Right from the status row highlights the review bar, and Left goes back', async ({ terminal }) => {
+  const term = await pane(terminal, repoWith({ added: 600 }));
+  await toStatusRow(term);
   await expect.poll(() => reversed(term, 'waiting')).toBe(true);
   term.keyRight();
-  await expect.poll(() => reversed(term, 'review ■■□□')).toBe(true);
+  await expect.poll(() => reversed(term, 'review ▰▰▱▱')).toBe(true);
   expect(reversed(term, 'waiting')).toBe(false);
-  term.keyEnter();
-  await expectTerminal(term.getByText('tf: the review view is not built yet')).toBeVisible();
   term.keyLeft();
   await expect.poll(() => reversed(term, 'waiting')).toBe(true);
+});
+
+test('Enter on the review bar opens the review view over the pane', async ({ terminal }) => {
+  const term = await pane(terminal, repoWith({ added: 600 }));
+  await toStatusRow(term);
+  await expect.poll(() => reversed(term, 'waiting')).toBe(true);
+  term.keyRight();
+  await expect.poll(() => reversed(term, 'review ▰▰▱▱')).toBe(true);
+  term.keyEnter();
+  await expectTerminal(term.getByText('New tests')).toBeVisible();
+  await expectTerminal(term.getByText('No new tests in this range.')).toBeVisible();
+  expect(term.getByText(/#82\s+🟣/).cells).toHaveLength(0);
+  expect(term.getByText('tf: the review view is not built yet').cells).toHaveLength(0);
 });

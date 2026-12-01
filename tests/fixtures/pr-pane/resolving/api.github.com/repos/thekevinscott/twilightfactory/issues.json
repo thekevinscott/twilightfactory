@@ -1,0 +1,32 @@
+[
+  {
+    "number": 40,
+    "node_id": "I_node40",
+    "title": "Closed by the conflicted pull request",
+    "body": null,
+    "html_url": "https://github.com/thekevinscott/twilightfactory/issues/40",
+    "state": "open",
+    "user": {
+      "login": "thekevinbot"
+    },
+    "labels": [],
+    "created_at": "2026-11-01T00:00:00Z",
+    "updated_at": "2026-11-24T23:00:00Z",
+    "closed_at": null
+  },
+  {
+    "number": 39,
+    "node_id": "I_node39",
+    "title": "Nobody is working on this",
+    "body": null,
+    "html_url": "https://github.com/thekevinscott/twilightfactory/issues/39",
+    "state": "open",
+    "user": {
+      "login": "thekevinbot"
+    },
+    "labels": [],
+    "created_at": "2026-11-01T00:00:00Z",
+    "updated_at": "2026-11-24T23:00:00Z",
+    "closed_at": null
+  }
+]

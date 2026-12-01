@@ -79,9 +79,19 @@ const newest = async (github: Octokit, repo: string, keep: (run: Run) => boolean
   return null;
 };
 
-export const recentRuns = (github: Octokit, repo: string, count = 10): Promise<Run[]> => runs(github, repo, count);
+export const recentRuns = async (github: Octokit, repo: string, count = 10): Promise<Run[]> => {
+  const listedRuns = await runs(github, repo, count);
+  const settled: Run[] = [];
+  for (const run of listedRuns) {
+    settled.push(await settle(github, repo, run));
+  }
+  return settled;
+};
 
 export const lastRun = (github: Octokit, repo: string): Promise<Run | null> => newest(github, repo, tested);
+
+export const lastCompletedRun = (github: Octokit, repo: string): Promise<Run | null> =>
+  newest(github, repo, run => run.status === "completed" && tested(run));
 
 // A day holds at most 24 plain runs, so the last measured run is within the newest 100.
 export const lastMeasuredRun = (github: Octokit, repo: string): Promise<Run | null> =>
@@ -90,9 +100,26 @@ export const lastMeasuredRun = (github: Octokit, repo: string): Promise<Run | nu
 export const head = async (github: Octokit, repo: string): Promise<string> =>
   (await github.rest.repos.getCommit({ ...split(repo), ref: "HEAD" })).data.sha;
 
-export const openRedIssue = async (github: Octokit, repo: string): Promise<boolean> => {
+export const openRedIssues = async (github: Octokit, repo: string): Promise<number[]> => {
   const { data } = await github.rest.issues.listForRepo({ ...split(repo), labels: RED_LABEL, state: "open", per_page: 100 });
-  return data.some(issue => !issue.pull_request);
+  return data.filter(issue => !issue.pull_request).map(issue => issue.number);
+};
+
+export const openRedIssue = async (github: Octokit, repo: string): Promise<boolean> =>
+  (await openRedIssues(github, repo)).length > 0;
+
+const closingIssuesQuery = `query($owner: String!, $repo: String!, $number: Int!) {
+  repository(owner: $owner, name: $repo) {
+    pullRequest(number: $number) { closingIssuesReferences(first: 50) { nodes { number } } }
+  }
+}`;
+
+// GitHub's closing references: the issues the pull request closes when it merges.
+export const closingIssues = async (github: Octokit, repo: string, number: number): Promise<number[]> => {
+  const result = await github.graphql<{
+    repository: { pullRequest: { closingIssuesReferences: { nodes: { number: number }[] } } | null };
+  }>(closingIssuesQuery, { ...split(repo), number });
+  return result.repository.pullRequest?.closingIssuesReferences.nodes.map(issue => issue.number) ?? [];
 };
 
 export const startRun = async (github: Octokit, repo: string, kind: Kind): Promise<void> => {
@@ -156,3 +183,4 @@ export * from "./events.js";
 export * from "./pull-requests.js";
 export * from "./summaries.js";
 export * from "./app.js";
+export * from "./releases.js";

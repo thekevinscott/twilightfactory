@@ -37,6 +37,8 @@ A PR that modifies or deletes an existing file under `tests/specs/` must link th
 
 The repo requires one check, "Main is green", on purpose. It fails every pull request while the last tests run on `main` is red. A pull request that fixes a red `main` gets the `run-ci` label, which judges it by its own tests run instead. No test checks are required: tests run on `main` after the merge, guarded by tf's state machine. Don't add required checks or propose them.
 
+Open every PR body with one or two plain sentences on what the PR does and why, before the `Fixes #N` line. tf's review view shows that summary.
+
 Agents merge their own PRs.
 
 - Open a finished PR ready, with auto-merge on: `gh pr merge <number> --auto --merge`. It merges right away.
