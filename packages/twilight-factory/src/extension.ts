@@ -2,10 +2,10 @@ import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-a
 import * as gh from "twilight-gh";
 import { twilightStateMachine, type Inputs } from "twilight-state-machine";
 import { chatContext } from "./chat-context.js";
-import { loadConfig, timing } from "./config.js";
+import { type Config, loadConfig, timing } from "./config.js";
 import { githubRepo } from "./github-repo.js";
 import { conflictedIssues, registerConflictResolver, startConflictResolver } from "./conflict-resolver.js";
-import { issueAgents, registerIssueAgent } from "./issue-agent.js";
+import { drilldownAgent, issueAgents, registerIssueAgent } from "./issue-agent.js";
 import { showIssue } from "./issue-view.js";
 import { chatNotices, noticeRouter } from "./notices.js";
 import { pullRequestPane } from "./pr-pane.js";
@@ -113,6 +113,10 @@ const pullRequestEvents = async (
 };
 
 export default function tfExtension(pi: ExtensionAPI) {
+  // Git and the config start while Pi builds its TUI, so the first status needs only GitHub.
+  githubRepo(process.cwd()).catch(() => undefined);
+  let firstConfig: Promise<Config> | undefined = loadConfig(process.cwd());
+  firstConfig.catch(() => undefined);
   let timer: NodeJS.Timeout | undefined;
   let events: gh.EventSource | undefined;
   let agents: { dispose: () => void }[] = [];
@@ -120,7 +124,7 @@ export default function tfExtension(pi: ExtensionAPI) {
   const releases = releaseCheck(due => pane.release(due));
   const pane = pullRequestPane(
     (ctx, number, epic, notices) =>
-      showIssue(ctx, number, async () => gh.issueDetail(gh.client(await githubToken(() => undefined)), await githubRepo(ctx.cwd), number), epic, notices),
+      showIssue(ctx, number, async () => gh.issueDetail(gh.client(await githubToken(() => undefined)), await githubRepo(ctx.cwd), number), epic, notices, drilldownAgent(pi, ctx, dispatched, number, () => dispatch(ctx, number))),
     ctx => void openRunMenu(ctx, kind => startManualRun(ctx, kind)),
     ctx => {
       const id = fixer.runId();
@@ -132,7 +136,7 @@ export default function tfExtension(pi: ExtensionAPI) {
         void show(ctx);
         return url;
       }),
-    (ctx, number) => void githubRepo(ctx.cwd).then(repo => dispatched.dispatch(ctx.cwd, repo, number)).catch((error: unknown) => ctx.ui.notify(`tf: agent on #${number}: ${message(error)}`, "warning")),
+    (ctx, number) => dispatch(ctx, number),
   );
   let state: string | undefined;
   // Marks issues in the pane while an agent works on them: the fixer on the red issues, a resolver on its PR's issues, an issue's own agent.
@@ -141,6 +145,10 @@ export default function tfExtension(pi: ExtensionAPI) {
   const showWorking = () => pane.working([...(fixer.working() ? redIssues : []), ...[...resolving.values()].flat(), ...dispatched.working()]);
   const fixer = redFixerOwner(pi, showWorking);
   const dispatched = issueAgents(pi, showWorking);
+  const dispatch = (ctx: ExtensionContext, number: number) =>
+    void githubRepo(ctx.cwd)
+      .then(repo => dispatched.dispatch(ctx.cwd, repo, number))
+      .catch((error: unknown) => ctx.ui.notify(`tf: agent on #${number}: ${message(error)}`, "warning"));
   const showRedIssues = async (token: string, repo: string) => {
     redIssues = fixer.working() ? await gh.openRedIssues(gh.client(token), repo) : [];
     showWorking();
@@ -215,10 +223,12 @@ export default function tfExtension(pi: ExtensionAPI) {
       return;
     }
     ctx.ui.setWidget("tf-sign-in", undefined);
+    const config = (ctx.cwd === process.cwd() && firstConfig) || loadConfig(ctx.cwd);
+    firstConfig = undefined;
     await Promise.all([
       // After the state, so the release check never holds it up.
       // A broken config holds tf back, as a broken app config does, rather than running on guessed settings.
-      loadConfig(ctx.cwd)
+      config
         .then(() => currentState(token, repo, run => fixer.start(ctx.cwd, run, gh.client(token), repo)))
         .then(({ state: next, running, fixing, lastRun }) => {
           showState(next, running, fixing, lastRun);

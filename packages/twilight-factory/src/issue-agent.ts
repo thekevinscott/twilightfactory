@@ -1,7 +1,10 @@
-import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import * as gh from "twilight-gh";
 import { agentOwner, pullRequestFollowUp } from "./agent-owner.js";
-import { registerAgent } from "./subagents.js";
+import { githubRepo } from "./github-repo.js";
+import type { IssueAgent } from "./issue-view.js";
+import { openAgent, registerAgent } from "./subagents.js";
+import { githubToken } from "./token.js";
 
 export const ISSUE_AGENT = "issue-agent";
 
@@ -24,10 +27,30 @@ const askKevin = (resumes: number) =>
   `tf resumed the agent on this issue ${resumes} times and its PR is still not green. Kevin, this needs you.`;
 
 // One agent per issue, kept for the session so a second dispatch on the same issue does nothing.
-export const issueAgents = (pi: ExtensionAPI, onChange: () => void) => {
+export const issueAgents = (pi: ExtensionAPI, onAnyChange: () => void) => {
   const agents = new Map<number, ReturnType<typeof agentOwner>>();
+  // Open drilldowns follow their issue's agent as it starts and stops.
+  const listeners = new Set<() => void>();
+  const onChange = () => {
+    onAnyChange();
+    for (const listener of listeners) { listener(); }
+  };
   return {
+    onChange: (listener: () => void) => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
     working: () => [...agents].filter(([, agent]) => agent.working()).map(([issue]) => issue),
+    // Undefined while the issue has no agent; a merged PR, which makes it "completed", is the caller's to know.
+    phase: (issue: number): "fixing" | "question" | "waiting" | undefined => {
+      const agent = agents.get(issue);
+      if (!agent) { return undefined; }
+      if (agent.working()) { return "fixing"; }
+      return agent.asked() ? "question" : "waiting";
+    },
+    runId: (issue: number) => agents.get(issue)?.runId(),
     dispatch: (cwd: string, repo: string, issue: number) => {
       if (agents.has(issue)) { return Promise.resolve(); }
       const agent = agentOwner(pi, ISSUE_AGENT, onChange);
@@ -47,5 +70,35 @@ export const issueAgents = (pi: ExtensionAPI, onChange: () => void) => {
         agent.tend(() => agent.resume(followUp, ask)).catch(onError);
       }
     },
+  };
+};
+
+export const drilldownAgent = (
+  pi: ExtensionAPI,
+  ctx: ExtensionContext,
+  agents: ReturnType<typeof issueAgents>,
+  issue: number,
+  dispatch: () => void,
+): IssueAgent => {
+  let merged = false;
+  return {
+    phase: () => {
+      const phase = agents.phase(issue);
+      return phase === "waiting" && merged ? "completed" : phase;
+    },
+    pullRequest: async () => {
+      const pr = await gh.fixPullRequest(gh.client(await githubToken(() => undefined)), await githubRepo(ctx.cwd), [issue]);
+      merged = pr?.merged ?? false;
+      return pr?.number;
+    },
+    dispatch,
+    open: async () => {
+      const id = agents.runId(issue);
+      if (id === undefined) { return; }
+      await openAgent(pi, ctx, id).catch((error: unknown) =>
+        ctx.ui.notify(`tf: ${error instanceof Error ? error.message : String(error)}`, "warning"),
+      );
+    },
+    onChange: agents.onChange,
   };
 };

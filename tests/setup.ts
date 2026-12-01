@@ -3,6 +3,7 @@ import { expect as expectTerminal, type Terminal } from 'curtaincall';
 import type { TerminalFactory } from 'curtaincall/vitest';
 import { launch, startProxy, type Mode } from 'test-proxy';
 import { afterAll } from 'vitest';
+import { label } from '../packages/twilight-factory/src/status-row.ts';
 
 interface StartOptions {
   fixture: string;
@@ -36,13 +37,17 @@ const waitForStatus = async (term: Terminal, status: RegExp | string) => {
 // The status row always ends in the release button.
 const statusRow = /\srelease(?: due)?\s*$/;
 
+// tf's status before its first state read, in status-row.ts's words. The emoji's cell width changes the gap after it.
+const checking = new RegExp(label('…', undefined, []).split(' ').join('\\s+'));
+
 // curtaincall has no cwd option, so `cwd` goes through `env -C`.
-// Returns once the status row is drawn, so a spec's first assertion does not also wait out tf's startup.
+// Returns once the status has left `checking`, so a spec's first assertion does not also wait out tf's GitHub startup.
 const startTf = async (terminal: TerminalFactory, { fixture, log, env = {}, cols, rows, cwd }: StartOptions) => {
   const session = proxy.session(fixtures(fixture), log);
   const command = cwd ? ['env', '-C', cwd, ...cli] : cli;
   const term = launch(terminal, command, session, { env, cols, rows });
   await waitForStatus(term, statusRow);
+  await expectTerminal(term.getByText(checking)).notToBeVisible({ timeout: 15_000 });
   return { term, log: session.id };
 };
 

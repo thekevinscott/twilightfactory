@@ -3,8 +3,20 @@ import { Key, type KeyId, Markdown, matchesKey, truncateToWidth } from "@earendi
 import type { IssueDetail, IssueStatus } from "twilight-gh";
 import { issueIcon, type Notice } from "./issue-rows.js";
 
-// Header, byline and rule above the scrolling part; the key hint below it.
+// Header, byline and rule above the scrolling part; the key hint below it. An attached agent adds a row.
 const CHROME_ROWS = 4;
+
+// The same key as on the pane's issue rows.
+const DISPATCH_KEY = "a";
+
+// The agent on the drilldown's issue; `phase` is undefined while there is none.
+export interface IssueAgent {
+  phase: () => string | undefined;
+  pullRequest: () => Promise<number | undefined>;
+  dispatch: () => void;
+  open: () => Promise<void>;
+  onChange: (listener: () => void) => () => void;
+}
 
 const stateIcon = { open: "🟢", closed: "🟣" } as const;
 
@@ -67,8 +79,9 @@ export const showIssue = (
   ctx: ExtensionContext,
   number: number,
   load: () => Promise<IssueDetail>,
-  epic: () => EpicView | undefined = () => undefined,
-  notices: () => Notice[] = () => [],
+  epic: () => EpicView | undefined,
+  notices: () => Notice[],
+  agent: IssueAgent,
 ): Promise<void> =>
   ctx.ui.custom<void>(
     (tui, theme, _keybindings, done) => {
@@ -77,7 +90,10 @@ export const showIssue = (
       let cached: { width: number; body: string[]; comments: string[] } | undefined;
       let length = 0;
       let top = 0;
-      const viewport = () => Math.max(1, tui.terminal.rows - CHROME_ROWS);
+      let pr: number | undefined;
+      let inSession = false;
+      const attached = () => agent.phase() !== undefined;
+      const viewport = () => Math.max(1, tui.terminal.rows - CHROME_ROWS - (attached() ? 1 : 0));
       const clamp = (to: number) => Math.max(0, Math.min(to, length - viewport()));
       const keys: [KeyId, () => number][] = [
         [Key.up, () => top - 1],
@@ -87,6 +103,43 @@ export const showIssue = (
         [Key.home, () => 0],
         [Key.end, () => length],
       ];
+
+      const loadPullRequest = () => {
+        if (!attached()) { return; }
+        agent.pullRequest().then(
+          found => {
+            pr = found;
+            tui.requestRender();
+          },
+          () => undefined,
+        );
+      };
+      loadPullRequest();
+      const stopListening = agent.onChange(() => {
+        loadPullRequest();
+        tui.requestRender();
+      });
+      const close = () => {
+        stopListening();
+        done();
+      };
+
+      // Enter goes into the attached agent's session; with none, the dispatch key starts one.
+      const agentKey = (data: string): boolean => {
+        if (matchesKey(data, Key.enter) && attached()) {
+          inSession = true;
+          void agent.open().finally(() => {
+            inSession = false;
+            tui.requestRender();
+          });
+          return true;
+        }
+        if (data === DISPATCH_KEY && !attached()) {
+          agent.dispatch();
+          return true;
+        }
+        return false;
+      };
 
       load().then(
         loaded => {
@@ -112,10 +165,12 @@ export const showIssue = (
           cached = undefined;
         },
         handleInput(data: string) {
+          if (inSession) { return; }
           if (matchesKey(data, Key.escape)) {
-            done();
+            close();
             return;
           }
+          if (agentKey(data)) { return; }
           const scroll = keys.find(([key]) => matchesKey(data, key))?.[1];
           if (scroll) {
             top = clamp(scroll());
@@ -129,13 +184,18 @@ export const showIssue = (
           const shown = all.slice(top, top + viewport());
           const [title, byline] = issue === undefined ? [theme.fg("dim", ` #${number}`), ""] : heading(issue, theme);
           const position = `${Math.min(top + viewport(), length)}/${length}`;
+          const phase = agent.phase();
+          const prText = pr === undefined ? "" : ` · PR #${pr}`;
+          const agentRow = phase === undefined ? [] : [` agent · ${phase}${prText}`];
+          const action = phase === undefined ? `${DISPATCH_KEY} agent` : "Enter agent session";
           return [
             title,
             byline,
+            ...agentRow,
             rule(theme, width),
             ...shown,
             ...Array.from({ length: viewport() - shown.length }, () => ""),
-            theme.fg("dim", ` ↑↓ PgUp PgDn scroll · Esc back · ${position}`),
+            theme.fg("dim", ` ↑↓ PgUp PgDn scroll · ${action} · Esc back · ${position}`),
           ]
             .slice(0, tui.terminal.rows)
             .map(line => truncateToWidth(line, width));
