@@ -2,24 +2,33 @@ import { execFile } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
-import type { z } from "zod";
 
 export const CONFIG_FILE = ".twilightfactory.toml";
 
-const schema = (zod: typeof z) =>
-  zod.object({
-    poll_ms: zod.number().int().positive().optional(),
-    refresh_ms: zod.number().int().positive().optional(),
-    // The review bar's maximum: unreviewed lines that fill it.
-    review_chunk_size: zod.number().int().positive().default(1000),
-    // A shell command run at the repo root each time tf fast-forwards main, e.g. to rebuild tf itself.
-    after_pull: zod.string().optional(),
-    // How long tf waits after a passing run on main before testing again, and how often it forces a measured run.
-    interval_ms: zod.number().optional(),
-    measured_interval_ms: zod.number().optional(),
-  });
+// zod cost about 20ms of every start for six keys (#274).
+const isPositiveInt = (value: unknown) => Number.isInteger(value) && (value as number) > 0;
+const isNumber = (value: unknown) => typeof value === "number" && !Number.isNaN(value);
+const keys = {
+  poll_ms: [isPositiveInt, "a positive whole number"],
+  refresh_ms: [isPositiveInt, "a positive whole number"],
+  // The review bar's maximum: unreviewed lines that fill it.
+  review_chunk_size: [isPositiveInt, "a positive whole number"],
+  // A shell command run at the repo root each time tf fast-forwards main, e.g. to rebuild tf itself.
+  after_pull: [(value: unknown) => typeof value === "string", "a string"],
+  // How long tf waits after a passing run on main before testing again, and how often it forces a measured run.
+  interval_ms: [isNumber, "a number"],
+  measured_interval_ms: [isNumber, "a number"],
+} as const;
 
-export type Config = z.infer<ReturnType<typeof schema>> & { warning?: string };
+export interface Config {
+  poll_ms?: number;
+  refresh_ms?: number;
+  review_chunk_size: number;
+  after_pull?: string;
+  interval_ms?: number;
+  measured_interval_ms?: number;
+  warning?: string;
+}
 
 const fail = (reason: string) => new Error(`${CONFIG_FILE}: ${reason}`);
 
@@ -32,7 +41,7 @@ const read = async (file: string): Promise<string | undefined> => {
   }
 };
 
-// Parsers load lazily so the config never slows startup (#274).
+// The TOML parser loads lazily so the config never slows startup (#274).
 // Unknown keys only warn: a tf started before a PR added a key must still apply the keys it knows (#401).
 export const loadConfig = async (cwd: string): Promise<Config> => {
   const { stdout } = await promisify(execFile)("git", ["rev-parse", "--show-toplevel"], { cwd });
@@ -44,14 +53,12 @@ export const loadConfig = async (cwd: string): Promise<Config> => {
   } catch (error) {
     throw error instanceof TomlError ? fail(`not valid TOML at line ${error.line}`) : error;
   }
-  const known = schema((await import("zod")).z);
-  const result = known.safeParse(table);
-  if (!result.success) {
-    const [issue] = result.error.issues;
-    throw fail(`${issue?.path.join(".")}: ${issue?.message}`);
+  for (const [key, [valid, expected]] of Object.entries(keys)) {
+    if (key in table && !valid(table[key])) { throw fail(`${key}: expected ${expected}`); }
   }
-  const unknown = Object.keys(table).filter(key => !(key in known.shape));
-  return unknown.length > 0 ? { ...result.data, warning: `${CONFIG_FILE}: unknown key ${unknown.join(", ")}` } : result.data;
+  const config = { review_chunk_size: 1000, ...Object.fromEntries(Object.entries(table).filter(([key]) => key in keys)) } as Config;
+  const unknown = Object.keys(table).filter(key => !(key in keys));
+  return unknown.length > 0 ? { ...config, warning: `${CONFIG_FILE}: unknown key ${unknown.join(", ")}` } : config;
 };
 
 export const intervals = (config: Config) => ({ interval: config.interval_ms, measuredInterval: config.measured_interval_ms });
