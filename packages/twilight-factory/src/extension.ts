@@ -2,7 +2,7 @@ import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-a
 import * as gh from "twilight-gh";
 import { twilightStateMachine, type Inputs } from "twilight-state-machine";
 import { chatContext } from "./chat-context.js";
-import { type Config, loadConfig, timing } from "./config.js";
+import { type Config, intervals, loadConfig, timing } from "./config.js";
 import { githubRepo } from "./github-repo.js";
 import { conflictedIssues, registerConflictResolver, startConflictResolver } from "./conflict-resolver.js";
 import { drilldownAgent, issueAgents, registerIssueAgent } from "./issue-agent.js";
@@ -23,7 +23,7 @@ let fixingFor: number | undefined;
 
 type FailedRun = Pick<gh.Run, "id" | "url" | "headSha">;
 
-const currentState = async (token: string, repo: string, onRed: (run: FailedRun) => Promise<void>): Promise<{ state: string; running?: gh.Kind; fixing?: number[]; lastRun?: number }> => {
+const currentState = async (token: string, repo: string, config: Config, onRed: (run: FailedRun) => Promise<void>): Promise<{ state: string; running?: gh.Kind; fixing?: number[]; lastRun?: number }> => {
   const github = gh.client(token);
   // Read on every refresh so a broken app config shows in the status rather than falling back to the user.
   const app = await gh.readAppConfig(appConfigFile());
@@ -40,6 +40,7 @@ const currentState = async (token: string, repo: string, onRed: (run: FailedRun)
       return headSha;
     },
     openRedIssue: () => gh.openRedIssues(github, repo).then(issues => { seen.fixing = issues; return issues.length > 0; }),
+    ...intervals(config),
   };
   const state = await twilightStateMachine(inputs);
   if (state === "GO_PLAIN" || state === "GO_MEASURED") {
@@ -229,7 +230,7 @@ export default function tfExtension(pi: ExtensionAPI) {
       // After the state, so the release check never holds it up.
       // A broken config holds tf back, as a broken app config does, rather than running on guessed settings.
       config
-        .then(() => currentState(token, repo, run => fixer.start(ctx.cwd, run, gh.client(token), repo)))
+        .then(loaded => currentState(token, repo, loaded, run => fixer.start(ctx.cwd, run, gh.client(token), repo)))
         .then(({ state: next, running, fixing, lastRun }) => {
           showState(next, running, fixing, lastRun);
           if (next === "STOP" && fixing && fixing.length > 0) {
