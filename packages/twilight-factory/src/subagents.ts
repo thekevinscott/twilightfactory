@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { tmpdir, userInfo } from "node:os";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 
@@ -67,7 +67,7 @@ const stopGroup = (pid: number) => {
 // Under tmp, so the records go with a reboot, as the runners do.
 interface RunnerRecord { agent: string; cwd: string; pid: number; started?: string }
 
-const recordsDir = () => path.join(tmpdir(), `twilightfactory-runners-${userInfo().username}`);
+const recordsDir = () => path.join(tmpdir(), `twilightfactory-runners-${process.getuid?.() ?? "user"}`);
 const recordPath = (id: string) => path.join(recordsDir(), `${encodeURIComponent(id)}.json`);
 
 // The kernel's start time tells a recorded runner from a later process that reused its pid.
