@@ -201,8 +201,8 @@ export default function tfExtension(pi: ExtensionAPI) {
   };
 
   const showReview = async (ctx: ExtensionContext) => {
-    const size = reviewSize();
     try {
+      const size = reviewSize(await loadConfig(ctx.cwd));
       const lines = await unreviewedLines(ctx.cwd);
       pane.review({ text: reviewBar(lines, size), full: isFull(lines, size) });
       if (isFull(lines, size)) { pullRipCord(lines); }

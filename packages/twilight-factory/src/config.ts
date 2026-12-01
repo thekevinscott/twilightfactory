@@ -6,8 +6,11 @@ import type { z } from "zod";
 
 export const CONFIG_FILE = ".twilightfactory.toml";
 
-// Settings land with the sibling sub-issues of #284; until then any key is unknown.
-const schema = (zod: typeof z) => zod.strictObject({});
+const schema = (zod: typeof z) =>
+  zod.strictObject({
+    // The review bar's maximum: unreviewed lines that fill it.
+    review_chunk_size: zod.number().int().positive().default(1000),
+  });
 
 export type Config = z.infer<ReturnType<typeof schema>>;
 
