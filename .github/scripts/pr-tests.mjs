@@ -104,6 +104,17 @@ export const select = (changes, specs) => {
   return { mode: chosen.length > 0 ? 'subset' : 'none', specs: chosen, repeat, reasons };
 };
 
+// One job per entry. The full suite outgrew one 5-minute step, so it splits like tests.yml.
+const SHARDS = 4;
+
+export const shards = ({ mode, specs }) => {
+  if (mode === 'full') {
+    return Array.from({ length: SHARDS }, (_, i) => ({ name: `full ${i + 1}/${SHARDS}`, args: `--shard=${i + 1}/${SHARDS}` }));
+  }
+  if (mode === 'subset') { return [{ name: 'subset', args: specs.join(' ') }]; }
+  return [{ name: 'lint only', args: '' }];
+};
+
 const label = target => {
   if (target === FULL) { return 'full suite'; }
   if (target === NOTHING) { return 'no specs'; }
@@ -133,7 +144,8 @@ const main = () => {
   console.log(`Repeat: ${repeat.length > 0 ? '' : 'none'}`);
   for (const spec of repeat) { console.log(`  ${spec}`); }
   if (process.env.GITHUB_OUTPUT) {
-    appendFileSync(process.env.GITHUB_OUTPUT, `mode=${mode}\nspecs=${chosen.join(' ')}\nrepeat=${repeat.join(' ')}\n`);
+    const matrix = JSON.stringify({ include: shards({ mode, specs: chosen }) });
+    appendFileSync(process.env.GITHUB_OUTPUT, `mode=${mode}\nrepeat=${repeat.join(' ')}\nmatrix=${matrix}\n`);
   }
 };
 

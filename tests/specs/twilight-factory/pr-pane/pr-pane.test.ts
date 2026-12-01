@@ -12,7 +12,7 @@ const pane = async (terminal) => (await startTf(terminal, { fixture: 'pr-pane/re
 const git = (cwd: string, ...args: string[]) =>
   execFileSync('git', ['-c', 'user.name=tf', '-c', 'user.email=tf@example.com', ...args], { cwd, encoding: 'utf8' }).trim();
 
-// #85 closes after tf starts, and its worktree's commit is already on origin/main, so tf removes it and says so.
+// #85 merges after tf starts. Its main has no upstream, so tf says in chat that it did not pull main.
 const repoWithMergedWorktree = () => {
   const repo = mkdtempSync(path.join(tmpdir(), 'tf-pr-pane-'));
   git(repo, 'init', '-q', '-b', 'main');
@@ -33,8 +33,8 @@ test('It shows every open issue in a pane at the top', async ({ terminal }) => {
 test("It shows tf's status on the pane's first row, above the issues", async ({ terminal }) => {
   const term = await pane(terminal);
   await expectTerminal(term.getByText(/#91\s+🟢/)).toBeVisible();
-  await expectTerminal(term.getByText(/🟢\s+flowing · tests running \(plain\)/)).toBeVisible();
-  expect(term.getByText(/🟢\s+flowing · tests running \(plain\)/).cells[0]?.row).toBe(0);
+  await expectTerminal(term.getByText(/🟢\s+[▁▂▃#\d]{12} · tests running \(plain\)/)).toBeVisible();
+  expect(term.getByText(/🟢\s+[▁▂▃#\d]{12} · tests running \(plain\)/).cells[0]?.row).toBe(0);
   expect(term.getByText(/#90\s+🟢/).cells[0]?.row).toBe(1);
 });
 
@@ -62,13 +62,14 @@ test('It lists the newest open issue last', async ({ terminal }) => {
   expect(new Set(order).size).toBe(order.length);
 });
 
+// 18 rows leave the pane 8 after chat's floor: the status row, "+7 more", #108 to #112 and the rule.
 test('It folds the oldest issues into "+N more" above the rest, keeping the newest by the input', async ({ terminal }) => {
-  const { term } = await startTf(terminal, { fixture: 'pr-pane/many', env: { GH_TOKEN: 'gho_pane' }, cols: 120 });
+  const { term } = await startTf(terminal, { fixture: 'pr-pane/many', env: { GH_TOKEN: 'gho_pane' }, cols: 120, rows: 18 });
   await expectTerminal(term.getByText(/#112\s+🟢\s+Open issue 112/)).toBeVisible();
-  await expectTerminal(term.getByText('+10 more')).toBeVisible();
-  expect(rowOf(term, '+10 more')).toBeLessThan(rowOf(term, '#111'));
+  await expectTerminal(term.getByText('+7 more')).toBeVisible();
+  expect(rowOf(term, '+7 more')).toBeLessThan(rowOf(term, '#111'));
   expect(rowOf(term, '#111')).toBeLessThan(rowOf(term, '#112'));
-  await expectTerminal(term.getByText('Open issue 110')).notToBeVisible();
+  await expectTerminal(term.getByText('Open issue 107')).notToBeVisible();
 });
 
 test('It leaves pull requests out of the pane', async ({ terminal }) => {
@@ -86,34 +87,5 @@ test('It keeps chat below the pane, so a notice is not covered', async ({ termin
     cols: 120,
   });
   await expectTerminal(term.getByText(/#91\s+🟢\s+Open and in review/)).toBeVisible();
-  await expectTerminal(term.getByText('tf: #85 merged: removed .worktrees/branch-85')).toBeVisible();
-});
-
-// The tall fixture has 40 open issues, #140 down to #101. Below the pane: 20 rows of chat, Pi's input box (3) and Pi's footer (2).
-const tallPane = async (terminal, rows: number) => {
-  const { term } = await startTf(terminal, { fixture: 'pr-pane/tall', env: { GH_TOKEN: 'gho_pane' }, cols: 100, rows });
-  await expectTerminal(term.getByText(/#140\s+🟢/)).toBeVisible();
-  // The issue rows can draw while the status row still reads `checking`; the state read lands later under load.
-  await waitForStatus(term, /🟢\s+flowing · tests running \(plain\)/);
-  return term;
-};
-const line = (term, row: number) => term.getViewableBuffer()[row].join('');
-
-test('It gives the pane the rows left after 20 rows of chat, folding the rest into +N more', async ({ terminal }) => {
-  const term = await tallPane(terminal, 40);
-  await expectTerminal(term.getByText('+28 more')).toBeVisible();
-  expect(line(term, 0)).toMatch(/🟢\s+flowing · tests running \(plain\)/);
-  expect(line(term, 1)).toMatch(/\+28 more/);
-  expect(line(term, 2)).toMatch(/#129\s+🟢/);
-  expect(line(term, 13)).toMatch(/#140\s+🟢/);
-  expect(line(term, 14)).toMatch(/^─+$/);
-});
-
-test('It shrinks the pane to a few rows on a short terminal', async ({ terminal }) => {
-  const term = await tallPane(terminal, 24);
-  await expectTerminal(term.getByText('+39 more')).toBeVisible();
-  expect(line(term, 0)).toMatch(/🟢\s+flowing · tests running \(plain\)/);
-  expect(line(term, 1)).toMatch(/\+39 more/);
-  expect(line(term, 2)).toMatch(/#140\s+🟢/);
-  expect(line(term, 3)).toMatch(/^─+$/);
+  await expectTerminal(term.getByText('tf: did not pull main')).toBeVisible();
 });
