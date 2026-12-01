@@ -10,14 +10,10 @@ import {
 } from "@earendil-works/pi-tui";
 import type { IssueStatus, Kind } from "twilight-gh";
 import { addNotice, issueRows, type Notice, shownRows, treeRows } from "./issue-rows.js";
-import { fitPane, paneRows } from "./pane-layout.js";
 import type { EpicView } from "./issue-view.js";
+import { fitPane, focusedComponent, paneRows } from "./pane-layout.js";
 import type { FixPhase } from "./red-fixer.js";
 import { flowing, label, loud, type ReviewBar, river, rule, statusRow } from "./status-row.js";
-
-// Pi's TUI has getFocusedComponent; the TUI interface leaves it out.
-const focusedComponent = (ui: TUI) =>
-  (ui as TUI & { getFocusedComponent?: () => Component | null }).getFocusedComponent?.() ?? null;
 
 export type Selection = number | "status" | "agent" | "review" | "release";
 
