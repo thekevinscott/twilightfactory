@@ -24,11 +24,11 @@ const split = (repo: string) => {
 };
 
 // The workflow sets `run-name: Tests (${{ inputs.kind }})`, so the kind shows in the title.
-const runs = async (github: Octokit, repo: string, perPage: number): Promise<Run[]> => {
+const runs = async (github: Octokit, repo: string, perPage: number, branch = "main"): Promise<Run[]> => {
   const { data } = await github.rest.actions.listWorkflowRuns({
     ...split(repo),
     workflow_id: WORKFLOW,
-    branch: "main",
+    branch,
     per_page: perPage,
   });
   return data.workflow_runs.map(run => ({
@@ -67,8 +67,8 @@ const isRed = (run: Run) => run.status === "completed" && (run.conclusion === "f
 // Cancelled, skipped and similar runs never finished testing, so tf acts as if they never happened.
 const tested = (run: Run) => run.status !== "completed" || run.conclusion === "success" || isRed(run);
 
-const newest = async (github: Octokit, repo: string, keep: (run: Run) => boolean, title = ""): Promise<Run | null> => {
-  const listedRuns = await runs(github, repo, 100);
+const newest = async (github: Octokit, repo: string, keep: (run: Run) => boolean, title = "", branch = "main"): Promise<Run | null> => {
+  const listedRuns = await runs(github, repo, 100, branch);
   for (const listed of listedRuns) {
     if (!listed.displayTitle.includes(title)) {
       continue;
@@ -98,6 +98,27 @@ export const lastCompletedRun = (github: Octokit, repo: string): Promise<Run | n
 // A day holds at most 24 plain runs, so the last measured run is within the newest 100.
 export const lastMeasuredRun = (github: Octokit, repo: string): Promise<Run | null> =>
   newest(github, repo, tested, "(measured)");
+
+export const lastBranchRun = (github: Octokit, repo: string, branch: string): Promise<Run | null> =>
+  newest(github, repo, tested, "", branch);
+
+export interface BranchPullRequest {
+  number: number;
+  headSha: string;
+  merged: boolean;
+}
+
+// The newest open or merged pull request from the branch; one closed unmerged counts as none.
+export const branchPullRequest = async (github: Octokit, repo: string, branch: string): Promise<BranchPullRequest | null> => {
+  const { owner } = split(repo);
+  const { data } = await github.rest.pulls.list({ ...split(repo), head: `${owner}:${branch}`, state: "all", per_page: 100 });
+  const pr = data.find(item => item.head.ref === branch && (item.closed_at === null || item.merged_at !== null));
+  return pr ? { number: pr.number, headSha: pr.head.sha, merged: pr.merged_at !== null } : null;
+};
+
+export const commentOnIssue = async (github: Octokit, repo: string, number: number, body: string): Promise<void> => {
+  await github.rest.issues.createComment({ ...split(repo), issue_number: number, body });
+};
 
 export const head = async (github: Octokit, repo: string): Promise<string> =>
   (await github.rest.repos.getCommit({ ...split(repo), ref: "HEAD" })).data.sha;

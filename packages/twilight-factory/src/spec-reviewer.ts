@@ -53,5 +53,5 @@ export const registerSpecReviewer = (pi: ExtensionAPI): { dispose: () => void } 
     systemPrompt,
   });
 
-export const startSpecReviewer = (pi: ExtensionAPI, cwd: string, edit: SpecEdit): Promise<void> =>
+export const startSpecReviewer = (pi: ExtensionAPI, cwd: string, edit: SpecEdit): Promise<string | undefined> =>
   startAgent(pi, SPEC_REVIEWER, cwd, task(edit));
