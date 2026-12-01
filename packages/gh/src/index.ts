@@ -214,25 +214,31 @@ const ICEBOX_LABEL = "icebox";
 // GitHub can't sort by close time, and the issues endpoint returns pull requests too, so read a wide margin and sort those.
 const CLOSED_SCANNED = 100;
 
-export const recentIssues = async (github: Octokit, repo: string): Promise<IssueStatus[]> => {
-  const [open, closed] = await Promise.all([
-    github.rest.issues.listForRepo({ ...split(repo), state: "open", per_page: 100 }),
-    github.rest.issues.listForRepo({ ...split(repo), state: "closed", sort: "updated", direction: "desc", per_page: CLOSED_SCANNED }),
-  ]);
-  const status = (issue: (typeof open.data)[number]): IssueStatus => ({
-    number: issue.number,
-    title: issue.title,
-    url: issue.html_url,
-    state: issue.closed_at === null ? "open" : "closed",
-  });
-  const iceboxed = (issue: (typeof open.data)[number]): boolean =>
-    issue.labels.some(label => (typeof label === "string" ? label : label.name) === ICEBOX_LABEL);
-  const shown = (issue: (typeof open.data)[number]): boolean => !(issue.pull_request || iceboxed(issue));
-  const recentlyClosed = closed.data
+type ApiIssue = Awaited<ReturnType<Octokit["rest"]["issues"]["listForRepo"]>>["data"][number];
+
+const issueStatus = (issue: ApiIssue): IssueStatus => ({
+  number: issue.number,
+  title: issue.title,
+  url: issue.html_url,
+  state: issue.closed_at === null ? "open" : "closed",
+});
+const iceboxed = (issue: ApiIssue): boolean =>
+  issue.labels.some(label => (typeof label === "string" ? label : label.name) === ICEBOX_LABEL);
+const shown = (issue: ApiIssue): boolean => !(issue.pull_request || iceboxed(issue));
+
+export const paneIssues = async (github: Octokit, repo: string): Promise<IssueStatus[]> => {
+  const open = await github.rest.issues.listForRepo({ ...split(repo), state: "open", per_page: 100 });
+  return open.data.filter(issue => shown(issue) && issue.closed_at === null).map(issueStatus);
+};
+
+// Not shown in the pane; kept for an old-issues view (#275).
+export const closedIssues = async (github: Octokit, repo: string): Promise<IssueStatus[]> => {
+  const closed = await github.rest.issues.listForRepo({ ...split(repo), state: "closed", sort: "updated", direction: "desc", per_page: CLOSED_SCANNED });
+  return closed.data
     .filter(issue => shown(issue) && issue.closed_at !== null)
     .sort((a, b) => Date.parse(b.closed_at!) - Date.parse(a.closed_at!))
-    .slice(0, CLOSED_SHOWN);
-  return [...open.data.filter(issue => shown(issue) && issue.closed_at === null), ...recentlyClosed].map(status);
+    .slice(0, CLOSED_SHOWN)
+    .map(issueStatus);
 };
 
 // The fixer confirms with the kind of run that went red, so a speed or memory failure is re-measured.
