@@ -5,7 +5,7 @@ import { expect, vi } from 'vitest';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
 
-type Term = ReturnType<typeof startTf>['term'];
+type Term = Awaited<ReturnType<typeof startTf>>['term'];
 
 const COLS = 120;
 // In every fixture, main's head (c…) is still being tested, the run before it (b…) is the last completed one, and the latest release is v2026.11.01-aaaaaaa.
@@ -21,7 +21,7 @@ const cellAt = (term: Term, text: string | RegExp) => {
 
 const pane = async (terminal, fixture: string) => {
   const requests = await proxyRequests();
-  const { term } = startTf(terminal, {
+  const { term } = await startTf(terminal, {
     fixture: `pr-pane/${fixture}`,
     log: requests.log,
     env: { GH_TOKEN: 'gho_pane', XDG_CONFIG_HOME: mkdtempSync(path.join(tmpdir(), 'tf-config-')) },
@@ -29,7 +29,7 @@ const pane = async (terminal, fixture: string) => {
     rows: 40,
   });
   await expectTerminal(term.getByText(/#91\s+🟢/)).toBeVisible();
-  await waitForStatus(term, /🟡\s+tests running \(plain\)/);
+  await waitForStatus(term, /🟢\s+flowing · tests running \(plain\)/);
   return { term, requests };
 };
 

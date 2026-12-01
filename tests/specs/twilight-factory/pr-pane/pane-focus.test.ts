@@ -2,13 +2,13 @@ import { expect } from 'vitest';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
 
-type Term = ReturnType<typeof startTf>['term'];
+type Term = Awaited<ReturnType<typeof startTf>>['term'];
 
 const HINT = '↑↓ move · Enter open · Esc back';
 
 // In the pr-pane/recent fixture #91 is the newest open issue, on the row just above the pane's bottom rule.
 const pane = async (terminal) => {
-  const { term } = startTf(terminal, { fixture: 'pr-pane/recent', env: { GH_TOKEN: 'gho_pane' }, cols: 120, rows: 40 });
+  const { term } = await startTf(terminal, { fixture: 'pr-pane/recent', env: { GH_TOKEN: 'gho_pane' }, cols: 120, rows: 40 });
   await expectTerminal(term.getByText(/#91\s+🟢/)).toBeVisible();
   return term;
 };

@@ -17,7 +17,7 @@ const isRuns = ({ method, url }: { method: string; url: string }) => method === 
 
 test('It starts the red fixer once when main is red and no red issue is open', async ({ terminal }) => {
   const requests = await proxyRequests();
-  startTf(terminal, {
+  await startTf(terminal, {
     fixture: 'red-fixer/red',
     log: requests.log,
     env: { GH_TOKEN: 'gho_red', PI_CODING_AGENT_DIR: agentDir(), TF_REFRESH_MS: '200' },

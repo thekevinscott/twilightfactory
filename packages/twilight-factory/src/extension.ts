@@ -1,12 +1,12 @@
-import { execFile } from "node:child_process";
-import { promisify } from "node:util";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import * as gh from "twilight-gh";
 import { twilightStateMachine, type Inputs } from "twilight-state-machine";
 import { chatContext } from "./chat-context.js";
-import { autoToggle } from "./auto-mode.js";
+import { autoMode, autoToggle } from "./auto-mode.js";
 import { loadConfig, timing } from "./config.js";
+import { githubRepo } from "./github-repo.js";
 import { conflictedIssues, registerConflictResolver, startConflictResolver } from "./conflict-resolver.js";
+import { issueAgents, registerIssueAgent } from "./issue-agent.js";
 import { showIssue } from "./issue-view.js";
 import { pullRequestPane } from "./pr-pane.js";
 import { isFull, reviewBar, reviewSize, unreviewedLines } from "./review-bar.js";
@@ -18,15 +18,6 @@ import { registerSpecReviewer, type SpecEdit, specEdit, startSpecReviewer } from
 import { openAgent } from "./subagents.js";
 import { appConfigFile, githubToken, NoClientIdError, type Verification } from "./token.js";
 import { closedBranches, pullMain, sweepWorktrees } from "./worktrees.js";
-
-const githubRepo = async (cwd: string): Promise<string> => {
-  const { stdout } = await promisify(execFile)("git", ["remote", "get-url", "origin"], { cwd });
-  const match = /github\.com[:/](?<name>.+?)(?:\.git)?$/.exec(stdout.trim());
-  if (!match?.groups?.name) {
-    throw new Error(`origin is not a GitHub repository: ${stdout.trim()}`);
-  }
-  return match.groups.name;
-};
 
 // GitHub can take a few seconds to list a dispatched run, so remember which head we already started.
 let startedFor: string | undefined;
@@ -115,8 +106,8 @@ const pullRequestEvents = async (
   events.on<gh.PullRequest>("pull_request.opened", ({ data }) => gh.enableAutoMerge(github, data));
   events.on<gh.ClosedPullRequest>("pull_request.closed", async ({ data }) => {
     if (data.merged) {
-      const pulled = await pullMain(cwd);
-      if (pulled) { onInfo(`tf: ${pulled}`); }
+      const lines = await pullMain(cwd);
+      for (const line of lines) { onInfo(`tf: ${line}`); }
     }
     await sweep();
     const edit = data.merged ? await specEdit(github, repo, data.number) : undefined;
@@ -131,38 +122,36 @@ export default function tfExtension(pi: ExtensionAPI) {
   let events: gh.EventSource | undefined;
   let agents: { dispose: () => void }[] = [];
   const releases = releaseCheck(due => pane.release(due));
-  const review = (ctx: ExtensionContext) =>
-    openReview(ctx, { github: async () => gh.client(await githubToken(() => undefined)), repo: () => githubRepo(ctx.cwd) });
   const pane = pullRequestPane(
-    (ctx, number) =>
-      showIssue(ctx, number, async () =>
-        gh.issueDetail(gh.client(await githubToken(() => undefined)), await githubRepo(ctx.cwd), number),
-      ),
-    ctx =>
-      void openRunMenu(ctx, kind => startManualRun(ctx, kind), autoToggle(ctx.cwd, () => void show(ctx))),
+    (ctx, number, epic) =>
+      showIssue(ctx, number, async () => gh.issueDetail(gh.client(await githubToken(() => undefined)), await githubRepo(ctx.cwd), number), epic),
+    ctx => void openRunMenu(ctx, kind => startManualRun(ctx, kind), autoToggle(ctx.cwd, () => void show(ctx))),
     ctx => {
       const id = fixer.runId();
       if (id !== undefined) { openAgent(pi, ctx, id).catch((error: unknown) => ctx.ui.notify(`tf: ${message(error)}`, "warning")); }
     },
-    ctx => void review(ctx),
+    ctx => void openReview(ctx),
     ctx => void releases.confirm(ctx, async (tag, sha) => {
         const url = await gh.createRelease(gh.client(await githubToken(signIn(ctx))), await githubRepo(ctx.cwd), tag, sha);
         void show(ctx);
         return url;
       }),
+    (ctx, number) => void githubRepo(ctx.cwd).then(repo => dispatched.dispatch(ctx.cwd, repo, number)).catch((error: unknown) => ctx.ui.notify(`tf: agent on #${number}: ${message(error)}`, "warning")),
   );
   let state: string | undefined;
-  // Marks issues in the pane while an agent works on them: a fixer on the open red issues, a resolver on the issues its pull request closes.
+  // Marks issues in the pane while an agent works on them: the fixer on the red issues, a resolver on its PR's issues, an issue's own agent.
   let redIssues: number[] = [];
   const resolving = new Map<symbol, number[]>();
-  const showWorking = () => pane.working([...(fixer.working() ? redIssues : []), ...[...resolving.values()].flat()]);
+  const showWorking = () => pane.working([...(fixer.working() ? redIssues : []), ...[...resolving.values()].flat(), ...dispatched.working()]);
   const fixer = redFixerOwner(pi, showWorking);
+  const dispatched = issueAgents(pi, showWorking);
+  const auto = autoMode(dispatched);
   const showRedIssues = async (token: string, repo: string) => {
     redIssues = fixer.working() ? await gh.openRedIssues(gh.client(token), repo) : [];
     showWorking();
   };
   const startResolver = async (ctx: ExtensionContext, pr: gh.ConflictedPullRequest, onError: (error: unknown) => void) => {
-    const key = Symbol(`resolver #${pr.number}`);
+    const key = Symbol(`conflict resolver on #${pr.number}`);
     resolving.set(key, []);
     const done = () => {
       resolving.delete(key);
@@ -183,10 +172,16 @@ export default function tfExtension(pi: ExtensionAPI) {
     void markClosed().catch(onError);
   };
   pi.registerCommand("review", {
-    description: "Review main since the last review: new tests first, then src in tuicr",
-    handler: (_args, ctx) => review(ctx),
+    description: "Review the diff on main since the last review",
+    handler: (_args, ctx) => openReview(ctx),
   });
-  chatContext(pi, { repo: githubRepo, github: async () => gh.client(await githubToken(() => undefined)), state: () => state });
+  const issueList = (issues: number[]) => issues.map(issue => `#${issue}`).join(", ");
+  const agentLines = () => [
+    ...(fixer.working() ? [`fixer on ${redIssues.length > 0 ? issueList(redIssues) : "main"}`] : []),
+    ...[...resolving.entries()].map(([key, closes]) => (closes.length > 0 ? `${key.description} (closes ${issueList(closes)})` : `${key.description}`)),
+    ...dispatched.working().map(issue => `agent on #${issue}`),
+  ];
+  chatContext(pi, { repo: githubRepo, github: async () => gh.client(await githubToken(() => undefined)), state: () => state, agents: agentLines });
 
   const signIn = (ctx: ExtensionContext) => ({ userCode, verificationUri }: Verification) => {
     ctx.ui.setWidget("tf-sign-in", [`Sign in to GitHub: enter ${userCode} at ${verificationUri}`]);
@@ -207,10 +202,11 @@ export default function tfExtension(pi: ExtensionAPI) {
   const show = async (ctx: ExtensionContext) => {
     const showState = (text: string, running?: gh.Kind, fixing?: number[], lastRun?: number) => {
       state = text;
-      pane.status(text, running, fixing);
-      // Red with a moved head means the fix landed (see the state machine).
+      // A failed run with a moved head means the fix landed (see the state machine).
       const phase = fixer.phase(lastRun, text === "GO_PLAIN" || text === "GO_MEASURED");
-      pane.agent(phase && `red fixer · ${phase}`);
+      pane.status(text, running, fixing, phase);
+      pane.agent(phase && `fixer · ${phase}`);
+      pane.phases(new Map(phase ? (fixing ?? []).map(issue => [issue, phase]) : []));
     };
     // Reads only git, so it shows while signed out.
     void showReview(ctx);
@@ -229,14 +225,17 @@ export default function tfExtension(pi: ExtensionAPI) {
       // After the state, so the release check never holds it up.
       // A broken config holds tf back, as a broken app config does, rather than running on guessed settings.
       loadConfig(ctx.cwd)
-        .then(() => currentState(token, repo, run => fixer.start(ctx.cwd, run)))
+        .then(() => currentState(token, repo, run => fixer.start(ctx.cwd, run, gh.client(token), repo)))
         .then(({ state: next, running, fixing, lastRun }) => {
           showState(next, running, fixing, lastRun);
           if (next === "STOP" && fixing && fixing.length > 0) {
-            fixer.tend(ctx.cwd, gh.client(token), repo, fixing, error => ctx.ui.notify(`tf: red fixer: ${message(error)}`, "warning"));
+            fixer.tend(ctx.cwd, gh.client(token), repo, fixing, error => ctx.ui.notify(`tf: fixer: ${message(error)}`, "warning"));
           }
         }, (error: unknown) => showState(`error: ${message(error)}`)).then(() => releases.check(token, repo)),
       showRedIssues(token, repo).catch((error: unknown) => pane.fail(message(error))),
+      dispatched.tend(gh.client(token), repo, error => ctx.ui.notify(`tf: issue agent: ${message(error)}`, "warning")),
+      // A broken config already shows in the status.
+      loadConfig(ctx.cwd).then(config => auto(ctx.cwd, gh.client(token), repo, config.agents), () => undefined).catch((error: unknown) => ctx.ui.notify(`tf: auto mode: ${message(error)}`, "warning")),
       gh.paneIssues(gh.client(token), repo).then(pane.show, (error: unknown) => pane.fail(message(error))),
     ]);
   };
@@ -255,7 +254,7 @@ export default function tfExtension(pi: ExtensionAPI) {
       return;
     }
     pane.attach(ctx);
-    agents = [registerRedFixer(pi), registerConflictResolver(pi), registerSpecReviewer(pi)];
+    agents = [registerRedFixer(pi), registerConflictResolver(pi), registerSpecReviewer(pi), registerIssueAgent(pi)];
     void show(ctx);
     const onError = (error: unknown) => ctx.ui.notify(`tf: ${message(error)}`, "warning");
     const onInfo = (text: string) => ctx.ui.notify(text, "info");

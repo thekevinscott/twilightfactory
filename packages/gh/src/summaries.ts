@@ -84,6 +84,17 @@ export const issueQueue = async (github: Octokit, repo: string): Promise<QueuedI
   );
 };
 
+export interface NewIssue {
+  title: string;
+  body: string;
+  labels?: string[];
+}
+
+export const createIssue = async (github: Octokit, repo: string, issue: NewIssue): Promise<{ number: number; url: string }> => {
+  const { data } = await github.rest.issues.create({ ...split(repo), ...issue });
+  return { number: data.number, url: data.html_url };
+};
+
 export const pullRequestLine =(pr: PullRequestSummary): string =>
   [`#${pr.number}`, pr.state, ...(pr.draft ? ["draft"] : []), JSON.stringify(pr.title), `by ${pr.author}`, `from ${pr.head}`, pr.url].join(" ");
 

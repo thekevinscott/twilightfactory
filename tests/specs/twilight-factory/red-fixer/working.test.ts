@@ -11,15 +11,21 @@ const agentDir = () => {
   return dir;
 };
 
-// No red issue is open on the first read, so the fixer starts; every later read lists #40, as if the fixer filed it.
-// The fake model's first turn runs `sleep 5`, its second stops.
+const asksTheModel = ({ url }: { url: string }) => url.includes('/chat/completions');
+
+// No red issue is open, so the fixer starts. Once it asks the model, the session switches to a fixture that lists #40,
+// as if the fixer filed it. The fake model's first turn runs `sleep 5`, its second stops.
 test('It marks the red issue with 🟠 while the red fixer works, and 🟢 once it finishes', async ({ terminal }) => {
-  const { term } = startTf(terminal, {
+  const requests = await proxyRequests();
+  const { term } = await startTf(terminal, {
     fixture: 'red-fixer/working',
+    log: requests.log,
     env: { GH_TOKEN: 'gho_red_working', PI_CODING_AGENT_DIR: agentDir(), TF_REFRESH_MS: '200' },
     cols: 120,
     rows: 40,
   });
+  await requests.next(asksTheModel);
+  proxyEnv('red-fixer/working-filed', requests.log);
   await expectTerminal(term.getByText(/#40\s+🟠\s+main is red at aaa/)).toBeVisible({ timeout: 15_000 });
   await expectTerminal(term.getByText(/#39\s+🟢\s+Nobody is working on this/)).toBeVisible();
   await expectTerminal(term.getByText(/#40\s+🟢\s+main is red at aaa/)).toBeVisible({ timeout: 20_000 });
