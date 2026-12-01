@@ -6,11 +6,8 @@ import { expect } from 'vitest';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
 
-// tf can take most of curtaincall's 5s to start on a loaded runner (#317), so wait for the status before asserting on the pane.
-const started = (terminal, options) => waitForStatus(startTf(terminal, options).term, /🟡\s+tests running \(plain\)/);
-
 // The fixture has two open issues, six closed ones and two pull requests.
-const pane = (terminal) => started(terminal, { fixture: 'pr-pane/recent', env: { GH_TOKEN: 'gho_pane' }, cols: 120, rows: 40 });
+const pane = async (terminal) => (await startTf(terminal, { fixture: 'pr-pane/recent', env: { GH_TOKEN: 'gho_pane' }, cols: 120, rows: 40 })).term;
 
 const git = (cwd: string, ...args: string[]) =>
   execFileSync('git', ['-c', 'user.name=tf', '-c', 'user.email=tf@example.com', ...args], { cwd, encoding: 'utf8' }).trim();
@@ -66,7 +63,7 @@ test('It lists the newest open issue last', async ({ terminal }) => {
 });
 
 test('It folds the oldest issues into "+N more" above the rest, keeping the newest by the input', async ({ terminal }) => {
-  const term = await started(terminal, { fixture: 'pr-pane/many', env: { GH_TOKEN: 'gho_pane' }, cols: 120 });
+  const { term } = await startTf(terminal, { fixture: 'pr-pane/many', env: { GH_TOKEN: 'gho_pane' }, cols: 120 });
   await expectTerminal(term.getByText(/#112\s+🟢\s+Open issue 112/)).toBeVisible();
   await expectTerminal(term.getByText('+10 more')).toBeVisible();
   expect(rowOf(term, '+10 more')).toBeLessThan(rowOf(term, '#111'));
@@ -82,7 +79,7 @@ test('It leaves pull requests out of the pane', async ({ terminal }) => {
 });
 
 test('It keeps chat below the pane, so a notice is not covered', async ({ terminal }) => {
-  const term = await started(terminal, {
+  const { term } = await startTf(terminal, {
     fixture: 'pr-pane/notice',
     cwd: repoWithMergedWorktree(),
     env: { GH_TOKEN: 'gho_pane', TF_POLL_MS: '50' },
@@ -94,8 +91,10 @@ test('It keeps chat below the pane, so a notice is not covered', async ({ termin
 
 // The tall fixture has 40 open issues, #140 down to #101. Below the pane: 20 rows of chat, Pi's input box (3) and Pi's footer (2).
 const tallPane = async (terminal, rows: number) => {
-  const term = await started(terminal, { fixture: 'pr-pane/tall', env: { GH_TOKEN: 'gho_pane' }, cols: 100, rows });
+  const { term } = await startTf(terminal, { fixture: 'pr-pane/tall', env: { GH_TOKEN: 'gho_pane' }, cols: 100, rows });
   await expectTerminal(term.getByText(/#140\s+🟢/)).toBeVisible();
+  // The issue rows can draw while the status row still reads `checking`; the state read lands later under load.
+  await waitForStatus(term, /🟡\s+tests running \(plain\)/);
   return term;
 };
 const line = (term, row: number) => term.getViewableBuffer()[row].join('');

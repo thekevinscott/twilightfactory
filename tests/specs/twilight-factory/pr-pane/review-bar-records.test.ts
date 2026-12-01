@@ -30,7 +30,7 @@ const repoWithRecord = (commitLine: (sha: string) => string) => {
 };
 
 test('The review bar reads a record whose commit line carries a YAML comment', async ({ terminal }) => {
-  const { term } = startTf(terminal, {
+  const { term } = await startTf(terminal, {
     fixture: 'pr-pane/status-menu',
     cwd: repoWithRecord(sha => `commit: ${sha} # reviewed in the review view`),
     env: { GH_TOKEN: 'gho_pane', XDG_CONFIG_HOME: mkdtempSync(path.join(tmpdir(), 'tf-config-')) },

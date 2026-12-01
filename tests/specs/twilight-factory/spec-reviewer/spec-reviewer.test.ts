@@ -28,7 +28,7 @@ const isPoll = ({ method, url }: { method: string; url: string }) => method === 
 
 test('It starts the spec reviewer once for each merged pull request that edits or deletes a spec', async ({ terminal }) => {
   const requests = await proxyRequests();
-  startTf(terminal, {
+  await startTf(terminal, {
     fixture: 'spec-reviewer/merged',
     log: requests.log,
     cwd: repo(),

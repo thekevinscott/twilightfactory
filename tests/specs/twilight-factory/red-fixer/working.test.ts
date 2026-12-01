@@ -14,7 +14,7 @@ const agentDir = () => {
 // No red issue is open on the first read, so the fixer starts; every later read lists #40, as if the fixer filed it.
 // The fake model's first turn runs `sleep 5`, its second stops.
 test('It marks the red issue with 🟠 while the red fixer works, and 🟢 once it finishes', async ({ terminal }) => {
-  const { term } = startTf(terminal, {
+  const { term } = await startTf(terminal, {
     fixture: 'red-fixer/working',
     env: { GH_TOKEN: 'gho_red_working', PI_CODING_AGENT_DIR: agentDir(), TF_REFRESH_MS: '200' },
     cols: 120,

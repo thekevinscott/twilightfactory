@@ -6,7 +6,7 @@ import { expect, vi } from 'vitest';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
 
-type Term = ReturnType<typeof startTf>['term'];
+type Term = Awaited<ReturnType<typeof startTf>>['term'];
 
 const agentDir = () => {
   const dir = mkdtempSync(path.join(tmpdir(), 'tf-agent-'));
@@ -27,13 +27,15 @@ const highlighted = (term: Term, text: string | RegExp) =>
 
 // The red-fixer/working fixture: the first read finds main red with no red issue, so tf starts the red fixer; later reads list #40.
 const withFixer = async (terminal) => {
-  const { term } = startTf(terminal, {
+  const { term } = await startTf(terminal, {
     fixture: 'red-fixer/working',
     env: { GH_TOKEN: 'gho_red_working', PI_CODING_AGENT_DIR: agentDir(), TF_REFRESH_MS: '200' },
     cols: 120,
     rows: 40,
   });
   await expectTerminal(term.getByText(/#40\s+🟠/)).toBeVisible({ timeout: 15_000 });
+  // The issue rows list #40 from the first read; the status names it only once a later read finds the red issue.
+  await expectTerminal(term.getByText(/red · #40/)).toBeVisible({ timeout: 15_000 });
   await expectTerminal(term.getByText('red fixer')).toBeVisible();
   return term;
 };
@@ -79,7 +81,8 @@ test('Enter on the status still opens the run menu while an agent is attached', 
 }, 45_000);
 
 // A red issue is open, but this tf started no fixer for it.
+// The agent cell reads `red fixer · <phase>`; tf's own `tf: red fixer: …` warnings may still show below the pane.
 test('With no agent attached to the status, there is no agent cell', async ({ terminal }) => {
-  const term = await waitForStatus(startTf(terminal, { fixture: 'state/red-fixing', env: { GH_TOKEN: 'gho_footer' } }).term, /🔴\s+red · #237/);
-  await expectTerminal(term.getByText('red fixer')).notToBeVisible();
+  const term = await waitForStatus((await startTf(terminal, { fixture: 'state/red-fixing', env: { GH_TOKEN: 'gho_footer' } })).term, /🔴\s+red · #237/);
+  await expectTerminal(term.getByText(/red fixer ·/)).notToBeVisible();
 });

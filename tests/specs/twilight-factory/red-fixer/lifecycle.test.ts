@@ -36,7 +36,7 @@ const firstReply = 'Filed nothing; this is a fake model.';
 // read on, as if the fixer filed it, and fix PR #41 on red-7 has a red tests.yml run (9) at its head.
 test('When the fix PR\'s tests run goes red, tf resumes the same fixer session with that run', async ({ terminal }) => {
   const requests = await proxyRequests();
-  startTf(terminal, {
+  await startTf(terminal, {
     fixture: 'red-fixer/fix-run-red',
     log: requests.log,
     env: { GH_TOKEN: 'gho_fix_run_red', PI_CODING_AGENT_DIR: agentDir(), TF_REFRESH_MS: '200' },
@@ -51,7 +51,7 @@ test('When the fix PR\'s tests run goes red, tf resumes the same fixer session w
 // No pull request comes from red-7, so each time the fixer ends, tf sends it back.
 test('When the fixer ends without a fix PR, tf resumes the same fixer session', async ({ terminal }) => {
   const requests = await proxyRequests();
-  startTf(terminal, {
+  await startTf(terminal, {
     fixture: 'red-fixer/no-fix-pr',
     log: requests.log,
     env: { GH_TOKEN: 'gho_no_fix_pr', PI_CODING_AGENT_DIR: agentDir(), TF_REFRESH_MS: '200' },
@@ -65,7 +65,7 @@ test('When the fixer ends without a fix PR, tf resumes the same fixer session', 
 // The first session and three resumes all end with the fix run still red; then tf asks Kevin on the issue and stops.
 test('After three resumes that leave the fix PR red, tf comments on the red issue and stops resuming', async ({ terminal }) => {
   const requests = await proxyRequests();
-  startTf(terminal, {
+  await startTf(terminal, {
     fixture: 'red-fixer/fix-run-red',
     log: requests.log,
     env: { GH_TOKEN: 'gho_fix_run_red_cap', PI_CODING_AGENT_DIR: agentDir(), TF_REFRESH_MS: '200' },
