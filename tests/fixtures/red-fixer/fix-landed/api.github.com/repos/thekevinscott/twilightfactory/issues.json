@@ -1,0 +1,16 @@
+[
+  {
+    "number": 40,
+    "title": "main is red at aaa",
+    "html_url": "https://github.com/thekevinscott/twilightfactory/issues/40",
+    "closed_at": "2026-11-24T00:30:00Z",
+    "labels": [{ "name": "red" }]
+  },
+  {
+    "number": 39,
+    "title": "Nobody is working on this",
+    "html_url": "https://github.com/thekevinscott/twilightfactory/issues/39",
+    "closed_at": null,
+    "labels": []
+  }
+]
