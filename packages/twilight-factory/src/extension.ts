@@ -181,7 +181,7 @@ export default function tfExtension(pi: ExtensionAPI) {
     void markClosed().catch(onError);
   };
   pi.registerCommand("review", {
-    description: "Review main since the last review: new tests first, then src in tuicr",
+    description: "Review the new tests on main since the last review",
     handler: (_args, ctx) => review(ctx),
   });
   const issueList = (issues: number[]) => issues.map(issue => `#${issue}`).join(", ");

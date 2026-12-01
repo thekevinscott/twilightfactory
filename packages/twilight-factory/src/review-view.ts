@@ -1,9 +1,8 @@
-import { execFile, spawn } from "node:child_process";
+import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import type { ExtensionContext, Theme } from "@earendil-works/pi-coding-agent";
-import { Input, Key, type KeyId, matchesKey, type TUI, truncateToWidth } from "@earendil-works/pi-tui";
+import { Input, Key, type KeyId, matchesKey, truncateToWidth } from "@earendil-works/pi-tui";
 import type * as gh from "twilight-gh";
-import { tuicrPath } from "twilight-tuicr";
 import type { NewTest } from "./new-tests.js";
 import { groupedTests } from "./review-groups.js";
 import { type Body, type Section, stops, testRows } from "./review-tree.js";
@@ -28,62 +27,7 @@ const loadRange = async (cwd: string, deps: ReviewDeps): Promise<Range> => {
   return { kind: "review", from, to, ...(await groupedTests(cwd, from, to, deps.github, deps.repo)) };
 };
 
-// tuicr draws on /dev/tty when given --stdout, so stdout carries only its export.
-const runTuicr = (cwd: string, from: string, to: string): Promise<string> =>
-  new Promise((resolve, reject) => {
-    const command = process.env.TF_TUICR || tuicrPath();
-    const child = spawn(command, ["-r", `${from}..${to}`, "--stdout", "--no-update-check"], {
-      cwd,
-      stdio: ["inherit", "pipe", "pipe"],
-    });
-    let stdout = "";
-    let stderr = "";
-    child.stdout.on("data", (chunk: Buffer) => {
-      stdout += chunk.toString();
-    });
-    child.stderr.on("data", (chunk: Buffer) => {
-      stderr += chunk.toString();
-    });
-    child.on("error", error =>
-      reject(
-        (error as NodeJS.ErrnoException).code === "ENOENT"
-          ? new Error(`${command} not found: run \`just install\` to fetch tuicr, or set TF_TUICR`)
-          : error,
-      ),
-    );
-    child.on("close", code => {
-      if (code === 0) {
-        resolve(stdout);
-        return;
-      }
-      const last = stderr.trim().split("\n").at(-1);
-      reject(new Error([`tuicr exited with code ${code}`, last].filter(Boolean).join(": ")));
-    });
-  });
-
-// tuicr's export opens with a preamble; the numbered comments are what the record keeps.
-const numberedComments = (exported: string) => {
-  const start = exported.search(/^\d+\. /m);
-  return start === -1 ? "" : exported.slice(start).trim();
-};
-
-const handOver = async <T>(tui: TUI, run: () => Promise<T>): Promise<T> => {
-  tui.stop();
-  try {
-    return await run();
-  } finally {
-    tui.start();
-    tui.requestRender(true);
-  }
-};
-
-const HINT = " j/k move · Enter open/close · c comment · s src in tuicr · w save · Esc back";
-
-const srcLines = (theme: Theme, src: string | undefined): string[] => {
-  const heading = theme.bold(" src");
-  if (src === undefined) { return [heading, theme.fg("dim", " Press s to review the src diff in tuicr.")]; }
-  return [heading, ...(src ? src.split("\n").map(line => ` ${line}`) : [theme.fg("dim", " No comments.")])];
-};
+const HINT = " j/k move · Enter open/close · c comment · w save · Esc back";
 
 const keepInView = (top: number, row: number, viewport: number, length: number) => {
   const shifted = Math.min(Math.max(top, row - viewport + 2), row);
@@ -104,7 +48,7 @@ export interface ReviewDeps {
   repo: () => Promise<string>;
 }
 
-// Takes over Pi's whole window until Esc. Tests come first; `s` hands the terminal to tuicr for src.
+// Takes over Pi's whole window until Esc.
 export const openReview = (ctx: ExtensionContext, deps: ReviewDeps): Promise<void> =>
   ctx.ui.custom<void>(
     (tui, theme, keybindings, done) => {
@@ -113,7 +57,6 @@ export const openReview = (ctx: ExtensionContext, deps: ReviewDeps): Promise<voi
       let note: string | undefined;
       let selected = 0;
       let top = 0;
-      let src: string | undefined;
       let input: Input | undefined;
       let busy = false;
       const expanded = new Set<number>();
@@ -140,18 +83,6 @@ export const openReview = (ctx: ExtensionContext, deps: ReviewDeps): Promise<voi
       const testComments = (): ReviewComment[] =>
         tests().flatMap((test, index) => (comments.get(index) ?? []).map(text => ({ file: test.file, line: test.line, text })));
 
-      const openSrc = async () => {
-        if (range?.kind !== "review") { return; }
-        const { from, to } = range;
-        try {
-          src = numberedComments(await handOver(tui, () => runTuicr(ctx.cwd, from, to)));
-          note = undefined;
-        } catch (error) {
-          note = message(error);
-        }
-        tui.requestRender();
-      };
-
       const save = async () => {
         if (range?.kind !== "review") { return; }
         note = "saving…";
@@ -161,7 +92,6 @@ export const openReview = (ctx: ExtensionContext, deps: ReviewDeps): Promise<voi
             from: range.from,
             to: range.to,
             tests: testComments(),
-            src: src ?? "",
           });
           note = `Saved ${saved.file} in #${saved.number}`;
         } catch (error) {
@@ -218,7 +148,6 @@ export const openReview = (ctx: ExtensionContext, deps: ReviewDeps): Promise<voi
           },
         ],
         ["c", startComment],
-        ["s", () => run(openSrc)],
         ["w", () => run(save)],
       ];
 
@@ -229,7 +158,7 @@ export const openReview = (ctx: ExtensionContext, deps: ReviewDeps): Promise<voi
         if (range === undefined) { return { lines: [heading, theme.fg("dim", " loading…")], rows: [] }; }
         if (range.kind === "empty") { return { lines: [heading, ` ${range.text}`], rows: [] }; }
         const table = testRows({ theme, sections: range.sections, open, stop: stop(), expanded, comments, input, width });
-        return { lines: [heading, ...table.lines, "", ...srcLines(theme, src)], rows: table.rows.map(row => row + 1) };
+        return { lines: [heading, ...table.lines], rows: table.rows.map(row => row + 1) };
       };
 
       return {
