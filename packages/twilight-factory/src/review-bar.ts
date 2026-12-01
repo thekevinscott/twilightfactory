@@ -1,5 +1,6 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
+import type { Config } from "./config.js";
 import { lastReviewedCommit, REVIEWS_DIR } from "./reviews.js";
 
 const git = async (cwd: string, ...args: string[]) => (await promisify(execFile)("git", args, { cwd })).stdout.trim();
@@ -9,9 +10,9 @@ export interface ReviewSize {
   max: number;
 }
 
-export const reviewSize = (): ReviewSize => ({
+export const reviewSize = (config: Config): ReviewSize => ({
   chunks: Number(process.env.TF_REVIEW_CHUNKS) || 4,
-  max: Number(process.env.TF_REVIEW_MAX_LOC) || 1000,
+  max: Number(process.env.TF_REVIEW_MAX_LOC) || config.review_chunk_size,
 });
 
 // Lines added plus deleted on origin/main since the newest reviewed commit. No record means nothing to count yet.
