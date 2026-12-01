@@ -1,4 +1,5 @@
 import type { Octokit } from "@octokit/rest";
+import { defineSource } from "./events.js";
 
 // Conventions tf sets up in every repo.
 export const WORKFLOW = "tests.yml";
@@ -128,14 +129,25 @@ export const closingIssues = async (github: Octokit, repo: string, number: numbe
 export const RUN_CI_LABEL = "run-ci";
 
 // A pull request that closes an open red issue fixes main, so it opts into its own run.
-export const labelRedFix = async (github: Octokit, repo: string, number: number): Promise<boolean> => {
-  const red = await openRedIssues(github, repo);
-  if (red.length === 0) { return false; }
-  const closes = await closingIssues(github, repo, number);
-  if (closes.every(issue => !red.includes(issue))) { return false; }
-  await github.rest.issues.addLabels({ ...split(repo), issue_number: number, labels: [RUN_CI_LABEL] });
-  return true;
-};
+// Reconciled on every poll rather than on open, so a fix opened while tf was down still gets the label.
+// It labels during the poll and fires no event: dedupe would stop a failed label from being retried.
+export const redFixLabeler = () =>
+  defineSource({
+    type: "pull_request.red_fix",
+    poll: async ({ github, repo, get }) => {
+      const red = await openRedIssues(github, repo);
+      if (red.length === 0) { return []; }
+      const open = await get<{ number: number; labels: { name?: string }[] }[]>("GET /repos/{owner}/{repo}/pulls", { state: "open", per_page: 100 });
+      for (const { number, labels } of open) {
+        if (labels.some(label => label.name === RUN_CI_LABEL)) { continue; }
+        const closes = await closingIssues(github, repo, number);
+        if (closes.some(issue => red.includes(issue))) {
+          await github.rest.issues.addLabels({ ...split(repo), issue_number: number, labels: [RUN_CI_LABEL] });
+        }
+      }
+      return [];
+    },
+  });
 
 export interface PullRequestDetail {
   number: number;

@@ -118,12 +118,12 @@ const pullRequestEvents = async (
   const events = gh.eventSource({
     github,
     repo,
-    sources: [gh.pullRequestOpened(), gh.pullRequestClosed(), gh.pullRequestConflicted({ onConflicting: conflictedIssues(github, repo, conflicts.show, onError) })],
+    sources: [gh.pullRequestOpened(), gh.pullRequestClosed(), gh.pullRequestConflicted({ onConflicting: conflictedIssues(github, repo, conflicts.show, onError) }), gh.redFixLabeler()],
     interval: POLL_MS,
     onError: (error, event) =>
       onError(event ? new Error(`${event.type} #${(event.data as gh.PullRequest).number}: ${message(error)}`) : error),
   });
-  events.on<gh.PullRequest>("pull_request.opened", ({ data }) => Promise.all([gh.enableAutoMerge(github, data), gh.labelRedFix(github, repo, data.number)]));
+  events.on<gh.PullRequest>("pull_request.opened", ({ data }) => gh.enableAutoMerge(github, data));
   events.on<gh.ClosedPullRequest>("pull_request.closed", async ({ data }) => {
     if (data.merged) {
       const pulled = await pullMain(cwd);
