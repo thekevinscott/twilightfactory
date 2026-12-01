@@ -33,9 +33,9 @@ jobs:
         run: just test $SPECS
       - name: Repeat added or changed specs
         if: steps.select.outputs.repeat != ''
-        # A timing flake in a new spec should fail here, not on main. Five runs of a 37s spec fit the cap.
+        # A timing flake in a new spec should fail here, not on main. Three runs of the slowest spec (52s alone) take about 150s; five took 250s.
         # A second full-suite pass does not: one pass takes about 4 of the 5 minutes.
         timeout-minutes: 5
         env:
           SPECS: ${{ steps.select.outputs.repeat }}
-        run: just test --repeats 4 $SPECS
+        run: just test --repeats 2 $SPECS
