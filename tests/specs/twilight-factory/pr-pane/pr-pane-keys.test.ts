@@ -66,3 +66,29 @@ test('Up with text in the input box stays in the input box', async ({ terminal }
   await expectTerminal(term.getByText('Xhello')).toBeVisible();
   expect(highlighted(term)).toEqual([]);
 });
+
+test('Typing while the pane has focus gives focus back to the input box and types there', async ({ terminal }) => {
+  const term = await pane(terminal);
+  term.keyUp();
+  await expect.poll(() => highlighted(term)).toEqual(['#91']);
+  term.write('typed from the pane');
+  await expectTerminal(term.getByText('typed from the pane')).toBeVisible();
+  expect(highlighted(term)).toEqual([]);
+});
+
+test('Ctrl-D while the pane has focus quits, as it does from an empty input box', async ({ terminal }) => {
+  const term = await pane(terminal);
+  term.keyUp();
+  await expect.poll(() => highlighted(term)).toEqual(['#91']);
+  term.keyCtrlD();
+  await expectTerminal(term).toHaveExited();
+});
+
+test('Ctrl-C twice while the pane has focus quits, as it does from the input box', async ({ terminal }) => {
+  const term = await pane(terminal);
+  term.keyUp();
+  await expect.poll(() => highlighted(term)).toEqual(['#91']);
+  term.keyCtrlC();
+  term.keyCtrlC();
+  await expectTerminal(term).toHaveExited();
+});
