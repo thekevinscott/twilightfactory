@@ -79,7 +79,14 @@ const newest = async (github: Octokit, repo: string, keep: (run: Run) => boolean
   return null;
 };
 
-export const recentRuns = (github: Octokit, repo: string, count = 10): Promise<Run[]> => runs(github, repo, count);
+export const recentRuns = async (github: Octokit, repo: string, count = 10): Promise<Run[]> => {
+  const listedRuns = await runs(github, repo, count);
+  const settled: Run[] = [];
+  for (const run of listedRuns) {
+    settled.push(await settle(github, repo, run));
+  }
+  return settled;
+};
 
 export const lastRun = (github: Octokit, repo: string): Promise<Run | null> => newest(github, repo, tested);
 
