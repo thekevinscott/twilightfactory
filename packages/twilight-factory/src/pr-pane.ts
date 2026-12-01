@@ -25,7 +25,8 @@ const paneRows = (terminalRows: number) => Math.max(MIN_PANE_ROWS, terminalRows 
 const fitPane = (wanted: number, terminalRows: number) =>
   Math.max(MIN_PANE_ROWS, Math.min(wanted, terminalRows - CHROME_ROWS - MIN_CONVERSATION_ROWS));
 
-const stateColor = { open: "accent", closed: "success" } as const;
+const stateIcon = { open: "🟢", closed: "🟣" } as const;
+const WORKING_ICON = "🟠";
 
 // Pi's TUI has getFocusedComponent; the TUI interface leaves it out.
 const focusedComponent = (ui: TUI) =>
@@ -48,19 +49,56 @@ const label = (state: string): string => {
 // Overflow drops rows from the top, so the newest open issues, next to the input box, stay in view.
 const shownPulls = (pulls: IssueStatus[], max: number) => (pulls.length > max ? pulls.slice(-(max - 1)) : pulls);
 
-type Selection = number | "status" | "release";
+type Selection = number | "status" | "review" | "release";
 
-const rows = (pulls: IssueStatus[], theme: Theme, max: number, selected: Selection | undefined, width: number): string[] => {
+const onStatusRow = (s: Selection | undefined): s is "status" | "review" | "release" => s === "status" || s === "review" || s === "release";
+
+export interface ReviewBar {
+  text: string;
+  full: boolean;
+}
+
+const rows = (
+  pulls: IssueStatus[],
+  working: Set<number>,
+  theme: Theme,
+  max: number,
+  selected: Selection | undefined,
+  width: number,
+): string[] => {
   const numberWidth = Math.max(...pulls.map(pr => `#${pr.number}`.length));
   const shown = shownPulls(pulls, max);
   const more = shown.length < pulls.length ? [theme.fg("dim", ` +${pulls.length - shown.length} more`)] : [];
   const lines = shown.map(pr => {
     const number = theme.fg("dim", `#${pr.number}`.padEnd(numberWidth));
-    const state = theme.fg(stateColor[pr.state], pr.state.padEnd(6));
-    const line = ` ${number}  ${state}  ${pr.title}`;
+    const icon = working.has(pr.number) ? WORKING_ICON : stateIcon[pr.state];
+    const line = ` ${number}  ${icon}  ${pr.title}`;
     return pr.number === selected ? theme.inverse(truncateToWidth(line, width, undefined, true)) : line;
   });
   return [...more, ...lines];
+};
+
+// The review bar is centered in the row, or pushed right of a long status. The release button sits at the right end.
+const statusRow = (
+  status: string,
+  bar: ReviewBar | undefined,
+  releaseDue: boolean,
+  theme: Theme,
+  highlight: Selection | undefined,
+  width: number,
+) => {
+  const left = highlight === "status" ? theme.inverse(status) : status;
+  let line = left;
+  if (bar) {
+    const colored = theme.fg(bar.full ? "error" : "warning", bar.text);
+    const shown = highlight === "review" ? theme.inverse(colored) : colored;
+    const start = Math.max(visibleWidth(status) + 2, Math.floor((width - visibleWidth(bar.text)) / 2));
+    line = `${left}${" ".repeat(start - visibleWidth(status))}${shown}`;
+  }
+  const button = releaseDue ? theme.bold(theme.fg("warning", "release due")) : theme.fg("dim", "release");
+  const right = `${highlight === "release" ? theme.inverse(button) : button} `;
+  const head = truncateToWidth(line, Math.max(0, width - visibleWidth(right) - 1));
+  return `${head}${" ".repeat(Math.max(1, width - visibleWidth(head) - visibleWidth(right)))}${right}`;
 };
 
 // tf's state, then the most recently closed issues, then the open ones, pinned to the top of Pi. Newest open is on the bottom row.
@@ -68,19 +106,22 @@ const rows = (pulls: IssueStatus[], theme: Theme, max: number, selected: Selecti
 export const pullRequestPane = (
   open: (ctx: ExtensionContext, number: number) => Promise<void>,
   openStatus: (ctx: ExtensionContext) => void,
+  openReview: (ctx: ExtensionContext) => void,
   openRelease: (ctx: ExtensionContext) => void,
 ) => {
   let context: ExtensionContext | undefined;
   let pulls: IssueStatus[] = [];
+  let working = new Set<number>();
   let state = "…";
   let error: string | undefined;
+  let review: ReviewBar | undefined;
+  let releaseDue = false;
   let tui: TUI | undefined;
   let handle: OverlayHandle | undefined;
   let close: (() => void) | undefined;
   let stopListening: (() => void) | undefined;
   // By number, so the highlight follows the pull request across refreshes.
   let selected: Selection | undefined;
-  let releaseDue = false;
   // Set by dragging the bottom rule; lasts for the session.
   let draggedRows: number | undefined;
   let dragging = false;
@@ -89,17 +130,28 @@ export const pullRequestPane = (
     draggedRows === undefined ? paneRows(terminalRows) : fitPane(draggedRows, terminalRows);
   const focused = () => handle?.isFocused() ?? false;
   const shown = () => shownPulls(pulls, height(tui?.terminal.rows ?? 0) - 2);
-  const selectable = () => ["status" as const, ...(error === undefined ? shown().map(pr => pr.number) : [])];
+  const rowStops = () => ["status" as const, ...(error === undefined ? shown().map(pr => pr.number) : [])];
+  const statusCells = (): Selection[] => ["status", ...(review ? (["review"] as const) : []), "release"];
+  const selectable = (): Selection[] => [...statusCells(), ...(error === undefined ? shown().map(pr => pr.number) : [])];
   const move = (step: number) => {
-    const visible = selectable();
-    const index = visible.indexOf(selected === undefined || selected === "release" ? "status" : selected);
+    const visible = rowStops();
+    const index = visible.indexOf(onStatusRow(selected) || selected === undefined ? "status" : selected);
     selected = visible[Math.min(Math.max(index + step, 0), visible.length - 1)];
+    tui?.requestRender();
+  };
+  const across = (step: number) => {
+    const cells = statusCells();
+    const index = selected === undefined ? -1 : cells.indexOf(selected);
+    if (index === -1) {
+      return;
+    }
+    selected = cells[Math.min(Math.max(index + step, 0), cells.length - 1)];
     tui?.requestRender();
   };
 
   const focus = () => {
-    if (selected === undefined || !(selected === "release" || selectable().includes(selected))) {
-      selected = selectable().at(-1);
+    if (selected === undefined || !selectable().includes(selected)) {
+      selected = rowStops().at(-1);
     }
     handle?.focus();
   };
@@ -110,6 +162,8 @@ export const pullRequestPane = (
     }
     if (selected === "status") {
       openStatus(context);
+    } else if (selected === "review") {
+      openReview(context);
     } else if (selected === "release") {
       openRelease(context);
     } else {
@@ -117,43 +171,22 @@ export const pullRequestPane = (
     }
   };
 
-  // Left and Right move between the two cells of the status row.
-  const across = (data: string) => {
-    if (matchesKey(data, Key.right) && selected === "status") {
-      selected = "release";
-    } else if (matchesKey(data, Key.left) && selected === "release") {
-      selected = "status";
-    } else {
-      return false;
-    }
-    tui?.requestRender();
-    return true;
-  };
-
-  const handleInput = (data: string) => {
-    if (matchesKey(data, Key.up)) {
-      move(-1);
-    } else if (matchesKey(data, Key.down)) {
-      move(1);
-    } else if (matchesKey(data, Key.escape)) {
-      handle?.unfocus();
-    } else if (!across(data)) {
-      enter(data);
-    }
-  };
+  const keyActions = [
+    [Key.up, () => move(-1)],
+    [Key.down, () => move(1)],
+    [Key.right, () => across(1)],
+    [Key.left, () => across(-1)],
+    [Key.escape, () => handle?.unfocus()],
+  ] as const;
 
   const render = (width: number, terminalRows: number, theme: Theme) => {
     const highlight = focused() ? selected : undefined;
     const lines =
       error === undefined
-        ? rows(pulls, theme, height(terminalRows) - 2, highlight, width)
+        ? rows(pulls, working, theme, height(terminalRows) - 2, highlight, width)
         : [theme.fg("error", ` issues: ${error}`)];
-    const status = ` ${label(state)}`;
-    const button = releaseDue ? theme.bold(theme.fg("warning", "release due")) : theme.fg("dim", "release");
-    const right = `${highlight === "release" ? theme.inverse(button) : button} `;
-    const left = truncateToWidth(highlight === "status" ? theme.inverse(status) : status, Math.max(0, width - visibleWidth(right) - 1));
-    const statusRow = `${left}${" ".repeat(Math.max(1, width - visibleWidth(left) - visibleWidth(right)))}${right}`;
-    return [statusRow, ...lines, theme.fg("borderMuted", "─".repeat(width))].map(line =>
+    const status = statusRow(` ${label(state)}`, review, releaseDue, theme, highlight, width);
+    return [status, ...lines, theme.fg("borderMuted", "─".repeat(width))].map(line =>
       truncateToWidth(line, width),
     );
   };
@@ -205,7 +238,14 @@ export const pullRequestPane = (
             invalidate() {
               // Rendering reads live state; nothing is cached.
             },
-            handleInput,
+            handleInput(data: string) {
+              const action = keyActions.find(([key]) => matchesKey(data, key));
+              if (action) {
+                action[1]();
+              } else {
+                enter(data);
+              }
+            },
             handleMouse,
             render: (width: number) => render(width, ui.terminal.rows, theme),
           };
@@ -223,6 +263,11 @@ export const pullRequestPane = (
       state = text.split("\n")[0] ?? text;
       update();
     },
+    review: (bar: ReviewBar | undefined) => {
+      review = bar;
+      if (selected === "review" && !bar) { selected = "status"; }
+      update();
+    },
     release: (due: boolean) => {
       releaseDue = due;
       update();
@@ -231,6 +276,10 @@ export const pullRequestPane = (
       // recentIssues lists newest first.
       pulls = [...next].reverse();
       error = undefined;
+      update();
+    },
+    working: (numbers: number[]) => {
+      working = new Set(numbers);
       update();
     },
     fail: (message: string) => {

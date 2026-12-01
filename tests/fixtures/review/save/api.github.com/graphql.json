@@ -1,0 +1,9 @@
+{
+  "data": {
+    "enablePullRequestAutoMerge": {
+      "pullRequest": {
+        "number": 301
+      }
+    }
+  }
+}

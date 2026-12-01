@@ -1,0 +1,10 @@
+{
+  "providers": {
+    "fake": {
+      "baseUrl": "https://llm.fixture/v1",
+      "api": "openai-completions",
+      "apiKey": "!echo \"$(git config --get tf.count)-$(git config --get tf.parameters)\"",
+      "models": [{ "id": "fake" }]
+    }
+  }
+}

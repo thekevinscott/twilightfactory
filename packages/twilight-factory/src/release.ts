@@ -1,3 +1,4 @@
+import * as gh from "twilight-gh";
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import type { ReleaseCandidate } from "twilight-gh";
 
@@ -39,4 +40,21 @@ export const confirmRelease = async (
   } catch (error) {
     ctx.ui.notify(`tf: couldn't release ${tag}: ${error instanceof Error ? error.message : String(error)}`, "warning");
   }
+};
+
+// Holds the last check: null while main is not green. An Error is shown only when the button is pressed; the pane is told whether a release is due.
+export const releaseCheck = (report: (due: boolean) => void) => {
+  let candidate: ReleaseCandidate | null | Error | undefined;
+  return {
+    check: async (token: string, repo: string) => {
+      try {
+        candidate = await gh.releaseCandidate(gh.client(token), repo);
+      } catch (error) {
+        candidate = error instanceof Error ? error : new Error(String(error));
+      }
+      report(isDue(candidate));
+    },
+    confirm: (ctx: ExtensionContext, create: (tag: string, sha: string) => Promise<string>) =>
+      confirmRelease(ctx, candidate, create),
+  };
 };

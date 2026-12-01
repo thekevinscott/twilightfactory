@@ -79,7 +79,14 @@ const newest = async (github: Octokit, repo: string, keep: (run: Run) => boolean
   return null;
 };
 
-export const recentRuns = (github: Octokit, repo: string, count = 10): Promise<Run[]> => runs(github, repo, count);
+export const recentRuns = async (github: Octokit, repo: string, count = 10): Promise<Run[]> => {
+  const listedRuns = await runs(github, repo, count);
+  const settled: Run[] = [];
+  for (const run of listedRuns) {
+    settled.push(await settle(github, repo, run));
+  }
+  return settled;
+};
 
 export const lastRun = (github: Octokit, repo: string): Promise<Run | null> => newest(github, repo, tested);
 
@@ -93,9 +100,26 @@ export const lastMeasuredRun = (github: Octokit, repo: string): Promise<Run | nu
 export const head = async (github: Octokit, repo: string): Promise<string> =>
   (await github.rest.repos.getCommit({ ...split(repo), ref: "HEAD" })).data.sha;
 
-export const openRedIssue = async (github: Octokit, repo: string): Promise<boolean> => {
+export const openRedIssues = async (github: Octokit, repo: string): Promise<number[]> => {
   const { data } = await github.rest.issues.listForRepo({ ...split(repo), labels: RED_LABEL, state: "open", per_page: 100 });
-  return data.some(issue => !issue.pull_request);
+  return data.filter(issue => !issue.pull_request).map(issue => issue.number);
+};
+
+export const openRedIssue = async (github: Octokit, repo: string): Promise<boolean> =>
+  (await openRedIssues(github, repo)).length > 0;
+
+const closingIssuesQuery = `query($owner: String!, $repo: String!, $number: Int!) {
+  repository(owner: $owner, name: $repo) {
+    pullRequest(number: $number) { closingIssuesReferences(first: 50) { nodes { number } } }
+  }
+}`;
+
+// GitHub's closing references: the issues the pull request closes when it merges.
+export const closingIssues = async (github: Octokit, repo: string, number: number): Promise<number[]> => {
+  const result = await github.graphql<{
+    repository: { pullRequest: { closingIssuesReferences: { nodes: { number: number }[] } } | null };
+  }>(closingIssuesQuery, { ...split(repo), number });
+  return result.repository.pullRequest?.closingIssuesReferences.nodes.map(issue => issue.number) ?? [];
 };
 
 export const startRun = async (github: Octokit, repo: string, kind: Kind): Promise<void> => {
@@ -119,6 +143,7 @@ export interface IssueStatus {
 }
 
 const CLOSED_SHOWN = 5;
+const ICEBOX_LABEL = "icebox";
 // GitHub can't sort by close time, and the issues endpoint returns pull requests too, so read a wide margin and sort those.
 const CLOSED_SCANNED = 100;
 
@@ -133,11 +158,14 @@ export const recentIssues = async (github: Octokit, repo: string): Promise<Issue
     url: issue.html_url,
     state: issue.closed_at === null ? "open" : "closed",
   });
+  const iceboxed = (issue: (typeof open.data)[number]): boolean =>
+    issue.labels.some(label => (typeof label === "string" ? label : label.name) === ICEBOX_LABEL);
+  const shown = (issue: (typeof open.data)[number]): boolean => !(issue.pull_request || iceboxed(issue));
   const recentlyClosed = closed.data
-    .filter(issue => !issue.pull_request && issue.closed_at !== null)
+    .filter(issue => shown(issue) && issue.closed_at !== null)
     .sort((a, b) => Date.parse(b.closed_at!) - Date.parse(a.closed_at!))
     .slice(0, CLOSED_SHOWN);
-  return [...open.data.filter(issue => !issue.pull_request && issue.closed_at === null), ...recentlyClosed].map(status);
+  return [...open.data.filter(issue => shown(issue) && issue.closed_at === null), ...recentlyClosed].map(status);
 };
 
 // The fixer confirms with the kind of run that went red, so a speed or memory failure is re-measured.
