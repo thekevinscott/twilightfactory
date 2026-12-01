@@ -60,7 +60,7 @@ test('Notices that stay in chat do not replace each other', async ({ terminal })
     env: { GH_TOKEN: 'gho_notices', TF_POLL_MS: '50' },
     cols: 160,
   });
-  await expectTerminal(term.getByText('tf: did not pull main')).toBeVisible({ timeout: 15_000 });
+  await expectTerminal(term.getByText('tf: did not pull main: There is no tracking information')).toBeVisible({ timeout: 15_000 });
   await expectTerminal(term.getByText('tf: old merged into main: removed .worktrees/old')).toBeVisible({ timeout: 15_000 });
-  await expectTerminal(term.getByText('tf: did not pull main')).toBeVisible();
+  await expectTerminal(term.getByText('tf: did not pull main: There is no tracking information')).toBeVisible();
 });

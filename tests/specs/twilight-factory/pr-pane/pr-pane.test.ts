@@ -87,5 +87,5 @@ test('It keeps chat below the pane, so a notice is not covered', async ({ termin
     cols: 120,
   });
   await expectTerminal(term.getByText(/#91\s+🟢\s+Open and in review/)).toBeVisible();
-  await expectTerminal(term.getByText('tf: did not pull main')).toBeVisible();
+  await expectTerminal(term.getByText('tf: did not pull main: There is no tracking information')).toBeVisible();
 });
