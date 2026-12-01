@@ -4,6 +4,19 @@ import { pathToFileURL } from 'node:url';
 
 export const RUN_CI_LABEL = 'run-ci';
 const WORKFLOW = 'tests.yml';
+// GitHub reports a job that hit `timeout-minutes` as cancelled, same as a manual cancel; only this annotation tells them apart.
+const TIMEOUT_ANNOTATION = 'The job has exceeded the maximum execution time';
+
+// Same rule as packages/gh: only a failure or a job timeout is red, and runs that never finished testing are skipped.
+const isRed = run => run.conclusion === 'failure' || run.conclusion === 'timed_out';
+
+export const lastTestedRun = async (runs, hitTimeout) => {
+  for (const listed of runs) {
+    const run = listed.conclusion === 'cancelled' && (await hitTimeout(listed.id)) ? { ...listed, conclusion: 'timed_out' } : listed;
+    if (run.conclusion === 'success' || isRed(run)) { return run; }
+  }
+  return null;
+};
 
 export const decide = ({ optedIn, ownRun = null, mainRun = null }) => {
   if (optedIn) {
@@ -17,7 +30,7 @@ export const decide = ({ optedIn, ownRun = null, mainRun = null }) => {
       ? { pass: true, dispatch: false, message: `${RUN_CI_LABEL}: this head is green: ${ownRun.html_url}` }
       : { pass: false, dispatch: false, message: `${RUN_CI_LABEL}: this head is red (${ownRun.conclusion}): ${ownRun.html_url}` };
   }
-  if (mainRun === null || mainRun.conclusion === 'success') {
+  if (mainRun === null || !isRed(mainRun)) {
     return { pass: true, dispatch: false, message: 'main is green' };
   }
   return { pass: false, dispatch: false, message: `main is red (${mainRun.conclusion}): ${mainRun.html_url}` };
@@ -46,10 +59,19 @@ const main = async () => {
   const labels = await api(`/issues/${PR}/labels`);
   const optedIn = labels.some(label => label.name === RUN_CI_LABEL);
   const runs = async query => (await api(`/actions/workflows/${WORKFLOW}/runs?${query}`)).workflow_runs;
+  const hitTimeout = async runId => {
+    const { jobs } = await api(`/actions/runs/${runId}/jobs?per_page=100`);
+    for (const job of jobs) {
+      if (job.conclusion !== 'cancelled') { continue; }
+      const annotations = await api(`/check-runs/${job.id}/annotations?per_page=100`);
+      if (annotations.some(annotation => annotation.message?.startsWith(TIMEOUT_ANNOTATION))) { return true; }
+    }
+    return false;
+  };
   const result = optedIn
     ? decide({ optedIn, ownRun: (await runs(`head_sha=${HEAD_SHA}&per_page=1`))[0] ?? null })
     // biome-ignore lint/security/noSecrets: a query string, not a secret
-    : decide({ optedIn, mainRun: (await runs('branch=main&status=completed&per_page=1'))[0] ?? null });
+    : decide({ optedIn, mainRun: await lastTestedRun(await runs('branch=main&status=completed&per_page=100'), hitTimeout) });
 
   if (result.dispatch) {
     await api(`/actions/workflows/${WORKFLOW}/dispatches`, {
