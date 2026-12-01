@@ -17,7 +17,7 @@ const short = (sha: string) => sha.slice(0, 7);
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 type Range =
-  | { kind: "review"; from: string; to: string; tests: NewTest[]; sections: Section[]; problem: string | undefined }
+  | { kind: "review"; from: string; to: string; tests: NewTest[]; sections: Section[]; pullRequests: number; problem: string | undefined }
   | { kind: "empty"; text: string };
 
 const loadRange = async (cwd: string, deps: ReviewDeps): Promise<Range> => {
@@ -77,7 +77,7 @@ const handOver = async <T>(tui: TUI, run: () => Promise<T>): Promise<T> => {
   }
 };
 
-const HINT = " j/k move · Enter expand · c comment · s src in tuicr · w save · Esc back";
+const HINT = " j/k move · Enter open/close · c comment · s src in tuicr · w save · Esc back";
 
 const srcLines = (theme: Theme, src: string | undefined): string[] => {
   const heading = theme.bold(" src");
@@ -94,7 +94,9 @@ const title = (theme: Theme, range: Range | undefined) => {
   if (range?.kind !== "review") { return ` ${theme.bold("Review")}`; }
   const count = range.tests.length;
   const label = count === 1 ? "1 new test" : `${count} new tests`;
-  return ` ${theme.bold("Review")}  ${short(range.from)}..${short(range.to)}  · ${label}`;
+  const prs = range.pullRequests === 1 ? "1 PR" : `${range.pullRequests} PRs`;
+  const where = range.pullRequests > 0 ? ` in ${prs}` : "";
+  return ` ${theme.bold("Review")}  ${short(range.from)}..${short(range.to)}  · ${label}${where}`;
 };
 
 export interface ReviewDeps {
@@ -115,7 +117,7 @@ export const openReview = (ctx: ExtensionContext, deps: ReviewDeps): Promise<voi
       let input: Input | undefined;
       let busy = false;
       const expanded = new Set<number>();
-      const collapsed = new Set<number>();
+      const open = new Set<number>();
       const comments = new Map<number, string[]>();
       const viewport = () => Math.max(1, tui.terminal.rows - CHROME_ROWS);
 
@@ -132,7 +134,7 @@ export const openReview = (ctx: ExtensionContext, deps: ReviewDeps): Promise<voi
       );
 
       const tests = () => (range?.kind === "review" ? range.tests : []);
-      const order = () => (range?.kind === "review" ? stops(range.sections, collapsed) : []);
+      const order = () => (range?.kind === "review" ? stops(range.sections, open) : []);
       const stop = () => order()[selected];
 
       const testComments = (): ReviewComment[] =>
@@ -211,7 +213,7 @@ export const openReview = (ctx: ExtensionContext, deps: ReviewDeps): Promise<voi
           Key.enter,
           () => {
             const at = stop();
-            if (at?.kind === "section" && !collapsed.delete(at.section)) { collapsed.add(at.section); }
+            if (at?.kind === "section" && !open.delete(at.section)) { open.add(at.section); }
             if (at?.kind === "test" && !expanded.delete(at.index)) { expanded.add(at.index); }
           },
         ],
@@ -226,7 +228,7 @@ export const openReview = (ctx: ExtensionContext, deps: ReviewDeps): Promise<voi
         if (failure !== undefined) { return { lines: [heading, theme.fg("error", ` ${failure}`)], rows: [] }; }
         if (range === undefined) { return { lines: [heading, theme.fg("dim", " loading…")], rows: [] }; }
         if (range.kind === "empty") { return { lines: [heading, ` ${range.text}`], rows: [] }; }
-        const table = testRows({ theme, sections: range.sections, collapsed, stop: stop(), expanded, comments, input, width });
+        const table = testRows({ theme, sections: range.sections, open, stop: stop(), expanded, comments, input, width });
         return { lines: [heading, ...table.lines, "", ...srcLines(theme, src)], rows: table.rows.map(row => row + 1) };
       };
 

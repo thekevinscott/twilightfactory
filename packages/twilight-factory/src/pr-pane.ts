@@ -51,6 +51,12 @@ const label = (state: string, running: Kind | undefined): string => {
 // Overflow drops rows from the top, so the newest open issues, next to the input box, stay in view.
 const shownPulls = (pulls: IssueStatus[], max: number) => (pulls.length > max ? pulls.slice(-(max - 1)) : pulls);
 
+// The highlighted row alone did not show that Up had taken the keys.
+const rule = (width: number, theme: Theme, focused: boolean) =>
+  focused
+    ? theme.fg("accent", "── ↑↓ move · Enter open · Esc back ".padEnd(width, "─"))
+    : theme.fg("borderMuted", "─".repeat(width));
+
 export type Selection = number | "status" | "review" | "release";
 
 const onStatusRow = (s: Selection | undefined): s is "status" | "review" | "release" => s === "status" || s === "review" || s === "release";
@@ -173,7 +179,7 @@ export const pullRequestPane = (
         ? rows(pulls, working, theme, height(terminalRows) - 2, highlight, width)
         : [theme.fg("error", ` issues: ${error}`)];
     const status = statusRow(` ${label(state, running)}`, review, releaseDue, theme, highlight, width);
-    return [status, ...lines, theme.fg("borderMuted", "─".repeat(width))].map(line =>
+    return [status, ...lines, rule(width, theme, focused())].map(line =>
       truncateToWidth(line, width),
     );
   };
