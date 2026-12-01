@@ -1,0 +1,2 @@
+# The global `tf` runs dist/ from the main checkout, so rebuild it whenever tf pulls new code (#362).
+after_pull = "pnpm --dir packages/twilight-factory run build"

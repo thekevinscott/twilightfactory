@@ -1,5 +1,5 @@
 import { execFileSync, spawn } from 'node:child_process';
-import { existsSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect } from 'vitest';
@@ -78,6 +78,25 @@ test('It fast-forwards main when a pull request merges', async ({ terminal }) =>
   const sha = upstreamAhead(repo);
   await waitForStatus(await startIn(terminal, repo), `tf: pulled main to ${sha}`);
   expect(git(repo, 'rev-parse', '--short', 'main')).toBe(sha);
+});
+
+test('It runs after_pull once it fast-forwards main', async ({ terminal }) => {
+  const repo = repoWith();
+  writeFileSync(path.join(repo, '.twilightfactory.toml'), 'after_pull = "git rev-parse --short HEAD > built"\n');
+  git(repo, 'add', '.twilightfactory.toml');
+  git(repo, 'commit', '-q', '-m', 'config');
+  const sha = upstreamAhead(repo);
+  await waitForStatus(await startIn(terminal, repo), 'tf: ran after_pull: git rev-parse --short HEAD > built');
+  expect(readFileSync(path.join(repo, 'built'), 'utf8').trim()).toBe(sha);
+});
+
+test('It shows when after_pull fails', async ({ terminal }) => {
+  const repo = repoWith();
+  writeFileSync(path.join(repo, '.twilightfactory.toml'), 'after_pull = "echo no compiler >&2; exit 3"\n');
+  git(repo, 'add', '.twilightfactory.toml');
+  git(repo, 'commit', '-q', '-m', 'config');
+  upstreamAhead(repo);
+  await waitForStatus(await startIn(terminal, repo), 'tf: after_pull failed: no compiler');
 });
 
 test('It leaves main alone when it has uncommitted changes', async ({ terminal }) => {
