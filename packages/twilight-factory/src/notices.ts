@@ -1,3 +1,19 @@
+import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import { Container, Spacer, Text } from "@earendil-works/pi-tui";
+
+const CHAT_NOTICE = "tf-notice";
+
+// Pi's info notify replaces the previous status line, so back-to-back notices would hide each other (#375). Entries append and stay out of the model's context.
+export const chatNotices = (pi: ExtensionAPI) => {
+  pi.registerEntryRenderer<string>(CHAT_NOTICE, (entry, _options, theme) => {
+    const notice = new Container();
+    notice.addChild(new Spacer(1));
+    notice.addChild(new Text(theme.fg("dim", entry.data ?? ""), 1, 0));
+    return notice;
+  });
+  return (text: string) => pi.appendEntry(CHAT_NOTICE, text);
+};
+
 // A notice that starts with an issue or pull request number goes to that item in the pane, and to the issues a pull request closes, since the pane lists only issues. The rest go to chat.
 export const noticeRouter = (
   attach: (numbers: number[], text: string) => void,

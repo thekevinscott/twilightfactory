@@ -7,7 +7,7 @@ import { chatContext } from "./chat-context.js";
 import { loadConfig, timing } from "./config.js";
 import { conflictedIssues, registerConflictResolver, startConflictResolver } from "./conflict-resolver.js";
 import { showIssue } from "./issue-view.js";
-import { noticeRouter } from "./notices.js";
+import { chatNotices, noticeRouter } from "./notices.js";
 import { pullRequestPane } from "./pr-pane.js";
 import { isFull, reviewBar, reviewSize, unreviewedLines } from "./review-bar.js";
 import { redFixerOwner, registerRedFixer } from "./red-fixer.js";
@@ -130,6 +130,7 @@ export default function tfExtension(pi: ExtensionAPI) {
   let timer: NodeJS.Timeout | undefined;
   let events: gh.EventSource | undefined;
   let agents: { dispose: () => void }[] = [];
+  const toChat = chatNotices(pi);
   const releases = releaseCheck(due => pane.release(due));
   const review = (ctx: ExtensionContext) =>
     openReview(ctx, { github: async () => gh.client(await githubToken(() => undefined)), repo: () => githubRepo(ctx.cwd) });
@@ -189,7 +190,6 @@ export default function tfExtension(pi: ExtensionAPI) {
     ...[...resolving.entries()].map(([key, closes]) => (closes.length > 0 ? `${key.description} (closes ${issueList(closes)})` : `${key.description}`)),
   ];
   chatContext(pi, { repo: githubRepo, github: async () => gh.client(await githubToken(() => undefined)), state: () => state, agents: agentLines });
-
   const signIn = (ctx: ExtensionContext) => ({ userCode, verificationUri }: Verification) => {
     ctx.ui.setWidget("tf-sign-in", [`Sign in to GitHub: enter ${userCode} at ${verificationUri}`]);
     pane.status("SIGN_IN");
@@ -261,7 +261,7 @@ export default function tfExtension(pi: ExtensionAPI) {
     agents = [registerRedFixer(pi), registerConflictResolver(pi), registerSpecReviewer(pi)];
     void show(ctx);
     const onError = (error: unknown) => ctx.ui.notify(`tf: ${message(error)}`, "warning");
-    const onNotice = noticeRouter(pane.notice, async n => gh.closingIssues(gh.client(await githubToken(() => undefined)), await githubRepo(ctx.cwd), n), text => ctx.ui.notify(text, "info"), onError);
+    const onNotice = noticeRouter(pane.notice, async n => gh.closingIssues(gh.client(await githubToken(() => undefined)), await githubRepo(ctx.cwd), n), toChat, onError);
     const onConflict = async (pr: gh.ConflictedPullRequest) => {
       await startResolver(ctx, pr, onError);
       onNotice(`#${pr.number} has conflicts: started the conflict resolver`);
