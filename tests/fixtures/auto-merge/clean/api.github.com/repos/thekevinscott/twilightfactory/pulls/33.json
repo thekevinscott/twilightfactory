@@ -1,0 +1,23 @@
+{
+  "number": 33,
+  "node_id": "PR_node33",
+  "title": "Opened after start, mergeable now",
+  "body": null,
+  "html_url": "https://github.com/thekevinscott/twilightfactory/pull/33",
+  "draft": false,
+  "user": {
+    "login": "thekevinbot"
+  },
+  "head": {
+    "ref": "branch-33",
+    "sha": "3333333333333333333333333333333333333333"
+  },
+  "base": {
+    "ref": "main"
+  },
+  "mergeable_state": "clean",
+  "created_at": "2099-01-01T00:00:00Z",
+  "updated_at": "2099-01-01T00:00:00Z",
+  "closed_at": null,
+  "merged_at": null
+}
