@@ -22,6 +22,8 @@ Lint and typecheck locally are fine.
 
 Spec files are named `<name>.test.ts`, with no numeric prefix.
 
+A PR that modifies or deletes an existing file under `tests/specs/` must link the issue that asks for the behaviour change, with `Fixes #N` or `Refs #N`. For each changed or removed assertion, say which part of that issue it follows. Never weaken an assertion to make a test pass. Adding new spec files needs neither.
+
 ## Lint
 
 `just install` sets up a pre-commit hook (lefthook) that runs Biome with every rule on over the staged files. CI runs the same lint on the whole repo.
