@@ -10,6 +10,7 @@ export interface Request {
   method: string;
   url: string;
   authorization: string | null;
+  ifNoneMatch?: string;
   body: string;
 }
 
@@ -156,11 +157,12 @@ export const startProxy = async ({ mode = "replay", recordings }: { mode?: Mode;
   const record = async (req: CompletedRequest) => {
     const session = sessionOf(req);
     if (!session) { return; }
-    const { authorization } = req.headers;
+    const { authorization, "if-none-match": ifNoneMatch } = req.headers;
     const request: Request = {
       method: req.method,
       url: req.url,
       authorization: typeof authorization === "string" ? authorization : null,
+      ifNoneMatch: typeof ifNoneMatch === "string" ? ifNoneMatch : undefined,
       body: (await req.body.getText()) ?? "",
     };
     session.requests.push(request);
@@ -173,6 +175,10 @@ export const startProxy = async ({ mode = "replay", recordings }: { mode?: Mode;
       const { session, request } = (await record(req)) ?? {};
       const found = session?.fixture ? findFixture(session.fixture, req.url, { body: request?.body, calls: session.calls }) : undefined;
       if (!found) { return { statusCode: 502, body: `no fixture for ${req.url}` }; }
+      // As GitHub does: a fixture whose `etag` header matches answers 304 with no body.
+      if (found.headers.etag !== undefined && found.headers.etag === request?.ifNoneMatch) {
+        return { statusCode: 304, headers: found.headers };
+      }
       return { statusCode: found.status, body: found.body, headers: { "content-type": "application/json", ...found.headers } };
     });
   } else {

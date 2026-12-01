@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { throttling } from "@octokit/plugin-throttling";
 import Bottleneck from "bottleneck";
+import { LRUCache } from "lru-cache";
 import { Octokit } from "@octokit/rest";
 
 type Options = ConstructorParameters<typeof Octokit>[0];
@@ -61,6 +62,46 @@ const limitReset = (error: unknown): number | undefined => {
   return Number(headers["x-ratelimit-reset"]) * 1000;
 };
 
+type Response = Awaited<ReturnType<Octokit["request"]>>;
+
+// GitHub answers an unchanged GET with 304, which costs no rate limit, so each pool remembers the last answer per URL.
+const answers = new Map<string, LRUCache<string, Response>>();
+
+const answersOf = (pool: string) => {
+  const existing = answers.get(pool);
+  if (existing) { return existing; }
+  const created = new LRUCache<string, Response>({ max: 500 });
+  answers.set(pool, created);
+  return created;
+};
+
+const notModified = (error: unknown, cached: Response | undefined): Response | undefined => {
+  const { status, response } = error as { status?: number; response?: { headers?: Response["headers"] } };
+  if (!cached || status !== 304) { return; }
+  return { ...cached, headers: { ...cached.headers, ...response?.headers } };
+};
+
+interface Endpoint {
+  method: string;
+  url: string;
+  headers: Record<string, unknown>;
+}
+
+const conditional = async (pool: string, { method, url, headers }: Endpoint, send: (etag?: string) => Response | Promise<Response>) => {
+  if (method !== "GET" || headers["if-none-match"] !== undefined) { return send(); }
+  const key = `${url} ${String(headers.accept)}`;
+  const cached = answersOf(pool).get(key);
+  try {
+    const response = await send(cached?.headers.etag);
+    if (response.headers.etag) { answersOf(pool).set(key, response); }
+    return response;
+  } catch (error) {
+    const replayed = notModified(error, cached);
+    if (!replayed) { throw error; }
+    return replayed;
+  }
+};
+
 // The throttling plugin spaces writes and retries secondary limits, but on a primary limit it only retries the call
 // that hit it; new calls would still go out. So the pool refuses them itself until the reset.
 export const pooled = (pool: string, options: Options = {}): Octokit => {
@@ -78,7 +119,8 @@ export const pooled = (pool: string, options: Options = {}): Octokit => {
     try {
       const response = await limiter(pool).schedule(async () => {
         checkPaused(pool);
-        return request(requestOptions);
+        const withETag = (etag: string) => ({ ...requestOptions, headers: { ...requestOptions.headers, "if-none-match": etag } });
+        return conditional(pool, octokit.request.endpoint(requestOptions), etag => request(etag ? withETag(etag) : requestOptions));
       });
       pace(pool, response.headers);
       return response;
