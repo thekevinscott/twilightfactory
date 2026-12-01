@@ -6,7 +6,6 @@ import type { FixPhase } from "./red-fixer.js";
 
 const labels: Record<string, [dot: string, text: string]> = {
   "…": ["⚪", "checking"],
-  STOP: ["🟢", "flowing"],
   GO_PLAIN: ["🔵", "tests due"],
   GO_MEASURED: ["🔵", "tests due"],
   // tf starts the fixer as soon as it sees the failure.
@@ -18,14 +17,19 @@ const STUCK = "🔴 stuck";
 
 // The state machine also stops while a run is in progress or an issue for a failed run is open, so tell those apart from other stops.
 // An open issue with no fixer at work means tf itself is broken.
-export const label = (state: string, running: Kind | undefined, fixing: number[], phase?: FixPhase): string => {
-  if (state === "STOP" && running) { return `🟢 flowing · tests running (${running})`; }
+export const flowing = (state: string, running: Kind | undefined, fixing: number[]) =>
+  state === "STOP" && (running !== undefined || fixing.length === 0);
+
+// `river` stands in for the word flowing.
+export const label = (state: string, running: Kind | undefined, fixing: number[], phase: FixPhase | undefined, river: string): string => {
+  if (state === "STOP" && running) { return `🟢 ${river} · tests running (${running})`; }
   if (state === "STOP" && fixing.length > 0) {
     const issues = `#${fixing.join(" #")}`;
     if (phase === "question") { return `${STUCK} · fixer gave up on ${issues} · waiting on Kevin`; }
     if (phase === undefined) { return `${STUCK} · no fixer on ${issues} · waiting for tf to start one`; }
     return `🟠 fixing ${issues}`;
   }
+  if (state === "STOP") { return `🟢 ${river}`; }
   const known = labels[state];
   if (known) { return `${known[0]} ${known[1]}`; }
   return `🔴 ${state.replace(/ - https?:\/\/\S+$/, "")}`;
