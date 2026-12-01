@@ -11,7 +11,8 @@ import {
 import type { IssueStatus, Kind } from "twilight-gh";
 import { issueRows, shownRows, treeRows } from "./issue-rows.js";
 import type { EpicView } from "./issue-view.js";
-import { label, type ReviewBar, rule, statusRow } from "./status-row.js";
+import type { FixPhase } from "./red-fixer.js";
+import { label, loud, type ReviewBar, rule, statusRow } from "./status-row.js";
 
 // Chat keeps this many rows (about three turns); the pane gets what is left above it.
 const CONVERSATION_ROWS = 20;
@@ -54,6 +55,7 @@ export const pullRequestPane = (
   let state = "…";
   let running: Kind | undefined;
   let fixing: number[] = [];
+  let phase: FixPhase | undefined;
   let error: string | undefined;
   let agent: string | undefined;
   let review: ReviewBar | undefined;
@@ -160,7 +162,7 @@ export const pullRequestPane = (
       error === undefined
         ? issueRows(treeRows(pulls, expanded), expanded, working, conflicted, phases, theme, height(terminalRows) - 2, highlight, width)
         : [theme.fg("error", ` issues: ${error}`)];
-    const status = statusRow(` ${label(state, running, fixing)}`, agent, review, releaseDue, theme, highlight, width);
+    const status = statusRow(` ${loud(label(state, running, fixing, phase), theme)}`, agent, review, releaseDue, theme, highlight, width);
     return [status, ...lines, rule(width, theme, focused())].map(line =>
       truncateToWidth(line, width),
     );
@@ -236,10 +238,11 @@ export const pullRequestPane = (
         },
       );
     },
-    status: (text: string, inProgress?: Kind, redIssues: number[] = []) => {
+    status: (text: string, inProgress?: Kind, issues: number[] = [], fixPhase?: FixPhase) => {
       state = text.split("\n")[0] ?? text;
       running = inProgress;
-      fixing = redIssues;
+      fixing = issues;
+      phase = fixPhase;
       update();
     },
     agent: (name: string | undefined) => {

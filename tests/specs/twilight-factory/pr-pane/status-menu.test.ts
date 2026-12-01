@@ -29,7 +29,7 @@ const pane = async (terminal) => {
     rows: 40,
   });
   await expectTerminal(term.getByText(/#90\s+🟢/)).toBeVisible();
-  await waitForStatus(term, /🟡\s+tests running \(plain\)/);
+  await waitForStatus(term, /🟢\s+flowing · tests running \(plain\)/);
   return { term, requests };
 };
 
