@@ -233,7 +233,7 @@ export default function tfExtension(pi: ExtensionAPI) {
         .then(({ state: next, running, fixing }) => {
           showState(next, running, fixing);
           if (next === "STOP" && fixing && fixing.length > 0) {
-            fixer.tend(gh.client(token), repo, fixing, error => ctx.ui.notify(`tf: red fixer: ${message(error)}`, "warning"));
+            fixer.tend(ctx.cwd, gh.client(token), repo, fixing, error => ctx.ui.notify(`tf: red fixer: ${message(error)}`, "warning"));
           }
         }, (error: unknown) => showState(`error: ${message(error)}`)).then(() => releases.check(token, repo)),
       showRedIssues(token, repo).catch((error: unknown) => pane.fail(message(error))),
