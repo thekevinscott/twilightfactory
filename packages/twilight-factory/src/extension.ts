@@ -14,7 +14,7 @@ import { openReview } from "./review-view.js";
 import { openRunMenu } from "./run-menu.js";
 import { registerSpecReviewer, type SpecEdit, specEdit, startSpecReviewer } from "./spec-reviewer.js";
 import { appConfigFile, githubToken, NoClientIdError, type Verification } from "./token.js";
-import { type ClosedPullRequest, pullMain, sweepWorktrees } from "./worktrees.js";
+import { closedBranches, pullMain, sweepWorktrees } from "./worktrees.js";
 
 const REFRESH_MS = Number(process.env.TF_REFRESH_MS) || 60 * 1000;
 const POLL_MS = Number(process.env.TF_POLL_MS) || 60 * 1000;
@@ -72,6 +72,8 @@ const currentState = async (token: string, repo: string, onRed: (run: FailedRun)
       throw error;
     }
   }
+  // Labels with the red issues the state read fetched; none were read while a run is going or main is green.
+  await gh.labelRedFixes(github, repo, seen.fixing ?? []);
   return run && run.status !== "completed" ? { state, running: gh.runKind(run) } : { state, fixing: seen.fixing };
 };
 
@@ -79,20 +81,6 @@ const currentState = async (token: string, repo: string, onRed: (run: FailedRun)
 const pullRipCord = (_lines: number) => undefined;
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
-
-// The newest pull request per branch, from the 100 most recently updated; older ones fall back to git.
-const closedBranches = async (github: ReturnType<typeof gh.client>, repo: string) => {
-  const [owner, name] = repo.split("/") as [string, string];
-  const { data } = await github.rest.pulls.list({ owner, repo: name, state: "all", sort: "updated", direction: "desc", per_page: 100 });
-  const seen = new Set<string>();
-  const closed = new Map<string, ClosedPullRequest>();
-  for (const pr of data) {
-    if (seen.has(pr.head.ref)) { continue; }
-    seen.add(pr.head.ref);
-    if (pr.closed_at !== null) { closed.set(pr.head.ref, { number: pr.number, merged: pr.merged_at !== null }); }
-  }
-  return closed;
-};
 
 // Polls only; webhooks need a registered hook or a smee channel.
 const pullRequestEvents = async (
@@ -123,7 +111,7 @@ const pullRequestEvents = async (
     onError: (error, event) =>
       onError(event ? new Error(`${event.type} #${(event.data as gh.PullRequest).number}: ${message(error)}`) : error),
   });
-  events.on<gh.PullRequest>("pull_request.opened", ({ data }) => Promise.all([gh.enableAutoMerge(github, data), gh.labelRedFix(github, repo, data.number)]));
+  events.on<gh.PullRequest>("pull_request.opened", ({ data }) => gh.enableAutoMerge(github, data));
   events.on<gh.ClosedPullRequest>("pull_request.closed", async ({ data }) => {
     if (data.merged) {
       const pulled = await pullMain(cwd);
