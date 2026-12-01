@@ -14,6 +14,32 @@ session.requests;                                    // [{ method, url, authoriz
 await proxy.stop();
 ```
 
-Fixture folders hold `<host>/<path>.json` (answers 200) and `<host>/<path>.<status>.json` (answers that status). The query string is ignored. A request with no fixture gets a 502 naming the URL.
+Fixture folders hold `<host>/<path>.json` (answers 200) and `<host>/<path>.<status>.json` (answers that status). A request with no fixture gets a 502 naming the URL.
+
+After the path's last segment, a file name can add, in this order:
+
+- `#<operation>`: only GraphQL requests with this operation name (`operationName`, or the name in `query Name(...)`).
+- `?<query>`: only requests carrying these params, in any order and among others. For GraphQL, the request's variables count as params.
+- `@<n>`: one step of a sequence. Steps answer one per request, in order, and the last one repeats. Each session counts its own.
+
+The most specific file wins: an operation beats none, then more params beat fewer. With no narrower match, `<path>.json` answers, so a query string falls back to the bare path.
+
+```text
+api.github.com/
+  graphql.json                              # any GraphQL request with no better match
+  graphql#EnableAutoMerge.json              # mutation EnableAutoMerge
+  graphql#ClosingIssues.json                # query ClosingIssues, any variables
+  graphql#ClosingIssues?number=42.json      # query ClosingIssues with $number = 42
+  repos/o/r/pulls.json                      # /pulls, /pulls?state=open
+  repos/o/r/pulls?state=closed.json         # /pulls?state=closed&per_page=100
+  repos/o/r/pulls/7@1.json                  # first request: mergeable_state dirty
+  repos/o/r/pulls/7@2.json                  # every later one: clean
+  repos/o/r/pulls/8@2.404.json              # a step can carry a status too
+llm.fixture/v1/chat/
+  completions@1.json                        # turn 1: a tool call
+  completions@2.json                        # turn 2 on: stop
+```
+
+Shells treat `?` and `#` specially, so quote these paths. A param value can't hold `/`.
 
 `session.env` sets `HTTPS_PROXY`, `HTTP_PROXY`, `NODE_USE_ENV_PROXY`, `NODE_EXTRA_CA_CERTS` and `SSL_CERT_FILE`, which covers Node, curl and Go programs like `gh`. The proxy tells sessions apart by mockttp's `metadata` proxy credentials, so one proxy serves every test in a file.
