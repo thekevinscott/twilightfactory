@@ -4,6 +4,7 @@ import { parse } from 'yaml';
 
 interface Job {
   if?: string;
+  'continue-on-error'?: boolean;
   needs?: string | string[];
   steps: { run?: string }[];
 }
@@ -25,6 +26,12 @@ describe('A run-ci pull request whose tests run the gate dispatched', () => {
     expect(recheck?.if).toContain('always()');
     expect(recheck?.if).toContain("github.ref != 'refs/heads/main'");
     expect(scripts(recheck as Job)).toContain('github.run_id');
+  });
+
+  test('a failed recheck dispatch cannot turn the tests run red', () => {
+    const { jobs } = workflow('tests.yml');
+    const recheck = Object.values(jobs).find(job => scripts(job).includes('gh workflow run recheck-run-ci.yml'));
+    expect(recheck?.['continue-on-error']).toBe(true);
   });
 
   test('the recheck starts from a dispatch, not from workflow_run', () => {
