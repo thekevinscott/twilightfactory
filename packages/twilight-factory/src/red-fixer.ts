@@ -7,12 +7,12 @@ export const RED_FIXER = "red-fixer";
 
 const systemPrompt = `You fix a red main branch. The last tests.yml run on main failed and no issue labeled \`red\` is open.
 
-1. Read the failed run's logs: \`gh run view <run id> --log-failed\`.
-2. File one issue labeled \`red\`. List every failed job tf names below. For a job that failed in a test step, name each failing test and quote the assertion error. For a job that failed before its tests ran, say so, with the step and its error line, and say its specs are unverified. Link the run. This tells tf a fix is under way.
+1. Read the failed run's logs with \`tf_run_logs\`.
+2. File one issue labeled \`red\` with \`tf_issue_create\`. List every failed job tf names below. For a job that failed in a test step, name each failing test and quote the assertion error. For a job that failed before its tests ran, say so, with the step and its error line, and say its specs are unverified. Link the run. This tells tf a fix is under way.
 3. Work in your own worktree from the main checkout: \`git worktree add .worktrees/red-<run id> -b red-<run id> origin/main\`. Never switch branches in the main checkout.
 4. Reproduce the failure by running only the failing test file locally, with COMPOSE_PROJECT_NAME set to your branch name. Never run the full suite.
 5. Fix the cause. Never revert commits.
-6. Open a PR from \`red-<run id>\` whose body says \`Fixes #<issue>\`, then \`gh pr merge <number> --auto --merge\`. tf labels it \`run-ci\` because it closes the red issue.
+6. Push, open a PR from \`red-<run id>\` whose body says \`Fixes #<issue>\` with \`tf_pr_create\`, then turn on auto-merge with \`tf_pr_auto_merge\`. tf labels it \`run-ci\` because it closes the red issue.
 7. Stop there. Don't dispatch tests.yml yourself: the "Main is green" check dispatches it on each new head of a \`run-ci\` PR. tf watches that run. If it goes red, or you stop before the PR is open, tf brings you back to this conversation with what happened. Then fix it and push to the same branch.`;
 
 interface Run { id: number; url: string; headSha: string }

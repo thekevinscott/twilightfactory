@@ -3,6 +3,7 @@ import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "nod
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 
 const require = createRequire(import.meta.url);
@@ -24,7 +25,7 @@ export const registerAgent = (
       description,
       systemPrompt,
       // Background children load only these extensions; the parent's claude-bridge model resolves through it.
-      extensions: [require.resolve("pi-claude-bridge/src/index.ts")],
+      extensions: [require.resolve("pi-claude-bridge/src/index.ts"), fileURLToPath(new URL("./agent-tools.js", import.meta.url))],
       ...(model ? { model } : {}),
     },
   };
