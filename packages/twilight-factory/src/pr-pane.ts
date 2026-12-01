@@ -1,5 +1,13 @@
 import type { ExtensionContext, Theme } from "@earendil-works/pi-coding-agent";
-import { type Component, Key, matchesKey, truncateToWidth, type OverlayHandle, type TUI } from "@earendil-works/pi-tui";
+import {
+  type Component,
+  Key,
+  matchesKey,
+  type OverlayHandle,
+  type TUI,
+  type TuiMouseEvent,
+  truncateToWidth,
+} from "@earendil-works/pi-tui";
 import type { IssueStatus } from "twilight-gh";
 
 // Chat keeps this many rows (about three turns); the pane gets what is left above it.
@@ -9,7 +17,12 @@ const CHROME_ROWS = 3;
 // On a short terminal the pane shrinks to this, rule included, before chat does.
 const MIN_PANE_ROWS = 4;
 
+// Dragging the pane taller stops here.
+const MIN_CONVERSATION_ROWS = 5;
+
 const paneRows = (terminalRows: number) => Math.max(MIN_PANE_ROWS, terminalRows - CONVERSATION_ROWS - CHROME_ROWS);
+const fitPane = (wanted: number, terminalRows: number) =>
+  Math.max(MIN_PANE_ROWS, Math.min(wanted, terminalRows - CHROME_ROWS - MIN_CONVERSATION_ROWS));
 
 const stateColor = { open: "accent", closed: "success" } as const;
 
@@ -60,9 +73,14 @@ export const pullRequestPane = (open: (ctx: ExtensionContext, number: number) =>
   let stopListening: (() => void) | undefined;
   // By number, so the highlight follows the pull request across refreshes.
   let selected: number | undefined;
+  // Set by dragging the bottom rule; lasts for the session.
+  let draggedRows: number | undefined;
+  let dragging = false;
 
+  const height = (terminalRows: number) =>
+    draggedRows === undefined ? paneRows(terminalRows) : fitPane(draggedRows, terminalRows);
   const focused = () => handle?.isFocused() ?? false;
-  const shown = () => shownPulls(pulls, paneRows(tui?.terminal.rows ?? 0) - 2);
+  const shown = () => shownPulls(pulls, height(tui?.terminal.rows ?? 0) - 2);
   const move = (step: number) => {
     const visible = shown();
     const index = visible.findIndex(pr => pr.number === selected);
@@ -83,17 +101,34 @@ export const pullRequestPane = (open: (ctx: ExtensionContext, number: number) =>
     }
   };
 
-  const render = (width: number, height: number, theme: Theme) => {
+  const render = (width: number, terminalRows: number, theme: Theme) => {
     const highlight = focused() ? selected : undefined;
     const lines =
       error === undefined
-        ? rows(pulls, theme, paneRows(height) - 2, highlight, width)
+        ? rows(pulls, theme, height(terminalRows) - 2, highlight, width)
         : [theme.fg("error", ` issues: ${error}`)];
     return [` ${label(state)}`, ...lines, theme.fg("borderMuted", "─".repeat(width))].map(line =>
       truncateToWidth(line, width),
     );
   };
   const update = () => tui?.requestRender();
+
+  // Presses anywhere but the rule fall through to Pi's text selection.
+  const handleMouse = (event: TuiMouseEvent) => {
+    if (event.type === "press" && event.button === "left" && event.y === event.height - 1) {
+      dragging = true;
+      return { capture: true };
+    }
+    if (!dragging) {
+      return;
+    }
+    if (event.type === "drag") {
+      draggedRows = fitPane(event.y + 1, tui?.terminal.rows ?? 0);
+    } else if (event.type === "release") {
+      dragging = false;
+    }
+    return { handled: true };
+  };
 
   return {
     attach: (ctx: ExtensionContext) => {
@@ -136,6 +171,7 @@ export const pullRequestPane = (open: (ctx: ExtensionContext, number: number) =>
                 enter(data);
               }
             },
+            handleMouse,
             render: (width: number) => render(width, ui.terminal.rows, theme),
           };
         },

@@ -47,13 +47,50 @@ const run = (displayTitle: string, id = 1, conclusion = "success"): gh.Run => ({
   displayTitle,
   url: `https://github.com/${repo}/actions/runs/${id}`,
 });
+const cancelledJob = [{ jobs: [{ id: 20, conclusion: "cancelled" }] }, 200] as [unknown, number];
+const annotations = (message: string) => [[{ message }, { message: "The operation was canceled." }], 200] as [unknown, number];
+const timeout = annotations("The job has exceeded the maximum execution time of 30m0s");
+const manualCancel = annotations("The run was canceled by @someone.");
+
 const runsUrl = (perPage: number) =>
   `${api}/repos/owner/name/actions/workflows/${gh.WORKFLOW}/runs?branch=main&per_page=${perPage}`;
 
 test("lastRun returns the newest run on main", async () => {
   const { github, requests } = fake({ workflow_runs: [apiRun("Tests (plain)")] });
   expect(await gh.lastRun(github, repo)).toEqual(run("Tests (plain)"));
-  expect(requests).toEqual([{ method: "GET", url: runsUrl(1) }]);
+  expect(requests).toEqual([{ method: "GET", url: runsUrl(100) }]);
+});
+
+test.for(["startup_failure", "skipped", "neutral"])("lastRun skips a %s run", async conclusion => {
+  const { github } = fake({ workflow_runs: [apiRun("Tests (plain)", 2, conclusion), apiRun("Tests (plain)", 1, "failure")] });
+  expect(await gh.lastRun(github, repo)).toEqual(run("Tests (plain)", 1, "failure"));
+});
+
+test("lastRun skips a run cancelled by hand", async () => {
+  const { github, requests } = fakeSequence([
+    [{ workflow_runs: [apiRun("Tests (plain)", 2, "cancelled"), apiRun("Tests (plain)", 1, "failure")] }, 200],
+    cancelledJob,
+    manualCancel,
+  ]);
+  expect(await gh.lastRun(github, repo)).toEqual(run("Tests (plain)", 1, "failure"));
+  expect(requests.slice(1)).toEqual([
+    { method: "GET", url: `${api}/repos/owner/name/actions/runs/2/jobs?per_page=100` },
+    { method: "GET", url: `${api}/repos/owner/name/check-runs/20/annotations?per_page=100` },
+  ]);
+});
+
+test("lastRun reads a run cancelled by a job timeout as timed_out", async () => {
+  const { github } = fakeSequence([
+    [{ workflow_runs: [apiRun("Tests (plain)", 2, "cancelled"), apiRun("Tests (plain)", 1)] }, 200],
+    cancelledJob,
+    timeout,
+  ]);
+  expect(await gh.lastRun(github, repo)).toEqual(run("Tests (plain)", 2, "timed_out"));
+});
+
+test("lastRun returns a timed_out run", async () => {
+  const { github } = fake({ workflow_runs: [apiRun("Tests (plain)", 2, "timed_out"), apiRun("Tests (plain)", 1)] });
+  expect(await gh.lastRun(github, repo)).toEqual(run("Tests (plain)", 2, "timed_out"));
 });
 
 test("lastRun returns null when there are no runs", async () => {
@@ -72,6 +109,15 @@ test("lastMeasuredRun skips plain runs", async () => {
   });
   expect(await gh.lastMeasuredRun(github, repo)).toEqual(run("Tests (measured)", 2));
   expect(requests).toEqual([{ method: "GET", url: runsUrl(100) }]);
+});
+
+test("lastMeasuredRun skips a measured run cancelled by hand", async () => {
+  const { github } = fakeSequence([
+    [{ workflow_runs: [apiRun("Tests (measured)", 2, "cancelled"), apiRun("Tests (measured)", 1)] }, 200],
+    cancelledJob,
+    manualCancel,
+  ]);
+  expect(await gh.lastMeasuredRun(github, repo)).toEqual(run("Tests (measured)", 1));
 });
 
 test("lastMeasuredRun returns null when no measured run is in the list", async () => {
@@ -148,13 +194,35 @@ test.for([
   expect(requests).toEqual([{ method: "GET", url: runsUrl(100) }, dispatch(kind)]);
 });
 
-test.for(["timed_out", "cancelled", "startup_failure", "skipped"])("confirmFix treats a %s run as red", async conclusion => {
+test.for(["startup_failure", "skipped"])("confirmFix skips a %s run", async conclusion => {
   const { github, requests } = fakeSequence([
-    [{ workflow_runs: [apiRun("Tests (plain)", 2), apiRun("Tests (measured)", 1, conclusion)] }, 200],
+    [{ workflow_runs: [apiRun("Tests (measured)", 2, conclusion), apiRun("Tests (plain)", 1, "failure")] }, 200],
+    [null, 204],
+  ]);
+  expect(await gh.confirmFix(github, repo)).toBe("plain");
+  expect(requests[1]).toEqual(dispatch("plain"));
+});
+
+test("confirmFix skips a run cancelled by hand", async () => {
+  const { github, requests } = fakeSequence([
+    [{ workflow_runs: [apiRun("Tests (measured)", 2, "cancelled"), apiRun("Tests (plain)", 1, "failure")] }, 200],
+    cancelledJob,
+    manualCancel,
+    [null, 204],
+  ]);
+  expect(await gh.confirmFix(github, repo)).toBe("plain");
+  expect(requests.at(-1)).toEqual(dispatch("plain"));
+});
+
+test("confirmFix treats a run cancelled by a job timeout as red", async () => {
+  const { github, requests } = fakeSequence([
+    [{ workflow_runs: [apiRun("Tests (measured)", 2, "cancelled"), apiRun("Tests (plain)", 1, "failure")] }, 200],
+    cancelledJob,
+    timeout,
     [null, 204],
   ]);
   expect(await gh.confirmFix(github, repo)).toBe("measured");
-  expect(requests[1]).toEqual(dispatch("measured"));
+  expect(requests.at(-1)).toEqual(dispatch("measured"));
 });
 
 test("confirmFix skips a run still in progress", async () => {

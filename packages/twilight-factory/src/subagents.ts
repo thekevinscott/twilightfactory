@@ -28,15 +28,82 @@ export const registerAgent = (
   pi.events.emit("pi-subagents:runtime-agent-register:v1", request);
   if (!request.result) { throw new Error(`pi-subagents did not register the ${name} agent`); }
   if (!request.result.ok) { throw request.result.error; }
-  return request.result.registration;
+  const { registration } = request.result;
+  // tf learns of completion itself; the notice would start a turn of the main agent (patches/pi-subagents).
+  const off = pi.events.on("pi-subagents:completion-notify:v1", (notice) => {
+    const quiet = notice as { agent?: string; quiet: boolean };
+    if (quiet.agent === name) { quiet.quiet = true; }
+  });
+  return {
+    dispose: () => {
+      off();
+      registration.dispose();
+    },
+  };
+};
+
+// pi-subagents starts runners detached, in their own process group, so they outlive tf unless tf stops them.
+const runners = new Map<string, number>();
+
+const stopRunners = () => {
+  for (const pid of runners.values()) {
+    try {
+      process.kill(-pid, "SIGTERM");
+    } catch {
+      // Already gone.
+    }
+  }
+  runners.clear();
+};
+
+// Pi has no SIGINT handler. This one runs first and steps aside, so signal-exit (loaded by Pi) still sees itself
+// as the last listener and re-raises; with no other listener, re-raise here.
+const onSigint = () => {
+  process.off("SIGINT", onSigint);
+  stopRunners();
+  if (process.listenerCount("SIGINT") === 0) { process.kill(process.pid, "SIGINT"); }
+};
+
+let hooked = false;
+const stopRunnersOnExit = () => {
+  if (hooked) { return; }
+  hooked = true;
+  // Pi turns quit, SIGTERM and SIGHUP into process.exit.
+  process.on("exit", stopRunners);
+  process.prependListener("SIGINT", onSigint);
+};
+
+// Forget a finished runner, so its pid is not signalled after the system reuses it.
+const track = (pi: ExtensionAPI, id: string, pid: number) => {
+  runners.set(id, pid);
+  const off = pi.events.on("subagent:async-complete", (event) => {
+    const { id: doneId, runId } = event as { id?: string; runId?: string };
+    if ((runId ?? doneId) !== id) { return; }
+    runners.delete(id);
+    off();
+  });
 };
 
 export const startAgent = (pi: ExtensionAPI, name: string, cwd: string, task: string): Promise<void> =>
   new Promise((resolve, reject) => {
+    stopRunnersOnExit();
     const requestId = randomUUID();
+    const pids = new Map<string, number>();
+    const offStarted = pi.events.on("subagent:async-started", (event) => {
+      const { id, pid } = event as { id: string; pid: number };
+      pids.set(id, pid);
+    });
     const off = pi.events.on(`subagents:rpc:v1:reply:${requestId}`, (reply) => {
       off();
-      const { success, error } = reply as { success: boolean; error?: { message: string } };
+      offStarted();
+      const { success, error, data } = reply as {
+        success: boolean;
+        error?: { message: string };
+        data?: { details?: { asyncId?: string } };
+      };
+      const id = data?.details?.asyncId;
+      const pid = id === undefined ? undefined : pids.get(id);
+      if (id !== undefined && pid !== undefined) { track(pi, id, pid); }
       if (success) { resolve(); } else { reject(new Error(`${name}: ${error?.message ?? "spawn failed"}`)); }
     });
     pi.events.emit("subagents:rpc:v1:request", {

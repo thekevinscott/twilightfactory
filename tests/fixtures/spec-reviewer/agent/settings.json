@@ -1,0 +1,7 @@
+{
+  "subagents": {
+    "agentOverrides": {
+      "spec-reviewer": { "model": "fake/fake" }
+    }
+  }
+}

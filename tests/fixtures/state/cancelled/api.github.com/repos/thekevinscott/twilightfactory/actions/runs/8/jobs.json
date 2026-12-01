@@ -1,0 +1,5 @@
+{ "total_count": 1, "jobs": [{ "id": 80, "run_id": 8, "name": "tests", "status": "completed", "conclusion": "cancelled", "steps": [
+  { "number": 1, "name": "Set up job", "status": "completed", "conclusion": "success" },
+  { "number": 2, "name": "Run just test", "status": "completed", "conclusion": "cancelled" },
+  { "number": 3, "name": "Complete job", "status": "completed", "conclusion": "success" }
+] }] }
