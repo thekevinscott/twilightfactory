@@ -35,7 +35,7 @@ A PR that modifies or deletes an existing file under `tests/specs/` must link th
 
 ## Pull requests
 
-The repo has no required checks, on purpose. Main is guarded by tf's state machine, not by branch protection. Don't add required checks or propose them.
+The repo requires one check, "Main is green", on purpose. It fails every pull request while the last tests run on `main` is red. A pull request that fixes a red `main` gets the `run-ci` label, which judges it by its own tests run instead. No test checks are required: tests run on `main` after the merge, guarded by tf's state machine. Don't add required checks or propose them.
 
 Agents merge their own PRs.
 
