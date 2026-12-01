@@ -121,8 +121,6 @@ export default function tfExtension(pi: ExtensionAPI) {
   let events: gh.EventSource | undefined;
   let agents: { dispose: () => void }[] = [];
   const releases = releaseCheck(due => pane.release(due));
-  const review = (ctx: ExtensionContext) =>
-    openReview(ctx, { github: async () => gh.client(await githubToken(() => undefined)), repo: () => githubRepo(ctx.cwd) });
   const pane = pullRequestPane(
     (ctx, number, epic) =>
       showIssue(ctx, number, async () => gh.issueDetail(gh.client(await githubToken(() => undefined)), await githubRepo(ctx.cwd), number), epic),
@@ -131,7 +129,7 @@ export default function tfExtension(pi: ExtensionAPI) {
       const id = fixer.runId();
       if (id !== undefined) { openAgent(pi, ctx, id).catch((error: unknown) => ctx.ui.notify(`tf: ${message(error)}`, "warning")); }
     },
-    ctx => void review(ctx),
+    ctx => void openReview(ctx),
     ctx => void releases.confirm(ctx, async (tag, sha) => {
         const url = await gh.createRelease(gh.client(await githubToken(signIn(ctx))), await githubRepo(ctx.cwd), tag, sha);
         void show(ctx);
@@ -172,8 +170,8 @@ export default function tfExtension(pi: ExtensionAPI) {
     void markClosed().catch(onError);
   };
   pi.registerCommand("review", {
-    description: "Review the new tests on main since the last review",
-    handler: (_args, ctx) => review(ctx),
+    description: "Review the diff on main since the last review",
+    handler: (_args, ctx) => openReview(ctx),
   });
   const issueList = (issues: number[]) => issues.map(issue => `#${issue}`).join(", ");
   const agentLines = () => [

@@ -87,10 +87,9 @@ test('Enter on the status still opens the run menu while an agent is attached', 
   await expectTerminal(term.getByText('Subagent fleet inspector')).notToBeVisible();
 }, 45_000);
 
-// An issue is open, but this tf started no fixer for it.
-// The agent cell reads `fixer · <phase>`; tf's own `tf: fixer: …` warnings may still show below the pane.
+// An issue is open, but this tf started no fixer for it. The status names that; nothing else on screen mentions a fixer.
 test('With no agent attached to the status, there is no agent cell', async ({ terminal }) => {
   const term = await waitForStatus((await startTf(terminal, { fixture: 'state/red-fixing', env: { GH_TOKEN: 'gho_footer' } })).term, /🔴\s+stuck · no fixer on #237/);
-  await expectTerminal(term.getByText(/fixer · (?:fixing|waiting|question|completed)/)).notToBeVisible();
-  await expectTerminal(term.getByText(/red fixer/)).notToBeVisible();
+  // Not inside a hyphenated word: pi's footer shows the git branch, which may contain "fixer".
+  await expectTerminal(term.getByText(/(?<![\w-])fixer(?![\w-])(?! on #237)/)).notToBeVisible();
 });
