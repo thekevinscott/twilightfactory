@@ -114,8 +114,8 @@ const pullRequestEvents = async (
   events.on<gh.PullRequest>("pull_request.opened", ({ data }) => gh.enableAutoMerge(github, data));
   events.on<gh.ClosedPullRequest>("pull_request.closed", async ({ data }) => {
     if (data.merged) {
-      const pulled = await pullMain(cwd);
-      if (pulled) { onInfo(`tf: ${pulled}`); }
+      const lines = await pullMain(cwd);
+      for (const line of lines) { onInfo(`tf: ${line}`); }
     }
     await sweep();
     const edit = data.merged ? await specEdit(github, repo, data.number) : undefined;
