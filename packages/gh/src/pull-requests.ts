@@ -141,21 +141,33 @@ mutation EnableAutoMerge($pullRequestId: ID!, $mergeMethod: PullRequestMergeMeth
   }
 }`;
 
-export type AutoMerge = "enabled" | "draft" | "already-enabled";
+const mergeMutation = `
+mutation MergePullRequest($pullRequestId: ID!, $mergeMethod: PullRequestMergeMethod!) {
+  mergePullRequest(input: { pullRequestId: $pullRequestId, mergeMethod: $mergeMethod }) {
+    pullRequest { number }
+  }
+}`;
+
+export type AutoMerge = "enabled" | "draft" | "already-enabled" | "merged";
 
 // GitHub refuses auto-merge on drafts, so a draft is skipped rather than sent.
+// It also refuses a pull request that can merge now ("clean status"), so that one is merged, as `gh pr merge --auto` does.
 export const enableAutoMerge = async (
   github: Octokit,
   { nodeId, draft }: Pick<PullRequest, "nodeId" | "draft">,
 ): Promise<AutoMerge> => {
   if (draft) { return "draft"; }
+  const variables = { pullRequestId: nodeId, mergeMethod: "MERGE" };
   try {
-    await github.graphql(enableAutoMergeMutation, { pullRequestId: nodeId, mergeMethod: "MERGE" });
+    await github.graphql(enableAutoMergeMutation, variables);
     return "enabled";
   } catch (error) {
-    if (/already/i.test((error as Error).message)) { return "already-enabled"; }
-    throw error;
+    const { message } = error as Error;
+    if (/already/i.test(message)) { return "already-enabled"; }
+    if (!/clean status/i.test(message)) { throw error; }
   }
+  await github.graphql(mergeMutation, variables);
+  return "merged";
 };
 
 export interface ConflictedPullRequest extends PullRequest {
