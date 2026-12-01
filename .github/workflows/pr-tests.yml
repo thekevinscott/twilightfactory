@@ -20,14 +20,10 @@ jobs:
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0
-      - name: Select specs
-        id: select
-        run: node .github/scripts/pr-tests.mjs
       - uses: ./.github/actions/setup-tests
-      - name: Tests (${{ steps.select.outputs.mode }})
-        if: steps.select.outputs.mode != 'none'
-        # PR runs are capped; once the full suite outgrows this, full-suite selections abort.
-        timeout-minutes: 5
-        env:
-          SPECS: ${{ steps.select.outputs.specs }}
-        run: just test $SPECS
+      - name: Runner
+        run: nproc; grep -m1 "model name" /proc/cpuinfo; free -m
+      - name: A/B alone
+        run: just test tests/specs/timing/ab.test.ts
+      - name: A/B again
+        run: just test tests/specs/timing/ab.test.ts

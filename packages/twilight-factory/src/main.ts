@@ -63,6 +63,7 @@ program.action(async () => {
         extensionFactories: [{ name: "twilightfactory", factory: tfExtension, hidden: true }],
       },
     });
+    if (process.env.TF_EXT_DEBUG) { const r = services.resourceLoader.getExtensions(); (await import("node:fs")).writeFileSync(process.env.TF_EXT_DEBUG, JSON.stringify({ paths: r.extensions.map((e) => e.path), errors: r.errors }, null, 1)); }
     return {
       ...(await createAgentSessionFromServices({ services, sessionManager, sessionStartEvent })),
       services,

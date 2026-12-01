@@ -129,7 +129,7 @@ const pullRequestEvents = async (
 
 export default function tfExtension(pi: ExtensionAPI) {
   // Starts git while Pi builds its TUI; show() and the pull request poll reuse the answer.
-  githubRepo(process.cwd()).catch(() => undefined);
+  if (!process.env.TF_NO_EARLY_GIT) { githubRepo(process.cwd()).catch(() => undefined); }
   let timer: NodeJS.Timeout | undefined;
   let events: gh.EventSource | undefined;
   let agents: { dispose: () => void }[] = [];
