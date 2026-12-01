@@ -25,7 +25,7 @@ const task = (run: Run) =>
   `Main is red. Failed tests.yml run ${run.id} at ${run.headSha}: ${run.url}`;
 
 export const registerRedFixer = (pi: ExtensionAPI): { dispose: () => void } =>
-  registerAgent(pi, RED_FIXER, { description: "Files a red issue for a failed run on main and pushes a fix.", systemPrompt });
+  registerAgent(pi, RED_FIXER, { description: "Files an issue for a failed run on main and pushes a fix.", systemPrompt });
 
 const failed = (run: gh.Run) => run.status === "completed" && (run.conclusion === "failure" || run.conclusion === "timed_out");
 
@@ -50,7 +50,7 @@ const takeOver = (run: Run, issues: number[], followUp: string) =>
   `${task(run)}\n\ntf restarted and lost the fixer that was working on this, so you take over. Red issue ${refs(issues)} is already filed; don't file another. ${followUp}`;
 
 const askKevin = (resumes: number) =>
-  `tf resumed the red fixer ${resumes} times and its fix PR is still not green. Kevin, this needs you.`;
+  `tf resumed the fixer ${resumes} times and its fix PR is still not green. Kevin, this needs you.`;
 
 // tf owns the fixer until its fix PR is green: whenever the fixer stops short of that, tf resumes the same session.
 // With no fixer of its own while main is red, as after a restart, tf starts a new one on where the last left off.
