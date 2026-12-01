@@ -22,5 +22,10 @@ const task = (run: { id: number; url: string; headSha: string }) =>
 export const registerRedFixer = (pi: ExtensionAPI): { dispose: () => void } =>
   registerAgent(pi, RED_FIXER, { description: "Files a red issue for a failed run on main and pushes a fix.", systemPrompt });
 
-export const startRedFixer = (pi: ExtensionAPI, cwd: string, run: { id: number; url: string; headSha: string }): Promise<void> =>
-  startAgent(pi, RED_FIXER, cwd, task(run));
+export const startRedFixer = (
+  pi: ExtensionAPI,
+  cwd: string,
+  run: { id: number; url: string; headSha: string },
+  onDone?: () => void,
+): Promise<void> =>
+  startAgent(pi, RED_FIXER, cwd, task(run), onDone);
