@@ -33,7 +33,7 @@ let fixingFor: number | undefined;
 
 type FailedRun = Pick<gh.Run, "id" | "url" | "headSha">;
 
-const currentState = async (token: string, repo: string, onRed: (run: FailedRun) => Promise<void>): Promise<{ state: string; running?: gh.Kind; fixing?: number[] }> => {
+const currentState = async (token: string, repo: string, onRed: (run: FailedRun) => Promise<void>): Promise<{ state: string; running?: gh.Kind; fixing?: number[]; lastRun?: number }> => {
   const github = gh.client(token);
   // Read on every refresh so a broken app config shows in the status rather than falling back to the user.
   const app = await gh.readAppConfig(appConfigFile());
@@ -73,7 +73,7 @@ const currentState = async (token: string, repo: string, onRed: (run: FailedRun)
   }
   // Labels with the red issues the state read fetched; none were read while a run is going or main is green.
   await gh.labelRedFixes(github, repo, seen.fixing ?? []);
-  return run && run.status !== "completed" ? { state, running: gh.runKind(run) } : { state, fixing: seen.fixing };
+  return run && run.status !== "completed" ? { state, running: gh.runKind(run) } : { state, fixing: seen.fixing, lastRun: run?.id };
 };
 
 // The rip cord: what a full review bar does is undecided (#178). Stopping merges or runs changes the state machine, which needs Kevin's approval.
@@ -203,12 +203,12 @@ export default function tfExtension(pi: ExtensionAPI) {
   };
 
   const show = async (ctx: ExtensionContext) => {
-    const showState = (text: string, running?: gh.Kind, fixing?: number[]) => {
+    const showState = (text: string, running?: gh.Kind, fixing?: number[], lastRun?: number) => {
       state = text;
       pane.status(text, running, fixing);
-      // The red fixer is attached to the status while main is red.
-      const red = text === "FILE_ISSUE" || (fixing?.length ?? 0) > 0;
-      pane.agent(red && fixer.runId() !== undefined ? "red fixer" : undefined);
+      // Red with a moved head means the fix landed (see the state machine).
+      const phase = fixer.phase(lastRun, text === "GO_PLAIN" || text === "GO_MEASURED");
+      pane.agent(phase && `red fixer · ${phase}`);
     };
     // Reads only git, so it shows while signed out.
     void showReview(ctx);
@@ -228,8 +228,8 @@ export default function tfExtension(pi: ExtensionAPI) {
       // A broken config holds tf back, as a broken app config does, rather than running on guessed settings.
       loadConfig(ctx.cwd)
         .then(() => currentState(token, repo, run => fixer.start(ctx.cwd, run)))
-        .then(({ state: next, running, fixing }) => {
-          showState(next, running, fixing);
+        .then(({ state: next, running, fixing, lastRun }) => {
+          showState(next, running, fixing, lastRun);
           if (next === "STOP" && fixing && fixing.length > 0) {
             fixer.tend(ctx.cwd, gh.client(token), repo, fixing, error => ctx.ui.notify(`tf: red fixer: ${message(error)}`, "warning"));
           }
