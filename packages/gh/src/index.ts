@@ -116,6 +116,7 @@ export interface IssueStatus {
 }
 
 const CLOSED_SHOWN = 5;
+const ICEBOX_LABEL = "icebox";
 // GitHub can't sort by close time, and the issues endpoint returns pull requests too, so read a wide margin and sort those.
 const CLOSED_SCANNED = 100;
 
@@ -130,11 +131,14 @@ export const recentIssues = async (github: Octokit, repo: string): Promise<Issue
     url: issue.html_url,
     state: issue.closed_at === null ? "open" : "closed",
   });
+  const iceboxed = (issue: (typeof open.data)[number]): boolean =>
+    issue.labels.some(label => (typeof label === "string" ? label : label.name) === ICEBOX_LABEL);
+  const shown = (issue: (typeof open.data)[number]): boolean => !(issue.pull_request || iceboxed(issue));
   const recentlyClosed = closed.data
-    .filter(issue => !issue.pull_request && issue.closed_at !== null)
+    .filter(issue => shown(issue) && issue.closed_at !== null)
     .sort((a, b) => Date.parse(b.closed_at!) - Date.parse(a.closed_at!))
     .slice(0, CLOSED_SHOWN);
-  return [...open.data.filter(issue => !issue.pull_request && issue.closed_at === null), ...recentlyClosed].map(status);
+  return [...open.data.filter(issue => shown(issue) && issue.closed_at === null), ...recentlyClosed].map(status);
 };
 
 // The fixer confirms with the kind of run that went red, so a speed or memory failure is re-measured.
