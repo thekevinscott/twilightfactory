@@ -54,7 +54,7 @@ const pane = async (terminal, repo: string, env: Record<string, string> = {}) =>
     rows: 40,
   });
   await expectTerminal(term.getByText(/#90\s+🟢/)).toBeVisible();
-  await waitForStatus(term, /🟡\s+tests running \(plain\)/);
+  await waitForStatus(term, /🟢\s+flowing · tests running \(plain\)/);
   return term;
 };
 
@@ -113,8 +113,8 @@ test('Enter on the review bar opens the review view over the pane', async ({ ter
   term.keyRight();
   await expect.poll(() => reversed(term, 'review ▰▰▱▱')).toBe(true);
   term.keyEnter();
-  await expectTerminal(term.getByText('New tests')).toBeVisible();
-  await expectTerminal(term.getByText('No new tests in this range.')).toBeVisible();
+  await expectTerminal(term.getByText('diff --git a/new.txt b/new.txt')).toBeVisible();
+  await expectTerminal(term.getByText('+line 0')).toBeVisible();
   expect(term.getByText(/#90\s+🟢/).cells).toHaveLength(0);
   expect(term.getByText('tf: the review view is not built yet').cells).toHaveLength(0);
 });
