@@ -1,0 +1,31 @@
+import { cpSync, mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { expect } from 'vitest';
+import { test } from 'curtaincall/vitest';
+
+const agentDir = () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'tf-agent-'));
+  cpSync(fileURLToPath(new URL('../../../fixtures/red-fixer/agent', import.meta.url)), dir, { recursive: true });
+  return dir;
+};
+
+const createsPullRequest = ({ url, body }: { url: string; body: string }) =>
+  url.endsWith('/graphql') && body.includes('mutation PullRequestCreate');
+
+// No red issue is open on the first read, so the fixer starts; later reads list #40, as if the fixer filed it.
+// The fake model's first turn runs `gh pr create`, its second stops. The proxy keeps no state, so the pull
+// request list shows #41 from the start; it counts as opened on the second poll.
+test('The red fixer opens a pull request that tf labels run-ci', async ({ terminal }) => {
+  const requests = await proxyRequests();
+  startTf(terminal, {
+    fixture: 'red-fixer/fixer-pr',
+    log: requests.log,
+    env: { GH_TOKEN: 'gho_fixer_pr', PI_CODING_AGENT_DIR: agentDir(), TF_POLL_MS: '1000' },
+  });
+  const create = await requests.next(createsPullRequest);
+  expect(JSON.parse(create.body).variables.input).toMatchObject({ headRefName: 'red-7', baseRefName: 'main', body: 'Fixes #40' });
+  const label = await requests.next(({ method, url }) => method === 'POST' && url.includes('/issues/41/labels'));
+  expect(JSON.parse(label.body)).toEqual({ labels: ['run-ci'] });
+}, 30_000);
