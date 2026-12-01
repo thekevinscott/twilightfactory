@@ -1,9 +1,10 @@
 import { execFile, spawn } from "node:child_process";
 import { promisify } from "node:util";
 import type { ExtensionContext, Theme } from "@earendil-works/pi-coding-agent";
-import { Input, Key, type KeyId, matchesKey, type TUI, truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
+import { Input, Key, type KeyId, matchesKey, type TUI, truncateToWidth } from "@earendil-works/pi-tui";
 import type * as gh from "twilight-gh";
-import { type NewTest, newTests } from "./new-tests.js";
+import { type NewTest, newTests, type TestNode, testTree } from "./new-tests.js";
+import { type Body, leaves, testRows } from "./review-tree.js";
 import { lastReviewedCommit, type ReviewComment, saveReview } from "./reviews.js";
 
 // Header and rule above the scrolling part; the key hint below it.
@@ -14,7 +15,7 @@ const short = (sha: string) => sha.slice(0, 7);
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 type Range =
-  | { kind: "review"; from: string; to: string; tests: NewTest[] }
+  | { kind: "review"; from: string; to: string; tests: NewTest[]; tree: TestNode[] }
   | { kind: "empty"; text: string };
 
 const loadRange = async (cwd: string): Promise<Range> => {
@@ -22,7 +23,8 @@ const loadRange = async (cwd: string): Promise<Range> => {
   const from = await lastReviewedCommit(cwd);
   if (from === undefined) { return { kind: "empty", text: "No review yet: reviews/ has no record to start from" }; }
   if (from === to) { return { kind: "empty", text: `Nothing to review: main is at ${short(to)}, already reviewed` }; }
-  return { kind: "review", from, to, tests: await newTests(cwd, from, to) };
+  const tests = await newTests(cwd, from, to);
+  return { kind: "review", from, to, tests, tree: testTree(tests) };
 };
 
 // tuicr draws on /dev/tty when given --stdout, so stdout carries only its export.
@@ -76,46 +78,6 @@ const handOver = async <T>(tui: TUI, run: () => Promise<T>): Promise<T> => {
 
 const HINT = " j/k move · Enter expand · c comment · s src in tuicr · w save · Esc back";
 
-interface Body {
-  lines: string[];
-  rows: number[];
-}
-
-interface Table {
-  theme: Theme;
-  tests: NewTest[];
-  selected: number;
-  expanded: Set<number>;
-  comments: Map<number, string[]>;
-  input: Input | undefined;
-  width: number;
-}
-
-const pad = (text: string, width: number) => text + " ".repeat(Math.max(0, width - visibleWidth(text)));
-
-const testRow = ({ theme, selected, expanded, width }: Table, test: NewTest, index: number, nameWidth: number) => {
-  const location = theme.fg("dim", `${test.file}:${test.line}`);
-  const row = ` ${expanded.has(index) ? "▾" : "▸"} ${pad(test.name, nameWidth)}  ${test.summary}  ${location}`;
-  return index === selected ? theme.inverse(truncateToWidth(row, width, undefined, true)) : row;
-};
-
-const testRows = (table: Table): Body => {
-  const { theme, tests, selected, expanded, comments, input, width } = table;
-  if (tests.length === 0) { return { lines: [theme.fg("dim", " No new tests in this range.")], rows: [] }; }
-  const lines: string[] = [];
-  const rows: number[] = [];
-  const nameWidth = Math.min(60, Math.max(...tests.map(test => visibleWidth(test.name))));
-  for (const [index, test] of tests.entries()) {
-    rows.push(lines.length);
-    lines.push(testRow(table, test, index, nameWidth));
-    if (expanded.has(index)) { lines.push(...test.source.split("\n").map(line => theme.fg("dim", `     ${line}`)), ""); }
-    const notes = comments.get(index) ?? [];
-    lines.push(...notes.map(text => theme.fg("accent", `     » ${text}`)));
-    if (input && index === selected) { lines.push(...input.render(Math.max(10, width - 15)).map(line => `     comment: ${line}`)); }
-  }
-  return { lines, rows };
-};
-
 const srcLines = (theme: Theme, src: string | undefined): string[] => {
   const heading = theme.bold(" src");
   if (src === undefined) { return [heading, theme.fg("dim", " Press s to review the src diff in tuicr.")]; }
@@ -167,6 +129,9 @@ export const openReview = (ctx: ExtensionContext, deps: ReviewDeps): Promise<voi
       );
 
       const tests = () => (range?.kind === "review" ? range.tests : []);
+      // j/k step through the tests only; group headers are labels, not stops.
+      const order = () => (range?.kind === "review" ? leaves(range.tree) : []);
+      const current = () => order()[selected] ?? 0;
 
       const testComments = (): ReviewComment[] =>
         tests().flatMap((test, index) => (comments.get(index) ?? []).map(text => ({ file: test.file, line: test.line, text })));
@@ -206,7 +171,7 @@ export const openReview = (ctx: ExtensionContext, deps: ReviewDeps): Promise<voi
         input = new Input();
         input.focused = true;
         input.onSubmit = value => {
-          if (value.trim()) { comments.set(selected, [...(comments.get(selected) ?? []), value.trim()]); }
+          if (value.trim()) { comments.set(current(), [...(comments.get(current()) ?? []), value.trim()]); }
           input = undefined;
           tui.requestRender();
         };
@@ -242,7 +207,7 @@ export const openReview = (ctx: ExtensionContext, deps: ReviewDeps): Promise<voi
         [
           Key.enter,
           () => {
-            if (!expanded.delete(selected)) { expanded.add(selected); }
+            if (tests().length > 0 && !expanded.delete(current())) { expanded.add(current()); }
           },
         ],
         ["c", startComment],
@@ -256,7 +221,7 @@ export const openReview = (ctx: ExtensionContext, deps: ReviewDeps): Promise<voi
         if (failure !== undefined) { return { lines: [heading, theme.fg("error", ` ${failure}`)], rows: [] }; }
         if (range === undefined) { return { lines: [heading, theme.fg("dim", " loading…")], rows: [] }; }
         if (range.kind === "empty") { return { lines: [heading, ` ${range.text}`], rows: [] }; }
-        const table = testRows({ theme, tests: range.tests, selected, expanded, comments, input, width });
+        const table = testRows({ theme, tree: range.tree, selected, expanded, comments, input, width });
         return { lines: [heading, ...table.lines, "", ...srcLines(theme, src)], rows: table.rows.map(row => row + 1) };
       };
 
