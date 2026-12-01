@@ -1,6 +1,6 @@
 # Agent owner
 
-The lifecycle tf gives an agent it owns until that agent's pull request is green: the red fixer ([red-fixer.md](red-fixer.md)) and each issue agent ([issue-agent.md](issue-agent.md)). Code: `agentOwner` and `pullRequestFollowUp` in `packages/twilight-factory/src/agent-owner.ts`; starting and resuming in `packages/twilight-factory/src/subagents.ts`.
+The lifecycle tf gives an agent it owns until that agent's pull request is green: each issue agent ([issue-agent.md](issue-agent.md)). The red fixer uses only `pullRequestFollowUp` and `MAX_RESUMES` from it; its lifecycle is derived on each refresh ([red-fixer.md](red-fixer.md)). Code: `agentOwner` and `pullRequestFollowUp` in `packages/twilight-factory/src/agent-owner.ts`; starting and resuming in `packages/twilight-factory/src/subagents.ts`.
 
 The owner lives in tf's memory for the session. A restart forgets it; each machine that uses it says how it recovers.
 
