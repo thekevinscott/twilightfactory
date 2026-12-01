@@ -1,0 +1,45 @@
+# PR pane
+
+What the pane pinned to the top of Pi shows: the status row, then one row per issue. It shows state; it decides nothing. Code: `packages/twilight-factory/src/pr-pane.ts` (`pullRequestPane`), `status-row.ts` (`label`, `flowing`), `issue-rows.ts` (`issueIcon`, `agentPhase`), `merged-fade.ts`; fed by `show` in `extension.ts` each refresh and by the pull request events.
+
+## Status row
+
+Inputs, set by `pane.status`: the main state (or an error or pause line), `running` (the kind of the in-progress run on `main`), `fixing` (open red issues), and the fixer phase ([red-fixer.md](red-fixer.md)).
+
+Checked in this order:
+
+1. STOP, a run in progress: 🟢 flowing · tests running (plain or measured).
+2. STOP, red issues open:
+   - phase **question**: 🔴 stuck · fixer gave up on #N · waiting on Kevin.
+   - no phase: 🔴 stuck · no fixer on #N · waiting for tf to start one.
+   - otherwise: 🟠 fixing #N.
+3. STOP: 🟢 flowing.
+4. A line starting with ⏸ (rate limit): shown as is, with the reset time.
+5. `…`: ⚪ checking. GO_PLAIN, GO_MEASURED: 🔵 tests due. FILE_ISSUE: 🟠 fixing. SIGN_IN: 🟡 sign in to GitHub.
+6. Anything else (an error): 🔴 and the text, without a trailing URL.
+
+The flowing band animates only in cases 1 and 3 (`flowing`). The stuck lines are bold in the error color.
+
+The row's other cells: the agent cell (`fixer · <phase>`, only while the fixer has a phase), the review bar ([review.md](review.md)), a config warning, and the release button ([release.md](release.md)).
+
+## Issue rows
+
+Inputs: open and recently closed issues with their sub-issues (`gh.paneIssues`), the issues an agent works on (`working`: the red issues while the fixer runs, the issues a running conflict resolver's PR closes, issues with a running issue agent), conflicted issues (from [conflicts.md](conflicts.md)), fixer phases per red issue, and notices.
+
+Icon, first match wins:
+
+1. 🟠 an agent works on it.
+2. 💥 open and its PR conflicts.
+3. 🟢 open, 🟣 closed.
+
+Phase text after the title: the fixer's phase for a red issue, else `fixing` while any agent works on it, else none. Issue and conflict resolver agents show only `fixing`.
+
+Notices: the latest notice tf attached to the issue or to a PR that closes it ([pull-request-events.md](pull-request-events.md)).
+
+## Merged fade
+
+An issue that leaves the list stays as a purple row and fades over 12 seconds (`TF_FADE_MS`), then goes. While the pane has focus and the row is selected, its fade restarts and it stays at full purple. An issue that comes back stops fading.
+
+## Selection
+
+Screen-only state: the selection (status cells, then issue numbers), expanded epics, the dragged pane height. Up from an empty input box takes focus; Down off the bottom row, Esc, or any other key hands it back.
