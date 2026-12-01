@@ -25,5 +25,10 @@ export const registerConflictResolver = (pi: ExtensionAPI): { dispose: () => voi
     model: "claude-bridge/claude-haiku-5-5",
   });
 
-export const startConflictResolver = (pi: ExtensionAPI, cwd: string, pr: ConflictedPullRequest): Promise<void> =>
-  startAgent(pi, CONFLICT_RESOLVER, cwd, task(pr));
+export const startConflictResolver = (
+  pi: ExtensionAPI,
+  cwd: string,
+  pr: ConflictedPullRequest,
+  onDone?: () => void,
+): Promise<void> =>
+  startAgent(pi, CONFLICT_RESOLVER, cwd, task(pr), onDone);
