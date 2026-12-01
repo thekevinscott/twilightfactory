@@ -5,6 +5,7 @@ import { test } from 'curtaincall/vitest';
 type Term = ReturnType<typeof startTf>['term'];
 
 const ROWS = 40;
+// Below the pane: chat, Pi's input box (3) and Pi's footer (2).
 
 // The tall fixture has 40 open issues, so the pane is always full.
 const tallPane = async (terminal) => {
@@ -31,7 +32,7 @@ test("Dragging the pane's bottom rule down grows the pane, leaving chat a few ro
   drag(term, before, before + 5);
   await expect.poll(() => ruleRow(term)).toBe(before + 5);
   drag(term, before + 5, ROWS - 1);
-  await expect.poll(() => ruleRow(term)).toBe(ROWS - 3 - 5 - 1);
+  await expect.poll(() => ruleRow(term)).toBe(ROWS - 5 - 5 - 1);
 });
 
 test('Dragging from an issue row leaves the pane height alone', async ({ terminal }) => {

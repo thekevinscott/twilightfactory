@@ -12,8 +12,8 @@ import type { IssueStatus } from "twilight-gh";
 
 // Chat keeps this many rows (about three turns); the pane gets what is left above it.
 const CONVERSATION_ROWS = 20;
-// Pi's input box (3). tf no longer draws a footer.
-const CHROME_ROWS = 3;
+// Pi's input box (3) and Pi's default footer (2), which came back when tf dropped its own.
+const CHROME_ROWS = 5;
 // On a short terminal the pane shrinks to this, rule included, before chat does.
 const MIN_PANE_ROWS = 4;
 
