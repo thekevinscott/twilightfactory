@@ -25,7 +25,7 @@ const paneRows = (terminalRows: number) => Math.max(MIN_PANE_ROWS, terminalRows 
 const fitPane = (wanted: number, terminalRows: number) =>
   Math.max(MIN_PANE_ROWS, Math.min(wanted, terminalRows - CHROME_ROWS - MIN_CONVERSATION_ROWS));
 
-const stateColor = { open: "accent", closed: "success" } as const;
+const stateIcon = { open: "🟢", closed: "🟣" } as const;
 
 // Pi's TUI has getFocusedComponent; the TUI interface leaves it out.
 const focusedComponent = (ui: TUI) =>
@@ -61,8 +61,7 @@ const rows = (pulls: IssueStatus[], theme: Theme, max: number, selected: Selecti
   const more = shown.length < pulls.length ? [theme.fg("dim", ` +${pulls.length - shown.length} more`)] : [];
   const lines = shown.map(pr => {
     const number = theme.fg("dim", `#${pr.number}`.padEnd(numberWidth));
-    const state = theme.fg(stateColor[pr.state], pr.state.padEnd(6));
-    const line = ` ${number}  ${state}  ${pr.title}`;
+    const line = ` ${number}  ${stateIcon[pr.state]}  ${pr.title}`;
     return pr.number === selected ? theme.inverse(truncateToWidth(line, width, undefined, true)) : line;
   });
   return [...more, ...lines];
