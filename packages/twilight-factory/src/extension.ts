@@ -4,21 +4,22 @@ import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-a
 import * as gh from "twilight-gh";
 import { twilightStateMachine, type Inputs } from "twilight-state-machine";
 import { chatContext } from "./chat-context.js";
-import { stateDisplay } from "./footer.js";
+import { registerConflictResolver, startConflictResolver } from "./conflict-resolver.js";
+import { pullRequestPane } from "./pr-pane.js";
 import { registerRedFixer, startRedFixer } from "./red-fixer.js";
 import { appConfigFile, githubToken, NoClientIdError, type Verification } from "./token.js";
-import { removeMergedWorktree } from "./worktrees.js";
+import { type ClosedPullRequest, pullMain, sweepWorktrees } from "./worktrees.js";
 
 const REFRESH_MS = Number(process.env.TF_REFRESH_MS) || 60 * 1000;
 const POLL_MS = Number(process.env.TF_POLL_MS) || 60 * 1000;
 
 const githubRepo = async (cwd: string): Promise<string> => {
   const { stdout } = await promisify(execFile)("git", ["remote", "get-url", "origin"], { cwd });
-  const match = /github\.com[:/](.+?)(?:\.git)?$/.exec(stdout.trim());
-  if (!match?.[1]) {
+  const match = /github\.com[:/](?<name>.+?)(?:\.git)?$/.exec(stdout.trim());
+  if (!match?.groups?.name) {
     throw new Error(`origin is not a GitHub repository: ${stdout.trim()}`);
   }
-  return match[1];
+  return match.groups.name;
 };
 
 // GitHub can take a few seconds to list a dispatched run, so remember which head we already started.
@@ -27,28 +28,22 @@ let fixingFor: number | undefined;
 
 type FailedRun = Pick<gh.Run, "id" | "url" | "headSha">;
 
-const currentState = async (
-  cwd: string,
-  onVerification: (verification: Verification) => void,
-  onRed: (run: FailedRun) => Promise<void>,
-): Promise<string> => {
-  let token: string;
-  try {
-    token = await githubToken(onVerification);
-  } catch (error) {
-    if (error instanceof NoClientIdError) return error.message;
-    throw error;
-  }
+const currentState = async (token: string, repo: string, onRed: (run: FailedRun) => Promise<void>): Promise<string> => {
   const github = gh.client(token);
-  // Read on every refresh so a broken app config shows in the footer rather than falling back to the user.
+  // Read on every refresh so a broken app config shows in the status rather than falling back to the user.
   const app = await gh.readAppConfig(appConfigFile());
-  const repo = await githubRepo(cwd);
   let headSha: string | undefined;
   const seen: { lastRun?: gh.Run | null } = {};
   const inputs: Inputs = {
-    lastRun: async () => (seen.lastRun = await gh.lastRun(github, repo)),
+    lastRun: async () => {
+      seen.lastRun = await gh.lastRun(github, repo);
+      return seen.lastRun;
+    },
     lastMeasuredRun: () => gh.lastMeasuredRun(github, repo),
-    head: async () => (headSha = await gh.head(github, repo)),
+    head: async () => {
+      headSha = await gh.head(github, repo);
+      return headSha;
+    },
     openRedIssue: () => gh.openRedIssue(github, repo),
   };
   const state = await twilightStateMachine(inputs);
@@ -76,83 +71,130 @@ const currentState = async (
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
+// The newest pull request per branch, from the 100 most recently updated; older ones fall back to git.
+const closedBranches = async (github: ReturnType<typeof gh.client>, repo: string) => {
+  const [owner, name] = repo.split("/") as [string, string];
+  const { data } = await github.rest.pulls.list({ owner, repo: name, state: "all", sort: "updated", direction: "desc", per_page: 100 });
+  const seen = new Set<string>();
+  const closed = new Map<string, ClosedPullRequest>();
+  for (const pr of data) {
+    if (seen.has(pr.head.ref)) { continue; }
+    seen.add(pr.head.ref);
+    if (pr.closed_at !== null) { closed.set(pr.head.ref, { number: pr.number, merged: pr.merged_at !== null }); }
+  }
+  return closed;
+};
+
 // Polls only; webhooks need a registered hook or a smee channel.
 const pullRequestEvents = async (
   cwd: string,
   onVerification: (verification: Verification) => void,
   onError: (error: unknown) => void,
   onInfo: (text: string) => void,
+  onConflict: (pr: gh.ConflictedPullRequest) => Promise<void>,
 ) => {
   const github = gh.client(await githubToken(onVerification));
+  const repo = await githubRepo(cwd);
+  // A sweep repeats on every merge, so a worktree kept for the same reason is reported once.
+  const shown = new Set<string>();
+  const sweep = async () => {
+    const lines = await sweepWorktrees(cwd, await closedBranches(github, repo));
+    for (const line of lines) {
+      if (!shown.has(line)) { onInfo(`tf: ${line}`); }
+      shown.add(line);
+    }
+  };
+  void sweep().catch(onError);
   const events = gh.eventSource({
     github,
-    repo: await githubRepo(cwd),
-    sources: [gh.pullRequestOpened(), gh.pullRequestClosed()],
+    repo,
+    sources: [gh.pullRequestOpened(), gh.pullRequestClosed(), gh.pullRequestConflicted()],
     interval: POLL_MS,
     onError: (error, event) =>
       onError(event ? new Error(`${event.type} #${(event.data as gh.PullRequest).number}: ${message(error)}`) : error),
   });
   events.on<gh.PullRequest>("pull_request.opened", ({ data }) => gh.enableAutoMerge(github, data));
   events.on<gh.ClosedPullRequest>("pull_request.closed", async ({ data }) => {
-    if (!data.merged) return;
-    const result = await removeMergedWorktree(cwd, data.head);
-    if (result) onInfo(`tf: #${data.number} merged: ${result}`);
+    if (data.merged) {
+      const pulled = await pullMain(cwd);
+      if (pulled) { onInfo(`tf: ${pulled}`); }
+    }
+    await sweep();
   });
+  events.on<gh.ConflictedPullRequest>("pull_request.conflicted", ({ data }) => onConflict(data));
   return events;
 };
 
-export default function (pi: ExtensionAPI) {
+export default function tfExtension(pi: ExtensionAPI) {
   let timer: NodeJS.Timeout | undefined;
   let events: gh.EventSource | undefined;
-  let redFixer: { dispose(): void } | undefined;
-  const display = stateDisplay(pi);
+  let agents: { dispose: () => void }[] = [];
+  const pane = pullRequestPane();
   let state: string | undefined;
-  chatContext(pi, { repo: githubRepo, github: async () => gh.client(await githubToken(() => {})), state: () => state });
+  chatContext(pi, { repo: githubRepo, github: async () => gh.client(await githubToken(() => undefined)), state: () => state });
 
   const signIn = (ctx: ExtensionContext) => ({ userCode, verificationUri }: Verification) => {
     ctx.ui.setWidget("tf-sign-in", [`Sign in to GitHub: enter ${userCode} at ${verificationUri}`]);
-    display.show("SIGN_IN");
+    pane.status("SIGN_IN");
   };
 
   const show = async (ctx: ExtensionContext) => {
-    let text: string;
+    const showState = (text: string) => {
+      state = text;
+      pane.status(text);
+    };
+    let token: string;
+    let repo: string;
     try {
-      text = await currentState(ctx.cwd, signIn(ctx), run => startRedFixer(pi, ctx.cwd, run));
+      token = await githubToken(signIn(ctx));
+      repo = await githubRepo(ctx.cwd);
     } catch (error) {
-      text = `error: ${message(error)}`;
+      ctx.ui.setWidget("tf-sign-in", undefined);
+      showState(error instanceof NoClientIdError ? error.message : `error: ${message(error)}`);
+      return;
     }
     ctx.ui.setWidget("tf-sign-in", undefined);
-    state = text;
-    display.show(text);
+    await Promise.all([
+      currentState(token, repo, run => startRedFixer(pi, ctx.cwd, run)).then(showState, (error: unknown) =>
+        showState(`error: ${message(error)}`),
+      ),
+      gh.recentIssues(gh.client(token), repo).then(pane.show, (error: unknown) => pane.fail(message(error))),
+    ]);
   };
 
   pi.on("session_start", async (_event, ctx) => {
     if (!ctx.hasUI) {
       return;
     }
-    display.attach(ctx);
-    redFixer = registerRedFixer(pi);
+    pane.attach(ctx);
+    agents = [registerRedFixer(pi), registerConflictResolver(pi)];
     void show(ctx);
     timer = setInterval(() => void show(ctx), REFRESH_MS);
     const onError = (error: unknown) => ctx.ui.notify(`tf: ${message(error)}`, "warning");
-    pullRequestEvents(ctx.cwd, signIn(ctx), onError, text => ctx.ui.notify(text, "info"))
+    const onInfo = (text: string) => ctx.ui.notify(text, "info");
+    const onConflict = async (pr: gh.ConflictedPullRequest) => {
+      await startConflictResolver(pi, ctx.cwd, pr);
+      onInfo(`tf: #${pr.number} has conflicts: started the conflict resolver`);
+    };
+    pullRequestEvents(ctx.cwd, signIn(ctx), onError, onInfo, onConflict)
       .then(source => {
-        if (timer === undefined) return;
+        if (timer === undefined) { return; }
         events = source;
         return source.start();
       })
       .catch(error => {
-        // The state display already reports a missing client id.
-        if (!(error instanceof NoClientIdError)) onError(error);
+        // The status already reports a missing client id.
+        if (!(error instanceof NoClientIdError)) { onError(error); }
       });
   });
 
   pi.on("session_shutdown", async () => {
     clearInterval(timer);
     timer = undefined;
-    redFixer?.dispose();
-    redFixer = undefined;
+    for (const agent of agents) { agent.dispose(); }
+    agents = [];
     await events?.stop();
     events = undefined;
+    pane.dispose();
   });
 }

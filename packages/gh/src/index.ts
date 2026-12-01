@@ -1,4 +1,4 @@
-import { Octokit } from "@octokit/rest";
+import type { Octokit } from "@octokit/rest";
 
 // Conventions tf sets up in every repo.
 export const WORKFLOW = "tests.yml";
@@ -15,9 +15,6 @@ export interface Run {
   displayTitle: string;
   url: string;
 }
-
-export const client = (token: string, options: ConstructorParameters<typeof Octokit>[0] = {}): Octokit =>
-  new Octokit({ auth: token, ...options });
 
 const split = (repo: string) => {
   const [owner = "", name = ""] = repo.split("/");
@@ -76,6 +73,35 @@ export const fileIssue = async (github: Octokit, repo: string, run: Run): Promis
   });
 };
 
+export interface IssueStatus {
+  number: number;
+  title: string;
+  url: string;
+  state: "open" | "closed";
+}
+
+const CLOSED_SHOWN = 5;
+// GitHub can't sort by close time, and the issues endpoint returns pull requests too, so read a wide margin and sort those.
+const CLOSED_SCANNED = 100;
+
+export const recentIssues = async (github: Octokit, repo: string): Promise<IssueStatus[]> => {
+  const [open, closed] = await Promise.all([
+    github.rest.issues.listForRepo({ ...split(repo), state: "open", per_page: 100 }),
+    github.rest.issues.listForRepo({ ...split(repo), state: "closed", sort: "updated", direction: "desc", per_page: CLOSED_SCANNED }),
+  ]);
+  const status = (issue: (typeof open.data)[number]): IssueStatus => ({
+    number: issue.number,
+    title: issue.title,
+    url: issue.html_url,
+    state: issue.closed_at === null ? "open" : "closed",
+  });
+  const recentlyClosed = closed.data
+    .filter(issue => !issue.pull_request && issue.closed_at !== null)
+    .sort((a, b) => Date.parse(b.closed_at!) - Date.parse(a.closed_at!))
+    .slice(0, CLOSED_SHOWN);
+  return [...open.data.filter(issue => !issue.pull_request && issue.closed_at === null), ...recentlyClosed].map(status);
+};
+
 const isRed = (run: Run) => run.status === "completed" && run.conclusion === "failure";
 
 // The fixer confirms with the kind of run that went red, so a speed or memory failure is re-measured.
@@ -88,6 +114,7 @@ export const confirmFix = async (github: Octokit, repo: string): Promise<Kind> =
   await startRun(github, repo, kind);
   return kind;
 };
+export * from "./client.js";
 export * from "./events.js";
 export * from "./pull-requests.js";
 export * from "./summaries.js";

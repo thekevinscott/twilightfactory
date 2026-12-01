@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { Command } from "commander";
 import {
@@ -20,15 +21,29 @@ const { version, description } = require("../package.json") as {
   description: string;
 };
 
-const OVERRIDES = { defaultProvider: "claude-bridge", defaultModel: "claude-opus-5-5", quietStartup: true } as const;
+// With no last-seen version, Pi takes it for a fresh install and shows no changelog.
+const OVERRIDES = {
+  defaultProvider: "claude-bridge",
+  defaultModel: "claude-opus-5-5",
+  quietStartup: true,
+  lastChangelogVersion: undefined,
+  extensionChangelogVersions: undefined,
+} as const;
 
 const program = new Command("tf").description(description).version(version);
 
+program
+  .command("context")
+  .description("print what twilight factory is, how it works and the rules agents follow")
+  .action(() => {
+    process.stdout.write(readFileSync(new URL("../docs/context.md", import.meta.url), "utf8"));
+  });
+
 program.action(async () => {
   const claudeExecutable = stageClaudeExecutable();
-  if (claudeExecutable) process.env.CLAUDE_BRIDGE_CLAUDE_EXECUTABLE ??= claudeExecutable;
-  const cwd = process.cwd();
-  const agentDir = getAgentDir();
+  if (claudeExecutable) { process.env.CLAUDE_BRIDGE_CLAUDE_EXECUTABLE ??= claudeExecutable; }
+  const startCwd = process.cwd();
+  const startAgentDir = getAgentDir();
 
   const createRuntime: CreateAgentSessionRuntimeFactory = async ({ cwd, agentDir, sessionManager, sessionStartEvent }) => {
     const settingsManager = SettingsManager.create(cwd, agentDir);
@@ -56,7 +71,11 @@ program.action(async () => {
     };
   };
 
-  const runtime = await createAgentSessionRuntime(createRuntime, { cwd, agentDir, sessionManager: SessionManager.create(cwd) });
+  const runtime = await createAgentSessionRuntime(createRuntime, {
+    cwd: startCwd,
+    agentDir: startAgentDir,
+    sessionManager: SessionManager.create(startCwd),
+  });
   await new InteractiveMode(runtime).run();
 });
 
