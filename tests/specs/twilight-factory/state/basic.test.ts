@@ -11,8 +11,8 @@ const shows = async (terminal, fixture: string, status: RegExp, env: Record<stri
 
 test('It has never run', ({ terminal }) => shows(terminal, 'state/tests-due', /🔵\s+tests due/));
 
-test('It shows flowing, with the kind of run as a detail, while a run is in progress', ({ terminal }) =>
-  shows(terminal, 'state/waiting', /🟢\s+flowing · tests running \(plain\)/));
+test('It shows the river, with the kind of run as a detail, while a run is in progress', ({ terminal }) =>
+  shows(terminal, 'state/waiting', /🟢\s+[▁▂▃#\d]{12} · tests running \(plain\)/));
 
 // tf files the issue and starts the fixer at once, so a failed run already reads as fixing.
 test('It shows fixing, and never the word red, when the last run failed', async ({ terminal }) => {
@@ -26,7 +26,7 @@ test('It shows stuck, loudly, and what it waits on, while main fails with no fix
   const [cell] = term.getByText('stuck').cells;
   // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall has no public way to read a cell's style
   expect(cell && term._getCharAt(cell.row, cell.col).bold).toBe(true);
-  expect(statusLine(term)).not.toMatch(/\bred\b|flowing/);
+  expect(statusLine(term)).not.toMatch(/\bred\b|🟢/);
 });
 
 test('It does not show fixing when the last run was cancelled', ({ terminal }) => shows(terminal, 'state/cancelled', /🔵\s+tests due/));
