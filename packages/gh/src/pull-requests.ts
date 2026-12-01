@@ -135,7 +135,7 @@ export const pullRequestEdited = () => {
 };
 
 const enableAutoMergeMutation = `
-mutation($pullRequestId: ID!, $mergeMethod: PullRequestMergeMethod!) {
+mutation EnableAutoMerge($pullRequestId: ID!, $mergeMethod: PullRequestMergeMethod!) {
   enablePullRequestAutoMerge(input: { pullRequestId: $pullRequestId, mergeMethod: $mergeMethod }) {
     pullRequest { number }
   }

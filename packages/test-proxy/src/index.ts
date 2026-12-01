@@ -41,16 +41,70 @@ const fixtureBase = (dir: string, url: string) => {
   return path.join(dir, host, pathname);
 };
 
-/** `<path>.json` answers 200; `<path>.<status>.json` answers that status. */
-export const findFixture = (dir: string, url: string): { status: number; body: Buffer } | undefined => {
+// After the path's last segment: `#<operation>`, `?<query>`, `@<step>`, `.<status>`, each optional, in that order.
+const FIXTURE_NAME = /^(?:#(?<operation>[^?@.]+))?(?:\?(?<query>[^@]*?))?(?:@(?<step>\d+))?(?:\.(?<status>\d{3}))?\.json$/;
+
+interface Graphql { name?: string; variables: [string, string][] }
+
+const graphqlOperation = (body: string | undefined): Graphql | null => {
+  try {
+    const { query, operationName, variables } = JSON.parse(body ?? "");
+    if (typeof query !== "string") { return null; }
+    const name = operationName ?? /^\s*(?:query|mutation|subscription)\s+(?<name>[_A-Za-z]\w*)/.exec(query)?.groups?.name;
+    const scalars = Object.entries(variables ?? {}).filter(([, value]) => value === null || typeof value !== "object");
+    return { name, variables: scalars.map(([key, value]) => [key, String(value)]) };
+  } catch {
+    return null;
+  }
+};
+
+interface Candidate { file: string; key: string; rank: number; step?: number; status: number }
+
+const candidate = (file: string, name: string, graphql: Graphql | null, params: URLSearchParams): Candidate[] => {
+  const parts = file.startsWith(name) ? FIXTURE_NAME.exec(file.slice(name.length))?.groups : undefined;
+  if (!parts) { return []; }
+  const { operation, query = "", step, status } = parts;
+  if (operation !== undefined && operation !== graphql?.name) { return []; }
+  const wanted = [...new URLSearchParams(query)];
+  if (wanted.some(([param, value]) => !params.getAll(param).includes(value))) { return []; }
+  return [{
+    file,
+    key: `#${operation ?? ""}?${query}`,
+    rank: (operation === undefined ? 0 : 1000) + wanted.length,
+    step: step === undefined ? undefined : Number(step),
+    status: status === undefined ? 200 : Number(status),
+  }];
+};
+
+/**
+ * `<path>.json` answers 200 and `<path>.<status>.json` that status. `?<query>` narrows a file to requests carrying
+ * those params (GraphQL variables count too), `#<operation>` to a GraphQL operation, and `@<n>` files answer in turn.
+ * The most specific match wins; `calls` holds each sequence's position.
+ */
+export const findFixture = (
+  dir: string,
+  url: string,
+  { body, calls }: { body?: string; calls?: Map<string, number> } = {},
+): { status: number; body: Buffer } | undefined => {
   const base = fixtureBase(dir, url);
-  if (existsSync(`${base}.json`)) { return { status: 200, body: readFileSync(`${base}.json`) }; }
   const parent = path.dirname(base);
   const name = path.basename(base);
-  if (!existsSync(parent)) { return undefined; }
-  const file = readdirSync(parent).find((entry) => entry.startsWith(`${name}.`) && /^\d{3}\.json$/.test(entry.slice(name.length + 1)));
-  if (!file) { return undefined; }
-  return { status: Number(file.slice(name.length + 1, -5)), body: readFileSync(path.join(parent, file)) };
+  if (!existsSync(parent)) { return; }
+  const graphql = graphqlOperation(body);
+  const params = new URLSearchParams([...new URLSearchParams(new URL(url).search), ...(graphql?.variables ?? [])]);
+  const files = readdirSync(parent).flatMap((file) => candidate(file, name, graphql, params));
+  const [best] = files.toSorted((a, b) => b.rank - a.rank || a.key.localeCompare(b.key));
+  if (!best) { return; }
+  const group = files.filter(({ key }) => key === best.key);
+  const steps = group.filter(({ step }) => step !== undefined).toSorted((a, b) => (a.step ?? 0) - (b.step ?? 0));
+  let chosen = group.toSorted((a, b) => Number(a.status !== 200) - Number(b.status !== 200))[0] ?? best;
+  if (steps.length > 0) {
+    const sequence = path.join(parent, name + best.key);
+    const call = calls?.get(sequence) ?? 0;
+    calls?.set(sequence, call + 1);
+    chosen = steps[Math.min(call, steps.length - 1)] ?? best;
+  }
+  return { status: chosen.status, body: readFileSync(path.join(parent, chosen.file)) };
 };
 
 const TAG = "socket-metadata:";
@@ -63,7 +117,7 @@ export const startProxy = async ({ mode = "replay", recordings }: { mode?: Mode;
   await server.start();
   const url = `http://127.0.0.1:${server.port}`;
 
-  type State = Session & { fixture?: string; waiting: [(request: Request) => boolean, (request: Request) => void][] };
+  type State = Session & { fixture?: string; calls: Map<string, number>; waiting: [(request: Request) => boolean, (request: Request) => void][] };
   const sessions = new Map<string, State>();
   const sessionOf = (req: CompletedRequest) => {
     const tag = req.tags.find((t) => t.startsWith(TAG));
@@ -81,13 +135,13 @@ export const startProxy = async ({ mode = "replay", recordings }: { mode?: Mode;
     };
     session.requests.push(request);
     for (const [match, resolve] of session.waiting) { if (match(request)) { resolve(request); } }
-    return session;
+    return { session, request };
   };
 
   if (mode === "replay") {
     await server.forAnyRequest().thenCallback(async (req) => {
-      const session = await record(req);
-      const found = session?.fixture ? findFixture(session.fixture, req.url) : undefined;
+      const { session, request } = (await record(req)) ?? {};
+      const found = session?.fixture ? findFixture(session.fixture, req.url, { body: request?.body, calls: session.calls }) : undefined;
       if (!found) { return { statusCode: 502, body: `no fixture for ${req.url}` }; }
       return { statusCode: found.status, body: found.body, headers: { "content-type": "application/json" } };
     });
@@ -134,6 +188,7 @@ export const startProxy = async ({ mode = "replay", recordings }: { mode?: Mode;
       // undici's own fetch: the global one is a separately bundled undici and may reject this agent.
       fetch: (input, init) => undiciFetch(input, { ...init, dispatcher: dispatcher() }),
       requests: [],
+      calls: new Map(),
       waiting: [],
       next: (match) => new Promise((resolve) => {
         const found = state.requests.find(match);

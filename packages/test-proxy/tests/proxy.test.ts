@@ -53,6 +53,39 @@ describe("findFixture", () => {
     expect(findFixture(dir, "https://api.github.com/repos/a/b?per_page=1")?.status).toBe(200);
   });
 
+  test("a <path>?<query>.json answers a request carrying that query, in any order and among other params", () => {
+    const pulls = fixtureFolder({
+      "api.github.com/repos/a/b/pulls.json": '"any"',
+      "api.github.com/repos/a/b/pulls?state=closed.json": '"closed"',
+      "api.github.com/repos/a/b/pulls?state=closed&per_page=1.json": '"one closed"',
+      "api.github.com/repos/a/b/pulls?state=all.404.json": '"none"',
+    });
+    const answer = (url: string) => findFixture(pulls, url)?.body.toString();
+    expect(answer("https://api.github.com/repos/a/b/pulls?state=closed&per_page=100")).toBe('"closed"');
+    expect(answer("https://api.github.com/repos/a/b/pulls?per_page=1&state=closed")).toBe('"one closed"');
+    expect(answer("https://api.github.com/repos/a/b/pulls?state=open")).toBe('"any"');
+    expect(answer("https://api.github.com/repos/a/b/pulls")).toBe('"any"');
+    expect(findFixture(pulls, "https://api.github.com/repos/a/b/pulls?state=all")?.status).toBe(404);
+  });
+
+  test("a GraphQL request picks <path>#<operation>.json by its operation name, and ?<variables> by its variables", () => {
+    const operations = fixtureFolder({
+      "api.github.com/graphql.json": '"anonymous"',
+      "api.github.com/graphql#ClosingIssues.json": '"closes"',
+      "api.github.com/graphql#ClosingIssues?number=42.json": '"closes 42"',
+      "api.github.com/graphql#EnableAutoMerge.json": '"merge"',
+    });
+    const graphql = (query: string, variables: Record<string, unknown> = {}, operationName?: string) =>
+      findFixture(operations, "https://api.github.com/graphql", { body: JSON.stringify({ query, variables, operationName }) })?.body.toString();
+    expect(graphql("query ClosingIssues($number: Int!) { x }", { number: 41 })).toBe('"closes"');
+    expect(graphql("query ClosingIssues($number: Int!) { x }", { number: 42, owner: "a" })).toBe('"closes 42"');
+    // biome-ignore lint/security/noSecrets: an operation name, not a secret
+    expect(graphql("\nmutation EnableAutoMerge($id: ID!) { x }")).toBe('"merge"');
+    expect(graphql("query { x }", {}, "EnableAutoMerge")).toBe('"merge"');
+    expect(graphql("query($owner: String!) { x }")).toBe('"anonymous"');
+    expect(graphql("query Other { x }")).toBe('"anonymous"');
+  });
+
   test("it finds nothing for a path with no file", () => {
     expect(findFixture(dir, "https://api.github.com/repos/a/none")).toBeUndefined();
     expect(findFixture(dir, "https://example.com/x")).toBeUndefined();
@@ -99,6 +132,29 @@ describe("startProxy", () => {
     expect((await fetchThrough(two.env, "https://api.github.com/repos/a/b")).body).toBe('{"name":"two"}');
     expect(one.requests).toEqual([]);
     expect(two.requests).toHaveLength(1);
+  });
+
+  test("<path>@<n>.json files answer one per request in order, and the last one repeats", async () => {
+    const steps = fixtureFolder({
+      "llm.fixture/v1/chat/completions@1.json": '"tool call"',
+      "llm.fixture/v1/chat/completions@2.json": '"stop"',
+      "api.github.com/repos/a/b/pulls/7@1.json": '"dirty"',
+      "api.github.com/repos/a/b/pulls/7@2.json": '"clean"',
+      "api.github.com/repos/a/b/pulls/8@1.json": '"first"',
+      "api.github.com/repos/a/b/pulls/8@2.404.json": '"gone"',
+    });
+    const session = proxy.session(steps);
+    const other = proxy.session(steps);
+    const completion = async (env: Record<string, string>) =>
+      (await fetchThrough(env, "https://llm.fixture/v1/chat/completions", { method: "POST", body: "{}" })).body;
+    expect(await completion(session.env)).toBe('"tool call"');
+    expect((await fetchThrough(session.env, "https://api.github.com/repos/a/b/pulls/7")).body).toBe('"dirty"');
+    expect(await completion(session.env)).toBe('"stop"');
+    expect(await completion(session.env)).toBe('"stop"');
+    expect((await fetchThrough(session.env, "https://api.github.com/repos/a/b/pulls/7")).body).toBe('"clean"');
+    expect(await completion(other.env)).toBe('"tool call"');
+    expect((await fetchThrough(session.env, "https://api.github.com/repos/a/b/pulls/8")).status).toBe(200);
+    expect(await fetchThrough(session.env, "https://api.github.com/repos/a/b/pulls/8")).toEqual({ status: 404, body: '"gone"' });
   });
 
   test("session(fixture, id) reuses the session with that id", async () => {
