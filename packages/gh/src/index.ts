@@ -207,6 +207,8 @@ export interface IssueStatus {
   title: string;
   url: string;
   state: "open" | "closed";
+  progress?: { done: number; total: number };
+  subIssues?: IssueStatus[];
 }
 
 const CLOSED_SHOWN = 5;
@@ -226,9 +228,25 @@ const iceboxed = (issue: ApiIssue): boolean =>
   issue.labels.some(label => (typeof label === "string" ? label : label.name) === ICEBOX_LABEL);
 const shown = (issue: ApiIssue): boolean => !(issue.pull_request || iceboxed(issue));
 
+const withSubIssues = async (github: Octokit, repo: string, issue: ApiIssue): Promise<IssueStatus> => {
+  const summary = issue.sub_issues_summary;
+  if (!summary?.total) { return issueStatus(issue); }
+  const { data } = await github.rest.issues.listSubIssues({ ...split(repo), issue_number: issue.number, per_page: 100 });
+  return {
+    ...issueStatus(issue),
+    progress: { done: summary.completed, total: summary.total },
+    subIssues: data.map(issueStatus),
+  };
+};
+
+// The issue list carries each epic's sub-issue counts, so only epics cost a request.
 export const paneIssues = async (github: Octokit, repo: string): Promise<IssueStatus[]> => {
   const open = await github.rest.issues.listForRepo({ ...split(repo), state: "open", per_page: 100 });
-  return open.data.filter(issue => shown(issue) && issue.closed_at === null).map(issueStatus);
+  const issues = await Promise.all(
+    open.data.filter(issue => shown(issue) && issue.closed_at === null).map(issue => withSubIssues(github, repo, issue)),
+  );
+  const nested = new Set(issues.flatMap(issue => issue.subIssues ?? []).map(sub => sub.number));
+  return issues.filter(issue => !nested.has(issue.number));
 };
 
 // Not shown in the pane; kept for an old-issues view (#275).
