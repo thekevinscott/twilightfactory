@@ -15,6 +15,13 @@ runs:
     # link against the container's glibc, not the runner's newer one.
     - shell: bash
       run: docker build -t tf-tests tests/docker
+    # GitHub's release-asset CDN sometimes rejects its own fresh redirect with
+    # `618 jwt:expired`, so the binary is fetched once per pin, not per job.
+    - id: tuicr-cache
+      uses: actions/cache/restore@v4
+      with:
+        path: packages/tuicr/bin
+        key: tuicr-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('packages/tuicr/SHA256SUMS') }}
     - shell: bash
       env:
         pnpm_config_frozen_lockfile: "false"
@@ -24,6 +31,11 @@ runs:
             (cd .deps/curtaincall/packages/ts; pnpm install; pnpm run build)
             pnpm pkg set devDependencies.curtaincall=link:./.deps/curtaincall/packages/ts
             just install'
+    - if: steps.tuicr-cache.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v4
+      with:
+        path: packages/tuicr/bin
+        key: ${{ steps.tuicr-cache.outputs.cache-primary-key }}
     - name: Lint
       shell: bash
       run: docker run --rm -u "$(id -u):$(id -g)" -v "$PWD:$PWD" -w "$PWD" tf-tests just lint
