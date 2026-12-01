@@ -94,7 +94,7 @@ export const findFixture = (
   dir: string,
   url: string,
   { body, calls }: { body?: string; calls?: Map<string, number> } = {},
-): { status: number; body: Buffer } | undefined => {
+): { status: number; body: Buffer; headers: Record<string, string> } | undefined => {
   const base = fixtureBase(dir, url);
   const parent = path.dirname(base);
   const name = path.basename(base);
@@ -113,7 +113,9 @@ export const findFixture = (
     calls?.set(sequence, call + 1);
     chosen = steps[Math.min(call, steps.length - 1)] ?? best;
   }
-  return { status: chosen.status, body: readFileSync(path.join(parent, chosen.file)) };
+  const headersFile = path.join(parent, chosen.file.replace(/\.json$/, ".headers.json"));
+  const headers = existsSync(headersFile) ? (JSON.parse(readFileSync(headersFile, "utf8")) as Record<string, string>) : {};
+  return { status: chosen.status, body: readFileSync(path.join(parent, chosen.file)), headers };
 };
 
 const TAG = "socket-metadata:";
@@ -171,7 +173,7 @@ export const startProxy = async ({ mode = "replay", recordings }: { mode?: Mode;
       const { session, request } = (await record(req)) ?? {};
       const found = session?.fixture ? findFixture(session.fixture, req.url, { body: request?.body, calls: session.calls }) : undefined;
       if (!found) { return { statusCode: 502, body: `no fixture for ${req.url}` }; }
-      return { statusCode: found.status, body: found.body, headers: { "content-type": "application/json" } };
+      return { statusCode: found.status, body: found.body, headers: { "content-type": "application/json", ...found.headers } };
     });
   } else {
     await server.forAnyRequest().thenPassThrough({
