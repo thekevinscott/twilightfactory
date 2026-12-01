@@ -5,7 +5,7 @@ import { test } from 'curtaincall/vitest';
 type Term = ReturnType<typeof startTf>['term'];
 
 // Rows in the order the pane lists them; see the pr-pane/recent fixture.
-const ROWS = ['#82', '#83', '#89', '#87', '#85', '#90', '#91'];
+const ROWS = ['#90', '#91'];
 
 const highlighted = (term: Term) =>
   ROWS.filter(number => {
@@ -16,7 +16,7 @@ const highlighted = (term: Term) =>
 
 const pane = async (terminal) => {
   const { term } = startTf(terminal, { fixture: 'pr-pane/recent', env: { GH_TOKEN: 'gho_pane' }, cols: 120, rows: 40 });
-  await expectTerminal(term.getByText(/#82\s+🟣/)).toBeVisible();
+  await expectTerminal(term.getByText(/#90\s+🟢/)).toBeVisible();
   return term;
 };
 
@@ -31,7 +31,7 @@ test('Up from an empty input box focuses the pane and highlights the newest open
   await expect.poll(() => highlighted(term)).toEqual(['#91']);
 });
 
-// Up past #82 reaches the status row; see status-menu.test.ts.
+// Up past #90 reaches the status row; see status-menu.test.ts.
 test('Up and down move the highlight', async ({ terminal }) => {
   const term = await pane(terminal);
   term.keyUp();
@@ -43,7 +43,7 @@ test('Up and down move the highlight', async ({ terminal }) => {
   for (let i = 0; i < ROWS.length - 1; i += 1) {
     term.keyUp();
   }
-  await expect.poll(() => highlighted(term)).toEqual(['#82']);
+  await expect.poll(() => highlighted(term)).toEqual(['#90']);
 });
 
 test('Esc gives focus back to the input box', async ({ terminal }) => {

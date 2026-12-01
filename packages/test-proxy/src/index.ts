@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { Kind, parse } from "graphql";
 import { generateCACertificate, getLocal, type CompletedRequest } from "mockttp";
 import { fetch as undiciFetch, ProxyAgent } from "undici";
 
@@ -46,11 +47,19 @@ const FIXTURE_NAME = /^(?:#(?<operation>[^?@.]+))?(?:\?(?<query>[^@]*?))?(?:@(?<
 
 interface Graphql { name?: string; variables: [string, string][] }
 
+const firstOperationName = (query: string) => {
+  try {
+    return parse(query).definitions.find((definition) => definition.kind === Kind.OPERATION_DEFINITION)?.name?.value;
+  } catch {
+    // An unparsable query has no operation name; its variables still match.
+  }
+};
+
 const graphqlOperation = (body: string | undefined): Graphql | null => {
   try {
     const { query, operationName, variables } = JSON.parse(body ?? "");
     if (typeof query !== "string") { return null; }
-    const name = operationName ?? /^\s*(?:query|mutation|subscription)\s+(?<name>[_A-Za-z]\w*)/.exec(query)?.groups?.name;
+    const name = operationName ?? firstOperationName(query);
     const scalars = Object.entries(variables ?? {}).filter(([, value]) => value === null || typeof value !== "object");
     return { name, variables: scalars.map(([key, value]) => [key, String(value)]) };
   } catch {
