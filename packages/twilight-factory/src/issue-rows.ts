@@ -29,11 +29,16 @@ export const issueIcon = (pr: IssueStatus, working: Set<number>, conflicted: Set
   return stateIcon[pr.state];
 };
 
+// Only the red fixer reports phases; any other agent at work is fixing.
+const agentPhase = (issue: number, working: Set<number>, phases: Map<number, string>) =>
+  phases.get(issue) ?? (working.has(issue) ? "fixing" : undefined);
+
 export const issueRows = (
   all: Row[],
   expanded: Set<number>,
   working: Set<number>,
   conflicted: Set<number>,
+  phases: Map<number, string>,
   theme: Theme,
   max: number,
   selected: unknown,
@@ -49,7 +54,9 @@ export const issueRows = (
     const title = pr.state === "closed" ? theme.fg("dim", pr.title) : pr.title;
     const tree = pr.progress ? `${expanded.has(pr.number) ? "▾" : "▸"} ` : "";
     const progress = pr.progress ? theme.fg("dim", `  ${pr.progress.done}/${pr.progress.total}`) : "";
-    const line = ` ${number}  ${icon}  ${tree}${title}${progress}`;
+    const phase = agentPhase(pr.number, working, phases);
+    const agent = phase === undefined ? "" : theme.fg("accent", `  ${phase}`);
+    const line = ` ${number}  ${icon}  ${tree}${title}${progress}${agent}`;
     return pr.number === selected ? theme.inverse(truncateToWidth(line, width, undefined, true)) : line;
   });
   return [...more, ...lines];
