@@ -5,7 +5,7 @@ import { test } from 'curtaincall/vitest';
 type Term = ReturnType<typeof startTf>['term'];
 
 // Rows in the order the pane lists them; see the pr-pane/recent fixture.
-const ROWS = ['#91', '#90', '#85', '#87', '#89', '#83', '#82'];
+const ROWS = ['#82', '#83', '#89', '#87', '#85', '#90', '#91'];
 
 const toggle = (term: Term) => term.write('\x1br');
 
@@ -27,7 +27,7 @@ test('It highlights nothing until the pane has focus', async ({ terminal }) => {
   expect(highlighted(term)).toEqual([]);
 });
 
-test('Alt+R focuses the pane and highlights the first issue', async ({ terminal }) => {
+test('Alt+R focuses the pane and highlights the newest open issue, on the bottom row', async ({ terminal }) => {
   const term = await pane(terminal);
   toggle(term);
   await expect.poll(() => highlighted(term)).toEqual(['#91']);
@@ -37,13 +37,13 @@ test('Up and down move the highlight and stop at the ends', async ({ terminal })
   const term = await pane(terminal);
   toggle(term);
   await expect.poll(() => highlighted(term)).toEqual(['#91']);
-  term.keyDown();
+  term.keyUp();
   await expect.poll(() => highlighted(term)).toEqual(['#90']);
-  term.keyUp();
-  term.keyUp();
+  term.keyDown();
+  term.keyDown();
   await expect.poll(() => highlighted(term)).toEqual(['#91']);
   for (let i = 0; i < ROWS.length + 2; i += 1) {
-    term.keyDown();
+    term.keyUp();
   }
   await expect.poll(() => highlighted(term)).toEqual(['#82']);
 });
