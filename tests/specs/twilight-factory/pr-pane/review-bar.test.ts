@@ -88,20 +88,33 @@ test('TF_REVIEW_CHUNKS and TF_REVIEW_MAX_LOC size the review bar', async ({ term
   await expectTerminal(term.getByText('review ■□ 60/100')).toBeVisible();
 });
 
-test('Right from the status row highlights the review bar, and Enter on it says the review view is not built yet', async ({
-  terminal,
-}) => {
-  const term = await pane(terminal, repoWith({ added: 600 }));
+const toStatusRow = async (term: Term) => {
   await expectTerminal(term.getByText('review ■■□□')).toBeVisible();
   for (let i = 0; i < ROW_COUNT + 1; i += 1) {
     term.keyUp();
   }
+};
+
+test('Right from the status row highlights the review bar, and Left goes back', async ({ terminal }) => {
+  const term = await pane(terminal, repoWith({ added: 600 }));
+  await toStatusRow(term);
   await expect.poll(() => reversed(term, 'waiting')).toBe(true);
   term.keyRight();
   await expect.poll(() => reversed(term, 'review ■■□□')).toBe(true);
   expect(reversed(term, 'waiting')).toBe(false);
-  term.keyEnter();
-  await expectTerminal(term.getByText('tf: the review view is not built yet')).toBeVisible();
   term.keyLeft();
   await expect.poll(() => reversed(term, 'waiting')).toBe(true);
+});
+
+test('Enter on the review bar opens the review view over the pane', async ({ terminal }) => {
+  const term = await pane(terminal, repoWith({ added: 600 }));
+  await toStatusRow(term);
+  await expect.poll(() => reversed(term, 'waiting')).toBe(true);
+  term.keyRight();
+  await expect.poll(() => reversed(term, 'review ■■□□')).toBe(true);
+  term.keyEnter();
+  await expectTerminal(term.getByText('New tests')).toBeVisible();
+  await expectTerminal(term.getByText('No new tests in this range.')).toBeVisible();
+  expect(term.getByText(/#82\s+🟣/).cells).toHaveLength(0);
+  expect(term.getByText('tf: the review view is not built yet').cells).toHaveLength(0);
 });

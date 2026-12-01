@@ -140,14 +140,15 @@ export default function tfExtension(pi: ExtensionAPI) {
   let timer: NodeJS.Timeout | undefined;
   let events: gh.EventSource | undefined;
   let agents: { dispose: () => void }[] = [];
+  const review = (ctx: ExtensionContext) =>
+    openReview(ctx, { github: async () => gh.client(await githubToken(() => undefined)), repo: () => githubRepo(ctx.cwd) });
   const pane = pullRequestPane(
     (ctx, number) =>
       showIssue(ctx, number, async () =>
         gh.issueDetail(gh.client(await githubToken(() => undefined)), await githubRepo(ctx.cwd), number),
       ),
     ctx => void openRunMenu(ctx, kind => startManualRun(ctx, kind)),
-    // The review view (#180) opens from here.
-    ctx => ctx.ui.notify("tf: the review view is not built yet", "info"),
+    ctx => void review(ctx),
   );
   let state: string | undefined;
   // Marks issues in the pane while an agent works on them: a fixer on the open red issues, a resolver on the issues its pull request closes.
@@ -192,9 +193,6 @@ export default function tfExtension(pi: ExtensionAPI) {
     };
     void markClosed().catch(onError);
   };
-  // The review bar (#178) opens the same view.
-  const review = (ctx: ExtensionContext) =>
-    openReview(ctx, { github: async () => gh.client(await githubToken(() => undefined)), repo: () => githubRepo(ctx.cwd) });
   pi.registerCommand("review", {
     description: "Review main since the last review: new tests first, then src in tuicr",
     handler: async (_args, ctx) => {
