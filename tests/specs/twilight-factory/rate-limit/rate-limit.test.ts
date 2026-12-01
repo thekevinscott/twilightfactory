@@ -44,7 +44,7 @@ test('On a rate limit it shows one status line, stops calling GitHub until the r
   const hhmm = new Date(reset * 1000).toISOString().slice(11, 16);
   const fixture = rateLimited(reset);
   const requests = await proxyRequests();
-  const { term } = startTf(terminal, {
+  const { term } = await startTf(terminal, {
     fixture: fixture.dir,
     log: requests.log,
     env: { GH_TOKEN: 'gho_rate_limit', TZ: 'UTC', TF_REFRESH_MS: '1000', TF_POLL_MS: '1000' },

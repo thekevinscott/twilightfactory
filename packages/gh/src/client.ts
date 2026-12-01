@@ -13,8 +13,8 @@ export const silent: NonNullable<NonNullable<Options>["log"]> = { debug: noop, i
 export class RateLimitError extends Error {
   override name = "RateLimitError";
   readonly reset: Date;
-  constructor(reset: Date) {
-    super(`GitHub rate limit until ${reset.toISOString()}`);
+  constructor(reset: Date, options?: ErrorOptions) {
+    super(`GitHub rate limit until ${reset.toISOString()}`, options);
     this.reset = reset;
   }
 }
@@ -31,10 +31,10 @@ const checkPaused = (pool: string) => {
   if (until !== undefined && until > Date.now()) { throw new RateLimitError(new Date(until)); }
 };
 
-const recordLimit = (pool: string, error: unknown) => {
+const limitReset = (error: unknown): number | undefined => {
   const headers = (error as { response?: { headers?: Record<string, string | number | undefined> } }).response?.headers;
   if (String(headers?.["x-ratelimit-remaining"]) !== "0" || headers?.["x-ratelimit-reset"] === undefined) { return; }
-  pausedUntil.set(pool, Number(headers["x-ratelimit-reset"]) * 1000);
+  return Number(headers["x-ratelimit-reset"]) * 1000;
 };
 
 // The throttling plugin spaces writes and retries secondary limits, but on a primary limit it only retries the call
@@ -54,9 +54,10 @@ export const pooled = (pool: string, options: Options = {}): Octokit => {
     try {
       return await request(requestOptions);
     } catch (error) {
-      recordLimit(pool, error);
-      checkPaused(pool);
-      throw error;
+      const reset = limitReset(error);
+      if (reset === undefined) { throw error; }
+      pausedUntil.set(pool, reset);
+      throw new RateLimitError(new Date(reset), { cause: error });
     }
   });
   return octokit;
