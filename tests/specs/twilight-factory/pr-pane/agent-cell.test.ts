@@ -41,6 +41,8 @@ const withFixer = async (terminal) => {
   await requests.next(asksTheModel);
   proxyEnv('red-fixer/working-filed', requests.log);
   await expectTerminal(term.getByText(/#40\s+🟠/)).toBeVisible({ timeout: 15_000 });
+  // The pane and the status read the red issues separately, so the status can trail the switch by one refresh.
+  await expectTerminal(term.getByText(/red · fixing #40/)).toBeVisible();
   await expectTerminal(term.getByText('red fixer')).toBeVisible();
   return term;
 };
