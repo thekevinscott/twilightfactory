@@ -2,9 +2,9 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { expect } from 'vitest';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
-import { expect } from 'vitest';
 
 // The fixture has two open issues, six closed ones listed in an order unlike their close times, and two pull requests.
 const pane = (terminal) => startTf(terminal, { fixture: 'pr-pane/recent', env: { GH_TOKEN: 'gho_pane' }, cols: 120, rows: 40 }).term;
@@ -38,6 +38,25 @@ test('It shows the 5 most recently closed issues', async ({ terminal }) => {
   await expectTerminal(term.getByText(/#83\s+closed\s+Closed on the 19th/)).toBeVisible();
   await expectTerminal(term.getByText(/#82\s+closed\s+Closed on the 18th/)).toBeVisible();
   await expectTerminal(term.getByText('Closed on the 3rd')).notToBeVisible();
+});
+
+const rowOf = (term, text: string | RegExp) => term.getByText(text).cells[0]?.row;
+
+test('It lists closed issues above open ones, with the newest open issue last', async ({ terminal }) => {
+  const term = pane(terminal);
+  await expectTerminal(term.getByText(/#82\s+closed/)).toBeVisible();
+  const order = ['#82', '#83', '#89', '#87', '#85', '#90', '#91'].map(number => rowOf(term, number));
+  expect(order).toEqual([...order].sort((a, b) => a - b));
+  expect(new Set(order).size).toBe(order.length);
+});
+
+test('It folds the oldest issues into "+N more" above the rest, keeping the newest by the input', async ({ terminal }) => {
+  const { term } = startTf(terminal, { fixture: 'pr-pane/many', env: { GH_TOKEN: 'gho_pane' }, cols: 120 });
+  await expectTerminal(term.getByText(/#112\s+open\s+Open issue 112/)).toBeVisible();
+  await expectTerminal(term.getByText('+3 more')).toBeVisible();
+  expect(rowOf(term, '+3 more')).toBeLessThan(rowOf(term, '#104'));
+  expect(rowOf(term, '#104')).toBeLessThan(rowOf(term, '#112'));
+  await expectTerminal(term.getByText('Open issue 103')).notToBeVisible();
 });
 
 test('It leaves pull requests out of the pane', async ({ terminal }) => {
