@@ -12,10 +12,14 @@ permissions:
   contents: read
 
 jobs:
-  pr-tests:
+  select:
     if: github.ref != 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 2
+    outputs:
+      mode: ${{ steps.select.outputs.mode }}
+      repeat: ${{ steps.select.outputs.repeat }}
+      matrix: ${{ steps.select.outputs.matrix }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -23,11 +27,38 @@ jobs:
       - name: Select specs
         id: select
         run: node .github/scripts/pr-tests.mjs
+
+  tests:
+    name: tests (${{ matrix.name }})
+    needs: select
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.select.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v5
       - uses: ./.github/actions/setup-tests
-      - name: Tests (${{ steps.select.outputs.mode }})
-        if: steps.select.outputs.mode != 'none'
-        # PR runs are capped; once the full suite outgrows this, full-suite selections abort.
+      - name: Tests (${{ matrix.name }})
+        if: needs.select.outputs.mode != 'none'
+        # Each shard stays under this cap; when one outgrows it, add shards in pr-tests.mjs.
         timeout-minutes: 5
         env:
-          SPECS: ${{ steps.select.outputs.specs }}
-        run: just test $SPECS
+          ARGS: ${{ matrix.args }}
+        run: just test $ARGS
+
+  repeat:
+    name: repeat added or changed specs
+    needs: select
+    if: needs.select.outputs.repeat != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/setup-tests
+      - name: Repeat added or changed specs
+        # A timing flake in a new spec should fail here, not on main. Three runs of the slowest spec (52s alone) take about 150s; five took 250s.
+        timeout-minutes: 5
+        env:
+          SPECS: ${{ needs.select.outputs.repeat }}
+        run: just test --repeats 2 $SPECS

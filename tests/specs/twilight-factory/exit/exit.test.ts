@@ -14,7 +14,7 @@ const sessionFiles = (agentDir: string) =>
 // Submits during startup are held in the editor, so Enter is pressed until one lands.
 test("It doesn't tell you to resume with pi when it quits", async ({ terminal }) => {
   const agentDir = mkdtempSync(path.join(tmpdir(), 'tf-exit-'));
-  const { term } = startTf(terminal, { fixture: 'state/tests-due', env: { GH_TOKEN: 'gho_exit', PI_CODING_AGENT_DIR: agentDir } });
+  const { term } = await startTf(terminal, { fixture: 'state/tests-due', env: { GH_TOKEN: 'gho_exit', PI_CODING_AGENT_DIR: agentDir } });
   await expectTerminal(term.getByText('claude-opus-5-5')).toBeVisible();
   term.write('hello');
   await expect.poll(() => {

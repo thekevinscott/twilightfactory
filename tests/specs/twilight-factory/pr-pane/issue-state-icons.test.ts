@@ -1,10 +1,10 @@
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
 
-const pane = (terminal) => startTf(terminal, { fixture: 'pr-pane/recent', env: { GH_TOKEN: 'gho_pane' }, cols: 120, rows: 40 }).term;
+const pane = async (terminal) => (await startTf(terminal, { fixture: 'pr-pane/recent', env: { GH_TOKEN: 'gho_pane' }, cols: 120, rows: 40 })).term;
 
 test('It marks open issues with 🟢 instead of a word', async ({ terminal }) => {
-  const term = pane(terminal);
+  const term = await pane(terminal);
   await expectTerminal(term.getByText(/#91\s+🟢\s+Open and in review/)).toBeVisible();
   await expectTerminal(term.getByText(/#9\d\s+open\s/)).notToBeVisible();
 });

@@ -4,6 +4,7 @@ import { expect as expectTerminal, type Terminal } from 'curtaincall';
 import type { TerminalFactory } from 'curtaincall/vitest';
 import { launch, startProxy, type Mode } from 'test-proxy';
 import { afterAll } from 'vitest';
+import { label } from '../packages/twilight-factory/src/status-row.ts';
 
 interface StartOptions {
   fixture: string;
@@ -29,17 +30,27 @@ const proxyEnv = (fixture: string, log?: string) => proxy.session(fixtures(fixtu
 // For code that runs in the test's own process: pass `session.fetch` to it, read `session.requests`.
 const proxySession = (fixture: string) => proxy.session(fixtures(fixture));
 
-// curtaincall has no cwd option, so `cwd` goes through `env -C`.
-const startTf = (terminal: TerminalFactory, { fixture, log, env = {}, cols, rows, cwd }: StartOptions) => {
-  const session = proxy.session(fixtures(fixture), log);
-  const command = cwd ? ['env', '-C', cwd, ...cli] : cli;
-  return { term: launch(terminal, command, session, { env, cols, rows }), log: session.id };
-};
-
 // tf takes about 4s to start on a loaded CI runner, so curtaincall's 5s default is too tight.
 const waitForStatus = async (term: Terminal, status: RegExp | string) => {
   await expectTerminal(term.getByText(status)).toBeVisible({ timeout: 15_000 });
   return term;
+};
+
+// The status row always ends in the release button.
+const statusRow = /\srelease(?: due)?\s*$/;
+
+// tf's status before its first state read, in status-row.ts's words. The emoji's cell width changes the gap after it.
+const checking = new RegExp(label('…', undefined, []).split(' ').join('\\s+'));
+
+// curtaincall has no cwd option, so `cwd` goes through `env -C`.
+// Returns once the status has left `checking`, so a spec's first assertion does not also wait out tf's GitHub startup.
+const startTf = async (terminal: TerminalFactory, { fixture, log, env = {}, cols, rows, cwd }: StartOptions) => {
+  const session = proxy.session(fixtures(fixture), log);
+  const command = cwd ? ['env', '-C', cwd, ...cli] : cli;
+  const term = launch(terminal, command, session, { env, cols, rows });
+  await waitForStatus(term, statusRow);
+  await expectTerminal(term.getByText(checking)).notToBeVisible({ timeout: 15_000 });
+  return { term, log: session.id };
 };
 
 const requestLog = (log: string) => proxy.session(undefined, log).requests;

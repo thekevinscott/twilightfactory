@@ -45,11 +45,17 @@ Agents merge their own PRs.
 - While `tf` runs, it turns on auto-merge (merge commit) for every pull request opened in the repo, so this usually happens without you. It polls about once a minute, skips drafts, and misses pull requests opened while it was not running.
 - Avoid turning auto-merge off (`gh pr merge --disable-auto`).
 - Don't push work that isn't ready. If you have to push it early, open the PR as a draft (`gh pr create --draft`) and turn on auto-merge only after `gh pr ready`.
-- To check a PR, dispatch `pr-tests.yml` on your branch: `gh workflow run pr-tests.yml --ref <branch>`. It runs only the specs your diff against main touches (`.github/scripts/pr-tests.mjs` prints why), the full suite when the diff touches shared files, and only lint for docs. The tests are capped at 5 minutes; over that, the run aborts. Use it instead of `tests.yml`, which always runs the full suite. Never use `--ref main` for either: only `tf` dispatches runs on main, because those runs belong to its state machine.
+- To check a PR, dispatch `pr-tests.yml` on your branch: `gh workflow run pr-tests.yml --ref <branch>`. It runs only the specs your diff against main touches (`.github/scripts/pr-tests.mjs` prints why), the full suite in four shards when the diff touches shared files, and only lint for docs. Then it runs each spec file you added or changed three more times, so a timing flake fails here instead of on main. Each step is capped at 5 minutes; over that, the run aborts. Use it instead of `tests.yml`, which always runs the full suite. Never use `--ref main` for either: only `tf` dispatches runs on main, because those runs belong to its state machine.
 
 ## State machine
 
 Any change to the state machine (`packages/state-machine`: its states, inputs, order of checks, or what tf does on a state) needs Kevin's explicit approval first. Propose it in an issue and wait. The approved machine is v2 in Kevin's vault note `Notes/new CI flow/dirsql markdown tests CI flow.md`.
+
+## No stored state
+
+tf stores no state. Everything is derived on each refresh from what already exists: GitHub (runs, PRs, issues, labels, comments, commit statuses), git (worktrees, branches, commits) and the OS (running processes). No in-memory record that decides what tf does, no JSON file, no database. A restart must change nothing. Screen-only state (selection, scroll, pane height) is the one exception. Any other stored state needs Kevin's explicit approval.
+
+Every state machine, including offline ones like the fixer, is documented in `docs/state-machines/`. A PR that changes a machine updates its doc.
 
 ## Issues
 

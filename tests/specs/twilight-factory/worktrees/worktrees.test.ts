@@ -1,5 +1,5 @@
 import { execFileSync, spawn } from 'node:child_process';
-import { existsSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect } from 'vitest';
@@ -39,19 +39,19 @@ const upstreamAhead = (repo: string) => {
   return git(clone, 'rev-parse', '--short', 'HEAD');
 };
 
-const startIn = (terminal: Parameters<typeof startTf>[0], repo: string, fixture = 'worktrees/closed') =>
-  startTf(terminal, { fixture, cwd: repo, cols: 160, env: { GH_TOKEN: 'gho_worktrees', TF_POLL_MS: '50' } }).term;
+const startIn = async (terminal: Parameters<typeof startTf>[0], repo: string, fixture = 'worktrees/closed') =>
+  (await startTf(terminal, { fixture, cwd: repo, cols: 160, env: { GH_TOKEN: 'gho_worktrees', TF_POLL_MS: '50' } })).term;
 
 test('It removes the worktree and branch of a merged pull request', async ({ terminal }) => {
   const repo = repoWith('merged');
-  await waitForStatus(startIn(terminal, repo), '#44 merged: removed .worktrees/merged and branch merged');
+  await waitForStatus(await startIn(terminal, repo), '#44 merged: removed .worktrees/merged and branch merged');
   expect(existsSync(path.join(repo, '.worktrees/merged'))).toBe(false);
   expect(hasBranch(repo, 'merged')).toBe(false);
 });
 
 test('It removes the worktree and branch of a pull request closed without merging', async ({ terminal }) => {
   const repo = repoWith('unmerged');
-  await waitForStatus(startIn(terminal, repo), '#41 closed: removed .worktrees/unmerged and branch unmerged');
+  await waitForStatus(await startIn(terminal, repo), '#41 closed: removed .worktrees/unmerged and branch unmerged');
   expect(existsSync(path.join(repo, '.worktrees/unmerged'))).toBe(false);
   expect(hasBranch(repo, 'unmerged')).toBe(false);
 });
@@ -59,7 +59,7 @@ test('It removes the worktree and branch of a pull request closed without mergin
 test('It removes at startup a worktree whose pushed branch is merged into main', async ({ terminal }) => {
   const repo = repoWith('old');
   git(repo, 'update-ref', 'refs/remotes/origin/old', 'old');
-  await waitForStatus(startIn(terminal, repo, 'worktrees/none'), 'old merged into main: removed .worktrees/old and branch old');
+  await waitForStatus(await startIn(terminal, repo, 'worktrees/none'), 'old merged into main: removed .worktrees/old and branch old');
   expect(existsSync(path.join(repo, '.worktrees/old'))).toBe(false);
   expect(hasBranch(repo, 'old')).toBe(false);
 });
@@ -68,7 +68,7 @@ test('It keeps a new worktree that has not been pushed', async ({ terminal }) =>
   const repo = repoWith('old');
   git(repo, 'update-ref', 'refs/remotes/origin/old', 'old');
   git(repo, 'worktree', 'add', '-q', '.worktrees/fresh', '-b', 'fresh', 'origin/main');
-  await waitForStatus(startIn(terminal, repo, 'worktrees/none'), 'old merged into main: removed .worktrees/old');
+  await waitForStatus(await startIn(terminal, repo, 'worktrees/none'), 'old merged into main: removed .worktrees/old');
   expect(existsSync(path.join(repo, '.worktrees/fresh'))).toBe(true);
   expect(hasBranch(repo, 'fresh')).toBe(true);
 });
@@ -76,8 +76,27 @@ test('It keeps a new worktree that has not been pushed', async ({ terminal }) =>
 test('It fast-forwards main when a pull request merges', async ({ terminal }) => {
   const repo = repoWith();
   const sha = upstreamAhead(repo);
-  await waitForStatus(startIn(terminal, repo), `tf: pulled main to ${sha}`);
+  await waitForStatus(await startIn(terminal, repo), `tf: pulled main to ${sha}`);
   expect(git(repo, 'rev-parse', '--short', 'main')).toBe(sha);
+});
+
+test('It runs after_pull once it fast-forwards main', async ({ terminal }) => {
+  const repo = repoWith();
+  writeFileSync(path.join(repo, '.twilightfactory.toml'), 'after_pull = "git rev-parse --short HEAD > built"\n');
+  git(repo, 'add', '.twilightfactory.toml');
+  git(repo, 'commit', '-q', '-m', 'config');
+  const sha = upstreamAhead(repo);
+  await waitForStatus(await startIn(terminal, repo), 'tf: ran after_pull: git rev-parse --short HEAD > built');
+  expect(readFileSync(path.join(repo, 'built'), 'utf8').trim()).toBe(sha);
+});
+
+test('It shows when after_pull fails', async ({ terminal }) => {
+  const repo = repoWith();
+  writeFileSync(path.join(repo, '.twilightfactory.toml'), 'after_pull = "echo no compiler >&2; exit 3"\n');
+  git(repo, 'add', '.twilightfactory.toml');
+  git(repo, 'commit', '-q', '-m', 'config');
+  upstreamAhead(repo);
+  await waitForStatus(await startIn(terminal, repo), 'tf: after_pull failed: no compiler');
 });
 
 test('It leaves main alone when it has uncommitted changes', async ({ terminal }) => {
@@ -88,7 +107,7 @@ test('It leaves main alone when it has uncommitted changes', async ({ terminal }
   const before = git(repo, 'rev-parse', 'main');
   upstreamAhead(repo);
   writeFileSync(path.join(repo, 'tracked.txt'), 'two\n');
-  await waitForStatus(startIn(terminal, repo), 'tf: did not pull main: uncommitted changes');
+  await waitForStatus(await startIn(terminal, repo), 'tf: did not pull main: uncommitted changes');
   expect(git(repo, 'rev-parse', 'main')).toBe(before);
 });
 
@@ -96,13 +115,13 @@ test('It leaves the checkout alone when it is not on main', async ({ terminal })
   const repo = repoWith();
   upstreamAhead(repo);
   git(repo, 'checkout', '-q', '-b', 'elsewhere');
-  await waitForStatus(startIn(terminal, repo), 'tf: did not pull main: the checkout is on elsewhere');
+  await waitForStatus(await startIn(terminal, repo), 'tf: did not pull main: the checkout is on elsewhere');
 });
 
 test('It keeps the worktree of a merged pull request with uncommitted changes', async ({ terminal }) => {
   const repo = repoWith('dirty');
   writeFileSync(path.join(repo, '.worktrees/dirty/notes.txt'), 'work in progress\n');
-  await waitForStatus(startIn(terminal, repo), '#42 merged: kept .worktrees/dirty: uncommitted changes');
+  await waitForStatus(await startIn(terminal, repo), '#42 merged: kept .worktrees/dirty: uncommitted changes');
   expect(existsSync(path.join(repo, '.worktrees/dirty/notes.txt'))).toBe(true);
   expect(hasBranch(repo, 'dirty')).toBe(true);
 });
@@ -111,6 +130,6 @@ test('It keeps the worktree of a merged pull request while a process runs in it'
   const repo = repoWith('busy');
   const busy = spawn('sleep', ['600'], { cwd: path.join(repo, '.worktrees/busy') });
   onTestFinished(() => void busy.kill());
-  await waitForStatus(startIn(terminal, repo), `#43 merged: kept .worktrees/busy: a process is running in it (pid ${busy.pid})`);
+  await waitForStatus(await startIn(terminal, repo), `#43 merged: kept .worktrees/busy: a process is running in it (pid ${busy.pid})`);
   expect(existsSync(path.join(repo, '.worktrees/busy'))).toBe(true);
 });

@@ -128,8 +128,27 @@ export const startProxy = async ({ mode = "replay", recordings }: { mode?: Mode;
   await server.start();
   const url = `http://127.0.0.1:${server.port}`;
 
-  type State = Session & { fixture?: string; calls: Map<string, number>; waiting: [(request: Request) => boolean, (request: Request) => void][] };
+  type State = Session & {
+    fixture?: string;
+    calls: Map<string, number>;
+    answered: Set<Request>;
+    waiting: [(request: Request) => boolean, (request: Request) => void][];
+  };
   const sessions = new Map<string, State>();
+  const unanswered = new Map<string, { session: State; request: Request }>();
+  // `next` waits for the answer, so a test that switches fixtures after it can't change that answer.
+  const answer = ({ id }: { id: string }) => {
+    const entry = unanswered.get(id);
+    if (!entry) { return; }
+    unanswered.delete(id);
+    const { session, request } = entry;
+    session.answered.add(request);
+    const ready = session.waiting.filter(([match]) => match(request));
+    session.waiting = session.waiting.filter((waiter) => !ready.includes(waiter));
+    for (const [, resolve] of ready) { resolve(request); }
+  };
+  await server.on("response", answer);
+  await server.on("abort", answer);
   const sessionOf = (req: CompletedRequest) => {
     const tag = req.tags.find((t) => t.startsWith(TAG));
     return tag ? sessions.get(tag.slice(TAG.length)) : undefined;
@@ -145,7 +164,7 @@ export const startProxy = async ({ mode = "replay", recordings }: { mode?: Mode;
       body: (await req.body.getText()) ?? "",
     };
     session.requests.push(request);
-    for (const [match, resolve] of session.waiting) { if (match(request)) { resolve(request); } }
+    unanswered.set(req.id, { session, request });
     return { session, request };
   };
 
@@ -200,9 +219,10 @@ export const startProxy = async ({ mode = "replay", recordings }: { mode?: Mode;
       fetch: (input, init) => undiciFetch(input, { ...init, dispatcher: dispatcher() }),
       requests: [],
       calls: new Map(),
+      answered: new Set(),
       waiting: [],
       next: (match) => new Promise((resolve) => {
-        const found = state.requests.find(match);
+        const found = state.requests.find((request) => state.answered.has(request) && match(request));
         if (found) { resolve(found); } else { state.waiting.push([match, resolve]); }
       }),
     };
