@@ -142,7 +142,7 @@ export interface ReviewDeps {
 // Takes over Pi's whole window until Esc. Tests come first; `s` hands the terminal to tuicr for src.
 export const openReview = (ctx: ExtensionContext, deps: ReviewDeps): Promise<void> =>
   ctx.ui.custom<void>(
-    (tui, theme, _keybindings, done) => {
+    (tui, theme, keybindings, done) => {
       let range: Range | undefined;
       let failure: string | undefined;
       let note: string | undefined;
@@ -270,7 +270,7 @@ export const openReview = (ctx: ExtensionContext, deps: ReviewDeps): Promise<voi
             tui.requestRender();
             return;
           }
-          if (matchesKey(data, Key.escape) || data === "q") {
+          if (keybindings.matches(data, "tui.select.cancel") || data === "q") {
             done();
             return;
           }

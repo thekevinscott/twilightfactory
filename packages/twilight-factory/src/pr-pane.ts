@@ -140,8 +140,14 @@ export const pullRequestPane = (
     handle?.focus();
   };
 
-  const enter = (data: string) => {
-    if (!(matchesKey(data, Key.enter) && context && selected !== undefined)) {
+  // Any other key returns focus to the input box and goes to it, so typing, Ctrl-C and Ctrl-D act as they do there.
+  const handBack = (data: string) => {
+    handle?.unfocus();
+    if (tui) { focusedComponent(tui)?.handleInput?.(data); }
+  };
+
+  const enter = () => {
+    if (!(context && selected !== undefined)) {
       return;
     }
     if (selected === "status") {
@@ -224,8 +230,10 @@ export const pullRequestPane = (
               const action = keyActions.find(([key]) => matchesKey(data, key));
               if (action) {
                 action[1]();
+              } else if (matchesKey(data, Key.enter)) {
+                enter();
               } else {
-                enter(data);
+                handBack(data);
               }
             },
             handleMouse,
