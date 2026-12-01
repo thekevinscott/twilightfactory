@@ -1,0 +1,33 @@
+name: PR tests
+# Runs only the specs a branch's diff against main touches. tests.yml stays the full run on main.
+run-name: PR tests (${{ github.ref_name }})
+
+on: workflow_dispatch
+
+concurrency:
+  group: pr-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  pr-tests:
+    if: github.ref != 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Select specs
+        id: select
+        run: node .github/scripts/pr-tests.mjs
+      - uses: ./.github/actions/setup-tests
+      - name: Tests (${{ steps.select.outputs.mode }})
+        if: steps.select.outputs.mode != 'none'
+        # PR runs are capped; once the full suite outgrows this, full-suite selections abort.
+        timeout-minutes: 5
+        env:
+          SPECS: ${{ steps.select.outputs.specs }}
+        run: just test $SPECS
