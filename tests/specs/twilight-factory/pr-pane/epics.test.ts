@@ -2,7 +2,7 @@ import { expect, vi } from 'vitest';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
 
-type Term = ReturnType<typeof startTf>['term'];
+type Term = Awaited<ReturnType<typeof startTf>>['term'];
 
 // The pr-pane/epics fixture: plain issue #90, and epic #120 with sub-issues #121 and #122 (open) and #123 (closed).
 const ROWS = ['#90', '#120', '#121', '#122', '#123'];
@@ -15,7 +15,7 @@ const highlighted = (term: Term) =>
   });
 
 const onEpic = async (terminal) => {
-  const { term } = startTf(terminal, { fixture: 'pr-pane/epics', env: { GH_TOKEN: 'gho_epics' }, cols: 120, rows: 40 });
+  const { term } = await startTf(terminal, { fixture: 'pr-pane/epics', env: { GH_TOKEN: 'gho_epics' }, cols: 120, rows: 40 });
   await expectTerminal(term.getByText(/#120\s+🟢.*Nest the pane\s+1\/3/)).toBeVisible();
   term.keyUp();
   await vi.waitFor(() => {

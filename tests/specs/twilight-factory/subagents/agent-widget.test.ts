@@ -14,7 +14,7 @@ const agentDir = () => {
 
 // The resolving fixture's fake model keeps the conflict resolver for #41 busy running `sleep`; the 🟠 on #40 shows it is running.
 test("It keeps a running tf agent out of Pi's chat", async ({ terminal }) => {
-  const { term } = startTf(terminal, {
+  const { term } = await startTf(terminal, {
     fixture: 'pr-pane/resolving',
     env: { GH_TOKEN: 'gho_resolving', PI_CODING_AGENT_DIR: agentDir(), TF_POLL_MS: '50' },
     cols: 120,

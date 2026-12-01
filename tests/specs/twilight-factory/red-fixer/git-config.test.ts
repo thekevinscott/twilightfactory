@@ -17,7 +17,7 @@ const isFixer = ({ url }: { url: string }) => url.startsWith('https://llm.fixtur
 // The bot identity sets its signing key this way; without it git falls back to ~/.gitconfig.
 test('The red fixer keeps git config set through GIT_CONFIG_* variables', async ({ terminal }) => {
   const requests = await proxyRequests();
-  startTf(terminal, {
+  await startTf(terminal, {
     fixture: 'red-fixer/red',
     log: requests.log,
     env: {

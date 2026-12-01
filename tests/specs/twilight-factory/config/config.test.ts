@@ -17,8 +17,8 @@ const repoWith = (config?: string) => {
   return path.join(repo, 'src');
 };
 
-const shows = (terminal, cwd: string, status: RegExp) =>
-  waitForStatus(startTf(terminal, { fixture: 'state/tests-due', cwd, cols: 160, env: { GH_TOKEN: 'gho_footer' } }).term, status);
+const shows = async (terminal, cwd: string, status: RegExp) =>
+  waitForStatus((await startTf(terminal, { fixture: 'state/tests-due', cwd, cols: 160, env: { GH_TOKEN: 'gho_footer' } })).term, status);
 
 test('Without a config file tf shows its state as before', ({ terminal }) => shows(terminal, repoWith(), /🔵\s+tests due/));
 

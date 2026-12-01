@@ -19,7 +19,7 @@ const lastSeenSubagents = (agentDir: string) =>
 
 test("It doesn't show changelogs after Pi or an extension updates", async ({ terminal }) => {
   const agentDir = upgradedAgentDir();
-  const { term } = startTf(terminal, { fixture: 'state/tests-due', env: { GH_TOKEN: 'gho_changelog', PI_CODING_AGENT_DIR: agentDir } });
+  const { term } = await startTf(terminal, { fixture: 'state/tests-due', env: { GH_TOKEN: 'gho_changelog', PI_CODING_AGENT_DIR: agentDir } });
   await expectTerminal(term.getByText('claude-opus-5-5')).toBeVisible();
   await expect.poll(() => lastSeenSubagents(agentDir)).not.toEqual('0.1.0');
   term.write('changelog-check');
