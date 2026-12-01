@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, test } from 'vitest';
-import { newTests, type TestNode, testTree } from '../../../packages/twilight-factory/src/new-tests.ts';
+import { newTests, type TestNode, testsByPullRequest, testTree } from '../../../packages/twilight-factory/src/new-tests.ts';
 
 type Files = Record<string, string>;
 
@@ -151,4 +151,73 @@ test('Spec files anywhere under the top-level tests/ count, and packages/*/tests
     'packages/x/tests/unit.test.ts': body,
   });
   expect(tree).toEqual(['tests/e2e/flow.test.ts', '  - is new', 'tests/specs/a.test.ts', '  - is new']);
+});
+
+// A main line of merged PR branches, squash merges and direct commits, as tf's repos have.
+const history = () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'tf-by-pr-'));
+  const git = (...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();
+  const write = (file: string, text: string) => {
+    mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
+    writeFileSync(path.join(dir, file), text);
+  };
+  const commit = (subject: string, files: Files) => {
+    for (const [file, text] of Object.entries(files)) { write(file, text); }
+    git('add', '-A');
+    git('commit', '-q', '--allow-empty', '-m', subject);
+    return git('rev-parse', 'HEAD');
+  };
+  const merge = (number: number, branch: string, files: Files) => {
+    git('checkout', '-q', '-b', branch);
+    commit(`work on ${branch}`, files);
+    git('checkout', '-q', 'main');
+    git('merge', '-q', '--no-ff', branch, '-m', `Merge pull request #${number} from someone/${branch}`);
+  };
+  git('init', '-q', '-b', 'main');
+  git('config', 'user.name', 'tf');
+  git('config', 'user.email', 'tf@example.com');
+  return { dir, git, commit, merge };
+};
+
+const one = (title: string) => `test('${title}', () => { expect(1).toBe(1); });\n`;
+
+const grouped = async (dir: string, from: string, to: string) =>
+  (await testsByPullRequest(dir, from, to)).map(({ pullRequest, tests }) => ({
+    pullRequest,
+    tests: tests.map(({ file, name }) => `${file} ${name}`),
+  }));
+
+test('New tests group by the pull request that added them, in merge order on main', async () => {
+  const { dir, git, commit, merge } = history();
+  const from = commit('start', { 'tests/specs/a.test.ts': spec(one('old')) });
+  merge(12, 'first', { 'tests/specs/a.test.ts': spec(one('old') + one('from twelve')) });
+  commit('Add the b spec (#9)', { 'tests/specs/b.test.ts': spec(one('from nine')) });
+  merge(4, 'third', { 'tests/specs/c.test.ts': spec(one('from four') + one('also four')) });
+  expect(await grouped(dir, from, git('rev-parse', 'HEAD'))).toEqual([
+    { pullRequest: 12, tests: ['tests/specs/a.test.ts from twelve'] },
+    { pullRequest: 9, tests: ['tests/specs/b.test.ts from nine'] },
+    { pullRequest: 4, tests: ['tests/specs/c.test.ts from four', 'tests/specs/c.test.ts also four'] },
+  ]);
+});
+
+test('Commits that did not come through a pull request share one group, where the first of them lands', async () => {
+  const { dir, git, commit, merge } = history();
+  const from = commit('start', {});
+  commit('Direct one', { 'tests/specs/a.test.ts': spec(one('direct one')) });
+  merge(3, 'pr', { 'tests/specs/b.test.ts': spec(one('from three')) });
+  commit('Direct two', { 'tests/specs/c.test.ts': spec(one('direct two')) });
+  commit('Only src', { 'src/x.ts': 'export const x = 1;\n' });
+  expect(await grouped(dir, from, git('rev-parse', 'HEAD'))).toEqual([
+    { pullRequest: undefined, tests: ['tests/specs/a.test.ts direct one', 'tests/specs/c.test.ts direct two'] },
+    { pullRequest: 3, tests: ['tests/specs/b.test.ts from three'] },
+  ]);
+});
+
+test('A pull request whose tests a later commit removed has no group, and a later PR adding a test to the same file gets only its own', async () => {
+  const { dir, git, commit, merge } = history();
+  const from = commit('start', {});
+  merge(1, 'gone', { 'tests/specs/a.test.ts': spec(one('short lived')) });
+  merge(2, 'keep', { 'tests/specs/a.test.ts': spec(one('short lived') + one('kept')) });
+  commit('Drop it', { 'tests/specs/a.test.ts': spec(one('kept')) });
+  expect(await grouped(dir, from, git('rev-parse', 'HEAD'))).toEqual([{ pullRequest: 2, tests: ['tests/specs/a.test.ts kept'] }]);
 });

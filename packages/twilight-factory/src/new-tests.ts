@@ -7,7 +7,6 @@ export interface NewTest {
   line: number;
   describe: string[];
   name: string;
-  summary: string;
   source: string;
 }
 
@@ -28,28 +27,11 @@ const title = (call: ts.CallExpression): string | undefined => {
   return first && ts.isStringLiteralLike(first) ? first.text : undefined;
 };
 
-const oneLine = (text: string) => text.replace(/\s+/g, " ").trim();
-
-const firstAssertion = (body: ts.Node, source: ts.SourceFile): string | undefined => {
-  let found: string | undefined;
-  const visit = (node: ts.Node) => {
-    if (found !== undefined) { return; }
-    if (ts.isExpressionStatement(node) && /\bexpect\w*\b/.test(node.getText(source))) {
-      found = oneLine(node.getText(source)).replace(/^await /, "").replace(/;$/, "");
-      return;
-    }
-    ts.forEachChild(node, visit);
-  };
-  visit(body);
-  return found;
-};
-
 const testAt = (file: string, source: ts.SourceFile, call: ts.CallExpression, describe: string[], name: string): NewTest => ({
   file,
   line: source.getLineAndCharacterOfPosition(call.getStart(source)).line + 1,
   describe,
   name,
-  summary: firstAssertion(call, source) ?? "no assertion",
   source: (ts.isExpressionStatement(call.parent) ? call.parent : call).getText(source),
 });
 
@@ -93,12 +75,49 @@ export const newTests = async (cwd: string, from: string, to: string): Promise<N
   return all;
 };
 
+const fullKey = (test: NewTest) => JSON.stringify([test.file, ...test.describe, test.name]);
+
+const pullRequestOf = (subject: string) => {
+  const number = subject.match(/^Merge pull request #(?<n>\d+)/)?.groups?.n ?? subject.match(/\(#(?<n>\d+)\)$/)?.groups?.n;
+  return number === undefined ? undefined : Number(number);
+};
+
+export interface TestGroup {
+  // Undefined for the commits that did not come through a pull request.
+  pullRequest: number | undefined;
+  tests: NewTest[];
+}
+
+// newTests over the range, each credited to the first commit on main's first-parent line that added it.
+export const testsByPullRequest = async (cwd: string, from: string, to: string): Promise<TestGroup[]> => {
+  const remaining = new Map((await newTests(cwd, from, to)).map(test => [fullKey(test), test]));
+  // biome-ignore lint/security/noSecrets: a git log format, not a secret
+  const format = "--format=%H%x09%s";
+  const log = await git(cwd, "log", "--first-parent", "--reverse", format, `${from}..${to}`);
+  const commits = log.split("\n").filter(Boolean);
+  const groups = new Map<number | undefined, NewTest[]>();
+  const credit = (pullRequest: number | undefined, test: NewTest) => {
+    groups.set(pullRequest, [...(groups.get(pullRequest) ?? []), test]);
+    remaining.delete(fullKey(test));
+  };
+  for (const line of commits) {
+    const [sha = "", subject = ""] = line.split("\t");
+    const added = await newTests(cwd, `${sha}^`, sha);
+    for (const test of added) {
+      const kept = remaining.get(fullKey(test));
+      if (kept) { credit(pullRequestOf(subject), kept); }
+    }
+  }
+  for (const test of remaining.values()) { credit(undefined, test); }
+  return [...groups].map(([pullRequest, tests]) => ({ pullRequest, tests }));
+};
+
 export type TestNode =
   | { kind: "group"; label: string; children: TestNode[] }
   | { kind: "test"; test: NewTest; index: number };
 
 // Files, then describes to any depth, with the tests as leaves; each group sits where its first test does.
-export const testTree = (tests: NewTest[]): TestNode[] => {
+export const testTree = (tests: NewTest[], start = 0): TestNode[] => {
   const root: TestNode[] = [];
   const groups = new Map<string, TestNode[]>();
   const groupIn = (parent: TestNode[], path: string[]) => {
@@ -114,7 +133,7 @@ export const testTree = (tests: NewTest[]): TestNode[] => {
   for (const [index, test] of tests.entries()) {
     let parent = groupIn(root, [test.file]);
     for (const [depth] of test.describe.entries()) { parent = groupIn(parent, [test.file, ...test.describe.slice(0, depth + 1)]); }
-    parent.push({ kind: "test", test, index });
+    parent.push({ kind: "test", test, index: start + index });
   }
   return root;
 };

@@ -124,6 +124,29 @@ export const closingIssues = async (github: Octokit, repo: string, number: numbe
   return result.repository.pullRequest?.closingIssuesReferences.nodes.map(issue => issue.number) ?? [];
 };
 
+export interface PullRequestDetail {
+  number: number;
+  title: string;
+  body: string;
+  closes: number[];
+}
+
+// One query for every pull request, aliased by number, rather than a round trip each.
+export const pullRequestDetails = async (github: Octokit, repo: string, numbers: number[]): Promise<PullRequestDetail[]> => {
+  if (numbers.length === 0) { return []; }
+  const fields = numbers.map(
+    number => `pr${number}: pullRequest(number: ${number}) { number title body closingIssuesReferences(first: 50) { nodes { number } } }`,
+  );
+  type Node = { number: number; title: string; body: string; closingIssuesReferences: { nodes: { number: number }[] } } | null;
+  const result = await github.graphql<{ repository: Record<string, Node> }>(
+    `query($owner: String!, $repo: String!) { repository(owner: $owner, name: $repo) { ${fields.join(" ")} } }`,
+    split(repo),
+  );
+  return Object.values(result.repository)
+    .filter((node): node is NonNullable<Node> => node !== null)
+    .map(node => ({ number: node.number, title: node.title, body: node.body, closes: node.closingIssuesReferences.nodes.map(issue => issue.number) }));
+};
+
 export const startRun = async (github: Octokit, repo: string, kind: Kind): Promise<void> => {
   await github.rest.actions.createWorkflowDispatch({ ...split(repo), workflow_id: WORKFLOW, ref: "main", inputs: { kind } });
 };
