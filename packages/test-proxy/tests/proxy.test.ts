@@ -189,6 +189,14 @@ describe("startProxy", () => {
     expect((await session.next(({ url }) => url.endsWith("/a/b"))).method).toBe("GET");
   });
 
+  test("next resolves after the answer is sent, so a fixture switch right after it leaves that answer alone", async () => {
+    const session = proxy.session(dir);
+    const answer = fetchThrough(session.env, "https://api.github.com/repos/a/b");
+    await session.next(({ url }) => url.endsWith("/a/b"));
+    proxy.session(fixtureFolder({ "api.github.com/repos/a/b.json": '{"name":"switched"}' }), session.id);
+    expect((await answer).body).toBe('{"name":"b"}');
+  });
+
   test("session.fetch reaches the fixture over HTTPS in-process and logs to the session", async () => {
     const session = proxy.session(dir);
     const other = proxy.session(fixtureFolder({ "api.github.com/repos/a/b.json": '{"name":"other"}' }));

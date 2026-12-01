@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { vi } from 'vitest';
@@ -49,11 +49,6 @@ describe('Outer', () => {
     expect(3).toBe(3);
   });
 });
-`;
-
-const EXPORT = `I reviewed your code and have the following comments. Please address them.
-
-1. \`src/add.ts:2\` - Name this better
 `;
 
 // Commit `reviewed` holds the old spec; a review record covers it; `head` adds tests and src on top.
@@ -119,24 +114,15 @@ export const prRepo = () => {
   return { dir };
 };
 
-// Stands in for tuicr: records its arguments and prints an export on stdout, as `tuicr --stdout` does.
-export const fakeTuicr = () => {
-  const dir = mkdtempSync(path.join(tmpdir(), 'tf-tuicr-'));
-  const script = path.join(dir, 'tuicr');
-  writeFileSync(script, `#!/bin/sh\necho "$@" > "${dir}/args"\ncat <<'EOF'\n${EXPORT}EOF\n`);
-  chmodSync(script, 0o755);
-  return { script, args: () => readFileSync(path.join(dir, 'args'), 'utf8').trim() };
-};
-
 // Commands typed during startup are held in the editor, so Enter is pressed until the review opens.
-export const openReview = async (terminal, cwd: string, tuicr: string, log?: string, fixture = 'review/save') => {
+export const openReview = async (terminal, cwd: string, log?: string, fixture = 'review/save') => {
   const { term } = await startTf(terminal, {
     fixture,
     log,
     cwd,
     cols: 140,
     rows: 40,
-    env: { GH_TOKEN: 'gho_review', TF_TUICR: tuicr },
+    env: { GH_TOKEN: 'gho_review' },
   });
   await expectTerminal(term.getByText('claude-opus-5-5')).toBeVisible();
   term.write('/review');
@@ -148,8 +134,8 @@ export const openReview = async (terminal, cwd: string, tuicr: string, log?: str
 };
 
 // Keys pressed while the range loads do nothing, so wait for the table.
-export const openTable = async (terminal, cwd: string, tuicr: string, log?: string) => {
-  const term = await openReview(terminal, cwd, tuicr, log);
+export const openTable = async (terminal, cwd: string, log?: string) => {
+  const term = await openReview(terminal, cwd, log);
   await expectTerminal(term.getByText('3 new tests')).toBeVisible();
   return term;
 };

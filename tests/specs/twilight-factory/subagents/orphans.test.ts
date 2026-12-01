@@ -98,3 +98,11 @@ test('A new tf in another repo leaves a killed tf\'s runner alone', async () => 
   await startTfWithAgent(repo(), 'red-fixer');
   expect(alive(first.pid)).toBe(true);
 });
+
+// Two tfs can run in one repo at once, as the specs do; only a killed tf's runners are left behind.
+test('A new tf leaves the runner of a tf that is still running alone', async () => {
+  const cwd = repo();
+  const first = await startTfWithAgent(cwd, 'red-fixer');
+  await startTfWithAgent(cwd, 'red-fixer');
+  expect(alive(first.pid)).toBe(true);
+});

@@ -65,7 +65,8 @@ const stopGroup = (pid: number) => {
 // A killed tf can't stop its runners, and pi-subagents stops only runs of the current session, so tf records each
 // runner on disk and the next tf stops what is left before it starts that agent again in the same repo.
 // Under tmp, so the records go with a reboot, as the runners do.
-interface RunnerRecord { agent: string; cwd: string; pid: number; started?: string }
+// The owner is the tf that started the runner; while it runs, the runner is its own, not left behind.
+interface RunnerRecord { agent: string; cwd: string; pid: number; started?: string; owner?: number; ownerStarted?: string }
 
 const recordsDir = () => path.join(tmpdir(), `twilightfactory-runners-${process.getuid?.() ?? "user"}`);
 const recordPath = (id: string) => path.join(recordsDir(), `${encodeURIComponent(id)}.json`);
@@ -76,6 +77,16 @@ const startTime = (pid: number): string | undefined => {
     return readFileSync(`/proc/${pid}/stat`, "utf8").split(") ")[1]?.split(" ")[19];
   } catch {
     return undefined;
+  }
+};
+
+// A killed tf that its parent has not reaped yet is a zombie, and as gone as one that was.
+const running = (pid: number, started: string) => {
+  try {
+    const [state, ...rest] = readFileSync(`/proc/${pid}/stat`, "utf8").split(") ")[1]?.split(" ") ?? [];
+    return state !== "Z" && rest[18] === started;
+  } catch {
+    return false;
   }
 };
 
@@ -103,6 +114,7 @@ const stopLeftBehind = (agent: string) => {
       continue;
     }
     if (runner.agent !== agent || runner.cwd !== process.cwd()) { continue; }
+    if (runner.owner !== undefined && runner.ownerStarted !== undefined && running(runner.owner, runner.ownerStarted)) { continue; }
     if (runner.started === undefined || startTime(runner.pid) === runner.started) { stopGroup(runner.pid); }
     forget(id);
   }
@@ -145,7 +157,7 @@ const onComplete = (pi: ExtensionAPI, id: string, done: () => void) => {
 // Forget a finished runner, so its pid is not signalled after the system reuses it.
 const track = (pi: ExtensionAPI, id: string, pid: number, agent: string) => {
   runners.set(id, pid);
-  record(id, { agent, cwd: process.cwd(), pid, started: startTime(pid) });
+  record(id, { agent, cwd: process.cwd(), pid, started: startTime(pid), owner: process.pid, ownerStarted: startTime(process.pid) });
   onComplete(pi, id, () => {
     runners.delete(id);
     forget(id);
