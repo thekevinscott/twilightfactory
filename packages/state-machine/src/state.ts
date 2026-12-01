@@ -15,6 +15,9 @@ export interface Inputs<Args extends unknown[] = []> {
   head: (...args: Args) => Promise<string>;
   // Whether an issue for the red main branch is open.
   openRedIssue: (...args: Args) => Promise<boolean>;
+  // Milliseconds to wait after a green run before testing again, and between measured runs. Defaults: an hour, a day.
+  interval?: number;
+  measuredInterval?: number;
 }
 
 export type State = "STOP" | "GO_PLAIN" | "GO_MEASURED" | "FILE_ISSUE";
@@ -48,7 +51,7 @@ export const state = async <Args extends unknown[]>(
   if (isRed(lastRun)) {
     return red(inputs, args, lastRun);
   }
-  if (now.getTime() - new Date(lastRun.createdAt).getTime() < HOUR) {
+  if (now.getTime() - new Date(lastRun.createdAt).getTime() < (inputs.interval ?? HOUR)) {
     return "STOP";
   }
   const lastMeasuredRun = await inputs.lastMeasuredRun(...args);
@@ -59,7 +62,7 @@ export const state = async <Args extends unknown[]>(
   if (lastRun.headSha === (await inputs.head(...args))) {
     return "STOP";
   }
-  if (lastMeasuredRun === null || now.getTime() - new Date(lastMeasuredRun.createdAt).getTime() >= DAY) {
+  if (lastMeasuredRun === null || now.getTime() - new Date(lastMeasuredRun.createdAt).getTime() >= (inputs.measuredInterval ?? DAY)) {
     return "GO_MEASURED";
   }
   return "GO_PLAIN";

@@ -15,7 +15,7 @@ const createsPullRequest = ({ url, body }: { url: string; body: string }) =>
   url.endsWith('/graphql') && body.includes('mutation PullRequestCreate');
 
 // No red issue is open, so the fixer starts. Once it creates its pull request, the session switches to a fixture that
-// lists #40, as if the fixer filed it. The fake model's first turn runs `gh pr create`, its second stops. The proxy keeps no state, so the pull
+// lists #40, as if the fixer filed it. The fake model's first turn opens it with tf_pr_create, its second stops. The proxy keeps no state, so the pull
 // request list shows #41 from the start; tf labels it on the first refresh that reads #40 open.
 test('The red fixer opens a pull request that tf labels run-ci', async ({ terminal }) => {
   const requests = await proxyRequests();

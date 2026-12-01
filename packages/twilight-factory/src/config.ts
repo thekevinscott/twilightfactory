@@ -14,6 +14,9 @@ const schema = (zod: typeof z) =>
     review_chunk_size: zod.number().int().positive().default(1000),
     // A shell command run at the repo root each time tf fast-forwards main, e.g. to rebuild tf itself.
     after_pull: zod.string().optional(),
+    // How long tf waits after a passing run on main before testing again, and how often it forces a measured run.
+    interval_ms: zod.number().optional(),
+    measured_interval_ms: zod.number().optional(),
   });
 
 export type Config = z.infer<ReturnType<typeof schema>> & { warning?: string };
@@ -50,6 +53,8 @@ export const loadConfig = async (cwd: string): Promise<Config> => {
   const unknown = Object.keys(table).filter(key => !(key in known.shape));
   return unknown.length > 0 ? { ...result.data, warning: `${CONFIG_FILE}: unknown key ${unknown.join(", ")}` } : result.data;
 };
+
+export const intervals = (config: Config) => ({ interval: config.interval_ms, measuredInterval: config.measured_interval_ms });
 
 const MINUTE = 60 * 1000;
 

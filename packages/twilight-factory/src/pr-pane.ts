@@ -14,7 +14,7 @@ import type { EpicView } from "./issue-view.js";
 import { mergedFade } from "./merged-fade.js";
 import { fitPane, focusedComponent } from "./pane-layout.js";
 import type { FixPhase } from "./red-fixer.js";
-import { flowing, label, loud, type ReviewBar, river, rule, statusRow } from "./status-row.js";
+import { flowing, label, loud, type ReviewBar, halftone, rule, statusRow } from "./status-row.js";
 
 export type Selection = number | "status" | "agent" | "review" | "release";
 
@@ -156,7 +156,7 @@ export const pullRequestPane = (
     return [status, ...lines, bottom].map(line => truncateToWidth(line, width));
   };
   const update = () => tui?.requestRender();
-  const flow = river(update);
+  const flow = halftone(update);
 
   // Presses anywhere but the rule fall through to Pi's text selection.
   const handleMouse = (event: TuiMouseEvent) => {
