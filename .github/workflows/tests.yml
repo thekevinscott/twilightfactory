@@ -33,3 +33,16 @@ jobs:
       - uses: actions/checkout@v5
       - uses: ./.github/actions/setup-tests
       - run: just test --shard=${{ matrix.shard }}/4
+
+  # "Main is green" dispatches branch runs with GITHUB_TOKEN, which starts no workflow_run, so the run asks for its own recheck.
+  recheck-run-ci:
+    needs: tests
+    if: always() && github.ref != 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: gh workflow run recheck-run-ci.yml --repo "$REPO" --ref "$GITHUB_REF_NAME" -f run_id=${{ github.run_id }}
