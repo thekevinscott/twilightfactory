@@ -10,8 +10,9 @@ import { showIssue } from "./issue-view.js";
 import { chatNotices, noticeRouter } from "./notices.js";
 import { pullRequestPane } from "./pr-pane.js";
 import { isFull, reviewBar, reviewSize, unreviewedLines } from "./review-bar.js";
-import { redFixerOwner, registerRedFixer } from "./red-fixer.js";
+import { fixUnderWay, redFixerOwner, registerRedFixer } from "./red-fixer.js";
 import { releaseCheck } from "./release.js";
+import { pausedLine, unlessRateLimit } from "./status-row.js";
 import { openReview } from "./review-view.js";
 import { openRunMenu } from "./run-menu.js";
 import { registerSpecReviewer, type SpecEdit, specEdit, startSpecReviewer } from "./spec-reviewer.js";
@@ -40,9 +41,8 @@ const currentState = async (token: string, repo: string, config: Config, onRed: 
       return headSha;
     },
     openRedIssue: () => gh.openRedIssues(github, repo).then(issues => { seen.fixing = issues; return issues.length > 0; }),
-    ...intervals(config),
   };
-  const state = await twilightStateMachine(inputs);
+  const state = await twilightStateMachine({ ...inputs, ...intervals(config) });
   if (state === "GO_PLAIN" || state === "GO_MEASURED") {
     // GO_MEASURED can be decided before the state machine reads head.
     const sha = headSha ?? (await inputs.head());
@@ -97,7 +97,7 @@ const pullRequestEvents = async (
     sources: [gh.pullRequestOpened(), gh.pullRequestClosed(), gh.pullRequestConflicted({ onConflicting: conflictedIssues(github, repo, conflicts.show, onError) })],
     interval,
     onError: (error, event) =>
-      onError(event ? new Error(`${event.type} #${(event.data as gh.PullRequest).number}: ${message(error)}`) : error),
+      onError(event && !gh.isRateLimit(error) ? new Error(`${event.type} #${(event.data as gh.PullRequest).number}: ${message(error)}`) : error),
   });
   events.on<gh.PullRequest>("pull_request.opened", ({ data }) => gh.enableAutoMerge(github, data));
   events.on<gh.ClosedPullRequest>("pull_request.closed", async ({ data }) => {
@@ -203,11 +203,11 @@ export default function tfExtension(pi: ExtensionAPI) {
   };
 
   const show = async (ctx: ExtensionContext) => {
-    const showState = (text: string, running?: gh.Kind, fixing?: number[], lastRun?: number) => {
+    const showState = (text: string, running?: gh.Kind, fixing?: number[], lastRun?: number, underWay = false) => {
       state = text;
       // A failed run with a moved head means the fix landed (see the state machine).
       const phase = fixer.phase(lastRun, text === "GO_PLAIN" || text === "GO_MEASURED");
-      pane.status(text, running, fixing, phase);
+      pane.status(text, running, fixing, phase ?? (underWay ? "waiting" : undefined));
       pane.agent(phase && `fixer · ${phase}`);
       pane.phases(new Map(phase ? (fixing ?? []).map(issue => [issue, phase]) : []));
     };
@@ -231,15 +231,15 @@ export default function tfExtension(pi: ExtensionAPI) {
       // A broken config holds tf back, as a broken app config does, rather than running on guessed settings.
       config
         .then(loaded => currentState(token, repo, loaded, run => fixer.start(ctx.cwd, run, gh.client(token), repo)))
-        .then(({ state: next, running, fixing, lastRun }) => {
-          showState(next, running, fixing, lastRun);
+        .then(async ({ state: next, running, fixing, lastRun }) => {
+          showState(next, running, fixing, lastRun, next === "STOP" && (await fixUnderWay(gh.client(token), repo, fixing ?? [])));
           if (next === "STOP" && fixing && fixing.length > 0) {
-            fixer.tend(ctx.cwd, gh.client(token), repo, fixing, error => ctx.ui.notify(`tf: fixer: ${message(error)}`, "warning"));
+            fixer.tend(ctx.cwd, gh.client(token), repo, fixing, unlessRateLimit(error => ctx.ui.notify(`tf: fixer: ${message(error)}`, "warning")));
           }
-        }, (error: unknown) => showState(`error: ${message(error)}`)).then(() => releases.check(token, repo)),
-      showRedIssues(token, repo).catch((error: unknown) => pane.fail(message(error))),
-      dispatched.tend(gh.client(token), repo, error => ctx.ui.notify(`tf: issue agent: ${message(error)}`, "warning")),
-      gh.paneIssues(gh.client(token), repo).then(pane.show, (error: unknown) => pane.fail(message(error))),
+        }, (error: unknown) => showState(gh.isRateLimit(error) ? pausedLine(error) : `error: ${message(error)}`)).then(() => releases.check(token, repo)),
+      showRedIssues(token, repo).catch(unlessRateLimit(error => pane.fail(message(error)))),
+      dispatched.tend(gh.client(token), repo, unlessRateLimit(error => ctx.ui.notify(`tf: issue agent: ${message(error)}`, "warning"))),
+      gh.paneIssues(gh.client(token), repo).then(pane.show, unlessRateLimit(error => pane.fail(message(error)))),
     ]);
   };
 
@@ -259,7 +259,7 @@ export default function tfExtension(pi: ExtensionAPI) {
     pane.attach(ctx);
     agents = [registerRedFixer(pi), registerConflictResolver(pi), registerSpecReviewer(pi), registerIssueAgent(pi)];
     void show(ctx);
-    const onError = (error: unknown) => ctx.ui.notify(`tf: ${message(error)}`, "warning");
+    const onError = unlessRateLimit(error => ctx.ui.notify(`tf: ${message(error)}`, "warning"));
     const onNotice = noticeRouter(pane.notice, async n => gh.closingIssues(gh.client(await githubToken(() => undefined)), await githubRepo(ctx.cwd), n), toChat, onError);
     const onConflict = async (pr: gh.ConflictedPullRequest) => {
       await startResolver(ctx, pr, onError);

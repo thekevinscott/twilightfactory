@@ -45,7 +45,7 @@ jobs:
         timeout-minutes: 5
         env:
           ARGS: ${{ matrix.args }}
-        run: just test $ARGS
+        run: tests/docker/run.sh replay $ARGS
 
   repeat:
     name: repeat added or changed specs
@@ -61,4 +61,4 @@ jobs:
         timeout-minutes: 5
         env:
           SPECS: ${{ needs.select.outputs.repeat }}
-        run: just test --repeats 2 $SPECS
+        run: tests/docker/run.sh replay --repeats 2 $SPECS
