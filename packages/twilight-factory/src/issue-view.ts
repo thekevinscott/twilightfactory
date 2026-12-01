@@ -5,6 +5,8 @@ import type { IssueDetail } from "twilight-gh";
 // Header, byline and rule above the scrolling part; the key hint below it.
 const CHROME_ROWS = 4;
 
+const stateIcon = { open: "🟢", closed: "🟣" } as const;
+
 const rule = (theme: Theme, width: number) => theme.fg("borderMuted", "─".repeat(width));
 
 const content = (issue: IssueDetail, theme: Theme, width: number): string[] => {
@@ -19,11 +21,10 @@ const content = (issue: IssueDetail, theme: Theme, width: number): string[] => {
 };
 
 const heading = (issue: IssueDetail, theme: Theme): [string, string] => {
-  const state = theme.fg(issue.state === "open" ? "accent" : "success", issue.state);
   const labels = issue.labels.length > 0 ? ` · ${issue.labels.join(", ")}` : "";
   const id = theme.fg("dim", `#${issue.number}`);
   return [
-    ` ${id}  ${state}  ${theme.bold(issue.title)}`,
+    ` ${id}  ${stateIcon[issue.state]}  ${theme.bold(issue.title)}`,
     theme.fg("dim", ` ${issue.author}${labels}`),
   ];
 };
