@@ -1,4 +1,5 @@
 import { type ChildProcess, spawn } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -50,11 +51,11 @@ afterEach(() => {
   }
 });
 
-// Each tf is a separate process sharing one Pi agent dir and one repo, as across a restart.
-const startTfWithAgent = async (agentDir: string, cwd: string, agent: string, runId: string) => {
-  const tf = spawn('node', ['--input-type=module', '-e', script(agent, runId)], {
+// Each tf is a separate process in the same repo, as across a restart.
+// Run ids are unique, as pi-subagents' are; tf keeps its records in one place for every repo.
+const startTfWithAgent = async (cwd: string, agent: string) => {
+  const tf = spawn('node', ['--input-type=module', '-e', script(agent, randomUUID())], {
     cwd,
-    env: { ...process.env, PI_CODING_AGENT_DIR: agentDir },
     stdio: ['ignore', 'pipe', 'inherit'],
   });
   tfs.push(tf);
@@ -70,33 +71,30 @@ const killed = async (tf: ChildProcess) => {
   await exited;
 };
 
-const dirs = () => ({
-  agentDir: mkdtempSync(path.join(tmpdir(), 'tf-agent-')),
-  cwd: mkdtempSync(path.join(tmpdir(), 'tf-repo-')),
-});
+const repo = () => mkdtempSync(path.join(tmpdir(), 'tf-repo-'));
 
 test('When tf was killed, the next tf stops the runner it left behind before starting that agent again', async () => {
-  const { agentDir, cwd } = dirs();
-  const first = await startTfWithAgent(agentDir, cwd, 'red-fixer', 'run-1');
+  const cwd = repo();
+  const first = await startTfWithAgent(cwd, 'red-fixer');
   await killed(first.tf);
   expect(alive(first.pid)).toBe(true);
-  const second = await startTfWithAgent(agentDir, cwd, 'red-fixer', 'run-2');
+  const second = await startTfWithAgent(cwd, 'red-fixer');
   await expect.poll(() => alive(first.pid)).toBe(false);
   expect(alive(second.pid)).toBe(true);
 });
 
 test('A new tf leaves a killed tf\'s runner alone when it starts a different agent', async () => {
-  const { agentDir, cwd } = dirs();
-  const first = await startTfWithAgent(agentDir, cwd, 'red-fixer', 'run-1');
+  const cwd = repo();
+  const first = await startTfWithAgent(cwd, 'red-fixer');
   await killed(first.tf);
-  await startTfWithAgent(agentDir, cwd, 'conflict-resolver', 'run-2');
+  await startTfWithAgent(cwd, 'conflict-resolver');
   expect(alive(first.pid)).toBe(true);
 });
 
 test('A new tf in another repo leaves a killed tf\'s runner alone', async () => {
-  const { agentDir, cwd } = dirs();
-  const first = await startTfWithAgent(agentDir, cwd, 'red-fixer', 'run-1');
+  const cwd = repo();
+  const first = await startTfWithAgent(cwd, 'red-fixer');
   await killed(first.tf);
-  await startTfWithAgent(agentDir, mkdtempSync(path.join(tmpdir(), 'tf-repo-')), 'red-fixer', 'run-2');
+  await startTfWithAgent(repo(), 'red-fixer');
   expect(alive(first.pid)).toBe(true);
 });

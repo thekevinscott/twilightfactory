@@ -1,8 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
+import { tmpdir, userInfo } from "node:os";
 import path from "node:path";
-import { type ExtensionAPI, type ExtensionContext, getAgentDir } from "@earendil-works/pi-coding-agent";
+import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 
 const require = createRequire(import.meta.url);
 
@@ -63,9 +64,10 @@ const stopGroup = (pid: number) => {
 
 // A killed tf can't stop its runners, and pi-subagents stops only runs of the current session, so tf records each
 // runner on disk and the next tf stops what is left before it starts that agent again in the same repo.
+// Under tmp, so the records go with a reboot, as the runners do.
 interface RunnerRecord { agent: string; cwd: string; pid: number; started?: string }
 
-const recordsDir = () => path.join(getAgentDir(), "twilightfactory", "runners");
+const recordsDir = () => path.join(tmpdir(), `twilightfactory-runners-${userInfo().username}`);
 const recordPath = (id: string) => path.join(recordsDir(), `${encodeURIComponent(id)}.json`);
 
 // The kernel's start time tells a recorded runner from a later process that reused its pid.
