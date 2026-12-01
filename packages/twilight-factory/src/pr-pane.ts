@@ -83,6 +83,7 @@ export const pullRequestPane = (
   let conflicted = new Set<number>();
   let state = "…";
   let running: Kind | undefined;
+  let fixing: number[] = [];
   let error: string | undefined;
   let review: ReviewBar | undefined;
   let releaseDue = false;
@@ -166,7 +167,7 @@ export const pullRequestPane = (
       error === undefined
         ? rows(pulls, working, conflicted, theme, height(terminalRows) - 2, highlight, width)
         : [theme.fg("error", ` issues: ${error}`)];
-    const status = statusRow(` ${label(state, running)}`, review, releaseDue, theme, highlight, width);
+    const status = statusRow(` ${label(state, running, fixing)}`, review, releaseDue, theme, highlight, width);
     return [status, ...lines, rule(width, theme, focused())].map(line =>
       truncateToWidth(line, width),
     );
@@ -242,9 +243,10 @@ export const pullRequestPane = (
         },
       );
     },
-    status: (text: string, inProgress?: Kind) => {
+    status: (text: string, inProgress?: Kind, redIssues: number[] = []) => {
       state = text.split("\n")[0] ?? text;
       running = inProgress;
+      fixing = redIssues;
       update();
     },
     review: (bar: ReviewBar | undefined) => {
