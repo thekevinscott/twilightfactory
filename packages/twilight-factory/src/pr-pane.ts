@@ -9,7 +9,7 @@ import {
   truncateToWidth,
 } from "@earendil-works/pi-tui";
 import type { IssueStatus, Kind } from "twilight-gh";
-import { type ReviewBar, statusRow } from "./status-row.js";
+import { label, type ReviewBar, rule, statusRow } from "./status-row.js";
 
 // Chat keeps this many rows (about three turns); the pane gets what is left above it.
 const CONVERSATION_ROWS = 20;
@@ -27,36 +27,21 @@ const fitPane = (wanted: number, terminalRows: number) =>
 
 const stateIcon = { open: "🟢", closed: "🟣" } as const;
 const WORKING_ICON = "🟠";
+const CONFLICT_ICON = "💥";
 
 // Pi's TUI has getFocusedComponent; the TUI interface leaves it out.
 const focusedComponent = (ui: TUI) =>
   (ui as TUI & { getFocusedComponent?: () => Component | null }).getFocusedComponent?.() ?? null;
-const labels: Record<string, [dot: string, text: string]> = {
-  "…": ["⚪", "checking"],
-  STOP: ["⚪", "waiting"],
-  GO_PLAIN: ["🔵", "tests due"],
-  GO_MEASURED: ["🔵", "tests due"],
-  FILE_ISSUE: ["🔴", "red"],
-  SIGN_IN: ["🟡", "sign in to GitHub"],
-};
-
-// The state machine also stops while a run is in progress or a red issue is open, so tell those apart from other stops.
-const label = (state: string, running: Kind | undefined, fixing: number[]): string => {
-  if (state === "STOP" && running) { return `🟡 tests running (${running})`; }
-  if (state === "STOP" && fixing.length > 0) { return `🔴 red · fixing #${fixing.join(" #")}`; }
-  const known = labels[state];
-  if (known) { return `${known[0]} ${known[1]}`; }
-  return `🔴 ${state.replace(/ - https?:\/\/\S+$/, "")}`;
-};
 
 // Overflow drops rows from the top, so the newest open issues, next to the input box, stay in view.
 const shownPulls = (pulls: IssueStatus[], max: number) => (pulls.length > max ? pulls.slice(-(max - 1)) : pulls);
 
-// The highlighted row alone did not show that Up had taken the keys.
-const rule = (width: number, theme: Theme, focused: boolean) =>
-  focused
-    ? theme.fg("accent", "── ↑↓ move · Enter open · Esc back ".padEnd(width, "─"))
-    : theme.fg("borderMuted", "─".repeat(width));
+// An agent at work wins over a conflict it is there to fix.
+const issueIcon = (pr: IssueStatus, working: Set<number>, conflicted: Set<number>) => {
+  if (working.has(pr.number)) { return WORKING_ICON; }
+  if (pr.state === "open" && conflicted.has(pr.number)) { return CONFLICT_ICON; }
+  return stateIcon[pr.state];
+};
 
 export type Selection = number | "status" | "review" | "release";
 
@@ -65,6 +50,7 @@ const onStatusRow = (s: Selection | undefined): s is "status" | "review" | "rele
 const rows = (
   pulls: IssueStatus[],
   working: Set<number>,
+  conflicted: Set<number>,
   theme: Theme,
   max: number,
   selected: Selection | undefined,
@@ -75,7 +61,7 @@ const rows = (
   const more = shown.length < pulls.length ? [theme.fg("dim", ` +${pulls.length - shown.length} more`)] : [];
   const lines = shown.map(pr => {
     const number = theme.fg("dim", `#${pr.number}`.padEnd(numberWidth));
-    const icon = working.has(pr.number) ? WORKING_ICON : stateIcon[pr.state];
+    const icon = issueIcon(pr, working, conflicted);
     const title = pr.state === "closed" ? theme.fg("dim", pr.title) : pr.title;
     const line = ` ${number}  ${icon}  ${title}`;
     return pr.number === selected ? theme.inverse(truncateToWidth(line, width, undefined, true)) : line;
@@ -94,6 +80,7 @@ export const pullRequestPane = (
   let context: ExtensionContext | undefined;
   let pulls: IssueStatus[] = [];
   let working = new Set<number>();
+  let conflicted = new Set<number>();
   let state = "…";
   let running: Kind | undefined;
   let fixing: number[] = [];
@@ -178,7 +165,7 @@ export const pullRequestPane = (
     const highlight = focused() ? selected : undefined;
     const lines =
       error === undefined
-        ? rows(pulls, working, theme, height(terminalRows) - 2, highlight, width)
+        ? rows(pulls, working, conflicted, theme, height(terminalRows) - 2, highlight, width)
         : [theme.fg("error", ` issues: ${error}`)];
     const status = statusRow(` ${label(state, running, fixing)}`, review, releaseDue, theme, highlight, width);
     return [status, ...lines, rule(width, theme, focused())].map(line =>
@@ -279,6 +266,10 @@ export const pullRequestPane = (
     },
     working: (numbers: number[]) => {
       working = new Set(numbers);
+      update();
+    },
+    conflicted: (numbers: number[]) => {
+      conflicted = new Set(numbers);
       update();
     },
     fail: (message: string) => {

@@ -1,0 +1,20 @@
+{
+  "data": {
+    "enablePullRequestAutoMerge": {
+      "pullRequest": {
+        "number": 41
+      }
+    },
+    "repository": {
+      "pullRequest": {
+        "closingIssuesReferences": {
+          "nodes": [
+            {
+              "number": 40
+            }
+          ]
+        }
+      }
+    }
+  }
+}

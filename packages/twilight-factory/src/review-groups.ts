@@ -12,14 +12,8 @@ export const summaryOf = (body: string): string | undefined =>
     .find(paragraph => paragraph.split("\n").some(line => line.trim() && !LINK.test(line.trim())))
     ?.replace(/\s+/g, " ");
 
-const firstSentence = (text: string) => text.match(/^.*?[.!?](?=\s|$)/)?.[0] ?? text;
-
-const header = ({ pullRequest }: TestGroup, detail: gh.PullRequestDetail | undefined) => {
-  if (pullRequest === undefined) { return "No pull request"; }
-  const summary = summaryOf(detail?.body ?? "");
-  const title = [`#${pullRequest}`, detail?.title].filter(Boolean).join(" ");
-  return [title, summary && firstSentence(summary)].filter(Boolean).join(" · ");
-};
+const header = ({ pullRequest }: TestGroup, detail: gh.PullRequestDetail | undefined) =>
+  pullRequest === undefined ? "No pull request" : [`#${pullRequest}`, detail?.title].filter(Boolean).join(" ");
 
 const fixes = (detail: gh.PullRequestDetail | undefined) => {
   const issues = detail?.closes.map(issue => `#${issue}`).join(", ");
@@ -54,7 +48,7 @@ export const groupedTests = async (
   let start = 0;
   for (const group of groups) {
     const detail = details.find(({ number }) => number === group.pullRequest);
-    sections.push({ header: header(group, detail), fixes: fixes(detail), tree: testTree(group.tests, start) });
+    sections.push({ header: header(group, detail), summary: summaryOf(detail?.body ?? ""), fixes: fixes(detail), tree: testTree(group.tests, start) });
     start += group.tests.length;
   }
   return { tests: groups.flatMap(({ tests }) => tests), sections, pullRequests: numbers.length, problem };

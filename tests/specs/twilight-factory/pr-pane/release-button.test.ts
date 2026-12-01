@@ -57,13 +57,13 @@ test('A green main with code changes since the last release lights the release b
 
 test('Only tests, docs, markdown and workflow changes since the last release leave the button quiet', async ({ terminal }) => {
   const { term } = await pane(terminal, 'release-docs-only');
-  await expectTerminal(term.getByText(/tests running \(plain\).*release(?! due)/)).toBeVisible();
+  await expectTerminal(term.getByText(/tests running \(plain\)\s+review [▱▰]+ \d+\/\d+(?: full)?\s+release(?! due)/)).toBeVisible();
   await expectTerminal(term.getByText('release due')).notToBeVisible();
 });
 
 test('A red last completed run leaves the button quiet', async ({ terminal }) => {
   const { term } = await pane(terminal, 'release-red');
-  await expectTerminal(term.getByText(/tests running \(plain\).*release(?! due)/)).toBeVisible();
+  await expectTerminal(term.getByText(/tests running \(plain\)\s+review [▱▰]+ \d+\/\d+(?: full)?\s+release(?! due)/)).toBeVisible();
   await expectTerminal(term.getByText('release due')).notToBeVisible();
 });
 

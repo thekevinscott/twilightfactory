@@ -1,5 +1,5 @@
 import type { Theme } from "@earendil-works/pi-coding-agent";
-import { type Input, truncateToWidth } from "@earendil-works/pi-tui";
+import { type Input, truncateToWidth, wrapTextWithAnsi } from "@earendil-works/pi-tui";
 import type { NewTest, TestNode } from "./new-tests.js";
 
 export interface Body {
@@ -10,6 +10,7 @@ export interface Body {
 // One pull request's tests, or the tests from commits that came through none.
 export interface Section {
   header: string;
+  summary: string | undefined;
   fixes: string | undefined;
   tree: TestNode[];
 }
@@ -38,6 +39,18 @@ export const stops = (sections: Section[], open: Set<number>): Stop[] =>
     { kind: "section", section: index },
     ...(open.has(index) ? leaves(section.tree).map((test): Stop => ({ kind: "test", index: test })) : []),
   ]);
+
+const SUMMARY_LINES = 2;
+
+const summaryLines = (table: Table, summary: string | undefined) => {
+  if (!summary) { return []; }
+  const under = indent(1);
+  const width = Math.max(10, table.width - under.length);
+  const wrapped = wrapTextWithAnsi(summary, width);
+  const shown = wrapped.slice(0, SUMMARY_LINES);
+  if (wrapped.length > SUMMARY_LINES) { shown[SUMMARY_LINES - 1] = truncateToWidth(`${shown.at(-1)}…`, width, "…"); }
+  return shown.map(line => table.theme.fg("dim", `${under}${line}`));
+};
 
 const highlight = (table: Table, row: string, selected: boolean) =>
   selected ? table.theme.inverse(truncateToWidth(row, table.width, undefined, true)) : row;
@@ -87,7 +100,7 @@ export const testRows = (table: Table): Body => {
     if (index > 0) { lines.push(""); }
     rows.push(lines.length);
     const header = ` ${opened ? "▾" : "▸"} ${section.header}`;
-    lines.push(highlight(table, header, stop?.kind === "section" && stop.section === index));
+    lines.push(highlight(table, header, stop?.kind === "section" && stop.section === index), ...summaryLines(table, section.summary));
     if (!opened) { continue; }
     if (section.fixes) { lines.push(theme.fg("dim", `${indent(1)}${section.fixes}`)); }
     treeLines(table, section.tree, 1, lines, rows);
