@@ -1,16 +1,16 @@
 import { expect } from 'vitest';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
-import { fakeTuicr, openReview, prRepo, screenRows } from './review-repos.ts';
+import { openReview, prRepo, screenRows } from './review-repos.ts';
 
 const PR5 = ' ▸ #5 Parse numbers from input';
 const PR5_SUMMARY = '   Lets the calculator read typed numbers and turn junk away. Text that is not a number gets an error.';
 
-const PR_ROWS = [PR5, PR5_SUMMARY, '', ' ▸ No pull request', '', ' ▸ #7 Show the tree spec', '', ' src'];
+const PR_ROWS = [PR5, PR5_SUMMARY, '', ' ▸ No pull request', '', ' ▸ #7 Show the tree spec'];
 
 test('Pull request groups start collapsed: number and title, the whole summary indented under them, a blank line apart', async ({ terminal }) => {
   const { dir } = prRepo();
-  const term = await openReview(terminal, dir, fakeTuicr().script, undefined, 'review/prs');
+  const term = await openReview(terminal, dir, undefined, 'review/prs');
   await expectTerminal(term.getByText('#7 Show the tree spec')).toBeVisible();
   await expectTerminal(term.getByText('6 new tests in 2 PRs')).toBeVisible();
   const rows = screenRows(term);
@@ -22,7 +22,7 @@ test('Pull request groups start collapsed: number and title, the whole summary i
 
 test('A long summary wraps to two lines under the title and is cut with an ellipsis', async ({ terminal }) => {
   const { dir } = prRepo();
-  const term = await openReview(terminal, dir, fakeTuicr().script, undefined, 'review/long-summary');
+  const term = await openReview(terminal, dir, undefined, 'review/long-summary');
   await expectTerminal(term.getByText('#7 Show the tree spec')).toBeVisible();
   const rows = screenRows(term);
   const start = rows.indexOf(PR5);
@@ -38,7 +38,7 @@ test('A long summary wraps to two lines under the title and is cut with an ellip
 
 test('An expanded pull request group shows the issues it fixes, then its tests by file name', async ({ terminal }) => {
   const { dir } = prRepo();
-  const term = await openReview(terminal, dir, fakeTuicr().script, undefined, 'review/prs');
+  const term = await openReview(terminal, dir, undefined, 'review/prs');
   await expectTerminal(term.getByText('#7 Show the tree spec')).toBeVisible();
   term.keyEnter();
   await expectTerminal(term.getByText('reads a number')).toBeVisible();
@@ -58,7 +58,7 @@ test('An expanded pull request group shows the issues it fixes, then its tests b
 
 test('A pull request whose body has no summary paragraph shows none', async ({ terminal }) => {
   const { dir } = prRepo();
-  const term = await openReview(terminal, dir, fakeTuicr().script, undefined, 'review/prs');
+  const term = await openReview(terminal, dir, undefined, 'review/prs');
   await expectTerminal(term.getByText('#7 Show the tree spec')).toBeVisible();
   term.write('G');
   term.keyEnter();
@@ -73,7 +73,7 @@ test('A pull request whose body has no summary paragraph shows none', async ({ t
 
 test('Enter on a pull request header expands its group, and Enter again collapses it', async ({ terminal }) => {
   const { dir } = prRepo();
-  const term = await openReview(terminal, dir, fakeTuicr().script, undefined, 'review/prs');
+  const term = await openReview(terminal, dir, undefined, 'review/prs');
   await expectTerminal(term.getByText('#7 Show the tree spec')).toBeVisible();
   term.keyEnter();
   await expectTerminal(term.getByText('reads a number')).toBeVisible();

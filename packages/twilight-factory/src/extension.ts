@@ -134,10 +134,8 @@ export default function tfExtension(pi: ExtensionAPI) {
   const review = (ctx: ExtensionContext) =>
     openReview(ctx, { github: async () => gh.client(await githubToken(() => undefined)), repo: () => githubRepo(ctx.cwd) });
   const pane = pullRequestPane(
-    (ctx, number) =>
-      showIssue(ctx, number, async () =>
-        gh.issueDetail(gh.client(await githubToken(() => undefined)), await githubRepo(ctx.cwd), number),
-      ),
+    (ctx, number, epic) =>
+      showIssue(ctx, number, async () => gh.issueDetail(gh.client(await githubToken(() => undefined)), await githubRepo(ctx.cwd), number), epic),
     ctx => void openRunMenu(ctx, kind => startManualRun(ctx, kind)),
     ctx => {
       const id = fixer.runId();
@@ -163,7 +161,7 @@ export default function tfExtension(pi: ExtensionAPI) {
     showWorking();
   };
   const startResolver = async (ctx: ExtensionContext, pr: gh.ConflictedPullRequest, onError: (error: unknown) => void) => {
-    const key = Symbol(`resolver #${pr.number}`);
+    const key = Symbol(`conflict resolver on #${pr.number}`);
     resolving.set(key, []);
     const done = () => {
       resolving.delete(key);
@@ -184,10 +182,15 @@ export default function tfExtension(pi: ExtensionAPI) {
     void markClosed().catch(onError);
   };
   pi.registerCommand("review", {
-    description: "Review main since the last review: new tests first, then src in tuicr",
+    description: "Review the new tests on main since the last review",
     handler: (_args, ctx) => review(ctx),
   });
-  chatContext(pi, { repo: githubRepo, github: async () => gh.client(await githubToken(() => undefined)), state: () => state });
+  const issueList = (issues: number[]) => issues.map(issue => `#${issue}`).join(", ");
+  const agentLines = () => [
+    ...(fixer.working() ? [`red fixer on ${redIssues.length > 0 ? issueList(redIssues) : "main"}`] : []),
+    ...[...resolving.entries()].map(([key, closes]) => (closes.length > 0 ? `${key.description} (closes ${issueList(closes)})` : `${key.description}`)),
+  ];
+  chatContext(pi, { repo: githubRepo, github: async () => gh.client(await githubToken(() => undefined)), state: () => state, agents: agentLines });
 
   const signIn = (ctx: ExtensionContext) => ({ userCode, verificationUri }: Verification) => {
     ctx.ui.setWidget("tf-sign-in", [`Sign in to GitHub: enter ${userCode} at ${verificationUri}`]);

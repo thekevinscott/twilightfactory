@@ -1,6 +1,7 @@
 import { type ExtensionContext, getMarkdownTheme, type Theme } from "@earendil-works/pi-coding-agent";
 import { Key, type KeyId, Markdown, matchesKey, truncateToWidth } from "@earendil-works/pi-tui";
-import type { IssueDetail } from "twilight-gh";
+import type { IssueDetail, IssueStatus } from "twilight-gh";
+import { issueIcon } from "./issue-rows.js";
 
 // Header, byline and rule above the scrolling part; the key hint below it.
 const CHROME_ROWS = 4;
@@ -9,7 +10,30 @@ const stateIcon = { open: "🟢", closed: "🟣" } as const;
 
 const rule = (theme: Theme, width: number) => theme.fg("borderMuted", "─".repeat(width));
 
-const content = (issue: IssueDetail, theme: Theme, width: number): string[] => {
+// Read on every render, so the 🟠 marks follow agents as they start and stop.
+export interface EpicView {
+  issue: IssueStatus;
+  working: Set<number>;
+  conflicted: Set<number>;
+}
+
+const subIssueLines = ({ issue, working, conflicted }: EpicView, theme: Theme, width: number): string[] => {
+  const subs = issue.subIssues ?? [];
+  const numberWidth = Math.max(...subs.map(sub => `#${sub.number}`.length));
+  const progress = issue.progress ? `  ${issue.progress.done}/${issue.progress.total}` : "";
+  return [
+    "",
+    rule(theme, width),
+    ` ${theme.bold("Sub-issues")}${theme.fg("dim", progress)}`,
+    ...subs.map(sub => {
+      const title = sub.state === "closed" ? theme.fg("dim", sub.title) : sub.title;
+      const id = theme.fg("dim", `#${sub.number}`.padEnd(numberWidth));
+      return ` ${id}  ${issueIcon(sub, working, conflicted)}  ${title}`;
+    }),
+  ];
+};
+
+const content = (issue: IssueDetail, theme: Theme, width: number): { body: string[]; comments: string[] } => {
   const markdown = (text: string) => [...new Markdown(text, 1, 0, getMarkdownTheme()).render(width)];
   const comments = issue.comments.flatMap(comment => [
     "",
@@ -17,7 +41,7 @@ const content = (issue: IssueDetail, theme: Theme, width: number): string[] => {
     ` ${theme.bold(comment.author)} ${theme.fg("dim", comment.createdAt.slice(0, 10))}`,
     ...markdown(comment.body),
   ]);
-  return [...markdown(issue.body || "_No description._"), ...comments];
+  return { body: markdown(issue.body || "_No description._"), comments };
 };
 
 const heading = (issue: IssueDetail, theme: Theme): [string, string] => {
@@ -30,12 +54,17 @@ const heading = (issue: IssueDetail, theme: Theme): [string, string] => {
 };
 
 // Takes over Pi's whole window until Esc.
-export const showIssue = (ctx: ExtensionContext, number: number, load: () => Promise<IssueDetail>): Promise<void> =>
+export const showIssue = (
+  ctx: ExtensionContext,
+  number: number,
+  load: () => Promise<IssueDetail>,
+  epic: () => EpicView | undefined = () => undefined,
+): Promise<void> =>
   ctx.ui.custom<void>(
     (tui, theme, _keybindings, done) => {
       let issue: IssueDetail | undefined;
       let failure: string | undefined;
-      let cached: { width: number; lines: string[] } | undefined;
+      let cached: { width: number; body: string[]; comments: string[] } | undefined;
       let length = 0;
       let top = 0;
       const viewport = () => Math.max(1, tui.terminal.rows - CHROME_ROWS);
@@ -63,8 +92,9 @@ export const showIssue = (ctx: ExtensionContext, number: number, load: () => Pro
       const lines = (width: number): string[] => {
         if (failure !== undefined) { return [theme.fg("error", ` ${failure}`)]; }
         if (issue === undefined) { return [theme.fg("dim", " loading…")]; }
-        if (cached?.width !== width) { cached = { width, lines: content(issue, theme, width) }; }
-        return cached.lines;
+        if (cached?.width !== width) { cached = { width, ...content(issue, theme, width) }; }
+        const children = epic();
+        return [...cached.body, ...(children ? subIssueLines(children, theme, width) : []), ...cached.comments];
       };
 
       return {
