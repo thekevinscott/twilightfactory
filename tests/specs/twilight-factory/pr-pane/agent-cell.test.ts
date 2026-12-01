@@ -90,5 +90,6 @@ test('Enter on the status still opens the run menu while an agent is attached', 
 // An issue is open, but this tf started no fixer for it. The status names that; nothing else on screen mentions a fixer.
 test('With no agent attached to the status, there is no agent cell', async ({ terminal }) => {
   const term = await waitForStatus((await startTf(terminal, { fixture: 'state/red-fixing', env: { GH_TOKEN: 'gho_footer' } })).term, /🔴\s+stuck · no fixer on #237/);
-  await expectTerminal(term.getByText(/fixer(?! on #237)/)).notToBeVisible();
+  // Not inside a hyphenated word: pi's footer shows the git branch, which may contain "fixer".
+  await expectTerminal(term.getByText(/(?<![\w-])fixer(?![\w-])(?! on #237)/)).notToBeVisible();
 });
