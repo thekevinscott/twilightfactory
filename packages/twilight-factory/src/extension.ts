@@ -4,7 +4,7 @@ import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-a
 import * as gh from "twilight-gh";
 import { twilightStateMachine, type Inputs } from "twilight-state-machine";
 import { chatContext } from "./chat-context.js";
-import { loadConfig } from "./config.js";
+import { loadConfig, timing } from "./config.js";
 import { conflictedIssues, registerConflictResolver, startConflictResolver } from "./conflict-resolver.js";
 import { showIssue } from "./issue-view.js";
 import { pullRequestPane } from "./pr-pane.js";
@@ -17,9 +17,6 @@ import { registerSpecReviewer, type SpecEdit, specEdit, startSpecReviewer } from
 import { openAgent } from "./subagents.js";
 import { appConfigFile, githubToken, NoClientIdError, type Verification } from "./token.js";
 import { closedBranches, pullMain, sweepWorktrees } from "./worktrees.js";
-
-const REFRESH_MS = Number(process.env.TF_REFRESH_MS) || 60 * 1000;
-const POLL_MS = Number(process.env.TF_POLL_MS) || 60 * 1000;
 
 const githubRepo = async (cwd: string): Promise<string> => {
   const { stdout } = await promisify(execFile)("git", ["remote", "get-url", "origin"], { cwd });
@@ -92,6 +89,7 @@ const pullRequestEvents = async (
   onInfo: (text: string) => void,
   conflicts: { start: (pr: gh.ConflictedPullRequest) => Promise<void>; show: (issues: number[]) => void },
   onSpecEdit: (edit: SpecEdit) => Promise<void>,
+  interval: number,
 ) => {
   const github = gh.client(await githubToken(onVerification));
   const repo = await githubRepo(cwd);
@@ -109,7 +107,7 @@ const pullRequestEvents = async (
     github,
     repo,
     sources: [gh.pullRequestOpened(), gh.pullRequestClosed(), gh.pullRequestConflicted({ onConflicting: conflictedIssues(github, repo, conflicts.show, onError) })],
-    interval: POLL_MS,
+    interval,
     onError: (error, event) =>
       onError(event ? new Error(`${event.type} #${(event.data as gh.PullRequest).number}: ${message(error)}`) : error),
   });
@@ -257,7 +255,6 @@ export default function tfExtension(pi: ExtensionAPI) {
     pane.attach(ctx);
     agents = [registerRedFixer(pi), registerConflictResolver(pi), registerSpecReviewer(pi)];
     void show(ctx);
-    timer = setInterval(() => void show(ctx), REFRESH_MS);
     const onError = (error: unknown) => ctx.ui.notify(`tf: ${message(error)}`, "warning");
     const onInfo = (text: string) => ctx.ui.notify(text, "info");
     const onConflict = async (pr: gh.ConflictedPullRequest) => {
@@ -268,9 +265,15 @@ export default function tfExtension(pi: ExtensionAPI) {
       await startSpecReviewer(pi, ctx.cwd, edit);
       onInfo(`tf: #${edit.number} changed specs: started the spec reviewer`);
     };
-    pullRequestEvents(ctx.cwd, signIn(ctx), onError, onInfo, { start: onConflict, show: pane.conflicted }, onSpecEdit)
+    timing(ctx.cwd)
+      .then(({ poll, refresh }) => {
+        // Shut down while the config loaded.
+        if (agents.length === 0) { return; }
+        timer = setInterval(() => void show(ctx), refresh);
+        return pullRequestEvents(ctx.cwd, signIn(ctx), onError, onInfo, { start: onConflict, show: pane.conflicted }, onSpecEdit, poll);
+      })
       .then(source => {
-        if (timer === undefined) { return; }
+        if (source === undefined || timer === undefined) { return; }
         events = source;
         return source.start();
       })

@@ -6,8 +6,11 @@ import type { z } from "zod";
 
 export const CONFIG_FILE = ".twilightfactory.toml";
 
-// Settings land with the sibling sub-issues of #284; until then any key is unknown.
-const schema = (zod: typeof z) => zod.strictObject({});
+const schema = (zod: typeof z) =>
+  zod.strictObject({
+    poll_ms: zod.number().int().positive().optional(),
+    refresh_ms: zod.number().int().positive().optional(),
+  });
 
 export type Config = z.infer<ReturnType<typeof schema>>;
 
@@ -40,4 +43,15 @@ export const loadConfig = async (cwd: string): Promise<Config> => {
     throw fail(`unknown key ${issue.keys.map(key => [...issue.path, key].join(".")).join(", ")}`);
   }
   throw fail(`${issue?.path.join(".")}: ${issue?.message}`);
+};
+
+const MINUTE = 60 * 1000;
+
+// The env vars let specs run in milliseconds. A broken config shows in the status; until it is fixed, tf keeps the defaults.
+export const timing = async (cwd: string) => {
+  const config = await loadConfig(cwd).catch((): Config => ({}));
+  return {
+    poll: Number(process.env.TF_POLL_MS) || config.poll_ms || MINUTE,
+    refresh: Number(process.env.TF_REFRESH_MS) || config.refresh_ms || MINUTE,
+  };
 };
