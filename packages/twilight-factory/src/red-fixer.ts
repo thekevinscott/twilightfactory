@@ -19,6 +19,8 @@ const systemPrompt = `You fix a red main branch. The last tests.yml run on main 
 
 interface Run { id: number; url: string; headSha: string }
 
+export type FixPhase = "fixing" | "question" | "waiting" | "completed";
+
 const task = (run: Run) =>
   `Main is red. Failed tests.yml run ${run.id} at ${run.headSha}: ${run.url}`;
 
@@ -104,6 +106,13 @@ export const redFixerOwner = (pi: ExtensionAPI, onChange: () => void) => {
     working: () => fixer?.live ?? false,
     // The fixer's latest run, kept after it stops so it can still be opened.
     runId: () => fixer?.id,
+    // Only while main's last run is still the red one this fixer was started for.
+    phase: (lastRun: number | undefined, landed: boolean): FixPhase | undefined => {
+      if (!fixer || fixer.run.id !== lastRun) { return undefined; }
+      if (landed) { return "completed"; }
+      if (fixer.asked) { return "question"; }
+      return fixer.live ? "fixing" : "waiting";
+    },
     start: (cwd: string, run: Run) => {
       fixer = { run, live: true, resumes: 0, asked: false };
       return launch(fixer, done => startAgent(pi, RED_FIXER, cwd, task(run), done));
