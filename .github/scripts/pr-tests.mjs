@@ -1,0 +1,110 @@
+// Picks the specs a branch's diff against main touches. Specs drive tf through a pty and
+// don't import src, so the link from source to spec is by name, not by import graph.
+import { execFileSync } from 'node:child_process';
+import { appendFileSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
+
+const MAPPED = {
+  'packages/twilight-factory/src/claude-executable.ts': 'tests/specs/twilight-factory/claude-binary/',
+  'packages/twilight-factory/docs/context.md': 'tests/specs/twilight-factory/context/',
+};
+
+const SHARED = [
+  /^tests\/[^/]+\.ts$/,
+  /^tests\/docker\//,
+  /^packages\/test-proxy\//,
+  /(?:^|\/)package\.json$/,
+  /(?:^|\/)pnpm-(?:lock|workspace)\.yaml$/,
+  /(?:^|\/)patches\//,
+  /(?:^|\/)tsconfig\.json$/,
+  /^justfile$/,
+];
+
+const LINT_ONLY = [/\.md$/, /^docs\//, /^LICENSE$/, /^biome\.jsonc$/, /^lefthook\.yml$/, /^\.gitignore$/, /^\.github\/workflows\//];
+
+const FULL = Symbol('full');
+const NOTHING = Symbol('nothing');
+
+const folderOf = path => `${path.slice(0, path.lastIndexOf('/'))}/`;
+
+const byName = (specs, prefix, name) => {
+  const file = `${prefix}${name}.test.ts`;
+  if (specs.includes(file)) { return file; }
+  const folder = `${prefix}${name}/`;
+  return specs.some(spec => spec.startsWith(folder)) ? folder : null;
+};
+
+const specFile = ({ status, path }) => {
+  if (status === 'D') { return [NOTHING, 'deleted']; }
+  return path.endsWith('.test.ts') ? [path, 'changed spec'] : [folderOf(path), 'helper in a spec folder'];
+};
+
+const fixture = (specs, name) => {
+  const folders = new Set(specs.map(folderOf).filter(folder => folder.endsWith(`/${name}/`)));
+  return folders.size === 1 ? [[...folders][0], 'fixture folder of the same name'] : [FULL, 'fixture with no single spec folder of its name'];
+};
+
+const source = (specs, prefix, name) => {
+  const spec = byName(specs, prefix, name);
+  return spec ? [spec, 'spec of the same name'] : [FULL, 'no spec of the same name'];
+};
+
+const classify = (change, specs) => {
+  const { path } = change;
+  if (MAPPED[path]) { return [MAPPED[path], 'mapped']; }
+  if (SHARED.some(pattern => pattern.test(path))) { return [FULL, 'shared by every spec']; }
+  if (LINT_ONLY.some(pattern => pattern.test(path))) { return [NOTHING, 'covered by lint only']; }
+  if (path.startsWith('tests/specs/')) { return specFile(change); }
+
+  const fixtureMatch = path.match(/^tests\/fixtures\/(?<name>[^/]+)\//);
+  if (fixtureMatch) { return fixture(specs, fixtureMatch.groups.name); }
+  const packageMatch = path.match(/^packages\/(?<pkg>[^/]+)\/src\/(?<name>[^/]+)\.ts$/);
+  if (packageMatch) { return source(specs, `tests/specs/${packageMatch.groups.pkg}/`, packageMatch.groups.name); }
+  const scriptMatch = path.match(/^\.github\/scripts\/(?<name>[^/]+)\.mjs$/);
+  if (scriptMatch) { return source(specs, 'tests/specs/', scriptMatch.groups.name); }
+
+  return [FULL, 'matches no rule'];
+};
+
+export const select = (changes, specs) => {
+  const reasons = changes.map(change => {
+    const [target, why] = classify(change, specs);
+    return { path: change.path, target, why };
+  });
+  if (reasons.some(({ target }) => target === FULL)) {
+    return { mode: 'full', specs: [], reasons };
+  }
+  const chosen = [...new Set(reasons.map(({ target }) => target).filter(target => target !== NOTHING))].sort();
+  return { mode: chosen.length > 0 ? 'subset' : 'none', specs: chosen, reasons };
+};
+
+const label = target => {
+  if (target === FULL) { return 'full suite'; }
+  if (target === NOTHING) { return 'no specs'; }
+  return target;
+};
+
+const main = () => {
+  const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim();
+  const base = git('merge-base', process.env.BASE ?? 'origin/main', 'HEAD');
+  const changes = git('diff', '--name-status', '--no-renames', base, 'HEAD')
+    .split('\n')
+    .filter(Boolean)
+    .map(line => {
+      const [status, path] = line.split('\t');
+      return { status, path };
+    });
+  const specs = git('ls-files', 'tests/specs/**/*.test.ts').split('\n').filter(Boolean);
+
+  const { mode, specs: chosen, reasons } = select(changes, specs);
+  for (const { path, target, why } of reasons) {
+    console.log(`${path} -> ${label(target)} (${why})`);
+  }
+  console.log(`Mode: ${mode}`);
+  for (const spec of chosen) { console.log(`  ${spec}`); }
+  if (process.env.GITHUB_OUTPUT) {
+    appendFileSync(process.env.GITHUB_OUTPUT, `mode=${mode}\nspecs=${chosen.join(' ')}\n`);
+  }
+};
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) { main(); }
