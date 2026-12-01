@@ -135,11 +135,12 @@ export const redFixLabeler = () =>
   defineSource({
     type: "pull_request.red_fix",
     poll: async ({ github, repo, get }) => {
+      const open = await get<{ number: number; labels: { name?: string }[] }[]>("GET /repos/{owner}/{repo}/pulls", { state: "open", per_page: 100 });
+      const unlabeled = open.filter(({ labels }) => labels.every(label => label.name !== RUN_CI_LABEL));
+      if (unlabeled.length === 0) { return []; }
       const red = await openRedIssues(github, repo);
       if (red.length === 0) { return []; }
-      const open = await get<{ number: number; labels: { name?: string }[] }[]>("GET /repos/{owner}/{repo}/pulls", { state: "open", per_page: 100 });
-      for (const { number, labels } of open) {
-        if (labels.some(label => label.name === RUN_CI_LABEL)) { continue; }
+      for (const { number } of unlabeled) {
         const closes = await closingIssues(github, repo, number);
         if (closes.some(issue => red.includes(issue))) {
           await github.rest.issues.addLabels({ ...split(repo), issue_number: number, labels: [RUN_CI_LABEL] });
