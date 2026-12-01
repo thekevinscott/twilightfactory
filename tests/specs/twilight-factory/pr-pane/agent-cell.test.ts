@@ -25,18 +25,25 @@ const highlighted = (term: Term, text: string | RegExp) =>
     if (!cellAt(term, text)?.reverse) { throw new Error(`${text} is not highlighted`); }
   });
 
-// The red-fixer/working fixture: the first read finds main red with no red issue, so tf starts the red fixer; later reads list #40.
+const asksTheModel = ({ url }: { url: string }) => url.includes('/chat/completions');
+
+// red-fixer/working finds main failing with no issue, so tf starts the fixer. Once it asks the model, the session
+// switches to red-fixer/working-filed, which lists #40.
 const withFixer = async (terminal) => {
+  const requests = await proxyRequests();
   const { term } = await startTf(terminal, {
     fixture: 'red-fixer/working',
+    log: requests.log,
     env: { GH_TOKEN: 'gho_red_working', PI_CODING_AGENT_DIR: agentDir(), TF_REFRESH_MS: '200' },
     cols: 120,
     rows: 40,
   });
+  await requests.next(asksTheModel);
+  proxyEnv('red-fixer/working-filed', requests.log);
   await expectTerminal(term.getByText(/#40\s+🟠/)).toBeVisible({ timeout: 15_000 });
-  // The issue rows list #40 from the first read; the status names it only once a later read finds the red issue.
-  await expectTerminal(term.getByText(/red · #40/)).toBeVisible({ timeout: 15_000 });
-  await expectTerminal(term.getByText('red fixer')).toBeVisible();
+  // The pane and the status read the issues separately, so the status can trail the switch by one refresh.
+  await expectTerminal(term.getByText(/fixing #40/)).toBeVisible({ timeout: 15_000 });
+  await expectTerminal(term.getByText(/(?<!red )fixer · /)).toBeVisible();
   return term;
 };
 
@@ -45,23 +52,23 @@ const toStatus = async (term: Term) => {
   term.keyUp();
   term.keyUp();
   term.keyUp();
-  await highlighted(term, /red · #40/);
+  await highlighted(term, /fixing #40/);
 };
 
-test('The red fixer gets its own cell on the status row, right of the status', async ({ terminal }) => {
+test('The fixer gets its own cell on the status row, right of the status', async ({ terminal }) => {
   const term = await withFixer(terminal);
-  const status = cellAt(term, /red · #40/);
-  const agent = cellAt(term, 'red fixer');
+  const status = cellAt(term, /fixing #40/);
+  const agent = cellAt(term, /(?<!red )fixer · /);
   expect(agent?.row).toBe(status?.row);
   expect(agent?.col).toBeGreaterThan(status?.col ?? Number.POSITIVE_INFINITY);
 }, 45_000);
 
-test('Right from the status moves to the agent cell, and Enter there opens the red fixer', async ({ terminal }) => {
+test('Right from the status moves to the agent cell, and Enter there opens the fixer', async ({ terminal }) => {
   const term = await withFixer(terminal);
   await toStatus(term);
   term.keyRight();
-  await highlighted(term, 'red fixer');
-  expect(cellAt(term, /red · #40/)?.reverse).toBe(false);
+  await highlighted(term, /(?<!red )fixer · /);
+  expect(cellAt(term, /fixing #40/)?.reverse).toBe(false);
   term.keyEnter();
   await expectTerminal(term.getByText('Subagent fleet inspector')).toBeVisible();
   await expectTerminal(term.getByText('red-fixer')).toBeVisible();
@@ -72,16 +79,16 @@ test('Enter on the status still opens the run menu while an agent is attached', 
   const term = await withFixer(terminal);
   await toStatus(term);
   term.keyRight();
-  await highlighted(term, 'red fixer');
+  await highlighted(term, /(?<!red )fixer · /);
   term.keyLeft();
-  await highlighted(term, /red · #40/);
+  await highlighted(term, /fixing #40/);
   term.keyEnter();
   await expectTerminal(term.getByText('plain run')).toBeVisible();
   await expectTerminal(term.getByText('Subagent fleet inspector')).notToBeVisible();
 }, 45_000);
 
-// A red issue is open, but this tf started no fixer for it.
+// An issue is open, but this tf started no fixer for it. The status names that; nothing else on screen mentions a fixer.
 test('With no agent attached to the status, there is no agent cell', async ({ terminal }) => {
-  const term = await waitForStatus((await startTf(terminal, { fixture: 'state/red-fixing', env: { GH_TOKEN: 'gho_footer' } })).term, /🔴\s+red · #237/);
-  await expectTerminal(term.getByText('red fixer')).notToBeVisible();
+  const term = await waitForStatus((await startTf(terminal, { fixture: 'state/red-fixing', env: { GH_TOKEN: 'gho_footer' } })).term, /🔴\s+stuck · no fixer on #237/);
+  await expectTerminal(term.getByText(/fixer(?! on #237)/)).notToBeVisible();
 });
