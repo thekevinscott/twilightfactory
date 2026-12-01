@@ -54,6 +54,10 @@ program.action(async () => {
         settings = { ...next, ...OVERRIDES };
       },
     });
+    // With the versions blanked, Pi would record them on every start, rewriting settings.json in place
+    // while another Pi may be reading it (#354).
+    settingsManager.setLastChangelogVersion = () => undefined;
+    settingsManager.setExtensionChangelogVersion = () => undefined;
     const services = await createAgentSessionServices({
       cwd,
       agentDir,
