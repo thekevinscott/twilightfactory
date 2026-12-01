@@ -39,7 +39,7 @@ const reviewBar = async (terminal, repo: string, env: Record<string, string> = {
     cols: 120,
     rows: 40,
   });
-  await waitForStatus(term, /🟢\s+[▁▂▃#\d]{12} · tests running \(plain\)/);
+  await waitForStatus(term, /🟢\s+[·•●#\d]{12} · tests running \(plain\)/);
   return term;
 };
 

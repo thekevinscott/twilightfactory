@@ -12,7 +12,7 @@ const shows = async (terminal, fixture: string, status: RegExp, env: Record<stri
 test('It has never run', ({ terminal }) => shows(terminal, 'state/tests-due', /🔵\s+tests due/));
 
 test('It shows the river, with the kind of run as a detail, while a run is in progress', ({ terminal }) =>
-  shows(terminal, 'state/waiting', /🟢\s+[▁▂▃#\d]{12} · tests running \(plain\)/));
+  shows(terminal, 'state/waiting', /🟢\s+[·•●#\d]{12} · tests running \(plain\)/));
 
 // tf files the issue and starts the fixer at once, so a failed run already reads as fixing.
 test('It shows fixing, and never the word red, when the last run failed', async ({ terminal }) => {
