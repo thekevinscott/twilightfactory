@@ -9,5 +9,7 @@ test('startTf returns once tf has drawn its status row, so a spec asserts on tf 
 
 test('startTf returns once tf has its first GitHub data, so a spec does not wait out tf reading GitHub', async ({ terminal }) => {
   const { term } = await startTf(terminal, { fixture: 'state/tests-due', env: { GH_TOKEN: 'gho_launch' } });
-  expect(term.getByText(label('…', undefined, [])).cells).toEqual([]);
+  // The emoji's cell width changes the gap after it, as in the other status patterns.
+  const checking = new RegExp(label('…', undefined, []).split(' ').join('\\s+'));
+  expect(term.getByText(checking).cells).toEqual([]);
 });
