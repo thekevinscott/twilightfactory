@@ -212,6 +212,7 @@ export default function tfExtension(pi: ExtensionAPI) {
       // Red with a moved head means the fix landed (see the state machine).
       const phase = fixer.phase(lastRun, text === "GO_PLAIN" || text === "GO_MEASURED");
       pane.agent(phase && `red fixer · ${phase}`);
+      pane.phases(new Map(phase ? (fixing ?? []).map(issue => [issue, phase]) : []));
     };
     // Reads only git, so it shows while signed out.
     void showReview(ctx);
