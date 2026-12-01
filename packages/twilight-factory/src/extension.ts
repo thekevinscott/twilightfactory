@@ -4,7 +4,7 @@ import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-a
 import * as gh from "twilight-gh";
 import { twilightStateMachine, type Inputs } from "twilight-state-machine";
 import { chatContext } from "./chat-context.js";
-import { loadConfig } from "./config.js";
+import { loadConfig, timing } from "./config.js";
 import { conflictedIssues, registerConflictResolver, startConflictResolver } from "./conflict-resolver.js";
 import { showIssue } from "./issue-view.js";
 import { pullRequestPane } from "./pr-pane.js";
@@ -17,9 +17,6 @@ import { registerSpecReviewer, type SpecEdit, specEdit, startSpecReviewer } from
 import { openAgent } from "./subagents.js";
 import { appConfigFile, githubToken, NoClientIdError, type Verification } from "./token.js";
 import { closedBranches, pullMain, sweepWorktrees } from "./worktrees.js";
-
-const REFRESH_MS = Number(process.env.TF_REFRESH_MS) || 60 * 1000;
-const POLL_MS = Number(process.env.TF_POLL_MS) || 60 * 1000;
 
 const githubRepo = async (cwd: string): Promise<string> => {
   const { stdout } = await promisify(execFile)("git", ["remote", "get-url", "origin"], { cwd });
@@ -36,7 +33,7 @@ let fixingFor: number | undefined;
 
 type FailedRun = Pick<gh.Run, "id" | "url" | "headSha">;
 
-const currentState = async (token: string, repo: string, onRed: (run: FailedRun) => Promise<void>): Promise<{ state: string; running?: gh.Kind; fixing?: number[] }> => {
+const currentState = async (token: string, repo: string, onRed: (run: FailedRun) => Promise<void>): Promise<{ state: string; running?: gh.Kind; fixing?: number[]; lastRun?: number }> => {
   const github = gh.client(token);
   // Read on every refresh so a broken app config shows in the status rather than falling back to the user.
   const app = await gh.readAppConfig(appConfigFile());
@@ -76,7 +73,7 @@ const currentState = async (token: string, repo: string, onRed: (run: FailedRun)
   }
   // Labels with the red issues the state read fetched; none were read while a run is going or main is green.
   await gh.labelRedFixes(github, repo, seen.fixing ?? []);
-  return run && run.status !== "completed" ? { state, running: gh.runKind(run) } : { state, fixing: seen.fixing };
+  return run && run.status !== "completed" ? { state, running: gh.runKind(run) } : { state, fixing: seen.fixing, lastRun: run?.id };
 };
 
 // The rip cord: what a full review bar does is undecided (#178). Stopping merges or runs changes the state machine, which needs Kevin's approval.
@@ -92,6 +89,7 @@ const pullRequestEvents = async (
   onInfo: (text: string) => void,
   conflicts: { start: (pr: gh.ConflictedPullRequest) => Promise<void>; show: (issues: number[]) => void },
   onSpecEdit: (edit: SpecEdit) => Promise<void>,
+  interval: number,
 ) => {
   const github = gh.client(await githubToken(onVerification));
   const repo = await githubRepo(cwd);
@@ -109,7 +107,7 @@ const pullRequestEvents = async (
     github,
     repo,
     sources: [gh.pullRequestOpened(), gh.pullRequestClosed(), gh.pullRequestConflicted({ onConflicting: conflictedIssues(github, repo, conflicts.show, onError) })],
-    interval: POLL_MS,
+    interval,
     onError: (error, event) =>
       onError(event ? new Error(`${event.type} #${(event.data as gh.PullRequest).number}: ${message(error)}`) : error),
   });
@@ -199,8 +197,8 @@ export default function tfExtension(pi: ExtensionAPI) {
   };
 
   const showReview = async (ctx: ExtensionContext) => {
-    const size = reviewSize();
     try {
+      const size = reviewSize(await loadConfig(ctx.cwd));
       const lines = await unreviewedLines(ctx.cwd);
       pane.review({ text: reviewBar(lines, size), full: isFull(lines, size) });
       if (isFull(lines, size)) { pullRipCord(lines); }
@@ -210,12 +208,12 @@ export default function tfExtension(pi: ExtensionAPI) {
   };
 
   const show = async (ctx: ExtensionContext) => {
-    const showState = (text: string, running?: gh.Kind, fixing?: number[]) => {
+    const showState = (text: string, running?: gh.Kind, fixing?: number[], lastRun?: number) => {
       state = text;
       pane.status(text, running, fixing);
-      // The red fixer is attached to the status while main is red.
-      const red = text === "FILE_ISSUE" || (fixing?.length ?? 0) > 0;
-      pane.agent(red && fixer.runId() !== undefined ? "red fixer" : undefined);
+      // Red with a moved head means the fix landed (see the state machine).
+      const phase = fixer.phase(lastRun, text === "GO_PLAIN" || text === "GO_MEASURED");
+      pane.agent(phase && `red fixer · ${phase}`);
     };
     // Reads only git, so it shows while signed out.
     void showReview(ctx);
@@ -235,10 +233,10 @@ export default function tfExtension(pi: ExtensionAPI) {
       // A broken config holds tf back, as a broken app config does, rather than running on guessed settings.
       loadConfig(ctx.cwd)
         .then(() => currentState(token, repo, run => fixer.start(ctx.cwd, run)))
-        .then(({ state: next, running, fixing }) => {
-          showState(next, running, fixing);
+        .then(({ state: next, running, fixing, lastRun }) => {
+          showState(next, running, fixing, lastRun);
           if (next === "STOP" && fixing && fixing.length > 0) {
-            fixer.tend(gh.client(token), repo, fixing, error => ctx.ui.notify(`tf: red fixer: ${message(error)}`, "warning"));
+            fixer.tend(ctx.cwd, gh.client(token), repo, fixing, error => ctx.ui.notify(`tf: red fixer: ${message(error)}`, "warning"));
           }
         }, (error: unknown) => showState(`error: ${message(error)}`)).then(() => releases.check(token, repo)),
       showRedIssues(token, repo).catch((error: unknown) => pane.fail(message(error))),
@@ -262,7 +260,6 @@ export default function tfExtension(pi: ExtensionAPI) {
     pane.attach(ctx);
     agents = [registerRedFixer(pi), registerConflictResolver(pi), registerSpecReviewer(pi)];
     void show(ctx);
-    timer = setInterval(() => void show(ctx), REFRESH_MS);
     const onError = (error: unknown) => ctx.ui.notify(`tf: ${message(error)}`, "warning");
     const onInfo = (text: string) => ctx.ui.notify(text, "info");
     const onConflict = async (pr: gh.ConflictedPullRequest) => {
@@ -273,9 +270,15 @@ export default function tfExtension(pi: ExtensionAPI) {
       await startSpecReviewer(pi, ctx.cwd, edit);
       onInfo(`tf: #${edit.number} changed specs: started the spec reviewer`);
     };
-    pullRequestEvents(ctx.cwd, signIn(ctx), onError, onInfo, { start: onConflict, show: pane.conflicted }, onSpecEdit)
+    timing(ctx.cwd)
+      .then(({ poll, refresh }) => {
+        // Shut down while the config loaded.
+        if (agents.length === 0) { return; }
+        timer = setInterval(() => void show(ctx), refresh);
+        return pullRequestEvents(ctx.cwd, signIn(ctx), onError, onInfo, { start: onConflict, show: pane.conflicted }, onSpecEdit, poll);
+      })
       .then(source => {
-        if (timer === undefined) { return; }
+        if (source === undefined || timer === undefined) { return; }
         events = source;
         return source.start();
       })
