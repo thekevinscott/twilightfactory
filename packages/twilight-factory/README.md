@@ -70,27 +70,30 @@ the daemon stops while pi is open, run `tf status` in a shell and then
 
 ## Config
 
-`twilightfactory.toml` at the target repo root. Without it the daemon watches
-and records, and runs nothing. It is read again at every poll.
+`.twilightfactory.toml` at the repo root. Every key is optional; without the
+file tf runs on the defaults.
 
 ```toml
-poll_seconds = 60        # how often to check the remote head
-timer_seconds = 3600     # optional; runs "timer" actions this often
-remote = "origin"        # optional
-# branch = "main"        # optional; default is the remote's default branch
-
-[[action]]
-name = "tests"
-command = "gh workflow run markdown-tests.yml --ref main"
-on = ["head", "timer"]   # any of "head", "timer"; leave out for manual only
-
-[agent]
-prompt_file = "agent-prompt.md"   # used when `agent` is given no prompt
+poll_ms = 60000                  # how often tf polls pull requests
+refresh_ms = 60000               # how often tf refreshes its status and the state of main
+interval_ms = 3600000            # wait after a passing run on main before testing again
+measured_interval_ms = 86400000  # how often tf forces a measured run
+review_chunk_size = 1000         # unreviewed lines that fill the review bar
+after_pull = "pnpm --dir packages/twilight-factory run build"  # run at the repo root after tf fast-forwards main
 ```
 
-Actions run through the shell in the repo root, with `TWILIGHTFACTORY_HEAD`
-and `TWILIGHTFACTORY_TRIGGER` set. Actions for one trigger run one after
-another in file order. Any action can be run by hand.
+The defaults are the values above, except `after_pull`, which has none.
+`interval_ms` and `measured_interval_ms` are not checked; tf assumes the
+measured interval is longer than the plain one and a multiple of it. See
+`docs/state-machines/main.md` for where they apply.
+
+`poll_ms` and `refresh_ms` are read when tf starts. The other keys are read
+again each time they are used. `TF_POLL_MS`, `TF_REFRESH_MS` and
+`TF_REVIEW_MAX_LOC` override `poll_ms`, `refresh_ms` and `review_chunk_size`.
+
+A file that is not TOML, or a key with a value of the wrong type, shows as an
+error in the status and holds tf back until it is fixed. An unknown key only
+shows a warning in the pane; tf applies the keys it knows.
 
 ## GitHub Actions
 
