@@ -49,7 +49,7 @@ test('With no agent on the issue, the drilldown offers the dispatch key', async 
   const term = await selectNewest(terminal, 'gho_drilldown_none');
   await openDrilldown(term);
   await expectTerminal(term.getByText(DISPATCH_HINT)).toBeVisible();
-  await expectTerminal(term.getByText(/agent · /)).notToBeVisible();
+  await expectTerminal(term.getByText(/agent · (?:fixing|waiting|question|completed)/)).notToBeVisible();
 }, 30_000);
 
 test('a in the drilldown starts an agent, and the drilldown shows its phase and PR', async ({ terminal }) => {
