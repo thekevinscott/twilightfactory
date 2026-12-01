@@ -8,7 +8,7 @@ import {
   type TuiMouseEvent,
   truncateToWidth,
 } from "@earendil-works/pi-tui";
-import type { IssueStatus } from "twilight-gh";
+import type { IssueStatus, Kind } from "twilight-gh";
 import { type ReviewBar, statusRow } from "./status-row.js";
 
 // Chat keeps this many rows (about three turns); the pane gets what is left above it.
@@ -40,7 +40,9 @@ const labels: Record<string, [dot: string, text: string]> = {
   SIGN_IN: ["🟡", "sign in to GitHub"],
 };
 
-const label = (state: string): string => {
+// The state machine stops while a run is in progress, so tell that apart from other stops.
+const label = (state: string, running: Kind | undefined): string => {
+  if (state === "STOP" && running) { return `🟡 tests running (${running})`; }
   const known = labels[state];
   if (known) { return `${known[0]} ${known[1]}`; }
   return `🔴 ${state.replace(/ - https?:\/\/\S+$/, "")}`;
@@ -86,6 +88,7 @@ export const pullRequestPane = (
   let pulls: IssueStatus[] = [];
   let working = new Set<number>();
   let state = "…";
+  let running: Kind | undefined;
   let error: string | undefined;
   let review: ReviewBar | undefined;
   let releaseDue = false;
@@ -169,7 +172,7 @@ export const pullRequestPane = (
       error === undefined
         ? rows(pulls, working, theme, height(terminalRows) - 2, highlight, width)
         : [theme.fg("error", ` issues: ${error}`)];
-    const status = statusRow(` ${label(state)}`, review, releaseDue, theme, highlight, width);
+    const status = statusRow(` ${label(state, running)}`, review, releaseDue, theme, highlight, width);
     return [status, ...lines, theme.fg("borderMuted", "─".repeat(width))].map(line =>
       truncateToWidth(line, width),
     );
@@ -245,8 +248,9 @@ export const pullRequestPane = (
         },
       );
     },
-    status: (text: string) => {
+    status: (text: string, inProgress?: Kind) => {
       state = text.split("\n")[0] ?? text;
+      running = inProgress;
       update();
     },
     review: (bar: ReviewBar | undefined) => {

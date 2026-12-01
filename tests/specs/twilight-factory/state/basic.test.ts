@@ -8,7 +8,8 @@ const shows = (terminal, fixture: string, status: RegExp, env: Record<string, st
 
 test('It has never run', ({ terminal }) => shows(terminal, 'state/tests-due', /🔵\s+tests due/));
 
-test('It shows a white dot while a run is in progress', ({ terminal }) => shows(terminal, 'state/waiting', /⚪\s+waiting/));
+test('It shows a yellow dot and the kind of run while a run is in progress', ({ terminal }) =>
+  shows(terminal, 'state/waiting', /🟡\s+tests running \(plain\)/));
 
 test('It shows a red dot when the last run failed', ({ terminal }) => shows(terminal, 'state/red', /🔴\s+red/));
 

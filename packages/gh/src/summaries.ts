@@ -1,5 +1,5 @@
 import type { Octokit } from "@octokit/rest";
-import type { Run } from "./index.js";
+import { type Run, runKind } from "./index.js";
 
 export interface PullRequestSummary {
   number: number;
@@ -66,7 +66,7 @@ export const issueLine = (issue: IssueSummary): string =>
 
 export const runLine = (run: Run): string =>
   [
-    run.displayTitle.includes("(measured)") ? "measured" : "plain",
+    runKind(run),
     run.status,
     ...(run.conclusion ? [run.conclusion] : []),
     run.headSha.slice(0, 7),
