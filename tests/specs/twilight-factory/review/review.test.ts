@@ -100,6 +100,13 @@ const openReview = async (terminal, cwd: string, tuicr: string, log?: string) =>
   return term;
 };
 
+// Keys pressed while the range loads do nothing, so wait for the table.
+const openTable = async (terminal, cwd: string, tuicr: string, log?: string) => {
+  const term = await openReview(terminal, cwd, tuicr, log);
+  await expectTerminal(term.getByText('3 new tests')).toBeVisible();
+  return term;
+};
+
 const screen = (term: Term) => term.getBuffer().map(row => row.join('')).join('\n');
 
 test('/review takes over the window and starts with the new tests in a table', async ({ terminal }) => {
@@ -118,7 +125,7 @@ test('/review takes over the window and starts with the new tests in a table', a
 
 test('j and Enter expand the selected test to its source, and Enter collapses it', async ({ terminal }) => {
   const { dir } = repo();
-  const term = await openReview(terminal, dir, fakeTuicr().script);
+  const term = await openTable(terminal, dir, fakeTuicr().script);
   await expectTerminal(term.getByText('const total = 2 + 2;')).notToBeVisible();
   term.write('j');
   term.write('j');
@@ -131,7 +138,7 @@ test('j and Enter expand the selected test to its source, and Enter collapses it
 test('s opens the src diff in tuicr over the range under review', async ({ terminal }) => {
   const { dir, reviewed, head } = repo();
   const tuicr = fakeTuicr();
-  const term = await openReview(terminal, dir, tuicr.script);
+  const term = await openTable(terminal, dir, tuicr.script);
   term.write('s');
   await expectTerminal(term.getByText('Name this better')).toBeVisible();
   expect(tuicr.args()).toBe(`-r ${reviewed}..${head} --stdout --no-update-check`);
@@ -141,7 +148,7 @@ test('s opens the src diff in tuicr over the range under review', async ({ termi
 test('w saves the comments to reviews/ and opens a pull request with them', async ({ terminal }) => {
   const { dir, head, bare } = repo();
   const requests = await proxyRequests();
-  const term = await openReview(terminal, dir, fakeTuicr().script, requests.log);
+  const term = await openTable(terminal, dir, fakeTuicr().script, requests.log);
   term.write('c');
   term.write('Check a negative number');
   term.keyEnter();
