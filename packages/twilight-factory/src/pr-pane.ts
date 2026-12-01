@@ -118,6 +118,11 @@ export const pullRequestPane = (
   const move = (step: number) => {
     const visible = rowStops();
     const index = visible.indexOf(selected === undefined || selected === "review" ? "status" : selected);
+    // Down off the bottom row undoes the Up that took the pane.
+    if (step > 0 && index === visible.length - 1) {
+      handle?.unfocus();
+      return;
+    }
     selected = visible[Math.min(Math.max(index + step, 0), visible.length - 1)];
     tui?.requestRender();
   };
