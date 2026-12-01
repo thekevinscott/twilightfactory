@@ -15,6 +15,11 @@ const repoWithMergedWorktree = () => {
   git(repo, 'init', '-q', '-b', 'main');
   git(repo, 'commit', '-q', '--allow-empty', '-m', 'init');
   git(repo, 'remote', 'add', 'origin', 'https://github.com/thekevinscott/twilightfactory.git');
+  // tf reads origin to name the repo. git pull goes to a local remote, so it fails the same way every time without the network.
+  const upstream = mkdtempSync(path.join(tmpdir(), 'tf-upstream-'));
+  git(upstream, 'init', '-q', '--bare');
+  git(repo, 'remote', 'add', 'upstream', upstream);
+  git(repo, 'config', 'branch.main.remote', 'upstream');
   git(repo, 'worktree', 'add', '-q', '.worktrees/branch-85', '-b', 'branch-85', 'HEAD');
   git(path.join(repo, '.worktrees/branch-85'), 'commit', '-q', '--allow-empty', '-m', 'branch-85');
   git(repo, 'update-ref', 'refs/remotes/origin/main', 'branch-85');
@@ -61,7 +66,7 @@ test('Notices that stay in chat do not replace each other', async ({ terminal })
     env: { GH_TOKEN: 'gho_notices', TF_POLL_MS: '50' },
     cols: 160,
   });
-  await expectTerminal(term.getByText('tf: did not pull main')).toBeVisible({ timeout: 15_000 });
+  await expectTerminal(term.getByText('tf: did not pull main: There is no tracking information')).toBeVisible({ timeout: 15_000 });
   await expectTerminal(term.getByText('tf: old merged into main: removed .worktrees/old')).toBeVisible({ timeout: 15_000 });
-  await expectTerminal(term.getByText('tf: did not pull main')).toBeVisible();
+  await expectTerminal(term.getByText('tf: did not pull main: There is no tracking information')).toBeVisible();
 });
