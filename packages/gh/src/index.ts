@@ -110,7 +110,7 @@ export const openRedIssues = async (github: Octokit, repo: string): Promise<numb
 export const openRedIssue = async (github: Octokit, repo: string): Promise<boolean> =>
   (await openRedIssues(github, repo)).length > 0;
 
-const closingIssuesQuery = `query($owner: String!, $repo: String!, $number: Int!) {
+const closingIssuesQuery = `query ClosingIssues($owner: String!, $repo: String!, $number: Int!) {
   repository(owner: $owner, name: $repo) {
     pullRequest(number: $number) { closingIssuesReferences(first: 50) { nodes { number } } }
   }
@@ -152,7 +152,7 @@ export const pullRequestDetails = async (github: Octokit, repo: string, numbers:
   );
   type Node = { number: number; title: string; body: string; closingIssuesReferences: { nodes: { number: number }[] } } | null;
   const result = await github.graphql<{ repository: Record<string, Node> }>(
-    `query($owner: String!, $repo: String!) { repository(owner: $owner, name: $repo) { ${fields.join(" ")} } }`,
+    `query PullRequestDetails($owner: String!, $repo: String!) { repository(owner: $owner, name: $repo) { ${fields.join(" ")} } }`,
     split(repo),
   );
   return Object.values(result.repository)
