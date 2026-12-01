@@ -8,6 +8,7 @@ import { registerConflictResolver, startConflictResolver } from "./conflict-reso
 import { showIssue } from "./issue-view.js";
 import { pullRequestPane } from "./pr-pane.js";
 import { registerRedFixer, startRedFixer } from "./red-fixer.js";
+import { openReview } from "./review-view.js";
 import { openRunMenu } from "./run-menu.js";
 import { registerSpecReviewer, type SpecEdit, specEdit, startSpecReviewer } from "./spec-reviewer.js";
 import { appConfigFile, githubToken, NoClientIdError, type Verification } from "./token.js";
@@ -143,6 +144,15 @@ export default function tfExtension(pi: ExtensionAPI) {
     ctx => void openRunMenu(ctx, kind => startManualRun(ctx, kind)),
   );
   let state: string | undefined;
+  // The review bar (#178) opens the same view.
+  const review = (ctx: ExtensionContext) =>
+    openReview(ctx, { github: async () => gh.client(await githubToken(() => undefined)), repo: () => githubRepo(ctx.cwd) });
+  pi.registerCommand("review", {
+    description: "Review main since the last review: new tests first, then src in tuicr",
+    handler: async (_args, ctx) => {
+      await review(ctx);
+    },
+  });
   chatContext(pi, { repo: githubRepo, github: async () => gh.client(await githubToken(() => undefined)), state: () => state });
 
   const signIn = (ctx: ExtensionContext) => ({ userCode, verificationUri }: Verification) => {
