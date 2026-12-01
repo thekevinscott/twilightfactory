@@ -70,7 +70,8 @@ const rows = (
   const lines = shown.map(pr => {
     const number = theme.fg("dim", `#${pr.number}`.padEnd(numberWidth));
     const icon = working.has(pr.number) ? WORKING_ICON : stateIcon[pr.state];
-    const line = ` ${number}  ${icon}  ${pr.title}`;
+    const title = pr.state === "closed" ? theme.fg("dim", pr.title) : pr.title;
+    const line = ` ${number}  ${icon}  ${title}`;
     return pr.number === selected ? theme.inverse(truncateToWidth(line, width, undefined, true)) : line;
   });
   return [...more, ...lines];
