@@ -88,6 +88,7 @@ export const river = (onFrame: () => void) => {
     },
     merged: (number: number) => {
       markers = [...markers, { text: `#${number}`, age: 0 }].slice(-MAX_MARKERS);
+      onFrame();
     },
   };
 };

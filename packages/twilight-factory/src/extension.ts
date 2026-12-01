@@ -212,6 +212,7 @@ export default function tfExtension(pi: ExtensionAPI) {
       const phase = fixer.phase(lastRun, text === "GO_PLAIN" || text === "GO_MEASURED");
       pane.status(text, running, fixing, phase);
       pane.agent(phase && `fixer · ${phase}`);
+      pane.phases(new Map(phase ? (fixing ?? []).map(issue => [issue, phase]) : []));
     };
     // Reads only git, so it shows while signed out.
     void showReview(ctx);
