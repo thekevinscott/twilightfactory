@@ -4,8 +4,8 @@ import path from 'node:path';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
 
-const shows = (terminal, fixture: string, status: RegExp, env: Record<string, string> = { GH_TOKEN: 'gho_footer' }) =>
-  waitForStatus(startTf(terminal, { fixture, env }).term, status);
+const shows = async (terminal, fixture: string, status: RegExp, env: Record<string, string> = { GH_TOKEN: 'gho_footer' }) =>
+  waitForStatus((await startTf(terminal, { fixture, env })).term, status);
 
 test('It has never run', ({ terminal }) => shows(terminal, 'state/tests-due', /🔵\s+tests due/));
 

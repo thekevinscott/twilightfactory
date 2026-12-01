@@ -2,7 +2,7 @@ import { expect, vi } from 'vitest';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
 
-type Term = ReturnType<typeof startTf>['term'];
+type Term = Awaited<ReturnType<typeof startTf>>['term'];
 
 const highlighted = (term: Term, number: string) => {
   const [cell] = term.getByText(number).cells;
@@ -12,7 +12,7 @@ const highlighted = (term: Term, number: string) => {
 
 // Issue #91 in the pr-pane/issue-view fixture has labels, a long markdown body and one comment.
 const openIssue = async (terminal) => {
-  const { term } = startTf(terminal, { fixture: 'pr-pane/issue-view', env: { GH_TOKEN: 'gho_issue' }, cols: 120, rows: 40 });
+  const { term } = await startTf(terminal, { fixture: 'pr-pane/issue-view', env: { GH_TOKEN: 'gho_issue' }, cols: 120, rows: 40 });
   await expectTerminal(term.getByText(/#90\s+🟢/)).toBeVisible();
   term.keyUp();
   await vi.waitFor(() => {

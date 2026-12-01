@@ -160,7 +160,7 @@ export default function tfExtension(pi: ExtensionAPI) {
     showWorking();
   };
   const startResolver = async (ctx: ExtensionContext, pr: gh.ConflictedPullRequest, onError: (error: unknown) => void) => {
-    const key = Symbol(`resolver #${pr.number}`);
+    const key = Symbol(`conflict resolver on #${pr.number}`);
     resolving.set(key, []);
     const done = () => {
       resolving.delete(key);
@@ -184,7 +184,12 @@ export default function tfExtension(pi: ExtensionAPI) {
     description: "Review main since the last review: new tests first, then src in tuicr",
     handler: (_args, ctx) => review(ctx),
   });
-  chatContext(pi, { repo: githubRepo, github: async () => gh.client(await githubToken(() => undefined)), state: () => state });
+  const issueList = (issues: number[]) => issues.map(issue => `#${issue}`).join(", ");
+  const agentLines = () => [
+    ...(fixer.working() ? [`red fixer on ${redIssues.length > 0 ? issueList(redIssues) : "main"}`] : []),
+    ...[...resolving.entries()].map(([key, closes]) => (closes.length > 0 ? `${key.description} (closes ${issueList(closes)})` : `${key.description}`)),
+  ];
+  chatContext(pi, { repo: githubRepo, github: async () => gh.client(await githubToken(() => undefined)), state: () => state, agents: agentLines });
 
   const signIn = (ctx: ExtensionContext) => ({ userCode, verificationUri }: Verification) => {
     ctx.ui.setWidget("tf-sign-in", [`Sign in to GitHub: enter ${userCode} at ${verificationUri}`]);

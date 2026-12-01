@@ -1,5 +1,8 @@
 import { randomUUID } from "node:crypto";
+import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 
 const require = createRequire(import.meta.url);
@@ -51,13 +54,64 @@ export const registerAgent = (
 // pi-subagents starts runners detached, in their own process group, so they outlive tf unless tf stops them.
 const runners = new Map<string, number>();
 
-const stopRunners = () => {
-  for (const pid of runners.values()) {
+const stopGroup = (pid: number) => {
+  try {
+    process.kill(-pid, "SIGTERM");
+  } catch {
+    // Already gone.
+  }
+};
+
+// A killed tf can't stop its runners, and pi-subagents stops only runs of the current session, so tf records each
+// runner on disk and the next tf stops what is left before it starts that agent again in the same repo.
+// Under tmp, so the records go with a reboot, as the runners do.
+interface RunnerRecord { agent: string; cwd: string; pid: number; started?: string }
+
+const recordsDir = () => path.join(tmpdir(), `twilightfactory-runners-${process.getuid?.() ?? "user"}`);
+const recordPath = (id: string) => path.join(recordsDir(), `${encodeURIComponent(id)}.json`);
+
+// The kernel's start time tells a recorded runner from a later process that reused its pid.
+const startTime = (pid: number): string | undefined => {
+  try {
+    return readFileSync(`/proc/${pid}/stat`, "utf8").split(") ")[1]?.split(" ")[19];
+  } catch {
+    return undefined;
+  }
+};
+
+const forget = (id: string) => rmSync(recordPath(id), { force: true });
+
+const record = (id: string, runner: RunnerRecord) => {
+  mkdirSync(recordsDir(), { recursive: true });
+  writeFileSync(recordPath(id), JSON.stringify(runner));
+};
+
+const stopLeftBehind = (agent: string) => {
+  let files: string[];
+  try {
+    files = readdirSync(recordsDir());
+  } catch {
+    return;
+  }
+  for (const file of files) {
+    const id = decodeURIComponent(file.replace(/\.json$/, ""));
+    if (runners.has(id)) { continue; }
+    let runner: RunnerRecord;
     try {
-      process.kill(-pid, "SIGTERM");
+      runner = JSON.parse(readFileSync(path.join(recordsDir(), file), "utf8"));
     } catch {
-      // Already gone.
+      continue;
     }
+    if (runner.agent !== agent || runner.cwd !== process.cwd()) { continue; }
+    if (runner.started === undefined || startTime(runner.pid) === runner.started) { stopGroup(runner.pid); }
+    forget(id);
+  }
+};
+
+const stopRunners = () => {
+  for (const [id, pid] of runners) {
+    stopGroup(pid);
+    forget(id);
   }
   runners.clear();
 };
@@ -89,9 +143,13 @@ const onComplete = (pi: ExtensionAPI, id: string, done: () => void) => {
 };
 
 // Forget a finished runner, so its pid is not signalled after the system reuses it.
-const track = (pi: ExtensionAPI, id: string, pid: number) => {
+const track = (pi: ExtensionAPI, id: string, pid: number, agent: string) => {
   runners.set(id, pid);
-  onComplete(pi, id, () => runners.delete(id));
+  record(id, { agent, cwd: process.cwd(), pid, started: startTime(pid) });
+  onComplete(pi, id, () => {
+    runners.delete(id);
+    forget(id);
+  });
 };
 
 // Resolves with the run id, which `resumeAgent` takes.
@@ -104,10 +162,11 @@ const call = (
 ): Promise<string | undefined> =>
   new Promise((resolve, reject) => {
     stopRunnersOnExit();
+    if (method === "spawn") { stopLeftBehind(name); }
     const requestId = randomUUID();
     const pids = new Map<string, number>();
     const started = (id: string, pid: number | undefined, success: boolean) => {
-      if (pid !== undefined) { track(pi, id, pid); }
+      if (pid !== undefined) { track(pi, id, pid, name); }
       if (success) { onComplete(pi, id, onDone); }
     };
     const offStarted = pi.events.on("subagent:async-started", (event) => {

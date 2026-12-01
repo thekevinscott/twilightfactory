@@ -27,7 +27,7 @@ const appConfig = ({ key = true } = {}) => {
 
 test('It starts runs as the GitHub App when one is configured', async ({ terminal }) => {
   const requests = await proxyRequests();
-  startTf(terminal, { fixture: 'run/go-plain-app', log: requests.log, env: { GH_TOKEN: 'gho_run', XDG_CONFIG_HOME: appConfig() } });
+  await startTf(terminal, { fixture: 'run/go-plain-app', log: requests.log, env: { GH_TOKEN: 'gho_run', XDG_CONFIG_HOME: appConfig() } });
   const dispatch = await requests.next(isDispatch);
   expect(dispatch.authorization).toBe('token ghs_fromapp');
   const reads = requestLog(requests.log).filter(({ method, url }) => method === 'GET' && url.includes('api.github.com/repos/'));
@@ -37,14 +37,14 @@ test('It starts runs as the GitHub App when one is configured', async ({ termina
 test('It starts runs with the user token when no app is configured', async ({ terminal }) => {
   const requests = await proxyRequests();
   const config = mkdtempSync(path.join(tmpdir(), 'tf-config-'));
-  startTf(terminal, { fixture: 'run/go-plain-app', log: requests.log, env: { GH_TOKEN: 'gho_run', XDG_CONFIG_HOME: config } });
+  await startTf(terminal, { fixture: 'run/go-plain-app', log: requests.log, env: { GH_TOKEN: 'gho_run', XDG_CONFIG_HOME: config } });
   const dispatch = await requests.next(isDispatch);
   expect(dispatch.authorization).toBe('token gho_run');
 });
 
 test('It shows an error instead of falling back when the app config is broken', async ({ terminal }) => {
   const requests = await proxyRequests();
-  const { term } = startTf(terminal, {
+  const { term } = await startTf(terminal, {
     fixture: 'run/go-plain-app',
     log: requests.log,
     env: { GH_TOKEN: 'gho_run', XDG_CONFIG_HOME: appConfig({ key: false }) },
