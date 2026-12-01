@@ -12,7 +12,9 @@ const installed = await readFile(marker, "utf8").catch(() => "");
 if (installed.trim() === asset.name) {
   process.stdout.write(`${asset.name} already installed\n`);
 } else {
-  const response = await fetch(asset.url);
+  // github.com caches the signed redirect per URL and serves it after its 5-minute
+  // JWT expires (`618 jwt:expired`). A unique query gets a freshly signed one.
+  const response = await fetch(`${asset.url}?fresh=${Date.now()}`);
   if (!response.ok) { throw new Error(`download of ${asset.url} failed: ${response.status} ${response.statusText}`); }
   const dir = await mkdtemp(path.join(tmpdir(), "twilight-tuicr-"));
   try {

@@ -15,8 +15,7 @@ runs:
     # link against the container's glibc, not the runner's newer one.
     - shell: bash
       run: docker build -t tf-tests tests/docker
-    # GitHub's release-asset CDN sometimes rejects its own fresh redirect with
-    # `618 jwt:expired`, so the binary is fetched once per pin, not per job.
+    # Fetch tuicr from its GitHub release once per pin, not once per job.
     - id: tuicr-cache
       uses: actions/cache/restore@v4
       with:
