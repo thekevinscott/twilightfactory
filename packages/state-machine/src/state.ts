@@ -8,7 +8,7 @@ export interface Run {
 
 // Each input is fetched only when the state depends on it.
 export interface Inputs<Args extends unknown[] = []> {
-  // The latest run of either kind, plain or measured, skipping runs that ended neither in success nor failure.
+  // The latest run of either kind, plain or measured, skipping runs that never finished testing. A job timeout reads as `timed_out`.
   lastRun: (...args: Args) => Promise<Run | null>;
   lastMeasuredRun: (...args: Args) => Promise<Run | null>;
   // The head commit of the default branch.
@@ -18,6 +18,8 @@ export interface Inputs<Args extends unknown[] = []> {
 }
 
 export type State = "STOP" | "GO_PLAIN" | "GO_MEASURED" | "FILE_ISSUE";
+
+const isRed = (run: Run) => run.conclusion === "failure" || run.conclusion === "timed_out";
 
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
@@ -34,8 +36,7 @@ export const state = async <Args extends unknown[]>(
   if (lastRun.status !== "completed") {
     return "STOP";
   }
-  // Only failing tests are red. A job timeout reports as cancelled, so it is not red either.
-  if (lastRun.conclusion === "failure") {
+  if (isRed(lastRun)) {
     return (await inputs.openRedIssue(...args)) ? "STOP" : "FILE_ISSUE";
   }
   if (now.getTime() - new Date(lastRun.createdAt).getTime() < HOUR) {
@@ -43,7 +44,7 @@ export const state = async <Args extends unknown[]>(
   }
   const lastMeasuredRun = await inputs.lastMeasuredRun(...args);
   // A fix confirmed by a plain run says nothing about the speed or memory failure it followed.
-  if (lastMeasuredRun !== null && lastMeasuredRun.conclusion === "failure") {
+  if (lastMeasuredRun !== null && isRed(lastMeasuredRun)) {
     return "GO_MEASURED";
   }
   if (lastRun.headSha === (await inputs.head(...args))) {
