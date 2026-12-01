@@ -102,18 +102,43 @@ export const lastMeasuredRun = (github: Octokit, repo: string): Promise<Run | nu
 export const lastBranchRun = (github: Octokit, repo: string, branch: string): Promise<Run | null> =>
   newest(github, repo, tested, "", branch);
 
-export interface BranchPullRequest {
+export interface FixPullRequest {
   number: number;
+  branch: string;
   headSha: string;
   merged: boolean;
 }
 
-// The newest open or merged pull request from the branch; one closed unmerged counts as none.
-export const branchPullRequest = async (github: Octokit, repo: string, branch: string): Promise<BranchPullRequest | null> => {
-  const { owner } = split(repo);
-  const { data } = await github.rest.pulls.list({ ...split(repo), head: `${owner}:${branch}`, state: "all", per_page: 100 });
-  const pr = data.find(item => item.head.ref === branch && (item.closed_at === null || item.merged_at !== null));
-  return pr ? { number: pr.number, headSha: pr.head.sha, merged: pr.merged_at !== null } : null;
+const fixPullRequestsQuery = `query FixPullRequests($owner: String!, $repo: String!, $number: Int!) {
+  repository(owner: $owner, name: $repo) {
+    issue(number: $number) {
+      closedByPullRequestsReferences(first: 50, includeClosedPrs: true) { nodes { number headRefName headRefOid merged closed } }
+    }
+  }
+}`;
+
+interface FixNode {
+  number: number;
+  headRefName: string;
+  headRefOid: string;
+  merged: boolean;
+  closed: boolean;
+}
+
+// The newest open or merged pull request that closes one of the issues; one closed unmerged counts as none.
+export const fixPullRequest = async (github: Octokit, repo: string, issues: number[]): Promise<FixPullRequest | null> => {
+  let found: FixPullRequest | null = null;
+  for (const number of issues) {
+    const result = await github.graphql<{
+      repository: { issue: { closedByPullRequestsReferences: { nodes: FixNode[] } } | null };
+    }>(fixPullRequestsQuery, { ...split(repo), number });
+    const nodes = result.repository.issue?.closedByPullRequestsReferences.nodes ?? [];
+    for (const node of nodes) {
+      if ((node.closed && !node.merged) || (found && found.number > node.number)) { continue; }
+      found = { number: node.number, branch: node.headRefName, headSha: node.headRefOid, merged: node.merged };
+    }
+  }
+  return found;
 };
 
 export const commentOnIssue = async (github: Octokit, repo: string, number: number, body: string): Promise<void> => {
@@ -207,6 +232,8 @@ export interface IssueStatus {
   title: string;
   url: string;
   state: "open" | "closed";
+  progress?: { done: number; total: number };
+  subIssues?: IssueStatus[];
 }
 
 const CLOSED_SHOWN = 5;
@@ -226,9 +253,25 @@ const iceboxed = (issue: ApiIssue): boolean =>
   issue.labels.some(label => (typeof label === "string" ? label : label.name) === ICEBOX_LABEL);
 const shown = (issue: ApiIssue): boolean => !(issue.pull_request || iceboxed(issue));
 
+const withSubIssues = async (github: Octokit, repo: string, issue: ApiIssue): Promise<IssueStatus> => {
+  const summary = issue.sub_issues_summary;
+  if (!summary?.total) { return issueStatus(issue); }
+  const { data } = await github.rest.issues.listSubIssues({ ...split(repo), issue_number: issue.number, per_page: 100 });
+  return {
+    ...issueStatus(issue),
+    progress: { done: summary.completed, total: summary.total },
+    subIssues: data.map(issueStatus),
+  };
+};
+
+// The issue list carries each epic's sub-issue counts, so only epics cost a request.
 export const paneIssues = async (github: Octokit, repo: string): Promise<IssueStatus[]> => {
   const open = await github.rest.issues.listForRepo({ ...split(repo), state: "open", per_page: 100 });
-  return open.data.filter(issue => shown(issue) && issue.closed_at === null).map(issueStatus);
+  const issues = await Promise.all(
+    open.data.filter(issue => shown(issue) && issue.closed_at === null).map(issue => withSubIssues(github, repo, issue)),
+  );
+  const nested = new Set(issues.flatMap(issue => issue.subIssues ?? []).map(sub => sub.number));
+  return issues.filter(issue => !nested.has(issue.number));
 };
 
 // Not shown in the pane; kept for an old-issues view (#275).

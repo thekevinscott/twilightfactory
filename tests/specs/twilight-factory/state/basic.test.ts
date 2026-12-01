@@ -4,8 +4,8 @@ import path from 'node:path';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
 
-const shows = (terminal, fixture: string, status: RegExp, env: Record<string, string> = { GH_TOKEN: 'gho_footer' }) =>
-  waitForStatus(startTf(terminal, { fixture, env }).term, status);
+const shows = async (terminal, fixture: string, status: RegExp, env: Record<string, string> = { GH_TOKEN: 'gho_footer' }) =>
+  waitForStatus((await startTf(terminal, { fixture, env })).term, status);
 
 test('It has never run', ({ terminal }) => shows(terminal, 'state/tests-due', /🔵\s+tests due/));
 
@@ -15,7 +15,7 @@ test('It shows a yellow dot and the kind of run while a run is in progress', ({ 
 test('It shows a red dot when the last run failed', ({ terminal }) => shows(terminal, 'state/red', /🔴\s+red/));
 
 test('It stays red and names the open red issue while the fix is under way', async ({ terminal }) => {
-  const term = await shows(terminal, 'state/red-fixing', /🔴\s+red · fixing #237/);
+  const term = await shows(terminal, 'state/red-fixing', /🔴\s+red · #237/);
   await expectTerminal(term.getByText(/🟢\s+flowing/)).notToBeVisible();
 });
 

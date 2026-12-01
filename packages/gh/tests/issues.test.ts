@@ -96,3 +96,23 @@ test("paneIssues and closedIssues are empty when the repo has no issues", async 
   expect(await gh.paneIssues(github, repo)).toEqual([]);
   expect(await gh.closedIssues(github, repo)).toEqual([]);
 });
+
+test("paneIssues nests sub-issues under their epic, with its progress, and drops them from the top level", async () => {
+  const epic = { ...apiIssue(5), sub_issues_summary: { total: 2, completed: 1, percent_completed: 50 } };
+  const open = [apiIssue(7), apiIssue(6), epic, apiIssue(1)];
+  const requests: string[] = [];
+  const fetch = async (url: string) => {
+    requests.push(url);
+    const body = url.includes("/issues/5/sub_issues") ? [apiIssue(6), apiIssue(8, day(8))] : open;
+    return new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
+  };
+  expect(await gh.paneIssues(gh.client("token", { request: { fetch } }), repo)).toEqual([
+    statusOf(7, "open"),
+    { ...statusOf(5, "open"), progress: { done: 1, total: 2 }, subIssues: [statusOf(6, "open"), statusOf(8, "closed")] },
+    statusOf(1, "open"),
+  ]);
+  expect(requests).toEqual([
+    `${api}/repos/${repo}/issues?state=open&per_page=100`,
+    `${api}/repos/${repo}/issues/5/sub_issues?per_page=100`,
+  ]);
+});

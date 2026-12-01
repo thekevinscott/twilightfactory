@@ -12,7 +12,7 @@ const bridgeConfig = (log: string) => {
 
 test("It runs Claude from a copy of the binary that a node_modules reinstall can't remove", async ({ terminal }) => {
   const log = path.join(mkdtempSync(path.join(tmpdir(), 'tf-bridge-')), 'bridge.log');
-  const { term } = startTf(terminal, {
+  const { term } = await startTf(terminal, {
     fixture: 'state/tests-due',
     env: { GH_TOKEN: 'gho_claude_binary', CLAUDE_BRIDGE_DEBUG: '1', CLAUDE_BRIDGE_DEBUG_PATH: log },
   });

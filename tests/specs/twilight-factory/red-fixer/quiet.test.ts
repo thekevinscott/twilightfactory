@@ -17,7 +17,7 @@ const isFixer = ({ url }: { url: string }) => url.startsWith('https://llm.fixtur
 // The main agent has no Claude login in the container, so any turn it starts prints "Not logged in".
 test('The red fixer finishing does not wake the main agent', async ({ terminal }) => {
   const requests = await proxyRequests();
-  const { term } = startTf(terminal, {
+  const { term } = await startTf(terminal, {
     fixture: 'red-fixer/red',
     log: requests.log,
     env: { GH_TOKEN: 'gho_red', PI_CODING_AGENT_DIR: agentDir(), TF_REFRESH_MS: '2000' },

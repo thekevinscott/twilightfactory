@@ -48,10 +48,10 @@ describe('Source files', () => {
     });
   });
 
-  test('a source file runs the spec file of the same name', () => {
+  test('a source file runs the spec file of the same name and its package tests', () => {
     expect(pick('packages/gh/src/pull-requests.ts')).toMatchObject({
       mode: 'subset',
-      specs: ['tests/specs/gh/pull-requests.test.ts'],
+      specs: ['packages/gh/tests/', 'tests/specs/gh/pull-requests.test.ts'],
     });
   });
 
@@ -111,12 +111,17 @@ describe('Shared files', () => {
   });
 });
 
+describe('Package tests', () => {
+  test.each([
+    ['packages/gh/tests/gh.test.ts', 'packages/gh/tests/'],
+    ['packages/state-machine/tests/twilightStateMachine.test.ts', 'packages/state-machine/tests/'],
+  ])('a change to %s runs its package tests', (path, folder) => {
+    expect(pick(path)).toMatchObject({ mode: 'subset', specs: [folder] });
+  });
+});
+
 describe('Lint only', () => {
   test.each(['README.md', 'docs/notes.md', 'AGENTS.md', 'biome.jsonc', '.github/workflows/tests.yml'])('%s runs no specs', path => {
-    expect(pick(path)).toMatchObject({ mode: 'none', specs: [] });
-  });
-
-  test.each(['packages/gh/tests/gh.test.ts', 'packages/state-machine/src/state.test.ts'])('%s is outside the spec suite and runs no specs', path => {
     expect(pick(path)).toMatchObject({ mode: 'none', specs: [] });
   });
 

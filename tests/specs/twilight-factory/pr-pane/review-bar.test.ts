@@ -6,7 +6,7 @@ import { expect } from 'vitest';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
 
-type Term = ReturnType<typeof startTf>['term'];
+type Term = Awaited<ReturnType<typeof startTf>>['term'];
 
 const COLS = 120;
 const ROW_COUNT = 2;
@@ -46,7 +46,7 @@ const reversed = (term: Term, text: string | RegExp) => {
 };
 
 const pane = async (terminal, repo: string, env: Record<string, string> = {}) => {
-  const { term } = startTf(terminal, {
+  const { term } = await startTf(terminal, {
     fixture: 'pr-pane/status-menu',
     cwd: repo,
     env: { GH_TOKEN: 'gho_pane', XDG_CONFIG_HOME: mkdtempSync(path.join(tmpdir(), 'tf-config-')), ...env },

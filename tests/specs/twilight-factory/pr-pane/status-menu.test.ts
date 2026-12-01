@@ -5,7 +5,7 @@ import { expect } from 'vitest';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
 
-type Term = ReturnType<typeof startTf>['term'];
+type Term = Awaited<ReturnType<typeof startTf>>['term'];
 
 const ROW_COUNT = 2;
 
@@ -21,7 +21,7 @@ const reversed = (term: Term, text: string | RegExp) => {
 // The fixture's last run is in progress, so tf itself dispatches nothing.
 const pane = async (terminal) => {
   const requests = await proxyRequests();
-  const { term } = startTf(terminal, {
+  const { term } = await startTf(terminal, {
     fixture: 'pr-pane/status-menu',
     log: requests.log,
     env: { GH_TOKEN: 'gho_pane', XDG_CONFIG_HOME: mkdtempSync(path.join(tmpdir(), 'tf-config-')) },
