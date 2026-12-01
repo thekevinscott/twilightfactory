@@ -9,10 +9,10 @@ import {
   truncateToWidth,
 } from "@earendil-works/pi-tui";
 import type { IssueStatus, Kind } from "twilight-gh";
-import { issueRows, shownRows, treeRows } from "./issue-rows.js";
+import { addNotice, issueRows, type Notice, shownRows, treeRows } from "./issue-rows.js";
 import type { EpicView } from "./issue-view.js";
 import type { FixPhase } from "./red-fixer.js";
-import { label, loud, type ReviewBar, rule, statusRow } from "./status-row.js";
+import { flowing, label, loud, type ReviewBar, river, rule, statusRow } from "./status-row.js";
 
 // Pi's input box (3) and Pi's default footer (2), which came back when tf dropped its own.
 const CHROME_ROWS = 5;
@@ -35,11 +35,12 @@ const onStatusRow = (s: Selection | undefined): s is "status" | "agent" | "revie
 // tf's state, then the most recently closed issues, then the open ones, pinned to the top of Pi. Newest open is on the bottom row.
 // A blank header of the same height keeps chat, and tf's notices, from starting under it.
 export const pullRequestPane = (
-  open: (ctx: ExtensionContext, number: number, epic: () => EpicView | undefined) => Promise<void>,
+  open: (ctx: ExtensionContext, number: number, epic: () => EpicView | undefined, notices: () => Notice[]) => Promise<void>,
   openStatus: (ctx: ExtensionContext) => void,
   openAgent: (ctx: ExtensionContext) => void,
   openReview: (ctx: ExtensionContext) => void,
   openRelease: (ctx: ExtensionContext) => void,
+  dispatch: (ctx: ExtensionContext, number: number) => void,
 ) => {
   let context: ExtensionContext | undefined;
   let pulls: IssueStatus[] = [];
@@ -47,6 +48,7 @@ export const pullRequestPane = (
   const expanded = new Set<number>();
   let working = new Set<number>();
   let conflicted = new Set<number>();
+  const notices = new Map<number, Notice[]>();
   let phases = new Map<number, string>();
   let state = "…";
   let running: Kind | undefined;
@@ -140,7 +142,7 @@ export const pullRequestPane = (
         const issue = pulls.find(pull => pull.number === number && pull.subIssues?.length);
         return issue && { issue, working, conflicted };
       };
-      void open(context, number, epic).then(focus);
+      void open(context, number, epic, () => notices.get(number) ?? []).then(focus);
     }
   };
 
@@ -156,14 +158,14 @@ export const pullRequestPane = (
     const highlight = focused() ? selected : undefined;
     const lines =
       error === undefined
-        ? issueRows(treeRows(pulls, expanded), expanded, working, conflicted, phases, theme, height(terminalRows) - 2, highlight, width)
+        ? issueRows(treeRows(pulls, expanded), expanded, working, conflicted, phases, theme, height(terminalRows) - 2, highlight, width, notices)
         : [theme.fg("error", ` issues: ${error}`)];
-    const status = statusRow(` ${loud(label(state, running, fixing, phase), theme)}`, agent, review, releaseDue, theme, highlight, width);
-    return [status, ...lines, rule(width, theme, focused())].map(line =>
-      truncateToWidth(line, width),
-    );
+    const status = statusRow(` ${loud(label(state, running, fixing, phase, flow.text()), theme)}`, agent, review, releaseDue, theme, highlight, width);
+    const bottom = rule(width, theme, focused(), typeof highlight === "number");
+    return [status, ...lines, bottom].map(line => truncateToWidth(line, width));
   };
   const update = () => tui?.requestRender();
+  const flow = river(update);
 
   // Presses anywhere but the rule fall through to Pi's text selection.
   const handleMouse = (event: TuiMouseEvent) => {
@@ -217,6 +219,8 @@ export const pullRequestPane = (
                 action[1]();
               } else if (matchesKey(data, Key.enter)) {
                 enter();
+              } else if (data === "a" && context && typeof selected === "number") {
+                dispatch(context, selected);
               } else {
                 handBack(data);
               }
@@ -239,6 +243,7 @@ export const pullRequestPane = (
       running = inProgress;
       fixing = issues;
       phase = fixPhase;
+      flow.flow(flowing(state, running, fixing));
       update();
     },
     agent: (name: string | undefined) => {
@@ -269,15 +274,18 @@ export const pullRequestPane = (
       conflicted = new Set(numbers);
       update();
     },
+    merged: flow.merged,
     phases: (next: Map<number, string>) => {
       phases = next;
       update();
     },
+    notice: (numbers: number[], text: string) => { addNotice(notices, numbers, text); update(); },
     fail: (message: string) => {
       error = message;
       update();
     },
     dispose: () => {
+      flow.flow(false);
       stopListening?.();
       stopListening = undefined;
       handle?.hide();
