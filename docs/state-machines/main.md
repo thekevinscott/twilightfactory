@@ -13,8 +13,17 @@ Each is read only when the state depends on it.
 | `head` | `main`'s head commit (`GET /commits/HEAD`) |
 | `openRedIssue` | an open issue labeled `red` (`GET /issues?labels=red`) |
 | `now` | the clock |
+| `interval` | `interval_ms` in `.twilightfactory.toml`; default an hour |
+| `measuredInterval` | `measured_interval_ms` in `.twilightfactory.toml`; default a day |
 
 A run is red when it concluded `failure` or `timed_out`.
+
+Both intervals are in milliseconds and are not validated; tf assumes `measured_interval_ms` is longer than `interval_ms` and a multiple of it.
+
+```toml
+interval_ms = 3600000            # 1h
+measured_interval_ms = 86400000  # 1 day
+```
 
 ## States and transitions
 
@@ -26,10 +35,10 @@ Checked in this order; the first match wins.
    - `head` moved past it (only the fix can merge while main is red): **GO_MEASURED** if `lastMeasuredRun` is red, else **GO_PLAIN**.
    - `head` unchanged and a red issue is open: **STOP** (fixing; the fixer takes over).
    - `head` unchanged and no red issue: **FILE_ISSUE**.
-4. `lastRun` green and under an hour old: **STOP**.
+4. `lastRun` green and younger than `interval`: **STOP**.
 5. `lastMeasuredRun` red (a plain run confirmed the fix): **GO_MEASURED**.
 6. `head` equals `lastRun`'s head: **STOP**.
-7. No `lastMeasuredRun`, or it is a day old or more: **GO_MEASURED**.
+7. No `lastMeasuredRun`, or it is `measuredInterval` old or more: **GO_MEASURED**.
 8. Otherwise: **GO_PLAIN**.
 
 ## What tf does
