@@ -62,7 +62,8 @@ const rows = (pulls: IssueStatus[], theme: Theme, max: number, selected: number 
 
 // tf's state, then the most recently closed issues, then the open ones, pinned to the top of Pi. Newest open is on the bottom row.
 // A blank header of the same height keeps chat, and tf's notices, from starting under it.
-export const pullRequestPane = () => {
+export const pullRequestPane = (open: (ctx: ExtensionContext, number: number) => Promise<void>) => {
+  let context: ExtensionContext | undefined;
   let pulls: IssueStatus[] = [];
   let state = "…";
   let error: string | undefined;
@@ -92,6 +93,12 @@ export const pullRequestPane = () => {
       selected = shown().at(-1)?.number;
     }
     handle?.focus();
+  };
+
+  const enter = (data: string) => {
+    if (matchesKey(data, Key.enter) && context && selected !== undefined) {
+      void open(context, selected).then(focus);
+    }
   };
 
   const render = (width: number, terminalRows: number, theme: Theme) => {
@@ -125,6 +132,7 @@ export const pullRequestPane = () => {
 
   return {
     attach: (ctx: ExtensionContext) => {
+      context = ctx;
       ctx.ui.setHeader((ui, theme) => ({
         invalidate() {
           // Rendering reads live state; nothing is cached.
@@ -159,6 +167,8 @@ export const pullRequestPane = () => {
                 move(1);
               } else if (matchesKey(data, Key.escape)) {
                 handle?.unfocus();
+              } else {
+                enter(data);
               }
             },
             handleMouse,
