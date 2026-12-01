@@ -1,0 +1,20 @@
+{ "total_count": 4, "jobs": [
+  { "id": 101, "name": "tests (1/4)", "status": "completed", "conclusion": "failure", "steps": [
+    { "name": "Set up job", "number": 1, "status": "completed", "conclusion": "success" },
+    { "name": "Run actions/checkout@v5", "number": 2, "status": "completed", "conclusion": "success" },
+    { "name": "Run ./.github/actions/setup-tests", "number": 3, "status": "completed", "conclusion": "success" },
+    { "name": "Run just test --shard=1/4", "number": 4, "status": "completed", "conclusion": "failure" },
+    { "name": "Post Run actions/checkout@v5", "number": 8, "status": "completed", "conclusion": "success" },
+    { "name": "Complete job", "number": 9, "status": "completed", "conclusion": "success" }
+  ] },
+  { "id": 102, "name": "tests (2/4)", "status": "completed", "conclusion": "success", "steps": [] },
+  { "id": 103, "name": "tests (3/4)", "status": "completed", "conclusion": "success", "steps": [] },
+  { "id": 104, "name": "tests (4/4)", "status": "completed", "conclusion": "failure", "steps": [
+    { "name": "Set up job", "number": 1, "status": "completed", "conclusion": "success" },
+    { "name": "Run actions/checkout@v5", "number": 2, "status": "completed", "conclusion": "success" },
+    { "name": "Run ./.github/actions/setup-tests", "number": 3, "status": "completed", "conclusion": "failure" },
+    { "name": "Run just test --shard=4/4", "number": 4, "status": "completed", "conclusion": "skipped" },
+    { "name": "Post Run actions/checkout@v5", "number": 8, "status": "completed", "conclusion": "success" },
+    { "name": "Complete job", "number": 9, "status": "completed", "conclusion": "success" }
+  ] }
+] }

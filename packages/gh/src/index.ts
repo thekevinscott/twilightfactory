@@ -302,3 +302,4 @@ export * from "./pull-requests.js";
 export * from "./summaries.js";
 export * from "./app.js";
 export * from "./releases.js";
+export * from "./jobs.js";
