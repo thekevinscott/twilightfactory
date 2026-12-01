@@ -3,5 +3,5 @@ allowBuilds:
   protobufjs: false
 patchedDependencies:
   '@earendil-works/pi-coding-agent@1.7.0': patches/@earendil-works__pi-coding-agent@1.7.0.patch
-  pi-claude-bridge@0.13.0: patches/pi-claude-bridge@0.13.0.patch
+  pi-claude-bridge@0.13.1: patches/pi-claude-bridge@0.13.1.patch
   pi-subagents@0.90.0: patches/pi-subagents@0.90.0.patch
