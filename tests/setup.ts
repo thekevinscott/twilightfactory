@@ -34,8 +34,9 @@ const startTf = (terminal: TerminalFactory, { fixture, log, env = {}, cols, rows
   return { term: launch(terminal, command, session, { env, cols, rows }), log: session.id };
 };
 
+// tf takes about 4s to start on a loaded CI runner, so curtaincall's 5s default is too tight.
 const waitForStatus = async (term: Terminal, status: RegExp | string) => {
-  await expectTerminal(term.getByText(status)).toBeVisible();
+  await expectTerminal(term.getByText(status)).toBeVisible({ timeout: 15_000 });
   return term;
 };
 
