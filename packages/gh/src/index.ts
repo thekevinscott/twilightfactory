@@ -131,10 +131,12 @@ export const RUN_CI_LABEL = "run-ci";
 // A pull request that closes an open red issue fixes main, so it opts into its own run.
 // Reconciled on every poll rather than on open, so a fix opened while tf was down still gets the label.
 // It labels during the poll and fires no event: dedupe would stop a failed label from being retried.
-export const redFixLabeler = () =>
+// `ready` holds it back until tf has read main's state, so that read never sees a red-issue list the labeler read later.
+export const redFixLabeler = (ready: Promise<unknown> = Promise.resolve()) =>
   defineSource({
     type: "pull_request.red_fix",
     poll: async ({ github, repo, get }) => {
+      await ready;
       const open = await get<{ number: number; labels: { name?: string }[] }[]>("GET /repos/{owner}/{repo}/pulls", { state: "open", per_page: 100 });
       const unlabeled = open.filter(({ labels }) => labels.every(label => label.name !== RUN_CI_LABEL));
       if (unlabeled.length === 0) { return []; }

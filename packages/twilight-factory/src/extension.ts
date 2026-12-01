@@ -102,7 +102,7 @@ const pullRequestEvents = async (
   onInfo: (text: string) => void,
   conflicts: { start: (pr: gh.ConflictedPullRequest) => Promise<void>; show: (issues: number[]) => void },
   onSpecEdit: (edit: SpecEdit) => Promise<void>,
-) => {
+  stateRead: Promise<unknown>) => {
   const github = gh.client(await githubToken(onVerification));
   const repo = await githubRepo(cwd);
   // A sweep repeats on every merge, so a worktree kept for the same reason is reported once.
@@ -118,7 +118,7 @@ const pullRequestEvents = async (
   const events = gh.eventSource({
     github,
     repo,
-    sources: [gh.pullRequestOpened(), gh.pullRequestClosed(), gh.pullRequestConflicted({ onConflicting: conflictedIssues(github, repo, conflicts.show, onError) }), gh.redFixLabeler()],
+    sources: [gh.pullRequestOpened(), gh.pullRequestClosed(), gh.pullRequestConflicted({ onConflicting: conflictedIssues(github, repo, conflicts.show, onError) }), gh.redFixLabeler(stateRead)],
     interval: POLL_MS,
     onError: (error, event) =>
       onError(event ? new Error(`${event.type} #${(event.data as gh.PullRequest).number}: ${message(error)}`) : error),
@@ -264,7 +264,7 @@ export default function tfExtension(pi: ExtensionAPI) {
     }
     pane.attach(ctx);
     agents = [registerRedFixer(pi), registerConflictResolver(pi), registerSpecReviewer(pi)];
-    void show(ctx);
+    const stateRead = show(ctx).catch(() => undefined);
     timer = setInterval(() => void show(ctx), REFRESH_MS);
     const onError = (error: unknown) => ctx.ui.notify(`tf: ${message(error)}`, "warning");
     const onInfo = (text: string) => ctx.ui.notify(text, "info");
@@ -276,7 +276,7 @@ export default function tfExtension(pi: ExtensionAPI) {
       await startSpecReviewer(pi, ctx.cwd, edit);
       onInfo(`tf: #${edit.number} changed specs: started the spec reviewer`);
     };
-    pullRequestEvents(ctx.cwd, signIn(ctx), onError, onInfo, { start: onConflict, show: pane.conflicted }, onSpecEdit)
+    pullRequestEvents(ctx.cwd, signIn(ctx), onError, onInfo, { start: onConflict, show: pane.conflicted }, onSpecEdit, stateRead)
       .then(source => {
         if (timer === undefined) { return; }
         events = source;
