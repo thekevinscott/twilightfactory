@@ -12,12 +12,17 @@ const pane = async (terminal) => (await startTf(terminal, { fixture: 'pr-pane/re
 const git = (cwd: string, ...args: string[]) =>
   execFileSync('git', ['-c', 'user.name=tf', '-c', 'user.email=tf@example.com', ...args], { cwd, encoding: 'utf8' }).trim();
 
-// #85 merges after tf starts. Its main has no upstream, so tf says in chat that it did not pull main.
+// #85 merges after tf starts. Its main tracks no branch, so tf says in chat that it did not pull main.
 const repoWithMergedWorktree = () => {
   const repo = mkdtempSync(path.join(tmpdir(), 'tf-pr-pane-'));
   git(repo, 'init', '-q', '-b', 'main');
   git(repo, 'commit', '-q', '--allow-empty', '-m', 'init');
   git(repo, 'remote', 'add', 'origin', 'https://github.com/thekevinscott/twilightfactory.git');
+  // tf reads origin to name the repo. git pull goes to a local remote, so it fails the same way every time without the network.
+  const upstream = mkdtempSync(path.join(tmpdir(), 'tf-upstream-'));
+  git(upstream, 'init', '-q', '--bare');
+  git(repo, 'remote', 'add', 'upstream', upstream);
+  git(repo, 'config', 'branch.main.remote', 'upstream');
   git(repo, 'worktree', 'add', '-q', '.worktrees/branch-85', '-b', 'branch-85', 'HEAD');
   git(path.join(repo, '.worktrees/branch-85'), 'commit', '-q', '--allow-empty', '-m', 'branch-85');
   git(repo, 'update-ref', 'refs/remotes/origin/main', 'branch-85');
