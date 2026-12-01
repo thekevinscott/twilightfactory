@@ -22,6 +22,9 @@ const SHARED = [
 
 const LINT_ONLY = [/\.md$/, /^docs\//, /^LICENSE$/, /^biome\.jsonc$/, /^lefthook\.yml$/, /^\.gitignore$/, /^\.github\/workflows\//];
 
+// tests.yml runs only tests/ and test-proxy's tests; other packages' own tests never run in CI.
+const OUTSIDE_SUITE = [/^packages\/[^/]+\/tests\//, /^packages\/[^/]+\/src\/.*\.test\.ts$/];
+
 const FULL = Symbol('full');
 const NOTHING = Symbol('nothing');
 
@@ -54,6 +57,7 @@ const classify = (change, specs) => {
   if (MAPPED[path]) { return [MAPPED[path], 'mapped']; }
   if (SHARED.some(pattern => pattern.test(path))) { return [FULL, 'shared by every spec']; }
   if (LINT_ONLY.some(pattern => pattern.test(path))) { return [NOTHING, 'covered by lint only']; }
+  if (OUTSIDE_SUITE.some(pattern => pattern.test(path))) { return [NOTHING, 'package test outside the spec suite']; }
   if (path.startsWith('tests/specs/')) { return specFile(change); }
 
   const fixtureMatch = path.match(/^tests\/fixtures\/(?<name>[^/]+)\//);
@@ -74,7 +78,9 @@ export const select = (changes, specs) => {
   if (reasons.some(({ target }) => target === FULL)) {
     return { mode: 'full', specs: [], reasons };
   }
-  const chosen = [...new Set(reasons.map(({ target }) => target).filter(target => target !== NOTHING))].sort();
+  const targets = new Set(reasons.map(({ target }) => target).filter(target => target !== NOTHING));
+  const covered = target => [...targets].some(other => other !== target && other.endsWith('/') && target.startsWith(other));
+  const chosen = [...targets].filter(target => !covered(target)).sort();
   return { mode: chosen.length > 0 ? 'subset' : 'none', specs: chosen, reasons };
 };
 

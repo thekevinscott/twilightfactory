@@ -116,6 +116,10 @@ describe('Lint only', () => {
     expect(pick(path)).toMatchObject({ mode: 'none', specs: [] });
   });
 
+  test.each(['packages/gh/tests/gh.test.ts', 'packages/state-machine/src/state.test.ts'])('%s is outside the spec suite and runs no specs', path => {
+    expect(pick(path)).toMatchObject({ mode: 'none', specs: [] });
+  });
+
   test('an empty diff runs no specs', () => {
     expect(pick()).toMatchObject({ mode: 'none', specs: [] });
   });
@@ -130,6 +134,12 @@ describe('Reasons', () => {
   test('specs from several files are merged and sorted', () => {
     expect(pick('packages/twilight-factory/src/pr-pane.ts', 'tests/specs/gh/gh.test.ts', 'tests/fixtures/pr-pane/x.json').specs).toEqual([
       'tests/specs/gh/gh.test.ts',
+      'tests/specs/twilight-factory/pr-pane/',
+    ]);
+  });
+
+  test('a spec inside a chosen folder is not listed again', () => {
+    expect(pick('packages/twilight-factory/src/pr-pane.ts', 'tests/specs/twilight-factory/pr-pane/pr-pane-keys.test.ts').specs).toEqual([
       'tests/specs/twilight-factory/pr-pane/',
     ]);
   });
