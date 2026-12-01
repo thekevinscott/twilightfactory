@@ -1,0 +1,26 @@
+[
+  {
+    "number": 41,
+    "title": "Merges second",
+    "html_url": "https://github.com/thekevinscott/twilightfactory/issues/41",
+    "state": "open",
+    "labels": [],
+    "closed_at": null
+  },
+  {
+    "number": 40,
+    "title": "Merges first",
+    "html_url": "https://github.com/thekevinscott/twilightfactory/issues/40",
+    "state": "open",
+    "labels": [],
+    "closed_at": null
+  },
+  {
+    "number": 39,
+    "title": "Stays open",
+    "html_url": "https://github.com/thekevinscott/twilightfactory/issues/39",
+    "state": "open",
+    "labels": [],
+    "closed_at": null
+  }
+]
