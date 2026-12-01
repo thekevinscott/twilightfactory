@@ -11,6 +11,7 @@ import {
 import type { IssueStatus, Kind } from "twilight-gh";
 import { issueRows, shownRows, treeRows } from "./issue-rows.js";
 import type { EpicView } from "./issue-view.js";
+import { mergedFade } from "./merged-fade.js";
 import type { FixPhase } from "./red-fixer.js";
 import { label, loud, type ReviewBar, rule, statusRow } from "./status-row.js";
 
@@ -73,7 +74,8 @@ export const pullRequestPane = (
   const height = (terminalRows: number) =>
     draggedRows === undefined ? paneRows(terminalRows) : fitPane(draggedRows, terminalRows);
   const focused = () => handle?.isFocused() ?? false;
-  const shown = () => shownRows(treeRows(pulls, expanded), height(tui?.terminal.rows ?? 0) - 2);
+  const fades = mergedFade(() => tui?.requestRender(), () => (focused() && typeof selected === "number" ? selected : undefined));
+  const shown = () => shownRows(treeRows(fades.rows(pulls), expanded), height(tui?.terminal.rows ?? 0) - 2);
   const rowStops = () => ["status" as const, ...(error === undefined ? shown().map(row => row.issue.number) : [])];
   const statusCells = (): Selection[] => ["status", ...(agent === undefined ? [] : (["agent"] as const)), ...(review ? (["review"] as const) : []), "release"];
   const selectable = (): Selection[] => [...statusCells(), ...(error === undefined ? shown().map(row => row.issue.number) : [])];
@@ -160,7 +162,7 @@ export const pullRequestPane = (
     const highlight = focused() ? selected : undefined;
     const lines =
       error === undefined
-        ? issueRows(treeRows(pulls, expanded), expanded, working, conflicted, phases, theme, height(terminalRows) - 2, highlight, width)
+        ? issueRows(treeRows(fades.rows(pulls), expanded), expanded, working, conflicted, phases, fades.opacity, theme, height(terminalRows) - 2, highlight, width)
         : [theme.fg("error", ` issues: ${error}`)];
     const status = statusRow(` ${loud(label(state, running, fixing, phase), theme)}`, agent, review, releaseDue, theme, highlight, width);
     return [status, ...lines, rule(width, theme, focused())].map(line =>
@@ -260,6 +262,7 @@ export const pullRequestPane = (
       update();
     },
     show: (next: IssueStatus[]) => {
+      fades.track(pulls, next);
       // paneIssues lists newest first.
       pulls = [...next].reverse();
       error = undefined;

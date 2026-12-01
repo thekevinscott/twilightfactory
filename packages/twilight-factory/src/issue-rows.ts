@@ -1,6 +1,7 @@
 import type { Theme } from "@earendil-works/pi-coding-agent";
 import { truncateToWidth } from "@earendil-works/pi-tui";
 import type { IssueStatus } from "twilight-gh";
+import { fadeColor } from "./merged-fade.js";
 
 const stateIcon = { open: "🟢", closed: "🟣" } as const;
 const WORKING_ICON = "🟠";
@@ -33,12 +34,18 @@ export const issueIcon = (pr: IssueStatus, working: Set<number>, conflicted: Set
 const agentPhase = (issue: number, working: Set<number>, phases: Map<number, string>) =>
   phases.get(issue) ?? (working.has(issue) ? "fixing" : undefined);
 
+const titleText = (pr: IssueStatus, fade: number | undefined, theme: Theme) => {
+  if (fade !== undefined) { return fadeColor(pr.title, fade); }
+  return pr.state === "closed" ? theme.fg("dim", pr.title) : pr.title;
+};
+
 export const issueRows = (
   all: Row[],
   expanded: Set<number>,
   working: Set<number>,
   conflicted: Set<number>,
   phases: Map<number, string>,
+  opacity: (issue: number) => number | undefined,
   theme: Theme,
   max: number,
   selected: unknown,
@@ -51,7 +58,7 @@ export const issueRows = (
     const indent = epic === undefined ? "" : SUB_INDENT;
     const number = theme.fg("dim", `${indent}#${pr.number}`.padEnd(numberWidth));
     const icon = issueIcon(pr, working, conflicted);
-    const title = pr.state === "closed" ? theme.fg("dim", pr.title) : pr.title;
+    const title = titleText(pr, opacity(pr.number), theme);
     const tree = pr.progress ? `${expanded.has(pr.number) ? "▾" : "▸"} ` : "";
     const progress = pr.progress ? theme.fg("dim", `  ${pr.progress.done}/${pr.progress.total}`) : "";
     const phase = agentPhase(pr.number, working, phases);
