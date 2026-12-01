@@ -125,7 +125,7 @@ export default function tfExtension(pi: ExtensionAPI) {
   const releases = releaseCheck(due => pane.release(due));
   const pane = pullRequestPane(
     (ctx, number, epic, notices) =>
-      showIssue(ctx, number, async () => gh.issueDetail(gh.client(await githubToken(() => undefined)), await githubRepo(ctx.cwd), number), epic, drilldownAgent(pi, ctx, dispatched, number, () => dispatch(ctx, number)), notices),
+      showIssue(ctx, number, async () => gh.issueDetail(gh.client(await githubToken(() => undefined)), await githubRepo(ctx.cwd), number), epic, notices, drilldownAgent(pi, ctx, dispatched, number, () => dispatch(ctx, number))),
     ctx => void openRunMenu(ctx, kind => startManualRun(ctx, kind)),
     ctx => {
       const id = fixer.runId();

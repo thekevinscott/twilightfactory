@@ -80,8 +80,8 @@ export const showIssue = (
   number: number,
   load: () => Promise<IssueDetail>,
   epic: () => EpicView | undefined,
+  notices: () => Notice[],
   agent: IssueAgent,
-  notices: () => Notice[] = () => [],
 ): Promise<void> =>
   ctx.ui.custom<void>(
     (tui, theme, _keybindings, done) => {
