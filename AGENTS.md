@@ -57,6 +57,12 @@ tf stores no state. Everything is derived on each refresh from what already exis
 
 Every state machine, including offline ones like the fixer, is documented in `docs/state-machines/`. A PR that changes a machine updates its doc.
 
+## Answer your own questions
+
+tf exists so work doesn't wait on a human. When you hit a question, answer it yourself: derive it from the code, GitHub, git and the docs, pick the simplest choice that fits, and say what you chose in the PR body. Don't stop to ask.
+
+Ask Kevin only when a rule in this file requires his approval (the state machine, stored state). Then name the exact question and the rule that needs him.
+
 ## Issues
 
 When Kevin raises a bug, request, idea or follow-up, file a GitHub issue right away. Don't ask first.
