@@ -12,3 +12,18 @@ index 7451f01b90c98fb794df82be0ca0fd7bf3e127e9..05319232e44676fe8f12e59e52e01d81
    const bullets = (await fs15.promises.readFile(changelogPath, "utf-8")).split(/^## /m).flatMap((section) => {
      const released = versionNumber(/^\[([^\]]+)\]/.exec(section)?.[1]);
      if (released === void 0 || released <= previous || released > current) return [];
+diff --git a/bundle/chunk-WHHRG32M.js b/bundle/chunk-WHHRG32M.js
+index 4bd89cb74e0806c73cedd47ee42134d831b5da69..070eab7aa68d902f2bc0cbb25f67cfbcb3d8d196 100644
+--- a/bundle/chunk-WHHRG32M.js
++++ b/bundle/chunk-WHHRG32M.js
+@@ -6073,6 +6073,10 @@ function registerSubagentNotify(pi, state, options = {}) {
+       traceNotification("intercom_delivered", result5);
+       return Promise.resolve(true);
+     }
++    // twilightfactory: a listener can set quiet to drop the notice, so the run never wakes the parent.
++    const quietRequest = { version: 1, agent: result5.agent, runId: result5.runId ?? result5.id, quiet: false };
++    pi.events.emit("pi-subagents:completion-notify:v1", quietRequest);
++    if (quietRequest.quiet === true) return Promise.resolve(true);
+     const key = buildCompletionKey(result5, "notify");
+     const seenAt = seen.get(key);
+     if (seenAt !== void 0 && now() - seenAt <= ttlMs) {

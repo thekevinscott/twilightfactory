@@ -28,7 +28,18 @@ export const registerAgent = (
   pi.events.emit("pi-subagents:runtime-agent-register:v1", request);
   if (!request.result) { throw new Error(`pi-subagents did not register the ${name} agent`); }
   if (!request.result.ok) { throw request.result.error; }
-  return request.result.registration;
+  const { registration } = request.result;
+  // tf learns of completion itself; the notice would start a turn of the main agent (patches/pi-subagents).
+  const off = pi.events.on("pi-subagents:completion-notify:v1", (notice) => {
+    const quiet = notice as { agent?: string; quiet: boolean };
+    if (quiet.agent === name) { quiet.quiet = true; }
+  });
+  return {
+    dispose: () => {
+      off();
+      registration.dispose();
+    },
+  };
 };
 
 export const startAgent = (pi: ExtensionAPI, name: string, cwd: string, task: string): Promise<void> =>
