@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { expect as expectTerminal, type Terminal } from 'curtaincall';
+import { expect as expectTerminal, Terminal } from 'curtaincall';
 import type { TerminalFactory } from 'curtaincall/vitest';
 import { launch, startProxy, type Mode } from 'test-proxy';
 import { afterAll } from 'vitest';
@@ -14,6 +14,17 @@ interface StartOptions {
   rows?: number;
   cwd?: string;
 }
+
+// curtaincall ends a terminal with SIGHUP, on which Pi runs its graceful shutdown: 100-300ms a test (#274).
+// No spec checks that shutdown, so the test's terminals die at once.
+const gracefulKill = Terminal.prototype.kill;
+Terminal.prototype.kill = function kill(this: Terminal) {
+  if (this.isAlive) {
+    // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall keeps the pty private.
+    (this as unknown as { _child: { kill: (signal: string) => void } })._child.kill('SIGKILL');
+  }
+  return gracefulKill.call(this);
+};
 
 const cli = ['node', fileURLToPath(new URL('../packages/twilight-factory/dist/cli.js', import.meta.url))];
 
