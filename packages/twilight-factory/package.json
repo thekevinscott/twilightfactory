@@ -30,6 +30,7 @@
     "smol-toml": "^1.9.1",
     "twilight-gh": "link:../gh",
     "twilight-state-machine": "link:../state-machine",
+    "twilight-tuicr": "link:../tuicr",
     "typebox": "1.3.27",
     "typescript": "^5.9.3",
     "undici": "^8.13.0",
@@ -53,7 +54,8 @@
       "command": "tsc -p tsconfig.json",
       "dependencies": [
         "../gh:build",
-        "../state-machine:build"
+        "../state-machine:build",
+        "../tuicr:build"
       ],
       "files": [
         "src/**/*.ts",
@@ -70,7 +72,8 @@
       "command": "tsc -p tsconfig.json --noEmit",
       "dependencies": [
         "../gh:build",
-        "../state-machine:build"
+        "../state-machine:build",
+        "../tuicr:build"
       ],
       "files": [
         "src/**/*.ts",

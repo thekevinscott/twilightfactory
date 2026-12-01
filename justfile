@@ -7,6 +7,7 @@ install:
     cd packages/test-proxy && pnpm install
     cd packages/state-machine && pnpm install
     cd packages/gh && pnpm install
+    cd packages/tuicr && pnpm install && pnpm run fetch-binary
     cd packages/twilight-factory && pnpm install
     # lefthook's postinstall would install the hook itself; the next line does it explicitly.
     pnpm install --ignore-workspace --allow-build '!lefthook'
