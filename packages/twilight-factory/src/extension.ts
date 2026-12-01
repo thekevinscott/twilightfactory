@@ -10,7 +10,7 @@ import { showIssue } from "./issue-view.js";
 import { chatNotices, noticeRouter } from "./notices.js";
 import { pullRequestPane } from "./pr-pane.js";
 import { isFull, reviewBar, reviewSize, unreviewedLines } from "./review-bar.js";
-import { redFixerOwner, registerRedFixer } from "./red-fixer.js";
+import { fixUnderWay, redFixerOwner, registerRedFixer } from "./red-fixer.js";
 import { releaseCheck } from "./release.js";
 import { openReview } from "./review-view.js";
 import { openRunMenu } from "./run-menu.js";
@@ -194,11 +194,11 @@ export default function tfExtension(pi: ExtensionAPI) {
   };
 
   const show = async (ctx: ExtensionContext) => {
-    const showState = (text: string, running?: gh.Kind, fixing?: number[], lastRun?: number) => {
+    const showState = (text: string, running?: gh.Kind, fixing?: number[], lastRun?: number, underWay = false) => {
       state = text;
       // A failed run with a moved head means the fix landed (see the state machine).
       const phase = fixer.phase(lastRun, text === "GO_PLAIN" || text === "GO_MEASURED");
-      pane.status(text, running, fixing, phase);
+      pane.status(text, running, fixing, phase ?? (underWay ? "waiting" : undefined));
       pane.agent(phase && `fixer · ${phase}`);
       pane.phases(new Map(phase ? (fixing ?? []).map(issue => [issue, phase]) : []));
     };
@@ -220,8 +220,8 @@ export default function tfExtension(pi: ExtensionAPI) {
       // A broken config holds tf back, as a broken app config does, rather than running on guessed settings.
       loadConfig(ctx.cwd)
         .then(() => currentState(token, repo, run => fixer.start(ctx.cwd, run, gh.client(token), repo)))
-        .then(({ state: next, running, fixing, lastRun }) => {
-          showState(next, running, fixing, lastRun);
+        .then(async ({ state: next, running, fixing, lastRun }) => {
+          showState(next, running, fixing, lastRun, next === "STOP" && (await fixUnderWay(gh.client(token), repo, fixing ?? [])));
           if (next === "STOP" && fixing && fixing.length > 0) {
             fixer.tend(ctx.cwd, gh.client(token), repo, fixing, error => ctx.ui.notify(`tf: fixer: ${message(error)}`, "warning"));
           }

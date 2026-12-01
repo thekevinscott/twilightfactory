@@ -53,6 +53,13 @@ const fixerFollowUp = (github: GitHub, repo: string, run: { id: number }, issues
 const takeOver = (run: Run, issues: number[], followUp: string) =>
   `${task(run)}\n\ntf restarted and lost the fixer that was working on this, so you take over. Red issue ${refs(issues)} is already filed; don't file another. ${followUp}`;
 
+// An open fix PR means the fix is under way even when tf has no fixer of its own, as after a restart.
+// A failed lookup reads as not under way, which only shows stuck.
+export const fixUnderWay = (github: GitHub, repo: string, issues: number[]): Promise<boolean> =>
+  issues.length === 0
+    ? Promise.resolve(false)
+    : gh.fixPullRequest(github, repo, issues).then(pr => pr !== null && !pr.merged, () => false);
+
 const askKevin = (resumes: number) =>
   `tf resumed the fixer ${resumes} times and its fix PR is still not green. Kevin, this needs you.`;
 
