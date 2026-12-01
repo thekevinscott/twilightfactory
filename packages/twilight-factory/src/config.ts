@@ -8,6 +8,8 @@ export const CONFIG_FILE = ".twilightfactory.toml";
 
 const schema = (zod: typeof z) =>
   zod.strictObject({
+    poll_ms: zod.number().int().positive().optional(),
+    refresh_ms: zod.number().int().positive().optional(),
     // The review bar's maximum: unreviewed lines that fill it.
     review_chunk_size: zod.number().int().positive().default(1000),
   });
@@ -43,4 +45,15 @@ export const loadConfig = async (cwd: string): Promise<Config> => {
     throw fail(`unknown key ${issue.keys.map(key => [...issue.path, key].join(".")).join(", ")}`);
   }
   throw fail(`${issue?.path.join(".")}: ${issue?.message}`);
+};
+
+const MINUTE = 60 * 1000;
+
+// The env vars let specs run in milliseconds. A broken config shows in the status; until it is fixed, tf keeps the defaults.
+export const timing = async (cwd: string) => {
+  const config = await loadConfig(cwd).catch(() => undefined);
+  return {
+    poll: Number(process.env.TF_POLL_MS) || config?.poll_ms || MINUTE,
+    refresh: Number(process.env.TF_REFRESH_MS) || config?.refresh_ms || MINUTE,
+  };
 };
