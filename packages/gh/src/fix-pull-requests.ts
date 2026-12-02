@@ -1,4 +1,5 @@
 import type { Octokit } from "@octokit/rest";
+import { NEEDS_APPROVAL } from "./approvals.js";
 
 const split = (repo: string) => {
   const [owner = "", name = ""] = repo.split("/");
@@ -90,9 +91,6 @@ export const closePullRequest = async (github: Octokit, repo: string, number: nu
   await github.rest.issues.createComment({ ...split(repo), issue_number: number, body });
   await github.rest.pulls.update({ ...split(repo), pull_number: number, state: "closed" });
 };
-
-// A draft opened for Kevin's approval starts its body with this (AGENTS.md, #444).
-export const NEEDS_APPROVAL = "Needs Kevin's approval";
 
 interface Candidate { number?: number; open: boolean; isDraft?: boolean; body?: string }
 
