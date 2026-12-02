@@ -81,4 +81,6 @@ Do all work in a worktree under `.worktrees/`:
 git worktree add .worktrees/<branch> -b <branch> origin/main
 ```
 
+Once a PR merges, tf removes its worktree, so start each next change in a new worktree from `origin/main`.
+
 To remove one, `cd` to the main checkout first, then `git worktree remove .worktrees/<branch>`.

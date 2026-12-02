@@ -10,3 +10,32 @@ index f9d2d501f0b0cb48df89d5b71440789d0d716dc1..b35927a6ec363759dcc0c2d17b881d09
  	if (preset === undefined || preset === "claude_code") provider.systemPromptPreset = "claude_code";
  	else delete provider.systemPromptPreset;
  	return { askClaude: global.askClaude, provider };
+diff --git a/src/mcp-server.ts b/src/mcp-server.ts
+index b74fe334d80fc5e3c01deda6a3ac9b598785f8ba..a6e662db9d4efade901a188488f35a6725d22ff9 100644
+--- a/src/mcp-server.ts
++++ b/src/mcp-server.ts
+@@ -24,8 +24,9 @@
+ // the SDK began inspecting the instance — reading registered tools, or expecting
+ // tools/list_changed notifications we never send.
+ 
+-import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+-import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
++import { createRequire } from "node:module";
++import type { McpServer as McpServerClass } from "@modelcontextprotocol/sdk/server/mcp.js";
++import type * as McpTypes from "@modelcontextprotocol/sdk/types.js";
+ import type { McpResult } from "./extract-tool-results.js";
+ 
+ // Claude Code stamps every tools/call with the id of the tool_use block it came
+@@ -136,7 +137,12 @@ function flattenRootCombinators(schema: Record<string, unknown>): { schema: Reco
+ 	return { schema: flat, note: combinatorNote(combinators, branchesOf) };
+ }
+ 
++// Loaded on the first query, not at startup: the MCP SDK brings zod and ajv, about 70ms (twilightfactory #274).
++const require = createRequire(import.meta.url);
++
+ export function createToolServer(name: string, tools: McpToolDef[]) {
++	const { McpServer } = require("@modelcontextprotocol/sdk/server/mcp.js") as { McpServer: typeof McpServerClass };
++	const { CallToolRequestSchema, ListToolsRequestSchema } = require("@modelcontextprotocol/sdk/types.js") as typeof McpTypes;
+ 	const server = new McpServer({ name, version: "1.0.0" }, { capabilities: { tools: {} } });
+ 	const byName = new Map(tools.map((tool) => [tool.name, tool]));
+ 	for (const tool of tools) assertObjectSchema(tool);
