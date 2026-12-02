@@ -48,7 +48,7 @@ const selectNewest = async (terminal: Parameters<typeof startTf>[0], fixture: st
     cols: 120,
     rows: 40,
   });
-  await expectTerminal(term.getByText(/#91\s+·/)).toBeVisible({ timeout: 15_000 });
+  await expectTerminal(term.getByText(/#91\s+○/)).toBeVisible({ timeout: 15_000 });
   term.keyUp();
   await vi.waitFor(() => {
     if (highlighted(term).join() !== '#91') { throw new Error('#91 is not selected'); }
@@ -57,12 +57,12 @@ const selectNewest = async (terminal: Parameters<typeof startTf>[0], fixture: st
 };
 
 // The fake model's first turn runs `sleep 5` and its second stops. #91's fix PR #95 has merged, so the agent is done.
-test('a on an issue row starts an agent on that issue and marks the row 🔨 while it works', async ({ terminal }) => {
+test('a on an issue row starts an agent on that issue and marks the row 🟡 while it works', async ({ terminal }) => {
   const requests = await proxyRequests();
   const term = await selectNewest(terminal, 'issue-agent/working', requests.log, 'gho_issue_agent_start');
   term.write('a');
-  await expectTerminal(term.getByText(/#91\s+🔨\s+Open and in review/)).toBeVisible({ timeout: 15_000 });
-  await expectTerminal(term.getByText(/#90\s+·\s+Open since last week/)).toBeVisible();
+  await expectTerminal(term.getByText(/#91\s+🟡\s+Open and in review/)).toBeVisible({ timeout: 15_000 });
+  await expectTerminal(term.getByText(/#90\s+○\s+Open since last week/)).toBeVisible();
   const first = await requests.next(isAgent);
   expect(conversation(first).task).toContain(ISSUE_URL);
 }, 45_000);
@@ -71,10 +71,10 @@ test('a again on an issue that already has an agent starts nothing', async ({ te
   const requests = await proxyRequests();
   const term = await selectNewest(terminal, 'issue-agent/working', requests.log, 'gho_issue_agent_twice');
   term.write('a');
-  await expectTerminal(term.getByText(/#91\s+🔨/)).toBeVisible({ timeout: 15_000 });
+  await expectTerminal(term.getByText(/#91\s+🟡/)).toBeVisible({ timeout: 15_000 });
   term.write('a');
   expect(highlighted(term)).toEqual(['#91']);
-  await expectTerminal(term.getByText(/#91\s+·/)).toBeVisible({ timeout: 20_000 });
+  await expectTerminal(term.getByText(/#91\s+○/)).toBeVisible({ timeout: 20_000 });
   expect(sessionStarts(requests.log)).toHaveLength(1);
 }, 45_000);
 

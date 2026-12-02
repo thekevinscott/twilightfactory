@@ -37,7 +37,7 @@ test('The review bar reads a record whose commit line carries a YAML comment', a
     cols: 120,
     rows: 40,
   });
-  await expectTerminal(term.getByText(/#90\s+·/)).toBeVisible();
+  await expectTerminal(term.getByText(/#90\s+○/)).toBeVisible();
   await waitForStatus(term, /🟢\s+[·•●#\d]{12} · tests running \(plain\)/);
   await expectTerminal(term.getByText('review ▰▰▱▱ 600/1000')).toBeVisible();
 });

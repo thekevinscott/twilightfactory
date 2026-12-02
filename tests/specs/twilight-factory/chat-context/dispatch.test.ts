@@ -29,7 +29,7 @@ test('The chat dispatches an agent on an issue with tf_dispatch, the same as the
     cols: 120,
     rows: 40,
   });
-  await expectTerminal(term.getByText(/#91\s+·/)).toBeVisible({ timeout: 15_000 });
+  await expectTerminal(term.getByText(/#91\s+○/)).toBeVisible({ timeout: 15_000 });
   // Typed text and Enter apart, so the editor has the line before submitting it.
   term.write('/model fake/fake');
   await expectTerminal(term.getByText('/model fake/fake')).toBeVisible();
@@ -43,6 +43,6 @@ test('The chat dispatches an agent on an issue with tf_dispatch, the same as the
   term.write('\r');
   const first = await requests.next(isIssueAgent);
   expect(task(first)).toContain('https://github.com/thekevinscott/twilightfactory/issues/91');
-  await expectTerminal(term.getByText(/#91\s+🔨/)).toBeVisible({ timeout: 15_000 });
+  await expectTerminal(term.getByText(/#91\s+🟡/)).toBeVisible({ timeout: 15_000 });
   await expectTerminal(term.getByText('Dispatched it.')).toBeVisible({ timeout: 15_000 });
 }, 60_000);
