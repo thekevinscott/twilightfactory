@@ -1,0 +1,22 @@
+{
+  "data": {
+    "repository": {
+      "pr100": {
+        "number": 100,
+        "title": "Merged fixture pull request",
+        "body": "",
+        "closingIssuesReferences": {
+          "nodes": []
+        }
+      },
+      "pr101": {
+        "number": 101,
+        "title": "Open fixture pull request",
+        "body": "",
+        "closingIssuesReferences": {
+          "nodes": []
+        }
+      }
+    }
+  }
+}

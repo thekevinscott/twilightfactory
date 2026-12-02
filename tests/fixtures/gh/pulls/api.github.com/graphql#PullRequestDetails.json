@@ -1,0 +1,38 @@
+{
+  "data": {
+    "repository": {
+      "pr22": {
+        "number": 22,
+        "title": "Merged after the first poll",
+        "body": "",
+        "closingIssuesReferences": {
+          "nodes": []
+        }
+      },
+      "pr23": {
+        "number": 23,
+        "title": "Closed after the first poll",
+        "body": "",
+        "closingIssuesReferences": {
+          "nodes": []
+        }
+      },
+      "pr24": {
+        "number": 24,
+        "title": "Open since before tf started",
+        "body": "",
+        "closingIssuesReferences": {
+          "nodes": []
+        }
+      },
+      "pr25": {
+        "number": 25,
+        "title": "Merged before tf started",
+        "body": "",
+        "closingIssuesReferences": {
+          "nodes": []
+        }
+      }
+    }
+  }
+}

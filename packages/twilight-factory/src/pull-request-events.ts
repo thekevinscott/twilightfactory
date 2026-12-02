@@ -66,7 +66,7 @@ export const pullRequestEvents = async (
   cwd: string,
   onVerification: (verification: Verification) => void,
   onError: (error: unknown) => void,
-  conflicts: { start: (pr: gh.ConflictedPullRequest) => Promise<void>; show: (issues: number[]) => void },
+  conflicts: { start: (pr: gh.ConflictedPullRequest) => Promise<void>; show: (conflicted: number[], inReview: number[]) => void },
   closed: ClosedReactions,
   interval: number,
 ) => {

@@ -24,13 +24,16 @@ The row's other cells: the agent cell (`fixer · <phase>`, only while the fixer 
 
 ## Issue rows
 
-Inputs: open and recently closed issues with their sub-issues (`gh.paneIssues`), the issues an agent works on (`working`: the red issues while the fixer runs, the issues a running conflict resolver's PR closes, issues with a running issue agent), conflicted issues (from [conflicts.md](conflicts.md)), fixer phases per red issue, and notices.
+Inputs: open and recently closed issues with their sub-issues and GitHub's close reason (`gh.paneIssues`), the issues an agent works on (`working`: the red issues while the fixer runs, the issues a running conflict resolver's PR closes, issues with a running issue agent), conflicted issues and the issues any open PR closes (from [conflicts.md](conflicts.md)), fixer phases per red issue, and notices.
 
-Icon, first match wins:
+Icon, one per state, first match wins (#439):
 
-1. 🟠 an agent works on it.
-2. 💥 open and its PR conflicts.
-3. 🟢 open, 🟣 closed.
+1. 🔨 working: an agent works on it.
+2. ✅ closed as completed (merged, or done), 🚫 closed as not planned.
+3. 🙋 waiting on Kevin: tf asked him about the fixer (phase `question`).
+4. 💥 conflicted: open and its PR conflicts.
+5. 🔀 pr: open, and an open PR closes it.
+6. 📥 not claimed: open, no agent, no PR.
 
 Phase text after the title: the fixer's phase for a red issue, else `fixing` while any agent works on it, else none. Issue and conflict resolver agents show only `fixing`.
 
@@ -38,7 +41,7 @@ Notices: the latest notice tf attached to the issue or to a PR that closes it ([
 
 ## Merged fade
 
-An issue that leaves the list stays as a purple row and fades over 12 seconds (`TF_FADE_MS`), then goes. While the pane has focus and the row is selected, its fade restarts and it stays at full purple. An issue that comes back stops fading.
+An issue that leaves the list stays as a purple ✅ row and fades over 12 seconds (`TF_FADE_MS`), then goes. While the pane has focus and the row is selected, its fade restarts and it stays at full purple. An issue that comes back stops fading.
 
 ## Selection
 

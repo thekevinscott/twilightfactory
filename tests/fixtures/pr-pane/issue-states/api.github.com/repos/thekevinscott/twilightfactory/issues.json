@@ -1,0 +1,55 @@
+[
+  {
+    "number": 52,
+    "node_id": "I_node52",
+    "title": "Holds the closed children",
+    "body": null,
+    "html_url": "https://github.com/thekevinscott/twilightfactory/issues/52",
+    "state": "open",
+    "state_reason": null,
+    "user": {
+      "login": "thekevinbot"
+    },
+    "labels": [],
+    "created_at": "2026-11-01T00:00:00Z",
+    "updated_at": "2026-11-24T23:00:00Z",
+    "closed_at": null,
+    "sub_issues_summary": {
+      "total": 2,
+      "completed": 1,
+      "percent_completed": 50
+    }
+  },
+  {
+    "number": 51,
+    "node_id": "I_node51",
+    "title": "Its pull request is open",
+    "body": null,
+    "html_url": "https://github.com/thekevinscott/twilightfactory/issues/51",
+    "state": "open",
+    "state_reason": null,
+    "user": {
+      "login": "thekevinbot"
+    },
+    "labels": [],
+    "created_at": "2026-11-01T00:00:00Z",
+    "updated_at": "2026-11-24T23:00:00Z",
+    "closed_at": null
+  },
+  {
+    "number": 50,
+    "node_id": "I_node50",
+    "title": "Nobody has claimed this",
+    "body": null,
+    "html_url": "https://github.com/thekevinscott/twilightfactory/issues/50",
+    "state": "open",
+    "state_reason": null,
+    "user": {
+      "login": "thekevinbot"
+    },
+    "labels": [],
+    "created_at": "2026-11-01T00:00:00Z",
+    "updated_at": "2026-11-24T23:00:00Z",
+    "closed_at": null
+  }
+]

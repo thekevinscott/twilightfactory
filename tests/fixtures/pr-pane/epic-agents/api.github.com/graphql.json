@@ -9,6 +9,18 @@
             }
           ]
         }
+      },
+      "pr41": {
+        "number": 41,
+        "title": "Conflicts with main",
+        "body": "Fixes #40",
+        "closingIssuesReferences": {
+          "nodes": [
+            {
+              "number": 40
+            }
+          ]
+        }
       }
     }
   }

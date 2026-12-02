@@ -35,7 +35,7 @@ test('The agent cell says fixing while the fixer works, and the status says fixi
   });
   await requests.next(asksTheModel);
   proxyEnv('red-fixer/working-filed', requests.log);
-  await expectTerminal(term.getByText(/#40\s+🟠/)).toBeVisible({ timeout: 15_000 });
+  await expectTerminal(term.getByText(/#40\s+🔨/)).toBeVisible({ timeout: 15_000 });
   await expectTerminal(term.getByText(/(?<!red )fixer · fixing/)).toBeVisible();
   await expectTerminal(term.getByText(/🟠\s+fixing #40/)).toBeVisible();
   await expectTerminal(term.getByText(/red fixer|red · #40/)).notToBeVisible();

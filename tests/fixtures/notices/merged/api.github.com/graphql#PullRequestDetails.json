@@ -1,0 +1,78 @@
+{
+  "data": {
+    "repository": {
+      "pr83": {
+        "number": 83,
+        "title": "Merged on the 19th",
+        "body": "",
+        "closingIssuesReferences": {
+          "nodes": []
+        }
+      },
+      "pr84": {
+        "number": 84,
+        "title": "Closed on the 4th",
+        "body": "",
+        "closingIssuesReferences": {
+          "nodes": []
+        }
+      },
+      "pr85": {
+        "number": 85,
+        "title": "Merged on the 22nd",
+        "body": "",
+        "closingIssuesReferences": {
+          "nodes": []
+        }
+      },
+      "pr86": {
+        "number": 86,
+        "title": "Merged on the 3rd",
+        "body": "",
+        "closingIssuesReferences": {
+          "nodes": []
+        }
+      },
+      "pr87": {
+        "number": 87,
+        "title": "Merged on the 21st",
+        "body": "",
+        "closingIssuesReferences": {
+          "nodes": []
+        }
+      },
+      "pr88": {
+        "number": 88,
+        "title": "Closed on the 23rd",
+        "body": "",
+        "closingIssuesReferences": {
+          "nodes": []
+        }
+      },
+      "pr89": {
+        "number": 89,
+        "title": "Merged on the 20th",
+        "body": "",
+        "closingIssuesReferences": {
+          "nodes": []
+        }
+      },
+      "pr90": {
+        "number": 90,
+        "title": "Open since last week",
+        "body": "",
+        "closingIssuesReferences": {
+          "nodes": []
+        }
+      },
+      "pr91": {
+        "number": 91,
+        "title": "Open and in review",
+        "body": "",
+        "closingIssuesReferences": {
+          "nodes": []
+        }
+      }
+    }
+  }
+}

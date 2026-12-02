@@ -16,7 +16,7 @@ Finds open PRs that conflict with their base and starts the conflict resolver on
 - **unknown**: still `unknown` after the retries; keeps the state it last read as.
 - Drafts and closed PRs drop out of the conflicting set.
 
-The conflicting set is in memory. After each poll tf looks up the issues those PRs close (only when the set changed) and marks them 💥 in the pane ([pr-pane.md](pr-pane.md)).
+The conflicting set and the set of open non-draft PRs are in memory. After each poll tf looks up the issues all open PRs close in one query (only when either set changed). The pane marks the issues a conflicting PR closes 💥, and those any other open PR closes 🔀 ([pr-pane.md](pr-pane.md)).
 
 ## Transitions
 
