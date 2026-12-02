@@ -1,0 +1,20 @@
+import { update } from 'claude-code'
+import type { EngineInterface } from 'claude-code'
+
+import { PANE, diff, resize } from './pane'
+import type { Render$ } from './pane'
+
+// The review view: the diff since the last review, which takes the pane over until back.
+export const openReview = async ($: Render$, from?: string) => {
+  const lines = from
+    ? await $.process.run(['git', 'diff', '--no-color', `${from}..refs/remotes/origin/main`]).then(
+      ({ exitCode, stdout, stderr }) => (exitCode === 0 ? stdout.replace(/\n$/, '').replaceAll('\t', '    ').split('\n') : [`couldn't read the diff: ${stderr.trim()}`]),
+    )
+    : ['No review yet: reviews/ has no record to start from']
+  await resize($, lines)
+  await update($, diff, () => lines)
+  // The ring keeps its place in the pane, so it would land on a file's header, not back.
+  await $.ui.focus({ requestId: PANE, key: 'back' })
+}
+
+export const closeReview = ($: EngineInterface) => void update($, diff, () => []).then(() => resize($))
