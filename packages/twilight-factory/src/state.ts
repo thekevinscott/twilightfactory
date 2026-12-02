@@ -1,4 +1,5 @@
 import * as gh from "twilight-gh";
+import { askedKevin } from "./agent-owner.js";
 import { agentIssues, alive } from "./agent-worktree.js";
 import { claudeCodeResolverTask } from "./conflict-resolver.js";
 import { claimConflicts } from "./conflicts.js";
@@ -26,9 +27,11 @@ const signedIn = async (cwd: string) => {
 
 type GitHub = ReturnType<typeof gh.client>;
 
-// The marks tf's own pane gets from its loop, read from GitHub and the agents' worktrees. Only tf's process knows
-// which agents are asking Kevin, so a draft awaiting approval is the one question shown here.
-const issueMarks = async (github: GitHub, repo: string, cwd: string): Promise<IssueMarks> => {
+const asked = (github: GitHub, repo: string, number: number) => gh.issueComments(github, repo, number).then(askedKevin, () => false);
+
+// The marks tf's own pane gets from its loop, read from GitHub and the agents' worktrees. tf asks Kevin in a comment,
+// on a stopped agent's issue or on the red issue its fixer gave up on, so those read the same as in tf (#580).
+const issueMarks = async (github: GitHub, repo: string, cwd: string, red: Promise<number[]>): Promise<IssueMarks> => {
   const marks = noMarks();
   const [merge, agents] = await Promise.all([
     gh.openMergeability(github, repo).catch((): gh.Mergeability => ({ conflicted: [], unknown: [], open: [], drafts: [] })),
@@ -43,9 +46,13 @@ const issueMarks = async (github: GitHub, repo: string, cwd: string): Promise<Is
       if (merge.drafts.includes(pr.number) && pr.body.trimStart().startsWith(gh.NEEDS_APPROVAL)) { marks.awaiting.add(issue); }
     }
   }
-  for (const { issue, dir } of agents) {
-    if (await alive(dir)) { marks.working.add(issue); }
-  }
+  await Promise.all(agents.map(async ({ issue: number, dir }) => {
+    if (await alive(dir)) { marks.working.add(number); }
+    else if (await asked(github, repo, number)) { marks.asking.add(number); }
+  }));
+  await Promise.all((await red).map(async number => {
+    if (await asked(github, repo, number)) { marks.phases.set(number, "question"); }
+  }));
   return marks;
 };
 
@@ -82,15 +89,16 @@ export const snapshot = async (cwd: string) => {
   const config = await loadConfig(cwd);
   const { warning } = config;
   try {
-    const [main, issues, marks, bar, due, auto] = await Promise.all([
-      readState(github, repo, config),
+    const main = readState(github, repo, config);
+    const [state, issues, marks, bar, due, auto] = await Promise.all([
+      main,
       gh.paneIssues(github, repo).catch((error: unknown) => ({ error: message(error) })),
-      issueMarks(github, repo, cwd),
+      issueMarks(github, repo, cwd, main.then(({ fixing }) => fixing ?? [], () => [])),
       review(cwd, config),
       release(github, repo),
       autoStarts(github, repo, cwd, config.agents).catch(() => undefined),
     ]);
-    const shared = { repo, main, warning, review: bar, release: due, auto };
+    const shared = { repo, main: state, warning, review: bar, release: due, auto };
     if ("error" in issues) { return { ...shared, issues: [], issuesError: issues.error }; }
     return { ...shared, issues: issues.map(listed => Object.assign(listed, { icon: stateIcon(listed, marks) })) };
   } catch (error) {
