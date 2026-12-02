@@ -143,6 +143,35 @@ export const fixPullRequest = async (github: Octokit, repo: string, issues: numb
   return found;
 };
 
+export interface IssuePullRequest extends FixPullRequest {
+  draft: boolean;
+}
+
+const issuePullRequestsQuery = `query IssuePullRequests($owner: String!, $repo: String!, $number: Int!) {
+  repository(owner: $owner, name: $repo) {
+    issue(number: $number) {
+      closedByPullRequestsReferences(first: 50, includeClosedPrs: true) { nodes { number headRefName headRefOid merged closed isDraft } }
+    }
+  }
+}`;
+
+// Every open or merged pull request that closes the issue, newest first; one closed unmerged counts as none.
+export const issuePullRequests = async (github: Octokit, repo: string, issue: number): Promise<IssuePullRequest[]> => {
+  const result = await github.graphql<{
+    repository: { issue: { closedByPullRequestsReferences: { nodes: (FixNode & { isDraft: boolean })[] } } | null };
+  }>(issuePullRequestsQuery, { ...split(repo), number: issue });
+  return (result.repository.issue?.closedByPullRequestsReferences.nodes ?? [])
+    .filter(node => node.merged || !node.closed)
+    .map(node => ({ number: node.number, branch: node.headRefName, headSha: node.headRefOid, merged: node.merged, draft: node.isDraft }))
+    .toSorted((a, b) => b.number - a.number);
+};
+
+// Comments first, so the pull request says why it closed.
+export const closePullRequest = async (github: Octokit, repo: string, number: number, body: string): Promise<void> => {
+  await github.rest.issues.createComment({ ...split(repo), issue_number: number, body });
+  await github.rest.pulls.update({ ...split(repo), pull_number: number, state: "closed" });
+};
+
 export const commentOnIssue = async (github: Octokit, repo: string, number: number, body: string): Promise<void> => {
   await github.rest.issues.createComment({ ...split(repo), issue_number: number, body });
 };

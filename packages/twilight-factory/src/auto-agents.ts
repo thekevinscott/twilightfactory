@@ -25,10 +25,10 @@ export const autoAgents = (
       reported.add(`${number} ${text}`);
     }
   };
-  const fillSlots = async (ctx: ExtensionContext, repo: string, ready: number[], max: number) => {
+  const fillSlots = async (ctx: ExtensionContext, github: ReturnType<typeof gh.client>, repo: string, ready: number[], max: number) => {
     const fresh = ready.filter(number => dispatched.phase(number) === undefined).slice(0, Math.max(0, max - busy()));
     for (const number of fresh) {
-      await dispatched.dispatch(ctx.cwd, repo, number).catch((error: unknown) => ctx.ui.notify(`tf: agent on #${number}: ${message(error)}`, "warning"));
+      await dispatched.dispatch(ctx.cwd, github, repo, number).catch((error: unknown) => ctx.ui.notify(`tf: agent on #${number}: ${message(error)}`, "warning"));
     }
   };
   return (ctx: ExtensionContext, github: ReturnType<typeof gh.client>, repo: string, settings: Config["agents"]) => {
@@ -36,7 +36,7 @@ export const autoAgents = (
     pass = gh.autoQueue(github, repo, settings.skip_labels)
       .then(queue => {
         reportWaits(queue.waiting);
-        return fillSlots(ctx, repo, queue.ready, settings.max_running);
+        return fillSlots(ctx, github, repo, queue.ready, settings.max_running);
       })
       .finally(() => {
         pass = undefined;
