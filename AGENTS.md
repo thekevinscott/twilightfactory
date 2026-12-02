@@ -49,19 +49,38 @@ Agents merge their own PRs, and don't wait on CI to do it. Write the spec and th
 - Don't push work that isn't ready. If you have to push it early, open the PR as a draft (`gh pr create --draft`) and turn on auto-merge only after `gh pr ready`.
 - `pr-tests.yml` is an optional check. Never wait on it before opening or merging. To run it, dispatch it on your branch: `gh workflow run pr-tests.yml --ref <branch>`. It runs only the specs your diff against main touches (`.github/scripts/pr-tests.mjs` prints why), the full suite in four shards when the diff touches shared files, and only lint for docs. Specs and shards run twice, in parallel jobs. It also runs each spec file you added or changed three more times, so a timing flake fails here instead of on main. Each step is capped at 5 minutes; over that, the run aborts. Use it instead of `tests.yml`, which always runs the full suite. Never use `--ref main` for either: only `tf` dispatches runs on main, because those runs belong to its state machine.
 
+## Red main
+
+When a tests run on `main` goes red, tf's fixer handles it. Nobody else does.
+
+- The main machine reads FILE_ISSUE and tf starts the fixer. The fixer files the issue labeled `red`, finds the breaking change and fixes forward (`docs/state-machines/main.md`, `docs/state-machines/red-fixer.md`).
+- No other agent and no orchestrator files issues for a red `main`, starts agents on it, or reports it to Kevin. The one exception is the fixer asking for him: phase `question`, when tf has commented on the red issue that Kevin is needed.
+- STOP with a red issue open is correct, not a bug: the fixer is on it.
+- If you find `main` broken while working on something else, keep to your own change. Don't fix `main` in your PR.
+
+## Talking to Kevin
+
+Keep the chatter down. This applies to the orchestrator and to every agent.
+
+- Short replies. One thing at a time, and only what Kevin needs to act on.
+- No status he didn't ask for.
+- No lists of options unless he asks for them.
+
 ## State machine
 
 Any change to the state machine (`packages/state-machine`: its states, inputs, order of checks, or what tf does on a state) needs Kevin's explicit approval before it merges. Don't ask first: build the change and open the PR, and Kevin approves it there.
 
 - Open it as a draft (`gh pr create --draft`), so tf leaves auto-merge off. Don't turn auto-merge on yourself.
-- Start the body with `Needs Kevin's approval: changes the state machine`, then the usual summary and `Fixes #N`.
+- Keep it as small as possible: only the change Kevin has to approve, e.g. the diff to `packages/state-machine`, its unit test and the doc paragraph. He must be able to read the whole diff and know what he's approving.
+- Land everything else in separate ordinary PRs that merge on their own: GitHub fetchers, fixtures, prompts, display. They can land first, unwired, or after the approval.
+- Start the body with `Needs Kevin's approval: changes the state machine`. Then say in plain English, in a sentence or two, what changes in the machine, with a before/after of the states or checks. Then the usual summary and `Fixes #N`.
 - Kevin approves by marking it ready or approving the review. Then auto-merge takes over.
 
 The approved machine is v2 in Kevin's vault note `Notes/new CI flow/dirsql markdown tests CI flow.md`.
 
 ## No stored state
 
-tf stores no state. Everything is derived on each refresh from what already exists: GitHub (runs, PRs, issues, labels, comments, commit statuses), git (worktrees, branches, commits) and the OS (running processes). No in-memory record that decides what tf does, no JSON file, no database. A restart must change nothing. Screen-only state (selection, scroll, pane height) is the one exception. Any other stored state needs Kevin's explicit approval, given the same way as for the state machine: open the PR as a draft with `Needs Kevin's approval: adds stored state` at the top of the body, and ask nothing up front.
+tf stores no state. Everything is derived on each refresh from what already exists: GitHub (runs, PRs, issues, labels, comments, commit statuses), git (worktrees, branches, commits) and the OS (running processes). No in-memory record that decides what tf does, no JSON file, no database. A restart must change nothing. Screen-only state (selection, scroll, pane height) is the one exception. Any other stored state needs Kevin's explicit approval, given the same way as for the state machine: a small draft PR with `Needs Kevin's approval: adds stored state` and a plain before/after at the top of the body, and ask nothing up front.
 
 Every state machine, including offline ones like the fixer, is documented in `docs/state-machines/`. A PR that changes a machine updates its doc.
 
