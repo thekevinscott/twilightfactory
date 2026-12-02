@@ -4,7 +4,7 @@ import { twilightStateMachine, type Inputs } from "twilight-state-machine";
 import { chatContext } from "./chat-context.js";
 import { type Config, intervals, loadConfig, timing } from "./config.js";
 import { githubRepo } from "./github-repo.js";
-import { conflictedIssues, registerConflictResolver, startConflictResolver } from "./conflict-resolver.js";
+import { registerConflictResolver, startConflictResolver } from "./conflict-resolver.js";
 import { drilldownAgent, issueAgents, registerIssueAgent } from "./issue-agent.js";
 import { showIssue } from "./issue-view.js";
 import { chatNotices, noticeRouter } from "./notices.js";
@@ -15,10 +15,10 @@ import { releaseCheck } from "./release.js";
 import { pausedLine, unlessRateLimit } from "./status-row.js";
 import { openReview } from "./review-view.js";
 import { openRunMenu } from "./run-menu.js";
-import { registerSpecReviewer, type SpecEdit, specEdit, startSpecReviewer } from "./spec-reviewer.js";
+import { pullRequestEvents } from "./pull-request-events.js";
+import { registerSpecReviewer, type SpecEdit, startSpecReviewer } from "./spec-reviewer.js";
 import { openAgent } from "./subagents.js";
 import { appConfigFile, githubToken, NoClientIdError, type Verification } from "./token.js";
-import { closedBranches, pullMain, sweepWorktrees } from "./worktrees.js";
 
 type FailedRun = Pick<gh.Run, "id" | "url" | "headSha">;
 
@@ -59,56 +59,13 @@ const pullRipCord = (_lines: number) => undefined;
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
-// Polls only; webhooks need a registered hook or a smee channel.
-const pullRequestEvents = async (
-  cwd: string,
-  onVerification: (verification: Verification) => void,
-  onError: (error: unknown) => void,
-  onNotice: (text: string) => void,
-  conflicts: { start: (pr: gh.ConflictedPullRequest) => Promise<void>; show: (issues: number[]) => void },
-  onSpecEdit: (edit: SpecEdit) => Promise<void>,
-  interval: number,
-) => {
-  const github = gh.client(await githubToken(onVerification));
-  const repo = await githubRepo(cwd);
-  // A sweep repeats on every merge, so a worktree kept for the same reason is reported once.
-  const shown = new Set<string>();
-  const sweep = async () => {
-    const lines = await sweepWorktrees(cwd, await closedBranches(github, repo));
-    for (const line of lines) {
-      if (!shown.has(line)) { onNotice(line); }
-      shown.add(line);
-    }
-  };
-  void sweep().catch(onError);
-  const events = gh.eventSource({
-    github,
-    repo,
-    sources: [gh.pullRequestClosed(), gh.pullRequestConflicted({ onConflicting: conflictedIssues(github, repo, conflicts.show, onError) })],
-    interval,
-    onError: (error, event) =>
-      onError(event && !gh.isRateLimit(error) ? new Error(`${event.type} #${(event.data as gh.PullRequest).number}: ${message(error)}`) : error),
-  });
-  events.on<gh.ClosedPullRequest>("pull_request.closed", async ({ data }) => {
-    if (data.merged) {
-      const lines = await pullMain(cwd);
-      for (const line of lines) { onNotice(line); }
-    }
-    await sweep();
-    const edit = data.merged ? await specEdit(github, repo, data.number) : undefined;
-    if (edit) { await onSpecEdit(edit); }
-  });
-  events.on<gh.ConflictedPullRequest>("pull_request.conflicted", ({ data }) => conflicts.start(data));
-  return events;
-};
-
 export default function tfExtension(pi: ExtensionAPI) {
   // Git and the config start while Pi builds its TUI, so the first status needs only GitHub.
   githubRepo(process.cwd()).catch(() => undefined);
   let firstConfig: Promise<Config> | undefined = loadConfig(process.cwd());
   firstConfig.catch(() => undefined);
   let timer: NodeJS.Timeout | undefined;
-  let events: gh.EventSource | undefined;
+  let events: Awaited<ReturnType<typeof pullRequestEvents>> | undefined;
   let agents: { dispose: () => void }[] = [];
   const toChat = chatNotices(pi);
   const releases = releaseCheck(due => pane.release(due));
@@ -273,12 +230,11 @@ export default function tfExtension(pi: ExtensionAPI) {
         // Shut down while the config loaded.
         if (agents.length === 0) { return; }
         timer = setInterval(() => void show(ctx), refresh);
-        return pullRequestEvents(ctx.cwd, signIn(ctx), onError, onNotice, { start: onConflict, show: pane.conflicted }, onSpecEdit, poll);
+        return pullRequestEvents(ctx.cwd, signIn(ctx), onError, { start: onConflict, show: pane.conflicted }, { onNotice, onSpecEdit, onMerged: pane.merged }, poll);
       })
       .then(source => {
         if (source === undefined || timer === undefined) { return; }
         events = source;
-        source.on<gh.ClosedPullRequest>("pull_request.closed", ({ data }) => (data.merged ? pane.merged(data.number) : undefined));
         return source.start();
       })
       .catch(error => {

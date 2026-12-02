@@ -64,13 +64,18 @@ export interface ClosedPullRequest {
   merged: boolean;
 }
 
-// The newest pull request per branch, from the 100 most recently updated; older ones fall back to git.
-export const closedBranches = async (github: ReturnType<typeof client>, repo: string) => {
+export type RecentPullRequest = Awaited<ReturnType<typeof recentPullRequests>>[number];
+
+export const recentPullRequests = async (github: ReturnType<typeof client>, repo: string) => {
   const [owner, name] = repo.split("/") as [string, string];
-  const { data } = await github.rest.pulls.list({ owner, repo: name, state: "all", sort: "updated", direction: "desc", per_page: 100 });
+  return (await github.rest.pulls.list({ owner, repo: name, state: "all", sort: "updated", direction: "desc", per_page: 100 })).data;
+};
+
+// The newest pull request per branch, from the 100 most recently updated; older ones fall back to git.
+export const closedBranches = (recent: RecentPullRequest[]) => {
   const seen = new Set<string>();
   const closed = new Map<string, ClosedPullRequest>();
-  for (const pr of data) {
+  for (const pr of recent) {
     if (seen.has(pr.head.ref)) { continue; }
     seen.add(pr.head.ref);
     if (pr.closed_at !== null) { closed.set(pr.head.ref, { number: pr.number, merged: pr.merged_at !== null }); }
