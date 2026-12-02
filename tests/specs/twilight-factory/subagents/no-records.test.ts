@@ -8,7 +8,7 @@ import { afterEach, expect, test } from 'vitest';
 
 const subagents = fileURLToPath(new URL('../../../../packages/twilight-factory/src/subagents.ts', import.meta.url));
 
-// A detached sleep stands in for a pi-subagents runner, as in subagents.test.ts.
+// A sleep stands in for a pi-subagents runner.
 const script = `
   import { spawn } from 'node:child_process';
   import { startAgent } from ${JSON.stringify(subagents)};
