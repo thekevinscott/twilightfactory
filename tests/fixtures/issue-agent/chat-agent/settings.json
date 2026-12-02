@@ -1,6 +1,4 @@
 {
-  "defaultProvider": "chat",
-  "defaultModel": "fake",
   "subagents": {
     "agentOverrides": {
       "issue-agent": { "model": "fake/fake" }

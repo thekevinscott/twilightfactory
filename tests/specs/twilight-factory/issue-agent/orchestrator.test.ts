@@ -35,14 +35,29 @@ const start = async (terminal: Parameters<typeof startTf>[0], fixture: string, l
     rows: 40,
   });
   await expectTerminal(term.getByText(/#91\s+📥/)).toBeVisible({ timeout: 15_000 });
+  // tf pins the chat to claude-bridge, so the chat's fake model is picked by hand, as Kevin would.
+  term.write('/model chat/fake');
+  await expectTerminal(term.getByText('/model chat/fake')).toBeVisible();
+  // The first Enter can go to the command's autocomplete; Enter in an empty editor does nothing.
+  await vi.waitFor(async () => {
+    term.write('\r');
+    await expectTerminal(term.getByText('Model: fake')).toBeVisible({ timeout: 1000 });
+  }, { timeout: 10_000 });
   return term;
+};
+
+// Typed text and Enter apart, so the editor has the line before submitting it.
+const say = async (term: Awaited<ReturnType<typeof start>>, line: string) => {
+  term.write(line);
+  await expectTerminal(term.getByText(line)).toBeVisible();
+  term.write('\r');
 };
 
 // The chat model calls tf_dispatch on #91; the agent stops at once, and #91's fix PR #95 has merged, so tf leaves it stopped.
 test('Asked in the main chat, tf starts an agent on the issue', async ({ terminal }) => {
   const requests = await proxyRequests();
   const term = await start(terminal, 'issue-agent/orchestrator-dispatch', requests.log, 'gho_orchestrator_dispatch');
-  term.write('Start an agent on #91\r');
+  await say(term, 'Start an agent on #91');
   const first = await requests.next(isAgent);
   expect(users(first)[0]).toContain(ISSUE_URL);
   const reply = await requests.next(turn => isChat(turn) && toolResults(turn) !== '');
@@ -53,12 +68,12 @@ test('Asked in the main chat, tf starts an agent on the issue', async ({ termina
 test("The main chat passes Kevin's answer to the agent on the issue", async ({ terminal }) => {
   const requests = await proxyRequests();
   const term = await start(terminal, 'issue-agent/orchestrator-dispatch', requests.log, 'gho_orchestrator_tell');
-  term.write('Start an agent on #91\r');
+  await say(term, 'Start an agent on #91');
   await requests.next(isAgent);
   // tf looks for the agent's fix PR only once the agent has stopped.
   await requests.next(({ url, body }) => url.endsWith('/graphql') && String(body).includes('FixPullRequests'));
   await requests.next(turn => isChat(turn) && toolResults(turn) !== '');
-  term.write('Tell it to use option B\r');
+  await say(term, 'Tell it to use option B');
   const reply = await requests.next(turn => isChat(turn) && toolCount(turn) >= 2);
   expect(toolResults(reply)).toContain('Sent to the agent on #91');
   const resumed = await requests.next(turn => isAgent(turn) && users(turn).length >= 2);
@@ -78,8 +93,14 @@ test('tf_status shows an agent that is waiting on Kevin', async ({ terminal }) =
     if (cell === undefined || !term._getCharAt(cell.row, cell.col).reverse) { throw new Error('#91 is not selected'); }
   });
   term.write('a');
-  await requests.next(({ method, url }) => method === 'POST' && url.endsWith('/issues/91/comments'));
-  term.write("What's the status?\r");
+  await requests.next(({ method, url, body }) => method === 'POST' && url.endsWith('/issues/91/comments') && String(body).includes('<!-- tf:asked -->'));
+  // tf marks the agent as waiting on Kevin once the comment is posted; two more refreshes leave no doubt it has.
+  const isRuns = ({ url }: { url: string }) => url.includes('/actions/workflows/tests.yml/runs');
+  const refreshes = requestLog(requests.log).filter(isRuns).length;
+  await vi.waitFor(() => {
+    if (requestLog(requests.log).filter(isRuns).length < refreshes + 2) { throw new Error('too few refreshes'); }
+  }, { timeout: 10_000 });
+  await say(term, "What's the status?");
   const reply = await requests.next(turn => isChat(turn) && toolResults(turn) !== '');
   expect(toolResults(reply)).toContain('agent on #91 is waiting on Kevin');
 }, 90_000);
