@@ -5,11 +5,13 @@ import { fillSlots, followUps, resolveConflicts, reviewSpecs } from './agents'
 import { FADE_MS, HOLD_MS, TICK_MS, envMs, hex } from './fade'
 import { fixerStep } from './fixer'
 import { followNotices } from './notices'
-import { byline, cliPath, diffColor, failed, row, status, wanted } from './format'
+import { BACK, byline, cliPath, failed, row, status, wanted } from './format'
+import { diffView } from './diff'
+import { MENU_ROWS, menuItems, runChoice } from './menu'
 import { cut } from './release'
 import { approvalPress, approvalView } from './approval'
 import { about, flakeAuditor } from './prompts'
-import type { Fading, Issue, Main, Opened, Snapshot } from '../types'
+import type { Fading, Issue, Main, Opened, RunMenu, Snapshot } from '../types'
 
 // The mod draws what `tf state --json` reads; Kevin's answers to drafts go through `tf approve` and `tf reject`. tf's loop is `tf run`, which the mod starts when none runs.
 // tf's loop starts no agents, so the mod starts the red fixer as a subagent, from what `tf fixer --json` derives.
@@ -18,10 +20,10 @@ import type { Fading, Issue, Main, Opened, Snapshot } from '../types'
 // The agents run here, as subagents of this session: tf's process starts none.
 // The mod runs the issue agents, so it replaces a stopped one as tf does, through `tf follow-up`.
 // Agents run here as subagents: a conflict resolver on each head `tf conflicts --json` marks.
+// The status row's menu starts a tests run on main or turns auto mode on or off, as tf's own does.
 
 const PANE = 'tf'
 const TITLE = 'twilight factory'
-const BACK = '← back'
 const REFRESH_MS = 60_000
 
 const snapshot = atom({ plugin: 'tf', key: 'snapshot' } as const, { issues: [] } as Snapshot, { shape: 'snapshot-1' })
@@ -31,6 +33,8 @@ const opened = atom({ plugin: 'tf', key: 'opened' } as const, { number: 0 } as O
 const diff = atom({ plugin: 'tf', key: 'diff' } as const, [] as string[], { shape: 'diff-1' })
 
 const fading = atom({ plugin: 'tf', key: 'fading' } as const, { now: 0, issues: [] } as Fading, { shape: 'fading-1' })
+
+const menu = atom({ plugin: 'tf', key: 'menu' } as const, { open: false } as RunMenu, { shape: 'menu-1' })
 
 const needsFixer = ({ state, fixing = [] }: Main) => state === 'FILE_ISSUE' || (state === 'STOP' && fixing.length > 0)
 
@@ -47,39 +51,19 @@ const openReview = async ($: Render$, from?: string) => {
 
 type Ui = ReturnType<Render$['ui']['resolve']>
 
-const stay = () => undefined
-
-const diffView = ($: Render$, { Box, Button, Text }: Ui, lines: string[]) => {
-  const back = () => void update($, diff, () => [])
-  return (
-    <Box flexDirection="column">
-      <Button key="back" plain={true} autoFocus={true} onPress={back}>
-        <Text dimColor={true}>{BACK}</Text>
-      </Button>
-      {/* A file's header is a Button, so Tab walks the diff file by file; the arrows scroll by a line. */}
-      {lines.map((line, index) =>
-        line.startsWith('diff --git ') ? (
-          <Box key={line} height={1} overflow="hidden">
-            <Button key={line} plain={true} onPress={stay}>
-              <Text>{line}</Text>
-            </Button>
-          </Box>
-        ) : (
-          // biome-ignore lint/suspicious/noArrayIndexKey: a diff's lines repeat, and their order is their identity.
-          <Text key={`${index}`} color={diffColor(line)} wrap="truncate-end">{line || ' '}</Text>
-        ),
-      )}
-    </Box>
-  )
-}
-
 const statusRow = ($: Render$, { Box, Button, Text }: Ui, shown: Snapshot) => {
+  const toggleMenu = async () => {
+    await update($, menu, last => ({ open: !last.open }))
+    await resize($)
+  }
   const { review, release = { due: false } } = shown
   const pressReview = () => void openReview($, review?.from)
   const pressRelease = () => void cut($, release)
   return (
     <Box flexDirection="row" gap={2}>
-      <Text>{status(shown)}</Text>
+      <Button key="status" plain={true} onPress={toggleMenu}>
+        <Text>{status(shown)}</Text>
+      </Button>
       {review ? (
         <Button key="review" plain={true} onPress={pressReview}>
           <Text color={review.full ? 'error' : 'warning'}>{review.text}</Text>
@@ -92,10 +76,25 @@ const statusRow = ($: Render$, { Box, Button, Text }: Ui, shown: Snapshot) => {
   )
 }
 
+// The checkout the session runs in, where the menu's commands run.
+let cwd: string | undefined
+
+// The status row's menu, open under it until a pick.
+const statusMenu = async ($: Render$, ui: Ui, autoMode: boolean) => {
+  const choose = async ({ element }: UiPressArgument) => {
+    await update($, menu, () => ({ open: false }))
+    await resize($)
+    // The next refresh reads auto mode back from the file; until then the menu shows the turn.
+    if ((await runChoice($, cwd, element, autoMode)) && element === 'auto') { await update($, snapshot, last => ({ ...last, autoMode: !autoMode })) }
+  }
+  return (await read($, menu)).open ? menuItems(ui, autoMode, choose) : []
+}
+
 // Re-opening an open pane sets its rows anew; a pane the person closed stays closed.
 let paneRows = 0
 const resize = async ($: EngineInterface) => {
-  const next = wanted(await read($, snapshot), await read($, opened))
+  const shownIssue = await read($, opened)
+  const next = wanted(await read($, snapshot), shownIssue) + (shownIssue.number === 0 && (await read($, menu)).open ? MENU_ROWS : 0)
   if (next === paneRows || (await $.ui.panes()).every(pane => pane.id !== PANE)) { return }
   paneRows = next
   await $.ui.open({ id: PANE, title: TITLE, rows: paneRows })
@@ -114,6 +113,7 @@ export const register: Register = on => {
   let journaling = false
 
   on('session.start', async ($, e, next) => {
+    ;({ cwd } = e)
     const cli = cliPath($.plugin.root)
     const tend = async (main: Main | undefined) => {
       if (!(main && needsFixer(main)) || tending) { return }
@@ -228,7 +228,7 @@ export const register: Register = on => {
     const { Box, Button, Markdown, Text } = ui
     // The review takes the pane over until back, as tf's own takes its window: a pane opened from a press here would open behind this one.
     const shownDiff = await read($, diff)
-    if (shownDiff.length > 0) { return diffView($, ui, shownDiff) }
+    if (shownDiff.length > 0) { return diffView(ui, shownDiff, () => void update($, diff, () => [])) }
     const shown = await read($, snapshot)
     const faded = await read($, fading)
     const shownIssue = await read($, opened)
@@ -265,7 +265,8 @@ export const register: Register = on => {
         </Box>
       )
     }
-    const room = Math.max(1, (e.viewport?.rows ?? 24) - 3)
+    const items = await statusMenu($, ui, shown.autoMode ?? false)
+    const room = Math.max(1, (e.viewport?.rows ?? 24) - 3 - items.length)
     // A row is a Button, keyed by its number, so ctrl+x tab, the arrows and Enter reach it.
     // Enter drills down into the issue, as tf's own pane does, until back.
     const pick = async ({ element }: UiPressArgument) => {
@@ -286,6 +287,7 @@ export const register: Register = on => {
     return (
       <Box flexDirection="column">
         {statusRow($, ui, shown)}
+        {items}
         {rows.slice(0, room).map((issue, index) => (
           <Box key={`#${issue.number}`} height={1} overflow="hidden">
             <Button key={`#${issue.number}`} plain={true} autoFocus={index === 0 || undefined} onPress={pick}>

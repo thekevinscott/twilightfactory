@@ -2,6 +2,8 @@ import type { Issue, IssueDetail, Main, Opened, Snapshot } from '../types'
 
 // The text the pane shows for tf's state.
 
+export const BACK = '← back'
+
 export const diffColor = (line: string) => {
   if (/^\+(?!\+\+)/.test(line)) { return 'diffAdded' }
   return /^-(?!--)/.test(line) ? 'diffRemoved' : undefined

@@ -14,16 +14,16 @@ import { pausedLine } from "./rate-limit.js";
 import { isDue, releaseTag } from "./release.js";
 import { isFull, reviewBar, reviewSize, unreviewedLines } from "./review-bar.js";
 import { lastReviewedCommit } from "./reviews.js";
-import { githubToken } from "./token.js";
+import { appConfigFile, githubToken } from "./token.js";
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
-export const signedIn = async (cwd: string) => {
-  const token = await githubToken(({ userCode, verificationUri }) => {
+const signIn = () =>
+  githubToken(({ userCode, verificationUri }) => {
     process.stderr.write(`sign in to GitHub: enter ${userCode} at ${verificationUri}\n`);
   });
-  return { github: gh.client(token), repo: await githubRepo(cwd) };
-};
+
+export const signedIn = async (cwd: string) => ({ github: gh.client(await signIn()), repo: await githubRepo(cwd) });
 
 type GitHub = ReturnType<typeof gh.client>;
 
@@ -98,13 +98,20 @@ export const snapshot = async (cwd: string) => {
       release(github, repo),
       autoStarts(github, repo, cwd, config.agents).catch(() => undefined),
     ]);
-    const shared = { repo, main: state, warning, review: bar, release: due, auto };
+    const shared = { repo, main: state, warning, review: bar, release: due, auto, autoMode: config.agents.auto };
     if ("error" in issues) { return { ...shared, issues: [], issuesError: issues.error }; }
     return { ...shared, issues: issues.map(listed => Object.assign(listed, { icon: stateIcon(listed, marks) })) };
   } catch (error) {
     if (gh.isRateLimit(error)) { return { repo, warning, issues: [], error: pausedLine(error) }; }
     throw error;
   }
+};
+
+// Dispatched like tf's own runs, so the state machine sees an ordinary run.
+export const dispatch = async (cwd: string, kind: gh.Kind) => {
+  const token = await signIn();
+  const app = await gh.readAppConfig(appConfigFile());
+  await gh.startRun(gh.dispatchClient(token, app), await githubRepo(cwd), kind);
 };
 
 // One issue with its body, its comments and the drafts it waits on Kevin to approve, for a screen that isn't tf's own to drill into.
