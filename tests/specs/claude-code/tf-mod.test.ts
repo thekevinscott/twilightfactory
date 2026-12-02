@@ -1,3 +1,6 @@
+import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
@@ -29,4 +32,39 @@ test('It opens the pane from /tf in a terminal too narrow to seat it unasked', a
   term.submit('/tf');
   await expectTerminal(term.getByText('tests running (plain)')).toBeVisible({ timeout: 15_000 });
   await expectTerminal(term.getByText(/#91 /)).toBeVisible();
+});
+
+const toModel = ({ url, body }: { url: string; body: string }) => url.includes('/v1/messages') && body.includes('twilight factory');
+
+test('It tells the model what tf is and how to read its state and file issues', async ({ terminal }) => {
+  const { log, next } = await proxyRequests();
+  const env = { ...proxyEnv('pr-pane/recent', log), GH_TOKEN: 'gho_mod' };
+  const term = startClaude(terminal, { mod, env, cols: 160, cwd: gitRepo() });
+  await expectTerminal(term.getByText(`Claude Code v${claudeVersion}`)).toBeVisible({ timeout: 15_000 });
+  await expectTerminal(term.getByText('tests running (plain)')).toBeVisible({ timeout: 15_000 });
+  term.submit("what's going on?");
+  const { body } = await next(toModel);
+  expect(body).toContain('This Claude Code session runs beside tf (twilight factory)');
+  expect(body).toContain('GitHub repository: thekevinscott/twilightfactory');
+  expect(body).toContain('tf status');
+  expect(body).toContain('gh issue create');
+  expect(body).toContain('Keep replies short.');
+});
+
+test("It starts tf's loop as a systemd user unit named for the repository", async ({ terminal }) => {
+  const { log } = await proxyRequests();
+  const calls = path.join(mkdtempSync(path.join(tmpdir(), 'tf-systemd-')), 'argv');
+  const cwd = gitRepo();
+  startClaude(terminal, { mod, env: { ...proxyEnv('pr-pane/recent', log), GH_TOKEN: 'gho_mod', TF_SYSTEMD_LOG: calls }, cwd });
+  const argv = () => (existsSync(calls) ? readFileSync(calls, 'utf8').trim().split('\n') : []);
+  await expect.poll(argv, { timeout: 15_000 }).toEqual([
+    '--user',
+    '--collect',
+    '--unit=tf-run-thekevinscott-twilightfactory',
+    `--working-directory=${cwd}`,
+    '--setenv=GH_TOKEN',
+    'node',
+    path.join(path.dirname(mod), 'dist/cli.js'),
+    'run',
+  ]);
 });

@@ -3,8 +3,8 @@ import type { Register } from 'claude-code'
 
 import type { Issue, Main, Snapshot } from '../types'
 
-// The mod only draws. Every fact comes from `tf state --json`, which reads GitHub and changes nothing,
-// so a copy loaded in every session does no harm.
+// The mod draws what `tf state --json` reads, and changes nothing itself. tf's loop is `tf run`, which the mod
+// starts when none runs.
 
 const PANE = 'tf'
 const TITLE = 'twilight factory'
@@ -31,10 +31,31 @@ const row = ({ number, title, state, progress }: Issue) => {
 
 const failed = (reason: string): Snapshot => ({ issues: [], error: `tf: ${reason}` })
 
+const about = (repo: string | undefined) =>
+  [
+    'This Claude Code session runs beside tf (twilight factory), which runs a CI state machine on this repository:',
+    'it decides when to start the tests on main, tracks whether main is green, and turns on auto-merge for every open pull request.',
+    ...(repo ? [`GitHub repository: ${repo}`] : []),
+    'For live state run `tf status` in Bash: it prints the state of main, the open issues, the pull requests and the recent runs on main, and changes nothing.',
+    '',
+    "You file Kevin's issues and answer his questions. Kevin talks to you here; agents do the coding.",
+    "- When Kevin raises a bug, request, idea or follow-up, file it right away with `gh issue create`. Don't ask first. One concern per issue, plus links, run IDs or file paths as context.",
+    '- Quote Kevin where his words are fit for an issue, cleaned up as needed; otherwise paraphrase. Never put profanity in issues.',
+    "- When Kevin asks what's going on, answer from `tf status`.",
+    '',
+    "A failing main is the fixer's job, not yours or Kevin's.",
+    "- When a run on main fails, tf starts its fixer, which files the issue labeled red and fixes forward. Don't file issues for it, start agents on it, or report it to Kevin.",
+    '- STOP with that issue open is correct: the fixer is on it. It is not a bug.',
+    '',
+    'Keep replies short.',
+    '- Say one thing at a time, and only what Kevin needs to act on.',
+    "- No status he didn't ask for. No lists of options unless he asks for them.",
+  ].join('\n')
+
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
+    const cli = `${$.plugin.root.replace(/\/[^/]+\/?$/, '')}/dist/cli.js`
     const refresh = async () => {
-      const cli = `${$.plugin.root}/../dist/cli.js`
       const fresh = await $.process
         .run(['node', cli, 'state', '--json'], { cwd: e.cwd })
         .then(
@@ -44,12 +65,27 @@ export const register: Register = on => {
       // A failed read keeps the issues last shown.
       await update($, snapshot, last => (fresh.error ? { ...last, error: fresh.error } : fresh))
       $.ui.status(`tf ${status(await read($, snapshot))}`)
+      if (fresh.repo) { await daemon(fresh.repo).catch(() => undefined) }
+    }
+    // systemd refuses a second unit of the same name, so every session asks and one loop runs per repository.
+    const daemon = async (repo: string) => {
+      const git = await $.process.run(['git', 'rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd: e.cwd })
+      const checkout = git.stdout.trim().replace(/\/\.git$/, '')
+      const token = (await $.env.get('GH_TOKEN')) ? ['--setenv=GH_TOKEN'] : []
+      const unit = `--unit=tf-run-${repo.replaceAll(/[^A-Za-z0-9]+/g, '-')}`
+      await $.process.run(['systemd-run', '--user', '--collect', unit, `--working-directory=${checkout}`, ...token, 'node', cli, 'run'])
     }
     await $.command.register({ name: 'tf', description: 'Show twilight factory: the state of main and the issues' })
     void $.ui.open({ id: PANE, title: TITLE })
     void refresh()
     $.clock.every(REFRESH_MS, () => void refresh())
     return next(e)
+  })
+
+  on('prompt.compose', async ($, e, next) => {
+    const { sections } = await next(e)
+    const { repo } = await read($, snapshot)
+    return { sections: [...sections, { id: 'tf:about', text: about(repo), scope: 'session' as const }] }
   })
 
   on('command.run', { command: 'tf' }, async $ => {
