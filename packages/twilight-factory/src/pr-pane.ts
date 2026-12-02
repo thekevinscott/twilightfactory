@@ -1,5 +1,6 @@
 import type { ExtensionContext, Theme } from "@earendil-works/pi-coding-agent";
 import {
+  type Component,
   Editor,
   Key,
   matchesKey,
@@ -49,6 +50,9 @@ export const pullRequestPane = (
   let handle: OverlayHandle | undefined;
   let close: (() => void) | undefined;
   let stopListening: (() => void) | undefined;
+  // The input box Up took the pane from. Focus goes back to it, not to whatever had focus when the pane started:
+  // after a reload that is Pi's "Reloading…" box, gone by then, and keys sent to it are lost (#509).
+  let editor: Component | undefined;
   // By number, so the highlight follows the pull request across refreshes.
   let selected: Selection | undefined;
   // Set by dragging the bottom rule; lasts for the session.
@@ -68,7 +72,7 @@ export const pullRequestPane = (
     const index = visible.indexOf(onStatusRow(selected) || selected === undefined ? "status" : selected);
     // Down off the bottom row undoes the Up that took the pane.
     if (step > 0 && index === visible.length - 1) {
-      handle?.unfocus();
+      unfocus();
       return;
     }
     selected = visible[Math.min(Math.max(index + step, 0), visible.length - 1)];
@@ -99,6 +103,10 @@ export const pullRequestPane = (
     tui?.requestRender();
   };
 
+  const unfocus = () => {
+    handle?.unfocus(editor ? { target: editor } : undefined);
+  };
+
   const focus = () => {
     if (selected === undefined || !selectable().includes(selected)) {
       selected = rowStops().at(-1);
@@ -108,7 +116,7 @@ export const pullRequestPane = (
 
   // Any other key returns focus to the input box and goes to it, so typing, Ctrl-C and Ctrl-D act as they do there.
   const handBack = (data: string) => {
-    handle?.unfocus();
+    unfocus();
     if (tui) { focusedComponent(tui)?.handleInput?.(data); }
   };
 
@@ -140,7 +148,7 @@ export const pullRequestPane = (
     [Key.down, () => move(1)],
     [Key.right, () => across(1)],
     [Key.left, () => across(-1)],
-    [Key.escape, () => handle?.unfocus()],
+    [Key.escape, unfocus],
   ] as const;
 
   const render = (width: number, terminalRows: number, theme: Theme) => {
@@ -186,10 +194,11 @@ export const pullRequestPane = (
       // Pi's input box is the one Editor that takes focus; dialogs focus their own wrappers. It is looked up on each
       // press, not kept from start: a reload starts the extension while Pi's "Reloading…" box has focus (#504).
       stopListening = ctx.ui.onTerminalInput(data => {
-        const inEditor = tui !== undefined && focusedComponent(tui) instanceof Editor;
-        if (!(inEditor && matchesKey(data, Key.up) && ctx.ui.getEditorText() === "")) {
+        const current = tui && focusedComponent(tui);
+        if (!(current instanceof Editor && matchesKey(data, Key.up) && ctx.ui.getEditorText() === "")) {
           return;
         }
+        editor = current;
         focus();
         return { consume: true };
       });
@@ -285,6 +294,7 @@ export const pullRequestPane = (
       handle = undefined;
       close = undefined;
       tui = undefined;
+      editor = undefined;
     },
   };
 };
