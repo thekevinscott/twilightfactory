@@ -171,3 +171,18 @@ test("It shows the red fixer's phase on the red issue's row", async ({ terminal 
   const { term } = await start(terminal, 160, 'tf-mod/fixer-waiting');
   await expectTerminal(term.getByText(/#40 main is red at aaa\s+waiting/)).toBeVisible({ timeout: 15_000 });
 });
+
+const toAuditor = ({ url, body }: { url: string; body: string }) => url.includes('/v1/messages') && body.includes('flaky');
+
+test('It starts the flake auditor as a subagent from /flakes', async ({ terminal }) => {
+  const { log, next } = await proxyRequests();
+  const env = { ...proxyEnv('pr-pane/recent', log), GH_TOKEN: 'gho_mod' };
+  const term = startClaude(terminal, { mod, env, cols: 160, cwd: gitRepo() });
+  await expectTerminal(term.getByText(`Claude Code v${claudeVersion}`)).toBeVisible({ timeout: 15_000 });
+  term.submit('/flakes');
+  const { body } = await next(toAuditor);
+  expect(body).toContain('You audit this repository');
+  expect(body).toContain('gh run list --workflow tests.yml --branch main');
+  expect(body).toContain('Never weaken an assertion');
+  await expectTerminal(term.getByText('tf: started the flake auditor')).toBeVisible({ timeout: 15_000 });
+});
