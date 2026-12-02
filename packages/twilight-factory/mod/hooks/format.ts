@@ -24,10 +24,14 @@ export const status = ({ main, error, warning, readOnly }: Snapshot) => {
   return warning ? `${state} · ⚠ ${warning}` : state
 }
 
-export const row = ({ number, title, state, icon, progress }: Issue, phase: string | undefined) => {
+// An epic's title leads with ▸ while collapsed and ▾ while expanded.
+const marker = (open: boolean) => (open ? '▾' : '▸')
+
+export const row = ({ number, title, state, icon, progress }: Issue, phase: string | undefined, open = false) => {
   const head = icon ?? (state === 'closed' ? '✓' : '')
+  const tree = progress ? marker(open) : ''
   const count = progress ? ` (${progress.done}/${progress.total})` : ''
-  return [head, `#${number} ${title}${count}`, phase].filter(Boolean).join(' ')
+  return [head, tree, `#${number} ${title}${count}`, phase].filter(Boolean).join(' ')
 }
 
 export const byline = ({ author, labels }: IssueDetail) => [author, ...(labels.length > 0 ? [labels.join(', ')] : [])].join(' · ')

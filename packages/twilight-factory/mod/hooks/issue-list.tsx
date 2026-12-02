@@ -3,7 +3,7 @@ import type { EngineInterface, UiPressArgument } from 'claude-code'
 
 import { TICK_MS, hex } from './fade'
 import { cliPath, row } from './format'
-import { PANE, fading, opened, resize, session } from './pane'
+import { PANE, fading, opened, resize, session, treeRows } from './pane'
 import type { Render$, Ui } from './pane'
 import type { Fading, Issue, Opened, Snapshot } from '../types'
 
@@ -42,7 +42,7 @@ export const trackClosed = async ($: EngineInterface, previous: Issue[], current
 
 // A row is a Button, keyed by its number, so ctrl+x tab, the arrows and Enter reach it.
 // Enter drills down into the issue, as tf's own pane does, until back.
-export const issueRows = ($: Render$, { Box, Button, Text }: Ui, shown: Snapshot, faded: Fading, room: number) => {
+export const issueRows = ($: Render$, { Box, Button, Text }: Ui, shown: Snapshot, faded: Fading, open: number[], room: number) => {
   const pick = async ({ element }: UiPressArgument) => {
     const picked = Number(element.slice(1))
     await update($, opened, () => ({ number: picked }))
@@ -60,11 +60,12 @@ export const issueRows = ($: Render$, { Box, Button, Text }: Ui, shown: Snapshot
     const start = starts.get(issue.number)
     return start === undefined ? undefined : hex(Math.min(1, Math.max(0, 1 - (faded.now - start - session.hold) / session.duration)))
   }
-  return rows.slice(0, room).map((issue, index) => (
+  return treeRows(rows, open).slice(0, room).map(({ issue, epic }, index) => (
     <Box key={`#${issue.number}`} height={1} overflow="hidden">
       <Button key={`#${issue.number}`} plain={true} autoFocus={index === 0 || undefined} onPress={pick}>
         <Text color={color(issue)} dimColor={issue.state === 'closed' && !starts.has(issue.number)}>
-          {row(issue, shown.main?.fixing?.includes(issue.number) ? shown.phase : undefined)}
+          {epic === undefined ? '' : '  '}
+          {row(issue, shown.main?.fixing?.includes(issue.number) ? shown.phase : undefined, open.includes(issue.number))}
           {issue.note ? <Text dimColor={true}>{`  ${issue.note}`}</Text> : null}
         </Text>
       </Button>

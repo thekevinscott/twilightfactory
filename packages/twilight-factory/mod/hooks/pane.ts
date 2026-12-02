@@ -6,7 +6,7 @@ import { wanted } from './format'
 import { owns } from './issue'
 import { MENU_ROWS } from './menu'
 import { liveAgents } from './running'
-import type { Fading, Opened, RunMenu, Running, Snapshot } from '../types'
+import type { Fading, Issue, Opened, RunMenu, Running, Snapshot } from '../types'
 
 // The pane's state, shared by the features that draw into it.
 
@@ -28,6 +28,16 @@ export const menu = atom({ plugin: 'tf', key: 'menu' } as const, { open: false }
 
 export const agents = atom({ plugin: 'tf', key: 'agents' } as const, [] as Running[], { shape: 'agents-1' })
 
+// The epics whose sub-issues the list shows, by number.
+export const expanded = atom({ plugin: 'tf', key: 'expanded' } as const, [] as number[], { shape: 'expanded-1' })
+
+// Each issue, followed by the sub-issues of an expanded epic, each carrying the number of the epic it sits under.
+export const treeRows = (issues: Issue[], open: number[]) =>
+  issues.flatMap(issue => [
+    { issue, epic: undefined as number | undefined },
+    ...(open.includes(issue.number) ? (issue.subIssues ?? []).map(sub => ({ issue: sub, epic: issue.number as number | undefined })) : []),
+  ])
+
 export const session = {
   // The checkout the session runs in, where the menu's commands run.
   cwd: undefined as string | undefined,
@@ -43,9 +53,13 @@ export async function refreshAgents($: EngineInterface) {
   if (JSON.stringify(live) !== JSON.stringify(await read($, agents))) { await update($, agents, () => live) }
 }
 
-// Rows the list or the issue view draws beyond what wanted counts: the open menu, the issue's agent.
+// Rows the list or the issue view draws beyond what wanted counts: the open menu, expanded sub-issues, the issue's agent.
 async function extraRows($: EngineInterface, number: number) {
-  if (number === 0) { return (await read($, menu)).open ? MENU_ROWS : 0 }
+  if (number === 0) {
+    const { issues } = await read($, snapshot)
+    const subs = treeRows(issues, await read($, expanded)).length - issues.length
+    return ((await read($, menu)).open ? MENU_ROWS : 0) + subs
+  }
   return (await $.agent.list()).some(owns(number)) ? 1 : 0
 }
 

@@ -25,10 +25,11 @@ const holdsFocus = (term: Term, text: string) => () => {
   return cells.length > 0 && cells.every(({ row, col }) => term._getCharAt(row, col).reverse);
 };
 
-// Up from an empty prompt gives the pane the keys on the newest open issue, the epic.
+// ctrl+x tab gives the pane the keys, on its first row: the epic.
 const onEpic = async (terminal: Parameters<typeof startClaude>[0]) => {
   const term = await start(terminal);
-  term.write('\x1b[A');
+  term.write('\x18');
+  term.write('\t');
   await vi.waitFor(() => {
     if (!holdsFocus(term, '#120 Nest the pane')()) { throw new Error('#120 does not hold the ring'); }
   });

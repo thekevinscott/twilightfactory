@@ -8,6 +8,7 @@ export interface Issue {
   progress?: { done: number; total: number }
   // tf's newest comment on the issue or on an open pull request that closes it.
   note?: string
+  subIssues?: Issue[]
 }
 
 export interface Main {
@@ -133,6 +134,6 @@ export interface Running {
 
 declare module 'claude-code' {
   interface PluginState {
-    tf: { snapshot: Shaped<Snapshot>; opened: Shaped<Opened>; diff: Shaped<string[]>; fading: Shaped<Fading>; menu: Shaped<RunMenu>; agents: Shaped<Running[]> }
+    tf: { snapshot: Shaped<Snapshot>; opened: Shaped<Opened>; diff: Shaped<string[]>; fading: Shaped<Fading>; menu: Shaped<RunMenu>; agents: Shaped<Running[]>; expanded: Shaped<number[]> }
   }
 }
