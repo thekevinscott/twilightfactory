@@ -4,8 +4,6 @@ import { isRateLimit, type Kind, type RateLimitError } from "twilight-gh";
 import type { Selection } from "./pr-pane.js";
 import type { FixPhase } from "./red-fixer.js";
 
-export { halftone } from "./halftone.js";
-
 const labels: Record<string, [dot: string, text: string]> = {
   "…": ["⚪", "checking"],
   GO_PLAIN: ["🔵", "tests due"],
@@ -17,21 +15,15 @@ const labels: Record<string, [dot: string, text: string]> = {
 
 const STUCK = "🔴 stuck";
 
-// The state machine also stops while a run is in progress or an issue for a failed run is open, so tell those apart from other stops.
-// An open issue with no fixer at work means tf itself is broken.
-export const flowing = (state: string, running: Kind | undefined, fixing: number[]) =>
-  state === "STOP" && (running !== undefined || fixing.length === 0);
-
-// `band` stands in for the word flowing.
-export const label = (state: string, running: Kind | undefined, fixing: number[], phase: FixPhase | undefined, band: string): string => {
-  if (state === "STOP" && running) { return `🟢 ${band} · tests running (${running})`; }
+export const label = (state: string, running: Kind | undefined, fixing: number[], phase: FixPhase | undefined): string => {
+  if (state === "STOP" && running) { return `🟢 tests running (${running})`; }
   if (state === "STOP" && fixing.length > 0) {
     const issues = `#${fixing.join(" #")}`;
     if (phase === "question") { return `${STUCK} · fixer gave up on ${issues} · waiting on Kevin`; }
     if (phase === undefined) { return `${STUCK} · no fixer on ${issues} · waiting for tf to start one`; }
     return `🟠 fixing ${issues}`;
   }
-  if (state === "STOP") { return `🟢 ${band}`; }
+  if (state === "STOP") { return "🟢"; }
   if (state.startsWith("⏸")) { return state; }
   const known = labels[state];
   if (known) { return `${known[0]} ${known[1]}`; }

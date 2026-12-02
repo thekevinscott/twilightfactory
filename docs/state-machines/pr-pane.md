@@ -1,6 +1,6 @@
 # PR pane
 
-What the pane pinned to the top of Pi shows: the status row, then one row per issue. It shows state; it decides nothing. Code: `packages/twilight-factory/src/pr-pane.ts` (`pullRequestPane`), `status-row.ts` (`label`, `flowing`), `issue-rows.ts` (`issueIcon`, `agentPhase`), `merged-fade.ts`; fed by the entities in `extension.ts` ([listeners.md](listeners.md)) and by the pull request events.
+What the pane pinned to the top of Pi shows: the status row, then one row per issue. It shows state; it decides nothing. Code: `packages/twilight-factory/src/pr-pane.ts` (`pullRequestPane`), `status-row.ts` (`label`), `issue-rows.ts` (`issueIcon`, `agentPhase`), `merged-fade.ts`; fed by the entities in `extension.ts` ([listeners.md](listeners.md)) and by the pull request events.
 
 ## Refreshes
 
@@ -14,17 +14,17 @@ Inputs, set by `pane.status`: the main state (or an error or pause line), `runni
 
 Checked in this order:
 
-1. STOP, a run in progress: 🟢 flowing · tests running (plain or measured).
+1. STOP, a run in progress: 🟢 tests running (plain or measured).
 2. STOP, red issues open:
    - phase **question**: 🔴 stuck · fixer gave up on #N · waiting on Kevin.
    - no phase: 🔴 stuck · no fixer on #N · waiting for tf to start one.
    - otherwise: 🟠 fixing #N.
-3. STOP: 🟢 flowing.
+3. STOP: 🟢 alone.
 4. A line starting with ⏸ (rate limit): shown as is, with the reset time.
 5. `…`: ⚪ checking. GO_PLAIN, GO_MEASURED: 🔵 tests due. FILE_ISSUE: 🟠 fixing. SIGN_IN: 🟡 sign in to GitHub.
 6. Anything else (an error): 🔴 and the text, without a trailing URL.
 
-The flowing band animates only in cases 1 and 3 (`flowing`). The stuck lines are bold in the error color.
+Nothing beside the 🟢 animates (#505). The stuck lines are bold in the error color.
 
 The row's other cells: the agent cell (`fixer · <phase>`, only while the fixer has a phase and this tf started a fixer it can open), the review bar ([review.md](review.md)), a config warning, and the release button ([release.md](release.md)).
 

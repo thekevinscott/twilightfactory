@@ -5,7 +5,7 @@ import { test } from 'curtaincall/vitest';
 // Issues take rows before chat. Below the pane: chat's floor of 5 rows, Pi's input box (3) and Pi's footer (2).
 const start = async (terminal, fixture: string, rows: number) => {
   const { term } = await startTf(terminal, { fixture, env: { GH_TOKEN: 'gho_pane' }, cols: 100, rows });
-  await waitForStatus(term, /🟢\s+[·•●#\d]{12} · tests running \(plain\)/);
+  await waitForStatus(term, /🟢\s+tests running \(plain\)/);
   return term;
 };
 const line = (term, row: number) => term.getViewableBuffer()[row].join('');
