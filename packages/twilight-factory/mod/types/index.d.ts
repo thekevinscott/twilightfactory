@@ -72,6 +72,12 @@ export interface Opened {
   error?: string
 }
 
+// One entry of what `tf spec-reviews --json` prints: a merged pull request and its reviewer's task.
+export interface SpecReview {
+  number: number
+  prompt: string
+}
+
 declare module 'claude-code' {
   interface PluginState {
     tf: { snapshot: Shaped<Snapshot>; opened: Shaped<Opened>; diff: Shaped<string[]> }

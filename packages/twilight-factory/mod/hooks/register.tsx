@@ -2,12 +2,13 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Hook, Register, UiPressArgument } from 'claude-code'
 
 import { about, agentTask, flakeAuditor } from './prompts'
-import type { Auto, FixerStep, Issue, IssueDetail, Main, Opened, Release, Snapshot } from '../types'
+import type { Auto, FixerStep, Issue, IssueDetail, Main, Opened, Release, Snapshot, SpecReview } from '../types'
 
 // The mod draws what `tf state --json` reads. tf's loop is `tf run`, which the mod starts when none runs.
 // tf's loop starts no agents, so the mod starts the red fixer as a subagent, from what `tf fixer --json` derives.
 // /flakes starts tf's flake auditor as a subagent.
 // With `[agents] auto` on, the mod starts the agents itself, as Claude Code subagents.
+// The agents run here, as subagents of this session: tf's process starts none.
 
 const PANE = 'tf'
 const TITLE = 'twilight factory'
@@ -195,6 +196,14 @@ export const register: Register = on => {
       if (fresh.repo) { await daemon(fresh.repo).catch(() => undefined) }
       if (fresh.repo && fresh.auto) { await fillSlots($, e.cwd, fresh.repo, fresh.auto).catch(() => undefined) }
     }
+    // The CLI comments on each pull request it hands out, so each gets one reviewer across sessions and restarts.
+    const reviewSpecs = async () => {
+      const { exitCode, stdout } = await $.process.run(['node', cli, 'spec-reviews', '--json'], { cwd: e.cwd })
+      if (exitCode !== 0) { return }
+      for (const { number, prompt } of JSON.parse(stdout) as SpecReview[]) {
+        await $.agent.spawn({ prompt, description: `spec review #${number}`, cwd: e.cwd })
+      }
+    }
     // systemd refuses a second unit of the same name, so every session asks and one loop runs per repository.
     // Each session also runs a unit that lives as long as its Claude Code process and wants the loop; the loop
     // stops once no unit wants it, so it outlives every session but the last.
@@ -211,7 +220,11 @@ export const register: Register = on => {
     await $.command.register({ name: 'flakes', description: 'Start an agent that finds flaky tests and fixes the root cause of each' })
     void $.ui.open({ id: PANE, title: TITLE })
     void refresh()
-    $.clock.every(REFRESH_MS, () => void refresh())
+    void reviewSpecs().catch(() => undefined)
+    $.clock.every(REFRESH_MS, () => {
+      void refresh()
+      void reviewSpecs().catch(() => undefined)
+    })
     return next(e)
   })
 
