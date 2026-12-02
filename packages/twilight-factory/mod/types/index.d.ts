@@ -13,6 +13,7 @@ export interface Main {
 }
 
 export interface Snapshot {
+  repo?: string
   main?: Main
   issues: Issue[]
   error?: string

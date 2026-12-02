@@ -31,6 +31,27 @@ const row = ({ number, title, state, progress }: Issue) => {
 
 const failed = (reason: string): Snapshot => ({ issues: [], error: `tf: ${reason}` })
 
+const about = (repo: string | undefined) =>
+  [
+    'This Claude Code session runs beside tf (twilight factory), which runs a CI state machine on this repository:',
+    'it decides when to start the tests on main, tracks whether main is green, and turns on auto-merge for every open pull request.',
+    ...(repo ? [`GitHub repository: ${repo}`] : []),
+    'For live state run `tf status` in Bash: it prints the state of main, the open issues, the pull requests and the recent runs on main, and changes nothing.',
+    '',
+    "You file Kevin's issues and answer his questions. Kevin talks to you here; agents do the coding.",
+    "- When Kevin raises a bug, request, idea or follow-up, file it right away with `gh issue create`. Don't ask first. One concern per issue, plus links, run IDs or file paths as context.",
+    '- Quote Kevin where his words are fit for an issue, cleaned up as needed; otherwise paraphrase. Never put profanity in issues.',
+    "- When Kevin asks what's going on, answer from `tf status`.",
+    '',
+    "A failing main is the fixer's job, not yours or Kevin's.",
+    "- When a run on main fails, tf starts its fixer, which files the issue labeled red and fixes forward. Don't file issues for it, start agents on it, or report it to Kevin.",
+    '- STOP with that issue open is correct: the fixer is on it. It is not a bug.',
+    '',
+    'Keep replies short.',
+    '- Say one thing at a time, and only what Kevin needs to act on.',
+    "- No status he didn't ask for. No lists of options unless he asks for them.",
+  ].join('\n')
+
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     const refresh = async () => {
@@ -50,6 +71,12 @@ export const register: Register = on => {
     void refresh()
     $.clock.every(REFRESH_MS, () => void refresh())
     return next(e)
+  })
+
+  on('prompt.compose', async ($, e, next) => {
+    const { sections } = await next(e)
+    const { repo } = await read($, snapshot)
+    return { sections: [...sections, { id: 'tf:about', text: about(repo), scope: 'session' as const }] }
   })
 
   on('command.run', { command: 'tf' }, async $ => {
