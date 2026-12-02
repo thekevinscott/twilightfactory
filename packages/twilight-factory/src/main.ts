@@ -1,0 +1,88 @@
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { Command } from "commander";
+import type { CreateAgentSessionRuntimeFactory } from "@earendil-works/pi-coding-agent";
+import { stageClaudeExecutable } from "./claude-executable.js";
+
+const require = createRequire(import.meta.url);
+const { version, description } = require("../package.json") as {
+  version: string;
+  description: string;
+};
+
+// With no last-seen version, Pi takes it for a fresh install and shows no changelog.
+const OVERRIDES = {
+  defaultProvider: "claude-bridge",
+  defaultModel: "claude-opus-5-5",
+  quietStartup: true,
+  lastChangelogVersion: undefined,
+  extensionChangelogVersions: undefined,
+} as const;
+
+const program = new Command("tf").description(description).version(version);
+
+program
+  .command("context")
+  .description("print what twilight factory is, how it works and the rules agents follow")
+  .action(() => {
+    process.stdout.write(readFileSync(new URL("../docs/context.md", import.meta.url), "utf8"));
+  });
+
+program.action(async () => {
+  // Pi and the extension are about 2000 modules; `tf context`, `--help` and `--version` don't need them.
+  const [
+    {
+      createAgentSessionFromServices,
+      createAgentSessionRuntime,
+      createAgentSessionServices,
+      getAgentDir,
+      InteractiveMode,
+      SessionManager,
+      SettingsManager,
+    },
+    { default: tfExtension },
+  ] = await Promise.all([import("@earendil-works/pi-coding-agent"), import("./extension.js")]);
+  const claudeExecutable = stageClaudeExecutable();
+  if (claudeExecutable) { process.env.CLAUDE_BRIDGE_CLAUDE_EXECUTABLE ??= claudeExecutable; }
+  const startCwd = process.cwd();
+  const startAgentDir = getAgentDir();
+
+  const createRuntime: CreateAgentSessionRuntimeFactory = async ({ cwd, agentDir, sessionManager, sessionStartEvent }) => {
+    const settingsManager = SettingsManager.create(cwd, agentDir);
+    // Pi rebuilds `settings` from disk on reload, save and trust changes, dropping applyOverrides.
+    let settings = { ...(settingsManager as unknown as { settings: object }).settings, ...OVERRIDES };
+    Object.defineProperty(settingsManager, "settings", {
+      get: () => settings,
+      set: (next: object) => {
+        settings = { ...next, ...OVERRIDES };
+      },
+    });
+    // With the versions blanked, Pi would record them on every start, rewriting settings.json in place
+    // while another Pi may be reading it (#354).
+    settingsManager.setLastChangelogVersion = () => undefined;
+    settingsManager.setExtensionChangelogVersion = () => undefined;
+    const services = await createAgentSessionServices({
+      cwd,
+      agentDir,
+      settingsManager,
+      resourceLoaderOptions: {
+        additionalExtensionPaths: [require.resolve("pi-claude-bridge/src/index.ts"), require.resolve("pi-subagents")],
+        extensionFactories: [{ name: "twilightfactory", factory: tfExtension, hidden: true }],
+      },
+    });
+    return {
+      ...(await createAgentSessionFromServices({ services, sessionManager, sessionStartEvent })),
+      services,
+      diagnostics: services.diagnostics,
+    };
+  };
+
+  const runtime = await createAgentSessionRuntime(createRuntime, {
+    cwd: startCwd,
+    agentDir: startAgentDir,
+    sessionManager: SessionManager.create(startCwd),
+  });
+  await new InteractiveMode(runtime).run();
+});
+
+await program.parseAsync();

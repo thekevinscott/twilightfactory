@@ -1,17 +1,23 @@
-import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import * as gh from "twilight-gh";
-import { agentOwner, pullRequestFollowUp } from "./agent-owner.js";
-import { registerAgent } from "./subagents.js";
+import { existsSync } from "node:fs";
+import { type AgentPhase, agentOwner, pullRequestFollowUp } from "./agent-owner.js";
+import { agentWorktree, ensureWorktree } from "./agent-worktree.js";
+import { githubRepo } from "./github-repo.js";
+import type { IssueAgent } from "./issue-view.js";
+import { openAgent, registerAgent } from "./subagents.js";
+import { githubToken } from "./token.js";
+import { worktrees } from "./worktrees.js";
 
 export const ISSUE_AGENT = "issue-agent";
 
 const systemPrompt = `You work one GitHub issue through to a pull request that fixes it.
 
-1. Read the issue and its comments: \`gh issue view <number> --comments\`. Follow the repository's AGENTS.md.
-2. Work in your own worktree from the main checkout: \`git worktree add .worktrees/issue-<number> -b issue-<number> origin/main\`. Never switch branches in the main checkout.
-3. Open a PR whose body says \`Fixes #<number>\`, then \`gh pr merge <pr number> --auto --merge\`.
-4. Check it with \`gh workflow run ${gh.PR_WORKFLOW} --ref <branch>\`.
-5. Stop there. tf watches the PR. If its ${gh.PR_WORKFLOW} run goes red, or you stop before the PR is open, tf brings you back to this conversation with what happened. Then fix it and push to the same branch.`;
+1. Read the issue and its comments with \`tf_issue_view\`. Follow the repository's AGENTS.md.
+2. You start in your own worktree, on branch \`issue-<number>\` from origin/main. Work there. Never switch branches in the main checkout.
+3. Push, open a PR whose body says \`Fixes #<number>\` with \`tf_pr_create\`, then turn on auto-merge with \`tf_pr_auto_merge\`. If the change touches the state machine or adds stored state, don't ask first: open the PR as a draft with \`Needs Kevin's approval: changes the state machine\` (or \`adds stored state\`) at the top of the body, skip \`tf_pr_auto_merge\`, and Kevin approves it on the PR.
+4. Check it with \`tf_pr_tests\` on your branch.
+5. Stop there. tf watches the PR. If its ${gh.PR_WORKFLOW} run goes red, or you stop before the PR is open, tf starts a new agent in this worktree and tells it what happened.`;
 
 export const registerIssueAgent = (pi: ExtensionAPI): { dispose: () => void } =>
   registerAgent(pi, ISSUE_AGENT, { description: "Works one issue through to a pull request that fixes it.", systemPrompt });
@@ -20,32 +26,122 @@ type GitHub = ReturnType<typeof gh.client>;
 
 const task = (repo: string, issue: number) => `Work on issue #${issue}: https://github.com/${repo}/issues/${issue}`;
 
-const askKevin = (resumes: number) =>
-  `tf resumed the agent on this issue ${resumes} times and its PR is still not green. Kevin, this needs you.`;
+// Each new agent is a fresh one in the last one's worktree; it learns where things stand from the follow-up.
+const takeOver = (repo: string, issue: number, followUp: string) =>
+  `${task(repo, issue)}\n\nThe agent before you stopped before this was done, so you take over in its worktree. ${followUp}`;
 
-// One agent per issue, kept for the session so a second dispatch on the same issue does nothing.
-export const issueAgents = (pi: ExtensionAPI, onChange: () => void) => {
-  const agents = new Map<number, ReturnType<typeof agentOwner>>();
+const BRANCH = /^issue-(?<issue>\d+)$/;
+const branchOf = (issue: number) => `issue-${issue}`;
+
+// An issue has an agent while tf's worktree issue-<N> exists, so a restart picks every one of them up again.
+const agentIssues = async (cwd: string) => {
+  const found: { issue: number; dir: string }[] = [];
+  const all = await worktrees(cwd);
+  for (const { path: dir, branch } of all) {
+    const issue = Number(branch?.match(BRANCH)?.groups?.issue);
+    if (issue && dir === (await agentWorktree(cwd, branchOf(issue)))) { found.push({ issue, dir }); }
+  }
+  return found;
+};
+
+// What it keeps is for the screen only: each issue's worktree and the phase last derived.
+export const issueAgents = (pi: ExtensionAPI, onAnyChange: () => void) => {
+  const shown = new Map<number, { dir: string; phase: AgentPhase }>();
+  // Open drilldowns follow their issue's agent as it starts and stops.
+  const listeners = new Set<() => void>();
+  const onChange = () => {
+    onAnyChange();
+    for (const listener of listeners) { listener(); }
+  };
+  const show = (issue: number, dir: string, phase: AgentPhase) => {
+    const changed = shown.get(issue)?.phase !== phase;
+    shown.set(issue, { dir, phase });
+    if (changed) { onChange(); }
+  };
+  const owner = agentOwner(pi, ISSUE_AGENT, dir => {
+    for (const entry of shown.values()) {
+      if (entry.dir === dir && entry.phase === "fixing") { entry.phase = "waiting"; }
+    }
+    onChange();
+  });
+  const tendIssue = async (github: GitHub, repo: string, issue: number, dir: string) => {
+    if (await owner.atWork(dir)) {
+      show(issue, dir, "fixing");
+      return;
+    }
+    const followUp = await pullRequestFollowUp(github, repo, [issue], gh.PR_WORKFLOW, `No open pull request fixes #${issue}. Carry on from where you left off, and open one that says \`Fixes #${issue}\`.`);
+    if (followUp === undefined) {
+      show(issue, dir, "waiting");
+      return;
+    }
+    const phase = await owner.takeOver(github, repo, [issue], "agent", async () => {
+      show(issue, dir, "fixing");
+      await owner.launch(dir, takeOver(repo, issue, followUp));
+    });
+    if (phase === "question") { show(issue, dir, phase); }
+  };
   return {
-    working: () => [...agents].filter(([, agent]) => agent.working()).map(([issue]) => issue),
-    dispatch: (cwd: string, repo: string, issue: number) => {
-      if (agents.has(issue)) { return Promise.resolve(); }
-      const agent = agentOwner(pi, ISSUE_AGENT, onChange);
-      agents.set(issue, agent);
-      onChange();
-      // One that failed to start can be dispatched again.
-      return agent.start(cwd, task(repo, issue)).catch((error: unknown) => {
-        agents.delete(issue);
-        throw error;
+    onChange: (listener: () => void) => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    working: () => [...shown].filter(([, { dir, phase }]) => phase === "fixing" || owner.starting(dir)).map(([issue]) => issue),
+    // Undefined while the issue has no agent; a merged PR, which makes it "completed", is the caller's to know.
+    phase: (issue: number): AgentPhase | undefined => shown.get(issue)?.phase,
+    runId: (issue: number) => {
+      const entry = shown.get(issue);
+      return entry && owner.runId(entry.dir);
+    },
+    // An issue whose worktree exists already has an agent, at work or about to be replaced.
+    dispatch: (cwd: string, repo: string, issue: number) =>
+      owner.once(branchOf(issue), async () => {
+        const dir = await agentWorktree(cwd, branchOf(issue));
+        if (existsSync(dir)) { return; }
+        await ensureWorktree(cwd, dir, branchOf(issue));
+        show(issue, dir, "fixing");
+        await owner.launch(dir, task(repo, issue));
+      }),
+    tend: async (cwd: string, github: GitHub, repo: string, onError: (error: unknown) => void) => {
+      const found = await agentIssues(cwd).catch((error: unknown) => {
+        onError(error);
+        return [];
       });
-    },
-    tend: (github: GitHub, repo: string, onError: (error: unknown) => void) => {
-      for (const [issue, agent] of agents) {
-        const followUp = () =>
-          pullRequestFollowUp(github, repo, [issue], gh.PR_WORKFLOW, `No open pull request fixes #${issue}. Carry on from where you left off, and open one that says \`Fixes #${issue}\`.`);
-        const ask = (resumes: number) => gh.commentOnIssue(github, repo, issue, askKevin(resumes));
-        agent.tend(() => agent.resume(followUp, ask)).catch(onError);
+      for (const [issue, { dir }] of shown) {
+        if (!(owner.starting(dir) || found.some(entry => entry.issue === issue))) { shown.delete(issue); }
       }
+      await Promise.all(found.map(({ issue, dir }) => owner.once(branchOf(issue), () => tendIssue(github, repo, issue, dir)).catch(onError)));
     },
+  };
+};
+
+export const drilldownAgent = (
+  pi: ExtensionAPI,
+  ctx: ExtensionContext,
+  agents: ReturnType<typeof issueAgents>,
+  issue: number,
+  dispatch: () => void,
+): IssueAgent => {
+  let merged = false;
+  return {
+    phase: () => {
+      const phase = agents.phase(issue);
+      return phase === "waiting" && merged ? "completed" : phase;
+    },
+    pullRequest: async () => {
+      const pr = await gh.fixPullRequest(gh.client(await githubToken(() => undefined)), await githubRepo(ctx.cwd), [issue]);
+      merged = pr?.merged ?? false;
+      return pr?.number;
+    },
+    dispatch,
+    open: async () => {
+      const id = agents.runId(issue);
+      if (id === undefined) { return; }
+      await openAgent(pi, ctx, id).catch((error: unknown) =>
+        ctx.ui.notify(`tf: ${error instanceof Error ? error.message : String(error)}`, "warning"),
+      );
+    },
+    onChange: agents.onChange,
   };
 };

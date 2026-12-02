@@ -1,0 +1,34 @@
+# Conflicts
+
+Finds open PRs that conflict with their base and starts the conflict resolver on each, once per pushed head. Code: `openMergeability` in `packages/gh/src/pull-requests.ts`; `conflictPass` in `packages/twilight-factory/src/conflicts.ts`; `conflict-resolver.ts` (agent prompt, `conflictedIssues`); wiring in `pull-request-events.ts` (`pullRequestEvents`) and `extension.ts` (`startResolver`).
+
+## Inputs
+
+| Input | Read from |
+| --- | --- |
+| open PRs | `GET /pulls?state=open`, every poll (`poll_ms`, default a minute), with ETags |
+| mergeability | `GET /pulls/<n>` for each open non-draft PR, every poll, with ETags |
+| tried heads | the PR's comments, for `<!-- tf:conflict-resolver <head sha> -->` |
+
+## States per PR
+
+- **clean**: not a draft and `mergeable_state` is anything but `dirty` or `unknown`.
+- **conflicting**: not a draft and `dirty`.
+- **unknown**: GitHub has not computed it yet. The next poll reads it again.
+- Drafts and closed PRs drop out of the conflicting set.
+
+Nothing is kept between polls except what the pane shows: an unknown PR keeps the mark it last had on screen. After each poll tf looks up the issues all open PRs close in one query (only when the conflicting or open set changed). The pane marks the issues a conflicting PR closes 💥, and those any other open PR closes 🔀 ([pr-pane.md](pr-pane.md)).
+
+## Transitions
+
+Each poll, for each **conflicting** PR at head H:
+
+- A comment carries the marker for H: tf already started a resolver at this head, before or after a restart. Nothing happens.
+- No such comment: tf comments the marker, then starts the conflict resolver (Haiku) with the PR, its head and base, and posts the notice "#N has conflicts: started the conflict resolver".
+- A push to the PR gives a new head with no marker, so if it still conflicts, a new resolver starts.
+- **unknown** PRs start nothing until a poll reads them as conflicting.
+- A failed read or comment shows a warning "conflict resolver on #N: …", and the next poll tries again. A start that fails after the marker is written leaves that head without a resolver; the next push gets one. A rate limit ends the pass.
+
+## The resolver
+
+Merges the base into the PR branch in its own worktree and pushes. Never rebases or force-pushes. If it cannot resolve a conflict with confidence, it aborts and comments on the PR naming each file. While it runs, the pane marks the issues its PR closes as worked on.

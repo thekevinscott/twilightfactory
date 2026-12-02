@@ -10,6 +10,7 @@ export interface Request {
   method: string;
   url: string;
   authorization: string | null;
+  ifNoneMatch?: string;
   body: string;
 }
 
@@ -94,7 +95,7 @@ export const findFixture = (
   dir: string,
   url: string,
   { body, calls }: { body?: string; calls?: Map<string, number> } = {},
-): { status: number; body: Buffer } | undefined => {
+): { status: number; body: Buffer; headers: Record<string, string> } | undefined => {
   const base = fixtureBase(dir, url);
   const parent = path.dirname(base);
   const name = path.basename(base);
@@ -113,7 +114,9 @@ export const findFixture = (
     calls?.set(sequence, call + 1);
     chosen = steps[Math.min(call, steps.length - 1)] ?? best;
   }
-  return { status: chosen.status, body: readFileSync(path.join(parent, chosen.file)) };
+  const headersFile = path.join(parent, chosen.file.replace(/\.json$/, ".headers.json"));
+  const headers = existsSync(headersFile) ? (JSON.parse(readFileSync(headersFile, "utf8")) as Record<string, string>) : {};
+  return { status: chosen.status, body: readFileSync(path.join(parent, chosen.file)), headers };
 };
 
 const TAG = "socket-metadata:";
@@ -154,11 +157,12 @@ export const startProxy = async ({ mode = "replay", recordings }: { mode?: Mode;
   const record = async (req: CompletedRequest) => {
     const session = sessionOf(req);
     if (!session) { return; }
-    const { authorization } = req.headers;
+    const { authorization, "if-none-match": ifNoneMatch } = req.headers;
     const request: Request = {
       method: req.method,
       url: req.url,
       authorization: typeof authorization === "string" ? authorization : null,
+      ifNoneMatch: typeof ifNoneMatch === "string" ? ifNoneMatch : undefined,
       body: (await req.body.getText()) ?? "",
     };
     session.requests.push(request);
@@ -171,7 +175,11 @@ export const startProxy = async ({ mode = "replay", recordings }: { mode?: Mode;
       const { session, request } = (await record(req)) ?? {};
       const found = session?.fixture ? findFixture(session.fixture, req.url, { body: request?.body, calls: session.calls }) : undefined;
       if (!found) { return { statusCode: 502, body: `no fixture for ${req.url}` }; }
-      return { statusCode: found.status, body: found.body, headers: { "content-type": "application/json" } };
+      // As GitHub does: a fixture whose `etag` header matches answers 304 with no body.
+      if (found.headers.etag !== undefined && found.headers.etag === request?.ifNoneMatch) {
+        return { statusCode: 304, headers: found.headers };
+      }
+      return { statusCode: found.status, body: found.body, headers: { "content-type": "application/json", ...found.headers } };
     });
   } else {
     await server.forAnyRequest().thenPassThrough({

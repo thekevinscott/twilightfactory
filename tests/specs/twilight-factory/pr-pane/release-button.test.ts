@@ -28,8 +28,8 @@ const pane = async (terminal, fixture: string) => {
     cols: COLS,
     rows: 40,
   });
-  await expectTerminal(term.getByText(/#91\s+🟢/)).toBeVisible();
-  await waitForStatus(term, /🟢\s+flowing · tests running \(plain\)/);
+  await expectTerminal(term.getByText(/#91\s+📥/)).toBeVisible();
+  await waitForStatus(term, /🟢\s+[·•●#\d]{12} · tests running \(plain\)/);
   return { term, requests };
 };
 
@@ -49,6 +49,7 @@ const toRelease = async (term: Term) => {
 test('A green main with code changes since the last release lights the release button at the right of the status row', async ({ terminal }) => {
   const { term } = await pane(terminal, 'release-due');
   await expectTerminal(term.getByText('release due')).toBeVisible();
+  await expectTerminal(term.getByText('tests running')).toBeVisible();
   const cell = cellAt(term, 'release due');
   expect(cell?.row).toBe(cellAt(term, 'tests running')?.row);
   expect(cell?.col).toBeGreaterThan(COLS - 'release due'.length - 4);

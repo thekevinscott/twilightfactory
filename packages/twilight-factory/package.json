@@ -1,7 +1,7 @@
 {
   "name": "twilightfactory-cli",
   "version": "0.0.1",
-  "description": "Per-repo daemon and a Pi extension: watch the default branch, run actions, start local agents.",
+  "description": "The Pi coding agent with the twilight factory extension: tests main on a timer, merges pull requests, and starts agents to fix failures and conflicts.",
   "license": "MIT",
   "type": "module",
   "bin": {
@@ -18,29 +18,21 @@
   "dependencies": {
     "@earendil-works/pi-coding-agent": "1.7.0",
     "@earendil-works/pi-tui": "1.7.0",
-    "@hono/node-server": "^2.1.11",
     "@octokit/auth-oauth-device": "^8.0.5",
     "commander": "^15.1.0",
     "dirsql": "^0.4.183",
-    "eventsource-parser": "^4.1.3",
-    "hono": "^4.13.19",
     "pi-claude-bridge": "0.13.1",
     "pi-subagents": "0.90.0",
-    "proper-lockfile": "^4.1.2",
     "smol-toml": "^1.9.1",
     "twilight-gh": "link:../gh",
     "twilight-state-machine": "link:../state-machine",
     "typebox": "1.3.27",
     "undici": "^8.13.0",
-    "vitest": "^5.1.2",
-    "write-file-atomic": "^8.0.0",
     "yaml": "^2.9.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^26.6.6",
-    "@types/proper-lockfile": "^4.1.4",
-    "@types/write-file-atomic": "^4.0.3",
     "typescript": "^5.9.3",
     "wireit": "^0.15.0"
   },

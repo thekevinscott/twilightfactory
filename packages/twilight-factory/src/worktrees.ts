@@ -17,7 +17,7 @@ interface Worktree {
 }
 
 // The main checkout is always listed first.
-const worktrees = async (cwd: string): Promise<Worktree[]> =>
+export const worktrees = async (cwd: string): Promise<Worktree[]> =>
   (await git(cwd, "worktree", "list", "--porcelain")).split("\n\n").map(block => {
     const lines = block.split("\n");
     const worktree = lines.find(line => line.startsWith("worktree "))!.slice("worktree ".length);
@@ -27,20 +27,23 @@ const worktrees = async (cwd: string): Promise<Worktree[]> =>
 
 const inside = (dir: string, target: string) => target === dir || target.startsWith(`${dir}/`);
 
-// Any process whose cwd is in the worktree: a shell, an agent, a test run.
-// Linux only; elsewhere this throws and the worktree is kept.
-const processIn = async (dir: string): Promise<number | undefined> => {
+// Every process whose cwd is in the worktree: a shell, an agent, a test run.
+// Linux only; elsewhere this throws.
+export const processesIn = async (dir: string): Promise<number[]> => {
+  const found: number[] = [];
   const entries = await readdir("/proc");
   for (const entry of entries) {
     if (!/^\d+$/.test(entry)) { continue; }
     try {
-      if (inside(dir, await readlink(`/proc/${entry}/cwd`))) { return Number(entry); }
+      if (inside(dir, await readlink(`/proc/${entry}/cwd`))) { found.push(Number(entry)); }
     } catch {
       // Gone, or another user's.
     }
   }
-  return undefined;
+  return found;
 };
+
+const processIn = async (dir: string): Promise<number | undefined> => (await processesIn(dir))[0];
 
 const reasonToKeep = async (main: string, { path: dir, branch }: Worktree & { branch: string }) => {
   if (await git(dir, "status", "--porcelain")) { return "uncommitted changes"; }
@@ -61,13 +64,18 @@ export interface ClosedPullRequest {
   merged: boolean;
 }
 
-// The newest pull request per branch, from the 100 most recently updated; older ones fall back to git.
-export const closedBranches = async (github: ReturnType<typeof client>, repo: string) => {
+export type RecentPullRequest = Awaited<ReturnType<typeof recentPullRequests>>[number];
+
+export const recentPullRequests = async (github: ReturnType<typeof client>, repo: string) => {
   const [owner, name] = repo.split("/") as [string, string];
-  const { data } = await github.rest.pulls.list({ owner, repo: name, state: "all", sort: "updated", direction: "desc", per_page: 100 });
+  return (await github.rest.pulls.list({ owner, repo: name, state: "all", sort: "updated", direction: "desc", per_page: 100 })).data;
+};
+
+// The newest pull request per branch, from the 100 most recently updated; older ones fall back to git.
+export const closedBranches = (recent: RecentPullRequest[]) => {
   const seen = new Set<string>();
   const closed = new Map<string, ClosedPullRequest>();
-  for (const pr of data) {
+  for (const pr of recent) {
     if (seen.has(pr.head.ref)) { continue; }
     seen.add(pr.head.ref);
     if (pr.closed_at !== null) { closed.set(pr.head.ref, { number: pr.number, merged: pr.merged_at !== null }); }

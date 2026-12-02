@@ -1,0 +1,72 @@
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { expect, vi } from 'vitest';
+import { expect as expectTerminal } from 'curtaincall';
+import { test } from 'curtaincall/vitest';
+
+const git = (cwd: string, ...args: string[]) =>
+  execFileSync('git', ['-c', 'user.name=tf', '-c', 'user.email=tf@example.com', ...args], { cwd, encoding: 'utf8' }).trim();
+
+// Pull request #85 closes issue #91 and merges after tf starts; its worktree's commit is already on origin/main, so tf removes it.
+const repoWithMergedWorktree = () => {
+  const repo = mkdtempSync(path.join(tmpdir(), 'tf-notices-'));
+  git(repo, 'init', '-q', '-b', 'main');
+  git(repo, 'commit', '-q', '--allow-empty', '-m', 'init');
+  git(repo, 'remote', 'add', 'origin', 'https://github.com/thekevinscott/twilightfactory.git');
+  // tf reads origin to name the repo. git pull goes to a local remote, so it fails the same way every time without the network.
+  const upstream = mkdtempSync(path.join(tmpdir(), 'tf-upstream-'));
+  git(upstream, 'init', '-q', '--bare');
+  git(repo, 'remote', 'add', 'upstream', upstream);
+  git(repo, 'config', 'branch.main.remote', 'upstream');
+  git(repo, 'worktree', 'add', '-q', '.worktrees/branch-85', '-b', 'branch-85', 'HEAD');
+  git(path.join(repo, '.worktrees/branch-85'), 'commit', '-q', '--allow-empty', '-m', 'branch-85');
+  git(repo, 'update-ref', 'refs/remotes/origin/main', 'branch-85');
+  return repo;
+};
+
+const NOTICE = '#85 merged: removed .worktrees/branch-85';
+
+test("A merge notice shows on the row of the issue its pull request closes, and not in the chat", async ({ terminal }) => {
+  const { term } = await startTf(terminal, {
+    fixture: 'notices/merged',
+    cwd: repoWithMergedWorktree(),
+    env: { GH_TOKEN: 'gho_notices', TF_POLL_MS: '50' },
+    cols: 160,
+  });
+  await expectTerminal(term.getByText(NOTICE)).toBeVisible({ timeout: 15_000 });
+  await expectTerminal(term.getByText(/#91\s+📥\s+Open and in review/)).toBeVisible();
+  expect(term.getByText(NOTICE).cells[0]?.row).toBe(term.getByText(/#91\s+📥\s+Open and in review/).cells[0]?.row);
+  await expectTerminal(term.getByText('tf: #85')).notToBeVisible();
+});
+
+test("The issue's drilldown lists its notices with their times", async ({ terminal }) => {
+  const { term } = await startTf(terminal, {
+    fixture: 'notices/merged',
+    cwd: repoWithMergedWorktree(),
+    env: { GH_TOKEN: 'gho_notices', TF_POLL_MS: '50' },
+    cols: 160,
+  });
+  await expectTerminal(term.getByText(NOTICE)).toBeVisible({ timeout: 15_000 });
+  term.keyUp();
+  term.keyEnter();
+  await expectTerminal(term.getByText('The pane shows tf notices.')).toBeVisible();
+  await vi.waitFor(() => expect(term.getByText(/\d\d:\d\d:\d\d\s+#85 merged: removed \.worktrees\/branch-85/).cells.length).toBeGreaterThan(0));
+});
+
+// Startup removes .worktrees/old, which names no pull request; #85's merge then fails to pull main. Both notices stay in chat.
+test('Notices that stay in chat do not replace each other', async ({ terminal }) => {
+  const repo = repoWithMergedWorktree();
+  git(repo, 'worktree', 'add', '-q', '.worktrees/old', '-b', 'old', 'main');
+  git(repo, 'update-ref', 'refs/remotes/origin/old', 'old');
+  const { term } = await startTf(terminal, {
+    fixture: 'notices/merged',
+    cwd: repo,
+    env: { GH_TOKEN: 'gho_notices', TF_POLL_MS: '50' },
+    cols: 160,
+  });
+  await expectTerminal(term.getByText('tf: did not pull main: There is no tracking information')).toBeVisible({ timeout: 15_000 });
+  await expectTerminal(term.getByText('tf: old merged into main: removed .worktrees/old')).toBeVisible({ timeout: 15_000 });
+  await expectTerminal(term.getByText('tf: did not pull main: There is no tracking information')).toBeVisible();
+});

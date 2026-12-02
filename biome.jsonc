@@ -110,7 +110,7 @@
       // Helpers are assigned to globalThis in tests/setup.ts and typed with `declare global`.
       "includes": ["tests/**"],
       "javascript": {
-        "globals": ["cli", "proxyEnv", "proxySession", "startTf", "waitForStatus", "requestLog", "proxyRequests"]
+        "globals": ["cli", "gitRepo", "proxyEnv", "proxySession", "startTf", "waitForStatus", "requestLog", "proxyRequests"]
       }
     },
     {
@@ -136,7 +136,7 @@
     },
     {
       // Pi loads extensions and vitest loads configs through a default export.
-      "includes": ["packages/twilight-factory/src/extension.ts", "**/vitest.config.ts"],
+      "includes": ["packages/twilight-factory/src/extension.ts", "packages/twilight-factory/src/agent-tools.ts", "**/vitest.config.ts"],
       "linter": { "rules": { "style": { "noDefaultExport": "off" } } }
     }
   ]

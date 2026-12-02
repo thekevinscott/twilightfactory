@@ -9,7 +9,7 @@ Every feature and fix starts with a failing test.
 1. Write the new test first.
 2. Run only that test and watch it fail for the reason you expect.
 3. Write the code.
-4. Push. CI runs the full suite.
+4. Run lint and typecheck, open the PR ready with auto-merge on, and move on. CI runs the full suite on `main`.
 
 Step 2 is the only time to run tests locally. Never run the full suite locally: CI is the source of truth, and speed and memory numbers are only accurate there.
 
@@ -19,6 +19,8 @@ Run one test by its name with vitest's `-t` filter, or one file by its path:
 just test -t 'It shows help'
 just test tests/specs/twilight-factory/basic.test.ts
 ```
+
+Timing budgets live in `tests/budget/` and run only with `SUITE=budget just test`. CI runs them in a job of their own, alone on a runner, so the load of other specs doesn't move their numbers (#268).
 
 Lint and typecheck locally are fine.
 
@@ -39,17 +41,35 @@ The repo requires one check, "Main is green", on purpose. It fails every pull re
 
 Open every PR body with one or two plain sentences on what the PR does and why, before the `Fixes #N` line. tf's review view shows that summary.
 
-Agents merge their own PRs.
+Agents merge their own PRs, and don't wait on CI to do it. Write the spec and the fix, run lint and typecheck, open the PR ready with auto-merge on, and move on to the next task. The hourly run on `main` tests the change. If it fails, tf's fixer fixes forward.
 
 - Open a finished PR ready, with auto-merge on: `gh pr merge <number> --auto --merge`. It merges right away.
-- While `tf` runs, it turns on auto-merge (merge commit) for every pull request opened in the repo, so this usually happens without you. It polls about once a minute, skips drafts, and misses pull requests opened while it was not running.
+- While `tf` runs, it turns on auto-merge (merge commit) on every refresh for each open pull request that lacks it, so this usually happens without you. It skips drafts.
 - Avoid turning auto-merge off (`gh pr merge --disable-auto`).
 - Don't push work that isn't ready. If you have to push it early, open the PR as a draft (`gh pr create --draft`) and turn on auto-merge only after `gh pr ready`.
-- To check a PR, dispatch `pr-tests.yml` on your branch: `gh workflow run pr-tests.yml --ref <branch>`. It runs only the specs your diff against main touches (`.github/scripts/pr-tests.mjs` prints why), the full suite when the diff touches shared files, and only lint for docs. Then it runs each spec file you added or changed three more times, so a timing flake fails here instead of on main. Each step is capped at 5 minutes; over that, the run aborts. Use it instead of `tests.yml`, which always runs the full suite. Never use `--ref main` for either: only `tf` dispatches runs on main, because those runs belong to its state machine.
+- `pr-tests.yml` is an optional check. Never wait on it before opening or merging. To run it, dispatch it on your branch: `gh workflow run pr-tests.yml --ref <branch>`. It runs only the specs your diff against main touches (`.github/scripts/pr-tests.mjs` prints why), the full suite in four shards when the diff touches shared files, and only lint for docs. Specs and shards run twice, in parallel jobs. It also runs each spec file you added or changed three more times, so a timing flake fails here instead of on main. Each step is capped at 5 minutes; over that, the run aborts. Use it instead of `tests.yml`, which always runs the full suite. Never use `--ref main` for either: only `tf` dispatches runs on main, because those runs belong to its state machine.
 
 ## State machine
 
-Any change to the state machine (`packages/state-machine`: its states, inputs, order of checks, or what tf does on a state) needs Kevin's explicit approval first. Propose it in an issue and wait. The approved machine is v2 in Kevin's vault note `Notes/new CI flow/dirsql markdown tests CI flow.md`.
+Any change to the state machine (`packages/state-machine`: its states, inputs, order of checks, or what tf does on a state) needs Kevin's explicit approval before it merges. Don't ask first: build the change and open the PR, and Kevin approves it there.
+
+- Open it as a draft (`gh pr create --draft`), so tf leaves auto-merge off. Don't turn auto-merge on yourself.
+- Start the body with `Needs Kevin's approval: changes the state machine`, then the usual summary and `Fixes #N`.
+- Kevin approves by marking it ready or approving the review. Then auto-merge takes over.
+
+The approved machine is v2 in Kevin's vault note `Notes/new CI flow/dirsql markdown tests CI flow.md`.
+
+## No stored state
+
+tf stores no state. Everything is derived on each refresh from what already exists: GitHub (runs, PRs, issues, labels, comments, commit statuses), git (worktrees, branches, commits) and the OS (running processes). No in-memory record that decides what tf does, no JSON file, no database. A restart must change nothing. Screen-only state (selection, scroll, pane height) is the one exception. Any other stored state needs Kevin's explicit approval, given the same way as for the state machine: open the PR as a draft with `Needs Kevin's approval: adds stored state` at the top of the body, and ask nothing up front.
+
+Every state machine, including offline ones like the fixer, is documented in `docs/state-machines/`. A PR that changes a machine updates its doc.
+
+## Answer your own questions
+
+tf exists so work doesn't wait on a human. When you hit a question, answer it yourself: derive it from the code, GitHub, git and the docs, pick the simplest choice that fits, and say what you chose in the PR body. Don't stop to ask.
+
+A change that needs Kevin's approval (the state machine, stored state) doesn't wait on him up front either: build it and open a draft PR, as described above. He approves it on the PR.
 
 ## Issues
 
@@ -68,5 +88,7 @@ Do all work in a worktree under `.worktrees/`:
 ```sh
 git worktree add .worktrees/<branch> -b <branch> origin/main
 ```
+
+Once a PR merges, tf removes its worktree, so start each next change in a new worktree from `origin/main`.
 
 To remove one, `cd` to the main checkout first, then `git worktree remove .worktrees/<branch>`.

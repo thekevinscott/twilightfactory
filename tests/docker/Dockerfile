@@ -12,3 +12,5 @@ RUN corepack enable \
   && mkdir -p /tmp/warm && cd /tmp/warm && echo '{"scripts":{"warm":"true"}}' > package.json && pnpm run warm \
   && rm -rf /tmp/warm \
   && chmod -R a+rX /opt/corepack
+# corepack made Node's default compile cache as root above; specs run as the host user.
+RUN chmod -R a+rwX /tmp/node-compile-cache

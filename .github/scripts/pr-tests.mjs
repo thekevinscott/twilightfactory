@@ -33,6 +33,9 @@ const SPEC_FILE = [/^tests\/.*\.test\.ts$/, /^packages\/(?:gh|state-machine|test
 
 const FULL = Symbol('full');
 const NOTHING = Symbol('nothing');
+// tests/budget: timing budgets, which run with SUITE=budget in a job of their own (#268).
+const BUDGET = Symbol('budget');
+const BUDGET_DIR = 'tests/budget/';
 
 const folderOf = path => `${path.slice(0, path.lastIndexOf('/'))}/`;
 
@@ -71,6 +74,7 @@ const classify = (change, specs) => {
   if (LINT_ONLY.some(pattern => pattern.test(path))) { return [NOTHING, 'covered by lint only']; }
   if (OUTSIDE_SUITE.some(pattern => pattern.test(path))) { return [NOTHING, 'package test outside the spec suite']; }
   if (path.startsWith('tests/specs/')) { return specFile(change); }
+  if (path.startsWith(BUDGET_DIR)) { return [BUDGET, 'timing budget']; }
 
   const fixtureMatch = path.match(/^tests\/fixtures\/(?<name>[^/]+)\//);
   if (fixtureMatch) { return fixture(specs, fixtureMatch.groups.name); }
@@ -84,7 +88,8 @@ const classify = (change, specs) => {
 
 const repeated = changes =>
   changes
-    .filter(({ status, path }) => status !== 'D' && SPEC_FILE.some(pattern => pattern.test(path)))
+    // A budget repeats in its own job, which already runs it twice.
+    .filter(({ status, path }) => status !== 'D' && !path.startsWith(BUDGET_DIR) && SPEC_FILE.some(pattern => pattern.test(path)))
     .map(({ path }) => path)
     .sort();
 
@@ -95,18 +100,39 @@ export const select = (changes, specs) => {
     return { path: change.path, target, why };
   });
   if (reasons.some(({ target }) => target === FULL)) {
-    return { mode: 'full', specs: [], repeat, reasons };
+    return { mode: 'full', specs: [], budget: true, repeat, reasons };
   }
+  const budget = reasons.some(({ target }) => target === BUDGET);
   const owned = changes.map(({ path }) => packageTests(path)).filter(Boolean);
-  const targets = new Set([...reasons.map(({ target }) => target).filter(target => target !== NOTHING), ...owned]);
+  const targets = new Set([...reasons.map(({ target }) => target).filter(target => typeof target === 'string'), ...owned]);
   const covered = target => [...targets].some(other => other !== target && other.endsWith('/') && target.startsWith(other));
   const chosen = [...targets].filter(target => !covered(target)).sort();
-  return { mode: chosen.length > 0 ? 'subset' : 'none', specs: chosen, repeat, reasons };
+  return { mode: chosen.length > 0 || budget ? 'subset' : 'none', specs: chosen, budget, repeat, reasons };
+};
+
+// One job per entry. The full suite outgrew one 5-minute step, so it splits like tests.yml.
+const SHARDS = 4;
+
+// Every spec the diff selects runs this many times, in parallel jobs, so a flake fails here instead of on main (#347).
+const PASSES = 2;
+
+const passes = jobs =>
+  Array.from({ length: PASSES }, (_, pass) => jobs.map(job => ({ ...job, name: `${job.name}, pass ${pass + 1}/${PASSES}` }))).flat();
+
+export const shards = ({ mode, specs, budget = false }) => {
+  const budgets = budget ? [{ name: 'budget', args: '', suite: 'budget' }] : [];
+  if (mode === 'full') {
+    return passes([...Array.from({ length: SHARDS }, (_, i) => ({ name: `full ${i + 1}/${SHARDS}`, args: `--shard=${i + 1}/${SHARDS}` })), ...budgets]);
+  }
+  const subset = specs.length > 0 ? [{ name: 'subset', args: specs.join(' ') }] : [];
+  if (mode === 'subset') { return passes([...subset, ...budgets]); }
+  return [{ name: 'lint only', args: '' }];
 };
 
 const label = target => {
   if (target === FULL) { return 'full suite'; }
   if (target === NOTHING) { return 'no specs'; }
+  if (target === BUDGET) { return 'timing budgets'; }
   return target;
 };
 
@@ -122,7 +148,7 @@ const main = () => {
     });
   const specs = git('ls-files', 'tests/specs/**/*.test.ts').split('\n').filter(Boolean);
 
-  const { mode, specs: chosen, repeat, reasons } = select(changes, specs);
+  const { mode, specs: chosen, budget, repeat, reasons } = select(changes, specs);
   for (const { path, target, why } of reasons) {
     const own = packageTests(path);
     const plus = own && own !== target ? `, plus ${own} (package tests)` : '';
@@ -130,10 +156,12 @@ const main = () => {
   }
   console.log(`Mode: ${mode}`);
   for (const spec of chosen) { console.log(`  ${spec}`); }
+  console.log(`Budgets: ${budget ? 'yes' : 'no'}`);
   console.log(`Repeat: ${repeat.length > 0 ? '' : 'none'}`);
   for (const spec of repeat) { console.log(`  ${spec}`); }
   if (process.env.GITHUB_OUTPUT) {
-    appendFileSync(process.env.GITHUB_OUTPUT, `mode=${mode}\nspecs=${chosen.join(' ')}\nrepeat=${repeat.join(' ')}\n`);
+    const matrix = JSON.stringify({ include: shards({ mode, specs: chosen, budget }) });
+    appendFileSync(process.env.GITHUB_OUTPUT, `mode=${mode}\nrepeat=${repeat.join(' ')}\nmatrix=${matrix}\n`);
   }
 };
 

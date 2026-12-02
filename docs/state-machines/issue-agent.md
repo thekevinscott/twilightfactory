@@ -1,0 +1,55 @@
+# Issue agent
+
+Works one issue through to a PR that fixes it. Kevin starts one from the pane or the issue drilldown with `a`, or auto mode starts them. Code: `packages/twilight-factory/src/issue-agent.ts` (`issueAgents`, `drilldownAgent`); wiring in `packages/twilight-factory/src/extension.ts` (`dispatch`, `show`). Each agent's lifecycle is the [agent owner](agent-owner.md).
+
+## Inputs
+
+| Input | Read from |
+| --- | --- |
+| dispatch | the `a` key on an issue row in the pane, or in the drilldown when no agent is attached; or auto mode |
+| auto mode | `[agents]` in `.twilightfactory.toml`: `auto` (default false), `skip_labels` (default `["icebox"]`), `max_running` (default 3); the status menu toggles `auto` |
+| ready issues | open issues (`gh.autoQueue`), less epics, pull requests, `red` issues and skipped labels; a sub-issue waits on the open sub-issue before it in its epic, and an issue whose body says `depends on #N` waits while #N is open |
+| issue agents | worktrees at `.worktrees/issue-<N>` on branch `issue-<N>` (`git worktree list`) |
+| at work | the [agent owner](agent-owner.md): a process in the worktree, or an agent tf is starting there |
+| fix PR | newest open or merged PR that closes the issue (`gh.fixPullRequest`) |
+| PR run | newest completed `pr-tests.yml` run on the fix PR's branch (`gh.lastBranchRun`) |
+| agents started | tf's comments on the issue marked `<!-- tf:resumed -->`; one marked `<!-- tf:asked -->` hands it to Kevin |
+
+Nothing is stored. An issue has an agent while its worktree exists, so a restart picks every issue agent up again on the first refresh. What tf keeps is for the screen only: each issue's last phase and the run to open in the inspector.
+
+## Phases
+
+`phase(issue)`, as last derived:
+
+- undefined: no worktree for the issue.
+- **fixing**: an agent is at work in the worktree.
+- **question**: the issue has tf's asked comment, or tf just posted it.
+- **waiting**: no agent at work, and nothing to act on: the fix PR is merged, green or still being tested.
+
+The drilldown adds **completed**: **waiting** and its last fix PR lookup found the PR merged. The drilldown looks the PR up when it opens and whenever the agent starts or stops.
+
+## Transitions
+
+- Dispatch on an issue with no worktree: create `issue-<N>` from `origin/main` and start an agent in it with the issue's URL. With a worktree: nothing; the refresh tends it.
+- Every refresh, for each issue worktree, one at a time per issue:
+  1. An agent at work: **fixing**. One whose worktree changed nothing for `TF_HUNG_MS` (20 minutes) is stopped, and the next refresh replaces it.
+  2. Follow-up ([agent owner](agent-owner.md)): nothing to act on is **waiting**.
+  3. The issue has the asked comment: **question**.
+  4. tf already started `MAX_RESUMES` (3) new agents there: comment that Kevin is needed: **question**.
+  5. Otherwise comment the next count and start a fresh agent in the worktree with the task and the follow-up: no fix PR, "open one that says `Fixes #N`"; a failed `pr-tests.yml` run on the PR's head, its logs.
+- Auto mode, every refresh after the tend, one pass at a time: each ready issue with no worktree is dispatched, oldest first, while fewer than `max_running` agents are at work (issue agents, the fixer and conflict resolvers). Each waiting issue gets one `auto: waits on #N` notice on its row per session.
+- The worktree sweep ([worktree-sweep.md](worktree-sweep.md)) removes the worktree once its PR closes; the issue then has no agent.
+
+## What tf shows
+
+- The pane marks the issue as worked on while the agent runs, with the phase `fixing` ([pr-pane.md](pr-pane.md)).
+- The drilldown shows `agent · <phase> · PR #<n>`; Enter opens the agent's last session in this tf.
+
+## Known gaps
+
+- Auto mode orders only by sub-issue order and `depends on #N`. Issues that touch the same files but say nothing about each other run at once.
+- An issue still open after its fix PR merged and its worktree was swept (GitHub closes it a moment later) can get a second agent in auto mode.
+
+- Any worktree named `issue-<N>` counts as tf's, including one made by hand. An idle process in it, such as a shell, is stopped after `TF_HUNG_MS`.
+- A closed issue whose worktree is left behind, with no fix PR, still gets new agents until the cap.
+- After a restart the inspector has no run for an agent until tf starts the next one.

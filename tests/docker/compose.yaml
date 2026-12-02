@@ -4,10 +4,13 @@
 services:
   tests:
     build: .
+    image: ${TF_TEST_IMAGE:-${COMPOSE_PROJECT_NAME}-tests}
     user: "${HOST_UID}:${HOST_GID}"
     working_dir: ${WORKTREE}
     environment:
       NETWORK: ${NETWORK:-replay}
+      # budget runs only tests/budget (see tests/vitest.config.ts).
+      SUITE: ${SUITE:-}
       pnpm_config_verify_deps_before_run: "false"
     volumes:
       - ${REPOSITORY}:${REPOSITORY}

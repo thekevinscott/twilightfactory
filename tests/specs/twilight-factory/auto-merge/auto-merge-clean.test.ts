@@ -15,5 +15,5 @@ test('It merges a pull request that GitHub says is already clean, with no warnin
     const earlier = new Set(requestLog(requests.log));
     await requests.next(request => !earlier.has(request) && request.method === 'GET' && request.url.includes('/pulls?'));
   }
-  await expectTerminal(term.getByText('pull_request.opened #33')).notToBeVisible();
+  await expectTerminal(term.getByText('auto-merge #33')).notToBeVisible();
 });

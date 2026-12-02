@@ -10,7 +10,7 @@ const ROWS = 40;
 // The tall fixture has 40 open issues, so the pane is always full.
 const tallPane = async (terminal) => {
   const { term } = await startTf(terminal, { fixture: 'pr-pane/tall', env: { GH_TOKEN: 'gho_pane' }, cols: 100, rows: ROWS });
-  await expectTerminal(term.getByText(/#140\s+🟢/)).toBeVisible();
+  await expectTerminal(term.getByText(/#140\s+📥/)).toBeVisible();
   return term;
 };
 
@@ -26,9 +26,13 @@ test("Dragging the pane's bottom rule up shrinks the pane", async ({ terminal })
   await expect.poll(() => ruleRow(term)).toBe(before - 5);
 });
 
+// The pane starts as tall as chat's floor allows, so it is dragged up first to have room to grow.
 test("Dragging the pane's bottom rule down grows the pane, leaving chat a few rows", async ({ terminal }) => {
   const term = await tallPane(terminal);
-  const before = ruleRow(term);
+  const start = ruleRow(term);
+  drag(term, start, start - 10);
+  await expect.poll(() => ruleRow(term)).toBe(start - 10);
+  const before = start - 10;
   drag(term, before, before + 5);
   await expect.poll(() => ruleRow(term)).toBe(before + 5);
   drag(term, before + 5, ROWS - 1);

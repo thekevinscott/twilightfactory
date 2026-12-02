@@ -1,0 +1,42 @@
+{
+  "data": {
+    "repository": {
+      "pr61": {
+        "number": 61,
+        "title": "Merged while tf was down",
+        "body": "Fixes #60",
+        "closingIssuesReferences": {
+          "nodes": [
+            {
+              "number": 60
+            }
+          ]
+        }
+      },
+      "pr62": {
+        "number": 62,
+        "title": "Already reviewed",
+        "body": "Fixes #60",
+        "closingIssuesReferences": {
+          "nodes": [
+            {
+              "number": 60
+            }
+          ]
+        }
+      },
+      "pr63": {
+        "number": 63,
+        "title": "Merged two days ago",
+        "body": "Fixes #60",
+        "closingIssuesReferences": {
+          "nodes": [
+            {
+              "number": 60
+            }
+          ]
+        }
+      }
+    }
+  }
+}

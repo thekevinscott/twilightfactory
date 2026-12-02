@@ -1,0 +1,33 @@
+# Pull request events
+
+What tf does about open PRs, and about PRs that closed. Polls only; webhooks need a registered hook or a smee channel. A cheap ETag watch of the open issue list runs the refresh (so auto-merge) as soon as a PR opens or changes; the closed-PR pass below still waits for its poll ([pr-pane.md](pr-pane.md#refreshes)). Code: `autoMergeOpen`, `enableAutoMerge` in `packages/gh/src/pull-requests.ts`; `packages/twilight-factory/src/pull-request-events.ts`; `spec-reviewer.ts`; `worktrees.ts`. Conflicts are in [conflicts.md](conflicts.md).
+
+## Inputs
+
+| Input | Read from |
+| --- | --- |
+| open PRs | `GET /pulls?state=open`, every refresh, with `draft` and `auto_merge` |
+| recent PRs | `GET /pulls?state=all&sort=updated&per_page=100`, every poll (`poll_ms`, default a minute), with ETags |
+| changed files | `GET /pulls/<n>/files`, every poll, for each PR merged in the last 24 hours, with ETags |
+| PR comments | `GET /issues/<n>/comments`, for each of those that changed specs |
+
+## Auto-merge
+
+Every refresh: each open PR that is not a draft and has no auto-merge gets it (merge commit), so one opened while tf was down gets it too. A PR GitHub calls clean is merged at once. A failure is shown once per tf session and tried again on the next refresh. Turning auto-merge off by hand does not last while tf runs.
+
+## Closed PRs
+
+Every poll, a pass over the recent PRs. It reacts to what they say now, so a PR that merged while tf was down counts the same as one that merged a second ago. One pass runs at a time.
+
+1. Fast-forward the main checkout (`pullMain`), then run `after_pull` from the config if it is set. Skipped when the checkout is not on `main` or has uncommitted changes. Runs whether or not a PR merged, so a main that fell behind while tf was down catches up.
+2. Sweep worktrees ([worktree-sweep.md](worktree-sweep.md)).
+3. For each PR merged in the last 24 hours that modified or deleted an existing file under `tests/specs/`, and has no comment with `<!-- tf:spec-review -->` or starting `Spec review:`: tf comments the marker on the PR, then starts the spec reviewer with the files and the issues its body links (`fixes`, `closes`, `resolves`, `refs`). The marker keeps later passes and restarts from starting another. The reviewer judges each changed assertion against the issues and either comments or files an issue. It never pushes. A PR that merged more than 24 hours before tf saw it is not reviewed.
+4. Each PR merged after tf started sends its number through the pane's band once ([pr-pane.md](pr-pane.md)).
+
+The pane fades closed issues out on its own, from the issue list ([pr-pane.md](pr-pane.md)).
+
+Each pass's lines go out as notices. A line the previous pass also had is not shown again, so a worktree kept for the same reason is reported once. A notice that starts with `#N` attaches to N and the issues N closes in the pane; the rest go to chat. A spec reviewer that could not start says so in chat and is tried again on the next pass.
+
+## State
+
+None stored. The marker comment on GitHub records that a spec review started. The shown lines and the band's numbers are screen-only.

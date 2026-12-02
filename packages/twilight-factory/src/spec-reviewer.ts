@@ -17,11 +17,11 @@ const systemPrompt = `You review a merged pull request that modified or deleted 
 
 tf gives you the pull request number, the spec files it changed, and the issues its description links.
 
-1. Read the diff: \`gh pr diff <number>\`. Read each linked issue with its comments: \`gh issue view <issue> --comments\`.
+1. Read the diff with \`tf_pr_diff\`. Read each linked issue with its comments with \`tf_issue_view\`.
 2. Do not read the pull request's description, comments or commit messages. Judge the change against the issue, not against the author's account of it.
 3. For each changed or removed assertion in the listed spec files, decide whether a linked issue asks for the behaviour it checks to change. A loosened matcher, a dropped expectation, a \`.skip\`, or a longer wait that hides a failure is not justified unless an issue asks for it. An issue labelled \`red\` reports a failure: it justifies fixing a spec's setup or timing, never what the spec asserts.
-4. If every changed assertion follows a linked issue, comment on the pull request: \`Spec review: each changed assertion follows #<issue>.\` and stop.
-5. Otherwise file one issue titled \`Spec review: #<number> changed assertions no issue asks for\`. Link the pull request. For each assertion, name the file, quote it before and after, and say why no linked issue justifies it. If the pull request links no issue, say so. Then comment on the pull request with a link to your issue.
+4. If every changed assertion follows a linked issue, comment on the pull request with \`tf_comment\`: \`Spec review: each changed assertion follows #<issue>.\` and stop.
+5. Otherwise file one issue with \`tf_issue_create\`, titled \`Spec review: #<number> changed assertions no issue asks for\`. Link the pull request. For each assertion, name the file, quote it before and after, and say why no linked issue justifies it. If the pull request links no issue, say so. Then comment on the pull request with a link to your issue.
 
 Never revert, push, or edit files: the fix goes forward in a new pull request. Do not block or reopen anything.`;
 
@@ -35,16 +35,19 @@ const LINK = /\b(?:fix(?:e[sd])?|close[sd]?|resolve[sd]?|refs?)\s+#(?<issue>\d+)
 
 const isSpec = (file?: string) => file?.startsWith(SPECS) ?? false;
 
-export const specEdit = async (github: ReturnType<typeof gh.client>, repo: string, number: number): Promise<SpecEdit | undefined> => {
+export const specEdit = async (
+  github: ReturnType<typeof gh.client>,
+  repo: string,
+  pr: { number: number; body: string | null; html_url: string },
+): Promise<SpecEdit | undefined> => {
   const [owner, name] = repo.split("/") as [string, string];
-  const changed = await github.paginate(github.rest.pulls.listFiles, { owner, repo: name, pull_number: number, per_page: 100 });
+  const changed = await github.paginate(github.rest.pulls.listFiles, { owner, repo: name, pull_number: pr.number, per_page: 100 });
   const files = changed
     .filter(file => file.status !== "added" && (isSpec(file.filename) || isSpec(file.previous_filename)))
     .map(file => file.filename);
   if (files.length === 0) { return undefined; }
-  const { data } = await github.rest.pulls.get({ owner, repo: name, pull_number: number });
-  const issues = [...new Set([...(data.body ?? "").matchAll(LINK)].map(match => Number(match.groups?.issue)))];
-  return { number, url: data.html_url, files, issues };
+  const issues = [...new Set([...(pr.body ?? "").matchAll(LINK)].map(match => Number(match.groups?.issue)))];
+  return { number: pr.number, url: pr.html_url, files, issues };
 };
 
 export const registerSpecReviewer = (pi: ExtensionAPI): { dispose: () => void } =>

@@ -1,8 +1,7 @@
 import { randomUUID } from "node:crypto";
-import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { tmpdir } from "node:os";
-import path from "node:path";
+import { fileURLToPath } from "node:url";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 
 const require = createRequire(import.meta.url);
@@ -24,7 +23,7 @@ export const registerAgent = (
       description,
       systemPrompt,
       // Background children load only these extensions; the parent's claude-bridge model resolves through it.
-      extensions: [require.resolve("pi-claude-bridge/src/index.ts")],
+      extensions: [require.resolve("pi-claude-bridge/src/index.ts"), fileURLToPath(new URL("./agent-tools.js", import.meta.url))],
       ...(model ? { model } : {}),
     },
   };
@@ -51,8 +50,56 @@ export const registerAgent = (
   };
 };
 
-// pi-subagents starts runners detached, in their own process group, so they outlive tf unless tf stops them.
-const runners = new Map<string, number>();
+// The kernel's start time tells a process from a later one that reused its pid.
+const startTime = (pid: number | string): string | undefined => {
+  try {
+    return readFileSync(`/proc/${pid}/stat`, "utf8").split(") ")[1]?.split(" ")[19];
+  } catch {
+    return undefined;
+  }
+};
+
+// pi-subagents starts runners detached, in their own session, so they outlive tf unless tf stops them.
+// Every process tf starts inherits these, so /proc tells which tf a runner belongs to without a record.
+const OWNER = "TWILIGHTFACTORY_OWNER";
+const ROOT = "TWILIGHTFACTORY_ROOT";
+const self = `${process.pid}:${startTime(process.pid)}`;
+process.env[OWNER] = self;
+process.env[ROOT] = process.cwd();
+
+// A killed tf that its parent has not reaped yet is a zombie, and as gone as one that was.
+const running = (owner: string) => {
+  const [pid, started] = owner.split(":");
+  try {
+    const [state, ...rest] = readFileSync(`/proc/${pid}/stat`, "utf8").split(") ")[1]?.split(" ") ?? [];
+    return state !== "Z" && rest[18] === started;
+  } catch {
+    return false;
+  }
+};
+
+const variable = (environ: string[], name: string) => environ.find(entry => entry.startsWith(`${name}=`))?.slice(name.length + 1);
+
+// A runner leads its own session; children it starts without detaching stay in its process group.
+const leadsSession = (pid: string) => readFileSync(`/proc/${pid}/stat`, "utf8").split(") ")[1]?.split(" ")[3] === pid;
+
+interface Runner { pid: number; owner: string; root?: string }
+
+const runners = (): Runner[] => {
+  const found: Runner[] = [];
+  const pids = readdirSync("/proc").filter(name => /^\d+$/.test(name) && Number(name) !== process.pid);
+  for (const pid of pids) {
+    try {
+      if (!leadsSession(pid)) { continue; }
+      const environ = readFileSync(`/proc/${pid}/environ`, "utf8").split("\0");
+      const owner = variable(environ, OWNER);
+      if (owner) { found.push({ pid: Number(pid), owner, root: variable(environ, ROOT) }); }
+    } catch {
+      // Gone, or not this user's.
+    }
+  }
+  return found;
+};
 
 const stopGroup = (pid: number) => {
   try {
@@ -62,70 +109,17 @@ const stopGroup = (pid: number) => {
   }
 };
 
-// A killed tf can't stop its runners, and pi-subagents stops only runs of the current session, so tf records each
-// runner on disk and the next tf stops what is left before it starts that agent again in the same repo.
-// Under tmp, so the records go with a reboot, as the runners do.
-// The owner is the tf that started the runner; while it runs, the runner is its own, not left behind.
-interface RunnerRecord { agent: string; cwd: string; pid: number; started?: string; owner?: number; ownerStarted?: string }
-
-const recordsDir = () => path.join(tmpdir(), `twilightfactory-runners-${process.getuid?.() ?? "user"}`);
-const recordPath = (id: string) => path.join(recordsDir(), `${encodeURIComponent(id)}.json`);
-
-// The kernel's start time tells a recorded runner from a later process that reused its pid.
-const startTime = (pid: number): string | undefined => {
-  try {
-    return readFileSync(`/proc/${pid}/stat`, "utf8").split(") ")[1]?.split(" ")[19];
-  } catch {
-    return undefined;
-  }
-};
-
-// A killed tf that its parent has not reaped yet is a zombie, and as gone as one that was.
-const running = (pid: number, started: string) => {
-  try {
-    const [state, ...rest] = readFileSync(`/proc/${pid}/stat`, "utf8").split(") ")[1]?.split(" ") ?? [];
-    return state !== "Z" && rest[18] === started;
-  } catch {
-    return false;
-  }
-};
-
-const forget = (id: string) => rmSync(recordPath(id), { force: true });
-
-const record = (id: string, runner: RunnerRecord) => {
-  mkdirSync(recordsDir(), { recursive: true });
-  writeFileSync(recordPath(id), JSON.stringify(runner));
-};
-
-const stopLeftBehind = (agent: string) => {
-  let files: string[];
-  try {
-    files = readdirSync(recordsDir());
-  } catch {
-    return;
-  }
-  for (const file of files) {
-    const id = decodeURIComponent(file.replace(/\.json$/, ""));
-    if (runners.has(id)) { continue; }
-    let runner: RunnerRecord;
-    try {
-      runner = JSON.parse(readFileSync(path.join(recordsDir(), file), "utf8"));
-    } catch {
-      continue;
-    }
-    if (runner.agent !== agent || runner.cwd !== process.cwd()) { continue; }
-    if (runner.owner !== undefined && runner.ownerStarted !== undefined && running(runner.owner, runner.ownerStarted)) { continue; }
-    if (runner.started === undefined || startTime(runner.pid) === runner.started) { stopGroup(runner.pid); }
-    forget(id);
+// A killed tf can't stop its runners, so the next tf in the same repo stops what is left before it starts an agent.
+const stopLeftBehind = () => {
+  for (const runner of runners()) {
+    if (runner.owner !== self && runner.root === process.cwd() && !running(runner.owner)) { stopGroup(runner.pid); }
   }
 };
 
 const stopRunners = () => {
-  for (const [id, pid] of runners) {
-    stopGroup(pid);
-    forget(id);
+  for (const runner of runners()) {
+    if (runner.owner === self) { stopGroup(runner.pid); }
   }
-  runners.clear();
 };
 
 // Pi has no SIGINT handler. This one runs first and steps aside, so signal-exit (loaded by Pi) still sees itself
@@ -154,47 +148,26 @@ const onComplete = (pi: ExtensionAPI, id: string, done: () => void) => {
   });
 };
 
-// Forget a finished runner, so its pid is not signalled after the system reuses it.
-const track = (pi: ExtensionAPI, id: string, pid: number, agent: string) => {
-  runners.set(id, pid);
-  record(id, { agent, cwd: process.cwd(), pid, started: startTime(pid), owner: process.pid, ownerStarted: startTime(process.pid) });
-  onComplete(pi, id, () => {
-    runners.delete(id);
-    forget(id);
-  });
-};
-
-// Resolves with the run id, which `resumeAgent` takes.
+// Resolves with the run id.
 const call = (
   pi: ExtensionAPI,
   name: string,
-  method: "spawn" | "resume",
   params: Record<string, string>,
   onDone: () => void,
 ): Promise<string | undefined> =>
   new Promise((resolve, reject) => {
     stopRunnersOnExit();
-    if (method === "spawn") { stopLeftBehind(name); }
+    stopLeftBehind();
     const requestId = randomUUID();
-    const pids = new Map<string, number>();
-    const started = (id: string, pid: number | undefined, success: boolean) => {
-      if (pid !== undefined) { track(pi, id, pid, name); }
-      if (success) { onComplete(pi, id, onDone); }
-    };
-    const offStarted = pi.events.on("subagent:async-started", (event) => {
-      const { id, pid } = event as { id: string; pid: number };
-      pids.set(id, pid);
-    });
     const off = pi.events.on(`subagents:rpc:v1:reply:${requestId}`, (reply) => {
       off();
-      offStarted();
       const { success, error, data } = reply as {
         success: boolean;
         error?: { message: string };
         data?: { details?: { asyncId?: string } };
       };
       const id = data?.details?.asyncId;
-      if (id !== undefined) { started(id, pids.get(id), success); }
+      if (id !== undefined && success) { onComplete(pi, id, onDone); }
       if (!success) {
         reject(new Error(`${name}: ${error?.message ?? "spawn failed"}`));
         return;
@@ -202,7 +175,7 @@ const call = (
       if (id === undefined) { onDone(); }
       resolve(id);
     });
-    pi.events.emit("subagents:rpc:v1:request", { version: 1, requestId, method, params, source: { extension: "twilightfactory" } });
+    pi.events.emit("subagents:rpc:v1:request", { version: 1, requestId, method: "spawn", params, source: { extension: "twilightfactory" } });
   });
 
 export const startAgent = (
@@ -211,16 +184,7 @@ export const startAgent = (
   cwd: string,
   task: string,
   onDone: () => void = () => undefined,
-): Promise<string | undefined> => call(pi, name, "spawn", { agent: name, task, cwd }, onDone);
-
-// pi-subagents revives the run from its stored session file, so the agent keeps its context.
-export const resumeAgent = (
-  pi: ExtensionAPI,
-  name: string,
-  id: string,
-  message: string,
-  onDone: () => void = () => undefined,
-): Promise<string | undefined> => call(pi, name, "resume", { id, message }, onDone);
+): Promise<string | undefined> => call(pi, name, { agent: name, task, cwd }, onDone);
 
 // Opens pi-subagents' fleet inspector on the run (patches/pi-subagents); settles when it closes.
 export const openAgent = async (pi: ExtensionAPI, ctx: ExtensionContext, id: string): Promise<void> => {

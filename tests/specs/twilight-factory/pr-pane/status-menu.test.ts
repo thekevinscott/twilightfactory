@@ -28,8 +28,8 @@ const pane = async (terminal) => {
     cols: 120,
     rows: 40,
   });
-  await expectTerminal(term.getByText(/#90\s+🟢/)).toBeVisible();
-  await waitForStatus(term, /🟢\s+flowing · tests running \(plain\)/);
+  await expectTerminal(term.getByText(/#90\s+📥/)).toBeVisible();
+  await waitForStatus(term, /🟢\s+[·•●#\d]{12} · tests running \(plain\)/);
   return { term, requests };
 };
 

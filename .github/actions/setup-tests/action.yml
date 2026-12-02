@@ -10,11 +10,20 @@ runs:
         repository: thekevinscott/curtaincall
         ref: 38824c8e5e50fe0fb218c029eaa02682c20665b5 # main, after PR 57
         path: .deps/curtaincall
-    - uses: extractions/setup-just@v4
+    - uses: docker/setup-buildx-action@v3
+    # Layers come from the Actions cache; only main writes it, so branches don't evict each other.
+    - uses: docker/build-push-action@v6
+      with:
+        context: tests/docker
+        tags: tf-tests
+        load: true
+        cache-from: type=gha,scope=tf-tests
+        cache-to: ${{ github.ref == 'refs/heads/main' && 'type=gha,mode=max,scope=tf-tests' || '' }}
+    # tests/docker/run.sh runs this image instead of building its own.
+    - shell: bash
+      run: echo "TF_TEST_IMAGE=tf-tests" >> "$GITHUB_ENV"
     # Install and build inside the test image: node-pty's native module must
     # link against the container's glibc, not the runner's newer one.
-    - shell: bash
-      run: docker build -t tf-tests tests/docker
     - shell: bash
       env:
         pnpm_config_frozen_lockfile: "false"

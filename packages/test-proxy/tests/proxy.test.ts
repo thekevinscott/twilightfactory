@@ -97,6 +97,17 @@ describe("findFixture", () => {
     expect(graphql("fragment repo on Repository { id }\nquery { repository { ...repo } }")).toBe('"anonymous"');
   });
 
+  test("a <file>.headers.json next to a fixture adds its headers to the answer", () => {
+    const limited = fixtureFolder({
+      "api.github.com/repos/a/b/issues.403.json": '{"message":"API rate limit exceeded"}',
+      "api.github.com/repos/a/b/issues.403.headers.json": JSON.stringify({ "x-ratelimit-remaining": "0", "x-ratelimit-reset": "1796151481" }),
+    });
+    const found = findFixture(limited, "https://api.github.com/repos/a/b/issues");
+    expect(found?.status).toBe(403);
+    expect(found?.headers).toEqual({ "x-ratelimit-remaining": "0", "x-ratelimit-reset": "1796151481" });
+    expect(findFixture(dir, "https://api.github.com/repos/a/b")?.headers).toEqual({});
+  });
+
   test("it finds nothing for a path with no file", () => {
     expect(findFixture(dir, "https://api.github.com/repos/a/none")).toBeUndefined();
     expect(findFixture(dir, "https://example.com/x")).toBeUndefined();

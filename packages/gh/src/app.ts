@@ -1,8 +1,8 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { createAppAuth } from "@octokit/auth-app";
-import { Octokit } from "@octokit/rest";
-import { client, silent } from "./client.js";
+import type { Octokit } from "@octokit/rest";
+import { client, pooled } from "./client.js";
 
 export interface AppConfig {
   appId: string;
@@ -53,4 +53,7 @@ export const dispatchClient = (
   token: string,
   app: AppConfig | undefined,
   options: ConstructorParameters<typeof Octokit>[0] = {},
-): Octokit => (app === undefined ? client(token, options) : new Octokit({ log: silent, ...options, authStrategy: createAppAuth, auth: app }));
+): Octokit =>
+  app === undefined
+    ? client(token, options)
+    : pooled(`app:${app.appId}:${app.installationId}`, { ...options, authStrategy: createAppAuth, auth: app });

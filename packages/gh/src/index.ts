@@ -147,6 +147,9 @@ export const commentOnIssue = async (github: Octokit, repo: string, number: numb
   await github.rest.issues.createComment({ ...split(repo), issue_number: number, body });
 };
 
+export const issueComments = async (github: Octokit, repo: string, number: number): Promise<string[]> =>
+  (await github.rest.issues.listComments({ ...split(repo), issue_number: number, per_page: 100 })).data.map(({ body }) => body ?? "");
+
 export const head = async (github: Octokit, repo: string): Promise<string> =>
   (await github.rest.repos.getCommit({ ...split(repo), ref: "HEAD" })).data.sha;
 
@@ -229,63 +232,6 @@ export const fileIssue = async (github: Octokit, repo: string, run: Run): Promis
   });
 };
 
-export interface IssueStatus {
-  number: number;
-  title: string;
-  url: string;
-  state: "open" | "closed";
-  progress?: { done: number; total: number };
-  subIssues?: IssueStatus[];
-}
-
-const CLOSED_SHOWN = 5;
-const ICEBOX_LABEL = "icebox";
-// GitHub can't sort by close time, and the issues endpoint returns pull requests too, so read a wide margin and sort those.
-const CLOSED_SCANNED = 100;
-
-type ApiIssue = Awaited<ReturnType<Octokit["rest"]["issues"]["listForRepo"]>>["data"][number];
-
-const issueStatus = (issue: ApiIssue): IssueStatus => ({
-  number: issue.number,
-  title: issue.title,
-  url: issue.html_url,
-  state: issue.closed_at === null ? "open" : "closed",
-});
-const iceboxed = (issue: ApiIssue): boolean =>
-  issue.labels.some(label => (typeof label === "string" ? label : label.name) === ICEBOX_LABEL);
-const shown = (issue: ApiIssue): boolean => !(issue.pull_request || iceboxed(issue));
-
-const withSubIssues = async (github: Octokit, repo: string, issue: ApiIssue): Promise<IssueStatus> => {
-  const summary = issue.sub_issues_summary;
-  if (!summary?.total) { return issueStatus(issue); }
-  const { data } = await github.rest.issues.listSubIssues({ ...split(repo), issue_number: issue.number, per_page: 100 });
-  return {
-    ...issueStatus(issue),
-    progress: { done: summary.completed, total: summary.total },
-    subIssues: data.map(issueStatus),
-  };
-};
-
-// The issue list carries each epic's sub-issue counts, so only epics cost a request.
-export const paneIssues = async (github: Octokit, repo: string): Promise<IssueStatus[]> => {
-  const open = await github.rest.issues.listForRepo({ ...split(repo), state: "open", per_page: 100 });
-  const issues = await Promise.all(
-    open.data.filter(issue => shown(issue) && issue.closed_at === null).map(issue => withSubIssues(github, repo, issue)),
-  );
-  const nested = new Set(issues.flatMap(issue => issue.subIssues ?? []).map(sub => sub.number));
-  return issues.filter(issue => !nested.has(issue.number));
-};
-
-// Not shown in the pane; kept for an old-issues view (#275).
-export const closedIssues = async (github: Octokit, repo: string): Promise<IssueStatus[]> => {
-  const closed = await github.rest.issues.listForRepo({ ...split(repo), state: "closed", sort: "updated", direction: "desc", per_page: CLOSED_SCANNED });
-  return closed.data
-    .filter(issue => shown(issue) && issue.closed_at !== null)
-    .sort((a, b) => Date.parse(b.closed_at!) - Date.parse(a.closed_at!))
-    .slice(0, CLOSED_SHOWN)
-    .map(issueStatus);
-};
-
 // The fixer confirms with the kind of run that went red, so a speed or memory failure is re-measured.
 export const confirmFix = async (github: Octokit, repo: string): Promise<Kind> => {
   const red = await newest(github, repo, isRed);
@@ -297,9 +243,13 @@ export const confirmFix = async (github: Octokit, repo: string): Promise<Kind> =
   return kind;
 };
 export * from "./client.js";
+export * from "./pane-issues.js";
 export * from "./events.js";
 export * from "./pull-requests.js";
 export * from "./summaries.js";
 export * from "./app.js";
 export * from "./releases.js";
 export * from "./jobs.js";
+export * from "./statuses.js";
+export * from "./agent.js";
+export * from "./issues.js";
