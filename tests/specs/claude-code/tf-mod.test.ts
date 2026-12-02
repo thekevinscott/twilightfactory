@@ -79,10 +79,9 @@ const holdsFocus = (term: ReturnType<typeof startClaude>, text: string) => () =>
 test('It walks the issues in the pane with the arrow keys and puts the one picked in the prompt', async ({ terminal }) => {
   const { term } = await start(terminal, 160);
   await expectTerminal(term.getByText(/#90 /)).toBeVisible({ timeout: 15_000 });
-  // ctrl+x tab gives the pane the keys; the first arrow rings the first row.
+  // ctrl+x tab gives the pane the keys and rings the first row at once.
   term.write('\x18');
   term.write('\t');
-  term.write('\x1b[B');
   await expect.poll(holdsFocus(term, '#91 Open and in review')).toBe(true);
   term.write('\x1b[B');
   await expect.poll(holdsFocus(term, '#90 Open since last week')).toBe(true);
