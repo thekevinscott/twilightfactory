@@ -36,12 +36,19 @@ export interface Release {
   since?: string
 }
 
+// Present while `[agents] auto` is on: the ready issues, oldest first, that have no agent worktree yet.
+export interface Auto {
+  ready: number[]
+  maxRunning: number
+}
+
 export interface Snapshot {
   repo?: string
   main?: Main
   review?: Review
   release?: Release
   issues: Issue[]
+  auto?: Auto
   error?: string
   // The red fixer's phase, shown on the red issues' rows.
   phase?: string
