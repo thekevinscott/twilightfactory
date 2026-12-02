@@ -31,12 +31,17 @@ export const byline = ({ author, labels }: IssueDetail) => [author, ...(labels.l
 
 const lines = (text: string) => text.split('\n').length
 
+// The approval view: its ask, the draft and its files, the others waiting, and the draft's body, which over-counts
+// by its first line.
+const approvalRows = ({ approvals: [pr, ...others] = [] }: IssueDetail) =>
+  pr ? 3 + pr.files.length + lines(pr.body) + (others.length > 0 ? 1 + others.length : 0) : 0
+
 // Claude Code opens an inline pane at a third of the terminal unless asked for more, caps it to what chat spares,
 // and lets a size the person dragged or keyed win.
 export const wanted = ({ issues }: Snapshot, { number, issue }: Opened) => {
   if (number === 0) { return 1 + issues.length }
   if (!issue) { return 2 }
-  return 3 + lines(issue.body || ' ') + issue.comments.reduce((sum, { body }) => sum + 2 + lines(body), 0)
+  return 3 + approvalRows(issue) + lines(issue.body || ' ') + issue.comments.reduce((sum, { body }) => sum + 2 + lines(body), 0)
 }
 
 export const cliPath = (root: string) => `${root.replace(/\/[^/]+\/?$/, '')}/dist/cli.js`
