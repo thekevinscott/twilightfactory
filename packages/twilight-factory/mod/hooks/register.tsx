@@ -93,12 +93,12 @@ const statusRow = ($: Render$, { Box, Button, Text }: Ui, shown: Snapshot) => {
 }
 
 // Re-opening an open pane sets its rows anew; a pane the person closed stays closed.
-let rows = 0
+let paneRows = 0
 const resize = async ($: EngineInterface) => {
   const next = wanted(await read($, snapshot), await read($, opened))
-  if (next === rows || (await $.ui.panes()).every(pane => pane.id !== PANE)) { return }
-  rows = next
-  await $.ui.open({ id: PANE, title: TITLE, rows })
+  if (next === paneRows || (await $.ui.panes()).every(pane => pane.id !== PANE)) { return }
+  paneRows = next
+  await $.ui.open({ id: PANE, title: TITLE, rows: paneRows })
 }
 
 // The pane's fade timings, read once a session starts.
@@ -211,8 +211,8 @@ export const register: Register = on => {
   })
 
   on('command.run', { command: 'twilightfactory' }, async $ => {
-    rows = wanted(await read($, snapshot), await read($, opened))
-    await $.ui.open({ id: PANE, title: TITLE, rows })
+    paneRows = wanted(await read($, snapshot), await read($, opened))
+    await $.ui.open({ id: PANE, title: TITLE, rows: paneRows })
     return { text: 'tf pane opened' }
   })
 
