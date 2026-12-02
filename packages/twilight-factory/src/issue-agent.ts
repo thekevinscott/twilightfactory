@@ -64,7 +64,15 @@ export const issueAgents = (pi: ExtensionAPI, onAnyChange: () => void) => {
     }
     onChange();
   });
+  // One open PR per issue: the newest ready one stays, as it is the one tf follows. Drafts wait on Kevin, so tf leaves them.
+  const closeSuperseded = async (github: GitHub, repo: string, issue: number) => {
+    const [kept, ...older] = (await gh.issuePullRequests(github, repo, issue)).filter(pr => !(pr.merged || pr.draft));
+    for (const pr of older) {
+      await gh.closePullRequest(github, repo, pr.number, `tf keeps one open pull request per issue: #${kept?.number} is the newer one that fixes #${issue}, so this one closes.`);
+    }
+  };
   const tendIssue = async (github: GitHub, repo: string, issue: number, dir: string) => {
+    await closeSuperseded(github, repo, issue);
     if (await owner.atWork(dir)) {
       show(issue, dir, "fixing");
       return;
@@ -96,11 +104,13 @@ export const issueAgents = (pi: ExtensionAPI, onAnyChange: () => void) => {
     },
     // Issues whose agent is stopped on a question for Kevin.
     asking: () => [...shown].filter(([, { phase }]) => phase === "question").map(([issue]) => issue),
-    // An issue whose worktree exists already has an agent, at work or about to be replaced. Resolves true when it started one.
-    dispatch: async (cwd: string, repo: string, issue: number) =>
+    // An issue whose worktree exists already has an agent, at work or about to be replaced; one with an open or merged
+    // fix PR is already fixed, or being fixed elsewhere. Resolves true when it started one.
+    dispatch: async (cwd: string, github: GitHub, repo: string, issue: number) =>
       (await owner.once(branchOf(issue), async () => {
         const dir = await agentWorktree(cwd, branchOf(issue));
         if (existsSync(dir)) { return false; }
+        if ((await gh.issuePullRequests(github, repo, issue)).length > 0) { return false; }
         await ensureWorktree(cwd, dir, branchOf(issue));
         show(issue, dir, "fixing");
         await owner.launch(dir, task(repo, issue));
