@@ -156,6 +156,15 @@ export default function tfExtension(pi: ExtensionAPI) {
     }
   };
 
+  // An open epic whose sub-issues are all closed is done (#442).
+  const closeEpics = async (ctx: ExtensionContext, token: string, repo: string, issues: gh.IssueStatus[]) => {
+    try {
+      await gh.closeDoneEpics(gh.client(token), repo, issues);
+    } catch (error) {
+      unlessRateLimit(failure => ctx.ui.notify(`tf: close epic: ${message(failure)}`, "warning"))(error);
+    }
+  };
+
   const show = async (ctx: ExtensionContext) => {
     const showState = (text: string, running?: gh.Kind, fixing?: number[], lastRun?: number) => {
       state = text;
@@ -195,7 +204,10 @@ export default function tfExtension(pi: ExtensionAPI) {
       showRedIssues(token, repo).catch(unlessRateLimit(error => pane.fail(message(error)))),
       dispatched.tend(ctx.cwd, gh.client(token), repo, unlessRateLimit(error => ctx.ui.notify(`tf: issue agent: ${message(error)}`, "warning"))),
       gh.autoMergeOpen(gh.client(token), repo, (number, error) => autoMergeFailed(ctx, number, error)).catch(unlessRateLimit(error => ctx.ui.notify(`tf: auto-merge: ${message(error)}`, "warning"))),
-      gh.paneIssues(gh.client(token), repo).then(pane.show, unlessRateLimit(error => pane.fail(message(error)))),
+      gh.paneIssues(gh.client(token), repo).then(issues => {
+        pane.show(issues);
+        return closeEpics(ctx, token, repo, issues);
+      }, unlessRateLimit(error => pane.fail(message(error)))),
     ]);
   };
 
