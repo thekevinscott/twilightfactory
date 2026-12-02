@@ -5,7 +5,7 @@ import { type AgentPhase, agentOwner, pullRequestFollowUp } from "./agent-owner.
 import { agentWorktree, ensureWorktree } from "./agent-worktree.js";
 import { githubRepo } from "./github-repo.js";
 import type { IssueAgent } from "./issue-view.js";
-import { openAgent, registerAgent } from "./subagents.js";
+import { embedAgent, openAgent, registerAgent } from "./subagents.js";
 import { githubToken } from "./token.js";
 import { worktrees } from "./worktrees.js";
 
@@ -145,6 +145,9 @@ export const drilldownAgent = (
         ctx.ui.notify(`tf: ${error instanceof Error ? error.message : String(error)}`, "warning"),
       );
     },
+    // The run, while the agent works on the issue.
+    active: () => (agents.phase(issue) === "fixing" ? agents.runId(issue) : undefined),
+    embed: (id, screen) => embedAgent(pi, id, screen),
     onChange: agents.onChange,
   };
 };
