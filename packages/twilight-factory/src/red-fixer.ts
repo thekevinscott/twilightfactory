@@ -105,6 +105,8 @@ export const redFixerOwner = (pi: ExtensionAPI, onChange: () => void) => {
   return {
     working: () => (shown !== undefined && owner.starting(shown.dir)) || shown?.phase === "fixing",
     runId: () => shown && owner.runId(shown.dir),
+    // A fixer this tf started, so the agent cell has one to open; a phase read off GitHub alone, as after a restart, has none.
+    attached: () => (shown !== undefined && (owner.starting(shown.dir) || owner.runId(shown.dir) !== undefined)) || shown?.phase === "fixing",
     // Only while main's last run is still the red one the fixer works on.
     phase: (lastRun: number | undefined, landed: boolean): FixPhase | undefined => {
       if (!shown || shown.run !== lastRun) { return undefined; }
