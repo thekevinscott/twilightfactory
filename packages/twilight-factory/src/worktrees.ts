@@ -135,31 +135,32 @@ export const sweepWorktrees = (cwd: string, closed: Map<string, ClosedPullReques
     return lines;
   });
 
-const afterPull = async (cwd: string): Promise<string | undefined> => {
+const afterPull = async (cwd: string): Promise<{ line: string; built: boolean } | undefined> => {
   const command = (await loadConfig(cwd).catch(() => undefined))?.after_pull;
   if (!command) { return undefined; }
   try {
     await promisify(execFile)("sh", ["-c", command], { cwd: await git(cwd, "rev-parse", "--show-toplevel") });
   } catch (error) {
-    return `after_pull failed: ${failure(error)}`;
+    return { line: `after_pull failed: ${failure(error)}`, built: false };
   }
-  return `ran after_pull: ${command}`;
+  return { line: `ran after_pull: ${command}`, built: true };
 };
 
-// Fast-forwards the checkout tf runs from. Returns the lines to show, none when main was already current.
-export const pullMain = (cwd: string): Promise<string[]> =>
+// Fast-forwards the checkout tf runs from. `lines` are the ones to show, none when main was already current.
+// `built` says after_pull ran and finished, so tf's code on disk is whole again (#464).
+export const pullMain = (cwd: string): Promise<{ lines: string[]; built: boolean }> =>
   serially(async () => {
     const branch = await git(cwd, "rev-parse", "--abbrev-ref", "HEAD");
-    if (branch !== "main") { return [`did not pull main: the checkout is on ${branch}`]; }
-    if (await git(cwd, "status", "--porcelain", "--untracked-files=no")) { return ["did not pull main: uncommitted changes"]; }
+    if (branch !== "main") { return { lines: [`did not pull main: the checkout is on ${branch}`], built: false }; }
+    if (await git(cwd, "status", "--porcelain", "--untracked-files=no")) { return { lines: ["did not pull main: uncommitted changes"], built: false }; }
     const before = await git(cwd, "rev-parse", "HEAD");
     try {
       await git(cwd, "pull", "--ff-only", "--quiet");
     } catch (error) {
-      return [`did not pull main: ${failure(error)}`];
+      return { lines: [`did not pull main: ${failure(error)}`], built: false };
     }
-    if ((await git(cwd, "rev-parse", "HEAD")) === before) { return []; }
+    if ((await git(cwd, "rev-parse", "HEAD")) === before) { return { lines: [], built: false }; }
     const pulled = `pulled main to ${await git(cwd, "rev-parse", "--short", "HEAD")}`;
     const ran = await afterPull(cwd);
-    return ran ? [pulled, ran] : [pulled];
+    return ran ? { lines: [pulled, ran.line], built: ran.built } : { lines: [pulled], built: false };
   });

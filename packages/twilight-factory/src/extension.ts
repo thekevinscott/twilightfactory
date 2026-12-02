@@ -2,9 +2,11 @@ import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-a
 import * as gh from "twilight-gh";
 import { autoAgents } from "./auto-agents.js";
 import { chatContext } from "./chat-context.js";
+import { codeReload } from "./code-reload.js";
 import { type Config, loadConfig, setAutoAgents, timing } from "./config.js";
 import { currentState } from "./current-state.js";
 import { entity, listen } from "./entity.js";
+import { liveContext } from "./live-context.js";
 import { githubRepo } from "./github-repo.js";
 import { registerConflictResolver, startConflictResolver } from "./conflict-resolver.js";
 import { drilldownAgent, issueAgents, registerIssueAgent } from "./issue-agent.js";
@@ -107,6 +109,7 @@ export default function tfExtension(pi: ExtensionAPI) {
     };
     void markClosed().catch(onError);
   };
+  const onBuilt = codeReload(pi);
   pi.registerCommand("review", {
     description: "Review the diff on main since the last review",
     handler: (_args, ctx) => openReview(ctx),
@@ -237,10 +240,8 @@ export default function tfExtension(pi: ExtensionAPI) {
     await manualRun(token, app, repo, kind, () => void machinesOf(ctx).main(), () => agents.length > 0);
   };
 
-  pi.on("session_start", async (_event, ctx) => {
-    if (!ctx.hasUI) {
-      return;
-    }
+  pi.on("session_start", liveContext(pi, async (_event, ctx) => {
+    if (!ctx.hasUI) { return; }
     pane.attach(ctx);
     agents = [registerRedFixer(pi), registerConflictResolver(pi), registerSpecReviewer(pi), registerIssueAgent(pi)];
     void show(ctx);
@@ -274,7 +275,7 @@ export default function tfExtension(pi: ExtensionAPI) {
           for (const stop of stops) { stop(); }
           hub.stop();
         };
-        return pullRequestEvents(ctx.cwd, signIn(ctx), onError, { start: onConflict, show: pane.conflicted }, { onNotice, onSpecEdit, onMerged: pane.merged }, poll);
+        return pullRequestEvents(ctx.cwd, signIn(ctx), onError, { start: onConflict, show: pane.conflicted }, { onNotice, onSpecEdit, onMerged: pane.merged, onBuilt: onBuilt(ctx, onNotice) }, poll);
       })
       .then(source => {
         if (source === undefined || stopListening === undefined) { return; }
@@ -285,8 +286,7 @@ export default function tfExtension(pi: ExtensionAPI) {
         // The status already reports a missing client id.
         if (!(error instanceof NoClientIdError)) { onError(error); }
       });
-  });
-
+  }));
   pi.on("session_shutdown", async () => {
     stopListening?.();
     stopListening = undefined;

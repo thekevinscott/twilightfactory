@@ -52,7 +52,8 @@ start the fixer, or wait. Separately, tf polls pull requests:
 
 - a newly opened pull request gets auto-merge (merge commit);
 - a conflicted one gets a conflict resolver agent;
-- a merged one fast-forwards the main checkout, runs `after_pull`, removes
+- a merged one fast-forwards the main checkout, runs `after_pull` (then
+  reloads tf in place when that rebuilt tf's own code), removes
   worktrees under `.worktrees/` whose branch has merged, and starts the spec
   reviewer if it changed files under `tests/specs/`.
 
