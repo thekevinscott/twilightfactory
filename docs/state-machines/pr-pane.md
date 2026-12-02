@@ -37,7 +37,7 @@ Icon: one per state of the issue's own machine ([issue.md](issue.md)), first mat
 1. ✅ MERGED: closed as completed (merged, or done); 🚫 CLOSED: closed as not planned.
 2. 🙋 NEEDS_KEVIN: tf asked him about the fixer (phase `question`), or a draft PR that closes it waits on his approval.
 3. 🔨 WORKING: an agent works on it.
-4. 💥 CONFLICTED: open and its PR conflicts.
+4. ⚔️ CONFLICTED: open and its PR conflicts.
 5. 🔀 PR: open, and an open PR closes it, draft or ready.
 6. 📥 UNCLAIMED: open, no agent, no PR.
 
