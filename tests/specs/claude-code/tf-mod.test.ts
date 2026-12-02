@@ -98,9 +98,9 @@ test('It walks the issues in the pane with the arrow keys', async ({ terminal })
 test('It opens the issue on Enter: its header, body and comments', async ({ terminal }) => {
   const { term } = await start(terminal, 160, 'claude-code/issue-view');
   await expectTerminal(term.getByText(/#91 /)).toBeVisible({ timeout: 15_000 });
+  // ctrl+x tab rings the first row at once (#565), so no arrow is needed.
   term.write('\x18');
   term.write('\t');
-  term.write('\x1b[B');
   await expect.poll(holdsFocus(term, '#91 Open and in review')).toBe(true);
   term.write('\r');
   await expectTerminal(term.getByText('thekevinbot · bug')).toBeVisible({ timeout: 15_000 });
