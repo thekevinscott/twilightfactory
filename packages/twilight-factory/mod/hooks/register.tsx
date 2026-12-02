@@ -239,14 +239,12 @@ export const register: Register = on => {
   on('agent.spawn', async ($, e, next) => {
     const started = await next(e)
     $.ui.invalidate('ui.render')
-    await resize($)
     return started
   })
 
   on('agent.report', async ($, e, next) => {
     const reported = await next(e)
     $.ui.invalidate('ui.render')
-    await resize($)
     return reported
   })
 
@@ -287,6 +285,8 @@ export const register: Register = on => {
     const pick = async ({ element }: UiPressArgument) => {
       const picked = Number(element.slice(1))
       await update($, opened, () => ({ number: picked }))
+      // The ring keeps its place in the pane, so it would land wherever the row's index falls in the issue view, not on back.
+      await $.ui.focus({ requestId: PANE, key: 'back' })
       const { exitCode, stdout, stderr } = await $.process.run(['node', cliPath($.plugin.root), 'issue', String(picked), '--json'])
       const loaded: Opened = exitCode === 0 ? { number: picked, issue: JSON.parse(stdout) } : { number: picked, error: stderr.trim().split('\n').at(-1) || `exit ${exitCode}` }
       await update($, opened, last => (last.number === picked ? loaded : last))

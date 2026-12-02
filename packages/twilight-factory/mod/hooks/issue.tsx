@@ -10,7 +10,16 @@ export const owns =
   ({ cwd, description }: AgentInfo) =>
     cwd.endsWith(`/.worktrees/issue-${issue}`) || description === `issue #${issue}`
 
-type Presses = { back: () => unknown; enter: () => unknown; press: (e: UiPressArgument) => Promise<unknown> }
+const START_AGENT = 'start agent'
+
+const AGENT_HINT = ' · Enter agent session'
+
+interface Presses {
+  back: () => unknown
+  startHere: () => unknown
+  enter: () => unknown
+  press: (e: UiPressArgument) => Promise<unknown>
+}
 
 export const issueView = (ui: ElementTable, shownIssue: Opened, agent: AgentInfo | undefined, { back, startHere, enter, press }: Presses) => {
   const { Box, Button, Markdown, Text } = ui
@@ -25,8 +34,8 @@ export const issueView = (ui: ElementTable, shownIssue: Opened, agent: AgentInfo
       </Box>
       {agent ? (
         <Button key="agent" plain={true} onPress={enter}>
-          {`agent · ${agent.status}`}
-          <Text dimColor={true}>{' · Enter agent session'}</Text>
+          <Text>{`agent · ${agent.status}`}</Text>
+          <Text dimColor={true}>{AGENT_HINT}</Text>
         </Button>
       ) : null}
       {detail ? (
