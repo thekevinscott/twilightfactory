@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { createRequire } from "node:module";
+import { createRequire, flushCompileCache } from "node:module";
 import { Command } from "commander";
 import type { CreateAgentSessionRuntimeFactory } from "@earendil-works/pi-coding-agent";
 import { stageClaudeExecutable } from "./claude-executable.js";
@@ -82,7 +82,12 @@ program.action(async () => {
     agentDir: startAgentDir,
     sessionManager: SessionManager.create(startCwd),
   });
-  await new InteractiveMode(runtime).run();
+  const interactive = new InteractiveMode(runtime).run();
+  // Node writes the compile cache only when the process exits cleanly; a tf ended by SIGKILL or a closed
+  // terminal would leave it empty, and every start would compile Pi's 2000 modules again (#274).
+  // Pi and the extensions are loaded by now. Writing them costs about 60ms when cold and nothing when warm.
+  setTimeout(flushCompileCache, 0);
+  await interactive;
 });
 
 await program.parseAsync();
