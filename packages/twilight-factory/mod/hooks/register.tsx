@@ -113,8 +113,8 @@ let duration = FADE_MS
 export const register: Register = on => {
   // Keeps two refreshes from starting fixers at once, before the first shows in the session's agents.
   let tending = false
-  // One follow-up pass at a time, so a slow refresh doesn't start a second agent in a worktree.
-  let following = false
+  // One refresh at a time: a slow one must not overlap the next tick, or it starts a second agent in a worktree.
+  let refreshing = false
   // One journal follower per session, started once the repository is known.
   let journaling = false
 
@@ -167,6 +167,15 @@ export const register: Register = on => {
       if (auto) { await fillSlots($, e.cwd, repo, auto).catch(() => undefined) }
     }
     const refresh = async () => {
+      if (refreshing) { return }
+      refreshing = true
+      try {
+        await refreshOnce()
+      } finally {
+        refreshing = false
+      }
+    }
+    const refreshOnce = async () => {
       const fresh = await $.process
         .run(['node', cli, 'state', '--json'], { cwd: e.cwd })
         .then(
@@ -181,11 +190,7 @@ export const register: Register = on => {
       $.ui.status(`tf ${status(await read($, snapshot))}`)
       await resize($)
       if (fresh.repo) { await atRepo(fresh.repo, fresh.auto) }
-      if (!following) {
-        following = true
-        await followUps($, cli, e.cwd).catch(() => undefined)
-        following = false
-      }
+      await followUps($, cli, e.cwd).catch(() => undefined)
     }
     // systemd refuses a second unit of the same name, so every session asks and one loop runs per repository.
     // Each session also runs a unit that lives as long as its Claude Code process and wants the loop; the loop
