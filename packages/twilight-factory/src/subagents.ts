@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
+import type { StartAgent } from "./agent-host.js";
 
 const require = createRequire(import.meta.url);
 
@@ -96,6 +97,8 @@ export const startAgent = (
   // No intercom bridge: no contact_supervisor and no instructions to ask the chat. Agents answer their own questions
   // from the code, GitHub and AGENTS.md; Kevin's approval goes through draft PRs and the fixer's question phase (#512).
   call(pi, name, { agent: name, task, cwd, intercomBridge: { mode: "off" } }, onDone);
+
+export const piAgents = (pi: ExtensionAPI): StartAgent => (name, cwd, task, onDone) => startAgent(pi, name, cwd, task, onDone);
 
 // Opens pi-subagents' fleet inspector on the run (patches/pi-subagents); settles when it closes.
 export const openAgent = async (pi: ExtensionAPI, ctx: ExtensionContext, id: string): Promise<void> => {

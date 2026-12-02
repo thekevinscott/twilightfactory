@@ -39,7 +39,8 @@
   "repository": "https://github.com/thekevinscott/twilightfactory",
   "files": [
     "dist/",
-    "docs/"
+    "docs/",
+    "mod/"
   ],
   "wireit": {
     "build": {
