@@ -9,6 +9,7 @@ import { githubRepo } from "./github-repo.js";
 import { registerConflictResolver, startConflictResolver } from "./conflict-resolver.js";
 import { drilldownAgent, issueAgents, registerIssueAgent } from "./issue-agent.js";
 import { showIssue } from "./issue-view.js";
+import { manualRun } from "./manual-run.js";
 import { chatNotices, noticeRouter } from "./notices.js";
 import { pullRequestPane } from "./pr-pane.js";
 import { isFull, reviewBar, reviewSize, unreviewedLines } from "./review-bar.js";
@@ -233,8 +234,7 @@ export default function tfExtension(pi: ExtensionAPI) {
     const token = await githubToken(signIn(ctx));
     const repo = await githubRepo(ctx.cwd);
     const app = await gh.readAppConfig(appConfigFile());
-    await gh.startRun(gh.dispatchClient(token, app), repo, kind);
-    void machinesOf(ctx).main();
+    await manualRun(token, app, repo, kind, () => void machinesOf(ctx).main(), () => agents.length > 0);
   };
 
   pi.on("session_start", async (_event, ctx) => {
