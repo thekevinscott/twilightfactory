@@ -20,7 +20,7 @@ import { unlessRateLimit } from "./rate-limit.js";
 import { openReview } from "./review-view.js";
 import { openRunMenu } from "./run-menu.js";
 import { registerSpecReviewer, type SpecEdit, startSpecReviewer } from "./spec-reviewer.js";
-import { openAgent } from "./subagents.js";
+import { openAgent, piAgents } from "./subagents.js";
 import { appConfigFile, githubToken, type Verification } from "./token.js";
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
@@ -58,8 +58,8 @@ export default function tfExtension(pi: ExtensionAPI) {
   let redIssues: number[] = [];
   const resolving = new Map<symbol, number[]>();
   const showWorking = () => pane.working([...(fixer.working() ? redIssues : []), ...[...resolving.values()].flat(), ...dispatched.working()], dispatched.asking());
-  const fixer = redFixerOwner(pi, showWorking);
-  const dispatched = issueAgents(pi, showWorking);
+  const fixer = redFixerOwner(piAgents(pi), showWorking);
+  const dispatched = issueAgents(piAgents(pi), showWorking);
   // The a key.
   const startIssueAgent = async (ctx: ExtensionContext, number: number) => dispatched.dispatch(ctx.cwd, gh.client(await githubToken(() => undefined)), await githubRepo(ctx.cwd), number);
   const dispatch = (ctx: ExtensionContext, number: number) =>
