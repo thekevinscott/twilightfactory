@@ -49,6 +49,8 @@ export interface Snapshot {
   release?: Release
   issues: Issue[]
   auto?: Auto
+  // Set when the issues could not be read, so none of them left the open list.
+  issuesError?: string
   error?: string
   // The red fixer's phase, shown on the red issues' rows.
   phase?: string
@@ -90,8 +92,14 @@ export interface SpecReview {
   prompt: string
 }
 
+// Issues that left the open list, each since `start`, and the time the fade last drew at.
+export interface Fading {
+  now: number
+  issues: { issue: Issue; start: number }[]
+}
+
 declare module 'claude-code' {
   interface PluginState {
-    tf: { snapshot: Shaped<Snapshot>; opened: Shaped<Opened>; diff: Shaped<string[]> }
+    tf: { snapshot: Shaped<Snapshot>; opened: Shaped<Opened>; diff: Shaped<string[]>; fading: Shaped<Fading> }
   }
 }

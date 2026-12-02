@@ -1,7 +1,7 @@
 import type { EngineInterface } from 'claude-code'
 
 import { agentTask } from './prompts'
-import type { Auto, FollowUp } from '../types'
+import type { Auto, Conflict, FollowUp, SpecReview } from '../types'
 
 // The issue agents the mod starts as subagents of this session.
 
@@ -46,5 +46,24 @@ export async function followUps($: EngineInterface, cli: string, cwd: string) {
     if (!prompt) { continue }
     const { deny } = await $.agent.spawn({ prompt, description: `issue #${issue}`, cwd: dir })
     $.ui.toast(deny ? `tf: no agent on #${issue}: ${deny}` : `tf: new agent on #${issue}`)
+  }
+}
+
+// The CLI comments on each pull request it hands out, so each gets one reviewer across sessions and restarts.
+export async function reviewSpecs($: EngineInterface, cli: string, cwd: string) {
+  const { exitCode, stdout } = await $.process.run(['node', cli, 'spec-reviews', '--json'], { cwd })
+  if (exitCode !== 0) { return }
+  for (const { number, prompt } of JSON.parse(stdout) as SpecReview[]) {
+    await $.agent.spawn({ prompt, description: `spec review #${number}`, cwd })
+  }
+}
+
+// The head is marked on GitHub before the spawn, so no other session or later refresh starts a second.
+export async function resolveConflicts($: EngineInterface, cli: string, checkout: string) {
+  const { exitCode, stdout } = await $.process.run(['node', cli, 'conflicts', '--json'], { cwd: checkout })
+  if (exitCode !== 0) { return }
+  for (const { number, task } of JSON.parse(stdout) as Conflict[]) {
+    const { deny } = await $.agent.spawn({ prompt: task, description: `resolve conflicts in #${number}`, model: 'haiku', cwd: checkout })
+    $.ui.toast(deny ? `tf: no conflict resolver on #${number}: ${deny}` : `tf: resolving conflicts in #${number}`)
   }
 }

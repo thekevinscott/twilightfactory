@@ -11,9 +11,9 @@ import { claudeVersion, startClaude, systemdCalls } from '../../claude-code.ts';
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 
 // tf's mod, in real Claude Code, in a clone of the repository the fixture answers for.
-const start = async (terminal: Parameters<typeof startClaude>[0], cols: number, fixture = 'pr-pane/recent') => {
+const start = async (terminal: Parameters<typeof startClaude>[0], cols: number, fixture = 'pr-pane/recent', extra: Record<string, string> = {}) => {
   const { log } = await proxyRequests();
-  const env = { ...proxyEnv(fixture, log), GH_TOKEN: 'gho_mod' };
+  const env = { ...proxyEnv(fixture, log), GH_TOKEN: 'gho_mod', ...extra };
   const term = startClaude(terminal, { mod, env, cols, cwd: gitRepo() });
   await expectTerminal(term.getByText(`Claude Code v${claudeVersion}`)).toBeVisible({ timeout: 15_000 });
   return { term, log };
@@ -251,3 +251,20 @@ test("It shows tf's notices that name no issue in the chat, and leaves the rest 
   expect(term.getByText('has conflicts').cells).toEqual([]);
   expect(term.getByText('main: STOP').cells).toEqual([]);
 });
+
+// #41 and #40 are open, then both close at once; #39 stays open.
+test('It keeps a merged issue as a purple row, then fades it out of the pane', async ({ terminal }) => {
+  const hold = 1500;
+  const fade = 1500;
+  // Without COLORTERM, Claude Code rounds the purple to the 256-colour palette.
+  const env = { COLORTERM: 'truecolor', TF_REFRESH_MS: '500', TF_FADE_HOLD_MS: String(hold), TF_FADE_MS: String(fade) };
+  const { term, log } = await start(terminal, 160, 'pr-pane/fading', env);
+  await expectTerminal(term.getByText(/#41 Merges second/)).toBeVisible({ timeout: 15_000 });
+  proxyEnv('pr-pane/fading-merged', log);
+  await expectTerminal(term.getByText(/✅ +#41 Merges second/)).toBeVisible({ timeout: 15_000 });
+  await expectTerminal(term.getByText(/✅ +#40 Merges first/)).toBeVisible();
+  await expectTerminal(term.getByText('Merges second')).toHaveFgColor('a371f7');
+  await expectTerminal(term.getByText('Merges second')).notToBeVisible({ timeout: (hold + fade) * 3 });
+  await expectTerminal(term.getByText('Merges first')).notToBeVisible();
+  await expectTerminal(term.getByText(/#39 Stays open/)).toBeVisible();
+}, 40_000);
