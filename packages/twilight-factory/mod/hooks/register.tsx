@@ -139,6 +139,11 @@ export const register: Register = on => {
         tending = false
       }
     }
+    const journal = (repo: string) => {
+      if (journaling) { return }
+      journaling = true
+      void followNotices($, repo).catch(() => undefined)
+    }
     const refresh = async () => {
       const fresh = await $.process
         .run(['node', cli, 'state', '--json'], { cwd: e.cwd })
@@ -151,10 +156,7 @@ export const register: Register = on => {
       await update($, snapshot, last => (fresh.error ? { ...last, error: fresh.error } : fresh))
       $.ui.status(`tf ${status(await read($, snapshot))}`)
       if (fresh.repo) {
-        if (!journaling) {
-          journaling = true
-          void followNotices($, fresh.repo).catch(() => undefined)
-        }
+        journal(fresh.repo)
         const git = await $.process.run(['git', 'rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd: e.cwd })
         const checkout = git.stdout.trim().replace(/\/\.git$/, '')
         await daemon(fresh.repo, checkout).catch(() => undefined)
