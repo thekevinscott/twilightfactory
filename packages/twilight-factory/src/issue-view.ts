@@ -1,7 +1,7 @@
 import { type ExtensionContext, getMarkdownTheme, type Theme } from "@earendil-works/pi-coding-agent";
 import { Key, type KeyId, Markdown, matchesKey, truncateToWidth } from "@earendil-works/pi-tui";
 import type { IssueDetail, IssueStatus } from "twilight-gh";
-import { issueIcon, type Notice } from "./issue-rows.js";
+import { type IssueMarks, issueIcon, type Notice } from "./issue-rows.js";
 
 // Header, byline and rule above the scrolling part; the key hint below it. An attached agent adds a row.
 const CHROME_ROWS = 4;
@@ -22,14 +22,13 @@ const stateIcon = { open: "🟢", closed: "🟣" } as const;
 
 const rule = (theme: Theme, width: number) => theme.fg("borderMuted", "─".repeat(width));
 
-// Read on every render, so the 🟠 marks follow agents as they start and stop.
+// Read on every render, so the icons follow agents as they start and stop.
 export interface EpicView {
   issue: IssueStatus;
-  working: Set<number>;
-  conflicted: Set<number>;
+  marks: IssueMarks;
 }
 
-const subIssueLines = ({ issue, working, conflicted }: EpicView, theme: Theme, width: number): string[] => {
+const subIssueLines = ({ issue, marks }: EpicView, theme: Theme, width: number): string[] => {
   const subs = issue.subIssues ?? [];
   const numberWidth = Math.max(...subs.map(sub => `#${sub.number}`.length));
   const progress = issue.progress ? `  ${issue.progress.done}/${issue.progress.total}` : "";
@@ -40,7 +39,7 @@ const subIssueLines = ({ issue, working, conflicted }: EpicView, theme: Theme, w
     ...subs.map(sub => {
       const title = sub.state === "closed" ? theme.fg("dim", sub.title) : sub.title;
       const id = theme.fg("dim", `#${sub.number}`.padEnd(numberWidth));
-      return ` ${id}  ${issueIcon(sub, working, conflicted)}  ${title}`;
+      return ` ${id}  ${issueIcon(sub, marks)}  ${title}`;
     }),
   ];
 };

@@ -92,7 +92,7 @@ export default function tfExtension(pi: ExtensionAPI) {
   let redIssues: number[] = [];
   const showWorking = () => pane.working([...(fixer.working() ? redIssues : []), ...resolvers.working(), ...dispatched.working()]);
   const resolvers = conflictResolvers(pi, () => {
-    pane.conflicted(resolvers.conflicted());
+    pane.conflicted(resolvers.conflicted(), resolvers.inReview());
     showWorking();
   });
   const fixer = redFixerOwner(pi, showWorking);
@@ -115,7 +115,15 @@ export default function tfExtension(pi: ExtensionAPI) {
     ...resolvers.resolving().map(([number, closes]) => (closes.length > 0 ? `conflict resolver on #${number} (closes ${issueList(closes)})` : `conflict resolver on #${number}`)),
     ...dispatched.working().map(issue => `agent on #${issue}`),
   ];
-  chatContext(pi, { repo: githubRepo, github: async () => gh.client(await githubToken(() => undefined)), state: () => state, agents: agentLines });
+  const github = async () => gh.client(await githubToken(() => undefined));
+  // Only the issue list, not a whole refresh: filing an issue changes nothing else tf reads.
+  const showIssues = (ctx: ExtensionContext) => {
+    if (!ctx.hasUI) { return; }
+    void Promise.all([github(), githubRepo(ctx.cwd)])
+      .then(([octokit, repo]) => gh.paneIssues(octokit, repo))
+      .then(pane.show, unlessRateLimit(error => pane.fail(message(error))));
+  };
+  chatContext(pi, { repo: githubRepo, github, state: () => state, agents: agentLines, issueFiled: showIssues });
   const signIn = (ctx: ExtensionContext) => ({ userCode, verificationUri }: Verification) => {
     ctx.ui.setWidget("tf-sign-in", [`Sign in to GitHub: enter ${userCode} at ${verificationUri}`]);
     pane.status("SIGN_IN");
@@ -213,8 +221,8 @@ export default function tfExtension(pi: ExtensionAPI) {
     void show(ctx);
     const onError = unlessRateLimit(error => ctx.ui.notify(`tf: ${message(error)}`, "warning"));
     const onNotice = noticeRouter(pane.notice, async n => gh.closingIssues(gh.client(await githubToken(() => undefined)), await githubRepo(ctx.cwd), n), toChat, onError);
-    const tendConflicts = (github: ReturnType<typeof gh.client>, repo: string) =>
-      resolvers.tend(ctx.cwd, github, repo, pr => onNotice(`#${pr.number} has conflicts: started the conflict resolver`));
+    const tendConflicts = (octokit: ReturnType<typeof gh.client>, repo: string) =>
+      resolvers.tend(ctx.cwd, octokit, repo, pr => onNotice(`#${pr.number} has conflicts: started the conflict resolver`));
     const onSpecEdit = async (edit: SpecEdit) => {
       await startSpecReviewer(pi, ctx.cwd, edit);
       onNotice(`#${edit.number} changed specs: started the spec reviewer`);

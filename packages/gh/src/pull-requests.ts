@@ -213,8 +213,9 @@ export interface ConflictOptions {
   // Reads after the first while GitHub still reports mergeability as `unknown`, and the wait between them.
   retries?: number;
   delay?: number;
-  // The open pull requests that conflict, after each read of them. Drafts are never read.
-  onConflicting?: (numbers: number[]) => void;
+  // The open pull requests that conflict, and every open one that is not a draft, after each read of them.
+  // Drafts are never read.
+  onConflicting?: (numbers: number[], open: number[]) => void;
 }
 
 // The list endpoint and webhook payloads omit mergeability, so each candidate is fetched; ETags make unchanged ones free.
@@ -224,13 +225,15 @@ export interface ConflictOptions {
 export const pullRequestConflicted = ({ retries = 5, delay = 2000, onConflicting }: ConflictOptions = {}) => {
   // A pull request still `unknown` keeps what it last read as.
   const conflicting = new Set<number>();
-  const report = () => onConflicting?.([...conflicting]);
+  const reviewable = new Set<number>();
+  const report = () => onConflicting?.([...conflicting], [...reviewable]);
   const check = async ({ get }: PollContext, number: number, attempts: number) => {
     let item = await get<Detail>("GET /repos/{owner}/{repo}/pulls/{pull_number}", { pull_number: number });
     for (let attempt = 0; item.mergeable_state === "unknown" && attempt < attempts; attempt += 1) {
       await sleep(delay);
       item = await get<Detail>("GET /repos/{owner}/{repo}/pulls/{pull_number}", { pull_number: number });
     }
+    if (item.draft) { reviewable.delete(number); } else { reviewable.add(number); }
     const dirty = !item.draft && item.mergeable_state === "dirty";
     if (dirty) {
       conflicting.add(number);
@@ -251,7 +254,10 @@ export const pullRequestConflicted = ({ retries = 5, delay = 2000, onConflicting
         changes.push(...(await check(context, number, attempts)));
       }
     }
-    const reviewable = new Set(open.filter(pr => !pr.draft).map(pr => pr.number));
+    reviewable.clear();
+    for (const pr of open) {
+      if (!pr.draft) { reviewable.add(pr.number); }
+    }
     for (const number of conflicting) {
       if (!reviewable.has(number)) { conflicting.delete(number); }
     }
@@ -270,7 +276,11 @@ export const pullRequestConflicted = ({ retries = 5, delay = 2000, onConflicting
         }
         const { action, pull_request } = webhook.payload;
         if (action === "closed") {
-          return pull_request.merged ? checkOpen(context, retries) : [];
+          if (pull_request.merged) { return checkOpen(context, retries); }
+          reviewable.delete(pull_request.number);
+          conflicting.delete(pull_request.number);
+          report();
+          return [];
         }
         if (pull_request.draft) { return []; }
         const changes = await check(context, pull_request.number, retries);

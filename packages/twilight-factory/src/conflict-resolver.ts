@@ -48,11 +48,14 @@ const resolverWorktrees = async (cwd: string) => {
 
 // Each pass reads the open pull requests and the resolver worktrees and acts on what they say now:
 // a worktree with no process in it goes, and a dirty head with no marker gets a resolver.
-// What it keeps is for the screen only: the issues closed by the conflicted pull requests and by those being resolved.
+// What it keeps is for the screen only: the issues closed by the conflicted pull requests, by those being resolved,
+// and by any other open pull request (🔀, re-read only when the set of open pull requests changes).
 export const conflictResolvers = (pi: ExtensionAPI, onChange: () => void) => {
   const owner = agentOwner(pi, CONFLICT_RESOLVER, () => onChange());
   let conflicted = new Map<number, number[]>();
   let resolving = new Map<number, number[]>();
+  let inReview: number[] = [];
+  let reviewKey: string | undefined;
   let pass: Promise<void> | undefined;
   const closes = async (github: GitHub, repo: string, numbers: number[]) =>
     new Map(await Promise.all(numbers.map(async number => [number, resolving.get(number) ?? (await gh.closingIssues(github, repo, number))] as const)));
@@ -85,9 +88,17 @@ export const conflictResolvers = (pi: ExtensionAPI, onChange: () => void) => {
     const dirty = open.filter(({ pr, state }) => state === "dirty" || (state === "unknown" && conflicted.has(pr.number))).map(({ pr }) => pr.number);
     conflicted = new Map((await gh.pullRequestDetails(github, repo, dirty)).map(detail => [detail.number, detail.closes]));
     onChange();
+    const numbers = open.map(({ pr }) => pr.number);
+    const key = [...numbers].sort((a, b) => a - b).join(",");
+    if (key !== reviewKey) {
+      inReview = (await gh.pullRequestDetails(github, repo, numbers)).flatMap(detail => detail.closes);
+      reviewKey = key;
+      onChange();
+    }
   };
   return {
     conflicted: () => [...conflicted.values()].flat(),
+    inReview: () => inReview,
     working: () => [...resolving.values()].flat(),
     // Each pull request with a resolver at work, and the issues it closes.
     resolving: () => [...resolving],

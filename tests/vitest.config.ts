@@ -1,16 +1,26 @@
 import { fileURLToPath } from "node:url";
-import { defineConfig } from "vitest/config";
+import { configDefaults, defineConfig } from "vitest/config";
+
+// SUITE=budget runs only the timing budgets in tests/budget, which need a runner to themselves (#268).
+const budget = process.env.SUITE === "budget";
 
 export default defineConfig({
   test: {
-    include: [
-      "tests/**/*.test.ts",
-      "packages/test-proxy/tests/**/*.test.ts",
-      "packages/gh/tests/**/*.test.ts",
-      "packages/state-machine/tests/**/*.test.ts",
-    ],
+    include: budget
+      ? ["tests/budget/**/*.test.ts"]
+      : [
+        "tests/**/*.test.ts",
+        "packages/test-proxy/tests/**/*.test.ts",
+        "packages/gh/tests/**/*.test.ts",
+        "packages/state-machine/tests/**/*.test.ts",
+      ],
+    exclude: budget ? configDefaults.exclude : [...configDefaults.exclude, "tests/budget/**"],
     setupFiles: [fileURLToPath(new URL("./setup.ts", import.meta.url))],
+    // Each tf spec starts a multi-threaded tf; on 4 vCPUs, 2 workers cut the tf-spec median ~26% vs 3 for ~12% more wall (#274).
+    maxWorkers: "50%",
     // Longer than waitForStatus's 15s.
     testTimeout: 20_000,
+    // One file at a time, so no launch competes with another for the CPU.
+    ...(budget ? { fileParallelism: false } : {}),
   },
 });

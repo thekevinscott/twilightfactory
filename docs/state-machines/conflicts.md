@@ -25,7 +25,7 @@ Finds open PRs that conflict with their base and starts the conflict resolver on
 1. Each `.worktrees/conflict-<N>` with no process in it is removed (`git worktree remove --force`, then branch `conflict-<N>`): its resolver has stopped, and what it left half done goes with it.
 2. Each **conflicting** PR that is not **resolving** and has no started marker for its current head: tf comments the marker on the PR, creates `.worktrees/conflict-<N>` detached at `origin/main`, starts the conflict resolver (Haiku) with that worktree as its cwd, and posts the notice "#N has conflicts: started the conflict resolver".
 3. Same head with a marker: nothing, whether the resolver pushed, gave up or died. A push gives a new head, which has no marker.
-4. The pane marks the issues closed by **conflicting** PRs 💥, and those closed by **resolving** PRs 🟠 ([pr-pane.md](pr-pane.md)).
+4. The pane marks the issues closed by **conflicting** PRs 💥, those closed by **resolving** PRs 🟠, and those closed by any other open non-draft PR 🔀 ([pr-pane.md](pr-pane.md)). The 🔀 set is read again only when the set of open non-draft PR numbers changes.
 
 ## The resolver
 

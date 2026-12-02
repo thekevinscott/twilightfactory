@@ -34,18 +34,18 @@ test('An issue row with an agent at work shows the fixing phase', async ({ termi
   });
   await requests.next(asksTheModel);
   proxyEnv('red-fixer/working-filed', requests.log);
-  await expectTerminal(term.getByText(/#40\s+🟠\s+main is red at aaa\s+fixing/)).toBeVisible({ timeout: 15_000 });
-  await expectTerminal(term.getByText(/#39\s+🟢\s+Nobody is working on this\s+\S/)).notToBeVisible();
+  await expectTerminal(term.getByText(/#40\s+🔨\s+main is red at aaa\s+fixing/)).toBeVisible({ timeout: 15_000 });
+  await expectTerminal(term.getByText(/#39\s+📥\s+Nobody is working on this\s+\S/)).notToBeVisible();
 }, 45_000);
 
 // The fixer stops after one turn; its PR #41 is open and the tests run at its head is still going.
 test('An issue row shows waiting once its agent has stopped and the PR waits on its tests', async ({ terminal }) => {
   const term = await withFixer(terminal, 'fix-testing', 'gho_row_waiting');
-  await expectTerminal(term.getByText(/#40\s+🟢\s+main is red at aaa\s+waiting/)).toBeVisible({ timeout: 30_000 });
+  await expectTerminal(term.getByText(/#40\s+🔀\s+main is red at aaa\s+waiting/)).toBeVisible({ timeout: 30_000 });
 }, 45_000);
 
 // Every resume leaves the fix run red; after the third, tf asks Kevin on the issue.
 test('An issue row shows question once tf has asked Kevin about its agent', async ({ terminal }) => {
   const term = await withFixer(terminal, 'fix-run-red', 'gho_row_question');
-  await expectTerminal(term.getByText(/#40\s+🟢\s+main is red at aaa\s+question/)).toBeVisible({ timeout: 60_000 });
+  await expectTerminal(term.getByText(/#40\s+🙋\s+main is red at aaa\s+question/)).toBeVisible({ timeout: 60_000 });
 }, 90_000);
