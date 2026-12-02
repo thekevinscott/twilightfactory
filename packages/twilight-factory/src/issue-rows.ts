@@ -53,24 +53,46 @@ export interface IssueMarks {
   working: Set<number>;
   // Issues whose open pull request conflicts.
   conflicted: Set<number>;
-  // Issues an open pull request closes.
+  // Issues an open pull request closes, draft or not.
   inReview: Set<number>;
+  // Issues a draft pull request closes that waits on Kevin's approval (#444).
+  awaiting: Set<number>;
   // The red fixer's phase per red issue.
   phases: Map<number, string>;
 }
 
-export const noMarks = (): IssueMarks => ({ working: new Set(), conflicted: new Set(), inReview: new Set(), phases: new Map() });
+export const noMarks = (): IssueMarks => ({
+  working: new Set(),
+  conflicted: new Set(),
+  inReview: new Set(),
+  awaiting: new Set(),
+  phases: new Map(),
+});
 
-// First match wins: an agent at work wins over a conflict it is there to fix, and a conflict over a plain open PR.
-export const issueIcon = (pr: IssueStatus, { working, conflicted, inReview, phases }: IssueMarks) => {
-  if (working.has(pr.number)) { return ISSUE_ICONS.working; }
-  if (pr.state === "closed") { return pr.stateReason === "not_planned" ? ISSUE_ICONS.notPlanned : ISSUE_ICONS.done; }
-  const phase = phases.get(pr.number);
-  if (phase === "question") { return ISSUE_ICONS.question; }
-  if (conflicted.has(pr.number)) { return ISSUE_ICONS.conflicted; }
-  if (inReview.has(pr.number)) { return ISSUE_ICONS.inReview; }
-  return ISSUE_ICONS.unclaimed;
+// The issue machine (docs/state-machines/issue.md): one state per issue, derived on every render, never stored.
+export type IssueState = "MERGED" | "CLOSED" | "NEEDS_KEVIN" | "WORKING" | "CONFLICTED" | "PR" | "UNCLAIMED";
+
+// First match wins. An agent at work wins over a conflict it is there to fix, and a conflict over a plain open PR.
+export const issueState = (issue: IssueStatus, { working, conflicted, inReview, awaiting, phases }: IssueMarks): IssueState => {
+  if (issue.state === "closed") { return issue.stateReason === "not_planned" ? "CLOSED" : "MERGED"; }
+  if (phases.get(issue.number) === "question" || awaiting.has(issue.number)) { return "NEEDS_KEVIN"; }
+  if (working.has(issue.number)) { return "WORKING"; }
+  if (conflicted.has(issue.number)) { return "CONFLICTED"; }
+  if (inReview.has(issue.number)) { return "PR"; }
+  return "UNCLAIMED";
 };
+
+const STATE_ICONS: Record<IssueState, string> = {
+  MERGED: ISSUE_ICONS.done,
+  CLOSED: ISSUE_ICONS.notPlanned,
+  NEEDS_KEVIN: ISSUE_ICONS.question,
+  WORKING: ISSUE_ICONS.working,
+  CONFLICTED: ISSUE_ICONS.conflicted,
+  PR: ISSUE_ICONS.inReview,
+  UNCLAIMED: ISSUE_ICONS.unclaimed,
+};
+
+export const issueIcon = (issue: IssueStatus, marks: IssueMarks) => STATE_ICONS[issueState(issue, marks)];
 
 // Only the red fixer reports phases. 🔨 already says an agent is at work, so `fixing` adds no text (#454).
 const agentPhase = (issue: number, { phases }: IssueMarks) => {
