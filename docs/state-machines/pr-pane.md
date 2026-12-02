@@ -41,7 +41,7 @@ Icon, one per state, first match wins (#439):
 5. 🔀 pr: open, and an open PR closes it.
 6. 📥 not claimed: open, no agent, no PR.
 
-Phase text after the title: the fixer's phase for a red issue, else `fixing` while any agent works on it, else none. Issue and conflict resolver agents show only `fixing`.
+Phase text after the title: the fixer's phase for a red issue, except `fixing`, else none. 🔨 already says an agent is at work, so no agent shows `fixing` there (#454).
 
 An open epic whose sub-issues are all closed is closed by tf on the same refresh ([epic-close.md](epic-close.md)).
 
