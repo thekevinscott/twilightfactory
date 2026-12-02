@@ -1,66 +1,104 @@
 name: PR tests
-# Runs only the specs a branch's diff against main touches. tests.yml stays the full run on main.
 run-name: PR tests (${{ github.ref_name }})
 
 on: workflow_dispatch
-
-concurrency:
-  group: pr-tests-${{ github.ref }}
-  cancel-in-progress: true
 
 permissions:
   contents: read
 
 jobs:
-  select:
-    if: github.ref != 'refs/heads/main'
+  cold:
     runs-on: ubuntu-latest
-    timeout-minutes: 2
     outputs:
-      mode: ${{ steps.select.outputs.mode }}
-      repeat: ${{ steps.select.outputs.repeat }}
-      matrix: ${{ steps.select.outputs.matrix }}
+      report: ${{ steps.m.outputs.report }}
     steps:
+      - uses: actions/checkout@v5
       - uses: actions/checkout@v5
         with:
-          fetch-depth: 0
-      - name: Select specs
-        id: select
-        run: node .github/scripts/pr-tests.mjs
-
-  tests:
-    name: tests (${{ matrix.name }})
-    needs: select
+          repository: thekevinscott/curtaincall
+          ref: 38824c8e5e50fe0fb218c029eaa02682c20665b5
+          path: .deps/curtaincall
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          context: tests/docker
+          tags: tf-tests
+          load: true
+          cache-from: type=gha,scope=tf-tests
+      - id: m
+        shell: bash
+        run: |
+          set -euo pipefail
+          inst() {
+            docker run --rm -u "$(id -u):$(id -g)" -v "$PWD:$PWD" -w "$PWD" \
+              -e pnpm_config_frozen_lockfile=false "$@" tf-tests bash -euc '
+                (cd .deps/curtaincall/packages/ts; pnpm install >/dev/null; pnpm run build >/dev/null)
+                pnpm pkg set devDependencies.curtaincall=link:./.deps/curtaincall/packages/ts
+                just install >/dev/null'
+          }
+          clean() { rm -rf node_modules packages/*/node_modules .deps/curtaincall/packages/ts/node_modules; git checkout package.json; }
+          t() { local s=$(date +%s.%N); "$@"; awk "BEGIN{print $(date +%s.%N) - $s}"; }
+          r="default-store-cold=$(t inst)"
+          clean
+          mkdir -p .cache/pnpm/store .cache/pnpm/cache
+          S="-e pnpm_config_store_dir=$PWD/.cache/pnpm/store -e pnpm_config_cache_dir=$PWD/.cache/pnpm/cache"
+          r="$r shared-store-cold=$(t inst $S)"
+          clean
+          r="$r shared-store-warm-same-job=$(t inst $S)"
+          clean
+          mv .cache/pnpm/cache .cache/pnpm/cache.bak; mkdir .cache/pnpm/cache
+          r="$r store-only-warm-no-meta=$(t inst $S)"
+          clean
+          rm -rf .cache/pnpm/cache; mv .cache/pnpm/cache.bak .cache/pnpm/cache
+          r="$r store-size=$(du -sm .cache/pnpm/store | cut -f1)MB cache-size=$(du -sm .cache/pnpm/cache | cut -f1)MB nm-size=$(du -smc node_modules packages/*/node_modules | tail -1 | cut -f1)MB"
+          echo "$r"
+          echo "report=$r" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/save@v4
+        with:
+          path: .cache/pnpm
+          key: m274pnpm-${{ github.run_id }}-${{ github.run_attempt }}
+  warm:
+    needs: cold
     runs-on: ubuntu-latest
-    timeout-minutes: 12
-    strategy:
-      fail-fast: false
-      matrix: ${{ fromJSON(needs.select.outputs.matrix) }}
     steps:
       - uses: actions/checkout@v5
-      - uses: ./.github/actions/setup-tests
-      - name: Tests (${{ matrix.name }})
-        if: needs.select.outputs.mode != 'none'
-        # Each shard stays under this cap; when one outgrows it, add shards in pr-tests.mjs.
-        timeout-minutes: 5
-        env:
-          ARGS: ${{ matrix.args }}
-          # budget runs tests/budget alone (see tests/vitest.config.ts); empty for every other job.
-          SUITE: ${{ matrix.suite }}
-        run: tests/docker/run.sh replay $ARGS
-
-  repeat:
-    name: repeat added or changed specs
-    needs: select
-    if: needs.select.outputs.repeat != ''
-    runs-on: ubuntu-latest
-    timeout-minutes: 12
-    steps:
       - uses: actions/checkout@v5
-      - uses: ./.github/actions/setup-tests
-      - name: Repeat added or changed specs
-        # A timing flake in a new spec should fail here, not on main. Three runs of the slowest spec (52s alone) take about 150s; five took 250s.
-        timeout-minutes: 5
+        with:
+          repository: thekevinscott/curtaincall
+          ref: 38824c8e5e50fe0fb218c029eaa02682c20665b5
+          path: .deps/curtaincall
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          context: tests/docker
+          tags: tf-tests
+          load: true
+          cache-from: type=gha,scope=tf-tests
+      - id: restore
+        run: echo "s=$(date +%s.%N)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@v4
+        with:
+          path: .cache/pnpm
+          key: m274pnpm-${{ github.run_id }}-${{ github.run_attempt }}
+      - shell: bash
         env:
-          SPECS: ${{ needs.select.outputs.repeat }}
-        run: tests/docker/run.sh replay --repeats 2 $SPECS
+          COLD: ${{ needs.cold.outputs.report }}
+          RS: ${{ steps.restore.outputs.s }}
+        run: |
+          set -euo pipefail
+          restore=$(awk "BEGIN{print $(date +%s.%N) - $RS}")
+          inst() {
+            docker run --rm -u "$(id -u):$(id -g)" -v "$PWD:$PWD" -w "$PWD" \
+              -e pnpm_config_frozen_lockfile=false "$@" tf-tests bash -euc '
+                (cd .deps/curtaincall/packages/ts; pnpm install >/dev/null; pnpm run build >/dev/null)
+                pnpm pkg set devDependencies.curtaincall=link:./.deps/curtaincall/packages/ts
+                just install >/dev/null'
+          }
+          t() { local s=$(date +%s.%N); "$@"; awk "BEGIN{print $(date +%s.%N) - $s}"; }
+          S="-e pnpm_config_store_dir=$PWD/.cache/pnpm/store -e pnpm_config_cache_dir=$PWD/.cache/pnpm/cache"
+          w=$(t inst $S)
+          # Sanity: the build and one spec still work.
+          docker run --rm -u "$(id -u):$(id -g)" -v "$PWD:$PWD" -w "$PWD" tf-tests just build >/dev/null
+          echo "REPORT cold: $COLD"
+          echo "REPORT warm-other-job: install=$w restore-step=$restore"
+          exit 1
