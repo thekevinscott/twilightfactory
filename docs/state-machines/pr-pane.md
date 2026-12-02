@@ -2,6 +2,12 @@
 
 What the pane pinned to the top of Pi shows: the status row, then one row per issue. It shows state; it decides nothing. Code: `packages/twilight-factory/src/pr-pane.ts` (`pullRequestPane`), `status-row.ts` (`label`, `flowing`), `issue-rows.ts` (`issueIcon`, `agentPhase`), `merged-fade.ts`; fed by `show` in `extension.ts` each refresh and by the pull request events.
 
+## Refreshes
+
+`show` runs every `refresh_ms` (default a minute), and also as soon as the open issue list changes. `issueWatch` (`issue-watch.ts`) reads that list's ETag (`issueListTag` in `packages/gh`) every `watch_ms` (default 5 seconds; `TF_WATCH_MS` overrides it). An unchanged list answers 304, which costs no rate limit. The list holds open PRs too, so a new or updated issue or PR refreshes tf within seconds (#441). The tag only triggers a refresh and decides nothing; a missed change waits for the next regular refresh, and a list without an ETag never triggers one.
+
+Webhooks would avoid even the 304s, but none is registered: the `webhook forward` extension of the GitHub CLI needs repo admin and allows one forwarder per repo, and a relay such as smee needs a registered hook and a secret. `eventSource` in `packages/gh` already accepts webhooks for when one is.
+
 ## Status row
 
 Inputs, set by `pane.status`: the main state (or an error or pause line), `running` (the kind of the in-progress run on `main`), `fixing` (open red issues), and the fixer phase ([red-fixer.md](red-fixer.md)).

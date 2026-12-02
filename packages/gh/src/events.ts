@@ -210,3 +210,6 @@ export const eventSource = ({
 };
 
 export type EventSource = ReturnType<typeof eventSource>;
+
+// Until a webhook is registered, a cheap poll of the issue list stands in for one (#441).
+export { issueListTag } from "./issue-watch.js";
