@@ -268,3 +268,10 @@ test('It keeps a merged issue as a purple row, then fades it out of the pane', a
   await expectTerminal(term.getByText('Merges first')).notToBeVisible();
   await expectTerminal(term.getByText(/#39 Stays open/)).toBeVisible();
 }, 40_000);
+
+test('It opens the pane tall enough to show every issue, not a third of the terminal', async ({ terminal }) => {
+  // pr-pane/many has 12 open issues, #112 down to #101.
+  const { term } = await start(terminal, 160, 'pr-pane/many');
+  await expectTerminal(term.getByText(/#112 /)).toBeVisible({ timeout: 15_000 });
+  await expectTerminal(term.getByText(/#101 /)).toBeVisible();
+});

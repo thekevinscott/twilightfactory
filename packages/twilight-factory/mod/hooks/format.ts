@@ -1,4 +1,4 @@
-import type { Issue, IssueDetail, Main, Snapshot } from '../types'
+import type { Issue, IssueDetail, Main, Opened, Snapshot } from '../types'
 
 // The text the pane shows for tf's state.
 
@@ -28,3 +28,17 @@ export const row = ({ number, title, state, icon, progress }: Issue, phase: stri
 }
 
 export const byline = ({ author, labels }: IssueDetail) => [author, ...(labels.length > 0 ? [labels.join(', ')] : [])].join(' · ')
+
+const lines = (text: string) => text.split('\n').length
+
+// Claude Code opens an inline pane at a third of the terminal unless asked for more, caps it to what chat spares,
+// and lets a size the person dragged or keyed win.
+export const wanted = ({ issues }: Snapshot, { number, issue }: Opened) => {
+  if (number === 0) { return 1 + issues.length }
+  if (!issue) { return 2 }
+  return 3 + lines(issue.body || ' ') + issue.comments.reduce((sum, { body }) => sum + 2 + lines(body), 0)
+}
+
+export const cliPath = (root: string) => `${root.replace(/\/[^/]+\/?$/, '')}/dist/cli.js`
+
+export const failed = (reason: string): Snapshot => ({ issues: [], error: `tf: ${reason}` })
