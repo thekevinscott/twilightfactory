@@ -12,9 +12,14 @@ services:
       # budget runs only tests/budget (see tests/vitest.config.ts).
       SUITE: ${SUITE:-}
       pnpm_config_verify_deps_before_run: "false"
+      # tf keeps its compile cache here (packages/twilight-factory/src/cli.ts).
+      XDG_CACHE_HOME: /tmp/cache
     volumes:
       - ${REPOSITORY}:${REPOSITORY}
       - ${CURTAINCALL}:${CURTAINCALL}:ro
+      - ${TEST_CACHE}/xdg:/tmp/cache
+      # jiti caches Pi's extensions under os.tmpdir(), with no setting to move it.
+      - ${TEST_CACHE}/jiti:/tmp/jiti
     networks: ["${EGRESS}"]
 
 networks:
