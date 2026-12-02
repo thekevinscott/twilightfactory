@@ -26,7 +26,7 @@ Checked in this order:
 
 The flowing band animates only in cases 1 and 3 (`flowing`). The stuck lines are bold in the error color.
 
-The row's other cells: the agent cell (`fixer · <phase>`, only while the fixer has a phase), the review bar ([review.md](review.md)), a config warning, and the release button ([release.md](release.md)).
+The row's other cells: the agent cell (`fixer · <phase>`, only while the fixer has a phase and this tf started a fixer it can open), the review bar ([review.md](review.md)), a config warning, and the release button ([release.md](release.md)).
 
 ## Issue rows
 
