@@ -31,12 +31,21 @@ const configDir = (cwd: string) => {
   return dir;
 };
 
+interface StartOptions {
+  mod: string;
+  env: Record<string, string>;
+  // A pane a mod opens unasked is seated only in a wide terminal.
+  cols?: number;
+  cwd?: string;
+}
+
 // `env` is the proxy session's, so every request Claude Code makes is answered and logged by the test's proxy.
-export const startClaude = (terminal: TerminalFactory, { mod, env }: { mod: string; env: Record<string, string> }) => {
-  const cwd = mkdtempSync(path.join(tmpdir(), 'tf-claude-cwd-'));
-  return terminal(['env', '-C', cwd, binary, '--plugin-dir', mod].join(' '), {
-    cols: 120,
+export const startClaude = (
+  terminal: TerminalFactory,
+  { mod, env, cols = 120, cwd = mkdtempSync(path.join(tmpdir(), 'tf-claude-cwd-')) }: StartOptions,
+) =>
+  terminal(['env', '-C', cwd, binary, '--plugin-dir', mod].join(' '), {
+    cols,
     rows: 40,
     env: { ...env, CLAUDE_CONFIG_DIR: configDir(cwd), ANTHROPIC_API_KEY: API_KEY, ANTHROPIC_BASE_URL: API_URL },
   });
-};
