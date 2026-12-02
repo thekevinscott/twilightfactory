@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { createRequire, flushCompileCache } from "node:module";
-import { Command } from "commander";
+import { Argument, Command } from "commander";
 import type { CreateAgentSessionRuntimeFactory } from "@earendil-works/pi-coding-agent";
 import { stageClaudeExecutable } from "./claude-executable.js";
 
@@ -119,6 +119,24 @@ program
   .action(async () => {
     const { report } = await import("./state.js");
     process.stdout.write(`${(await report(process.cwd())).join("\n")}\n`);
+  });
+
+program
+  .command("dispatch")
+  .description("start a tests run on main, as tf's own runs start")
+  .addArgument(new Argument("<kind>").choices(["plain", "measured"]))
+  .action(async (kind: "plain" | "measured") => {
+    const { dispatch } = await import("./state.js");
+    await dispatch(process.cwd(), kind);
+  });
+
+program
+  .command("auto")
+  .description("turn auto mode on or off in .twilightfactory.toml")
+  .addArgument(new Argument("<switch>").choices(["on", "off"]))
+  .action(async (on: "on" | "off") => {
+    const { setAutoAgents } = await import("./config.js");
+    await setAutoAgents(process.cwd(), on === "on");
   });
 
 program

@@ -47,6 +47,8 @@ export interface Snapshot {
   main?: Main
   review?: Review
   release?: Release
+  // Auto mode, from .twilightfactory.toml.
+  autoMode?: boolean
   issues: Issue[]
   auto?: Auto
   // Set when the issues could not be read, so none of them left the open list.
@@ -112,8 +114,13 @@ export interface Fading {
   issues: { issue: Issue; start: number }[]
 }
 
+// Whether the status row's menu is open.
+export interface RunMenu {
+  open: boolean
+}
+
 declare module 'claude-code' {
   interface PluginState {
-    tf: { snapshot: Shaped<Snapshot>; opened: Shaped<Opened>; diff: Shaped<string[]>; fading: Shaped<Fading> }
+    tf: { snapshot: Shaped<Snapshot>; opened: Shaped<Opened>; diff: Shaped<string[]>; fading: Shaped<Fading>; menu: Shaped<RunMenu> }
   }
 }
