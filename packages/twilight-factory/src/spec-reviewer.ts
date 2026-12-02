@@ -35,16 +35,19 @@ const LINK = /\b(?:fix(?:e[sd])?|close[sd]?|resolve[sd]?|refs?)\s+#(?<issue>\d+)
 
 const isSpec = (file?: string) => file?.startsWith(SPECS) ?? false;
 
-export const specEdit = async (github: ReturnType<typeof gh.client>, repo: string, number: number): Promise<SpecEdit | undefined> => {
+export const specEdit = async (
+  github: ReturnType<typeof gh.client>,
+  repo: string,
+  pr: { number: number; body: string | null; html_url: string },
+): Promise<SpecEdit | undefined> => {
   const [owner, name] = repo.split("/") as [string, string];
-  const changed = await github.paginate(github.rest.pulls.listFiles, { owner, repo: name, pull_number: number, per_page: 100 });
+  const changed = await github.paginate(github.rest.pulls.listFiles, { owner, repo: name, pull_number: pr.number, per_page: 100 });
   const files = changed
     .filter(file => file.status !== "added" && (isSpec(file.filename) || isSpec(file.previous_filename)))
     .map(file => file.filename);
   if (files.length === 0) { return undefined; }
-  const { data } = await github.rest.pulls.get({ owner, repo: name, pull_number: number });
-  const issues = [...new Set([...(data.body ?? "").matchAll(LINK)].map(match => Number(match.groups?.issue)))];
-  return { number, url: data.html_url, files, issues };
+  const issues = [...new Set([...(pr.body ?? "").matchAll(LINK)].map(match => Number(match.groups?.issue)))];
+  return { number: pr.number, url: pr.html_url, files, issues };
 };
 
 export const registerSpecReviewer = (pi: ExtensionAPI): { dispose: () => void } =>

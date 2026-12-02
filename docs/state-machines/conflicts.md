@@ -1,6 +1,6 @@
 # Conflicts
 
-Finds open PRs that conflict with their base and starts the conflict resolver on each, once per pushed head. Code: `pullRequestConflicted` in `packages/gh/src/pull-requests.ts`; `packages/twilight-factory/src/conflict-resolver.ts` (agent prompt, `conflictedIssues`); wiring in `extension.ts` (`pullRequestEvents`, `startResolver`).
+Finds open PRs that conflict with their base and starts the conflict resolver on each, once per pushed head. Code: `pullRequestConflicted` in `packages/gh/src/pull-requests.ts`; `packages/twilight-factory/src/conflict-resolver.ts` (agent prompt, `conflictedIssues`); wiring in `pull-request-events.ts` (`pullRequestEvents`) and `extension.ts` (`startResolver`).
 
 ## Inputs
 
