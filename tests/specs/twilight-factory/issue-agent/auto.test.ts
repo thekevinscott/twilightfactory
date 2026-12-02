@@ -38,15 +38,15 @@ const start = async (terminal: Parameters<typeof startTf>[0], token: string, con
     cols: 120,
     rows: 40,
   });
-  await expectTerminal(term.getByText(/#91\s+·/)).toBeVisible({ timeout: 15_000 });
+  await expectTerminal(term.getByText(/#91\s+○/)).toBeVisible({ timeout: 15_000 });
   return { term, requests, cwd };
 };
 
-test('With [agents] auto on, tf starts an agent on the oldest open issue without a key, and marks its row 🔨', async ({ terminal }) => {
+test('With [agents] auto on, tf starts an agent on the oldest open issue without a key, and marks its row 🟡', async ({ terminal }) => {
   const { term, requests } = await start(terminal, 'gho_auto_on', '[agents]\nauto = true\nmax_running = 1\n');
   const first = await requests.next(isAgent);
   expect(task(first)).toContain(issueUrl(90));
-  await expectTerminal(term.getByText(/#90\s+🔨/)).toBeVisible({ timeout: 15_000 });
+  await expectTerminal(term.getByText(/#90\s+🟡/)).toBeVisible({ timeout: 15_000 });
 }, 45_000);
 
 test('max_running caps the agents at work: the next issue starts only once the first agent stops', async ({ terminal }) => {

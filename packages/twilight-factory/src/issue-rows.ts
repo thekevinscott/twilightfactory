@@ -3,14 +3,14 @@ import { truncateToWidth } from "@earendil-works/pi-tui";
 import type { IssueStatus } from "twilight-gh";
 import { fadeColor } from "./merged-fade.js";
 
-// One icon per state, so each reads on sight (#439). Most rows are unclaimed, so theirs is a quiet dot,
+// One icon per state, so each reads on sight (#439). Most rows are unclaimed, so theirs is a quiet open circle,
 // drawn dim and padded to the two cells an emoji takes so titles stay in one column (#499).
 export const ISSUE_ICONS = {
-  working: "🔨",
+  working: "🟡",
   question: "🙋",
   conflicted: "⚔️",
-  inReview: "🔀",
-  unclaimed: "· ",
+  inReview: "📝",
+  unclaimed: "○ ",
   done: "✅",
   notPlanned: "🚫",
 } as const;
@@ -98,7 +98,7 @@ export const issueIcon = (issue: IssueStatus, marks: IssueMarks, theme: Theme) =
   return state === "UNCLAIMED" ? theme.fg("dim", STATE_ICONS[state]) : STATE_ICONS[state];
 };
 
-// Only the red fixer reports phases. 🔨 already says an agent is at work, so `fixing` adds no text (#454).
+// Only the red fixer reports phases. 🟡 already says an agent is at work, so `fixing` adds no text (#454).
 const agentPhase = (issue: number, { phases }: IssueMarks) => {
   const phase = phases.get(issue);
   return phase === "fixing" ? undefined : phase;

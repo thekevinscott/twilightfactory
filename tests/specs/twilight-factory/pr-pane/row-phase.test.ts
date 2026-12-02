@@ -24,7 +24,7 @@ const asksTheModel = ({ url }: { url: string }) => url.includes('/chat/completio
 
 // Once the fixer asks the model, the session switches to a fixture that lists #40, as if the fixer filed it.
 // The fake model's first turn runs `sleep 5`, so the fixer is still at work on #40.
-// The 🔨 icon already says an agent is at work, so the row adds no `fixing` text (#454).
+// The 🟡 icon already says an agent is at work, so the row adds no `fixing` text (#454).
 test('An issue row with an agent at work shows the working icon and no fixing text', async ({ terminal }) => {
   const requests = await proxyRequests();
   const { term } = await startTf(terminal, {
@@ -36,16 +36,16 @@ test('An issue row with an agent at work shows the working icon and no fixing te
   });
   await requests.next(asksTheModel);
   proxyEnv('red-fixer/working-filed', requests.log);
-  await expectTerminal(term.getByText(/#40\s+🔨\s+main is red at aaa/)).toBeVisible({ timeout: 15_000 });
-  // Read the screen now: the fixer is still at work, so 🔨 is up and a `fixing` suffix would be too.
+  await expectTerminal(term.getByText(/#40\s+🟡\s+main is red at aaa/)).toBeVisible({ timeout: 15_000 });
+  // Read the screen now: the fixer is still at work, so 🟡 is up and a `fixing` suffix would be too.
   expect(term.getByText(/main is red at aaa\s+fixing/).cells).toHaveLength(0);
-  await expectTerminal(term.getByText(/#39\s+·\s+Nobody is working on this\s+\S/)).notToBeVisible();
+  await expectTerminal(term.getByText(/#39\s+○\s+Nobody is working on this\s+\S/)).notToBeVisible();
 }, 45_000);
 
 // The fixer stops after one turn; its PR #41 is open and the tests run at its head is still going.
 test('An issue row shows waiting once its agent has stopped and the PR waits on its tests', async ({ terminal }) => {
   const term = await withFixer(terminal, 'fix-testing', 'gho_row_waiting');
-  await expectTerminal(term.getByText(/#40\s+🔀\s+main is red at aaa\s+waiting/)).toBeVisible({ timeout: 30_000 });
+  await expectTerminal(term.getByText(/#40\s+📝\s+main is red at aaa\s+waiting/)).toBeVisible({ timeout: 30_000 });
 }, 45_000);
 
 // Every resume leaves the fix run red; after the third, tf asks Kevin on the issue.

@@ -12,7 +12,7 @@ const agentDir = () => {
   return dir;
 };
 
-// The resolving fixture's fake model keeps the conflict resolver for #41 busy running `sleep`; the 🔨 on #40 shows it is running.
+// The resolving fixture's fake model keeps the conflict resolver for #41 busy running `sleep`; the 🟡 on #40 shows it is running.
 test("It keeps a running tf agent out of Pi's chat", async ({ terminal }) => {
   const { term } = await startTf(terminal, {
     fixture: 'pr-pane/resolving',
@@ -20,7 +20,7 @@ test("It keeps a running tf agent out of Pi's chat", async ({ terminal }) => {
     cols: 120,
     rows: 40,
   });
-  await expectTerminal(term.getByText(/#40\s+🔨/)).toBeVisible({ timeout: 15_000 });
+  await expectTerminal(term.getByText(/#40\s+🟡/)).toBeVisible({ timeout: 15_000 });
   await expect(expectTerminal(term.getByText('conflict-resolver [fresh]')).toBeVisible({ timeout: 5000 })).rejects.toThrow();
   await expectTerminal(term.getByText('async subagent')).notToBeVisible();
 }, 30_000);

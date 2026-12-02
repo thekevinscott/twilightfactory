@@ -16,7 +16,7 @@ const highlighted = (term: Term) =>
 
 const pane = async (terminal) => {
   const { term } = await startTf(terminal, { fixture: 'pr-pane/recent', env: { GH_TOKEN: 'gho_pane' }, cols: 120, rows: 40 });
-  await expectTerminal(term.getByText(/#90\s+·/)).toBeVisible();
+  await expectTerminal(term.getByText(/#90\s+○/)).toBeVisible();
   return term;
 };
 

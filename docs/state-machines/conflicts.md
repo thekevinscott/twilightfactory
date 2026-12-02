@@ -17,7 +17,7 @@ Finds open PRs that conflict with their base and starts the conflict resolver on
 - **unknown**: GitHub has not computed it yet. The next poll reads it again.
 - Drafts and closed PRs drop out of the conflicting set.
 
-Nothing is kept between polls except what the pane shows: an unknown PR keeps the mark it last had on screen. After each poll tf looks up the issues all open PRs close, drafts included, in one query (only when the conflicting, open or draft set changed). The pane marks the issues a conflicting PR closes ⚔️, those a draft waiting on Kevin's approval closes 🙋, and those any other open PR closes 🔀 ([issue.md](issue.md)).
+Nothing is kept between polls except what the pane shows: an unknown PR keeps the mark it last had on screen. After each poll tf looks up the issues all open PRs close, drafts included, in one query (only when the conflicting, open or draft set changed). The pane marks the issues a conflicting PR closes ⚔️, those a draft waiting on Kevin's approval closes 🙋, and those any other open PR closes 📝 ([issue.md](issue.md)).
 
 ## Transitions
 
