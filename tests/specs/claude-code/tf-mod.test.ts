@@ -68,3 +68,24 @@ test("It starts tf's loop as a systemd user unit named for the repository", asyn
     'run',
   ]);
 });
+
+// The focus ring draws its row in reverse video.
+const holdsFocus = (term: ReturnType<typeof startClaude>, text: string) => () => {
+  const { cells } = term.getByText(text);
+  // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall's one way to read a cell's style.
+  return cells.length > 0 && cells.every(({ row, col }) => term._getCharAt(row, col).reverse);
+};
+
+test('It walks the issues in the pane with the arrow keys and puts the one picked in the prompt', async ({ terminal }) => {
+  const { term } = await start(terminal, 160);
+  await expectTerminal(term.getByText(/#90 /)).toBeVisible({ timeout: 15_000 });
+  // ctrl+x tab gives the pane the keys; the first arrow rings the first row.
+  term.write('\x18');
+  term.write('\t');
+  term.write('\x1b[B');
+  await expect.poll(holdsFocus(term, '#91 Open and in review')).toBe(true);
+  term.write('\x1b[B');
+  await expect.poll(holdsFocus(term, '#90 Open since last week')).toBe(true);
+  term.write('\r');
+  await expectTerminal(term.getByText(/❯\s#90/)).toBeVisible();
+});
