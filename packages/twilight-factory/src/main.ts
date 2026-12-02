@@ -71,6 +71,15 @@ program
   });
 
 program
+  .command("spec-reviews")
+  .description("claim the merged pull requests whose spec edits no reviewer has seen, and print each reviewer's task")
+  .requiredOption("--json", "as JSON")
+  .action(async () => {
+    const { specReviews } = await import("./state.js");
+    process.stdout.write(`${JSON.stringify(await specReviews(process.cwd()), null, 2)}\n`);
+  });
+
+program
   .command("status")
   .description("print the state of main, the open issues, the pull requests and the recent runs, changing nothing")
   .action(async () => {
