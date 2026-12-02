@@ -10,6 +10,7 @@ export interface IssueStatus {
   title: string;
   url: string;
   state: "open" | "closed";
+  stateReason?: string; // GitHub's: `completed`, `not_planned`, ...
   progress?: { done: number; total: number };
   subIssues?: IssueStatus[];
 }
@@ -26,6 +27,7 @@ const issueStatus = (issue: ApiIssue): IssueStatus => ({
   title: issue.title,
   url: issue.html_url,
   state: issue.closed_at === null ? "open" : "closed",
+  stateReason: issue.state_reason ?? undefined,
 });
 const iceboxed = (issue: ApiIssue): boolean =>
   issue.labels.some(label => (typeof label === "string" ? label : label.name) === ICEBOX_LABEL);
