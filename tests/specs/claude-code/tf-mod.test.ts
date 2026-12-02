@@ -51,6 +51,17 @@ test('It tells the model what tf is and how to read its state and file issues', 
   expect(body).toContain('Keep replies short.');
 });
 
+test('It tells the model to act without asking Kevin for permission', async ({ terminal }) => {
+  const { log, next } = await proxyRequests();
+  const env = { ...proxyEnv('pr-pane/recent', log), GH_TOKEN: 'gho_mod' };
+  const term = startClaude(terminal, { mod, env, cols: 160, cwd: gitRepo() });
+  await expectTerminal(term.getByText(`Claude Code v${claudeVersion}`)).toBeVisible({ timeout: 15_000 });
+  await expectTerminal(term.getByText('tests running (plain)')).toBeVisible({ timeout: 15_000 });
+  term.submit("what's going on?");
+  const { body } = await next(toModel);
+  expect(body).toContain('Never ask Kevin for permission');
+});
+
 const startLogged = (terminal: Parameters<typeof startClaude>[0]) => {
   const calls = path.join(mkdtempSync(path.join(tmpdir(), 'tf-systemd-')), 'argv');
   const cwd = gitRepo();
