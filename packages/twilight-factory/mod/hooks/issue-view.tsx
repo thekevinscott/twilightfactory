@@ -10,7 +10,7 @@ import { refusal } from './session'
 import type { Opened, Snapshot } from '../types'
 
 // One issue, drilled into from the list, until back.
-export const openedIssue = async ($: Render$, ui: Ui, shown: Snapshot, shownIssue: Opened) => {
+export async function openedIssue($: Render$, ui: Ui, shown: Snapshot, shownIssue: Opened) {
   const { number, issue: detail } = shownIssue
   const back = async () => {
     await update($, opened, () => ({ number: 0 }))
