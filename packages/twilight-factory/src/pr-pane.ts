@@ -1,6 +1,6 @@
 import type { ExtensionContext, Theme } from "@earendil-works/pi-coding-agent";
 import {
-  type Component,
+  Editor,
   Key,
   matchesKey,
   type OverlayHandle,
@@ -181,10 +181,11 @@ export const pullRequestPane = (
         },
         render: (width: number) => render(width, ui.terminal.rows, theme).map(() => ""),
       }));
-      let editor: Component | null = null;
       // Up from an empty input box takes the pane, so Up no longer opens prompt history there.
+      // Pi's input box is the one Editor that takes focus; dialogs focus their own wrappers. It is looked up on each
+      // press, not kept from start: a reload starts the extension while Pi's "Reloading…" box has focus (#504).
       stopListening = ctx.ui.onTerminalInput(data => {
-        const inEditor = editor !== null && tui !== undefined && focusedComponent(tui) === editor;
+        const inEditor = tui !== undefined && focusedComponent(tui) instanceof Editor;
         if (!(inEditor && matchesKey(data, Key.up) && ctx.ui.getEditorText() === "")) {
           return;
         }
@@ -194,8 +195,6 @@ export const pullRequestPane = (
       void ctx.ui.custom<void>(
         (ui, theme, _keybindings, done) => {
           tui = ui;
-          // Pi focuses its input box before extensions start.
-          editor = focusedComponent(ui);
           close = () => done();
           return {
             invalidate() {
