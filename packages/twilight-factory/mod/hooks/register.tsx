@@ -1,5 +1,5 @@
 import { atom, read, update } from 'claude-code'
-import type { Register } from 'claude-code'
+import type { Register, UiPressArgument } from 'claude-code'
 
 import type { Issue, Main, Snapshot } from '../types'
 
@@ -94,14 +94,18 @@ export const register: Register = on => {
   })
 
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
-    const { Box, Text } = $.ui.resolve(e)
+    const { Box, Button, Text } = $.ui.resolve(e)
     const shown = await read($, snapshot)
     const room = Math.max(1, (e.viewport?.rows ?? 24) - 3)
+    // A row is a Button, keyed by its number, so ctrl+x tab, the arrows and Enter reach it.
+    const pick = ({ element }: UiPressArgument) => $.prompt.fill({ text: `${element} `, mode: 'insert' })
     return (
       <Box flexDirection="column">
         <Text>{status(shown)}</Text>
         {shown.issues.slice(0, room).map(issue => (
-          <Text dimColor={issue.state === 'closed'}>{row(issue)}</Text>
+          <Button key={`#${issue.number}`} plain={true} onPress={pick}>
+            <Text dimColor={issue.state === 'closed'}>{row(issue)}</Text>
+          </Button>
         ))}
       </Box>
     )
