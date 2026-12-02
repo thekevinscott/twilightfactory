@@ -1,6 +1,7 @@
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import * as gh from "twilight-gh";
 import { Type } from "typebox";
+import { hideToolCalls } from "./hidden-tools.js";
 
 type Octokit = ReturnType<typeof gh.client>;
 
@@ -50,6 +51,7 @@ const section = (title: string, lines: string[]) => (lines.length > 0 ? [`${titl
 export const chatContext = (pi: ExtensionAPI, { repo, github, state, agents, issueFiled }: ChatContextOptions) => {
   let prompt: string | undefined;
   let repoName: Promise<string> | undefined;
+  hideToolCalls(pi);
 
   pi.on("session_start", async (_event, ctx) => {
     repoName = repo(ctx.cwd);
