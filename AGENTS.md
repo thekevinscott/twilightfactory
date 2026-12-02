@@ -66,6 +66,13 @@ Keep the chatter down. This applies to the orchestrator and to every agent.
 - No status he didn't ask for.
 - No lists of options unless he asks for them.
 
+## Subagents
+
+When Kevin asks for agents on several issues, start them all at once, one per issue. This overrides any global limit of one shell-working subagent at a time: here agents run only single tests, lint and typecheck.
+
+- Start them in parallel even when the issues touch the same file. Each keeps its diff to its own issue and rebases if another lands first.
+- Agents don't start subagents of their own.
+
 ## State machine
 
 Any change to the state machine (`packages/state-machine`: its states, inputs, order of checks, or what tf does on a state) needs Kevin's explicit approval before it merges. Don't ask first: build the change and open the PR, and Kevin approves it there.
