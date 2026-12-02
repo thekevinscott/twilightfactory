@@ -23,6 +23,12 @@ export const snapshot = async (cwd: string) => {
   return "error" in issues ? { repo, main, issues: [], issuesError: issues.error } : { repo, main, issues };
 };
 
+// One issue with its body and comments, for a screen that isn't tf's own to drill into.
+export const issue = async (cwd: string, number: number) => {
+  const { github, repo } = await signedIn(cwd);
+  return gh.issueDetail(github, repo, number);
+};
+
 export const section = (title: string, lines: string[]) => (lines.length > 0 ? [`${title}:`, ...lines.map(line => `  ${line}`)] : [`${title}: none`]);
 
 // Everything at once for a status question, as lines for a chat to read.

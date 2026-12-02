@@ -38,6 +38,15 @@ program
   });
 
 program
+  .command("issue <number>")
+  .description("print one issue with its body and comments, changing nothing")
+  .requiredOption("--json", "as JSON")
+  .action(async (number: string) => {
+    const { issue } = await import("./state.js");
+    process.stdout.write(`${JSON.stringify(await issue(process.cwd(), Number(number)), null, 2)}\n`);
+  });
+
+program
   .command("status")
   .description("print the state of main, the open issues, the pull requests and the recent runs, changing nothing")
   .action(async () => {
