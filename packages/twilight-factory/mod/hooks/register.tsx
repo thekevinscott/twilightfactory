@@ -73,6 +73,8 @@ const cut = async ($: Render$, { due, sha, tag, since }: Release) => {
 
 type Ui = ReturnType<Render$['ui']['resolve']>
 
+const stay = () => undefined
+
 const diffView = ($: Render$, { Box, Button, Text }: Ui, lines: string[]) => {
   const back = () => void update($, diff, () => [])
   return (
@@ -80,10 +82,19 @@ const diffView = ($: Render$, { Box, Button, Text }: Ui, lines: string[]) => {
       <Button key="back" plain={true} autoFocus={true} onPress={back}>
         <Text dimColor={true}>{BACK}</Text>
       </Button>
-      {lines.map((line, index) => (
-        // biome-ignore lint/suspicious/noArrayIndexKey: a diff's lines repeat, and their order is their identity.
-        <Text key={`${index}`} color={diffColor(line)} wrap="truncate-end">{line || ' '}</Text>
-      ))}
+      {/* A file's header is a Button, so Tab walks the diff file by file; the arrows scroll by a line. */}
+      {lines.map((line, index) =>
+        line.startsWith('diff --git ') ? (
+          <Box key={line} height={1} overflow="hidden">
+            <Button key={line} plain={true} onPress={stay}>
+              <Text>{line}</Text>
+            </Button>
+          </Box>
+        ) : (
+          // biome-ignore lint/suspicious/noArrayIndexKey: a diff's lines repeat, and their order is their identity.
+          <Text key={`${index}`} color={diffColor(line)} wrap="truncate-end">{line || ' '}</Text>
+        ),
+      )}
     </Box>
   )
 }
