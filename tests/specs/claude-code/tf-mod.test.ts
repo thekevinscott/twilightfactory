@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -98,9 +98,9 @@ test('It walks the issues in the pane with the arrow keys', async ({ terminal })
 test('It opens the issue on Enter: its header, body and comments', async ({ terminal }) => {
   const { term } = await start(terminal, 160, 'claude-code/issue-view');
   await expectTerminal(term.getByText(/#91 /)).toBeVisible({ timeout: 15_000 });
+  // ctrl+x tab rings the first row at once (#565), so no arrow is needed.
   term.write('\x18');
   term.write('\t');
-  term.write('\x1b[B');
   await expect.poll(holdsFocus(term, '#91 Open and in review')).toBe(true);
   term.write('\r');
   await expectTerminal(term.getByText('thekevinbot · bug')).toBeVisible({ timeout: 15_000 });
@@ -142,4 +142,21 @@ test('It starts a unit that lives as long as this Claude Code process and wants 
   expect(readFileSync(`/proc/${pid}/cmdline`, 'utf8').split('\0')).toContain('--plugin-dir');
   // The session's unit goes first, so the loop is wanted from the moment it starts.
   expect(calls().findIndex(unit('tf-session-'))).toBeLessThan(calls().findIndex(unit('tf-run-')));
+});
+
+// Run 7 on main failed and no red issue is open, so the main machine reads FILE_ISSUE.
+test('It starts the red fixer as a subagent in a worktree of its own when a run on main fails', async ({ terminal }) => {
+  const { log, next } = await proxyRequests();
+  const cwd = gitRepo();
+  startClaude(terminal, { mod, env: { ...proxyEnv('red-fixer/red', log), GH_TOKEN: 'gho_mod_fixer' }, cols: 160, cwd });
+  const toFixer = ({ url, body: sent }: { url: string; body: string }) => url.includes('/v1/messages') && sent.includes('Main is red. Failed tests.yml run 7');
+  const { body } = await next(toFixer);
+  expect(body).toContain('gh issue create');
+  expect(existsSync(path.join(cwd, '.worktrees/red-7'))).toBe(true);
+});
+
+// Red issue #40 is open and its fix PR #41 waits on its tests, so no fixer starts.
+test("It shows the red fixer's phase on the red issue's row", async ({ terminal }) => {
+  const { term } = await start(terminal, 160, 'tf-mod/fixer-waiting');
+  await expectTerminal(term.getByText(/#40 main is red at aaa\s+waiting/)).toBeVisible({ timeout: 15_000 });
 });

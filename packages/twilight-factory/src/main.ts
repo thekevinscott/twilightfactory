@@ -47,6 +47,16 @@ program
   });
 
 program
+  .command("fixer")
+  .description("start the red fixer's worktree when main needs one and print its phase, and the prompt for a new fixer")
+  .requiredOption("--json", "as JSON")
+  .option("--working", "the caller's fixer is at work")
+  .action(async ({ working }: { working?: boolean }) => {
+    const { fixer } = await import("./state.js");
+    process.stdout.write(`${JSON.stringify(await fixer(process.cwd(), working === true), null, 2)}\n`);
+  });
+
+program
   .command("status")
   .description("print the state of main, the open issues, the pull requests and the recent runs, changing nothing")
   .action(async () => {

@@ -46,7 +46,14 @@ On quit tf stops every agent it started, so after a restart no fixer is at work 
 - The phase shown is the one the last refresh derived, so after a restart the first refresh shows none.
 - While the fixer is working, the pane marks the red issues as worked on, and the status row shows `fixer · <phase>` in its agent cell ([pr-pane.md](pr-pane.md)).
 
+## In the Claude Code mod
+
+`tf run` starts no agents, so the mod (`packages/twilight-factory/mod/hooks/register.tsx`) runs this machine on its own refresh, while main reads FILE_ISSUE or STOP with red issues open. It calls `tf fixer --json` (`fixerStep` in `red-fixer.ts`), passing `--working` while a subagent of its session works in a `red-<run id>` worktree, since a subagent leaves no process there. The command applies the transitions above, makes the worktree and comments on the red issue as tf does, and prints the phase, plus a prompt when a new fixer should start. The mod starts that fixer as a Claude Code subagent in the worktree, with `gh` in place of tf's tools, and shows the phase on the red issues' rows.
+
 ## Known gaps
+
+- The mod sees only its own session's subagents, so two Claude Code sessions on one repository can each start a fixer.
+- The mod has no idle check: a hung fixer subagent keeps its phase at fixing.
 
 - A fixer that keeps dying before filing, as while the usage limit lasts, is replaced on every refresh.
 - The idle check stops any process in the worktree, including a shell someone left there.
