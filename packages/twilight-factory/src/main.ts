@@ -38,6 +38,14 @@ program
   });
 
 program
+  .command("status")
+  .description("print the state of main, the open issues, the pull requests and the recent runs, changing nothing")
+  .action(async () => {
+    const { report } = await import("./state.js");
+    process.stdout.write(`${(await report(process.cwd())).join("\n")}\n`);
+  });
+
+program
   .command("run")
   .description("run tf's loop with no screen, printing what it does")
   .action(async () => {

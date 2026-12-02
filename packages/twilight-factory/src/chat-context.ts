@@ -1,6 +1,7 @@
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import * as gh from "twilight-gh";
 import { Type } from "typebox";
+import { section } from "./state.js";
 
 type Octokit = ReturnType<typeof gh.client>;
 
@@ -45,8 +46,6 @@ const about = (cwd: string, repo: string) =>
   ].join("\n");
 
 const text = (lines: string[]) => ({ content: [{ type: "text" as const, text: lines.length > 0 ? lines.join("\n") : "none" }], details: {} });
-
-const section = (title: string, lines: string[]) => (lines.length > 0 ? [`${title}:`, ...lines.map(line => `  ${line}`)] : [`${title}: none`]);
 
 export const chatContext = (pi: ExtensionAPI, { repo, github, state, agents, issueFiled }: ChatContextOptions) => {
   let prompt: string | undefined;
