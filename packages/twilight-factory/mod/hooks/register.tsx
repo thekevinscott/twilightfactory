@@ -24,7 +24,10 @@ const label = ({ state, running, fixing = [] }: Main) => {
   return state
 }
 
-const status = ({ main, error }: Snapshot) => error ?? (main ? label(main) : '⚪ checking')
+const status = ({ main, error, warning }: Snapshot) => {
+  const state = error ?? (main ? label(main) : '⚪ checking')
+  return warning ? `${state} · ⚠ ${warning}` : state
+}
 
 const row = ({ number, title, state, icon, progress }: Issue, phase: string | undefined) => {
   const head = icon ?? (state === 'closed' ? '✓' : '')
