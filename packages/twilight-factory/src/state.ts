@@ -1,5 +1,7 @@
 import * as gh from "twilight-gh";
 import { agentIssues, alive } from "./agent-worktree.js";
+import { claudeCodeResolverTask } from "./conflict-resolver.js";
+import { claimConflicts } from "./conflicts.js";
 import { type Config, loadConfig } from "./config.js";
 import { readState } from "./current-state.js";
 import { githubRepo } from "./github-repo.js";
@@ -124,6 +126,12 @@ export const cutRelease = async (cwd: string, sha: string) => {
 export const specReviews = async (cwd: string) => {
   const { github, repo } = await signedIn(cwd);
   return (await claimSpecEdits(github, repo)).map(edit => ({ number: edit.number, prompt: specReviewPrompt(edit) }));
+};
+
+// The conflict resolvers a screen that isn't tf's own is to start, each head marked on GitHub as tf marks it.
+export const conflicts = async (cwd: string) => {
+  const { github, repo } = await signedIn(cwd);
+  return (await claimConflicts(github, repo)).map(pr => ({ number: pr.number, task: claudeCodeResolverTask(pr) }));
 };
 
 export const section = (title: string, lines: string[]) => (lines.length > 0 ? [`${title}:`, ...lines.map(line => `  ${line}`)] : [`${title}: none`]);

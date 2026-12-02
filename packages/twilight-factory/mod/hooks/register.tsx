@@ -2,7 +2,7 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Hook, Register, UiPressArgument } from 'claude-code'
 
 import { about, agentTask, flakeAuditor } from './prompts'
-import type { Auto, FixerStep, FollowUp, Issue, IssueDetail, Main, Opened, Release, Snapshot, SpecReview } from '../types'
+import type { Auto, Conflict, FixerStep, FollowUp, Issue, IssueDetail, Main, Opened, Release, Snapshot, SpecReview } from '../types'
 
 // The mod draws what `tf state --json` reads. tf's loop is `tf run`, which the mod starts when none runs.
 // tf's loop starts no agents, so the mod starts the red fixer as a subagent, from what `tf fixer --json` derives.
@@ -10,6 +10,7 @@ import type { Auto, FixerStep, FollowUp, Issue, IssueDetail, Main, Opened, Relea
 // With `[agents] auto` on, the mod starts the agents itself, as Claude Code subagents.
 // The agents run here, as subagents of this session: tf's process starts none.
 // The mod runs the issue agents, so it replaces a stopped one as tf does, through `tf follow-up`.
+// Agents run here as subagents: a conflict resolver on each head `tf conflicts --json` marks.
 
 const PANE = 'tf'
 const TITLE = 'twilight factory'
@@ -215,7 +216,12 @@ export const register: Register = on => {
       // A failed read keeps the issues last shown.
       await update($, snapshot, last => (fresh.error ? { ...last, error: fresh.error } : fresh))
       $.ui.status(`tf ${status(await read($, snapshot))}`)
-      if (fresh.repo) { await daemon(fresh.repo).catch(() => undefined) }
+      if (fresh.repo) {
+        const git = await $.process.run(['git', 'rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd: e.cwd })
+        const checkout = git.stdout.trim().replace(/\/\.git$/, '')
+        await daemon(fresh.repo, checkout).catch(() => undefined)
+        await resolve(checkout).catch(() => undefined)
+      }
       if (fresh.repo && fresh.auto) { await fillSlots($, e.cwd, fresh.repo, fresh.auto).catch(() => undefined) }
       if (!following) {
         following = true
@@ -234,14 +240,21 @@ export const register: Register = on => {
     // systemd refuses a second unit of the same name, so every session asks and one loop runs per repository.
     // Each session also runs a unit that lives as long as its Claude Code process and wants the loop; the loop
     // stops once no unit wants it, so it outlives every session but the last.
-    const daemon = async (repo: string) => {
-      const git = await $.process.run(['git', 'rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd: e.cwd })
-      const checkout = git.stdout.trim().replace(/\/\.git$/, '')
+    const daemon = async (repo: string, checkout: string) => {
       const token = (await $.env.get('GH_TOKEN')) ? ['--setenv=GH_TOKEN'] : []
       const name = repo.replaceAll(/[^A-Za-z0-9]+/g, '-')
       const claude = (await $.process.run(['sh', '-c', 'echo $PPID'])).stdout.trim()
       await $.process.run(['systemd-run', '--user', '--collect', `--unit=tf-session-${name}-${claude}`, `--property=Wants=tf-run-${name}.service`, 'tail', `--pid=${claude}`, '-f', '/dev/null'])
       await $.process.run(['systemd-run', '--user', '--collect', `--unit=tf-run-${name}`, '--property=StopWhenUnneeded=yes', `--working-directory=${checkout}`, ...token, 'node', cli, 'run'])
+    }
+    // The head is marked on GitHub before the spawn, so no other session or later refresh starts a second.
+    const resolve = async (checkout: string) => {
+      const { exitCode, stdout } = await $.process.run(['node', cli, 'conflicts', '--json'], { cwd: checkout })
+      if (exitCode !== 0) { return }
+      for (const { number, task } of JSON.parse(stdout) as Conflict[]) {
+        const { deny } = await $.agent.spawn({ prompt: task, description: `resolve conflicts in #${number}`, model: 'haiku', cwd: checkout })
+        $.ui.toast(deny ? `tf: no conflict resolver on #${number}: ${deny}` : `tf: resolving conflicts in #${number}`)
+      }
     }
     await $.command.register({ name: 'twilightfactory', description: 'Show twilight factory: the state of main and the issues' })
     await $.command.register({ name: 'flakes', description: 'Start an agent that finds flaky tests and fixes the root cause of each' })

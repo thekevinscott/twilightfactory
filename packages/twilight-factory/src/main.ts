@@ -89,6 +89,15 @@ program
   });
 
 program
+  .command("conflicts")
+  .description("mark each conflicting pull request's head on GitHub and print the conflict resolver task for each one newly marked")
+  .requiredOption("--json", "as JSON")
+  .action(async () => {
+    const { conflicts } = await import("./state.js");
+    process.stdout.write(`${JSON.stringify(await conflicts(process.cwd()), null, 2)}\n`);
+  });
+
+program
   .command("status")
   .description("print the state of main, the open issues, the pull requests and the recent runs, changing nothing")
   .action(async () => {

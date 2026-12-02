@@ -13,10 +13,25 @@ export interface ConflictReactions {
   show: (conflicted: number[], inReview: number[], awaiting: number[]) => void;
 }
 
-const resolve = async (github: GitHub, repo: string, pr: gh.ConflictedPullRequest, start: ConflictReactions["start"]) => {
-  if ((await gh.issueComments(github, repo, pr.number)).some(body => body.includes(tried(pr.headSha)))) { return; }
+// True when this call marked the head, so the caller starts the one resolver there.
+const claim = async (github: GitHub, repo: string, pr: gh.ConflictedPullRequest) => {
+  if ((await gh.issueComments(github, repo, pr.number)).some(body => body.includes(tried(pr.headSha)))) { return false; }
   await gh.commentOnIssue(github, repo, pr.number, `tf started the conflict resolver at ${pr.headSha}.\n\n${tried(pr.headSha)}`);
-  await start(pr);
+  return true;
+};
+
+const resolve = async (github: GitHub, repo: string, pr: gh.ConflictedPullRequest, start: ConflictReactions["start"]) => {
+  if (await claim(github, repo, pr)) { await start(pr); }
+};
+
+// For a screen that isn't tf's own: marks each conflicting head no resolver has been started at, and returns those.
+export const claimConflicts = async (github: GitHub, repo: string) => {
+  const { conflicted } = await gh.openMergeability(github, repo);
+  const claimed: gh.ConflictedPullRequest[] = [];
+  for (const pr of conflicted) {
+    if (await claim(github, repo, pr)) { claimed.push(pr); }
+  }
+  return claimed;
 };
 
 // Each pass reads which open pull requests conflict now, so a conflict that arose while tf was down counts too.

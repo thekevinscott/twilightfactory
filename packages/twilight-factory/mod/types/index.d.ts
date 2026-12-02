@@ -71,6 +71,12 @@ export interface FollowUp {
   prompt?: string
 }
 
+// What `tf conflicts --json` prints: the resolver to start for each pull request whose head it marked.
+export interface Conflict {
+  number: number
+  task: string
+}
+
 // The issue Enter opened, number 0 for none: loading while neither `issue` nor `error` is set.
 export interface Opened {
   number: number
