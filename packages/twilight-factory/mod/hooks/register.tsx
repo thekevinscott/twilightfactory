@@ -1,7 +1,7 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Hook, Register, UiPressArgument } from 'claude-code'
 
-import { fillSlots, followUps, resolveConflicts, reviewSpecs } from './agents'
+import { fillSlots, followUps, resolveConflicts, reviewSpecs, startAgent } from './agents'
 import { FADE_MS, HOLD_MS, TICK_MS, envMs, hex } from './fade'
 import { fixerStep } from './fixer'
 import { followNotices } from './notices'
@@ -25,6 +25,7 @@ import type { Fading, Issue, Main, Opened, RunMenu, Snapshot } from '../types'
 const PANE = 'tf'
 const TITLE = 'twilight factory'
 const REFRESH_MS = 60_000
+const START_AGENT = 'start agent'
 
 const snapshot = atom({ plugin: 'tf', key: 'snapshot' } as const, { issues: [] } as Snapshot, { shape: 'snapshot-1' })
 
@@ -246,11 +247,18 @@ export const register: Register = on => {
       const set = (change: (last: Opened) => Opened) => update($, opened, change)
       const run = (argv: string[]) => $.process.run(['node', cliPath($.plugin.root), ...argv])
       const press = approvalPress(set, run, number, detail)
+      // A Button, not `ui.key`: Claude Code 2.1.332, which the specs pin, has no `ui.key` (#569).
+      const startHere = () => {
+        if (cwd && shown.repo) { void startAgent($, cwd, shown.repo, number) }
+      }
       return (
         <Box flexDirection="column">
-          <Button key="back" plain={true} onPress={back}>
-            <Text dimColor={true}>{BACK}</Text>
-          </Button>
+          <Box flexDirection="row" gap={2}>
+            <Button key="back" plain={true} onPress={back}>
+              <Text dimColor={true}>{BACK}</Text>
+            </Button>
+            <Button key="start-agent" plain={true} hotkey="a" onPress={startHere}>{START_AGENT}</Button>
+          </Box>
           {detail ? (
             <Box flexDirection="column">
               <Text bold={true}>{`#${detail.number} ${detail.title}`}</Text>
