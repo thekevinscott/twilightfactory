@@ -1,11 +1,13 @@
 import { atom, read, update } from 'claude-code'
 import type { Hook, Register, UiPressArgument } from 'claude-code'
 
-import { fillSlots, followUps } from './agents'
+import { fillSlots, followUps, resolveConflicts, reviewSpecs } from './agents'
+import { FADE_MS, HOLD_MS, TICK_MS, envMs, hex } from './fade'
+import { fixerStep } from './fixer'
 import { followNotices } from './notices'
 import { byline, diffColor, row, status } from './format'
 import { about, flakeAuditor } from './prompts'
-import type { Conflict, FixerStep, Main, Opened, Release, Snapshot, SpecReview } from '../types'
+import type { Fading, Issue, Main, Opened, Release, Snapshot } from '../types'
 
 // The mod draws what `tf state --json` reads. tf's loop is `tf run`, which the mod starts when none runs.
 // tf's loop starts no agents, so the mod starts the red fixer as a subagent, from what `tf fixer --json` derives.
@@ -26,10 +28,9 @@ const opened = atom({ plugin: 'tf', key: 'opened' } as const, { number: 0 } as O
 
 const diff = atom({ plugin: 'tf', key: 'diff' } as const, [] as string[], { shape: 'diff-1' })
 
-const needsFixer = ({ state, fixing = [] }: Main) => state === 'FILE_ISSUE' || (state === 'STOP' && fixing.length > 0)
+const fading = atom({ plugin: 'tf', key: 'fading' } as const, { now: 0, issues: [] } as Fading, { shape: 'fading-1' })
 
-const FIXER_DIR = /\/\.worktrees\/red-\d+$/
-const DONE = ['completed', 'failed', 'killed']
+const needsFixer = ({ state, fixing = [] }: Main) => state === 'FILE_ISSUE' || (state === 'STOP' && fixing.length > 0)
 
 type Render$ = Parameters<Hook<'ui.render'>>[0]
 
@@ -104,6 +105,10 @@ const failed = (reason: string): Snapshot => ({ issues: [], error: `tf: ${reason
 
 const cliPath = (root: string) => `${root.replace(/\/[^/]+\/?$/, '')}/dist/cli.js`
 
+// The pane's fade timings, read once a session starts.
+let hold = HOLD_MS
+let duration = FADE_MS
+
 export const register: Register = on => {
   // Keeps two refreshes from starting fixers at once, before the first shows in the session's agents.
   let tending = false
@@ -114,27 +119,11 @@ export const register: Register = on => {
 
   on('session.start', async ($, e, next) => {
     const cli = cliPath($.plugin.root)
-    // A fixer at work is a subagent of this session in a red-<run> worktree.
-    const fix = async (): Promise<string | undefined> => {
-      const working = (await $.agent.list()).some(agent => FIXER_DIR.test(agent.cwd) && !DONE.includes(agent.taskStatus))
-      const { exitCode, stdout, stderr } = await $.process.run(['node', cli, 'fixer', '--json', ...(working ? ['--working'] : [])], { cwd: e.cwd })
-      if (exitCode !== 0) {
-        const reason = stderr.trim().split('\n').at(-1) || `exit ${exitCode}`
-        $.ui.toast(`tf: fixer: ${reason}`)
-        return undefined
-      }
-      const { phase, dir, prompt }: FixerStep = JSON.parse(stdout)
-      if (prompt && dir) {
-        const { deny } = await $.agent.spawn({ prompt, description: 'red fixer', cwd: dir })
-        if (deny) { $.ui.toast(`tf: no fixer: ${deny}`) }
-      }
-      return phase
-    }
     const tend = async (main: Main | undefined) => {
       if (!(main && needsFixer(main)) || tending) { return }
       tending = true
       try {
-        return await fix()
+        return await fixerStep($, cli, e.cwd)
       } finally {
         tending = false
       }
@@ -144,6 +133,29 @@ export const register: Register = on => {
       journaling = true
       void followNotices($, repo).catch(() => undefined)
     }
+    hold = envMs(await $.env.get('TF_FADE_HOLD_MS'), HOLD_MS)
+    duration = Number(await $.env.get('TF_FADE_MS')) || FADE_MS
+    let ticking: { cancel: () => void } | undefined
+    const tick = async () => {
+      const now = await $.clock.now()
+      const { issues } = await update($, fading, last => ({ now, issues: last.issues.filter(({ start }) => now - start < hold + duration) }))
+      if (issues.length === 0) {
+        ticking?.cancel()
+        ticking = undefined
+      }
+    }
+    // An issue that leaves the open list stays as a purple row, holds at full colour, then fades and goes.
+    const track = async (previous: Issue[], current: Issue[]) => {
+      const still = new Set(current.map(({ number }) => number))
+      const now = await $.clock.now()
+      const { issues } = await update($, fading, last => {
+        const kept = last.issues.filter(({ issue }) => !still.has(issue.number))
+        const known = new Set(kept.map(({ issue }) => issue.number))
+        const gone = previous.filter(({ number }) => !(still.has(number) || known.has(number)))
+        return { now, issues: [...kept, ...gone.map(issue => ({ issue: { ...issue, state: 'closed' as const, icon: '✅' }, start: now }))] }
+      })
+      if (issues.length > 0 && ticking === undefined) { ticking = $.clock.every(TICK_MS, () => void tick()) }
+    }
     const refresh = async () => {
       const fresh = await $.process
         .run(['node', cli, 'state', '--json'], { cwd: e.cwd })
@@ -152,29 +164,23 @@ export const register: Register = on => {
           (error: unknown) => failed(error instanceof Error ? error.message : String(error)),
         )
       if (!fresh.error) { fresh.phase = await tend(fresh.main).catch(() => undefined) }
+      const { issues: previous } = await read($, snapshot)
       // A failed read keeps the issues last shown.
       await update($, snapshot, last => (fresh.error ? { ...last, error: fresh.error } : fresh))
+      if (!(fresh.error || fresh.issuesError)) { await track(previous, fresh.issues) }
       $.ui.status(`tf ${status(await read($, snapshot))}`)
       if (fresh.repo) {
         journal(fresh.repo)
         const git = await $.process.run(['git', 'rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd: e.cwd })
         const checkout = git.stdout.trim().replace(/\/\.git$/, '')
         await daemon(fresh.repo, checkout).catch(() => undefined)
-        await resolve(checkout).catch(() => undefined)
+        await resolveConflicts($, cli, checkout).catch(() => undefined)
       }
       if (fresh.repo && fresh.auto) { await fillSlots($, e.cwd, fresh.repo, fresh.auto).catch(() => undefined) }
       if (!following) {
         following = true
         await followUps($, cli, e.cwd).catch(() => undefined)
         following = false
-      }
-    }
-    // The CLI comments on each pull request it hands out, so each gets one reviewer across sessions and restarts.
-    const reviewSpecs = async () => {
-      const { exitCode, stdout } = await $.process.run(['node', cli, 'spec-reviews', '--json'], { cwd: e.cwd })
-      if (exitCode !== 0) { return }
-      for (const { number, prompt } of JSON.parse(stdout) as SpecReview[]) {
-        await $.agent.spawn({ prompt, description: `spec review #${number}`, cwd: e.cwd })
       }
     }
     // systemd refuses a second unit of the same name, so every session asks and one loop runs per repository.
@@ -187,24 +193,16 @@ export const register: Register = on => {
       await $.process.run(['systemd-run', '--user', '--collect', `--unit=tf-session-${name}-${claude}`, `--property=Wants=tf-run-${name}.service`, 'tail', `--pid=${claude}`, '-f', '/dev/null'])
       await $.process.run(['systemd-run', '--user', '--collect', `--unit=tf-run-${name}`, '--property=StopWhenUnneeded=yes', `--working-directory=${checkout}`, ...token, 'node', cli, 'run'])
     }
-    // The head is marked on GitHub before the spawn, so no other session or later refresh starts a second.
-    const resolve = async (checkout: string) => {
-      const { exitCode, stdout } = await $.process.run(['node', cli, 'conflicts', '--json'], { cwd: checkout })
-      if (exitCode !== 0) { return }
-      for (const { number, task } of JSON.parse(stdout) as Conflict[]) {
-        const { deny } = await $.agent.spawn({ prompt: task, description: `resolve conflicts in #${number}`, model: 'haiku', cwd: checkout })
-        $.ui.toast(deny ? `tf: no conflict resolver on #${number}: ${deny}` : `tf: resolving conflicts in #${number}`)
-      }
-    }
     await $.command.register({ name: 'twilightfactory', description: 'Show twilight factory: the state of main and the issues' })
     await $.command.register({ name: 'flakes', description: 'Start an agent that finds flaky tests and fixes the root cause of each' })
     void $.ui.open({ id: PANE, title: TITLE })
     void refresh()
-    void reviewSpecs().catch(() => undefined)
-    $.clock.every(Number(await $.env.get('TF_REFRESH_MS')) || REFRESH_MS, () => {
+    void reviewSpecs($, cli, e.cwd).catch(() => undefined)
+    $.clock.every(envMs(await $.env.get('TF_REFRESH_MS'), REFRESH_MS) || REFRESH_MS, () => {
       void refresh()
-      void reviewSpecs().catch(() => undefined)
+      void reviewSpecs($, cli, e.cwd).catch(() => undefined)
     })
+    if ((await read($, fading)).issues.length > 0) { ticking = $.clock.every(TICK_MS, () => void tick()) }
     return next(e)
   })
 
@@ -233,6 +231,7 @@ export const register: Register = on => {
     const shownDiff = await read($, diff)
     if (shownDiff.length > 0) { return diffView($, ui, shownDiff) }
     const shown = await read($, snapshot)
+    const faded = await read($, fading)
     const { number, issue: detail, error } = await read($, opened)
     if (number !== 0) {
       const back = () => update($, opened, () => ({ number: 0 }))
@@ -269,13 +268,20 @@ export const register: Register = on => {
       const loaded: Opened = exitCode === 0 ? { number: picked, issue: JSON.parse(stdout) } : { number: picked, error: stderr.trim().split('\n').at(-1) || `exit ${exitCode}` }
       await update($, opened, last => (last.number === picked ? loaded : last))
     }
+    // Newest first, as tf state lists them, so a fading row keeps its place.
+    const starts = new Map(faded.issues.map(({ issue, start }) => [issue.number, start]))
+    const rows = [...shown.issues, ...faded.issues.map(({ issue }) => issue)].sort((a, b) => b.number - a.number)
+    const color = (issue: Issue) => {
+      const start = starts.get(issue.number)
+      return start === undefined ? undefined : hex(Math.min(1, Math.max(0, 1 - (faded.now - start - hold) / duration)))
+    }
     return (
       <Box flexDirection="column">
         {statusRow($, ui, shown)}
-        {shown.issues.slice(0, room).map((issue, index) => (
+        {rows.slice(0, room).map((issue, index) => (
           <Box key={`#${issue.number}`} height={1} overflow="hidden">
             <Button key={`#${issue.number}`} plain={true} autoFocus={index === 0 || undefined} onPress={pick}>
-              <Text dimColor={issue.state === 'closed'}>{row(issue, shown.main?.fixing?.includes(issue.number) ? shown.phase : undefined)}</Text>
+              <Text color={color(issue)} dimColor={issue.state === 'closed' && !starts.has(issue.number)}>{row(issue, shown.main?.fixing?.includes(issue.number) ? shown.phase : undefined)}</Text>
             </Button>
           </Box>
         ))}
