@@ -10,7 +10,7 @@ import { openReview } from './review'
 import { runningButtons } from './running'
 import type { Running, Snapshot } from '../types'
 
-export function statusRow($: Render$, ui: Ui, shown: Snapshot, live: Running[]) {
+export const statusRow = ($: Render$, ui: Ui, shown: Snapshot, live: Running[]) => {
   const { Box, Button, Text } = ui
   const toggleMenu = async () => {
     await update($, menu, last => ({ open: !last.open }))
@@ -39,7 +39,7 @@ export function statusRow($: Render$, ui: Ui, shown: Snapshot, live: Running[]) 
 }
 
 // The status row's menu, open under it until a pick.
-export async function statusMenu($: Render$, ui: Ui, autoMode: boolean) {
+export const statusMenu = async ($: Render$, ui: Ui, autoMode: boolean) => {
   const choose = async ({ element }: UiPressArgument) => {
     await update($, menu, () => ({ open: false }))
     await resize($)
