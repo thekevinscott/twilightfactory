@@ -240,3 +240,14 @@ test('It shows the question icon on the issues tf asked Kevin about', async ({ t
   await expectTerminal(term.getByText(/🙋 +#93 Main fails at aaa/)).toBeVisible();
   await expectTerminal(term.getByText(/📝 +#91 Open and in review/)).toBeVisible();
 });
+
+test("It shows tf's notices that name no issue in the chat, and leaves the rest out", async ({ terminal }) => {
+  const { log } = await proxyRequests();
+  const journal = path.join(mkdtempSync(path.join(tmpdir(), 'tf-journal-')), 'journal');
+  writeFileSync(journal, ['main: STOP', 'notice: pulled main to abc1234', 'notice: #91 has conflicts: started the conflict resolver', ''].join('\n'));
+  const env = { ...proxyEnv('pr-pane/recent', log), GH_TOKEN: 'gho_mod', TF_JOURNAL: journal };
+  const term = startClaude(terminal, { mod, env, cols: 100, cwd: gitRepo() });
+  await expectTerminal(term.getByText('tf: pulled main to abc1234')).toBeVisible({ timeout: 15_000 });
+  expect(term.getByText('has conflicts').cells).toEqual([]);
+  expect(term.getByText('main: STOP').cells).toEqual([]);
+});

@@ -2,8 +2,10 @@ import { atom, read, update } from 'claude-code'
 import type { Hook, Register, UiPressArgument } from 'claude-code'
 
 import { fillSlots, followUps } from './agents'
+import { followNotices } from './notices'
+import { byline, diffColor, row, status } from './format'
 import { about, flakeAuditor } from './prompts'
-import type { Conflict, FixerStep, Issue, IssueDetail, Main, Opened, Release, Snapshot, SpecReview } from '../types'
+import type { Conflict, FixerStep, Main, Opened, Release, Snapshot, SpecReview } from '../types'
 
 // The mod draws what `tf state --json` reads. tf's loop is `tf run`, which the mod starts when none runs.
 // tf's loop starts no agents, so the mod starts the red fixer as a subagent, from what `tf fixer --json` derives.
@@ -24,37 +26,10 @@ const opened = atom({ plugin: 'tf', key: 'opened' } as const, { number: 0 } as O
 
 const diff = atom({ plugin: 'tf', key: 'diff' } as const, [] as string[], { shape: 'diff-1' })
 
-const diffColor = (line: string) => {
-  if (/^\+(?!\+\+)/.test(line)) { return 'diffAdded' }
-  return /^-(?!--)/.test(line) ? 'diffRemoved' : undefined
-}
-
-const label = ({ state, running, fixing = [] }: Main) => {
-  if (state === 'STOP' && running) { return `🟢 tests running (${running})` }
-  if (state === 'STOP' && fixing.length > 0) { return `🟠 fixing #${fixing.join(' #')}` }
-  if (state === 'STOP') { return '🟢' }
-  if (state.startsWith('GO_')) { return '🔵 tests due' }
-  if (state === 'FILE_ISSUE') { return '🟠 fixing' }
-  return state
-}
-
-const status = ({ main, error, warning }: Snapshot) => {
-  const state = error ?? (main ? label(main) : '⚪ checking')
-  return warning ? `${state} · ⚠ ${warning}` : state
-}
-
-const row = ({ number, title, state, icon, progress }: Issue, phase: string | undefined) => {
-  const head = icon ?? (state === 'closed' ? '✓' : '')
-  const count = progress ? ` (${progress.done}/${progress.total})` : ''
-  return [head, `#${number} ${title}${count}`, phase].filter(Boolean).join(' ')
-}
-
 const needsFixer = ({ state, fixing = [] }: Main) => state === 'FILE_ISSUE' || (state === 'STOP' && fixing.length > 0)
 
 const FIXER_DIR = /\/\.worktrees\/red-\d+$/
 const DONE = ['completed', 'failed', 'killed']
-
-const byline = ({ author, labels }: IssueDetail) => [author, ...(labels.length > 0 ? [labels.join(', ')] : [])].join(' · ')
 
 type Render$ = Parameters<Hook<'ui.render'>>[0]
 
@@ -134,6 +109,8 @@ export const register: Register = on => {
   let tending = false
   // One follow-up pass at a time, so a slow refresh doesn't start a second agent in a worktree.
   let following = false
+  // One journal follower per session, started once the repository is known.
+  let journaling = false
 
   on('session.start', async ($, e, next) => {
     const cli = cliPath($.plugin.root)
@@ -162,6 +139,11 @@ export const register: Register = on => {
         tending = false
       }
     }
+    const journal = (repo: string) => {
+      if (journaling) { return }
+      journaling = true
+      void followNotices($, repo).catch(() => undefined)
+    }
     const refresh = async () => {
       const fresh = await $.process
         .run(['node', cli, 'state', '--json'], { cwd: e.cwd })
@@ -174,6 +156,7 @@ export const register: Register = on => {
       await update($, snapshot, last => (fresh.error ? { ...last, error: fresh.error } : fresh))
       $.ui.status(`tf ${status(await read($, snapshot))}`)
       if (fresh.repo) {
+        journal(fresh.repo)
         const git = await $.process.run(['git', 'rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd: e.cwd })
         const checkout = git.stdout.trim().replace(/\/\.git$/, '')
         await daemon(fresh.repo, checkout).catch(() => undefined)

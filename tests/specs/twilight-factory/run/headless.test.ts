@@ -30,3 +30,8 @@ test('It prints the state of a run in progress', async () => {
   const { output } = await run('pr-pane/recent');
   await expect.poll(output, { timeout: 15_000 }).toMatch(/^main: STOP \(plain run in progress\)$/m);
 });
+
+test('It prints each notice after notice:, apart from the state lines', async () => {
+  const { output } = await run('notices/merged');
+  await expect.poll(output, { timeout: 15_000 }).toMatch(/^notice: did not pull main: /m);
+});

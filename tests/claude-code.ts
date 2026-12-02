@@ -31,7 +31,7 @@ const configDir = (cwd: string) => {
   return dir;
 };
 
-// tf's mod starts tf's loop with systemd-run. A spec must never reach the real one: the loop would run
+// tf's mod starts tf's loop with systemd-run and reads its journal. A spec must never reach the real ones: the loop would run
 // against GitHub itself. This one appends its arguments to $TF_SYSTEMD_LOG when that is set, one per line,
 // each call ended by an empty line.
 const stubBin = () => {
@@ -39,6 +39,11 @@ const stubBin = () => {
   const file = path.join(dir, 'systemd-run');
   writeFileSync(file, '#!/bin/sh\nif [ -n "$TF_SYSTEMD_LOG" ]; then printf \'%s\\n\' "$@" "" >> "$TF_SYSTEMD_LOG"; fi\n');
   chmodSync(file, 0o755);
+  // The mod follows the loop's journal. This one prints $TF_JOURNAL, when set, for the repository's unit, then
+  // waits, as `journalctl -f` does.
+  const journal = path.join(dir, 'journalctl');
+  writeFileSync(journal, '#!/bin/sh\ncase "$*" in *tf-run-thekevinscott-twilightfactory*) [ -n "$TF_JOURNAL" ] && cat "$TF_JOURNAL";; esac\nexec sleep 60\n');
+  chmodSync(journal, 0o755);
   return dir;
 };
 
