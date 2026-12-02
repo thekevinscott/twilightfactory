@@ -37,9 +37,9 @@ It returns:
   - Otherwise: comment the next count with the resumed marker, then `start`, which launches a fresh agent in the worktree: **fixing**. It does not see the last one's conversation; the follow-up tells it where things stand.
 - `once(key, work)`: one tend at a time per key, since every refresh calls it again.
 
-## Runner records
+## Runners
 
-pi-subagents starts runners detached, so they outlive a killed tf. `subagents.ts` writes one JSON file per runner under `$TMPDIR/twilightfactory-runners-<uid>/` (agent, cwd, pid, start time, owning tf's pid and start time) and deletes it when the run completes.
+pi-subagents starts runners detached, each leading its own session, so they outlive a killed tf. tf keeps no record of them. On load, `subagents.ts` sets `TWILIGHTFACTORY_OWNER` (tf's pid and kernel start time) and `TWILIGHTFACTORY_ROOT` (tf's cwd) in its own environment, and every process it starts inherits them. A runner is a session leader whose `/proc/<pid>/environ` has the owner variable.
 
-- On a clean exit or SIGINT, tf stops every runner it started and deletes their records.
-- Before spawning an agent, tf stops each recorded runner of that agent in the same cwd whose owning tf is gone, and deletes its record. A pid reused by another process is left alone.
+- On a clean exit or SIGINT, tf stops the process group of every runner it owns. Every agent dies with its tf (#377).
+- Before spawning an agent, tf stops every runner whose root is its cwd and whose owner is gone (a pid that is not running with that start time). That ends what a killed tf left behind, whichever agent it was. A runner of a tf that is still running is left alone.
