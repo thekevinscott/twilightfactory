@@ -59,6 +59,12 @@ const issueMarks = async (github: GitHub, repo: string, cwd: string, red: Promis
   return { marks, closers };
 };
 
+// The fixer's phase as tf's status row reads it once tf asked Kevin on a red issue (#612).
+const withFixerPhase = async (github: GitHub, repo: string, main: Awaited<ReturnType<typeof readState>>) => {
+  const gaveUp = await Promise.all((main.fixing ?? []).map(number => asked(github, repo, number)));
+  return gaveUp.includes(true) ? { ...main, phase: "question" as const } : main;
+};
+
 // tf's pane notes what its loop did as it happens and keeps that in memory. A screen that isn't tf's own reads the
 // same from tf's newest marked comment on the issue or on an open pull request that closes it.
 const latestNote = (notes: gh.TfNote[], shown: number, closers: number[]) =>
@@ -101,7 +107,7 @@ export const snapshot = async (cwd: string) => {
   const config = await loadConfig(cwd);
   const { warning } = config;
   try {
-    const main = readState(github, repo, config);
+    const main = readState(github, repo, config).then(read => withFixerPhase(github, repo, read));
     const [state, issues, { marks, closers }, bar, due, auto, notes] = await Promise.all([
       main,
       gh.paneIssues(github, repo).catch((error: unknown) => ({ error: message(error) })),

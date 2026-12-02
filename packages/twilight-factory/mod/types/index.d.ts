@@ -14,6 +14,8 @@ export interface Main {
   state: string
   running?: string
   fixing?: number[]
+  // "question" once tf asked Kevin on a red issue.
+  phase?: 'question'
   lastRun?: number
 }
 

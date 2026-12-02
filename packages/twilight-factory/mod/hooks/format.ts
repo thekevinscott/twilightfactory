@@ -9,8 +9,9 @@ export const diffColor = (line: string) => {
   return /^-(?!--)/.test(line) ? 'diffRemoved' : undefined
 }
 
-const label = ({ state, running, fixing = [] }: Main) => {
+const label = ({ state, running, fixing = [], phase }: Main) => {
   if (state === 'STOP' && running) { return `🟢 tests running (${running})` }
+  if (state === 'STOP' && fixing.length > 0 && phase === 'question') { return `🔴 stuck · fixer gave up on #${fixing.join(' #')} · waiting on Kevin` }
   if (state === 'STOP' && fixing.length > 0) { return `🟠 fixing #${fixing.join(' #')}` }
   if (state === 'STOP') { return '🟢' }
   if (state.startsWith('GO_')) { return '🔵 tests due' }
