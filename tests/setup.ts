@@ -1,9 +1,10 @@
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal, Terminal } from 'curtaincall';
 import type { TerminalFactory } from 'curtaincall/vitest';
-import { launch, startProxy, type Mode } from 'test-proxy';
-import { afterAll } from 'vitest';
+import { launch, type Mode, type Proxy as TestProxy, startProxy } from 'test-proxy';
+import { afterAll, expect } from 'vitest';
 import { label } from '../packages/twilight-factory/src/status-row.ts';
 
 interface StartOptions {
@@ -42,11 +43,29 @@ Terminal.prototype.start = function start(this: Terminal) {
 
 const cli = ['node', fileURLToPath(new URL('../packages/twilight-factory/dist/cli.js', import.meta.url))];
 
-const proxy = await startProxy({
-  mode: (process.env.NETWORK ?? 'replay') as Mode,
-  recordings: fileURLToPath(new URL('./docker/recordings', import.meta.url)),
+// The proxy makes a CA key on start, about 160ms a file, so only files that use it start it (#274).
+// A file counts when it, or a file it imports by relative path, names a helper below.
+const usesProxy = (file: string, depth = 1): boolean => {
+  const source = readFileSync(file, 'utf8');
+  if (/\b(?:startTf|proxyEnv|proxySession|requestLog|proxyRequests)\b/.test(source)) { return true; }
+  if (depth === 0) { return false; }
+  const imports = [...source.matchAll(/from '(?<spec>\.{1,2}\/[^']+)'/g)].map(match => path.resolve(path.dirname(file), (match.groups?.spec ?? '').replace(/\.js$/, '.ts')));
+  return imports.some(imported => usesProxy(imported, depth - 1));
+};
+// biome-ignore lint/suspicious/noMisplacedAssertion: reads which file runs, asserts nothing.
+const { testPath } = expect.getState();
+const noProxy = new Proxy({} as TestProxy, {
+  get: () => {
+    throw new Error(`${testPath} uses no proxy helper by name, so setup.ts started no proxy`);
+  },
 });
-afterAll(() => proxy.stop());
+const proxy = testPath === undefined || usesProxy(testPath)
+  ? await startProxy({
+    mode: (process.env.NETWORK ?? 'replay') as Mode,
+    recordings: fileURLToPath(new URL('./docker/recordings', import.meta.url)),
+  })
+  : noProxy;
+afterAll(() => (proxy === noProxy ? undefined : proxy.stop()));
 // An absolute path is a fixture folder the test built itself.
 const fixtures = (fixture: string) => (path.isAbsolute(fixture) ? fixture : fileURLToPath(new URL(`./fixtures/${fixture}`, import.meta.url)));
 
