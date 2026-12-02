@@ -1,0 +1,50 @@
+import type { EngineInterface } from 'claude-code'
+
+import { agentTask } from './prompts'
+import type { Auto, FollowUp } from '../types'
+
+// The issue agents the mod starts as subagents of this session.
+
+// Like tf's dispatch: an issue whose worktree exists already has an agent.
+async function startAgent($: EngineInterface, cwd: string, repo: string, issue: number) {
+  const top = (await $.process.run(['git', 'rev-parse', '--show-toplevel'], { cwd })).stdout.trim()
+  const dir = `${top}/.worktrees/issue-${issue}`
+  await $.process.run(['git', 'fetch', '-q', 'origin', 'main'], { cwd: top })
+  const added = await $.process.run(['git', 'worktree', 'add', '-q', dir, '-b', `issue-${issue}`, 'origin/main'], { cwd: top })
+  if (added.exitCode !== 0) {
+    $.ui.toast(`tf: no agent on #${issue}: ${added.stderr.trim().split('\n').at(-1)}`)
+    return
+  }
+  const { deny } = await $.agent.spawn({ prompt: agentTask(repo, issue), description: `issue #${issue}`, cwd: dir })
+  $.ui.toast(deny ? `tf: no agent on #${issue}: ${deny}` : `tf: agent on #${issue}`)
+}
+
+const AT_WORK = new Set(['pending', 'running', 'waiting'])
+
+// Auto mode (#306): each refresh fills the free slots, counting the agents this mod has at work in the session.
+export async function fillSlots($: EngineInterface, cwd: string, repo: string, { ready, maxRunning }: Auto) {
+  const busy = (await $.agent.list()).filter(agent => agent.spawnedBy === 'tf' && AT_WORK.has(agent.status)).length
+  const fresh = ready.slice(0, Math.max(0, maxRunning - busy))
+  for (const issue of fresh) {
+    await startAgent($, cwd, repo, issue)
+  }
+}
+
+const AGENT_WORKTREE = /\/\.worktrees\/issue-(?<issue>\d+)$/
+
+// Each `.worktrees/issue-<N>` whose agent stopped gets a new one, or goes to Kevin, as tf decides.
+export async function followUps($: EngineInterface, cli: string, cwd: string) {
+  const listed = await $.process.run(['git', 'worktree', 'list', '--porcelain'], { cwd })
+  const dirs = listed.stdout.split('\n').filter(line => line.startsWith('worktree ')).map(line => line.slice('worktree '.length))
+  const agents = await $.agent.list()
+  const working = new Set(agents.filter(({ taskStatus }) => taskStatus === 'pending' || taskStatus === 'running').map(agent => agent.cwd))
+  for (const dir of dirs) {
+    const issue = dir.match(AGENT_WORKTREE)?.groups?.issue
+    if (!issue || working.has(dir)) { continue }
+    const { exitCode, stdout } = await $.process.run(['node', cli, 'follow-up', issue, '--json'], { cwd })
+    const { prompt }: FollowUp = exitCode === 0 ? JSON.parse(stdout) : { phase: 'waiting' }
+    if (!prompt) { continue }
+    const { deny } = await $.agent.spawn({ prompt, description: `issue #${issue}`, cwd: dir })
+    $.ui.toast(deny ? `tf: no agent on #${issue}: ${deny}` : `tf: new agent on #${issue}`)
+  }
+}
