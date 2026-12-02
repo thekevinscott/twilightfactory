@@ -1,12 +1,14 @@
 # Issue agent
 
-Works one issue through to a PR that fixes it. Kevin starts one from the pane or the issue drilldown with `a`. Code: `packages/twilight-factory/src/issue-agent.ts` (`issueAgents`, `drilldownAgent`); wiring in `packages/twilight-factory/src/extension.ts` (`dispatch`, `show`). Each agent's lifecycle is the [agent owner](agent-owner.md).
+Works one issue through to a PR that fixes it. Kevin starts one from the pane or the issue drilldown with `a`, or auto mode starts them. Code: `packages/twilight-factory/src/issue-agent.ts` (`issueAgents`, `drilldownAgent`); wiring in `packages/twilight-factory/src/extension.ts` (`dispatch`, `show`). Each agent's lifecycle is the [agent owner](agent-owner.md).
 
 ## Inputs
 
 | Input | Read from |
 | --- | --- |
-| dispatch | the `a` key on an issue row in the pane, or in the drilldown when no agent is attached |
+| dispatch | the `a` key on an issue row in the pane, or in the drilldown when no agent is attached; or auto mode |
+| auto mode | `[agents]` in `.twilightfactory.toml`: `auto` (default false), `skip_labels` (default `["icebox"]`), `max_running` (default 3); the status menu toggles `auto` |
+| ready issues | open issues (`gh.autoQueue`), less epics, pull requests, `red` issues and skipped labels; a sub-issue waits on the open sub-issue before it in its epic, and an issue whose body says `depends on #N` waits while #N is open |
 | issue agents | worktrees at `.worktrees/issue-<N>` on branch `issue-<N>` (`git worktree list`) |
 | at work | the [agent owner](agent-owner.md): a process in the worktree, or an agent tf is starting there |
 | fix PR | newest open or merged PR that closes the issue (`gh.fixPullRequest`) |
@@ -35,6 +37,7 @@ The drilldown adds **completed**: **waiting** and its last fix PR lookup found t
   3. The issue has the asked comment: **question**.
   4. tf already started `MAX_RESUMES` (3) new agents there: comment that Kevin is needed: **question**.
   5. Otherwise comment the next count and start a fresh agent in the worktree with the task and the follow-up: no fix PR, "open one that says `Fixes #N`"; a failed `pr-tests.yml` run on the PR's head, its logs.
+- Auto mode, every refresh after the tend, one pass at a time: each ready issue with no worktree is dispatched, oldest first, while fewer than `max_running` agents are at work (issue agents, the fixer and conflict resolvers). Each waiting issue gets one `auto: waits on #N` notice on its row per session.
 - The worktree sweep ([worktree-sweep.md](worktree-sweep.md)) removes the worktree once its PR closes; the issue then has no agent.
 
 ## What tf shows
@@ -43,6 +46,9 @@ The drilldown adds **completed**: **waiting** and its last fix PR lookup found t
 - The drilldown shows `agent · <phase> · PR #<n>`; Enter opens the agent's last session in this tf.
 
 ## Known gaps
+
+- Auto mode orders only by sub-issue order and `depends on #N`. Issues that touch the same files but say nothing about each other run at once.
+- An issue still open after its fix PR merged and its worktree was swept (GitHub closes it a moment later) can get a second agent in auto mode.
 
 - Any worktree named `issue-<N>` counts as tf's, including one made by hand. An idle process in it, such as a shell, is stopped after `TF_HUNG_MS`.
 - A closed issue whose worktree is left behind, with no fix PR, still gets new agents until the cap.

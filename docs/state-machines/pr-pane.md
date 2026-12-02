@@ -30,15 +30,18 @@ The row's other cells: the agent cell (`fixer · <phase>`, only while the fixer 
 
 ## Issue rows
 
-Inputs: open and recently closed issues with their sub-issues (`gh.paneIssues`), the issues an agent works on (`working`: the red issues while the fixer runs, the issues a running conflict resolver's PR closes, issues with a running issue agent), conflicted issues (from [conflicts.md](conflicts.md)), fixer phases per red issue, and notices.
+Inputs: open and recently closed issues with their sub-issues and GitHub's close reason (`gh.paneIssues`), the issues an agent works on (`working`: the red issues while the fixer runs, the issues a running conflict resolver's PR closes, issues with a running issue agent), conflicted issues, the issues any open PR closes (draft or not) and those a draft waiting on Kevin's approval closes (from [conflicts.md](conflicts.md)), fixer phases per red issue, and notices.
 
-Icon, first match wins:
+Icon: one per state of the issue's own machine ([issue.md](issue.md)), first match wins (#439, #463):
 
-1. 🟠 an agent works on it.
-2. 💥 open and its PR conflicts.
-3. 🟢 open, 🟣 closed.
+1. ✅ MERGED: closed as completed (merged, or done); 🚫 CLOSED: closed as not planned.
+2. 🙋 NEEDS_KEVIN: tf asked him about the fixer (phase `question`), or a draft PR that closes it waits on his approval.
+3. 🔨 WORKING: an agent works on it.
+4. 💥 CONFLICTED: open and its PR conflicts.
+5. 🔀 PR: open, and an open PR closes it, draft or ready.
+6. 📥 UNCLAIMED: open, no agent, no PR.
 
-Phase text after the title: the fixer's phase for a red issue, else `fixing` while any agent works on it, else none. Issue and conflict resolver agents show only `fixing`.
+Phase text after the title: the fixer's phase for a red issue, except `fixing`, else none. 🔨 already says an agent is at work, so no agent shows `fixing` there (#454).
 
 An open epic whose sub-issues are all closed is closed by tf in the same rerun ([epic-close.md](epic-close.md)).
 
@@ -46,7 +49,7 @@ Notices: the latest notice tf attached to the issue or to a PR that closes it ([
 
 ## Merged fade
 
-An issue that leaves the list stays as a purple row and fades over 12 seconds (`TF_FADE_MS`), then goes. While the pane has focus and the row is selected, its fade restarts and it stays at full purple. An issue that comes back stops fading.
+An issue that leaves the list stays as a purple ✅ row at full colour for 2.5 seconds (`TF_FADE_HOLD_MS`), then fades over 4 seconds (`TF_FADE_MS`) and goes. While the pane has focus and the row is selected, its hold and fade restart and it stays at full purple. An issue that comes back stops fading.
 
 ## Selection
 

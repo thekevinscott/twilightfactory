@@ -1,0 +1,36 @@
+# Issue
+
+Every issue is its own state machine, one instance per issue (#463). tf stores none of it: each render derives the state from what the last refresh read, so a restart changes nothing. The pane shows the state as the issue row's icon ([pr-pane.md](pr-pane.md)). Code: `issueState` in `packages/twilight-factory/src/issue-rows.ts`; its inputs come from `show`, `showWorking` and the fixer phases in `extension.ts`, and from the conflict pass (`conflicts.ts`, `conflictedIssues` in `conflict-resolver.ts`).
+
+## Inputs
+
+| Input | Read from |
+| --- | --- |
+| open or closed, and the close reason | GitHub: the issue list (`gh.paneIssues`) and an epic's sub-issues |
+| the PRs that close it, draft or not | GitHub: open PRs (`openMergeability`) and their `closingIssuesReferences` (`pullRequestDetails`) |
+| a conflicting PR | GitHub: `mergeable_state` `dirty` on an open non-draft PR ([conflicts.md](conflicts.md)) |
+| a draft waiting on Kevin | GitHub: an open draft PR whose body starts with `Needs Kevin's approval` (AGENTS.md, #444) |
+| an agent at work | the OS: the red fixer on the red issues, a conflict resolver on its PR's issues, an issue agent on its issue |
+| the fixer gave up | the red fixer's phase `question` ([red-fixer.md](red-fixer.md)) |
+
+## States
+
+First match wins:
+
+| State | Icon | Condition |
+| --- | --- | --- |
+| MERGED | ✅ | closed as completed: by a merged PR, or done by hand |
+| CLOSED | 🚫 | closed as not planned |
+| NEEDS_KEVIN | 🙋 | the fixer asked Kevin (phase `question`), or a draft PR that closes it waits on his approval |
+| WORKING | 🔨 | an agent process works on it |
+| CONFLICTED | 💥 | an open PR that closes it conflicts with main |
+| PR | 🔀 | an open PR closes it, draft or ready |
+| UNCLAIMED | 📥 | open, no agent, no PR |
+
+WORKING sits above CONFLICTED: the agent on a conflicted issue is the resolver, there to fix that conflict, so the row says it is being worked on. Once an agent stops, the issue falls to whatever is left: CONFLICTED, PR while its PR waits to merge, or UNCLAIMED if it opened none. It never falls back to looking untouched while a PR closes it.
+
+## Transitions
+
+None are stored. Each refresh reads the inputs again and the state follows: an agent starting moves an issue to WORKING, its PR opening and the agent exiting to PR, a conflict to CONFLICTED, Kevin marking a draft ready to PR, the PR merging to MERGED.
+
+Epics have a machine of their own ([epic-close.md](epic-close.md)).

@@ -1,0 +1,30 @@
+{
+  "data": {
+    "repository": {
+      "pr61": {
+        "number": 61,
+        "title": "Fixes #55",
+        "body": "Needs Kevin's approval: changes the state machine\n\nFixes #55",
+        "closingIssuesReferences": {
+          "nodes": [
+            {
+              "number": 55
+            }
+          ]
+        }
+      },
+      "pr62": {
+        "number": 62,
+        "title": "Fixes #56",
+        "body": "Fixes #56",
+        "closingIssuesReferences": {
+          "nodes": [
+            {
+              "number": 56
+            }
+          ]
+        }
+      }
+    }
+  }
+}

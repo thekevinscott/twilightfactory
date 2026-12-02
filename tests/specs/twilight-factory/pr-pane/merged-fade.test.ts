@@ -6,18 +6,19 @@ type Term = Awaited<ReturnType<typeof startTf>>['term'];
 
 const MERGED_PURPLE = 'a371f7';
 const FADE_MS = 3000;
+const HOLD_MS = 500;
 
 // #41 and #40 are open, then both close at once; #39 stays open. #41 is the newest, on the bottom row.
-const pane = async (terminal) => {
+const pane = async (terminal, { hold = HOLD_MS, fade = FADE_MS } = {}) => {
   const requests = await proxyRequests();
   const { term } = await startTf(terminal, {
     fixture: 'pr-pane/fading',
     log: requests.log,
-    env: { GH_TOKEN: 'gho_fading', TF_WATCH_MS: '200', TF_FADE_MS: String(FADE_MS) },
+    env: { GH_TOKEN: 'gho_fading', TF_WATCH_MS: '200', TF_FADE_MS: String(fade), TF_FADE_HOLD_MS: String(hold) },
     cols: 120,
     rows: 40,
   });
-  await expectTerminal(term.getByText(/#41\s+🟢\s+Merges second/)).toBeVisible();
+  await expectTerminal(term.getByText(/#41\s+📥\s+Merges second/)).toBeVisible();
   return { term, merge: () => proxyEnv('pr-pane/fading-merged', requests.log) };
 };
 
@@ -35,11 +36,11 @@ const highlighted = (term: Term, title: string) =>
 test('Merged issue rows turn purple, then disappear once they have faded', async ({ terminal }) => {
   const { term, merge } = await pane(terminal);
   merge();
-  await expectTerminal(term.getByText(/#41\s+🟣\s+Merges second/)).toBeVisible();
-  await expectTerminal(term.getByText(/#40\s+🟣\s+Merges first/)).toBeVisible();
-  await expectTerminal(term.getByText('Merges second')).notToBeVisible({ timeout: FADE_MS * 3 });
+  await expectTerminal(term.getByText(/#41\s+✅\s+Merges second/)).toBeVisible();
+  await expectTerminal(term.getByText(/#40\s+✅\s+Merges first/)).toBeVisible();
+  await expectTerminal(term.getByText('Merges second')).notToBeVisible({ timeout: (HOLD_MS + FADE_MS) * 3 });
   await expectTerminal(term.getByText('Merges first')).notToBeVisible();
-  await expectTerminal(term.getByText(/#39\s+🟢\s+Stays open/)).toBeVisible();
+  await expectTerminal(term.getByText(/#39\s+📥\s+Stays open/)).toBeVisible();
 }, 30_000);
 
 test('A selected merged row stays at full purple while selected, and fades out once the selection moves off', async ({ terminal }) => {
@@ -47,12 +48,26 @@ test('A selected merged row stays at full purple while selected, and fades out o
   term.keyUp();
   await highlighted(term, 'Merges second');
   merge();
-  await expectTerminal(term.getByText(/#41\s+🟣\s+Merges second/)).toBeVisible();
+  await expectTerminal(term.getByText(/#41\s+✅\s+Merges second/)).toBeVisible();
   // #40 faded from the same moment; once it is gone, #41's fade would have ended too.
-  await expectTerminal(term.getByText('Merges first')).notToBeVisible({ timeout: FADE_MS * 3 });
+  await expectTerminal(term.getByText('Merges first')).notToBeVisible({ timeout: (HOLD_MS + FADE_MS) * 3 });
   await expectTerminal(term.getByText('Merges second')).toHaveFgColor(MERGED_PURPLE);
   await highlighted(term, 'Merges second');
   term.keyUp();
   await highlighted(term, 'Stays open');
-  await expectTerminal(term.getByText('Merges second')).notToBeVisible({ timeout: FADE_MS * 3 });
+  await expectTerminal(term.getByText('Merges second')).notToBeVisible({ timeout: (HOLD_MS + FADE_MS) * 3 });
 }, 40_000);
+
+// #457: a merged row holds at full purple before it starts to fade.
+test('A merged issue row holds at full purple, then fades out', async ({ terminal }) => {
+  const hold = 3000;
+  const fade = 1000;
+  const { term, merge } = await pane(terminal, { hold, fade });
+  merge();
+  await expectTerminal(term.getByText(/#41\s+✅\s+Merges second/)).toBeVisible();
+  // Past the whole fade, but still inside the hold.
+  await new Promise(resolve => { setTimeout(resolve, fade + 200); });
+  await expectTerminal(term.getByText(/#41\s+✅\s+Merges second/)).toBeVisible();
+  await expectTerminal(term.getByText('Merges second')).toHaveFgColor(MERGED_PURPLE);
+  await expectTerminal(term.getByText('Merges second')).notToBeVisible({ timeout: (hold + fade) * 3 });
+}, 30_000);

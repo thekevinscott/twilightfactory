@@ -1,0 +1,26 @@
+{
+  "data": {
+    "repository": {
+      "pr41": {
+        "number": 41,
+        "title": "Fix the red run",
+        "body": "Fixes #40",
+        "closingIssuesReferences": {
+          "nodes": [
+            {
+              "number": 40
+            }
+          ]
+        }
+      },
+      "pr42": {
+        "number": 42,
+        "title": "Tidy the docs",
+        "body": "Refs #39",
+        "closingIssuesReferences": {
+          "nodes": []
+        }
+      }
+    }
+  }
+}

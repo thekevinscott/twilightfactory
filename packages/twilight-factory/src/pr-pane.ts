@@ -9,7 +9,7 @@ import {
   truncateToWidth,
 } from "@earendil-works/pi-tui";
 import type { IssueStatus, Kind } from "twilight-gh";
-import { addNotice, issueRows, type Notice, shownRows, treeRows } from "./issue-rows.js";
+import { addNotice, issueRows, type Notice, noMarks, shownRows, treeRows } from "./issue-rows.js";
 import type { EpicView } from "./issue-view.js";
 import { mergedFade } from "./merged-fade.js";
 import { fitPane, focusedComponent } from "./pane-layout.js";
@@ -34,10 +34,8 @@ export const pullRequestPane = (
   let pulls: IssueStatus[] = [];
   // Epics start collapsed; this lasts for the session.
   const expanded = new Set<number>();
-  let working = new Set<number>();
-  let conflicted = new Set<number>();
+  const marks = noMarks();
   const notices = new Map<number, Notice[]>();
-  let phases = new Map<number, string>();
   let state = "…";
   let running: Kind | undefined;
   let fixing: number[] = [];
@@ -130,7 +128,7 @@ export const pullRequestPane = (
       const number = selected;
       const epic = () => {
         const issue = pulls.find(pull => pull.number === number && pull.subIssues?.length);
-        return issue && { issue, working, conflicted };
+        return issue && { issue, marks };
       };
       void open(context, number, epic, () => notices.get(number) ?? []).then(focus);
     }
@@ -148,7 +146,7 @@ export const pullRequestPane = (
     const highlight = focused() ? selected : undefined;
     const lines =
       error === undefined
-        ? issueRows(treeRows(fades.rows(pulls), expanded), expanded, working, conflicted, phases, fades.opacity, theme, height(terminalRows) - 2, highlight, width, notices)
+        ? issueRows(treeRows(fades.rows(pulls), expanded), expanded, marks, fades.opacity, theme, height(terminalRows) - 2, highlight, width, notices)
         : [theme.fg("error", ` issues: ${error}`)];
     const warned = warning === undefined ? "" : theme.fg("warning", ` · ⚠ ${warning}`);
     const status = statusRow(` ${loud(label(state, running, fixing, phase, flow.text()), theme)}${warned}`, agent, review, releaseDue, theme, highlight, width);
@@ -263,16 +261,18 @@ export const pullRequestPane = (
       update();
     },
     working: (numbers: number[]) => {
-      working = new Set(numbers);
+      marks.working = new Set(numbers);
       update();
     },
-    conflicted: (numbers: number[]) => {
-      conflicted = new Set(numbers);
+    conflicted: (numbers: number[], inReview: number[] = [], awaiting: number[] = []) => {
+      marks.conflicted = new Set(numbers);
+      marks.inReview = new Set(inReview);
+      marks.awaiting = new Set(awaiting);
       update();
     },
     merged: flow.merged,
     phases: (next: Map<number, string>) => {
-      phases = next;
+      marks.phases = next;
       update();
     },
     notice: (numbers: number[], text: string) => { addNotice(notices, numbers, text); update(); },

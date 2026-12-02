@@ -1,7 +1,8 @@
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import * as gh from "twilight-gh";
+import { autoAgents } from "./auto-agents.js";
 import { chatContext } from "./chat-context.js";
-import { type Config, loadConfig, timing } from "./config.js";
+import { type Config, loadConfig, setAutoAgents, timing } from "./config.js";
 import { currentState } from "./current-state.js";
 import { entity, listen } from "./entity.js";
 import { githubRepo } from "./github-repo.js";
@@ -40,7 +41,11 @@ export default function tfExtension(pi: ExtensionAPI) {
   const pane = pullRequestPane(
     (ctx, number, epic, notices) =>
       showIssue(ctx, number, async () => gh.issueDetail(gh.client(await githubToken(() => undefined)), await githubRepo(ctx.cwd), number), epic, notices, drilldownAgent(pi, ctx, dispatched, number, () => dispatch(ctx, number))),
-    ctx => void openRunMenu(ctx, kind => startManualRun(ctx, kind)),
+    ctx =>
+      void openRunMenu(ctx, kind => startManualRun(ctx, kind), {
+        on: async () => (await loadConfig(ctx.cwd)).agents.auto,
+        set: async on => { await setAutoAgents(ctx.cwd, on); void show(ctx); },
+      }),
     ctx => {
       const id = fixer.runId();
       if (id !== undefined) { openAgent(pi, ctx, id).catch((error: unknown) => ctx.ui.notify(`tf: ${message(error)}`, "warning")); }
@@ -64,6 +69,18 @@ export default function tfExtension(pi: ExtensionAPI) {
     void githubRepo(ctx.cwd)
       .then(repo => dispatched.dispatch(ctx.cwd, repo, number))
       .catch((error: unknown) => ctx.ui.notify(`tf: agent on #${number}: ${message(error)}`, "warning"));
+  const autoDispatch = autoAgents(dispatched, () => dispatched.working().length + (fixer.working() ? 1 : 0) + resolving.size, pane.notice);
+  // Auto mode starts agents after tend, so it knows which issues have one. A broken config already shows in the status.
+  const tendIssueAgents = async (ctx: ExtensionContext, token: string, repo: string, config: Promise<Config>) => {
+    const failed = unlessRateLimit(error => ctx.ui.notify(`tf: auto agents: ${message(error)}`, "warning"));
+    try {
+      await dispatched.tend(ctx.cwd, gh.client(token), repo, unlessRateLimit(error => ctx.ui.notify(`tf: issue agent: ${message(error)}`, "warning")));
+      const loaded = await config.catch(() => undefined);
+      if (loaded) { await autoDispatch(ctx, gh.client(token), repo, loaded.agents); }
+    } catch (error) {
+      failed(error);
+    }
+  };
   const showRedIssues = async (token: string, repo: string) => {
     redIssues = fixer.working() ? await gh.openRedIssues(gh.client(token), repo) : [];
     showWorking();
@@ -198,8 +215,7 @@ export default function tfExtension(pi: ExtensionAPI) {
     }, unlessRateLimit(error => pane.fail(message(error)))))),
     autoMerge: entity(whenSignedIn(ctx, (token, repo) =>
       gh.autoMergeOpen(gh.client(token), repo, (number, error) => autoMergeFailed(ctx, number, error)).catch(unlessRateLimit(error => ctx.ui.notify(`tf: auto-merge: ${message(error)}`, "warning"))))),
-    agents: entity(whenSignedIn(ctx, (token, repo) =>
-      dispatched.tend(ctx.cwd, gh.client(token), repo, unlessRateLimit(error => ctx.ui.notify(`tf: issue agent: ${message(error)}`, "warning"))))),
+    agents: entity(whenSignedIn(ctx, (token, repo) => tendIssueAgents(ctx, token, repo, loadConfig(ctx.cwd)))),
     // Reads only git, so it shows while signed out.
     review: entity(() => showReview(ctx)),
   });
@@ -276,7 +292,7 @@ export default function tfExtension(pi: ExtensionAPI) {
     machines = undefined;
     for (const agent of agents) { agent.dispose(); }
     agents = [];
-    await events?.stop();
+    events?.stop();
     events = undefined;
     pane.dispose();
   });

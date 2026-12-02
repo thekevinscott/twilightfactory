@@ -92,9 +92,15 @@ interval_ms = 3600000            # wait after a passing run on main before testi
 measured_interval_ms = 86400000  # how often tf forces a measured run
 review_chunk_size = 1000         # unreviewed lines that fill the review bar
 after_pull = "pnpm --dir packages/twilight-factory run build"  # run at the repo root after tf fast-forwards main
+
+[agents]
+auto = false                     # auto mode: tf starts an agent on each ready open issue by itself
+skip_labels = ["icebox"]         # issues with any of these labels never get an agent in auto mode
+max_running = 3                  # auto mode starts no agent while this many agents (any kind) are at work
 ```
 
 The defaults are the values above, except `after_pull`, which has none.
+The status row's menu turns `auto` on and off; it rewrites only that line.
 `interval_ms` and `measured_interval_ms` are not checked; tf assumes the
 measured interval is longer than the plain one and a multiple of it. See
 `docs/state-machines/main.md` for where they apply.
