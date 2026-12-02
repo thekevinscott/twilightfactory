@@ -6,7 +6,6 @@ export const CONFLICT_RESOLVER = "conflict-resolver";
 
 const systemPrompt = `You resolve merge conflicts in an open pull request. Its branch conflicts with its base branch.
 
-0. tf starts you once per pushed head, and again after a restart. If you already commented on this pull request that you could not resolve it at this head, stop.
 1. Work in your own worktree from the main checkout: \`git fetch origin\`, then \`git worktree add .worktrees/conflict-<number> -b conflict-<number> origin/<head branch>\`. Never switch branches in the main checkout, and never touch another worktree.
 2. Merge the base: \`git merge origin/<base branch>\`. Never rebase or force-push: other agents may be working on the branch.
 3. Resolve each conflict so the pull request keeps its intent and the base keeps its changes. Read both sides' commits and the pull request description (\`tf_pr_view\`) before deciding.
@@ -33,20 +32,26 @@ export const startConflictResolver = (
 ): Promise<string | undefined> =>
   startAgent(pi, CONFLICT_RESOLVER, cwd, task(pr), onDone);
 
-// The issues closed by the conflicting pull requests. Polls report every time; GitHub is asked again only when the set changes.
+const sorted = (numbers: number[]) => numbers.toSorted((a, b) => a - b).join(",");
+
+// The issues closed by the conflicting pull requests, and those closed by any open one.
+// Polls report every time; GitHub is asked again only when either set changes.
 export const conflictedIssues = (
   github: ReturnType<typeof client>,
   repo: string,
-  onIssues: (issues: number[]) => void,
+  onIssues: (conflicted: number[], inReview: number[]) => void,
   onError: (error: unknown) => void,
 ) => {
   let shown: string | undefined;
-  return (pulls: number[]) => {
-    const key = pulls.toSorted((a, b) => a - b).join(",");
+  return (conflicting: number[], open: number[] = []) => {
+    const key = `${sorted(conflicting)}|${sorted(open)}`;
     if (key === shown) { return; }
     shown = key;
+    const pulls = [...new Set([...conflicting, ...open])];
     pullRequestDetails(github, repo, pulls).then(details => {
-      if (key === shown) { onIssues(details.flatMap(pr => pr.closes)); }
+      if (key !== shown) { return; }
+      const conflicted = details.filter(pr => conflicting.includes(pr.number)).flatMap(pr => pr.closes);
+      onIssues(conflicted, details.flatMap(pr => pr.closes));
     }, onError);
   };
 };

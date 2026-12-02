@@ -16,7 +16,7 @@ const highlighted = (term: Term) =>
 
 const onEpic = async (terminal) => {
   const { term } = await startTf(terminal, { fixture: 'pr-pane/epics', env: { GH_TOKEN: 'gho_epics' }, cols: 120, rows: 40 });
-  await expectTerminal(term.getByText(/#120\s+🟢.*Nest the pane\s+1\/3/)).toBeVisible();
+  await expectTerminal(term.getByText(/#120\s+📥.*Nest the pane\s+1\/3/)).toBeVisible();
   term.keyUp();
   await vi.waitFor(() => {
     if (highlighted(term).join() !== '#120') { throw new Error('#120 is not highlighted'); }
@@ -27,13 +27,13 @@ const onEpic = async (terminal) => {
 const expanded = async (terminal) => {
   const term = await onEpic(terminal);
   term.keyRight();
-  await expectTerminal(term.getByText(/#121\s+🟢\s+First child task/)).toBeVisible();
+  await expectTerminal(term.getByText(/#121\s+📥\s+First child task/)).toBeVisible();
   return term;
 };
 
 test('An epic starts collapsed with its progress, and its sub-issues are not top-level rows', async ({ terminal }) => {
   const term = await onEpic(terminal);
-  await expectTerminal(term.getByText(/#90\s+🟢\s+A plain issue/)).toBeVisible();
+  await expectTerminal(term.getByText(/#90\s+📥\s+A plain issue/)).toBeVisible();
   await expectTerminal(term.getByText('#121')).notToBeVisible();
   await expectTerminal(term.getByText('#122')).notToBeVisible();
   await expectTerminal(term.getByText('#123')).notToBeVisible();
@@ -41,8 +41,8 @@ test('An epic starts collapsed with its progress, and its sub-issues are not top
 
 test('Right expands an epic to show its sub-issues indented under it', async ({ terminal }) => {
   const term = await expanded(terminal);
-  await expectTerminal(term.getByText(/#122\s+🟢\s+Second child task/)).toBeVisible();
-  await expectTerminal(term.getByText(/#123\s+🟣\s+Finished child task/)).toBeVisible();
+  await expectTerminal(term.getByText(/#122\s+📥\s+Second child task/)).toBeVisible();
+  await expectTerminal(term.getByText(/#123\s+✅\s+Finished child task/)).toBeVisible();
   const [epic] = term.getByText('#120').cells;
   const [child] = term.getByText('#121').cells;
   expect(child?.col).toBeGreaterThan(epic?.col ?? Number.POSITIVE_INFINITY);

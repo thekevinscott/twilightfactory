@@ -3,9 +3,16 @@ import { truncateToWidth } from "@earendil-works/pi-tui";
 import type { IssueStatus } from "twilight-gh";
 import { fadeColor } from "./merged-fade.js";
 
-const stateIcon = { open: "🟢", closed: "🟣" } as const;
-const WORKING_ICON = "🟠";
-const CONFLICT_ICON = "💥";
+// One icon per state, so each reads on sight (#439).
+export const ISSUE_ICONS = {
+  working: "🔨",
+  question: "🙋",
+  conflicted: "💥",
+  inReview: "🔀",
+  unclaimed: "📥",
+  done: "✅",
+  notPlanned: "🚫",
+} as const;
 const SUB_INDENT = "   ";
 
 // tf's notes about an issue or a pull request that closes it, kept for the session.
@@ -40,16 +47,36 @@ export const treeRows = (pulls: IssueStatus[], expanded: Set<number>): Row[] =>
 // Overflow drops rows from the top, so the newest open issues, next to the input box, stay in view.
 export const shownRows = (all: Row[], max: number) => (all.length > max ? all.slice(-(max - 1)) : all);
 
-// An agent at work wins over a conflict it is there to fix.
-export const issueIcon = (pr: IssueStatus, working: Set<number>, conflicted: Set<number>) => {
-  if (working.has(pr.number)) { return WORKING_ICON; }
-  if (pr.state === "open" && conflicted.has(pr.number)) { return CONFLICT_ICON; }
-  return stateIcon[pr.state];
+// What tf knows about the issues beyond GitHub's open or closed, read on every render.
+export interface IssueMarks {
+  // Issues an agent works on.
+  working: Set<number>;
+  // Issues whose open pull request conflicts.
+  conflicted: Set<number>;
+  // Issues an open pull request closes.
+  inReview: Set<number>;
+  // The red fixer's phase per red issue.
+  phases: Map<number, string>;
+}
+
+export const noMarks = (): IssueMarks => ({ working: new Set(), conflicted: new Set(), inReview: new Set(), phases: new Map() });
+
+// First match wins: an agent at work wins over a conflict it is there to fix, and a conflict over a plain open PR.
+export const issueIcon = (pr: IssueStatus, { working, conflicted, inReview, phases }: IssueMarks) => {
+  if (working.has(pr.number)) { return ISSUE_ICONS.working; }
+  if (pr.state === "closed") { return pr.stateReason === "not_planned" ? ISSUE_ICONS.notPlanned : ISSUE_ICONS.done; }
+  const phase = phases.get(pr.number);
+  if (phase === "question") { return ISSUE_ICONS.question; }
+  if (conflicted.has(pr.number)) { return ISSUE_ICONS.conflicted; }
+  if (inReview.has(pr.number)) { return ISSUE_ICONS.inReview; }
+  return ISSUE_ICONS.unclaimed;
 };
 
-// Only the red fixer reports phases; any other agent at work is fixing.
-const agentPhase = (issue: number, working: Set<number>, phases: Map<number, string>) =>
-  phases.get(issue) ?? (working.has(issue) ? "fixing" : undefined);
+// Only the red fixer reports phases. 🔨 already says an agent is at work, so `fixing` adds no text (#454).
+const agentPhase = (issue: number, { phases }: IssueMarks) => {
+  const phase = phases.get(issue);
+  return phase === "fixing" ? undefined : phase;
+};
 
 const titleText = (pr: IssueStatus, fade: number | undefined, theme: Theme) => {
   if (fade !== undefined) { return fadeColor(pr.title, fade); }
@@ -59,9 +86,7 @@ const titleText = (pr: IssueStatus, fade: number | undefined, theme: Theme) => {
 export const issueRows = (
   all: Row[],
   expanded: Set<number>,
-  working: Set<number>,
-  conflicted: Set<number>,
-  phases: Map<number, string>,
+  marks: IssueMarks,
   opacity: (issue: number) => number | undefined,
   theme: Theme,
   max: number,
@@ -75,11 +100,11 @@ export const issueRows = (
   const lines = shown.map(({ issue: pr, epic }) => {
     const indent = epic === undefined ? "" : SUB_INDENT;
     const number = theme.fg("dim", `${indent}#${pr.number}`.padEnd(numberWidth));
-    const icon = issueIcon(pr, working, conflicted);
+    const icon = issueIcon(pr, marks);
     const title = titleText(pr, opacity(pr.number), theme);
     const tree = pr.progress ? `${expanded.has(pr.number) ? "▾" : "▸"} ` : "";
     const progress = pr.progress ? theme.fg("dim", `  ${pr.progress.done}/${pr.progress.total}`) : "";
-    const phase = agentPhase(pr.number, working, phases);
+    const phase = agentPhase(pr.number, marks);
     const agent = phase === undefined ? "" : theme.fg("accent", `  ${phase}`);
     const line = ` ${number}  ${icon}  ${tree}${title}${progress}${agent}${latestNotice(notices, pr.number, theme)}`;
     return pr.number === selected ? theme.inverse(truncateToWidth(line, width, undefined, true)) : line;

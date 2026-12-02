@@ -1,0 +1,22 @@
+{
+  "data": {
+    "repository": {
+      "pr41": {
+        "number": 41,
+        "title": "Conflicts with main",
+        "body": "",
+        "closingIssuesReferences": {
+          "nodes": []
+        }
+      },
+      "pr42": {
+        "number": 42,
+        "title": "Merges cleanly",
+        "body": "",
+        "closingIssuesReferences": {
+          "nodes": []
+        }
+      }
+    }
+  }
+}

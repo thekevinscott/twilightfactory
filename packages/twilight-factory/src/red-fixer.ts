@@ -14,7 +14,7 @@ const systemPrompt = `You fix a red main branch. The last tests.yml run on main 
 3. You start in your own worktree, on branch \`red-<run id>\` from origin/main. Work there. Never switch branches in the main checkout.
 4. Reproduce the failure by running only the failing test file locally, with COMPOSE_PROJECT_NAME set to your branch name. Never run the full suite.
 5. Fix the cause. Never revert commits.
-6. Push, open a PR from \`red-<run id>\` whose body says \`Fixes #<issue>\` with \`tf_pr_create\`, then turn on auto-merge with \`tf_pr_auto_merge\`. tf labels it \`run-ci\` because it closes the red issue.
+6. Push, open a PR from \`red-<run id>\` whose body says \`Fixes #<issue>\` with \`tf_pr_create\`, then turn on auto-merge with \`tf_pr_auto_merge\`. tf labels it \`run-ci\` because it closes the red issue. If the change touches the state machine or adds stored state, don't ask first: open the PR as a draft with \`Needs Kevin's approval: changes the state machine\` (or \`adds stored state\`) at the top of the body, skip \`tf_pr_auto_merge\`, and Kevin approves it on the PR.
 7. Stop there. Don't dispatch tests.yml yourself: the "Main is green" check dispatches it on each new head of a \`run-ci\` PR. tf watches that run. If it fails, or you stop before the PR is open, tf starts a new fixer in this worktree and tells it what happened.`;
 
 interface Run { id: number; url: string; headSha: string }
@@ -113,6 +113,8 @@ export const redFixerOwner = (pi: ExtensionAPI, onChange: () => void) => {
   return {
     working: () => (shown !== undefined && owner.starting(shown.dir)) || shown?.phase === "fixing",
     runId: () => shown && owner.runId(shown.dir),
+    // Whether a fixer worked here: its worktree is left. With none, as after a restart elsewhere, no fixer is shown.
+    attached: () => shown !== undefined && existsSync(shown.dir),
     // Only while main's last run is still the red one the fixer works on.
     phase: (lastRun: number | undefined, landed: boolean): FixPhase | undefined => {
       if (!shown || shown.run !== lastRun) { return undefined; }

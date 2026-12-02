@@ -19,24 +19,61 @@ permissions:
 
 jobs:
   # One run, one conclusion: GitHub fails the run if any shard fails.
+  # Each tf launch keeps a vCPU busy; on a 4-vCPU runner, two vitest workers on twice the shards
+  # make each launching spec about a quarter faster than vitest's default three, at the same wall time (#274).
   tests:
-    name: tests (${{ matrix.shard }}/4)
+    name: tests (${{ matrix.shard }}/8)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
     env:
       pnpm_config_frozen_lockfile: "false"
     steps:
       - uses: actions/checkout@v5
       - uses: ./.github/actions/setup-tests
-      - run: tests/docker/run.sh replay --shard=${{ matrix.shard }}/4
+      - run: tests/docker/run.sh replay --shard=${{ matrix.shard }}/8 --maxWorkers=2 --reporter=default --reporter=json --outputFile.json=test-results/shard-${{ matrix.shard }}.json
+      # For the median job, whether the shard passed or not.
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results-${{ matrix.shard }}
+          path: test-results/
+          if-no-files-found: ignore
+
+  # tf's start-up budget (#268), alone on its own runner so the shards' load doesn't move it.
+  budget:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      pnpm_config_frozen_lockfile: "false"
+      SUITE: budget
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/setup-tests
+      - run: tests/docker/run.sh replay
+
+  # Reports the suite's median spec time against Kevin's 1s target (#268). Not a gate until the suite meets it (#274).
+  median:
+    needs: tests
+    if: always()
+    continue-on-error: true
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: test-results-*
+          path: test-results
+          merge-multiple: true
+      - run: node .github/scripts/median.mjs test-results/*.json
 
   # "Main is green" dispatches branch runs with GITHUB_TOKEN, which starts no workflow_run, so the run asks for its own recheck.
   recheck-run-ci:
-    needs: tests
+    needs: [tests, budget]
     if: always() && github.ref != 'refs/heads/main'
     # The gate reads this run's conclusion as the test result.
     continue-on-error: true

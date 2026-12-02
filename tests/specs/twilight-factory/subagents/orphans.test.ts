@@ -83,12 +83,14 @@ test('When tf was killed, the next tf stops the runner it left behind before sta
   expect(alive(second.pid)).toBe(true);
 });
 
-test('A new tf leaves a killed tf\'s runner alone when it starts a different agent', async () => {
+// Every agent dies with its tf (#377), so a different agent's runner goes too.
+test('A new tf stops a killed tf\'s runner when it starts a different agent', async () => {
   const cwd = repo();
   const first = await startTfWithAgent(cwd, 'red-fixer');
   await killed(first.tf);
-  await startTfWithAgent(cwd, 'conflict-resolver');
-  expect(alive(first.pid)).toBe(true);
+  const second = await startTfWithAgent(cwd, 'conflict-resolver');
+  await expect.poll(() => alive(first.pid)).toBe(false);
+  expect(alive(second.pid)).toBe(true);
 });
 
 test('A new tf in another repo leaves a killed tf\'s runner alone', async () => {

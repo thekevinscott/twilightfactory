@@ -122,3 +122,6 @@ export const issueDetail = async (github: Octokit, repo: string, number: number)
     })),
   };
 };
+
+// Auto mode reads issues too, from its own file.
+export * from "./auto-queue.js";

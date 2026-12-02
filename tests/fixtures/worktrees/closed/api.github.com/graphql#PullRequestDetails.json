@@ -1,0 +1,38 @@
+{
+  "data": {
+    "repository": {
+      "pr41": {
+        "number": 41,
+        "title": "Closed unmerged",
+        "body": "",
+        "closingIssuesReferences": {
+          "nodes": []
+        }
+      },
+      "pr42": {
+        "number": 42,
+        "title": "Closed dirty",
+        "body": "",
+        "closingIssuesReferences": {
+          "nodes": []
+        }
+      },
+      "pr43": {
+        "number": 43,
+        "title": "Closed busy",
+        "body": "",
+        "closingIssuesReferences": {
+          "nodes": []
+        }
+      },
+      "pr44": {
+        "number": 44,
+        "title": "Closed merged",
+        "body": "",
+        "closingIssuesReferences": {
+          "nodes": []
+        }
+      }
+    }
+  }
+}

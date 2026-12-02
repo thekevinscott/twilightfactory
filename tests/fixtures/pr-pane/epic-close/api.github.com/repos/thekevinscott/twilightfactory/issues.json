@@ -1,0 +1,76 @@
+[
+  {
+    "number": 141,
+    "node_id": "I_node141",
+    "title": "Unfinished child task",
+    "body": null,
+    "html_url": "https://github.com/thekevinscott/twilightfactory/issues/141",
+    "state": "open",
+    "state_reason": null,
+    "user": {
+      "login": "thekevinbot"
+    },
+    "labels": [],
+    "created_at": "2026-11-01T00:00:00Z",
+    "updated_at": "2026-11-24T23:00:00Z",
+    "closed_at": null
+  },
+  {
+    "number": 140,
+    "node_id": "I_node140",
+    "title": "Epic still in progress",
+    "body": null,
+    "html_url": "https://github.com/thekevinscott/twilightfactory/issues/140",
+    "state": "open",
+    "state_reason": null,
+    "user": {
+      "login": "thekevinbot"
+    },
+    "labels": [],
+    "created_at": "2026-11-01T00:00:00Z",
+    "updated_at": "2026-11-24T23:00:00Z",
+    "closed_at": null,
+    "sub_issues_summary": {
+      "total": 2,
+      "completed": 1,
+      "percent_completed": 50
+    }
+  },
+  {
+    "number": 130,
+    "node_id": "I_node130",
+    "title": "Epic whose children are all closed",
+    "body": null,
+    "html_url": "https://github.com/thekevinscott/twilightfactory/issues/130",
+    "state": "open",
+    "state_reason": null,
+    "user": {
+      "login": "thekevinbot"
+    },
+    "labels": [],
+    "created_at": "2026-11-01T00:00:00Z",
+    "updated_at": "2026-11-24T23:00:00Z",
+    "closed_at": null,
+    "sub_issues_summary": {
+      "total": 2,
+      "completed": 2,
+      "percent_completed": 100
+    }
+  },
+  {
+    "number": 90,
+    "node_id": "I_node90",
+    "title": "A plain issue",
+    "body": null,
+    "html_url": "https://github.com/thekevinscott/twilightfactory/issues/90",
+    "state": "open",
+    "state_reason": null,
+    "user": {
+      "login": "thekevinbot"
+    },
+    "labels": [],
+    "created_at": "2026-11-01T00:00:00Z",
+    "updated_at": "2026-11-24T23:00:00Z",
+    "closed_at": null
+  }
+]
