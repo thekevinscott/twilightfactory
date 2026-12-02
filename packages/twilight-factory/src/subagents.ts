@@ -101,3 +101,63 @@ export const openAgent = async (pi: ExtensionAPI, ctx: ExtensionContext, id: str
   if (!request.opened) { throw new Error("pi-subagents did not open its fleet inspector"); }
   await request.opened;
 };
+
+// A screen the drilldown draws inside its own, `rows` high.
+export interface EmbeddedAgent {
+  render: (width: number) => string[];
+  close: () => void;
+}
+
+interface FleetComponent {
+  render: (width: number) => string[];
+  dispose?: () => void;
+}
+
+// The fleet inspector lays itself out to 85% of the terminal's rows (pi-subagents' fleetLayout).
+const FLEET_SHARE = 0.85;
+
+// The fleet inspector on the run, drawn into the caller's screen instead of an overlay of its own. It gets a ctx whose
+// ui.custom hands its component back here, and a terminal sized so it fills `rows`. It takes no keys; Enter opens the real one.
+export const embedAgent = async (
+  pi: ExtensionAPI,
+  id: string,
+  screen: { rows: () => number; requestRender: () => void; theme: unknown },
+): Promise<EmbeddedAgent> => {
+  let component: FleetComponent | undefined;
+  let closed = false;
+  let finish: (() => void) | undefined;
+  let onBuilt: () => void = () => undefined;
+  const built = new Promise<void>(resolve => {
+    onBuilt = resolve;
+  });
+  const tui = {
+    terminal: {
+      get rows() {
+        return Math.ceil(screen.rows() / FLEET_SHARE);
+      },
+    },
+    requestRender: () => screen.requestRender(),
+  };
+  const custom = (factory: (tui: unknown, theme: unknown, keybindings: unknown, done: () => void) => FleetComponent) =>
+    new Promise<void>(resolve => {
+      finish = resolve;
+      component = factory(tui, screen.theme, undefined, resolve);
+      onBuilt();
+      if (closed) { resolve(); }
+    });
+  // openSubagentFleet uses only these two of ctx.
+  const embedded = { ui: { custom, setWidget: () => undefined } } as unknown as ExtensionContext;
+  await Promise.race([built, openAgent(pi, embedded, id)]);
+  return {
+    render: width => {
+      const rows = screen.rows();
+      const lines = component?.render(width).slice(0, rows) ?? [];
+      return [...lines, ...Array.from({ length: rows - lines.length }, () => "")];
+    },
+    close: () => {
+      closed = true;
+      component?.dispose?.();
+      finish?.();
+    },
+  };
+};

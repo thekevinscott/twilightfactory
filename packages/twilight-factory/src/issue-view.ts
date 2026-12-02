@@ -2,6 +2,7 @@ import { type ExtensionContext, getMarkdownTheme, type Theme } from "@earendil-w
 import { Key, type KeyId, Markdown, matchesKey, truncateToWidth } from "@earendil-works/pi-tui";
 import type { IssueDetail, IssueStatus } from "twilight-gh";
 import { type IssueMarks, issueIcon, type Notice } from "./issue-rows.js";
+import type { EmbeddedAgent } from "./subagents.js";
 
 // Header, byline and rule above the scrolling part; the key hint below it. An attached agent adds a row.
 const CHROME_ROWS = 4;
@@ -15,6 +16,9 @@ export interface IssueAgent {
   pullRequest: () => Promise<number | undefined>;
   dispatch: () => void;
   open: () => Promise<void>;
+  // The run id while the agent is at work; the drilldown shows that run below the issue (#493).
+  active: () => string | undefined;
+  embed: (id: string, screen: { rows: () => number; requestRender: () => void; theme: Theme }) => Promise<EmbeddedAgent>;
   onChange: (listener: () => void) => () => void;
 }
 
@@ -92,7 +96,34 @@ export const showIssue = (
       let pr: number | undefined;
       let inSession = false;
       const attached = () => agent.phase() !== undefined;
-      const viewport = () => Math.max(1, tui.terminal.rows - CHROME_ROWS - (attached() ? 1 : 0));
+      // With an active agent the screen splits: the issue on top, the agent's run in the bottom half.
+      let embedded: { id: string; pane?: EmbeddedAgent } | undefined;
+      const paneRows = () => (embedded?.pane ? Math.floor(tui.terminal.rows / 2) : 0);
+      const closePane = () => {
+        embedded?.pane?.close();
+        embedded = undefined;
+      };
+      const followAgent = () => {
+        const id = agent.active();
+        if (id === embedded?.id) { return; }
+        closePane();
+        if (id === undefined) { return; }
+        const current = { id } as { id: string; pane?: EmbeddedAgent };
+        embedded = current;
+        agent.embed(id, { rows: paneRows, requestRender: () => tui.requestRender(), theme }).then(
+          pane => {
+            if (embedded !== current) {
+              pane.close();
+              return;
+            }
+            current.pane = pane;
+            tui.requestRender();
+          },
+          // The issue keeps the whole screen; Enter still opens the agent.
+          () => undefined,
+        );
+      };
+      const viewport = () => Math.max(1, tui.terminal.rows - paneRows() - CHROME_ROWS - (attached() ? 1 : 0));
       const clamp = (to: number) => Math.max(0, Math.min(to, length - viewport()));
       const keys: [KeyId, () => number][] = [
         [Key.up, () => top - 1],
@@ -120,6 +151,7 @@ export const showIssue = (
       });
       const close = () => {
         stopListening();
+        closePane();
         done();
       };
 
@@ -177,6 +209,7 @@ export const showIssue = (
           }
         },
         render(width: number) {
+          followAgent();
           const all = lines(width);
           ({ length } = all);
           top = clamp(top);
@@ -195,6 +228,7 @@ export const showIssue = (
             ...shown,
             ...Array.from({ length: viewport() - shown.length }, () => ""),
             theme.fg("dim", ` ↑↓ PgUp PgDn scroll · ${action} · Esc back · ${position}`),
+            ...(embedded?.pane?.render(width) ?? []),
           ]
             .slice(0, tui.terminal.rows)
             .map(line => truncateToWidth(line, width));
