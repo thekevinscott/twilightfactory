@@ -252,4 +252,5 @@ export * from "./jobs.js";
 export * from "./statuses.js";
 export * from "./agent.js";
 export * from "./issues.js";
+export * from "./flake.js";
 export * from "./subscriptions.js";
