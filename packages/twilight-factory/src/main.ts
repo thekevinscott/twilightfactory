@@ -140,6 +140,28 @@ program
   });
 
 program
+  .command("active")
+  .description("print the Claude Code session tf's loop lets write in this repository, changing nothing")
+  .requiredOption("--json", "as JSON")
+  .action(async () => {
+    const [{ askLoop }, { githubRepo }] = await Promise.all([import("./active-session.js"), import("./github-repo.js")]);
+    const { body } = await askLoop(await githubRepo(process.cwd()), "GET", "/active");
+    process.stdout.write(`${JSON.stringify(body)}\n`);
+  });
+
+program
+  .command("write <action>")
+  .description("ask tf's loop whether this Claude Code session may make a write, like starting an agent")
+  .requiredOption("--session <pid>", "the Claude Code process asking")
+  .action(async (action: string, { session }: { session: string }) => {
+    const [{ askLoop }, { githubRepo }] = await Promise.all([import("./active-session.js"), import("./github-repo.js")]);
+    const { status, body } = await askLoop(await githubRepo(process.cwd()), "POST", `/write/${action}?session=${encodeURIComponent(session)}`);
+    if (status === 200) { return; }
+    process.stderr.write(body.readOnly ? `tf: read-only: session ${body.session} is active\n` : `tf: ${body.error}\n`);
+    process.exitCode = 1;
+  });
+
+program
   .command("run")
   .description("run tf's loop with no screen, printing what it does")
   .action(async () => {

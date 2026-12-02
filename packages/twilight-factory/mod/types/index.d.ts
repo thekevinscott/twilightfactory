@@ -54,6 +54,8 @@ export interface Snapshot {
   // Set when the issues could not be read, so none of them left the open list.
   issuesError?: string
   error?: string
+  // tf's loop lets another Claude Code session in the repository write.
+  readOnly?: boolean
   // The red fixer's phase, shown on the red issues' rows.
   phase?: string
   warning?: string

@@ -162,7 +162,13 @@ export const register: Register = on => {
       journal(repo)
       const git = await $.process.run(['git', 'rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd: e.cwd })
       const checkout = git.stdout.trim().replace(/\/\.git$/, '')
-      await daemon(repo, checkout).catch(() => undefined)
+      const session = await daemon(repo, checkout).catch(() => undefined)
+      // tf's loop lets one session per repository write; any other reads. Writes ask it with `tf write`.
+      if (session) {
+        const active = await $.process.run(['node', cli, 'active', '--json'], { cwd: e.cwd })
+        const readOnly = active.exitCode === 0 && [null, session].every(pid => pid !== (JSON.parse(active.stdout) as { session: string | null }).session)
+        await update($, snapshot, last => ({ ...last, readOnly }))
+      }
       await resolveConflicts($, cli, checkout).catch(() => undefined)
       if (auto) { await fillSlots($, e.cwd, repo, auto).catch(() => undefined) }
     }
@@ -176,7 +182,7 @@ export const register: Register = on => {
       if (!fresh.error) { fresh.phase = await tend(fresh.main).catch(() => undefined) }
       const { issues: previous } = await read($, snapshot)
       // A failed read keeps the issues last shown.
-      await update($, snapshot, last => (fresh.error ? { ...last, error: fresh.error } : fresh))
+      await update($, snapshot, last => (fresh.error ? { ...last, error: fresh.error } : { ...fresh, readOnly: last.readOnly }))
       if (!(fresh.error || fresh.issuesError)) { await track(previous, fresh.issues) }
       $.ui.status(`tf ${status(await read($, snapshot))}`)
       await resize($)
@@ -196,6 +202,7 @@ export const register: Register = on => {
       const claude = (await $.process.run(['sh', '-c', 'echo $PPID'])).stdout.trim()
       await $.process.run(['systemd-run', '--user', '--collect', `--unit=tf-session-${name}-${claude}`, `--property=Wants=tf-run-${name}.service`, 'tail', `--pid=${claude}`, '-f', '/dev/null'])
       await $.process.run(['systemd-run', '--user', '--collect', `--unit=tf-run-${name}`, '--property=StopWhenUnneeded=yes', `--working-directory=${checkout}`, ...token, 'node', cli, 'run'])
+      return claude
     }
     await $.command.register({ name: 'twilightfactory', description: 'Show twilight factory: the state of main and the issues' })
     await $.command.register({ name: 'flakes', description: 'Start an agent that finds flaky tests and fixes the root cause of each' })
