@@ -24,7 +24,8 @@ const single = (pass: () => Promise<void>) => {
 
 const reviewed = (comments: string[]) => comments.some(body => body.includes(REVIEWED) || body.startsWith("Spec review:"));
 
-const reviewSpecs = async (github: GitHub, repo: string, pr: RecentPullRequest, onSpecEdit: (edit: SpecEdit) => Promise<void>) => {
+const reviewSpecs = async (github: GitHub, repo: string, pr: RecentPullRequest, onSpecEdit: ((edit: SpecEdit) => Promise<void>) | undefined) => {
+  if (!onSpecEdit) { return; }
   const edit = await specEdit(github, repo, pr);
   if (!edit || reviewed(await gh.issueComments(github, repo, pr.number))) { return; }
   await gh.commentOnIssue(github, repo, pr.number, `tf started the spec reviewer on this pull request.\n\n${REVIEWED}`);
@@ -33,7 +34,8 @@ const reviewSpecs = async (github: GitHub, repo: string, pr: RecentPullRequest, 
 
 export interface ClosedReactions {
   onNotice: (text: string) => void;
-  onSpecEdit: (edit: SpecEdit) => Promise<void>;
+  // Absent when the host starts no reviewer: a pass would mark pull requests as reviewed.
+  onSpecEdit?: (edit: SpecEdit) => Promise<void>;
   // after_pull rebuilt the checkout tf runs from.
   onBuilt: () => void;
 }
@@ -66,13 +68,13 @@ export const pullRequestEvents = async (
   cwd: string,
   onVerification: (verification: Verification) => void,
   onError: (error: unknown) => void,
-  conflicts: ConflictReactions,
+  conflicts: ConflictReactions | undefined,
   closed: ClosedReactions,
   interval: number,
 ) => {
   const github = gh.client(await githubToken(onVerification));
   const repo = await githubRepo(cwd);
-  const passes = [closedPullRequests(cwd, github, repo, closed), single(conflictPass(github, repo, conflicts, onError))];
+  const passes = [closedPullRequests(cwd, github, repo, closed), ...(conflicts ? [single(conflictPass(github, repo, conflicts, onError))] : [])];
   let timer: NodeJS.Timeout | undefined;
   return {
     start: () => {

@@ -1,6 +1,6 @@
 # Listeners
 
-What makes each machine rerun (#448). Every entity reruns on its own when one of its inputs changes; nothing reruns everything on a global tick. Code: `entity` and `listen` in `packages/twilight-factory/src/entity.ts`, wired in `extension.ts`; `subscriptions` and the endpoints in `packages/gh/src/subscriptions.ts`.
+What makes each machine rerun (#448). Every entity reruns on its own when one of its inputs changes; nothing reruns everything on a global tick. Code: `entity` and `listen` in `packages/twilight-factory/src/entity.ts`, wired in `core.ts` (`tfCore`), which Pi (`extension.ts`) and `tf run` (`run.ts`) both host; `subscriptions` and the endpoints in `packages/gh/src/subscriptions.ts`.
 
 An event only says "rerun". The machine still reads every input fresh from GitHub, git and the OS, so tf stores no state: a missed event is caught by the next poll, a doubled one costs a rerun, and a restart reruns every machine once. Reruns of one machine never overlap; events during a run fold into one more run after it.
 

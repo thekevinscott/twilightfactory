@@ -1,6 +1,6 @@
 # Epic close
 
-tf closes an epic once its work is done. Code: `closeDoneEpics` and `doneEpics` in `packages/gh/src/issues.ts`, called by `show` in `packages/twilight-factory/src/extension.ts` after each refresh's `gh.paneIssues` read.
+tf closes an epic once its work is done. Code: `closeDoneEpics` and `doneEpics` in `packages/gh/src/issues.ts`, called by the pane machine in `packages/twilight-factory/src/core.ts` after each refresh's `gh.paneIssues` read.
 
 ## Inputs
 

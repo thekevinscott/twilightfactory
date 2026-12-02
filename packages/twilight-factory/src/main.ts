@@ -37,6 +37,14 @@ program
     process.stdout.write(`${JSON.stringify(await snapshot(process.cwd()), null, 2)}\n`);
   });
 
+program
+  .command("run")
+  .description("run tf's loop with no screen, printing what it does")
+  .action(async () => {
+    const { run } = await import("./run.js");
+    run(process.cwd());
+  });
+
 program.action(async () => {
   // Pi and the extension are about 2000 modules; `tf context`, `--help` and `--version` don't need them.
   const [
