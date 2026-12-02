@@ -41,7 +41,7 @@ Icon, one per state, first match wins (#439):
 5. 🔀 pr: open, and an open PR closes it.
 6. 📥 not claimed: open, no agent, no PR.
 
-Phase text after the title: the fixer's phase for a red issue, else `fixing` while any agent works on it, else none. Issue and conflict resolver agents show only `fixing`.
+Phase text after the title: the fixer's phase for a red issue, except `fixing`, else none. 🔨 already says an agent is at work, so no agent shows `fixing` there (#454).
 
 An open epic whose sub-issues are all closed is closed by tf on the same refresh ([epic-close.md](epic-close.md)).
 
@@ -49,7 +49,7 @@ Notices: the latest notice tf attached to the issue or to a PR that closes it ([
 
 ## Merged fade
 
-An issue that leaves the list stays as a purple ✅ row and fades over 12 seconds (`TF_FADE_MS`), then goes. While the pane has focus and the row is selected, its fade restarts and it stays at full purple. An issue that comes back stops fading.
+An issue that leaves the list stays as a purple ✅ row at full colour for 2.5 seconds (`TF_FADE_HOLD_MS`), then fades over 4 seconds (`TF_FADE_MS`) and goes. While the pane has focus and the row is selected, its hold and fade restart and it stays at full purple. An issue that comes back stops fading.
 
 ## Selection
 

@@ -72,9 +72,11 @@ export const issueIcon = (pr: IssueStatus, { working, conflicted, inReview, phas
   return ISSUE_ICONS.unclaimed;
 };
 
-// Only the red fixer reports phases; any other agent at work is fixing.
-const agentPhase = (issue: number, { working, phases }: IssueMarks) =>
-  phases.get(issue) ?? (working.has(issue) ? "fixing" : undefined);
+// Only the red fixer reports phases. 🔨 already says an agent is at work, so `fixing` adds no text (#454).
+const agentPhase = (issue: number, { phases }: IssueMarks) => {
+  const phase = phases.get(issue);
+  return phase === "fixing" ? undefined : phase;
+};
 
 const titleText = (pr: IssueStatus, fade: number | undefined, theme: Theme) => {
   if (fade !== undefined) { return fadeColor(pr.title, fade); }
