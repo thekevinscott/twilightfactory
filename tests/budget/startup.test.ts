@@ -33,7 +33,7 @@ const launch = async (terminal: TerminalFactory) => {
   const term = terminal(command, { env });
   const status = await until(term, screen => statusRow.test(screen));
   const ready = await until(term, screen => statusRow.test(screen) && !checking.test(screen));
-  await expectTerminal(term.getByText(/🟢\s+\S+ · tests running \(plain\)/)).toBeVisible();
+  await expectTerminal(term.getByText(/🟢\s+tests running \(plain\)/)).toBeVisible();
   await term.kill();
   return { firstStatus: Math.round(status - started), ready: Math.round(ready - started) };
 };
