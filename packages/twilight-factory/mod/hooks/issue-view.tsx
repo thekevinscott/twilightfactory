@@ -1,0 +1,32 @@
+import { update } from 'claude-code'
+
+import { startAgent } from './agents'
+import { approvalPress } from './approval'
+import { cliPath } from './format'
+import { issueView, owns } from './issue'
+import { opened, resize, session } from './pane'
+import type { Render$, Ui } from './pane'
+import type { Opened, Snapshot } from '../types'
+
+// One issue, drilled into from the list, until back.
+export const openedIssue = async ($: Render$, ui: Ui, shown: Snapshot, shownIssue: Opened) => {
+  const { number, issue: detail } = shownIssue
+  const back = async () => {
+    await update($, opened, () => ({ number: 0 }))
+    await resize($)
+  }
+  const set = (change: (last: Opened) => Opened) => update($, opened, change)
+  const run = (argv: string[]) => $.process.run(['node', cliPath($.plugin.root), ...argv])
+  const agent = (await $.agent.list()).find(owns(number))
+  // Enter goes into the agent's session, as in tf's own issue view.
+  const enter = async () => {
+    if (!agent) { return }
+    const { deny } = await $.ui.view({ agentId: agent.id })
+    if (deny) { $.ui.toast(`tf: ${deny}`) }
+  }
+  // A Button, not `ui.key`: Claude Code 2.1.332, which the specs pin, has no `ui.key` (#569).
+  const startHere = () => {
+    if (session.cwd && shown.repo) { void startAgent($, session.cwd, shown.repo, number) }
+  }
+  return issueView(ui, shownIssue, agent, { back, startHere, enter, press: approvalPress(set, run, number, detail) })
+}

@@ -1,0 +1,73 @@
+import { read, update } from 'claude-code'
+import type { EngineInterface, UiPressArgument } from 'claude-code'
+
+import { TICK_MS, hex } from './fade'
+import { cliPath, row } from './format'
+import { PANE, fading, opened, resize, session } from './pane'
+import type { Render$, Ui } from './pane'
+import type { Fading, Issue, Opened, Snapshot } from '../types'
+
+let ticking: { cancel: () => void } | undefined
+
+const tick = async ($: EngineInterface) => {
+  const now = await $.clock.now()
+  const { issues } = await update($, fading, last => ({ now, issues: last.issues.filter(({ start }) => now - start < session.hold + session.duration) }))
+  if (issues.length === 0) {
+    ticking?.cancel()
+    ticking = undefined
+  }
+}
+
+const startTicking = ($: EngineInterface) => {
+  if (ticking === undefined) { ticking = $.clock.every(TICK_MS, () => void tick($)) }
+}
+
+// A session that starts with rows still fading carries on fading them.
+export const resumeFading = async ($: EngineInterface) => {
+  if ((await read($, fading)).issues.length > 0) { startTicking($) }
+}
+
+// An issue that leaves the open list stays as a purple row, holds at full colour, then fades and goes.
+export const trackClosed = async ($: EngineInterface, previous: Issue[], current: Issue[]) => {
+  const still = new Set(current.map(({ number }) => number))
+  const now = await $.clock.now()
+  const { issues } = await update($, fading, last => {
+    const kept = last.issues.filter(({ issue }) => !still.has(issue.number))
+    const known = new Set(kept.map(({ issue }) => issue.number))
+    const gone = previous.filter(({ number }) => !(still.has(number) || known.has(number)))
+    return { now, issues: [...kept, ...gone.map(issue => ({ issue: { ...issue, state: 'closed' as const, icon: '✅' }, start: now }))] }
+  })
+  if (issues.length > 0) { startTicking($) }
+}
+
+// A row is a Button, keyed by its number, so ctrl+x tab, the arrows and Enter reach it.
+// Enter drills down into the issue, as tf's own pane does, until back.
+export const issueRows = ($: Render$, { Box, Button, Text }: Ui, shown: Snapshot, faded: Fading, room: number) => {
+  const pick = async ({ element }: UiPressArgument) => {
+    const picked = Number(element.slice(1))
+    await update($, opened, () => ({ number: picked }))
+    // The ring keeps its place in the pane, so it would land wherever the row's index falls in the issue view, not on back.
+    await $.ui.focus({ requestId: PANE, key: 'back' })
+    const { exitCode, stdout, stderr } = await $.process.run(['node', cliPath($.plugin.root), 'issue', String(picked), '--json'])
+    const loaded: Opened = exitCode === 0 ? { number: picked, issue: JSON.parse(stdout) } : { number: picked, error: stderr.trim().split('\n').at(-1) || `exit ${exitCode}` }
+    await update($, opened, last => (last.number === picked ? loaded : last))
+    await resize($)
+  }
+  // Newest first, as tf state lists them, so a fading row keeps its place.
+  const starts = new Map(faded.issues.map(({ issue, start }) => [issue.number, start]))
+  const rows = [...shown.issues, ...faded.issues.map(({ issue }) => issue)].sort((a, b) => b.number - a.number)
+  const color = (issue: Issue) => {
+    const start = starts.get(issue.number)
+    return start === undefined ? undefined : hex(Math.min(1, Math.max(0, 1 - (faded.now - start - session.hold) / session.duration)))
+  }
+  return rows.slice(0, room).map((issue, index) => (
+    <Box key={`#${issue.number}`} height={1} overflow="hidden">
+      <Button key={`#${issue.number}`} plain={true} autoFocus={index === 0 || undefined} onPress={pick}>
+        <Text color={color(issue)} dimColor={issue.state === 'closed' && !starts.has(issue.number)}>
+          {row(issue, shown.main?.fixing?.includes(issue.number) ? shown.phase : undefined)}
+          {issue.note ? <Text dimColor={true}>{`  ${issue.note}`}</Text> : null}
+        </Text>
+      </Button>
+    </Box>
+  ))
+}
