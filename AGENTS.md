@@ -94,7 +94,7 @@ A change that needs Kevin's approval (the state machine, stored state) doesn't w
 
 When Kevin raises a bug, request, idea or follow-up, file a GitHub issue right away. Don't ask first.
 
-- Put Kevin's words in the body. Add links, run IDs or file paths as context.
+- Quote Kevin where his words are fit for an issue, cleaned up as needed; otherwise paraphrase. Never put profanity in issues. Add links, run IDs or file paths as context.
 - One concern per issue.
 - Questions that only ask for information don't need an issue.
 

@@ -9,6 +9,7 @@ import { entity, listen } from "./entity.js";
 import { liveContext } from "./live-context.js";
 import { githubRepo } from "./github-repo.js";
 import { registerConflictResolver, startConflictResolver } from "./conflict-resolver.js";
+import { registerFlakeAuditor, registerFlakesCommand } from "./flake-auditor.js";
 import { drilldownAgent, issueAgents, registerIssueAgent } from "./issue-agent.js";
 import { showIssue } from "./issue-view.js";
 import { manualRun } from "./manual-run.js";
@@ -62,14 +63,14 @@ export default function tfExtension(pi: ExtensionAPI) {
     (ctx, number) => dispatch(ctx, number),
   );
   let state: string | undefined;
-  // Marks issues in the pane while an agent works on them: the fixer on the red issues, a resolver on its PR's issues, an issue's own agent.
+  // Marks issues in the pane while an agent works on them (the fixer on the red issues, a resolver on its PR's issues, an issue's own agent), and those whose agents ran out of tries (#514).
   let redIssues: number[] = [];
   const resolving = new Map<symbol, number[]>();
-  const showWorking = () => pane.working([...(fixer.working() ? redIssues : []), ...[...resolving.values()].flat(), ...dispatched.working()]);
+  const showWorking = () => pane.working([...(fixer.working() ? redIssues : []), ...[...resolving.values()].flat(), ...dispatched.working()], dispatched.asking());
   const fixer = redFixerOwner(pi, showWorking);
   const dispatched = issueAgents(pi, showWorking);
   // The a key.
-  const startIssueAgent = async (ctx: ExtensionContext, number: number) => dispatched.dispatch(ctx.cwd, await githubRepo(ctx.cwd), number);
+  const startIssueAgent = async (ctx: ExtensionContext, number: number) => dispatched.dispatch(ctx.cwd, gh.client(await githubToken(() => undefined)), await githubRepo(ctx.cwd), number);
   const dispatch = (ctx: ExtensionContext, number: number) =>
     void startIssueAgent(ctx, number).catch((error: unknown) => ctx.ui.notify(`tf: agent on #${number}: ${message(error)}`, "warning"));
   const autoDispatch = autoAgents(dispatched, () => dispatched.working().length + (fixer.working() ? 1 : 0) + resolving.size, pane.notice);
@@ -110,10 +111,8 @@ export default function tfExtension(pi: ExtensionAPI) {
     void markClosed().catch(onError);
   };
   const onBuilt = codeReload(pi);
-  pi.registerCommand("review", {
-    description: "Review the diff on main since the last review",
-    handler: (_args, ctx) => openReview(ctx),
-  });
+  pi.registerCommand("review", { description: "Review the diff on main since the last review", handler: (_args, ctx) => openReview(ctx) });
+  registerFlakesCommand(pi);
   const issueList = (issues: number[]) => issues.map(issue => `#${issue}`).join(", ");
   const agentLines = () => [
     ...(fixer.working() ? [`fixer on ${redIssues.length > 0 ? issueList(redIssues) : "main"}`] : []),
@@ -243,7 +242,7 @@ export default function tfExtension(pi: ExtensionAPI) {
   pi.on("session_start", liveContext(pi, async (_event, ctx) => {
     if (!ctx.hasUI) { return; }
     pane.attach(ctx);
-    agents = [registerRedFixer(pi), registerConflictResolver(pi), registerSpecReviewer(pi), registerIssueAgent(pi)];
+    agents = [registerRedFixer(pi), registerConflictResolver(pi), registerSpecReviewer(pi), registerIssueAgent(pi), registerFlakeAuditor(pi)];
     void show(ctx);
     const onError = unlessRateLimit(error => ctx.ui.notify(`tf: ${message(error)}`, "warning"));
     const onNotice = noticeRouter(pane.notice, async n => gh.closingIssues(gh.client(await githubToken(() => undefined)), await githubRepo(ctx.cwd), n), toChat, onError);

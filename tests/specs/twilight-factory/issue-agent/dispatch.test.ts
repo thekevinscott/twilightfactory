@@ -148,3 +148,12 @@ test('After three new agents without a green PR, tf comments on the issue and st
   expect(agentTurns(requests.log)).toHaveLength(4);
   expect(requestLog(requests.log).filter(isAsk)).toHaveLength(1);
 }, 90_000);
+
+// #514: the issue list shows an issue whose agents ran out of tries as needing Kevin.
+test('Once tf asks Kevin about an issue whose agents got no green PR, its row shows 🙋', async ({ terminal }) => {
+  const requests = await proxyRequests();
+  const term = await selectNewest(terminal, 'issue-agent/no-pr', requests.log, 'gho_issue_agent_cap_row');
+  term.write('a');
+  await requests.next(isAsk);
+  await expectTerminal(term.getByText(/#91\s+🙋/)).toBeVisible({ timeout: 15_000 });
+}, 90_000);

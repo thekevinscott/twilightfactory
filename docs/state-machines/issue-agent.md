@@ -12,6 +12,7 @@ Works one issue through to a PR that fixes it. Kevin starts one from the pane or
 | issue agents | worktrees at `.worktrees/issue-<N>` on branch `issue-<N>` (`git worktree list`) |
 | at work | the [agent owner](agent-owner.md): a process in the worktree, or an agent tf is starting there |
 | fix PR | newest open or merged PR that closes the issue (`gh.fixPullRequest`) |
+| fix PRs | every open or merged PR that closes the issue, with whether each is a draft (`gh.issuePullRequests`) |
 | PR run | newest completed `pr-tests.yml` run on the fix PR's branch (`gh.lastBranchRun`) |
 | agents started | tf's comments on the issue marked `<!-- tf:resumed -->`; one marked `<!-- tf:asked -->` hands it to Kevin |
 
@@ -30,13 +31,14 @@ The drilldown adds **completed**: **waiting** and its last fix PR lookup found t
 
 ## Transitions
 
-- Dispatch on an issue with no worktree: create `issue-<N>` from `origin/main` and start an agent in it with the issue's URL. With a worktree: nothing; the refresh tends it.
+- Dispatch on an issue with no worktree and no fix PRs: create `issue-<N>` from `origin/main` and start an agent in it with the issue's URL. With a worktree: nothing; the refresh tends it. With an open or merged fix PR on any branch: nothing; the issue is fixed or being fixed, so tf won't start a second agent.
 - Every refresh, for each issue worktree, one at a time per issue:
-  1. An agent at work: **fixing**. One whose worktree changed nothing for `TF_HUNG_MS` (20 minutes) is stopped, and the next refresh replaces it.
-  2. Follow-up ([agent owner](agent-owner.md)): nothing to act on is **waiting**.
-  3. The issue has the asked comment: **question**.
-  4. tf already started `MAX_RESUMES` (3) new agents there: comment that Kevin is needed: **question**.
-  5. Otherwise comment the next count and start a fresh agent in the worktree with the task and the follow-up: no fix PR, "open one that says `Fixes #N`"; a failed `pr-tests.yml` run on the PR's head, its logs.
+  1. More than one open fix PR that is not a draft: tf closes each but the newest, with a comment naming the one it keeps. Drafts wait on Kevin, so tf leaves them.
+  2. An agent at work: **fixing**. One whose worktree changed nothing for `TF_HUNG_MS` (20 minutes) is stopped, and the next refresh replaces it.
+  3. Follow-up ([agent owner](agent-owner.md)): nothing to act on is **waiting**.
+  4. The issue has the asked comment: **question**.
+  5. tf already started `MAX_RESUMES` (3) new agents there: comment that Kevin is needed: **question**.
+  6. Otherwise comment the next count and start a fresh agent in the worktree with the task and the follow-up: no fix PR, "open one that says `Fixes #N`"; a failed `pr-tests.yml` run on the PR's head, its logs.
 - Auto mode, every refresh after the tend, one pass at a time: each ready issue with no worktree is dispatched, oldest first, while fewer than `max_running` agents are at work (issue agents, the fixer and conflict resolvers). Each waiting issue gets one `auto: waits on #N` notice on its row per session.
 - The worktree sweep ([worktree-sweep.md](worktree-sweep.md)) removes the worktree once its PR closes; the issue then has no agent.
 
@@ -48,8 +50,7 @@ The drilldown adds **completed**: **waiting** and its last fix PR lookup found t
 ## Known gaps
 
 - Auto mode orders only by sub-issue order and `depends on #N`. Issues that touch the same files but say nothing about each other run at once.
-- An issue still open after its fix PR merged and its worktree was swept (GitHub closes it a moment later) can get a second agent in auto mode.
-
+- tf closes duplicate fix PRs only for issues with an agent worktree; two open PRs on an issue with none both stay open.
 - Any worktree named `issue-<N>` counts as tf's, including one made by hand. An idle process in it, such as a shell, is stopped after `TF_HUNG_MS`.
 - A closed issue whose worktree is left behind, with no fix PR, still gets new agents until the cap.
 - After a restart the inspector has no run for an agent until tf starts the next one.

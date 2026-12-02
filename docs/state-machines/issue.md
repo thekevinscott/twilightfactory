@@ -12,6 +12,7 @@ Every issue is its own state machine, one instance per issue (#463). tf stores n
 | a draft waiting on Kevin | GitHub: an open draft PR whose body starts with `Needs Kevin's approval` (AGENTS.md, #444) |
 | an agent at work | the OS: the red fixer on the red issues, a conflict resolver on its PR's issues, an issue agent on its issue |
 | the fixer gave up | the red fixer's phase `question` ([red-fixer.md](red-fixer.md)) |
+| its agents ran out of tries | the issue agent's phase `question`, after `MAX_RESUMES` ([issue-agent.md](issue-agent.md), #514) |
 
 ## States
 
@@ -21,7 +22,7 @@ First match wins:
 | --- | --- | --- |
 | MERGED | ✅ | closed as completed: by a merged PR, or done by hand |
 | CLOSED | 🚫 | closed as not planned |
-| NEEDS_KEVIN | 🙋 | the fixer asked Kevin (phase `question`), or a draft PR that closes it waits on his approval |
+| NEEDS_KEVIN | 🙋 | the fixer or the issue's agents asked Kevin (phase `question`), or a draft PR that closes it waits on his approval |
 | WORKING | 🟡 | an agent process works on it |
 | CONFLICTED | ⚔️ | an open PR that closes it conflicts with main |
 | PR | 📝 | an open PR closes it, draft or ready |
