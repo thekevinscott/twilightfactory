@@ -23,5 +23,15 @@ export const codeVersion = (): string => {
   return hash.digest("hex").slice(0, 16);
 };
 
+// The code on disk once it is whole: undefined while a build has emptied or removed one of the dirs.
+export const builtVersion = (): string | undefined => {
+  try {
+    const whole = codeDirs().every(dir => readdirSync(dir, { recursive: true, encoding: "utf8" }).some(file => file.endsWith(".js")));
+    return whole ? codeVersion() : undefined;
+  } catch {
+    return undefined;
+  }
+};
+
 // A reloaded module graph carries its version in its URLs (hot-reload.ts); the one tf started with reads it from disk.
 export const loadedVersion: string = new URL(import.meta.url).searchParams.get("v") ?? codeVersion();
