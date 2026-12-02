@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -225,4 +226,17 @@ test('It starts a conflict resolver subagent on a conflicting pull request, once
   const claims = requestLog(log).filter(({ method, url }) => method === 'POST' && url.endsWith('/issues/41/comments'));
   expect(claims).toHaveLength(1);
   expect(String(claims[0]!.body)).toContain('<!-- tf:conflict-resolver sha41 -->');
+});
+
+// tf comments on an issue when it asks Kevin: on #90, whose agent's worktree is there with no agent in it, and on
+// red issue #93, whose fixer gave up.
+test('It shows the question icon on the issues tf asked Kevin about', async ({ terminal }) => {
+  const { log } = await proxyRequests();
+  const env = { ...proxyEnv('tf-mod/needs-kevin', log), GH_TOKEN: 'gho_mod' };
+  const cwd = gitRepo();
+  execFileSync('git', ['worktree', 'add', '-q', '-b', 'issue-90', '.worktrees/issue-90'], { cwd, stdio: 'ignore' });
+  const term = startClaude(terminal, { mod, env, cols: 160, cwd });
+  await expectTerminal(term.getByText(/🙋 +#90 Open since last week/)).toBeVisible({ timeout: 15_000 });
+  await expectTerminal(term.getByText(/🙋 +#93 Main fails at aaa/)).toBeVisible();
+  await expectTerminal(term.getByText(/📝 +#91 Open and in review/)).toBeVisible();
 });

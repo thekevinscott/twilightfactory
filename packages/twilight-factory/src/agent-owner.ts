@@ -52,6 +52,9 @@ const hasMarker = (body: string, marker: string) => {
 };
 const marked = (comments: string[], marker: string) => comments.filter(body => hasMarker(body, marker)).length;
 
+// tf has handed the issue to Kevin once it said so in a comment.
+export const askedKevin = (comments: string[]) => marked(comments, ASKED) > 0;
+
 const comment = (github: GitHub, repo: string, issues: number[], body: string) =>
   Promise.all(issues.map(issue => gh.commentOnIssue(github, repo, issue, body)));
 
@@ -59,7 +62,7 @@ const comment = (github: GitHub, repo: string, issues: number[], body: string) =
 // A draft waiting on his approval is already his, so it goes to him at once, with no new agent and no comment (#518).
 export const takeOver = async (github: GitHub, repo: string, issues: number[], noun: string, start: () => Promise<void>): Promise<AgentPhase> => {
   const comments = await Promise.all(issues.map(issue => gh.issueComments(github, repo, issue)));
-  if (comments.some(bodies => marked(bodies, ASKED) > 0)) { return "question"; }
+  if (comments.some(askedKevin)) { return "question"; }
   if ((await gh.awaitingApproval(github, repo, issues)) !== null) { return "question"; }
   const resumes = Math.max(0, ...comments.map(bodies => marked(bodies, RESUMED)));
   if (resumes >= MAX_RESUMES) {
