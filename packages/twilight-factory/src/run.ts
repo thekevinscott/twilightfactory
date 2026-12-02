@@ -1,6 +1,7 @@
 import * as gh from "twilight-gh";
 import { closeSuperseded } from "./agent-owner.js";
 import { agentIssues } from "./agent-worktree.js";
+import { watchCode } from "./code-reload.js";
 import { tfCore } from "./core.js";
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
@@ -41,5 +42,11 @@ export const run = (cwd: string) => {
     },
   });
   void core.show();
+  // No Pi here to reload into, so the loop exits on new code and whoever started it starts it again: the mod does each refresh.
+  watchCode(() => {
+    process.stdout.write("tf: exiting: its code changed\n");
+    // biome-ignore lint/nursery/noProcessExit: the loop's timers never end, and exiting is how it restarts on new code.
+    process.exit(0);
+  });
   void core.start({ closed: { onNotice: text => process.stdout.write(`${text}\n`), onBuilt: () => undefined }, onError });
 };
