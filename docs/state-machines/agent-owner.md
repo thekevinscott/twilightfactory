@@ -39,7 +39,4 @@ It returns:
 
 ## Runners
 
-pi-subagents starts runners detached, each leading its own session, so they outlive a killed tf. tf keeps no record of them. On load, `subagents.ts` sets `TWILIGHTFACTORY_OWNER` (tf's pid and kernel start time) and `TWILIGHTFACTORY_ROOT` (tf's cwd) in its own environment, and every process it starts inherits them. A runner is a session leader whose `/proc/<pid>/environ` has the owner variable.
-
-- On a clean exit or SIGINT, tf stops the process group of every runner it owns. Every agent dies with its tf (#377).
-- Before spawning an agent, tf stops every runner whose root is its cwd and whose owner is gone (a pid that is not running with that start time). That ends what a killed tf left behind, whichever agent it was. A runner of a tf that is still running is left alone.
+pi-subagents starts runners attached, in tf's session, with `PR_SET_PDEATHSIG` set to SIGTERM through `setpriv` (`patches/pi-subagents`). When tf ends, however it ends (quit, SIGINT, SIGKILL), the kernel sends each runner SIGTERM, so every agent dies with its tf (#377, #461). tf keeps no record of its runners and never looks for them.

@@ -226,7 +226,6 @@ export const confirmFix = async (github: Octokit, repo: string): Promise<Kind> =
   return kind;
 };
 export * from "./client.js";
-export * from "./pane-issues.js";
 export * from "./events.js";
 export * from "./pull-requests.js";
 export * from "./summaries.js";

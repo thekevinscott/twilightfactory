@@ -55,6 +55,39 @@ index 7451f01b90c98fb794df82be0ca0fd7bf3e127e9..de6bcaaf7325d1c6f0571cfb4d563f85
      herdrStatusBridge.dispose,
      rpcBridge.dispose
    ];
+diff --git a/bundle/chunk-AJWRYQPH.js b/bundle/chunk-AJWRYQPH.js
+index 092549e5a76b7d3fc7c69b04d8c1cb7bf5ef0c0a..a9780f8b6e4572ccb76e5dd1b192acabf95724e2 100644
+--- a/bundle/chunk-AJWRYQPH.js
++++ b/bundle/chunk-AJWRYQPH.js
+@@ -845,10 +845,18 @@ ${error instanceof Error ? error.message : String(error)}`;
+ // src/runs/shared/background-process-options.ts
+ function backgroundProcessOptions(platform = process.platform) {
+   return {
+-    detached: platform !== "win32",
++    // twilightfactory: runners stay attached, in tf's session, so they end with tf.
++    detached: false,
+     windowsHide: true
+   };
+ }
++// twilightfactory: on Linux the runner gets SIGTERM when tf dies, even of SIGKILL (PR_SET_PDEATHSIG through setpriv,
++// which execs the runner under the same pid).
++function parentDeathSignal(platform = process.platform) {
++  if (platform !== "linux") return [];
++  const setpriv = ["/usr/bin/setpriv", "/bin/setpriv"].find((file) => fs6.existsSync(file));
++  return setpriv ? [setpriv, "--pdeathsig", "TERM", "--"] : [];
++}
+ 
+ // src/runs/shared/child-launch.ts
+ import * as fs3 from "node:fs";
+@@ -1998,7 +2006,7 @@ function spawnRunner(cfg, suffix, cwd, initialStatus, initialStatusPath, launchP
+     };
+     if (launchParentSessionId === void 0) delete runnerEnv[SUBAGENT_PARENT_SESSION_ENV];
+     else runnerEnv[SUBAGENT_PARENT_SESSION_ENV] = launchParentSessionId;
+-    const [spawnCommand, ...spawnArgs] = launcher ? [...launcher.argv, command, ...args] : [command, ...args];
++    const [spawnCommand, ...spawnArgs] = [...parentDeathSignal(), ...launcher ? [...launcher.argv, command, ...args] : [command, ...args]];
+     const proc = spawn(spawnCommand, spawnArgs, {
+       cwd,
+       ...backgroundProcessOptions(),
 diff --git a/bundle/chunk-F4NSLXB2.js b/bundle/chunk-F4NSLXB2.js
 index 20c90b06cd0c3cb3e19f513b901154783583773e..560e345eba86a45cff5120383565771935a8e126 100644
 --- a/bundle/chunk-F4NSLXB2.js

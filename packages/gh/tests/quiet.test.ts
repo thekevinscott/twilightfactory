@@ -21,6 +21,12 @@ const fetch = async (url: string) => {
   if (url.endsWith("/access_tokens")) {
     return Response.json({ token: "ghs_installation", expires_at: "2099-01-01T00:00:00Z" }, { status: 201 });
   }
+  if (url.endsWith("/issues")) {
+    return Response.json({ number: 1 }, {
+      status: 201,
+      headers: { deprecation: "true", sunset: "Wed, 01 Jan 2099 00:00:00 GMT", link: '<https://docs.github.com>; rel="deprecation"' },
+    });
+  }
   return new Response(null, { status: 304, headers: { "x-github-request-id": "974E:122DE9" } });
 };
 
@@ -35,5 +41,15 @@ test.for([
   ["dispatchClient with an app", () => gh.dispatchClient("token", { appId: "1", installationId: 2, privateKey }, { request: { fetch } })],
 ] as const)("%s prints nothing for a 304", async ([, make]) => {
   await expect(make().request("GET /repos/{owner}/{repo}/pulls/{n}", { owner: "o", repo: "r", n: 1 })).rejects.toMatchObject({ status: 304 });
+  expect(printed).toEqual([]);
+});
+
+// A deprecation header makes @octokit/request warn through request.log, not the client's log (#462).
+test.for([
+  ["client", () => gh.client("token", { request: { fetch } })],
+  ["dispatchClient without an app", () => gh.dispatchClient("token", undefined, { request: { fetch } })],
+  ["dispatchClient with an app", () => gh.dispatchClient("token", { appId: "1", installationId: 2, privateKey }, { request: { fetch } })],
+] as const)("%s prints nothing for a deprecated endpoint", async ([, make]) => {
+  await make().request("POST /repos/{owner}/{repo}/issues", { owner: "o", repo: "r", title: "t" });
   expect(printed).toEqual([]);
 });
