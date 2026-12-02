@@ -75,7 +75,7 @@ export const register: Register = on => {
       const unit = `--unit=tf-run-${repo.replaceAll(/[^A-Za-z0-9]+/g, '-')}`
       await $.process.run(['systemd-run', '--user', '--collect', unit, `--working-directory=${checkout}`, ...token, 'node', cli, 'run'])
     }
-    await $.command.register({ name: 'tf', description: 'Show twilight factory: the state of main and the issues' })
+    await $.command.register({ name: 'twilightfactory', description: 'Show twilight factory: the state of main and the issues' })
     void $.ui.open({ id: PANE, title: TITLE })
     void refresh()
     $.clock.every(REFRESH_MS, () => void refresh())
@@ -88,7 +88,7 @@ export const register: Register = on => {
     return { sections: [...sections, { id: 'tf:about', text: about(repo), scope: 'session' as const }] }
   })
 
-  on('command.run', { command: 'tf' }, async $ => {
+  on('command.run', { command: 'twilightfactory' }, async $ => {
     await $.ui.open({ id: PANE, title: TITLE })
     return { text: 'tf pane opened' }
   })

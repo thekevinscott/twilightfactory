@@ -27,9 +27,9 @@ test('It shows the state of main and the issues in a pane nobody asked for', asy
   expect(requestLog(log).filter(({ method, url }) => url.includes('api.github.com') && method !== 'GET')).toEqual([]);
 });
 
-test('It opens the pane from /tf in a terminal too narrow to seat it unasked', async ({ terminal }) => {
+test('It opens the pane from /twilightfactory in a terminal too narrow to seat it unasked', async ({ terminal }) => {
   const { term } = await start(terminal, 100);
-  term.submit('/tf');
+  term.submit('/twilightfactory');
   await expectTerminal(term.getByText('tests running (plain)')).toBeVisible({ timeout: 15_000 });
   await expectTerminal(term.getByText(/#91 /)).toBeVisible();
 });
