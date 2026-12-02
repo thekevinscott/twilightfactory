@@ -1,7 +1,7 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import * as gh from "twilight-gh";
 import { alive, idle, markActive, stopIn } from "./agent-worktree.js";
-import { startAgent } from "./subagents.js";
+import { resumeAgent, startAgent } from "./subagents.js";
 
 // New agents after the first, before tf hands the issue to Kevin.
 export const MAX_RESUMES = 3;
@@ -45,21 +45,29 @@ export const agentOwner = (pi: ExtensionAPI, name: string, onDone: (dir: string)
   const starting = new Set<string>();
   const busy = new Set<string>();
   const runs = new Map<string, string>();
-  const launch = async (dir: string, text: string) => {
+  const run = async (dir: string, start: (done: () => void) => Promise<string | undefined>) => {
     starting.add(dir);
     await markActive(dir);
     const done = () => {
       starting.delete(dir);
       onDone(dir);
     };
-    const id = await startAgent(pi, name, dir, text, done).catch((error: unknown) => {
+    const id = await start(done).catch((error: unknown) => {
       done();
       throw error;
     });
     if (id !== undefined) { runs.set(dir, id); }
   };
+  const launch = (dir: string, text: string) => run(dir, done => startAgent(pi, name, dir, text, done));
   return {
     launch,
+    // The last agent in `dir`, revived in its own session with `text`; false when tf has no run of it to revive.
+    resume: async (dir: string, text: string) => {
+      const id = runs.get(dir);
+      if (id === undefined) { return false; }
+      await run(dir, done => resumeAgent(pi, name, id, text, done));
+      return true;
+    },
     starting: (dir: string) => starting.has(dir),
     runId: (dir: string) => runs.get(dir),
     // An agent that changed nothing in its worktree for too long is stopped; the next refresh replaces it.

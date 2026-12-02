@@ -34,7 +34,7 @@ const start = async (terminal: Parameters<typeof startTf>[0], fixture: string, l
     cols: 120,
     rows: 40,
   });
-  await expectTerminal(term.getByText(/#91\s+🟢/)).toBeVisible({ timeout: 15_000 });
+  await expectTerminal(term.getByText(/#91\s+📥/)).toBeVisible({ timeout: 15_000 });
   return term;
 };
 

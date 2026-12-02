@@ -152,6 +152,7 @@ const onComplete = (pi: ExtensionAPI, id: string, done: () => void) => {
 const call = (
   pi: ExtensionAPI,
   name: string,
+  method: "spawn" | "resume" | "steer",
   params: Record<string, string>,
   onDone: () => void,
 ): Promise<string | undefined> =>
@@ -169,13 +170,14 @@ const call = (
       const id = data?.details?.asyncId;
       if (id !== undefined && success) { onComplete(pi, id, onDone); }
       if (!success) {
-        reject(new Error(`${name}: ${error?.message ?? "spawn failed"}`));
+        const failed = `${method} failed`;
+        reject(new Error(`${name}: ${error?.message ?? failed}`));
         return;
       }
       if (id === undefined) { onDone(); }
       resolve(id);
     });
-    pi.events.emit("subagents:rpc:v1:request", { version: 1, requestId, method: "spawn", params, source: { extension: "twilightfactory" } });
+    pi.events.emit("subagents:rpc:v1:request", { version: 1, requestId, method, params, source: { extension: "twilightfactory" } });
   });
 
 export const startAgent = (
@@ -184,7 +186,20 @@ export const startAgent = (
   cwd: string,
   task: string,
   onDone: () => void = () => undefined,
-): Promise<string | undefined> => call(pi, name, { agent: name, task, cwd }, onDone);
+): Promise<string | undefined> => call(pi, name, "spawn", { agent: name, task, cwd }, onDone);
+
+// Revives a stopped run in its own session with one more user message; resolves with the new run's id.
+export const resumeAgent = (
+  pi: ExtensionAPI,
+  name: string,
+  runId: string,
+  message: string,
+  onDone: () => void = () => undefined,
+): Promise<string | undefined> => call(pi, name, "resume", { runId, message }, onDone);
+
+// Hands a running agent one more message, after its current turn.
+export const steerAgent = (pi: ExtensionAPI, name: string, runId: string, message: string): Promise<string | undefined> =>
+  call(pi, name, "steer", { runId, message, mode: "follow_up" }, () => undefined);
 
 // Opens pi-subagents' fleet inspector on the run (patches/pi-subagents); settles when it closes.
 export const openAgent = async (pi: ExtensionAPI, ctx: ExtensionContext, id: string): Promise<void> => {

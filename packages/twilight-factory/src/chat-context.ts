@@ -12,9 +12,16 @@ export interface ChatContextOptions {
   agents: () => string[];
   // After tf_file_issue files one, so the pane shows it without waiting for the next refresh.
   issueFiled: (ctx: ExtensionContext) => void;
+  issueAgents: {
+    // The same action as the a key on an issue row; true when it started an agent.
+    dispatch: (cwd: string, repo: string, issue: number) => Promise<boolean>;
+    // Passes Kevin's words to the agent on an issue; resolves with what happened, for the model.
+    tell: (cwd: string, repo: string, issue: number, message: string) => Promise<string>;
+  };
 }
 
-export const TOOLS = ["tf_state", "tf_pull_requests", "tf_issues", "tf_ci_runs", "tf_status", "tf_file_issue"] as const;
+export const TOOLS = ["tf_state", "tf_pull_requests", "tf_issues", "tf_ci_runs", "tf_status", "tf_file_issue", "tf_dispatch", "tf_tell_agent"] as const;
+const ACTIONS: readonly string[] = ["tf_file_issue", "tf_dispatch", "tf_tell_agent"];
 
 const about = (cwd: string, repo: string) =>
   [
@@ -22,12 +29,13 @@ const about = (cwd: string, repo: string) =>
     `it decides when to start the ${gh.WORKFLOW} workflow on main, tracks whether main is green, and turns on auto-merge for every open pull request.`,
     `Project directory: ${cwd}`,
     `GitHub repository: ${repo}`,
-    `For live state call ${TOOLS.filter(name => name !== "tf_file_issue").join(", ")}; each fetches from GitHub when called.`,
+    `For live state call ${TOOLS.filter(name => !ACTIONS.includes(name)).join(", ")}; each fetches from GitHub when called.`,
     "",
     "You are the orchestrator. Kevin talks to you here; agents do the coding.",
     "- When Kevin raises a bug, request, idea or follow-up, file it right away with tf_file_issue. Don't ask first. One concern per issue, with Kevin's own words quoted in the body, plus links, run IDs or file paths as context.",
     "- When Kevin asks what's going on, answer from tf_status: the state, the agents, issues, pull requests and CI runs on main.",
-    "- When an agent has a question, pass it to Kevin, and pass his answer back to the agent.",
+    "- When Kevin asks for an agent on an issue, start one with tf_dispatch. It is the same as the a key on the issue's row.",
+    "- When an agent has a question, or tf_status shows one waiting on Kevin, pass it to Kevin, and pass his answer back to the agent with tf_tell_agent.",
     "- You don't write code or edit files in this repository. Code changes go into an issue for an agent to pick up.",
   ].join("\n");
 
@@ -35,7 +43,7 @@ const text = (lines: string[]) => ({ content: [{ type: "text" as const, text: li
 
 const section = (title: string, lines: string[]) => (lines.length > 0 ? [`${title}:`, ...lines.map(line => `  ${line}`)] : [`${title}: none`]);
 
-export const chatContext = (pi: ExtensionAPI, { repo, github, state, agents, issueFiled }: ChatContextOptions) => {
+export const chatContext = (pi: ExtensionAPI, { repo, github, state, agents, issueFiled, issueAgents }: ChatContextOptions) => {
   let prompt: string | undefined;
   let repoName: Promise<string> | undefined;
 
@@ -48,7 +56,8 @@ export const chatContext = (pi: ExtensionAPI, { repo, github, state, agents, iss
     if (prompt) { event.systemPromptOptions.sections.twilight_factory = prompt; }
   });
 
-  const target = async (cwd: string) => ({ octokit: await github(), name: await (repoName ?? repo(cwd)) });
+  const repoOf = (cwd: string) => repoName ?? repo(cwd);
+  const target = async (cwd: string) => ({ octokit: await github(), name: await repoOf(cwd) });
 
   const fetchTool = (name: (typeof TOOLS)[number], description: string, lines: (github: Octokit, repo: string) => Promise<string[]>) =>
     pi.registerTool({
@@ -108,5 +117,28 @@ export const chatContext = (pi: ExtensionAPI, { repo, github, state, agents, iss
       issueFiled(ctx);
       return text([`Filed #${issue.number} ${issue.url}`]);
     },
+  });
+  pi.registerTool({
+    name: "tf_dispatch",
+    label: "tf_dispatch",
+    description: "Start an agent on an open issue in its own worktree, as the a key on the issue's row does. It works the issue through to a pull request.",
+    promptSnippet: "Start an agent on an issue",
+    parameters: Type.Object({ issue: Type.Number({ description: "The issue's number" }) }),
+    execute: async (_id, { issue }, _signal, _onUpdate, ctx) => {
+      const started = await issueAgents.dispatch(ctx.cwd, await repoOf(ctx.cwd), issue);
+      return text([started ? `Started an agent on #${issue}` : `#${issue} already has an agent`]);
+    },
+  });
+  pi.registerTool({
+    name: "tf_tell_agent",
+    label: "tf_tell_agent",
+    description: "Pass Kevin's answer or instructions to the agent on an issue. It resumes the agent's own session if it stopped.",
+    promptSnippet: "Pass Kevin's words to the agent on an issue",
+    parameters: Type.Object({
+      issue: Type.Number({ description: "The issue the agent works on" }),
+      message: Type.String({ description: "Kevin's words, e.g. \"Kevin says: use option B\"" }),
+    }),
+    execute: async (_id, { issue, message }, _signal, _onUpdate, ctx) =>
+      text([await issueAgents.tell(ctx.cwd, await repoOf(ctx.cwd), issue, message)]),
   });
 };

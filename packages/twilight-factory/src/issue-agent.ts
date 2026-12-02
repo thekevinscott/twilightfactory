@@ -2,10 +2,10 @@ import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-a
 import * as gh from "twilight-gh";
 import { existsSync } from "node:fs";
 import { type AgentPhase, agentOwner, pullRequestFollowUp } from "./agent-owner.js";
-import { agentWorktree, ensureWorktree } from "./agent-worktree.js";
+import { agentWorktree, alive, ensureWorktree } from "./agent-worktree.js";
 import { githubRepo } from "./github-repo.js";
 import type { IssueAgent } from "./issue-view.js";
-import { openAgent, registerAgent } from "./subagents.js";
+import { openAgent, registerAgent, steerAgent } from "./subagents.js";
 import { githubToken } from "./token.js";
 import { worktrees } from "./worktrees.js";
 
@@ -94,15 +94,36 @@ export const issueAgents = (pi: ExtensionAPI, onAnyChange: () => void) => {
       const entry = shown.get(issue);
       return entry && owner.runId(entry.dir);
     },
-    // An issue whose worktree exists already has an agent, at work or about to be replaced.
-    dispatch: (cwd: string, repo: string, issue: number) =>
-      owner.once(branchOf(issue), async () => {
+    // Issues whose agent tf handed to Kevin: it was replaced MAX_RESUMES times and its PR is still not green.
+    asking: () => [...shown].filter(([, { phase }]) => phase === "question").map(([issue]) => issue),
+    // An issue whose worktree exists already has an agent, at work or about to be replaced. True when this started one.
+    dispatch: async (cwd: string, repo: string, issue: number) => {
+      let started = false;
+      await owner.once(branchOf(issue), async () => {
         const dir = await agentWorktree(cwd, branchOf(issue));
         if (existsSync(dir)) { return; }
         await ensureWorktree(cwd, dir, branchOf(issue));
         show(issue, dir, "fixing");
+        started = true;
         await owner.launch(dir, task(repo, issue));
-      }),
+      });
+      return started;
+    },
+    // Kevin's answer reaches the agent on the issue: as a follow-up while it works, in its own session once it
+    // stopped, or as the task of a fresh agent in its worktree when tf has no run of it (after a restart).
+    tell: async (cwd: string, repo: string, issue: number, message: string): Promise<string> => {
+      const dir = await agentWorktree(cwd, branchOf(issue));
+      if (!existsSync(dir)) { return `No agent on #${issue}. Start one with tf_dispatch.`; }
+      const id = owner.runId(dir);
+      if (owner.starting(dir) || (await alive(dir))) {
+        if (id === undefined) { return `The agent on #${issue} is starting or was started by another tf. Try again once it stops.`; }
+        await steerAgent(pi, ISSUE_AGENT, id, message);
+        return `Sent to the agent on #${issue}; it reads it after its current turn.`;
+      }
+      show(issue, dir, "fixing");
+      if (!(await owner.resume(dir, message))) { await owner.launch(dir, `${takeOver(repo, issue, "Kevin answered:")}\n\n${message}`); }
+      return `Sent to the agent on #${issue}.`;
+    },
     tend: async (cwd: string, github: GitHub, repo: string, onError: (error: unknown) => void) => {
       const found = await agentIssues(cwd).catch((error: unknown) => {
         onError(error);
