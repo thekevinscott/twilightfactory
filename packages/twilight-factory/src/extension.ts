@@ -131,7 +131,15 @@ export default function tfExtension(pi: ExtensionAPI) {
     ...[...resolving.entries()].map(([key, closes]) => (closes.length > 0 ? `${key.description} (closes ${issueList(closes)})` : `${key.description}`)),
     ...dispatched.working().map(issue => `agent on #${issue}`),
   ];
-  chatContext(pi, { repo: githubRepo, github: async () => gh.client(await githubToken(() => undefined)), state: () => state, agents: agentLines });
+  const github = async () => gh.client(await githubToken(() => undefined));
+  // Only the issue list, not a whole refresh: filing an issue changes nothing else tf reads.
+  const showIssues = (ctx: ExtensionContext) => {
+    if (!ctx.hasUI) { return; }
+    void Promise.all([github(), githubRepo(ctx.cwd)])
+      .then(([octokit, repo]) => gh.paneIssues(octokit, repo))
+      .then(pane.show, unlessRateLimit(error => pane.fail(message(error))));
+  };
+  chatContext(pi, { repo: githubRepo, github, state: () => state, agents: agentLines, issueFiled: showIssues });
   const signIn = (ctx: ExtensionContext) => ({ userCode, verificationUri }: Verification) => {
     ctx.ui.setWidget("tf-sign-in", [`Sign in to GitHub: enter ${userCode} at ${verificationUri}`]);
     pane.status("SIGN_IN");

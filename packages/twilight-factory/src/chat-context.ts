@@ -1,4 +1,4 @@
-import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import * as gh from "twilight-gh";
 import { Type } from "typebox";
 
@@ -10,6 +10,8 @@ export interface ChatContextOptions {
   state: () => string | undefined;
   // One line per agent tf is running.
   agents: () => string[];
+  // After tf_file_issue files one, so the pane shows it without waiting for the next refresh.
+  issueFiled: (ctx: ExtensionContext) => void;
 }
 
 export const TOOLS = ["tf_state", "tf_pull_requests", "tf_issues", "tf_ci_runs", "tf_status", "tf_file_issue"] as const;
@@ -33,7 +35,7 @@ const text = (lines: string[]) => ({ content: [{ type: "text" as const, text: li
 
 const section = (title: string, lines: string[]) => (lines.length > 0 ? [`${title}:`, ...lines.map(line => `  ${line}`)] : [`${title}: none`]);
 
-export const chatContext = (pi: ExtensionAPI, { repo, github, state, agents }: ChatContextOptions) => {
+export const chatContext = (pi: ExtensionAPI, { repo, github, state, agents, issueFiled }: ChatContextOptions) => {
   let prompt: string | undefined;
   let repoName: Promise<string> | undefined;
 
@@ -103,6 +105,7 @@ export const chatContext = (pi: ExtensionAPI, { repo, github, state, agents }: C
     execute: async (_id, params, _signal, _onUpdate, ctx) => {
       const { octokit, name } = await target(ctx.cwd);
       const issue = await gh.createIssue(octokit, name, params);
+      issueFiled(ctx);
       return text([`Filed #${issue.number} ${issue.url}`]);
     },
   });
