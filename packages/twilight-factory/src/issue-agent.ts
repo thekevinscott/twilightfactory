@@ -1,6 +1,7 @@
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import * as gh from "twilight-gh";
 import { existsSync } from "node:fs";
+import type { StartAgent } from "./agent-host.js";
 import { type AgentPhase, agentOwner, pullRequestFollowUp } from "./agent-owner.js";
 import { agentWorktree, ensureWorktree } from "./agent-worktree.js";
 import { githubRepo } from "./github-repo.js";
@@ -45,7 +46,7 @@ const agentIssues = async (cwd: string) => {
 };
 
 // What it keeps is for the screen only: each issue's worktree and the phase last derived.
-export const issueAgents = (pi: ExtensionAPI, onAnyChange: () => void) => {
+export const issueAgents = (startAgent: StartAgent, onAnyChange: () => void) => {
   const shown = new Map<number, { dir: string; phase: AgentPhase }>();
   // Open drilldowns follow their issue's agent as it starts and stops.
   const listeners = new Set<() => void>();
@@ -58,7 +59,7 @@ export const issueAgents = (pi: ExtensionAPI, onAnyChange: () => void) => {
     shown.set(issue, { dir, phase });
     if (changed) { onChange(); }
   };
-  const owner = agentOwner(pi, ISSUE_AGENT, dir => {
+  const owner = agentOwner(startAgent, ISSUE_AGENT, dir => {
     for (const entry of shown.values()) {
       if (entry.dir === dir && entry.phase === "fixing") { entry.phase = "waiting"; }
     }

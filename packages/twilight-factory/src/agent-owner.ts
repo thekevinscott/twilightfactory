@@ -1,7 +1,6 @@
-import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import type { StartAgent } from "./agent-host.js";
 import * as gh from "twilight-gh";
 import { alive, idle, markActive, stopIn } from "./agent-worktree.js";
-import { startAgent } from "./subagents.js";
 
 // New agents after the first, before tf hands the issue to Kevin.
 export const MAX_RESUMES = 3;
@@ -51,7 +50,7 @@ const comment = (github: GitHub, repo: string, issues: number[], body: string) =
 // tf owns an agent through its worktree until its PR is green: the processes in it say whether one is at work,
 // and the issue's comments how many tf started. A stopped agent is replaced by a fresh one in the same worktree.
 // What it keeps is for the screen only: the dirs with an agent starting, and each dir's last run for the inspector.
-export const agentOwner = (pi: ExtensionAPI, name: string, onDone: (dir: string) => void) => {
+export const agentOwner = (startAgent: StartAgent, name: string, onDone: (dir: string) => void) => {
   const starting = new Set<string>();
   const busy = new Set<string>();
   const runs = new Map<string, string>();
@@ -62,7 +61,7 @@ export const agentOwner = (pi: ExtensionAPI, name: string, onDone: (dir: string)
       starting.delete(dir);
       onDone(dir);
     };
-    const id = await startAgent(pi, name, dir, text, done).catch((error: unknown) => {
+    const id = await startAgent(name, dir, text, done).catch((error: unknown) => {
       done();
       throw error;
     });
