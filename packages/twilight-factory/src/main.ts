@@ -155,7 +155,15 @@ program
   .requiredOption("--session <pid>", "the Claude Code process asking")
   .action(async (action: string, { session }: { session: string }) => {
     const [{ askLoop }, { githubRepo }] = await Promise.all([import("./active-session.js"), import("./github-repo.js")]);
-    const { status, body } = await askLoop(await githubRepo(process.cwd()), "POST", `/write/${action}?session=${encodeURIComponent(session)}`);
+    const repo = await githubRepo(process.cwd());
+    const answer = await askLoop(repo, "POST", `/write/${action}?session=${encodeURIComponent(session)}`).catch(() => undefined);
+    // Exit 2: no loop answers, as before a session has started one. The mod writes then, as it did before the loop judged.
+    if (!answer) {
+      process.stderr.write(`tf: no loop answers for ${repo}\n`);
+      process.exitCode = 2;
+      return;
+    }
+    const { status, body } = answer;
     if (status === 200) { return; }
     process.stderr.write(body.readOnly ? `tf: read-only: session ${body.session} is active\n` : `tf: ${body.error}\n`);
     process.exitCode = 1;

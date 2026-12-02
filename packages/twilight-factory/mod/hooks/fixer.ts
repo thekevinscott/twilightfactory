@@ -1,12 +1,15 @@
 import type { EngineInterface } from 'claude-code'
 
 import type { FixerStep, Main } from '../types'
+import { refusal } from './session'
 
 const FIXER_DIR = /\/\.worktrees\/red-\d+$/
 const DONE = ['completed', 'failed', 'killed']
 
 // A fixer at work is a subagent of this session in a red-<run> worktree.
+// `tf fixer` adds the fixer's worktree, so a read-only session doesn't call it and shows no phase.
 async function fixerStep($: EngineInterface, cli: string, cwd: string): Promise<string | undefined> {
+  if (await refusal($, cwd, 'agent')) { return undefined }
   const working = (await $.agent.list()).some(agent => FIXER_DIR.test(agent.cwd) && !DONE.includes(agent.taskStatus))
   const { exitCode, stdout, stderr } = await $.process.run(['node', cli, 'fixer', '--json', ...(working ? ['--working'] : [])], { cwd })
   if (exitCode !== 0) {

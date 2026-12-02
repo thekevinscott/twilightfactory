@@ -88,12 +88,15 @@ export const approvalView = (ui: ElementTable, { approvals = [] }: IssueDetail, 
 
 type Set = (change: (last: Opened) => Opened) => Promise<unknown>
 type Run = (argv: string[]) => Promise<{ exitCode: number; stderr: string }>
+type Refusal = (action: Answer) => Promise<string | undefined>
 
-export const approvalPress = (set: Set, run: Run, number: number, detail: IssueDetail | undefined) => {
+export const approvalPress = (set: Set, run: Run, refusal: Refusal, number: number, detail: IssueDetail | undefined) => {
   // Kevin's answer goes through tf, which marks the draft ready or closes it with a comment.
   const answer = async (action: Answer, pr: Approval) => {
     const words = ANSWERS[action]
     await set(({ confirming: _, ...last }) => ({ ...last, answered: `${words.doing} PR #${pr.number}…` }))
+    const refused = await refusal(action)
+    if (refused) { return set(last => (last.number === number ? { ...last, answered: `PR #${pr.number}: ${refused}` } : last)) }
     const { exitCode, stderr } = await run([action, String(pr.number)])
     await set(last => {
       if (last.number !== number || !last.issue) { return last }
