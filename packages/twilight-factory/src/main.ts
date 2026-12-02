@@ -53,6 +53,24 @@ program
     run(process.cwd());
   });
 
+// The two below are for the Claude Code sessions tf starts as its agents (claude-agents.ts), not for people.
+program
+  .command("mcp", { hidden: true })
+  .description("serve the tf_* tools over MCP's stdio transport")
+  .argument("[dir]", "the folder whose repository the tools act on")
+  .action(async (dir?: string) => {
+    const { serveMcp } = await import("./mcp.js");
+    serveMcp(dir ?? process.cwd(), version);
+  });
+
+program
+  .command("hook", { hidden: true })
+  .description("Claude Code's PreToolUse hook: refuse the gh CLI and direct GitHub API calls")
+  .action(async () => {
+    const { bashHook } = await import("./mcp.js");
+    await bashHook();
+  });
+
 program.action(async () => {
   // Pi and the extension are about 2000 modules; `tf context`, `--help` and `--version` don't need them.
   const [

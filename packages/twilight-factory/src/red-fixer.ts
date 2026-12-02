@@ -1,7 +1,7 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import * as gh from "twilight-gh";
 import { existsSync } from "node:fs";
-import type { StartAgent } from "./agent-host.js";
+import type { AgentDefinition, StartAgent } from "./agent-host.js";
 import { agentOwner, pullRequestFollowUp } from "./agent-owner.js";
 import { agentWorktree, ensureWorktree } from "./agent-worktree.js";
 import { registerAgent } from "./subagents.js";
@@ -40,8 +40,9 @@ const jobLines = (jobs: gh.FailedJob[]) => {
 const task = (run: Run, jobs: gh.FailedJob[] = []) =>
   `Main is red. Failed tests.yml run ${run.id} at ${run.headSha}: ${run.url}${jobLines(jobs)}`;
 
-export const registerRedFixer = (pi: ExtensionAPI): { dispose: () => void } =>
-  registerAgent(pi, RED_FIXER, { description: "Files an issue for a failed run on main and pushes a fix.", systemPrompt });
+export const redFixerAgent: AgentDefinition = { name: RED_FIXER, description: "Files an issue for a failed run on main and pushes a fix.", systemPrompt };
+
+export const registerRedFixer = (pi: ExtensionAPI): { dispose: () => void } => registerAgent(pi, RED_FIXER, redFixerAgent);
 
 const failed = (run: gh.Run) => run.status === "completed" && (run.conclusion === "failure" || run.conclusion === "timed_out");
 

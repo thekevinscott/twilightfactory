@@ -1,6 +1,6 @@
 # Agent owner
 
-The lifecycle tf gives an agent it owns until that agent's pull request is green: the red fixer ([red-fixer.md](red-fixer.md)) and each issue agent ([issue-agent.md](issue-agent.md)). Code: `agentOwner` and `pullRequestFollowUp` in `packages/twilight-factory/src/agent-owner.ts`; the worktree reads in `packages/twilight-factory/src/agent-worktree.ts`; starting in `packages/twilight-factory/src/subagents.ts`.
+The lifecycle tf gives an agent it owns until that agent's pull request is green: the red fixer ([red-fixer.md](red-fixer.md)) and each issue agent ([issue-agent.md](issue-agent.md)). Code: `agentOwner` and `pullRequestFollowUp` in `packages/twilight-factory/src/agent-owner.ts`; the worktree reads in `packages/twilight-factory/src/agent-worktree.ts`; starting in `packages/twilight-factory/src/subagents.ts` (Pi) or `packages/twilight-factory/src/claude-agents.ts` (`tf run`).
 
 The owner stores nothing. Each agent has its own worktree, and every refresh derives where it stands from the worktree, the processes in it and the agent's issues. What it keeps is for the screen only: the worktrees with an agent starting, and each worktree's last run for the inspector.
 
@@ -9,7 +9,7 @@ The owner stores nothing. Each agent has its own worktree, and every refresh der
 | Input | Read from |
 | --- | --- |
 | alive | any process whose cwd is in the worktree (`/proc/*/cwd`) |
-| starting | tf asked pi-subagents for an agent there and it has not finished |
+| starting | tf asked its host (pi-subagents, or a `claude` process under `tf run`) for an agent there and it has not finished |
 | last activity | newest of the worktree's last commit, its index and its changed files; tf touches the index when it starts an agent |
 | agents started | tf's comments on the agent's issues marked `<!-- tf:resumed -->`, the most on any one issue |
 | asked | a comment on one of the issues with `<!-- tf:asked -->` on a line of its own, outside a code block; a marker quoted in prose does not count |
@@ -40,3 +40,5 @@ It returns:
 ## Runners
 
 pi-subagents starts runners attached, in tf's session, with `PR_SET_PDEATHSIG` set to SIGTERM through `setpriv` (`patches/pi-subagents`). When tf ends, however it ends (quit, SIGINT, SIGKILL), the kernel sends each runner SIGTERM, so every agent dies with its tf (#377, #461). tf keeps no record of its runners and never looks for them.
+
+Under `tf run` each agent is a headless Claude Code session: `claude --print` in its worktree, with the agent's system prompt appended, the `tf_*` tools from `tf mcp`, and a PreToolUse hook (`tf hook`) that refuses the gh CLI and direct GitHub API calls (`claude-agents.ts`, #544). tf starts it the same way: attached, through `setpriv --pdeathsig TERM`, so it dies with tf too. Its conversation is Claude Code's own, kept under the worktree's folder; `claude --continue` in the worktree opens it, to read it or to message the agent once it has stopped. tf stores nothing about it.

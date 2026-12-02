@@ -1,7 +1,7 @@
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import * as gh from "twilight-gh";
 import { existsSync } from "node:fs";
-import type { StartAgent } from "./agent-host.js";
+import type { AgentDefinition, StartAgent } from "./agent-host.js";
 import { type AgentPhase, agentOwner, pullRequestFollowUp } from "./agent-owner.js";
 import { agentWorktree, ensureWorktree } from "./agent-worktree.js";
 import { githubRepo } from "./github-repo.js";
@@ -20,8 +20,9 @@ const systemPrompt = `You work one GitHub issue through to a pull request that f
 4. Check it with \`tf_pr_tests\` on your branch.
 5. Stop there. tf watches the PR. If its ${gh.PR_WORKFLOW} run goes red, or you stop before the PR is open, tf starts a new agent in this worktree and tells it what happened.`;
 
-export const registerIssueAgent = (pi: ExtensionAPI): { dispose: () => void } =>
-  registerAgent(pi, ISSUE_AGENT, { description: "Works one issue through to a pull request that fixes it.", systemPrompt });
+export const issueAgent: AgentDefinition = { name: ISSUE_AGENT, description: "Works one issue through to a pull request that fixes it.", systemPrompt };
+
+export const registerIssueAgent = (pi: ExtensionAPI): { dispose: () => void } => registerAgent(pi, ISSUE_AGENT, issueAgent);
 
 type GitHub = ReturnType<typeof gh.client>;
 

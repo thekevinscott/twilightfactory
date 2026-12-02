@@ -1,6 +1,7 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { type ConflictedPullRequest, type client, pullRequestDetails } from "twilight-gh";
-import { registerAgent, startAgent } from "./subagents.js";
+import type { AgentDefinition, StartAgent } from "./agent-host.js";
+import { registerAgent } from "./subagents.js";
 
 export const CONFLICT_RESOLVER = "conflict-resolver";
 
@@ -17,20 +18,22 @@ const systemPrompt = `You resolve merge conflicts in an open pull request. Its b
 const task = (pr: ConflictedPullRequest) =>
   `Pull request #${pr.number} (${pr.url}) conflicts with its base. Head branch: ${pr.head} at ${pr.headSha}. Base branch: ${pr.base}.`;
 
-export const registerConflictResolver = (pi: ExtensionAPI): { dispose: () => void } =>
-  registerAgent(pi, CONFLICT_RESOLVER, {
-    description: "Merges the base into a conflicted pull request and resolves the conflicts, or comments when it cannot.",
-    systemPrompt,
-    model: "claude-bridge/claude-haiku-5-5",
-  });
+export const conflictResolverAgent: AgentDefinition = {
+  name: CONFLICT_RESOLVER,
+  description: "Merges the base into a conflicted pull request and resolves the conflicts, or comments when it cannot.",
+  systemPrompt,
+  model: "claude-bridge/claude-haiku-5-5",
+};
+
+export const registerConflictResolver = (pi: ExtensionAPI): { dispose: () => void } => registerAgent(pi, CONFLICT_RESOLVER, conflictResolverAgent);
 
 export const startConflictResolver = (
-  pi: ExtensionAPI,
+  startAgent: StartAgent,
   cwd: string,
   pr: ConflictedPullRequest,
   onDone?: () => void,
 ): Promise<string | undefined> =>
-  startAgent(pi, CONFLICT_RESOLVER, cwd, task(pr), onDone);
+  startAgent(CONFLICT_RESOLVER, cwd, task(pr), onDone);
 
 const sorted = (numbers: number[]) => numbers.toSorted((a, b) => a - b).join(",");
 

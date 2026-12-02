@@ -87,7 +87,7 @@ export default function tfExtension(pi: ExtensionAPI) {
       resolving.delete(key);
       showWorking();
     };
-    await startConflictResolver(pi, ctx.cwd, pr, done).catch((error: unknown) => {
+    await startConflictResolver(piAgents(pi), ctx.cwd, pr, done).catch((error: unknown) => {
       done();
       throw error;
     });
@@ -182,7 +182,7 @@ export default function tfExtension(pi: ExtensionAPI) {
       onNotice(`#${pr.number} has conflicts: started the conflict resolver`);
     };
     const onSpecEdit = async (edit: SpecEdit) => {
-      await startSpecReviewer(pi, ctx.cwd, edit);
+      await startSpecReviewer(piAgents(pi), ctx.cwd, edit);
       onNotice(`#${edit.number} changed specs: started the spec reviewer`);
     };
     void coreOf(ctx).start({ conflicts: { start: onConflict, show: pane.conflicted }, closed: { onNotice, onSpecEdit, onBuilt: onBuilt(ctx, onNotice) }, onError });

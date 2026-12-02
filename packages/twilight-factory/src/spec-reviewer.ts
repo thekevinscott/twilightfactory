@@ -1,6 +1,7 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import type * as gh from "twilight-gh";
-import { registerAgent, startAgent } from "./subagents.js";
+import type { AgentDefinition, StartAgent } from "./agent-host.js";
+import { registerAgent } from "./subagents.js";
 
 export const SPEC_REVIEWER = "spec-reviewer";
 
@@ -50,11 +51,13 @@ export const specEdit = async (
   return { number: pr.number, url: pr.html_url, files, issues };
 };
 
-export const registerSpecReviewer = (pi: ExtensionAPI): { dispose: () => void } =>
-  registerAgent(pi, SPEC_REVIEWER, {
-    description: "Checks that each spec a merged pull request changed follows an issue that asks for it, and files an issue when one does not.",
-    systemPrompt,
-  });
+export const specReviewerAgent: AgentDefinition = {
+  name: SPEC_REVIEWER,
+  description: "Checks that each spec a merged pull request changed follows an issue that asks for it, and files an issue when one does not.",
+  systemPrompt,
+};
 
-export const startSpecReviewer = (pi: ExtensionAPI, cwd: string, edit: SpecEdit): Promise<string | undefined> =>
-  startAgent(pi, SPEC_REVIEWER, cwd, task(edit));
+export const registerSpecReviewer = (pi: ExtensionAPI): { dispose: () => void } => registerAgent(pi, SPEC_REVIEWER, specReviewerAgent);
+
+export const startSpecReviewer = (startAgent: StartAgent, cwd: string, edit: SpecEdit): Promise<string | undefined> =>
+  startAgent(SPEC_REVIEWER, cwd, task(edit));
