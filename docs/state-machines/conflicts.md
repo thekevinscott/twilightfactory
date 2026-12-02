@@ -17,7 +17,7 @@ Finds open PRs that conflict with their base and starts the conflict resolver on
 - **unknown**: GitHub has not computed it yet. The next poll reads it again.
 - Drafts and closed PRs drop out of the conflicting set.
 
-Nothing is kept between polls except what the pane shows: an unknown PR keeps the mark it last had on screen. After each poll tf looks up the issues those PRs close (only when the set changed) and marks them 💥 in the pane ([pr-pane.md](pr-pane.md)).
+Nothing is kept between polls except what the pane shows: an unknown PR keeps the mark it last had on screen. After each poll tf looks up the issues all open PRs close in one query (only when the conflicting or open set changed). The pane marks the issues a conflicting PR closes 💥, and those any other open PR closes 🔀 ([pr-pane.md](pr-pane.md)).
 
 ## Transitions
 

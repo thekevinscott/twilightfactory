@@ -1,0 +1,32 @@
+{
+  "number": 60,
+  "node_id": "PR_node60",
+  "title": "Fixes the open issue",
+  "body": "Fixes #51",
+  "html_url": "https://github.com/thekevinscott/twilightfactory/pull/60",
+  "draft": false,
+  "user": {
+    "login": "thekevinbot"
+  },
+  "head": {
+    "ref": "issue-51",
+    "sha": "sha60"
+  },
+  "base": {
+    "ref": "main"
+  },
+  "created_at": "2020-01-01T00:00:00Z",
+  "updated_at": "2020-01-01T00:00:00Z",
+  "closed_at": null,
+  "merged_at": null,
+  "auto_merge": {
+    "merge_method": "merge",
+    "enabled_by": {
+      "login": "thekevinbot"
+    },
+    "commit_title": "",
+    "commit_message": ""
+  },
+  "mergeable": true,
+  "mergeable_state": "clean"
+}

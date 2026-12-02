@@ -10,7 +10,7 @@ const message = (error: unknown) => (error instanceof Error ? error.message : St
 
 export interface ConflictReactions {
   start: (pr: gh.ConflictedPullRequest) => Promise<void>;
-  show: (issues: number[]) => void;
+  show: (conflicted: number[], inReview: number[]) => void;
 }
 
 const resolve = async (github: GitHub, repo: string, pr: gh.ConflictedPullRequest, start: ConflictReactions["start"]) => {
@@ -25,9 +25,9 @@ export const conflictPass = (github: GitHub, repo: string, { start, show }: Conf
   // Screen-only: a pull request GitHub has not computed yet keeps the mark it last showed.
   let shown = new Set<number>();
   return async () => {
-    const { conflicted, unknown } = await gh.openMergeability(github, repo);
+    const { conflicted, unknown, open } = await gh.openMergeability(github, repo);
     shown = new Set([...conflicted.map(pr => pr.number), ...unknown.filter(number => shown.has(number))]);
-    showIssues([...shown]);
+    showIssues([...shown], open);
     for (const pr of conflicted) {
       await resolve(github, repo, pr, start).catch((error: unknown) => {
         if (gh.isRateLimit(error)) { throw error; }

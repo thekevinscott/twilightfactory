@@ -45,6 +45,8 @@ jobs:
         timeout-minutes: 5
         env:
           ARGS: ${{ matrix.args }}
+          # budget runs tests/budget alone (see tests/vitest.config.ts); empty for every other job.
+          SUITE: ${{ matrix.suite }}
         run: tests/docker/run.sh replay $ARGS
 
   repeat:
