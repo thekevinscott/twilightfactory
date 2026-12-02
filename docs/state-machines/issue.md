@@ -22,10 +22,10 @@ First match wins:
 | MERGED | ✅ | closed as completed: by a merged PR, or done by hand |
 | CLOSED | 🚫 | closed as not planned |
 | NEEDS_KEVIN | 🙋 | the fixer asked Kevin (phase `question`), or a draft PR that closes it waits on his approval |
-| WORKING | 🔨 | an agent process works on it |
+| WORKING | 🟡 | an agent process works on it |
 | CONFLICTED | ⚔️ | an open PR that closes it conflicts with main |
-| PR | 🔀 | an open PR closes it, draft or ready |
-| UNCLAIMED | `·` (dim) | open, no agent, no PR |
+| PR | 📝 | an open PR closes it, draft or ready |
+| UNCLAIMED | `○` (dim) | open, no agent, no PR |
 
 WORKING sits above CONFLICTED: the agent on a conflicted issue is the resolver, there to fix that conflict, so the row says it is being worked on. Once an agent stops, the issue falls to whatever is left: CONFLICTED, PR while its PR waits to merge, or UNCLAIMED if it opened none. It never falls back to looking untouched while a PR closes it.
 
