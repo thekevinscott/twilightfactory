@@ -28,6 +28,15 @@ program
     process.stdout.write(readFileSync(new URL("../docs/context.md", import.meta.url), "utf8"));
   });
 
+program
+  .command("state")
+  .description("print the state tf derives for this repository, changing nothing")
+  .requiredOption("--json", "as JSON")
+  .action(async () => {
+    const { snapshot } = await import("./state.js");
+    process.stdout.write(`${JSON.stringify(await snapshot(process.cwd()), null, 2)}\n`);
+  });
+
 program.action(async () => {
   // Pi and the extension are about 2000 modules; `tf context`, `--help` and `--version` don't need them.
   const [
