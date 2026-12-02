@@ -26,13 +26,13 @@ tf is a deterministic loop. About once a minute it reads GitHub and acts:
 - reviews merged changes to the specs;
 - cleans up worktrees of merged branches.
 
-None of that is yours to manage. Don't dispatch runs on `main`, don't merge by hand, don't clean up other worktrees, and don't change the state machine without Kevin's explicit approval.
+None of that is yours to manage. Don't dispatch runs on `main`, don't merge by hand, don't clean up other worktrees, and don't merge a change to the state machine without Kevin's explicit approval. Don't ask him first: open that PR as a draft with `Needs Kevin's approval: changes the state machine` at the top of the body, and he approves it there.
 
 ## What you own
 
 - Work in your own worktree (`git worktree add .worktrees/<branch> -b <branch> origin/main`), never in the main checkout.
 - Write the failing test first. Run only that test locally; the full suite runs in CI. Lint and typecheck locally.
-- Open the pull request ready, not as a draft. Auto-merge goes on by itself. Use a draft only for work that is not ready.
+- Open the pull request ready, not as a draft. Auto-merge goes on by itself. Use a draft only for work that is not ready, or for a change that needs Kevin's approval (the state machine, stored state).
 - A change to an existing spec must follow the issue that asks for it. Never weaken an assertion to make a test pass.
 - When Kevin raises a bug or request, file a GitHub issue with his words in it.
 
