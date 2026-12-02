@@ -12,7 +12,7 @@ The owner stores nothing. Each agent has its own worktree, and every refresh der
 | starting | tf asked pi-subagents for an agent there and it has not finished |
 | last activity | newest of the worktree's last commit, its index and its changed files; tf touches the index when it starts an agent |
 | agents started | tf's comments on the agent's issues marked `<!-- tf:resumed -->`, the most on any one issue |
-| asked | a comment on one of the issues marked `<!-- tf:asked -->` |
+| asked | a comment on one of the issues with `<!-- tf:asked -->` on a line of its own, outside a code block; a marker quoted in prose does not count |
 
 `pullRequestFollowUp` decides what a stopped agent missed. It reads:
 
