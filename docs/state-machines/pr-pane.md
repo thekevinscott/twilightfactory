@@ -39,7 +39,7 @@ Icon: one per state of the issue's own machine ([issue.md](issue.md)), first mat
 3. 🔨 WORKING: an agent works on it.
 4. ⚔️ CONFLICTED: open and its PR conflicts.
 5. 🔀 PR: open, and an open PR closes it, draft or ready.
-6. 📥 UNCLAIMED: open, no agent, no PR.
+6. · UNCLAIMED: open, no agent, no PR. A dim dot padded to emoji width: most rows are unclaimed, so their icon stays quiet (#499).
 
 Phase text after the title: the fixer's phase for a red issue, except `fixing`, else none. 🔨 already says an agent is at work, so no agent shows `fixing` there (#454).
 

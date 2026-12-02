@@ -44,7 +44,7 @@ const pickPlainRun = async (terminal, beforePick: (dir: string) => void = () => 
   const dir = fixture();
   const requests = await proxyRequests();
   const { term } = await startTf(terminal, { fixture: dir, log: requests.log, env: { GH_TOKEN: 'gho_manual_run', XDG_CONFIG_HOME: mkdtempSync(path.join(tmpdir(), 'tf-config-')) }, cols: 120, rows: 40 });
-  await expectTerminal(term.getByText(/#90\s+📥/)).toBeVisible();
+  await expectTerminal(term.getByText(/#90\s+·/)).toBeVisible();
   await waitForStatus(term, /🟢\s+[·•●#\d]{12}/);
   await expectTerminal(term.getByText('tests running')).notToBeVisible();
   // Up past the two rows reaches the status row.

@@ -9,11 +9,11 @@ const HINT = '↑↓ move · Enter open · Esc back';
 // In the pr-pane/recent fixture #91 is the newest open issue, on the row just above the pane's bottom rule.
 const pane = async (terminal) => {
   const { term } = await startTf(terminal, { fixture: 'pr-pane/recent', env: { GH_TOKEN: 'gho_pane' }, cols: 120, rows: 40 });
-  await expectTerminal(term.getByText(/#91\s+📥/)).toBeVisible();
+  await expectTerminal(term.getByText(/#91\s+·/)).toBeVisible();
   return term;
 };
 
-const ruleRow = (term: Term) => (term.getByText(/#91\s+📥/).cells[0]?.row ?? -1) + 1;
+const ruleRow = (term: Term) => (term.getByText(/#91\s+·/).cells[0]?.row ?? -1) + 1;
 const ruleLine = (term: Term) => term.getViewableBuffer()[ruleRow(term)].join('');
 // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall has no public way to read a cell's color
 const ruleColor = (term: Term) => term._getCharAt(ruleRow(term), 0).fg;
