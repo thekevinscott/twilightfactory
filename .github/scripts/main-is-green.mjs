@@ -18,7 +18,15 @@ export const lastTestedRun = async (runs, hitTimeout) => {
   return null;
 };
 
-export const decide = ({ optedIn, ownRun = null, mainRun = null }) => {
+// The fix for the last red main: the most recently merged pull request labeled run-ci (#498).
+export const latestFix = pulls =>
+  pulls
+    .filter(pull => pull.merged_at && pull.labels.some(label => label.name === RUN_CI_LABEL))
+    .sort((a, b) => b.merged_at.localeCompare(a.merged_at))[0] ?? null;
+
+// `fix` is the latest fix pull request and its own tests.yml run, given only when main's head is that pull request's code
+// and main has not run on it since: its green run already tested main's code, so main counts as green (#498).
+export const decide = ({ optedIn, ownRun = null, mainRun = null, fix = null }) => {
   if (optedIn) {
     if (ownRun === null) {
       return { pass: false, dispatch: true, message: `${RUN_CI_LABEL}: no ${WORKFLOW} run on this head; dispatched one, waiting on it` };
@@ -32,6 +40,9 @@ export const decide = ({ optedIn, ownRun = null, mainRun = null }) => {
   }
   if (mainRun === null || !isRed(mainRun)) {
     return { pass: true, dispatch: false, message: 'main is green' };
+  }
+  if (fix?.run?.status === 'completed' && fix.run.conclusion === 'success') {
+    return { pass: true, dispatch: false, message: `main's code passed in fix #${fix.number}: ${fix.run.html_url}` };
   }
   return { pass: false, dispatch: false, message: `main is red (${mainRun.conclusion}): ${mainRun.html_url}` };
 };
@@ -68,10 +79,24 @@ const main = async () => {
     }
     return false;
   };
+  // The latest fix pull request, when main's head is its code and main has not run on that head yet.
+  const fixOnHead = async mainRun => {
+    const fix = latestFix(await api('/pulls?state=closed&sort=updated&direction=desc&per_page=100'));
+    if (fix === null) { return null; }
+    const head = await api('/commits/main');
+    if (head.sha === mainRun.head_sha) { return null; }
+    const fixTree = (await api(`/git/commits/${fix.head.sha}`)).tree.sha;
+    if (fixTree !== head.commit.tree.sha) { return null; }
+    return { number: fix.number, run: (await runs(`head_sha=${fix.head.sha}&per_page=1`))[0] ?? null };
+  };
+  const decideMain = async () => {
+    // biome-ignore lint/security/noSecrets: a query string, not a secret
+    const mainRun = await lastTestedRun(await runs('branch=main&status=completed&per_page=100'), hitTimeout);
+    return decide({ optedIn, mainRun, fix: mainRun !== null && isRed(mainRun) ? await fixOnHead(mainRun) : null });
+  };
   const result = optedIn
     ? decide({ optedIn, ownRun: (await runs(`head_sha=${HEAD_SHA}&per_page=1`))[0] ?? null })
-    // biome-ignore lint/security/noSecrets: a query string, not a secret
-    : decide({ optedIn, mainRun: await lastTestedRun(await runs('branch=main&status=completed&per_page=100'), hitTimeout) });
+    : await decideMain();
 
   if (result.dispatch) {
     await api(`/actions/workflows/${WORKFLOW}/dispatches`, {

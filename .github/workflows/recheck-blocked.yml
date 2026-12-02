@@ -1,7 +1,10 @@
 name: Recheck blocked pull requests
 
-# When main goes green, re-run the failed "Main is green" check on every open pull request.
+# When main goes green, re-run the failed "Main is green" check on every open pull request. A push to main reruns it
+# too: a merged fix whose own run went green makes main count as green without a run on main (#498).
 on:
+  push:
+    branches: [main]
   workflow_run:
     workflows: [Tests]
     types: [completed]
@@ -12,7 +15,7 @@ permissions:
 
 jobs:
   recheck:
-    if: github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.conclusion == 'success'
+    if: github.event_name == 'push' || (github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.conclusion == 'success')
     runs-on: ubuntu-latest
     steps:
       - env:
