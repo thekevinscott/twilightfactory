@@ -33,7 +33,17 @@ export type AgentPhase = "fixing" | "question" | "waiting";
 // tf's comments on an agent's issues are the count of agents it started there, so a restart keeps it.
 const RESUMED = "<!-- tf:resumed -->";
 const ASKED = "<!-- tf:asked -->";
-const marked = (comments: string[], marker: string) => comments.filter(body => body.includes(marker)).length;
+// Only a marker on a line of its own counts, as tf writes it: one quoted in prose or code is not tf's (#515).
+const hasMarker = (body: string, marker: string) => {
+  let fenced = false;
+  for (const text of body.split(/\r?\n/)) {
+    const line = text.trim();
+    if (line.startsWith("```") || line.startsWith("~~~")) { fenced = !fenced; }
+    else if (!fenced && line === marker) { return true; }
+  }
+  return false;
+};
+const marked = (comments: string[], marker: string) => comments.filter(body => hasMarker(body, marker)).length;
 
 const comment = (github: GitHub, repo: string, issues: number[], body: string) =>
   Promise.all(issues.map(issue => gh.commentOnIssue(github, repo, issue, body)));
