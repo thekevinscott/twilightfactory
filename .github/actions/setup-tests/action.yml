@@ -26,6 +26,15 @@ runs:
         path: .cache/tests
         key: tests-cache-${{ github.run_id }}
         restore-keys: tests-cache-
+    # The packages as built by the last run on main, with wireit's fingerprints, so `just test` rebuilds
+    # only the packages whose sources changed: a cold build is 10.6s of each job (#274).
+    - uses: actions/cache/restore@v4
+      with:
+        path: |
+          packages/*/dist
+          packages/*/.wireit
+        key: build-${{ github.run_id }}
+        restore-keys: build-
     # tests/docker/run.sh runs this image instead of building its own.
     - shell: bash
       run: echo "TF_TEST_IMAGE=tf-tests" >> "$GITHUB_ENV"

@@ -41,6 +41,14 @@ jobs:
         with:
           path: .cache/tests
           key: tests-cache-${{ github.run_id }}-${{ github.run_attempt }}
+      # The built packages, same rules (#274).
+      - if: always() && github.ref == 'refs/heads/main' && matrix.shard == 1
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            packages/*/dist
+            packages/*/.wireit
+          key: build-${{ github.run_id }}-${{ github.run_attempt }}
       # For the median job, whether the shard passed or not.
       - if: always()
         uses: actions/upload-artifact@v4
