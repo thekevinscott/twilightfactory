@@ -27,7 +27,7 @@ export interface Screen {
 export interface Agents {
   onRed: (run: Pick<gh.Run, "id" | "url" | "headSha">, token: string, repo: string) => Promise<void>;
   tendFixer: (token: string, repo: string, fixing: number[]) => Promise<void>;
-  tend: (token: string, repo: string, config: Promise<Config>) => Promise<void>;
+  tend: (token: string, repo: string, config: Promise<Config | undefined>) => Promise<void>;
   showRed: (token: string, repo: string) => Promise<void>;
 }
 
@@ -130,7 +130,8 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
     }, unlessRateLimit(error => screen.fail(message(error)))))),
     autoMerge: entity(whenSignedIn((token, repo) =>
       gh.autoMergeOpen(gh.client(token), repo, autoMergeFailed).catch(unlessRateLimit(error => screen.notify(`tf: auto-merge: ${message(error)}`))))),
-    agents: entity(whenSignedIn((token, repo) => agents.tend(token, repo, loadConfig(cwd)))),
+    // Handled here, before tend awaits anything else: a broken config otherwise crashes Pi as an unhandled rejection.
+    agents: entity(whenSignedIn((token, repo) => agents.tend(token, repo, loadConfig(cwd).catch(() => undefined)))),
     // Reads only git, so it shows while signed out.
     review: entity(showReview),
   };
