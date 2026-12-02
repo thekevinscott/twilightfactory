@@ -12,6 +12,14 @@ export interface Main {
   state: string
   running?: string
   fixing?: number[]
+  lastRun?: number
+}
+
+// What `tf fixer --json` prints: the red fixer's phase, and a prompt when a new fixer should start in `dir`.
+export interface FixerStep {
+  phase?: string
+  dir?: string
+  prompt?: string
 }
 
 export interface Snapshot {
@@ -19,6 +27,8 @@ export interface Snapshot {
   main?: Main
   issues: Issue[]
   error?: string
+  // The red fixer's phase, shown on the red issues' rows.
+  phase?: string
 }
 
 // What `tf issue <number> --json` prints.

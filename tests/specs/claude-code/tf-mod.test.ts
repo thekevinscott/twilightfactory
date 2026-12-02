@@ -143,3 +143,20 @@ test('It starts a unit that lives as long as this Claude Code process and wants 
   // The session's unit goes first, so the loop is wanted from the moment it starts.
   expect(calls().findIndex(unit('tf-session-'))).toBeLessThan(calls().findIndex(unit('tf-run-')));
 });
+
+// Run 7 on main failed and no red issue is open, so the main machine reads FILE_ISSUE.
+test('It starts the red fixer as a subagent in a worktree of its own when a run on main fails', async ({ terminal }) => {
+  const { log, next } = await proxyRequests();
+  const cwd = gitRepo();
+  startClaude(terminal, { mod, env: { ...proxyEnv('red-fixer/red', log), GH_TOKEN: 'gho_mod_fixer' }, cols: 160, cwd });
+  const toFixer = ({ url, body: sent }: { url: string; body: string }) => url.includes('/v1/messages') && sent.includes('Main is red. Failed tests.yml run 7');
+  const { body } = await next(toFixer);
+  expect(body).toContain('gh issue create');
+  expect(existsSync(path.join(cwd, '.worktrees/red-7'))).toBe(true);
+});
+
+// Red issue #40 is open and its fix PR #41 waits on its tests, so no fixer starts.
+test("It shows the red fixer's phase on the red issue's row", async ({ terminal }) => {
+  const { term } = await start(terminal, 160, 'tf-mod/fixer-waiting');
+  await expectTerminal(term.getByText(/#40 main is red at aaa\s+waiting/)).toBeVisible({ timeout: 15_000 });
+});

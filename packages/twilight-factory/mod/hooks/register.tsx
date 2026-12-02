@@ -1,10 +1,10 @@
 import { atom, read, update } from 'claude-code'
 import type { Register, UiPressArgument } from 'claude-code'
 
-import type { Issue, IssueDetail, Main, Opened, Snapshot } from '../types'
+import type { FixerStep, Issue, IssueDetail, Main, Opened, Snapshot } from '../types'
 
-// The mod draws what `tf state --json` reads, and changes nothing itself. tf's loop is `tf run`, which the mod
-// starts when none runs.
+// The mod draws what `tf state --json` reads. tf's loop is `tf run`, which the mod starts when none runs.
+// tf's loop starts no agents, so the mod starts the red fixer as a subagent, from what `tf fixer --json` derives.
 
 const PANE = 'tf'
 const TITLE = 'twilight factory'
@@ -26,11 +26,16 @@ const label = ({ state, running, fixing = [] }: Main) => {
 
 const status = ({ main, error }: Snapshot) => error ?? (main ? label(main) : '⚪ checking')
 
-const row = ({ number, title, state, icon, progress }: Issue) => {
+const row = ({ number, title, state, icon, progress }: Issue, phase: string | undefined) => {
   const head = icon ?? (state === 'closed' ? '✓' : '')
   const count = progress ? ` (${progress.done}/${progress.total})` : ''
-  return [head, `#${number} ${title}${count}`].filter(Boolean).join(' ')
+  return [head, `#${number} ${title}${count}`, phase].filter(Boolean).join(' ')
 }
+
+const needsFixer = ({ state, fixing = [] }: Main) => state === 'FILE_ISSUE' || (state === 'STOP' && fixing.length > 0)
+
+const FIXER_DIR = /\/\.worktrees\/red-\d+$/
+const DONE = ['completed', 'failed', 'killed']
 
 const byline = ({ author, labels }: IssueDetail) => [author, ...(labels.length > 0 ? [labels.join(', ')] : [])].join(' · ')
 
@@ -60,8 +65,36 @@ const about = (repo: string | undefined) =>
 const cliPath = (root: string) => `${root.replace(/\/[^/]+\/?$/, '')}/dist/cli.js`
 
 export const register: Register = on => {
+  // Keeps two refreshes from starting fixers at once, before the first shows in the session's agents.
+  let tending = false
+
   on('session.start', async ($, e, next) => {
     const cli = cliPath($.plugin.root)
+    // A fixer at work is a subagent of this session in a red-<run> worktree.
+    const fix = async (): Promise<string | undefined> => {
+      const working = (await $.agent.list()).some(agent => FIXER_DIR.test(agent.cwd) && !DONE.includes(agent.taskStatus))
+      const { exitCode, stdout, stderr } = await $.process.run(['node', cli, 'fixer', '--json', ...(working ? ['--working'] : [])], { cwd: e.cwd })
+      if (exitCode !== 0) {
+        const reason = stderr.trim().split('\n').at(-1) || `exit ${exitCode}`
+        $.ui.toast(`tf: fixer: ${reason}`)
+        return undefined
+      }
+      const { phase, dir, prompt }: FixerStep = JSON.parse(stdout)
+      if (prompt && dir) {
+        const { deny } = await $.agent.spawn({ prompt, description: 'red fixer', cwd: dir })
+        if (deny) { $.ui.toast(`tf: no fixer: ${deny}`) }
+      }
+      return phase
+    }
+    const tend = async (main: Main | undefined) => {
+      if (!(main && needsFixer(main)) || tending) { return }
+      tending = true
+      try {
+        return await fix()
+      } finally {
+        tending = false
+      }
+    }
     const refresh = async () => {
       const fresh = await $.process
         .run(['node', cli, 'state', '--json'], { cwd: e.cwd })
@@ -69,6 +102,7 @@ export const register: Register = on => {
           ({ exitCode, stdout, stderr }): Snapshot => (exitCode === 0 ? JSON.parse(stdout) : failed(stderr.trim().split('\n').at(-1) || `exit ${exitCode}`)),
           (error: unknown) => failed(error instanceof Error ? error.message : String(error)),
         )
+      if (!fresh.error) { fresh.phase = await tend(fresh.main).catch(() => undefined) }
       // A failed read keeps the issues last shown.
       await update($, snapshot, last => (fresh.error ? { ...last, error: fresh.error } : fresh))
       $.ui.status(`tf ${status(await read($, snapshot))}`)
@@ -149,7 +183,7 @@ export const register: Register = on => {
         {shown.issues.slice(0, room).map((issue, index) => (
           <Box key={`#${issue.number}`} height={1} overflow="hidden">
             <Button key={`#${issue.number}`} plain={true} autoFocus={index === 0 || undefined} onPress={pick}>
-              <Text dimColor={issue.state === 'closed'}>{row(issue)}</Text>
+              <Text dimColor={issue.state === 'closed'}>{row(issue, shown.main?.fixing?.includes(issue.number) ? shown.phase : undefined)}</Text>
             </Button>
           </Box>
         ))}

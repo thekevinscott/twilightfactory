@@ -4,6 +4,7 @@ import { loadConfig } from "./config.js";
 import { readState } from "./current-state.js";
 import { githubRepo } from "./github-repo.js";
 import { type IssueMarks, noMarks, stateIcon } from "./issue-rows.js";
+import { fixerStep } from "./red-fixer.js";
 import { githubToken } from "./token.js";
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
@@ -49,13 +50,20 @@ export const snapshot = async (cwd: string) => {
     issueMarks(github, repo, cwd),
   ]);
   if ("error" in issues) { return { repo, main, issues: [], issuesError: issues.error }; }
-  return { repo, main, issues: issues.map(issue => Object.assign(issue, { icon: stateIcon(issue, marks) })) };
+  return { repo, main, issues: issues.map(open => Object.assign(open, { icon: stateIcon(open, marks) })) };
 };
 
 // One issue with its body and comments, for a screen that isn't tf's own to drill into.
 export const issue = async (cwd: string, number: number) => {
   const { github, repo } = await signedIn(cwd);
   return gh.issueDetail(github, repo, number);
+};
+
+// The red fixer's step for a host that starts its own agents; `working` says whether its fixer is at work.
+export const fixer = async (cwd: string, working: boolean) => {
+  const { github, repo } = await signedIn(cwd);
+  const state = await loadConfig(cwd).then(config => readState(github, repo, config));
+  return fixerStep(cwd, github, repo, state, working);
 };
 
 export const section = (title: string, lines: string[]) => (lines.length > 0 ? [`${title}:`, ...lines.map(line => `  ${line}`)] : [`${title}: none`]);

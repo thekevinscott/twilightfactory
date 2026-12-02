@@ -47,6 +47,22 @@ const marked = (comments: string[], marker: string) => comments.filter(body => h
 const comment = (github: GitHub, repo: string, issues: number[], body: string) =>
   Promise.all(issues.map(issue => gh.commentOnIssue(github, repo, issue, body)));
 
+// For a stopped agent with `followUp` to act on: a new one in `dir`, or Kevin once tf started MAX_RESUMES.
+// A draft waiting on his approval is already his, so it goes to him at once, with no new agent and no comment (#518).
+export const takeOver = async (github: GitHub, repo: string, issues: number[], noun: string, start: () => Promise<void>): Promise<AgentPhase> => {
+  const comments = await Promise.all(issues.map(issue => gh.issueComments(github, repo, issue)));
+  if (comments.some(bodies => marked(bodies, ASKED) > 0)) { return "question"; }
+  if ((await gh.awaitingApproval(github, repo, issues)) !== null) { return "question"; }
+  const resumes = Math.max(0, ...comments.map(bodies => marked(bodies, RESUMED)));
+  if (resumes >= MAX_RESUMES) {
+    await comment(github, repo, issues, `tf started a new ${noun} ${MAX_RESUMES} times and its fix PR is still not green. Kevin, this needs you.\n\n${ASKED}`);
+    return "question";
+  }
+  await comment(github, repo, issues, `tf started a new ${noun} on this issue (${resumes + 1} of ${MAX_RESUMES}).\n\n${RESUMED}`);
+  await start();
+  return "fixing";
+};
+
 // tf owns an agent through its worktree until its PR is green: the processes in it say whether one is at work,
 // and the issue's comments how many tf started. A stopped agent is replaced by a fresh one in the same worktree.
 // What it keeps is for the screen only: the dirs with an agent starting, and each dir's last run for the inspector.
@@ -87,20 +103,6 @@ export const agentOwner = (startAgent: StartAgent, name: string, onDone: (dir: s
         busy.delete(key);
       }
     },
-    // For a stopped agent with `followUp` to act on: a new one in `dir`, or Kevin once tf started MAX_RESUMES.
-    // A draft waiting on his approval is already his, so it goes to him at once, with no new agent and no comment (#518).
-    takeOver: async (github: GitHub, repo: string, issues: number[], noun: string, start: () => Promise<void>): Promise<AgentPhase> => {
-      const comments = await Promise.all(issues.map(issue => gh.issueComments(github, repo, issue)));
-      if (comments.some(bodies => marked(bodies, ASKED) > 0)) { return "question"; }
-      if ((await gh.awaitingApproval(github, repo, issues)) !== null) { return "question"; }
-      const resumes = Math.max(0, ...comments.map(bodies => marked(bodies, RESUMED)));
-      if (resumes >= MAX_RESUMES) {
-        await comment(github, repo, issues, `tf started a new ${noun} ${MAX_RESUMES} times and its fix PR is still not green. Kevin, this needs you.\n\n${ASKED}`);
-        return "question";
-      }
-      await comment(github, repo, issues, `tf started a new ${noun} on this issue (${resumes + 1} of ${MAX_RESUMES}).\n\n${RESUMED}`);
-      await start();
-      return "fixing";
-    },
+    takeOver,
   };
 };
