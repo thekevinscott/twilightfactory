@@ -1,15 +1,21 @@
-import { read, update } from 'claude-code'
+import { atom, read, update } from 'claude-code'
 import type { EngineInterface, UiPressArgument } from 'claude-code'
 
 import { TICK_MS, hex } from './fade'
 import { cliPath, row } from './format'
-import { PANE, fading, opened, resize, session, treeRows } from './pane'
+import { PANE, resize, session, treeRows } from './pane'
 import type { Render$, Ui } from './pane'
 import type { Fading, Issue, Opened, Snapshot } from '../types'
 
+const fading = atom({ plugin: 'tf', key: 'fading' } as const, { now: 0, issues: [] } as Fading, { shape: 'fading-1' })
+const opened = atom({ plugin: 'tf', key: 'opened' } as const, { number: 0 } as Opened, { shape: 'opened-1' })
+
+// An epic's number sits 5 columns in, past its icon and ▸; a sub-issue sits past that, as it carries no icon of its own.
+const SUB_INDENT = ' '.repeat(7)
+
 let ticking: { cancel: () => void } | undefined
 
-const tick = async ($: EngineInterface) => {
+async function tick($: EngineInterface) {
   const now = await $.clock.now()
   const { issues } = await update($, fading, last => ({ now, issues: last.issues.filter(({ start }) => now - start < session.hold + session.duration) }))
   if (issues.length === 0) {
@@ -18,17 +24,17 @@ const tick = async ($: EngineInterface) => {
   }
 }
 
-const startTicking = ($: EngineInterface) => {
+function startTicking($: EngineInterface) {
   if (ticking === undefined) { ticking = $.clock.every(TICK_MS, () => void tick($)) }
 }
 
 // A session that starts with rows still fading carries on fading them.
-export const resumeFading = async ($: EngineInterface) => {
+export async function resumeFading($: EngineInterface) {
   if ((await read($, fading)).issues.length > 0) { startTicking($) }
 }
 
 // An issue that leaves the open list stays as a purple row, holds at full colour, then fades and goes.
-export const trackClosed = async ($: EngineInterface, previous: Issue[], current: Issue[]) => {
+export async function trackClosed($: EngineInterface, previous: Issue[], current: Issue[]) {
   const still = new Set(current.map(({ number }) => number))
   const now = await $.clock.now()
   const { issues } = await update($, fading, last => {
@@ -42,7 +48,7 @@ export const trackClosed = async ($: EngineInterface, previous: Issue[], current
 
 // A row is a Button, keyed by its number, so ctrl+x tab, the arrows and Enter reach it.
 // Enter drills down into the issue, as tf's own pane does, until back.
-export const issueRows = ($: Render$, { Box, Button, Text }: Ui, shown: Snapshot, faded: Fading, open: number[], room: number) => {
+export function issueRows($: Render$, { Box, Button, Text }: Ui, shown: Snapshot, faded: Fading, open: number[], room: number) {
   const pick = async ({ element }: UiPressArgument) => {
     const picked = Number(element.slice(1))
     await update($, opened, () => ({ number: picked }))
@@ -64,7 +70,7 @@ export const issueRows = ($: Render$, { Box, Button, Text }: Ui, shown: Snapshot
     <Box key={`#${issue.number}`} height={1} overflow="hidden">
       <Button key={`#${issue.number}`} plain={true} autoFocus={index === 0 || undefined} onPress={pick}>
         <Text color={color(issue)} dimColor={issue.state === 'closed' && !starts.has(issue.number)}>
-          {epic === undefined ? '' : '  '}
+          {epic === undefined ? '' : SUB_INDENT}
           {row(issue, shown.main?.fixing?.includes(issue.number) ? shown.phase : undefined, open.includes(issue.number))}
           {issue.note ? <Text dimColor={true}>{`  ${issue.note}`}</Text> : null}
         </Text>

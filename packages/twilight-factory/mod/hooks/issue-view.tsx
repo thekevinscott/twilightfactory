@@ -1,13 +1,15 @@
-import { update } from 'claude-code'
+import { atom, update } from 'claude-code'
 
 import { startAgent } from './agents'
 import { approvalPress } from './approval'
 import { cliPath } from './format'
 import { issueView, owns } from './issue'
-import { opened, resize, session } from './pane'
+import { resize, session } from './pane'
 import type { Render$, Ui } from './pane'
 import { refusal } from './session'
 import type { Opened, Snapshot } from '../types'
+
+const opened = atom({ plugin: 'tf', key: 'opened' } as const, { number: 0 } as Opened, { shape: 'opened-1' })
 
 // One issue, drilled into from the list, until back.
 export async function openedIssue($: Render$, ui: Ui, shown: Snapshot, shownIssue: Opened) {

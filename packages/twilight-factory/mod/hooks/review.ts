@@ -1,8 +1,10 @@
-import { update } from 'claude-code'
+import { atom, update } from 'claude-code'
 import type { EngineInterface } from 'claude-code'
 
-import { PANE, diff, resize } from './pane'
+import { PANE, resize } from './pane'
 import type { Render$ } from './pane'
+
+const diff = atom({ plugin: 'tf', key: 'diff' } as const, [] as string[], { shape: 'diff-1' })
 
 // The review view: the diff since the last review, which takes the pane over until back.
 export async function openReview($: Render$, from?: string) {

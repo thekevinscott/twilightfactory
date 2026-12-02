@@ -140,7 +140,8 @@
       "linter": {
         "rules": {
           "correctness": { "noUndeclaredDependencies": "off", "useJsxKeyInIterable": "off" },
-          "performance": { "useSolidForComponent": "off" },
+          // A handler that closes over `$` is how the engine's elements take a press; nothing rerenders on a new function.
+          "performance": { "noJsxPropsBind": "off", "useSolidForComponent": "off" },
           // The engine follows `$` past an import only into a function declaration, so a module's helpers that take `$` must be ones.
           "nursery": { "useConsistentFunctionStyle": "off" }
         }
