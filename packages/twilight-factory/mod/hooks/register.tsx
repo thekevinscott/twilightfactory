@@ -3,6 +3,7 @@ import type { Register } from 'claude-code'
 
 import { fillSlots, followUps, resolveConflicts, reviewSpecs } from './agents'
 import { diffView } from './diff'
+import { branch } from './epics'
 import { FADE_MS, HOLD_MS, envMs } from './fade'
 import { tend } from './fixer'
 import { cliPath, failed, status, wanted } from './format'
@@ -10,7 +11,7 @@ import { issueRows, resumeFading, trackClosed } from './issue-list'
 import { openedIssue } from './issue-view'
 import { startLoop } from './loop'
 import { followNotices } from './notices'
-import { PANE, TITLE, agents, diff, fading, opened, refreshAgents, resize, session, snapshot } from './pane'
+import { PANE, TITLE, agents, diff, expanded, fading, opened, refreshAgents, resize, session, snapshot } from './pane'
 import { about, flakeAuditor } from './prompts'
 import { closeReview } from './review'
 import { refusal } from './session'
@@ -127,6 +128,15 @@ export const register: Register = on => {
     return reported
   })
 
+  // The key event doesn't say which row holds the ring, so the focus hook remembers it.
+  let ringed: string | undefined
+  on('ui.focus', { component: 'Pane', requestId: PANE }, (_$, e, next) => {
+    ringed = e.element
+    return next(e)
+  })
+  on('ui.key', { component: 'Pane', requestId: PANE, key: 'right' }, async ($, e, next) => ((await branch($, ringed, true)) ? {} : next(e)))
+  on('ui.key', { component: 'Pane', requestId: PANE, key: 'left' }, async ($, e, next) => ((await branch($, ringed, false)) ? {} : next(e)))
+
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
     const ui = $.ui.resolve(e)
     // The review takes the pane over until back, as tf's own takes its window: a pane opened from a press here would open behind this one.
@@ -142,7 +152,7 @@ export const register: Register = on => {
       <Box flexDirection="column">
         {statusRow($, ui, shown, await read($, agents))}
         {items}
-        {issueRows($, ui, shown, await read($, fading), room)}
+        {issueRows($, ui, shown, await read($, fading), await read($, expanded), room)}
       </Box>
     )
   })
