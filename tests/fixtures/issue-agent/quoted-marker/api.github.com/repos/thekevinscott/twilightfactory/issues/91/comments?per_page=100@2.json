@@ -1,0 +1,10 @@
+[
+  {
+    "id": 100,
+    "body": "Stored-state audit. tf derives each phase from GitHub:\n\n- resumed: a `<!-- tf:resumed -->` comment on the issue.\n- asked: a `<!-- tf:asked -->` comment on the issue."
+  },
+  {
+    "id": 1,
+    "body": "tf started a new agent on this issue (1 of 3).\n\n<!-- tf:resumed -->"
+  }
+]
