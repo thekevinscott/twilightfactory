@@ -10,6 +10,32 @@ index f9d2d501f0b0cb48df89d5b71440789d0d716dc1..b35927a6ec363759dcc0c2d17b881d09
  	if (preset === undefined || preset === "claude_code") provider.systemPromptPreset = "claude_code";
  	else delete provider.systemPromptPreset;
  	return { askClaude: global.askClaude, provider };
+diff --git a/src/index.ts b/src/index.ts
+index 59eeeeea87edbe60ac824505c0757949f42489d4..192d92ae96483cf2ac9ccc3ced81c58213b31d53 100644
+--- a/src/index.ts
++++ b/src/index.ts
+@@ -1,7 +1,8 @@
+ import { createAssistantMessageEventStream, ToolCallArgumentsStream, type AssistantMessage, type AssistantMessageEvent, type AssistantMessageEventStream, type Context, type ImageContent, type Model, type SimpleStreamOptions, type TextContent, type Tool, type UserMessage } from "@earendil-works/pi-ai";
+ import { getModels } from "@earendil-works/pi-ai/compat";
+ import { isToolCallEventType, VERSION as PI_VERSION, type ExtensionAPI, type ExtensionUIContext } from "@earendil-works/pi-coding-agent";
+-import { query, type EffortLevel, type SDKMessage, type SettingSource, type ThinkingConfig } from "@anthropic-ai/claude-agent-sdk";
++import type { query as sdkQueryFn, EffortLevel, SDKMessage, SettingSource, ThinkingConfig } from "@anthropic-ai/claude-agent-sdk";
++import { createRequire } from "node:module";
+ import type { Base64ImageSource, ContentBlockParam } from "@anthropic-ai/sdk/resources";
+ import { createSession, deleteSession, getSessionPath } from "cc-session-io";
+ import { createHash, randomUUID } from "node:crypto";
+@@ -669,6 +670,11 @@ function syncSharedSession(
+ 	return { sessionId: records ? targetSessionId : null, targetSessionId, created: true, ...(inlinePromptUuid ? { inlinePromptUuid } : {}), recorded, state };
+ }
+ 
++// Loaded on the first query, not at startup: the Agent SDK is about 60ms to import (twilightfactory #274).
++const require = createRequire(import.meta.url);
++type Query = typeof sdkQueryFn;
++const query: Query = (...args) => (require("@anthropic-ai/claude-agent-sdk") as { query: Query }).query(...args);
++
+ // The SDK's query(), or a test double (see setQuery).
+ let queryImpl: typeof query = query;
+ 
 diff --git a/src/mcp-server.ts b/src/mcp-server.ts
 index b74fe334d80fc5e3c01deda6a3ac9b598785f8ba..a6e662db9d4efade901a188488f35a6725d22ff9 100644
 --- a/src/mcp-server.ts
