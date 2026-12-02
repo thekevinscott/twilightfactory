@@ -10,9 +10,9 @@ import { claudeVersion, startClaude } from '../../claude-code.ts';
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 
 // tf's mod, in real Claude Code, in a clone of the repository the fixture answers for.
-const start = async (terminal: Parameters<typeof startClaude>[0], cols: number) => {
+const start = async (terminal: Parameters<typeof startClaude>[0], cols: number, fixture = 'pr-pane/recent') => {
   const { log } = await proxyRequests();
-  const env = { ...proxyEnv('pr-pane/recent', log), GH_TOKEN: 'gho_mod' };
+  const env = { ...proxyEnv(fixture, log), GH_TOKEN: 'gho_mod' };
   const term = startClaude(terminal, { mod, env, cols, cwd: gitRepo() });
   await expectTerminal(term.getByText(`Claude Code v${claudeVersion}`)).toBeVisible({ timeout: 15_000 });
   return { term, log };
@@ -87,4 +87,13 @@ test('It walks the issues in the pane with the arrow keys and puts the one picke
   await expect.poll(holdsFocus(term, '#90 Open since last week')).toBe(true);
   term.write('\r');
   await expectTerminal(term.getByText(/❯\s#90/)).toBeVisible();
+});
+
+test('It cuts a long issue title to one row of the pane', async ({ terminal }) => {
+  const { term } = await start(terminal, 160, 'tf-mod/long-title');
+  await expectTerminal(term.getByText(/#90 /)).toBeVisible({ timeout: 15_000 });
+  const [long] = term.getByText('#91 A title long enough').cells;
+  const [next] = term.getByText('#90 Open since last week').cells;
+  expect(next.row).toBe(long.row + 1);
+  expect(term.getByText('further down the pane than it belongs').cells).toEqual([]);
 });
