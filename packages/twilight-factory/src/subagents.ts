@@ -1,5 +1,4 @@
 import { randomUUID } from "node:crypto";
-import { readdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
@@ -50,95 +49,6 @@ export const registerAgent = (
   };
 };
 
-// The kernel's start time tells a process from a later one that reused its pid.
-const startTime = (pid: number | string): string | undefined => {
-  try {
-    return readFileSync(`/proc/${pid}/stat`, "utf8").split(") ")[1]?.split(" ")[19];
-  } catch {
-    return undefined;
-  }
-};
-
-// pi-subagents starts runners detached, in their own session, so they outlive tf unless tf stops them.
-// Every process tf starts inherits these, so /proc tells which tf a runner belongs to without a record.
-const OWNER = "TWILIGHTFACTORY_OWNER";
-const ROOT = "TWILIGHTFACTORY_ROOT";
-const self = `${process.pid}:${startTime(process.pid)}`;
-process.env[OWNER] = self;
-process.env[ROOT] = process.cwd();
-
-// A killed tf that its parent has not reaped yet is a zombie, and as gone as one that was.
-const running = (owner: string) => {
-  const [pid, started] = owner.split(":");
-  try {
-    const [state, ...rest] = readFileSync(`/proc/${pid}/stat`, "utf8").split(") ")[1]?.split(" ") ?? [];
-    return state !== "Z" && rest[18] === started;
-  } catch {
-    return false;
-  }
-};
-
-const variable = (environ: string[], name: string) => environ.find(entry => entry.startsWith(`${name}=`))?.slice(name.length + 1);
-
-// A runner leads its own session; children it starts without detaching stay in its process group.
-const leadsSession = (pid: string) => readFileSync(`/proc/${pid}/stat`, "utf8").split(") ")[1]?.split(" ")[3] === pid;
-
-interface Runner { pid: number; owner: string; root?: string }
-
-const runners = (): Runner[] => {
-  const found: Runner[] = [];
-  const pids = readdirSync("/proc").filter(name => /^\d+$/.test(name) && Number(name) !== process.pid);
-  for (const pid of pids) {
-    try {
-      if (!leadsSession(pid)) { continue; }
-      const environ = readFileSync(`/proc/${pid}/environ`, "utf8").split("\0");
-      const owner = variable(environ, OWNER);
-      if (owner) { found.push({ pid: Number(pid), owner, root: variable(environ, ROOT) }); }
-    } catch {
-      // Gone, or not this user's.
-    }
-  }
-  return found;
-};
-
-const stopGroup = (pid: number) => {
-  try {
-    process.kill(-pid, "SIGTERM");
-  } catch {
-    // Already gone.
-  }
-};
-
-// A killed tf can't stop its runners, so the next tf in the same repo stops what is left before it starts an agent.
-const stopLeftBehind = () => {
-  for (const runner of runners()) {
-    if (runner.owner !== self && runner.root === process.cwd() && !running(runner.owner)) { stopGroup(runner.pid); }
-  }
-};
-
-const stopRunners = () => {
-  for (const runner of runners()) {
-    if (runner.owner === self) { stopGroup(runner.pid); }
-  }
-};
-
-// Pi has no SIGINT handler. This one runs first and steps aside, so signal-exit (loaded by Pi) still sees itself
-// as the last listener and re-raises; with no other listener, re-raise here.
-const onSigint = () => {
-  process.off("SIGINT", onSigint);
-  stopRunners();
-  if (process.listenerCount("SIGINT") === 0) { process.kill(process.pid, "SIGINT"); }
-};
-
-let hooked = false;
-const stopRunnersOnExit = () => {
-  if (hooked) { return; }
-  hooked = true;
-  // Pi turns quit, SIGTERM and SIGHUP into process.exit.
-  process.on("exit", stopRunners);
-  process.prependListener("SIGINT", onSigint);
-};
-
 const onComplete = (pi: ExtensionAPI, id: string, done: () => void) => {
   const off = pi.events.on("subagent:async-complete", (event) => {
     const { id: doneId, runId } = event as { id?: string; runId?: string };
@@ -156,8 +66,6 @@ const call = (
   onDone: () => void,
 ): Promise<string | undefined> =>
   new Promise((resolve, reject) => {
-    stopRunnersOnExit();
-    stopLeftBehind();
     const requestId = randomUUID();
     const off = pi.events.on(`subagents:rpc:v1:reply:${requestId}`, (reply) => {
       off();
