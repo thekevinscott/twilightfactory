@@ -1,0 +1,71 @@
+[
+  {
+    "number": 62,
+    "node_id": "PR_node62",
+    "title": "Main machine: file a flake, with wiring and docs",
+    "body": "Needs Kevin's approval: changes the state machine\n\nThe whole change, wired.\n\nFixes #55",
+    "html_url": "https://github.com/thekevinscott/twilightfactory/pull/62",
+    "draft": true,
+    "user": {
+      "login": "thekevinbot"
+    },
+    "head": {
+      "ref": "issue-55",
+      "sha": "sha62"
+    },
+    "base": {
+      "ref": "main"
+    },
+    "created_at": "2020-01-01T00:00:00Z",
+    "updated_at": "2020-01-01T00:00:00Z",
+    "closed_at": null,
+    "merged_at": null,
+    "auto_merge": null
+  },
+  {
+    "number": 61,
+    "node_id": "PR_node61",
+    "title": "State machine: a red run whose code passed elsewhere is a flake",
+    "body": "Needs Kevin's approval: changes the state machine.\n\nBefore: main red, no red issue, file a red issue.\nAfter: main red, no red issue, the same code passed elsewhere, file a flake.\n\nRefs #55",
+    "html_url": "https://github.com/thekevinscott/twilightfactory/pull/61",
+    "draft": true,
+    "user": {
+      "login": "thekevinbot"
+    },
+    "head": {
+      "ref": "issue-55-approval",
+      "sha": "sha61"
+    },
+    "base": {
+      "ref": "main"
+    },
+    "created_at": "2020-01-01T00:00:00Z",
+    "updated_at": "2020-01-01T00:00:00Z",
+    "closed_at": null,
+    "merged_at": null,
+    "auto_merge": null
+  },
+  {
+    "number": 63,
+    "node_id": "PR_node63",
+    "title": "Another issue's approval",
+    "body": "Needs Kevin's approval: adds stored state\n\nFixes #555",
+    "html_url": "https://github.com/thekevinscott/twilightfactory/pull/63",
+    "draft": true,
+    "user": {
+      "login": "thekevinbot"
+    },
+    "head": {
+      "ref": "issue-555",
+      "sha": "sha63"
+    },
+    "base": {
+      "ref": "main"
+    },
+    "created_at": "2020-01-01T00:00:00Z",
+    "updated_at": "2020-01-01T00:00:00Z",
+    "closed_at": null,
+    "merged_at": null,
+    "auto_merge": null
+  }
+]
