@@ -107,11 +107,17 @@ export const select = (changes, specs) => {
 // One job per entry. The full suite outgrew one 5-minute step, so it splits like tests.yml.
 const SHARDS = 4;
 
+// Every spec the diff selects runs this many times, in parallel jobs, so a flake fails here instead of on main (#347).
+const PASSES = 2;
+
+const passes = jobs =>
+  Array.from({ length: PASSES }, (_, pass) => jobs.map(({ name, args }) => ({ name: `${name}, pass ${pass + 1}/${PASSES}`, args }))).flat();
+
 export const shards = ({ mode, specs }) => {
   if (mode === 'full') {
-    return Array.from({ length: SHARDS }, (_, i) => ({ name: `full ${i + 1}/${SHARDS}`, args: `--shard=${i + 1}/${SHARDS}` }));
+    return passes(Array.from({ length: SHARDS }, (_, i) => ({ name: `full ${i + 1}/${SHARDS}`, args: `--shard=${i + 1}/${SHARDS}` })));
   }
-  if (mode === 'subset') { return [{ name: 'subset', args: specs.join(' ') }]; }
+  if (mode === 'subset') { return passes([{ name: 'subset', args: specs.join(' ') }]); }
   return [{ name: 'lint only', args: '' }];
 };
 
