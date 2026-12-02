@@ -1,4 +1,4 @@
-import { read, update } from 'claude-code'
+import { atom, read, update } from 'claude-code'
 import type { Register } from 'claude-code'
 
 import { fillSlots, followUps, resolveConflicts, reviewSpecs } from './agents'
@@ -9,14 +9,22 @@ import { tend } from './fixer'
 import { cliPath, failed, status, wanted } from './format'
 import { issueRows, resumeFading, trackClosed } from './issue-list'
 import { openedIssue } from './issue-view'
+import { upKey } from './keys'
 import { startLoop } from './loop'
 import { followNotices } from './notices'
-import { PANE, TITLE, agents, diff, expanded, fading, opened, refreshAgents, resize, session, snapshot } from './pane'
+import { PANE, TITLE, refreshAgents, resize, session } from './pane'
 import { about, flakeAuditor } from './prompts'
 import { closeReview } from './review'
 import { refusal } from './session'
 import { statusMenu, statusRow } from './status-row'
-import type { Snapshot } from '../types'
+import type { Fading, Opened, Running, Snapshot } from '../types'
+
+const agents = atom({ plugin: 'tf', key: 'agents' } as const, [] as Running[], { shape: 'agents-1' })
+const diff = atom({ plugin: 'tf', key: 'diff' } as const, [] as string[], { shape: 'diff-1' })
+const expanded = atom({ plugin: 'tf', key: 'expanded' } as const, [] as number[], { shape: 'expanded-1' })
+const fading = atom({ plugin: 'tf', key: 'fading' } as const, { now: 0, issues: [] } as Fading, { shape: 'fading-1' })
+const opened = atom({ plugin: 'tf', key: 'opened' } as const, { number: 0 } as Opened, { shape: 'opened-1' })
+const snapshot = atom({ plugin: 'tf', key: 'snapshot' } as const, { issues: [] } as Snapshot, { shape: 'snapshot-1' })
 
 // The mod draws what `tf state --json` reads; Kevin's answers to drafts go through `tf approve` and `tf reject`. tf's loop is `tf run`, which the mod starts when none runs.
 // tf's loop starts no agents, so the mod starts the red fixer as a subagent, from what `tf fixer --json` derives.
@@ -35,6 +43,8 @@ export const register: Register = on => {
   let refreshing = false
   // One journal follower per session, started once the repository is known.
   let journaling = false
+
+  upKey(on)
 
   on('session.start', async ($, e, next) => {
     session.cwd = e.cwd

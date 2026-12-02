@@ -1,16 +1,19 @@
-import { read, update } from 'claude-code'
+import { atom, read, update } from 'claude-code'
 import type { UiPressArgument } from 'claude-code'
 
 import { status } from './format'
 import { menuItems, runChoice } from './menu'
-import { menu, resize, session, snapshot } from './pane'
+import { resize, session } from './pane'
 import type { Render$, Ui } from './pane'
 import { cut } from './release'
 import { openReview } from './review'
 import { runningButtons } from './running'
-import type { Running, Snapshot } from '../types'
+import type { RunMenu, Running, Snapshot } from '../types'
 
-export const statusRow = ($: Render$, ui: Ui, shown: Snapshot, live: Running[]) => {
+const menu = atom({ plugin: 'tf', key: 'menu' } as const, { open: false } as RunMenu, { shape: 'menu-1' })
+const snapshot = atom({ plugin: 'tf', key: 'snapshot' } as const, { issues: [] } as Snapshot, { shape: 'snapshot-1' })
+
+export function statusRow($: Render$, ui: Ui, shown: Snapshot, live: Running[]) {
   const { Box, Button, Text } = ui
   const toggleMenu = async () => {
     await update($, menu, last => ({ open: !last.open }))
@@ -39,7 +42,7 @@ export const statusRow = ($: Render$, ui: Ui, shown: Snapshot, live: Running[]) 
 }
 
 // The status row's menu, open under it until a pick.
-export const statusMenu = async ($: Render$, ui: Ui, autoMode: boolean) => {
+export async function statusMenu($: Render$, ui: Ui, autoMode: boolean) {
   const choose = async ({ element }: UiPressArgument) => {
     await update($, menu, () => ({ open: false }))
     await resize($)
