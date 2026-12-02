@@ -76,7 +76,7 @@ const holdsFocus = (term: ReturnType<typeof startClaude>, text: string) => () =>
   return cells.length > 0 && cells.every(({ row, col }) => term._getCharAt(row, col).reverse);
 };
 
-test('It walks the issues in the pane with the arrow keys and puts the one picked in the prompt', async ({ terminal }) => {
+test('It walks the issues in the pane with the arrow keys', async ({ terminal }) => {
   const { term } = await start(terminal, 160);
   await expectTerminal(term.getByText(/#90 /)).toBeVisible({ timeout: 15_000 });
   // ctrl+x tab gives the pane the keys and rings the first row at once.
@@ -85,8 +85,20 @@ test('It walks the issues in the pane with the arrow keys and puts the one picke
   await expect.poll(holdsFocus(term, '#91 Open and in review')).toBe(true);
   term.write('\x1b[B');
   await expect.poll(holdsFocus(term, '#90 Open since last week')).toBe(true);
+});
+
+test('It opens the issue on Enter: its header, body and comments', async ({ terminal }) => {
+  const { term } = await start(terminal, 160, 'claude-code/issue-view');
+  await expectTerminal(term.getByText(/#91 /)).toBeVisible({ timeout: 15_000 });
+  term.write('\x18');
+  term.write('\t');
+  term.write('\x1b[B');
+  await expect.poll(holdsFocus(term, '#91 Open and in review')).toBe(true);
   term.write('\r');
-  await expectTerminal(term.getByText(/❯\s#90/)).toBeVisible();
+  await expectTerminal(term.getByText('thekevinbot · bug')).toBeVisible({ timeout: 15_000 });
+  await expectTerminal(term.getByText('Last line of the body')).toBeVisible();
+  await expectTerminal(term.getByText('thekevinscott 2026-11-02')).toBeVisible();
+  await expectTerminal(term.getByText('Looks right to me')).toBeVisible();
 });
 
 test('It cuts a long issue title to one row of the pane', async ({ terminal }) => {

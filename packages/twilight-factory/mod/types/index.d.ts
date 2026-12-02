@@ -19,8 +19,25 @@ export interface Snapshot {
   error?: string
 }
 
+// What `tf issue <number> --json` prints.
+export interface IssueDetail {
+  number: number
+  title: string
+  author: string
+  labels: string[]
+  body: string
+  comments: { author: string; createdAt: string; body: string }[]
+}
+
+// The issue Enter opened, number 0 for none: loading while neither `issue` nor `error` is set.
+export interface Opened {
+  number: number
+  issue?: IssueDetail
+  error?: string
+}
+
 declare module 'claude-code' {
   interface PluginState {
-    tf: { snapshot: Shaped<Snapshot> }
+    tf: { snapshot: Shaped<Snapshot>; opened: Shaped<Opened> }
   }
 }

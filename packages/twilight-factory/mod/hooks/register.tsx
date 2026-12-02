@@ -1,7 +1,7 @@
 import { atom, read, update } from 'claude-code'
 import type { Register, UiPressArgument } from 'claude-code'
 
-import type { Issue, Main, Snapshot } from '../types'
+import type { Issue, IssueDetail, Main, Opened, Snapshot } from '../types'
 
 // The mod draws what `tf state --json` reads, and changes nothing itself. tf's loop is `tf run`, which the mod
 // starts when none runs.
@@ -11,6 +11,8 @@ const TITLE = 'twilight factory'
 const REFRESH_MS = 60_000
 
 const snapshot = atom({ plugin: 'tf', key: 'snapshot' } as const, { issues: [] } as Snapshot, { shape: 'snapshot-1' })
+
+const opened = atom({ plugin: 'tf', key: 'opened' } as const, { number: 0 } as Opened, { shape: 'opened-1' })
 
 const label = ({ state, running, fixing = [] }: Main) => {
   if (state === 'STOP' && running) { return `🟢 tests running (${running})` }
@@ -28,6 +30,8 @@ const row = ({ number, title, state, progress }: Issue) => {
   const count = progress ? ` (${progress.done}/${progress.total})` : ''
   return `${done}#${number} ${title}${count}`
 }
+
+const byline = ({ author, labels }: IssueDetail) => [author, ...(labels.length > 0 ? [labels.join(', ')] : [])].join(' · ')
 
 const failed = (reason: string): Snapshot => ({ issues: [], error: `tf: ${reason}` })
 
@@ -52,9 +56,11 @@ const about = (repo: string | undefined) =>
     "- No status he didn't ask for. No lists of options unless he asks for them.",
   ].join('\n')
 
+const cliPath = (root: string) => `${root.replace(/\/[^/]+\/?$/, '')}/dist/cli.js`
+
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
-    const cli = `${$.plugin.root.replace(/\/[^/]+\/?$/, '')}/dist/cli.js`
+    const cli = cliPath($.plugin.root)
     const refresh = async () => {
       const fresh = await $.process
         .run(['node', cli, 'state', '--json'], { cwd: e.cwd })
@@ -94,11 +100,44 @@ export const register: Register = on => {
   })
 
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
-    const { Box, Button, Text } = $.ui.resolve(e)
+    const { Box, Button, Markdown, Text } = $.ui.resolve(e)
     const shown = await read($, snapshot)
+    const { number, issue, error } = await read($, opened)
+    if (number !== 0) {
+      const back = () => update($, opened, () => ({ number: 0 }))
+      return (
+        <Box flexDirection="column">
+          <Button key="back" plain={true} onPress={back}>
+            <Text dimColor={true}>← back</Text>
+          </Button>
+          {issue ? (
+            <Box flexDirection="column">
+              <Text bold={true}>{`#${issue.number} ${issue.title}`}</Text>
+              <Text dimColor={true}>{byline(issue)}</Text>
+              <Markdown text={issue.body || '_No description._'} />
+              {issue.comments.map(({ author, createdAt, body }) => (
+                <Box key={`${author}-${createdAt}`} flexDirection="column" marginTop={1}>
+                  <Text bold={true}>{`${author} ${createdAt.slice(0, 10)}`}</Text>
+                  <Markdown text={body} />
+                </Box>
+              ))}
+            </Box>
+          ) : (
+            <Text dimColor={!error} color={error ? 'error' : undefined}>{error ?? `#${number} loading…`}</Text>
+          )}
+        </Box>
+      )
+    }
     const room = Math.max(1, (e.viewport?.rows ?? 24) - 3)
     // A row is a Button, keyed by its number, so ctrl+x tab, the arrows and Enter reach it.
-    const pick = ({ element }: UiPressArgument) => $.prompt.fill({ text: `${element} `, mode: 'insert' })
+    // Enter drills down into the issue, as tf's own pane does, until back.
+    const pick = async ({ element }: UiPressArgument) => {
+      const picked = Number(element.slice(1))
+      await update($, opened, () => ({ number: picked }))
+      const { exitCode, stdout, stderr } = await $.process.run(['node', cliPath($.plugin.root), 'issue', String(picked), '--json'])
+      const loaded: Opened = exitCode === 0 ? { number: picked, issue: JSON.parse(stdout) } : { number: picked, error: stderr.trim().split('\n').at(-1) || `exit ${exitCode}` }
+      await update($, opened, last => (last.number === picked ? loaded : last))
+    }
     return (
       <Box flexDirection="column">
         <Text>{status(shown)}</Text>
