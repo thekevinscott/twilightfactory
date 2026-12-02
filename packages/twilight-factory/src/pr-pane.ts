@@ -14,7 +14,7 @@ import type { EpicView } from "./issue-view.js";
 import { mergedFade } from "./merged-fade.js";
 import { fitPane, focusedComponent } from "./pane-layout.js";
 import type { FixPhase } from "./red-fixer.js";
-import { flowing, label, loud, type ReviewBar, halftone, rule, statusRow } from "./status-row.js";
+import { label, loud, type ReviewBar, rule, statusRow } from "./status-row.js";
 
 export type Selection = number | "status" | "agent" | "review" | "release";
 
@@ -149,12 +149,11 @@ export const pullRequestPane = (
         ? issueRows(treeRows(fades.rows(pulls), expanded), expanded, marks, fades.opacity, theme, height(terminalRows) - 2, highlight, width, notices)
         : [theme.fg("error", ` issues: ${error}`)];
     const warned = warning === undefined ? "" : theme.fg("warning", ` · ⚠ ${warning}`);
-    const status = statusRow(` ${loud(label(state, running, fixing, phase, flow.text()), theme)}${warned}`, agent, review, releaseDue, theme, highlight, width);
+    const status = statusRow(` ${loud(label(state, running, fixing, phase), theme)}${warned}`, agent, review, releaseDue, theme, highlight, width);
     const bottom = rule(width, theme, focused(), typeof highlight === "number");
     return [status, ...lines, bottom].map(line => truncateToWidth(line, width));
   };
   const update = () => tui?.requestRender();
-  const flow = halftone(update);
 
   // Presses anywhere but the rule fall through to Pi's text selection.
   const handleMouse = (event: TuiMouseEvent) => {
@@ -232,7 +231,6 @@ export const pullRequestPane = (
       running = inProgress;
       fixing = issues;
       phase = fixPhase;
-      flow.flow(flowing(state, running, fixing));
       update();
     },
     agent: (name: string | undefined) => {
@@ -270,7 +268,6 @@ export const pullRequestPane = (
       marks.awaiting = new Set(awaiting);
       update();
     },
-    merged: flow.merged,
     phases: (next: Map<number, string>) => {
       marks.phases = next;
       update();
@@ -281,7 +278,6 @@ export const pullRequestPane = (
       update();
     },
     dispose: () => {
-      flow.flow(false);
       stopListening?.();
       stopListening = undefined;
       handle?.hide();

@@ -275,7 +275,7 @@ export default function tfExtension(pi: ExtensionAPI) {
           for (const stop of stops) { stop(); }
           hub.stop();
         };
-        return pullRequestEvents(ctx.cwd, signIn(ctx), onError, { start: onConflict, show: pane.conflicted }, { onNotice, onSpecEdit, onMerged: pane.merged, onBuilt: onBuilt(ctx, onNotice) }, poll);
+        return pullRequestEvents(ctx.cwd, signIn(ctx), onError, { start: onConflict, show: pane.conflicted }, { onNotice, onSpecEdit, onBuilt: onBuilt(ctx, onNotice) }, poll);
       })
       .then(source => {
         if (source === undefined || stopListening === undefined) { return; }

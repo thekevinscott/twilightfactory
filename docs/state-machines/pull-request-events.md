@@ -22,7 +22,6 @@ Every poll, a pass over the recent PRs. It reacts to what they say now, so a PR 
 1. Fast-forward the main checkout (`pullMain`), then run `after_pull` from the config if it is set. Skipped when the checkout is not on `main` or has uncommitted changes. Runs whether or not a PR merged, so a main that fell behind while tf was down catches up.
 2. Sweep worktrees ([worktree-sweep.md](worktree-sweep.md)).
 3. For each PR merged in the last 24 hours that modified or deleted an existing file under `tests/specs/`, and has no comment with `<!-- tf:spec-review -->` or starting `Spec review:`: tf comments the marker on the PR, then starts the spec reviewer with the files and the issues its body links (`fixes`, `closes`, `resolves`, `refs`). The marker keeps later passes and restarts from starting another. The reviewer judges each changed assertion against the issues and either comments or files an issue. It never pushes. A PR that merged more than 24 hours before tf saw it is not reviewed.
-4. Each PR merged after tf started sends its number through the pane's band once ([pr-pane.md](pr-pane.md)).
 
 The pane fades closed issues out on its own, from the issue list ([pr-pane.md](pr-pane.md)).
 
@@ -32,4 +31,4 @@ Each pass's lines go out as notices. A line the previous pass also had is not sh
 
 ## State
 
-None stored. The marker comment on GitHub records that a spec review started. The shown lines and the band's numbers are screen-only.
+None stored. The marker comment on GitHub records that a spec review started. The shown lines are screen-only.

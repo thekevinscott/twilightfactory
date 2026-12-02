@@ -38,9 +38,9 @@ test('It shows every open issue in a pane at the top', async ({ terminal }) => {
 test("It shows tf's status on the pane's first row, above the issues", async ({ terminal }) => {
   const term = await pane(terminal);
   await expectTerminal(term.getByText(/#91\s+·/)).toBeVisible();
-  await expectTerminal(term.getByText(/🟢\s+[·•●#\d]{12} · tests running \(plain\)/)).toBeVisible();
+  await expectTerminal(term.getByText(/🟢\s+tests running \(plain\)/)).toBeVisible();
   await expectTerminal(term.getByText(/#90\s+·/)).toBeVisible();
-  expect(term.getByText(/🟢\s+[·•●#\d]{12} · tests running \(plain\)/).cells[0]?.row).toBe(0);
+  expect(term.getByText(/🟢\s+tests running \(plain\)/).cells[0]?.row).toBe(0);
   expect(term.getByText(/#90\s+·/).cells[0]?.row).toBe(1);
 });
 
