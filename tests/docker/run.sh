@@ -16,6 +16,10 @@ export EGRESS=internet
 [ "$NETWORK" != replay ] || export EGRESS=nowhere
 compose="docker compose -f tests/docker/compose.yaml"
 mkdir -p tests/docker/recordings
+# tf's compile cache and jiti's transform cache outlive the container, so a run's first tf launches start warm (#274).
+# Made here, as the host user: a directory Docker makes for a bind mount belongs to root.
+export TEST_CACHE=${TEST_CACHE:-$PWD/.cache/tests}
+mkdir -p "$TEST_CACHE/xdg" "$TEST_CACHE/jiti"
 trap '$compose down --volumes --remove-orphans >/dev/null 2>&1' EXIT
 # The container has just from apt, so the runner needs none.
 # CI builds the image once, from a layer cache, and names it in TF_TEST_IMAGE.

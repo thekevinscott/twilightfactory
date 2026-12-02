@@ -35,6 +35,12 @@ jobs:
       - uses: actions/checkout@v5
       - uses: ./.github/actions/setup-tests
       - run: tests/docker/run.sh replay --shard=${{ matrix.shard }}/8 --maxWorkers=2 --reporter=default --reporter=json --outputFile.json=test-results/shard-${{ matrix.shard }}.json
+      # One shard saves, so a run adds one entry; only main saves, so branches don't evict each other (#274).
+      - if: always() && github.ref == 'refs/heads/main' && matrix.shard == 1
+        uses: actions/cache/save@v4
+        with:
+          path: .cache/tests
+          key: tests-cache-${{ github.run_id }}-${{ github.run_attempt }}
       # For the median job, whether the shard passed or not.
       - if: always()
         uses: actions/upload-artifact@v4

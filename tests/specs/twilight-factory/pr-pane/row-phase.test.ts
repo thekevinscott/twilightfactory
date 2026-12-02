@@ -2,6 +2,7 @@ import { cpSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { expect } from 'vitest';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
 
@@ -23,7 +24,8 @@ const asksTheModel = ({ url }: { url: string }) => url.includes('/chat/completio
 
 // Once the fixer asks the model, the session switches to a fixture that lists #40, as if the fixer filed it.
 // The fake model's first turn runs `sleep 5`, so the fixer is still at work on #40.
-test('An issue row with an agent at work shows the fixing phase', async ({ terminal }) => {
+// The 🔨 icon already says an agent is at work, so the row adds no `fixing` text (#454).
+test('An issue row with an agent at work shows the working icon and no fixing text', async ({ terminal }) => {
   const requests = await proxyRequests();
   const { term } = await startTf(terminal, {
     fixture: 'red-fixer/working',
@@ -34,7 +36,9 @@ test('An issue row with an agent at work shows the fixing phase', async ({ termi
   });
   await requests.next(asksTheModel);
   proxyEnv('red-fixer/working-filed', requests.log);
-  await expectTerminal(term.getByText(/#40\s+🔨\s+main is red at aaa\s+fixing/)).toBeVisible({ timeout: 15_000 });
+  await expectTerminal(term.getByText(/#40\s+🔨\s+main is red at aaa/)).toBeVisible({ timeout: 15_000 });
+  // Read the screen now: the fixer is still at work, so 🔨 is up and a `fixing` suffix would be too.
+  expect(term.getByText(/main is red at aaa\s+fixing/).cells).toHaveLength(0);
   await expectTerminal(term.getByText(/#39\s+📥\s+Nobody is working on this\s+\S/)).notToBeVisible();
 }, 45_000);
 
