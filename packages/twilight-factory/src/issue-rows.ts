@@ -7,7 +7,7 @@ import { fadeColor } from "./merged-fade.js";
 export const ISSUE_ICONS = {
   working: "🔨",
   question: "🙋",
-  conflicted: "💥",
+  conflicted: "⚔️",
   inReview: "🔀",
   unclaimed: "📥",
   done: "✅",

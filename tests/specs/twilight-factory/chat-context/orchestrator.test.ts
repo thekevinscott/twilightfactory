@@ -18,10 +18,24 @@ test('It tells the chat it is the orchestrator and does not write code', async (
   await expectTerminal(term.getByText('tf_file_issue')).toBeVisible();
 });
 
+test('It tells the chat that the fixer handles a red main and to keep replies short', async ({ terminal }) => {
+  const term = chat(terminal, {});
+  await expectTerminal(term.getByText("A red main is the fixer's job, not yours or Kevin's.")).toBeVisible();
+  await expectTerminal(term.getByText('STOP with a red issue open is correct')).toBeVisible();
+  await expectTerminal(term.getByText('Keep replies short.')).toBeVisible();
+});
+
 test('It registers the orchestrator tools', async ({ terminal }) => {
   const term = chat(terminal, {});
   await expectTerminal(term.getByText(/TOOLS .*tf_file_issue/)).toBeVisible();
   await expectTerminal(term.getByText(/TOOLS .*tf_status/)).toBeVisible();
+  await expectTerminal(term.getByText(/TOOLS .*tf_dispatch/)).toBeVisible();
+});
+
+test('It tells the chat to dispatch agents and relay their questions', async ({ terminal }) => {
+  const term = chat(terminal, {});
+  await expectTerminal(term.getByText(/tf_dispatch to start an agent/)).toBeVisible();
+  await expectTerminal(term.getByText(/subagent_supervisor/)).toBeVisible();
 });
 
 test("It files an issue with Kevin's words in the body", async ({ terminal }) => {
