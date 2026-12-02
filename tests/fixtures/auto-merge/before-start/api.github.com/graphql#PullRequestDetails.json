@@ -1,0 +1,22 @@
+{
+  "data": {
+    "repository": {
+      "pr34": {
+        "number": 34,
+        "title": "Opened before start, auto-merge already on",
+        "body": "",
+        "closingIssuesReferences": {
+          "nodes": []
+        }
+      },
+      "pr35": {
+        "number": 35,
+        "title": "Opened before start",
+        "body": "",
+        "closingIssuesReferences": {
+          "nodes": []
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "data": {
+    "repository": {
+      "pr30": {
+        "number": 30,
+        "title": "Opened before start",
+        "body": "",
+        "closingIssuesReferences": {
+          "nodes": []
+        }
+      },
+      "pr32": {
+        "number": 32,
+        "title": "Opened after start",
+        "body": "",
+        "closingIssuesReferences": {
+          "nodes": []
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,62 @@
+{
+  "data": {
+    "repository": {
+      "pr51": {
+        "number": 51,
+        "title": "Changes a spec an issue asks for",
+        "body": "Fixes #50\n\nThe author says this spec change is fine.",
+        "closingIssuesReferences": {
+          "nodes": [
+            {
+              "number": 50
+            }
+          ]
+        }
+      },
+      "pr52": {
+        "number": 52,
+        "title": "Adds a spec",
+        "body": "Fixes #49",
+        "closingIssuesReferences": {
+          "nodes": [
+            {
+              "number": 49
+            }
+          ]
+        }
+      },
+      "pr53": {
+        "number": 53,
+        "title": "Closed without merging",
+        "body": "Fixes #48",
+        "closingIssuesReferences": {
+          "nodes": [
+            {
+              "number": 48
+            }
+          ]
+        }
+      },
+      "pr54": {
+        "number": 54,
+        "title": "Changes only code",
+        "body": "Fixes #47",
+        "closingIssuesReferences": {
+          "nodes": [
+            {
+              "number": 47
+            }
+          ]
+        }
+      },
+      "pr55": {
+        "number": 55,
+        "title": "Deletes a spec without an issue",
+        "body": "Tidies up.",
+        "closingIssuesReferences": {
+          "nodes": []
+        }
+      }
+    }
+  }
+}

@@ -32,7 +32,7 @@ const selectNewest = async (terminal: Parameters<typeof startTf>[0], token: stri
     cols: 120,
     rows: 40,
   });
-  await expectTerminal(term.getByText(/#91\s+🟢/)).toBeVisible({ timeout: 15_000 });
+  await expectTerminal(term.getByText(/#91\s+📥/)).toBeVisible({ timeout: 15_000 });
   term.keyUp();
   await vi.waitFor(() => {
     if (!highlighted(term, '#91')) { throw new Error('#91 is not highlighted'); }
@@ -65,7 +65,7 @@ test('a in the drilldown starts an agent, and the drilldown shows its phase and 
 test('An agent dispatched from the row shows in the drilldown', async ({ terminal }) => {
   const term = await selectNewest(terminal, 'gho_drilldown_row');
   term.write('a');
-  await expectTerminal(term.getByText(/#91\s+🟠/)).toBeVisible({ timeout: 15_000 });
+  await expectTerminal(term.getByText(/#91\s+🔨/)).toBeVisible({ timeout: 15_000 });
   await openDrilldown(term);
   await expectTerminal(term.getByText(/agent · fixing/)).toBeVisible();
   await expectTerminal(term.getByText('PR #95')).toBeVisible();
