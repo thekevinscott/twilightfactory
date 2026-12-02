@@ -2,7 +2,7 @@ import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-a
 import * as gh from "twilight-gh";
 import { existsSync } from "node:fs";
 import type { StartAgent } from "./agent-host.js";
-import { type AgentPhase, agentOwner, pullRequestFollowUp } from "./agent-owner.js";
+import { type AgentPhase, agentOwner, closeSuperseded, pullRequestFollowUp } from "./agent-owner.js";
 import { agentIssues, agentWorktree, ensureWorktree } from "./agent-worktree.js";
 import { githubRepo } from "./github-repo.js";
 import type { IssueAgent } from "./issue-view.js";
@@ -52,13 +52,6 @@ export const issueAgents = (startAgent: StartAgent, onAnyChange: () => void) => 
     }
     onChange();
   });
-  // One open PR per issue: the newest ready one stays, as it is the one tf follows. Drafts wait on Kevin, so tf leaves them.
-  const closeSuperseded = async (github: GitHub, repo: string, issue: number) => {
-    const [kept, ...older] = (await gh.issuePullRequests(github, repo, issue)).filter(pr => !(pr.merged || pr.draft));
-    for (const pr of older) {
-      await gh.closePullRequest(github, repo, pr.number, `tf keeps one open pull request per issue: #${kept?.number} is the newer one that fixes #${issue}, so this one closes.`);
-    }
-  };
   const tendIssue = async (github: GitHub, repo: string, issue: number, dir: string) => {
     await closeSuperseded(github, repo, issue);
     if (await owner.atWork(dir)) {
