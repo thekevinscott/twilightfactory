@@ -1,8 +1,9 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import * as gh from "twilight-gh";
-import { resumeAgent, startAgent } from "./subagents.js";
+import { alive, idle, markActive, stopIn } from "./agent-worktree.js";
+import { startAgent } from "./subagents.js";
 
-// Resumes after the first session, before tf hands the issue to Kevin.
+// New agents after the first, before tf hands the issue to Kevin.
 export const MAX_RESUMES = 3;
 
 type GitHub = ReturnType<typeof gh.client>;
@@ -27,56 +28,68 @@ export const pullRequestFollowUp = async (
   return `The ${workflow} run on PR #${pr.number} failed: run ${prRun.id} at ${prRun.headSha}, ${prRun.url}. Read its logs with \`tf_run_logs\`, fix it, and push to ${pr.branch}.`;
 };
 
-// tf owns the agent until its PR is green: whenever the agent stops short of that, tf resumes the same session.
-export const agentOwner = (pi: ExtensionAPI, name: string, onChange: () => void) => {
-  let agent: { id?: string; live: boolean; resumes: number; asked: boolean } | undefined;
-  let busy = false;
-  const launch = async (current: NonNullable<typeof agent>, call: (done: () => void) => Promise<string | undefined>) => {
-    current.live = true;
+export type AgentPhase = "fixing" | "question" | "waiting";
+
+// tf's comments on an agent's issues are the count of agents it started there, so a restart keeps it.
+const RESUMED = "<!-- tf:resumed -->";
+const ASKED = "<!-- tf:asked -->";
+const marked = (comments: string[], marker: string) => comments.filter(body => body.includes(marker)).length;
+
+const comment = (github: GitHub, repo: string, issues: number[], body: string) =>
+  Promise.all(issues.map(issue => gh.commentOnIssue(github, repo, issue, body)));
+
+// tf owns an agent through its worktree until its PR is green: the processes in it say whether one is at work,
+// and the issue's comments how many tf started. A stopped agent is replaced by a fresh one in the same worktree.
+// What it keeps is for the screen only: the dirs with an agent starting, and each dir's last run for the inspector.
+export const agentOwner = (pi: ExtensionAPI, name: string, onDone: (dir: string) => void) => {
+  const starting = new Set<string>();
+  const busy = new Set<string>();
+  const runs = new Map<string, string>();
+  const launch = async (dir: string, text: string) => {
+    starting.add(dir);
+    await markActive(dir);
     const done = () => {
-      current.live = false;
-      onChange();
+      starting.delete(dir);
+      onDone(dir);
     };
-    const id = await call(done).catch((error: unknown) => {
+    const id = await startAgent(pi, name, dir, text, done).catch((error: unknown) => {
       done();
       throw error;
     });
-    if (id !== undefined) { current.id = id; }
+    if (id !== undefined) { runs.set(dir, id); }
   };
   return {
-    started: () => agent !== undefined,
-    working: () => agent?.live ?? false,
-    asked: () => agent?.asked ?? false,
-    // The agent's latest run, kept after it stops so it can still be opened.
-    runId: () => agent?.id,
-    start: (cwd: string, task: string) => {
-      agent = { live: true, resumes: 0, asked: false };
-      return launch(agent, done => startAgent(pi, name, cwd, task, done));
+    launch,
+    starting: (dir: string) => starting.has(dir),
+    runId: (dir: string) => runs.get(dir),
+    // An agent that changed nothing in its worktree for too long is stopped; the next refresh replaces it.
+    atWork: async (dir: string) => {
+      if (!(await alive(dir))) { return starting.has(dir); }
+      if (await idle(dir)) { await stopIn(dir); }
+      return true;
     },
-    // Runs `work` unless the agent is at work, tf already asked Kevin, or an earlier tend is still going.
-    tend: async (work: () => Promise<void>) => {
-      if (busy || agent?.live || agent?.asked) { return; }
-      busy = true;
+    // One at a time per worktree, since each refresh calls it again.
+    once: async (key: string, work: () => Promise<void>) => {
+      if (busy.has(key)) { return; }
+      busy.add(key);
       try {
         await work();
       } finally {
-        busy = false;
+        busy.delete(key);
       }
     },
-    // Resumes a stopped agent with what `followUp` says it missed; out of resumes, `ask` hands it to Kevin.
-    resume: async (followUp: () => Promise<string | undefined>, ask: (resumes: number) => Promise<void>) => {
-      const current = agent;
-      if (current?.id === undefined) { return; }
-      const { id } = current;
-      const message = await followUp();
-      if (message === undefined) { return; }
-      if (current.resumes >= MAX_RESUMES) {
-        current.asked = true;
-        await ask(current.resumes);
-        return;
+    // For a stopped agent with `followUp` to act on: a new one in `dir`, or Kevin once tf started MAX_RESUMES.
+    takeOver: async (github: GitHub, repo: string, issues: number[], noun: string, start: () => Promise<void>): Promise<AgentPhase> => {
+      const comments = await Promise.all(issues.map(issue => gh.issueComments(github, repo, issue)));
+      if (comments.some(bodies => marked(bodies, ASKED) > 0)) { return "question"; }
+      const resumes = Math.max(0, ...comments.map(bodies => marked(bodies, RESUMED)));
+      if (resumes >= MAX_RESUMES) {
+        await comment(github, repo, issues, `tf started a new ${noun} ${MAX_RESUMES} times and its fix PR is still not green. Kevin, this needs you.\n\n${ASKED}`);
+        return "question";
       }
-      current.resumes += 1;
-      await launch(current, done => resumeAgent(pi, name, id, message, done));
+      await comment(github, repo, issues, `tf started a new ${noun} on this issue (${resumes + 1} of ${MAX_RESUMES}).\n\n${RESUMED}`);
+      await start();
+      return "fixing";
     },
   };
 };

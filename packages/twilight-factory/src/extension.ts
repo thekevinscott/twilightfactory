@@ -229,7 +229,7 @@ export default function tfExtension(pi: ExtensionAPI) {
           showState(next, running, fixing, lastRun);
         }, (error: unknown) => showState(gh.isRateLimit(error) ? pausedLine(error) : `error: ${message(error)}`)).then(() => releases.check(token, repo)),
       showRedIssues(token, repo).catch(unlessRateLimit(error => pane.fail(message(error)))),
-      dispatched.tend(gh.client(token), repo, unlessRateLimit(error => ctx.ui.notify(`tf: issue agent: ${message(error)}`, "warning"))),
+      dispatched.tend(ctx.cwd, gh.client(token), repo, unlessRateLimit(error => ctx.ui.notify(`tf: issue agent: ${message(error)}`, "warning"))),
       gh.paneIssues(gh.client(token), repo).then(pane.show, unlessRateLimit(error => pane.fail(message(error)))),
     ]);
   };
