@@ -8,6 +8,7 @@ import type { Issue, IssueDetail, Main, Opened, Snapshot } from '../types'
 
 const PANE = 'tf'
 const TITLE = 'twilight factory'
+const BACK = '← back'
 const REFRESH_MS = 60_000
 
 const snapshot = atom({ plugin: 'tf', key: 'snapshot' } as const, { issues: [] } as Snapshot, { shape: 'snapshot-1' })
@@ -102,20 +103,20 @@ export const register: Register = on => {
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
     const { Box, Button, Markdown, Text } = $.ui.resolve(e)
     const shown = await read($, snapshot)
-    const { number, issue, error } = await read($, opened)
+    const { number, issue: detail, error } = await read($, opened)
     if (number !== 0) {
       const back = () => update($, opened, () => ({ number: 0 }))
       return (
         <Box flexDirection="column">
           <Button key="back" plain={true} onPress={back}>
-            <Text dimColor={true}>← back</Text>
+            <Text dimColor={true}>{BACK}</Text>
           </Button>
-          {issue ? (
+          {detail ? (
             <Box flexDirection="column">
-              <Text bold={true}>{`#${issue.number} ${issue.title}`}</Text>
-              <Text dimColor={true}>{byline(issue)}</Text>
-              <Markdown text={issue.body || '_No description._'} />
-              {issue.comments.map(({ author, createdAt, body }) => (
+              <Text bold={true}>{`#${detail.number} ${detail.title}`}</Text>
+              <Text dimColor={true}>{byline(detail)}</Text>
+              <Markdown text={detail.body || '_No description._'} />
+              {detail.comments.map(({ author, createdAt, body }) => (
                 <Box key={`${author}-${createdAt}`} flexDirection="column" marginTop={1}>
                   <Text bold={true}>{`${author} ${createdAt.slice(0, 10)}`}</Text>
                   <Markdown text={body} />
