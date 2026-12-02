@@ -1,8 +1,9 @@
 import { atom, read, update } from 'claude-code'
-import type { EngineInterface, Hook, Register, UiPressArgument } from 'claude-code'
+import type { Hook, Register, UiPressArgument } from 'claude-code'
 
-import { about, agentTask, flakeAuditor } from './prompts'
-import type { Auto, FixerStep, FollowUp, Issue, IssueDetail, Main, Opened, Release, Snapshot, SpecReview } from '../types'
+import { fillSlots, followUps } from './agents'
+import { about, flakeAuditor } from './prompts'
+import type { Conflict, FixerStep, Issue, IssueDetail, Main, Opened, Release, Snapshot, SpecReview } from '../types'
 
 // The mod draws what `tf state --json` reads. tf's loop is `tf run`, which the mod starts when none runs.
 // tf's loop starts no agents, so the mod starts the red fixer as a subagent, from what `tf fixer --json` derives.
@@ -10,6 +11,7 @@ import type { Auto, FixerStep, FollowUp, Issue, IssueDetail, Main, Opened, Relea
 // With `[agents] auto` on, the mod starts the agents itself, as Claude Code subagents.
 // The agents run here, as subagents of this session: tf's process starts none.
 // The mod runs the issue agents, so it replaces a stopped one as tf does, through `tf follow-up`.
+// Agents run here as subagents: a conflict resolver on each head `tf conflicts --json` marks.
 
 const PANE = 'tf'
 const TITLE = 'twilight factory'
@@ -125,51 +127,7 @@ const statusRow = ($: Render$, { Box, Button, Text }: Ui, shown: Snapshot) => {
 
 const failed = (reason: string): Snapshot => ({ issues: [], error: `tf: ${reason}` })
 
-// Like tf's dispatch: an issue whose worktree exists already has an agent.
-const startAgent = async ($: EngineInterface, cwd: string, repo: string, issue: number) => {
-  const top = (await $.process.run(['git', 'rev-parse', '--show-toplevel'], { cwd })).stdout.trim()
-  const dir = `${top}/.worktrees/issue-${issue}`
-  await $.process.run(['git', 'fetch', '-q', 'origin', 'main'], { cwd: top })
-  const added = await $.process.run(['git', 'worktree', 'add', '-q', dir, '-b', `issue-${issue}`, 'origin/main'], { cwd: top })
-  if (added.exitCode !== 0) {
-    $.ui.toast(`tf: no agent on #${issue}: ${added.stderr.trim().split('\n').at(-1)}`)
-    return
-  }
-  const { deny } = await $.agent.spawn({ prompt: agentTask(repo, issue), description: `issue #${issue}`, cwd: dir })
-  $.ui.toast(deny ? `tf: no agent on #${issue}: ${deny}` : `tf: agent on #${issue}`)
-}
-
-const AT_WORK = new Set(['pending', 'running', 'waiting'])
-
-// Auto mode (#306): each refresh fills the free slots, counting the agents this mod has at work in the session.
-const fillSlots = async ($: EngineInterface, cwd: string, repo: string, { ready, maxRunning }: Auto) => {
-  const busy = (await $.agent.list()).filter(agent => agent.spawnedBy === 'tf' && AT_WORK.has(agent.status)).length
-  const fresh = ready.slice(0, Math.max(0, maxRunning - busy))
-  for (const issue of fresh) {
-    await startAgent($, cwd, repo, issue)
-  }
-}
-
 const cliPath = (root: string) => `${root.replace(/\/[^/]+\/?$/, '')}/dist/cli.js`
-
-const AGENT_WORKTREE = /\/\.worktrees\/issue-(?<issue>\d+)$/
-
-// Each `.worktrees/issue-<N>` whose agent stopped gets a new one, or goes to Kevin, as tf decides.
-const followUps = async ($: EngineInterface, cli: string, cwd: string) => {
-  const listed = await $.process.run(['git', 'worktree', 'list', '--porcelain'], { cwd })
-  const dirs = listed.stdout.split('\n').filter(line => line.startsWith('worktree ')).map(line => line.slice('worktree '.length))
-  const agents = await $.agent.list()
-  const working = new Set(agents.filter(({ taskStatus }) => taskStatus === 'pending' || taskStatus === 'running').map(agent => agent.cwd))
-  for (const dir of dirs) {
-    const issue = dir.match(AGENT_WORKTREE)?.groups?.issue
-    if (!issue || working.has(dir)) { continue }
-    const { exitCode, stdout } = await $.process.run(['node', cli, 'follow-up', issue, '--json'], { cwd })
-    const { prompt }: FollowUp = exitCode === 0 ? JSON.parse(stdout) : { phase: 'waiting' }
-    if (!prompt) { continue }
-    const { deny } = await $.agent.spawn({ prompt, description: `issue #${issue}`, cwd: dir })
-    $.ui.toast(deny ? `tf: no agent on #${issue}: ${deny}` : `tf: new agent on #${issue}`)
-  }
-}
 
 export const register: Register = on => {
   // Keeps two refreshes from starting fixers at once, before the first shows in the session's agents.
@@ -215,7 +173,12 @@ export const register: Register = on => {
       // A failed read keeps the issues last shown.
       await update($, snapshot, last => (fresh.error ? { ...last, error: fresh.error } : fresh))
       $.ui.status(`tf ${status(await read($, snapshot))}`)
-      if (fresh.repo) { await daemon(fresh.repo).catch(() => undefined) }
+      if (fresh.repo) {
+        const git = await $.process.run(['git', 'rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd: e.cwd })
+        const checkout = git.stdout.trim().replace(/\/\.git$/, '')
+        await daemon(fresh.repo, checkout).catch(() => undefined)
+        await resolve(checkout).catch(() => undefined)
+      }
       if (fresh.repo && fresh.auto) { await fillSlots($, e.cwd, fresh.repo, fresh.auto).catch(() => undefined) }
       if (!following) {
         following = true
@@ -234,14 +197,21 @@ export const register: Register = on => {
     // systemd refuses a second unit of the same name, so every session asks and one loop runs per repository.
     // Each session also runs a unit that lives as long as its Claude Code process and wants the loop; the loop
     // stops once no unit wants it, so it outlives every session but the last.
-    const daemon = async (repo: string) => {
-      const git = await $.process.run(['git', 'rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd: e.cwd })
-      const checkout = git.stdout.trim().replace(/\/\.git$/, '')
+    const daemon = async (repo: string, checkout: string) => {
       const token = (await $.env.get('GH_TOKEN')) ? ['--setenv=GH_TOKEN'] : []
       const name = repo.replaceAll(/[^A-Za-z0-9]+/g, '-')
       const claude = (await $.process.run(['sh', '-c', 'echo $PPID'])).stdout.trim()
       await $.process.run(['systemd-run', '--user', '--collect', `--unit=tf-session-${name}-${claude}`, `--property=Wants=tf-run-${name}.service`, 'tail', `--pid=${claude}`, '-f', '/dev/null'])
       await $.process.run(['systemd-run', '--user', '--collect', `--unit=tf-run-${name}`, '--property=StopWhenUnneeded=yes', `--working-directory=${checkout}`, ...token, 'node', cli, 'run'])
+    }
+    // The head is marked on GitHub before the spawn, so no other session or later refresh starts a second.
+    const resolve = async (checkout: string) => {
+      const { exitCode, stdout } = await $.process.run(['node', cli, 'conflicts', '--json'], { cwd: checkout })
+      if (exitCode !== 0) { return }
+      for (const { number, task } of JSON.parse(stdout) as Conflict[]) {
+        const { deny } = await $.agent.spawn({ prompt: task, description: `resolve conflicts in #${number}`, model: 'haiku', cwd: checkout })
+        $.ui.toast(deny ? `tf: no conflict resolver on #${number}: ${deny}` : `tf: resolving conflicts in #${number}`)
+      }
     }
     await $.command.register({ name: 'twilightfactory', description: 'Show twilight factory: the state of main and the issues' })
     await $.command.register({ name: 'flakes', description: 'Start an agent that finds flaky tests and fixes the root cause of each' })

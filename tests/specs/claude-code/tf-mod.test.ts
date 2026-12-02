@@ -214,3 +214,15 @@ test('It starts the spec reviewer as a subagent on each merged pull request that
   const comments = requestLog(log).filter(({ method, url }) => method === 'POST' && url.includes('/comments'));
   expect(comments.map(({ url }) => url.match(/issues\/(?<pr>\d+)\/comments/)?.groups?.pr).sort()).toEqual(['51', '55']);
 });
+
+test('It starts a conflict resolver subagent on a conflicting pull request, once per head', async ({ terminal }) => {
+  const { log, next } = await proxyRequests();
+  startClaude(terminal, { mod, env: { ...proxyEnv('tf-mod/conflicted', log), GH_TOKEN: 'gho_mod' }, cols: 160, cwd: gitRepo() });
+  const toResolver = ({ url, body: sent }: { url: string; body: string }) => url.includes('/v1/messages') && sent.includes('conflicts with its base');
+  const { body } = await next(toResolver);
+  expect(body).toContain('https://github.com/thekevinscott/twilightfactory/pull/41');
+  expect(body).not.toMatch(/pull\/4[23]\b/);
+  const claims = requestLog(log).filter(({ method, url }) => method === 'POST' && url.endsWith('/issues/41/comments'));
+  expect(claims).toHaveLength(1);
+  expect(String(claims[0]!.body)).toContain('<!-- tf:conflict-resolver sha41 -->');
+});
