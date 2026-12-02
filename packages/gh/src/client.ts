@@ -119,8 +119,13 @@ export const pooled = (pool: string, options: Options = {}): Octokit => {
     try {
       const response = await limiter(pool).schedule(async () => {
         checkPaused(pool);
-        const withETag = (etag: string) => ({ ...requestOptions, headers: { ...requestOptions.headers, "if-none-match": etag } });
-        return conditional(pool, octokit.request.endpoint(requestOptions), etag => request(etag ? withETag(etag) : requestOptions));
+        const endpoint = octokit.request.endpoint(requestOptions);
+        // The hooks inside this one (throttling, auth) are bound to this same options object and ignore what is passed
+        // to `request`, so the ETag goes on the object itself.
+        return conditional(pool, endpoint, etag => {
+          if (etag) { requestOptions.headers = { ...requestOptions.headers, "if-none-match": etag }; }
+          return request(requestOptions);
+        });
       });
       pace(pool, response.headers);
       return response;

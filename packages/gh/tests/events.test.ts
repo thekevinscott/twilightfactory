@@ -12,6 +12,10 @@ interface Pull {
   updated_at: string;
 }
 
+// The pool remembers answers per token and URL, and each fake's etags start over; a token of its own keeps one
+// test's answers from standing in for another's.
+let fakes = 0;
+
 // Answers every request with the current `pulls`, and with 304 when the client sends back the etag of unchanged data.
 const fakeGitHub = () => {
   const state = { pulls: [] as Pull[] };
@@ -23,7 +27,8 @@ const fakeGitHub = () => {
     if (headers.get("if-none-match") === etag) { return new Response(null, { status: 304, headers: { etag } }); }
     return new Response(JSON.stringify(state.pulls), { status: 200, headers: { "content-type": "application/json", etag } });
   };
-  return { github: gh.client("token", { request: { fetch } }), state, requests };
+  fakes += 1;
+  return { github: gh.client(`token-${fakes}`, { request: { fetch } }), state, requests };
 };
 
 const pullSource = gh.defineSource({
