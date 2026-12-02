@@ -22,9 +22,25 @@ export interface FixerStep {
   prompt?: string
 }
 
+export interface Review {
+  text: string
+  full: boolean
+  // The newest commit a review record covers; none before the first review.
+  from?: string
+}
+
+export interface Release {
+  due: boolean
+  sha?: string
+  tag?: string
+  since?: string
+}
+
 export interface Snapshot {
   repo?: string
   main?: Main
+  review?: Review
+  release?: Release
   issues: Issue[]
   error?: string
   // The red fixer's phase, shown on the red issues' rows.
@@ -51,6 +67,6 @@ export interface Opened {
 
 declare module 'claude-code' {
   interface PluginState {
-    tf: { snapshot: Shaped<Snapshot>; opened: Shaped<Opened> }
+    tf: { snapshot: Shaped<Snapshot>; opened: Shaped<Opened>; diff: Shaped<string[]> }
   }
 }
