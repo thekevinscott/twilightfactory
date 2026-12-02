@@ -102,10 +102,10 @@ export default function tfExtension(pi: ExtensionAPI) {
   const showWorking = () => pane.working([...(fixer.working() ? redIssues : []), ...[...resolving.values()].flat(), ...dispatched.working()]);
   const fixer = redFixerOwner(pi, showWorking);
   const dispatched = issueAgents(pi, showWorking);
+  // The a key and the chat's tf_dispatch.
+  const startIssueAgent = async (ctx: ExtensionContext, number: number) => dispatched.dispatch(ctx.cwd, await githubRepo(ctx.cwd), number);
   const dispatch = (ctx: ExtensionContext, number: number) =>
-    void githubRepo(ctx.cwd)
-      .then(repo => dispatched.dispatch(ctx.cwd, repo, number))
-      .catch((error: unknown) => ctx.ui.notify(`tf: agent on #${number}: ${message(error)}`, "warning"));
+    void startIssueAgent(ctx, number).catch((error: unknown) => ctx.ui.notify(`tf: agent on #${number}: ${message(error)}`, "warning"));
   const autoDispatch = autoAgents(dispatched, () => dispatched.working().length + (fixer.working() ? 1 : 0) + resolving.size, pane.notice);
   // Auto mode starts agents after tend, so it knows which issues have one. A broken config already shows in the status.
   const tendIssueAgents = async (ctx: ExtensionContext, token: string, repo: string, config: Promise<Config>) => {
@@ -151,6 +151,7 @@ export default function tfExtension(pi: ExtensionAPI) {
     ...(fixer.working() ? [`fixer on ${redIssues.length > 0 ? issueList(redIssues) : "main"}`] : []),
     ...[...resolving.entries()].map(([key, closes]) => (closes.length > 0 ? `${key.description} (closes ${issueList(closes)})` : `${key.description}`)),
     ...dispatched.working().map(issue => `agent on #${issue}`),
+    ...dispatched.asking().map(issue => `#${issue} needs Kevin: its agents did not get a green pull request`),
   ];
   const github = async () => gh.client(await githubToken(() => undefined));
   // Only the issue list, not a whole refresh: filing an issue changes nothing else tf reads.
@@ -160,7 +161,7 @@ export default function tfExtension(pi: ExtensionAPI) {
       .then(([octokit, repo]) => gh.paneIssues(octokit, repo))
       .then(pane.show, unlessRateLimit(error => pane.fail(message(error))));
   };
-  chatContext(pi, { repo: githubRepo, github, state: () => state, agents: agentLines, issueFiled: showIssues });
+  chatContext(pi, { repo: githubRepo, github, state: () => state, agents: agentLines, issueFiled: showIssues, dispatch: startIssueAgent });
   const signIn = (ctx: ExtensionContext) => ({ userCode, verificationUri }: Verification) => {
     ctx.ui.setWidget("tf-sign-in", [`Sign in to GitHub: enter ${userCode} at ${verificationUri}`]);
     pane.status("SIGN_IN");
