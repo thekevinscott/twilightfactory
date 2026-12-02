@@ -9,9 +9,10 @@ import { BACK, byline, cliPath, failed, row, status, wanted } from './format'
 import { diffView } from './diff'
 import { MENU_ROWS, menuItems, runChoice } from './menu'
 import { cut } from './release'
+import { liveAgents, runningButtons } from './running'
 import { approvalPress, approvalView } from './approval'
 import { about, flakeAuditor } from './prompts'
-import type { Fading, Issue, Main, Opened, RunMenu, Snapshot } from '../types'
+import type { Fading, Issue, Main, Opened, RunMenu, Running, Snapshot } from '../types'
 
 // The mod draws what `tf state --json` reads; Kevin's answers to drafts go through `tf approve` and `tf reject`. tf's loop is `tf run`, which the mod starts when none runs.
 // tf's loop starts no agents, so the mod starts the red fixer as a subagent, from what `tf fixer --json` derives.
@@ -25,6 +26,7 @@ import type { Fading, Issue, Main, Opened, RunMenu, Snapshot } from '../types'
 const PANE = 'tf'
 const TITLE = 'twilight factory'
 const REFRESH_MS = 60_000
+const AGENTS_MS = 2000
 const START_AGENT = 'start agent'
 
 const snapshot = atom({ plugin: 'tf', key: 'snapshot' } as const, { issues: [] } as Snapshot, { shape: 'snapshot-1' })
@@ -36,6 +38,13 @@ const diff = atom({ plugin: 'tf', key: 'diff' } as const, [] as string[], { shap
 const fading = atom({ plugin: 'tf', key: 'fading' } as const, { now: 0, issues: [] } as Fading, { shape: 'fading-1' })
 
 const menu = atom({ plugin: 'tf', key: 'menu' } as const, { open: false } as RunMenu, { shape: 'menu-1' })
+
+const agents = atom({ plugin: 'tf', key: 'agents' } as const, [] as Running[], { shape: 'agents-1' })
+
+const refreshAgents = async ($: EngineInterface) => {
+  const live = await liveAgents($)
+  if (JSON.stringify(live) !== JSON.stringify(await read($, agents))) { await update($, agents, () => live) }
+}
 
 const needsFixer = ({ state, fixing = [] }: Main) => state === 'FILE_ISSUE' || (state === 'STOP' && fixing.length > 0)
 
@@ -55,7 +64,8 @@ const openReview = async ($: Render$, from?: string) => {
 
 type Ui = ReturnType<Render$['ui']['resolve']>
 
-const statusRow = ($: Render$, { Box, Button, Text }: Ui, shown: Snapshot) => {
+const statusRow = ($: Render$, ui: Ui, shown: Snapshot, live: Running[]) => {
+  const { Box, Button, Text } = ui
   const toggleMenu = async () => {
     await update($, menu, last => ({ open: !last.open }))
     await resize($)
@@ -63,11 +73,13 @@ const statusRow = ($: Render$, { Box, Button, Text }: Ui, shown: Snapshot) => {
   const { review, release = { due: false } } = shown
   const pressReview = () => void openReview($, review?.from)
   const pressRelease = () => void cut($, release)
+  const watch = ({ element }: UiPressArgument) => void $.ui.view({ agentId: element.slice('agent:'.length) })
   return (
     <Box flexDirection="row" gap={2}>
       <Button key="status" plain={true} onPress={toggleMenu}>
         <Text>{status(shown)}</Text>
       </Button>
+      {runningButtons(ui, live, watch)}
       {review ? (
         <Button key="review" plain={true} onPress={pressReview}>
           <Text color={review.full ? 'error' : 'warning'}>{review.text}</Text>
@@ -206,6 +218,7 @@ export const register: Register = on => {
       void refresh()
       void reviewSpecs($, cli, e.cwd).catch(() => undefined)
     })
+    $.clock.every(AGENTS_MS, () => void refreshAgents($).catch(() => undefined))
     if ((await read($, fading)).issues.length > 0) { ticking = $.clock.every(TICK_MS, () => void tick()) }
     return next(e)
   })
@@ -227,6 +240,12 @@ export const register: Register = on => {
   on('command.run', { command: 'flakes' }, async $ => {
     const { deny } = await $.agent.spawn({ prompt: flakeAuditor, description: 'flake audit' })
     return { text: deny ? `tf: couldn't start the flake auditor: ${deny}` : 'tf: started the flake auditor' }
+  })
+
+  on('agent.spawn', async ($, e, next) => {
+    const started = await next(e)
+    void refreshAgents($).catch(() => undefined)
+    return started
   })
 
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
@@ -299,7 +318,7 @@ export const register: Register = on => {
     }
     return (
       <Box flexDirection="column">
-        {statusRow($, ui, shown)}
+        {statusRow($, ui, shown, await read($, agents))}
         {items}
         {rows.slice(0, room).map((issue, index) => (
           <Box key={`#${issue.number}`} height={1} overflow="hidden">
