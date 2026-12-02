@@ -6,6 +6,10 @@ import { Octokit } from "@octokit/rest";
 
 type Options = ConstructorParameters<typeof Octokit>[0];
 
+// Unversioned requests get 2022-11-28, which GitHub answers with `Deprecation: Tue, 10 Mar 2026 00:00:00 GMT` and
+// `Sunset: Fri, 10 Mar 2028 00:00:00 GMT` (#468). None of 2026-03-10's breaking changes touch what tf reads.
+export const API_VERSION = "2026-03-10";
+
 const noop = () => undefined;
 
 // Octokit's request log goes to console.error (every 304 counts as an error), which prints over Pi's UI.
@@ -87,7 +91,8 @@ interface Endpoint {
   headers: Record<string, unknown>;
 }
 
-const revalidate = async (pool: string, { url, headers }: Endpoint, send: (etag?: string) => Response | Promise<Response>) => {
+const conditional = async (pool: string, { method, url, headers }: Endpoint, send: (etag?: string) => Response | Promise<Response>) => {
+  if (method !== "GET" || headers["if-none-match"] !== undefined) { return send(); }
   const key = `${url} ${String(headers.accept)}`;
   const cached = answersOf(pool).get(key);
   try {
@@ -101,19 +106,17 @@ const revalidate = async (pool: string, { url, headers }: Endpoint, send: (etag?
   }
 };
 
-// Reads of the same URL that overlap share one request, so a second reader never goes out before the first answer's
-// ETag is known.
+// Identical GETs in flight on one pool share one request: several machines often read the same input at once (#448).
 const inFlight = new Map<string, Promise<Response>>();
 
-const conditional = (pool: string, endpoint: Endpoint, send: (etag?: string) => Response | Promise<Response>) => {
-  const { method, url, headers } = endpoint;
+const coalesced = (pool: string, { method, url, headers }: Endpoint, send: () => Promise<Response>) => {
   if (method !== "GET" || headers["if-none-match"] !== undefined) { return send(); }
   const key = `${pool} ${url} ${String(headers.accept)}`;
-  const shared = inFlight.get(key);
-  if (shared) { return shared; }
-  const read = revalidate(pool, endpoint, send).finally(() => inFlight.delete(key));
-  inFlight.set(key, read);
-  return read;
+  const existing = inFlight.get(key);
+  if (existing) { return existing; }
+  const started = send().finally(() => inFlight.delete(key));
+  inFlight.set(key, started);
+  return started;
 };
 
 // The throttling plugin spaces writes and retries secondary limits, but on a primary limit it only retries the call
@@ -131,9 +134,10 @@ export const pooled = (pool: string, options: Options = {}): Octokit => {
     },
   });
   octokit.hook.wrap("request", async (request, requestOptions) => {
+    requestOptions.headers = { "x-github-api-version": API_VERSION, ...requestOptions.headers };
     checkPaused(pool);
     try {
-      const response = await limiter(pool).schedule(async () => {
+      const response = await coalesced(pool, octokit.request.endpoint(requestOptions), () => limiter(pool).schedule(async () => {
         checkPaused(pool);
         const endpoint = octokit.request.endpoint(requestOptions);
         // The hooks inside this one (throttling, auth) are bound to this same options object and ignore what is passed
@@ -142,7 +146,7 @@ export const pooled = (pool: string, options: Options = {}): Octokit => {
           if (etag) { requestOptions.headers = { ...requestOptions.headers, "if-none-match": etag }; }
           return request(requestOptions);
         });
-      });
+      }));
       pace(pool, response.headers);
       return response;
     } catch (error) {

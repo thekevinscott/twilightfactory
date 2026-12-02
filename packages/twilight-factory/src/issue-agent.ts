@@ -94,15 +94,18 @@ export const issueAgents = (pi: ExtensionAPI, onAnyChange: () => void) => {
       const entry = shown.get(issue);
       return entry && owner.runId(entry.dir);
     },
-    // An issue whose worktree exists already has an agent, at work or about to be replaced.
-    dispatch: (cwd: string, repo: string, issue: number) =>
-      owner.once(branchOf(issue), async () => {
+    // Issues whose agent is stopped on a question for Kevin.
+    asking: () => [...shown].filter(([, { phase }]) => phase === "question").map(([issue]) => issue),
+    // An issue whose worktree exists already has an agent, at work or about to be replaced. Resolves true when it started one.
+    dispatch: async (cwd: string, repo: string, issue: number) =>
+      (await owner.once(branchOf(issue), async () => {
         const dir = await agentWorktree(cwd, branchOf(issue));
-        if (existsSync(dir)) { return; }
+        if (existsSync(dir)) { return false; }
         await ensureWorktree(cwd, dir, branchOf(issue));
         show(issue, dir, "fixing");
         await owner.launch(dir, task(repo, issue));
-      }),
+        return true;
+      })) ?? false,
     tend: async (cwd: string, github: GitHub, repo: string, onError: (error: unknown) => void) => {
       const found = await agentIssues(cwd).catch((error: unknown) => {
         onError(error);

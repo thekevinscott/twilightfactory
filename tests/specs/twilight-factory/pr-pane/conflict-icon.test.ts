@@ -14,34 +14,34 @@ const agentDir = () => {
 const isConflictCheck = ({ method, url }: { method: string; url: string }) => method === 'GET' && url.endsWith('/pulls/41');
 
 // Pull request #41 conflicts and closes #40. The fake model ends the resolver at once, so no agent is on it.
-test('It marks an open issue whose closing pull request conflicts with 💥', async ({ terminal }) => {
+test('It marks an open issue whose closing pull request conflicts with ⚔️', async ({ terminal }) => {
   const { term } = await startTf(terminal, {
     fixture: 'pr-pane/conflicted',
     env: { GH_TOKEN: 'gho_conflicted', PI_CODING_AGENT_DIR: agentDir(), TF_POLL_MS: '50' },
     cols: 120,
     rows: 40,
   });
-  await expectTerminal(term.getByText(/#40\s+💥\s+Its pull request conflicts/)).toBeVisible({ timeout: 15_000 });
+  await expectTerminal(term.getByText(/#40\s+⚔️\s+Its pull request conflicts/)).toBeVisible({ timeout: 15_000 });
   await expectTerminal(term.getByText(/#39\s+📥\s+Nobody is working on this/)).toBeVisible();
 }, 30_000);
 
-// #41 stays dirty until the spec has seen 💥, then the session switches to a fixture where it is clean,
+// #41 stays dirty until the spec has seen ⚔️, then the session switches to a fixture where it is clean,
 // as if the resolver pushed a fix.
-test('It turns 💥 into 🔀 once the pull request is still open but no longer conflicts', async ({ terminal }) => {
+test('It turns ⚔️ into 🔀 once the pull request is still open but no longer conflicts', async ({ terminal }) => {
   const { term, log } = await startTf(terminal, {
     fixture: 'pr-pane/conflicted',
     env: { GH_TOKEN: 'gho_conflict_cleared', PI_CODING_AGENT_DIR: agentDir(), TF_POLL_MS: '50' },
     cols: 120,
     rows: 40,
   });
-  await expectTerminal(term.getByText(/#40\s+💥\s+Its pull request conflicts/)).toBeVisible({ timeout: 15_000 });
+  await expectTerminal(term.getByText(/#40\s+⚔️\s+Its pull request conflicts/)).toBeVisible({ timeout: 15_000 });
   proxyEnv('pr-pane/conflict-cleared', log);
   await expectTerminal(term.getByText(/#40\s+🔀\s+Its pull request conflicts/)).toBeVisible({ timeout: 15_000 });
   await expectTerminal(term.getByText(/#39\s+📥\s+Nobody is working on this/)).toBeVisible();
 }, 30_000);
 
 // The same conflict, but the fake model keeps the resolver busy running `sleep`.
-test('It shows 🔨 over 💥 while the conflict resolver works on the conflicted pull request', async ({ terminal }) => {
+test('It shows 🔨 over ⚔️ while the conflict resolver works on the conflicted pull request', async ({ terminal }) => {
   const requests = await proxyRequests();
   const { term } = await startTf(terminal, {
     fixture: 'pr-pane/conflicted-resolving',

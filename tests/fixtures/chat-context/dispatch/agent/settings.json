@@ -1,0 +1,7 @@
+{
+  "subagents": {
+    "agentOverrides": {
+      "issue-agent": { "model": "agent/fake" }
+    }
+  }
+}
