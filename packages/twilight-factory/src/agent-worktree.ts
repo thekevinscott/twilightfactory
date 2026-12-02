@@ -56,7 +56,8 @@ const lastActivity = async (dir: string) => {
   return Math.max(commit, ...(await Promise.all([index, ...files].map(mtime))));
 };
 
-export const idle = async (dir: string) => Date.now() - (await lastActivity(dir)) >= hungMs();
+// `since`: when an agent started there, for a host that can't mark its start in the index.
+export const idle = async (dir: string, since = 0) => Date.now() - Math.max(since, await lastActivity(dir)) >= hungMs();
 
 export const alive = async (dir: string) => (await processesIn(dir)).length > 0;
 

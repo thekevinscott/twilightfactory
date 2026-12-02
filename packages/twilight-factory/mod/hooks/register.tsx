@@ -4,6 +4,7 @@ import type { EngineInterface, Hook, Register, UiPressArgument } from 'claude-co
 import { fillSlots, followUps, resolveConflicts, reviewSpecs, startAgent } from './agents'
 import { FADE_MS, HOLD_MS, TICK_MS, envMs, hex } from './fade'
 import { fixerStep } from './fixer'
+import { stopIdle } from './idle'
 import { followNotices } from './notices'
 import { BACK, byline, cliPath, failed, row, status, wanted } from './format'
 import { diffView } from './diff'
@@ -21,6 +22,7 @@ import type { Fading, Issue, Main, Opened, RunMenu, Snapshot } from '../types'
 // The mod runs the issue agents, so it replaces a stopped one as tf does, through `tf follow-up`.
 // Agents run here as subagents: a conflict resolver on each head `tf conflicts --json` marks.
 // The status row's menu starts a tests run on main or turns auto mode on or off, as tf's own does.
+// It stops an issue agent tf would take for hung, since tf can't see the mod's agents.
 
 const PANE = 'tf'
 const TITLE = 'twilight factory'
@@ -181,6 +183,7 @@ export const register: Register = on => {
       $.ui.status(`tf ${status(await read($, snapshot))}`)
       await resize($)
       if (fresh.repo) { await atRepo(fresh.repo, fresh.auto) }
+      await stopIdle($, cli, e.cwd).catch(() => undefined)
       if (!following) {
         following = true
         await followUps($, cli, e.cwd).catch(() => undefined)

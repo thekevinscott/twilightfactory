@@ -1,0 +1,5 @@
+{
+  "name": "issue-agent",
+  "version": "0.1.0",
+  "description": "For specs: starts a subagent in the worktree .worktrees/issue-91, as tf's mod starts an issue agent."
+}

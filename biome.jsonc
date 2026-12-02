@@ -135,8 +135,8 @@
       "linter": { "rules": { "suspicious": { "noConsole": "off" }, "nursery": { "noProcessExit": "off" } } }
     },
     {
-      // A Claude Code mod: `claude-code` is the engine's own module, and its JSX is not React's or Solid's.
-      "includes": ["packages/twilight-factory/mod/**"],
+      // Claude Code mods: `claude-code` is the engine's own module, and its JSX is not React's or Solid's.
+      "includes": ["packages/twilight-factory/mod/**", "tests/mods/**"],
       "linter": {
         "rules": {
           "correctness": { "noUndeclaredDependencies": "off", "useJsxKeyInIterable": "off" },

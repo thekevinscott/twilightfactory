@@ -114,6 +114,17 @@ program
   });
 
 program
+  .command("idle <number>")
+  .description("print whether the issue's agent worktree changed nothing for so long that tf takes its agent for dead or stuck")
+  .requiredOption("--json", "as JSON")
+  .option("--since <ms>", "when its agent started, in milliseconds since the epoch", "0")
+  .action(async (number: string, { since }: { since: string }) => {
+    const { agentWorktree, idle } = await import("./agent-worktree.js");
+    const dir = await agentWorktree(process.cwd(), `issue-${number}`);
+    process.stdout.write(`${JSON.stringify({ idle: await idle(dir, Number(since)) })}\n`);
+  });
+
+program
   .command("status")
   .description("print the state of main, the open issues, the pull requests and the recent runs, changing nothing")
   .action(async () => {

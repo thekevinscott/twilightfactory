@@ -58,6 +58,8 @@ export const systemdCalls = (log: string): string[][] =>
 
 interface StartOptions {
   mod: string;
+  // More mods to load beside it, as a spec's stand-ins for other plugins.
+  plugins?: string[];
   env: Record<string, string>;
   // A pane a mod opens unasked is seated only in a wide terminal.
   cols?: number;
@@ -67,9 +69,9 @@ interface StartOptions {
 // `env` is the proxy session's, so every request Claude Code makes is answered and logged by the test's proxy.
 export const startClaude = (
   terminal: TerminalFactory,
-  { mod, env, cols = 120, cwd = mkdtempSync(path.join(tmpdir(), 'tf-claude-cwd-')) }: StartOptions,
+  { mod, plugins = [], env, cols = 120, cwd = mkdtempSync(path.join(tmpdir(), 'tf-claude-cwd-')) }: StartOptions,
 ) =>
-  terminal(['env', '-C', cwd, binary, '--plugin-dir', mod].join(' '), {
+  terminal(['env', '-C', cwd, binary, ...[mod, ...plugins].flatMap(dir => ['--plugin-dir', dir])].join(' '), {
     cols,
     rows: 40,
     env: { ...env, PATH: `${stubBin()}:${process.env.PATH}`, CLAUDE_CONFIG_DIR: configDir(cwd), ANTHROPIC_API_KEY: API_KEY, ANTHROPIC_BASE_URL: API_URL },
