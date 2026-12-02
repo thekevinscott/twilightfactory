@@ -29,6 +29,7 @@ export interface Snapshot {
   error?: string
   // The red fixer's phase, shown on the red issues' rows.
   phase?: string
+  warning?: string
 }
 
 // What `tf issue <number> --json` prints.

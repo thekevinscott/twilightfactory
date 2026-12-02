@@ -5,6 +5,7 @@ import { readState } from "./current-state.js";
 import { githubRepo } from "./github-repo.js";
 import { type IssueMarks, noMarks, stateIcon } from "./issue-rows.js";
 import { fixerStep } from "./red-fixer.js";
+import { pausedLine } from "./rate-limit.js";
 import { githubToken } from "./token.js";
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
@@ -42,15 +43,23 @@ const issueMarks = async (github: GitHub, repo: string, cwd: string): Promise<Is
 };
 
 // What tf derives on a refresh, read once and changed by nothing: for a screen that isn't tf's own.
+// A rate limit shows as tf's own pause line in place of main's state.
 export const snapshot = async (cwd: string) => {
   const { github, repo } = await signedIn(cwd);
-  const [main, issues, marks] = await Promise.all([
-    loadConfig(cwd).then(config => readState(github, repo, config)),
-    gh.paneIssues(github, repo).catch((error: unknown) => ({ error: message(error) })),
-    issueMarks(github, repo, cwd),
-  ]);
-  if ("error" in issues) { return { repo, main, issues: [], issuesError: issues.error }; }
-  return { repo, main, issues: issues.map(open => Object.assign(open, { icon: stateIcon(open, marks) })) };
+  const config = await loadConfig(cwd);
+  const { warning } = config;
+  try {
+    const [main, issues, marks] = await Promise.all([
+      readState(github, repo, config),
+      gh.paneIssues(github, repo).catch((error: unknown) => ({ error: message(error) })),
+      issueMarks(github, repo, cwd),
+    ]);
+    if ("error" in issues) { return { repo, main, warning, issues: [], issuesError: issues.error }; }
+    return { repo, main, warning, issues: issues.map(row => Object.assign(row, { icon: stateIcon(row, marks) })) };
+  } catch (error) {
+    if (gh.isRateLimit(error)) { return { repo, warning, issues: [], error: pausedLine(error) }; }
+    throw error;
+  }
 };
 
 // One issue with its body and comments, for a screen that isn't tf's own to drill into.
