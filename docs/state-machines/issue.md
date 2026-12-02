@@ -1,6 +1,6 @@
 # Issue
 
-Every issue is its own state machine, one instance per issue (#463). tf stores none of it: each render derives the state from what the last refresh read, so a restart changes nothing. The pane shows the state as the issue row's icon ([pr-pane.md](pr-pane.md)). Code: `issueState` in `packages/twilight-factory/src/issue-rows.ts`; its inputs come from `show`, `showWorking` and the fixer phases in `extension.ts`, and from the conflict pass (`conflicts.ts`, `conflictedIssues` in `conflict-resolver.ts`).
+Every issue is its own state machine, one instance per issue (#463). tf stores none of it: each render derives the state from what the last refresh read, so a restart changes nothing. The pane shows the state as the issue row's icon ([pr-pane.md](pr-pane.md)), and the issue view (Enter on a row) shows the same icon in its header (#497). Code: `issueState` in `packages/twilight-factory/src/issue-rows.ts`; its inputs come from `show`, `showWorking` and the fixer phases in `extension.ts`, and from the conflict pass (`conflicts.ts`, `conflictedIssues` in `conflict-resolver.ts`).
 
 ## Inputs
 

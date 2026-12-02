@@ -10,7 +10,7 @@ import {
 } from "@earendil-works/pi-tui";
 import type { IssueStatus, Kind } from "twilight-gh";
 import { addNotice, issueRows, type Notice, noMarks, shownRows, treeRows } from "./issue-rows.js";
-import type { EpicView } from "./issue-view.js";
+import type { IssueView } from "./issue-view.js";
 import { mergedFade } from "./merged-fade.js";
 import { fitPane, focusedComponent } from "./pane-layout.js";
 import type { FixPhase } from "./red-fixer.js";
@@ -23,7 +23,7 @@ const onStatusRow = (s: Selection | undefined): s is "status" | "agent" | "revie
 // tf's state, then the most recently closed issues, then the open ones, pinned to the top of Pi. Newest open is on the bottom row.
 // A blank header of the same height keeps chat, and tf's notices, from starting under it.
 export const pullRequestPane = (
-  open: (ctx: ExtensionContext, number: number, epic: () => EpicView | undefined, notices: () => Notice[]) => Promise<void>,
+  open: (ctx: ExtensionContext, number: number, row: () => IssueView | undefined, notices: () => Notice[]) => Promise<void>,
   openStatus: (ctx: ExtensionContext) => void,
   openAgent: (ctx: ExtensionContext) => void,
   openReview: (ctx: ExtensionContext) => void,
@@ -126,11 +126,12 @@ export const pullRequestPane = (
       openRelease(context);
     } else {
       const number = selected;
-      const epic = () => {
-        const issue = pulls.find(pull => pull.number === number && pull.subIssues?.length);
+      // The issue's pane row, read on every render: its machine's icon heads the view, and an epic's sub-issues show below.
+      const row = () => {
+        const issue = pulls.flatMap(pull => [pull, ...(pull.subIssues ?? [])]).find(pull => pull.number === number);
         return issue && { issue, marks };
       };
-      void open(context, number, epic, () => notices.get(number) ?? []).then(focus);
+      void open(context, number, row, () => notices.get(number) ?? []).then(focus);
     }
   };
 
