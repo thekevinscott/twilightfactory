@@ -46,7 +46,10 @@ const openReview = async ($: Render$, from?: string) => {
       ({ exitCode, stdout, stderr }) => (exitCode === 0 ? stdout.replace(/\n$/, '').replaceAll('\t', '    ').split('\n') : [`couldn't read the diff: ${stderr.trim()}`]),
     )
     : ['No review yet: reviews/ has no record to start from']
+  await resize($, lines)
   await update($, diff, () => lines)
+  // The ring keeps its place in the pane, so it would land on a file's header, not back.
+  await $.ui.focus({ requestId: PANE, key: 'back' })
 }
 
 type Ui = ReturnType<Render$['ui']['resolve']>
@@ -92,9 +95,11 @@ const statusMenu = async ($: Render$, ui: Ui, autoMode: boolean) => {
 
 // Re-opening an open pane sets its rows anew; a pane the person closed stays closed.
 let paneRows = 0
-const resize = async ($: EngineInterface) => {
+const resize = async ($: EngineInterface, review?: string[]) => {
+  const shownDiff = review ?? (await read($, diff))
   const shownIssue = await read($, opened)
-  const next = wanted(await read($, snapshot), shownIssue) + (shownIssue.number === 0 && (await read($, menu)).open ? MENU_ROWS : 0)
+  // The review takes the pane over: its back row, then the diff.
+  const next = shownDiff.length > 0 ? 1 + shownDiff.length : wanted(await read($, snapshot), shownIssue) + (shownIssue.number === 0 && (await read($, menu)).open ? MENU_ROWS : 0)
   if (next === paneRows || (await $.ui.panes()).every(pane => pane.id !== PANE)) { return }
   paneRows = next
   await $.ui.open({ id: PANE, title: TITLE, rows: paneRows })
@@ -228,7 +233,7 @@ export const register: Register = on => {
     const { Box, Button, Markdown, Text } = ui
     // The review takes the pane over until back, as tf's own takes its window: a pane opened from a press here would open behind this one.
     const shownDiff = await read($, diff)
-    if (shownDiff.length > 0) { return diffView(ui, shownDiff, () => void update($, diff, () => [])) }
+    if (shownDiff.length > 0) { return diffView(ui, shownDiff, () => void update($, diff, () => []).then(() => resize($))) }
     const shown = await read($, snapshot)
     const faded = await read($, fading)
     const shownIssue = await read($, opened)
