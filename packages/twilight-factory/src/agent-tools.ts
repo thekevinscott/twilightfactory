@@ -7,6 +7,7 @@ import { githubToken } from "./token.js";
 // Loaded into each of tf's subagents, so their GitHub calls go through twilight-gh's throttled pool, not the gh CLI.
 
 export const TOOLS = {
+  runs: "tf_runs",
   runLogs: "tf_run_logs",
   prView: "tf_pr_view",
   prDiff: "tf_pr_diff",
@@ -40,6 +41,18 @@ export default function agentTools(pi: ExtensionAPI) {
 
   const number = (description: string) => Type.Object({ number: Type.Number({ description }) });
 
+  pi.registerTool({
+    name: TOOLS.runs,
+    label: TOOLS.runs,
+    description: `The newest ${gh.WORKFLOW} runs on main, one line each: id, kind, status, conclusion, head commit, time and URL, like \`gh run list --workflow ${gh.WORKFLOW} --branch main\`.`,
+    promptSnippet: `List recent ${gh.WORKFLOW} runs on main`,
+    parameters: Type.Object({ count: Type.Optional(Type.Number({ description: "How many runs, newest first; at most 100, default 30" })) }),
+    execute: async (_id, params, _signal, _onUpdate, ctx) => {
+      const { github, repo } = await target(ctx.cwd);
+      const runs = await gh.recentRuns(github, repo, Math.min(100, Math.max(1, Math.floor(params.count ?? 30))));
+      return text(runs.map(run => `${run.id} ${gh.runLine(run)}`).join("\n") || "No runs.");
+    },
+  });
   pi.registerTool({
     name: TOOLS.runLogs,
     label: TOOLS.runLogs,

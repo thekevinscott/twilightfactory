@@ -1,0 +1,5 @@
+{ "total_count": 3, "workflow_runs": [
+  { "id": 9, "status": "completed", "conclusion": "success", "created_at": "2026-11-24T02:00:00Z", "head_sha": "ccc", "display_title": "Tests (plain)", "html_url": "https://github.com/thekevinscott/twilightfactory/actions/runs/9" },
+  { "id": 8, "status": "completed", "conclusion": "failure", "created_at": "2026-11-24T01:00:00Z", "head_sha": "bbb", "display_title": "Tests (plain)", "html_url": "https://github.com/thekevinscott/twilightfactory/actions/runs/8" },
+  { "id": 7, "status": "completed", "conclusion": "success", "created_at": "2026-11-24T00:00:00Z", "head_sha": "bbb", "display_title": "Tests (measured)", "html_url": "https://github.com/thekevinscott/twilightfactory/actions/runs/7" }
+] }
