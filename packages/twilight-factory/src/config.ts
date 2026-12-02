@@ -10,7 +10,7 @@ const schema = (zod: typeof z) =>
   zod.object({
     poll_ms: zod.number().int().positive().optional(),
     refresh_ms: zod.number().int().positive().optional(),
-    // How often tf checks the open issue list for a change, which then refreshes at once (#441).
+    // How often tf polls each GitHub input of its machines; a change reruns only the machines that read it (#448).
     watch_ms: zod.number().int().positive().optional(),
     // The review bar's maximum: unreviewed lines that fill it.
     review_chunk_size: zod.number().int().positive().default(1000),

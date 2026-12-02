@@ -13,7 +13,7 @@ const pane = async (terminal) => {
   const { term } = await startTf(terminal, {
     fixture: 'pr-pane/fading',
     log: requests.log,
-    env: { GH_TOKEN: 'gho_fading', TF_REFRESH_MS: '200', TF_FADE_MS: String(FADE_MS) },
+    env: { GH_TOKEN: 'gho_fading', TF_WATCH_MS: '200', TF_FADE_MS: String(FADE_MS) },
     cols: 120,
     rows: 40,
   });

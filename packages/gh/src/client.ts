@@ -102,6 +102,19 @@ const conditional = async (pool: string, { method, url, headers }: Endpoint, sen
   }
 };
 
+// Identical GETs in flight on one pool share one request: several machines often read the same input at once (#448).
+const inFlight = new Map<string, Promise<Response>>();
+
+const coalesced = (pool: string, { method, url, headers }: Endpoint, send: () => Promise<Response>) => {
+  if (method !== "GET" || headers["if-none-match"] !== undefined) { return send(); }
+  const key = `${pool} ${url} ${String(headers.accept)}`;
+  const existing = inFlight.get(key);
+  if (existing) { return existing; }
+  const started = send().finally(() => inFlight.delete(key));
+  inFlight.set(key, started);
+  return started;
+};
+
 // The throttling plugin spaces writes and retries secondary limits, but on a primary limit it only retries the call
 // that hit it; new calls would still go out. So the pool refuses them itself until the reset.
 export const pooled = (pool: string, options: Options = {}): Octokit => {
@@ -117,7 +130,7 @@ export const pooled = (pool: string, options: Options = {}): Octokit => {
   octokit.hook.wrap("request", async (request, requestOptions) => {
     checkPaused(pool);
     try {
-      const response = await limiter(pool).schedule(async () => {
+      const response = await coalesced(pool, octokit.request.endpoint(requestOptions), () => limiter(pool).schedule(async () => {
         checkPaused(pool);
         const endpoint = octokit.request.endpoint(requestOptions);
         // The hooks inside this one (throttling, auth) are bound to this same options object and ignore what is passed
@@ -126,7 +139,7 @@ export const pooled = (pool: string, options: Options = {}): Octokit => {
           if (etag) { requestOptions.headers = { ...requestOptions.headers, "if-none-match": etag }; }
           return request(requestOptions);
         });
-      });
+      }));
       pace(pool, response.headers);
       return response;
     } catch (error) {
