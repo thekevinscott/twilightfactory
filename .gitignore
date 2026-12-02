@@ -15,6 +15,4 @@ tests/docker/recordings/
 # tests/docker/run.sh keeps compile caches here.
 /.cache/
 .wireit/
-# Written by `pnpm install --allow-build` at the root, which runs with --ignore-workspace.
-/pnpm-workspace.yaml
 test-results/
