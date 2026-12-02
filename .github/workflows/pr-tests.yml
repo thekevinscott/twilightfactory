@@ -4,7 +4,7 @@ run-name: PR tests (${{ github.ref_name }})
 on: workflow_dispatch
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   cold:
@@ -101,4 +101,8 @@ jobs:
           docker run --rm -u "$(id -u):$(id -g)" -v "$PWD:$PWD" -w "$PWD" tf-tests just build >/dev/null
           echo "REPORT cold: $COLD"
           echo "REPORT warm-other-job: install=$w restore-step=$restore"
-          exit 1
+          git config user.name m; git config user.email m@example.com
+          git fetch -q origin measure-274-results && git checkout -q -B res FETCH_HEAD || git checkout -q --orphan res
+          git rm -rfq --cached . >/dev/null 2>&1 || true
+          echo "run ${{ github.run_id }} cold: $COLD / warm-other-job: install=$w restore-step=$restore" >> pnpm-${{ github.run_id }}.txt
+          git add pnpm-${{ github.run_id }}.txt && git commit -qm r && git push -q origin res:measure-274-results
