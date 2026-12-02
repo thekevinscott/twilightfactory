@@ -1,0 +1,51 @@
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import type { TerminalFactory } from 'curtaincall/vitest';
+
+// The version is pinned in package.json; the binary comes in the package for this platform.
+const packageJson = createRequire(import.meta.url).resolve('@anthropic-ai/claude-code/package.json');
+const binary = createRequire(packageJson).resolve(`@anthropic-ai/claude-code-${process.platform}-${process.arch}/claude`);
+
+export const claudeVersion: string = JSON.parse(readFileSync(packageJson, 'utf8')).version;
+
+// Never sent anywhere the proxy doesn't answer. Claude Code asks to approve a key by its last 20 characters.
+const API_KEY = 'sk-ant-spec-00000000000000000000';
+
+// Against Anthropic's own host, Claude Code waits at a blank screen for its managed settings, retrying for
+// about 16s when the fetch fails. Any other host skips that fetch.
+const API_URL = 'https://anthropic.test';
+
+// A config folder of the test's own with first-run setup, the key and the folder's trust already answered,
+// so Claude Code starts at its prompt with no login and no dialog.
+const configDir = (cwd: string) => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'tf-claude-config-'));
+  const config = {
+    hasCompletedOnboarding: true,
+    theme: 'dark',
+    customApiKeyResponses: { approved: [API_KEY.slice(-20)], rejected: [] },
+    projects: { [cwd]: { hasTrustDialogAccepted: true, hasCompletedProjectOnboarding: true } },
+  };
+  writeFileSync(path.join(dir, '.claude.json'), JSON.stringify(config));
+  return dir;
+};
+
+interface StartOptions {
+  mod: string;
+  env: Record<string, string>;
+  // A pane a mod opens unasked is seated only in a wide terminal.
+  cols?: number;
+  cwd?: string;
+}
+
+// `env` is the proxy session's, so every request Claude Code makes is answered and logged by the test's proxy.
+export const startClaude = (
+  terminal: TerminalFactory,
+  { mod, env, cols = 120, cwd = mkdtempSync(path.join(tmpdir(), 'tf-claude-cwd-')) }: StartOptions,
+) =>
+  terminal(['env', '-C', cwd, binary, '--plugin-dir', mod].join(' '), {
+    cols,
+    rows: 40,
+    env: { ...env, CLAUDE_CONFIG_DIR: configDir(cwd), ANTHROPIC_API_KEY: API_KEY, ANTHROPIC_BASE_URL: API_URL },
+  });
