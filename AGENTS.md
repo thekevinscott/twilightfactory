@@ -65,6 +65,7 @@ Keep the chatter down. This applies to the orchestrator and to every agent.
 - Short replies. One thing at a time, and only what Kevin needs to act on.
 - No status he didn't ask for.
 - No lists of options unless he asks for them.
+- Never ask him for permission. When the next step is clear, take it and say what you did.
 
 ## Subagents
 
@@ -93,7 +94,7 @@ Every state machine, including offline ones like the fixer, is documented in `do
 
 ## Answer your own questions
 
-tf exists so work doesn't wait on a human. When you hit a question, answer it yourself: derive it from the code, GitHub, git and the docs, pick the simplest choice that fits, and say what you chose in the PR body. Don't stop to ask.
+tf exists so work doesn't wait on a human. When you hit a question, answer it yourself: derive it from the code, GitHub, git and the docs, pick the simplest choice that fits, and say what you chose in the PR body. Don't stop to ask, and never ask Kevin whether to proceed.
 
 A change that needs Kevin's approval (the state machine, stored state) doesn't wait on him up front either: build it and open a draft PR, as described above. He approves it on the PR.
 
