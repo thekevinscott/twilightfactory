@@ -3,7 +3,7 @@
 `tf`: the Pi coding agent with the twilight factory extension. Run it in a
 repo's main checkout. About once a minute it reads GitHub and acts: it
 dispatches tests on `main` when they are due, starts a fixer agent when a run
-fails, turns on auto-merge for new pull requests, and starts agents for
+fails, turns on auto-merge for every open pull request, and starts agents for
 conflicts and spec changes. `tf context` explains the process it serves.
 
 ## Build

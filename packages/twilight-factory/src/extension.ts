@@ -84,12 +84,11 @@ const pullRequestEvents = async (
   const events = gh.eventSource({
     github,
     repo,
-    sources: [gh.pullRequestOpened(), gh.pullRequestClosed(), gh.pullRequestConflicted({ onConflicting: conflictedIssues(github, repo, conflicts.show, onError) })],
+    sources: [gh.pullRequestClosed(), gh.pullRequestConflicted({ onConflicting: conflictedIssues(github, repo, conflicts.show, onError) })],
     interval,
     onError: (error, event) =>
       onError(event && !gh.isRateLimit(error) ? new Error(`${event.type} #${(event.data as gh.PullRequest).number}: ${message(error)}`) : error),
   });
-  events.on<gh.PullRequest>("pull_request.opened", ({ data }) => gh.enableAutoMerge(github, data));
   events.on<gh.ClosedPullRequest>("pull_request.closed", async ({ data }) => {
     if (data.merged) {
       const lines = await pullMain(cwd);
@@ -181,6 +180,14 @@ export default function tfExtension(pi: ExtensionAPI) {
     pane.status("SIGN_IN");
   };
 
+  // Every refresh tries again, so each failure is shown once per tf session.
+  const autoMergeWarnings = new Set<string>();
+  const autoMergeFailed = (ctx: ExtensionContext, number: number, error: unknown) => {
+    const line = `tf: auto-merge #${number}: ${message(error)}`;
+    if (!(gh.isRateLimit(error) || autoMergeWarnings.has(line))) { ctx.ui.notify(line, "warning"); }
+    autoMergeWarnings.add(line);
+  };
+
   const showReview = async (ctx: ExtensionContext) => {
     try {
       const size = reviewSize(await loadConfig(ctx.cwd));
@@ -230,6 +237,7 @@ export default function tfExtension(pi: ExtensionAPI) {
         }, (error: unknown) => showState(gh.isRateLimit(error) ? pausedLine(error) : `error: ${message(error)}`)).then(() => releases.check(token, repo)),
       showRedIssues(token, repo).catch(unlessRateLimit(error => pane.fail(message(error)))),
       dispatched.tend(ctx.cwd, gh.client(token), repo, unlessRateLimit(error => ctx.ui.notify(`tf: issue agent: ${message(error)}`, "warning"))),
+      gh.autoMergeOpen(gh.client(token), repo, (number, error) => autoMergeFailed(ctx, number, error)).catch(unlessRateLimit(error => ctx.ui.notify(`tf: auto-merge: ${message(error)}`, "warning"))),
       gh.paneIssues(gh.client(token), repo).then(pane.show, unlessRateLimit(error => pane.fail(message(error)))),
     ]);
   };

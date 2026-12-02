@@ -17,7 +17,7 @@ export const TOOLS = ["tf_state", "tf_pull_requests", "tf_issues", "tf_ci_runs",
 const about = (cwd: string, repo: string) =>
   [
     "This Pi session runs inside tf (twilight factory), a Pi wrapper that runs a CI state machine on this repository:",
-    `it decides when to start the ${gh.WORKFLOW} workflow on main, tracks whether main is green, and turns on auto-merge for new pull requests.`,
+    `it decides when to start the ${gh.WORKFLOW} workflow on main, tracks whether main is green, and turns on auto-merge for every open pull request.`,
     `Project directory: ${cwd}`,
     `GitHub repository: ${repo}`,
     `For live state call ${TOOLS.filter(name => name !== "tf_file_issue").join(", ")}; each fetches from GitHub when called.`,

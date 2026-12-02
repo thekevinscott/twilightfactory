@@ -6,13 +6,32 @@
     "body": "Fixes #40",
     "html_url": "https://github.com/thekevinscott/twilightfactory/pull/41",
     "draft": false,
-    "user": { "login": "thekevinbot" },
-    "head": { "ref": "fix-main", "sha": "bbb" },
-    "base": { "ref": "main" },
-    "labels": [{ "name": "run-ci" }],
+    "user": {
+      "login": "thekevinbot"
+    },
+    "head": {
+      "ref": "fix-main",
+      "sha": "bbb"
+    },
+    "base": {
+      "ref": "main"
+    },
+    "labels": [
+      {
+        "name": "run-ci"
+      }
+    ],
     "created_at": "2026-11-24T00:10:00Z",
     "updated_at": "2026-11-24T00:10:00Z",
     "closed_at": null,
-    "merged_at": null
+    "merged_at": null,
+    "auto_merge": {
+      "merge_method": "merge",
+      "enabled_by": {
+        "login": "thekevinbot"
+      },
+      "commit_title": "",
+      "commit_message": ""
+    }
   }
 ]
