@@ -1,9 +1,9 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import * as gh from "twilight-gh";
 import { existsSync } from "node:fs";
-import { MAX_RESUMES, pullRequestFollowUp } from "./agent-owner.js";
-import { agentWorktree, alive, ensureWorktree, idle, markActive, stopIn } from "./agent-worktree.js";
-import { registerAgent, startAgent } from "./subagents.js";
+import { agentOwner, pullRequestFollowUp } from "./agent-owner.js";
+import { agentWorktree, ensureWorktree } from "./agent-worktree.js";
+import { registerAgent } from "./subagents.js";
 
 export const RED_FIXER = "red-fixer";
 
@@ -55,110 +55,65 @@ const fixerFollowUp = (github: GitHub, repo: string, run: { id: number }, issues
 const takeOver = (run: Run, issues: number[], followUp: string) =>
   `${task(run)}\n\nThe fixer before you stopped before this was done, so you take over in its worktree. Red issue ${refs(issues)} is already filed; don't file another. ${followUp}`;
 
-// tf's comments on the red issue are the count of fixers it started there, so a restart keeps it.
-const RESUMED = "<!-- tf:resumed -->";
-const ASKED = "<!-- tf:asked -->";
-const resumedNote = (resumes: number) => `tf started a new fixer on this issue (${resumes} of ${MAX_RESUMES}).\n\n${RESUMED}`;
-const askKevin = `tf started a new fixer ${MAX_RESUMES} times and its fix PR is still not green. Kevin, this needs you.\n\n${ASKED}`;
-const marked = (comments: string[], marker: string) => comments.filter(body => body.includes(marker)).length;
-
-const comment = (github: GitHub, repo: string, issues: number[], body: string) =>
-  Promise.all(issues.map(issue => gh.commentOnIssue(github, repo, issue, body)));
-
 // Everything is read from the fixer's worktree, the processes in it and the red issue, so a restart changes nothing.
 // What it keeps is for the screen only: the phase last derived and the run to open in the inspector.
 export const redFixerOwner = (pi: ExtensionAPI, onChange: () => void) => {
-  const starting = new Set<string>();
-  let busy = false;
-  let inspect: string | undefined;
-  let shown: { run: number; phase: FixPhase } | undefined;
-  const show = (run: Run, phase: FixPhase) => {
-    shown = { run: run.id, phase };
+  let shown: { run: number; dir: string; phase: FixPhase } | undefined;
+  const owner = agentOwner(pi, RED_FIXER, dir => {
+    if (shown?.dir === dir && shown.phase === "fixing") { shown.phase = "waiting"; }
+    onChange();
+  });
+  const show = (run: Run, dir: string, phase: FixPhase) => {
+    shown = { run: run.id, dir, phase };
   };
-  const launch = async (dir: string, text: string) => {
-    starting.add(dir);
-    await markActive(dir);
-    const done = () => {
-      starting.delete(dir);
-      if (shown?.phase === "fixing") { shown.phase = "waiting"; }
-      onChange();
-    };
-    const id = await startAgent(pi, RED_FIXER, dir, text, done).catch((error: unknown) => {
-      done();
-      throw error;
-    });
-    if (id !== undefined) { inspect = id; }
-  };
-  // A fixer that changed nothing in its worktree for too long is stopped; the next refresh replaces it.
-  const atWork = async (dir: string) => {
-    if (!(await alive(dir))) { return starting.has(dir); }
-    if (await idle(dir)) { await stopIn(dir); }
-    return true;
-  };
-  const once = async (work: () => Promise<void>) => {
-    if (busy) { return; }
-    busy = true;
-    try {
-      await work();
-    } finally {
-      busy = false;
-    }
-  };
+  const atWork = async (dir: string) => existsSync(dir) && (await owner.atWork(dir));
   // Until the issue is filed. A fixer that ended without filing it, as on a usage limit, gets a new one at once (#429).
   const fileIssue = async (cwd: string, run: Run, github: GitHub, repo: string) => {
     const branch = `red-${run.id}`;
     const dir = await agentWorktree(cwd, branch);
-    if (existsSync(dir) && (await atWork(dir))) {
-      show(run, "fixing");
+    if (await atWork(dir)) {
+      show(run, dir, "fixing");
       return;
     }
     await ensureWorktree(cwd, dir, branch);
     // The fixer can still read the run's logs itself, so a failed lookup only costs it the summary.
     const jobs = await gh.failedJobs(github, repo, run.id).catch(() => []);
-    show(run, "fixing");
-    await launch(dir, task(run, jobs));
+    show(run, dir, "fixing");
+    await owner.launch(dir, task(run, jobs));
   };
   const tendIssue = async (cwd: string, github: GitHub, repo: string, issues: number[]) => {
     const run = await gh.lastRun(github, repo);
     if (!(run && failed(run))) { return; }
-    const dir = await agentWorktree(cwd, `red-${run.id}`);
-    if (existsSync(dir) && (await atWork(dir))) {
-      show(run, "fixing");
+    const branch = `red-${run.id}`;
+    const dir = await agentWorktree(cwd, branch);
+    if (await atWork(dir)) {
+      show(run, dir, "fixing");
       return;
     }
     const followUp = await fixerFollowUp(github, repo, run, issues);
     if (followUp === undefined) {
-      show(run, "waiting");
+      show(run, dir, "waiting");
       return;
     }
-    const comments = await Promise.all(issues.map(issue => gh.issueComments(github, repo, issue)));
-    if (comments.some(bodies => marked(bodies, ASKED) > 0)) {
-      show(run, "question");
-      return;
-    }
-    const resumes = Math.max(0, ...comments.map(bodies => marked(bodies, RESUMED)));
-    if (resumes >= MAX_RESUMES) {
-      await comment(github, repo, issues, askKevin);
-      show(run, "question");
-      return;
-    }
-    await comment(github, repo, issues, resumedNote(resumes + 1));
-    await ensureWorktree(cwd, dir, `red-${run.id}`);
-    show(run, "fixing");
-    await launch(dir, takeOver(run, issues, followUp));
+    const phase = await owner.takeOver(github, repo, issues, "fixer", async () => {
+      await ensureWorktree(cwd, dir, branch);
+      show(run, dir, "fixing");
+      await owner.launch(dir, takeOver(run, issues, followUp));
+    });
+    if (phase === "question") { show(run, dir, phase); }
   };
   return {
-    working: () => starting.size > 0 || shown?.phase === "fixing",
-    runId: () => inspect,
+    working: () => (shown !== undefined && owner.starting(shown.dir)) || shown?.phase === "fixing",
+    runId: () => shown && owner.runId(shown.dir),
     // Only while main's last run is still the red one the fixer works on.
     phase: (lastRun: number | undefined, landed: boolean): FixPhase | undefined => {
       if (!shown || shown.run !== lastRun) { return undefined; }
       return landed ? "completed" : shown.phase;
     },
     // Called on every refresh while main is red and no red issue is open.
-    start: (cwd: string, run: Run, github: GitHub, repo: string) => once(() => fileIssue(cwd, run, github, repo)),
+    start: (cwd: string, run: Run, github: GitHub, repo: string) => owner.once(RED_FIXER, () => fileIssue(cwd, run, github, repo)),
     // Called on every refresh while main is red and its red issue is open.
     tend: (cwd: string, github: GitHub, repo: string, issues: number[], onError: (error: unknown) => void) =>
-      once(() => tendIssue(cwd, github, repo, issues)).catch(onError),
+      owner.once(RED_FIXER, () => tendIssue(cwd, github, repo, issues)).catch(onError),
   };
 };

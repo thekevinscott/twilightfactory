@@ -165,17 +165,16 @@ const track = (pi: ExtensionAPI, id: string, pid: number, agent: string) => {
   });
 };
 
-// Resolves with the run id, which `resumeAgent` takes.
+// Resolves with the run id.
 const call = (
   pi: ExtensionAPI,
   name: string,
-  method: "spawn" | "resume",
   params: Record<string, string>,
   onDone: () => void,
 ): Promise<string | undefined> =>
   new Promise((resolve, reject) => {
     stopRunnersOnExit();
-    if (method === "spawn") { stopLeftBehind(name); }
+    stopLeftBehind(name);
     const requestId = randomUUID();
     const pids = new Map<string, number>();
     const started = (id: string, pid: number | undefined, success: boolean) => {
@@ -203,7 +202,7 @@ const call = (
       if (id === undefined) { onDone(); }
       resolve(id);
     });
-    pi.events.emit("subagents:rpc:v1:request", { version: 1, requestId, method, params, source: { extension: "twilightfactory" } });
+    pi.events.emit("subagents:rpc:v1:request", { version: 1, requestId, method: "spawn", params, source: { extension: "twilightfactory" } });
   });
 
 export const startAgent = (
@@ -212,16 +211,7 @@ export const startAgent = (
   cwd: string,
   task: string,
   onDone: () => void = () => undefined,
-): Promise<string | undefined> => call(pi, name, "spawn", { agent: name, task, cwd }, onDone);
-
-// pi-subagents revives the run from its stored session file, so the agent keeps its context.
-export const resumeAgent = (
-  pi: ExtensionAPI,
-  name: string,
-  id: string,
-  message: string,
-  onDone: () => void = () => undefined,
-): Promise<string | undefined> => call(pi, name, "resume", { id, message }, onDone);
+): Promise<string | undefined> => call(pi, name, { agent: name, task, cwd }, onDone);
 
 // Opens pi-subagents' fleet inspector on the run (patches/pi-subagents); settles when it closes.
 export const openAgent = async (pi: ExtensionAPI, ctx: ExtensionContext, id: string): Promise<void> => {

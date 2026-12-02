@@ -17,7 +17,7 @@ interface Worktree {
 }
 
 // The main checkout is always listed first.
-const worktrees = async (cwd: string): Promise<Worktree[]> =>
+export const worktrees = async (cwd: string): Promise<Worktree[]> =>
   (await git(cwd, "worktree", "list", "--porcelain")).split("\n\n").map(block => {
     const lines = block.split("\n");
     const worktree = lines.find(line => line.startsWith("worktree "))!.slice("worktree ".length);
