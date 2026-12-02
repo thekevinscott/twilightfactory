@@ -48,5 +48,5 @@ export const run = (cwd: string) => {
     // biome-ignore lint/nursery/noProcessExit: the loop's timers never end, and exiting is how it restarts on new code.
     process.exit(0);
   });
-  void core.start({ closed: { onNotice: text => process.stdout.write(`${text}\n`), onBuilt: () => undefined }, onError });
+  void core.start({ closed: { onNotice: text => process.stdout.write(`notice: ${text}\n`), onBuilt: () => undefined }, onError });
 };
