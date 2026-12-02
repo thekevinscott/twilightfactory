@@ -3,6 +3,8 @@ export interface Issue {
   number: number
   title: string
   state: 'open' | 'closed'
+  // The issue machine's icon (docs/state-machines/issue.md).
+  icon?: string
   progress?: { done: number; total: number }
 }
 

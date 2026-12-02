@@ -3,12 +3,11 @@ import * as gh from "twilight-gh";
 import { existsSync } from "node:fs";
 import type { StartAgent } from "./agent-host.js";
 import { type AgentPhase, agentOwner, pullRequestFollowUp } from "./agent-owner.js";
-import { agentWorktree, ensureWorktree } from "./agent-worktree.js";
+import { agentIssues, agentWorktree, ensureWorktree } from "./agent-worktree.js";
 import { githubRepo } from "./github-repo.js";
 import type { IssueAgent } from "./issue-view.js";
 import { embedAgent, openAgent, registerAgent } from "./subagents.js";
 import { githubToken } from "./token.js";
-import { worktrees } from "./worktrees.js";
 
 export const ISSUE_AGENT = "issue-agent";
 
@@ -31,19 +30,7 @@ const task = (repo: string, issue: number) => `Work on issue #${issue}: https://
 const takeOver = (repo: string, issue: number, followUp: string) =>
   `${task(repo, issue)}\n\nThe agent before you stopped before this was done, so you take over in its worktree. ${followUp}`;
 
-const BRANCH = /^issue-(?<issue>\d+)$/;
 const branchOf = (issue: number) => `issue-${issue}`;
-
-// An issue has an agent while tf's worktree issue-<N> exists, so a restart picks every one of them up again.
-const agentIssues = async (cwd: string) => {
-  const found: { issue: number; dir: string }[] = [];
-  const all = await worktrees(cwd);
-  for (const { path: dir, branch } of all) {
-    const issue = Number(branch?.match(BRANCH)?.groups?.issue);
-    if (issue && dir === (await agentWorktree(cwd, branchOf(issue)))) { found.push({ issue, dir }); }
-  }
-  return found;
-};
 
 // What it keeps is for the screen only: each issue's worktree and the phase last derived.
 export const issueAgents = (startAgent: StartAgent, onAnyChange: () => void) => {

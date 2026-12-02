@@ -96,6 +96,8 @@ const STATE_ICONS: Record<IssueState, string> = {
   UNCLAIMED: ISSUE_ICONS.unclaimed,
 };
 
+export const stateIcon = (issue: IssueStatus, marks: IssueMarks) => STATE_ICONS[issueState(issue, marks)];
+
 export const issueIcon = (issue: IssueStatus, marks: IssueMarks, theme: Theme) => {
   const state = issueState(issue, marks);
   return state === "UNCLAIMED" ? theme.fg("dim", STATE_ICONS[state]) : STATE_ICONS[state];
