@@ -51,3 +51,14 @@ test('It runs its new code in the same session once after_pull rebuilds it', asy
   // The chat from before the reload is still there.
   await expectTerminal(term.getByText(`tf: pulled main to ${sha}`)).toBeVisible();
 });
+
+test('It runs its new code in the same session once its build changes without a pull', async ({ terminal }) => {
+  const copy = tfCopy();
+  const command = ['env', '-C', gitRepo(), 'node', path.join(copy, 'dist/cli.js')].join(' ');
+  const term = terminal(command, { cols: 160, env: { ...proxyEnv('hot-reload/quiet'), GH_TOKEN: 'gho_worktrees', TF_POLL_MS: '50' } });
+  await waitForStatus(term, /\srelease(?: due)?\s*$/);
+  // A local rebuild, as when the code is edited in the checkout tf runs from to preview a change (#501).
+  execFileSync('sed', ['-i', 's/"dim", "release")/"dim", "rebuilt")/', path.join(copy, 'dist/status-row.js')]);
+  await waitForStatus(term, 'tf: reloading: its code changed');
+  await waitForStatus(term, /\srebuilt\s*$/);
+});
