@@ -31,4 +31,11 @@ Each poll, for each **conflicting** PR at head H:
 
 ## The resolver
 
-Merges the base into the PR branch in its own worktree and pushes. Never rebases or force-pushes. If it cannot resolve a conflict with confidence, it aborts and comments on the PR naming each file. While it runs, the pane marks the issues its PR closes as worked on.
+Merges the base into the PR branch in its own worktree and pushes. Never rebases or force-pushes. If it cannot resolve a conflict with confidence, it aborts and comments on the PR naming each file.
+
+In Pi, tf makes the worktree `.worktrees/conflict-<N>` (detached at origin/main) and starts the resolver with it as its cwd; the resolver checks out the PR branch there. Nothing about it is kept in memory. Each refresh (`conflictResolvers` in `conflict-resolver.ts`) reads the `conflict-<N>` worktrees:
+
+- A process has its cwd in the worktree: a resolver is at work on #N. The pane marks the issues #N closes as worked on, the chat context lists it, and auto mode counts it against `max_running`. One that changed nothing for `TF_HUNG_MS` is stopped, as with the issue agents ([agent-owner.md](agent-owner.md)).
+- No process: the resolver stopped, so tf removes the worktree and its `conflict-<N>` branch.
+
+A restart finds a resolver still at work from its process. Claude Code's resolvers make and remove their own worktree.
