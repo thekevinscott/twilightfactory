@@ -118,7 +118,7 @@ export default function tfExtension(pi: ExtensionAPI) {
     ...(fixer.working() ? [`fixer on ${redIssues.length > 0 ? issueList(redIssues) : "main"}`] : []),
     ...[...resolving.entries()].map(([key, closes]) => (closes.length > 0 ? `${key.description} (closes ${issueList(closes)})` : `${key.description}`)),
     ...dispatched.working().map(issue => `agent on #${issue}`),
-    ...dispatched.asking().map(issue => `#${issue} needs Kevin: its agents did not get a green pull request`),
+    ...dispatched.asking().map(issue => `#${issue} needs Kevin`),
   ];
   const github = async () => gh.client(await githubToken(() => undefined));
   // Only the pane's machine: filing an issue changes no other machine's inputs.

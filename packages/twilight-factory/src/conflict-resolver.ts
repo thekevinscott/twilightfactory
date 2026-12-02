@@ -1,5 +1,5 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import { type ConflictedPullRequest, type client, pullRequestDetails } from "twilight-gh";
+import { type ConflictedPullRequest, type client, NEEDS_APPROVAL, pullRequestDetails } from "twilight-gh";
 import { registerAgent, startAgent } from "./subagents.js";
 
 export const CONFLICT_RESOLVER = "conflict-resolver";
@@ -33,9 +33,6 @@ export const startConflictResolver = (
   startAgent(pi, CONFLICT_RESOLVER, cwd, task(pr), onDone);
 
 const sorted = (numbers: number[]) => numbers.toSorted((a, b) => a - b).join(",");
-
-// A draft opened for Kevin's approval starts its body with this (AGENTS.md, #444).
-const NEEDS_APPROVAL = "Needs Kevin's approval";
 
 // The issues closed by the conflicting pull requests, those closed by any open one (draft or not),
 // and those closed by a draft that waits on Kevin's approval.

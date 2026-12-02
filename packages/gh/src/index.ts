@@ -104,74 +104,6 @@ export const lastMeasuredRun = (github: Octokit, repo: string): Promise<Run | nu
 export const lastBranchRun = (github: Octokit, repo: string, branch: string, workflow = WORKFLOW): Promise<Run | null> =>
   newest(github, repo, tested, "", branch, workflow);
 
-export interface FixPullRequest {
-  number: number;
-  branch: string;
-  headSha: string;
-  merged: boolean;
-}
-
-const fixPullRequestsQuery = `query FixPullRequests($owner: String!, $repo: String!, $number: Int!) {
-  repository(owner: $owner, name: $repo) {
-    issue(number: $number) {
-      closedByPullRequestsReferences(first: 50, includeClosedPrs: true) { nodes { number headRefName headRefOid merged closed } }
-    }
-  }
-}`;
-
-interface FixNode {
-  number: number;
-  headRefName: string;
-  headRefOid: string;
-  merged: boolean;
-  closed: boolean;
-}
-
-// The newest open or merged pull request that closes one of the issues; one closed unmerged counts as none.
-export const fixPullRequest = async (github: Octokit, repo: string, issues: number[]): Promise<FixPullRequest | null> => {
-  let found: FixPullRequest | null = null;
-  for (const number of issues) {
-    const result = await github.graphql<{
-      repository: { issue: { closedByPullRequestsReferences: { nodes: FixNode[] } } | null };
-    }>(fixPullRequestsQuery, { ...split(repo), number });
-    const nodes = result.repository.issue?.closedByPullRequestsReferences.nodes ?? [];
-    for (const node of nodes) {
-      if ((node.closed && !node.merged) || (found && found.number > node.number)) { continue; }
-      found = { number: node.number, branch: node.headRefName, headSha: node.headRefOid, merged: node.merged };
-    }
-  }
-  return found;
-};
-
-export interface IssuePullRequest extends FixPullRequest {
-  draft: boolean;
-}
-
-const issuePullRequestsQuery = `query IssuePullRequests($owner: String!, $repo: String!, $number: Int!) {
-  repository(owner: $owner, name: $repo) {
-    issue(number: $number) {
-      closedByPullRequestsReferences(first: 50, includeClosedPrs: true) { nodes { number headRefName headRefOid merged closed isDraft } }
-    }
-  }
-}`;
-
-// Every open or merged pull request that closes the issue, newest first; one closed unmerged counts as none.
-export const issuePullRequests = async (github: Octokit, repo: string, issue: number): Promise<IssuePullRequest[]> => {
-  const result = await github.graphql<{
-    repository: { issue: { closedByPullRequestsReferences: { nodes: (FixNode & { isDraft: boolean })[] } } | null };
-  }>(issuePullRequestsQuery, { ...split(repo), number: issue });
-  return (result.repository.issue?.closedByPullRequestsReferences.nodes ?? [])
-    .filter(node => node.merged || !node.closed)
-    .map(node => ({ number: node.number, branch: node.headRefName, headSha: node.headRefOid, merged: node.merged, draft: node.isDraft }))
-    .toSorted((a, b) => b.number - a.number);
-};
-
-// Comments first, so the pull request says why it closed.
-export const closePullRequest = async (github: Octokit, repo: string, number: number, body: string): Promise<void> => {
-  await github.rest.issues.createComment({ ...split(repo), issue_number: number, body });
-  await github.rest.pulls.update({ ...split(repo), pull_number: number, state: "closed" });
-};
-
 export const commentOnIssue = async (github: Octokit, repo: string, number: number, body: string): Promise<void> => {
   await github.rest.issues.createComment({ ...split(repo), issue_number: number, body });
 };
@@ -279,6 +211,7 @@ export * from "./summaries.js";
 export * from "./app.js";
 export * from "./releases.js";
 export * from "./jobs.js";
+export * from "./fix-pull-requests.js";
 export * from "./statuses.js";
 export * from "./agent.js";
 export * from "./issues.js";

@@ -24,7 +24,7 @@ Nothing is stored. An issue has an agent while its worktree exists, so a restart
 
 - undefined: no worktree for the issue.
 - **fixing**: an agent is at work in the worktree.
-- **question**: the issue has tf's asked comment, or tf just posted it.
+- **question**: the issue has tf's asked comment, or tf just posted it, or a draft waiting on Kevin's approval closes or mentions it. The pane shows the issue as NEEDS_KEVIN.
 - **waiting**: no agent at work, and nothing to act on: the fix PR is merged, green or still being tested.
 
 The drilldown adds **completed**: **waiting** and its last fix PR lookup found the PR merged. The drilldown looks the PR up when it opens and whenever the agent starts or stops.
@@ -36,7 +36,7 @@ The drilldown adds **completed**: **waiting** and its last fix PR lookup found t
   1. More than one open fix PR that is not a draft: tf closes each but the newest, with a comment naming the one it keeps. Drafts wait on Kevin, so tf leaves them.
   2. An agent at work: **fixing**. One whose worktree changed nothing for `TF_HUNG_MS` (20 minutes) is stopped, and the next refresh replaces it.
   3. Follow-up ([agent owner](agent-owner.md)): nothing to act on is **waiting**.
-  4. The issue has the asked comment: **question**.
+  4. The issue has the asked comment, or an open draft whose body starts with `Needs Kevin's approval` closes or mentions it (`Fixes #N` or `Refs #N`): **question**. No comment and no new agent for the draft (#518).
   5. tf already started `MAX_RESUMES` (3) new agents there: comment that Kevin is needed: **question**.
   6. Otherwise comment the next count and start a fresh agent in the worktree with the task and the follow-up: no fix PR, "open one that says `Fixes #N`"; a failed `pr-tests.yml` run on the PR's head, its logs.
 - Auto mode, every refresh after the tend, one pass at a time: each ready issue with no worktree is dispatched, oldest first, while fewer than `max_running` agents are at work (issue agents, the fixer and conflict resolvers). Each waiting issue gets one `auto: waits on #N` notice on its row per session.
