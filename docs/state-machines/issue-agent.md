@@ -33,7 +33,7 @@ The drilldown adds **completed**: **waiting** and its last fix PR lookup found t
 
 - Dispatch on an issue with no worktree and no fix PRs: create `issue-<N>` from `origin/main` and start an agent in it with the issue's URL. With a worktree: nothing; the refresh tends it. With an open or merged fix PR on any branch: nothing; the issue is fixed or being fixed, so tf won't start a second agent.
 - Every refresh, for each issue worktree, one at a time per issue:
-  1. More than one open fix PR that is not a draft: tf closes each but the newest, with a comment naming the one it keeps. Drafts wait on Kevin, so tf leaves them.
+  1. More than one open fix PR that is not a draft: tf closes each but the newest, with a comment naming the one it keeps. Drafts wait on Kevin, so tf leaves them. `tf run` does this step alone, for the Claude Code mod, which runs the agents (#611).
   2. An agent at work: **fixing**. One whose worktree changed nothing for `TF_HUNG_MS` (20 minutes) is stopped, and the next refresh replaces it.
   3. Follow-up ([agent owner](agent-owner.md)): nothing to act on is **waiting**.
   4. The issue has the asked comment, or an open draft whose body starts with `Needs Kevin's approval` closes or mentions it (`Fixes #N` or `Refs #N`): **question**. No comment and no new agent for the draft (#518).

@@ -1,10 +1,15 @@
+import * as gh from "twilight-gh";
+import { closeSuperseded } from "./agent-owner.js";
+import { agentIssues } from "./agent-worktree.js";
 import { tfCore } from "./core.js";
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 // tf's loop with no screen: it prints what a screen would show, each line once until it changes.
 // It starts no agents yet (#544), so nothing fixes a failed main and no pass that would start one runs.
+// The Claude Code mod runs the issue agents; tf keeps one open pull request per issue worktree for it.
 export const run = (cwd: string) => {
+  const onError = (error: unknown) => process.stderr.write(`tf: ${message(error)}\n`);
   const last = new Map<string, string>();
   const print = (kind: string, text: string | undefined) => {
     if (last.get(kind) === text) { return; }
@@ -25,11 +30,16 @@ export const run = (cwd: string) => {
     agents: {
       onRed: async () => undefined,
       tendFixer: async () => undefined,
-      tend: async () => undefined,
+      tend: async (token, repo) => {
+        const found = await agentIssues(cwd).catch((error: unknown) => {
+          onError(error);
+          return [];
+        });
+        await Promise.all(found.map(({ issue }) => closeSuperseded(gh.client(token), repo, issue).catch(onError)));
+      },
       showRed: async () => undefined,
     },
   });
-  const onError = (error: unknown) => process.stderr.write(`tf: ${message(error)}\n`);
   void core.show();
   void core.start({ closed: { onNotice: text => process.stdout.write(`${text}\n`), onBuilt: () => undefined }, onError });
 };

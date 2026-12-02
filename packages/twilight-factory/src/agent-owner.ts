@@ -27,6 +27,14 @@ export const pullRequestFollowUp = async (
   return `The ${workflow} run on PR #${pr.number} failed: run ${prRun.id} at ${prRun.headSha}, ${prRun.url}. Read its logs with \`tf_run_logs\`, fix it, and push to ${pr.branch}.`;
 };
 
+// One open PR per issue: the newest ready one stays, as it is the one tf follows. Drafts wait on Kevin, so tf leaves them.
+export const closeSuperseded = async (github: GitHub, repo: string, issue: number) => {
+  const [kept, ...older] = (await gh.issuePullRequests(github, repo, issue)).filter(pr => !(pr.merged || pr.draft));
+  for (const pr of older) {
+    await gh.closePullRequest(github, repo, pr.number, `tf keeps one open pull request per issue: #${kept?.number} is the newer one that fixes #${issue}, so this one closes.`);
+  }
+};
+
 export type AgentPhase = "fixing" | "question" | "waiting";
 
 // tf's comments on an agent's issues are the count of agents it started there, so a restart keeps it.
