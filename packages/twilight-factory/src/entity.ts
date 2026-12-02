@@ -1,0 +1,44 @@
+import type * as gh from "twilight-gh";
+
+// What an entity's machine reruns on (#448). A GitHub endpoint is polled by `packages/gh`, one poll per endpoint however
+// many entities watch it, and a webhook ping resets it. The timer stands for inputs no listener reaches: the clock (main's
+// `interval_ms`), running processes and git.
+export interface Inputs {
+  endpoints?: gh.Endpoint[];
+  // How often the endpoints are polled.
+  watch: number;
+  timer?: number;
+}
+
+// One machine's rerun. An event only says "rerun": the machine still reads every input fresh, so a missed or doubled
+// event changes nothing. Reruns never overlap; events during a run fold into one more run after it.
+export const entity = (run: () => Promise<void>) => {
+  let running: Promise<void> | undefined;
+  let again = false;
+  const loop = async () => {
+    do {
+      again = false;
+      await run();
+    } while (again);
+  };
+  return (): Promise<void> => {
+    if (running) {
+      again = true;
+      return running;
+    }
+    running = loop().finally(() => {
+      running = undefined;
+    });
+    return running;
+  };
+};
+
+// Starts the entity's listeners; returns what stops them.
+export const listen = (hub: gh.Subscriptions, { endpoints = [], watch, timer }: Inputs, rerun: () => void) => {
+  const unsubscribe = endpoints.map(endpoint => hub.subscribe(endpoint, watch, rerun));
+  const interval = timer === undefined ? undefined : setInterval(rerun, timer);
+  return () => {
+    for (const stop of unsubscribe) { stop(); }
+    clearInterval(interval);
+  };
+};
