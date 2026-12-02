@@ -23,6 +23,7 @@ export const currentState = async (token: string, repo: string, config: Config, 
       return headSha;
     },
     openRedIssue: () => gh.openRedIssues(github, repo).then(issues => { seen.fixing = issues; return issues.length > 0; }),
+    fixPassed: async () => gh.fixPassed(github, repo, headSha ?? (await inputs.head())),
   };
   const state = await twilightStateMachine({ ...inputs, ...intervals(config) });
   if (state === "GO_PLAIN" || state === "GO_MEASURED") {

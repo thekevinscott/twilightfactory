@@ -15,6 +15,8 @@ export interface Inputs<Args extends unknown[] = []> {
   head: (...args: Args) => Promise<string>;
   // Whether an issue for the red main branch is open.
   openRedIssue: (...args: Args) => Promise<boolean>;
+  // Whether the head is the latest fix's code (the newest merged run-ci pull request) and that fix's own run passed (#498).
+  fixPassed: (...args: Args) => Promise<boolean>;
   // Milliseconds to wait after a green run before testing again, and between measured runs. Defaults: an hour, a day.
   interval?: number;
   measuredInterval?: number;
@@ -31,7 +33,11 @@ const red = async <Args extends unknown[]>(inputs: Inputs<Args>, args: Args, las
   // Only the fix can merge while main is red, so a moved head means the fix landed and needs confirming.
   if (lastRun.headSha !== (await inputs.head(...args))) {
     const lastMeasuredRun = await inputs.lastMeasuredRun(...args);
-    return lastMeasuredRun !== null && isRed(lastMeasuredRun) ? "GO_MEASURED" : "GO_PLAIN";
+    if (lastMeasuredRun !== null && isRed(lastMeasuredRun)) {
+      return "GO_MEASURED";
+    }
+    // The fix's own full run already tested the head's code, so main counts as green (#498).
+    return (await inputs.fixPassed(...args)) ? "STOP" : "GO_PLAIN";
   }
   return (await inputs.openRedIssue(...args)) ? "STOP" : "FILE_ISSUE";
 };

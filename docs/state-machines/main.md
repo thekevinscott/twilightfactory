@@ -12,6 +12,7 @@ Each is read only when the state depends on it.
 | `lastMeasuredRun` | newest of those whose title says `(measured)` |
 | `head` | `main`'s head commit (`GET /commits/HEAD`) |
 | `openRedIssue` | an open issue labeled `red` (`GET /issues?labels=red`) |
+| `fixPassed` | `head` is the latest fix's code and the fix's own run passed: the most recently merged PR labeled `run-ci` (`GET /pulls?state=closed`), whose head has `head`'s tree (`GET /git/commits/<sha>`) and whose newest `tests.yml` run succeeded (`GET /actions/workflows/tests.yml/runs?head_sha=<sha>`) |
 | `now` | the clock |
 | `interval` | `interval_ms` in `.twilightfactory.toml`; default an hour |
 | `measuredInterval` | `measured_interval_ms` in `.twilightfactory.toml`; default a day |
@@ -32,7 +33,7 @@ Checked in this order; the first match wins.
 1. No `lastRun`: **GO_MEASURED**.
 2. `lastRun` not completed: **STOP** (tests running).
 3. `lastRun` red:
-   - `head` moved past it (only the fix can merge while main is red): **GO_MEASURED** if `lastMeasuredRun` is red, else **GO_PLAIN**.
+   - `head` moved past it (only the fix can merge while main is red): **GO_MEASURED** if `lastMeasuredRun` is red; else **STOP** if `fixPassed` (the fix's own full run already tested this code, so main counts as green, #498); else **GO_PLAIN**.
    - `head` unchanged and a red issue is open: **STOP** (fixing; the fixer takes over).
    - `head` unchanged and no red issue: **FILE_ISSUE**.
 4. `lastRun` green and younger than `interval`: **STOP**.

@@ -17,6 +17,7 @@ interface Case {
     lastMeasuredRun: Run | null;
     head: string;
     openRedIssue?: boolean;
+    fixPassed?: boolean;
   };
   outputs: { state: State; fetched: string[] };
 }
@@ -62,11 +63,21 @@ const cases: Case[] = [
   {
     name: "failed two hours ago, new commits, no red issue",
     inputs: { lastRun: failed(2 * HOURS), lastMeasuredRun: measured25h, head: "bbb" },
-    outputs: { state: "GO_PLAIN", fetched: ["lastRun", "head", "lastMeasuredRun"] },
+    outputs: { state: "GO_PLAIN", fetched: ["lastRun", "head", "lastMeasuredRun", "fixPassed"] },
   },
   {
     name: "failed two hours ago, new commits, measured run red",
     inputs: { lastRun: failed(2 * HOURS), lastMeasuredRun: failed(2 * HOURS), head: "bbb" },
+    outputs: { state: "GO_MEASURED", fetched: ["lastRun", "head", "lastMeasuredRun"] },
+  },
+  {
+    name: "failed two hours ago, the fix merged and its own run passed on head's code",
+    inputs: { lastRun: failed(2 * HOURS), lastMeasuredRun: measured25h, head: "bbb", fixPassed: true },
+    outputs: { state: "STOP", fetched: ["lastRun", "head", "lastMeasuredRun", "fixPassed"] },
+  },
+  {
+    name: "failed two hours ago, the fix's own run passed, measured run red",
+    inputs: { lastRun: failed(2 * HOURS), lastMeasuredRun: failed(2 * HOURS), head: "bbb", fixPassed: true },
     outputs: { state: "GO_MEASURED", fetched: ["lastRun", "head", "lastMeasuredRun"] },
   },
   {
@@ -173,6 +184,7 @@ test.for(cases)("$name is $outputs.state", async ({ inputs, outputs }) => {
     lastMeasuredRun: fetcher("lastMeasuredRun", inputs.lastMeasuredRun),
     head: fetcher("head", inputs.head),
     openRedIssue: fetcher("openRedIssue", inputs.openRedIssue ?? false),
+    fixPassed: fetcher("fixPassed", inputs.fixPassed ?? false),
   });
 
   expect({ state, fetched }).toEqual(outputs);
@@ -183,6 +195,7 @@ test.for([
   ["head", passed2h],
   ["lastMeasuredRun", passed2h],
   ["openRedIssue", failed(30, "bbb")],
+  ["fixPassed", failed(2 * HOURS)],
 ] as const)("a failure fetching %s is fatal", async ([failing, lastRun]) => {
   const fetch = <Value>(name: string, value: Value) => async () => {
     if (name === failing) {
@@ -197,6 +210,7 @@ test.for([
       head: fetch("head", "bbb"),
       lastMeasuredRun: fetch("lastMeasuredRun", measured25h),
       openRedIssue: fetch("openRedIssue", false),
+      fixPassed: fetch("fixPassed", false),
     }),
   ).rejects.toThrow(`could not fetch ${failing}`);
 });

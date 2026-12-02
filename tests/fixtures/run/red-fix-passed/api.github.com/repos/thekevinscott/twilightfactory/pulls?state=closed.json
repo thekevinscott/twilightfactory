@@ -1,0 +1,5 @@
+[
+  { "number": 12, "merged_at": "2099-01-01T00:20:00Z", "labels": [], "head": { "sha": "eee" } },
+  { "number": 11, "merged_at": "2099-01-01T00:40:00Z", "labels": [{ "name": "run-ci" }], "head": { "sha": "fff" } },
+  { "number": 10, "merged_at": null, "labels": [{ "name": "run-ci" }], "head": { "sha": "ddd" } }
+]
