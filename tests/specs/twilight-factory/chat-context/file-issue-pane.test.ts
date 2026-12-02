@@ -22,8 +22,8 @@ test('An issue filed from the chat shows in the pane right away', async ({ termi
     cols: 120,
     rows: 30,
   });
-  await expectTerminal(term.getByText(/#310\s+📥/)).toBeVisible();
-  await expectTerminal(term.getByText(/#311\s+📥/)).notToBeVisible();
+  await expectTerminal(term.getByText(/#310\s+·/)).toBeVisible();
+  await expectTerminal(term.getByText(/#311\s+·/)).notToBeVisible();
   // Typed text and Enter apart, so the editor has the line before submitting it.
   term.write('/model fake/fake');
   await expectTerminal(term.getByText('/model fake/fake')).toBeVisible();
@@ -36,5 +36,5 @@ test('An issue filed from the chat shows in the pane right away', async ({ termi
   await expectTerminal(term.getByText('file an issue: the status row flickers')).toBeVisible();
   term.write('\r');
   await expectTerminal(term.getByText('Filed it.')).toBeVisible({ timeout: 15_000 });
-  await expectTerminal(term.getByText(/#311\s+📥/)).toBeVisible({ timeout: 5000 });
+  await expectTerminal(term.getByText(/#311\s+·/)).toBeVisible({ timeout: 5000 });
 }, 45_000);

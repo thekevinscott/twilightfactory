@@ -20,5 +20,5 @@ test('It marks the issue a conflicted pull request closes with 🔨 while the co
     rows: 40,
   });
   await expectTerminal(term.getByText(/#40\s+🔨\s+Closed by the conflicted pull request/)).toBeVisible({ timeout: 15_000 });
-  await expectTerminal(term.getByText(/#39\s+📥\s+Nobody is working on this/)).toBeVisible();
+  await expectTerminal(term.getByText(/#39\s+·\s+Nobody is working on this/)).toBeVisible();
 }, 30_000);

@@ -3,13 +3,14 @@ import { truncateToWidth } from "@earendil-works/pi-tui";
 import type { IssueStatus } from "twilight-gh";
 import { fadeColor } from "./merged-fade.js";
 
-// One icon per state, so each reads on sight (#439).
+// One icon per state, so each reads on sight (#439). Most rows are unclaimed, so theirs is a quiet dot,
+// drawn dim and padded to the two cells an emoji takes so titles stay in one column (#499).
 export const ISSUE_ICONS = {
   working: "🔨",
   question: "🙋",
   conflicted: "⚔️",
   inReview: "🔀",
-  unclaimed: "📥",
+  unclaimed: "· ",
   done: "✅",
   notPlanned: "🚫",
 } as const;
@@ -92,7 +93,10 @@ const STATE_ICONS: Record<IssueState, string> = {
   UNCLAIMED: ISSUE_ICONS.unclaimed,
 };
 
-export const issueIcon = (issue: IssueStatus, marks: IssueMarks) => STATE_ICONS[issueState(issue, marks)];
+export const issueIcon = (issue: IssueStatus, marks: IssueMarks, theme: Theme) => {
+  const state = issueState(issue, marks);
+  return state === "UNCLAIMED" ? theme.fg("dim", STATE_ICONS[state]) : STATE_ICONS[state];
+};
 
 // Only the red fixer reports phases. 🔨 already says an agent is at work, so `fixing` adds no text (#454).
 const agentPhase = (issue: number, { phases }: IssueMarks) => {
@@ -122,7 +126,7 @@ export const issueRows = (
   const lines = shown.map(({ issue: pr, epic }) => {
     const indent = epic === undefined ? "" : SUB_INDENT;
     const number = theme.fg("dim", `${indent}#${pr.number}`.padEnd(numberWidth));
-    const icon = issueIcon(pr, marks);
+    const icon = issueIcon(pr, marks, theme);
     const title = titleText(pr, opacity(pr.number), theme);
     const tree = pr.progress ? `${expanded.has(pr.number) ? "▾" : "▸"} ` : "";
     const progress = pr.progress ? theme.fg("dim", `  ${pr.progress.done}/${pr.progress.total}`) : "";

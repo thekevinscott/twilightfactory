@@ -39,7 +39,7 @@ const subIssueLines = ({ issue, marks }: EpicView, theme: Theme, width: number):
     ...subs.map(sub => {
       const title = sub.state === "closed" ? theme.fg("dim", sub.title) : sub.title;
       const id = theme.fg("dim", `#${sub.number}`.padEnd(numberWidth));
-      return ` ${id}  ${issueIcon(sub, marks)}  ${title}`;
+      return ` ${id}  ${issueIcon(sub, marks, theme)}  ${title}`;
     }),
   ];
 };

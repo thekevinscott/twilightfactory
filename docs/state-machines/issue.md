@@ -25,7 +25,7 @@ First match wins:
 | WORKING | 🔨 | an agent process works on it |
 | CONFLICTED | ⚔️ | an open PR that closes it conflicts with main |
 | PR | 🔀 | an open PR closes it, draft or ready |
-| UNCLAIMED | 📥 | open, no agent, no PR |
+| UNCLAIMED | `·` (dim) | open, no agent, no PR |
 
 WORKING sits above CONFLICTED: the agent on a conflicted issue is the resolver, there to fix that conflict, so the row says it is being worked on. Once an agent stops, the issue falls to whatever is left: CONFLICTED, PR while its PR waits to merge, or UNCLAIMED if it opened none. It never falls back to looking untouched while a PR closes it.
 
