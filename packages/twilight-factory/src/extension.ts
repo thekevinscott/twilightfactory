@@ -4,6 +4,7 @@ import { twilightStateMachine, type Inputs } from "twilight-state-machine";
 import { autoAgents } from "./auto-agents.js";
 import { chatContext } from "./chat-context.js";
 import { codeReload } from "./code-reload.js";
+import { liveContext } from "./live-context.js";
 import { type Config, intervals, loadConfig, setAutoAgents, timing } from "./config.js";
 import { githubRepo } from "./github-repo.js";
 import { registerConflictResolver, startConflictResolver } from "./conflict-resolver.js";
@@ -251,7 +252,7 @@ export default function tfExtension(pi: ExtensionAPI) {
     void show(ctx);
   };
 
-  pi.on("session_start", async (_event, ctx) => {
+  pi.on("session_start", liveContext(pi, async (_event, ctx) => {
     if (!ctx.hasUI) { return; }
     pane.attach(ctx);
     agents = [registerRedFixer(pi), registerConflictResolver(pi), registerSpecReviewer(pi), registerIssueAgent(pi)];
@@ -283,7 +284,7 @@ export default function tfExtension(pi: ExtensionAPI) {
         // The status already reports a missing client id.
         if (!(error instanceof NoClientIdError)) { onError(error); }
       });
-  });
+  }));
 
   pi.on("session_shutdown", async () => {
     clearInterval(timer);

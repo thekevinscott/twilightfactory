@@ -45,7 +45,7 @@ test('It runs its new code in the same session once after_pull rebuilds it', asy
   // The rebuild: the status row's release button gets a new word.
   const { repo, sha } = repoBehind(`sed -i 's/"dim", "release")/"dim", "rebuilt")/' ${path.join(copy, 'dist/status-row.js')}`);
   const command = ['env', '-C', repo, 'node', path.join(copy, 'dist/cli.js')].join(' ');
-  const term = terminal(command, { cols: 160, env: { ...proxyEnv('worktrees/closed'), GH_TOKEN: 'gho_worktrees', TF_POLL_MS: '50' } });
+  const term = terminal(command, { cols: 160, env: { ...proxyEnv('hot-reload/quiet'), GH_TOKEN: 'gho_worktrees', TF_POLL_MS: '50' } });
   await waitForStatus(term, 'tf: reloading: its code changed');
   await waitForStatus(term, /\srebuilt\s*$/);
   // The chat from before the reload is still there.
