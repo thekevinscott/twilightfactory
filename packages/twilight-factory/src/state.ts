@@ -18,7 +18,7 @@ import { githubToken } from "./token.js";
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
-const signedIn = async (cwd: string) => {
+export const signedIn = async (cwd: string) => {
   const token = await githubToken(({ userCode, verificationUri }) => {
     process.stderr.write(`sign in to GitHub: enter ${userCode} at ${verificationUri}\n`);
   });
@@ -107,10 +107,14 @@ export const snapshot = async (cwd: string) => {
   }
 };
 
-// One issue with its body and comments, for a screen that isn't tf's own to drill into.
+// One issue with its body, its comments and the drafts it waits on Kevin to approve, for a screen that isn't tf's own to drill into.
 export const issue = async (cwd: string, number: number) => {
   const { github, repo } = await signedIn(cwd);
-  return gh.issueDetail(github, repo, number);
+  const [detail, approvals] = await Promise.all([
+    gh.issueDetail(github, repo, number),
+    gh.approvalPullRequests(github, repo, number).catch(() => []),
+  ]);
+  return { ...detail, approvals };
 };
 
 // The red fixer's step for a host that starts its own agents; `working` says whether its fixer is at work.

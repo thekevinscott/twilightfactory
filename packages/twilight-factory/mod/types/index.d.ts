@@ -57,6 +57,14 @@ export interface Snapshot {
   warning?: string
 }
 
+// A draft waiting on Kevin's approval for the issue (#519).
+export interface Approval {
+  number: number
+  title: string
+  body: string
+  files: { name: string; additions: number; deletions: number }[]
+}
+
 // What `tf issue <number> --json` prints.
 export interface IssueDetail {
   number: number
@@ -65,6 +73,8 @@ export interface IssueDetail {
   labels: string[]
   body: string
   comments: { author: string; createdAt: string; body: string }[]
+  // Smallest first: the first is the one to approve.
+  approvals?: Approval[]
 }
 
 // What `tf follow-up <number> --json` prints: `prompt` is a new agent's task, which tf has counted on the issue.
@@ -78,12 +88,16 @@ export interface Conflict {
   number: number
   task: string
 }
+export type Answer = 'approve' | 'reject'
 
 // The issue Enter opened, number 0 for none: loading while neither `issue` nor `error` is set.
+// `confirming` is Kevin's answer to the first draft awaiting its second press; `answered` says how it went.
 export interface Opened {
   number: number
   issue?: IssueDetail
   error?: string
+  confirming?: Answer
+  answered?: string
 }
 
 // One entry of what `tf spec-reviews --json` prints: a merged pull request and its reviewer's task.
