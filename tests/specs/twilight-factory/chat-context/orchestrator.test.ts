@@ -22,6 +22,13 @@ test('It registers the orchestrator tools', async ({ terminal }) => {
   const term = chat(terminal, {});
   await expectTerminal(term.getByText(/TOOLS .*tf_file_issue/)).toBeVisible();
   await expectTerminal(term.getByText(/TOOLS .*tf_status/)).toBeVisible();
+  await expectTerminal(term.getByText(/TOOLS .*tf_dispatch/)).toBeVisible();
+});
+
+test('It tells the chat to dispatch agents and relay their questions', async ({ terminal }) => {
+  const term = chat(terminal, {});
+  await expectTerminal(term.getByText(/tf_dispatch to start an agent/)).toBeVisible();
+  await expectTerminal(term.getByText(/subagent_supervisor/)).toBeVisible();
 });
 
 test("It files an issue with Kevin's words in the body", async ({ terminal }) => {
