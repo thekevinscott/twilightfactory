@@ -3,7 +3,7 @@ import type { EngineInterface } from 'claude-code'
 // systemd refuses a second unit of the same name, so every session asks and one loop runs per repository.
 // Each session also runs a unit that lives as long as its Claude Code process and wants the loop; the loop
 // stops once no unit wants it, so it outlives every session but the last.
-const daemon = async ($: EngineInterface, cli: string, repo: string, checkout: string) => {
+async function daemon($: EngineInterface, cli: string, repo: string, checkout: string) {
   const token = (await $.env.get('GH_TOKEN')) ? ['--setenv=GH_TOKEN'] : []
   const name = repo.replaceAll(/[^A-Za-z0-9]+/g, '-')
   const claude = (await $.process.run(['sh', '-c', 'echo $PPID'])).stdout.trim()

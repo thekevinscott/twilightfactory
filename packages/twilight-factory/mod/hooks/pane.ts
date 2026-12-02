@@ -38,18 +38,18 @@ export const session = {
   duration: FADE_MS,
 }
 
-export const refreshAgents = async ($: EngineInterface) => {
+export async function refreshAgents($: EngineInterface) {
   const live = await liveAgents($)
   if (JSON.stringify(live) !== JSON.stringify(await read($, agents))) { await update($, agents, () => live) }
 }
 
 // Rows the list or the issue view draws beyond what wanted counts: the open menu, the issue's agent.
-const extraRows = async ($: EngineInterface, number: number) => {
+async function extraRows($: EngineInterface, number: number) {
   if (number === 0) { return (await read($, menu)).open ? MENU_ROWS : 0 }
   return (await $.agent.list()).some(owns(number)) ? 1 : 0
 }
 
-export const resize = async ($: EngineInterface, review?: string[]) => {
+export async function resize($: EngineInterface, review?: string[]) {
   const shownDiff = review ?? (await read($, diff))
   const shownIssue = await read($, opened)
   // The review takes the pane over: its back row, then the diff.

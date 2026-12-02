@@ -9,7 +9,7 @@ import type { Fading, Issue, Opened, Snapshot } from '../types'
 
 let ticking: { cancel: () => void } | undefined
 
-const tick = async ($: EngineInterface) => {
+async function tick($: EngineInterface) {
   const now = await $.clock.now()
   const { issues } = await update($, fading, last => ({ now, issues: last.issues.filter(({ start }) => now - start < session.hold + session.duration) }))
   if (issues.length === 0) {
@@ -18,17 +18,17 @@ const tick = async ($: EngineInterface) => {
   }
 }
 
-const startTicking = ($: EngineInterface) => {
+function startTicking($: EngineInterface) {
   if (ticking === undefined) { ticking = $.clock.every(TICK_MS, () => void tick($)) }
 }
 
 // A session that starts with rows still fading carries on fading them.
-export const resumeFading = async ($: EngineInterface) => {
+export async function resumeFading($: EngineInterface) {
   if ((await read($, fading)).issues.length > 0) { startTicking($) }
 }
 
 // An issue that leaves the open list stays as a purple row, holds at full colour, then fades and goes.
-export const trackClosed = async ($: EngineInterface, previous: Issue[], current: Issue[]) => {
+export async function trackClosed($: EngineInterface, previous: Issue[], current: Issue[]) {
   const still = new Set(current.map(({ number }) => number))
   const now = await $.clock.now()
   const { issues } = await update($, fading, last => {
@@ -42,7 +42,7 @@ export const trackClosed = async ($: EngineInterface, previous: Issue[], current
 
 // A row is a Button, keyed by its number, so ctrl+x tab, the arrows and Enter reach it.
 // Enter drills down into the issue, as tf's own pane does, until back.
-export const issueRows = ($: Render$, { Box, Button, Text }: Ui, shown: Snapshot, faded: Fading, room: number) => {
+export function issueRows($: Render$, { Box, Button, Text }: Ui, shown: Snapshot, faded: Fading, room: number) {
   const pick = async ({ element }: UiPressArgument) => {
     const picked = Number(element.slice(1))
     await update($, opened, () => ({ number: picked }))

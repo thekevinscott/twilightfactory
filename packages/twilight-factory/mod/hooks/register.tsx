@@ -13,6 +13,7 @@ import { followNotices } from './notices'
 import { PANE, TITLE, agents, diff, fading, opened, refreshAgents, resize, session, snapshot } from './pane'
 import { about, flakeAuditor } from './prompts'
 import { closeReview } from './review'
+import { refusal } from './session'
 import { statusMenu, statusRow } from './status-row'
 import type { Snapshot } from '../types'
 
@@ -106,6 +107,8 @@ export const register: Register = on => {
   // Kevin starts an audit by hand, so tf's machines are unchanged (#520). It starts in the session's checkout,
   // which it only reads: each fix gets a worktree of its own.
   on('command.run', { command: 'flakes' }, async $ => {
+    const refused = await refusal($, session.cwd, 'agent')
+    if (refused) { return { text: `tf: couldn't start the flake auditor: ${refused}` } }
     const { deny } = await $.agent.spawn({ prompt: flakeAuditor, description: 'flake audit' })
     return { text: deny ? `tf: couldn't start the flake auditor: ${deny}` : 'tf: started the flake auditor' }
   })

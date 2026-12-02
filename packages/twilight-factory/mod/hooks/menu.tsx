@@ -1,6 +1,7 @@
 import type { ElementTable, EngineInterface, UiPressArgument } from 'claude-code'
 
 import { cliPath } from './format'
+import { refusal } from './session'
 
 const lastLine = ({ exitCode, stderr }: { exitCode: number; stderr: string }) => stderr.trim().split('\n').at(-1) || `exit ${exitCode}`
 
@@ -23,6 +24,11 @@ export async function runChoice($: EngineInterface, cwd: string | undefined, key
   const turn = auto ? 'off' : 'on'
   const [args, done, undone] =
     key === 'auto' ? [['auto', turn], `auto agents ${turn}`, `turn auto agents ${turn}`] : [['dispatch', key], `started a ${key} run on main`, `start a ${key} run`]
+  const refused = await refusal($, cwd, args[0] ?? '')
+  if (refused) {
+    $.ui.toast(`tf: couldn't ${undone}: ${refused}`)
+    return false
+  }
   const result = await $.process.run(['node', cliPath($.plugin.root), ...args], { cwd })
   $.ui.toast(result.exitCode === 0 ? `tf: ${done}` : `tf: couldn't ${undone}: ${lastLine(result)}`)
   return result.exitCode === 0

@@ -6,10 +6,11 @@ import { cliPath } from './format'
 import { issueView, owns } from './issue'
 import { opened, resize, session } from './pane'
 import type { Render$, Ui } from './pane'
+import { refusal } from './session'
 import type { Opened, Snapshot } from '../types'
 
 // One issue, drilled into from the list, until back.
-export const openedIssue = async ($: Render$, ui: Ui, shown: Snapshot, shownIssue: Opened) => {
+export async function openedIssue($: Render$, ui: Ui, shown: Snapshot, shownIssue: Opened) {
   const { number, issue: detail } = shownIssue
   const back = async () => {
     await update($, opened, () => ({ number: 0 }))
@@ -28,5 +29,5 @@ export const openedIssue = async ($: Render$, ui: Ui, shown: Snapshot, shownIssu
   const startHere = () => {
     if (session.cwd && shown.repo) { void startAgent($, session.cwd, shown.repo, number) }
   }
-  return issueView(ui, shownIssue, agent, { back, startHere, enter, press: approvalPress(set, run, number, detail) })
+  return issueView(ui, shownIssue, agent, { back, startHere, enter, press: approvalPress(set, run, action => refusal($, session.cwd, action), number, detail) })
 }

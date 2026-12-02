@@ -8,8 +8,8 @@ import { promisify } from "node:util";
 // One Claude Code session per repository writes: the oldest whose tf-session unit runs. tf's loop answers
 // for it over HTTP on a Unix socket, and derives it from systemd on every call, so a restart changes nothing.
 
-// Calls the mod makes before it changes anything. Each later write, like dispatch or approve, joins here.
-const WRITES = new Set(["agent"]);
+// Calls the mod makes before it changes anything.
+const WRITES = new Set(["agent", "release", "approve", "reject", "dispatch", "auto"]);
 
 const unitName = (repo: string) => repo.replaceAll(/[^A-Za-z0-9]+/g, "-");
 

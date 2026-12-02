@@ -1,8 +1,12 @@
+import { spawn, spawnSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { expect as expectTerminal } from 'curtaincall';
 import type { TerminalFactory } from 'curtaincall/vitest';
+import { onTestFinished } from 'vitest';
 
 // The version is pinned in package.json; the binary comes in the package for this platform.
 const packageJson = createRequire(import.meta.url).resolve('@anthropic-ai/claude-code/package.json');
@@ -78,5 +82,48 @@ export const startClaude = (
   terminal(['env', '-C', cwd, binary, '--plugin-dir', mod].join(' '), {
     cols,
     rows: 40,
-    env: { ...env, PATH: `${stubBin()}:${process.env.PATH}`, CLAUDE_CONFIG_DIR: configDir(cwd), ANTHROPIC_API_KEY: API_KEY, ANTHROPIC_BASE_URL: API_URL },
+    // A runtime folder of its own, so the mod never asks a real tf loop which session may write.
+    env: { XDG_RUNTIME_DIR: mkdtempSync(path.join(tmpdir(), 'tf-runtime-')), ...env, PATH: `${stubBin()}:${process.env.PATH}`, CLAUDE_CONFIG_DIR: configDir(cwd), ANTHROPIC_API_KEY: API_KEY, ANTHROPIC_BASE_URL: API_URL },
   });
+
+const answered = async (ready: () => boolean, tries = 150): Promise<void> => {
+  if (tries === 0 || ready()) { return; }
+  await sleep(100);
+  return answered(ready, tries - 1);
+};
+
+interface ReadOnlyOptions {
+  mod: string;
+  fixture: string;
+  cwd?: string;
+  env?: Record<string, string>;
+}
+
+// tf's mod in a Claude Code session that isn't the active one: tf's loop answers that pid 1, an older session in
+// the repository, writes. The loop reads GitHub from its own proxy session, so `log` holds only the mod's requests.
+export const startReadOnly = async (terminal: TerminalFactory, { mod, fixture, cwd = gitRepo(), env = {} }: ReadOnlyOptions) => {
+  const systemd = path.join(mkdtempSync(path.join(tmpdir(), 'tf-systemd-')), 'argv');
+  writeFileSync(systemd, '--user\n--unit=tf-session-thekevinscott-twilightfactory-1\n\n');
+  const shared = { TF_SYSTEMD_LOG: systemd, XDG_RUNTIME_DIR: mkdtempSync(path.join(tmpdir(), 'tf-runtime-')) };
+  const loopEnv = { ...process.env, ...proxyEnv('pr-pane/recent', (await proxyRequests()).log), GH_TOKEN: 'gho_run', ...shared, PATH: `${stubBin()}:${process.env.PATH}` };
+  const loopCwd = gitRepo();
+  const loop = spawn(cli[0], [...cli.slice(1), 'run'], { cwd: loopCwd, env: loopEnv, stdio: 'ignore' });
+  onTestFinished(() => {
+    loop.kill('SIGKILL');
+  });
+  await answered(() => spawnSync(cli[0], [...cli.slice(1), 'active', '--json'], { cwd: loopCwd, env: loopEnv }).status === 0);
+  const requests = await proxyRequests();
+  const term = startClaude(terminal, { mod, env: { ...proxyEnv(fixture, requests.log), GH_TOKEN: 'gho_mod', ...shared, ...env }, cols: 160, cwd });
+  await expectTerminal(term.getByText('read-only: another session is active')).toBeVisible({ timeout: 20_000 });
+  return { term, cwd, ...requests };
+};
+
+interface Request {
+  method: string;
+  url: string;
+  body: string;
+}
+
+// A GraphQL query is a POST too; only a mutation writes.
+export const isGithubWrite = ({ method, url, body }: Request) =>
+  url.includes('api.github.com') && method !== 'GET' && !(url.endsWith('/graphql') && !body.includes('mutation'));
