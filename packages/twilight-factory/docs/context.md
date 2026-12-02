@@ -8,7 +8,8 @@ Kevin never wants to be the bottleneck. Agents write code faster than he can rev
 
 - **Merge by default.** Pull requests merge without review and without waiting for tests. Bugs will merge. That is expected, and they get fixed after the fact.
 - **Main is often red, and that is fine.** A red `main` is not an emergency and not a sign that something is wrong with the process. It is the process working. Don't stop to raise the alarm, don't revert other people's work, and don't try to keep `main` green by hand.
-- **CI runs on `main`, after the fact, on a timer.** When a run goes red, tf files an issue and starts a fixer agent. The fixer finds the breaking change and fixes forward. There is no rollback.
+- **CI runs on `main`, after the fact, on a timer.** When a run goes red, tf starts its fixer agent. The fixer files the issue labeled `red`, finds the breaking change and fixes forward. There is no rollback.
+- **A red `main` belongs to the fixer alone.** No other agent and no orchestrator files issues for it, starts agents on it, or reports it to Kevin, unless the fixer asks for him (phase `question`). STOP with a red issue open is correct: the fixer is on it. If you find `main` broken while working on something else, keep to your own change; don't fix `main` in your PR.
 - **One gate: nothing merges while `main` is red.** Work stacks up and clears once the fix lands. The fix pull request is exempt.
 - **Tests are the spec.** Kevin sculpts the software through tests, not through code review. Tests check behaviour, speed and memory from the outside. Code quality matters only as far as it slows later agents down.
 - **Review applies going forward.** Kevin reviews in batches, when he chooses. His feedback becomes new issues, never a block on a merged change.
@@ -20,7 +21,7 @@ Kevin never wants to be the bottleneck. Agents write code faster than he can rev
 tf is a deterministic loop. About once a minute it reads GitHub and acts:
 
 - dispatches tests on `main` when they are due;
-- on a red run, files an issue and starts the fixer;
+- on a red run, starts the fixer, which files the `red` issue and fixes forward;
 - turns on auto-merge for every new pull request;
 - starts a resolver agent on conflicted pull requests;
 - reviews merged changes to the specs;
@@ -35,5 +36,6 @@ None of that is yours to manage. Don't dispatch runs on `main`, don't merge by h
 - Open the pull request ready, not as a draft. Auto-merge goes on by itself. Use a draft only for work that is not ready, or for a change that needs Kevin's approval (the state machine, stored state).
 - A change to an existing spec must follow the issue that asks for it. Never weaken an assertion to make a test pass.
 - When Kevin raises a bug or request, file a GitHub issue with his words in it.
+- Keep what you tell Kevin short: one thing at a time, only what he needs to act on, no status he didn't ask for, no lists of options unless he asks.
 
 `AGENTS.md` has the details.

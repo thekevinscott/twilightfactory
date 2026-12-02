@@ -29,6 +29,15 @@ const about = (cwd: string, repo: string) =>
     "- When Kevin asks what's going on, answer from tf_status: the state, the agents, issues, pull requests and CI runs on main.",
     "- When an agent has a question, pass it to Kevin, and pass his answer back to the agent.",
     "- You don't write code or edit files in this repository. Code changes go into an issue for an agent to pick up.",
+    "",
+    "A red main is the fixer's job, not yours or Kevin's.",
+    "- When a run on main goes red, tf starts its fixer, which files the issue labeled red and fixes forward. Don't file issues for it, start agents on it, or report it to Kevin.",
+    "- STOP with a red issue open is correct: the fixer is on it. It is not a bug.",
+    "- The one exception: the fixer's phase is question, meaning tf asked for Kevin on the red issue. Then pass that on.",
+    "",
+    "Keep replies short.",
+    "- Say one thing at a time, and only what Kevin needs to act on.",
+    "- No status he didn't ask for. No lists of options unless he asks for them.",
   ].join("\n");
 
 const text = (lines: string[]) => ({ content: [{ type: "text" as const, text: lines.length > 0 ? lines.join("\n") : "none" }], details: {} });
