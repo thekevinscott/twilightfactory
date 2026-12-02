@@ -232,7 +232,7 @@ export default function tfExtension(pi: ExtensionAPI) {
       config
         .then(loaded => currentState(token, repo, loaded, run => fixer.start(ctx.cwd, run, gh.client(token), repo)).finally(() => pane.warn(loaded.warning)))
         .then(async ({ state: next, running, fixing, lastRun }) => {
-          showState(next, running, fixing, lastRun, next === "STOP" && (await fixUnderWay(gh.client(token), repo, fixing ?? [])));
+          showState(next, running, fixing, lastRun, next === "STOP" && fixer.phase(lastRun, false) === undefined && (await fixUnderWay(gh.client(token), repo, fixing ?? [])));
           if (next === "STOP" && fixing && fixing.length > 0) {
             fixer.tend(ctx.cwd, gh.client(token), repo, fixing, unlessRateLimit(error => ctx.ui.notify(`tf: fixer: ${message(error)}`, "warning")));
           }

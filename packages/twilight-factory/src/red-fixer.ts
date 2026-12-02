@@ -55,6 +55,8 @@ const takeOver = (run: Run, issues: number[], followUp: string) =>
 
 // An open fix PR means the fix is under way even when tf has no fixer of its own, as after a restart.
 // A failed lookup reads as not under way, which only shows stuck.
+// Only asked while tf has no fixer of its own on the run: it is a GraphQL call, which the throttle spaces a second
+// apart, so one on every refresh would starve the fixer's own lookups.
 export const fixUnderWay = (github: GitHub, repo: string, issues: number[]): Promise<boolean> =>
   issues.length === 0
     ? Promise.resolve(false)
