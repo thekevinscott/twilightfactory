@@ -2,7 +2,9 @@ import * as gh from "twilight-gh";
 import { closeSuperseded } from "./agent-owner.js";
 import { agentIssues } from "./agent-worktree.js";
 import { watchCode } from "./code-reload.js";
+import { serveActiveSession } from "./active-session.js";
 import { tfCore } from "./core.js";
+import { githubRepo } from "./github-repo.js";
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
@@ -41,6 +43,7 @@ export const run = (cwd: string) => {
       showRed: async () => undefined,
     },
   });
+  githubRepo(cwd).then(serveActiveSession, onError);
   void core.show();
   // No Pi here to reload into, so the loop exits on new code and whoever started it starts it again: the mod does each refresh.
   watchCode(() => {
