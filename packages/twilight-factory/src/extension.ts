@@ -66,12 +66,12 @@ export default function tfExtension(pi: ExtensionAPI) {
     void startIssueAgent(ctx, number).catch((error: unknown) => ctx.ui.notify(`tf: agent on #${number}: ${message(error)}`, "warning"));
   const autoDispatch = autoAgents(dispatched, () => dispatched.working().length + (fixer.working() ? 1 : 0) + resolvers.resolving().length, pane.notice);
   // Auto mode starts agents after tend, so it knows which issues have one. A broken config already shows in the status.
-  const tendIssueAgents = async (ctx: ExtensionContext, token: string, repo: string, config: Promise<Config>) => {
+  const tendIssueAgents = async (ctx: ExtensionContext, token: string, repo: string, config: Promise<Config | undefined>) => {
     const failed = unlessRateLimit(error => ctx.ui.notify(`tf: auto agents: ${message(error)}`, "warning"));
     try {
       await resolvers.tend(ctx.cwd, gh.client(token), repo).catch(unlessRateLimit(error => ctx.ui.notify(`tf: conflict resolver: ${message(error)}`, "warning")));
       await dispatched.tend(ctx.cwd, gh.client(token), repo, unlessRateLimit(error => ctx.ui.notify(`tf: issue agent: ${message(error)}`, "warning")));
-      const loaded = await config.catch(() => undefined);
+      const loaded = await config;
       if (loaded) { await autoDispatch(ctx, gh.client(token), repo, loaded.agents); }
     } catch (error) {
       failed(error);
