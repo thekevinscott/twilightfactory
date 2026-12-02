@@ -7,6 +7,7 @@ import { githubRepo } from "./github-repo.js";
 import { conflictResolvers, registerConflictResolver } from "./conflict-resolver.js";
 import { drilldownAgent, issueAgents, registerIssueAgent } from "./issue-agent.js";
 import { showIssue } from "./issue-view.js";
+import { issueWatch } from "./issue-watch.js";
 import { chatNotices, noticeRouter } from "./notices.js";
 import { pullRequestPane } from "./pr-pane.js";
 import { isFull, reviewBar, reviewSize, unreviewedLines } from "./review-bar.js";
@@ -65,6 +66,7 @@ export default function tfExtension(pi: ExtensionAPI) {
   let firstConfig: Promise<Config> | undefined = loadConfig(process.cwd());
   firstConfig.catch(() => undefined);
   let timer: NodeJS.Timeout | undefined;
+  let watch: { stop: () => void } | undefined;
   let events: Awaited<ReturnType<typeof pullRequestEvents>> | undefined;
   let agents: { dispose: () => void }[] = [];
   const toChat = chatNotices(pi);
@@ -138,6 +140,15 @@ export default function tfExtension(pi: ExtensionAPI) {
     }
   };
 
+  // An open epic whose sub-issues are all closed is done (#442).
+  const closeEpics = async (ctx: ExtensionContext, token: string, repo: string, issues: gh.IssueStatus[]) => {
+    try {
+      await gh.closeDoneEpics(gh.client(token), repo, issues);
+    } catch (error) {
+      unlessRateLimit(failure => ctx.ui.notify(`tf: close epic: ${message(failure)}`, "warning"))(error);
+    }
+  };
+
   const show = async (ctx: ExtensionContext) => {
     const showState = (text: string, running?: gh.Kind, fixing?: number[], lastRun?: number) => {
       state = text;
@@ -177,7 +188,10 @@ export default function tfExtension(pi: ExtensionAPI) {
       showRedIssues(token, repo).catch(unlessRateLimit(error => pane.fail(message(error)))),
       dispatched.tend(ctx.cwd, gh.client(token), repo, unlessRateLimit(error => ctx.ui.notify(`tf: issue agent: ${message(error)}`, "warning"))),
       gh.autoMergeOpen(gh.client(token), repo, (number, error) => autoMergeFailed(ctx, number, error)).catch(unlessRateLimit(error => ctx.ui.notify(`tf: auto-merge: ${message(error)}`, "warning"))),
-      gh.paneIssues(gh.client(token), repo).then(pane.show, unlessRateLimit(error => pane.fail(message(error)))),
+      gh.paneIssues(gh.client(token), repo).then(issues => {
+        pane.show(issues);
+        return closeEpics(ctx, token, repo, issues);
+      }, unlessRateLimit(error => pane.fail(message(error)))),
     ]);
   };
 
@@ -206,10 +220,11 @@ export default function tfExtension(pi: ExtensionAPI) {
       onNotice(`#${edit.number} changed specs: started the spec reviewer`);
     };
     timing(ctx.cwd)
-      .then(({ poll, refresh }) => {
+      .then(({ poll, refresh, watch: every }) => {
         // Shut down while the config loaded.
         if (agents.length === 0) { return; }
         timer = setInterval(() => void show(ctx), refresh);
+        watch = issueWatch(async () => gh.issueListTag(gh.client(await githubToken(() => undefined)), await githubRepo(ctx.cwd)), () => void show(ctx), every);
         return pullRequestEvents(ctx.cwd, signIn(ctx), onError, tendConflicts, { onNotice, onSpecEdit, onMerged: pane.merged }, poll);
       })
       .then(source => {
@@ -226,6 +241,8 @@ export default function tfExtension(pi: ExtensionAPI) {
   pi.on("session_shutdown", async () => {
     clearInterval(timer);
     timer = undefined;
+    watch?.stop();
+    watch = undefined;
     for (const agent of agents) { agent.dispose(); }
     agents = [];
     await events?.stop();

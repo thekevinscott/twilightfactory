@@ -1,0 +1,16 @@
+{
+  "number": 130,
+  "node_id": "I_node130",
+  "title": "Epic whose children are all closed",
+  "body": null,
+  "html_url": "https://github.com/thekevinscott/twilightfactory/issues/130",
+  "state": "closed",
+  "state_reason": "completed",
+  "user": {
+    "login": "thekevinbot"
+  },
+  "labels": [],
+  "created_at": "2026-11-01T00:00:00Z",
+  "updated_at": "2026-11-24T23:00:00Z",
+  "closed_at": "2026-11-20T00:00:00Z"
+}
