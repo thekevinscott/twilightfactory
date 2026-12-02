@@ -56,6 +56,12 @@ const issueMarks = async (github: GitHub, repo: string, cwd: string, red: Promis
   return marks;
 };
 
+// The fixer's phase as tf's status row reads it once tf asked Kevin on a red issue (#612).
+const withFixerPhase = async (github: GitHub, repo: string, main: Awaited<ReturnType<typeof readState>>) => {
+  const gaveUp = await Promise.all((main.fixing ?? []).map(number => asked(github, repo, number)));
+  return gaveUp.includes(true) ? { ...main, phase: "question" as const } : main;
+};
+
 const review = async (cwd: string, config: Config) => {
   try {
     const size = reviewSize(config);
@@ -89,7 +95,7 @@ export const snapshot = async (cwd: string) => {
   const config = await loadConfig(cwd);
   const { warning } = config;
   try {
-    const main = readState(github, repo, config);
+    const main = readState(github, repo, config).then(read => withFixerPhase(github, repo, read));
     const [state, issues, marks, bar, due, auto] = await Promise.all([
       main,
       gh.paneIssues(github, repo).catch((error: unknown) => ({ error: message(error) })),
