@@ -264,9 +264,10 @@ export const pullRequestPane = (
       marks.working = new Set(numbers);
       update();
     },
-    conflicted: (numbers: number[], inReview: number[] = []) => {
+    conflicted: (numbers: number[], inReview: number[] = [], awaiting: number[] = []) => {
       marks.conflicted = new Set(numbers);
       marks.inReview = new Set(inReview);
+      marks.awaiting = new Set(awaiting);
       update();
     },
     merged: flow.merged,

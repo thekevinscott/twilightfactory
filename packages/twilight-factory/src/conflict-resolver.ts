@@ -34,24 +34,31 @@ export const startConflictResolver = (
 
 const sorted = (numbers: number[]) => numbers.toSorted((a, b) => a - b).join(",");
 
-// The issues closed by the conflicting pull requests, and those closed by any open one.
-// Polls report every time; GitHub is asked again only when either set changes.
+// A draft opened for Kevin's approval starts its body with this (AGENTS.md, #444).
+const NEEDS_APPROVAL = "Needs Kevin's approval";
+
+// The issues closed by the conflicting pull requests, those closed by any open one (draft or not),
+// and those closed by a draft that waits on Kevin's approval.
+// Polls report every time; GitHub is asked again only when a set changes.
 export const conflictedIssues = (
   github: ReturnType<typeof client>,
   repo: string,
-  onIssues: (conflicted: number[], inReview: number[]) => void,
+  onIssues: (conflicted: number[], inReview: number[], awaiting: number[]) => void,
   onError: (error: unknown) => void,
 ) => {
   let shown: string | undefined;
-  return (conflicting: number[], open: number[] = []) => {
-    const key = `${sorted(conflicting)}|${sorted(open)}`;
+  return (conflicting: number[], open: number[] = [], drafts: number[] = []) => {
+    const key = `${sorted(conflicting)}|${sorted(open)}|${sorted(drafts)}`;
     if (key === shown) { return; }
     shown = key;
-    const pulls = [...new Set([...conflicting, ...open])];
+    const pulls = [...new Set([...conflicting, ...open, ...drafts])];
     pullRequestDetails(github, repo, pulls).then(details => {
       if (key !== shown) { return; }
       const conflicted = details.filter(pr => conflicting.includes(pr.number)).flatMap(pr => pr.closes);
-      onIssues(conflicted, details.flatMap(pr => pr.closes));
+      const awaiting = details
+        .filter(pr => drafts.includes(pr.number) && pr.body.trimStart().startsWith(NEEDS_APPROVAL))
+        .flatMap(pr => pr.closes);
+      onIssues(conflicted, details.flatMap(pr => pr.closes), awaiting);
     }, onError);
   };
 };

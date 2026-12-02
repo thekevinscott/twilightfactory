@@ -30,16 +30,16 @@ The row's other cells: the agent cell (`fixer · <phase>`, only while the fixer 
 
 ## Issue rows
 
-Inputs: open and recently closed issues with their sub-issues and GitHub's close reason (`gh.paneIssues`), the issues an agent works on (`working`: the red issues while the fixer runs, the issues a running conflict resolver's PR closes, issues with a running issue agent), conflicted issues and the issues any open PR closes (from [conflicts.md](conflicts.md)), fixer phases per red issue, and notices.
+Inputs: open and recently closed issues with their sub-issues and GitHub's close reason (`gh.paneIssues`), the issues an agent works on (`working`: the red issues while the fixer runs, the issues a running conflict resolver's PR closes, issues with a running issue agent), conflicted issues, the issues any open PR closes (draft or not) and those a draft waiting on Kevin's approval closes (from [conflicts.md](conflicts.md)), fixer phases per red issue, and notices.
 
-Icon, one per state, first match wins (#439):
+Icon: one per state of the issue's own machine ([issue.md](issue.md)), first match wins (#439, #463):
 
-1. 🔨 working: an agent works on it.
-2. ✅ closed as completed (merged, or done), 🚫 closed as not planned.
-3. 🙋 waiting on Kevin: tf asked him about the fixer (phase `question`).
-4. 💥 conflicted: open and its PR conflicts.
-5. 🔀 pr: open, and an open PR closes it.
-6. 📥 not claimed: open, no agent, no PR.
+1. ✅ MERGED: closed as completed (merged, or done); 🚫 CLOSED: closed as not planned.
+2. 🙋 NEEDS_KEVIN: tf asked him about the fixer (phase `question`), or a draft PR that closes it waits on his approval.
+3. 🔨 WORKING: an agent works on it.
+4. 💥 CONFLICTED: open and its PR conflicts.
+5. 🔀 PR: open, and an open PR closes it, draft or ready.
+6. 📥 UNCLAIMED: open, no agent, no PR.
 
 Phase text after the title: the fixer's phase for a red issue, else `fixing` while any agent works on it, else none. Issue and conflict resolver agents show only `fixing`.
 
