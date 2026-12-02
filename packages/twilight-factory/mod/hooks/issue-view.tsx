@@ -27,7 +27,6 @@ export async function openedIssue($: Render$, ui: Ui, shown: Snapshot, shownIssu
     const { deny } = await $.ui.view({ agentId: agent.id })
     if (deny) { $.ui.toast(`tf: ${deny}`) }
   }
-  // A Button, not `ui.key`: Claude Code 2.1.332, which the specs pin, has no `ui.key` (#569).
   const startHere = () => {
     if (session.cwd && shown.repo) { void startAgent($, session.cwd, shown.repo, number) }
   }
