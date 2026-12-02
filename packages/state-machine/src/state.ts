@@ -15,12 +15,14 @@ export interface Inputs<Args extends unknown[] = []> {
   head: (...args: Args) => Promise<string>;
   // Whether an issue for the red main branch is open.
   openRedIssue: (...args: Args) => Promise<boolean>;
+  // Whether the last run's code passed in another full run of the same kind, such as its pull request's branch run.
+  passedElsewhere?: (...args: Args) => Promise<boolean>;
   // Milliseconds to wait after a green run before testing again, and between measured runs. Defaults: an hour, a day.
   interval?: number;
   measuredInterval?: number;
 }
 
-export type State = "STOP" | "GO_PLAIN" | "GO_MEASURED" | "FILE_ISSUE";
+export type State = "STOP" | "GO_PLAIN" | "GO_MEASURED" | "FILE_ISSUE" | "FILE_FLAKE";
 
 const isRed = (run: Run) => run.conclusion === "failure" || run.conclusion === "timed_out";
 
@@ -33,7 +35,11 @@ const red = async <Args extends unknown[]>(inputs: Inputs<Args>, args: Args, las
     const lastMeasuredRun = await inputs.lastMeasuredRun(...args);
     return lastMeasuredRun !== null && isRed(lastMeasuredRun) ? "GO_MEASURED" : "GO_PLAIN";
   }
-  return (await inputs.openRedIssue(...args)) ? "STOP" : "FILE_ISSUE";
+  if (await inputs.openRedIssue(...args)) {
+    return "STOP";
+  }
+  // The same code passed elsewhere, so the failure is a flake (#437).
+  return (await inputs.passedElsewhere?.(...args)) ? "FILE_FLAKE" : "FILE_ISSUE";
 };
 
 export const state = async <Args extends unknown[]>(
