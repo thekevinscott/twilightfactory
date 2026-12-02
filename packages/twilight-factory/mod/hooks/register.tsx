@@ -6,10 +6,11 @@ import { FADE_MS, HOLD_MS, TICK_MS, envMs, hex } from './fade'
 import { fixerStep } from './fixer'
 import { followNotices } from './notices'
 import { byline, diffColor, row, status } from './format'
+import { approvalPress, approvalView } from './approval'
 import { about, flakeAuditor } from './prompts'
 import type { Fading, Issue, Main, Opened, Release, Snapshot } from '../types'
 
-// The mod draws what `tf state --json` reads. tf's loop is `tf run`, which the mod starts when none runs.
+// The mod draws what `tf state --json` reads; Kevin's answers to drafts go through `tf approve` and `tf reject`. tf's loop is `tf run`, which the mod starts when none runs.
 // tf's loop starts no agents, so the mod starts the red fixer as a subagent, from what `tf fixer --json` derives.
 // /flakes starts tf's flake auditor as a subagent.
 // With `[agents] auto` on, the mod starts the agents itself, as Claude Code subagents.
@@ -233,9 +234,13 @@ export const register: Register = on => {
     if (shownDiff.length > 0) { return diffView($, ui, shownDiff) }
     const shown = await read($, snapshot)
     const faded = await read($, fading)
-    const { number, issue: detail, error } = await read($, opened)
+    const shownIssue = await read($, opened)
+    const { number, issue: detail, error } = shownIssue
     if (number !== 0) {
       const back = () => update($, opened, () => ({ number: 0 }))
+      const set = (change: (last: Opened) => Opened) => update($, opened, change)
+      const run = (argv: string[]) => $.process.run(['node', cliPath($.plugin.root), ...argv])
+      const press = approvalPress(set, run, number, detail)
       return (
         <Box flexDirection="column">
           <Button key="back" plain={true} onPress={back}>
@@ -245,6 +250,7 @@ export const register: Register = on => {
             <Box flexDirection="column">
               <Text bold={true}>{`#${detail.number} ${detail.title}`}</Text>
               <Text dimColor={true}>{byline(detail)}</Text>
+              {approvalView(ui, detail, shownIssue, press)}
               <Markdown text={detail.body || '_No description._'} />
               {detail.comments.map(({ author, createdAt, body }) => (
                 <Box key={`${author}-${createdAt}`} flexDirection="column" marginTop={1}>

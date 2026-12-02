@@ -98,6 +98,22 @@ program
   });
 
 program
+  .command("approve <pr>")
+  .description("approve a draft waiting on Kevin's approval: mark it ready, then auto-merge takes over")
+  .action(async (pr: string) => {
+    const { approve } = await import("./answer.js");
+    await approve(process.cwd(), Number(pr));
+  });
+
+program
+  .command("reject <pr>")
+  .description("reject a draft waiting on Kevin's approval: close it with a comment")
+  .action(async (pr: string) => {
+    const { reject } = await import("./answer.js");
+    await reject(process.cwd(), Number(pr));
+  });
+
+program
   .command("status")
   .description("print the state of main, the open issues, the pull requests and the recent runs, changing nothing")
   .action(async () => {
