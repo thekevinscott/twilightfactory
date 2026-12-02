@@ -13,7 +13,7 @@ It stores nothing. Every decision is read from the fixer's worktree, the process
 | red issues | open issues labeled `red` (`gh.openRedIssues`) |
 | worktree | `.worktrees/red-<run id>` in the checkout tf runs in, on branch `red-<run id>` |
 | at work | any process whose cwd is in the worktree (`/proc/*/cwd`) |
-| idle | nothing in the worktree changed for `TF_HUNG_MS` (default 20 minutes): its last commit, its index, its changed and untracked files |
+| idle | nothing in the worktree changed for `TF_HUNG_MS` (default 20 minutes): its last commit, its index, its changed and untracked files. Only a live process is judged by it. |
 | follow-up | `pullRequestFollowUp`: no fix PR, or a failed run at the fix PR's head; nothing while it is green, testing or merged |
 | resumes | comments on the red issue carrying `<!-- tf:resumed -->`; `<!-- tf:asked -->` means tf asked Kevin |
 | failed jobs | the failed run's jobs, for the task text (`gh.failedJobs`); a failed lookup leaves them out |
@@ -26,8 +26,7 @@ Main state **FILE_ISSUE** (no red issue yet), on every refresh:
 
 - No worktree: make it from a fresh `origin/main` and start a fixer in it with the run and its failed jobs.
 - A process at work in it: leave it, unless the worktree is idle; then stop its processes (SIGTERM). The next refresh treats it as stopped.
-- No process, worktree not idle: wait. The last fixer just ended.
-- No process, worktree idle: start a new fixer in it. This is how a fixer that died before filing, such as on a usage-limit 429, gets replaced (#422).
+- No process: start a new fixer in it at once. This is how a fixer that died before filing, such as on a usage-limit 429, gets replaced (#422, #429).
 
 Main state **STOP** with red issues open, on every refresh:
 
@@ -49,6 +48,6 @@ On quit tf stops every agent it started, so after a restart no fixer is at work 
 
 ## Known gaps
 
-- A fixer that dies before filing is replaced only after `TF_HUNG_MS` of no change in its worktree.
+- A fixer that keeps dying before filing, as while the usage limit lasts, is replaced on every refresh.
 - The idle check stops any process in the worktree, including a shell someone left there.
 - After a restart the inspector cannot open the earlier fixer's run.

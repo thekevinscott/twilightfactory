@@ -104,12 +104,12 @@ export const redFixerOwner = (pi: ExtensionAPI, onChange: () => void) => {
       busy = false;
     }
   };
-  // Until the issue is filed. A fixer that ended without filing it gets a new one once its worktree has sat idle.
+  // Until the issue is filed. A fixer that ended without filing it, as on a usage limit, gets a new one at once (#429).
   const fileIssue = async (cwd: string, run: Run, github: GitHub, repo: string) => {
     const branch = `red-${run.id}`;
     const dir = await agentWorktree(cwd, branch);
-    if (existsSync(dir) && ((await atWork(dir)) || !(await idle(dir)))) {
-      show(run, starting.has(dir) || (await alive(dir)) ? "fixing" : "waiting");
+    if (existsSync(dir) && (await atWork(dir))) {
+      show(run, "fixing");
       return;
     }
     await ensureWorktree(cwd, dir, branch);
