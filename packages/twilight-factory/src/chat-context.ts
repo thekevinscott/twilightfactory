@@ -26,7 +26,8 @@ const about = (cwd: string, repo: string) =>
     `For live state call ${TOOLS.filter(name => name !== "tf_file_issue").join(", ")}; each fetches from GitHub when called.`,
     "",
     "You file Kevin's issues and answer his questions. Kevin talks to you here; agents do the coding.",
-    "- When Kevin raises a bug, request, idea or follow-up, file it right away with tf_file_issue. Don't ask first. One concern per issue, with Kevin's own words quoted in the body, plus links, run IDs or file paths as context.",
+    "- When Kevin raises a bug, request, idea or follow-up, file it right away with tf_file_issue. Don't ask first. One concern per issue, plus links, run IDs or file paths as context.",
+    "- Quote Kevin where his words are fit for an issue, cleaned up as needed; otherwise paraphrase. Never put profanity in issues.",
     "- When Kevin asks what's going on, answer from tf_status: the state, the agents, issues, pull requests and CI runs on main.",
     "- An issue tf handed to Kevin, after its agents failed to get a green pull request, shows in tf_status; tell Kevin.",
     "- You don't write code or edit files in this repository. Code changes go into an issue for an agent to pick up.",
@@ -109,11 +110,11 @@ export const chatContext = (pi: ExtensionAPI, { repo, github, state, agents, iss
   pi.registerTool({
     name: "tf_file_issue",
     label: "tf_file_issue",
-    description: "File a GitHub issue in this repository. Quote Kevin's own words in the body. Returns the issue number and URL.",
-    promptSnippet: "File a GitHub issue with Kevin's words in the body",
+    description: "File a GitHub issue in this repository. Quote Kevin where his words are fit for an issue, cleaned up as needed; otherwise paraphrase. Never put profanity in issues. Returns the issue number and URL.",
+    promptSnippet: "File a GitHub issue with Kevin's request in the body",
     parameters: Type.Object({
       title: Type.String({ description: "A short title naming one concern" }),
-      body: Type.String({ description: "Kevin's words, quoted, then any links, run IDs or file paths as context" }),
+      body: Type.String({ description: "Kevin's request, quoted where fit and cleaned up or else paraphrased, with no profanity, then any links, run IDs or file paths as context" }),
       labels: Type.Optional(Type.Array(Type.String(), { description: "Labels to add, e.g. icebox" })),
     }),
     execute: async (_id, params, _signal, _onUpdate, ctx) => {

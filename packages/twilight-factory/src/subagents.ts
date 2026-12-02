@@ -62,7 +62,7 @@ const onComplete = (pi: ExtensionAPI, id: string, done: () => void) => {
 const call = (
   pi: ExtensionAPI,
   name: string,
-  params: Record<string, string>,
+  params: Record<string, unknown>,
   onDone: () => void,
 ): Promise<string | undefined> =>
   new Promise((resolve, reject) => {
@@ -92,7 +92,10 @@ export const startAgent = (
   cwd: string,
   task: string,
   onDone: () => void = () => undefined,
-): Promise<string | undefined> => call(pi, name, { agent: name, task, cwd }, onDone);
+): Promise<string | undefined> =>
+  // No intercom bridge: no contact_supervisor and no instructions to ask the chat. Agents answer their own questions
+  // from the code, GitHub and AGENTS.md; Kevin's approval goes through draft PRs and the fixer's question phase (#512).
+  call(pi, name, { agent: name, task, cwd, intercomBridge: { mode: "off" } }, onDone);
 
 // Opens pi-subagents' fleet inspector on the run (patches/pi-subagents); settles when it closes.
 export const openAgent = async (pi: ExtensionAPI, ctx: ExtensionContext, id: string): Promise<void> => {

@@ -40,6 +40,13 @@ test('It tells the chat that tf orchestrates by rule, not the chat', async ({ te
   await expectTerminal(term.getByText(/subagent_supervisor/)).notToBeVisible();
 });
 
+test('It tells the chat to quote Kevin only where fit, cleaned up, and never to put profanity in issues', async ({ terminal }) => {
+  const term = chat(terminal, {});
+  await expectTerminal(term.getByText('Quote Kevin where his words are fit for an issue, cleaned up as needed; otherwise paraphrase.')).toBeVisible();
+  await expectTerminal(term.getByText('Never put profanity in issues.')).toBeVisible();
+  await expectTerminal(term.getByText("Kevin's own words quoted")).notToBeVisible();
+});
+
 test("It files an issue with Kevin's words in the body", async ({ terminal }) => {
   const requests = await proxyRequests();
   const issue = { title: 'Status row flickers', body: 'Kevin: "the status row flickers when a run starts"' };
