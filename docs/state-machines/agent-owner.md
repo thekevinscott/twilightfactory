@@ -13,6 +13,7 @@ The owner stores nothing. Each agent has its own worktree, and every refresh der
 | last activity | newest of the worktree's last commit, its index and its changed files; tf touches the index when it starts an agent |
 | agents started | tf's comments on the agent's issues marked `<!-- tf:resumed -->`, the most on any one issue |
 | asked | a comment on one of the issues with `<!-- tf:asked -->` on a line of its own, outside a code block; a marker quoted in prose does not count |
+| awaiting approval | an open draft PR whose body starts with `Needs Kevin's approval` and that closes or mentions one of the issues (`Fixes #N` or `Refs #N`): the issue's closing PRs and cross-references, in the same `FixPullRequests` query (`gh.awaitingApproval`, #518) |
 
 `pullRequestFollowUp` decides what a stopped agent missed. It reads:
 
@@ -33,6 +34,7 @@ It returns:
 - `atWork(dir)`: no process alive is at work only while starting. A live one whose last activity is older than `TF_HUNG_MS` (20 minutes) gets SIGTERM; it still counts as at work until the next refresh sees it gone.
 - `takeOver(issues, start)`, for a stopped agent with a follow-up:
   - asked: **question**.
+  - awaiting approval: **question**, with no comment and no new agent. The draft is Kevin's to approve; once he marks it ready, the next refresh decides as usual (#518).
   - `MAX_RESUMES` (3) agents started: comment on each issue that Kevin is needed, with the asked marker: **question**.
   - Otherwise: comment the next count with the resumed marker, then `start`, which launches a fresh agent in the worktree: **fixing**. It does not see the last one's conversation; the follow-up tells it where things stand.
 - `once(key, work)`: one tend at a time per key, since every refresh calls it again.
