@@ -34,4 +34,15 @@ WORKING sits above CONFLICTED: the agent on a conflicted issue is the resolver, 
 
 None are stored. Each refresh reads the inputs again and the state follows: an agent starting moves an issue to WORKING, its PR opening and the agent exiting to PR, a conflict to CONFLICTED, Kevin marking a draft ready to PR, the PR merging to MERGED.
 
+## Kevin's answer in the issue view
+
+When open drafts wait on Kevin's approval for the issue (#519), the issue view says so in one line under the byline: `Needs you: approve or reject PR #<n>`, with the reason from the body's first line. A draft counts when its body starts with `Needs Kevin's approval` and mentions `#<issue>` (`Fixes` or `Refs`), or its branch is `issue-<issue>` or `issue-<issue>-…`. The smallest draft comes first, since the one to approve is kept small; the others are listed under it. Above the issue body the view shows that PR's title, its summary from the body and its files with lines added and removed. Code: `approvalPullRequests` in `packages/gh/src/approvals.ts`, `approvalPanel` in `packages/twilight-factory/src/approval-view.ts`.
+
+- `d` shows the PR's diff in the review view; Esc goes back to the issue.
+- `y`, then `y` again, marks the PR ready: that is Kevin's approval, and auto-merge takes over on the next refresh.
+- `n`, then `n` again, comments `Kevin does not approve this change.` on the PR and closes it.
+- Any other key after `y` or `n` cancels.
+
+These are Kevin's answers on GitHub; the state follows them on the next refresh like any other input.
+
 Epics have a machine of their own ([epic-close.md](epic-close.md)).

@@ -1,6 +1,7 @@
 import { type ExtensionContext, getMarkdownTheme, type Theme } from "@earendil-works/pi-coding-agent";
 import { Key, type KeyId, Markdown, matchesKey, truncateToWidth } from "@earendil-works/pi-tui";
 import type { IssueDetail, IssueStatus } from "twilight-gh";
+import { type Approvals, approvalPanel, issueApprovals } from "./approval-view.js";
 import { type IssueMarks, issueIcon, type Notice, noMarks } from "./issue-rows.js";
 import type { EmbeddedAgent } from "./subagents.js";
 
@@ -85,6 +86,7 @@ export const showIssue = (
   row: () => IssueView | undefined,
   notices: () => Notice[],
   agent: IssueAgent,
+  approvals: Approvals = issueApprovals(ctx, number),
 ): Promise<void> =>
   ctx.ui.custom<void>(
     (tui, theme, _keybindings, done) => {
@@ -95,6 +97,8 @@ export const showIssue = (
       let top = 0;
       let pr: number | undefined;
       let inSession = false;
+      // A draft waiting on Kevin's approval for this issue, which he can review and answer here (#519).
+      const approval = approvalPanel(approvals, { theme, requestRender: () => tui.requestRender(), inSession: on => { inSession = on; } });
       const attached = () => agent.phase() !== undefined;
       // With an active agent the screen splits: the issue on top, the agent's run in the bottom half.
       let embedded: { id: string; pane?: EmbeddedAgent } | undefined;
@@ -123,7 +127,7 @@ export const showIssue = (
           () => undefined,
         );
       };
-      const viewport = () => Math.max(1, tui.terminal.rows - paneRows() - CHROME_ROWS - (attached() ? 1 : 0));
+      const viewport = () => Math.max(1, tui.terminal.rows - paneRows() - CHROME_ROWS - (attached() ? 1 : 0) - approval.rows().length);
       const clamp = (to: number) => Math.max(0, Math.min(to, length - viewport()));
       const keys: [KeyId, () => number][] = [
         [Key.up, () => top - 1],
@@ -189,20 +193,21 @@ export const showIssue = (
         if (cached?.width !== width) { cached = { width, ...content(issue, theme, width) }; }
         const view = row();
         const children = view?.issue.subIssues?.length ? subIssueLines(view, theme, width) : [];
-        return [...noticeLines(notices(), theme, width), ...cached.body, ...children, ...cached.comments];
+        return [...noticeLines(notices(), theme, width), ...approval.lines(width), ...cached.body, ...children, ...cached.comments];
       };
 
       return {
         invalidate() {
           cached = undefined;
+          approval.invalidate();
         },
         handleInput(data: string) {
           if (inSession) { return; }
-          if (matchesKey(data, Key.escape)) {
+          if (matchesKey(data, Key.escape) && !approval.confirming()) {
             close();
             return;
           }
-          if (agentKey(data)) { return; }
+          if (approval.key(data) || agentKey(data)) { return; }
           const scroll = keys.find(([key]) => matchesKey(data, key))?.[1];
           if (scroll) {
             top = clamp(scroll());
@@ -220,11 +225,12 @@ export const showIssue = (
           const phase = agent.phase();
           const prText = pr === undefined ? "" : ` · PR #${pr}`;
           const agentRow = phase === undefined ? [] : [` agent · ${phase}${prText}`];
-          const action = phase === undefined ? `${DISPATCH_KEY} agent` : "Enter agent session";
+          const action = approval.hint() + (phase === undefined ? `${DISPATCH_KEY} agent` : "Enter agent session");
           return [
             title,
             byline,
             ...agentRow,
+            ...approval.rows(),
             rule(theme, width),
             ...shown,
             ...Array.from({ length: viewport() - shown.length }, () => ""),
