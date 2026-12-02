@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -31,6 +31,16 @@ const configDir = (cwd: string) => {
   return dir;
 };
 
+// tf's mod starts tf's loop with systemd-run. A spec must never reach the real one: the loop would run
+// against GitHub itself. This one writes its arguments, one per line, to $TF_SYSTEMD_LOG when that is set.
+const stubBin = () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'tf-claude-bin-'));
+  const file = path.join(dir, 'systemd-run');
+  writeFileSync(file, '#!/bin/sh\nif [ -n "$TF_SYSTEMD_LOG" ]; then printf \'%s\\n\' "$@" > "$TF_SYSTEMD_LOG"; fi\n');
+  chmodSync(file, 0o755);
+  return dir;
+};
+
 interface StartOptions {
   mod: string;
   env: Record<string, string>;
@@ -47,5 +57,5 @@ export const startClaude = (
   terminal(['env', '-C', cwd, binary, '--plugin-dir', mod].join(' '), {
     cols,
     rows: 40,
-    env: { ...env, CLAUDE_CONFIG_DIR: configDir(cwd), ANTHROPIC_API_KEY: API_KEY, ANTHROPIC_BASE_URL: API_URL },
+    env: { ...env, PATH: `${stubBin()}:${process.env.PATH}`, CLAUDE_CONFIG_DIR: configDir(cwd), ANTHROPIC_API_KEY: API_KEY, ANTHROPIC_BASE_URL: API_URL },
   });

@@ -1,3 +1,6 @@
+import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
@@ -46,4 +49,22 @@ test('It tells the model what tf is and how to read its state and file issues', 
   expect(body).toContain('tf status');
   expect(body).toContain('gh issue create');
   expect(body).toContain('Keep replies short.');
+});
+
+test("It starts tf's loop as a systemd user unit named for the repository", async ({ terminal }) => {
+  const { log } = await proxyRequests();
+  const calls = path.join(mkdtempSync(path.join(tmpdir(), 'tf-systemd-')), 'argv');
+  const cwd = gitRepo();
+  startClaude(terminal, { mod, env: { ...proxyEnv('pr-pane/recent', log), GH_TOKEN: 'gho_mod', TF_SYSTEMD_LOG: calls }, cwd });
+  const argv = () => (existsSync(calls) ? readFileSync(calls, 'utf8').trim().split('\n') : []);
+  await expect.poll(argv, { timeout: 15_000 }).toEqual([
+    '--user',
+    '--collect',
+    '--unit=tf-run-thekevinscott-twilightfactory',
+    `--working-directory=${cwd}`,
+    '--setenv=GH_TOKEN',
+    'node',
+    path.join(path.dirname(mod), 'dist/cli.js'),
+    'run',
+  ]);
 });
