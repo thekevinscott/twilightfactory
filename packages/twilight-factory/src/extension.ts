@@ -200,7 +200,7 @@ export default function tfExtension(pi: ExtensionAPI) {
       // A failed run with a moved head means the fix landed (see the state machine).
       const phase = fixer.phase(lastRun, text === "GO_PLAIN" || text === "GO_MEASURED");
       pane.status(text, running, fixing, phase);
-      pane.agent(phase && `fixer · ${phase}`);
+      pane.agent(phase && fixer.attached() ? `fixer · ${phase}` : undefined);
       pane.phases(new Map(phase ? (fixing ?? []).map(issue => [issue, phase]) : []));
     };
     // Reads only git, so it shows while signed out.
