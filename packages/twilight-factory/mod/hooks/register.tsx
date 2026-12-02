@@ -5,11 +5,12 @@ import { fillSlots, followUps, resolveConflicts, reviewSpecs, startAgent } from 
 import { FADE_MS, HOLD_MS, TICK_MS, envMs, hex } from './fade'
 import { fixerStep } from './fixer'
 import { followNotices } from './notices'
-import { BACK, byline, cliPath, failed, row, status, wanted } from './format'
+import { cliPath, failed, row, status, wanted } from './format'
 import { diffView } from './diff'
 import { MENU_ROWS, menuItems, runChoice } from './menu'
 import { cut } from './release'
-import { approvalPress, approvalView } from './approval'
+import { approvalPress } from './approval'
+import { issueView, owns } from './issue'
 import { about, flakeAuditor } from './prompts'
 import type { Fading, Issue, Main, Opened, RunMenu, Snapshot } from '../types'
 
@@ -25,7 +26,6 @@ import type { Fading, Issue, Main, Opened, RunMenu, Snapshot } from '../types'
 const PANE = 'tf'
 const TITLE = 'twilight factory'
 const REFRESH_MS = 60_000
-const START_AGENT = 'start agent'
 
 const snapshot = atom({ plugin: 'tf', key: 'snapshot' } as const, { issues: [] } as Snapshot, { shape: 'snapshot-1' })
 
@@ -94,13 +94,19 @@ const statusMenu = async ($: Render$, ui: Ui, autoMode: boolean) => {
   return (await read($, menu)).open ? menuItems(ui, autoMode, choose) : []
 }
 
+// Rows the list or the issue view draws beyond what wanted counts: the open menu, the issue's agent.
+const extraRows = async ($: EngineInterface, number: number) => {
+  if (number === 0) { return (await read($, menu)).open ? MENU_ROWS : 0 }
+  return (await $.agent.list()).some(owns(number)) ? 1 : 0
+}
+
 // Re-opening an open pane sets its rows anew; a pane the person closed stays closed.
 let paneRows = 0
 const resize = async ($: EngineInterface, review?: string[]) => {
   const shownDiff = review ?? (await read($, diff))
   const shownIssue = await read($, opened)
   // The review takes the pane over: its back row, then the diff.
-  const next = shownDiff.length > 0 ? 1 + shownDiff.length : wanted(await read($, snapshot), shownIssue) + (shownIssue.number === 0 && (await read($, menu)).open ? MENU_ROWS : 0)
+  const next = shownDiff.length > 0 ? 1 + shownDiff.length : wanted(await read($, snapshot), shownIssue) + (await extraRows($, shownIssue.number))
   if (next === paneRows || (await $.ui.panes()).every(pane => pane.id !== PANE)) { return }
   paneRows = next
   await $.ui.open({ id: PANE, title: TITLE, rows: paneRows })
@@ -229,16 +235,31 @@ export const register: Register = on => {
     return { text: deny ? `tf: couldn't start the flake auditor: ${deny}` : 'tf: started the flake auditor' }
   })
 
+  // The issue view's agent row follows agents as they start and stop.
+  on('agent.spawn', async ($, e, next) => {
+    const started = await next(e)
+    $.ui.invalidate('ui.render')
+    await resize($)
+    return started
+  })
+
+  on('agent.report', async ($, e, next) => {
+    const reported = await next(e)
+    $.ui.invalidate('ui.render')
+    await resize($)
+    return reported
+  })
+
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
     const ui = $.ui.resolve(e)
-    const { Box, Button, Markdown, Text } = ui
+    const { Box, Button, Text } = ui
     // The review takes the pane over until back, as tf's own takes its window: a pane opened from a press here would open behind this one.
     const shownDiff = await read($, diff)
     if (shownDiff.length > 0) { return diffView(ui, shownDiff, () => void update($, diff, () => []).then(() => resize($))) }
     const shown = await read($, snapshot)
     const faded = await read($, fading)
     const shownIssue = await read($, opened)
-    const { number, issue: detail, error } = shownIssue
+    const { number, issue: detail } = shownIssue
     if (number !== 0) {
       const back = async () => {
         await update($, opened, () => ({ number: 0 }))
@@ -246,37 +267,18 @@ export const register: Register = on => {
       }
       const set = (change: (last: Opened) => Opened) => update($, opened, change)
       const run = (argv: string[]) => $.process.run(['node', cliPath($.plugin.root), ...argv])
-      const press = approvalPress(set, run, number, detail)
+      const agent = (await $.agent.list()).find(owns(number))
+      // Enter goes into the agent's session, as in tf's own issue view.
+      const enter = async () => {
+        if (!agent) { return }
+        const { deny } = await $.ui.view({ agentId: agent.id })
+        if (deny) { $.ui.toast(`tf: ${deny}`) }
+      }
       // A Button, not `ui.key`: Claude Code 2.1.332, which the specs pin, has no `ui.key` (#569).
       const startHere = () => {
         if (cwd && shown.repo) { void startAgent($, cwd, shown.repo, number) }
       }
-      return (
-        <Box flexDirection="column">
-          <Box flexDirection="row" gap={2}>
-            <Button key="back" plain={true} onPress={back}>
-              <Text dimColor={true}>{BACK}</Text>
-            </Button>
-            <Button key="start-agent" plain={true} hotkey="a" onPress={startHere}>{START_AGENT}</Button>
-          </Box>
-          {detail ? (
-            <Box flexDirection="column">
-              <Text bold={true}>{`#${detail.number} ${detail.title}`}</Text>
-              <Text dimColor={true}>{byline(detail)}</Text>
-              {approvalView(ui, detail, shownIssue, press)}
-              <Markdown text={detail.body || '_No description._'} />
-              {detail.comments.map(({ author, createdAt, body }) => (
-                <Box key={`${author}-${createdAt}`} flexDirection="column" marginTop={1}>
-                  <Text bold={true}>{`${author} ${createdAt.slice(0, 10)}`}</Text>
-                  <Markdown text={body} />
-                </Box>
-              ))}
-            </Box>
-          ) : (
-            <Text dimColor={!error} color={error ? 'error' : undefined}>{error ?? `#${number} loading…`}</Text>
-          )}
-        </Box>
-      )
+      return issueView(ui, shownIssue, agent, { back, startHere, enter, press: approvalPress(set, run, number, detail) })
     }
     const items = await statusMenu($, ui, shown.autoMode ?? false)
     const room = Math.max(1, (e.viewport?.rows ?? 24) - 3 - items.length)
