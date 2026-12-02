@@ -1,14 +1,15 @@
 import { atom, read, update } from 'claude-code'
-import type { Hook, Register, UiPressArgument } from 'claude-code'
+import type { EngineInterface, Hook, Register, UiPressArgument } from 'claude-code'
 
 import { fillSlots, followUps, resolveConflicts, reviewSpecs } from './agents'
 import { FADE_MS, HOLD_MS, TICK_MS, envMs, hex } from './fade'
 import { fixerStep } from './fixer'
 import { followNotices } from './notices'
-import { byline, diffColor, row, status } from './format'
+import { byline, cliPath, diffColor, failed, row, status, wanted } from './format'
+import { cut } from './release'
 import { approvalPress, approvalView } from './approval'
 import { about, flakeAuditor } from './prompts'
-import type { Fading, Issue, Main, Opened, Release, Snapshot } from '../types'
+import type { Fading, Issue, Main, Opened, Snapshot } from '../types'
 
 // The mod draws what `tf state --json` reads; Kevin's answers to drafts go through `tf approve` and `tf reject`. tf's loop is `tf run`, which the mod starts when none runs.
 // tf's loop starts no agents, so the mod starts the red fixer as a subagent, from what `tf fixer --json` derives.
@@ -42,17 +43,6 @@ const openReview = async ($: Render$, from?: string) => {
     )
     : ['No review yet: reviews/ has no record to start from']
   await update($, diff, () => lines)
-}
-
-const cut = async ($: Render$, { due, sha, tag, since }: Release) => {
-  if (!(due && sha)) {
-    $.ui.toast('tf: no release due')
-    return
-  }
-  const answer = await $.ui.ask(`${since}, up to the last green commit. Release ${sha.slice(0, 7)} as ${tag}?`, ['Release', 'Cancel']).catch(() => 'Cancel')
-  if (answer !== 'Release') { return }
-  const { exitCode, stdout, stderr } = await $.process.run(['node', cliPath($.plugin.root), 'release', sha])
-  $.ui.toast(exitCode === 0 ? `tf: ${stdout.trim()}` : stderr.trim() || `tf: release exited ${exitCode}`)
 }
 
 type Ui = ReturnType<Render$['ui']['resolve']>
@@ -102,9 +92,14 @@ const statusRow = ($: Render$, { Box, Button, Text }: Ui, shown: Snapshot) => {
   )
 }
 
-const failed = (reason: string): Snapshot => ({ issues: [], error: `tf: ${reason}` })
-
-const cliPath = (root: string) => `${root.replace(/\/[^/]+\/?$/, '')}/dist/cli.js`
+// Re-opening an open pane sets its rows anew; a pane the person closed stays closed.
+let rows = 0
+const resize = async ($: EngineInterface) => {
+  const next = wanted(await read($, snapshot), await read($, opened))
+  if (next === rows || (await $.ui.panes()).every(pane => pane.id !== PANE)) { return }
+  rows = next
+  await $.ui.open({ id: PANE, title: TITLE, rows })
+}
 
 // The pane's fade timings, read once a session starts.
 let hold = HOLD_MS
@@ -178,6 +173,7 @@ export const register: Register = on => {
       await update($, snapshot, last => (fresh.error ? { ...last, error: fresh.error } : fresh))
       if (!(fresh.error || fresh.issuesError)) { await track(previous, fresh.issues) }
       $.ui.status(`tf ${status(await read($, snapshot))}`)
+      await resize($)
       if (fresh.repo) { await atRepo(fresh.repo, fresh.auto) }
       if (!following) {
         following = true
@@ -215,7 +211,8 @@ export const register: Register = on => {
   })
 
   on('command.run', { command: 'twilightfactory' }, async $ => {
-    await $.ui.open({ id: PANE, title: TITLE })
+    rows = wanted(await read($, snapshot), await read($, opened))
+    await $.ui.open({ id: PANE, title: TITLE, rows })
     return { text: 'tf pane opened' }
   })
 
@@ -237,7 +234,10 @@ export const register: Register = on => {
     const shownIssue = await read($, opened)
     const { number, issue: detail, error } = shownIssue
     if (number !== 0) {
-      const back = () => update($, opened, () => ({ number: 0 }))
+      const back = async () => {
+        await update($, opened, () => ({ number: 0 }))
+        await resize($)
+      }
       const set = (change: (last: Opened) => Opened) => update($, opened, change)
       const run = (argv: string[]) => $.process.run(['node', cliPath($.plugin.root), ...argv])
       const press = approvalPress(set, run, number, detail)
@@ -274,6 +274,7 @@ export const register: Register = on => {
       const { exitCode, stdout, stderr } = await $.process.run(['node', cliPath($.plugin.root), 'issue', String(picked), '--json'])
       const loaded: Opened = exitCode === 0 ? { number: picked, issue: JSON.parse(stdout) } : { number: picked, error: stderr.trim().split('\n').at(-1) || `exit ${exitCode}` }
       await update($, opened, last => (last.number === picked ? loaded : last))
+      await resize($)
     }
     // Newest first, as tf state lists them, so a fading row keeps its place.
     const starts = new Map(faded.issues.map(({ issue, start }) => [issue.number, start]))
