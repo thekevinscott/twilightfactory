@@ -70,8 +70,7 @@ export function issueRows($: Render$, { Box, Button, Text }: Ui, shown: Snapshot
     <Box key={`#${issue.number}`} height={1} overflow="hidden">
       <Button key={`#${issue.number}`} plain={true} autoFocus={index === 0 || undefined} onPress={pick}>
         <Text color={color(issue)} dimColor={issue.state === 'closed' && !starts.has(issue.number)}>
-          {epic === undefined ? '' : SUB_INDENT}
-          {row(issue, shown.main?.fixing?.includes(issue.number) ? shown.phase : undefined, open.includes(issue.number))}
+          {`${epic === undefined ? '' : SUB_INDENT}${row(issue, shown.main?.fixing?.includes(issue.number) ? shown.phase : undefined, open.includes(issue.number))}`}
           {issue.note ? <Text dimColor={true}>{`  ${issue.note}`}</Text> : null}
         </Text>
       </Button>
