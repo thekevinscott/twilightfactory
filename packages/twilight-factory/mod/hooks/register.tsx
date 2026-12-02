@@ -156,6 +156,14 @@ export const register: Register = on => {
       })
       if (issues.length > 0 && ticking === undefined) { ticking = $.clock.every(TICK_MS, () => void tick()) }
     }
+    const atRepo = async (repo: string, auto: Snapshot['auto']) => {
+      journal(repo)
+      const git = await $.process.run(['git', 'rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd: e.cwd })
+      const checkout = git.stdout.trim().replace(/\/\.git$/, '')
+      await daemon(repo, checkout).catch(() => undefined)
+      await resolveConflicts($, cli, checkout).catch(() => undefined)
+      if (auto) { await fillSlots($, e.cwd, repo, auto).catch(() => undefined) }
+    }
     const refresh = async () => {
       const fresh = await $.process
         .run(['node', cli, 'state', '--json'], { cwd: e.cwd })
@@ -169,14 +177,7 @@ export const register: Register = on => {
       await update($, snapshot, last => (fresh.error ? { ...last, error: fresh.error } : fresh))
       if (!(fresh.error || fresh.issuesError)) { await track(previous, fresh.issues) }
       $.ui.status(`tf ${status(await read($, snapshot))}`)
-      if (fresh.repo) {
-        journal(fresh.repo)
-        const git = await $.process.run(['git', 'rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd: e.cwd })
-        const checkout = git.stdout.trim().replace(/\/\.git$/, '')
-        await daemon(fresh.repo, checkout).catch(() => undefined)
-        await resolveConflicts($, cli, checkout).catch(() => undefined)
-      }
-      if (fresh.repo && fresh.auto) { await fillSlots($, e.cwd, fresh.repo, fresh.auto).catch(() => undefined) }
+      if (fresh.repo) { await atRepo(fresh.repo, fresh.auto) }
       if (!following) {
         following = true
         await followUps($, cli, e.cwd).catch(() => undefined)
