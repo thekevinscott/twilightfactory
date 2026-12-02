@@ -34,6 +34,8 @@ Icon, first match wins:
 
 Phase text after the title: the fixer's phase for a red issue, else `fixing` while any agent works on it, else none. Issue and conflict resolver agents show only `fixing`.
 
+An open epic whose sub-issues are all closed is closed by tf on the same refresh ([epic-close.md](epic-close.md)).
+
 Notices: the latest notice tf attached to the issue or to a PR that closes it ([pull-request-events.md](pull-request-events.md)).
 
 ## Merged fade
