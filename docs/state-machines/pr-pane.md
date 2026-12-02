@@ -15,7 +15,7 @@ Checked in this order:
    - otherwise: 🟠 fixing #N.
 3. STOP: 🟢 flowing.
 4. A line starting with ⏸ (rate limit): shown as is, with the reset time.
-5. `…`: ⚪ checking. GO_PLAIN, GO_MEASURED: 🔵 tests due. FILE_ISSUE: 🟠 fixing. SIGN_IN: 🟡 sign in to GitHub.
+5. `…`: ⚪ checking. GO_PLAIN, GO_MEASURED: 🔵 tests due. FILE_ISSUE: 🟠 fixing. FILE_FLAKE: 🟠 fixing a flake. SIGN_IN: 🟡 sign in to GitHub.
 6. Anything else (an error): 🔴 and the text, without a trailing URL.
 
 The flowing band animates only in cases 1 and 3 (`flowing`). The stuck lines are bold in the error color.

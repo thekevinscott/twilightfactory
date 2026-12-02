@@ -153,14 +153,6 @@ export const issueComments = async (github: Octokit, repo: string, number: numbe
 export const head = async (github: Octokit, repo: string): Promise<string> =>
   (await github.rest.repos.getCommit({ ...split(repo), ref: "HEAD" })).data.sha;
 
-export const openRedIssues = async (github: Octokit, repo: string): Promise<number[]> => {
-  const { data } = await github.rest.issues.listForRepo({ ...split(repo), labels: RED_LABEL, state: "open", per_page: 100 });
-  return data.filter(issue => !issue.pull_request).map(issue => issue.number);
-};
-
-export const openRedIssue = async (github: Octokit, repo: string): Promise<boolean> =>
-  (await openRedIssues(github, repo)).length > 0;
-
 const closingIssuesQuery = `query ClosingIssues($owner: String!, $repo: String!, $number: Int!) {
   repository(owner: $owner, name: $repo) {
     pullRequest(number: $number) { closingIssuesReferences(first: 50) { nodes { number } } }
@@ -221,15 +213,6 @@ export const pullRequestDetails = async (github: Octokit, repo: string, numbers:
 
 export const startRun = async (github: Octokit, repo: string, kind: Kind): Promise<void> => {
   await github.rest.actions.createWorkflowDispatch({ ...split(repo), workflow_id: WORKFLOW, ref: "main", inputs: { kind } });
-};
-
-export const fileIssue = async (github: Octokit, repo: string, run: Run): Promise<void> => {
-  await github.rest.issues.create({
-    ...split(repo),
-    labels: [RED_LABEL],
-    title: `main is red at ${run.headSha.slice(0, 7)}`,
-    body: `${run.displayTitle} failed: ${run.url}`,
-  });
 };
 
 export interface IssueStatus {
@@ -308,3 +291,4 @@ export * from "./releases.js";
 export * from "./jobs.js";
 export * from "./statuses.js";
 export * from "./agent.js";
+export * from "./red.js";

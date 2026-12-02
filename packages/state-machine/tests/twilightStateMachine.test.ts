@@ -17,6 +17,7 @@ interface Case {
     lastMeasuredRun: Run | null;
     head: string;
     openRedIssue?: boolean;
+    passedElsewhere?: boolean;
   };
   outputs: { state: State; fetched: string[] };
 }
@@ -57,7 +58,17 @@ const cases: Case[] = [
   {
     name: "failed 30 minutes ago, no red issue",
     inputs: { lastRun: failed(30), lastMeasuredRun: measured25h, head: "aaa" },
-    outputs: { state: "FILE_ISSUE", fetched: ["lastRun", "head", "openRedIssue"] },
+    outputs: { state: "FILE_ISSUE", fetched: ["lastRun", "head", "openRedIssue", "passedElsewhere"] },
+  },
+  {
+    name: "failed 30 minutes ago, no red issue, the same code passed elsewhere",
+    inputs: { lastRun: failed(30), lastMeasuredRun: measured25h, head: "aaa", passedElsewhere: true },
+    outputs: { state: "FILE_FLAKE", fetched: ["lastRun", "head", "openRedIssue", "passedElsewhere"] },
+  },
+  {
+    name: "failed 30 minutes ago, red issue open, the same code passed elsewhere",
+    inputs: { lastRun: failed(30), lastMeasuredRun: measured25h, head: "aaa", openRedIssue: true, passedElsewhere: true },
+    outputs: { state: "STOP", fetched: ["lastRun", "head", "openRedIssue"] },
   },
   {
     name: "failed two hours ago, new commits, no red issue",
@@ -82,7 +93,7 @@ const cases: Case[] = [
   {
     name: "failed measured run, no red issue",
     inputs: { lastRun: failed(2 * HOURS), lastMeasuredRun: failed(2 * HOURS), head: "aaa" },
-    outputs: { state: "FILE_ISSUE", fetched: ["lastRun", "head", "openRedIssue"] },
+    outputs: { state: "FILE_ISSUE", fetched: ["lastRun", "head", "openRedIssue", "passedElsewhere"] },
   },
 
   // Green again
@@ -173,6 +184,7 @@ test.for(cases)("$name is $outputs.state", async ({ inputs, outputs }) => {
     lastMeasuredRun: fetcher("lastMeasuredRun", inputs.lastMeasuredRun),
     head: fetcher("head", inputs.head),
     openRedIssue: fetcher("openRedIssue", inputs.openRedIssue ?? false),
+    passedElsewhere: fetcher("passedElsewhere", inputs.passedElsewhere ?? false),
   });
 
   expect({ state, fetched }).toEqual(outputs);
@@ -183,6 +195,7 @@ test.for([
   ["head", passed2h],
   ["lastMeasuredRun", passed2h],
   ["openRedIssue", failed(30, "bbb")],
+  ["passedElsewhere", failed(30, "bbb")],
 ] as const)("a failure fetching %s is fatal", async ([failing, lastRun]) => {
   const fetch = <Value>(name: string, value: Value) => async () => {
     if (name === failing) {
@@ -197,6 +210,7 @@ test.for([
       head: fetch("head", "bbb"),
       lastMeasuredRun: fetch("lastMeasuredRun", measured25h),
       openRedIssue: fetch("openRedIssue", false),
+      passedElsewhere: fetch("passedElsewhere", false),
     }),
   ).rejects.toThrow(`could not fetch ${failing}`);
 });

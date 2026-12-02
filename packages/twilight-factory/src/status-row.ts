@@ -12,6 +12,7 @@ const labels: Record<string, [dot: string, text: string]> = {
   GO_MEASURED: ["🔵", "tests due"],
   // tf starts the fixer as soon as it sees the failure.
   FILE_ISSUE: ["🟠", "fixing"],
+  FILE_FLAKE: ["🟠", "fixing a flake"],
   SIGN_IN: ["🟡", "sign in to GitHub"],
 };
 
