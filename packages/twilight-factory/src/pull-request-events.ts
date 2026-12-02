@@ -1,5 +1,4 @@
 import * as gh from "twilight-gh";
-import { conflictedIssues } from "./conflict-resolver.js";
 import { githubRepo } from "./github-repo.js";
 import { type SpecEdit, specEdit } from "./spec-reviewer.js";
 import { githubToken, type Verification } from "./token.js";
@@ -61,38 +60,30 @@ const closedPullRequests = (cwd: string, github: GitHub, repo: string, { onNotic
   };
 };
 
-// Polls only; webhooks need a registered hook or a smee channel.
+// Polls only; webhooks need a registered hook or a smee channel. Each poll reads what GitHub says now.
 export const pullRequestEvents = async (
   cwd: string,
   onVerification: (verification: Verification) => void,
   onError: (error: unknown) => void,
-  conflicts: { start: (pr: gh.ConflictedPullRequest) => Promise<void>; show: (issues: number[]) => void },
+  tendConflicts: (github: GitHub, repo: string) => Promise<void>,
   closed: ClosedReactions,
   interval: number,
 ) => {
   const github = gh.client(await githubToken(onVerification));
   const repo = await githubRepo(cwd);
-  const events = gh.eventSource({
-    github,
-    repo,
-    sources: [gh.pullRequestConflicted({ onConflicting: conflictedIssues(github, repo, conflicts.show, onError) })],
-    interval,
-    onError: (error, event) =>
-      onError(event && !gh.isRateLimit(error) ? new Error(`${event.type} #${(event.data as gh.PullRequest).number}: ${message(error)}`) : error),
-  });
-  events.on<gh.ConflictedPullRequest>("pull_request.conflicted", ({ data }) => conflicts.start(data));
   const tend = closedPullRequests(cwd, github, repo, closed);
   let timer: NodeJS.Timeout | undefined;
   return {
     start: () => {
-      const tick = () => void tend().catch(onError);
+      const tick = () => {
+        void tend().catch(onError);
+        void tendConflicts(github, repo).catch(onError);
+      };
       tick();
       timer = setInterval(tick, interval);
-      return events.start();
     },
-    stop: async () => {
+    stop: () => {
       clearInterval(timer);
-      await events.stop();
     },
   };
 };

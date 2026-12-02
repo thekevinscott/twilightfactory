@@ -4,7 +4,7 @@ import { twilightStateMachine, type Inputs } from "twilight-state-machine";
 import { chatContext } from "./chat-context.js";
 import { type Config, intervals, loadConfig, timing } from "./config.js";
 import { githubRepo } from "./github-repo.js";
-import { registerConflictResolver, startConflictResolver } from "./conflict-resolver.js";
+import { conflictResolvers, registerConflictResolver } from "./conflict-resolver.js";
 import { drilldownAgent, issueAgents, registerIssueAgent } from "./issue-agent.js";
 import { showIssue } from "./issue-view.js";
 import { chatNotices, noticeRouter } from "./notices.js";
@@ -88,8 +88,11 @@ export default function tfExtension(pi: ExtensionAPI) {
   let state: string | undefined;
   // Marks issues in the pane while an agent works on them: the fixer on the red issues, a resolver on its PR's issues, an issue's own agent.
   let redIssues: number[] = [];
-  const resolving = new Map<symbol, number[]>();
-  const showWorking = () => pane.working([...(fixer.working() ? redIssues : []), ...[...resolving.values()].flat(), ...dispatched.working()]);
+  const showWorking = () => pane.working([...(fixer.working() ? redIssues : []), ...resolvers.working(), ...dispatched.working()]);
+  const resolvers = conflictResolvers(pi, () => {
+    pane.conflicted(resolvers.conflicted());
+    showWorking();
+  });
   const fixer = redFixerOwner(pi, showWorking);
   const dispatched = issueAgents(pi, showWorking);
   const dispatch = (ctx: ExtensionContext, number: number) =>
@@ -100,27 +103,6 @@ export default function tfExtension(pi: ExtensionAPI) {
     redIssues = fixer.working() ? await gh.openRedIssues(gh.client(token), repo) : [];
     showWorking();
   };
-  const startResolver = async (ctx: ExtensionContext, pr: gh.ConflictedPullRequest, onError: (error: unknown) => void) => {
-    const key = Symbol(`conflict resolver on #${pr.number}`);
-    resolving.set(key, []);
-    const done = () => {
-      resolving.delete(key);
-      showWorking();
-    };
-    await startConflictResolver(pi, ctx.cwd, pr, done).catch((error: unknown) => {
-      done();
-      throw error;
-    });
-    const markClosed = async () => {
-      const github = gh.client(await githubToken(() => undefined));
-      const closes = await gh.closingIssues(github, await githubRepo(ctx.cwd), pr.number);
-      if (resolving.has(key)) {
-        resolving.set(key, closes);
-        showWorking();
-      }
-    };
-    void markClosed().catch(onError);
-  };
   pi.registerCommand("review", {
     description: "Review the diff on main since the last review",
     handler: (_args, ctx) => openReview(ctx),
@@ -128,7 +110,7 @@ export default function tfExtension(pi: ExtensionAPI) {
   const issueList = (issues: number[]) => issues.map(issue => `#${issue}`).join(", ");
   const agentLines = () => [
     ...(fixer.working() ? [`fixer on ${redIssues.length > 0 ? issueList(redIssues) : "main"}`] : []),
-    ...[...resolving.entries()].map(([key, closes]) => (closes.length > 0 ? `${key.description} (closes ${issueList(closes)})` : `${key.description}`)),
+    ...resolvers.resolving().map(([number, closes]) => (closes.length > 0 ? `conflict resolver on #${number} (closes ${issueList(closes)})` : `conflict resolver on #${number}`)),
     ...dispatched.working().map(issue => `agent on #${issue}`),
   ];
   chatContext(pi, { repo: githubRepo, github: async () => gh.client(await githubToken(() => undefined)), state: () => state, agents: agentLines });
@@ -217,10 +199,8 @@ export default function tfExtension(pi: ExtensionAPI) {
     void show(ctx);
     const onError = unlessRateLimit(error => ctx.ui.notify(`tf: ${message(error)}`, "warning"));
     const onNotice = noticeRouter(pane.notice, async n => gh.closingIssues(gh.client(await githubToken(() => undefined)), await githubRepo(ctx.cwd), n), toChat, onError);
-    const onConflict = async (pr: gh.ConflictedPullRequest) => {
-      await startResolver(ctx, pr, onError);
-      onNotice(`#${pr.number} has conflicts: started the conflict resolver`);
-    };
+    const tendConflicts = (github: ReturnType<typeof gh.client>, repo: string) =>
+      resolvers.tend(ctx.cwd, github, repo, pr => onNotice(`#${pr.number} has conflicts: started the conflict resolver`));
     const onSpecEdit = async (edit: SpecEdit) => {
       await startSpecReviewer(pi, ctx.cwd, edit);
       onNotice(`#${edit.number} changed specs: started the spec reviewer`);
@@ -230,7 +210,7 @@ export default function tfExtension(pi: ExtensionAPI) {
         // Shut down while the config loaded.
         if (agents.length === 0) { return; }
         timer = setInterval(() => void show(ctx), refresh);
-        return pullRequestEvents(ctx.cwd, signIn(ctx), onError, { start: onConflict, show: pane.conflicted }, { onNotice, onSpecEdit, onMerged: pane.merged }, poll);
+        return pullRequestEvents(ctx.cwd, signIn(ctx), onError, tendConflicts, { onNotice, onSpecEdit, onMerged: pane.merged }, poll);
       })
       .then(source => {
         if (source === undefined || timer === undefined) { return; }

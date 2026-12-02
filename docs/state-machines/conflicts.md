@@ -1,30 +1,32 @@
 # Conflicts
 
-Finds open PRs that conflict with their base and starts the conflict resolver on each, once per pushed head. Code: `pullRequestConflicted` in `packages/gh/src/pull-requests.ts`; `packages/twilight-factory/src/conflict-resolver.ts` (agent prompt, `conflictedIssues`); wiring in `pull-request-events.ts` (`pullRequestEvents`) and `extension.ts` (`startResolver`).
+Finds open PRs that conflict with their base and starts the conflict resolver on each, once per pushed head. Nothing is stored: each poll reads GitHub and the resolver worktrees and acts on what they say now, so a restart changes nothing. Code: `conflictResolvers` in `packages/twilight-factory/src/conflict-resolver.ts` (agent prompt, the pass); `openMergeability` in `packages/gh/src/pull-requests.ts`; wiring in `pull-request-events.ts` (`pullRequestEvents`, which calls the pass every poll) and `extension.ts`.
 
 ## Inputs
 
 | Input | Read from |
 | --- | --- |
 | open PRs | `GET /pulls?state=open`, every poll (`poll_ms`, default a minute), with ETags |
-| mergeability | `GET /pulls/<n>` for each open non-draft PR; while `mergeable_state` is `unknown`, read again up to 5 times, 2 seconds apart |
+| mergeability | `GET /pulls/<n>` for each open non-draft PR, once per poll; `unknown` is read again on the next poll |
+| started marker | the PR's comments: `<!-- tf:conflict <head sha> -->`, posted by tf when it starts a resolver at that head |
+| resolver worktrees | `git worktree list`: `.worktrees/conflict-<N>` |
+| resolver at work | a process whose cwd is inside `.worktrees/conflict-<N>` (`/proc/*/cwd`); one that changed nothing in the worktree for `TF_HUNG_MS` (20 minutes) is stopped |
 
 ## States per PR
 
 - **clean**: not a draft and `mergeable_state` is anything but `dirty` or `unknown`.
 - **conflicting**: not a draft and `dirty`.
-- **unknown**: still `unknown` after the retries; keeps the state it last read as.
-- Drafts and closed PRs drop out of the conflicting set.
+- **unknown**: GitHub has not computed mergeability yet. tf does nothing for it this poll; the pane keeps what it showed last.
+- **resolving**: `.worktrees/conflict-<N>` exists with a process in it (or tf is starting one there).
+- Drafts and closed PRs are not read.
 
-The conflicting set is in memory. After each poll tf looks up the issues those PRs close (only when the set changed) and marks them 💥 in the pane ([pr-pane.md](pr-pane.md)).
+## Each poll
 
-## Transitions
-
-- A PR reads **conflicting** at a head not seen before: a `pull_request.conflicted` event, keyed `<number>:<head sha>`. tf starts the conflict resolver (Haiku) with the PR, its head and base, and posts the notice "#N has conflicts: started the conflict resolver".
-- Same PR, same head, still conflicting: no event (the event source dedupes keys in memory).
-- A push to the PR gives a new head; if it still conflicts, a new event.
-- After a restart the dedupe is empty, so a conflicting PR fires again. The resolver's prompt covers that: if it already commented that it could not resolve this head, it stops.
+1. Each `.worktrees/conflict-<N>` with no process in it is removed (`git worktree remove --force`, then branch `conflict-<N>`): its resolver has stopped, and what it left half done goes with it.
+2. Each **conflicting** PR that is not **resolving** and has no started marker for its current head: tf comments the marker on the PR, creates `.worktrees/conflict-<N>` detached at `origin/main`, starts the conflict resolver (Haiku) with that worktree as its cwd, and posts the notice "#N has conflicts: started the conflict resolver".
+3. Same head with a marker: nothing, whether the resolver pushed, gave up or died. A push gives a new head, which has no marker.
+4. The pane marks the issues closed by **conflicting** PRs 💥, and those closed by **resolving** PRs 🟠 ([pr-pane.md](pr-pane.md)).
 
 ## The resolver
 
-Merges the base into the PR branch in its own worktree and pushes. Never rebases or force-pushes. If it cannot resolve a conflict with confidence, it aborts and comments on the PR naming each file. While it runs, the pane marks the issues its PR closes as worked on.
+Checks out the PR branch in its worktree, merges the base and pushes. Never rebases or force-pushes. If it cannot resolve a conflict with confidence, it aborts and comments on the PR naming each file. Then it stops, and the next poll removes its worktree.
