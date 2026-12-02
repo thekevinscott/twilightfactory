@@ -20,6 +20,8 @@ just test -t 'It shows help'
 just test tests/specs/twilight-factory/basic.test.ts
 ```
 
+Timing budgets live in `tests/budget/` and run only with `SUITE=budget just test`. CI runs them in a job of their own, alone on a runner, so the load of other specs doesn't move their numbers (#268).
+
 Lint and typecheck locally are fine.
 
 Spec files are named `<name>.test.ts`, with no numeric prefix.
