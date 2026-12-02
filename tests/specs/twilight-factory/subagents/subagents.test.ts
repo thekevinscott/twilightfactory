@@ -1,98 +1,94 @@
-import { type ChildProcess, spawn } from 'node:child_process';
-import { once } from 'node:events';
-import { readFileSync } from 'node:fs';
+import { cpSync, mkdtempSync, readdirSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { afterEach, expect, test } from 'vitest';
+import { test } from 'curtaincall/vitest';
+import { expect, vi } from 'vitest';
 
-const subagents = fileURLToPath(new URL('../../../../packages/twilight-factory/src/subagents.ts', import.meta.url));
+// tf starts its agents attached, so they end with tf and nothing has to find them later (#461).
 
-// pi-subagents starts each runner detached, in its own process group; a detached sleep stands in for one.
-// The fake pi answers the spawn request the way pi-subagents does: an async-started event with the pid, then the reply.
-const script = (exit: string, before: string) => `
-  import { spawn } from 'node:child_process';
-  import { startAgent } from ${JSON.stringify(subagents)};
-  const runner = spawn('sleep', ['300'], { detached: true, stdio: 'ignore' });
-  runner.unref();
-  const listeners = new Map();
-  const pi = { events: {
-    on: (event, listener) => { listeners.set(event, listener); return () => listeners.delete(event); },
-    emit: (event, request) => {
-      if (event !== 'subagents:rpc:v1:request') { return; }
-      listeners.get('subagent:async-started')?.({ id: 'run-1', pid: runner.pid });
-      listeners.get('subagents:rpc:v1:reply:' + request.requestId)?.({ success: true, data: { details: { asyncId: 'run-1' } } });
-    },
-  } };
-  ${before}
-  await startAgent(pi, 'conflict-resolver', process.cwd(), 'task');
-  console.log(runner.pid);
-  ${exit}
-`;
+const agentDir = () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'tf-agent-'));
+  cpSync(fileURLToPath(new URL('../../../fixtures/red-fixer/agent', import.meta.url)), dir, { recursive: true });
+  return dir;
+};
 
-// The container has no init to reap orphans, so a killed runner can stay a zombie.
-const alive = (pid: number) => {
+const asksTheModel = ({ url }: { url: string }) => url.includes('/chat/completions');
+
+// The fields of /proc/<pid>/stat after the command name: state, ppid, pgrp, session, ...
+const stat = (pid: number) => {
   try {
-    return !/^\d+ \(.*\) Z/.test(readFileSync(`/proc/${pid}/stat`, 'utf8'));
+    return readFileSync(`/proc/${pid}/stat`, 'utf8').split(') ')[1]?.split(' ') ?? [];
   } catch {
-    return false;
+    return [];
   }
 };
 
-const runners: number[] = [];
-const tfs: ChildProcess[] = [];
-afterEach(() => {
-  for (const tf of tfs.splice(0)) { tf.kill('SIGKILL'); }
-  for (const pid of runners.splice(0)) {
-    try {
-      process.kill(-pid, 'SIGKILL');
-    } catch {
-      // Stopped by the test.
-    }
+// The container has no init to reap orphans, so a killed process can stay a zombie.
+const alive = (pid: number) => {
+  const [state] = stat(pid);
+  return state !== undefined && state !== 'Z';
+};
+
+const childrenOf = (parent: number) => readdirSync('/proc')
+  .filter(name => /^\d+$/.test(name))
+  .map(Number)
+  .filter(pid => stat(pid)[1] === String(parent));
+
+const commandOf = (pid: number) => {
+  try {
+    return readFileSync(`/proc/${pid}/cmdline`, 'utf8');
+  } catch {
+    return '';
   }
-});
-
-const runnerPid = async (tf: ChildProcess) => {
-  const [chunk] = await once(tf.stdout!, 'data');
-  const pid = Number(String(chunk).trim());
-  runners.push(pid);
-  return pid;
 };
 
-const run = (exit: string, before = '') => {
-  const tf = spawn('node', ['--input-type=module', '-e', script(exit, before)], { stdio: ['ignore', 'pipe', 'inherit'] });
-  tfs.push(tf);
-  return { tf, exited: once(tf, 'exit') };
+// tf runs under a shell that outlives it, as from a terminal, so tf leads no session and its death sends no SIGHUP.
+// The fake model's every turn runs `sleep 5`, so the red fixer's runner keeps running.
+const startTfWithAgent = async (terminal: Parameters<typeof startTf>[0]) => {
+  const requests = await proxyRequests();
+  const env = proxyEnv('red-fixer/working', requests.log);
+  const shell = `${cli.join(' ')}; sleep 60`;
+  const term = terminal(`env -C ${gitRepo()} bash -c '${shell}'`, {
+    cols: 120,
+    rows: 40,
+    env: { ...env, GH_TOKEN: 'gho_red_working', PI_CODING_AGENT_DIR: agentDir(), TF_REFRESH_MS: '200' },
+  });
+  await requests.next(asksTheModel);
+  // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall keeps the pty private.
+  const shellPid = (term as unknown as { _child: { pid: number } })._child.pid;
+  let tf = 0;
+  let runner = 0;
+  await vi.waitFor(() => {
+    [tf = 0] = childrenOf(shellPid);
+    runner = childrenOf(tf).find(pid => commandOf(pid).includes('subagent-runner')) ?? 0;
+    if (runner === 0) { throw new Error('tf has started no runner yet'); }
+  }, { timeout: 15_000 });
+  return { term, tf, runner };
 };
 
-test('It stops the agents it started when tf exits', async () => {
-  const { tf, exited } = run('process.exit(0);');
-  const pid = await runnerPid(tf);
-  await exited;
-  await expect.poll(() => alive(pid)).toBe(false);
-});
+test('It starts its agents in its own session, not detached from it', async ({ terminal }) => {
+  const { tf, runner } = await startTfWithAgent(terminal);
+  expect(stat(runner)[3]).toBe(stat(tf)[3]);
+}, 45_000);
 
-test('It stops the agents it started when tf gets SIGINT', async () => {
-  const { tf, exited } = run('setInterval(() => {}, 1000);');
-  const pid = await runnerPid(tf);
-  tf.kill('SIGINT');
-  await exited;
-  await expect.poll(() => alive(pid)).toBe(false);
-});
+test('Its agents end when tf quits', async ({ terminal }) => {
+  const { term, tf, runner } = await startTfWithAgent(terminal);
+  term.keyCtrlC();
+  term.keyCtrlC();
+  await expect.poll(() => alive(tf), { timeout: 15_000 }).toBe(false);
+  await expect.poll(() => alive(runner)).toBe(false);
+}, 45_000);
 
-// Pi loads signal-exit (through proper-lockfile), which re-raises SIGINT only when its own listener is the last one.
-const signalExit = `
-  const reraise = () => {
-    if (process.listeners('SIGINT').length !== 1) { return; }
-    process.off('SIGINT', reraise);
-    process.kill(process.pid, 'SIGINT');
-  };
-  process.on('SIGINT', reraise);
-`;
+test('Its agents end when tf gets SIGINT', async ({ terminal }) => {
+  const { tf, runner } = await startTfWithAgent(terminal);
+  process.kill(tf, 'SIGINT');
+  await expect.poll(() => alive(tf), { timeout: 15_000 }).toBe(false);
+  await expect.poll(() => alive(runner)).toBe(false);
+}, 45_000);
 
-test('It stops the agents it started and still dies of SIGINT when signal-exit is listening', async () => {
-  const { tf, exited } = run('setInterval(() => {}, 1000);', signalExit);
-  const pid = await runnerPid(tf);
-  tf.kill('SIGINT');
-  const [, signal] = await exited;
-  expect(signal).toBe('SIGINT');
-  expect(alive(pid)).toBe(false);
-});
+test('Its agents end when tf is killed with SIGKILL', async ({ terminal }) => {
+  const { tf, runner } = await startTfWithAgent(terminal);
+  process.kill(tf, 'SIGKILL');
+  await expect.poll(() => alive(runner)).toBe(false);
+}, 45_000);
