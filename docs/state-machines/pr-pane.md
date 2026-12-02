@@ -49,7 +49,7 @@ Notices: the latest notice tf attached to the issue or to a PR that closes it ([
 
 ## Merged fade
 
-An issue that leaves the list stays as a purple ✅ row and fades over 12 seconds (`TF_FADE_MS`), then goes. While the pane has focus and the row is selected, its fade restarts and it stays at full purple. An issue that comes back stops fading.
+An issue that leaves the list stays as a purple ✅ row at full colour for 2.5 seconds (`TF_FADE_HOLD_MS`), then fades over 4 seconds (`TF_FADE_MS`) and goes. While the pane has focus and the row is selected, its hold and fade restart and it stays at full purple. An issue that comes back stops fading.
 
 ## Selection
 
