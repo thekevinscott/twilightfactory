@@ -1,0 +1,59 @@
+import { execFile } from "node:child_process";
+import { existsSync } from "node:fs";
+import { stat, utimes } from "node:fs/promises";
+import path from "node:path";
+import { promisify } from "node:util";
+import { processesIn } from "./worktrees.js";
+
+// tf's own reads must not refresh the index, since its mtime counts as the agent's activity.
+const git = async (cwd: string, ...args: string[]) =>
+  (await promisify(execFile)("git", ["--no-optional-locks", ...args], { cwd, env: { ...process.env, GIT_TERMINAL_PROMPT: "0" } })).stdout.trim();
+
+const MINUTE = 60_000;
+
+// An agent whose worktree changed nothing for this long is taken for dead or stuck.
+export const hungMs = () => Number(process.env.TF_HUNG_MS) || 20 * MINUTE;
+
+export const agentWorktree = async (cwd: string, branch: string) =>
+  path.join(await git(cwd, "rev-parse", "--show-toplevel"), ".worktrees", branch);
+
+// From a fresh origin/main; an offline fetch leaves the last one fetched.
+export const ensureWorktree = async (cwd: string, dir: string, branch: string) => {
+  if (existsSync(dir)) { return; }
+  await git(cwd, "fetch", "-q", "origin", "main").catch(() => undefined);
+  const exists = await git(cwd, "rev-parse", "--verify", "-q", `refs/heads/${branch}`).then(() => true, () => false);
+  await (exists ? git(cwd, "worktree", "add", "-q", dir, branch) : git(cwd, "worktree", "add", "-q", dir, "-b", branch, "origin/main"));
+};
+
+const indexOf = async (dir: string) => path.resolve(dir, await git(dir, "rev-parse", "--git-path", "index"));
+
+// A new agent counts as activity, so it is not taken for hung before it has changed anything.
+export const markActive = async (dir: string) => {
+  const now = new Date();
+  await utimes(await indexOf(dir), now, now);
+};
+
+const mtime = (file: string) => stat(file).then(({ mtimeMs }) => mtimeMs, () => 0);
+
+// The newest of its last commit, its index (written on add, commit and checkout) and its changed files.
+const lastActivity = async (dir: string) => {
+  const commit = Number(await git(dir, "log", "-1", "--format=%ct")) * 1000;
+  const index = await indexOf(dir);
+  const files = (await git(dir, "ls-files", "-m", "-o", "--exclude-standard")).split("\n").filter(Boolean).map(file => path.join(dir, file));
+  return Math.max(commit, ...(await Promise.all([index, ...files].map(mtime))));
+};
+
+export const idle = async (dir: string) => Date.now() - (await lastActivity(dir)) >= hungMs();
+
+export const alive = async (dir: string) => (await processesIn(dir)).length > 0;
+
+export const stopIn = async (dir: string) => {
+  const pids = await processesIn(dir);
+  for (const pid of pids) {
+    try {
+      process.kill(pid, "SIGTERM");
+    } catch {
+      // Already gone.
+    }
+  }
+};

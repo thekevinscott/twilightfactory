@@ -147,6 +147,9 @@ export const commentOnIssue = async (github: Octokit, repo: string, number: numb
   await github.rest.issues.createComment({ ...split(repo), issue_number: number, body });
 };
 
+export const issueComments = async (github: Octokit, repo: string, number: number): Promise<string[]> =>
+  (await github.rest.issues.listComments({ ...split(repo), issue_number: number, per_page: 100 })).data.map(({ body }) => body ?? "");
+
 export const head = async (github: Octokit, repo: string): Promise<string> =>
   (await github.rest.repos.getCommit({ ...split(repo), ref: "HEAD" })).data.sha;
 

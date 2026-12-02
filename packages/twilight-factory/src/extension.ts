@@ -10,7 +10,7 @@ import { showIssue } from "./issue-view.js";
 import { chatNotices, noticeRouter } from "./notices.js";
 import { pullRequestPane } from "./pr-pane.js";
 import { isFull, reviewBar, reviewSize, unreviewedLines } from "./review-bar.js";
-import { fixUnderWay, redFixerOwner, registerRedFixer } from "./red-fixer.js";
+import { redFixerOwner, registerRedFixer } from "./red-fixer.js";
 import { releaseCheck } from "./release.js";
 import { pausedLine, unlessRateLimit } from "./status-row.js";
 import { openReview } from "./review-view.js";
@@ -19,8 +19,6 @@ import { registerSpecReviewer, type SpecEdit, specEdit, startSpecReviewer } from
 import { openAgent } from "./subagents.js";
 import { appConfigFile, githubToken, NoClientIdError, type Verification } from "./token.js";
 import { closedBranches, pullMain, sweepWorktrees } from "./worktrees.js";
-
-let fixingFor: number | undefined;
 
 type FailedRun = Pick<gh.Run, "id" | "url" | "headSha">;
 
@@ -48,17 +46,9 @@ const currentState = async (token: string, repo: string, config: Config, onRed: 
     const sha = headSha ?? (await inputs.head());
     await gh.dispatchOnce(github, gh.dispatchClient(token, app), repo, sha, state === "GO_PLAIN" ? "plain" : "measured");
   }
-  // FILE_ISSUE holds until the fixer files its issue, so start it once per failed run.
+  // FILE_ISSUE holds until the fixer files its issue; the fixer works out on each refresh whether one is at work.
   const run = seen.lastRun;
-  if (state === "FILE_ISSUE" && run && run.id !== fixingFor) {
-    fixingFor = run.id;
-    try {
-      await onRed(run);
-    } catch (error) {
-      fixingFor = undefined;
-      throw error;
-    }
-  }
+  if (state === "FILE_ISSUE" && run) { await onRed(run); }
   // Labels with the red issues the state read fetched; none were read while a run is going or main is green.
   await gh.labelRedFixes(github, repo, seen.fixing ?? []);
   return run && run.status !== "completed" ? { state, running: gh.runKind(run) } : { state, fixing: seen.fixing, lastRun: run?.id };
@@ -203,11 +193,11 @@ export default function tfExtension(pi: ExtensionAPI) {
   };
 
   const show = async (ctx: ExtensionContext) => {
-    const showState = (text: string, running?: gh.Kind, fixing?: number[], lastRun?: number, underWay = false) => {
+    const showState = (text: string, running?: gh.Kind, fixing?: number[], lastRun?: number) => {
       state = text;
       // A failed run with a moved head means the fix landed (see the state machine).
       const phase = fixer.phase(lastRun, text === "GO_PLAIN" || text === "GO_MEASURED");
-      pane.status(text, running, fixing, phase ?? (underWay ? "waiting" : undefined));
+      pane.status(text, running, fixing, phase);
       pane.agent(phase && `fixer · ${phase}`);
       pane.phases(new Map(phase ? (fixing ?? []).map(issue => [issue, phase]) : []));
     };
@@ -232,10 +222,11 @@ export default function tfExtension(pi: ExtensionAPI) {
       config
         .then(loaded => currentState(token, repo, loaded, run => fixer.start(ctx.cwd, run, gh.client(token), repo)).finally(() => pane.warn(loaded.warning)))
         .then(async ({ state: next, running, fixing, lastRun }) => {
-          showState(next, running, fixing, lastRun, next === "STOP" && fixer.phase(lastRun, false) === undefined && (await fixUnderWay(gh.client(token), repo, fixing ?? [])));
+          // Before the status, which shows the phase tend derives.
           if (next === "STOP" && fixing && fixing.length > 0) {
-            fixer.tend(ctx.cwd, gh.client(token), repo, fixing, unlessRateLimit(error => ctx.ui.notify(`tf: fixer: ${message(error)}`, "warning")));
+            await fixer.tend(ctx.cwd, gh.client(token), repo, fixing, unlessRateLimit(error => ctx.ui.notify(`tf: fixer: ${message(error)}`, "warning")));
           }
+          showState(next, running, fixing, lastRun);
         }, (error: unknown) => showState(gh.isRateLimit(error) ? pausedLine(error) : `error: ${message(error)}`)).then(() => releases.check(token, repo)),
       showRedIssues(token, repo).catch(unlessRateLimit(error => pane.fail(message(error)))),
       dispatched.tend(gh.client(token), repo, unlessRateLimit(error => ctx.ui.notify(`tf: issue agent: ${message(error)}`, "warning"))),

@@ -27,20 +27,23 @@ const worktrees = async (cwd: string): Promise<Worktree[]> =>
 
 const inside = (dir: string, target: string) => target === dir || target.startsWith(`${dir}/`);
 
-// Any process whose cwd is in the worktree: a shell, an agent, a test run.
-// Linux only; elsewhere this throws and the worktree is kept.
-const processIn = async (dir: string): Promise<number | undefined> => {
+// Every process whose cwd is in the worktree: a shell, an agent, a test run.
+// Linux only; elsewhere this throws.
+export const processesIn = async (dir: string): Promise<number[]> => {
+  const found: number[] = [];
   const entries = await readdir("/proc");
   for (const entry of entries) {
     if (!/^\d+$/.test(entry)) { continue; }
     try {
-      if (inside(dir, await readlink(`/proc/${entry}/cwd`))) { return Number(entry); }
+      if (inside(dir, await readlink(`/proc/${entry}/cwd`))) { found.push(Number(entry)); }
     } catch {
       // Gone, or another user's.
     }
   }
-  return undefined;
+  return found;
 };
+
+const processIn = async (dir: string): Promise<number | undefined> => (await processesIn(dir))[0];
 
 const reasonToKeep = async (main: string, { path: dir, branch }: Worktree & { branch: string }) => {
   if (await git(dir, "status", "--porcelain")) { return "uncommitted changes"; }

@@ -1,4 +1,6 @@
-import { readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal, Terminal } from 'curtaincall';
@@ -86,15 +88,28 @@ const statusRow = /\srelease(?: due)?\s*$/;
 // tf's status before its first state read, in status-row.ts's words. The emoji's cell width changes the gap after it.
 const checking = new RegExp(label('…', undefined, []).split(' ').join('\\s+'));
 
+// A repo of the test's own, since tf makes worktrees for its agents in the repo it runs in.
+// origin names the real repo, as tf reads it, but https is off, so a pull fails at once instead of fetching.
+const gitRepo = () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'tf-repo-'));
+  const git = (...args: string[]) => execFileSync('git', ['-c', 'user.name=tf', '-c', 'user.email=tf@example.com', ...args], { cwd: dir, stdio: 'ignore' });
+  git('init', '-q', '-b', 'main');
+  git('config', 'protocol.https.allow', 'never');
+  git('remote', 'add', 'origin', 'https://github.com/thekevinscott/twilightfactory.git');
+  git('commit', '-q', '--allow-empty', '-m', 'init');
+  git('update-ref', 'refs/remotes/origin/main', 'HEAD');
+  return dir;
+};
+
 // curtaincall has no cwd option, so `cwd` goes through `env -C`.
 // Returns once the status has left `checking`, so a spec's first assertion does not also wait out tf's GitHub startup.
-const startTf = async (terminal: TerminalFactory, { fixture, log, env = {}, cols, rows, cwd }: StartOptions) => {
+const startTf = async (terminal: TerminalFactory, { fixture, log, env = {}, cols, rows, cwd = gitRepo() }: StartOptions) => {
   const session = proxy.session(fixtures(fixture), log);
-  const command = cwd ? ['env', '-C', cwd, ...cli] : cli;
+  const command = ['env', '-C', cwd, ...cli];
   const term = launch(terminal, command, session, { env, cols, rows });
   await waitForStatus(term, statusRow);
   await expectTerminal(term.getByText(checking)).notToBeVisible({ timeout: 15_000 });
-  return { term, log: session.id };
+  return { term, log: session.id, cwd };
 };
 
 const requestLog = (log: string) => proxy.session(undefined, log).requests;
@@ -105,11 +120,12 @@ const proxyRequests = async () => {
   return { log: session.id, next: session.next };
 };
 
-const helpers = { cli, proxyEnv, proxySession, startTf, waitForStatus, requestLog, proxyRequests };
+const helpers = { cli, gitRepo, proxyEnv, proxySession, startTf, waitForStatus, requestLog, proxyRequests };
 Object.assign(globalThis, helpers);
 
 declare global {
   var cli: typeof helpers.cli;
+  var gitRepo: typeof helpers.gitRepo;
   var proxyEnv: typeof helpers.proxyEnv;
   var proxySession: typeof helpers.proxySession;
   var startTf: typeof helpers.startTf;
