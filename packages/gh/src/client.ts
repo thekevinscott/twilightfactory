@@ -6,6 +6,10 @@ import { Octokit } from "@octokit/rest";
 
 type Options = ConstructorParameters<typeof Octokit>[0];
 
+// Unversioned requests get 2022-11-28, which GitHub answers with `Deprecation: Tue, 10 Mar 2026 00:00:00 GMT` and
+// `Sunset: Fri, 10 Mar 2028 00:00:00 GMT` (#468). None of 2026-03-10's breaking changes touch what tf reads.
+export const API_VERSION = "2026-03-10";
+
 const noop = () => undefined;
 
 // Octokit's request log goes to console.error (every 304 counts as an error), which prints over Pi's UI.
@@ -131,6 +135,7 @@ export const pooled = (pool: string, options: Options = {}): Octokit => {
     },
   });
   octokit.hook.wrap("request", async (request, requestOptions) => {
+    requestOptions.headers = { "x-github-api-version": API_VERSION, ...requestOptions.headers };
     checkPaused(pool);
     try {
       const response = await limiter(pool).schedule(async () => {
