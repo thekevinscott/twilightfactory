@@ -87,8 +87,7 @@ interface Endpoint {
   headers: Record<string, unknown>;
 }
 
-const conditional = async (pool: string, { method, url, headers }: Endpoint, send: (etag?: string) => Response | Promise<Response>) => {
-  if (method !== "GET" || headers["if-none-match"] !== undefined) { return send(); }
+const revalidate = async (pool: string, { url, headers }: Endpoint, send: (etag?: string) => Response | Promise<Response>) => {
   const key = `${url} ${String(headers.accept)}`;
   const cached = answersOf(pool).get(key);
   try {
@@ -100,6 +99,21 @@ const conditional = async (pool: string, { method, url, headers }: Endpoint, sen
     if (!replayed) { throw error; }
     return replayed;
   }
+};
+
+// Reads of the same URL that overlap share one request, so a second reader never goes out before the first answer's
+// ETag is known.
+const inFlight = new Map<string, Promise<Response>>();
+
+const conditional = (pool: string, endpoint: Endpoint, send: (etag?: string) => Response | Promise<Response>) => {
+  const { method, url, headers } = endpoint;
+  if (method !== "GET" || headers["if-none-match"] !== undefined) { return send(); }
+  const key = `${pool} ${url} ${String(headers.accept)}`;
+  const shared = inFlight.get(key);
+  if (shared) { return shared; }
+  const read = revalidate(pool, endpoint, send).finally(() => inFlight.delete(key));
+  inFlight.set(key, read);
+  return read;
 };
 
 // The throttling plugin spaces writes and retries secondary limits, but on a primary limit it only retries the call
