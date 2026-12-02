@@ -69,11 +69,11 @@ export const agentOwner = (pi: ExtensionAPI, name: string, onDone: (dir: string)
       return true;
     },
     // One at a time per worktree, since each refresh calls it again.
-    once: async (key: string, work: () => Promise<void>) => {
-      if (busy.has(key)) { return; }
+    once: async <T>(key: string, work: () => Promise<T>): Promise<T | undefined> => {
+      if (busy.has(key)) { return undefined; }
       busy.add(key);
       try {
-        await work();
+        return await work();
       } finally {
         busy.delete(key);
       }

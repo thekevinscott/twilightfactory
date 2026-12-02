@@ -12,9 +12,11 @@ export interface ChatContextOptions {
   agents: () => string[];
   // After tf_file_issue files one, so the pane shows it without waiting for the next refresh.
   issueFiled: (ctx: ExtensionContext) => void;
+  // The same action as the a key on an issue row. Resolves false when the issue already has an agent.
+  dispatch: (ctx: ExtensionContext, issue: number) => Promise<boolean>;
 }
 
-export const TOOLS = ["tf_state", "tf_pull_requests", "tf_issues", "tf_ci_runs", "tf_status", "tf_file_issue"] as const;
+export const TOOLS = ["tf_state", "tf_pull_requests", "tf_issues", "tf_ci_runs", "tf_status", "tf_file_issue", "tf_dispatch"] as const;
 
 const about = (cwd: string, repo: string) =>
   [
@@ -22,20 +24,30 @@ const about = (cwd: string, repo: string) =>
     `it decides when to start the ${gh.WORKFLOW} workflow on main, tracks whether main is green, and turns on auto-merge for every open pull request.`,
     `Project directory: ${cwd}`,
     `GitHub repository: ${repo}`,
-    `For live state call ${TOOLS.filter(name => name !== "tf_file_issue").join(", ")}; each fetches from GitHub when called.`,
+    `For live state call ${TOOLS.filter(name => name !== "tf_file_issue" && name !== "tf_dispatch").join(", ")}; each fetches from GitHub when called.`,
     "",
     "You are the orchestrator. Kevin talks to you here; agents do the coding.",
     "- When Kevin raises a bug, request, idea or follow-up, file it right away with tf_file_issue. Don't ask first. One concern per issue, with Kevin's own words quoted in the body, plus links, run IDs or file paths as context.",
     "- When Kevin asks what's going on, answer from tf_status: the state, the agents, issues, pull requests and CI runs on main.",
-    "- When an agent has a question, pass it to Kevin, and pass his answer back to the agent.",
+    "- Use tf_dispatch to start an agent on an issue when Kevin asks for one, the same as the a key on the issue's row. One agent per issue; it works the issue through to a pull request.",
+    "- When an agent has a question, pass it to Kevin, and pass his answer back to the agent with subagent_supervisor's reply action. An issue tf handed to Kevin, after its agents failed to get a green pull request, shows in tf_status; tell Kevin.",
     "- You don't write code or edit files in this repository. Code changes go into an issue for an agent to pick up.",
+    "",
+    "A red main is the fixer's job, not yours or Kevin's.",
+    "- When a run on main goes red, tf starts its fixer, which files the issue labeled red and fixes forward. Don't file issues for it, start agents on it, or report it to Kevin.",
+    "- STOP with a red issue open is correct: the fixer is on it. It is not a bug.",
+    "- The one exception: the fixer's phase is question, meaning tf asked for Kevin on the red issue. Then pass that on.",
+    "",
+    "Keep replies short.",
+    "- Say one thing at a time, and only what Kevin needs to act on.",
+    "- No status he didn't ask for. No lists of options unless he asks for them.",
   ].join("\n");
 
 const text = (lines: string[]) => ({ content: [{ type: "text" as const, text: lines.length > 0 ? lines.join("\n") : "none" }], details: {} });
 
 const section = (title: string, lines: string[]) => (lines.length > 0 ? [`${title}:`, ...lines.map(line => `  ${line}`)] : [`${title}: none`]);
 
-export const chatContext = (pi: ExtensionAPI, { repo, github, state, agents, issueFiled }: ChatContextOptions) => {
+export const chatContext = (pi: ExtensionAPI, { repo, github, state, agents, issueFiled, dispatch }: ChatContextOptions) => {
   let prompt: string | undefined;
   let repoName: Promise<string> | undefined;
 
@@ -108,5 +120,14 @@ export const chatContext = (pi: ExtensionAPI, { repo, github, state, agents, iss
       issueFiled(ctx);
       return text([`Filed #${issue.number} ${issue.url}`]);
     },
+  });
+  pi.registerTool({
+    name: "tf_dispatch",
+    label: "tf_dispatch",
+    description: "Start an agent on an open issue, the same as the a key on its row. The agent works the issue through to a pull request that fixes it.",
+    promptSnippet: "Start an agent on an issue",
+    parameters: Type.Object({ number: Type.Number({ description: "The issue's number" }) }),
+    execute: async (_id, params, _signal, _onUpdate, ctx) =>
+      text([(await dispatch(ctx, params.number)) ? `Started an agent on #${params.number}` : `#${params.number} already has an agent`]),
   });
 };

@@ -25,7 +25,7 @@ const openIssue = async (terminal) => {
 
 test('Enter on an issue shows it over the whole window', async ({ terminal }) => {
   const term = await openIssue(terminal);
-  await expectTerminal(term.getByText(/#91\s+📥\s+Open and in review/)).toBeVisible();
+  await expectTerminal(term.getByText(/#91\s+🟢\s+Open and in review/)).toBeVisible();
   await expectTerminal(term.getByText('bug, pane')).toBeVisible();
   await expectTerminal(term.getByText('bold words')).toBeVisible();
   await expectTerminal(term.getByText('**bold words**')).notToBeVisible();

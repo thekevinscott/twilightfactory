@@ -1,6 +1,6 @@
 # Red fixer
 
-Fixes a failing `main`: files the issue labeled `red`, then opens the PR that fixes it. The [main machine](main.md) decides when it runs; this machine decides, on every refresh, whether a fixer is at work and whether to start one. Code: `packages/twilight-factory/src/red-fixer.ts` (`redFixerOwner`, prompt in `systemPrompt`) and `packages/twilight-factory/src/agent-worktree.ts`; wiring in `packages/twilight-factory/src/extension.ts` (`currentState`, `show`).
+Fixes a failing `main`: files the issue labeled `red`, then opens the PR that fixes it. The [main machine](main.md) decides when it runs; this machine decides, on every refresh, whether a fixer is at work and whether to start one. Code: `packages/twilight-factory/src/red-fixer.ts` (`redFixerOwner`, prompt in `systemPrompt`) and `packages/twilight-factory/src/agent-worktree.ts`; wiring in `packages/twilight-factory/src/current-state.ts` (`currentState`) and `extension.ts` (`runMain`).
 
 It stores nothing. Every decision is read from the fixer's worktree, the processes in it, and GitHub, so a tf restart changes nothing (#377).
 
@@ -8,7 +8,7 @@ It stores nothing. Every decision is read from the fixer's worktree, the process
 
 | Input | Read from |
 | --- | --- |
-| main state | the [main machine](main.md), each refresh (`refresh_ms`, default a minute) |
+| main state | the [main machine](main.md), each time it reruns ([listeners.md](listeners.md)) |
 | `lastRun` | newest tested `tests.yml` run on `main` (`gh.lastRun`) |
 | red issues | open issues labeled `red` (`gh.openRedIssues`) |
 | worktree | `.worktrees/red-<run id>` in the checkout tf runs in, on branch `red-<run id>` |

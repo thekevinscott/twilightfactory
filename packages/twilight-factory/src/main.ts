@@ -41,7 +41,9 @@ program.action(async () => {
       SettingsManager,
     },
     { default: tfExtension },
-  ] = await Promise.all([import("@earendil-works/pi-coding-agent"), import("./extension.js")]);
+    { reloadable },
+  ] = await Promise.all([import("@earendil-works/pi-coding-agent"), import("./extension.js"), import("./hot-reload.js")]);
+  const extension = reloadable(tfExtension);
   const claudeExecutable = stageClaudeExecutable();
   if (claudeExecutable) { process.env.CLAUDE_BRIDGE_CLAUDE_EXECUTABLE ??= claudeExecutable; }
   const startCwd = process.cwd();
@@ -67,7 +69,7 @@ program.action(async () => {
       settingsManager,
       resourceLoaderOptions: {
         additionalExtensionPaths: [require.resolve("pi-claude-bridge/src/index.ts"), require.resolve("pi-subagents")],
-        extensionFactories: [{ name: "twilightfactory", factory: tfExtension, hidden: true }],
+        extensionFactories: [{ name: "twilightfactory", factory: extension, hidden: true }],
       },
     });
     return {
