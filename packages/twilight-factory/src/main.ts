@@ -80,6 +80,15 @@ program
   });
 
 program
+  .command("follow-up <number>")
+  .description("for the issue's stopped agent: comment on the issue and print the next agent's task, or hand the issue to Kevin")
+  .requiredOption("--json", "as JSON")
+  .action(async (number: string) => {
+    const { followUp } = await import("./follow-up.js");
+    process.stdout.write(`${JSON.stringify(await followUp(process.cwd(), Number(number)), null, 2)}\n`);
+  });
+
+program
   .command("status")
   .description("print the state of main, the open issues, the pull requests and the recent runs, changing nothing")
   .action(async () => {

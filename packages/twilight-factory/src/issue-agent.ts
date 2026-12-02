@@ -2,8 +2,8 @@ import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-a
 import * as gh from "twilight-gh";
 import { existsSync } from "node:fs";
 import type { StartAgent } from "./agent-host.js";
-import { type AgentPhase, agentOwner, closeSuperseded, pullRequestFollowUp } from "./agent-owner.js";
-import { agentIssues, agentWorktree, ensureWorktree } from "./agent-worktree.js";
+import { type AgentPhase, agentOwner, closeSuperseded, pullRequestFollowUp, takeOver as handOn } from "./agent-owner.js";
+import { agentIssues, agentWorktree, alive, ensureWorktree } from "./agent-worktree.js";
 import { githubRepo } from "./github-repo.js";
 import type { IssueAgent } from "./issue-view.js";
 import { embedAgent, openAgent, registerAgent } from "./subagents.js";
@@ -32,6 +32,23 @@ const takeOver = (repo: string, issue: number, followUp: string) =>
 
 const branchOf = (issue: number) => `issue-${issue}`;
 
+const noPullRequest = (issue: number) => `No open pull request fixes #${issue}. Carry on from where you left off, and open one that says \`Fixes #${issue}\`.`;
+
+// For a host that runs its own agents (the Claude Code mod): what tf would do about the issue's stopped agent.
+// `prompt` is the new agent's task, once tf has counted it on the issue; Claude Code has none of tf's own tools.
+export const nextAgent = async (cwd: string, github: GitHub, repo: string, issue: number): Promise<{ phase: AgentPhase; prompt?: string }> => {
+  const dir = await agentWorktree(cwd, branchOf(issue));
+  if (!existsSync(dir) || (await alive(dir))) { return { phase: "fixing" }; }
+  const next = await pullRequestFollowUp(github, repo, [issue], gh.PR_WORKFLOW, noPullRequest(issue));
+  if (next === undefined) { return { phase: "waiting" }; }
+  let prompt: string | undefined;
+  const phase = await handOn(github, repo, [issue], "agent", async () => {
+    const tools = "Use `gh` where this says `tf_`: `gh run view <id> --log-failed` reads a run's logs.";
+    prompt = `${takeOver(repo, issue, next)}\n\n${tools}\n\n${systemPrompt}`;
+  });
+  return { phase, prompt };
+};
+
 // What it keeps is for the screen only: each issue's worktree and the phase last derived.
 export const issueAgents = (startAgent: StartAgent, onAnyChange: () => void) => {
   const shown = new Map<number, { dir: string; phase: AgentPhase }>();
@@ -58,7 +75,7 @@ export const issueAgents = (startAgent: StartAgent, onAnyChange: () => void) => 
       show(issue, dir, "fixing");
       return;
     }
-    const followUp = await pullRequestFollowUp(github, repo, [issue], gh.PR_WORKFLOW, `No open pull request fixes #${issue}. Carry on from where you left off, and open one that says \`Fixes #${issue}\`.`);
+    const followUp = await pullRequestFollowUp(github, repo, [issue], gh.PR_WORKFLOW, noPullRequest(issue));
     if (followUp === undefined) {
       show(issue, dir, "waiting");
       return;

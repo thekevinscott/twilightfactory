@@ -55,7 +55,7 @@ const marked = (comments: string[], marker: string) => comments.filter(body => h
 const comment = (github: GitHub, repo: string, issues: number[], body: string) =>
   Promise.all(issues.map(issue => gh.commentOnIssue(github, repo, issue, body)));
 
-// For a stopped agent with `followUp` to act on: a new one in `dir`, or Kevin once tf started MAX_RESUMES.
+// For a stopped agent with `followUp` to act on: a new one, started by `start`, or Kevin once tf started MAX_RESUMES.
 // A draft waiting on his approval is already his, so it goes to him at once, with no new agent and no comment (#518).
 export const takeOver = async (github: GitHub, repo: string, issues: number[], noun: string, start: () => Promise<void>): Promise<AgentPhase> => {
   const comments = await Promise.all(issues.map(issue => gh.issueComments(github, repo, issue)));

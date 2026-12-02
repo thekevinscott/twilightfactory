@@ -2,13 +2,14 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Hook, Register, UiPressArgument } from 'claude-code'
 
 import { about, agentTask, flakeAuditor } from './prompts'
-import type { Auto, FixerStep, Issue, IssueDetail, Main, Opened, Release, Snapshot, SpecReview } from '../types'
+import type { Auto, FixerStep, FollowUp, Issue, IssueDetail, Main, Opened, Release, Snapshot, SpecReview } from '../types'
 
 // The mod draws what `tf state --json` reads. tf's loop is `tf run`, which the mod starts when none runs.
 // tf's loop starts no agents, so the mod starts the red fixer as a subagent, from what `tf fixer --json` derives.
 // /flakes starts tf's flake auditor as a subagent.
 // With `[agents] auto` on, the mod starts the agents itself, as Claude Code subagents.
 // The agents run here, as subagents of this session: tf's process starts none.
+// The mod runs the issue agents, so it replaces a stopped one as tf does, through `tf follow-up`.
 
 const PANE = 'tf'
 const TITLE = 'twilight factory'
@@ -151,9 +152,30 @@ const fillSlots = async ($: EngineInterface, cwd: string, repo: string, { ready,
 
 const cliPath = (root: string) => `${root.replace(/\/[^/]+\/?$/, '')}/dist/cli.js`
 
+const AGENT_WORKTREE = /\/\.worktrees\/issue-(?<issue>\d+)$/
+
+// Each `.worktrees/issue-<N>` whose agent stopped gets a new one, or goes to Kevin, as tf decides.
+const followUps = async ($: EngineInterface, cli: string, cwd: string) => {
+  const listed = await $.process.run(['git', 'worktree', 'list', '--porcelain'], { cwd })
+  const dirs = listed.stdout.split('\n').filter(line => line.startsWith('worktree ')).map(line => line.slice('worktree '.length))
+  const agents = await $.agent.list()
+  const working = new Set(agents.filter(({ taskStatus }) => taskStatus === 'pending' || taskStatus === 'running').map(agent => agent.cwd))
+  for (const dir of dirs) {
+    const issue = dir.match(AGENT_WORKTREE)?.groups?.issue
+    if (!issue || working.has(dir)) { continue }
+    const { exitCode, stdout } = await $.process.run(['node', cli, 'follow-up', issue, '--json'], { cwd })
+    const { prompt }: FollowUp = exitCode === 0 ? JSON.parse(stdout) : { phase: 'waiting' }
+    if (!prompt) { continue }
+    const { deny } = await $.agent.spawn({ prompt, description: `issue #${issue}`, cwd: dir })
+    $.ui.toast(deny ? `tf: no agent on #${issue}: ${deny}` : `tf: new agent on #${issue}`)
+  }
+}
+
 export const register: Register = on => {
   // Keeps two refreshes from starting fixers at once, before the first shows in the session's agents.
   let tending = false
+  // One follow-up pass at a time, so a slow refresh doesn't start a second agent in a worktree.
+  let following = false
 
   on('session.start', async ($, e, next) => {
     const cli = cliPath($.plugin.root)
@@ -195,6 +217,11 @@ export const register: Register = on => {
       $.ui.status(`tf ${status(await read($, snapshot))}`)
       if (fresh.repo) { await daemon(fresh.repo).catch(() => undefined) }
       if (fresh.repo && fresh.auto) { await fillSlots($, e.cwd, fresh.repo, fresh.auto).catch(() => undefined) }
+      if (!following) {
+        following = true
+        await followUps($, cli, e.cwd).catch(() => undefined)
+        following = false
+      }
     }
     // The CLI comments on each pull request it hands out, so each gets one reviewer across sessions and restarts.
     const reviewSpecs = async () => {
@@ -221,7 +248,7 @@ export const register: Register = on => {
     void $.ui.open({ id: PANE, title: TITLE })
     void refresh()
     void reviewSpecs().catch(() => undefined)
-    $.clock.every(REFRESH_MS, () => {
+    $.clock.every(Number(await $.env.get('TF_REFRESH_MS')) || REFRESH_MS, () => {
       void refresh()
       void reviewSpecs().catch(() => undefined)
     })

@@ -65,6 +65,12 @@ export interface IssueDetail {
   comments: { author: string; createdAt: string; body: string }[]
 }
 
+// What `tf follow-up <number> --json` prints: `prompt` is a new agent's task, which tf has counted on the issue.
+export interface FollowUp {
+  phase: 'fixing' | 'question' | 'waiting'
+  prompt?: string
+}
+
 // The issue Enter opened, number 0 for none: loading while neither `issue` nor `error` is set.
 export interface Opened {
   number: number
