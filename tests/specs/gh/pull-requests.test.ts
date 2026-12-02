@@ -4,36 +4,31 @@ import { expect, test } from 'vitest';
 const repo = 'thekevinscott/twilightfactory';
 
 // The fixture's recent changes are stamped 2099, so they fall after any real `since`; the rest are stamped 2020.
+// Each poll reads the pull request list once, so `polls` reads of it are `polls` polls.
 const poll = async (polls: number) => {
   const session = proxySession('gh/pulls');
-  let count = 0;
+  let reads = 0;
   let done: () => void = () => undefined;
   const finished = new Promise<void>(resolve => {
     done = resolve;
   });
-  const counter = gh.defineSource({
-    type: 'count',
-    poll: async () => {
-      count += 1;
-      if (count >= polls) {
-        done();
-      }
-      return [];
-    },
-  });
-  const events = gh.eventSource({
-    github: gh.client('gho_gh', { request: { fetch: session.fetch } }),
+  const fetch = async (url: string, init: RequestInit) => {
+    const response = await session.fetch(url, init);
+    reads += 1;
+    if (reads >= polls) { done(); }
+    return response;
+  };
+  const hub = new gh.GH({
+    github: gh.client('gho_gh', { request: { fetch } }),
     repo,
     interval: 10,
-    sources: [gh.pullRequestOpened(), gh.pullRequestEdited(), gh.pullRequestClosed(), counter],
     // biome-ignore lint/suspicious/noConsole: surfaces poll errors in the test log
     onError: error => console.error(error),
   });
   const seen: gh.GitHubEvent[] = [];
-  for (const type of ['pull_request.opened', 'pull_request.edited', 'pull_request.closed']) { events.on(type, event => void seen.push(event)); }
-  await events.start();
+  for (const type of ['pull_request.opened', 'pull_request.edited', 'pull_request.closed'] as const) { hub.on(type, event => void seen.push(event)); }
   await finished;
-  await events.stop();
+  await hub.stop();
   return { events: seen, requests: session.requests };
 };
 

@@ -244,6 +244,7 @@ export const confirmFix = async (github: Octokit, repo: string): Promise<Kind> =
 };
 export * from "./client.js";
 export * from "./events.js";
+export * from "./gh.js";
 export * from "./pull-requests.js";
 export * from "./summaries.js";
 export * from "./app.js";
