@@ -1,11 +1,11 @@
-import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
 import { expect } from 'vitest';
-import { claudeVersion, startClaude } from '../../claude-code.ts';
+import { claudeVersion, startClaude, systemdCalls } from '../../claude-code.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 
@@ -51,16 +51,24 @@ test('It tells the model what tf is and how to read its state and file issues', 
   expect(body).toContain('Keep replies short.');
 });
 
-test("It starts tf's loop as a systemd user unit named for the repository", async ({ terminal }) => {
-  const { log } = await proxyRequests();
+const startLogged = (terminal: Parameters<typeof startClaude>[0]) => {
   const calls = path.join(mkdtempSync(path.join(tmpdir(), 'tf-systemd-')), 'argv');
   const cwd = gitRepo();
-  startClaude(terminal, { mod, env: { ...proxyEnv('pr-pane/recent', log), GH_TOKEN: 'gho_mod', TF_SYSTEMD_LOG: calls }, cwd });
-  const argv = () => (existsSync(calls) ? readFileSync(calls, 'utf8').trim().split('\n') : []);
-  await expect.poll(argv, { timeout: 15_000 }).toEqual([
+  return proxyRequests().then(({ log }) => {
+    startClaude(terminal, { mod, env: { ...proxyEnv('pr-pane/recent', log), GH_TOKEN: 'gho_mod', TF_SYSTEMD_LOG: calls }, cwd });
+    return { calls: () => systemdCalls(calls), cwd };
+  });
+};
+
+const unit = (name: string) => (call: string[]) => call.some(arg => arg.startsWith(`--unit=${name}`));
+
+test("It starts tf's loop as a systemd user unit named for the repository, stopped once no unit wants it", async ({ terminal }) => {
+  const { calls, cwd } = await startLogged(terminal);
+  await expect.poll(() => calls().find(unit('tf-run-')), { timeout: 15_000 }).toEqual([
     '--user',
     '--collect',
     '--unit=tf-run-thekevinscott-twilightfactory',
+    '--property=StopWhenUnneeded=yes',
     `--working-directory=${cwd}`,
     '--setenv=GH_TOKEN',
     'node',
@@ -114,4 +122,24 @@ test("It heads each issue with the icon of its state in tf's issue machine", asy
   const { term } = await start(terminal, 160, 'tf-mod/issue-states');
   await expectTerminal(term.getByText(/📝 +#91 Open and in review/)).toBeVisible({ timeout: 15_000 });
   await expectTerminal(term.getByText(/○ +#90 Open since last week/)).toBeVisible();
+});
+
+test('It starts a unit that lives as long as this Claude Code process and wants the loop, so the loop stops after the last session exits', async ({ terminal }) => {
+  const { calls } = await startLogged(terminal);
+  await expect.poll(() => calls().find(unit('tf-run-')), { timeout: 15_000 }).toBeDefined();
+  const session = calls().find(unit('tf-session-')) ?? [];
+  const pid = session.at(-3)?.replace('--pid=', '') ?? '';
+  expect(session).toEqual([
+    '--user',
+    '--collect',
+    `--unit=tf-session-thekevinscott-twilightfactory-${pid}`,
+    '--property=Wants=tf-run-thekevinscott-twilightfactory.service',
+    'tail',
+    `--pid=${pid}`,
+    '-f',
+    '/dev/null',
+  ]);
+  expect(readFileSync(`/proc/${pid}/cmdline`, 'utf8').split('\0')).toContain('--plugin-dir');
+  // The session's unit goes first, so the loop is wanted from the moment it starts.
+  expect(calls().findIndex(unit('tf-session-'))).toBeLessThan(calls().findIndex(unit('tf-run-')));
 });
