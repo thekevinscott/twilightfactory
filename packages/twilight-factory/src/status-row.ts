@@ -1,6 +1,6 @@
 import type { Theme } from "@earendil-works/pi-coding-agent";
 import { truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
-import { isRateLimit, type Kind, type RateLimitError } from "twilight-gh";
+import type { Kind } from "twilight-gh";
 import type { Selection } from "./pr-pane.js";
 import type { FixPhase } from "./red-fixer.js";
 
@@ -28,13 +28,6 @@ export const label = (state: string, running: Kind | undefined, fixing: number[]
   const known = labels[state];
   if (known) { return `${known[0]} ${known[1]}`; }
   return `🔴 ${state.replace(/ - https?:\/\/\S+$/, "")}`;
-};
-
-export const pausedLine = (error: RateLimitError) => `⏸ GitHub rate limit · resets ${error.reset.toTimeString().slice(0, 5)}`;
-
-// The pause shows once in the status, so the calls it refuses don't each warn.
-export const unlessRateLimit = (handle: (error: unknown) => void) => (error: unknown) => {
-  if (!isRateLimit(error)) { handle(error); }
 };
 
 export const loud = (text: string, theme: Theme) => (text.startsWith(STUCK) ? theme.bold(theme.fg("error", text)) : text);

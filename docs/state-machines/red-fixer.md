@@ -1,6 +1,6 @@
 # Red fixer
 
-Fixes a failing `main`: files the issue labeled `red`, then opens the PR that fixes it. The [main machine](main.md) decides when it runs; this machine decides, on every refresh, whether a fixer is at work and whether to start one. Code: `packages/twilight-factory/src/red-fixer.ts` (`redFixerOwner`, prompt in `systemPrompt`) and `packages/twilight-factory/src/agent-worktree.ts`; wiring in `packages/twilight-factory/src/current-state.ts` (`currentState`) and `extension.ts` (`runMain`).
+Fixes a failing `main`: files the issue labeled `red`, then opens the PR that fixes it. The [main machine](main.md) decides when it runs; this machine decides, on every refresh, whether a fixer is at work and whether to start one. Code: `packages/twilight-factory/src/red-fixer.ts` (`redFixerOwner`, prompt in `systemPrompt`) and `packages/twilight-factory/src/agent-worktree.ts`; wiring in `packages/twilight-factory/src/current-state.ts` (`currentState`) and `core.ts` (`runMain`), which calls the fixer through its host (`extension.ts`).
 
 It stores nothing. Every decision is read from the fixer's worktree, the processes in it, and GitHub, so a tf restart changes nothing (#377).
 
