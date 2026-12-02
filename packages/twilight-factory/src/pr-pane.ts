@@ -103,9 +103,7 @@ export const pullRequestPane = (
     tui?.requestRender();
   };
 
-  const unfocus = () => {
-    handle?.unfocus(editor ? { target: editor } : undefined);
-  };
+  const unfocus = () => handle?.unfocus(editor ? { target: editor } : undefined);
 
   const focus = () => {
     if (selected === undefined || !selectable().includes(selected)) {
