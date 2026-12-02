@@ -1,7 +1,7 @@
 import { type ExtensionContext, getMarkdownTheme, type Theme } from "@earendil-works/pi-coding-agent";
 import { Key, type KeyId, Markdown, matchesKey, truncateToWidth } from "@earendil-works/pi-tui";
 import type { IssueDetail, IssueStatus } from "twilight-gh";
-import { type IssueMarks, issueIcon, type Notice } from "./issue-rows.js";
+import { type IssueMarks, issueIcon, type Notice, noMarks } from "./issue-rows.js";
 import type { EmbeddedAgent } from "./subagents.js";
 
 // Header, byline and rule above the scrolling part; the key hint below it. An attached agent adds a row.
@@ -22,17 +22,15 @@ export interface IssueAgent {
   onChange: (listener: () => void) => () => void;
 }
 
-const stateIcon = { open: "🟢", closed: "🟣" } as const;
-
 const rule = (theme: Theme, width: number) => theme.fg("borderMuted", "─".repeat(width));
 
-// Read on every render, so the icons follow agents as they start and stop.
-export interface EpicView {
+// The issue's pane row, read on every render, so the icons follow agents as they start and stop.
+export interface IssueView {
   issue: IssueStatus;
   marks: IssueMarks;
 }
 
-const subIssueLines = ({ issue, marks }: EpicView, theme: Theme, width: number): string[] => {
+const subIssueLines = ({ issue, marks }: IssueView, theme: Theme, width: number): string[] => {
   const subs = issue.subIssues ?? [];
   const numberWidth = Math.max(...subs.map(sub => `#${sub.number}`.length));
   const progress = issue.progress ? `  ${issue.progress.done}/${issue.progress.total}` : "";
@@ -68,11 +66,13 @@ const content = (issue: IssueDetail, theme: Theme, width: number): { body: strin
   return { body: markdown(issue.body || "_No description._"), comments };
 };
 
-const heading = (issue: IssueDetail, theme: Theme): [string, string] => {
+// The issue machine's icon, the same as on the pane row (docs/state-machines/issue.md). With no row, GitHub's state alone.
+const heading = (issue: IssueDetail, row: IssueView | undefined, theme: Theme): [string, string] => {
   const labels = issue.labels.length > 0 ? ` · ${issue.labels.join(", ")}` : "";
   const id = theme.fg("dim", `#${issue.number}`);
+  const icon = row ? issueIcon(row.issue, row.marks, theme) : issueIcon(issue, noMarks(), theme);
   return [
-    ` ${id}  ${stateIcon[issue.state]}  ${theme.bold(issue.title)}`,
+    ` ${id}  ${icon}  ${theme.bold(issue.title)}`,
     theme.fg("dim", ` ${issue.author}${labels}`),
   ];
 };
@@ -82,7 +82,7 @@ export const showIssue = (
   ctx: ExtensionContext,
   number: number,
   load: () => Promise<IssueDetail>,
-  epic: () => EpicView | undefined,
+  row: () => IssueView | undefined,
   notices: () => Notice[],
   agent: IssueAgent,
 ): Promise<void> =>
@@ -187,8 +187,9 @@ export const showIssue = (
         if (failure !== undefined) { return [theme.fg("error", ` ${failure}`)]; }
         if (issue === undefined) { return [theme.fg("dim", " loading…")]; }
         if (cached?.width !== width) { cached = { width, ...content(issue, theme, width) }; }
-        const children = epic();
-        return [...noticeLines(notices(), theme, width), ...cached.body, ...(children ? subIssueLines(children, theme, width) : []), ...cached.comments];
+        const view = row();
+        const children = view?.issue.subIssues?.length ? subIssueLines(view, theme, width) : [];
+        return [...noticeLines(notices(), theme, width), ...cached.body, ...children, ...cached.comments];
       };
 
       return {
@@ -214,7 +215,7 @@ export const showIssue = (
           ({ length } = all);
           top = clamp(top);
           const shown = all.slice(top, top + viewport());
-          const [title, byline] = issue === undefined ? [theme.fg("dim", ` #${number}`), ""] : heading(issue, theme);
+          const [title, byline] = issue === undefined ? [theme.fg("dim", ` #${number}`), ""] : heading(issue, row(), theme);
           const position = `${Math.min(top + viewport(), length)}/${length}`;
           const phase = agent.phase();
           const prText = pr === undefined ? "" : ` · PR #${pr}`;
