@@ -54,14 +54,16 @@ Agents merge their own PRs, and don't wait on CI to do it. Write the spec and th
 Any change to the state machine (`packages/state-machine`: its states, inputs, order of checks, or what tf does on a state) needs Kevin's explicit approval before it merges. Don't ask first: build the change and open the PR, and Kevin approves it there.
 
 - Open it as a draft (`gh pr create --draft`), so tf leaves auto-merge off. Don't turn auto-merge on yourself.
-- Start the body with `Needs Kevin's approval: changes the state machine`, then the usual summary and `Fixes #N`.
+- Keep it as small as possible: only the change Kevin has to approve, e.g. the diff to `packages/state-machine`, its unit test and the doc paragraph. He must be able to read the whole diff and know what he's approving.
+- Land everything else in separate ordinary PRs that merge on their own: GitHub fetchers, fixtures, prompts, display. They can land first, unwired, or after the approval.
+- Start the body with `Needs Kevin's approval: changes the state machine`. Then say in plain English, in a sentence or two, what changes in the machine, with a before/after of the states or checks. Then the usual summary and `Fixes #N`.
 - Kevin approves by marking it ready or approving the review. Then auto-merge takes over.
 
 The approved machine is v2 in Kevin's vault note `Notes/new CI flow/dirsql markdown tests CI flow.md`.
 
 ## No stored state
 
-tf stores no state. Everything is derived on each refresh from what already exists: GitHub (runs, PRs, issues, labels, comments, commit statuses), git (worktrees, branches, commits) and the OS (running processes). No in-memory record that decides what tf does, no JSON file, no database. A restart must change nothing. Screen-only state (selection, scroll, pane height) is the one exception. Any other stored state needs Kevin's explicit approval, given the same way as for the state machine: open the PR as a draft with `Needs Kevin's approval: adds stored state` at the top of the body, and ask nothing up front.
+tf stores no state. Everything is derived on each refresh from what already exists: GitHub (runs, PRs, issues, labels, comments, commit statuses), git (worktrees, branches, commits) and the OS (running processes). No in-memory record that decides what tf does, no JSON file, no database. A restart must change nothing. Screen-only state (selection, scroll, pane height) is the one exception. Any other stored state needs Kevin's explicit approval, given the same way as for the state machine: a small draft PR with `Needs Kevin's approval: adds stored state` and a plain before/after at the top of the body, and ask nothing up front.
 
 Every state machine, including offline ones like the fixer, is documented in `docs/state-machines/`. A PR that changes a machine updates its doc.
 
