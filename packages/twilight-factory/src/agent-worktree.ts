@@ -3,7 +3,7 @@ import { existsSync } from "node:fs";
 import { stat, utimes } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
-import { processesIn } from "./worktrees.js";
+import { processesIn, worktrees } from "./worktrees.js";
 
 // tf's own reads must not refresh the index, since its mtime counts as the agent's activity.
 const git = async (cwd: string, ...args: string[]) =>
@@ -16,6 +16,19 @@ export const hungMs = () => Number(process.env.TF_HUNG_MS) || 20 * MINUTE;
 
 export const agentWorktree = async (cwd: string, branch: string) =>
   path.join(await git(cwd, "rev-parse", "--show-toplevel"), ".worktrees", branch);
+
+const BRANCH = /^issue-(?<issue>\d+)$/;
+
+// An issue has an agent while tf's worktree issue-<N> exists, so a restart picks every one of them up again.
+export const agentIssues = async (cwd: string) => {
+  const found: { issue: number; dir: string }[] = [];
+  const all = await worktrees(cwd);
+  for (const { path: dir, branch } of all) {
+    const issue = Number(branch?.match(BRANCH)?.groups?.issue);
+    if (issue && dir === (await agentWorktree(cwd, `issue-${issue}`))) { found.push({ issue, dir }); }
+  }
+  return found;
+};
 
 // From a fresh origin/main; an offline fetch leaves the last one fetched.
 export const ensureWorktree = async (cwd: string, dir: string, branch: string) => {

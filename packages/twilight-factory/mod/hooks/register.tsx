@@ -23,10 +23,10 @@ const label = ({ state, running, fixing = [] }: Main) => {
 
 const status = ({ main, error }: Snapshot) => error ?? (main ? label(main) : '⚪ checking')
 
-const row = ({ number, title, state, progress }: Issue) => {
-  const done = state === 'closed' ? '✓ ' : ''
+const row = ({ number, title, state, icon, progress }: Issue) => {
+  const head = icon ?? (state === 'closed' ? '✓' : '')
   const count = progress ? ` (${progress.done}/${progress.total})` : ''
-  return `${done}#${number} ${title}${count}`
+  return [head, `#${number} ${title}${count}`].filter(Boolean).join(' ')
 }
 
 const failed = (reason: string): Snapshot => ({ issues: [], error: `tf: ${reason}` })

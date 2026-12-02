@@ -97,3 +97,9 @@ test('It cuts a long issue title to one row of the pane', async ({ terminal }) =
   expect(next.row).toBe(long.row + 1);
   expect(term.getByText('further down the pane than it belongs').cells).toEqual([]);
 });
+
+test("It heads each issue with the icon of its state in tf's issue machine", async ({ terminal }) => {
+  const { term } = await start(terminal, 160, 'tf-mod/issue-states');
+  await expectTerminal(term.getByText(/📝 +#91 Open and in review/)).toBeVisible({ timeout: 15_000 });
+  await expectTerminal(term.getByText(/○ +#90 Open since last week/)).toBeVisible();
+});

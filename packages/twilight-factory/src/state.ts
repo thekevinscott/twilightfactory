@@ -1,7 +1,9 @@
 import * as gh from "twilight-gh";
+import { agentIssues, alive } from "./agent-worktree.js";
 import { loadConfig } from "./config.js";
 import { readState } from "./current-state.js";
 import { githubRepo } from "./github-repo.js";
+import { type IssueMarks, noMarks, stateIcon } from "./issue-rows.js";
 import { githubToken } from "./token.js";
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
@@ -13,14 +15,41 @@ const signedIn = async (cwd: string) => {
   return { github: gh.client(token), repo: await githubRepo(cwd) };
 };
 
+type GitHub = ReturnType<typeof gh.client>;
+
+// The marks tf's own pane gets from its loop, read from GitHub and the agents' worktrees. Only tf's process knows
+// which agents are asking Kevin, so a draft awaiting approval is the one question shown here.
+const issueMarks = async (github: GitHub, repo: string, cwd: string): Promise<IssueMarks> => {
+  const marks = noMarks();
+  const [merge, agents] = await Promise.all([
+    gh.openMergeability(github, repo).catch((): gh.Mergeability => ({ conflicted: [], unknown: [], open: [], drafts: [] })),
+    agentIssues(cwd).catch(() => []),
+  ]);
+  const conflicting = merge.conflicted.map(pr => pr.number);
+  const details = await gh.pullRequestDetails(github, repo, [...new Set([...merge.open, ...merge.drafts])]).catch(() => []);
+  for (const pr of details) {
+    for (const issue of pr.closes) {
+      marks.inReview.add(issue);
+      if (conflicting.includes(pr.number)) { marks.conflicted.add(issue); }
+      if (merge.drafts.includes(pr.number) && pr.body.trimStart().startsWith(gh.NEEDS_APPROVAL)) { marks.awaiting.add(issue); }
+    }
+  }
+  for (const { issue, dir } of agents) {
+    if (await alive(dir)) { marks.working.add(issue); }
+  }
+  return marks;
+};
+
 // What tf derives on a refresh, read once and changed by nothing: for a screen that isn't tf's own.
 export const snapshot = async (cwd: string) => {
   const { github, repo } = await signedIn(cwd);
-  const [main, issues] = await Promise.all([
+  const [main, issues, marks] = await Promise.all([
     loadConfig(cwd).then(config => readState(github, repo, config)),
     gh.paneIssues(github, repo).catch((error: unknown) => ({ error: message(error) })),
+    issueMarks(github, repo, cwd),
   ]);
-  return "error" in issues ? { repo, main, issues: [], issuesError: issues.error } : { repo, main, issues };
+  if ("error" in issues) { return { repo, main, issues: [], issuesError: issues.error }; }
+  return { repo, main, issues: issues.map(issue => Object.assign(issue, { icon: stateIcon(issue, marks) })) };
 };
 
 export const section = (title: string, lines: string[]) => (lines.length > 0 ? [`${title}:`, ...lines.map(line => `  ${line}`)] : [`${title}: none`]);
