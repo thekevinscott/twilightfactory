@@ -10,6 +10,8 @@ const schema = (zod: typeof z) =>
   zod.object({
     poll_ms: zod.number().int().positive().optional(),
     refresh_ms: zod.number().int().positive().optional(),
+    // How often tf checks the open issue list for a change, which then refreshes at once (#441).
+    watch_ms: zod.number().int().positive().optional(),
     // The review bar's maximum: unreviewed lines that fill it.
     review_chunk_size: zod.number().int().positive().default(1000),
     // A shell command run at the repo root each time tf fast-forwards main, e.g. to rebuild tf itself.
@@ -57,6 +59,8 @@ export const loadConfig = async (cwd: string): Promise<Config> => {
 export const intervals = (config: Config) => ({ interval: config.interval_ms, measuredInterval: config.measured_interval_ms });
 
 const MINUTE = 60 * 1000;
+// An unchanged read answers 304, which costs no rate limit, so the watch can run often.
+const WATCH = 5 * 1000;
 
 // The env vars let specs run in milliseconds. A broken config shows in the status; until it is fixed, tf keeps the defaults.
 export const timing = async (cwd: string) => {
@@ -64,5 +68,6 @@ export const timing = async (cwd: string) => {
   return {
     poll: Number(process.env.TF_POLL_MS) || config?.poll_ms || MINUTE,
     refresh: Number(process.env.TF_REFRESH_MS) || config?.refresh_ms || MINUTE,
+    watch: Number(process.env.TF_WATCH_MS) || config?.watch_ms || WATCH,
   };
 };

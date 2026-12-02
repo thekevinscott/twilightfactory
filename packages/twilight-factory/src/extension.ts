@@ -7,6 +7,7 @@ import { githubRepo } from "./github-repo.js";
 import { registerConflictResolver, startConflictResolver } from "./conflict-resolver.js";
 import { drilldownAgent, issueAgents, registerIssueAgent } from "./issue-agent.js";
 import { showIssue } from "./issue-view.js";
+import { issueWatch } from "./issue-watch.js";
 import { chatNotices, noticeRouter } from "./notices.js";
 import { pullRequestPane } from "./pr-pane.js";
 import { isFull, reviewBar, reviewSize, unreviewedLines } from "./review-bar.js";
@@ -65,6 +66,7 @@ export default function tfExtension(pi: ExtensionAPI) {
   let firstConfig: Promise<Config> | undefined = loadConfig(process.cwd());
   firstConfig.catch(() => undefined);
   let timer: NodeJS.Timeout | undefined;
+  let watch: { stop: () => void } | undefined;
   let events: Awaited<ReturnType<typeof pullRequestEvents>> | undefined;
   let agents: { dispose: () => void }[] = [];
   const toChat = chatNotices(pi);
@@ -226,10 +228,11 @@ export default function tfExtension(pi: ExtensionAPI) {
       onNotice(`#${edit.number} changed specs: started the spec reviewer`);
     };
     timing(ctx.cwd)
-      .then(({ poll, refresh }) => {
+      .then(({ poll, refresh, watch: every }) => {
         // Shut down while the config loaded.
         if (agents.length === 0) { return; }
         timer = setInterval(() => void show(ctx), refresh);
+        watch = issueWatch(async () => gh.issueListTag(gh.client(await githubToken(() => undefined)), await githubRepo(ctx.cwd)), () => void show(ctx), every);
         return pullRequestEvents(ctx.cwd, signIn(ctx), onError, { start: onConflict, show: pane.conflicted }, { onNotice, onSpecEdit, onMerged: pane.merged }, poll);
       })
       .then(source => {
@@ -246,6 +249,8 @@ export default function tfExtension(pi: ExtensionAPI) {
   pi.on("session_shutdown", async () => {
     clearInterval(timer);
     timer = undefined;
+    watch?.stop();
+    watch = undefined;
     for (const agent of agents) { agent.dispose(); }
     agents = [];
     await events?.stop();

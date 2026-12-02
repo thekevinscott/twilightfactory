@@ -1,6 +1,6 @@
 # Pull request events
 
-What tf does about open PRs, and about PRs that closed. Polls only; webhooks need a registered hook or a smee channel. Code: `autoMergeOpen`, `enableAutoMerge` in `packages/gh/src/pull-requests.ts`; `packages/twilight-factory/src/pull-request-events.ts`; `spec-reviewer.ts`; `worktrees.ts`. Conflicts are in [conflicts.md](conflicts.md).
+What tf does about open PRs, and about PRs that closed. Polls only; webhooks need a registered hook or a smee channel. A cheap ETag watch of the open issue list runs the refresh (so auto-merge) as soon as a PR opens or changes; the closed-PR pass below still waits for its poll ([pr-pane.md](pr-pane.md#refreshes)). Code: `autoMergeOpen`, `enableAutoMerge` in `packages/gh/src/pull-requests.ts`; `packages/twilight-factory/src/pull-request-events.ts`; `spec-reviewer.ts`; `worktrees.ts`. Conflicts are in [conflicts.md](conflicts.md).
 
 ## Inputs
 
