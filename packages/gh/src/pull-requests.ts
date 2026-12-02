@@ -188,6 +188,28 @@ interface Detail extends Item {
   mergeable_state: string;
 }
 
+export interface Mergeability {
+  conflicted: ConflictedPullRequest[];
+  // GitHub has not computed these yet; a later read will tell.
+  unknown: number[];
+  open: number[];
+}
+
+// The open pull requests that are not drafts, read one by one because the list omits mergeability. ETags make unchanged ones free.
+export const openMergeability = async (github: Octokit, repo: string): Promise<Mergeability> => {
+  const [owner = "", name = ""] = repo.split("/");
+  const { data } = await github.rest.pulls.list({ owner, repo: name, state: "open", per_page: PER_PAGE });
+  const result: Mergeability = { conflicted: [], unknown: [], open: [] };
+  for (const { number, draft } of data) {
+    if (draft) { continue; }
+    result.open.push(number);
+    const item = (await github.rest.pulls.get({ owner, repo: name, pull_number: number })).data as unknown as Detail;
+    if (item.mergeable_state === "dirty") { result.conflicted.push({ ...pullRequest(item), headSha: item.head.sha }); }
+    if (item.mergeable_state === "unknown") { result.unknown.push(number); }
+  }
+  return result;
+};
+
 export interface ConflictOptions {
   // Reads after the first while GitHub still reports mergeability as `unknown`, and the wait between them.
   retries?: number;

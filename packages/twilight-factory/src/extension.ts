@@ -292,7 +292,7 @@ export default function tfExtension(pi: ExtensionAPI) {
     watch = undefined;
     for (const agent of agents) { agent.dispose(); }
     agents = [];
-    await events?.stop();
+    events?.stop();
     events = undefined;
     pane.dispose();
   });

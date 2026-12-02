@@ -1,5 +1,5 @@
 import * as gh from "twilight-gh";
-import { conflictedIssues } from "./conflict-resolver.js";
+import { type ConflictReactions, conflictPass } from "./conflicts.js";
 import { githubRepo } from "./github-repo.js";
 import { type SpecEdit, specEdit } from "./spec-reviewer.js";
 import { githubToken, type Verification } from "./token.js";
@@ -12,6 +12,15 @@ const DAY = 24 * 60 * 60 * 1000;
 const REVIEWED = "<!-- tf:spec-review -->";
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
+
+// A pass still running when the next poll comes skips that poll.
+const single = (pass: () => Promise<void>) => {
+  let running: Promise<void> | undefined;
+  return () => {
+    running ??= pass().finally(() => { running = undefined; });
+    return running;
+  };
+};
 
 const reviewed = (comments: string[]) => comments.some(body => body.includes(REVIEWED) || body.startsWith("Spec review:"));
 
@@ -34,8 +43,7 @@ const closedPullRequests = (cwd: string, github: GitHub, repo: string, { onNotic
   // Screen-only: a line is shown when it first appears, not again while later passes repeat it.
   let shown = new Set<string>();
   const banded = new Set<number>();
-  let pass: Promise<void> | undefined;
-  const tend = async () => {
+  return single(async () => {
     const recent = await recentPullRequests(github, repo);
     const merged = recent.filter(pr => pr.merged_at !== null);
     for (const { number, merged_at: at } of merged) {
@@ -54,45 +62,30 @@ const closedPullRequests = (cwd: string, github: GitHub, repo: string, { onNotic
       if (!shown.has(line)) { onNotice(line); }
     }
     shown = new Set(lines);
-  };
-  return () => {
-    pass ??= tend().finally(() => { pass = undefined; });
-    return pass;
-  };
+  });
 };
 
-// Polls only; webhooks need a registered hook or a smee channel.
+// Polls only. Each pass reads GitHub afresh, so a restart changes nothing.
 export const pullRequestEvents = async (
   cwd: string,
   onVerification: (verification: Verification) => void,
   onError: (error: unknown) => void,
-  conflicts: { start: (pr: gh.ConflictedPullRequest) => Promise<void>; show: (conflicted: number[], inReview: number[]) => void },
+  conflicts: ConflictReactions,
   closed: ClosedReactions,
   interval: number,
 ) => {
   const github = gh.client(await githubToken(onVerification));
   const repo = await githubRepo(cwd);
-  const events = gh.eventSource({
-    github,
-    repo,
-    sources: [gh.pullRequestConflicted({ onConflicting: conflictedIssues(github, repo, conflicts.show, onError) })],
-    interval,
-    onError: (error, event) =>
-      onError(event && !gh.isRateLimit(error) ? new Error(`${event.type} #${(event.data as gh.PullRequest).number}: ${message(error)}`) : error),
-  });
-  events.on<gh.ConflictedPullRequest>("pull_request.conflicted", ({ data }) => conflicts.start(data));
-  const tend = closedPullRequests(cwd, github, repo, closed);
+  const passes = [closedPullRequests(cwd, github, repo, closed), single(conflictPass(github, repo, conflicts, onError))];
   let timer: NodeJS.Timeout | undefined;
   return {
     start: () => {
-      const tick = () => void tend().catch(onError);
+      const tick = () => {
+        for (const pass of passes) { void pass().catch(onError); }
+      };
       tick();
       timer = setInterval(tick, interval);
-      return events.start();
     },
-    stop: async () => {
-      clearInterval(timer);
-      await events.stop();
-    },
+    stop: () => clearInterval(timer),
   };
 };
