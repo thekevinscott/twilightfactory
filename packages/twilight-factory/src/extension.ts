@@ -1,9 +1,9 @@
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import * as gh from "twilight-gh";
-import { twilightStateMachine, type Inputs } from "twilight-state-machine";
 import { autoAgents } from "./auto-agents.js";
 import { chatContext } from "./chat-context.js";
-import { type Config, intervals, loadConfig, setAutoAgents, timing } from "./config.js";
+import { currentState } from "./current-state.js";
+import { type Config, loadConfig, setAutoAgents, timing } from "./config.js";
 import { githubRepo } from "./github-repo.js";
 import { registerConflictResolver, startConflictResolver } from "./conflict-resolver.js";
 import { drilldownAgent, issueAgents, registerIssueAgent } from "./issue-agent.js";
@@ -21,40 +21,6 @@ import { pullRequestEvents } from "./pull-request-events.js";
 import { registerSpecReviewer, type SpecEdit, startSpecReviewer } from "./spec-reviewer.js";
 import { openAgent } from "./subagents.js";
 import { appConfigFile, githubToken, NoClientIdError, type Verification } from "./token.js";
-
-type FailedRun = Pick<gh.Run, "id" | "url" | "headSha">;
-
-const currentState = async (token: string, repo: string, config: Config, onRed: (run: FailedRun) => Promise<void>): Promise<{ state: string; running?: gh.Kind; fixing?: number[]; lastRun?: number }> => {
-  const github = gh.client(token);
-  // Read on every refresh so a broken app config shows in the status rather than falling back to the user.
-  const app = await gh.readAppConfig(appConfigFile());
-  let headSha: string | undefined;
-  const seen: { lastRun?: gh.Run | null; fixing?: number[] } = {};
-  const inputs: Inputs = {
-    lastRun: async () => {
-      seen.lastRun = await gh.lastRun(github, repo);
-      return seen.lastRun;
-    },
-    lastMeasuredRun: () => gh.lastMeasuredRun(github, repo),
-    head: async () => {
-      headSha = await gh.head(github, repo);
-      return headSha;
-    },
-    openRedIssue: () => gh.openRedIssues(github, repo).then(issues => { seen.fixing = issues; return issues.length > 0; }),
-  };
-  const state = await twilightStateMachine({ ...inputs, ...intervals(config) });
-  if (state === "GO_PLAIN" || state === "GO_MEASURED") {
-    // GO_MEASURED can be decided before the state machine reads head.
-    const sha = headSha ?? (await inputs.head());
-    await gh.dispatchOnce(github, gh.dispatchClient(token, app), repo, sha, state === "GO_PLAIN" ? "plain" : "measured");
-  }
-  // FILE_ISSUE holds until the fixer files its issue; the fixer works out on each refresh whether one is at work.
-  const run = seen.lastRun;
-  if (state === "FILE_ISSUE" && run) { await onRed(run); }
-  // Labels with the red issues the state read fetched; none were read while a run is going or main is green.
-  await gh.labelRedFixes(github, repo, seen.fixing ?? []);
-  return run && run.status !== "completed" ? { state, running: gh.runKind(run) } : { state, fixing: seen.fixing, lastRun: run?.id };
-};
 
 // The rip cord: what a full review bar does is undecided (#178). Stopping merges or runs changes the state machine, which needs Kevin's approval.
 const pullRipCord = (_lines: number) => undefined;
@@ -222,7 +188,7 @@ export default function tfExtension(pi: ExtensionAPI) {
       // After the state, so the release check never holds it up.
       // A broken config holds tf back, as a broken app config does, rather than running on guessed settings.
       config
-        .then(loaded => currentState(token, repo, loaded, run => fixer.start(ctx.cwd, run, gh.client(token), repo)).finally(() => pane.warn(loaded.warning)))
+        .then(loaded => currentState(token, repo, loaded, (run, passed) => fixer.start(ctx.cwd, run, gh.client(token), repo, passed)).finally(() => pane.warn(loaded.warning)))
         .then(async ({ state: next, running, fixing, lastRun }) => {
           // Before the status, which shows the phase tend derives.
           if (next === "STOP" && fixing && fixing.length > 0) {

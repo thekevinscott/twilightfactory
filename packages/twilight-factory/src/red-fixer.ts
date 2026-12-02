@@ -39,6 +39,14 @@ const jobLines = (jobs: gh.FailedJob[]) => {
 const task = (run: Run, jobs: gh.FailedJob[] = []) =>
   `Main is red. Failed tests.yml run ${run.id} at ${run.headSha}: ${run.url}${jobLines(jobs)}`;
 
+// The same code passed in another run, so what failed is a flake (#437). Retrying it would only hide it.
+const flakeTask = (run: Run, passed: Run, jobs: gh.FailedJob[] = []) =>
+  `Main is red with a flake. Failed tests.yml run ${run.id} at ${run.headSha}: ${run.url}${jobLines(jobs)}
+
+The same code passed in tests.yml run ${passed.id} at ${passed.headSha}: ${passed.url}
+
+So the failure is a flake. Title the red issue "Flake: <the failing test>" and link both runs in it. The fix is the flake's root cause, such as a race or a timing assumption; don't just raise a timeout or retry. Don't expect the failure to reproduce on the first local run: run the failing test file several times.`;
+
 export const registerRedFixer = (pi: ExtensionAPI): { dispose: () => void } =>
   registerAgent(pi, RED_FIXER, { description: "Files an issue for a failed run on main and pushes a fix.", systemPrompt });
 
@@ -68,7 +76,7 @@ export const redFixerOwner = (pi: ExtensionAPI, onChange: () => void) => {
   };
   const atWork = async (dir: string) => existsSync(dir) && (await owner.atWork(dir));
   // Until the issue is filed. A fixer that ended without filing it, as on a usage limit, gets a new one at once (#429).
-  const fileIssue = async (cwd: string, run: Run, github: GitHub, repo: string) => {
+  const fileIssue = async (cwd: string, run: Run, github: GitHub, repo: string, passed?: Run) => {
     const branch = `red-${run.id}`;
     const dir = await agentWorktree(cwd, branch);
     if (await atWork(dir)) {
@@ -79,7 +87,7 @@ export const redFixerOwner = (pi: ExtensionAPI, onChange: () => void) => {
     // The fixer can still read the run's logs itself, so a failed lookup only costs it the summary.
     const jobs = await gh.failedJobs(github, repo, run.id).catch(() => []);
     show(run, dir, "fixing");
-    await owner.launch(dir, task(run, jobs));
+    await owner.launch(dir, passed ? flakeTask(run, passed, jobs) : task(run, jobs));
   };
   const tendIssue = async (cwd: string, github: GitHub, repo: string, issues: number[]) => {
     const run = await gh.lastRun(github, repo);
@@ -110,8 +118,9 @@ export const redFixerOwner = (pi: ExtensionAPI, onChange: () => void) => {
       if (!shown || shown.run !== lastRun) { return undefined; }
       return landed ? "completed" : shown.phase;
     },
-    // Called on every refresh while main is red and no red issue is open.
-    start: (cwd: string, run: Run, github: GitHub, repo: string) => owner.once(RED_FIXER, () => fileIssue(cwd, run, github, repo)),
+    // Called on every refresh while main is red and no red issue is open; `passed` is a run that passed on the same code.
+    start: (cwd: string, run: Run, github: GitHub, repo: string, passed?: Run) =>
+      owner.once(RED_FIXER, () => fileIssue(cwd, run, github, repo, passed)),
     // Called on every refresh while main is red and its red issue is open.
     tend: (cwd: string, github: GitHub, repo: string, issues: number[], onError: (error: unknown) => void) =>
       owner.once(RED_FIXER, () => tendIssue(cwd, github, repo, issues)).catch(onError),

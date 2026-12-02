@@ -16,15 +16,16 @@ It stores nothing. Every decision is read from the fixer's worktree, the process
 | idle | nothing in the worktree changed for `TF_HUNG_MS` (default 20 minutes): its last commit, its index, its changed and untracked files. Only a live process is judged by it. |
 | follow-up | `pullRequestFollowUp`: no fix PR, or a failed run at the fix PR's head; nothing while it is green, testing or merged |
 | resumes | comments on the red issue carrying `<!-- tf:resumed -->`; `<!-- tf:asked -->` means tf asked Kevin |
+| passed elsewhere | the run that passed on the failed run's code, from the main machine's `passedElsewhere` read |
 | failed jobs | the failed run's jobs, for the task text (`gh.failedJobs`); a failed lookup leaves them out |
 
 In memory, for the screen only: the phase last derived and the run id to open in the inspector. An in-flight guard keeps two refreshes from starting fixers at once, and the set of fixers tf started covers the moment before their process shows up.
 
 ## Transitions
 
-Main state **FILE_ISSUE** (no red issue yet), on every refresh:
+Main state **FILE_ISSUE** or **FILE_FLAKE** (no red issue yet), on every refresh:
 
-- No worktree: make it from a fresh `origin/main` and start a fixer in it with the run and its failed jobs.
+- No worktree: make it from a fresh `origin/main` and start a fixer in it with the run and its failed jobs. On FILE_FLAKE the task also names the run that passed on the same code and says the failure is a flake: title the issue `Flake: <test>`, link both runs, fix the root cause, and run the test several times locally rather than expecting it to fail at once.
 - A process at work in it: leave it, unless the worktree is idle; then stop its processes (SIGTERM). The next refresh treats it as stopped.
 - No process: start a new fixer in it at once. This is how a fixer that died before filing, such as on a usage-limit 429, gets replaced (#422, #429).
 
