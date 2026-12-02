@@ -9,6 +9,7 @@ import { entity, listen } from "./entity.js";
 import { liveContext } from "./live-context.js";
 import { githubRepo } from "./github-repo.js";
 import { registerConflictResolver, startConflictResolver } from "./conflict-resolver.js";
+import { registerFlakeAuditor, registerFlakesCommand } from "./flake-auditor.js";
 import { drilldownAgent, issueAgents, registerIssueAgent } from "./issue-agent.js";
 import { showIssue } from "./issue-view.js";
 import { manualRun } from "./manual-run.js";
@@ -110,10 +111,8 @@ export default function tfExtension(pi: ExtensionAPI) {
     void markClosed().catch(onError);
   };
   const onBuilt = codeReload(pi);
-  pi.registerCommand("review", {
-    description: "Review the diff on main since the last review",
-    handler: (_args, ctx) => openReview(ctx),
-  });
+  pi.registerCommand("review", { description: "Review the diff on main since the last review", handler: (_args, ctx) => openReview(ctx) });
+  registerFlakesCommand(pi);
   const issueList = (issues: number[]) => issues.map(issue => `#${issue}`).join(", ");
   const agentLines = () => [
     ...(fixer.working() ? [`fixer on ${redIssues.length > 0 ? issueList(redIssues) : "main"}`] : []),
@@ -243,7 +242,7 @@ export default function tfExtension(pi: ExtensionAPI) {
   pi.on("session_start", liveContext(pi, async (_event, ctx) => {
     if (!ctx.hasUI) { return; }
     pane.attach(ctx);
-    agents = [registerRedFixer(pi), registerConflictResolver(pi), registerSpecReviewer(pi), registerIssueAgent(pi)];
+    agents = [registerRedFixer(pi), registerConflictResolver(pi), registerSpecReviewer(pi), registerIssueAgent(pi), registerFlakeAuditor(pi)];
     void show(ctx);
     const onError = unlessRateLimit(error => ctx.ui.notify(`tf: ${message(error)}`, "warning"));
     const onNotice = noticeRouter(pane.notice, async n => gh.closingIssues(gh.client(await githubToken(() => undefined)), await githubRepo(ctx.cwd), n), toChat, onError);

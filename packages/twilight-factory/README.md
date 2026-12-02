@@ -72,6 +72,10 @@ Above the editor:
 markdown files under `reviews/` in the repo; the review bar counts the lines
 changed on `main` since the newest one.
 
+`/flakes` starts the flake auditor: an agent that reads the `tests.yml`
+history on `main` and the specs, finds flaky tests, and fixes the root cause
+of each in its own issue and pull request. It leaves a red `main` to the fixer.
+
 ## Where state comes from
 
 tf stores no state. Each refresh derives everything from GitHub (runs, pull
