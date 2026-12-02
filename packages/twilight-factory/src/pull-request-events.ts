@@ -35,10 +35,12 @@ export interface ClosedReactions {
   onNotice: (text: string) => void;
   onSpecEdit: (edit: SpecEdit) => Promise<void>;
   onMerged: (number: number) => void;
+  // after_pull rebuilt the checkout tf runs from.
+  onBuilt: () => void;
 }
 
 // Each pass reads the recent pull requests and reacts to what they say now, so a merge made while tf was down counts too.
-const closedPullRequests = (cwd: string, github: GitHub, repo: string, { onNotice, onSpecEdit, onMerged }: ClosedReactions) => {
+const closedPullRequests = (cwd: string, github: GitHub, repo: string, { onNotice, onSpecEdit, onMerged, onBuilt }: ClosedReactions) => {
   const started = Date.now();
   // Screen-only: a line is shown when it first appears, not again while later passes repeat it.
   let shown = new Set<string>();
@@ -50,7 +52,8 @@ const closedPullRequests = (cwd: string, github: GitHub, repo: string, { onNotic
       if (Date.parse(at ?? "") >= started && !banded.has(number)) { onMerged(number); }
       banded.add(number);
     }
-    const lines = [...(await pullMain(cwd)), ...(await sweepWorktrees(cwd, closedBranches(recent)))];
+    const pulled = await pullMain(cwd);
+    const lines = [...pulled.lines, ...(await sweepWorktrees(cwd, closedBranches(recent)))];
     const lastDay = merged.filter(({ merged_at: at }) => Date.parse(at ?? "") >= Date.now() - DAY);
     for (const pr of lastDay) {
       await reviewSpecs(github, repo, pr, onSpecEdit).catch((error: unknown) => {
@@ -58,10 +61,10 @@ const closedPullRequests = (cwd: string, github: GitHub, repo: string, { onNotic
         lines.push(`did not start the spec reviewer on #${pr.number}: ${message(error)}`);
       });
     }
-    for (const line of lines) {
-      if (!shown.has(line)) { onNotice(line); }
-    }
+    const fresh = lines.filter(text => !shown.has(text));
+    for (const line of fresh) { onNotice(line); }
     shown = new Set(lines);
+    if (pulled.built) { onBuilt(); }
   });
 };
 

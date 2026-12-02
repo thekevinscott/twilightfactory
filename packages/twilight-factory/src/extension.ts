@@ -3,6 +3,7 @@ import * as gh from "twilight-gh";
 import { twilightStateMachine, type Inputs } from "twilight-state-machine";
 import { autoAgents } from "./auto-agents.js";
 import { chatContext } from "./chat-context.js";
+import { codeReload } from "./code-reload.js";
 import { type Config, intervals, loadConfig, setAutoAgents, timing } from "./config.js";
 import { githubRepo } from "./github-repo.js";
 import { registerConflictResolver, startConflictResolver } from "./conflict-resolver.js";
@@ -142,6 +143,7 @@ export default function tfExtension(pi: ExtensionAPI) {
     };
     void markClosed().catch(onError);
   };
+  const onBuilt = codeReload(pi);
   pi.registerCommand("review", {
     description: "Review the diff on main since the last review",
     handler: (_args, ctx) => openReview(ctx),
@@ -250,9 +252,7 @@ export default function tfExtension(pi: ExtensionAPI) {
   };
 
   pi.on("session_start", async (_event, ctx) => {
-    if (!ctx.hasUI) {
-      return;
-    }
+    if (!ctx.hasUI) { return; }
     pane.attach(ctx);
     agents = [registerRedFixer(pi), registerConflictResolver(pi), registerSpecReviewer(pi), registerIssueAgent(pi)];
     void show(ctx);
@@ -272,7 +272,7 @@ export default function tfExtension(pi: ExtensionAPI) {
         if (agents.length === 0) { return; }
         timer = setInterval(() => void show(ctx), refresh);
         watch = issueWatch(async () => gh.issueListTag(gh.client(await githubToken(() => undefined)), await githubRepo(ctx.cwd)), () => void show(ctx), every);
-        return pullRequestEvents(ctx.cwd, signIn(ctx), onError, { start: onConflict, show: pane.conflicted }, { onNotice, onSpecEdit, onMerged: pane.merged }, poll);
+        return pullRequestEvents(ctx.cwd, signIn(ctx), onError, { start: onConflict, show: pane.conflicted }, { onNotice, onSpecEdit, onMerged: pane.merged, onBuilt: onBuilt(ctx, onNotice) }, poll);
       })
       .then(source => {
         if (source === undefined || timer === undefined) { return; }
