@@ -6,7 +6,7 @@ import type { Auto, Conflict, FollowUp, SpecReview } from '../types'
 // The issue agents the mod starts as subagents of this session.
 
 // Like tf's dispatch: an issue whose worktree exists already has an agent.
-async function startAgent($: EngineInterface, cwd: string, repo: string, issue: number) {
+export async function startAgent($: EngineInterface, cwd: string, repo: string, issue: number) {
   const top = (await $.process.run(['git', 'rev-parse', '--show-toplevel'], { cwd })).stdout.trim()
   const dir = `${top}/.worktrees/issue-${issue}`
   await $.process.run(['git', 'fetch', '-q', 'origin', 'main'], { cwd: top })
