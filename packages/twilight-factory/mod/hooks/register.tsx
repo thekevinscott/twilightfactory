@@ -11,8 +11,9 @@ import { MENU_ROWS, menuItems, runChoice } from './menu'
 import { cut } from './release'
 import { approvalPress } from './approval'
 import { issueView, owns } from './issue'
+import { liveAgents, runningButtons } from './running'
 import { about, flakeAuditor } from './prompts'
-import type { Fading, Issue, Main, Opened, RunMenu, Snapshot } from '../types'
+import type { Fading, Issue, Main, Opened, RunMenu, Running, Snapshot } from '../types'
 
 // The mod draws what `tf state --json` reads; Kevin's answers to drafts go through `tf approve` and `tf reject`. tf's loop is `tf run`, which the mod starts when none runs.
 // tf's loop starts no agents, so the mod starts the red fixer as a subagent, from what `tf fixer --json` derives.
@@ -26,6 +27,7 @@ import type { Fading, Issue, Main, Opened, RunMenu, Snapshot } from '../types'
 const PANE = 'tf'
 const TITLE = 'twilight factory'
 const REFRESH_MS = 60_000
+const AGENTS_MS = 2000
 
 const snapshot = atom({ plugin: 'tf', key: 'snapshot' } as const, { issues: [] } as Snapshot, { shape: 'snapshot-1' })
 
@@ -36,6 +38,13 @@ const diff = atom({ plugin: 'tf', key: 'diff' } as const, [] as string[], { shap
 const fading = atom({ plugin: 'tf', key: 'fading' } as const, { now: 0, issues: [] } as Fading, { shape: 'fading-1' })
 
 const menu = atom({ plugin: 'tf', key: 'menu' } as const, { open: false } as RunMenu, { shape: 'menu-1' })
+
+const agents = atom({ plugin: 'tf', key: 'agents' } as const, [] as Running[], { shape: 'agents-1' })
+
+const refreshAgents = async ($: EngineInterface) => {
+  const live = await liveAgents($)
+  if (JSON.stringify(live) !== JSON.stringify(await read($, agents))) { await update($, agents, () => live) }
+}
 
 const needsFixer = ({ state, fixing = [] }: Main) => state === 'FILE_ISSUE' || (state === 'STOP' && fixing.length > 0)
 
@@ -55,7 +64,8 @@ const openReview = async ($: Render$, from?: string) => {
 
 type Ui = ReturnType<Render$['ui']['resolve']>
 
-const statusRow = ($: Render$, { Box, Button, Text }: Ui, shown: Snapshot) => {
+const statusRow = ($: Render$, ui: Ui, shown: Snapshot, live: Running[]) => {
+  const { Box, Button, Text } = ui
   const toggleMenu = async () => {
     await update($, menu, last => ({ open: !last.open }))
     await resize($)
@@ -63,11 +73,13 @@ const statusRow = ($: Render$, { Box, Button, Text }: Ui, shown: Snapshot) => {
   const { review, release = { due: false } } = shown
   const pressReview = () => void openReview($, review?.from)
   const pressRelease = () => void cut($, release)
+  const watch = ({ element }: UiPressArgument) => void $.ui.view({ agentId: element.slice('agent:'.length) })
   return (
     <Box flexDirection="row" gap={2}>
       <Button key="status" plain={true} onPress={toggleMenu}>
         <Text>{status(shown)}</Text>
       </Button>
+      {runningButtons(ui, live, watch)}
       {review ? (
         <Button key="review" plain={true} onPress={pressReview}>
           <Text color={review.full ? 'error' : 'warning'}>{review.text}</Text>
@@ -119,8 +131,8 @@ let duration = FADE_MS
 export const register: Register = on => {
   // Keeps two refreshes from starting fixers at once, before the first shows in the session's agents.
   let tending = false
-  // One follow-up pass at a time, so a slow refresh doesn't start a second agent in a worktree.
-  let following = false
+  // One refresh at a time: a slow one must not overlap the next tick, or it starts a second agent in a worktree.
+  let refreshing = false
   // One journal follower per session, started once the repository is known.
   let journaling = false
 
@@ -168,11 +180,26 @@ export const register: Register = on => {
       journal(repo)
       const git = await $.process.run(['git', 'rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd: e.cwd })
       const checkout = git.stdout.trim().replace(/\/\.git$/, '')
-      await daemon(repo, checkout).catch(() => undefined)
+      const session = await daemon(repo, checkout).catch(() => undefined)
+      // tf's loop lets one session per repository write; any other reads. Writes ask it with `tf write`.
+      if (session) {
+        const active = await $.process.run(['node', cli, 'active', '--json'], { cwd: e.cwd })
+        const readOnly = active.exitCode === 0 && [null, session].every(pid => pid !== (JSON.parse(active.stdout) as { session: string | null }).session)
+        await update($, snapshot, last => ({ ...last, readOnly }))
+      }
       await resolveConflicts($, cli, checkout).catch(() => undefined)
       if (auto) { await fillSlots($, e.cwd, repo, auto).catch(() => undefined) }
     }
     const refresh = async () => {
+      if (refreshing) { return }
+      refreshing = true
+      try {
+        await refreshOnce()
+      } finally {
+        refreshing = false
+      }
+    }
+    const refreshOnce = async () => {
       const fresh = await $.process
         .run(['node', cli, 'state', '--json'], { cwd: e.cwd })
         .then(
@@ -182,16 +209,12 @@ export const register: Register = on => {
       if (!fresh.error) { fresh.phase = await tend(fresh.main).catch(() => undefined) }
       const { issues: previous } = await read($, snapshot)
       // A failed read keeps the issues last shown.
-      await update($, snapshot, last => (fresh.error ? { ...last, error: fresh.error } : fresh))
+      await update($, snapshot, last => (fresh.error ? { ...last, error: fresh.error } : { ...fresh, readOnly: last.readOnly }))
       if (!(fresh.error || fresh.issuesError)) { await track(previous, fresh.issues) }
       $.ui.status(`tf ${status(await read($, snapshot))}`)
       await resize($)
       if (fresh.repo) { await atRepo(fresh.repo, fresh.auto) }
-      if (!following) {
-        following = true
-        await followUps($, cli, e.cwd).catch(() => undefined)
-        following = false
-      }
+      await followUps($, cli, e.cwd).catch(() => undefined)
     }
     // systemd refuses a second unit of the same name, so every session asks and one loop runs per repository.
     // Each session also runs a unit that lives as long as its Claude Code process and wants the loop; the loop
@@ -202,6 +225,7 @@ export const register: Register = on => {
       const claude = (await $.process.run(['sh', '-c', 'echo $PPID'])).stdout.trim()
       await $.process.run(['systemd-run', '--user', '--collect', `--unit=tf-session-${name}-${claude}`, `--property=Wants=tf-run-${name}.service`, 'tail', `--pid=${claude}`, '-f', '/dev/null'])
       await $.process.run(['systemd-run', '--user', '--collect', `--unit=tf-run-${name}`, '--property=StopWhenUnneeded=yes', `--working-directory=${checkout}`, ...token, 'node', cli, 'run'])
+      return claude
     }
     await $.command.register({ name: 'twilightfactory', description: 'Show twilight factory: the state of main and the issues' })
     await $.command.register({ name: 'flakes', description: 'Start an agent that finds flaky tests and fixes the root cause of each' })
@@ -212,6 +236,7 @@ export const register: Register = on => {
       void refresh()
       void reviewSpecs($, cli, e.cwd).catch(() => undefined)
     })
+    $.clock.every(AGENTS_MS, () => void refreshAgents($).catch(() => undefined))
     if ((await read($, fading)).issues.length > 0) { ticking = $.clock.every(TICK_MS, () => void tick()) }
     return next(e)
   })
@@ -235,9 +260,10 @@ export const register: Register = on => {
     return { text: deny ? `tf: couldn't start the flake auditor: ${deny}` : 'tf: started the flake auditor' }
   })
 
-  // The issue view's agent row follows agents as they start and stop.
+  // The status row and the issue view's agent row follow agents as they start and stop.
   on('agent.spawn', async ($, e, next) => {
     const started = await next(e)
+    void refreshAgents($).catch(() => undefined)
     $.ui.invalidate('ui.render')
     return started
   })
@@ -301,12 +327,15 @@ export const register: Register = on => {
     }
     return (
       <Box flexDirection="column">
-        {statusRow($, ui, shown)}
+        {statusRow($, ui, shown, await read($, agents))}
         {items}
         {rows.slice(0, room).map((issue, index) => (
           <Box key={`#${issue.number}`} height={1} overflow="hidden">
             <Button key={`#${issue.number}`} plain={true} autoFocus={index === 0 || undefined} onPress={pick}>
-              <Text color={color(issue)} dimColor={issue.state === 'closed' && !starts.has(issue.number)}>{row(issue, shown.main?.fixing?.includes(issue.number) ? shown.phase : undefined)}</Text>
+              <Text color={color(issue)} dimColor={issue.state === 'closed' && !starts.has(issue.number)}>
+                {row(issue, shown.main?.fixing?.includes(issue.number) ? shown.phase : undefined)}
+                {issue.note ? <Text dimColor={true}>{`  ${issue.note}`}</Text> : null}
+              </Text>
             </Button>
           </Box>
         ))}

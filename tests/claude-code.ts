@@ -33,12 +33,18 @@ const configDir = (cwd: string) => {
 
 // tf's mod starts tf's loop with systemd-run and reads its journal. A spec must never reach the real ones: the loop would run
 // against GitHub itself. This one appends its arguments to $TF_SYSTEMD_LOG when that is set, one per line,
-// each call ended by an empty line.
-const stubBin = () => {
+// each call ended by an empty line. Its systemctl lists every tf-session unit in that log as running.
+const STUBS = {
+  'systemd-run': '#!/bin/sh\nif [ -n "$TF_SYSTEMD_LOG" ]; then printf \'%s\\n\' "$@" "" >> "$TF_SYSTEMD_LOG"; fi\n',
+  systemctl: '#!/bin/sh\nif [ -e "$TF_SYSTEMD_LOG" ]; then sed -n \'s/^--unit=\\(tf-session-.*\\)$/\\1.service loaded active running/p\' "$TF_SYSTEMD_LOG"; fi\n',
+};
+
+export const stubBin = () => {
   const dir = mkdtempSync(path.join(tmpdir(), 'tf-claude-bin-'));
-  const file = path.join(dir, 'systemd-run');
-  writeFileSync(file, '#!/bin/sh\nif [ -n "$TF_SYSTEMD_LOG" ]; then printf \'%s\\n\' "$@" "" >> "$TF_SYSTEMD_LOG"; fi\n');
-  chmodSync(file, 0o755);
+  for (const [name, script] of Object.entries(STUBS)) {
+    writeFileSync(path.join(dir, name), script);
+    chmodSync(path.join(dir, name), 0o755);
+  }
   // The mod follows the loop's journal. This one prints $TF_JOURNAL, when set, for the repository's unit, then
   // waits, as `journalctl -f` does.
   const journal = path.join(dir, 'journalctl');

@@ -6,6 +6,8 @@ export interface Issue {
   // The issue machine's icon (docs/state-machines/issue.md).
   icon?: string
   progress?: { done: number; total: number }
+  // tf's newest comment on the issue or on an open pull request that closes it.
+  note?: string
 }
 
 export interface Main {
@@ -54,6 +56,8 @@ export interface Snapshot {
   // Set when the issues could not be read, so none of them left the open list.
   issuesError?: string
   error?: string
+  // tf's loop lets another Claude Code session in the repository write.
+  readOnly?: boolean
   // The red fixer's phase, shown on the red issues' rows.
   phase?: string
   warning?: string
@@ -119,8 +123,14 @@ export interface RunMenu {
   open: boolean
 }
 
+// A subagent of this session that has not ended, as the status row shows it.
+export interface Running {
+  id: string
+  description: string
+}
+
 declare module 'claude-code' {
   interface PluginState {
-    tf: { snapshot: Shaped<Snapshot>; opened: Shaped<Opened>; diff: Shaped<string[]>; fading: Shaped<Fading>; menu: Shaped<RunMenu> }
+    tf: { snapshot: Shaped<Snapshot>; opened: Shaped<Opened>; diff: Shaped<string[]>; fading: Shaped<Fading>; menu: Shaped<RunMenu>; agents: Shaped<Running[]> }
   }
 }
