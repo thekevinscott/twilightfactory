@@ -111,9 +111,12 @@ export const issueAgents = (pi: ExtensionAPI, onAnyChange: () => void) => {
         onError(error);
         return [];
       });
+      const before = shown.size;
       for (const [issue, { dir }] of shown) {
         if (!(owner.starting(dir) || found.some(entry => entry.issue === issue))) { shown.delete(issue); }
       }
+      // So a row whose worktree is gone drops its 🙋 (#514).
+      if (shown.size < before) { onChange(); }
       await Promise.all(found.map(({ issue, dir }) => owner.once(branchOf(issue), () => tendIssue(github, repo, issue, dir)).catch(onError)));
     },
   };

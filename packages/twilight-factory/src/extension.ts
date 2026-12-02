@@ -62,10 +62,10 @@ export default function tfExtension(pi: ExtensionAPI) {
     (ctx, number) => dispatch(ctx, number),
   );
   let state: string | undefined;
-  // Marks issues in the pane while an agent works on them: the fixer on the red issues, a resolver on its PR's issues, an issue's own agent.
+  // Marks issues in the pane while an agent works on them (the fixer on the red issues, a resolver on its PR's issues, an issue's own agent), and those whose agents ran out of tries (#514).
   let redIssues: number[] = [];
   const resolving = new Map<symbol, number[]>();
-  const showWorking = () => pane.working([...(fixer.working() ? redIssues : []), ...[...resolving.values()].flat(), ...dispatched.working()]);
+  const showWorking = () => pane.working([...(fixer.working() ? redIssues : []), ...[...resolving.values()].flat(), ...dispatched.working()], dispatched.asking());
   const fixer = redFixerOwner(pi, showWorking);
   const dispatched = issueAgents(pi, showWorking);
   // The a key.
