@@ -1,4 +1,4 @@
-import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -32,14 +32,24 @@ const configDir = (cwd: string) => {
 };
 
 // tf's mod starts tf's loop with systemd-run. A spec must never reach the real one: the loop would run
-// against GitHub itself. This one writes its arguments, one per line, to $TF_SYSTEMD_LOG when that is set.
+// against GitHub itself. This one appends its arguments to $TF_SYSTEMD_LOG when that is set, one per line,
+// each call ended by an empty line.
 const stubBin = () => {
   const dir = mkdtempSync(path.join(tmpdir(), 'tf-claude-bin-'));
   const file = path.join(dir, 'systemd-run');
-  writeFileSync(file, '#!/bin/sh\nif [ -n "$TF_SYSTEMD_LOG" ]; then printf \'%s\\n\' "$@" > "$TF_SYSTEMD_LOG"; fi\n');
+  writeFileSync(file, '#!/bin/sh\nif [ -n "$TF_SYSTEMD_LOG" ]; then printf \'%s\\n\' "$@" "" >> "$TF_SYSTEMD_LOG"; fi\n');
   chmodSync(file, 0o755);
   return dir;
 };
+
+// Every call the stub systemd-run logged, each as its argument list.
+export const systemdCalls = (log: string): string[][] =>
+  existsSync(log)
+    ? readFileSync(log, 'utf8')
+        .split('\n\n')
+        .filter(Boolean)
+        .map(call => call.split('\n'))
+    : [];
 
 interface StartOptions {
   mod: string;

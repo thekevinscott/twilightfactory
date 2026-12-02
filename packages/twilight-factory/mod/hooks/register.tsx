@@ -75,12 +75,16 @@ export const register: Register = on => {
       if (fresh.repo) { await daemon(fresh.repo).catch(() => undefined) }
     }
     // systemd refuses a second unit of the same name, so every session asks and one loop runs per repository.
+    // Each session also runs a unit that lives as long as its Claude Code process and wants the loop; the loop
+    // stops once no unit wants it, so it outlives every session but the last.
     const daemon = async (repo: string) => {
       const git = await $.process.run(['git', 'rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd: e.cwd })
       const checkout = git.stdout.trim().replace(/\/\.git$/, '')
       const token = (await $.env.get('GH_TOKEN')) ? ['--setenv=GH_TOKEN'] : []
-      const unit = `--unit=tf-run-${repo.replaceAll(/[^A-Za-z0-9]+/g, '-')}`
-      await $.process.run(['systemd-run', '--user', '--collect', unit, `--working-directory=${checkout}`, ...token, 'node', cli, 'run'])
+      const name = repo.replaceAll(/[^A-Za-z0-9]+/g, '-')
+      const claude = (await $.process.run(['sh', '-c', 'echo $PPID'])).stdout.trim()
+      await $.process.run(['systemd-run', '--user', '--collect', `--unit=tf-session-${name}-${claude}`, `--property=Wants=tf-run-${name}.service`, 'tail', `--pid=${claude}`, '-f', '/dev/null'])
+      await $.process.run(['systemd-run', '--user', '--collect', `--unit=tf-run-${name}`, '--property=StopWhenUnneeded=yes', `--working-directory=${checkout}`, ...token, 'node', cli, 'run'])
     }
     await $.command.register({ name: 'twilightfactory', description: 'Show twilight factory: the state of main and the issues' })
     void $.ui.open({ id: PANE, title: TITLE })
