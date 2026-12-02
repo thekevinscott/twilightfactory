@@ -62,6 +62,8 @@ test("unsubscribing the last listener stops polling", async () => {
   const off = hub.on("pull_request", () => undefined);
   await polls();
   off();
+  // A poll already under way when the listener leaves still finishes; count from after it.
+  await hub.idle();
   const before = requests.length;
   await sleep(30);
   await hub.stop();
