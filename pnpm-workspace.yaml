@@ -3,3 +3,7 @@
 allowBuilds:
   "@anthropic-ai/claude-code": false
   lefthook: false
+# Kevin approved skipping the release-age wait for Claude Code: the mod needs 2.1.334's `ui.key` (#577).
+minimumReleaseAgeExclude:
+  - "@anthropic-ai/claude-code"
+  - "@anthropic-ai/claude-code-*"
