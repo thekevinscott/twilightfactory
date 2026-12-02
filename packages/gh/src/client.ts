@@ -108,6 +108,8 @@ export const pooled = (pool: string, options: Options = {}): Octokit => {
   const octokit = new Throttled({
     log: silent,
     ...options,
+    // @octokit/request logs through request.log, not the client's log, e.g. a deprecation header's warning (#462).
+    request: { log: silent, ...options.request },
     throttle: {
       id: pool,
       onRateLimit: () => false,
