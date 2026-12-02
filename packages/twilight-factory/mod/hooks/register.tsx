@@ -1,7 +1,7 @@
 import { atom, read, update } from 'claude-code'
-import type { Register, UiPressArgument } from 'claude-code'
+import type { Hook, Register, UiPressArgument } from 'claude-code'
 
-import type { FixerStep, Issue, IssueDetail, Main, Opened, Snapshot } from '../types'
+import type { FixerStep, Issue, IssueDetail, Main, Opened, Release, Snapshot } from '../types'
 
 // The mod draws what `tf state --json` reads. tf's loop is `tf run`, which the mod starts when none runs.
 // tf's loop starts no agents, so the mod starts the red fixer as a subagent, from what `tf fixer --json` derives.
@@ -14,6 +14,13 @@ const REFRESH_MS = 60_000
 const snapshot = atom({ plugin: 'tf', key: 'snapshot' } as const, { issues: [] } as Snapshot, { shape: 'snapshot-1' })
 
 const opened = atom({ plugin: 'tf', key: 'opened' } as const, { number: 0 } as Opened, { shape: 'opened-1' })
+
+const diff = atom({ plugin: 'tf', key: 'diff' } as const, [] as string[], { shape: 'diff-1' })
+
+const diffColor = (line: string) => {
+  if (/^\+(?!\+\+)/.test(line)) { return 'diffAdded' }
+  return /^-(?!--)/.test(line) ? 'diffRemoved' : undefined
+}
 
 const label = ({ state, running, fixing = [] }: Main) => {
   if (state === 'STOP' && running) { return `🟢 tests running (${running})` }
@@ -41,6 +48,64 @@ const FIXER_DIR = /\/\.worktrees\/red-\d+$/
 const DONE = ['completed', 'failed', 'killed']
 
 const byline = ({ author, labels }: IssueDetail) => [author, ...(labels.length > 0 ? [labels.join(', ')] : [])].join(' · ')
+
+type Render$ = Parameters<Hook<'ui.render'>>[0]
+
+const openReview = async ($: Render$, from?: string) => {
+  const lines = from
+    ? await $.process.run(['git', 'diff', '--no-color', `${from}..refs/remotes/origin/main`]).then(
+      ({ exitCode, stdout, stderr }) => (exitCode === 0 ? stdout.replace(/\n$/, '').replaceAll('\t', '    ').split('\n') : [`couldn't read the diff: ${stderr.trim()}`]),
+    )
+    : ['No review yet: reviews/ has no record to start from']
+  await update($, diff, () => lines)
+}
+
+const cut = async ($: Render$, { due, sha, tag, since }: Release) => {
+  if (!(due && sha)) {
+    $.ui.toast('tf: no release due')
+    return
+  }
+  const answer = await $.ui.ask(`${since}, up to the last green commit. Release ${sha.slice(0, 7)} as ${tag}?`, ['Release', 'Cancel']).catch(() => 'Cancel')
+  if (answer !== 'Release') { return }
+  const { exitCode, stdout, stderr } = await $.process.run(['node', cliPath($.plugin.root), 'release', sha])
+  $.ui.toast(exitCode === 0 ? `tf: ${stdout.trim()}` : stderr.trim() || `tf: release exited ${exitCode}`)
+}
+
+type Ui = ReturnType<Render$['ui']['resolve']>
+
+const diffView = ($: Render$, { Box, Button, Text }: Ui, lines: string[]) => {
+  const back = () => void update($, diff, () => [])
+  return (
+    <Box flexDirection="column">
+      <Button key="back" plain={true} autoFocus={true} onPress={back}>
+        <Text dimColor={true}>{BACK}</Text>
+      </Button>
+      {lines.map((line, index) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: a diff's lines repeat, and their order is their identity.
+        <Text key={`${index}`} color={diffColor(line)} wrap="truncate-end">{line || ' '}</Text>
+      ))}
+    </Box>
+  )
+}
+
+const statusRow = ($: Render$, { Box, Button, Text }: Ui, shown: Snapshot) => {
+  const { review, release = { due: false } } = shown
+  const pressReview = () => void openReview($, review?.from)
+  const pressRelease = () => void cut($, release)
+  return (
+    <Box flexDirection="row" gap={2}>
+      <Text>{status(shown)}</Text>
+      {review ? (
+        <Button key="review" plain={true} onPress={pressReview}>
+          <Text color={review.full ? 'error' : 'warning'}>{review.text}</Text>
+        </Button>
+      ) : null}
+      <Button key="release" plain={true} onPress={pressRelease}>
+        <Text bold={release.due} color={release.due ? 'warning' : undefined} dimColor={!release.due}>{release.due ? 'release due' : 'release'}</Text>
+      </Button>
+    </Box>
+  )
+}
 
 const failed = (reason: string): Snapshot => ({ issues: [], error: `tf: ${reason}` })
 
@@ -146,7 +211,11 @@ export const register: Register = on => {
   })
 
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
-    const { Box, Button, Markdown, Text } = $.ui.resolve(e)
+    const ui = $.ui.resolve(e)
+    const { Box, Button, Markdown, Text } = ui
+    // The review takes the pane over until back, as tf's own takes its window: a pane opened from a press here would open behind this one.
+    const shownDiff = await read($, diff)
+    if (shownDiff.length > 0) { return diffView($, ui, shownDiff) }
     const shown = await read($, snapshot)
     const { number, issue: detail, error } = await read($, opened)
     if (number !== 0) {
@@ -186,7 +255,7 @@ export const register: Register = on => {
     }
     return (
       <Box flexDirection="column">
-        <Text>{status(shown)}</Text>
+        {statusRow($, ui, shown)}
         {shown.issues.slice(0, room).map((issue, index) => (
           <Box key={`#${issue.number}`} height={1} overflow="hidden">
             <Button key={`#${issue.number}`} plain={true} autoFocus={index === 0 || undefined} onPress={pick}>

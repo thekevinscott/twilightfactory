@@ -57,6 +57,20 @@ program
   });
 
 program
+  .command("release")
+  .description("cut the release the release button offers, at the last green commit <sha>")
+  .argument("<sha>", "the last green commit, as `tf state --json` offers it")
+  .action(async (sha: string) => {
+    const { cutRelease } = await import("./state.js");
+    try {
+      process.stdout.write(`${await cutRelease(process.cwd(), sha)}\n`);
+    } catch (error) {
+      process.stderr.write(`tf: couldn't release: ${error instanceof Error ? error.message : String(error)}\n`);
+      process.exitCode = 1;
+    }
+  });
+
+program
   .command("status")
   .description("print the state of main, the open issues, the pull requests and the recent runs, changing nothing")
   .action(async () => {

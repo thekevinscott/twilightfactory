@@ -1,11 +1,14 @@
 import * as gh from "twilight-gh";
 import { agentIssues, alive } from "./agent-worktree.js";
-import { loadConfig } from "./config.js";
+import { type Config, loadConfig } from "./config.js";
 import { readState } from "./current-state.js";
 import { githubRepo } from "./github-repo.js";
 import { type IssueMarks, noMarks, stateIcon } from "./issue-rows.js";
 import { fixerStep } from "./red-fixer.js";
 import { pausedLine } from "./rate-limit.js";
+import { isDue, releaseTag } from "./release.js";
+import { isFull, reviewBar, reviewSize, unreviewedLines } from "./review-bar.js";
+import { lastReviewedCommit } from "./reviews.js";
 import { githubToken } from "./token.js";
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
@@ -42,6 +45,24 @@ const issueMarks = async (github: GitHub, repo: string, cwd: string): Promise<Is
   return marks;
 };
 
+const review = async (cwd: string, config: Config) => {
+  try {
+    const size = reviewSize(config);
+    const lines = await unreviewedLines(cwd);
+    return { text: reviewBar(lines, size), full: isFull(lines, size), from: await lastReviewedCommit(cwd) };
+  } catch (error) {
+    return { text: `review: ${message(error).split("\n")[0]}`, full: true };
+  }
+};
+
+// The release button's question names what a release would cut; a failed check leaves it quiet, as tf's own pane does.
+const release = async (github: GitHub, repo: string) => {
+  const candidate = await gh.releaseCandidate(github, repo).catch(() => null);
+  if (!isDue(candidate)) { return { due: false }; }
+  const since = candidate.since === null ? "first release" : `${candidate.since.commits} commits since ${candidate.since.tag}`;
+  return { due: true, sha: candidate.sha, tag: releaseTag(candidate.sha), since };
+};
+
 // What tf derives on a refresh, read once and changed by nothing: for a screen that isn't tf's own.
 // A rate limit shows as tf's own pause line in place of main's state.
 export const snapshot = async (cwd: string) => {
@@ -49,13 +70,16 @@ export const snapshot = async (cwd: string) => {
   const config = await loadConfig(cwd);
   const { warning } = config;
   try {
-    const [main, issues, marks] = await Promise.all([
+    const [main, issues, marks, bar, due] = await Promise.all([
       readState(github, repo, config),
       gh.paneIssues(github, repo).catch((error: unknown) => ({ error: message(error) })),
       issueMarks(github, repo, cwd),
+      review(cwd, config),
+      release(github, repo),
     ]);
-    if ("error" in issues) { return { repo, main, warning, issues: [], issuesError: issues.error }; }
-    return { repo, main, warning, issues: issues.map(row => Object.assign(row, { icon: stateIcon(row, marks) })) };
+    const shared = { repo, main, warning, review: bar, release: due };
+    if ("error" in issues) { return { ...shared, issues: [], issuesError: issues.error }; }
+    return { ...shared, issues: issues.map(listed => Object.assign(listed, { icon: stateIcon(listed, marks) })) };
   } catch (error) {
     if (gh.isRateLimit(error)) { return { repo, warning, issues: [], error: pausedLine(error) }; }
     throw error;
@@ -73,6 +97,15 @@ export const fixer = async (cwd: string, working: boolean) => {
   const { github, repo } = await signedIn(cwd);
   const state = await loadConfig(cwd).then(config => readState(github, repo, config));
   return fixerStep(cwd, github, repo, state, working);
+};
+
+// The release the button offers, cut only while it is still the one offered: main may have moved since.
+export const cutRelease = async (cwd: string, sha: string) => {
+  const { github, repo } = await signedIn(cwd);
+  const candidate = await gh.releaseCandidate(github, repo);
+  if (!isDue(candidate) || candidate.sha !== sha) { throw new Error(`no release due at ${sha.slice(0, 7)}`); }
+  const tag = releaseTag(sha);
+  return `released ${tag} ${await gh.createRelease(github, repo, tag, sha)}`;
 };
 
 export const section = (title: string, lines: string[]) => (lines.length > 0 ? [`${title}:`, ...lines.map(line => `  ${line}`)] : [`${title}: none`]);
