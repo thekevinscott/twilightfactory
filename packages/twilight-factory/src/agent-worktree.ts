@@ -38,6 +38,19 @@ export const ensureWorktree = async (cwd: string, dir: string, branch: string) =
   await (exists ? git(cwd, "worktree", "add", "-q", dir, branch) : git(cwd, "worktree", "add", "-q", dir, "-b", branch, "origin/main"));
 };
 
+// Detached: the agent checks out the branch it works on itself.
+export const ensureDetachedWorktree = async (cwd: string, dir: string) => {
+  if (existsSync(dir)) { return; }
+  await git(cwd, "fetch", "-q", "origin", "main").catch(() => undefined);
+  await git(cwd, "worktree", "add", "-q", "--detach", dir, "origin/main");
+};
+
+// For a worktree whose agent is gone: what it left half done goes with it.
+export const dropWorktree = async (cwd: string, dir: string, branch: string) => {
+  await git(cwd, "worktree", "remove", "--force", dir);
+  await git(cwd, "branch", "-D", branch).catch(() => undefined);
+};
+
 const indexOf = async (dir: string) => path.resolve(dir, await git(dir, "rev-parse", "--git-path", "index"));
 
 // A new agent counts as activity, so it is not taken for hung before it has changed anything.
