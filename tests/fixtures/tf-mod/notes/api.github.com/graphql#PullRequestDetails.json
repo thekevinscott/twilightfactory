@@ -1,0 +1,18 @@
+{
+  "data": {
+    "repository": {
+      "pr92": {
+        "number": 92,
+        "title": "Open pull request",
+        "body": "Fixes #91",
+        "closingIssuesReferences": {
+          "nodes": [
+            {
+              "number": 91
+            }
+          ]
+        }
+      }
+    }
+  }
+}

@@ -19,8 +19,8 @@ const label = ({ state, running, fixing = [], phase }: Main) => {
   return state
 }
 
-export const status = ({ main, error, warning }: Snapshot) => {
-  const state = error ?? (main ? label(main) : '⚪ checking')
+export const status = ({ main, error, warning, readOnly }: Snapshot) => {
+  const state = error ?? [main ? label(main) : '⚪ checking', ...(readOnly ? ['read-only: another session is active'] : [])].join(' · ')
   return warning ? `${state} · ⚠ ${warning}` : state
 }
 

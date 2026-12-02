@@ -31,8 +31,10 @@ const asked = (github: GitHub, repo: string, number: number) => gh.issueComments
 
 // The marks tf's own pane gets from its loop, read from GitHub and the agents' worktrees. tf asks Kevin in a comment,
 // on a stopped agent's issue or on the red issue its fixer gave up on, so those read the same as in tf (#580).
-const issueMarks = async (github: GitHub, repo: string, cwd: string, red: Promise<number[]>): Promise<IssueMarks> => {
-  const marks = noMarks();
+// Also each issue's open pull requests, for its note.
+const issueMarks = async (github: GitHub, repo: string, cwd: string, red: Promise<number[]>) => {
+  const marks: IssueMarks = noMarks();
+  const closers = new Map<number, number[]>();
   const [merge, agents] = await Promise.all([
     gh.openMergeability(github, repo).catch((): gh.Mergeability => ({ conflicted: [], unknown: [], open: [], drafts: [] })),
     agentIssues(cwd).catch(() => []),
@@ -42,6 +44,7 @@ const issueMarks = async (github: GitHub, repo: string, cwd: string, red: Promis
   for (const pr of details) {
     for (const issue of pr.closes) {
       marks.inReview.add(issue);
+      closers.set(issue, [...(closers.get(issue) ?? []), pr.number]);
       if (conflicting.includes(pr.number)) { marks.conflicted.add(issue); }
       if (merge.drafts.includes(pr.number) && pr.body.trimStart().startsWith(gh.NEEDS_APPROVAL)) { marks.awaiting.add(issue); }
     }
@@ -53,7 +56,7 @@ const issueMarks = async (github: GitHub, repo: string, cwd: string, red: Promis
   await Promise.all((await red).map(async number => {
     if (await asked(github, repo, number)) { marks.phases.set(number, "question"); }
   }));
-  return marks;
+  return { marks, closers };
 };
 
 // The fixer's phase as tf's status row reads it once tf asked Kevin on a red issue (#612).
@@ -61,6 +64,15 @@ const withFixerPhase = async (github: GitHub, repo: string, main: Awaited<Return
   const gaveUp = await Promise.all((main.fixing ?? []).map(number => asked(github, repo, number)));
   return gaveUp.includes(true) ? { ...main, phase: "question" as const } : main;
 };
+
+// tf's pane notes what its loop did as it happens and keeps that in memory. A screen that isn't tf's own reads the
+// same from tf's newest marked comment on the issue or on an open pull request that closes it.
+const latestNote = (notes: gh.TfNote[], shown: number, closers: number[]) =>
+  notes
+    .filter(({ number }) => number === shown || closers.includes(number))
+    .sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
+    .map(({ number, text }) => (number === shown ? text : `#${number} ${text}`))
+    .at(0);
 
 const review = async (cwd: string, config: Config) => {
   try {
@@ -96,17 +108,19 @@ export const snapshot = async (cwd: string) => {
   const { warning } = config;
   try {
     const main = readState(github, repo, config).then(read => withFixerPhase(github, repo, read));
-    const [state, issues, marks, bar, due, auto] = await Promise.all([
+    const [state, issues, { marks, closers }, bar, due, auto, notes] = await Promise.all([
       main,
       gh.paneIssues(github, repo).catch((error: unknown) => ({ error: message(error) })),
       issueMarks(github, repo, cwd, main.then(({ fixing }) => fixing ?? [], () => [])),
       review(cwd, config),
       release(github, repo),
       autoStarts(github, repo, cwd, config.agents).catch(() => undefined),
+      gh.tfNotes(github, repo).catch(() => []),
     ]);
     const shared = { repo, main: state, warning, review: bar, release: due, auto, autoMode: config.agents.auto };
     if ("error" in issues) { return { ...shared, issues: [], issuesError: issues.error }; }
-    return { ...shared, issues: issues.map(listed => Object.assign(listed, { icon: stateIcon(listed, marks) })) };
+    const note = (shown: number) => latestNote(notes, shown, closers.get(shown) ?? []);
+    return { ...shared, issues: issues.map(listed => Object.assign(listed, { icon: stateIcon(listed, marks), note: note(listed.number) })) };
   } catch (error) {
     if (gh.isRateLimit(error)) { return { repo, warning, issues: [], error: pausedLine(error) }; }
     throw error;
