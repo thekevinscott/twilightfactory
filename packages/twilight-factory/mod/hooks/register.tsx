@@ -328,7 +328,10 @@ export const register: Register = on => {
         {rows.slice(0, room).map((issue, index) => (
           <Box key={`#${issue.number}`} height={1} overflow="hidden">
             <Button key={`#${issue.number}`} plain={true} autoFocus={index === 0 || undefined} onPress={pick}>
-              <Text color={color(issue)} dimColor={issue.state === 'closed' && !starts.has(issue.number)}>{row(issue, shown.main?.fixing?.includes(issue.number) ? shown.phase : undefined)}</Text>
+              <Text color={color(issue)} dimColor={issue.state === 'closed' && !starts.has(issue.number)}>
+                {row(issue, shown.main?.fixing?.includes(issue.number) ? shown.phase : undefined)}
+                {issue.note ? <Text dimColor={true}>{`  ${issue.note}`}</Text> : null}
+              </Text>
             </Button>
           </Box>
         ))}
