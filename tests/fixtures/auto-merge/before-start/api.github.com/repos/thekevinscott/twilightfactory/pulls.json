@@ -1,0 +1,78 @@
+[
+  {
+    "number": 34,
+    "node_id": "PR_node34",
+    "title": "Opened before start, auto-merge already on",
+    "body": null,
+    "html_url": "https://github.com/thekevinscott/twilightfactory/pull/34",
+    "draft": false,
+    "user": {
+      "login": "thekevinbot"
+    },
+    "head": {
+      "ref": "branch-34"
+    },
+    "base": {
+      "ref": "main"
+    },
+    "labels": [],
+    "auto_merge": {
+      "merge_method": "merge",
+      "enabled_by": {
+        "login": "thekevinbot"
+      },
+      "commit_title": "",
+      "commit_message": ""
+    },
+    "created_at": "2020-01-01T00:00:00Z",
+    "updated_at": "2020-01-01T00:00:00Z",
+    "closed_at": null,
+    "merged_at": null
+  },
+  {
+    "number": 35,
+    "node_id": "PR_node35",
+    "title": "Opened before start",
+    "body": null,
+    "html_url": "https://github.com/thekevinscott/twilightfactory/pull/35",
+    "draft": false,
+    "user": {
+      "login": "thekevinbot"
+    },
+    "head": {
+      "ref": "branch-35"
+    },
+    "base": {
+      "ref": "main"
+    },
+    "labels": [],
+    "auto_merge": null,
+    "created_at": "2020-01-01T00:00:00Z",
+    "updated_at": "2020-01-01T00:00:00Z",
+    "closed_at": null,
+    "merged_at": null
+  },
+  {
+    "number": 36,
+    "node_id": "PR_node36",
+    "title": "A draft opened before start",
+    "body": null,
+    "html_url": "https://github.com/thekevinscott/twilightfactory/pull/36",
+    "draft": true,
+    "user": {
+      "login": "thekevinbot"
+    },
+    "head": {
+      "ref": "branch-36"
+    },
+    "base": {
+      "ref": "main"
+    },
+    "labels": [],
+    "auto_merge": null,
+    "created_at": "2020-01-01T00:00:00Z",
+    "updated_at": "2020-01-01T00:00:00Z",
+    "closed_at": null,
+    "merged_at": null
+  }
+]

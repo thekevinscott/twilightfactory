@@ -18,7 +18,15 @@
     "created_at": "2026-11-01T00:00:00Z",
     "updated_at": "2026-11-24T00:00:00Z",
     "closed_at": null,
-    "merged_at": null
+    "merged_at": null,
+    "auto_merge": {
+      "merge_method": "merge",
+      "enabled_by": {
+        "login": "thekevinbot"
+      },
+      "commit_title": "",
+      "commit_message": ""
+    }
   },
   {
     "number": 90,
@@ -39,7 +47,15 @@
     "created_at": "2026-11-01T00:00:00Z",
     "updated_at": "2026-11-24T00:00:00Z",
     "closed_at": null,
-    "merged_at": null
+    "merged_at": null,
+    "auto_merge": {
+      "merge_method": "merge",
+      "enabled_by": {
+        "login": "thekevinbot"
+      },
+      "commit_title": "",
+      "commit_message": ""
+    }
   },
   {
     "number": 89,
