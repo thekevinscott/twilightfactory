@@ -60,6 +60,8 @@ export interface IssueMarks {
   awaiting: Set<number>;
   // The red fixer's phase per red issue.
   phases: Map<number, string>;
+  // Issues whose agents ran out of tries, so tf asked Kevin (#514).
+  asking: Set<number>;
 }
 
 export const noMarks = (): IssueMarks => ({
@@ -68,15 +70,16 @@ export const noMarks = (): IssueMarks => ({
   inReview: new Set(),
   awaiting: new Set(),
   phases: new Map(),
+  asking: new Set(),
 });
 
 // The issue machine (docs/state-machines/issue.md): one state per issue, derived on every render, never stored.
 export type IssueState = "MERGED" | "CLOSED" | "NEEDS_KEVIN" | "WORKING" | "CONFLICTED" | "PR" | "UNCLAIMED";
 
 // First match wins. An agent at work wins over a conflict it is there to fix, and a conflict over a plain open PR.
-export const issueState = (issue: IssueStatus, { working, conflicted, inReview, awaiting, phases }: IssueMarks): IssueState => {
+export const issueState = (issue: IssueStatus, { working, conflicted, inReview, awaiting, phases, asking }: IssueMarks): IssueState => {
   if (issue.state === "closed") { return issue.stateReason === "not_planned" ? "CLOSED" : "MERGED"; }
-  if (phases.get(issue.number) === "question" || awaiting.has(issue.number)) { return "NEEDS_KEVIN"; }
+  if (phases.get(issue.number) === "question" || asking.has(issue.number) || awaiting.has(issue.number)) { return "NEEDS_KEVIN"; }
   if (working.has(issue.number)) { return "WORKING"; }
   if (conflicted.has(issue.number)) { return "CONFLICTED"; }
   if (inReview.has(issue.number)) { return "PR"; }

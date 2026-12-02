@@ -267,8 +267,9 @@ export const pullRequestPane = (
       error = undefined;
       update();
     },
-    working: (numbers: number[]) => {
+    working: (numbers: number[], asking: number[] = []) => {
       marks.working = new Set(numbers);
+      marks.asking = new Set(asking);
       update();
     },
     conflicted: (numbers: number[], inReview: number[] = [], awaiting: number[] = []) => {
