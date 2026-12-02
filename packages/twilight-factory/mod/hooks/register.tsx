@@ -1,11 +1,12 @@
 import { atom, read, update } from 'claude-code'
-import type { Hook, Register, UiPressArgument } from 'claude-code'
+import type { EngineInterface, Hook, Register, UiPressArgument } from 'claude-code'
 
-import type { FixerStep, Issue, IssueDetail, Main, Opened, Release, Snapshot } from '../types'
+import type { Auto, FixerStep, Issue, IssueDetail, Main, Opened, Release, Snapshot } from '../types'
 
 // The mod draws what `tf state --json` reads. tf's loop is `tf run`, which the mod starts when none runs.
 // tf's loop starts no agents, so the mod starts the red fixer as a subagent, from what `tf fixer --json` derives.
 // /flakes starts tf's flake auditor as a subagent.
+// With `[agents] auto` on, the mod starts the agents itself, as Claude Code subagents.
 
 const PANE = 'tf'
 const TITLE = 'twilight factory'
@@ -161,6 +162,42 @@ const flakeAuditor = [
   'Audit the tests for flaky ones: read the tests.yml history on main and the specs, then fix the root cause of each flaky test in its own pull request.',
 ].join('\n')
 
+const agentTask = (repo: string, issue: number) =>
+  [
+    `Work on issue #${issue}: https://github.com/${repo}/issues/${issue}`,
+    '',
+    'You work this one issue through to a pull request that fixes it.',
+    `1. Read the issue and its comments with \`gh issue view ${issue} --comments\`. Follow the repository's AGENTS.md.`,
+    `2. You start in your own worktree, on branch \`issue-${issue}\` from origin/main. Work there. Never switch branches in the main checkout.`,
+    `3. Push, open a PR whose body says \`Fixes #${issue}\`, then turn on auto-merge with \`gh pr merge --auto --merge\`.`,
+    '4. Stop there. tf watches the PR.',
+  ].join('\n')
+
+// Like tf's dispatch: an issue whose worktree exists already has an agent.
+const startAgent = async ($: EngineInterface, cwd: string, repo: string, issue: number) => {
+  const top = (await $.process.run(['git', 'rev-parse', '--show-toplevel'], { cwd })).stdout.trim()
+  const dir = `${top}/.worktrees/issue-${issue}`
+  await $.process.run(['git', 'fetch', '-q', 'origin', 'main'], { cwd: top })
+  const added = await $.process.run(['git', 'worktree', 'add', '-q', dir, '-b', `issue-${issue}`, 'origin/main'], { cwd: top })
+  if (added.exitCode !== 0) {
+    $.ui.toast(`tf: no agent on #${issue}: ${added.stderr.trim().split('\n').at(-1)}`)
+    return
+  }
+  const { deny } = await $.agent.spawn({ prompt: agentTask(repo, issue), description: `issue #${issue}`, cwd: dir })
+  $.ui.toast(deny ? `tf: no agent on #${issue}: ${deny}` : `tf: agent on #${issue}`)
+}
+
+const AT_WORK = new Set(['pending', 'running', 'waiting'])
+
+// Auto mode (#306): each refresh fills the free slots, counting the agents this mod has at work in the session.
+const fillSlots = async ($: EngineInterface, cwd: string, repo: string, { ready, maxRunning }: Auto) => {
+  const busy = (await $.agent.list()).filter(agent => agent.spawnedBy === 'tf' && AT_WORK.has(agent.status)).length
+  const fresh = ready.slice(0, Math.max(0, maxRunning - busy))
+  for (const issue of fresh) {
+    await startAgent($, cwd, repo, issue)
+  }
+}
+
 const cliPath = (root: string) => `${root.replace(/\/[^/]+\/?$/, '')}/dist/cli.js`
 
 export const register: Register = on => {
@@ -206,6 +243,7 @@ export const register: Register = on => {
       await update($, snapshot, last => (fresh.error ? { ...last, error: fresh.error } : fresh))
       $.ui.status(`tf ${status(await read($, snapshot))}`)
       if (fresh.repo) { await daemon(fresh.repo).catch(() => undefined) }
+      if (fresh.repo && fresh.auto) { await fillSlots($, e.cwd, fresh.repo, fresh.auto).catch(() => undefined) }
     }
     // systemd refuses a second unit of the same name, so every session asks and one loop runs per repository.
     // Each session also runs a unit that lives as long as its Claude Code process and wants the loop; the loop

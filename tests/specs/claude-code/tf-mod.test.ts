@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -186,3 +186,15 @@ test('It starts the flake auditor as a subagent from /flakes', async ({ terminal
   expect(body).toContain('Never weaken an assertion');
   await expectTerminal(term.getByText('tf: started the flake auditor')).toBeVisible({ timeout: 15_000 });
 });
+
+test('With [agents] auto on, the mod starts a Claude Code agent on the oldest ready issue, at most max_running at a time', async ({ terminal }) => {
+  const { log, next } = await proxyRequests();
+  const cwd = gitRepo();
+  writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[agents]\nauto = true\nmax_running = 1\n');
+  startClaude(terminal, { mod, env: { ...proxyEnv('pr-pane/recent', log), GH_TOKEN: 'gho_mod' }, cols: 160, cwd });
+  const toAgent = ({ url, body: sent }: { url: string; body: string }) => url.includes('/v1/messages') && sent.includes('Work on issue #');
+  const { body } = await next(toAgent);
+  expect(body).toContain('Work on issue #90: https://github.com/thekevinscott/twilightfactory/issues/90');
+  expect(existsSync(path.join(cwd, '.worktrees/issue-90'))).toBe(true);
+  expect(existsSync(path.join(cwd, '.worktrees/issue-91'))).toBe(false);
+}, 60_000);

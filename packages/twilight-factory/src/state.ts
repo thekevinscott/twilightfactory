@@ -63,6 +63,14 @@ const release = async (github: GitHub, repo: string) => {
   return { due: true, sha: candidate.sha, tag: releaseTag(candidate.sha), since };
 };
 
+// Auto mode (#306) for a screen that starts the agents itself: the ready issues that have no agent worktree yet.
+const autoStarts = async (github: GitHub, repo: string, cwd: string, { auto, skip_labels, max_running }: Config["agents"]) => {
+  if (!auto) { return; }
+  const [queue, agents] = await Promise.all([gh.autoQueue(github, repo, skip_labels), agentIssues(cwd).catch(() => [])]);
+  const started = new Set(agents.map(agent => agent.issue));
+  return { ready: queue.ready.filter(number => !started.has(number)), maxRunning: max_running };
+};
+
 // What tf derives on a refresh, read once and changed by nothing: for a screen that isn't tf's own.
 // A rate limit shows as tf's own pause line in place of main's state.
 export const snapshot = async (cwd: string) => {
@@ -70,14 +78,15 @@ export const snapshot = async (cwd: string) => {
   const config = await loadConfig(cwd);
   const { warning } = config;
   try {
-    const [main, issues, marks, bar, due] = await Promise.all([
+    const [main, issues, marks, bar, due, auto] = await Promise.all([
       readState(github, repo, config),
       gh.paneIssues(github, repo).catch((error: unknown) => ({ error: message(error) })),
       issueMarks(github, repo, cwd),
       review(cwd, config),
       release(github, repo),
+      autoStarts(github, repo, cwd, config.agents).catch(() => undefined),
     ]);
-    const shared = { repo, main, warning, review: bar, release: due };
+    const shared = { repo, main, warning, review: bar, release: due, auto };
     if ("error" in issues) { return { ...shared, issues: [], issuesError: issues.error }; }
     return { ...shared, issues: issues.map(listed => Object.assign(listed, { icon: stateIcon(listed, marks) })) };
   } catch (error) {
