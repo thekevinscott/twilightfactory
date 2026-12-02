@@ -28,7 +28,7 @@ const fileIssue = (dir: string, number: number) => {
 test('A newly filed issue shows in the pane within seconds, not at the next refresh', async ({ terminal }) => {
   const dir = fixture();
   const { term } = await startTf(terminal, { fixture: dir, env: { GH_TOKEN: 'gho_issue_watch' }, cols: 100, rows: 30 });
-  await expectTerminal(term.getByText(/#112\s+🟢/)).toBeVisible({ timeout: 15_000 });
+  await expectTerminal(term.getByText(/#112\s+○/)).toBeVisible({ timeout: 15_000 });
   fileIssue(dir, 113);
-  await expectTerminal(term.getByText(/#113\s+🟢/)).toBeVisible({ timeout: 15_000 });
+  await expectTerminal(term.getByText(/#113\s+○/)).toBeVisible({ timeout: 15_000 });
 }, 40_000);

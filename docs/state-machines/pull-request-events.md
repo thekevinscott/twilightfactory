@@ -22,12 +22,15 @@ Every poll, a pass over the recent PRs. It reacts to what they say now, so a PR 
 1. Fast-forward the main checkout (`pullMain`), then run `after_pull` from the config if it is set. Skipped when the checkout is not on `main` or has uncommitted changes. Runs whether or not a PR merged, so a main that fell behind while tf was down catches up.
 2. Sweep worktrees ([worktree-sweep.md](worktree-sweep.md)).
 3. For each PR merged in the last 24 hours that modified or deleted an existing file under `tests/specs/`, and has no comment with `<!-- tf:spec-review -->` or starting `Spec review:`: tf comments the marker on the PR, then starts the spec reviewer with the files and the issues its body links (`fixes`, `closes`, `resolves`, `refs`). The marker keeps later passes and restarts from starting another. The reviewer judges each changed assertion against the issues and either comments or files an issue. It never pushes. A PR that merged more than 24 hours before tf saw it is not reviewed.
-4. Each PR merged after tf started sends its number through the pane's band once ([pr-pane.md](pr-pane.md)).
 
 The pane fades closed issues out on its own, from the issue list ([pr-pane.md](pr-pane.md)).
+
+When `after_pull` ran and finished, and tf's code on disk (its `dist/` and the `dist/` of `twilight-gh` and `twilight-state-machine`) hashes differently from the code tf runs, tf says `reloading: its code changed` and runs Pi's reload (`/tf-reload`), after the chat's turn ends if one is running. The reload loads the new code in the same process and the same Pi session, so the chat stays and agents keep running; only screen state (selection, scroll, pane height) starts fresh (#464).
+
+The same reload follows any rebuild, not only `after_pull`'s: once a second tf hashes that code, and when a new hash holds for three checks in a row, with every one of those `dist/` folders holding code, it reloads. So a local build to preview a change shows without `/tf-reload` (#501).
 
 Each pass's lines go out as notices. A line the previous pass also had is not shown again, so a worktree kept for the same reason is reported once. A notice that starts with `#N` attaches to N and the issues N closes in the pane; the rest go to chat. A spec reviewer that could not start says so in chat and is tried again on the next pass.
 
 ## State
 
-None stored. The marker comment on GitHub records that a spec review started. The shown lines and the band's numbers are screen-only.
+None stored. The marker comment on GitHub records that a spec review started. The shown lines are screen-only.

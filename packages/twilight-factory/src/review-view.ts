@@ -33,8 +33,21 @@ const paint = (theme: Theme, line: string) => {
   return line;
 };
 
-// Takes over Pi's whole window until Esc.
-export const openReview = (ctx: ExtensionContext): Promise<void> =>
+// One file's diff from GitHub's patch, with the git headers the view colours as it does main's diff.
+export interface FilePatch {
+  name: string;
+  patch?: string;
+}
+
+const patchLines = (files: FilePatch[]): string[] =>
+  files.flatMap(({ name, patch }) => [
+    `diff --git a/${name} b/${name}`,
+    `--- a/${name}`,
+    `+++ b/${name}`,
+    ...(patch === undefined ? ["(no patch: binary or too large)"] : patch.replaceAll("\t", "    ").split("\n")),
+  ]);
+
+const showDiff = (ctx: ExtensionContext, load: () => Promise<Range>, subtitle: (range: Range | undefined) => string): Promise<void> =>
   ctx.ui.custom<void>(
     (tui, theme, keybindings, done) => {
       let range: Range | undefined;
@@ -42,7 +55,7 @@ export const openReview = (ctx: ExtensionContext): Promise<void> =>
       let top = 0;
       const viewport = () => Math.max(1, tui.terminal.rows - CHROME_ROWS);
 
-      loadRange(ctx.cwd).then(
+      load().then(
         loaded => {
           range = loaded;
           tui.requestRender();
@@ -78,8 +91,7 @@ export const openReview = (ctx: ExtensionContext): Promise<void> =>
         [Key.ctrl("u"), () => scroll(top - half())],
       ];
 
-      const title = () =>
-        range?.kind === "diff" ? ` ${theme.bold("Review")}  ${short(range.from)}..${short(range.to)}` : ` ${theme.bold("Review")}`;
+      const title = () => ` ${theme.bold("Review")}${subtitle(range)}`;
 
       return {
         invalidate() {
@@ -114,3 +126,13 @@ export const openReview = (ctx: ExtensionContext): Promise<void> =>
     },
     { overlay: true, overlayOptions: { anchor: "top-left", width: "100%", maxHeight: "100%" } },
   );
+
+// Takes over Pi's whole window until Esc.
+export const openReview = (ctx: ExtensionContext): Promise<void> =>
+  showDiff(ctx, () => loadRange(ctx.cwd), range =>
+    range?.kind === "diff" ? `  ${short(range.from)}..${short(range.to)}` : "",
+  );
+
+// A pull request's diff in the same view, for the drilldown of an issue waiting on Kevin (#519).
+export const openPullRequestDiff = (ctx: ExtensionContext, number: number, files: FilePatch[]): Promise<void> =>
+  showDiff(ctx, async () => ({ kind: "diff", from: "", to: "", lines: patchLines(files) }), () => `  PR #${number}`);

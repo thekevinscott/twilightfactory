@@ -104,45 +104,6 @@ export const lastMeasuredRun = (github: Octokit, repo: string): Promise<Run | nu
 export const lastBranchRun = (github: Octokit, repo: string, branch: string, workflow = WORKFLOW): Promise<Run | null> =>
   newest(github, repo, tested, "", branch, workflow);
 
-export interface FixPullRequest {
-  number: number;
-  branch: string;
-  headSha: string;
-  merged: boolean;
-}
-
-const fixPullRequestsQuery = `query FixPullRequests($owner: String!, $repo: String!, $number: Int!) {
-  repository(owner: $owner, name: $repo) {
-    issue(number: $number) {
-      closedByPullRequestsReferences(first: 50, includeClosedPrs: true) { nodes { number headRefName headRefOid merged closed } }
-    }
-  }
-}`;
-
-interface FixNode {
-  number: number;
-  headRefName: string;
-  headRefOid: string;
-  merged: boolean;
-  closed: boolean;
-}
-
-// The newest open or merged pull request that closes one of the issues; one closed unmerged counts as none.
-export const fixPullRequest = async (github: Octokit, repo: string, issues: number[]): Promise<FixPullRequest | null> => {
-  let found: FixPullRequest | null = null;
-  for (const number of issues) {
-    const result = await github.graphql<{
-      repository: { issue: { closedByPullRequestsReferences: { nodes: FixNode[] } } | null };
-    }>(fixPullRequestsQuery, { ...split(repo), number });
-    const nodes = result.repository.issue?.closedByPullRequestsReferences.nodes ?? [];
-    for (const node of nodes) {
-      if ((node.closed && !node.merged) || (found && found.number > node.number)) { continue; }
-      found = { number: node.number, branch: node.headRefName, headSha: node.headRefOid, merged: node.merged };
-    }
-  }
-  return found;
-};
-
 export const commentOnIssue = async (github: Octokit, repo: string, number: number, body: string): Promise<void> => {
   await github.rest.issues.createComment({ ...split(repo), issue_number: number, body });
 };
@@ -243,13 +204,18 @@ export const confirmFix = async (github: Octokit, repo: string): Promise<Kind> =
   return kind;
 };
 export * from "./client.js";
-export * from "./pane-issues.js";
 export * from "./events.js";
+export * from "./gh.js";
 export * from "./pull-requests.js";
 export * from "./summaries.js";
 export * from "./app.js";
 export * from "./releases.js";
 export * from "./jobs.js";
+export * from "./fix-pull-requests.js";
 export * from "./statuses.js";
 export * from "./agent.js";
 export * from "./issues.js";
+export * from "./fix.js";
+export * from "./flake.js";
+export * from "./approvals.js";
+export * from "./subscriptions.js";

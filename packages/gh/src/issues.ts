@@ -10,6 +10,7 @@ export interface IssueStatus {
   title: string;
   url: string;
   state: "open" | "closed";
+  stateReason?: string; // GitHub's: `completed`, `not_planned`, ...
   progress?: { done: number; total: number };
   subIssues?: IssueStatus[];
 }
@@ -26,6 +27,7 @@ const issueStatus = (issue: ApiIssue): IssueStatus => ({
   title: issue.title,
   url: issue.html_url,
   state: issue.closed_at === null ? "open" : "closed",
+  stateReason: issue.state_reason ?? undefined,
 });
 const iceboxed = (issue: ApiIssue): boolean =>
   issue.labels.some(label => (typeof label === "string" ? label : label.name) === ICEBOX_LABEL);
@@ -77,4 +79,22 @@ export const closeDoneEpics = async (github: Octokit, repo: string, issues: Issu
     await github.rest.issues.update({ ...split(repo), issue_number: number, state: "closed", state_reason: "completed" });
   }
   return done;
+};
+
+export interface TfNote {
+  number: number;
+  text: string;
+  at: string;
+}
+
+// tf marks each comment it writes with a `<!-- tf:... -->` line. One read of the repository's newest comments
+// covers every issue and pull request; a note older than the newest 100 comments is not shown.
+const TF_MARKER = /^<!-- tf:.*-->$/;
+
+export const tfNotes = async (github: Octokit, repo: string): Promise<TfNote[]> => {
+  const { data } = await github.rest.issues.listCommentsForRepo({ ...split(repo), sort: "created", direction: "desc", per_page: 100 });
+  return data.flatMap(({ issue_url: url, body = "", created_at: at }) => {
+    const lines = body.split(/\r?\n/).map(line => line.trim());
+    return lines.some(line => TF_MARKER.test(line)) ? [{ number: Number(url.split("/").at(-1)), text: lines.find(Boolean) ?? "", at }] : [];
+  });
 };

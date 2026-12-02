@@ -3,13 +3,14 @@ import { truncateToWidth } from "@earendil-works/pi-tui";
 import type { IssueStatus } from "twilight-gh";
 import { fadeColor } from "./merged-fade.js";
 
-// One icon per state, so each reads on sight (#439).
+// One icon per state, so each reads on sight (#439). Most rows are unclaimed, so theirs is a quiet open circle,
+// drawn dim and padded to the two cells an emoji takes so titles stay in one column (#499).
 export const ISSUE_ICONS = {
-  working: "🔨",
+  working: "🟡",
   question: "🙋",
-  conflicted: "💥",
-  inReview: "🔀",
-  unclaimed: "📥",
+  conflicted: "⚔️",
+  inReview: "📝",
+  unclaimed: "○ ",
   done: "✅",
   notPlanned: "🚫",
 } as const;
@@ -53,28 +54,60 @@ export interface IssueMarks {
   working: Set<number>;
   // Issues whose open pull request conflicts.
   conflicted: Set<number>;
-  // Issues an open pull request closes.
+  // Issues an open pull request closes, draft or not.
   inReview: Set<number>;
+  // Issues a draft pull request closes that waits on Kevin's approval (#444).
+  awaiting: Set<number>;
   // The red fixer's phase per red issue.
   phases: Map<number, string>;
+  // Issues whose agents ran out of tries, so tf asked Kevin (#514).
+  asking: Set<number>;
 }
 
-export const noMarks = (): IssueMarks => ({ working: new Set(), conflicted: new Set(), inReview: new Set(), phases: new Map() });
+export const noMarks = (): IssueMarks => ({
+  working: new Set(),
+  conflicted: new Set(),
+  inReview: new Set(),
+  awaiting: new Set(),
+  phases: new Map(),
+  asking: new Set(),
+});
 
-// First match wins: an agent at work wins over a conflict it is there to fix, and a conflict over a plain open PR.
-export const issueIcon = (pr: IssueStatus, { working, conflicted, inReview, phases }: IssueMarks) => {
-  if (working.has(pr.number)) { return ISSUE_ICONS.working; }
-  if (pr.state === "closed") { return pr.stateReason === "not_planned" ? ISSUE_ICONS.notPlanned : ISSUE_ICONS.done; }
-  const phase = phases.get(pr.number);
-  if (phase === "question") { return ISSUE_ICONS.question; }
-  if (conflicted.has(pr.number)) { return ISSUE_ICONS.conflicted; }
-  if (inReview.has(pr.number)) { return ISSUE_ICONS.inReview; }
-  return ISSUE_ICONS.unclaimed;
+// The issue machine (docs/state-machines/issue.md): one state per issue, derived on every render, never stored.
+export type IssueState = "MERGED" | "CLOSED" | "NEEDS_KEVIN" | "WORKING" | "CONFLICTED" | "PR" | "UNCLAIMED";
+
+// First match wins. An agent at work wins over a conflict it is there to fix, and a conflict over a plain open PR.
+export const issueState = (issue: IssueStatus, { working, conflicted, inReview, awaiting, phases, asking }: IssueMarks): IssueState => {
+  if (issue.state === "closed") { return issue.stateReason === "not_planned" ? "CLOSED" : "MERGED"; }
+  if (phases.get(issue.number) === "question" || asking.has(issue.number) || awaiting.has(issue.number)) { return "NEEDS_KEVIN"; }
+  if (working.has(issue.number)) { return "WORKING"; }
+  if (conflicted.has(issue.number)) { return "CONFLICTED"; }
+  if (inReview.has(issue.number)) { return "PR"; }
+  return "UNCLAIMED";
 };
 
-// Only the red fixer reports phases; any other agent at work is fixing.
-const agentPhase = (issue: number, { working, phases }: IssueMarks) =>
-  phases.get(issue) ?? (working.has(issue) ? "fixing" : undefined);
+const STATE_ICONS: Record<IssueState, string> = {
+  MERGED: ISSUE_ICONS.done,
+  CLOSED: ISSUE_ICONS.notPlanned,
+  NEEDS_KEVIN: ISSUE_ICONS.question,
+  WORKING: ISSUE_ICONS.working,
+  CONFLICTED: ISSUE_ICONS.conflicted,
+  PR: ISSUE_ICONS.inReview,
+  UNCLAIMED: ISSUE_ICONS.unclaimed,
+};
+
+export const stateIcon = (issue: IssueStatus, marks: IssueMarks) => STATE_ICONS[issueState(issue, marks)];
+
+export const issueIcon = (issue: IssueStatus, marks: IssueMarks, theme: Theme) => {
+  const state = issueState(issue, marks);
+  return state === "UNCLAIMED" ? theme.fg("dim", STATE_ICONS[state]) : STATE_ICONS[state];
+};
+
+// Only the red fixer reports phases. 🟡 already says an agent is at work, so `fixing` adds no text (#454).
+const agentPhase = (issue: number, { phases }: IssueMarks) => {
+  const phase = phases.get(issue);
+  return phase === "fixing" ? undefined : phase;
+};
 
 const titleText = (pr: IssueStatus, fade: number | undefined, theme: Theme) => {
   if (fade !== undefined) { return fadeColor(pr.title, fade); }
@@ -98,7 +131,7 @@ export const issueRows = (
   const lines = shown.map(({ issue: pr, epic }) => {
     const indent = epic === undefined ? "" : SUB_INDENT;
     const number = theme.fg("dim", `${indent}#${pr.number}`.padEnd(numberWidth));
-    const icon = issueIcon(pr, marks);
+    const icon = issueIcon(pr, marks, theme);
     const title = titleText(pr, opacity(pr.number), theme);
     const tree = pr.progress ? `${expanded.has(pr.number) ? "▾" : "▸"} ` : "";
     const progress = pr.progress ? theme.fg("dim", `  ${pr.progress.done}/${pr.progress.total}`) : "";

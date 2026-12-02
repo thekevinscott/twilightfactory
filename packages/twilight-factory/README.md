@@ -46,13 +46,14 @@ token`, then `$XDG_CONFIG_HOME/twilightfactory/github-token` (default
 
 ## What tf does
 
-Every refresh, the state machine (`docs/state-machines/main.md` at the repo
-root) decides whether to dispatch `tests.yml` on `main` (plain or measured),
+Each time one of its inputs changes, and every `refresh_ms`, the state machine
+(`docs/state-machines/main.md` at the repo root) decides whether to dispatch `tests.yml` on `main` (plain or measured),
 start the fixer, or wait. Separately, tf polls pull requests:
 
 - a newly opened pull request gets auto-merge (merge commit);
 - a conflicted one gets a conflict resolver agent;
-- a merged one fast-forwards the main checkout, runs `after_pull`, removes
+- a merged one fast-forwards the main checkout, runs `after_pull` (then
+  reloads tf in place when that rebuilt tf's own code), removes
   worktrees under `.worktrees/` whose branch has merged, and starts the spec
   reviewer if it changed files under `tests/specs/`.
 
@@ -71,6 +72,10 @@ Above the editor:
 markdown files under `reviews/` in the repo; the review bar counts the lines
 changed on `main` since the newest one.
 
+`/flakes` starts the flake auditor: an agent that reads the `tests.yml`
+history on `main` and the specs, finds flaky tests, and fixes the root cause
+of each in its own issue and pull request. It leaves a red `main` to the fixer.
+
 ## Where state comes from
 
 tf stores no state. Each refresh derives everything from GitHub (runs, pull
@@ -86,21 +91,29 @@ file tf runs on the defaults.
 
 ```toml
 poll_ms = 60000                  # how often tf polls pull requests
-refresh_ms = 60000               # how often tf refreshes its status and the state of main
+refresh_ms = 60000               # how often tf reruns main, the issue agents and the review bar on a timer
+watch_ms = 5000                  # how often tf polls each GitHub input of its machines (docs/state-machines/listeners.md)
 interval_ms = 3600000            # wait after a passing run on main before testing again
 measured_interval_ms = 86400000  # how often tf forces a measured run
 review_chunk_size = 1000         # unreviewed lines that fill the review bar
 after_pull = "pnpm --dir packages/twilight-factory run build"  # run at the repo root after tf fast-forwards main
+
+[agents]
+auto = false                     # auto mode: tf starts an agent on each ready open issue by itself
+skip_labels = ["icebox"]         # issues with any of these labels never get an agent in auto mode
+max_running = 3                  # auto mode starts no agent while this many agents (any kind) are at work
 ```
 
 The defaults are the values above, except `after_pull`, which has none.
+The status row's menu turns `auto` on and off; it rewrites only that line.
 `interval_ms` and `measured_interval_ms` are not checked; tf assumes the
 measured interval is longer than the plain one and a multiple of it. See
 `docs/state-machines/main.md` for where they apply.
 
-`poll_ms` and `refresh_ms` are read when tf starts. The other keys are read
-again each time they are used. `TF_POLL_MS`, `TF_REFRESH_MS` and
-`TF_REVIEW_MAX_LOC` override `poll_ms`, `refresh_ms` and `review_chunk_size`.
+`poll_ms`, `refresh_ms` and `watch_ms` are read when tf starts. The other keys
+are read again each time they are used. `TF_POLL_MS`, `TF_REFRESH_MS`,
+`TF_WATCH_MS` and `TF_REVIEW_MAX_LOC` override `poll_ms`, `refresh_ms`,
+`watch_ms` and `review_chunk_size`.
 
 A file that is not TOML, or a key with a value of the wrong type, shows as an
 error in the status and holds tf back until it is fixed. An unknown key only

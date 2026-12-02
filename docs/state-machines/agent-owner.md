@@ -12,7 +12,8 @@ The owner stores nothing. Each agent has its own worktree, and every refresh der
 | starting | tf asked pi-subagents for an agent there and it has not finished |
 | last activity | newest of the worktree's last commit, its index and its changed files; tf touches the index when it starts an agent |
 | agents started | tf's comments on the agent's issues marked `<!-- tf:resumed -->`, the most on any one issue |
-| asked | a comment on one of the issues marked `<!-- tf:asked -->` |
+| asked | a comment on one of the issues with `<!-- tf:asked -->` on a line of its own, outside a code block; a marker quoted in prose does not count |
+| awaiting approval | an open draft PR whose body starts with `Needs Kevin's approval` and that closes or mentions one of the issues (`Fixes #N` or `Refs #N`): the issue's closing PRs and cross-references, in the same `FixPullRequests` query (`gh.awaitingApproval`, #518) |
 
 `pullRequestFollowUp` decides what a stopped agent missed. It reads:
 
@@ -33,13 +34,11 @@ It returns:
 - `atWork(dir)`: no process alive is at work only while starting. A live one whose last activity is older than `TF_HUNG_MS` (20 minutes) gets SIGTERM; it still counts as at work until the next refresh sees it gone.
 - `takeOver(issues, start)`, for a stopped agent with a follow-up:
   - asked: **question**.
+  - awaiting approval: **question**, with no comment and no new agent. The draft is Kevin's to approve; once he marks it ready, the next refresh decides as usual (#518).
   - `MAX_RESUMES` (3) agents started: comment on each issue that Kevin is needed, with the asked marker: **question**.
   - Otherwise: comment the next count with the resumed marker, then `start`, which launches a fresh agent in the worktree: **fixing**. It does not see the last one's conversation; the follow-up tells it where things stand.
 - `once(key, work)`: one tend at a time per key, since every refresh calls it again.
 
 ## Runners
 
-pi-subagents starts runners detached, each leading its own session, so they outlive a killed tf. tf keeps no record of them. On load, `subagents.ts` sets `TWILIGHTFACTORY_OWNER` (tf's pid and kernel start time) and `TWILIGHTFACTORY_ROOT` (tf's cwd) in its own environment, and every process it starts inherits them. A runner is a session leader whose `/proc/<pid>/environ` has the owner variable.
-
-- On a clean exit or SIGINT, tf stops the process group of every runner it owns. Every agent dies with its tf (#377).
-- Before spawning an agent, tf stops every runner whose root is its cwd and whose owner is gone (a pid that is not running with that start time). That ends what a killed tf left behind, whichever agent it was. A runner of a tf that is still running is left alone.
+pi-subagents starts runners attached, in tf's session, with `PR_SET_PDEATHSIG` set to SIGTERM through `setpriv` (`patches/pi-subagents`). When tf ends, however it ends (quit, SIGINT, SIGKILL), the kernel sends each runner SIGTERM, so every agent dies with its tf (#377, #461). tf keeps no record of its runners and never looks for them.

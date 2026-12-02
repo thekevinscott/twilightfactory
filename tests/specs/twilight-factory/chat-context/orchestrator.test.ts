@@ -11,17 +11,40 @@ const chat = (terminal, { fixture = 'chat-context/repo', log, args = {} }: { fix
     env: { ...proxyEnv(fixture, log), GH_TOKEN: 'gho_chat', TOOL_ARGS: JSON.stringify(args) },
   });
 
-test('It tells the chat it is the orchestrator and does not write code', async ({ terminal }) => {
+test('It tells the chat it files issues and answers questions, and does not write code', async ({ terminal }) => {
   const term = chat(terminal, {});
-  await expectTerminal(term.getByText('You are the orchestrator')).toBeVisible();
+  await expectTerminal(term.getByText("You file Kevin's issues and answer his questions")).toBeVisible();
   await expectTerminal(term.getByText("You don't write code")).toBeVisible();
   await expectTerminal(term.getByText('tf_file_issue')).toBeVisible();
 });
 
-test('It registers the orchestrator tools', async ({ terminal }) => {
+test('It tells the chat that the fixer handles a red main and to keep replies short', async ({ terminal }) => {
+  const term = chat(terminal, {});
+  await expectTerminal(term.getByText("A red main is the fixer's job, not yours or Kevin's.")).toBeVisible();
+  await expectTerminal(term.getByText('STOP with a red issue open is correct')).toBeVisible();
+  await expectTerminal(term.getByText('Keep replies short.')).toBeVisible();
+});
+
+test('It registers the chat tools, and none that orchestrates agents', async ({ terminal }) => {
   const term = chat(terminal, {});
   await expectTerminal(term.getByText(/TOOLS .*tf_file_issue/)).toBeVisible();
   await expectTerminal(term.getByText(/TOOLS .*tf_status/)).toBeVisible();
+  await expectTerminal(term.getByText('TOOLS tf_state tf_pull_requests tf_issues tf_ci_runs tf_status tf_file_issue')).toBeVisible();
+  await expectTerminal(term.getByText(/tf_dispatch/)).notToBeVisible();
+});
+
+test('It tells the chat that tf orchestrates by rule, not the chat', async ({ terminal }) => {
+  const term = chat(terminal, {});
+  await expectTerminal(term.getByText('tf does the orchestration by rule')).toBeVisible();
+  await expectTerminal(term.getByText("Don't start agents, close pull requests or answer agents' questions")).toBeVisible();
+  await expectTerminal(term.getByText(/subagent_supervisor/)).notToBeVisible();
+});
+
+test('It tells the chat to quote Kevin only where fit, cleaned up, and never to put profanity in issues', async ({ terminal }) => {
+  const term = chat(terminal, {});
+  await expectTerminal(term.getByText('Quote Kevin where his words are fit for an issue, cleaned up as needed; otherwise paraphrase.')).toBeVisible();
+  await expectTerminal(term.getByText('Never put profanity in issues.')).toBeVisible();
+  await expectTerminal(term.getByText("Kevin's own words quoted")).notToBeVisible();
 });
 
 test("It files an issue with Kevin's words in the body", async ({ terminal }) => {

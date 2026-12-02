@@ -1,6 +1,7 @@
 import type { ExtensionContext, Theme } from "@earendil-works/pi-coding-agent";
 import {
   type Component,
+  Editor,
   Key,
   matchesKey,
   type OverlayHandle,
@@ -10,11 +11,11 @@ import {
 } from "@earendil-works/pi-tui";
 import type { IssueStatus, Kind } from "twilight-gh";
 import { addNotice, issueRows, type Notice, noMarks, shownRows, treeRows } from "./issue-rows.js";
-import type { EpicView } from "./issue-view.js";
+import type { IssueView } from "./issue-view.js";
 import { mergedFade } from "./merged-fade.js";
 import { fitPane, focusedComponent } from "./pane-layout.js";
 import type { FixPhase } from "./red-fixer.js";
-import { flowing, label, loud, type ReviewBar, halftone, rule, statusRow } from "./status-row.js";
+import { label, loud, type ReviewBar, rule, statusRow } from "./status-row.js";
 
 export type Selection = number | "status" | "agent" | "review" | "release";
 
@@ -23,7 +24,7 @@ const onStatusRow = (s: Selection | undefined): s is "status" | "agent" | "revie
 // tf's state, then the most recently closed issues, then the open ones, pinned to the top of Pi. Newest open is on the bottom row.
 // A blank header of the same height keeps chat, and tf's notices, from starting under it.
 export const pullRequestPane = (
-  open: (ctx: ExtensionContext, number: number, epic: () => EpicView | undefined, notices: () => Notice[]) => Promise<void>,
+  open: (ctx: ExtensionContext, number: number, row: () => IssueView | undefined, notices: () => Notice[]) => Promise<void>,
   openStatus: (ctx: ExtensionContext) => void,
   openAgent: (ctx: ExtensionContext) => void,
   openReview: (ctx: ExtensionContext) => void,
@@ -49,6 +50,9 @@ export const pullRequestPane = (
   let handle: OverlayHandle | undefined;
   let close: (() => void) | undefined;
   let stopListening: (() => void) | undefined;
+  // The input box Up took the pane from. Focus goes back to it, not to whatever had focus when the pane started:
+  // after a reload that is Pi's "Reloading…" box, gone by then, and keys sent to it are lost (#509).
+  let editor: Component | undefined;
   // By number, so the highlight follows the pull request across refreshes.
   let selected: Selection | undefined;
   // Set by dragging the bottom rule; lasts for the session.
@@ -68,7 +72,7 @@ export const pullRequestPane = (
     const index = visible.indexOf(onStatusRow(selected) || selected === undefined ? "status" : selected);
     // Down off the bottom row undoes the Up that took the pane.
     if (step > 0 && index === visible.length - 1) {
-      handle?.unfocus();
+      unfocus();
       return;
     }
     selected = visible[Math.min(Math.max(index + step, 0), visible.length - 1)];
@@ -99,6 +103,8 @@ export const pullRequestPane = (
     tui?.requestRender();
   };
 
+  const unfocus = () => handle?.unfocus(editor ? { target: editor } : undefined);
+
   const focus = () => {
     if (selected === undefined || !selectable().includes(selected)) {
       selected = rowStops().at(-1);
@@ -108,7 +114,7 @@ export const pullRequestPane = (
 
   // Any other key returns focus to the input box and goes to it, so typing, Ctrl-C and Ctrl-D act as they do there.
   const handBack = (data: string) => {
-    handle?.unfocus();
+    unfocus();
     if (tui) { focusedComponent(tui)?.handleInput?.(data); }
   };
 
@@ -126,11 +132,12 @@ export const pullRequestPane = (
       openRelease(context);
     } else {
       const number = selected;
-      const epic = () => {
-        const issue = pulls.find(pull => pull.number === number && pull.subIssues?.length);
+      // The issue's pane row, read on every render: its machine's icon heads the view, and an epic's sub-issues show below.
+      const row = () => {
+        const issue = pulls.flatMap(pull => [pull, ...(pull.subIssues ?? [])]).find(pull => pull.number === number);
         return issue && { issue, marks };
       };
-      void open(context, number, epic, () => notices.get(number) ?? []).then(focus);
+      void open(context, number, row, () => notices.get(number) ?? []).then(focus);
     }
   };
 
@@ -139,7 +146,7 @@ export const pullRequestPane = (
     [Key.down, () => move(1)],
     [Key.right, () => across(1)],
     [Key.left, () => across(-1)],
-    [Key.escape, () => handle?.unfocus()],
+    [Key.escape, unfocus],
   ] as const;
 
   const render = (width: number, terminalRows: number, theme: Theme) => {
@@ -149,12 +156,11 @@ export const pullRequestPane = (
         ? issueRows(treeRows(fades.rows(pulls), expanded), expanded, marks, fades.opacity, theme, height(terminalRows) - 2, highlight, width, notices)
         : [theme.fg("error", ` issues: ${error}`)];
     const warned = warning === undefined ? "" : theme.fg("warning", ` · ⚠ ${warning}`);
-    const status = statusRow(` ${loud(label(state, running, fixing, phase, flow.text()), theme)}${warned}`, agent, review, releaseDue, theme, highlight, width);
+    const status = statusRow(` ${loud(label(state, running, fixing, phase), theme)}${warned}`, agent, review, releaseDue, theme, highlight, width);
     const bottom = rule(width, theme, focused(), typeof highlight === "number");
     return [status, ...lines, bottom].map(line => truncateToWidth(line, width));
   };
   const update = () => tui?.requestRender();
-  const flow = halftone(update);
 
   // Presses anywhere but the rule fall through to Pi's text selection.
   const handleMouse = (event: TuiMouseEvent) => {
@@ -182,21 +188,21 @@ export const pullRequestPane = (
         },
         render: (width: number) => render(width, ui.terminal.rows, theme).map(() => ""),
       }));
-      let editor: Component | null = null;
       // Up from an empty input box takes the pane, so Up no longer opens prompt history there.
+      // Pi's input box is the one Editor that takes focus; dialogs focus their own wrappers. It is looked up on each
+      // press, not kept from start: a reload starts the extension while Pi's "Reloading…" box has focus (#504).
       stopListening = ctx.ui.onTerminalInput(data => {
-        const inEditor = editor !== null && tui !== undefined && focusedComponent(tui) === editor;
-        if (!(inEditor && matchesKey(data, Key.up) && ctx.ui.getEditorText() === "")) {
+        const current = tui && focusedComponent(tui);
+        if (!(current instanceof Editor && matchesKey(data, Key.up) && ctx.ui.getEditorText() === "")) {
           return;
         }
+        editor = current;
         focus();
         return { consume: true };
       });
       void ctx.ui.custom<void>(
         (ui, theme, _keybindings, done) => {
           tui = ui;
-          // Pi focuses its input box before extensions start.
-          editor = focusedComponent(ui);
           close = () => done();
           return {
             invalidate() {
@@ -232,7 +238,6 @@ export const pullRequestPane = (
       running = inProgress;
       fixing = issues;
       phase = fixPhase;
-      flow.flow(flowing(state, running, fixing));
       update();
     },
     agent: (name: string | undefined) => {
@@ -245,14 +250,8 @@ export const pullRequestPane = (
       if (selected === "review" && !bar) { selected = "status"; }
       update();
     },
-    warn: (text: string | undefined) => {
-      warning = text;
-      update();
-    },
-    release: (due: boolean) => {
-      releaseDue = due;
-      update();
-    },
+    warn: (text: string | undefined) => { warning = text; update(); },
+    release: (due: boolean) => { releaseDue = due; update(); },
     show: (next: IssueStatus[]) => {
       fades.track(pulls, next);
       // paneIssues lists newest first.
@@ -260,16 +259,17 @@ export const pullRequestPane = (
       error = undefined;
       update();
     },
-    working: (numbers: number[]) => {
+    working: (numbers: number[], asking: number[] = []) => {
       marks.working = new Set(numbers);
+      marks.asking = new Set(asking);
       update();
     },
-    conflicted: (numbers: number[], inReview: number[] = []) => {
+    conflicted: (numbers: number[], inReview: number[] = [], awaiting: number[] = []) => {
       marks.conflicted = new Set(numbers);
       marks.inReview = new Set(inReview);
+      marks.awaiting = new Set(awaiting);
       update();
     },
-    merged: flow.merged,
     phases: (next: Map<number, string>) => {
       marks.phases = next;
       update();
@@ -280,7 +280,6 @@ export const pullRequestPane = (
       update();
     },
     dispose: () => {
-      flow.flow(false);
       stopListening?.();
       stopListening = undefined;
       handle?.hide();
@@ -288,6 +287,7 @@ export const pullRequestPane = (
       handle = undefined;
       close = undefined;
       tui = undefined;
+      editor = undefined;
     },
   };
 };

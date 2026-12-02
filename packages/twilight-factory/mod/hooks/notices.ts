@@ -1,0 +1,26 @@
+import type { EngineInterface } from 'claude-code'
+
+const unitOf = (repo: string) => `tf-run-${repo.replaceAll(/[^A-Za-z0-9]+/g, '-')}`
+
+const eachLine = async (chunks: AsyncIterable<{ stream: string; text: string }>, onLine: (line: string) => void) => {
+  let partial = ''
+  for await (const { stream, text } of chunks) {
+    if (stream !== 'stdout') { continue }
+    const whole = (partial + text).split('\n')
+    partial = whole.pop() ?? ''
+    for (const line of whole) { onLine(line) }
+  }
+}
+
+// A notice that names an issue or pull request belongs to its row, not the chat (notices.ts).
+const chatNotice = (line: string) => /^notice: (?!#\d)(?<text>.+)$/.exec(line)?.groups?.text
+
+// tf run writes its notices to its unit's journal. Following from now on shows each once, as they come, with
+// nothing kept.
+export async function followNotices($: EngineInterface, repo: string) {
+  const journal = $.process.spawn({ argv: ['journalctl', '--user', `--unit=${unitOf(repo)}`, '--follow', '--lines=0', '--output=cat'] })
+  await eachLine(journal, line => {
+    const notice = chatNotice(line)
+    if (notice) { $.ui.log(`tf: ${notice}`) }
+  })
+}

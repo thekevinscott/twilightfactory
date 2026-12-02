@@ -1,6 +1,8 @@
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import * as gh from "twilight-gh";
 import { Type } from "typebox";
+import { hideToolCalls } from "./hidden-tools.js";
+import { section } from "./state.js";
 
 type Octokit = ReturnType<typeof gh.client>;
 
@@ -24,20 +26,32 @@ const about = (cwd: string, repo: string) =>
     `GitHub repository: ${repo}`,
     `For live state call ${TOOLS.filter(name => name !== "tf_file_issue").join(", ")}; each fetches from GitHub when called.`,
     "",
-    "You are the orchestrator. Kevin talks to you here; agents do the coding.",
-    "- When Kevin raises a bug, request, idea or follow-up, file it right away with tf_file_issue. Don't ask first. One concern per issue, with Kevin's own words quoted in the body, plus links, run IDs or file paths as context.",
+    "You file Kevin's issues and answer his questions. Kevin talks to you here; agents do the coding.",
+    "- When Kevin raises a bug, request, idea or follow-up, file it right away with tf_file_issue. Don't ask first. One concern per issue, plus links, run IDs or file paths as context.",
+    "- Quote Kevin where his words are fit for an issue, cleaned up as needed; otherwise paraphrase. Never put profanity in issues.",
     "- When Kevin asks what's going on, answer from tf_status: the state, the agents, issues, pull requests and CI runs on main.",
-    "- When an agent has a question, pass it to Kevin, and pass his answer back to the agent.",
+    "- An issue tf handed to Kevin, after its agents failed to get a green pull request, shows in tf_status; tell Kevin.",
     "- You don't write code or edit files in this repository. Code changes go into an issue for an agent to pick up.",
+    "",
+    "tf does the orchestration by rule, with no model deciding: auto mode starts agents on ready issues, one agent per issue, and agents answer their own questions from the code, GitHub and AGENTS.md.",
+    "- Don't start agents, close pull requests or answer agents' questions. Agents reach Kevin only when a rule needs his approval, such as a draft pull request that changes the state machine.",
+    "",
+    "A red main is the fixer's job, not yours or Kevin's.",
+    "- When a run on main goes red, tf starts its fixer, which files the issue labeled red and fixes forward. Don't file issues for it, start agents on it, or report it to Kevin.",
+    "- STOP with a red issue open is correct: the fixer is on it. It is not a bug.",
+    "- The one exception: the fixer's phase is question, meaning tf asked for Kevin on the red issue. Then pass that on.",
+    "",
+    "Keep replies short.",
+    "- Say one thing at a time, and only what Kevin needs to act on.",
+    "- No status he didn't ask for. No lists of options unless he asks for them.",
   ].join("\n");
 
 const text = (lines: string[]) => ({ content: [{ type: "text" as const, text: lines.length > 0 ? lines.join("\n") : "none" }], details: {} });
 
-const section = (title: string, lines: string[]) => (lines.length > 0 ? [`${title}:`, ...lines.map(line => `  ${line}`)] : [`${title}: none`]);
-
 export const chatContext = (pi: ExtensionAPI, { repo, github, state, agents, issueFiled }: ChatContextOptions) => {
   let prompt: string | undefined;
   let repoName: Promise<string> | undefined;
+  hideToolCalls(pi);
 
   pi.on("session_start", async (_event, ctx) => {
     repoName = repo(ctx.cwd);
@@ -95,11 +109,11 @@ export const chatContext = (pi: ExtensionAPI, { repo, github, state, agents, iss
   pi.registerTool({
     name: "tf_file_issue",
     label: "tf_file_issue",
-    description: "File a GitHub issue in this repository. Quote Kevin's own words in the body. Returns the issue number and URL.",
-    promptSnippet: "File a GitHub issue with Kevin's words in the body",
+    description: "File a GitHub issue in this repository. Quote Kevin where his words are fit for an issue, cleaned up as needed; otherwise paraphrase. Never put profanity in issues. Returns the issue number and URL.",
+    promptSnippet: "File a GitHub issue with Kevin's request in the body",
     parameters: Type.Object({
       title: Type.String({ description: "A short title naming one concern" }),
-      body: Type.String({ description: "Kevin's words, quoted, then any links, run IDs or file paths as context" }),
+      body: Type.String({ description: "Kevin's request, quoted where fit and cleaned up or else paraphrased, with no profanity, then any links, run IDs or file paths as context" }),
       labels: Type.Optional(Type.Array(Type.String(), { description: "Labels to add, e.g. icebox" })),
     }),
     execute: async (_id, params, _signal, _onUpdate, ctx) => {

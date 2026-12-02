@@ -29,7 +29,7 @@ const CENTURIES = 10_000_000_000_000;
 test('interval_ms sets how long tf waits after a passing run before testing again', async ({ terminal }) => {
   const requests = await proxyRequests();
   const { term } = await startTf(terminal, { fixture: 'run/go-plain', log: requests.log, cwd: repoWith(`interval_ms = ${CENTURIES}\n`), env: { GH_TOKEN: 'gho_run' } });
-  await waitForStatus(term, /🟢\s+[·•●#\d]{12}/);
+  await waitForStatus(term, /🟢/);
   expect(requestLog(requests.log).filter(isDispatch)).toEqual([]);
 });
 

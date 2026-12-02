@@ -96,6 +96,7 @@ export interface IssueDetail {
   title: string;
   url: string;
   state: "open" | "closed";
+  stateReason?: string;
   author: string;
   labels: string[];
   body: string;
@@ -112,6 +113,7 @@ export const issueDetail = async (github: Octokit, repo: string, number: number)
     title: issue.title,
     url: issue.html_url,
     state: issue.state === "closed" ? "closed" : "open",
+    stateReason: issue.state_reason ?? undefined,
     author: issue.user?.login ?? "",
     labels: issue.labels.map(label => (typeof label === "string" ? label : (label.name ?? ""))).filter(Boolean),
     body: issue.body ?? "",
@@ -122,3 +124,6 @@ export const issueDetail = async (github: Octokit, repo: string, number: number)
     })),
   };
 };
+
+// Auto mode reads issues too, from its own file.
+export * from "./auto-queue.js";

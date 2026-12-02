@@ -9,5 +9,6 @@
     "rootDir": "src",
     "skipLibCheck": true,
     "types": ["node"]
-  }
+  },
+  "include": ["src"]
 }

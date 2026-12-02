@@ -1,0 +1,64 @@
+import { execFileSync } from 'node:child_process';
+import { cpSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { expect as expectTerminal } from 'curtaincall';
+import { test } from 'curtaincall/vitest';
+
+const git = (cwd: string, ...args: string[]) =>
+  execFileSync('git', ['-c', 'user.name=tf', '-c', 'user.email=tf@example.com', ...args], { cwd, encoding: 'utf8' }).trim();
+
+const pkg = fileURLToPath(new URL('../../../../packages/twilight-factory', import.meta.url));
+
+// tf's build in a folder of the test's own, so after_pull can change tf's code without touching the one other specs run.
+const tfCopy = () => {
+  const copy = mkdtempSync(path.join(tmpdir(), 'tf-code-'));
+  for (const entry of ['dist', 'docs', 'package.json']) { cpSync(path.join(pkg, entry), path.join(copy, entry), { recursive: true }); }
+  symlinkSync(path.join(pkg, 'node_modules'), path.join(copy, 'node_modules'));
+  return copy;
+};
+
+// A repo whose main's upstream, a local bare repo, is one commit ahead, so `git pull` works without a network.
+const repoBehind = (afterPull: string) => {
+  const repo = mkdtempSync(path.join(tmpdir(), 'tf-hot-reload-'));
+  git(repo, 'init', '-q', '-b', 'main');
+  git(repo, 'remote', 'add', 'origin', 'https://github.com/thekevinscott/twilightfactory.git');
+  writeFileSync(path.join(repo, '.twilightfactory.toml'), `after_pull = ${JSON.stringify(afterPull)}\n`);
+  git(repo, 'add', '.twilightfactory.toml');
+  git(repo, 'commit', '-q', '-m', 'config');
+  git(repo, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
+  const bare = mkdtempSync(path.join(tmpdir(), 'tf-upstream-'));
+  git(bare, 'init', '-q', '--bare', '-b', 'main');
+  git(repo, 'push', '-q', bare, 'main');
+  const clone = mkdtempSync(path.join(tmpdir(), 'tf-clone-'));
+  git(clone, 'clone', '-q', bare, '.');
+  git(clone, 'commit', '-q', '--allow-empty', '-m', 'merged upstream');
+  git(clone, 'push', '-q', 'origin', 'main');
+  git(repo, 'config', 'branch.main.remote', bare);
+  git(repo, 'config', 'branch.main.merge', 'refs/heads/main');
+  return { repo, sha: git(clone, 'rev-parse', '--short', 'HEAD') };
+};
+
+test('It runs its new code in the same session once after_pull rebuilds it', async ({ terminal }) => {
+  const copy = tfCopy();
+  // The rebuild: the status row's release button gets a new word.
+  const { repo, sha } = repoBehind(`sed -i 's/"dim", "release")/"dim", "rebuilt")/' ${path.join(copy, 'dist/status-row.js')}`);
+  const command = ['env', '-C', repo, 'node', path.join(copy, 'dist/cli.js')].join(' ');
+  const term = terminal(command, { cols: 160, env: { ...proxyEnv('hot-reload/quiet'), GH_TOKEN: 'gho_worktrees', TF_POLL_MS: '50' } });
+  await waitForStatus(term, 'tf: reloading: its code changed');
+  await waitForStatus(term, /\srebuilt\s*$/);
+  // The chat from before the reload is still there.
+  await expectTerminal(term.getByText(`tf: pulled main to ${sha}`)).toBeVisible();
+});
+
+test('It runs its new code in the same session once its build changes without a pull', async ({ terminal }) => {
+  const copy = tfCopy();
+  const command = ['env', '-C', gitRepo(), 'node', path.join(copy, 'dist/cli.js')].join(' ');
+  const term = terminal(command, { cols: 160, env: { ...proxyEnv('hot-reload/quiet'), GH_TOKEN: 'gho_worktrees', TF_POLL_MS: '50' } });
+  await waitForStatus(term, /\srelease(?: due)?\s*$/);
+  // A local rebuild, as when the code is edited in the checkout tf runs from to preview a change (#501).
+  execFileSync('sed', ['-i', 's/"dim", "release")/"dim", "rebuilt")/', path.join(copy, 'dist/status-row.js')]);
+  await waitForStatus(term, 'tf: reloading: its code changed');
+  await waitForStatus(term, /\srebuilt\s*$/);
+});

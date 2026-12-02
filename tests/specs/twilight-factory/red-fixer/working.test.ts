@@ -15,7 +15,7 @@ const asksTheModel = ({ url }: { url: string }) => url.includes('/chat/completio
 
 // No red issue is open, so the fixer starts. Once it asks the model, the session switches to a fixture that lists #40,
 // as if the fixer filed it. The fake model's first turn runs `sleep 5`, its second stops.
-test('It marks the red issue with 🔨 while the red fixer works, and 📥 once it finishes', async ({ terminal }) => {
+test('It marks the red issue with 🟡 while the red fixer works, and ○ once it finishes', async ({ terminal }) => {
   const requests = await proxyRequests();
   const { term } = await startTf(terminal, {
     fixture: 'red-fixer/working',
@@ -26,7 +26,7 @@ test('It marks the red issue with 🔨 while the red fixer works, and 📥 once 
   });
   await requests.next(asksTheModel);
   proxyEnv('red-fixer/working-filed', requests.log);
-  await expectTerminal(term.getByText(/#40\s+🔨\s+main is red at aaa/)).toBeVisible({ timeout: 15_000 });
-  await expectTerminal(term.getByText(/#39\s+📥\s+Nobody is working on this/)).toBeVisible();
-  await expectTerminal(term.getByText(/#40\s+📥\s+main is red at aaa/)).toBeVisible({ timeout: 20_000 });
+  await expectTerminal(term.getByText(/#40\s+🟡\s+main is red at aaa/)).toBeVisible({ timeout: 15_000 });
+  await expectTerminal(term.getByText(/#39\s+○\s+Nobody is working on this/)).toBeVisible();
+  await expectTerminal(term.getByText(/#40\s+○\s+main is red at aaa/)).toBeVisible({ timeout: 20_000 });
 }, 45_000);

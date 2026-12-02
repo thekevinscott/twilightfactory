@@ -9,7 +9,7 @@ const isClose = ({ method, url }: Logged) => method === 'PATCH' && /\/issues\/\d
 // epic #140 with #141 still open, and plain issue #90 with no sub-issues.
 test('It closes an open epic once every sub-issue is closed, and leaves the others open', async ({ terminal }) => {
   const requests = await proxyRequests();
-  await startTf(terminal, { fixture: 'pr-pane/epic-close', log: requests.log, env: { GH_TOKEN: 'gho_epic_close', TF_REFRESH_MS: '200' } });
+  await startTf(terminal, { fixture: 'pr-pane/epic-close', log: requests.log, env: { GH_TOKEN: 'gho_epic_close', TF_WATCH_MS: '200' } });
   const close = await requests.next(isClose);
   expect(close.url).toMatch(/\/issues\/130$/);
   expect(JSON.parse(close.body as string)).toEqual({ state: 'closed', state_reason: 'completed' });

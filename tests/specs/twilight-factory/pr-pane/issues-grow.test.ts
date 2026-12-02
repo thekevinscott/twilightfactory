@@ -5,7 +5,7 @@ import { test } from 'curtaincall/vitest';
 // Issues take rows before chat. Below the pane: chat's floor of 5 rows, Pi's input box (3) and Pi's footer (2).
 const start = async (terminal, fixture: string, rows: number) => {
   const { term } = await startTf(terminal, { fixture, env: { GH_TOKEN: 'gho_pane' }, cols: 100, rows });
-  await waitForStatus(term, /🟢\s+[·•●#\d]{12} · tests running \(plain\)/);
+  await waitForStatus(term, /🟢\s+tests running \(plain\)/);
   return term;
 };
 const line = (term, row: number) => term.getViewableBuffer()[row].join('');
@@ -13,11 +13,11 @@ const line = (term, row: number) => term.getViewableBuffer()[row].join('');
 test('The issue list grows to show every issue, leaving chat the rest', async ({ terminal }) => {
   // pr-pane/many has 12 open issues, #112 down to #101.
   const term = await start(terminal, 'pr-pane/many', 30);
-  await expectTerminal(term.getByText(/#112\s+📥/)).toBeVisible();
-  await expectTerminal(term.getByText(/#101\s+📥/)).toBeVisible();
+  await expectTerminal(term.getByText(/#112\s+○/)).toBeVisible();
+  await expectTerminal(term.getByText(/#101\s+○/)).toBeVisible();
   await expectTerminal(term.getByText(/\+\d+ more/)).notToBeVisible();
-  expect(line(term, 1)).toMatch(/#101\s+📥/);
-  expect(line(term, 12)).toMatch(/#112\s+📥/);
+  expect(line(term, 1)).toMatch(/#101\s+○/);
+  expect(line(term, 12)).toMatch(/#112\s+○/);
   expect(line(term, 13)).toMatch(/^─+$/);
 });
 
@@ -26,8 +26,8 @@ test('Issues fill the window down to chat at its floor before folding into +N mo
   const term = await start(terminal, 'pr-pane/tall', 40);
   await expectTerminal(term.getByText('+13 more')).toBeVisible();
   expect(line(term, 1)).toMatch(/\+13 more/);
-  expect(line(term, 2)).toMatch(/#114\s+📥/);
-  expect(line(term, 28)).toMatch(/#140\s+📥/);
+  expect(line(term, 2)).toMatch(/#114\s+○/);
+  expect(line(term, 28)).toMatch(/#140\s+○/);
   expect(line(term, 29)).toMatch(/^─+$/);
 });
 
@@ -35,7 +35,7 @@ test('On a short window chat keeps its floor and issues take the rest', async ({
   const term = await start(terminal, 'pr-pane/tall', 24);
   await expectTerminal(term.getByText('+29 more')).toBeVisible();
   expect(line(term, 1)).toMatch(/\+29 more/);
-  expect(line(term, 2)).toMatch(/#130\s+📥/);
-  expect(line(term, 12)).toMatch(/#140\s+📥/);
+  expect(line(term, 2)).toMatch(/#130\s+○/);
+  expect(line(term, 12)).toMatch(/#140\s+○/);
   expect(line(term, 13)).toMatch(/^─+$/);
 });

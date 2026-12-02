@@ -32,7 +32,7 @@ const selectNewest = async (terminal: Parameters<typeof startTf>[0], token: stri
     cols: 120,
     rows: 40,
   });
-  await expectTerminal(term.getByText(/#91\s+📥/)).toBeVisible({ timeout: 15_000 });
+  await expectTerminal(term.getByText(/#91\s+○/)).toBeVisible({ timeout: 15_000 });
   term.keyUp();
   await vi.waitFor(() => {
     if (!highlighted(term, '#91')) { throw new Error('#91 is not highlighted'); }
@@ -65,7 +65,7 @@ test('a in the drilldown starts an agent, and the drilldown shows its phase and 
 test('An agent dispatched from the row shows in the drilldown', async ({ terminal }) => {
   const term = await selectNewest(terminal, 'gho_drilldown_row');
   term.write('a');
-  await expectTerminal(term.getByText(/#91\s+🔨/)).toBeVisible({ timeout: 15_000 });
+  await expectTerminal(term.getByText(/#91\s+🟡/)).toBeVisible({ timeout: 15_000 });
   await openDrilldown(term);
   await expectTerminal(term.getByText(/agent · fixing/)).toBeVisible();
   await expectTerminal(term.getByText('PR #95')).toBeVisible();
@@ -79,5 +79,24 @@ test('Enter in the drilldown opens the attached agent session', async ({ termina
   await expectTerminal(term.getByText('Enter agent session')).toBeVisible();
   term.keyEnter();
   await expectTerminal(term.getByText('Subagent fleet inspector')).toBeVisible();
+  await expectTerminal(term.getByText('issue-agent')).toBeVisible();
+}, 45_000);
+
+const rowOf = (term: Term, text: string | RegExp) => term.getByText(text).cells[0]?.row ?? -1;
+
+test('With an active agent, the drilldown splits: the issue on top, the agent below', async ({ terminal }) => {
+  const term = await selectNewest(terminal, 'gho_drilldown_split');
+  await openDrilldown(term);
+  term.write('a');
+  await expectTerminal(term.getByText(/agent · fixing/)).toBeVisible({ timeout: 15_000 });
+  await expectTerminal(term.getByText('Subagent fleet inspector')).toBeVisible({ timeout: 15_000 });
+  await expectTerminal(term.getByText('What happens')).toBeVisible();
+  await expectTerminal(term.getByText(/scroll · Enter agent session/)).toBeVisible();
+  await vi.waitFor(() => {
+    const issue = rowOf(term, 'What happens');
+    const hint = rowOf(term, /scroll · Enter agent session/);
+    const agent = rowOf(term, 'Subagent fleet inspector');
+    if (!(issue >= 0 && issue < hint && hint < agent)) { throw new Error(`issue ${issue}, hint ${hint}, agent ${agent}`); }
+  });
   await expectTerminal(term.getByText('issue-agent')).toBeVisible();
 }, 45_000);

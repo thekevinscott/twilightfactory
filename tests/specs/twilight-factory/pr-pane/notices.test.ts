@@ -36,8 +36,8 @@ test("A merge notice shows on the row of the issue its pull request closes, and 
     cols: 160,
   });
   await expectTerminal(term.getByText(NOTICE)).toBeVisible({ timeout: 15_000 });
-  await expectTerminal(term.getByText(/#91\s+📥\s+Open and in review/)).toBeVisible();
-  expect(term.getByText(NOTICE).cells[0]?.row).toBe(term.getByText(/#91\s+📥\s+Open and in review/).cells[0]?.row);
+  await expectTerminal(term.getByText(/#91\s+○\s+Open and in review/)).toBeVisible();
+  expect(term.getByText(NOTICE).cells[0]?.row).toBe(term.getByText(/#91\s+○\s+Open and in review/).cells[0]?.row);
   await expectTerminal(term.getByText('tf: #85')).notToBeVisible();
 });
 

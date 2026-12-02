@@ -1,7 +1,9 @@
 import { type ExtensionContext, getMarkdownTheme, type Theme } from "@earendil-works/pi-coding-agent";
 import { Key, type KeyId, Markdown, matchesKey, truncateToWidth } from "@earendil-works/pi-tui";
 import type { IssueDetail, IssueStatus } from "twilight-gh";
-import { type IssueMarks, issueIcon, type Notice } from "./issue-rows.js";
+import { type Approvals, approvalPanel, issueApprovals } from "./approval-view.js";
+import { type IssueMarks, issueIcon, type Notice, noMarks } from "./issue-rows.js";
+import type { EmbeddedAgent } from "./subagents.js";
 
 // Header, byline and rule above the scrolling part; the key hint below it. An attached agent adds a row.
 const CHROME_ROWS = 4;
@@ -15,20 +17,21 @@ export interface IssueAgent {
   pullRequest: () => Promise<number | undefined>;
   dispatch: () => void;
   open: () => Promise<void>;
+  // The run id while the agent is at work; the drilldown shows that run below the issue (#493).
+  active: () => string | undefined;
+  embed: (id: string, screen: { rows: () => number; requestRender: () => void; theme: Theme }) => Promise<EmbeddedAgent>;
   onChange: (listener: () => void) => () => void;
 }
 
-const stateIcon = { open: "🟢", closed: "🟣" } as const;
-
 const rule = (theme: Theme, width: number) => theme.fg("borderMuted", "─".repeat(width));
 
-// Read on every render, so the icons follow agents as they start and stop.
-export interface EpicView {
+// The issue's pane row, read on every render, so the icons follow agents as they start and stop.
+export interface IssueView {
   issue: IssueStatus;
   marks: IssueMarks;
 }
 
-const subIssueLines = ({ issue, marks }: EpicView, theme: Theme, width: number): string[] => {
+const subIssueLines = ({ issue, marks }: IssueView, theme: Theme, width: number): string[] => {
   const subs = issue.subIssues ?? [];
   const numberWidth = Math.max(...subs.map(sub => `#${sub.number}`.length));
   const progress = issue.progress ? `  ${issue.progress.done}/${issue.progress.total}` : "";
@@ -39,7 +42,7 @@ const subIssueLines = ({ issue, marks }: EpicView, theme: Theme, width: number):
     ...subs.map(sub => {
       const title = sub.state === "closed" ? theme.fg("dim", sub.title) : sub.title;
       const id = theme.fg("dim", `#${sub.number}`.padEnd(numberWidth));
-      return ` ${id}  ${issueIcon(sub, marks)}  ${title}`;
+      return ` ${id}  ${issueIcon(sub, marks, theme)}  ${title}`;
     }),
   ];
 };
@@ -64,11 +67,13 @@ const content = (issue: IssueDetail, theme: Theme, width: number): { body: strin
   return { body: markdown(issue.body || "_No description._"), comments };
 };
 
-const heading = (issue: IssueDetail, theme: Theme): [string, string] => {
+// The issue machine's icon, the same as on the pane row (docs/state-machines/issue.md). With no row, GitHub's state alone.
+const heading = (issue: IssueDetail, row: IssueView | undefined, theme: Theme): [string, string] => {
   const labels = issue.labels.length > 0 ? ` · ${issue.labels.join(", ")}` : "";
   const id = theme.fg("dim", `#${issue.number}`);
+  const icon = row ? issueIcon(row.issue, row.marks, theme) : issueIcon(issue, noMarks(), theme);
   return [
-    ` ${id}  ${stateIcon[issue.state]}  ${theme.bold(issue.title)}`,
+    ` ${id}  ${icon}  ${theme.bold(issue.title)}`,
     theme.fg("dim", ` ${issue.author}${labels}`),
   ];
 };
@@ -78,9 +83,10 @@ export const showIssue = (
   ctx: ExtensionContext,
   number: number,
   load: () => Promise<IssueDetail>,
-  epic: () => EpicView | undefined,
+  row: () => IssueView | undefined,
   notices: () => Notice[],
   agent: IssueAgent,
+  approvals: Approvals = issueApprovals(ctx, number),
 ): Promise<void> =>
   ctx.ui.custom<void>(
     (tui, theme, _keybindings, done) => {
@@ -91,8 +97,37 @@ export const showIssue = (
       let top = 0;
       let pr: number | undefined;
       let inSession = false;
+      // A draft waiting on Kevin's approval for this issue, which he can review and answer here (#519).
+      const approval = approvalPanel(approvals, { theme, requestRender: () => tui.requestRender(), inSession: on => { inSession = on; } });
       const attached = () => agent.phase() !== undefined;
-      const viewport = () => Math.max(1, tui.terminal.rows - CHROME_ROWS - (attached() ? 1 : 0));
+      // With an active agent the screen splits: the issue on top, the agent's run in the bottom half.
+      let embedded: { id: string; pane?: EmbeddedAgent } | undefined;
+      const paneRows = () => (embedded?.pane ? Math.floor(tui.terminal.rows / 2) : 0);
+      const closePane = () => {
+        embedded?.pane?.close();
+        embedded = undefined;
+      };
+      const followAgent = () => {
+        const id = agent.active();
+        if (id === embedded?.id) { return; }
+        closePane();
+        if (id === undefined) { return; }
+        const current = { id } as { id: string; pane?: EmbeddedAgent };
+        embedded = current;
+        agent.embed(id, { rows: paneRows, requestRender: () => tui.requestRender(), theme }).then(
+          pane => {
+            if (embedded !== current) {
+              pane.close();
+              return;
+            }
+            current.pane = pane;
+            tui.requestRender();
+          },
+          // The issue keeps the whole screen; Enter still opens the agent.
+          () => undefined,
+        );
+      };
+      const viewport = () => Math.max(1, tui.terminal.rows - paneRows() - CHROME_ROWS - (attached() ? 1 : 0) - approval.rows().length);
       const clamp = (to: number) => Math.max(0, Math.min(to, length - viewport()));
       const keys: [KeyId, () => number][] = [
         [Key.up, () => top - 1],
@@ -120,6 +155,7 @@ export const showIssue = (
       });
       const close = () => {
         stopListening();
+        closePane();
         done();
       };
 
@@ -155,21 +191,23 @@ export const showIssue = (
         if (failure !== undefined) { return [theme.fg("error", ` ${failure}`)]; }
         if (issue === undefined) { return [theme.fg("dim", " loading…")]; }
         if (cached?.width !== width) { cached = { width, ...content(issue, theme, width) }; }
-        const children = epic();
-        return [...noticeLines(notices(), theme, width), ...cached.body, ...(children ? subIssueLines(children, theme, width) : []), ...cached.comments];
+        const view = row();
+        const children = view?.issue.subIssues?.length ? subIssueLines(view, theme, width) : [];
+        return [...noticeLines(notices(), theme, width), ...approval.lines(width), ...cached.body, ...children, ...cached.comments];
       };
 
       return {
         invalidate() {
           cached = undefined;
+          approval.invalidate();
         },
         handleInput(data: string) {
           if (inSession) { return; }
-          if (matchesKey(data, Key.escape)) {
+          if (matchesKey(data, Key.escape) && !approval.confirming()) {
             close();
             return;
           }
-          if (agentKey(data)) { return; }
+          if (approval.key(data) || agentKey(data)) { return; }
           const scroll = keys.find(([key]) => matchesKey(data, key))?.[1];
           if (scroll) {
             top = clamp(scroll());
@@ -177,24 +215,27 @@ export const showIssue = (
           }
         },
         render(width: number) {
+          followAgent();
           const all = lines(width);
           ({ length } = all);
           top = clamp(top);
           const shown = all.slice(top, top + viewport());
-          const [title, byline] = issue === undefined ? [theme.fg("dim", ` #${number}`), ""] : heading(issue, theme);
+          const [title, byline] = issue === undefined ? [theme.fg("dim", ` #${number}`), ""] : heading(issue, row(), theme);
           const position = `${Math.min(top + viewport(), length)}/${length}`;
           const phase = agent.phase();
           const prText = pr === undefined ? "" : ` · PR #${pr}`;
           const agentRow = phase === undefined ? [] : [` agent · ${phase}${prText}`];
-          const action = phase === undefined ? `${DISPATCH_KEY} agent` : "Enter agent session";
+          const action = approval.hint() + (phase === undefined ? `${DISPATCH_KEY} agent` : "Enter agent session");
           return [
             title,
             byline,
             ...agentRow,
+            ...approval.rows(),
             rule(theme, width),
             ...shown,
             ...Array.from({ length: viewport() - shown.length }, () => ""),
             theme.fg("dim", ` ↑↓ PgUp PgDn scroll · ${action} · Esc back · ${position}`),
+            ...(embedded?.pane?.render(width) ?? []),
           ]
             .slice(0, tui.terminal.rows)
             .map(line => truncateToWidth(line, width));

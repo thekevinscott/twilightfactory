@@ -1,6 +1,6 @@
 # Main machine
 
-Decides, about once a minute, whether tf dispatches tests on `main`, files a red issue, or waits. It reads GitHub only and stores nothing. Code: `packages/state-machine/src/state.ts`; what tf does on each state: `packages/twilight-factory/src/extension.ts` (`currentState`). Changes need Kevin's approval (see `AGENTS.md`).
+Decides whether tf dispatches tests on `main`, files a red issue, or waits. It reruns when its runs, `main`'s head or the red issues change, and every `refresh_ms` (default a minute) for the clock ([listeners.md](listeners.md)). It reads GitHub only and stores nothing. Code: `packages/state-machine/src/state.ts`; what tf does on each state: `packages/twilight-factory/src/current-state.ts` (`currentState`), run from `core.ts` (`runMain`). Changes need Kevin's approval (see `AGENTS.md`).
 
 ## Inputs
 

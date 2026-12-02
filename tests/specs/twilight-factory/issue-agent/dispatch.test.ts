@@ -48,7 +48,7 @@ const selectNewest = async (terminal: Parameters<typeof startTf>[0], fixture: st
     cols: 120,
     rows: 40,
   });
-  await expectTerminal(term.getByText(/#91\s+📥/)).toBeVisible({ timeout: 15_000 });
+  await expectTerminal(term.getByText(/#91\s+○/)).toBeVisible({ timeout: 15_000 });
   term.keyUp();
   await vi.waitFor(() => {
     if (highlighted(term).join() !== '#91') { throw new Error('#91 is not selected'); }
@@ -57,12 +57,12 @@ const selectNewest = async (terminal: Parameters<typeof startTf>[0], fixture: st
 };
 
 // The fake model's first turn runs `sleep 5` and its second stops. #91's fix PR #95 has merged, so the agent is done.
-test('a on an issue row starts an agent on that issue and marks the row 🔨 while it works', async ({ terminal }) => {
+test('a on an issue row starts an agent on that issue and marks the row 🟡 while it works', async ({ terminal }) => {
   const requests = await proxyRequests();
   const term = await selectNewest(terminal, 'issue-agent/working', requests.log, 'gho_issue_agent_start');
   term.write('a');
-  await expectTerminal(term.getByText(/#91\s+🔨\s+Open and in review/)).toBeVisible({ timeout: 15_000 });
-  await expectTerminal(term.getByText(/#90\s+📥\s+Open since last week/)).toBeVisible();
+  await expectTerminal(term.getByText(/#91\s+🟡\s+Open and in review/)).toBeVisible({ timeout: 15_000 });
+  await expectTerminal(term.getByText(/#90\s+○\s+Open since last week/)).toBeVisible();
   const first = await requests.next(isAgent);
   expect(conversation(first).task).toContain(ISSUE_URL);
 }, 45_000);
@@ -71,10 +71,10 @@ test('a again on an issue that already has an agent starts nothing', async ({ te
   const requests = await proxyRequests();
   const term = await selectNewest(terminal, 'issue-agent/working', requests.log, 'gho_issue_agent_twice');
   term.write('a');
-  await expectTerminal(term.getByText(/#91\s+🔨/)).toBeVisible({ timeout: 15_000 });
+  await expectTerminal(term.getByText(/#91\s+🟡/)).toBeVisible({ timeout: 15_000 });
   term.write('a');
   expect(highlighted(term)).toEqual(['#91']);
-  await expectTerminal(term.getByText(/#91\s+📥/)).toBeVisible({ timeout: 20_000 });
+  await expectTerminal(term.getByText(/#91\s+○/)).toBeVisible({ timeout: 20_000 });
   expect(sessionStarts(requests.log)).toHaveLength(1);
 }, 45_000);
 
@@ -130,6 +130,23 @@ test('When the agent\'s PR goes red, tf starts a new agent with that run', async
   expect(message).toContain('#95');
 }, 60_000);
 
+// No PR closes #91, but open draft #96 says `Refs #91` and starts with "Needs Kevin's approval" (#518).
+test('When the agent\'s draft PR waits on Kevin\'s approval, tf hands the issue to Kevin and starts no new agent', async ({ terminal }) => {
+  const requests = await proxyRequests();
+  const term = await selectNewest(terminal, 'issue-agent/awaiting-approval', requests.log, 'gho_issue_agent_awaiting');
+  term.write('a');
+  await requests.next(isAgent);
+  await expectTerminal(term.getByText(/#91\s+🙋/)).toBeVisible({ timeout: 20_000 });
+  const isFixLookup = ({ body }: { body: string }) => body.includes('FixPullRequests');
+  const lookups = requestLog(requests.log).filter(isFixLookup).length;
+  await vi.waitFor(() => {
+    if (requestLog(requests.log).filter(isFixLookup).length < lookups + 5) { throw new Error('too few refreshes'); }
+  }, { timeout: 10_000 });
+  expect(sessionStarts(requests.log)).toHaveLength(1);
+  const isComment = ({ method, url }: { method: string; url: string }) => method === 'POST' && url.endsWith('/issues/91/comments');
+  expect(requestLog(requests.log).filter(isComment)).toHaveLength(0);
+}, 60_000);
+
 const isAsk = ({ method, url, body }: { method: string; url: string; body: string }) =>
   method === 'POST' && url.endsWith('/issues/91/comments') && body.includes('<!-- tf:asked -->');
 
@@ -147,4 +164,13 @@ test('After three new agents without a green PR, tf comments on the issue and st
   }, { timeout: 10_000 });
   expect(agentTurns(requests.log)).toHaveLength(4);
   expect(requestLog(requests.log).filter(isAsk)).toHaveLength(1);
+}, 90_000);
+
+// #514: the issue list shows an issue whose agents ran out of tries as needing Kevin.
+test('Once tf asks Kevin about an issue whose agents got no green PR, its row shows 🙋', async ({ terminal }) => {
+  const requests = await proxyRequests();
+  const term = await selectNewest(terminal, 'issue-agent/no-pr', requests.log, 'gho_issue_agent_cap_row');
+  term.write('a');
+  await requests.next(isAsk);
+  await expectTerminal(term.getByText(/#91\s+🙋/)).toBeVisible({ timeout: 15_000 });
 }, 90_000);
