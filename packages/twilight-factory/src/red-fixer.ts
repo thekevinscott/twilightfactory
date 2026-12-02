@@ -1,6 +1,7 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import * as gh from "twilight-gh";
 import { existsSync } from "node:fs";
+import type { StartAgent } from "./agent-host.js";
 import { agentOwner, pullRequestFollowUp } from "./agent-owner.js";
 import { agentWorktree, ensureWorktree } from "./agent-worktree.js";
 import { registerAgent } from "./subagents.js";
@@ -57,9 +58,9 @@ const takeOver = (run: Run, issues: number[], followUp: string) =>
 
 // Everything is read from the fixer's worktree, the processes in it and the red issue, so a restart changes nothing.
 // What it keeps is for the screen only: the phase last derived and the run to open in the inspector.
-export const redFixerOwner = (pi: ExtensionAPI, onChange: () => void) => {
+export const redFixerOwner = (startAgent: StartAgent, onChange: () => void) => {
   let shown: { run: number; dir: string; phase: FixPhase } | undefined;
-  const owner = agentOwner(pi, RED_FIXER, dir => {
+  const owner = agentOwner(startAgent, RED_FIXER, dir => {
     if (shown?.dir === dir && shown.phase === "fixing") { shown.phase = "waiting"; }
     onChange();
   });

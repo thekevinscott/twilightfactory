@@ -1,0 +1,6 @@
+{
+  "name": "tf",
+  "version": "0.1.0",
+  "description": "Shows twilight factory in Claude Code: the state of main and the issues, in a pane and the status line.",
+  "types": "./types/index.d.ts"
+}

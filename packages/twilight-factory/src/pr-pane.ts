@@ -250,14 +250,8 @@ export const pullRequestPane = (
       if (selected === "review" && !bar) { selected = "status"; }
       update();
     },
-    warn: (text: string | undefined) => {
-      warning = text;
-      update();
-    },
-    release: (due: boolean) => {
-      releaseDue = due;
-      update();
-    },
+    warn: (text: string | undefined) => { warning = text; update(); },
+    release: (due: boolean) => { releaseDue = due; update(); },
     show: (next: IssueStatus[]) => {
       fades.track(pulls, next);
       // paneIssues lists newest first.

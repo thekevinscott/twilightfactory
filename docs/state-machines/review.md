@@ -1,6 +1,6 @@
 # Review
 
-Tracks how much of `main` Kevin has not reviewed yet, and shows the diff to review. Reads git and the `reviews/` directory only. Code: `packages/twilight-factory/src/reviews.ts` (`lastReviewedCommit`), `review-bar.ts`, `review-view.ts` (`openReview`); wiring in `extension.ts` (`showReview`, `pullRipCord`, the `/review` command).
+Tracks how much of `main` Kevin has not reviewed yet, and shows the diff to review. Reads git and the `reviews/` directory only. Code: `packages/twilight-factory/src/reviews.ts` (`lastReviewedCommit`), `review-bar.ts`, `review-view.ts` (`openReview`); wiring in `core.ts` (`showReview`, `pullRipCord`) and `extension.ts` (the `/review` command).
 
 ## Inputs
 
