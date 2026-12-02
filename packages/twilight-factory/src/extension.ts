@@ -9,6 +9,7 @@ import { registerConflictResolver, startConflictResolver } from "./conflict-reso
 import { drilldownAgent, issueAgents, registerIssueAgent } from "./issue-agent.js";
 import { showIssue } from "./issue-view.js";
 import { issueWatch } from "./issue-watch.js";
+import { manualRun } from "./manual-run.js";
 import { chatNotices, noticeRouter } from "./notices.js";
 import { pullRequestPane } from "./pr-pane.js";
 import { isFull, reviewBar, reviewSize, unreviewedLines } from "./review-bar.js";
@@ -240,13 +241,11 @@ export default function tfExtension(pi: ExtensionAPI) {
     ]);
   };
 
-  // Dispatched like tf's own runs, so the state machine sees an ordinary run.
   const startManualRun = async (ctx: ExtensionContext, kind: gh.Kind) => {
     const token = await githubToken(signIn(ctx));
     const repo = await githubRepo(ctx.cwd);
     const app = await gh.readAppConfig(appConfigFile());
-    await gh.startRun(gh.dispatchClient(token, app), repo, kind);
-    void show(ctx);
+    await manualRun(token, app, repo, kind, () => void show(ctx), () => agents.length > 0);
   };
 
   pi.on("session_start", async (_event, ctx) => {
