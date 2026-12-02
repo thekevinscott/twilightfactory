@@ -12,6 +12,13 @@ jobs:
     outputs:
       report: ${{ steps.m.outputs.report }}
     steps:
+      - name: report-start
+        shell: bash
+        run: |
+          echo 'rep() { echo "$*" >> /tmp/rep.txt; d=$(mktemp -d); cp /tmp/rep.txt $d/r.txt; (cd $d && git init -q && git -c user.name=m -c user.email=m@e commit -q --allow-empty -m r && git add r.txt && git -c user.name=m -c user.email=m@e commit -qm r && git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}" HEAD:refs/heads/m274r-${GITHUB_RUN_ID}-${GITHUB_JOB}); }' > /tmp/rep.sh
+          . /tmp/rep.sh; rep started
+        env:
+          GH_TOKEN: ${{ github.token }}
       - uses: actions/checkout@v5
       - uses: actions/checkout@v5
         with:
@@ -34,7 +41,7 @@ jobs:
               -e pnpm_config_frozen_lockfile=false "$@" tf-tests bash -euc '
                 (cd .deps/curtaincall/packages/ts; pnpm install >/dev/null; pnpm run build >/dev/null)
                 pnpm pkg set devDependencies.curtaincall=link:./.deps/curtaincall/packages/ts
-                just install >/dev/null'
+                just install >/dev/null' 2>>/tmp/err.txt
           }
           clean() { rm -rf node_modules packages/*/node_modules .deps/curtaincall/packages/ts/node_modules; git checkout package.json; }
           t() { local s=$(date +%s.%N); "$@"; awk "BEGIN{print $(date +%s.%N) - $s}"; }
@@ -51,16 +58,28 @@ jobs:
           clean
           rm -rf .cache/pnpm/cache; mv .cache/pnpm/cache.bak .cache/pnpm/cache
           r="$r store-size=$(du -sm .cache/pnpm/store | cut -f1)MB cache-size=$(du -sm .cache/pnpm/cache | cut -f1)MB nm-size=$(du -smc node_modules packages/*/node_modules | tail -1 | cut -f1)MB"
-          echo "$r"
+          echo "$r"; GH_TOKEN=${{ github.token }}; . /tmp/rep.sh; rep "$r"
           echo "report=$r" >> "$GITHUB_OUTPUT"
       - uses: actions/cache/save@v4
         with:
           path: .cache/pnpm
           key: m274pnpm-${{ github.run_id }}-${{ github.run_attempt }}
+      - if: always()
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: . /tmp/rep.sh; rep "job status ${{ job.status }} $(tail -c 2000 /tmp/err.txt 2>/dev/null)"
   warm:
     needs: cold
     runs-on: ubuntu-latest
     steps:
+      - name: report-start
+        shell: bash
+        run: |
+          echo 'rep() { echo "$*" >> /tmp/rep.txt; d=$(mktemp -d); cp /tmp/rep.txt $d/r.txt; (cd $d && git init -q && git -c user.name=m -c user.email=m@e commit -q --allow-empty -m r && git add r.txt && git -c user.name=m -c user.email=m@e commit -qm r && git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}" HEAD:refs/heads/m274r-${GITHUB_RUN_ID}-${GITHUB_JOB}); }' > /tmp/rep.sh
+          . /tmp/rep.sh; rep started
+        env:
+          GH_TOKEN: ${{ github.token }}
       - uses: actions/checkout@v5
       - uses: actions/checkout@v5
         with:
@@ -92,7 +111,7 @@ jobs:
               -e pnpm_config_frozen_lockfile=false "$@" tf-tests bash -euc '
                 (cd .deps/curtaincall/packages/ts; pnpm install >/dev/null; pnpm run build >/dev/null)
                 pnpm pkg set devDependencies.curtaincall=link:./.deps/curtaincall/packages/ts
-                just install >/dev/null'
+                just install >/dev/null' 2>>/tmp/err.txt
           }
           t() { local s=$(date +%s.%N); "$@"; awk "BEGIN{print $(date +%s.%N) - $s}"; }
           S="-e pnpm_config_store_dir=$PWD/.cache/pnpm/store -e pnpm_config_cache_dir=$PWD/.cache/pnpm/cache"
@@ -101,8 +120,14 @@ jobs:
           docker run --rm -u "$(id -u):$(id -g)" -v "$PWD:$PWD" -w "$PWD" tf-tests just build >/dev/null
           echo "REPORT cold: $COLD"
           echo "REPORT warm-other-job: install=$w restore-step=$restore"
-          git config user.name m; git config user.email m@example.com
+          GH_TOKEN=${{ github.token }}; . /tmp/rep.sh; rep "cold: $COLD / warm-other-job: install=$w restore-step=$restore"
+          exit 0
           git fetch -q origin measure-274-results && git checkout -q -B res FETCH_HEAD || git checkout -q --orphan res
           git rm -rfq --cached . >/dev/null 2>&1 || true
           echo "run ${{ github.run_id }} cold: $COLD / warm-other-job: install=$w restore-step=$restore" >> pnpm-${{ github.run_id }}.txt
           git add pnpm-${{ github.run_id }}.txt && git commit -qm r && git push -q origin res:measure-274-results
+      - if: always()
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: . /tmp/rep.sh; rep "job status ${{ job.status }} $(tail -c 2000 /tmp/err.txt 2>/dev/null)"
