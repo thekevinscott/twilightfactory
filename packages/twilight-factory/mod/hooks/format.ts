@@ -1,4 +1,5 @@
 import { FAILED } from './failure'
+import { failureRowCount } from './failure-rows'
 import type { Issue, IssueDetail, Main, Opened, Snapshot } from '../types'
 
 // The text the pane shows for tf's state.
@@ -55,8 +56,8 @@ const approvalRows = ({ approvals: [pr, ...others] = [] }: IssueDetail) =>
 
 // Claude Code opens an inline pane at a third of the terminal unless asked for more, caps it to what chat spares,
 // and lets a size the person dragged or keyed win.
-export const wanted = ({ issues }: Snapshot, { number, issue }: Opened) => {
-  if (number === 0) { return 1 + issues.length }
+export const wanted = (snapshot: Snapshot, { number, issue }: Opened) => {
+  if (number === 0) { return 1 + snapshot.issues.length + failureRowCount(snapshot) }
   if (!issue) { return 2 }
   return 3 + approvalRows(issue) + lines(issue.body || ' ') + issue.comments.reduce((sum, { body }) => sum + 2 + lines(body), 0)
 }

@@ -3,7 +3,7 @@ import type { EngineInterface } from 'claude-code'
 import type { Failure } from '../types'
 
 // The pane and the toasts draw only a failure's fixed label (#835). What the process or the exception said goes to
-// the debug log alone, where it can't break a row.
+// the debug log, and its one telling line to the pane's error rows alone (#839).
 
 export const FAILED: Record<Failure, string> = {
   crashed: 'crashed',
@@ -39,14 +39,25 @@ export function denied($: Logs, what: string, deny: string): Failure {
   return logged($, 'denied', `${what}: ${deny}`)
 }
 
+const oneLine = (text: string) => text.replace(/\p{Cc}+/gu, ' ').trim()
+
+// Node's error line, else stderr's last line before Node's version.
+export const stderrLine = (stderr: string, exitCode: number) => {
+  const output = stderr.trim().split('\n')
+  const line = output.find(text => /^\w*Error\b/.test(text)) ?? output.findLast(text => text && !/^Node\.js v/.test(text))
+  return oneLine(line?.replace(/^tf: /, '') || `exit ${exitCode}`)
+}
+
+const message = (error: unknown) => oneLine((error instanceof Error ? error.message : String(error)).split('\n')[0] ?? '')
+
 // A command's stdout parsed as JSON, or why it gave none.
-export async function runJson<T>($: Runs, argv: readonly string[], init?: Init): Promise<{ value?: T; failure?: Failure }> {
+export async function runJson<T>($: Runs, argv: readonly string[], init?: Init): Promise<{ value?: T; failure?: Failure; detail?: string }> {
   try {
     const ran = await $.process.run(argv, init)
-    if (ran.exitCode !== 0) { return { failure: exited($, argv, ran) } }
+    if (ran.exitCode !== 0) { return { failure: exited($, argv, ran), detail: stderrLine(ran.stderr, ran.exitCode) } }
     return { value: JSON.parse(ran.stdout) as T }
   } catch (error) {
-    return { failure: thrown($, argv, error) }
+    return { failure: thrown($, argv, error), detail: message(error) }
   }
 }
 
