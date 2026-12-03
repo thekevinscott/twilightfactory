@@ -2,7 +2,7 @@ import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
 import { expect, vi } from 'vitest';
-import { claudeVersion, startClaude } from '../../claude-code.ts';
+import { claudeVersion, loopJournal, startClaude } from '../../claude-code.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 
@@ -81,11 +81,12 @@ test('Left on a sub-issue in the pane goes up to its epic', async ({ terminal })
   await expectTerminal(term.getByText('#122 Second child task')).toBeVisible();
 });
 
-// A newer issue joins the list above the ring. Claude Code keeps the ring at its index, but it stays on #90 (#718), and
+// A newer issue joins the list above the ring, and the loop's journal says GitHub changed (#749). Claude Code keeps the ring at its index, but it stays on #90 (#718), and
 // the row above it is still the epic (#693).
 test('The ring stays on its row when a newer issue joins the list above it', async ({ terminal }) => {
   const { log } = await proxyRequests();
-  const env = { ...proxyEnv('pr-pane/epics', log), GH_TOKEN: 'gho_epics', TF_REFRESH_MS: '500' };
+  const journal = loopJournal();
+  const env = { ...proxyEnv('pr-pane/epics', log), GH_TOKEN: 'gho_epics', TF_JOURNAL: journal.file };
   const term = startClaude(terminal, { mod, env, cols: 160, cwd: gitRepo() });
   await expectTerminal(term.getByText(/▸ #120 Nest the pane \(1\/3\)/)).toBeVisible({ timeout: 15_000 });
   term.write('\x18');
@@ -94,6 +95,7 @@ test('The ring stays on its row when a newer issue joins the list above it', asy
   term.write('\x1b[B');
   await expect.poll(holdsFocus(term, '#90 A plain issue')).toBe(true);
   proxyEnv('pr-pane/epics-newer', log);
+  journal.write('changed: issues');
   await expectTerminal(term.getByText('#130 A newer issue')).toBeVisible({ timeout: 15_000 });
   await expect.poll(holdsFocus(term, '#90 A plain issue')).toBe(true);
   term.write('\x1b[A');
