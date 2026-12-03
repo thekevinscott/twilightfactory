@@ -2,7 +2,7 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, UiPressArgument } from 'claude-code'
 
 import { TICK_MS, hex } from './fade'
-import { cliPath, row } from './format'
+import { cliPath, crashReason, row } from './format'
 import { PANE, resize, session, treeRows } from './pane'
 import type { Render$, Ui } from './pane'
 import type { Fading, Issue, Opened, Running, Snapshot } from '../types'
@@ -67,7 +67,7 @@ export function issueRows($: Render$, { Box, Button, Text }: Ui, shown: Snapshot
     // The ring keeps its place in the pane, so it would land wherever the row's index falls in the issue view, not on start agent.
     await $.ui.focus({ requestId: PANE, key: 'start-agent' })
     const { exitCode, stdout, stderr } = await $.process.run(['node', cliPath($.plugin.root), 'issue', String(picked), '--json'])
-    const loaded: Opened = exitCode === 0 ? { number: picked, issue: JSON.parse(stdout) } : { number: picked, error: stderr.trim().split('\n').at(-1) || `exit ${exitCode}` }
+    const loaded: Opened = exitCode === 0 ? { number: picked, issue: JSON.parse(stdout) } : { number: picked, error: crashReason(stderr, exitCode) }
     await update($, opened, last => (last.number === picked ? loaded : last))
     await resize($)
   }
