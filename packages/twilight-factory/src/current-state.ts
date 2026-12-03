@@ -6,6 +6,8 @@ import { appConfigFile } from "./token.js";
 // One tick of the system machine: reads its inputs from GH's main events, decides, and runs the implementor's action (packages/state-machines/system/README.md).
 type GitHub = ReturnType<typeof gh.client>;
 
+const HOUR = 60 * 60 * 1000;
+
 export interface MainState {
   state: string;
   running?: gh.Kind;
@@ -35,7 +37,9 @@ const decide = async (github: GitHub, repo: string) => {
     // a failed run with new commits asks whether the latest fix passed.
     const inProgress = run !== null && run.status !== "completed";
     const red = run !== null && !inProgress && run.conclusion !== "success";
-    const [head, fixing] = await Promise.all([inProgress ? "" : first("main.head"), red ? first("main.red_issues") : []]);
+    // A green run from the last hour stops whatever head is.
+    const recentGreen = run !== null && !inProgress && !red && Date.now() - Date.parse(run.createdAt) < HOUR;
+    const [head, fixing] = await Promise.all([inProgress || recentGreen ? "" : first("main.head"), red ? first("main.red_issues") : []]);
     const fixPassed = red && head !== run.headSha ? await gh.fixPassed(github, repo, head) : false;
     const state = systemState({ lastRun: run, head, redIssueOpen: fixing.length > 0, fixPassed, now: Date.now() });
     const shown: MainState = run && run.status !== "completed" ? { state, running: gh.runKind(run) } : { state, fixing, lastRun: run?.id };
