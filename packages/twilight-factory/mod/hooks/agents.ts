@@ -1,5 +1,6 @@
 import type { EngineInterface } from 'claude-code'
 
+import { owns } from './issue'
 import { agentTask } from './prompts'
 import { refusal } from './session'
 import type { Auto, Conflict, FollowUp, SpecReview } from '../types'
@@ -49,10 +50,10 @@ export async function followUps($: EngineInterface, cli: string, cwd: string) {
   const listed = await $.process.run(['git', 'worktree', 'list', '--porcelain'], { cwd })
   const dirs = listed.stdout.split('\n').filter(line => line.startsWith('worktree ')).map(line => line.slice('worktree '.length))
   const agents = await $.agent.list()
-  const working = new Set(agents.filter(({ taskStatus }) => taskStatus === 'pending' || taskStatus === 'running').map(agent => agent.cwd))
+  const working = agents.filter(({ taskStatus }) => taskStatus === 'pending' || taskStatus === 'running')
   const stopped = dirs.flatMap(dir => {
     const issue = dir.match(AGENT_WORKTREE)?.groups?.issue
-    return issue && !working.has(dir) ? [{ dir, issue }] : []
+    return issue && !working.some(owns(Number(issue))) ? [{ dir, issue }] : []
   })
   // `tf follow-up` comments on the issue, so it is a write too.
   if (stopped.length === 0 || (await refusal($, cwd, 'agent'))) { return }
