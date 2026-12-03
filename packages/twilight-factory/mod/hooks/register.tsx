@@ -9,7 +9,7 @@ import { tend } from './fixer'
 import { cliPath, crashReason, failed, status, wanted } from './format'
 import { issueRows, resumeFading, trackClosed } from './issue-list'
 import { escapeKey, openedIssue } from './issue-view'
-import { agentKey, upKey } from './keys'
+import { agentKey, upKey, vimKey } from './keys'
 import { startLoop } from './loop'
 import { followNotices } from './notices'
 import { PANE, TITLE, refreshAgents, resize, session } from './pane'
@@ -149,6 +149,10 @@ export const register: Register = on => {
   on('ui.key', { component: 'Pane', requestId: PANE, key: 'right' }, async ($, e, next) => ((await branch($, ringed, true)) ? {} : next(e)))
   on('ui.key', { component: 'Pane', requestId: PANE, key: 'left' }, async ($, e, next) => ((await branch($, ringed, false)) ? {} : next(e)))
   on('ui.key', { component: 'Pane', requestId: PANE, key: 'a' }, async ($, e, next) => (!(e.ctrl || e.meta) && (await agentKey($, ringed)) ? {} : next(e)))
+  on('ui.key', { component: 'Pane', requestId: PANE, key: 'j' }, async ($, e, next) => (!(e.ctrl || e.meta) && (await vimKey($, ringed, e)) ? {} : next(e)))
+  on('ui.key', { component: 'Pane', requestId: PANE, key: 'k' }, async ($, e, next) => (!(e.ctrl || e.meta) && (await vimKey($, ringed, e)) ? {} : next(e)))
+  on('ui.key', { component: 'Pane', requestId: PANE, key: 'g' }, async ($, e, next) => (!(e.ctrl || e.meta) && (await vimKey($, ringed, e)) ? {} : next(e)))
+  on('ui.key', { component: 'Pane', requestId: PANE, key: 'G' }, async ($, e, next) => (!(e.ctrl || e.meta) && (await vimKey($, ringed, e)) ? {} : next(e)))
 
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
     const ui = $.ui.resolve(e)
