@@ -103,7 +103,6 @@ export {
   WORKFLOW,
 } from "./runs.js";
 export * from "./client.js";
-export * from "./request-timeout.js";
 export * from "./events.js";
 export * from "./gh.js";
 export * from "./pull-requests.js";

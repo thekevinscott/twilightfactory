@@ -3,7 +3,6 @@ import { throttling } from "@octokit/plugin-throttling";
 import Bottleneck from "bottleneck";
 import { LRUCache } from "lru-cache";
 import { Octokit } from "@octokit/rest";
-import { RequestTimeoutError } from "./request-timeout.js";
 
 type Options = ConstructorParameters<typeof Octokit>[0];
 
@@ -27,22 +26,6 @@ export class RateLimitError extends Error {
 }
 
 export const isRateLimit = (error: unknown): error is RateLimitError => error instanceof RateLimitError;
-
-// The deadline covers the throttle's queue and the body as well as the fetch; the abort frees the socket.
-const deadline = <T>(ms: number | undefined, { method, url }: Endpoint, options: { request?: object }, send: () => Promise<T>) => {
-  if (ms === undefined) { return send(); }
-  const controller = new AbortController();
-  options.request = { ...options.request, signal: controller.signal };
-  let timer: NodeJS.Timeout | undefined;
-  const expired = new Promise<never>((_resolve, reject) => {
-    timer = setTimeout(() => {
-      const error = new RequestTimeoutError(method, url, ms);
-      controller.abort(error);
-      reject(error);
-    }, ms);
-  });
-  return Promise.race([send(), expired]).finally(() => clearTimeout(timer));
-};
 
 const Throttled = Octokit.plugin(throttling);
 
@@ -136,16 +119,10 @@ const coalesced = (pool: string, { method, url, headers }: Endpoint, send: () =>
   return started;
 };
 
-interface Pacing {
-  paced?: boolean;
-  timeout?: number;
-}
-
 // The throttling plugin spaces writes and retries secondary limits, but on a primary limit it only retries the call
 // that hit it; new calls would still go out. So the pool refuses them itself until the reset.
 // A one-shot read (`tf state`) isn't paced: its caller waits on it, and a paced read outlasts the wait (#724).
-// For the same reason it gives each request a timeout, and fails a secondary limit rather than wait 60s to retry (#838).
-export const pooled = (pool: string, options: Options = {}, { paced = true, timeout }: Pacing = {}): Octokit => {
+export const pooled = (pool: string, options: Options = {}, { paced = true } = {}): Octokit => {
   const octokit = new Throttled({
     log: silent,
     ...options,
@@ -154,7 +131,7 @@ export const pooled = (pool: string, options: Options = {}, { paced = true, time
     throttle: {
       id: pool,
       onRateLimit: () => false,
-      onSecondaryRateLimit: (_retryAfter, _options, _octokit, retryCount) => timeout === undefined && retryCount === 0,
+      onSecondaryRateLimit: (_retryAfter, _options, _octokit, retryCount) => retryCount === 0,
     },
   });
   octokit.hook.wrap("request", async (request, requestOptions) => {
@@ -165,11 +142,11 @@ export const pooled = (pool: string, options: Options = {}, { paced = true, time
         checkPaused(pool);
         const endpoint = octokit.request.endpoint(requestOptions);
         // The hooks inside this one (throttling, auth) are bound to this same options object and ignore what is passed
-        // to `request`, so the ETag and the abort signal go on the object itself.
-        return deadline(timeout, endpoint, requestOptions, () => conditional(pool, endpoint, etag => {
+        // to `request`, so the ETag goes on the object itself.
+        return conditional(pool, endpoint, etag => {
           if (etag) { requestOptions.headers = { ...requestOptions.headers, "if-none-match": etag }; }
           return request(requestOptions);
-        }));
+        });
       }));
       if (paced) { pace(pool, response.headers); }
       return response;
@@ -186,5 +163,5 @@ export const pooled = (pool: string, options: Options = {}, { paced = true, time
 
 const tokenPool = (token: string) => `token:${createHash("sha256").update(token).digest("hex").slice(0, 16)}`;
 
-export const client = (token: string, options: Options = {}, pacing: Pacing = {}): Octokit =>
+export const client = (token: string, options: Options = {}, pacing: { paced?: boolean } = {}): Octokit =>
   pooled(tokenPool(token), { auth: token, ...options }, pacing);
