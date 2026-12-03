@@ -6,11 +6,10 @@ Inputs:
 - `tests.yml` runs on `main`: whether any exist, and the last one's status, conclusion and age (GitHub)
 - `main`'s head commit, against the last run's (GitHub)
 - open issues labeled `red` (GitHub)
-- whether the fixing agent is running (OS)
 
 ## v2
 
-(Claude, 2026-11-24) State machine as decided with Kevin 11-24. One state per call: a short external timer calls the machine, the caller acts on the state and exits. All state is derived from GitHub (runs, pull requests, issues); nothing is stored. Green tags, stored results and rollback are gone. Built in `packages/state-machine` (npm `twilight-state-machine`) on the twilightfactory branch `factory-prototype` (1d285f7), except the local tf machine. GitHub calls are in `packages/gh` (Octokit).
+(Claude, 2026-11-24) State machine as decided with Kevin 11-24. One state per call: a short external timer calls the machine, the caller acts on the state and exits. All state is derived from GitHub (runs, pull requests, issues); nothing is stored. Green tags, stored results and rollback are gone. Built in `packages/state-machine` (npm `twilight-state-machine`) on the twilightfactory branch `factory-prototype` (1d285f7). GitHub calls are in `packages/gh` (Octokit).
 
 CI machine:
 
@@ -31,21 +30,12 @@ flowchart TD
     NC -- yes --> G
 ```
 
-Local tf machine (one tf per repo):
-
-```mermaid
-flowchart TD
-    T[tf start or tick] --> I{Red issue<br/>open?}
-    I -- no --> ID[Idle]
-    I -- yes --> R{Fixing agent<br/>running?}
-    R -- yes --> W[Wait]
-    R -- no --> SA[Start the fixing agent]
-    SA --> FX[Agent fixes forward, confirms green,<br/>closes the issue]
-```
+Actions:
+- **FILE_ISSUE**: files an issue labeled `red` and `claim` for the failed run. The [issue machine](issue.md) starts the agent that fixes it; its PR closes the issue when it merges.
 
 Decisions (Kevin, 11-24):
 - Prefer derived state always; store only if absolutely necessary. No competing sources of truth.
-- Red triggers the fixing agent. The agent runs locally under tf; "running" is tf's own child process.
+- Red triggers the fixing agent, through the red issue's issue machine.
 - No rollback: "too complicated for a solo dev". Pull requests cannot merge while main is red (the main-is-green check, provided by tf as standard; the fix PR is exempt). Work stacks up and clears when main is green. Finding which change in the batch broke main is the fixer's job.
 - There will never be two tf instances. Restart loops: don't worry.
 - A timed-out run is red, like a failed one.
@@ -54,5 +44,3 @@ Decisions (Kevin, 11-24):
 - (Kevin, 11-25) RECHECK_PRS removed entirely. "Upon fixing main, PRs should automatically have their actions rerun. Don't worry about edge cases." Done by a GitHub Actions workflow when a tests run on main passes, outside the machine. Any future change to this machine needs Kevin's explicit approval.
 
 Open: telling a test failure from an infra failure (Claude's suggestion: separate workflow jobs, read the test job's conclusion).
-
-The issue machine is in [issue.md](issue.md).
