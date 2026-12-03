@@ -70,7 +70,7 @@
       ]
     },
     "typecheck": {
-      "command": "tsc -p tsconfig.json --noEmit",
+      "command": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.mod.json",
       "dependencies": [
         "../gh:build",
         "../state-machines/state-machine:build",
@@ -81,7 +81,12 @@
       ],
       "files": [
         "src/**/*.ts",
-        "tsconfig.json"
+        "tsconfig.json",
+        "mod/hooks/**/*.ts",
+        "mod/hooks/**/*.tsx",
+        "mod/types/**/*.ts",
+        "mod-types/**/*.d.ts",
+        "tsconfig.mod.json"
       ],
       "output": [],
       "packageLocks": [
