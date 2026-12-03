@@ -5,7 +5,7 @@ import { TICK_MS, hex } from './fade'
 import { cliPath, row } from './format'
 import { PANE, resize, session, treeRows } from './pane'
 import type { Render$, Ui } from './pane'
-import type { Fading, Issue, Opened, Snapshot } from '../types'
+import type { Fading, Issue, Opened, Running, Snapshot } from '../types'
 
 const fading = atom({ plugin: 'tf', key: 'fading' } as const, { now: 0, issues: [] } as Fading, { shape: 'fading-1' })
 const opened = atom({ plugin: 'tf', key: 'opened' } as const, { number: 0 } as Opened, { shape: 'opened-1' })
@@ -46,9 +46,15 @@ export async function trackClosed($: EngineInterface, previous: Issue[], current
   if (issues.length > 0) { startTicking($) }
 }
 
+const AT_WORK = '🤖'
+
+// An open issue with one of this session's agents at work on it shows a robot (#659). The mod starts each as `issue #N`.
+const atWork = (live: Running[]) => (issue: Issue) =>
+  issue.state === 'open' && live.some(({ description }) => description === `issue #${issue.number}`) ? { ...issue, icon: AT_WORK } : issue
+
 // A row is a Button, keyed by its number, so ctrl+x tab, the arrows and Enter reach it.
 // Enter drills down into the issue, as tf's own pane does, until Escape.
-export function issueRows($: Render$, { Box, Button, Text }: Ui, shown: Snapshot, faded: Fading, open: number[], room: number) {
+export function issueRows($: Render$, { Box, Button, Text }: Ui, shown: Snapshot, faded: Fading, open: number[], room: number, live: Running[]) {
   const pick = async ({ element }: UiPressArgument) => {
     const picked = Number(element.slice(1))
     await update($, opened, () => ({ number: picked }))
@@ -61,7 +67,7 @@ export function issueRows($: Render$, { Box, Button, Text }: Ui, shown: Snapshot
   }
   // Newest first, as tf state lists them, so a fading row keeps its place.
   const starts = new Map(faded.issues.map(({ issue, start }) => [issue.number, start]))
-  const rows = [...shown.issues, ...faded.issues.map(({ issue }) => issue)].sort((a, b) => b.number - a.number)
+  const rows = [...shown.issues.map(atWork(live)), ...faded.issues.map(({ issue }) => issue)].sort((a, b) => b.number - a.number)
   const color = (issue: Issue) => {
     const start = starts.get(issue.number)
     return start === undefined ? undefined : hex(Math.min(1, Math.max(0, 1 - (faded.now - start - session.hold) / session.duration)))
