@@ -1,5 +1,5 @@
 {
-  "name": "twilight-state-machine",
+  "name": "main-state-machine",
   "version": "0.0.1",
   "description": "The twilightfactory state machine: what to do next given the last CI run",
   "license": "MIT",

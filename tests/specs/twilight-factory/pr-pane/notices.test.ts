@@ -10,6 +10,7 @@ const git = (cwd: string, ...args: string[]) =>
   execFileSync('git', ['-c', 'user.name=tf', '-c', 'user.email=tf@example.com', ...args], { cwd, encoding: 'utf8' }).trim();
 
 // Pull request #85 closes issue #91 and merges after tf starts; its worktree's commit is already on origin/main, so tf removes it.
+// TF_HUNG_MS is 1 ms, so the fresh worktree doesn't look like an agent is still working in it (#687).
 const repoWithMergedWorktree = () => {
   const repo = mkdtempSync(path.join(tmpdir(), 'tf-notices-'));
   git(repo, 'init', '-q', '-b', 'main');
@@ -32,7 +33,7 @@ test("A merge notice shows on the row of the issue its pull request closes, and 
   const { term } = await startTf(terminal, {
     fixture: 'notices/merged',
     cwd: repoWithMergedWorktree(),
-    env: { GH_TOKEN: 'gho_notices', TF_POLL_MS: '50' },
+    env: { GH_TOKEN: 'gho_notices', TF_POLL_MS: '50', TF_HUNG_MS: '1' },
     cols: 160,
   });
   await expectTerminal(term.getByText(NOTICE)).toBeVisible({ timeout: 15_000 });
@@ -45,7 +46,7 @@ test("The issue's drilldown lists its notices with their times", async ({ termin
   const { term } = await startTf(terminal, {
     fixture: 'notices/merged',
     cwd: repoWithMergedWorktree(),
-    env: { GH_TOKEN: 'gho_notices', TF_POLL_MS: '50' },
+    env: { GH_TOKEN: 'gho_notices', TF_POLL_MS: '50', TF_HUNG_MS: '1' },
     cols: 160,
   });
   await expectTerminal(term.getByText(NOTICE)).toBeVisible({ timeout: 15_000 });
@@ -63,7 +64,7 @@ test('Notices that stay in chat do not replace each other', async ({ terminal })
   const { term } = await startTf(terminal, {
     fixture: 'notices/merged',
     cwd: repo,
-    env: { GH_TOKEN: 'gho_notices', TF_POLL_MS: '50' },
+    env: { GH_TOKEN: 'gho_notices', TF_POLL_MS: '50', TF_HUNG_MS: '1' },
     cols: 160,
   });
   await expectTerminal(term.getByText('tf: did not pull main: There is no tracking information')).toBeVisible({ timeout: 15_000 });

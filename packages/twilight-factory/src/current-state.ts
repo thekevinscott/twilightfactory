@@ -1,5 +1,5 @@
 import * as gh from "twilight-gh";
-import { twilightStateMachine } from "twilight-state-machine";
+import { mainStateMachine } from "main-state-machine";
 import { type Config, intervals } from "./config.js";
 import { appConfigFile } from "./token.js";
 
@@ -33,7 +33,7 @@ const decide = async (github: GitHub, repo: string, config: Config, dispatching 
   };
   const seen: { run?: gh.Run | null; head?: string; fixing?: number[] } = {};
   try {
-    const state = await twilightStateMachine({
+    const state = await mainStateMachine({
       lastRun: async () => {
         seen.run = await first("main.run");
         return seen.run;

@@ -4,11 +4,12 @@ import type { Opened } from '../types'
 import { approvalView } from './approval'
 import { byline } from './format'
 
-// The issue's agent works in the issue's worktree, as tf's do, or was started as `issue #N`.
+// The issue's agent works in the issue's worktree, as tf's do, or its description names the issue.
+// An agent the orchestrator starts reports the session's folder as its cwd, whatever worktree it works in (#685).
 export const owns =
   (issue: number) =>
   ({ cwd, description }: AgentInfo) =>
-    cwd.endsWith(`/.worktrees/issue-${issue}`) || description === `issue #${issue}`
+    cwd.endsWith(`/.worktrees/issue-${issue}`) || new RegExp(`(?:#|\\bissue[- ]?)${issue}(?!\\d)`, 'i').test(description)
 
 const START_AGENT = 'start agent'
 

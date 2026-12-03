@@ -2,9 +2,11 @@ import type { Octokit } from "@octokit/rest";
 import { Webhooks } from "@octokit/webhooks";
 import { LRUCache } from "lru-cache";
 import PQueue from "p-queue";
+import { setTimeout as sleep } from "node:timers/promises";
+import { isRateLimit } from "./client.js";
+import { definitions } from "./definitions.js";
 import type { Found, GitHubEvent, Handler, PollContext, Watcher } from "./events.js";
-import { type MainValues, mainWatcher } from "./main-watcher.js";
-import { type ConflictOptions, conflictWatcher, pullRequestWatcher } from "./pull-request-watchers.js";
+import type { MainValues } from "./main-watcher.js";
 import type { ClosedPullRequest, ConflictedPullRequest, PullRequest } from "./pull-requests.js";
 
 // What each event type carries. A family (`pull_request`) gets every event of its types.
@@ -22,13 +24,20 @@ export interface GHEvents {
   "main.red_issues": MainValues["main.red_issues"];
 }
 
-export interface GHOptions extends ConflictOptions {
+export interface GHOptions {
   github: Octokit;
   repo: string;
   // Checks webhook signatures; without it `receive` rejects and events come from polls only.
   secret?: string;
-  // Between polls of a watched family, in ms; the first poll waits one interval.
+  // Default ms between polls, for events with no interval of their own; the first poll waits one interval.
   interval?: number;
+  // Ms between polls per event type or family. Types that share a read poll at the shortest interval set for any.
+  intervals?: { [K in keyof GHEvents]?: number };
+  // Longest wait after failed polls, which double the wait from the interval. A rate limit waits for its reset.
+  maxBackoff?: number;
+  // Reads after the first while data is unsettled (`PollContext.settle`), and the ms between them. Webhooks only.
+  retries?: number;
+  delay?: number;
   // Event keys kept for dedupe.
   remember?: number;
   onError?: (error: unknown, event?: GitHubEvent) => void;
@@ -36,6 +45,8 @@ export interface GHOptions extends ConflictOptions {
 
 interface Watch {
   watcher: Watcher;
+  interval: number;
+  failures: number;
   since: Date | null;
   timer?: NodeJS.Timeout;
   polling?: Promise<void>;
@@ -53,7 +64,9 @@ const covers = (listened: string, type: string) => type === listened || type.sta
 export class GH {
   readonly #github: Octokit;
   readonly #repo: string;
-  readonly #interval: number;
+  readonly #maxBackoff: number;
+  readonly #retries: number;
+  readonly #delay: number;
   readonly #onError: NonNullable<GHOptions["onError"]>;
   readonly #handlers = new Map<string, Handler[]>();
   readonly #seen: LRUCache<string, true>;
@@ -68,19 +81,27 @@ export class GH {
     repo,
     secret,
     interval = 60_000,
+    intervals = {},
+    maxBackoff = 15 * 60_000,
     remember = 10_000,
-    retries,
-    delay,
+    retries = 5,
+    delay = 2000,
     // biome-ignore lint/suspicious/noConsole: the default for callers that pass no onError
     onError = error => console.error(error),
   }: GHOptions) {
     this.#github = github;
     this.#repo = repo;
-    this.#interval = interval;
+    this.#maxBackoff = maxBackoff;
+    this.#retries = retries;
+    this.#delay = delay;
     this.#onError = onError;
     this.#seen = new LRUCache({ max: remember });
     this.#webhooks = secret ? new Webhooks({ secret }) : undefined;
-    this.#watches = [pullRequestWatcher(), conflictWatcher({ retries, delay }), mainWatcher()].map(watcher => ({ watcher: watcher as Watcher, since: null }));
+    this.#watches = definitions.map(define => {
+      const watcher = define();
+      const own = Object.entries(intervals).filter(([type]) => watcher.types.some(fired => covers(type, fired))).map(([, ms]) => ms);
+      return { watcher, interval: own.length > 0 ? Math.min(...own) : (watcher.interval ?? interval), failures: 0, since: null };
+    });
     for (const watch of this.#watches) { this.#hook(watch); }
   }
 
@@ -91,7 +112,7 @@ export class GH {
     for (const [index, watch] of this.#watches.entries()) {
       if (!this.#listened(watch)) { continue; }
       if (watch.timer === undefined && watch.polling === undefined) {
-        this.#schedule(watch, watch.watcher.immediate ? 0 : this.#interval);
+        this.#schedule(watch, watch.watcher.immediate ? 0 : watch.interval);
       } else if (watch.watcher.immediate && watch.watcher.types.filter(own => this.#heard(own)).length > (heard[index] ?? 0)) {
         this.#pollSoon(watch);
       }
@@ -103,6 +124,7 @@ export class GH {
         clearTimeout(watch.timer);
         watch.timer = undefined;
         watch.since = null;
+        watch.failures = 0;
       }
     };
   }
@@ -134,10 +156,6 @@ export class GH {
     return watch.watcher.types.some(own => this.#heard(own));
   }
 
-  #context(watch: Watch): PollContext {
-    return { github: this.#github, repo: this.#repo, since: watch.since, get: this.#get, listens: type => this.#heard(type) };
-  }
-
   // A poll under way read without the new listener's type, so another follows it at once.
   #pollSoon(watch: Watch) {
     if (watch.polling !== undefined) {
@@ -146,6 +164,26 @@ export class GH {
     }
     clearTimeout(watch.timer);
     this.#schedule(watch, 0);
+  }
+
+  #context(watch: Watch, via: GitHubEvent["via"]): PollContext {
+    const attempts = via === "poll" ? 0 : this.#retries;
+    const settle = async <T>(read: () => Promise<T>, settled: (value: T) => boolean): Promise<T> => {
+      let value = await read();
+      for (let attempt = 0; !settled(value) && attempt < attempts; attempt += 1) {
+        await sleep(this.#delay);
+        value = await read();
+      }
+      return value;
+    };
+    return { github: this.#github, repo: this.#repo, since: watch.since, get: this.#get, settle, listens: own => this.#heard(own) };
+  }
+
+  // The interval after a success; after failures, the interval doubled per failure up to `maxBackoff`; after a rate
+  // limit, until its reset.
+  #wait(watch: Watch, error?: unknown) {
+    if (isRateLimit(error)) { return Math.max(watch.interval, error.reset.getTime() - Date.now()); }
+    return Math.min(watch.interval * 2 ** watch.failures, Math.max(watch.interval, this.#maxBackoff));
   }
 
   readonly #get = <T>(route: string, params: Record<string, unknown> = {}): Promise<T> => {
@@ -179,7 +217,7 @@ export class GH {
     if (!(this.#webhooks && webhook)) { return; }
     this.#webhooks.on(webhook.event, delivery => {
       if (this.#stopped || !this.#listened(watch)) { return; }
-      const result = webhook.changes(delivery, this.#context(watch));
+      const result = webhook.changes(delivery, this.#context(watch, "webhook"));
       if (Array.isArray(result)) {
         this.#enqueue("webhook", result);
         return;
@@ -193,22 +231,26 @@ export class GH {
     });
   }
 
-  #schedule(watch: Watch, wait = this.#interval) {
+  #schedule(watch: Watch, wait = watch.interval) {
     const { poll } = watch.watcher;
     if (this.#stopped || !poll) { return; }
     watch.timer = setTimeout(() => {
       watch.timer = undefined;
+      let failed: unknown;
       watch.polling = (async () => {
         const started = new Date();
         try {
-          this.#enqueue("poll", await poll(this.#context(watch)));
+          this.#enqueue("poll", await poll(this.#context(watch, "poll")));
           watch.since = started;
+          watch.failures = 0;
         } catch (error) {
+          failed = error;
+          watch.failures += 1;
           this.#onError(error);
         }
       })().finally(() => {
         watch.polling = undefined;
-        const next = watch.again ? 0 : this.#interval;
+        const next = watch.again ? 0 : this.#wait(watch, failed);
         watch.again = false;
         if (this.#listened(watch)) { this.#schedule(watch, next); }
       });

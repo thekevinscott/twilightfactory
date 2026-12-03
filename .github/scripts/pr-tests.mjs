@@ -23,13 +23,13 @@ const SHARED = [
 const LINT_ONLY = [/\.md$/, /^docs\//, /^LICENSE$/, /^biome\.jsonc$/, /^lefthook\.yml$/, /^\.gitignore$/, /^\.github\/workflows\//];
 
 // Packages whose tests/ folder is in tests/vitest.config.ts. Any change inside one also runs that folder.
-const TESTED_PACKAGES = ['gh', 'state-machine', 'machine'];
+const TESTED_PACKAGES = ['gh', 'main-state-machine', 'machine'];
 
 // Other packages' own tests are not in the vitest include, so they never run in CI.
 const OUTSIDE_SUITE = [/^packages\/[^/]+\/tests\//, /^packages\/[^/]+\/src\/.*\.test\.ts$/];
 
 // Spec files in the vitest include. An added or changed one runs repeatedly, so a timing flake shows before merge.
-const SPEC_FILE = [/^tests\/.*\.test\.ts$/, /^packages\/(?:gh|state-machine|machine|test-proxy)\/tests\/.*\.test\.ts$/];
+const SPEC_FILE = [/^tests\/.*\.test\.ts$/, /^packages\/(?:gh|main-state-machine|machine|test-proxy)\/tests\/.*\.test\.ts$/];
 
 const FULL = Symbol('full');
 const NOTHING = Symbol('nothing');

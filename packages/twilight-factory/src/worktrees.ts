@@ -3,6 +3,7 @@ import { readdir, readlink } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
 import type { client } from "twilight-gh";
+import { hungMs, idle } from "./agent-worktree.js";
 import { loadConfig } from "./config.js";
 
 const git = async (cwd: string, ...args: string[]) =>
@@ -55,6 +56,8 @@ const reasonToKeep = async (main: string, { path: dir, branch }: Worktree & { br
     return `cannot check for running processes: ${failure(error)}`;
   }
   if (pid !== undefined) { return `a process is running in it (pid ${pid})`; }
+  // A Claude Code subagent runs in its parent's process, so between commands only its changes show it is there (#687).
+  if (!(await idle(dir))) { return `it changed in the last ${Math.round(hungMs() / 60_000)} min, so an agent may still be working in it`; }
 };
 
 const succeeds = (cwd: string, ...args: string[]) => git(cwd, ...args).then(() => true, () => false);

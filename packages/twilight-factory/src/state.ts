@@ -92,11 +92,12 @@ const release = async (github: GitHub, repo: string) => {
   return { due: true, sha: candidate.sha, tag: releaseTag(candidate.sha), since };
 };
 
-// Auto mode (#306) for a screen that starts the agents itself: the ready issues that have no agent worktree yet.
-const autoStarts = async (github: GitHub, repo: string, cwd: string, { auto, skip_labels, max_running }: Config["agents"]) => {
+// Auto mode (#306) for a screen that starts the agents itself: the ready issues with no agent worktree and no open
+// pull request closing them, since an agent started by hand or from another checkout leaves only the latter (#639).
+const autoStarts = async (github: GitHub, repo: string, cwd: string, { auto, skip_labels, max_running }: Config["agents"], inReview: Promise<Set<number>>) => {
   if (!auto) { return; }
-  const [queue, agents] = await Promise.all([gh.autoQueue(github, repo, skip_labels), agentIssues(cwd).catch(() => [])]);
-  const started = new Set(agents.map(agent => agent.issue));
+  const [queue, agents, reviewed] = await Promise.all([gh.autoQueue(github, repo, skip_labels), agentIssues(cwd).catch(() => []), inReview]);
+  const started = new Set([...agents.map(agent => agent.issue), ...reviewed]);
   return { ready: queue.ready.filter(number => !started.has(number)), maxRunning: max_running };
 };
 
@@ -108,13 +109,14 @@ export const snapshot = async (cwd: string) => {
   const { warning } = config;
   try {
     const main = readState(github, repo, config).then(({ run: _run, ...read }) => withFixerPhase(github, repo, read));
+    const marked = issueMarks(github, repo, cwd, main.then(({ fixing }) => fixing ?? [], () => []));
     const [state, issues, { marks, closers }, bar, due, auto, notes] = await Promise.all([
       main,
       gh.paneIssues(github, repo).catch((error: unknown) => ({ error: message(error) })),
-      issueMarks(github, repo, cwd, main.then(({ fixing }) => fixing ?? [], () => [])),
+      marked,
       review(cwd, config),
       release(github, repo),
-      autoStarts(github, repo, cwd, config.agents).catch(() => undefined),
+      autoStarts(github, repo, cwd, config.agents, marked.then(({ marks: { inReview } }) => inReview)).catch(() => undefined),
       gh.tfNotes(github, repo).catch(() => []),
     ]);
     const shared = { repo, main: state, warning, review: bar, release: due, auto, autoMode: config.agents.auto };

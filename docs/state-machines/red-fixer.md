@@ -48,12 +48,15 @@ On quit tf stops every agent it started, so after a restart no fixer is at work 
 
 ## In the Claude Code mod
 
-`tf run` starts no agents, so the mod (`packages/twilight-factory/mod/hooks/register.tsx`) runs this machine on its own refresh, while main reads FILE_ISSUE or STOP with red issues open. It calls `tf fixer --json` (`fixerStep` in `red-fixer.ts`), passing `--working` while a subagent of its session works in a `red-<run id>` worktree, since a subagent leaves no process there. The command applies the transitions above, makes the worktree and comments on the red issue as tf does, and prints the phase, plus a prompt when a new fixer should start. The mod starts that fixer as a Claude Code subagent in the worktree, with `gh` in place of tf's tools, and shows the phase on the red issues' rows.
+`tf run` starts no agents, so the mod (`packages/twilight-factory/mod/hooks/register.tsx`) runs this machine on its own refresh, while main reads FILE_ISSUE or STOP with red issues open. It calls `tf fixer --json` (`fixerStep` in `red-fixer.ts`), passing `--working` while a subagent of its session works in a `red-<run id>` worktree, since a subagent leaves no process there. The command applies the transitions above, makes the worktree and comments on the red issue as tf does, and prints the phase, plus a prompt when a new fixer should start.
+
+Sessions can't see each other's subagents, so the worktree stands in for them (#648). Without `--working`, an existing worktree that is not idle reads as fixing, with no prompt. On FILE_ISSUE only the call that makes the worktree gets the prompt: git lets one of two racing calls make it. A worktree that went idle gets a new fixer, and the prompt marks it active again. The mod starts that fixer as a Claude Code subagent in the worktree, with `gh` in place of tf's tools, and shows the phase on the red issues' rows.
 
 ## Known gaps
 
-- The mod sees only its own session's subagents, so two Claude Code sessions on one repository can each start a fixer.
-- The mod has no idle check: a hung fixer subagent keeps its phase at fixing.
+- A mod fixer that ends without filing, or without a PR, is replaced only once its worktree has been idle for `TF_HUNG_MS`, since another session's fixer may still be at work there.
+- Two sessions that both find an idle worktree in the same instant can each start a fixer.
+- The mod stops no hung fixer subagent: its own session keeps its phase at fixing.
 
 - A fixer that keeps dying before filing, as while the usage limit lasts, is replaced on every refresh.
 - The idle check stops any process in the worktree, including a shell someone left there.

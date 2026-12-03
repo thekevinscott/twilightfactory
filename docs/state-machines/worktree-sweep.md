@@ -12,11 +12,12 @@ Removes worktrees under `.worktrees/` whose work is done. Runs on every poll ([p
 | uncommitted | `git status --porcelain` in the worktree |
 | unpushed | commits on the branch not on any remote |
 | processes | any process whose cwd is in the worktree (`/proc/*/cwd`; Linux only) |
+| recent activity | its last commit, index or changed files are newer than `TF_HUNG_MS` (default 20 min), as for agent worktrees |
 
 ## Decision per worktree
 
 1. Done? Its newest PR closed, or else its branch is pushed and in `origin/main`. Otherwise: leave it, silently. A branch never pushed is new work.
-2. Keep it, with a reason, if it has uncommitted changes, unpushed commits, a running process, or the process check fails.
+2. Keep it, with a reason, if it has uncommitted changes, unpushed commits, a running process, the process check fails, or it changed within `TF_HUNG_MS`. A Claude Code subagent runs inside its parent's process, so between commands only its changes show it is there (#687).
 3. Otherwise `git worktree remove`, then delete the branch (`-d` if merged, `-D` if closed unmerged). A failure at either step keeps what is left and says why.
 
 Each result is a notice; the same line is shown once per tf session.

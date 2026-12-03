@@ -3,7 +3,7 @@ import * as gh from "twilight-gh";
 import { existsSync } from "node:fs";
 import type { StartAgent } from "./agent-host.js";
 import { agentOwner, pullRequestFollowUp, takeOver as takeOverOrAsk } from "./agent-owner.js";
-import { agentWorktree, ensureWorktree } from "./agent-worktree.js";
+import { agentWorktree, claimWorktree, ensureWorktree, idle, markActive } from "./agent-worktree.js";
 import { registerAgent } from "./subagents.js";
 
 export const RED_FIXER = "red-fixer";
@@ -148,15 +148,18 @@ export const fixerStep = async (cwd: string, github: GitHub, repo: string, main:
   const dir = await agentWorktree(cwd, branch);
   if (working) { return { phase: "fixing", dir }; }
   if (main.state === "FILE_ISSUE") {
-    await ensureWorktree(cwd, dir, branch);
+    if (!(await claimWorktree(cwd, dir, branch))) { return { phase: "fixing", dir }; }
     const jobs = await gh.failedJobs(github, repo, run.id).catch(() => []);
     return { phase: "fixing", dir, prompt: `${claudeCodePrompt}\n\n${task(run, jobs)}` };
   }
+  // Another session's fixer may be at work there.
+  if (existsSync(dir) && !(await idle(dir))) { return { phase: "fixing", dir }; }
   const followUp = await fixerFollowUp(github, repo, run, issues);
   if (followUp === undefined) { return { phase: "waiting", dir }; }
   let prompt: string | undefined;
   const phase = await takeOverOrAsk(github, repo, issues, "fixer", async () => {
     await ensureWorktree(cwd, dir, branch);
+    await markActive(dir);
     prompt = `${claudeCodePrompt}\n\n${takeOver(run, issues, followUp.replaceAll("`tf_run_logs`", "`gh run view <run id> --log-failed`"))}`;
   });
   return { phase, dir, prompt };

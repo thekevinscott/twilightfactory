@@ -76,10 +76,10 @@ When Kevin asks for agents on several issues, start them all at once, one per is
 
 ## State machine
 
-Any change to the state machine (`packages/state-machine`: its states, inputs, order of checks, or what tf does on a state) needs Kevin's explicit approval before it merges. Don't ask first: build the change and open the PR, and Kevin approves it there.
+Any change to the state machine (`packages/main-state-machine`: its states, inputs, order of checks, or what tf does on a state) needs Kevin's explicit approval before it merges. Don't ask first: build the change and open the PR, and Kevin approves it there.
 
 - Open it as a draft (`gh pr create --draft`), so tf leaves auto-merge off. Don't turn auto-merge on yourself.
-- Keep it as small as possible: only the change Kevin has to approve, e.g. the diff to `packages/state-machine`, its unit test and the doc paragraph. He must be able to read the whole diff and know what he's approving.
+- Keep it as small as possible: only the change Kevin has to approve, e.g. the diff to `packages/main-state-machine`, its unit test and the doc paragraph. He must be able to read the whole diff and know what he's approving.
 - Land everything else in separate ordinary PRs that merge on their own: GitHub fetchers, fixtures, prompts, display. They can land first, unwired, or after the approval.
 - Start the body with `Needs Kevin's approval: changes the state machine`. Then say in plain English, in a sentence or two, what changes in the machine, with a before/after of the states or checks. Then the usual summary and `Fixes #N`.
 - Kevin approves by marking it ready or approving the review. Then auto-merge takes over.
@@ -115,6 +115,8 @@ Do all work in a worktree under `.worktrees/`:
 ```sh
 git worktree add .worktrees/<branch> -b <branch> origin/main
 ```
+
+Never use `git stash`. Every worktree of a repo shares one stash, so a `git stash pop` can apply and drop another agent's entry. Commit work in progress on your branch instead.
 
 Once a PR merges, tf removes its worktree, so start each next change in a new worktree from `origin/main`.
 

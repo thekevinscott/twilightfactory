@@ -1,5 +1,4 @@
 import { createHash } from "node:crypto";
-import { setTimeout as sleep } from "node:timers/promises";
 import type { Found, PollContext } from "./events.js";
 import { defineWatcher } from "./events.js";
 import type { ClosedPullRequest, ConflictedPullRequest, PullRequest } from "./pull-requests.js";
@@ -104,32 +103,25 @@ export const pullRequestWatcher = () => {
   });
 };
 
-export interface ConflictOptions {
-  // Reads after the first while GitHub still reports mergeability as `unknown`, and the wait between them.
-  retries?: number;
-  delay?: number;
-}
-
 // The list endpoint and webhook payloads omit mergeability, so each candidate is fetched; ETags make unchanged ones free.
 // Keyed by head, so a pull request fires once per push and an agent working on it is not started again.
 // No event says a pull request became conflicted: a push to the default branch or a merge can conflict any open one,
-// a push to a pull request that one. Mergeability reads `unknown` until GitHub computes it, so a webhook reads again.
-export const conflictWatcher = ({ retries = 5, delay = 2000 }: ConflictOptions = {}) => {
-  const check = async ({ get }: PollContext, number: number, attempts: number): Promise<Found<ConflictedPullRequest>[]> => {
-    let item = await get<Detail>("GET /repos/{owner}/{repo}/pulls/{pull_number}", { pull_number: number });
-    for (let attempt = 0; item.mergeable_state === "unknown" && attempt < attempts; attempt += 1) {
-      await sleep(delay);
-      item = await get<Detail>("GET /repos/{owner}/{repo}/pulls/{pull_number}", { pull_number: number });
-    }
+// a push to a pull request that one. Mergeability reads `unknown` until GitHub computes it, so it is read until settled.
+export const conflictWatcher = () => {
+  const check = async ({ get, settle }: PollContext, number: number): Promise<Found<ConflictedPullRequest>[]> => {
+    const item = await settle(
+      () => get<Detail>("GET /repos/{owner}/{repo}/pulls/{pull_number}", { pull_number: number }),
+      read => read.mergeable_state !== "unknown",
+    );
     if (item.draft || item.mergeable_state !== "dirty") { return []; }
     return [{ type: "pull_request.conflicted", key: `${number}:${item.head.sha}`, data: { ...pullRequest(item), headSha: item.head.sha } }];
   };
 
-  const checkOpen = async (context: PollContext, attempts: number) => {
+  const checkOpen = async (context: PollContext) => {
     const open = await context.get<Item[]>("GET /repos/{owner}/{repo}/pulls", { state: "open", per_page: PER_PAGE });
     const found: Found<ConflictedPullRequest>[] = [];
     for (const { number, draft } of open) {
-      if (!draft) { found.push(...(await check(context, number, attempts))); }
+      if (!draft) { found.push(...(await check(context, number))); }
     }
     return found;
   };
@@ -141,15 +133,14 @@ export const conflictWatcher = ({ retries = 5, delay = 2000 }: ConflictOptions =
       changes: async (webhook, context) => {
         if (webhook.name === "push") {
           const { ref, repository } = webhook.payload;
-          return ref === `refs/heads/${repository.default_branch}` ? checkOpen(context, retries) : [];
+          return ref === `refs/heads/${repository.default_branch}` ? checkOpen(context) : [];
         }
         const { action, pull_request } = webhook.payload;
-        if (action === "closed") { return pull_request.merged ? checkOpen(context, retries) : []; }
+        if (action === "closed") { return pull_request.merged ? checkOpen(context) : []; }
         if (pull_request.draft) { return []; }
-        return check(context, pull_request.number, retries);
+        return check(context, pull_request.number);
       },
     },
-    // The next poll reads an `unknown` pull request again, so a poll does not wait on it.
-    poll: context => checkOpen(context, 0),
+    poll: checkOpen,
   });
 };
