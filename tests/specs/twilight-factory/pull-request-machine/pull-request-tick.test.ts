@@ -1,0 +1,142 @@
+import { readFileSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { expect, test } from 'vitest';
+import { type OpenPullRequest, tickPullRequest, tickPullRequests } from '../../../../packages/twilight-factory/src/pull-request-tick.ts';
+import { pullRequestAgentCommand } from '../../../../packages/twilight-factory/src/pull-request-agent.ts';
+import { checkout, fakeGitHub, git, repo, type Request } from '../implementors/fakes.ts';
+
+// #782: tf ticks the pull request machine per open PR, runs its implementor, and on AGENT the agent machine with the PR's parameters.
+
+const pr = (extra: Partial<OpenPullRequest> = {}): OpenPullRequest => ({
+  number: 40,
+  nodeId: 'PR_40',
+  draft: false,
+  head: 'fix-thing',
+  base: 'main',
+  headSha: 'abc',
+  url: 'https://github.com/owner/name/pull/40',
+  autoMerge: true,
+  labels: [],
+  ...extra,
+});
+
+const comment = (body: string, createdAt: string) => ({ body, created_at: createdAt, createdAt });
+
+interface World {
+  mergeable?: string;
+  comments?: { body: string; created_at: string }[];
+  pushed?: string;
+  pulls?: object[];
+}
+
+const github = ({ mergeable = 'clean', comments = [], pushed = '2026-12-01T00:00:00Z', pulls = [] }: World = {}) =>
+  fakeGitHub(({ url }: Request) => {
+    const { pathname } = new URL(url);
+    if (pathname.endsWith('/pulls')) { return pulls; }
+    if (/\/pulls\/\d+$/.test(pathname)) { return { mergeable_state: mergeable }; }
+    if (pathname.endsWith('/comments')) { return comments; }
+    if (pathname.includes('/commits/')) { return { commit: { committer: { date: pushed } } }; }
+    return {};
+  });
+
+const paths = (requests: Request[]) => requests.map(({ method, url }) => `${method} ${new URL(url).pathname}`);
+
+const withBranch = () => {
+  const { cwd, origin } = checkout();
+  git(cwd, 'push', '-q', 'origin', 'main:fix-thing');
+  return { cwd, origin, dir: path.join(cwd, '.worktrees', 'fix-thing') };
+};
+
+const readState = (dir: string) => JSON.parse(readFileSync(path.join(dir, '.state/pr/agent.json'), 'utf8'));
+
+test('A pull request without auto-merge gets it, and nothing else is read', async () => {
+  const fake = github();
+  const state = await tickPullRequest({ github: fake.github, repo, cwd: '.' }, pr({ autoMerge: false }));
+  expect(state).toBe('SET_TO_AUTOMERGE');
+  expect(paths(fake.requests)).toEqual(['POST /graphql']);
+  expect(String(fake.requests[0]?.body?.query)).toContain('enablePullRequestAutoMerge');
+});
+
+test('A conflicted pull request enters the agent machine, which makes its worktree and then starts its agent', async () => {
+  const { cwd, dir } = withBranch();
+  const fake = github({ mergeable: 'dirty' });
+  const launched: string[] = [];
+  const command = () => (worktree: string) => {
+    launched.push(worktree);
+    return ['true'];
+  };
+  const tick = { github: fake.github, repo, cwd, command };
+  expect(await tickPullRequest(tick, pr())).toBe('AGENT');
+  expect(readState(dir)).toEqual({ state: 'not-started', tries: 0 });
+  expect(git(dir, 'branch', '--show-current')).toBe('fix-thing');
+  expect(launched).toEqual([]);
+  await tickPullRequest(tick, pr());
+  expect(launched).toEqual([dir]);
+  expect(readState(dir)).toMatchObject({ tries: 1, state: expect.stringMatching(/^(?:working|complete)$/) });
+});
+
+test("The PR's agent pushes its commits once it is complete", async () => {
+  const { cwd, origin, dir } = withBranch();
+  const fake = github({ mergeable: 'dirty' });
+  const tick = { github: fake.github, repo, cwd, command: () => () => ['true'] };
+  await tickPullRequest(tick, pr());
+  git(dir, 'commit', '-q', '--allow-empty', '-m', 'Resolve the conflict');
+  const stateFile = path.join(dir, '.state/pr/agent.json');
+  writeFileSync(stateFile, JSON.stringify({ state: 'complete', tries: 1 }));
+  await tickPullRequest(tick, pr());
+  expect(git(origin, 'log', '-1', '--format=%s', 'fix-thing')).toBe('Resolve the conflict');
+});
+
+test('A comment newer than tf\'s last comment and push enters the agent machine', async () => {
+  const fake = github({
+    comments: [comment('tf said this\n\n<!-- tf:agent-comment -->', '2026-12-01T00:00:00Z'), comment('Please rename it', '2026-12-02T00:00:00Z')],
+    pushed: '2026-12-01T12:00:00Z',
+  });
+  expect(await tickPullRequest({ github: fake.github, repo, cwd: '.' }, pr())).toBe('AGENT');
+});
+
+test('A comment that tf answered with a push leaves the pull request waiting', async () => {
+  const fake = github({ comments: [comment('Please rename it', '2026-12-02T00:00:00Z')], pushed: '2026-12-03T00:00:00Z' });
+  expect(await tickPullRequest({ github: fake.github, repo, cwd: '.' }, pr())).toBe('WAIT');
+});
+
+test('A comment that tf answered with a comment leaves the pull request waiting, without reading the head', async () => {
+  const fake = github({ comments: [comment('Please rename it', '2026-12-02T00:00:00Z'), comment('Done.\n\n<!-- tf:agent-comment -->', '2026-12-03T00:00:00Z')] });
+  expect(await tickPullRequest({ github: fake.github, repo, cwd: '.' }, pr())).toBe('WAIT');
+  expect(paths(fake.requests).some(line => line.includes('/commits/'))).toBe(false);
+});
+
+test('With no agent command from the host, AGENT does nothing', async () => {
+  const { cwd, dir } = withBranch();
+  const fake = github({ mergeable: 'dirty' });
+  expect(await tickPullRequest({ github: fake.github, repo, cwd }, pr())).toBe('AGENT');
+  expect(() => readState(dir)).toThrow();
+});
+
+const listed = (number: number, extra: object) => ({
+  number,
+  node_id: `PR_${number}`,
+  head: { ref: `b${number}`, sha: 'abc' },
+  base: { ref: 'main' },
+  html_url: `https://github.com/owner/name/pull/${number}`,
+  draft: false,
+  auto_merge: null,
+  labels: [],
+  ...extra,
+});
+
+test('Each open pull request is ticked, drafts excepted', async () => {
+  const fake = github({ pulls: [listed(1, {}), listed(2, { draft: true }), listed(3, { auto_merge: { merge_method: 'merge' } })] });
+  await tickPullRequests({ github: fake.github, repo, cwd: '.' }, (_number, error) => { throw error; });
+  const enabled = fake.requests.filter(({ url }) => url.endsWith('/graphql')).map(({ body }) => (body?.variables as { pullRequestId: string } | undefined)?.pullRequestId);
+  expect(enabled).toEqual(['PR_1']);
+});
+
+test("The agent's prompt names the PR's branches and carries its comments", () => {
+  const [file, flag, prompt] = pullRequestAgentCommand(pr(), [comment('Please rename it', '2026-12-02T00:00:00Z')])('/w');
+  expect([file, flag]).toEqual(['claude', '-p']);
+  expect(prompt).toContain('git merge origin/main');
+  expect(prompt).toContain('`fix-thing`');
+  expect(prompt).toContain('Please rename it');
+  expect(prompt).toContain('.state/pr/comment.md');
+});
