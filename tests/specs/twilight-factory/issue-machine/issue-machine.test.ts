@@ -38,7 +38,12 @@ const setup = () => {
     github: github.github,
     repo,
     cwd,
-    launch: () => async (worktree, stateFile) => { launched.push(path.relative(worktree, stateFile)); },
+    // As agentWrapper does: resolves once the state file says working.
+    launch: () => async (worktree, stateFile, seen) => {
+      launched.push(path.relative(worktree, stateFile));
+      const state = JSON.parse(readFileSync(stateFile, 'utf8'));
+      writeFileSync(stateFile, JSON.stringify({ ...state, state: 'working', pid: process.pid, seen }));
+    },
     onError: error => { errors.push(error); },
   });
   const dir = (number: number) => path.join(cwd, '.worktrees', `issue-${number}`);
@@ -77,7 +82,7 @@ test('A claimed issue gets a worktree and an agent, started once', async () => {
   await machines.tick();
   await machines.tick();
   expect(launched).toEqual(['.state/agent/agent.json']);
-  expect(JSON.parse(readFileSync(path.join(dir(12), '.state/agent/agent.json'), 'utf8'))).toMatchObject({ state: 'not-started', tries: 1 });
+  expect(JSON.parse(readFileSync(path.join(dir(12), '.state/agent/agent.json'), 'utf8'))).toMatchObject({ state: 'working', tries: 1 });
   machines.stop();
 });
 

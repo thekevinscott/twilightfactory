@@ -9,7 +9,7 @@ import type { Launch } from "./agent-wrapper.js";
 import { agentWorktree, issueBranch } from "./agent-worktree.js";
 import { entity } from "./entity.js";
 import { type GitHub, nothing } from "./implementors/action.js";
-import { agentStep, targetLastChange } from "./implementors/agent.js";
+import { agentStep, COMPLETE_LABEL, targetLastChange } from "./implementors/agent.js";
 import { ISSUE_STATE_FILE, issueAgent, issueImplementor } from "./implementors/issue.js";
 
 export interface IssueMachinesOptions {
@@ -95,11 +95,17 @@ const agentStateOf = (file: string) =>
 export const issueMachines = ({ events, github, repo, cwd, launch, onError }: IssueMachinesOptions) => {
   const tracked = new Map<number, Tracked>();
 
-  const agent = (number: number, { issue, comments }: Tracked) => async () => {
-    if (issue === undefined) { return; }
-    const { title, labels } = issue;
+  const agent = (number: number, entry: Tracked) => async () => {
+    if (entry.issue === undefined) { return; }
+    const { title, labels } = entry.issue;
     const target = issueAgent({ github, repo, cwd, issue: { number, title, labels }, launch: launch(number) });
-    await agentStep(target, { labels, lastChange: targetLastChange(comments) });
+    const state = await agentStep(target, { labels, lastChange: targetLastChange(entry.comments) });
+    // tf's own label change, until GitHub's next poll reports it; without it the next tick would comment again.
+    const own = { COMMENT: [...labels, COMPLETE_LABEL], START_AGENT: labels.filter(label => label !== COMPLETE_LABEL) }[state as string];
+    if (own && entry.issue) {
+      entry.issue = { ...entry.issue, labels: own };
+      entry.inputs.labels.push(own);
+    }
   };
 
   const step = async (number: number, entry: Tracked) => {
@@ -127,7 +133,13 @@ export const issueMachines = ({ events, github, repo, cwd, launch, onError }: Is
     // Only an epic's sub-issues fire events.
     inputs.subIssues.push({ total: 0, open: 0 });
     tracked.set(number, entry);
-    const values = Object.fromEntries(Object.entries(inputs).map(([key, input]) => [key, input.values])) as IssueInputs;
+    const values: IssueInputs = {
+      issue: inputs.issue.values,
+      labels: inputs.labels.values,
+      subIssues: inputs.subIssues.values,
+      worktree: inputs.worktree.values,
+      agentState: inputs.agentState.values,
+    };
     void (async () => {
       for await (const state of issueMachine(values)) {
         if (state === entry.state) { continue; }
