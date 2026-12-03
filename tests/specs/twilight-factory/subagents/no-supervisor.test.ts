@@ -9,17 +9,17 @@ import { expect } from 'vitest';
 
 const agentDir = () => {
   const dir = mkdtempSync(path.join(tmpdir(), 'tf-agent-'));
-  cpSync(fileURLToPath(new URL('../../../fixtures/red-fixer/agent', import.meta.url)), dir, { recursive: true });
+  cpSync(fileURLToPath(new URL('../../../fixtures/conflict-resolver/agent', import.meta.url)), dir, { recursive: true });
   return dir;
 };
 
 const firstAgentRequest = async (terminal: Parameters<typeof startTf>[0]) => {
   const requests = await proxyRequests();
-  const env = proxyEnv('red-fixer/working', requests.log);
+  const env = proxyEnv('subagents/working', requests.log);
   terminal(`env -C ${gitRepo()} ${cli.join(' ')}`, {
     cols: 120,
     rows: 40,
-    env: { ...env, GH_TOKEN: 'gho_red_working', PI_CODING_AGENT_DIR: agentDir(), TF_REFRESH_MS: '200' },
+    env: { ...env, GH_TOKEN: 'gho_red_working', PI_CODING_AGENT_DIR: agentDir(), TF_POLL_MS: '50' },
   });
   const request = await requests.next(({ url }) => url.includes('/chat/completions'));
   return request.body as string;

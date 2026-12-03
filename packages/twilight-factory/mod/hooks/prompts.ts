@@ -15,7 +15,7 @@ export const about = (repo: string | undefined) =>
     "- When Kevin asks what's going on, answer from `tf status`.",
     '',
     "A failing main is the fixer's job, not yours or Kevin's.",
-    "- When a run on main fails, tf starts its fixer, which files the issue labeled red and fixes forward. Don't file issues for it, start agents on it, or report it to Kevin.",
+    "- When a run on main fails, tf files an issue labeled red and starts the fixer on it, which fixes forward. Don't file issues for it, start agents on it, or report it to Kevin.",
     '- STOP with that issue open is correct: the fixer is on it. It is not a bug.',
     '',
     'Never ask Kevin for permission. tf is meant to run without him.',
