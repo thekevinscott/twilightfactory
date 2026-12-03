@@ -8,6 +8,13 @@ import { type Action, type GitHub, git, nothing, push, pushed } from "./action.j
 import type { AgentTarget } from "./agent.js";
 
 export const ISSUE_STATE_FILE = ".state/agent/agent.json";
+export const ISSUE_SUMMARY_FILE = ".state/agent/summary.md";
+export const SUMMARY_MAX = 300;
+
+const readSummary = (dir: string) => readFile(path.join(dir, ISSUE_SUMMARY_FILE), "utf8").then(text => text.trim(), () => "");
+
+// review-groups.ts shows the body's first paragraph, so the summary must be one short paragraph.
+const summaryReady = (summary: string) => summary !== "" && summary.length <= SUMMARY_MAX && !/\n\s*\n/.test(summary);
 
 export interface IssueContext {
   github: GitHub;
@@ -55,7 +62,10 @@ const deliver = (context: IssueAgentContext, branch: string) => async (dir: stri
   await push(dir, branch);
   if (open) { return; }
   const subjects = await git(dir, "log", "--format=%s", "origin/main..HEAD");
-  const body = `${subjects}\n\nFixes #${issue.number}`.trimStart();
+  // Approval drafts are found by the body's start (approvals.ts), so that line goes before the summary.
+  const messages = await git(dir, "log", "--format=%B", "origin/main..HEAD");
+  const approval = [...new Set(messages.split("\n").filter(line => line.startsWith(gh.NEEDS_APPROVAL)))].join("\n");
+  const body = [approval, await readSummary(dir), subjects, `Fixes #${issue.number}`].filter(Boolean).join("\n\n");
   const url = await gh.createPullRequest(github, repo, { head: branch, base: "main", title: issue.title, body });
   const number = Number(url.split("/").at(-1));
   await gh.autoMerge(github, repo, number);
@@ -75,6 +85,7 @@ export const issueAgent = (context: IssueAgentContext): AgentTarget => {
     launch: context.launch,
     deliver: deliver(context, branch),
     delivered: async dir => (await pushed(dir, branch)) && (await openPullRequest(context, branch)),
+    ready: async dir => summaryReady(await readSummary(dir)),
     keepStateFile: true,
   };
 };

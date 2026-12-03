@@ -26,6 +26,8 @@ export interface AgentTarget {
   launch: Launch;
   deliver: (dir: string) => Promise<void>;
   delivered: (dir: string) => Promise<boolean>;
+  // Whether the agent left what DELIVER needs; without it, ready.
+  ready?: (dir: string) => Promise<boolean>;
   keepStateFile: boolean;
 }
 
@@ -101,6 +103,7 @@ export const agentStep = async (target: AgentTarget, { labels, lastChange }: Tar
   const dir = await agentWorktree(target.cwd, target.branch);
   const stateFile = await readStateFile(path.join(dir, target.stateFile));
   const hasCommits = stateFile?.state === "complete" && Number(await git(dir, "rev-list", "--count", `origin/${target.from}..HEAD`)) > 0;
+  const delivered = hasCommits && (await target.delivered(dir));
   const state = agentState({
     stateFile,
     alive: processAlive(stateFile?.pid),
@@ -108,7 +111,8 @@ export const agentStep = async (target: AgentTarget, { labels, lastChange }: Tar
     lastChange,
     hasCommits,
     // Only asked when it matters, as the issue's check reads GitHub.
-    delivered: hasCommits && (await target.delivered(dir)),
+    delivered,
+    ready: !hasCommits || delivered || ((await target.ready?.(dir)) ?? true),
   });
   await agentImplementor(target, lastChange)[state]();
   return state;

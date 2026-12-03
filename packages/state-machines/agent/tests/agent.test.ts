@@ -10,6 +10,7 @@ const complete: AgentInput = {
   lastChange: seen,
   hasCommits: false,
   delivered: false,
+  ready: true,
 };
 
 test.each<[string, Partial<AgentInput>, AgentState]>([
@@ -21,6 +22,8 @@ test.each<[string, Partial<AgentInput>, AgentState]>([
   ["complete, no commits, labeled complete", { labels: ["bug", "complete"] }, "WAIT"],
   ["complete, no commits, not labeled complete", { labels: ["bug"] }, "COMMENT"],
   ["complete, commits, not delivered", { hasCommits: true }, "DELIVER"],
+  ["complete, commits, not delivered, not ready to deliver", { hasCommits: true, ready: false }, "START_AGENT"],
+  ["complete, commits, delivered, not ready to deliver", { hasCommits: true, delivered: true, ready: false }, "WAIT"],
   ["complete, commits, delivered", { hasCommits: true, delivered: true }, "WAIT"],
   ["complete, no change on the target at all", { lastChange: undefined, hasCommits: true, delivered: true }, "WAIT"],
 ])("The agent machine decides: %s", (_, input, state) => {
@@ -46,6 +49,7 @@ test("The agent machine follows its inputs: the agent dying starts it again", as
     lastChange: from<string | undefined>(seen),
     hasCommits: from(false),
     delivered: from(false),
+    ready: from(true),
   });
   const emitted: AgentState[] = [];
   for await (const state of states) { emitted.push(state); }

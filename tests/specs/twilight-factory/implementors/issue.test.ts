@@ -108,3 +108,50 @@ test("The issue's DELIVER only pushes once its PR exists", async () => {
   expect(git(origin, 'log', '-1', '--format=%s', 'issue-12')).toBe('Fix the thing');
   expect(graphql(github.requests)).toEqual(['IssuePullRequests']);
 });
+
+const SUMMARY = 'Puts the agent summary first in the PR body, so the review view shows why.';
+
+const summarize = (dir: string, text: string) => {
+  mkdirSync(path.join(dir, '.state/agent'), { recursive: true });
+  writeFileSync(path.join(dir, '.state/agent/summary.md'), text);
+};
+
+test("The issue's DELIVER opens the PR body with the agent's summary.md", async () => {
+  const { cwd, dir } = setup();
+  commitIn(cwd, dir);
+  summarize(dir, `${SUMMARY}\n`);
+  const github = delivering([]);
+  const target = issueAgent({ github: github.github, repo, cwd, issue: { number: 12, title: 't', labels: ['claim'] }, launch: async () => undefined });
+  await target.deliver(dir);
+  const created = github.requests.find(({ body }) => String(body?.query).includes('PullRequestCreate'));
+  const { input } = (created?.body?.variables ?? {}) as { input: { body: string } };
+  expect(input.body.split('\n\n')[0]).toBe(SUMMARY);
+  expect(input.body).toContain('Fixes #12');
+});
+
+test.each([
+  ['missing', undefined, false],
+  ['empty', '  \n', false],
+  ['over 300 characters', 'x'.repeat(301), false],
+  ['more than one paragraph', `${SUMMARY}\n\nMore.`, false],
+  ['one short paragraph', SUMMARY, true],
+])("The issue's summary.md decides whether it is ready to deliver: %s", async (_, text, ready) => {
+  const { cwd, dir } = setup();
+  commitIn(cwd, dir);
+  if (text !== undefined) { summarize(dir, text); }
+  const target = issueAgent({ github: fakeGitHub().github, repo, cwd, issue: { number: 12, title: 't', labels: ['claim'] }, launch: async () => undefined });
+  expect(await target.ready?.(dir)).toBe(ready);
+});
+
+test("The issue's DELIVER keeps a Needs Kevin's approval line from the commits ahead of the summary", async () => {
+  const { cwd, dir } = setup();
+  commitIn(cwd, dir);
+  git(dir, 'commit', '-q', '--allow-empty', '-m', 'Change the machine', '-m', "Needs Kevin's approval: changes the state machine");
+  summarize(dir, SUMMARY);
+  const github = delivering([]);
+  const target = issueAgent({ github: github.github, repo, cwd, issue: { number: 12, title: 't', labels: ['claim'] }, launch: async () => undefined });
+  await target.deliver(dir);
+  const created = github.requests.find(({ body }) => String(body?.query).includes('PullRequestCreate'));
+  const { input } = (created?.body?.variables ?? {}) as { input: { body: string } };
+  expect(input.body.split('\n\n').slice(0, 2)).toEqual(["Needs Kevin's approval: changes the state machine", SUMMARY]);
+});

@@ -108,6 +108,16 @@ test('A complete agent with commits that are not delivered delivers them', async
   expect(delivered).toEqual([dir]);
 });
 
+test('A complete agent with commits that are not ready to deliver is started again', async () => {
+  const { step, withState, dir, delivered, launched } = setup({ ready: async () => false });
+  await step();
+  withState({ state: 'complete', tries: 1 });
+  commit(dir);
+  expect(await step()).toBe('START_AGENT');
+  expect(delivered).toEqual([]);
+  expect(launched).toHaveLength(1);
+});
+
 test('A complete agent whose commits are delivered waits', async () => {
   const { step, withState, dir, delivered } = setup({ delivered: async () => true });
   await step();

@@ -10,7 +10,7 @@ import { agentWorktree, issueBranch } from "./agent-worktree.js";
 import { entity } from "./entity.js";
 import { type GitHub, nothing } from "./implementors/action.js";
 import { agentStep, COMPLETE_LABEL, targetLastChange } from "./implementors/agent.js";
-import { ISSUE_STATE_FILE, issueAgent, issueImplementor } from "./implementors/issue.js";
+import { ISSUE_STATE_FILE, ISSUE_SUMMARY_FILE, issueAgent, issueImplementor, SUMMARY_MAX } from "./implementors/issue.js";
 
 export interface IssueMachinesOptions {
   events: Pick<gh.GH, "on">;
@@ -40,6 +40,7 @@ export const issueAgentPrompt = async (github: GitHub, repo: string, issue: numb
     `Work on issue #${issue}: ${data.title} (https://github.com/${repo}/issues/${issue})`,
     "",
     `You are in the issue's worktree, on branch \`${issueBranch(issue)}\`. Commit your work there; tf pushes it and opens the pull request.`,
+    `Before you finish with commits, write one or two plain sentences to \`${ISSUE_SUMMARY_FILE}\`: what changed and why, without restating the issue's title. One paragraph, at most ${SUMMARY_MAX} characters. tf opens the pull request's body with it, and starts you again if it is missing or too long.`,
     `If you can't go on without an answer, or there is nothing to change, write what you have to say to \`${path.join(path.dirname(ISSUE_STATE_FILE), "comment.md")}\` and finish without committing. tf posts it on the issue.`,
     "",
     "The issue:",

@@ -16,6 +16,7 @@ export interface AgentInput {
   lastChange: string | undefined;
   hasCommits: boolean;
   delivered: boolean;
+  ready: boolean;
 }
 
 export type AgentInputs = { [K in keyof AgentInput]: AsyncIterable<AgentInput[K]> };
@@ -30,7 +31,8 @@ export const agentState = (input: AgentInput): AgentState => {
   if (stateFile.state === "working") { return input.alive ? "WAIT" : "START_AGENT"; }
   if (changedSince(input.lastChange, stateFile.seen)) { return "START_AGENT"; }
   if (!input.hasCommits) { return input.labels.includes("complete") ? "WAIT" : "COMMENT"; }
-  return input.delivered ? "WAIT" : "DELIVER";
+  if (input.delivered) { return "WAIT"; }
+  return input.ready ? "DELIVER" : "START_AGENT";
 };
 
 export const agentMachine = (inputs: AgentInputs): AsyncGenerator<AgentState, void, undefined> => machine(inputs, agentState);
