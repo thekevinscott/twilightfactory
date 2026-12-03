@@ -40,7 +40,9 @@ const AGENTS_MS = 2000
 
 export const register: Register = on => {
   // One refresh at a time: a slow one must not overlap the next tick, or it starts a second agent in a worktree.
+  // A change during a refresh folds into one more after it, since that refresh may have read GitHub before it.
   let refreshing = false
+  let again = false
   // One journal follower per session, started once the repository is known.
   let journaling = false
 
@@ -54,7 +56,7 @@ export const register: Register = on => {
     const journal = (repo: string) => {
       if (journaling) { return }
       journaling = true
-      void followNotices($, repo).catch(() => undefined)
+      void followNotices($, repo, () => void refresh()).catch(() => undefined)
     }
     session.hold = envMs(await $.env.get('TF_FADE_HOLD_MS'), HOLD_MS)
     session.duration = Number(await $.env.get('TF_FADE_MS')) || FADE_MS
@@ -83,10 +85,16 @@ export const register: Register = on => {
       await followUps($, cli, e.cwd).catch(() => undefined)
     }
     const refresh = async () => {
-      if (refreshing) { return }
+      if (refreshing) {
+        again = true
+        return
+      }
       refreshing = true
       try {
-        await refreshOnce()
+        do {
+          again = false
+          await refreshOnce()
+        } while (again)
       } finally {
         refreshing = false
       }
@@ -96,6 +104,8 @@ export const register: Register = on => {
     void $.ui.open({ id: PANE, title: TITLE })
     void refresh()
     void reviewSpecs($, cli, e.cwd).catch(() => undefined)
+    // GitHub's changes come from tf's loop (followNotices). The clock stands for the inputs no event reaches: the agents'
+    // worktrees, git, and a loop that isn't running.
     $.clock.every(envMs(await $.env.get('TF_REFRESH_MS'), REFRESH_MS) || REFRESH_MS, () => {
       void refresh()
       void reviewSpecs($, cli, e.cwd).catch(() => undefined)
