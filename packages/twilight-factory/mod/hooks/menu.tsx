@@ -6,7 +6,7 @@ import { refusal } from './session'
 const lastLine = ({ exitCode, stderr }: { exitCode: number; stderr: string }) => stderr.trim().split('\n').at(-1) || `exit ${exitCode}`
 
 // The status row's menu, as tf's own (run-menu.ts): a run of either kind on main, then auto mode.
-const MENU = ['plain', 'measured', 'auto'] as const
+export const MENU = ['plain', 'measured', 'auto'] as const
 
 export const MENU_ROWS = MENU.length
 

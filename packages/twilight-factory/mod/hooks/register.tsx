@@ -7,7 +7,7 @@ import { branch } from './epics'
 import { FADE_MS, HOLD_MS, envMs } from './fade'
 import { tend } from './fixer'
 import { cliPath, failed, status, wanted } from './format'
-import { issueRows, resumeFading, trackClosed } from './issue-list'
+import { issueRows, resumeFading, rowKeys, trackClosed } from './issue-list'
 import { escapeKey, openedIssue } from './issue-view'
 import { agentKey, upKey } from './keys'
 import { startLoop } from './loop'
@@ -16,7 +16,7 @@ import { PANE, TITLE, refreshAgents, resize, session } from './pane'
 import { about, flakeAuditor } from './prompts'
 import { closeReview } from './review'
 import { isSpare, refusal } from './session'
-import { statusMenu, statusRow } from './status-row'
+import { statusKeys, statusMenu, statusRow } from './status-row'
 import type { Fading, Opened, Running, Snapshot } from '../types'
 
 const agents = atom({ plugin: 'tf', key: 'agents' } as const, [] as Running[], { shape: 'agents-1' })
@@ -142,6 +142,14 @@ export const register: Register = on => {
 
   // The key event doesn't say which row holds the ring, so the focus hook remembers it.
   let ringed: string | undefined
+  // When what the pane draws changes, Claude Code keeps the ring at its index and raises no ui.focus (#693), so the
+  // render follows it there.
+  let drawn: string[] = []
+  const follow = (keys: string[]) => {
+    const at = ringed === undefined ? -1 : drawn.indexOf(ringed)
+    if (at >= 0 && keys.length > 0) { ringed = keys[Math.min(at, keys.length - 1)] }
+    drawn = keys
+  }
   on('ui.focus', { component: 'Pane', requestId: PANE }, (_$, e, next) => {
     ringed = e.element
     return next(e)
@@ -154,18 +162,26 @@ export const register: Register = on => {
     const ui = $.ui.resolve(e)
     // The review takes the pane over until back, as tf's own takes its window: a pane opened from a press here would open behind this one.
     const shownDiff = await read($, diff)
-    if (shownDiff.length > 0) { return diffView(ui, shownDiff, () => closeReview($)) }
+    if (shownDiff.length > 0) {
+      drawn = []
+      return diffView(ui, shownDiff, () => closeReview($))
+    }
     const shown = await read($, snapshot)
     const shownIssue = await read($, opened)
-    if (shownIssue.number !== 0) { return openedIssue($, ui, shown, shownIssue) }
+    if (shownIssue.number !== 0) {
+      drawn = []
+      return openedIssue($, ui, shown, shownIssue)
+    }
     const items = await statusMenu($, ui, shown.autoMode ?? false)
     const room = Math.max(1, (e.viewport?.rows ?? 24) - 3 - items.length)
+    const [live, faded, open] = [await read($, agents), await read($, fading), await read($, expanded)]
+    follow([...statusKeys(shown, live, items.length > 0), ...rowKeys(shown, faded, open, room)])
     const { Box } = ui
     return (
       <Box flexDirection="column">
-        {statusRow($, ui, shown, await read($, agents))}
+        {statusRow($, ui, shown, live)}
         {items}
-        {issueRows($, ui, shown, await read($, fading), await read($, expanded), room, await read($, agents))}
+        {issueRows($, ui, shown, faded, open, room, live)}
       </Box>
     )
   })

@@ -2,7 +2,7 @@ import { atom, read, update } from 'claude-code'
 import type { UiPressArgument } from 'claude-code'
 
 import { status } from './format'
-import { menuItems, runChoice } from './menu'
+import { MENU, menuItems, runChoice } from './menu'
 import { resize, session } from './pane'
 import type { Render$, Ui } from './pane'
 import { cut } from './release'
@@ -40,6 +40,15 @@ export function statusRow($: Render$, ui: Ui, shown: Snapshot, live: Running[]) 
     </Box>
   )
 }
+
+// The keys of what statusRow and an open menu draw, in order.
+export const statusKeys = ({ review }: Snapshot, live: Running[], menuOpen: boolean) => [
+  'status',
+  ...live.map(({ id }) => `agent:${id}`),
+  ...(review ? ['review'] : []),
+  'release',
+  ...(menuOpen ? MENU : []),
+]
 
 // The status row's menu, open under it until a pick.
 export async function statusMenu($: Render$, ui: Ui, autoMode: boolean) {
