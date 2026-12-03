@@ -17,10 +17,16 @@ async function closeIssue($: EngineInterface) {
   await resize($)
 }
 
-// Escape leaves the issue view, as in tf's own. The key goes on unanswered after 50 ms, so the close isn't awaited.
+// Escape cancels a confirmation, else leaves the issue view, as in tf's own. The key goes on unanswered after 50 ms, so
+// neither is awaited.
 export function escapeKey(on: Parameters<Register>[0]) {
   on('ui.key', { component: 'Pane', requestId: PANE, key: 'escape' }, async ($, e, next) => {
-    if ((await read($, opened)).number === 0) { return next(e) }
+    const last = await read($, opened)
+    if (last.number === 0) { return next(e) }
+    if (last.confirming) {
+      void update($, opened, ({ confirming: _, ...rest }) => rest)
+      return {}
+    }
     void closeIssue($)
     return {}
   })
