@@ -1,7 +1,7 @@
 import type { Theme } from "@earendil-works/pi-coding-agent";
 import { truncateToWidth } from "@earendil-works/pi-tui";
 import type { IssueStatus } from "twilight-gh";
-import { type IssueInput, type IssueState, issueState as machineState } from "twilight-machine";
+import { type IssueInput, type IssueState, issueState as machineState } from "twilight-state-machine";
 import { fadeColor } from "./merged-fade.js";
 
 // One icon per state, so each reads on sight (#439). Most rows are unclaimed, so theirs is a quiet filled circle,

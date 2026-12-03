@@ -1,7 +1,7 @@
 {
-  "name": "twilight-machine",
+  "name": "twilight-state-machine",
   "version": "0.0.1",
-  "description": "A generic state machine: inputs produce a state, and the machine emits a new state on each change",
+  "description": "The generic state machine: inputs reduce to one input state, and each change runs a pure function of it that returns a string state",
   "license": "MIT",
   "type": "module",
   "exports": {

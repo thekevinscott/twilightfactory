@@ -13,7 +13,7 @@ export default defineConfig({
         "packages/test-proxy/tests/**/*.test.ts",
         "packages/gh/tests/**/*.test.ts",
         "packages/main-state-machine/tests/**/*.test.ts",
-        "packages/machine/tests/**/*.test.ts",
+        "packages/state-machines/*/tests/**/*.test.ts",
       ],
     exclude: budget ? configDefaults.exclude : [...configDefaults.exclude, "tests/budget/**"],
     setupFiles: [fileURLToPath(new URL("./setup.ts", import.meta.url))],

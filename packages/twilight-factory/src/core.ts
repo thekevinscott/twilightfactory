@@ -1,5 +1,5 @@
 import * as gh from "twilight-gh";
-import { epicMachine } from "twilight-machine";
+import { epicMachine } from "twilight-state-machine";
 import { type Config, loadConfig, timing } from "./config.js";
 import type { ConflictReactions } from "./conflicts.js";
 import { currentState } from "./current-state.js";
