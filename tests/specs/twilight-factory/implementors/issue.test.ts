@@ -1,4 +1,3 @@
-import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, test } from 'vitest';
@@ -11,9 +10,10 @@ const setup = () => {
   const { cwd, origin } = checkout();
   const github = fakeGitHub();
   let entered = 0;
-  const actions = issueImplementor({ github: github.github, repo, cwd, issue: 12, agent: async () => { entered += 1; } });
+  let stops = 0;
+  const actions = issueImplementor({ github: github.github, repo, cwd, issue: 12, agent: async () => { entered += 1; }, stopAgent: () => { stops += 1; } });
   const dir = path.join(cwd, '.worktrees', 'issue-12');
-  return { cwd, origin, dir, github, actions, entered: () => entered };
+  return { cwd, origin, dir, github, actions, entered: () => entered, stops: () => stops };
 };
 
 test('It has an action for every state of the issue machine', () => {
@@ -27,16 +27,14 @@ test('CLOSE closes the epic', async () => {
   expect(github.requests[0]?.body).toMatchObject({ state: 'closed' });
 });
 
-test("STOP_AGENT kills the agent in the worktree and sets its state to stopped", async () => {
-  const { cwd, dir, actions } = setup();
+test("STOP_AGENT asks the mod to stop the issue's agent and sets its state to stopped", async () => {
+  const { cwd, dir, actions, stops } = setup();
   git(cwd, 'worktree', 'add', '-q', dir, '-b', 'issue-12');
   const stateFile = path.join(dir, '.state/agent/agent.json');
   mkdirSync(path.dirname(stateFile), { recursive: true });
   writeFileSync(stateFile, JSON.stringify({ state: 'working', tries: 1, pid: 1 }));
-  const agent = spawn('sleep', ['30'], { cwd: dir });
-  const exited = new Promise(resolve => { agent.on('exit', resolve); });
   await actions.STOP_AGENT();
-  await exited;
+  expect(stops()).toBe(1);
   expect(JSON.parse(readFileSync(stateFile, 'utf8'))).toMatchObject({ state: 'stopped', tries: 1 });
 });
 

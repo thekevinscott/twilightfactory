@@ -2,7 +2,8 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, test } from 'vitest';
 import { type OpenPullRequest, tickPullRequest, tickPullRequests } from '../../../../packages/twilight-factory/src/pull-request-tick.ts';
-import { pullRequestAgentCommand } from '../../../../packages/twilight-factory/src/pull-request-agent.ts';
+import type { AgentRequest, AgentRequests } from '../../../../packages/twilight-factory/src/agent-requests.ts';
+import { pullRequestAgentPrompt } from '../../../../packages/twilight-factory/src/pull-request-agent.ts';
 import { checkout, fakeGitHub, git, repo, type Request } from '../implementors/fakes.ts';
 
 // #782: tf ticks the pull request machine per open PR, runs its implementor, and on AGENT the agent machine with the PR's parameters.
@@ -49,6 +50,15 @@ const withBranch = () => {
 
 const readState = (dir: string) => JSON.parse(readFileSync(path.join(dir, '.state/pr/agent.json'), 'utf8'));
 
+// As the Claude Code mod does: it starts the subagent and marks the state file working.
+const mod = (started: AgentRequest[] = []): AgentRequests => ({
+  start: request => {
+    started.push(request);
+    writeFileSync(request.stateFile, JSON.stringify({ ...JSON.parse(readFileSync(request.stateFile, 'utf8')), state: 'working' }));
+  },
+  stop: () => undefined,
+});
+
 test('A pull request without auto-merge gets it, and nothing else is read', async () => {
   const fake = github();
   const state = await tickPullRequest({ github: fake.github, repo, cwd: '.' }, pr({ autoMerge: false }));
@@ -60,25 +70,21 @@ test('A pull request without auto-merge gets it, and nothing else is read', asyn
 test('A conflicted pull request enters the agent machine, which makes its worktree and then starts its agent', async () => {
   const { cwd, dir } = withBranch();
   const fake = github({ mergeable: 'dirty' });
-  const launched: string[] = [];
-  const command = () => (worktree: string) => {
-    launched.push(worktree);
-    return ['true'];
-  };
-  const tick = { github: fake.github, repo, cwd, command };
+  const started: AgentRequest[] = [];
+  const tick = { github: fake.github, repo, cwd, requests: mod(started) };
   expect(await tickPullRequest(tick, pr())).toBe('AGENT');
   expect(readState(dir)).toEqual({ state: 'not-started', tries: 0 });
   expect(git(dir, 'branch', '--show-current')).toBe('fix-thing');
-  expect(launched).toEqual([]);
+  expect(started).toEqual([]);
   await tickPullRequest(tick, pr());
-  expect(launched).toEqual([dir]);
+  expect(started.map(request => [request.name, request.dir])).toEqual([['pr #40', dir]]);
   expect(readState(dir)).toMatchObject({ tries: 1, state: expect.stringMatching(/^(?:working|complete)$/) });
 });
 
 test("The PR's agent pushes its commits once it is complete", async () => {
   const { cwd, origin, dir } = withBranch();
   const fake = github({ mergeable: 'dirty' });
-  const tick = { github: fake.github, repo, cwd, command: () => () => ['true'] };
+  const tick = { github: fake.github, repo, cwd, requests: mod() };
   await tickPullRequest(tick, pr());
   git(dir, 'commit', '-q', '--allow-empty', '-m', 'Resolve the conflict');
   const stateFile = path.join(dir, '.state/pr/agent.json');
@@ -106,7 +112,7 @@ test('A comment that tf answered with a comment leaves the pull request waiting,
   expect(paths(fake.requests).some(line => line.includes('/commits/'))).toBe(false);
 });
 
-test('With no agent command from the host, AGENT does nothing', async () => {
+test('With no agent requests from the host, AGENT does nothing', async () => {
   const { cwd, dir } = withBranch();
   const fake = github({ mergeable: 'dirty' });
   expect(await tickPullRequest({ github: fake.github, repo, cwd }, pr())).toBe('AGENT');
@@ -133,8 +139,7 @@ test('Each open pull request is ticked, drafts excepted', async () => {
 });
 
 test("The agent's prompt names the PR's branches and carries its comments", () => {
-  const [file, flag, prompt] = pullRequestAgentCommand(pr(), [comment('Please rename it', '2026-12-02T00:00:00Z')])('/w');
-  expect([file, flag]).toEqual(['claude', '-p']);
+  const prompt = pullRequestAgentPrompt(pr(), [comment('Please rename it', '2026-12-02T00:00:00Z')]);
   expect(prompt).toContain('git merge origin/main');
   expect(prompt).toContain('`fix-thing`');
   expect(prompt).toContain('Please rename it');

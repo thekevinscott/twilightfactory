@@ -1,0 +1,39 @@
+import { spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { expect, test } from 'vitest';
+
+// #805: the tf-worker agent type holds the machine's contract, and its Bash hook refuses gh and git push.
+
+const root = fileURLToPath(new URL('../../../', import.meta.url));
+const guard = `${root}.claude/hooks/tf-worker-guard.mjs`;
+
+const run = (command: string) =>
+  spawnSync('node', [guard], { input: JSON.stringify({ tool_name: 'Bash', tool_input: { command } }), encoding: 'utf8' });
+
+test.each([
+  'gh issue view 12',
+  'gh pr create --fill',
+  'cd sub && gh api repos',
+  'git push origin issue-12',
+  'git -C . push',
+  'GIT_SSH_COMMAND=x git push',
+])('The guard refuses %s', command => {
+  const { status, stderr } = run(command);
+  expect(status).toBe(2);
+  expect(stderr).toContain('comment.md');
+});
+
+test.each(['git commit -m "push the fix"', 'git status', 'just lint', 'grep -r ghost .'])('The guard lets %s through', command => {
+  expect(run(command).status).toBe(0);
+});
+
+test('The agent type runs the guard on Bash and keeps to the coding tools', () => {
+  const agent = readFileSync(`${root}.claude/agents/tf-worker.md`, 'utf8');
+  const [, frontmatter = '', brief = ''] = agent.split(/^---$/m);
+  expect(frontmatter).toMatch(/^name: tf-worker$/m);
+  expect(frontmatter).toMatch(/^tools: Read, Edit, Write, Glob, Grep, Bash$/m);
+  expect(frontmatter).toContain('tf-worker-guard.mjs');
+  expect(brief).toContain('comment.md');
+  expect(brief).toMatch(/never push/i);
+});

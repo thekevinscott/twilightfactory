@@ -44,7 +44,7 @@ The machine writes the state file; the agent never does. The agent writes only c
 
 Actions:
 - **CREATE_WORKTREE**: deterministically checks out the worktree if it is missing, and writes the state file as `{ "state": "not-started", "tries": 0 }`. `.state/` is gitignored.
-- **START_AGENT**: removes the target's `complete` label and any old `comment.md`, then launches the agent through a wrapper and increments `tries`. No limit on tries. The wrapper sets `state` to `working` with the agent's `pid` and `seen`, the time of the target's latest change, and to `complete` when the agent exits cleanly. An agent that exits with an error or dies stays `working` with a dead pid, so the next tick starts it again. "Target changed since the last run?" compares the target's latest change against `seen`.
+- **START_AGENT**: removes the target's `complete` label and any old `comment.md`, increments `tries`, then asks the Claude Code mod for the agent: a `tf-worker` subagent named `issue #N` or `pr #N` in the worktree (`.claude/agents/tf-worker.md`, #805). No limit on tries. The mod sets `state` to `working` with its Claude Code session's `pid` and `seen`, the time of the target's latest change, and to `complete` when the subagent answers. A subagent that is stopped, errors, or whose session dies stays `working` with no live pid, so the next tick asks again. With no Claude Code session to answer, nothing starts and the next tick asks again. "Target changed since the last run?" compares the target's latest change against `seen`.
 - **COMMENT**: posts `comment.md` on the target and labels the target `complete`. Agents have no GitHub access.
 - **DELIVER**: the parent's action, from the table, then what the table says to do with the state file.
 
