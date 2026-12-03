@@ -2,7 +2,7 @@ import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-a
 import * as gh from "twilight-gh";
 import { chatContext } from "./chat-context.js";
 import { codeReload } from "./code-reload.js";
-import { type Config, loadConfig, setAutoAgents } from "./config.js";
+import { type Config, loadConfig } from "./config.js";
 import { tfCore } from "./core.js";
 import { liveContext } from "./live-context.js";
 import { githubRepo } from "./github-repo.js";
@@ -33,10 +33,7 @@ export default function tfExtension(pi: ExtensionAPI) {
     (ctx, number, row, notices) =>
       showIssue(ctx, number, async () => gh.issueDetail(gh.client(await githubToken(() => undefined)), await githubRepo(ctx.cwd), number), row, notices, drilldownAgent(pi, ctx, dispatched, number, () => dispatch(ctx, number))),
     ctx =>
-      void openRunMenu(ctx, kind => startManualRun(ctx, kind), {
-        on: async () => (await loadConfig(ctx.cwd)).agents.auto,
-        set: async on => { await setAutoAgents(ctx.cwd, on); void coreOf(ctx).show(); },
-      }),
+      void openRunMenu(ctx, kind => startManualRun(ctx, kind)),
     () => undefined,
     ctx => void openReview(ctx),
     ctx => void releases.confirm(ctx, async (tag, sha) => {

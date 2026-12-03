@@ -1,5 +1,3 @@
-import { existsSync, readFileSync } from 'node:fs';
-import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
@@ -54,7 +52,7 @@ const openMenu = async (term: ReturnType<typeof startClaude>) => {
   await expectTerminal(term.getByText('measured run')).toBeVisible();
 };
 
-// The menu sits under the status row and its buttons: plain run, measured run, then auto mode.
+// The menu sits under the status row and its buttons: plain run, then measured run.
 const pickInMenu = async (term: ReturnType<typeof startClaude>, items: string[]) => {
   for (const item of items) {
     await walk(term, '\x1b[B', holdsFocus(term, item));
@@ -67,21 +65,8 @@ test('The status row opens a menu, and picking a run dispatches tests.yml on mai
   const term = startClaude(terminal, { mod, env: { ...proxyEnv('pr-pane/status-menu', log), GH_TOKEN: 'gho_mod' }, cols: 160, cwd: gitRepo() });
   await openMenu(term);
   await expectTerminal(term.getByText('plain run')).toBeVisible();
-  await expectTerminal(term.getByText('auto agents: off')).toBeVisible();
   await pickInMenu(term, ['plain run', 'measured run']);
   const dispatch = await next(isDispatch);
   expect(JSON.parse(dispatch.body)).toEqual({ ref: 'main', inputs: { kind: 'measured' } });
   await expectTerminal(term.getByText('tf: started a measured run on main')).toBeVisible({ timeout: 15_000 });
-});
-
-test('The status menu turns auto mode on in .twilightfactory.toml', async ({ terminal }) => {
-  const { log } = await proxyRequests();
-  const cwd = gitRepo();
-  const term = startClaude(terminal, { mod, env: { ...proxyEnv('pr-pane/status-menu', log), GH_TOKEN: 'gho_mod' }, cols: 160, cwd });
-  await openMenu(term);
-  await pickInMenu(term, ['plain run', 'measured run', 'auto agents: off']);
-  const config = path.join(cwd, '.twilightfactory.toml');
-  await expect.poll(() => (existsSync(config) ? readFileSync(config, 'utf8') : ''), { timeout: 15_000 }).toContain('auto = true');
-  await expectTerminal(term.getByText('tf: auto agents on')).toBeVisible();
-  expect(requestLog(log).filter(isDispatch)).toEqual([]);
 });

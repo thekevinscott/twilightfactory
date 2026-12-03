@@ -1,5 +1,3 @@
-import { existsSync } from 'node:fs';
-import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
@@ -83,11 +81,4 @@ test('A read-only session dispatches no tests run from the status menu', async (
   await pickInMenu(term, [/plain run/]);
   await expectTerminal(term.getByText(`tf: couldn't start a plain run: ${REFUSED}`)).toBeVisible({ timeout: 15_000 });
   expect(requestLog(log).filter(isGithubWrite)).toEqual([]);
-}, 60_000);
-
-test('A read-only session leaves auto mode off when the status menu turns it on', async ({ terminal }) => {
-  const { term, cwd } = await startReadOnly(terminal, { mod, fixture: 'pr-pane/status-menu' });
-  await pickInMenu(term, [/plain run/, /measured run/, /auto agents: off/]);
-  await expectTerminal(term.getByText(`tf: couldn't turn auto agents on: ${REFUSED}`)).toBeVisible({ timeout: 15_000 });
-  expect(existsSync(path.join(cwd, '.twilightfactory.toml'))).toBe(false);
 }, 60_000);
