@@ -20,12 +20,17 @@ const jobLines = (jobs: gh.FailedJob[], annotated: gh.JobAnnotations[]) =>
     return [`- ${job}: ${conclusion}${step}${error}`, ...annotations.map(message => `  - ${message}`)].join("\n");
   });
 
+const runLine = (run: gh.Run) => `${gh.WORKFLOW} run ${run.id} on main failed`;
+
 const fileRedIssue = async ({ github, repo, lastRun: run }: SystemContext) => {
   if (!run) { return; }
   // The agent can read the run's logs itself, so a failed lookup only costs the issue its job list.
   const [jobs, annotated] = await Promise.all([gh.failedJobs(github, repo, run.id).catch(() => []), gh.failedJobAnnotations(github, repo, run.id).catch(() => [])]);
+  // Read last, right before filing: the machine's own read of the red issues can predate an issue filed for this run (#830).
+  const filed = await gh.openRedIssueBodies(github, repo);
+  if (filed.some(issue => issue.body.startsWith(`${runLine(run)} `))) { return; }
   const body = [
-    `${gh.WORKFLOW} run ${run.id} on main failed at ${run.headSha}: ${run.url}`,
+    `${runLine(run)} at ${run.headSha}: ${run.url}`,
     `Conclusion: ${run.conclusion}`,
     ...(annotated.length > 0 ? ["Failed jobs:", ...jobLines(jobs, annotated)] : []),
   ].join("\n\n");

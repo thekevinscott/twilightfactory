@@ -70,3 +70,28 @@ test('FILE_ISSUE files an issue labeled red and claim that names each failed job
   expect(body).toContain('The job has exceeded the maximum execution time');
   expect(body).not.toContain('lint');
 });
+
+test('FILE_ISSUE files nothing when an open red issue already names the run (#830)', async () => {
+  const github = fakeGitHub(({ method, url }) => {
+    if (method === 'GET' && new URL(url).pathname === '/repos/owner/name/issues') {
+      return [{ number: 827, title: 'main is red at abcdef0', body: `tests.yml run 7 on main failed at abcdef0123: ${run.url}` }];
+    }
+    if (url.includes('/jobs')) { return { jobs: [] }; }
+    return [];
+  });
+  await implementor(github).FILE_ISSUE();
+  expect(github.requests.filter(({ method }) => method === 'POST')).toEqual([]);
+});
+
+test('FILE_ISSUE still files when the open red issues name other runs (#830)', async () => {
+  const github = fakeGitHub(({ method, url }) => {
+    if (method === 'GET' && new URL(url).pathname === '/repos/owner/name/issues') {
+      return [{ number: 800, title: 'main is red at 1234567', body: 'tests.yml run 70 on main failed at 1234567: https://github.com/owner/name/actions/runs/70' }];
+    }
+    if (method === 'POST' && url.endsWith('/issues')) { return { number: 9, html_url: 'https://github.com/owner/name/issues/9' }; }
+    if (url.includes('/jobs')) { return { jobs: [] }; }
+    return [];
+  });
+  await implementor(github).FILE_ISSUE();
+  expect(github.requests.filter(({ method, url }) => method === 'POST' && url.endsWith('/issues'))).toHaveLength(1);
+});
