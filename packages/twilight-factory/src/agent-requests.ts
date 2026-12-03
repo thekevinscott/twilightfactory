@@ -4,12 +4,18 @@ import { setTimeout as sleep } from "node:timers/promises";
 // START_AGENT's launch (packages/state-machines/agent/README.md). `seen` is the time of the target's latest change.
 export type Launch = (dir: string, stateFile: string, seen: string | undefined) => Promise<void>;
 
+export type AgentKind = "issue" | "pr";
+
+export interface AgentTarget {
+  kind: AgentKind;
+  number: number;
+}
+
 // A subagent the Claude Code mod starts in `dir`, named `issue #N` or `pr #N`. The mod writes the state file.
-export interface AgentRequest {
-  name: string;
+// No prompt: journald splits a line over about 48K, so the mod fetches it with `tf prompt` (#817).
+export interface AgentRequest extends AgentTarget {
   dir: string;
   stateFile: string;
-  prompt: string;
   seen?: string;
 }
 
@@ -40,10 +46,10 @@ const working = (text: string) => {
 
 // Resolves once the mod has written the state file as working, so the next tick can't ask twice. With no Claude Code
 // session to answer, it gives up after `waitMs` and the next tick asks again.
-export const requestAgent = (requests: AgentRequests, name: string, prompt: () => Promise<string>, waitMs = START_WAIT_MS): Launch =>
+export const requestAgent = (requests: AgentRequests, { kind, number }: AgentTarget, waitMs = START_WAIT_MS): Launch =>
   async (dir, stateFile, seen) => {
     const before = await read(stateFile);
-    requests.start({ name, dir, stateFile, prompt: await prompt(), ...(seen === undefined ? {} : { seen }) });
+    requests.start({ kind, number, dir, stateFile, ...(seen === undefined ? {} : { seen }) });
     for (let waited = 0; waited < waitMs; waited += POLL_MS) {
       const now = await read(stateFile);
       if (now !== before && working(now)) { return; }

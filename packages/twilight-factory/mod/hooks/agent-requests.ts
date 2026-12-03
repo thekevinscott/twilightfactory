@@ -1,9 +1,10 @@
 import type { EngineInterface } from 'claude-code'
 
+import { cliPath } from './format'
 import { claudePid, refusal } from './session'
 
 // tf's START_AGENT and STOP_AGENT, printed by `tf run` (src/agent-requests.ts, #805).
-interface Start { name: string; dir: string; stateFile: string; prompt: string; seen?: string }
+interface Start { kind: 'issue' | 'pr'; number: number; dir: string; stateFile: string; seen?: string }
 
 const START = /^agent: start (?<json>\{.*\})$/
 const STOP = /^agent: stop (?<json>\{.*\})$/
@@ -30,10 +31,23 @@ async function live($: EngineInterface, name: string) {
 }
 
 // The state file names the subagent and this session's pid, which tf reads as "agent process alive?".
-async function start($: EngineInterface, cwd: string, { name, dir, stateFile, prompt, seen }: Start) {
+// The request carries no prompt (#817); with none to fetch, no subagent starts and tf asks again on a later tick.
+async function prompt($: EngineInterface, cwd: string, { kind, number }: Start) {
+  const { exitCode, stdout } = await $.process.run(['node', cliPath($.plugin.root), 'prompt', kind, String(number)], { cwd })
+  return exitCode === 0 && stdout ? stdout : undefined
+}
+
+async function spawn($: EngineInterface, cwd: string, request: Start, name: string) {
+  const task = await prompt($, cwd, request)
+  return task === undefined ? undefined : (await $.agent.spawn({ prompt: task, description: name, subagentType: 'tf-worker', cwd: request.dir })).agentId
+}
+
+async function start($: EngineInterface, cwd: string, request: Start) {
+  const { kind, number, stateFile, seen } = request
+  const name = `${kind} #${number}`
   if (await refusal($, cwd, 'agent')) { return }
   const [running] = await live($, name)
-  const agentId = running?.id ?? (await $.agent.spawn({ prompt, description: name, subagentType: 'tf-worker', cwd: dir })).agentId
+  const agentId = running?.id ?? (await spawn($, cwd, request, name))
   if (!agentId) { return }
   const state = await readState($, stateFile)
   await writeState($, stateFile, { ...state, state: 'working', pid: Number(await claudePid($)), agent: agentId, ...(seen === undefined ? {} : { seen }) })
