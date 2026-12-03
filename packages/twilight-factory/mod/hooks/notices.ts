@@ -13,19 +13,46 @@ const eachLine = async (chunks: AsyncIterable<{ stream: string; text: string }>,
 }
 
 // A notice that names an issue or pull request belongs to its row, not the chat (notices.ts).
-const chatNotice = (line: string) => /^notice: (?!#\d)(?<text>.+)$/.exec(line)?.groups?.text
+const noticeText = (line: string) => /^notice: (?!#\d)(?<text>.+)$/.exec(line)?.groups?.text
+
+// A notice whose tail is a process's output shows in the chat as tf's fixed words; the output goes to the pane's
+// error rows (#849). tf's own reasons for not pulling stay in the chat.
+const OUTPUT: [RegExp, string][] = [
+  [/^after_pull failed: (?<output>.+)$/, 'rebuild after pull failed'],
+  [/^did not pull main: (?!uncommitted changes$|the checkout is on |There is no tracking information for main$)(?<output>.+)$/, 'did not pull main'],
+]
+
+const chatNotice = (text: string) => {
+  for (const [pattern, fixed] of OUTPUT) {
+    const output = pattern.exec(text)?.groups?.output
+    if (output) { return { text: fixed, output } }
+  }
+  return { text }
+}
 
 // tf run prints main's state when it changes, and `changed:` when GitHub's open issue list does (#670).
 const changed = (line: string) => /^(?:main|changed): /.test(line)
 
+interface Listeners {
+  // GitHub changed.
+  onChange: () => void
+  // Every line.
+  onLine?: (line: string) => void
+  // A notice's process output, or undefined once main pulls again.
+  onOutput?: (output: string | undefined) => void
+}
+
 // tf run writes its notices to its unit's journal. Following from now on shows each once, as they come, with
-// nothing kept. A line that says GitHub changed calls `onChange`; every line goes to `onLine` too.
-export async function followNotices($: EngineInterface, repo: string, onChange: () => void, onLine: (line: string) => void = () => undefined) {
+// nothing kept.
+export async function followNotices($: EngineInterface, repo: string, { onChange, onLine, onOutput }: Listeners) {
   const journal = $.process.spawn({ argv: ['journalctl', '--user', `--unit=${unitOf(repo)}`, '--follow', '--lines=0', '--output=cat'] })
   await eachLine(journal, line => {
-    onLine(line)
+    onLine?.(line)
     if (changed(line)) { onChange() }
-    const notice = chatNotice(line)
-    if (notice) { $.ui.log(`tf: ${notice}`) }
+    const text = noticeText(line)
+    if (!text) { return }
+    const notice = chatNotice(text)
+    $.ui.log(`tf: ${notice.text}`)
+    if (notice.output) { onOutput?.(notice.output) } else if (text.startsWith('pulled main to ')) { onOutput?.(undefined) }
   })
 }
