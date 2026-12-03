@@ -31,6 +31,12 @@ async function daemon($: EngineInterface, cli: string, repo: string, checkout: s
   return claude
 }
 
+// The repository as tf names it, read from git so the loop starts even when `tf state` doesn't answer (#724).
+export async function originRepo($: EngineInterface, cwd: string) {
+  const origin = await $.process.run(['git', 'remote', 'get-url', 'origin'], { cwd })
+  return /github\.com[:/](?<name>.+?)(?:\.git)?$/.exec(origin.stdout.trim())?.groups?.name
+}
+
 // Starts tf's loop for the repository unless one runs, and reads whether this session may write.
 // tf's loop lets one session per repository write; any other reads. Writes ask it with `tf write`.
 export async function startLoop($: EngineInterface, cli: string, cwd: string, repo: string) {

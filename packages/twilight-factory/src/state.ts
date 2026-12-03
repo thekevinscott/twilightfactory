@@ -24,7 +24,7 @@ const signIn = () =>
     process.stderr.write(`sign in to GitHub: enter ${userCode} at ${verificationUri}\n`);
   });
 
-export const signedIn = async (cwd: string) => ({ github: gh.client(await signIn()), repo: await githubRepo(cwd) });
+export const signedIn = async (cwd: string) => ({ github: gh.client(await signIn(), {}, { paced: false }), repo: await githubRepo(cwd) });
 
 type GitHub = ReturnType<typeof gh.client>;
 

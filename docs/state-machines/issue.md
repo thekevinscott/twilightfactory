@@ -24,7 +24,7 @@ First match wins:
 | CLOSED | 🚫 | closed as not planned |
 | NEEDS_KEVIN | 🙋 | the fixer or the issue's agents asked Kevin (phase `question`), or a draft PR that closes it waits on his approval |
 | WORKING | 🟡 | an agent process works on it |
-| CONFLICTED | ⚔️ | an open PR that closes it conflicts with main |
+| CONFLICTED | 🩹 | an open PR that closes it conflicts with main |
 | PR | 📝 | an open PR closes it, draft or ready |
 | UNCLAIMED | `●` (dim) | open, no agent, no PR |
 
