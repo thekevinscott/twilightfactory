@@ -7,7 +7,12 @@ const read = (file: string) => readFileSync(new URL(`../../../${file}`, import.m
 // Each CI job's `just test` starts with a cold tsc build of the four packages: 10.6s of the 12.7s before
 // vitest starts, against about 0.5s for compose itself (#274). Keeping each package's dist and wireit's
 // fingerprint across runs lets wireit skip every package whose sources did not change.
-const paths = ['packages/*/dist', 'packages/*/.wireit'];
+const paths = [
+  'packages/*/dist',
+  'packages/*/.wireit',
+  'packages/state-machines/*/dist',
+  'packages/state-machines/*/.wireit',
+];
 
 test('CI restores the packages built by the last run on main before the tests', () => {
   const { steps } = parse(read('.github/actions/setup-tests/action.yml')).runs;

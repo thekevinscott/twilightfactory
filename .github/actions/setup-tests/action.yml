@@ -33,6 +33,8 @@ runs:
         path: |
           packages/*/dist
           packages/*/.wireit
+          packages/state-machines/*/dist
+          packages/state-machines/*/.wireit
         key: build-${{ github.run_id }}
         restore-keys: build-
     # tests/docker/run.sh runs this image instead of building its own.
