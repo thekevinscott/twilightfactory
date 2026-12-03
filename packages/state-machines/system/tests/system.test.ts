@@ -7,7 +7,7 @@ const ago = (ms: number) => new Date(now - ms).toISOString();
 
 const green: Run = { status: "completed", conclusion: "success", createdAt: ago(2 * HOUR), headSha: "a" };
 
-const base: SystemInput = { lastRun: green, head: "b", redIssueOpen: false, now };
+const base: SystemInput = { lastRun: green, head: "b", redIssueOpen: false, fixPassed: false, now };
 
 test.each<[string, Partial<SystemInput>, string]>([
   ["no run yet", { lastRun: null }, "GO"],
@@ -20,6 +20,8 @@ test.each<[string, Partial<SystemInput>, string]>([
   ["a failed run with new commits on main tests them", { lastRun: { ...green, conclusion: "failure" } }, "GO"],
   ["a failed run with new commits tests them even with a red issue open", { lastRun: { ...green, conclusion: "failure" }, redIssueOpen: true }, "GO"],
   ["a fresh failed run with new commits tests them", { lastRun: { ...green, conclusion: "failure", createdAt: ago(1) } }, "GO"],
+  ["a failed run whose new head is the latest fix's green code counts as green", { lastRun: { ...green, conclusion: "failure" }, fixPassed: true }, "STOP"],
+  ["a failed run with no new commits files its issue even if the fix passed", { lastRun: { ...green, conclusion: "failure" }, head: "a", fixPassed: true }, "FILE_ISSUE"],
   ["the last green run is under an hour old", { lastRun: { ...green, createdAt: ago(HOUR - 1) } }, "STOP"],
   ["the last green run is an hour old with no new commits", { lastRun: { ...green, createdAt: ago(HOUR) }, head: "a" }, "STOP"],
   ["the last green run is an hour old with new commits", { lastRun: { ...green, createdAt: ago(HOUR) } }, "GO"],
@@ -45,6 +47,7 @@ test("It is a machine over async inputs", async () => {
     lastRun: from<Run | null>(green, { ...green, conclusion: "failure", headSha: "b" }),
     head: once("b"),
     redIssueOpen: once(false),
+    fixPassed: once(false),
     now: once(now),
   });
   for await (const state of states) { seen.push(state); }

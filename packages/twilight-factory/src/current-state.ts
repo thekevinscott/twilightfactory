@@ -35,7 +35,7 @@ const decide = async (github: GitHub, repo: string) => {
     const inProgress = run !== null && run.status !== "completed";
     const red = run !== null && !inProgress && run.conclusion !== "success";
     const [head, fixing] = await Promise.all([inProgress ? "" : first("main.head"), red ? first("main.red_issues") : []]);
-    const state = systemState({ lastRun: run, head, redIssueOpen: fixing.length > 0, now: Date.now() });
+    const state = systemState({ lastRun: run, head, redIssueOpen: fixing.length > 0, fixPassed: false, now: Date.now() });
     const shown: MainState = run && run.status !== "completed" ? { state, running: gh.runKind(run) } : { state, fixing, lastRun: run?.id };
     return { state, run, fixing, shown, head };
   } finally {

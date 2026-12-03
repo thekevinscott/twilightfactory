@@ -14,6 +14,8 @@ export interface SystemInput {
   lastRun: Run | null;
   head: string;
   redIssueOpen: boolean;
+  // Main's head has the same tree as the latest merged fix, and that fix's own tests.yml run passed (#498).
+  fixPassed: boolean;
   // Epoch milliseconds, so the machine stays pure.
   now: number;
 }
@@ -22,13 +24,13 @@ export type SystemInputs = { [K in keyof SystemInput]: AsyncIterable<SystemInput
 
 const HOUR = 60 * 60 * 1000;
 
-export const systemState = ({ lastRun, head, redIssueOpen, now }: SystemInput): SystemState => {
+export const systemState = ({ lastRun, head, redIssueOpen, fixPassed, now }: SystemInput): SystemState => {
   if (lastRun === null) { return "GO"; }
   if (lastRun.status !== "completed") { return "STOP"; }
   // GitHub reports a job timeout as `cancelled`, so anything but success is red.
   const newCommits = lastRun.headSha !== head;
   if (lastRun.conclusion !== "success") {
-    if (newCommits) { return "GO"; }
+    if (newCommits) { return fixPassed ? "STOP" : "GO"; }
     return redIssueOpen ? "STOP" : "FILE_ISSUE";
   }
   if (now - Date.parse(lastRun.createdAt) < HOUR) { return "STOP"; }
