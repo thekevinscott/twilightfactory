@@ -34,11 +34,14 @@ export const agentIssues = async (cwd: string) => {
   return found;
 };
 
+const branchExists = (cwd: string, branch: string) =>
+  git(cwd, "rev-parse", "--verify", "-q", `refs/heads/${branch}`).then(() => true, () => false);
+
 // From a fresh origin/main; an offline fetch leaves the last one fetched. True when this call made it.
 export const ensureWorktree = async (cwd: string, dir: string, branch: string) => {
   if (existsSync(dir)) { return false; }
   await git(cwd, "fetch", "-q", "origin", "main").catch(() => undefined);
-  const exists = await git(cwd, "rev-parse", "--verify", "-q", `refs/heads/${branch}`).then(() => true, () => false);
+  const exists = await branchExists(cwd, branch);
   await (exists ? git(cwd, "worktree", "add", "-q", dir, branch) : git(cwd, "worktree", "add", "-q", dir, "-b", branch, "origin/main"));
   return true;
 };
@@ -91,14 +94,16 @@ export const stopIn = async (dir: string) => {
 
 // For hosts that can't see each other's agents, as two Claude Code sessions can't: the worktree is the claim (#648).
 // Of callers racing for it, git lets one make it; an existing one is taken over only once it has gone idle.
+// git makes the branch before the directory, so a loser may find either one there.
 export const claimWorktree = async (cwd: string, dir: string, branch: string) => {
   if (existsSync(dir)) {
     if (!(await idle(dir))) { return false; }
     await markActive(dir);
     return true;
   }
-  return ensureWorktree(cwd, dir, branch).catch((error: unknown) => {
-    if (existsSync(dir)) { return false; }
+  const hadBranch = await branchExists(cwd, branch);
+  return ensureWorktree(cwd, dir, branch).catch(async (error: unknown) => {
+    if (existsSync(dir) || (!hadBranch && (await branchExists(cwd, branch)))) { return false; }
     throw error;
   });
 };

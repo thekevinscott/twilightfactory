@@ -20,13 +20,14 @@ const repoWithWorktree = () => {
 };
 
 // The poll is set far past the test's end, so only the change in the pull request list can start the pass (#670).
+// TF_HUNG_MS is 1 ms, so the fresh worktree doesn't look like an agent is still working in it (#687).
 test('It removes the worktree of a pull request that merges while tf runs, without waiting for a poll', async ({ terminal }) => {
   const repo = repoWithWorktree();
   const { term, log } = await startTf(terminal, {
     fixture: 'worktrees/none',
     cwd: repo,
     cols: 160,
-    env: { GH_TOKEN: 'gho_worktrees', TF_POLL_MS: '600000', TF_WATCH_MS: '50' },
+    env: { GH_TOKEN: 'gho_worktrees', TF_POLL_MS: '600000', TF_WATCH_MS: '50', TF_HUNG_MS: '1' },
   });
   expect(existsSync(path.join(repo, '.worktrees/merged'))).toBe(true);
   proxyEnv('worktrees/closed', log);
