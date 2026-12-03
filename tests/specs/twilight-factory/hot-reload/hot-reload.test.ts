@@ -35,7 +35,8 @@ const repoBehind = (afterPull: string) => {
   git(clone, 'clone', '-q', bare, '.');
   git(clone, 'commit', '-q', '--allow-empty', '-m', 'merged upstream');
   git(clone, 'push', '-q', 'origin', 'main');
-  git(repo, 'config', 'branch.main.remote', bare);
+  git(repo, 'remote', 'add', 'upstream', bare);
+  git(repo, 'config', 'branch.main.remote', 'upstream');
   git(repo, 'config', 'branch.main.merge', 'refs/heads/main');
   return { repo, sha: git(clone, 'rev-parse', '--short', 'HEAD') };
 };

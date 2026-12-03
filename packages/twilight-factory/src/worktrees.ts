@@ -157,8 +157,13 @@ export const pullMain = (cwd: string): Promise<{ lines: string[]; built: boolean
     if (branch !== "main") { return { lines: [`did not pull main: the checkout is on ${branch}`], built: false }; }
     if (await git(cwd, "status", "--porcelain", "--untracked-files=no")) { return { lines: ["did not pull main: uncommitted changes"], built: false }; }
     const before = await git(cwd, "rev-parse", "HEAD");
+    if (!(await git(cwd, "config", "branch.main.merge").catch(() => ""))) {
+      return { lines: ["did not pull main: There is no tracking information for main"], built: false };
+    }
+    // Merges the upstream ref, not FETCH_HEAD, which overlapping fetches can fill with several heads (#732).
     try {
-      await git(cwd, "pull", "--ff-only", "--quiet");
+      await git(cwd, "fetch", "--quiet", "--no-write-fetch-head");
+      await git(cwd, "merge", "--ff-only", "--quiet", "@{upstream}");
     } catch (error) {
       return { lines: [`did not pull main: ${failure(error)}`], built: false };
     }

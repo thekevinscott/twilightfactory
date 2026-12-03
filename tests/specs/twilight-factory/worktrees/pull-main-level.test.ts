@@ -21,7 +21,8 @@ const behindUpstream = () => {
   git(clone, 'commit', '-q', '--allow-empty', '-m', 'merged while tf was down');
   git(clone, 'push', '-q', 'origin', 'main');
   git(repo, 'remote', 'add', 'origin', 'https://github.com/thekevinscott/twilightfactory.git');
-  git(repo, 'config', 'branch.main.remote', bare);
+  git(repo, 'remote', 'add', 'upstream', bare);
+  git(repo, 'config', 'branch.main.remote', 'upstream');
   git(repo, 'config', 'branch.main.merge', 'refs/heads/main');
   return { repo, sha: git(clone, 'rev-parse', '--short', 'HEAD') };
 };
