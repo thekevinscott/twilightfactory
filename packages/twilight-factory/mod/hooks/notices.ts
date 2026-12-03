@@ -19,10 +19,11 @@ const chatNotice = (line: string) => /^notice: (?!#\d)(?<text>.+)$/.exec(line)?.
 const changed = (line: string) => /^(?:main|changed): /.test(line)
 
 // tf run writes its notices to its unit's journal. Following from now on shows each once, as they come, with
-// nothing kept. A line that says GitHub changed calls `onChange`.
-export async function followNotices($: EngineInterface, repo: string, onChange: () => void) {
+// nothing kept. A line that says GitHub changed calls `onChange`; every line goes to `onLine` too.
+export async function followNotices($: EngineInterface, repo: string, onChange: () => void, onLine: (line: string) => void = () => undefined) {
   const journal = $.process.spawn({ argv: ['journalctl', '--user', `--unit=${unitOf(repo)}`, '--follow', '--lines=0', '--output=cat'] })
   await eachLine(journal, line => {
+    onLine(line)
     if (changed(line)) { onChange() }
     const notice = chatNotice(line)
     if (notice) { $.ui.log(`tf: ${notice}`) }

@@ -1,3 +1,4 @@
 # The global `tf` runs dist/ from the main checkout, so rebuild it whenever tf pulls new code (#362).
+# Install first: a pull can add a package with no node_modules yet, and its build fails without them (#812).
 # No wireit cache: a cache hit deletes dist/ before it restores it, and tf runs from it meanwhile (#734).
-after_pull = "WIREIT_CACHE=none pnpm --dir packages/twilight-factory run build"
+after_pull = "just install && WIREIT_CACHE=none pnpm --dir packages/twilight-factory run build"
