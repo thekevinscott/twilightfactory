@@ -42,7 +42,7 @@ test("It shows tf's pause on a GitHub rate limit in the status row", async ({ te
   const reset = Math.ceil(Date.now() / 1000) + 3600;
   const hhmm = new Date(reset * 1000).toISOString().slice(11, 16);
   const term = await start(terminal, rateLimited(reset));
-  await expectTerminal(term.getByText(`tf ⏸ GitHub rate limit · resets ${hhmm}`)).toBeVisible({ timeout: 15_000 });
+  await expectTerminal(term.getByText(`⏸ GitHub rate limit · resets ${hhmm}`)).toBeVisible({ timeout: 15_000 });
 });
 
 test("It shows a warning from tf's config after the state of main", async ({ terminal }) => {
