@@ -26,6 +26,8 @@ tf is a deterministic loop. About once a minute it reads GitHub and acts:
 - starts an agent on a pull request that conflicts or has new comments;
 - cleans up worktrees of merged branches.
 
+Run `tf` in the repo's main checkout. It opens Claude Code with tf's mod, and the mod starts the loop as a systemd user service, one per repository, that outlives the session. The mod shows the state of `main` and the open issues and pull requests in a pane. `tf run` runs the loop alone, with no screen. `tf pi` opens the older Pi screen, kept in case we go back to it.
+
 None of that is yours to manage. Don't dispatch runs on `main`, don't merge by hand, don't clean up other worktrees, and don't merge a change to the state machine without Kevin's explicit approval. Don't ask him first: open that PR as a draft with `Needs Kevin's approval: changes the state machine` at the top of the body, and he approves it there.
 
 ## What you own
