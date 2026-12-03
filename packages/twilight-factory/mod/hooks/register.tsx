@@ -8,7 +8,7 @@ import { FADE_MS, HOLD_MS, envMs } from './fade'
 import { tend } from './fixer'
 import { cliPath, crashReason, failed, status, wanted } from './format'
 import { issueRows, resumeFading, trackClosed } from './issue-list'
-import { escapeKey, openedIssue } from './issue-view'
+import { backKeys, openedIssue } from './issue-view'
 import { agentKey, upKey, vimKey } from './keys'
 import { startLoop } from './loop'
 import { followNotices } from './notices'
@@ -45,7 +45,7 @@ export const register: Register = on => {
   let journaling = false
 
   upKey(on)
-  escapeKey(on)
+  backKeys(on)
 
   on('session.start', async ($, e, next) => {
     if (await isSpare($).catch(() => false)) { return next(e) }
