@@ -110,11 +110,13 @@ When Kevin raises a bug, request, idea or follow-up, file a GitHub issue right a
 
 The main checkout stays on `main`. Never switch branches there: the global `tf` command runs from it.
 
-Do all work in a worktree under `.worktrees/`:
+Do all work in a worktree under `.worktrees/`. Work on issue N is always `.worktrees/issue-<N>` on branch `issue-<N>`: tf and the mod find an issue's agent and PR by that name (#701).
 
 ```sh
-git worktree add .worktrees/<branch> -b <branch> origin/main
+git worktree add .worktrees/issue-<N> -b issue-<N> origin/main
 ```
+
+To resolve conflicts in an issue's PR, work in that issue's worktree; don't make a copy. A worktree with no issue gets a name that says what it is, such as the fixer's `red-<run id>`.
 
 Never use `git stash`. Every worktree of a repo shares one stash, so a `git stash pop` can apply and drop another agent's entry. Commit work in progress on your branch instead.
 

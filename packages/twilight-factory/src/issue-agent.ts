@@ -3,7 +3,7 @@ import * as gh from "twilight-gh";
 import { existsSync } from "node:fs";
 import type { StartAgent } from "./agent-host.js";
 import { type AgentPhase, agentOwner, closeSuperseded, pullRequestFollowUp, takeOver as handOn } from "./agent-owner.js";
-import { agentIssues, agentWorktree, alive, ensureWorktree } from "./agent-worktree.js";
+import { agentIssues, agentWorktree, alive, ensureWorktree, issueBranch } from "./agent-worktree.js";
 import { githubRepo } from "./github-repo.js";
 import type { IssueAgent } from "./issue-view.js";
 import { embedAgent, openAgent, registerAgent } from "./subagents.js";
@@ -30,14 +30,12 @@ const task = (repo: string, issue: number) => `Work on issue #${issue}: https://
 const takeOver = (repo: string, issue: number, followUp: string) =>
   `${task(repo, issue)}\n\nThe agent before you stopped before this was done, so you take over in its worktree. ${followUp}`;
 
-const branchOf = (issue: number) => `issue-${issue}`;
-
 const noPullRequest = (issue: number) => `No open pull request fixes #${issue}. Carry on from where you left off, and open one that says \`Fixes #${issue}\`.`;
 
 // For a host that runs its own agents (the Claude Code mod): what tf would do about the issue's stopped agent.
 // `prompt` is the new agent's task, once tf has counted it on the issue; Claude Code has none of tf's own tools.
 export const nextAgent = async (cwd: string, github: GitHub, repo: string, issue: number): Promise<{ phase: AgentPhase; prompt?: string }> => {
-  const dir = await agentWorktree(cwd, branchOf(issue));
+  const dir = await agentWorktree(cwd, issueBranch(issue));
   if (!existsSync(dir) || (await alive(dir))) { return { phase: "fixing" }; }
   const next = await pullRequestFollowUp(github, repo, [issue], gh.PR_WORKFLOW, noPullRequest(issue));
   if (next === undefined) { return { phase: "waiting" }; }
@@ -105,11 +103,11 @@ export const issueAgents = (startAgent: StartAgent, onAnyChange: () => void) => 
     // An issue whose worktree exists already has an agent, at work or about to be replaced; one with an open or merged
     // fix PR is already fixed, or being fixed elsewhere. Resolves true when it started one.
     dispatch: async (cwd: string, github: GitHub, repo: string, issue: number) =>
-      (await owner.once(branchOf(issue), async () => {
-        const dir = await agentWorktree(cwd, branchOf(issue));
+      (await owner.once(issueBranch(issue), async () => {
+        const dir = await agentWorktree(cwd, issueBranch(issue));
         if (existsSync(dir)) { return false; }
         if ((await gh.issuePullRequests(github, repo, issue)).length > 0) { return false; }
-        await ensureWorktree(cwd, dir, branchOf(issue));
+        await ensureWorktree(cwd, dir, issueBranch(issue));
         show(issue, dir, "fixing");
         await owner.launch(dir, task(repo, issue));
         return true;
@@ -125,7 +123,7 @@ export const issueAgents = (startAgent: StartAgent, onAnyChange: () => void) => 
       }
       // So a row whose worktree is gone drops its 🙋 (#514).
       if (shown.size < before) { onChange(); }
-      await Promise.all(found.map(({ issue, dir }) => owner.once(branchOf(issue), () => tendIssue(github, repo, issue, dir)).catch(onError)));
+      await Promise.all(found.map(({ issue, dir }) => owner.once(issueBranch(issue), () => tendIssue(github, repo, issue, dir)).catch(onError)));
     },
   };
 };

@@ -4,15 +4,16 @@ import { owns } from './issue'
 import { agentTask } from './prompts'
 import { refusal } from './session'
 import type { Auto, Conflict, FollowUp, SpecReview } from '../types'
+import { ISSUE_WORKTREE, issueBranch, issueWorktree } from './worktree'
 
 // The issue agents the mod starts as subagents of this session.
 
 // Like tf's dispatch: an issue whose worktree exists already has an agent.
 async function spawnAgent($: EngineInterface, cwd: string, repo: string, issue: number) {
   const top = (await $.process.run(['git', 'rev-parse', '--show-toplevel'], { cwd })).stdout.trim()
-  const dir = `${top}/.worktrees/issue-${issue}`
+  const dir = issueWorktree(top, issue)
   await $.process.run(['git', 'fetch', '-q', 'origin', 'main'], { cwd: top })
-  const added = await $.process.run(['git', 'worktree', 'add', '-q', dir, '-b', `issue-${issue}`, 'origin/main'], { cwd: top })
+  const added = await $.process.run(['git', 'worktree', 'add', '-q', dir, '-b', issueBranch(issue), 'origin/main'], { cwd: top })
   if (added.exitCode !== 0) {
     $.ui.toast(`tf: no agent on #${issue}: ${added.stderr.trim().split('\n').at(-1)}`)
     return
@@ -43,8 +44,6 @@ export async function fillSlots($: EngineInterface, cwd: string, repo: string, {
   }
 }
 
-const AGENT_WORKTREE = /\/\.worktrees\/issue-(?<issue>\d+)$/
-
 // Each `.worktrees/issue-<N>` whose agent stopped gets a new one, or goes to Kevin, as tf decides.
 export async function followUps($: EngineInterface, cli: string, cwd: string) {
   const listed = await $.process.run(['git', 'worktree', 'list', '--porcelain'], { cwd })
@@ -52,7 +51,7 @@ export async function followUps($: EngineInterface, cli: string, cwd: string) {
   const agents = await $.agent.list()
   const working = agents.filter(({ taskStatus }) => taskStatus === 'pending' || taskStatus === 'running')
   const stopped = dirs.flatMap(dir => {
-    const issue = dir.match(AGENT_WORKTREE)?.groups?.issue
+    const issue = dir.match(ISSUE_WORKTREE)?.groups?.issue
     return issue && !working.some(owns(Number(issue))) ? [{ dir, issue }] : []
   })
   // `tf follow-up` comments on the issue, so it is a write too.

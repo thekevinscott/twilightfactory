@@ -42,4 +42,4 @@ In Pi, tf makes the worktree `.worktrees/conflict-<N>` (detached at origin/main)
 - A process has its cwd in the worktree: a resolver is at work on #N. The pane marks the issues #N closes as worked on, the chat context lists it, and auto mode counts it against `max_running`. One that changed nothing for `TF_HUNG_MS` is stopped, as with the issue agents ([agent-owner.md](agent-owner.md)).
 - No process: the resolver stopped, so tf removes the worktree and its `conflict-<N>` branch.
 
-A restart finds a resolver still at work from its process. Claude Code's resolvers make and remove their own worktree.
+A restart finds a resolver still at work from its process. Claude Code's resolvers work in the PR's own worktree, `.worktrees/<head branch>`, so an issue's PR is resolved in `.worktrees/issue-<N>` (#701). They make it when it is missing and leave it for the worktree sweep.
