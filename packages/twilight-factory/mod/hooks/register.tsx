@@ -37,6 +37,7 @@ const snapshot = atom({ plugin: 'tf', key: 'snapshot' } as const, { issues: [] }
 
 const REFRESH_MS = 60_000
 const AGENTS_MS = 2000
+const REFOCUS_MS = 50
 
 export const register: Register = on => {
   // One refresh at a time: a slow one must not overlap the next tick, or it starts a second agent in a worktree.
@@ -156,13 +157,18 @@ export const register: Register = on => {
 
   // The key event doesn't say which row holds the ring, so the focus hook remembers it.
   let ringed: string | undefined
-  // When what the pane draws changes, Claude Code keeps the ring at its index and raises no ui.focus (#693), so the
-  // render follows it there.
+  // When what the pane draws changes, Claude Code keeps the ring at its index and raises no ui.focus (#693). A row
+  // still drawn gets the ring back a beat later, as the render runs before the frame is drawn (#718); one gone is
+  // followed to its index.
   let drawn: string[] = []
+  // The row to put the ring back on, if any.
   const follow = (keys: string[]) => {
     const at = ringed === undefined ? -1 : drawn.indexOf(ringed)
-    if (at >= 0 && keys.length > 0) { ringed = keys[Math.min(at, keys.length - 1)] }
     drawn = keys
+    if (at < 0 || keys.length === 0 || ringed === undefined) { return }
+    const now = keys.indexOf(ringed)
+    if (now < 0) { ringed = keys[Math.min(at, keys.length - 1)] }
+    return now >= 0 && now !== at ? ringed : undefined
   }
   on('ui.focus', { component: 'Pane', requestId: PANE }, (_$, e, next) => {
     ringed = e.element
@@ -193,7 +199,8 @@ export const register: Register = on => {
     const items = await statusMenu($, ui, shown.autoMode ?? false)
     const room = Math.max(1, (e.viewport?.rows ?? 24) - 3 - items.length)
     const [live, faded, open] = [await read($, agents), await read($, fading), await read($, expanded)]
-    follow([...statusKeys(shown, items.length > 0), ...rowKeys(shown, faded, open, room)])
+    const back = follow([...statusKeys(shown, items.length > 0), ...rowKeys(shown, faded, open, room)])
+    if (back) { $.clock.after(REFOCUS_MS, () => void $.ui.focus({ requestId: PANE, key: back }).catch(() => undefined)) }
     const { Box } = ui
     return (
       <Box flexDirection="column">
