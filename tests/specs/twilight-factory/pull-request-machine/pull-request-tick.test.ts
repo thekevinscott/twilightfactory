@@ -27,15 +27,17 @@ interface World {
   mergeable?: string;
   comments?: { body: string; created_at: string }[];
   pushed?: string;
+  based?: string;
   pulls?: object[];
 }
 
-const github = ({ mergeable = 'clean', comments = [], pushed = '2026-12-01T00:00:00Z', pulls = [] }: World = {}) =>
+const github = ({ mergeable = 'clean', comments = [], pushed = '2026-12-01T00:00:00Z', based = '2026-12-01T00:00:00Z', pulls = [] }: World = {}) =>
   fakeGitHub(({ url }: Request) => {
     const { pathname } = new URL(url);
     if (pathname.endsWith('/pulls')) { return pulls; }
     if (/\/pulls\/\d+$/.test(pathname)) { return { mergeable_state: mergeable }; }
     if (pathname.endsWith('/comments')) { return comments; }
+    if (pathname.endsWith('/commits/main')) { return { commit: { committer: { date: based } } }; }
     if (pathname.includes('/commits/')) { return { commit: { committer: { date: pushed } } }; }
     return {};
   });
@@ -91,6 +93,32 @@ test("The PR's agent pushes its commits once it is complete", async () => {
   writeFileSync(stateFile, JSON.stringify({ state: 'complete', tries: 1 }));
   await tickPullRequest(tick, pr());
   expect(git(origin, 'log', '-1', '--format=%s', 'fix-thing')).toBe('Resolve the conflict');
+});
+
+// #850: main moving counts as a change on a PR that still conflicts, or its finished agent never runs again.
+const finishedAgent = (based: string) => {
+  const { cwd, dir } = withBranch();
+  const fake = github({ mergeable: 'dirty', based });
+  const started: AgentRequest[] = [];
+  const tick = { github: fake.github, repo, cwd, requests: mod(started) };
+  return { tick, started, finish: async () => {
+    await tickPullRequest(tick, pr({ labels: ['complete'] }));
+    writeFileSync(path.join(dir, '.state/pr/agent.json'), JSON.stringify({ state: 'complete', tries: 1, seen: '2026-12-02T00:00:00Z' }));
+  } };
+};
+
+test('A conflicted pull request whose agent finished gets another once main has moved since', async () => {
+  const { tick, started, finish } = finishedAgent('2026-12-03T00:00:00Z');
+  await finish();
+  await tickPullRequest(tick, pr({ labels: ['complete'] }));
+  expect(started.map(request => [request.kind, request.number])).toEqual([['pr', 40]]);
+});
+
+test('A conflicted pull request whose agent finished waits while main has not moved since', async () => {
+  const { tick, started, finish } = finishedAgent('2026-12-01T00:00:00Z');
+  await finish();
+  await tickPullRequest(tick, pr({ labels: ['complete'] }));
+  expect(started).toEqual([]);
 });
 
 test('A comment newer than tf\'s last comment and push enters the agent machine', async () => {

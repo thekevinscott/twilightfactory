@@ -11,13 +11,14 @@ Parameters:
 | delivered? | PR created, branch pushed? | Pushed? |
 | DELIVER | CREATE_PR, or PUSH once the PR exists | PUSH |
 | after DELIVER | keep the state file | delete the state file |
+| also a change | — | a new commit on the PR's base while the PR conflicts |
 
 Inputs:
 - the worktree (git)
 - the state file in it
 - whether the agent's process is alive (OS)
 - the target's labels (GitHub)
-- changes on the target: new comments and commits, not counting tf's own (GitHub)
+- changes on the target: new comments and commits, not counting tf's own, and the parameter's "also a change" (GitHub)
 
 ```mermaid
 flowchart TD
@@ -50,4 +51,4 @@ Actions:
 
 ## API
 
-`agentState(input)` is the decision above, as a pure function from an `AgentInput` to an `AgentState`. `agentMachine(inputs)` runs it on the generic machine ([twilight-state-machine](../state-machine/README.md)) over one async iterable per input. The caller reduces the parameters to inputs: it reads the state file at its own path into `stateFile` (`undefined` when the worktree or the file is missing), and runs its own delivered check into `delivered`. `lastChange` is the time of the target's latest change not made by tf. CREATE_WORKTREE, START_AGENT, COMMENT and DELIVER are tf's to carry out.
+`agentState(input)` is the decision above, as a pure function from an `AgentInput` to an `AgentState`. `agentMachine(inputs)` runs it on the generic machine ([twilight-state-machine](../state-machine/README.md)) over one async iterable per input. The caller reduces the parameters to inputs: it reads the state file at its own path into `stateFile` (`undefined` when the worktree or the file is missing), and runs its own delivered check into `delivered`. `lastChange` is the time of the target's latest change not made by tf, or of its "also a change", whichever is later. CREATE_WORKTREE, START_AGENT, COMMENT and DELIVER are tf's to carry out.
