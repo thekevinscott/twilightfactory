@@ -61,15 +61,6 @@ program
   });
 
 program
-  .command("follow-up <number>")
-  .description("for the issue's stopped agent: comment on the issue and print the next agent's task, or hand the issue to Kevin")
-  .requiredOption("--json", "as JSON")
-  .action(async (number: string) => {
-    const { followUp } = await import("./follow-up.js");
-    process.stdout.write(`${JSON.stringify(await followUp(process.cwd(), Number(number)), null, 2)}\n`);
-  });
-
-program
   .command("prompt")
   .description("print the task of the agent a start request asks for, changing nothing")
   .addArgument(new Argument("<kind>").choices(["issue", "pr"]))
@@ -118,15 +109,6 @@ program
   .action(async (kind: "plain" | "measured") => {
     const { dispatch } = await import("./state.js");
     await dispatch(process.cwd(), kind);
-  });
-
-program
-  .command("auto")
-  .description("turn auto mode on or off in .twilightfactory.toml")
-  .addArgument(new Argument("<switch>").choices(["on", "off"]))
-  .action(async (on: "on" | "off") => {
-    const { setAutoAgents } = await import("./config.js");
-    await setAutoAgents(process.cwd(), on === "on");
   });
 
 program

@@ -10,7 +10,6 @@ import { openReview } from './review'
 import type { RunMenu, Snapshot } from '../types'
 
 const menu = atom({ plugin: 'tf', key: 'menu' } as const, { open: false } as RunMenu, { shape: 'menu-1' })
-const snapshot = atom({ plugin: 'tf', key: 'snapshot' } as const, { issues: [] } as Snapshot, { shape: 'snapshot-1' })
 
 const GAP = 2
 
@@ -61,12 +60,11 @@ export const statusKeys = ({ review }: Snapshot, menuOpen: boolean) => [
 ]
 
 // The status row's menu, open under it until a pick.
-export async function statusMenu($: Render$, ui: Ui, autoMode: boolean) {
+export async function statusMenu($: Render$, ui: Ui) {
   const choose = async ({ element }: UiPressArgument) => {
     await update($, menu, () => ({ open: false }))
     await resize($)
-    // The next refresh reads auto mode back from the file; until then the menu shows the turn.
-    if ((await runChoice($, session.cwd, element, autoMode)) && element === 'auto') { await update($, snapshot, last => ({ ...last, autoMode: !autoMode })) }
+    await runChoice($, session.cwd, element)
   }
-  return (await read($, menu)).open ? menuItems(ui, autoMode, choose) : []
+  return (await read($, menu)).open ? menuItems(ui, choose) : []
 }

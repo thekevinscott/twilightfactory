@@ -28,7 +28,7 @@ const snapshot = atom({ plugin: 'tf', key: 'snapshot' } as const, { issues: [] }
 // The mod draws what `tf state --json` reads; Kevin's answers to drafts go through `tf approve` and `tf reject`. tf's loop is `tf run`, which the mod starts when none runs.
 // /flakes starts tf's flake auditor as a subagent.
 // The agents run here, as subagents of this session: tf's process starts none.
-// The status row's menu starts a tests run on main or turns auto mode on or off, as tf's own does.
+// The status row's menu starts a tests run on main, as tf's own does.
 // tf's issue and pull request machines start and stop their agents here, as tf-worker subagents (#805).
 
 const REFRESH_MS = 60_000
@@ -199,7 +199,7 @@ export const register: Register = on => {
       drawn = []
       return openedIssue($, ui, shown, shownIssue)
     }
-    const items = await statusMenu($, ui, shown.autoMode ?? false)
+    const items = await statusMenu($, ui)
     const room = Math.max(1, (e.viewport?.rows ?? 24) - 3 - items.length)
     const [live, faded, open] = [await read($, agents), await read($, fading), await read($, expanded)]
     const back = follow([...statusKeys(shown, items.length > 0), ...rowKeys(shown, faded, open, room)])

@@ -106,7 +106,7 @@ export const snapshot = async (cwd: string) => {
       gh.tfNotes(github, repo).catch(() => []),
       behindOrigin(cwd),
     ]);
-    const shared = { repo, main: state, warning, behind, review: bar, release: due, autoMode: config.agents.auto };
+    const shared = { repo, main: state, warning, behind, review: bar, release: due };
     if ("error" in issues) { return { ...shared, issues: [], issuesError: issues.error }; }
     const note = (shown: number) => latestNote(notes, shown, closers.get(shown) ?? []);
     return { ...shared, issues: issues.map(listed => Object.assign(listed, { icon: stateIcon(listed, marks), note: note(listed.number) })) };

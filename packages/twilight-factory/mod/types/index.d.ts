@@ -41,8 +41,6 @@ export interface Snapshot {
   main?: Main
   review?: Review
   release?: Release
-  // Auto mode, from .twilightfactory.toml.
-  autoMode?: boolean
   issues: Issue[]
   // Set when the issues could not be read, so none of them left the open list.
   issuesError?: string

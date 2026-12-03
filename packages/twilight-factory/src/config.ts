@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { readFile, writeFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
 import type { z } from "zod";
@@ -16,14 +16,6 @@ const schema = (zod: typeof z) =>
     review_chunk_size: zod.number().int().positive().default(1000),
     // A shell command run at the repo root each time tf fast-forwards main, e.g. to rebuild tf itself.
     after_pull: zod.string().optional(),
-    // Auto mode (#306): tf starts an agent on each open issue by itself, at most max_running at a time.
-    agents: zod
-      .object({
-        auto: zod.boolean().default(false),
-        skip_labels: zod.array(zod.string()).default(["icebox"]),
-        max_running: zod.number().int().positive().default(3),
-      })
-      .prefault({}),
   });
 
 export type Config = z.infer<ReturnType<typeof schema>> & { warning?: string };
@@ -57,43 +49,9 @@ export const loadConfig = async (cwd: string): Promise<Config> => {
     const [issue] = result.error.issues;
     throw fail(`${issue?.path.join(".")}: ${issue?.message}`);
   }
-  const agents = table.agents as Record<string, unknown> | undefined;
-  const unknown = [
-    ...Object.keys(table).filter(key => !(key in known.shape)),
-    ...Object.keys(agents ?? {}).filter(key => !(key in known.shape.agents.unwrap().shape)).map(key => `agents.${key}`),
-  ];
+  const unknown = Object.keys(table).filter(key => !(key in known.shape));
   return unknown.length > 0 ? { ...result.data, warning: `${CONFIG_FILE}: unknown key ${unknown.join(", ")}` } : result.data;
 };
-
-const AUTO_LINE = /^auto\s*=.*$/mu;
-const AGENTS_TABLE = /^\[agents\][^\n]*\n?/mu;
-
-const appendTable = (text: string, line: string) => {
-  if (text === "") { return `[agents]\n${line}\n`; }
-  return `${text}${text.endsWith("\n") ? "" : "\n"}\n[agents]\n${line}\n`;
-};
-
-// Sets auto in the [agents] table, or adds the line or the table, and leaves every other line as it was.
-export const withAuto = (text: string, on: boolean) => {
-  const line = `auto = ${on}`;
-  const table = AGENTS_TABLE.exec(text);
-  if (table === null) { return appendTable(text, line); }
-  const head = `${text.slice(0, table.index)}${table[0]}${table[0].endsWith("\n") ? "" : "\n"}`;
-  const rest = text.slice(table.index + table[0].length);
-  const end = rest.search(/^\[/mu);
-  const body = end === -1 ? rest : rest.slice(0, end);
-  const tail = end === -1 ? "" : rest.slice(end);
-  const settled = AUTO_LINE.test(body) ? body.replace(AUTO_LINE, line) : `${line}\n${body}`;
-  return `${head}${settled}${tail}`;
-};
-
-// Rewrites only the one line, so the file's comments and other keys stay as they were.
-export const setAutoAgents = async (cwd: string, on: boolean) => {
-  const { stdout } = await promisify(execFile)("git", ["rev-parse", "--show-toplevel"], { cwd });
-  const file = path.join(stdout.trim(), CONFIG_FILE);
-  await writeFile(file, withAuto((await read(file)) ?? "", on));
-};
-
 
 const MINUTE = 60 * 1000;
 // An unchanged read answers 304, which costs no rate limit, so the watch can run often.
