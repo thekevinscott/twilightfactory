@@ -26,7 +26,7 @@ export interface Screen {
 // The agents stay with the host until tf starts them itself (#544).
 export interface Agents {
   onRed: (run: Pick<gh.Run, "id" | "url" | "headSha">, token: string, repo: string) => Promise<void>;
-  tendFixer: (token: string, repo: string, fixing: number[]) => Promise<void>;
+  tendFixer: (token: string, repo: string, fixing: number[], run: gh.Run | null) => Promise<void>;
   tend: (token: string, repo: string, config: Promise<Config | undefined>) => Promise<void>;
   showRed: (token: string, repo: string) => Promise<void>;
 }
@@ -78,9 +78,9 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
       // A broken config holds tf back, as a broken app config does, rather than running on guessed settings.
       config()
         .then(loaded => currentState(token, repo, loaded, run => agents.onRed(run, token, repo)).finally(() => screen.warn(loaded.warning)))
-        .then(async ({ state: next, running, fixing, lastRun }) => {
+        .then(async ({ state: next, running, fixing, lastRun, run }) => {
           // Before the status, which shows the phase tend derives.
-          if (next === "STOP" && fixing && fixing.length > 0) { await agents.tendFixer(token, repo, fixing); }
+          if (next === "STOP" && fixing && fixing.length > 0) { await agents.tendFixer(token, repo, fixing, run); }
           screen.state(next, running, fixing, lastRun);
         }, (error: unknown) => screen.state(gh.isRateLimit(error) ? pausedLine(error) : `error: ${message(error)}`)).then(() => afterState?.(token, repo)),
       agents.showRed(token, repo).catch(unlessRateLimit(error => screen.fail(message(error)))),

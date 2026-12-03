@@ -1,0 +1,120 @@
+import type { Octokit } from "@octokit/rest";
+
+// Conventions tf sets up in every repo.
+export const WORKFLOW = "tests.yml";
+// Agents check their pull requests with this one; tests.yml runs only on main and on fixes for a red main.
+export const PR_WORKFLOW = "pr-tests.yml";
+export const RED_LABEL = "red";
+
+export type Kind = "plain" | "measured";
+
+export interface Run {
+  id: number;
+  status: string;
+  conclusion: string;
+  createdAt: string;
+  headSha: string;
+  displayTitle: string;
+  url: string;
+}
+
+export const runKind = (run: Pick<Run, "displayTitle">): Kind => (run.displayTitle.includes("(measured)") ? "measured" : "plain");
+
+const split = (repo: string) => {
+  const [owner = "", name = ""] = repo.split("/");
+  return { owner, repo: name };
+};
+
+// The workflow sets `run-name: Tests (${{ inputs.kind }})`, so the kind shows in the title.
+const runs = async (github: Octokit, repo: string, perPage: number, branch = "main", workflow = WORKFLOW): Promise<Run[]> => {
+  const { data } = await github.rest.actions.listWorkflowRuns({
+    ...split(repo),
+    workflow_id: workflow,
+    branch,
+    per_page: perPage,
+  });
+  return data.workflow_runs.map(run => ({
+    id: run.id,
+    status: run.status ?? "",
+    conclusion: run.conclusion ?? "",
+    createdAt: run.created_at,
+    headSha: run.head_sha,
+    displayTitle: run.display_title,
+    url: run.html_url,
+  }));
+};
+
+// GitHub reports a job that hit `timeout-minutes` as cancelled, same as a manual cancel; only this annotation tells them apart.
+const TIMEOUT_ANNOTATION = "The job has exceeded the maximum execution time";
+
+const hitTimeout = async (github: Octokit, repo: string, runId: number): Promise<boolean> => {
+  const { data } = await github.rest.actions.listJobsForWorkflowRun({ ...split(repo), run_id: runId, per_page: 100 });
+  const cancelled = data.jobs.filter(job => job.conclusion === "cancelled");
+  for (const job of cancelled) {
+    const annotations = await github.rest.checks.listAnnotations({ ...split(repo), check_run_id: job.id, per_page: 100 });
+    if (annotations.data.some(annotation => annotation.message?.startsWith(TIMEOUT_ANNOTATION))) {
+      return true;
+    }
+  }
+  return false;
+};
+
+const settle = async (github: Octokit, repo: string, run: Run): Promise<Run> =>
+  run.status === "completed" && run.conclusion === "cancelled" && (await hitTimeout(github, repo, run.id))
+    ? { ...run, conclusion: "timed_out" }
+    : run;
+
+export const isRed = (run: Run) => run.status === "completed" && (run.conclusion === "failure" || run.conclusion === "timed_out");
+
+// Cancelled, skipped and similar runs never finished testing, so tf acts as if they never happened.
+export const tested = (run: Run) => run.status !== "completed" || run.conclusion === "success" || isRed(run);
+
+// Picks from one listing, settling each candidate once however many picks read it.
+export const picker = (github: Octokit, repo: string, listedRuns: Run[]) => {
+  const settled = new Map<number, Promise<Run>>();
+  const settledRun = (listed: Run) => {
+    const known = settled.get(listed.id) ?? settle(github, repo, listed);
+    settled.set(listed.id, known);
+    return known;
+  };
+  return async (keep: (run: Run) => boolean, title = ""): Promise<Run | null> => {
+    for (const listed of listedRuns) {
+      if (!listed.displayTitle.includes(title)) {
+        continue;
+      }
+      const run = await settledRun(listed);
+      if (keep(run)) {
+        return run;
+      }
+    }
+    return null;
+  };
+};
+
+export const listRuns = (github: Octokit, repo: string) => runs(github, repo, 100);
+
+const newest = async (github: Octokit, repo: string, keep: (run: Run) => boolean, branch = "main", workflow = WORKFLOW): Promise<Run | null> =>
+  picker(github, repo, await runs(github, repo, 100, branch, workflow))(keep);
+
+export const recentRuns = async (github: Octokit, repo: string, count = 10): Promise<Run[]> => {
+  const listedRuns = await runs(github, repo, count);
+  const settled: Run[] = [];
+  for (const run of listedRuns) {
+    settled.push(await settle(github, repo, run));
+  }
+  return settled;
+};
+
+export const lastCompletedRun = (github: Octokit, repo: string): Promise<Run | null> =>
+  newest(github, repo, run => run.status === "completed" && tested(run));
+
+export const lastBranchRun = (github: Octokit, repo: string, branch: string, workflow = WORKFLOW): Promise<Run | null> =>
+  newest(github, repo, tested, branch, workflow);
+
+export const openRedIssues = async (github: Octokit, repo: string): Promise<number[]> => {
+  const { data } = await github.rest.issues.listForRepo({ ...split(repo), labels: RED_LABEL, state: "open", per_page: 100 });
+  return data.filter(issue => !issue.pull_request).map(issue => issue.number);
+};
+
+export const headSha = async (github: Octokit, repo: string): Promise<string> =>
+  (await github.rest.repos.getCommit({ ...split(repo), ref: "HEAD" })).data.sha;

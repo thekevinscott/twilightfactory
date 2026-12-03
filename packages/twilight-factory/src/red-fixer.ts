@@ -92,8 +92,7 @@ export const redFixerOwner = (startAgent: StartAgent, onChange: () => void) => {
     show(run, dir, "fixing");
     await owner.launch(dir, task(run, jobs));
   };
-  const tendIssue = async (cwd: string, github: GitHub, repo: string, issues: number[]) => {
-    const run = await gh.lastRun(github, repo);
+  const tendIssue = async (cwd: string, github: GitHub, repo: string, issues: number[], run: gh.Run | null) => {
     if (!(run && failed(run))) { return; }
     const branch = `red-${run.id}`;
     const dir = await agentWorktree(cwd, branch);
@@ -125,9 +124,9 @@ export const redFixerOwner = (startAgent: StartAgent, onChange: () => void) => {
     },
     // Called on every refresh while main is red and no red issue is open.
     start: (cwd: string, run: Run, github: GitHub, repo: string) => owner.once(RED_FIXER, () => fileIssue(cwd, run, github, repo)),
-    // Called on every refresh while main is red and its red issue is open.
-    tend: (cwd: string, github: GitHub, repo: string, issues: number[], onError: (error: unknown) => void) =>
-      owner.once(RED_FIXER, () => tendIssue(cwd, github, repo, issues)).catch(onError),
+    // Called on every refresh while main is red and its red issue is open, with main's last run.
+    tend: (cwd: string, github: GitHub, repo: string, issues: number[], run: gh.Run | null, onError: (error: unknown) => void) =>
+      owner.once(RED_FIXER, () => tendIssue(cwd, github, repo, issues, run)).catch(onError),
   };
 };
 
@@ -140,10 +139,10 @@ export interface FixerStep {
 
 // One refresh of this machine for a host that starts its own agents, as the Claude Code mod does.
 // The host says whether its fixer is at work, since a subagent leaves no process in the worktree.
-export const fixerStep = async (cwd: string, github: GitHub, repo: string, main: { state: string; fixing?: number[] }, working: boolean): Promise<FixerStep> => {
+export const fixerStep = async (cwd: string, github: GitHub, repo: string, main: { state: string; fixing?: number[]; run: gh.Run | null }, working: boolean): Promise<FixerStep> => {
   const issues = main.fixing ?? [];
   if (main.state !== "FILE_ISSUE" && !(main.state === "STOP" && issues.length > 0)) { return {}; }
-  const run = await gh.lastRun(github, repo);
+  const { run } = main;
   if (!(run && failed(run))) { return {}; }
   const branch = `red-${run.id}`;
   const dir = await agentWorktree(cwd, branch);

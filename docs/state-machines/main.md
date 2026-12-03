@@ -4,7 +4,7 @@ Decides whether tf dispatches tests on `main`, files a red issue, or waits. It r
 
 ## Inputs
 
-Each is read only when the state depends on it.
+Each is read only when the state depends on it, as the first `GH` event of its type: `main.run`, `main.measured_run`, `main.head`, `main.red_issues` (`packages/gh/README.md`).
 
 | Input | Read from |
 | --- | --- |

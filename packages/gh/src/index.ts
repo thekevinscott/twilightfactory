@@ -1,108 +1,10 @@
 import type { Octokit } from "@octokit/rest";
-
-// Conventions tf sets up in every repo.
-export const WORKFLOW = "tests.yml";
-// Agents check their pull requests with this one; tests.yml runs only on main and on fixes for a red main.
-export const PR_WORKFLOW = "pr-tests.yml";
-export const RED_LABEL = "red";
-
-export type Kind = "plain" | "measured";
-
-export interface Run {
-  id: number;
-  status: string;
-  conclusion: string;
-  createdAt: string;
-  headSha: string;
-  displayTitle: string;
-  url: string;
-}
-
-export const runKind = (run: Pick<Run, "displayTitle">): Kind => (run.displayTitle.includes("(measured)") ? "measured" : "plain");
+import { type Kind, RED_LABEL, type Run, WORKFLOW } from "./runs.js";
 
 const split = (repo: string) => {
   const [owner = "", name = ""] = repo.split("/");
   return { owner, repo: name };
 };
-
-// The workflow sets `run-name: Tests (${{ inputs.kind }})`, so the kind shows in the title.
-const runs = async (github: Octokit, repo: string, perPage: number, branch = "main", workflow = WORKFLOW): Promise<Run[]> => {
-  const { data } = await github.rest.actions.listWorkflowRuns({
-    ...split(repo),
-    workflow_id: workflow,
-    branch,
-    per_page: perPage,
-  });
-  return data.workflow_runs.map(run => ({
-    id: run.id,
-    status: run.status ?? "",
-    conclusion: run.conclusion ?? "",
-    createdAt: run.created_at,
-    headSha: run.head_sha,
-    displayTitle: run.display_title,
-    url: run.html_url,
-  }));
-};
-
-// GitHub reports a job that hit `timeout-minutes` as cancelled, same as a manual cancel; only this annotation tells them apart.
-const TIMEOUT_ANNOTATION = "The job has exceeded the maximum execution time";
-
-const hitTimeout = async (github: Octokit, repo: string, runId: number): Promise<boolean> => {
-  const { data } = await github.rest.actions.listJobsForWorkflowRun({ ...split(repo), run_id: runId, per_page: 100 });
-  const cancelled = data.jobs.filter(job => job.conclusion === "cancelled");
-  for (const job of cancelled) {
-    const annotations = await github.rest.checks.listAnnotations({ ...split(repo), check_run_id: job.id, per_page: 100 });
-    if (annotations.data.some(annotation => annotation.message?.startsWith(TIMEOUT_ANNOTATION))) {
-      return true;
-    }
-  }
-  return false;
-};
-
-const settle = async (github: Octokit, repo: string, run: Run): Promise<Run> =>
-  run.status === "completed" && run.conclusion === "cancelled" && (await hitTimeout(github, repo, run.id))
-    ? { ...run, conclusion: "timed_out" }
-    : run;
-
-const isRed = (run: Run) => run.status === "completed" && (run.conclusion === "failure" || run.conclusion === "timed_out");
-
-// Cancelled, skipped and similar runs never finished testing, so tf acts as if they never happened.
-const tested = (run: Run) => run.status !== "completed" || run.conclusion === "success" || isRed(run);
-
-const newest = async (github: Octokit, repo: string, keep: (run: Run) => boolean, title = "", branch = "main", workflow = WORKFLOW): Promise<Run | null> => {
-  const listedRuns = await runs(github, repo, 100, branch, workflow);
-  for (const listed of listedRuns) {
-    if (!listed.displayTitle.includes(title)) {
-      continue;
-    }
-    const run = await settle(github, repo, listed);
-    if (keep(run)) {
-      return run;
-    }
-  }
-  return null;
-};
-
-export const recentRuns = async (github: Octokit, repo: string, count = 10): Promise<Run[]> => {
-  const listedRuns = await runs(github, repo, count);
-  const settled: Run[] = [];
-  for (const run of listedRuns) {
-    settled.push(await settle(github, repo, run));
-  }
-  return settled;
-};
-
-export const lastRun = (github: Octokit, repo: string): Promise<Run | null> => newest(github, repo, tested);
-
-export const lastCompletedRun = (github: Octokit, repo: string): Promise<Run | null> =>
-  newest(github, repo, run => run.status === "completed" && tested(run));
-
-// A day holds at most 24 plain runs, so the last measured run is within the newest 100.
-export const lastMeasuredRun = (github: Octokit, repo: string): Promise<Run | null> =>
-  newest(github, repo, tested, "(measured)");
-
-export const lastBranchRun = (github: Octokit, repo: string, branch: string, workflow = WORKFLOW): Promise<Run | null> =>
-  newest(github, repo, tested, "", branch, workflow);
 
 export const commentOnIssue = async (github: Octokit, repo: string, number: number, body: string): Promise<void> => {
   await github.rest.issues.createComment({ ...split(repo), issue_number: number, body });
@@ -110,17 +12,6 @@ export const commentOnIssue = async (github: Octokit, repo: string, number: numb
 
 export const issueComments = async (github: Octokit, repo: string, number: number): Promise<string[]> =>
   (await github.rest.issues.listComments({ ...split(repo), issue_number: number, per_page: 100 })).data.map(({ body }) => body ?? "");
-
-export const head = async (github: Octokit, repo: string): Promise<string> =>
-  (await github.rest.repos.getCommit({ ...split(repo), ref: "HEAD" })).data.sha;
-
-export const openRedIssues = async (github: Octokit, repo: string): Promise<number[]> => {
-  const { data } = await github.rest.issues.listForRepo({ ...split(repo), labels: RED_LABEL, state: "open", per_page: 100 });
-  return data.filter(issue => !issue.pull_request).map(issue => issue.number);
-};
-
-export const openRedIssue = async (github: Octokit, repo: string): Promise<boolean> =>
-  (await openRedIssues(github, repo)).length > 0;
 
 const closingIssuesQuery = `query ClosingIssues($owner: String!, $repo: String!, $number: Int!) {
   repository(owner: $owner, name: $repo) {
@@ -193,16 +84,18 @@ export const fileIssue = async (github: Octokit, repo: string, run: Run): Promis
   });
 };
 
-// The fixer confirms with the kind of run that went red, so a speed or memory failure is re-measured.
-export const confirmFix = async (github: Octokit, repo: string): Promise<Kind> => {
-  const red = await newest(github, repo, isRed);
-  if (red === null) {
-    throw new Error(`no red run of ${WORKFLOW} on main in ${repo}`);
-  }
-  const kind = runKind(red);
-  await startRun(github, repo, kind);
-  return kind;
-};
+export {
+  type Kind,
+  lastBranchRun,
+  lastCompletedRun,
+  openRedIssues,
+  PR_WORKFLOW,
+  RED_LABEL,
+  type Run,
+  recentRuns,
+  runKind,
+  WORKFLOW,
+} from "./runs.js";
 export * from "./client.js";
 export * from "./events.js";
 export * from "./gh.js";
