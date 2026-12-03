@@ -1,15 +1,23 @@
-import { expect, vi } from 'vitest';
-import { test } from 'curtaincall/vitest';
+import { type ChildProcess, spawn } from 'node:child_process';
+import { afterEach, expect, test, vi } from 'vitest';
 
 interface Logged { method: string; url: string; body: string }
 
 const isClose = ({ method, url }: Logged) => method === 'PATCH' && /\/issues\/\d+$/.test(url);
 
+const started: ChildProcess[] = [];
+afterEach(() => {
+  for (const child of started.splice(0)) { child.kill('SIGKILL'); }
+});
+
 // The pr-pane/epic-close fixture: epic #130 whose sub-issues are all closed (#131 completed, #132 not planned),
 // epic #140 with #141 still open, and plain issue #90 with no sub-issues.
-test('It closes an open epic once every sub-issue is closed, and leaves the others open', async ({ terminal }) => {
+// The issue machine closes epics, and it runs in tf's loop, `tf run` (#805).
+test('It closes an open epic once every sub-issue is closed, and leaves the others open', async () => {
   const requests = await proxyRequests();
-  await startTf(terminal, { fixture: 'pr-pane/epic-close', log: requests.log, env: { GH_TOKEN: 'gho_epic_close', TF_WATCH_MS: '200' } });
+  const env = { ...process.env, ...proxyEnv('pr-pane/epic-close', requests.log), GH_TOKEN: 'gho_epic_close', TF_WATCH_MS: '200' };
+  const child = spawn(cli[0], [...cli.slice(1), 'run'], { cwd: gitRepo(), env, stdio: ['ignore', 'pipe', 'pipe'] });
+  started.push(child);
   const close = await requests.next(isClose);
   expect(close.url).toMatch(/\/issues\/130$/);
   expect(JSON.parse(close.body as string)).toEqual({ state: 'closed', state_reason: 'completed' });

@@ -18,8 +18,7 @@ export interface IssueMachinesOptions {
   repo: string;
   cwd: string;
   // Starts the issue's agent: requestAgent. The mod builds its prompt with issueAgentPrompt (`tf prompt`).
-  // Without it, AGENT does nothing; CLOSE and CLEANUP still run.
-  launch?: (issue: number) => Launch;
+  launch: (issue: number) => Launch;
   // Stops it (AgentRequests.stop). Without it, STOP_AGENT only marks the state file.
   stop?: (issue: number) => void;
   onError: (error: unknown) => void;
@@ -109,14 +108,14 @@ const agentStateOf = (file: string) =>
 export const issueMachines = ({ events, github, repo, cwd, launch, stop: stopAgent = () => undefined, onError }: IssueMachinesOptions) => {
   const tracked = new Map<number, Tracked>();
 
-  const agent = (number: number, entry: Tracked, start: (issue: number) => Launch) => async () => {
+  const agent = (number: number, entry: Tracked) => async () => {
     if (entry.issue === undefined) { return; }
     if (!entry.commentsRead) {
       entry.comments = [...(await gh.datedIssueComments(github, repo, number)), ...entry.comments];
       entry.commentsRead = true;
     }
     const { title, labels } = entry.issue;
-    const target = issueAgent({ github, repo, cwd, issue: { number, title, labels }, launch: start(number) });
+    const target = issueAgent({ github, repo, cwd, issue: { number, title, labels }, launch: launch(number) });
     const state = await agentStep(target, { labels, lastChange: targetLastChange(entry.comments) });
     // tf's own label change, until GitHub's next poll reports it; without it the next tick would comment again.
     const own = { COMMENT: [...labels, COMPLETE_LABEL], START_AGENT: labels.filter(label => label !== COMPLETE_LABEL) }[state as string];
@@ -138,7 +137,7 @@ export const issueMachines = ({ events, github, repo, cwd, launch, stop: stopAge
       repo,
       cwd,
       issue: number,
-      agent: entry.state === "AGENT" && launch ? agent(number, entry, launch) : nothing,
+      agent: entry.state === "AGENT" ? agent(number, entry) : nothing,
       stopAgent: () => stopAgent(number),
     });
     await actions[entry.state]();
