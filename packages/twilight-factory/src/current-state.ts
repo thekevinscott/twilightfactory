@@ -31,11 +31,13 @@ const decide = async (github: GitHub, repo: string) => {
   };
   try {
     const run = await first("main.run");
-    // Only what the machine reaches: a run in progress decides alone, and only a failed run asks about the red issue.
+    // Only what the machine reaches: a run in progress decides alone, only a failed run asks about the red issue, and only
+    // a failed run with new commits asks whether the latest fix passed.
     const inProgress = run !== null && run.status !== "completed";
     const red = run !== null && !inProgress && run.conclusion !== "success";
     const [head, fixing] = await Promise.all([inProgress ? "" : first("main.head"), red ? first("main.red_issues") : []]);
-    const state = systemState({ lastRun: run, head, redIssueOpen: fixing.length > 0, fixPassed: false, now: Date.now() });
+    const fixPassed = red && head !== run.headSha ? await gh.fixPassed(github, repo, head) : false;
+    const state = systemState({ lastRun: run, head, redIssueOpen: fixing.length > 0, fixPassed, now: Date.now() });
     const shown: MainState = run && run.status !== "completed" ? { state, running: gh.runKind(run) } : { state, fixing, lastRun: run?.id };
     return { state, run, fixing, shown, head };
   } finally {
