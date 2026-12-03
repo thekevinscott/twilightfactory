@@ -43,7 +43,9 @@
             // tsc (NodeNext) already requires extensions; this rule misreads `.js`, `.json` and `.mjs` specifiers.
             "useImportExtensions": "off",
             // Qwik-only rule; misreads plain closures.
-            "useQwikValidLexicalScope": "off"
+            "useQwikValidLexicalScope": "off",
+            // React-only rule; misreads an implementor's upper-case state keys as components.
+            "noComponentHookFactories": "off"
           },
           "performance": {
             // Sequential awaits are intentional (API calls in order, polling).

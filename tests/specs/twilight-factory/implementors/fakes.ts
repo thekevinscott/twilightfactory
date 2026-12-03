@@ -1,0 +1,39 @@
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import * as gh from 'twilight-gh';
+
+export const repo = 'owner/name';
+
+export interface Request {
+  method: string;
+  url: string;
+  body: Record<string, unknown> | undefined;
+}
+
+// Answers every request from `answer`, or with an empty object, and records it.
+export const fakeGitHub = (answer: (request: Request) => unknown = () => ({})) => {
+  const requests: Request[] = [];
+  const fetch = async (url: string, init: { method?: string; body?: string }) => {
+    const request = { method: init.method ?? 'GET', url, body: init.body ? JSON.parse(init.body) : undefined };
+    requests.push(request);
+    return Response.json(answer(request) ?? {}, { status: request.method === 'GET' ? 200 : 201 });
+  };
+  return { github: gh.client('token', { request: { fetch } }, { paced: false }), requests };
+};
+
+export const git = (cwd: string, ...args: string[]) =>
+  execFileSync('git', ['-c', 'user.name=tf', '-c', 'user.email=tf@example.com', ...args], { cwd, encoding: 'utf8' }).trim();
+
+// A checkout whose origin is a local bare repo, so fetch and push work without a network.
+export const checkout = () => {
+  const origin = mkdtempSync(path.join(tmpdir(), 'tf-origin-'));
+  git(origin, 'init', '-q', '--bare', '-b', 'main');
+  const cwd = mkdtempSync(path.join(tmpdir(), 'tf-checkout-'));
+  git(cwd, 'init', '-q', '-b', 'main');
+  git(cwd, 'commit', '-q', '--allow-empty', '-m', 'init');
+  git(cwd, 'remote', 'add', 'origin', origin);
+  git(cwd, 'push', '-q', 'origin', 'main');
+  return { cwd, origin };
+};

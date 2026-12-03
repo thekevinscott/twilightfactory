@@ -1,0 +1,73 @@
+import { readFile, writeFile } from "node:fs/promises";
+import path from "node:path";
+import * as gh from "twilight-gh";
+import type { IssueState } from "twilight-issue-machine";
+import type { Implementor } from "twilight-state-machine";
+import { agentWorktree, dropWorktree, issueBranch, stopIn } from "../agent-worktree.js";
+import { type Action, type GitHub, git, nothing, push } from "./action.js";
+import type { AgentTarget } from "./agent.js";
+
+export const ISSUE_STATE_FILE = ".state/agent/agent.json";
+
+export interface IssueContext {
+  github: GitHub;
+  repo: string;
+  cwd: string;
+  issue: number;
+  // One step of the agent machine with the issue's parameters (issueAgent).
+  agent: Action;
+}
+
+export const issueImplementor = ({ github, repo, cwd, issue, agent }: IssueContext): Implementor<IssueState, Action> => {
+  const branch = issueBranch(issue);
+  return {
+    WAIT: nothing,
+    STOP_AGENT: async () => {
+      const dir = await agentWorktree(cwd, branch);
+      await stopIn(dir);
+      const file = path.join(dir, ISSUE_STATE_FILE);
+      const state = JSON.parse(await readFile(file, "utf8")) as object;
+      await writeFile(file, `${JSON.stringify({ ...state, state: "stopped" })}\n`);
+    },
+    CLEANUP: async () => dropWorktree(cwd, await agentWorktree(cwd, branch), branch),
+    CLOSE: () => gh.closeIssue(github, repo, issue),
+    AGENT: agent,
+  };
+};
+
+export interface IssueAgentContext {
+  github: GitHub;
+  repo: string;
+  cwd: string;
+  issue: { number: number; title: string; labels: readonly string[] };
+  launch: AgentTarget["launch"];
+}
+
+// CREATE_PR, or PUSH once the PR exists. The PR's body names the issue, so the issue closes when it merges.
+const deliver = ({ github, repo, issue }: IssueAgentContext, branch: string) => async (dir: string) => {
+  const open = (await gh.issuePullRequests(github, repo, issue.number)).some(pr => !pr.merged && pr.branch === branch);
+  await push(dir, branch);
+  if (open) { return; }
+  const subjects = await git(dir, "log", "--format=%s", "origin/main..HEAD");
+  const body = `${subjects}\n\nFixes #${issue.number}`.trimStart();
+  const url = await gh.createPullRequest(github, repo, { head: branch, base: "main", title: issue.title, body });
+  const number = Number(url.split("/").at(-1));
+  await gh.autoMerge(github, repo, number);
+  if (issue.labels.includes(gh.RED_LABEL)) { await gh.addLabel(github, repo, number, gh.RUN_CI_LABEL); }
+};
+
+export const issueAgent = (context: IssueAgentContext): AgentTarget => {
+  const branch = issueBranch(context.issue.number);
+  return {
+    github: context.github,
+    repo: context.repo,
+    cwd: context.cwd,
+    number: context.issue.number,
+    branch,
+    from: "main",
+    stateFile: ISSUE_STATE_FILE,
+    launch: context.launch,
+    deliver: deliver(context, branch),
+    keepStateFile: true,
+  };
+};

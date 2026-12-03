@@ -30,7 +30,11 @@
     "typebox": "1.3.27",
     "undici": "^8.13.0",
     "yaml": "^2.9.1",
-    "zod": "^4.6.7"
+    "zod": "^4.6.7",
+    "twilight-agent-machine": "link:../state-machines/agent",
+    "twilight-issue-machine": "link:../state-machines/issue",
+    "twilight-pull-request-machine": "link:../state-machines/pull-request",
+    "twilight-system-machine": "link:../state-machines/system"
   },
   "devDependencies": {
     "@types/node": "^26.6.6",
@@ -50,7 +54,11 @@
       "dependencies": [
         "../gh:build",
         "../main-state-machine:build",
-        "../state-machines/state-machine:build"
+        "../state-machines/state-machine:build",
+        "../state-machines/agent:build",
+        "../state-machines/issue:build",
+        "../state-machines/pull-request:build",
+        "../state-machines/system:build"
       ],
       "files": [
         "src/**/*.ts",
@@ -68,7 +76,11 @@
       "dependencies": [
         "../gh:build",
         "../main-state-machine:build",
-        "../state-machines/state-machine:build"
+        "../state-machines/state-machine:build",
+        "../state-machines/agent:build",
+        "../state-machines/issue:build",
+        "../state-machines/pull-request:build",
+        "../state-machines/system:build"
       ],
       "files": [
         "src/**/*.ts",
