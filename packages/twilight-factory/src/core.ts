@@ -96,7 +96,7 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
   let stopIssues: (() => void) | undefined;
   const runIssues = async (every: number, refresh: number) => {
     const found = await signedIn().catch(() => undefined);
-    if (!found || stopped) { return; }
+    if (!found || stopped || !agentRequests) { return; }
     const { token, repo } = found;
     const failed = unlessRateLimit(error => screen.notify(`tf: issues: ${message(error)}`));
     const client = gh.client(token);
@@ -106,10 +106,8 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
       github: client,
       repo,
       cwd,
-      ...(agentRequests && {
-        launch: (issue: number) => requestAgent(agentRequests, { kind: "issue", number: issue }),
-        stop: (issue: number) => agentRequests.stop(`issue #${issue}`),
-      }),
+      launch: issue => requestAgent(agentRequests, { kind: "issue", number: issue }),
+      stop: issue => agentRequests.stop(`issue #${issue}`),
       onError: failed,
     });
     const timer = setInterval(() => void issues.tick(), refresh);
