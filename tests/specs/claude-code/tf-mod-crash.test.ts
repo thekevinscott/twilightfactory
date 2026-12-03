@@ -23,7 +23,7 @@ test("It shows the error of a tf crash in the status row, not Node's version", a
   const env = { ...proxyEnv('pr-pane/recent', log), GH_TOKEN: 'gho_mod' };
   const term = startClaude(terminal, { mod: crashingTf(), env, cols: 160, cwd: gitRepo() });
   await expectTerminal(term.getByText(`Claude Code v${claudeVersion}`)).toBeVisible({ timeout: 15_000 });
-  await expectTerminal(term.getByText("tf Error: Cannot find module './missing.js'")).toBeVisible({ timeout: 15_000 });
+  await expectTerminal(term.getByText("Error: Cannot find module './missing.js'")).toBeVisible({ timeout: 15_000 });
   await expectTerminal(term.getByText('Node.js v')).notToBeVisible();
   await expectTerminal(term.getByText('tf tf')).notToBeVisible();
 });

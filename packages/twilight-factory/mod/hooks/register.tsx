@@ -6,7 +6,7 @@ import { diffView } from './diff'
 import { branch } from './epics'
 import { FADE_MS, HOLD_MS, envMs } from './fade'
 import { tend } from './fixer'
-import { cliPath, crashReason, failed, status, wanted } from './format'
+import { cliPath, crashReason, failed, wanted } from './format'
 import { issueRows, rereadCrashedIssue, resumeFading, rowKeys, trackClosed } from './issue-list'
 import { backKeys, openedIssue } from './issue-view'
 import { agentKey, upKey, vimKey } from './keys'
@@ -88,7 +88,6 @@ export const register: Register = on => {
       // A failed read keeps the issues last shown.
       await update($, snapshot, last => (fresh.error ? { ...last, error: fresh.error } : { ...fresh, readOnly: last.readOnly }))
       if (!(fresh.error || fresh.issuesError)) { await trackClosed($, previous, fresh.issues) }
-      $.ui.status(`tf ${status(await read($, snapshot))}`)
       await resize($)
       if (fresh.repo) { await atRepo(fresh.repo, fresh.auto, checkout) }
       await followUps($, cli, e.cwd).catch(() => undefined)

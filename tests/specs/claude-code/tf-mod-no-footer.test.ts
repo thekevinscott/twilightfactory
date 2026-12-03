@@ -1,0 +1,26 @@
+import { fileURLToPath } from 'node:url';
+import { expect as expectTerminal } from 'curtaincall';
+import { test } from 'curtaincall/vitest';
+import { expect } from 'vitest';
+import { claudeVersion, startClaude } from '../../claude-code.ts';
+
+const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
+
+const RUNS = 'api.github.com/repos/thekevinscott/twilightfactory/actions/workflows/tests.yml/runs';
+
+const screen = (term: ReturnType<typeof startClaude>) =>
+  // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall's one way to read the whole screen.
+  term._getScreenText();
+
+// tf's state lives in the pane's top row; Claude Code's footer shows nothing from tf (#743, #133).
+test("It keeps tf's state out of Claude Code's footer across a refresh", async ({ terminal }) => {
+  const { log } = await proxyRequests();
+  const env = { ...proxyEnv('pr-pane/recent', log), GH_TOKEN: 'gho_mod', TF_REFRESH_MS: '200' };
+  const term = startClaude(terminal, { mod, env, cols: 160, cwd: gitRepo() });
+  await expectTerminal(term.getByText(`Claude Code v${claudeVersion}`)).toBeVisible({ timeout: 15_000 });
+  await expectTerminal(term.getByText('tests running (plain)')).toBeVisible({ timeout: 15_000 });
+  await expect.poll(() => requestLog(log).filter(({ url }) => url.includes(RUNS)).length, { timeout: 15_000 }).toBeGreaterThan(2);
+  const text = screen(term);
+  expect(text.match(/tests running \(plain\)/g)).toHaveLength(1);
+  expect(text).not.toMatch(/tf: tf/);
+});
