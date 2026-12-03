@@ -7,5 +7,7 @@ Inputs:
 flowchart TD
     T[Tick] --> AM{Set to auto-merge?}
     AM -- no --> SAM[SET_TO_AUTOMERGE]
-    AM -- yes --> TBD[TBD]
+    AM -- yes --> MC{Has merge conflicts?}
+    MC -- yes --> FX[FIX]
+    MC -- no --> TBD[TBD]
 ```
