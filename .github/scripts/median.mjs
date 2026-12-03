@@ -1,5 +1,5 @@
 // Reports the median spec time of a tests run from its shards' vitest JSON reports (#268).
-// Kevin's target: "Let's aim to get tests' median to under 1s." Not enforced until the suite gets there (#274).
+// Kevin's target: "Let's aim to get tests' median to under 1s." The run fails when either median misses it (#453).
 // Usage: node .github/scripts/median.mjs <report.json>...
 import { appendFileSync, readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
@@ -35,15 +35,20 @@ const line = (name, { count, median: ms }) => {
   return `${name}: median ${Math.round(ms)}ms over ${count} tests, target under ${TARGET_MS}ms: ${verdict}`;
 };
 
+// Both medians must be under the target; a run with no timed specs can't show it met.
+export const meetsTarget = result => [result.all, result.tf].every(({ median: ms }) => ms !== undefined && ms < TARGET_MS);
+
 export const report = result => [line('all specs', result.all), line('specs that start tf', result.tf)];
 
 const main = () => {
   const files = process.argv.slice(2);
-  const lines = report(medians(files.map(file => JSON.parse(readFileSync(file, 'utf8')))));
+  const result = medians(files.map(file => JSON.parse(readFileSync(file, 'utf8'))));
+  const lines = report(result);
   for (const text of lines) { console.log(text); }
   if (process.env.GITHUB_STEP_SUMMARY) {
     appendFileSync(process.env.GITHUB_STEP_SUMMARY, ['## Spec time (#268)', '', ...lines.map(text => `- ${text}`), ''].join('\n'));
   }
+  if (!meetsTarget(result)) { process.exitCode = 1; }
 };
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) { main(); }

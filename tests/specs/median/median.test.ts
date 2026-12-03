@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { medians, report } from '../../../.github/scripts/median.mjs';
+import { medians, meetsTarget, report } from '../../../.github/scripts/median.mjs';
 
 const file = (name: string, ...durations: (number | undefined)[]) => ({
   name,
@@ -27,5 +27,15 @@ describe('The median spec time', () => {
     expect(report(medians([{ testResults: [file('/repo/tests/specs/twilight-factory/basic.test.ts', 400, 900)] }]))[1]).toBe(
       'specs that start tf: median 650ms over 2 tests, target under 1000ms: met',
     );
+  });
+
+  test('It fails the run when either median is at or over 1s (#453)', () => {
+    expect(meetsTarget(medians(shards))).toBe(false);
+    expect(meetsTarget(medians([{ testResults: [file('/repo/tests/specs/twilight-factory/basic.test.ts', 400, 900), file('/repo/tests/specs/gh/gh.test.ts', 10)] }]))).toBe(true);
+    expect(meetsTarget(medians([{ testResults: [file('/repo/tests/specs/twilight-factory/basic.test.ts', 400, 1000, 1200)] }]))).toBe(false);
+  });
+
+  test('It fails the run when no spec reported a time', () => {
+    expect(meetsTarget(medians([]))).toBe(false);
   });
 });

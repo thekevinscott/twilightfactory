@@ -69,11 +69,10 @@ jobs:
       - uses: ./.github/actions/setup-tests
       - run: tests/docker/run.sh replay
 
-  # Reports the suite's median spec time against Kevin's 1s target (#268). Not a gate until the suite meets it (#274).
+  # Fails the run when the suite's median spec time misses Kevin's 1s target (#268, #453).
   median:
     needs: tests
     if: always()
-    continue-on-error: true
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
