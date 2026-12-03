@@ -47,13 +47,13 @@ export async function trackClosed($: EngineInterface, previous: Issue[], current
 }
 
 // A row is a Button, keyed by its number, so ctrl+x tab, the arrows and Enter reach it.
-// Enter drills down into the issue, as tf's own pane does, until back.
+// Enter drills down into the issue, as tf's own pane does, until Escape.
 export function issueRows($: Render$, { Box, Button, Text }: Ui, shown: Snapshot, faded: Fading, open: number[], room: number) {
   const pick = async ({ element }: UiPressArgument) => {
     const picked = Number(element.slice(1))
     await update($, opened, () => ({ number: picked }))
-    // The ring keeps its place in the pane, so it would land wherever the row's index falls in the issue view, not on back.
-    await $.ui.focus({ requestId: PANE, key: 'back' })
+    // The ring keeps its place in the pane, so it would land wherever the row's index falls in the issue view, not on start agent.
+    await $.ui.focus({ requestId: PANE, key: 'start-agent' })
     const { exitCode, stdout, stderr } = await $.process.run(['node', cliPath($.plugin.root), 'issue', String(picked), '--json'])
     const loaded: Opened = exitCode === 0 ? { number: picked, issue: JSON.parse(stdout) } : { number: picked, error: stderr.trim().split('\n').at(-1) || `exit ${exitCode}` }
     await update($, opened, last => (last.number === picked ? loaded : last))
