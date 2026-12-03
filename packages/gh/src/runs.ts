@@ -128,5 +128,11 @@ export const openRedIssues = async (github: Octokit, repo: string): Promise<numb
   return data.filter(issue => !issue.pull_request).map(issue => issue.number);
 };
 
+// With their bodies, so tf can tell whether one already names a failed run (#830).
+export const openRedIssueBodies = async (github: Octokit, repo: string): Promise<{ number: number; body: string }[]> => {
+  const { data } = await github.rest.issues.listForRepo({ ...split(repo), labels: RED_LABEL, state: "open", per_page: 100 });
+  return data.filter(issue => !issue.pull_request).map(issue => ({ number: issue.number, body: issue.body ?? "" }));
+};
+
 export const headSha = async (github: Octokit, repo: string): Promise<string> =>
   (await github.rest.repos.getCommit({ ...split(repo), ref: "HEAD" })).data.sha;

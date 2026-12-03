@@ -94,6 +94,7 @@ export {
   type Kind,
   lastBranchRun,
   lastCompletedRun,
+  openRedIssueBodies,
   openRedIssues,
   PR_WORKFLOW,
   RED_LABEL,
