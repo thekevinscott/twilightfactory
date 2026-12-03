@@ -80,15 +80,6 @@ program
   });
 
 program
-  .command("conflicts")
-  .description("mark each conflicting pull request's head on GitHub and print the conflict resolver task for each one newly marked")
-  .requiredOption("--json", "as JSON")
-  .action(async () => {
-    const { conflicts } = await import("./state.js");
-    process.stdout.write(`${JSON.stringify(await conflicts(process.cwd()), null, 2)}\n`);
-  });
-
-program
   .command("approve <pr>")
   .description("approve a draft waiting on Kevin's approval: mark it ready, then auto-merge takes over")
   .action(async (pr: string) => {

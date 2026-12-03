@@ -43,12 +43,6 @@ export interface Release {
   since?: string
 }
 
-// Present while `[agents] auto` is on: the ready issues, oldest first, that have no agent worktree yet.
-export interface Auto {
-  ready: number[]
-  maxRunning: number
-}
-
 export interface Snapshot {
   repo?: string
   main?: Main
@@ -57,7 +51,6 @@ export interface Snapshot {
   // Auto mode, from .twilightfactory.toml.
   autoMode?: boolean
   issues: Issue[]
-  auto?: Auto
   // Set when the issues could not be read, so none of them left the open list.
   issuesError?: string
   error?: string
@@ -96,11 +89,6 @@ export interface FollowUp {
   prompt?: string
 }
 
-// What `tf conflicts --json` prints: the resolver to start for each pull request whose head it marked.
-export interface Conflict {
-  number: number
-  task: string
-}
 export type Answer = 'approve' | 'reject'
 
 // The issue Enter opened, number 0 for none: loading while neither `issue` nor `error` is set.

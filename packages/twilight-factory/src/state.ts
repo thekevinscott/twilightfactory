@@ -1,8 +1,6 @@
 import * as gh from "twilight-gh";
 import { askedKevin } from "./agent-owner.js";
 import { agentIssues, alive } from "./agent-worktree.js";
-import { claudeCodeResolverTask } from "./conflict-resolver.js";
-import { claimConflicts } from "./conflicts.js";
 import { type Config, loadConfig } from "./config.js";
 import { type MainState, readState } from "./current-state.js";
 import { githubRepo } from "./github-repo.js";
@@ -91,15 +89,6 @@ const release = async (github: GitHub, repo: string) => {
   return { due: true, sha: candidate.sha, tag: releaseTag(candidate.sha), since };
 };
 
-// Auto mode (#306) for a screen that starts the agents itself: the ready issues with no agent worktree and no open
-// pull request closing them, since an agent started by hand or from another checkout leaves only the latter (#639).
-const autoStarts = async (github: GitHub, repo: string, cwd: string, { auto, skip_labels, max_running }: Config["agents"], inReview: Promise<Set<number>>) => {
-  if (!auto) { return; }
-  const [queue, agents, reviewed] = await Promise.all([gh.autoQueue(github, repo, skip_labels), agentIssues(cwd).catch(() => []), inReview]);
-  const started = new Set([...agents.map(agent => agent.issue), ...reviewed]);
-  return { ready: queue.ready.filter(number => !started.has(number)), maxRunning: max_running };
-};
-
 // What tf derives on a refresh, read once and changed by nothing: for a screen that isn't tf's own.
 // A rate limit shows as tf's own pause line in place of main's state.
 export const snapshot = async (cwd: string) => {
@@ -109,17 +98,16 @@ export const snapshot = async (cwd: string) => {
   try {
     const main = readState(github, repo, config).then(({ run: _run, ...read }) => withFixerPhase(github, repo, read));
     const marked = issueMarks(github, repo, cwd, main.then(({ fixing }) => fixing ?? [], () => []));
-    const [state, issues, { marks, closers }, bar, due, auto, notes, behind] = await Promise.all([
+    const [state, issues, { marks, closers }, bar, due, notes, behind] = await Promise.all([
       main,
       gh.paneIssues(github, repo).catch((error: unknown) => ({ error: message(error) })),
       marked,
       review(cwd, config),
       release(github, repo),
-      autoStarts(github, repo, cwd, config.agents, marked.then(({ marks: { inReview } }) => inReview)).catch(() => undefined),
       gh.tfNotes(github, repo).catch(() => []),
       behindOrigin(cwd),
     ]);
-    const shared = { repo, main: state, warning, behind, review: bar, release: due, auto, autoMode: config.agents.auto };
+    const shared = { repo, main: state, warning, behind, review: bar, release: due, autoMode: config.agents.auto };
     if ("error" in issues) { return { ...shared, issues: [], issuesError: issues.error }; }
     const note = (shown: number) => latestNote(notes, shown, closers.get(shown) ?? []);
     return { ...shared, issues: issues.map(listed => Object.assign(listed, { icon: stateIcon(listed, marks), note: note(listed.number) })) };
@@ -160,12 +148,6 @@ export const cutRelease = async (cwd: string, sha: string) => {
   if (!isDue(candidate) || candidate.sha !== sha) { throw new Error(`no release due at ${sha.slice(0, 7)}`); }
   const tag = releaseTag(sha);
   return `released ${tag} ${await gh.createRelease(github, repo, tag, sha)}`;
-};
-
-// The conflict resolvers a screen that isn't tf's own is to start, each head marked on GitHub as tf marks it.
-export const conflicts = async (cwd: string) => {
-  const { github, repo } = await signedIn(cwd);
-  return (await claimConflicts(github, repo)).map(pr => ({ number: pr.number, task: claudeCodeResolverTask(pr) }));
 };
 
 export const section = (title: string, lines: string[]) => (lines.length > 0 ? [`${title}:`, ...lines.map(line => `  ${line}`)] : [`${title}: none`]);

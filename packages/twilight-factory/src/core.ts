@@ -7,7 +7,8 @@ import { entity, listen } from "./entity.js";
 import { githubRepo } from "./github-repo.js";
 import { issueAgentCommand, issueMachines } from "./issue-machines.js";
 import { type ClosedReactions, pullRequestEvents } from "./pull-request-events.js";
-import { type PullRequestCommand, tickPullRequests } from "./pull-request-tick.js";
+import { pullRequestAgentCommand } from "./pull-request-agent.js";
+import { tickPullRequests } from "./pull-request-tick.js";
 import { pausedLine, unlessRateLimit } from "./rate-limit.js";
 import { isFull, reviewBar, reviewSize, unreviewedLines } from "./review-bar.js";
 import { githubToken, NoClientIdError, type Verification } from "./token.js";
@@ -30,7 +31,7 @@ export interface Screen {
 export interface Agents {
   onRed: (run: Pick<gh.Run, "id" | "url" | "headSha">, token: string, repo: string) => Promise<void>;
   tendFixer: (token: string, repo: string, fixing: number[], run: gh.Run | null) => Promise<void>;
-  tend: (token: string, repo: string, config: Promise<Config | undefined>) => Promise<void>;
+  tend: (token: string, repo: string) => Promise<void>;
   showRed: (token: string, repo: string) => Promise<void>;
 }
 
@@ -40,12 +41,10 @@ export interface Host {
   screen: Screen;
   agents: Agents;
   afterState?: (token: string, repo: string) => Promise<unknown>;
-  // Starts an agent on a pull request that conflicts or has new comments. Unset while the old conflict resolvers run (#776).
-  pullRequestAgentCommand?: PullRequestCommand;
 }
 
 export interface Reactions {
-  // Absent when the host starts no resolver: a pass would mark pull requests as tried.
+  // Absent when the host shows no conflicts.
   conflicts?: ConflictReactions;
   closed: ClosedReactions;
   onError: (error: unknown) => void;
@@ -56,7 +55,7 @@ const pullRipCord = (_lines: number) => undefined;
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
-export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, afterState, pullRequestAgentCommand }: Host) => {
+export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, afterState }: Host) => {
   const signIn = (verification: Verification) => screen.signIn(verification);
   const github = async () => gh.client(await githubToken(() => undefined));
 
@@ -144,8 +143,7 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
     pullRequests: entity(whenSignedIn((token, repo) =>
       tickPullRequests({ github: gh.client(token), repo, cwd, command: pullRequestAgentCommand }, pullRequestFailed)
         .catch(unlessRateLimit(error => screen.notify(`tf: pull requests: ${message(error)}`))))),
-    // Handled here, before tend awaits anything else: a broken config otherwise crashes Pi as an unhandled rejection.
-    agents: entity(whenSignedIn((token, repo) => agents.tend(token, repo, loadConfig(cwd).catch(() => undefined)))),
+    agents: entity(whenSignedIn((token, repo) => agents.tend(token, repo))),
     // Reads only git, so it shows while signed out.
     review: entity(showReview),
   };
