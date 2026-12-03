@@ -53,4 +53,11 @@ export const wanted = ({ issues }: Snapshot, { number, issue }: Opened) => {
 
 export const cliPath = (root: string) => `${root.replace(/\/[^/]+\/?$/, '')}/dist/cli.js`
 
-export const failed = (reason: string): Snapshot => ({ issues: [], error: `tf: ${reason}` })
+// Node ends a crash's stderr with its version, so a crash shows its error line instead of the last line.
+export const crashReason = (stderr: string, exitCode: number) => {
+  const output = stderr.trim().split('\n')
+  const line = output.find(text => /^\w*Error\b/.test(text)) ?? output.findLast(text => text && !/^Node\.js v/.test(text))
+  return line?.replace(/^tf: /, '') || `exit ${exitCode}`
+}
+
+export const failed = (reason: string): Snapshot => ({ issues: [], error: reason })

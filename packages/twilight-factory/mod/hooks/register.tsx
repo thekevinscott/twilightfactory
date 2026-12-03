@@ -6,7 +6,7 @@ import { diffView } from './diff'
 import { branch } from './epics'
 import { FADE_MS, HOLD_MS, envMs } from './fade'
 import { tend } from './fixer'
-import { cliPath, failed, status, wanted } from './format'
+import { cliPath, crashReason, failed, status, wanted } from './format'
 import { issueRows, resumeFading, trackClosed } from './issue-list'
 import { escapeKey, openedIssue } from './issue-view'
 import { agentKey, upKey } from './keys'
@@ -69,7 +69,7 @@ export const register: Register = on => {
       const fresh = await $.process
         .run(['node', cli, 'state', '--json'], { cwd: e.cwd })
         .then(
-          ({ exitCode, stdout, stderr }): Snapshot => (exitCode === 0 ? JSON.parse(stdout) : failed(stderr.trim().split('\n').at(-1) || `exit ${exitCode}`)),
+          ({ exitCode, stdout, stderr }): Snapshot => (exitCode === 0 ? JSON.parse(stdout) : failed(crashReason(stderr, exitCode))),
           (error: unknown) => failed(error instanceof Error ? error.message : String(error)),
         )
       if (!fresh.error) { fresh.phase = await tend($, cli, e.cwd, fresh.main).catch(() => undefined) }
