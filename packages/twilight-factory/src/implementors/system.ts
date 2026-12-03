@@ -1,0 +1,38 @@
+import type { Implementor } from "twilight-state-machine";
+import * as gh from "twilight-gh";
+import type { SystemState } from "twilight-system-machine";
+import { type Action, type GitHub, nothing } from "./action.js";
+
+export interface SystemContext {
+  github: GitHub;
+  // Dispatches tests.yml, as the GitHub App when one is set up.
+  dispatcher: GitHub;
+  repo: string;
+  head: string;
+  lastRun: gh.Run | null;
+}
+
+const jobLines = (jobs: gh.FailedJob[], annotated: gh.JobAnnotations[]) =>
+  annotated.map(({ job, conclusion, annotations }) => {
+    const failed = jobs.find(({ name }) => name === job);
+    const step = failed ? `, in step \`${failed.step}\`${failed.testsRan ? "" : " before its tests ran"}` : "";
+    const error = failed?.error ? `: ${failed.error}` : "";
+    return [`- ${job}: ${conclusion}${step}${error}`, ...annotations.map(message => `  - ${message}`)].join("\n");
+  });
+
+const fileRedIssue = async ({ github, repo, lastRun: run }: SystemContext) => {
+  if (!run) { return; }
+  const [jobs, annotated] = await Promise.all([gh.failedJobs(github, repo, run.id), gh.failedJobAnnotations(github, repo, run.id)]);
+  const body = [
+    `${gh.WORKFLOW} run ${run.id} on main failed at ${run.headSha}: ${run.url}`,
+    `Conclusion: ${run.conclusion}`,
+    ...(annotated.length > 0 ? ["Failed jobs:", ...jobLines(jobs, annotated)] : []),
+  ].join("\n\n");
+  await gh.createIssue(github, repo, { title: `main is red at ${run.headSha.slice(0, 7)}`, body, labels: [gh.RED_LABEL, "claim"] });
+};
+
+export const systemImplementor = (context: SystemContext): Implementor<SystemState, Action> => ({
+  GO: () => gh.dispatchOnce(context.github, context.dispatcher, context.repo, context.head, "plain"),
+  STOP: nothing,
+  FILE_ISSUE: () => fileRedIssue(context),
+});

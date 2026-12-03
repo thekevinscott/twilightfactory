@@ -37,12 +37,12 @@ export const agentIssues = async (cwd: string) => {
 const branchExists = (cwd: string, branch: string) =>
   git(cwd, "rev-parse", "--verify", "-q", `refs/heads/${branch}`).then(() => true, () => false);
 
-// From a fresh origin/main; an offline fetch leaves the last one fetched. True when this call made it.
-export const ensureWorktree = async (cwd: string, dir: string, branch: string) => {
+// From a fresh origin/<from>; an offline fetch leaves the last one fetched. True when this call made it.
+export const ensureWorktree = async (cwd: string, dir: string, branch: string, from = "main") => {
   if (existsSync(dir)) { return false; }
-  await git(cwd, "fetch", "-q", "origin", "main").catch(() => undefined);
+  await git(cwd, "fetch", "-q", "origin", from).catch(() => undefined);
   const exists = await branchExists(cwd, branch);
-  await (exists ? git(cwd, "worktree", "add", "-q", dir, branch) : git(cwd, "worktree", "add", "-q", dir, "-b", branch, "origin/main"));
+  await (exists ? git(cwd, "worktree", "add", "-q", dir, branch) : git(cwd, "worktree", "add", "-q", dir, "-b", branch, `origin/${from}`));
   return true;
 };
 

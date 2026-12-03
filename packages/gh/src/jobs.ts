@@ -53,3 +53,19 @@ export const failedJobs = async (github: Octokit, repo: string, runId: number): 
     return failed;
   }));
 };
+
+export interface JobAnnotations {
+  job: string;
+  conclusion: string;
+  annotations: string[];
+}
+
+// A failed job's annotations tell a test failure from a timeout, a cancel or a lost runner.
+export const failedJobAnnotations = async (github: Octokit, repo: string, runId: number): Promise<JobAnnotations[]> => {
+  const { data } = await github.rest.actions.listJobsForWorkflowRun({ ...split(repo), run_id: runId, filter: "latest", per_page: 100 });
+  const jobs = data.jobs.filter(job => job.conclusion !== null && STEP_FAILED.has(job.conclusion));
+  return Promise.all(jobs.map(async job => {
+    const { data: annotations } = await github.rest.checks.listAnnotations({ ...split(repo), check_run_id: job.id, per_page: 100 });
+    return { job: job.name, conclusion: job.conclusion ?? "", annotations: annotations.map(({ message }) => message ?? "").filter(Boolean) };
+  }));
+};

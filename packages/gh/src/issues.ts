@@ -81,3 +81,18 @@ export const tfNotes = async (github: Octokit, repo: string): Promise<TfNote[]> 
     return lines.some(line => TF_MARKER.test(line)) ? [{ number: Number(url.split("/").at(-1)), text: lines.find(Boolean) ?? "", at }] : [];
   });
 };
+
+export const closeIssue = async (github: Octokit, repo: string, number: number): Promise<void> => {
+  await github.rest.issues.update({ ...split(repo), issue_number: number, state: "closed", state_reason: "completed" });
+};
+
+export const addLabel = async (github: Octokit, repo: string, number: number, label: string): Promise<void> => {
+  await github.rest.issues.addLabels({ ...split(repo), issue_number: number, labels: [label] });
+};
+
+// GitHub answers 404 for a label the issue doesn't have, which is already the state asked for.
+export const removeLabel = async (github: Octokit, repo: string, number: number, label: string): Promise<void> => {
+  await github.rest.issues.removeLabel({ ...split(repo), issue_number: number, name: label }).catch((error: { status?: number }) => {
+    if (error.status !== 404) { throw error; }
+  });
+};
