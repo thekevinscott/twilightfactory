@@ -3,7 +3,7 @@
 Inputs:
 - the pull request (GitHub)
 - its local worktree, `.worktrees/<head branch>` (git)
-- `.state/agent/agent.json` in the worktree
+- `.state/conflict/agent.json` in the worktree, separate from the issue's `.state/agent/agent.json`
 
 ```mermaid
 flowchart TD
@@ -13,7 +13,7 @@ flowchart TD
     MC -- yes --> W2{Local worktree<br/>exists?}
     W2 -- no --> CW[CREATE_WORKTREE]
     W2 -- yes --> AC{Agent complete?}
-    AC -- no --> AR{agent.json state<br/>is not not-started?}
+    AC -- no --> AR{conflict agent.json state<br/>is not not-started?}
     AR -- yes --> WT
     AR -- no --> CA[START_AGENT]
     AC -- yes --> HC{Has commits?}
@@ -27,6 +27,6 @@ flowchart TD
 ```
 
 Actions:
-- **CREATE_WORKTREE**, **START_AGENT**: as in [issue.md](issue.md), on the PR's branch.
+- **CREATE_WORKTREE**, **START_AGENT**: as in [issue.md](issue.md), on the PR's branch, with `.state/conflict/agent.json`. CREATE_WORKTREE writes only the state file when the worktree already exists.
 - **COMMENT_ON_PR**: posts the agent's comment on the PR for it and labels the PR `complete`.
 - **PUSH**: pushes the agent's commits to the PR's branch.
