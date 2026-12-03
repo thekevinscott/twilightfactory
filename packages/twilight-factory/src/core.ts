@@ -1,10 +1,11 @@
 import * as gh from "twilight-gh";
-import { epicMachine } from "twilight-state-machine";
 import { type Config, loadConfig, timing } from "./config.js";
 import type { ConflictReactions } from "./conflicts.js";
 import { currentState } from "./current-state.js";
+import { agentWrapper } from "./agent-wrapper.js";
 import { entity, listen } from "./entity.js";
 import { githubRepo } from "./github-repo.js";
+import { issueAgentCommand, issueMachines } from "./issue-machines.js";
 import { type ClosedReactions, pullRequestEvents } from "./pull-request-events.js";
 import { pausedLine, unlessRateLimit } from "./rate-limit.js";
 import { isFull, reviewBar, reviewSize, unreviewedLines } from "./review-bar.js";
@@ -94,16 +95,22 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
     if (found) { await run(found.token, found.repo); }
   };
 
-  // An open epic whose sub-issues are all closed is done (#442). The pane's refresh is the epic machine's input (#668).
-  const closeEpics = async (token: string, repo: string, issues: gh.IssueStatus[]) => {
-    try {
-      const refresh = async function* refresh() { yield issues; };
-      for await (const epics of epicMachine(refresh())) {
-        await gh.closeDoneEpics(gh.client(token), repo, epics);
-      }
-    } catch (error) {
-      unlessRateLimit(failure => screen.notify(`tf: close epic: ${message(failure)}`))(error);
-    }
+  // One issue machine per issue, from GitHub's events (#781). The timer stands for worktrees and agents' processes.
+  let stopIssues: (() => void) | undefined;
+  const runIssues = async (every: number, refresh: number) => {
+    const found = await signedIn().catch(() => undefined);
+    if (!found || stopped) { return; }
+    const { token, repo } = found;
+    const failed = unlessRateLimit(error => screen.notify(`tf: issues: ${message(error)}`));
+    const client = gh.client(token);
+    const events = new gh.GH({ github: client, repo, interval: every, onError: failed });
+    const issues = issueMachines({ events, github: client, repo, cwd, launch: issue => agentWrapper(issueAgentCommand(repo, issue)), onError: failed });
+    const timer = setInterval(() => void issues.tick(), refresh);
+    stopIssues = () => {
+      clearInterval(timer);
+      issues.stop();
+      void events.stop();
+    };
   };
 
   // Every refresh tries again, so each failure is shown once.
@@ -128,10 +135,8 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
   // One entity per machine; each reruns alone when one of its inputs changes (#448).
   const machines = {
     main: entity(runMain),
-    pane: entity(whenSignedIn((token, repo) => gh.paneIssues(gh.client(token), repo).then(issues => {
-      screen.issues(issues);
-      return closeEpics(token, repo, issues);
-    }, unlessRateLimit(error => screen.fail(message(error)))))),
+    pane: entity(whenSignedIn((token, repo) =>
+      gh.paneIssues(gh.client(token), repo).then(screen.issues, unlessRateLimit(error => screen.fail(message(error)))))),
     autoMerge: entity(whenSignedIn((token, repo) =>
       gh.autoMergeOpen(gh.client(token), repo, autoMergeFailed).catch(unlessRateLimit(error => screen.notify(`tf: auto-merge: ${message(error)}`))))),
     // Handled here, before tend awaits anything else: a broken config otherwise crashes Pi as an unhandled rejection.
@@ -161,9 +166,12 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
           listen(hub, { watch: every, timer: refresh }, () => void tendAgents()),
           listen(hub, { watch: every, timer: refresh }, () => void review()),
         ];
+        void runIssues(every, refresh);
         stopListening = () => {
           for (const stop of stops) { stop(); }
           hub.stop();
+          stopIssues?.();
+          stopIssues = undefined;
         };
         return pullRequestEvents(cwd, signIn, onError, conflicts, closed, { hub, watch: every, poll });
       })

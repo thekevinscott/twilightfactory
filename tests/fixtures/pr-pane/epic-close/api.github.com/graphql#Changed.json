@@ -1,0 +1,42 @@
+{
+  "data": {
+    "repository": {
+      "s140": {
+        "updatedAt": "2026-11-24T23:00:00Z",
+        "subIssues": {
+          "nodes": [
+            {
+              "number": 141,
+              "state": "OPEN",
+              "updatedAt": "2026-11-24T23:00:00Z"
+            },
+            {
+              "number": 142,
+              "state": "CLOSED",
+              "updatedAt": "2026-11-24T23:00:00Z"
+            }
+          ]
+        },
+        "parent": null
+      },
+      "s130": {
+        "updatedAt": "2026-11-24T23:00:00Z",
+        "subIssues": {
+          "nodes": [
+            {
+              "number": 131,
+              "state": "CLOSED",
+              "updatedAt": "2026-11-24T23:00:00Z"
+            },
+            {
+              "number": 132,
+              "state": "CLOSED",
+              "updatedAt": "2026-11-24T23:00:00Z"
+            }
+          ]
+        },
+        "parent": null
+      }
+    }
+  }
+}

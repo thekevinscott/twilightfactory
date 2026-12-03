@@ -45,7 +45,3 @@ Each machine lives in `packages/state-machines/<name>`, with its own `package.js
 - optionally, the machine built from it with `machine(...)`.
 
 Tests in `packages/state-machines/*/tests/` run in the repo's suite.
-
-## Still here
-
-`issueState`, `issueMachine` (#667) and `epicMachine` (#668) came over from `packages/machine` because tf uses them. They move out when their own packages replace them.
