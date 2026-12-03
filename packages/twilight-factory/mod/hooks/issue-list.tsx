@@ -58,6 +58,17 @@ const atWork =
     return issue.state === 'open' && live.some(({ description }) => description === `issue #${issue.number}`) ? { ...marked, icon: AT_WORK } : marked
   }
 
+// Newest first, as tf state lists them, so a fading row keeps its place. A fading row wins over a lagging read that lists it open (#715).
+const listed = (issues: Issue[], faded: Fading) => {
+  const fadingNow = new Set(faded.issues.map(({ issue }) => issue.number))
+  return [...issues.filter(({ number }) => !fadingNow.has(number)), ...faded.issues.map(({ issue }) => issue)].sort((a, b) => b.number - a.number)
+}
+
+export const rowKeys = (shown: Snapshot, faded: Fading, open: number[], room: number) =>
+  treeRows(listed(shown.issues, faded), open)
+    .slice(0, room)
+    .map(({ issue }) => `#${issue.number}`)
+
 // A row is a Button, keyed by its number, so ctrl+x tab, the arrows and Enter reach it.
 // Enter drills down into the issue, as tf's own pane does, until Escape.
 export function issueRows($: Render$, { Box, Button, Text }: Ui, shown: Snapshot, faded: Fading, open: number[], room: number, live: Running[]) {
@@ -71,9 +82,8 @@ export function issueRows($: Render$, { Box, Button, Text }: Ui, shown: Snapshot
     await update($, opened, last => (last.number === picked ? loaded : last))
     await resize($)
   }
-  // Newest first, as tf state lists them, so a fading row keeps its place.
   const starts = new Map(faded.issues.map(({ issue, start }) => [issue.number, start]))
-  const rows = [...shown.issues.filter(({ number }) => !starts.has(number)).map(atWork(live)), ...faded.issues.map(({ issue }) => issue)].sort((a, b) => b.number - a.number)
+  const rows = listed(shown.issues.map(atWork(live)), faded)
   const color = (issue: Issue) => {
     const start = starts.get(issue.number)
     return start === undefined ? undefined : hex(Math.min(1, Math.max(0, 1 - (faded.now - start - session.hold) / session.duration)))

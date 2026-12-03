@@ -4,7 +4,7 @@ import { cliPath, crashReason } from './format'
 import { refusal } from './session'
 
 // The status row's menu, as tf's own (run-menu.ts): a run of either kind on main, then auto mode.
-const MENU = ['plain', 'measured', 'auto'] as const
+export const MENU = ['plain', 'measured', 'auto'] as const
 
 export const MENU_ROWS = MENU.length
 

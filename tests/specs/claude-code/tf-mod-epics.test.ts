@@ -80,3 +80,16 @@ test('Left on a sub-issue in the pane goes up to its epic', async ({ terminal })
   await expect.poll(holdsFocus(term, '#120 Nest the pane')).toBe(true);
   await expectTerminal(term.getByText('#122 Second child task')).toBeVisible();
 });
+
+// An agent's button joins the status row above the list, and Claude Code keeps the ring at its index without raising
+// ui.focus, so the ring moves up from #90 onto the epic (#693).
+test('Right expands the epic the ring lands on when an agent starts', async ({ terminal }) => {
+  const term = await onEpic(terminal);
+  term.write('\x1b[B');
+  await expect.poll(holdsFocus(term, '#90 A plain issue')).toBe(true);
+  term.write('a');
+  await expectTerminal(term.getByText(/▶ issue #90/)).toBeVisible({ timeout: 15_000 });
+  await expect.poll(holdsFocus(term, '#120 Nest the pane')).toBe(true);
+  term.write('\x1b[C');
+  await expectTerminal(term.getByText('#121 First child task')).toBeVisible();
+}, 60_000);
