@@ -74,23 +74,28 @@ When Kevin asks for agents on several issues, start them all at once, one per is
 - Start them in parallel even when the issues touch the same file. Each keeps its diff to its own issue and rebases if another lands first.
 - Agents don't start subagents of their own.
 
-## State machine
+## State machines
 
-Any change to the state machine (`packages/main-state-machine`: its states, inputs, order of checks, or what tf does on a state) needs Kevin's explicit approval before it merges. Don't ask first: build the change and open the PR, and Kevin approves it there.
+tf runs a set of state machines. On each tick a machine reads its inputs (GitHub, git, the OS), returns one state, and tf runs the action for that state. Machines only decide; they never act. The docs below are the source of truth. Read them, not this summary:
+
+- [system.md](docs/state-machines/system.md): CI on `main`; files an issue when a run fails.
+- [issue.md](docs/state-machines/issue.md): one issue, from `claim` to PR or comment.
+- [pull-request.md](docs/state-machines/pull-request.md): one PR: auto-merge, conflicts, new comments.
+- [agent.md](docs/state-machines/agent.md): one agent in a worktree; issue.md and pull-request.md enter it.
+
+These move to the READMEs of the packages under `packages/state-machines/` (#770).
+
+No new state machine, and no change to a machine's mermaid diagram, without Kevin's explicit say-so. Don't ask first: build the change and open the PR, and Kevin approves it there.
 
 - Open it as a draft (`gh pr create --draft`), so tf leaves auto-merge off. Don't turn auto-merge on yourself.
-- Keep it as small as possible: only the change Kevin has to approve, e.g. the diff to `packages/main-state-machine`, its unit test and the doc paragraph. He must be able to read the whole diff and know what he's approving.
+- Keep it as small as possible: only the change Kevin has to approve, e.g. the machine's diff, its unit test and its doc. He must be able to read the whole diff and know what he's approving.
 - Land everything else in separate ordinary PRs that merge on their own: GitHub fetchers, fixtures, prompts, display. They can land first, unwired, or after the approval.
 - Start the body with `Needs Kevin's approval: changes the state machine`. Then say in plain English, in a sentence or two, what changes in the machine. Then two mermaid diagrams of the machine, headed Before and After. In After, color what changes yellow: `classDef changed fill:#fde047,stroke:#a16207,color:#000` on new or changed states, and `linkStyle <n> stroke:#eab308,stroke-width:3px` on new or changed transitions. Name a removed state or transition under the diagrams. Then the usual summary and `Fixes #N`.
 - Kevin approves by marking it ready or approving the review. Then auto-merge takes over.
 
-The approved machine is v2 in Kevin's vault note `Notes/new CI flow/dirsql markdown tests CI flow.md`.
-
 ## No stored state
 
-tf stores no state. Everything is derived on each refresh from what already exists: GitHub (runs, PRs, issues, labels, comments, commit statuses), git (worktrees, branches, commits) and the OS (running processes). No in-memory record that decides what tf does, no JSON file, no database. A restart must change nothing. Screen-only state (selection, scroll, pane height) is the one exception. Any other stored state needs Kevin's explicit approval, given the same way as for the state machine: a small draft PR with `Needs Kevin's approval: adds stored state` and a plain before/after at the top of the body, and ask nothing up front.
-
-The approved machine is in `docs/state-machines/system.md`. A PR that changes it updates that doc.
+tf stores no state. Everything is derived on each refresh from what already exists: GitHub (runs, PRs, issues, labels, comments, commit statuses), git (worktrees, branches, commits) and the OS (running processes). No in-memory record that decides what tf does, no JSON file, no database. A restart must change nothing. Screen-only state (selection, scroll, pane height) is the one exception. The `.state/` files in [agent.md](docs/state-machines/agent.md) are approved. Any other stored state needs Kevin's explicit approval, given the same way as for the state machine: a small draft PR with `Needs Kevin's approval: adds stored state` and a plain before/after at the top of the body, and ask nothing up front.
 
 ## Answer your own questions
 
