@@ -121,7 +121,8 @@ const coalesced = (pool: string, { method, url, headers }: Endpoint, send: () =>
 
 // The throttling plugin spaces writes and retries secondary limits, but on a primary limit it only retries the call
 // that hit it; new calls would still go out. So the pool refuses them itself until the reset.
-export const pooled = (pool: string, options: Options = {}): Octokit => {
+// A one-shot read (`tf state`) isn't paced: its caller waits on it, and a paced read outlasts the wait (#724).
+export const pooled = (pool: string, options: Options = {}, { paced = true } = {}): Octokit => {
   const octokit = new Throttled({
     log: silent,
     ...options,
@@ -147,10 +148,10 @@ export const pooled = (pool: string, options: Options = {}): Octokit => {
           return request(requestOptions);
         });
       }));
-      pace(pool, response.headers);
+      if (paced) { pace(pool, response.headers); }
       return response;
     } catch (error) {
-      pace(pool, (error as { response?: { headers?: Headers } }).response?.headers);
+      if (paced) { pace(pool, (error as { response?: { headers?: Headers } }).response?.headers); }
       const reset = limitReset(error);
       if (reset === undefined) { throw error; }
       pausedUntil.set(pool, reset);
@@ -162,4 +163,5 @@ export const pooled = (pool: string, options: Options = {}): Octokit => {
 
 const tokenPool = (token: string) => `token:${createHash("sha256").update(token).digest("hex").slice(0, 16)}`;
 
-export const client = (token: string, options: Options = {}): Octokit => pooled(tokenPool(token), { auth: token, ...options });
+export const client = (token: string, options: Options = {}, pacing: { paced?: boolean } = {}): Octokit =>
+  pooled(tokenPool(token), { auth: token, ...options }, pacing);
