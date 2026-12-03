@@ -72,14 +72,16 @@ interface StartOptions {
   // A pane a mod opens unasked is seated only in a wide terminal.
   cols?: number;
   cwd?: string;
+  // The name Claude Code runs under, as a spare Claude Code keeps warm runs as `claude bg-spare`.
+  argv0?: string;
 }
 
 // `env` is the proxy session's, so every request Claude Code makes is answered and logged by the test's proxy.
 export const startClaude = (
   terminal: TerminalFactory,
-  { mod, env, cols = 120, cwd = mkdtempSync(path.join(tmpdir(), 'tf-claude-cwd-')) }: StartOptions,
+  { mod, env, cols = 120, cwd = mkdtempSync(path.join(tmpdir(), 'tf-claude-cwd-')), argv0 }: StartOptions,
 ) =>
-  terminal(['env', '-C', cwd, binary, '--plugin-dir', mod].join(' '), {
+  terminal(['env', '-C', cwd, ...(argv0 ? ['bash', '-c', `'exec -a "${argv0}" ${binary} --plugin-dir ${mod}'`] : [binary, '--plugin-dir', mod])].join(' '), {
     cols,
     rows: 40,
     // A runtime folder of its own, so the mod never asks a real tf loop which session may write.

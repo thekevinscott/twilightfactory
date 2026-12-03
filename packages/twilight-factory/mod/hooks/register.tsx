@@ -15,7 +15,7 @@ import { followNotices } from './notices'
 import { PANE, TITLE, refreshAgents, resize, session } from './pane'
 import { about, flakeAuditor } from './prompts'
 import { closeReview } from './review'
-import { refusal } from './session'
+import { isSpare, refusal } from './session'
 import { statusMenu, statusRow } from './status-row'
 import type { Fading, Opened, Running, Snapshot } from '../types'
 
@@ -48,6 +48,7 @@ export const register: Register = on => {
   escapeKey(on)
 
   on('session.start', async ($, e, next) => {
+    if (await isSpare($).catch(() => false)) { return next(e) }
     session.cwd = e.cwd
     const cli = cliPath($.plugin.root)
     const journal = (repo: string) => {
