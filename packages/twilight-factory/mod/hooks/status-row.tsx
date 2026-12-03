@@ -17,6 +17,7 @@ const GAP = 2
 const cells = (text: string) => [...text].reduce((sum, char) => sum + (/\p{Emoji_Presentation}/u.test(char) ? 2 : 1), 0)
 
 // Status, review and release only, as tf's top row: agents show as a robot on their issue rows.
+// Three columns: the state left, the review bar centered in the pane, or pushed right of a long state, and release right.
 export function statusRow($: Render$, ui: Ui, shown: Snapshot, columns: number) {
   const { Box, Button, Text } = ui
   const toggleMenu = async () => {
@@ -31,19 +32,23 @@ export function statusRow($: Render$, ui: Ui, shown: Snapshot, columns: number) 
   const reviewText = review && !fits(review.text) && review.bare ? review.bare : review?.text
   // The icon sits outside the button, then a blank cell the focus ring never paints, as on the issue rows (#697).
   const { icon, text: stateText } = statusParts(shown)
+  const stateCells = (icon ? cells(icon) + 1 : 0) + cells(stateText)
+  const reviewGap = Math.max(GAP, Math.floor((columns - cells(reviewText ?? '')) / 2) - stateCells)
   return (
-    <Box flexDirection="row" gap={2}>
+    <Box flexDirection="row" width={columns}>
       <Box flexDirection="row">
         {icon ? <Text>{`${icon} `}</Text> : null}
         <Button key="status" plain={true} onPress={toggleMenu}>
           <Text>{stateText}</Text>
         </Button>
       </Box>
+      {review ? <Box width={reviewGap} /> : null}
       {review ? (
         <Button key="review" plain={true} onPress={pressReview}>
           <Text color={review.full ? 'error' : 'warning'}>{reviewText}</Text>
         </Button>
       ) : null}
+      <Box flexGrow={1} minWidth={GAP} />
       <Button key="release" plain={true} onPress={pressRelease}>
         <Text bold={release.due} color={release.due ? 'warning' : undefined} dimColor={!release.due}>{releaseText}</Text>
       </Button>
