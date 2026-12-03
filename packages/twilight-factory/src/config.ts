@@ -16,9 +16,6 @@ const schema = (zod: typeof z) =>
     review_chunk_size: zod.number().int().positive().default(1000),
     // A shell command run at the repo root each time tf fast-forwards main, e.g. to rebuild tf itself.
     after_pull: zod.string().optional(),
-    // How long tf waits after a passing run on main before testing again, and how often it forces a measured run.
-    interval_ms: zod.number().optional(),
-    measured_interval_ms: zod.number().optional(),
     // Auto mode (#306): tf starts an agent on each open issue by itself, at most max_running at a time.
     agents: zod
       .object({
@@ -97,7 +94,6 @@ export const setAutoAgents = async (cwd: string, on: boolean) => {
   await writeFile(file, withAuto((await read(file)) ?? "", on));
 };
 
-export const intervals = (config: Config) => ({ interval: config.interval_ms, measuredInterval: config.measured_interval_ms });
 
 const MINUTE = 60 * 1000;
 // An unchanged read answers 304, which costs no rate limit, so the watch can run often.

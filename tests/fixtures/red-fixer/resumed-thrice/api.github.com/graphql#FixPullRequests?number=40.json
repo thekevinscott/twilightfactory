@@ -1,1 +1,0 @@
-{ "data": { "repository": { "issue": { "closedByPullRequestsReferences": { "nodes": [{ "number": 41, "headRefName": "fix-main", "headRefOid": "bbb", "merged": false, "closed": false }] } } } } }

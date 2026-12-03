@@ -1,11 +1,10 @@
 import { atom, read, update } from 'claude-code'
 import type { Register } from 'claude-code'
 
-import { followUps } from './agents'
+import { agentEnded, agentRequest } from './agent-requests'
 import { diffView } from './diff'
 import { branch } from './epics'
 import { FADE_MS, HOLD_MS, envMs } from './fade'
-import { tend } from './fixer'
 import { cliPath, crashReason, failed, wanted } from './format'
 import { issueRows, rereadCrashedIssue, resumeFading, rowKeys, trackClosed } from './issue-list'
 import { backKeys, openedIssue } from './issue-view'
@@ -27,11 +26,10 @@ const opened = atom({ plugin: 'tf', key: 'opened' } as const, { number: 0 } as O
 const snapshot = atom({ plugin: 'tf', key: 'snapshot' } as const, { issues: [] } as Snapshot, { shape: 'snapshot-1' })
 
 // The mod draws what `tf state --json` reads; Kevin's answers to drafts go through `tf approve` and `tf reject`. tf's loop is `tf run`, which the mod starts when none runs.
-// tf's loop starts no agents, so the mod starts the red fixer as a subagent, from what `tf fixer --json` derives.
 // /flakes starts tf's flake auditor as a subagent.
 // The agents run here, as subagents of this session: tf's process starts none.
-// The mod runs the issue agents, so it replaces a stopped one as tf does, through `tf follow-up`.
 // The status row's menu starts a tests run on main or turns auto mode on or off, as tf's own does.
+// tf's issue and pull request machines start and stop their agents here, as tf-worker subagents (#805).
 
 const REFRESH_MS = 60_000
 const AGENTS_MS = 2000
@@ -55,7 +53,7 @@ export const register: Register = on => {
     const journal = (repo: string) => {
       if (journaling) { return }
       journaling = true
-      void followNotices($, repo, () => void refresh()).catch(() => undefined)
+      void followNotices($, repo, () => void refresh(), line => void agentRequest($, e.cwd, line)).catch(() => undefined)
     }
     session.hold = envMs(await $.env.get('TF_FADE_HOLD_MS'), HOLD_MS)
     session.duration = Number(await $.env.get('TF_FADE_MS')) || FADE_MS
@@ -74,7 +72,6 @@ export const register: Register = on => {
           (error: unknown) => failed(error instanceof Error ? error.message : String(error)),
         )
       if (!fresh.error) {
-        fresh.phase = await tend($, cli, e.cwd, fresh.main).catch(() => undefined)
         await rereadCrashedIssue($).catch(() => undefined)
       }
       const { issues: previous } = await read($, snapshot)
@@ -83,7 +80,6 @@ export const register: Register = on => {
       if (!(fresh.error || fresh.issuesError)) { await trackClosed($, previous, fresh.issues) }
       await resize($)
       if (fresh.repo) { journal(fresh.repo) }
-      await followUps($, cli, e.cwd).catch(() => undefined)
     }
     const refresh = async () => {
       if (refreshing) {
@@ -139,6 +135,13 @@ export const register: Register = on => {
     void refreshAgents($).catch(() => undefined)
     $.ui.invalidate('ui.render')
     return started
+  })
+
+  // tf's machines read a tf-worker's end from its state file (#805).
+  on('turn.complete', async ($, e, next) => {
+    const ended = await next(e)
+    if (e.agentId) { await agentEnded($, e.agentId, e.reason === 'answer').catch(() => undefined) }
+    return ended
   })
 
   on('agent.report', async ($, e, next) => {

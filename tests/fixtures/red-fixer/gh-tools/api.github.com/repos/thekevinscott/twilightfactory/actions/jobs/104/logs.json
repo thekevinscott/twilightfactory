@@ -1,8 +1,0 @@
-2026-12-01T18:22:34.1245902Z ##[group]Run actions/checkout@v5
-2026-12-01T18:22:35.5000000Z ##[endgroup]
-2026-12-01T18:22:35.5886427Z ##[group]Run ./.github/actions/setup-tests
-2026-12-01T18:22:43.3964771Z #6 2.150   liberror-perl libexpat1 libffi8 libgcc-14-dev
-2026-12-01T18:23:31.0497120Z         throw new Error(`download of ${asset.url} failed: ${response.status} ${response.statusText}`);
-2026-12-01T18:23:31.0499086Z Error: download of https://github.com/agavra/tuicr/releases/download/v0.30.0/tuicr-0.30.0-x86_64-unknown-linux-gnu.tar.gz failed: 618 jwt:expired
-2026-12-01T18:23:31.0979756Z error: Recipe `install` failed on line 10 with exit code 1
-2026-12-01T18:23:32.2300371Z ##[error]Process completed with exit code 1.

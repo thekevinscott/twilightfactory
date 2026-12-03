@@ -5,7 +5,6 @@ import { type Config, loadConfig } from "./config.js";
 import { type MainState, readState } from "./current-state.js";
 import { githubRepo } from "./github-repo.js";
 import { type IssueMarks, noMarks, stateIcon } from "./issue-rows.js";
-import { fixerStep } from "./red-fixer.js";
 import { pausedLine } from "./rate-limit.js";
 import { isDue, releaseTag } from "./release.js";
 import { isFull, reviewSize, shortReviewBar, unreviewedLines } from "./review-bar.js";
@@ -96,7 +95,7 @@ export const snapshot = async (cwd: string) => {
   const config = await loadConfig(cwd);
   const { warning } = config;
   try {
-    const main = readState(github, repo, config).then(({ run: _run, ...read }) => withFixerPhase(github, repo, read));
+    const main = readState(github, repo).then(({ run: _run, ...read }) => withFixerPhase(github, repo, read));
     const marked = issueMarks(github, repo, cwd, main.then(({ fixing }) => fixing ?? [], () => []));
     const [state, issues, { marks, closers }, bar, due, notes, behind] = await Promise.all([
       main,
@@ -134,13 +133,6 @@ export const issue = async (cwd: string, number: number) => {
   return { ...detail, approvals };
 };
 
-// The red fixer's step for a host that starts its own agents; `working` says whether its fixer is at work.
-export const fixer = async (cwd: string, working: boolean) => {
-  const { github, repo } = await signedIn(cwd);
-  const state = await loadConfig(cwd).then(config => readState(github, repo, config));
-  return fixerStep(cwd, github, repo, state, working);
-};
-
 // The release the button offers, cut only while it is still the one offered: main may have moved since.
 export const cutRelease = async (cwd: string, sha: string) => {
   const { github, repo } = await signedIn(cwd);
@@ -156,7 +148,7 @@ export const section = (title: string, lines: string[]) => (lines.length > 0 ? [
 export const report = async (cwd: string) => {
   const { github, repo } = await signedIn(cwd);
   const [main, issues, pullRequests, runs] = await Promise.all([
-    loadConfig(cwd).then(config => readState(github, repo, config)),
+    readState(github, repo),
     gh.openIssues(github, repo),
     gh.pullRequestSummaries(github, repo),
     gh.recentRuns(github, repo),

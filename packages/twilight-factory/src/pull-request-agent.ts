@@ -7,7 +7,7 @@ const commentLines = (comments: readonly Comment[]) =>
 const commentDir = PULL_REQUEST_STATE_FILE.replace(/\/[^/]+$/, "");
 
 // Agents have no GitHub access, so the prompt carries the comments, and tf pushes the commits and posts comment.md.
-export const pullRequestAgentPrompt = (pr: OpenPullRequest, comments: readonly Comment[]) => `You work on pull request #${pr.number} (${pr.url}). You are in its worktree, on its branch \`${pr.head}\`. Its base is \`${pr.base}\`.
+export const pullRequestAgentPrompt = (pr: Pick<OpenPullRequest, "number" | "url" | "head" | "base">, comments: readonly Comment[]) => `You work on pull request #${pr.number} (${pr.url}). You are in its worktree, on its branch \`${pr.head}\`. Its base is \`${pr.base}\`.
 
 1. Run \`git fetch origin\`. If the branch conflicts with \`origin/${pr.base}\`, merge it: \`git merge origin/${pr.base}\`. Never rebase. Resolve each conflict so the pull request keeps its intent and the base keeps its changes.
 2. Act on the comments below that ask for a change to the code.
@@ -18,11 +18,3 @@ export const pullRequestAgentPrompt = (pr: OpenPullRequest, comments: readonly C
 Comments on the pull request, oldest first:
 
 ${commentLines(comments)}`;
-
-export const pullRequestAgentCommand = (pr: OpenPullRequest, comments: readonly Comment[]) => (_dir: string) => [
-  "claude",
-  "-p",
-  pullRequestAgentPrompt(pr, comments),
-  "--allowedTools",
-  "Read Edit Write Glob Grep Bash(git:*) Bash(just lint) Bash(just typecheck)",
-];

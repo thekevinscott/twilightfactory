@@ -2,25 +2,25 @@ import type { Theme } from "@earendil-works/pi-coding-agent";
 import { truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
 import type { Kind } from "twilight-gh";
 import type { Selection } from "./pr-pane.js";
-import type { FixPhase } from "./red-fixer.js";
 
 const labels: Record<string, [dot: string, text: string]> = {
   "…": ["⚪", "checking"],
-  GO_PLAIN: ["🔵", "tests due"],
-  GO_MEASURED: ["🔵", "tests due"],
-  // tf starts the fixer as soon as it sees the failure.
+  GO: ["🔵", "tests due"],
+  // tf files the red issue, whose agent fixes main.
   FILE_ISSUE: ["🟠", "fixing"],
   SIGN_IN: ["🟡", "sign in to GitHub"],
 };
 
 const STUCK = "🔴 stuck";
 
+// "question" once tf asked Kevin on the red issue.
+export type FixPhase = "fixing" | "question";
+
 export const label = (state: string, running: Kind | undefined, fixing: number[], phase: FixPhase | undefined): string => {
   if (state === "STOP" && running) { return `🟢 tests running (${running})`; }
   if (state === "STOP" && fixing.length > 0) {
     const issues = `#${fixing.join(" #")}`;
     if (phase === "question") { return `${STUCK} · fixer gave up on ${issues} · waiting on Kevin`; }
-    if (phase === undefined) { return `${STUCK} · no fixer on ${issues} · waiting for tf to start one`; }
     return `🟠 fixing ${issues}`;
   }
   if (state === "STOP") { return "🟢"; }

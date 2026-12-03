@@ -3,7 +3,7 @@ import path from "node:path";
 import * as gh from "twilight-gh";
 import type { IssueState } from "twilight-issue-machine";
 import type { Implementor } from "twilight-state-machine";
-import { agentWorktree, dropWorktree, issueBranch, stopIn } from "../agent-worktree.js";
+import { agentWorktree, dropWorktree, issueBranch } from "../agent-worktree.js";
 import { type Action, type GitHub, git, nothing, push, pushed } from "./action.js";
 import type { AgentTarget } from "./agent.js";
 
@@ -16,15 +16,17 @@ export interface IssueContext {
   issue: number;
   // One step of the agent machine with the issue's parameters (issueAgent).
   agent: Action;
+  // Asks the Claude Code mod to stop the issue's subagent (AgentRequests.stop).
+  stopAgent: () => void;
 }
 
-export const issueImplementor = ({ github, repo, cwd, issue, agent }: IssueContext): Implementor<IssueState, Action> => {
+export const issueImplementor = ({ github, repo, cwd, issue, agent, stopAgent }: IssueContext): Implementor<IssueState, Action> => {
   const branch = issueBranch(issue);
   return {
     WAIT: nothing,
     STOP_AGENT: async () => {
       const dir = await agentWorktree(cwd, branch);
-      await stopIn(dir);
+      stopAgent();
       const file = path.join(dir, ISSUE_STATE_FILE);
       const state = JSON.parse(await readFile(file, "utf8")) as object;
       await writeFile(file, `${JSON.stringify({ ...state, state: "stopped" })}\n`);

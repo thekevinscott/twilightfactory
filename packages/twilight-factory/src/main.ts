@@ -47,16 +47,6 @@ program
   });
 
 program
-  .command("fixer")
-  .description("start the red fixer's worktree when main needs one and print its phase, and the prompt for a new fixer")
-  .requiredOption("--json", "as JSON")
-  .option("--working", "the caller's fixer is at work")
-  .action(async ({ working }: { working?: boolean }) => {
-    const { fixer } = await import("./state.js");
-    process.stdout.write(`${JSON.stringify(await fixer(process.cwd(), working === true), null, 2)}\n`);
-  });
-
-program
   .command("release")
   .description("cut the release the release button offers, at the last green commit <sha>")
   .argument("<sha>", "the last green commit, as `tf state --json` offers it")
@@ -77,6 +67,24 @@ program
   .action(async (number: string) => {
     const { followUp } = await import("./follow-up.js");
     process.stdout.write(`${JSON.stringify(await followUp(process.cwd(), Number(number)), null, 2)}\n`);
+  });
+
+program
+  .command("prompt")
+  .description("print the task of the agent a start request asks for, changing nothing")
+  .addArgument(new Argument("<kind>").choices(["issue", "pr"]))
+  .argument("<number>")
+  .action(async (kind: "issue" | "pr", number: string) => {
+    const [gh, { agentPrompt }, { githubRepo }, { githubToken }] = await Promise.all([
+      import("twilight-gh"),
+      import("./agent-prompt.js"),
+      import("./github-repo.js"),
+      import("./token.js"),
+    ]);
+    const token = await githubToken(({ userCode, verificationUri }) => {
+      process.stderr.write(`sign in to GitHub: enter ${userCode} at ${verificationUri}\n`);
+    });
+    process.stdout.write(await agentPrompt(gh.client(token), await githubRepo(process.cwd()), kind, Number(number)));
   });
 
 program

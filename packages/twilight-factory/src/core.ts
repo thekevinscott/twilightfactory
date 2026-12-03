@@ -2,12 +2,11 @@ import * as gh from "twilight-gh";
 import { type Config, loadConfig, timing } from "./config.js";
 import type { ConflictReactions } from "./conflicts.js";
 import { currentState } from "./current-state.js";
-import { agentWrapper } from "./agent-wrapper.js";
+import { type AgentRequests, requestAgent } from "./agent-requests.js";
 import { entity, listen } from "./entity.js";
 import { githubRepo } from "./github-repo.js";
-import { issueAgentCommand, issueMachines } from "./issue-machines.js";
+import { issueMachines } from "./issue-machines.js";
 import { type ClosedReactions, pullRequestEvents } from "./pull-request-events.js";
-import { pullRequestAgentCommand } from "./pull-request-agent.js";
 import { tickPullRequests } from "./pull-request-tick.js";
 import { pausedLine, unlessRateLimit } from "./rate-limit.js";
 import { isFull, reviewBar, reviewSize, unreviewedLines } from "./review-bar.js";
@@ -29,10 +28,7 @@ export interface Screen {
 
 // The agents stay with the host until tf starts them itself (#544).
 export interface Agents {
-  onRed: (run: Pick<gh.Run, "id" | "url" | "headSha">, token: string, repo: string) => Promise<void>;
-  tendFixer: (token: string, repo: string, fixing: number[], run: gh.Run | null) => Promise<void>;
   tend: (token: string, repo: string) => Promise<void>;
-  showRed: (token: string, repo: string) => Promise<void>;
 }
 
 export interface Host {
@@ -41,6 +37,8 @@ export interface Host {
   screen: Screen;
   agents: Agents;
   afterState?: (token: string, repo: string) => Promise<unknown>;
+  // START_AGENT and STOP_AGENT, which the Claude Code mod carries out (#805). Without them no issue or pull request machine starts agents.
+  agentRequests?: AgentRequests;
 }
 
 export interface Reactions {
@@ -55,7 +53,7 @@ const pullRipCord = (_lines: number) => undefined;
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
-export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, afterState }: Host) => {
+export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, afterState, agentRequests }: Host) => {
   const signIn = (verification: Verification) => screen.signIn(verification);
   const github = async () => gh.client(await githubToken(() => undefined));
 
@@ -66,7 +64,7 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
     return { token, repo };
   };
 
-  // The main machine, plus what hangs off its state: the fixer, the red issues it marks, the release check.
+  // The system machine, plus what hangs off its state: the red issues' fixes it labels, the release check.
   const runMain = async () => {
     let token: string;
     let repo: string;
@@ -77,18 +75,15 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
       screen.state(error instanceof NoClientIdError ? error.message : `error: ${message(error)}`);
       return;
     }
-    await Promise.all([
-      // After the state, so the release check never holds it up.
-      // A broken config holds tf back, as a broken app config does, rather than running on guessed settings.
-      config()
-        .then(loaded => currentState(token, repo, loaded, run => agents.onRed(run, token, repo)).finally(() => screen.warn(loaded.warning)))
-        .then(async ({ state: next, running, fixing, lastRun, run }) => {
-          // Before the status, which shows the phase tend derives.
-          if (next === "STOP" && fixing && fixing.length > 0) { await agents.tendFixer(token, repo, fixing, run); }
-          screen.state(next, running, fixing, lastRun);
-        }, (error: unknown) => screen.state(gh.isRateLimit(error) ? pausedLine(error) : `error: ${message(error)}`)).then(() => afterState?.(token, repo)),
-      agents.showRed(token, repo).catch(unlessRateLimit(error => screen.fail(message(error)))),
-    ]);
+    // After the state, so the release check never holds it up.
+    // A broken config holds tf back, as a broken app config does, rather than running on guessed settings.
+    await config()
+      .then(loaded => currentState(token, repo).finally(() => screen.warn(loaded.warning)))
+      .then(
+        ({ state: next, running, fixing, lastRun }) => screen.state(next, running, fixing, lastRun),
+        (error: unknown) => screen.state(gh.isRateLimit(error) ? pausedLine(error) : `error: ${message(error)}`),
+      )
+      .then(() => afterState?.(token, repo));
   };
 
   // The other machines leave a failed sign-in to main, so the status shows it once.
@@ -101,12 +96,20 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
   let stopIssues: (() => void) | undefined;
   const runIssues = async (every: number, refresh: number) => {
     const found = await signedIn().catch(() => undefined);
-    if (!found || stopped) { return; }
+    if (!found || stopped || !agentRequests) { return; }
     const { token, repo } = found;
     const failed = unlessRateLimit(error => screen.notify(`tf: issues: ${message(error)}`));
     const client = gh.client(token);
     const events = new gh.GH({ github: client, repo, interval: every, onError: failed });
-    const issues = issueMachines({ events, github: client, repo, cwd, launch: issue => agentWrapper(issueAgentCommand(repo, issue)), onError: failed });
+    const issues = issueMachines({
+      events,
+      github: client,
+      repo,
+      cwd,
+      launch: issue => requestAgent(agentRequests, { kind: "issue", number: issue }),
+      stop: issue => agentRequests.stop(`issue #${issue}`),
+      onError: failed,
+    });
     const timer = setInterval(() => void issues.tick(), refresh);
     stopIssues = () => {
       clearInterval(timer);
@@ -141,7 +144,7 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
       gh.paneIssues(gh.client(token), repo).then(screen.issues, unlessRateLimit(error => screen.fail(message(error)))))),
     // The pull request machine, once per open pull request (#782).
     pullRequests: entity(whenSignedIn((token, repo) =>
-      tickPullRequests({ github: gh.client(token), repo, cwd, command: pullRequestAgentCommand }, pullRequestFailed)
+      tickPullRequests({ github: gh.client(token), repo, cwd, requests: agentRequests }, pullRequestFailed)
         .catch(unlessRateLimit(error => screen.notify(`tf: pull requests: ${message(error)}`))))),
     agents: entity(whenSignedIn((token, repo) => agents.tend(token, repo))),
     // Reads only git, so it shows while signed out.
@@ -160,7 +163,7 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
         const hub = gh.subscriptions({ github, repo: () => githubRepo(cwd) });
         const { main, pane: issues, pullRequests, agents: tendAgents, review } = machines;
         const stops = [
-          // `refresh` stands for the clock (interval_ms) and the fixer's process.
+          // `refresh` stands for the clock.
           listen(hub, { endpoints: [gh.mainRunsEndpoint, gh.headEndpoint, gh.redIssuesEndpoint], watch: every, timer: refresh }, () => void main()),
           // The open issue list holds open PRs too, so a new or updated issue or PR shows within seconds (#441).
           listen(hub, { endpoints: [gh.openIssuesEndpoint], watch: every }, () => void issues()),

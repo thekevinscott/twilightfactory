@@ -12,12 +12,11 @@ import { showIssue } from "./issue-view.js";
 import { manualRun } from "./manual-run.js";
 import { chatNotices, noticeRouter } from "./notices.js";
 import { pullRequestPane } from "./pr-pane.js";
-import { redFixerOwner, registerRedFixer } from "./red-fixer.js";
 import { releaseCheck } from "./release.js";
 import { unlessRateLimit } from "./rate-limit.js";
 import { openReview } from "./review-view.js";
 import { openRunMenu } from "./run-menu.js";
-import { openAgent, piAgents } from "./subagents.js";
+import { piAgents } from "./subagents.js";
 import { appConfigFile, githubToken, type Verification } from "./token.js";
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
@@ -38,10 +37,7 @@ export default function tfExtension(pi: ExtensionAPI) {
         on: async () => (await loadConfig(ctx.cwd)).agents.auto,
         set: async on => { await setAutoAgents(ctx.cwd, on); void coreOf(ctx).show(); },
       }),
-    ctx => {
-      const id = fixer.runId();
-      if (id !== undefined) { openAgent(pi, ctx, id).catch((error: unknown) => ctx.ui.notify(`tf: ${message(error)}`, "warning")); }
-    },
+    () => undefined,
     ctx => void openReview(ctx),
     ctx => void releases.confirm(ctx, async (tag, sha) => {
         const url = await gh.createRelease(gh.client(await githubToken(signIn(ctx))), await githubRepo(ctx.cwd), tag, sha);
@@ -51,10 +47,8 @@ export default function tfExtension(pi: ExtensionAPI) {
     (ctx, number) => dispatch(ctx, number),
   );
   let state: string | undefined;
-  // Marks issues in the pane while an agent works on them (the fixer on the red issues, an issue's own agent), and those whose agents ran out of tries (#514).
-  let redIssues: number[] = [];
-  const showWorking = () => pane.working([...(fixer.working() ? redIssues : []), ...dispatched.working()], dispatched.asking());
-  const fixer = redFixerOwner(piAgents(pi), showWorking);
+  // Marks issues in the pane while their own agent works on them, and those whose agents ran out of tries (#514).
+  const showWorking = () => pane.working(dispatched.working(), dispatched.asking());
   const dispatched = issueAgents(piAgents(pi), showWorking);
   // The a key.
   const startIssueAgent = async (ctx: ExtensionContext, number: number) => dispatched.dispatch(ctx.cwd, gh.client(await githubToken(() => undefined)), await githubRepo(ctx.cwd), number);
@@ -62,16 +56,10 @@ export default function tfExtension(pi: ExtensionAPI) {
     void startIssueAgent(ctx, number).catch((error: unknown) => ctx.ui.notify(`tf: agent on #${number}: ${message(error)}`, "warning"));
   const tendIssueAgents = (ctx: ExtensionContext, token: string, repo: string) =>
     dispatched.tend(ctx.cwd, gh.client(token), repo, unlessRateLimit(error => ctx.ui.notify(`tf: issue agent: ${message(error)}`, "warning")));
-  const showRedIssues = async (token: string, repo: string) => {
-    redIssues = fixer.working() ? await gh.openRedIssues(gh.client(token), repo) : [];
-    showWorking();
-  };
   const onBuilt = codeReload(pi);
   pi.registerCommand("review", { description: "Review the diff on main since the last review", handler: (_args, ctx) => openReview(ctx) });
   registerFlakesCommand(pi);
-  const issueList = (issues: number[]) => issues.map(issue => `#${issue}`).join(", ");
   const agentLines = () => [
-    ...(fixer.working() ? [`fixer on ${redIssues.length > 0 ? issueList(redIssues) : "main"}`] : []),
     ...dispatched.working().map(issue => `agent on #${issue}`),
     ...dispatched.asking().map(issue => `#${issue} needs Kevin`),
   ];
@@ -86,13 +74,9 @@ export default function tfExtension(pi: ExtensionAPI) {
     pane.status("SIGN_IN");
   };
 
-  const showState = (text: string, running?: gh.Kind, fixing?: number[], lastRun?: number) => {
+  const showState = (text: string, running?: gh.Kind, fixing?: number[]) => {
     state = text;
-    // A failed run with a moved head means the fix landed (see the state machine).
-    const phase = fixer.phase(lastRun, text === "GO_PLAIN" || text === "GO_MEASURED");
-    pane.status(text, running, fixing, phase);
-    pane.agent(phase && fixer.attached() ? `fixer · ${phase}` : undefined);
-    pane.phases(new Map(phase ? (fixing ?? []).map(issue => [issue, phase]) : []));
+    pane.status(text, running, fixing);
   };
 
   // tf's loop is core.ts; this draws what it reports in Pi and starts its agents.
@@ -113,10 +97,7 @@ export default function tfExtension(pi: ExtensionAPI) {
       notify: text => ctx.ui.notify(text, "warning"),
     },
     agents: {
-      onRed: async (run, token, repo) => { await fixer.start(ctx.cwd, run, gh.client(token), repo); },
-      tendFixer: (token, repo, fixing, run) => fixer.tend(ctx.cwd, gh.client(token), repo, fixing, run, unlessRateLimit(error => ctx.ui.notify(`tf: fixer: ${message(error)}`, "warning"))),
       tend: (token, repo) => tendIssueAgents(ctx, token, repo),
-      showRed: showRedIssues,
     },
     afterState: (token, repo) => releases.check(token, repo),
   });
@@ -137,7 +118,7 @@ export default function tfExtension(pi: ExtensionAPI) {
   pi.on("session_start", liveContext(pi, async (_event, ctx) => {
     if (!ctx.hasUI) { return; }
     pane.attach(ctx);
-    agents = [registerRedFixer(pi), registerIssueAgent(pi), registerFlakeAuditor(pi)];
+    agents = [registerIssueAgent(pi), registerFlakeAuditor(pi)];
     void coreOf(ctx).show();
     const onError = unlessRateLimit(error => ctx.ui.notify(`tf: ${message(error)}`, "warning"));
     const onNotice = noticeRouter(pane.notice, async n => gh.closingIssues(gh.client(await githubToken(() => undefined)), await githubRepo(ctx.cwd), n), toChat, onError);

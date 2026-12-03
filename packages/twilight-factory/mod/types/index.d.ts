@@ -20,13 +20,6 @@ export interface Main {
   lastRun?: number
 }
 
-// What `tf fixer --json` prints: the red fixer's phase, and a prompt when a new fixer should start in `dir`.
-export interface FixerStep {
-  phase?: string
-  dir?: string
-  prompt?: string
-}
-
 export interface Review {
   text: string
   // The bar alone, for a row too narrow for text.
@@ -81,12 +74,6 @@ export interface IssueDetail {
   comments: { author: string; createdAt: string; body: string }[]
   // Smallest first: the first is the one to approve.
   approvals?: Approval[]
-}
-
-// What `tf follow-up <number> --json` prints: `prompt` is a new agent's task, which tf has counted on the issue.
-export interface FollowUp {
-  phase: 'fixing' | 'question' | 'waiting'
-  prompt?: string
 }
 
 export type Answer = 'approve' | 'reject'

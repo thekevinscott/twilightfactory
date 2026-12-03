@@ -2,8 +2,8 @@
 
 `tf`: the Pi coding agent with the twilight factory extension. Run it in a
 repo's main checkout. About once a minute it reads GitHub and acts: it
-dispatches tests on `main` when they are due, starts a fixer agent when a run
-fails, turns on auto-merge for every open pull request, and starts agents for
+dispatches tests on `main` when they are due, files a `red` issue for an agent
+to fix when a run fails, turns on auto-merge for every open pull request, and starts agents for
 conflicts and spec changes. `tf context` explains the process it serves.
 
 ## Build
@@ -47,8 +47,8 @@ token`, then `$XDG_CONFIG_HOME/twilightfactory/github-token` (default
 ## What tf does
 
 Each time one of its inputs changes, and every `refresh_ms`, the state machine
-(`packages/state-machines/system/README.md` at the repo root) decides whether to dispatch `tests.yml` on `main` (plain or measured),
-start the fixer, or wait. Separately, tf watches pull requests:
+(`packages/state-machines/system/README.md` at the repo root) decides whether to dispatch `tests.yml` on `main`,
+file a `red` issue, or wait. Separately, tf watches pull requests:
 
 - a newly opened pull request gets auto-merge (merge commit);
 - a conflicted one, or one with new comments, gets an agent in its worktree (`packages/state-machines/pull-request/README.md`);
@@ -92,8 +92,6 @@ file tf runs on the defaults.
 poll_ms = 60000                  # how often tf checks open pull requests for conflicts
 refresh_ms = 60000               # how often tf reruns main, the issue agents and the review bar on a timer
 watch_ms = 5000                  # how often tf polls each GitHub input of its machines
-interval_ms = 3600000            # wait after a passing run on main before testing again
-measured_interval_ms = 86400000  # how often tf forces a measured run
 review_chunk_size = 1000         # unreviewed lines that fill the review bar
 after_pull = "pnpm --dir packages/twilight-factory run build"  # run at the repo root after tf fast-forwards main
 
@@ -105,9 +103,6 @@ max_running = 3                  # auto mode starts no agent while this many age
 
 The defaults are the values above, except `after_pull`, which has none.
 The status row's menu turns `auto` on and off; it rewrites only that line.
-`interval_ms` and `measured_interval_ms` are not checked; tf assumes the
-measured interval is longer than the plain one and a multiple of it. See
-`packages/state-machines/system/README.md` for where they apply.
 
 `poll_ms`, `refresh_ms` and `watch_ms` are read when tf starts. The other keys
 are read again each time they are used. `TF_POLL_MS`, `TF_REFRESH_MS`,

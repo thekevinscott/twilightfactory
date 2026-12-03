@@ -3,9 +3,9 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { setImmediate as settle } from "node:timers/promises";
 import type { AgentStateFile } from "twilight-agent-machine";
-import type * as gh from "twilight-gh";
+import * as gh from "twilight-gh";
 import { type IssueInput, type IssueInputs, type IssueState, issueMachine } from "twilight-issue-machine";
-import type { Launch } from "./agent-wrapper.js";
+import type { Launch } from "./agent-requests.js";
 import { agentWorktree, issueBranch } from "./agent-worktree.js";
 import { entity } from "./entity.js";
 import { type GitHub, nothing } from "./implementors/action.js";
@@ -17,29 +17,40 @@ export interface IssueMachinesOptions {
   github: GitHub;
   repo: string;
   cwd: string;
-  // Starts the issue's agent: agentWrapper over issueAgentCommand.
+  // Starts the issue's agent: requestAgent. The mod builds its prompt with issueAgentPrompt (`tf prompt`).
   launch: (issue: number) => Launch;
+  // Stops it (AgentRequests.stop). Without it, STOP_AGENT only marks the state file.
+  stop?: (issue: number) => void;
   onError: (error: unknown) => void;
 }
 
-// The agent writes code and, if it has something to say, comment.md; tf pushes, opens the PR and posts the comment.
-const issuePrompt = (repo: string, issue: number) =>
-  [
-    `Work on issue #${issue}: https://github.com/${repo}/issues/${issue}`,
-    "",
-    `Read the issue and its comments with \`gh issue view ${issue} --comments\`, and follow the repository's AGENTS.md.`,
-    `You are in the issue's worktree, on branch \`${issueBranch(issue)}\`. Work and commit there. Don't push or open a pull request: tf does both once you exit.`,
-    `If you can't go on without an answer, or there is nothing to change, write what you have to say to \`${path.join(path.dirname(ISSUE_STATE_FILE), "comment.md")}\` and exit without committing. tf posts it on the issue.`,
-  ].join("\n");
+const split = (repo: string) => {
+  const [owner = "", name = ""] = repo.split("/");
+  return { owner, repo: name };
+};
 
-// Headless Claude Code; no one is there to answer a permission prompt.
-export const issueAgentCommand = (repo: string, issue: number) => (_dir: string) => [
-  "claude",
-  "-p",
-  issuePrompt(repo, issue),
-  "--permission-mode",
-  "bypassPermissions",
-];
+// The tf-worker agent has no GitHub access (.claude/agents/tf-worker.md), so its task carries the issue and its comments.
+export const issueAgentPrompt = async (github: GitHub, repo: string, issue: number) => {
+  const [{ data }, { data: comments }] = await Promise.all([
+    github.rest.issues.get({ ...split(repo), issue_number: issue }),
+    github.rest.issues.listComments({ ...split(repo), issue_number: issue, per_page: 100 }),
+  ]);
+  const thread = comments.map(({ body, created_at }) => [`--- ${created_at}`, body ?? ""].join("\n")).join("\n\n") || "(none)";
+  return [
+    `Work on issue #${issue}: ${data.title} (https://github.com/${repo}/issues/${issue})`,
+    "",
+    `You are in the issue's worktree, on branch \`${issueBranch(issue)}\`. Commit your work there; tf pushes it and opens the pull request.`,
+    `If you can't go on without an answer, or there is nothing to change, write what you have to say to \`${path.join(path.dirname(ISSUE_STATE_FILE), "comment.md")}\` and finish without committing. tf posts it on the issue.`,
+    "",
+    "The issue:",
+    "",
+    data.body ?? "",
+    "",
+    "Its comments, oldest first:",
+    "",
+    thread,
+  ].join("\n");
+};
 
 // One machine input, fed by pushes.
 const channel = <T>() => {
@@ -83,6 +94,8 @@ interface Tracked {
   state: IssueState | undefined;
   issue: gh.Issue | undefined;
   comments: { body: string; createdAt: string }[];
+  // Read from GitHub once, so comments made while tf was down count; events add the rest.
+  commentsRead: boolean;
   run: () => Promise<void>;
 }
 
@@ -92,11 +105,15 @@ const agentStateOf = (file: string) =>
 // tf's side of the issue machine: one machine per issue, its inputs from GitHub's events and the issue's worktree.
 // A new state runs its action; so does `tick`, which stands for the worktree and the agent's process, which no event
 // reaches.
-export const issueMachines = ({ events, github, repo, cwd, launch, onError }: IssueMachinesOptions) => {
+export const issueMachines = ({ events, github, repo, cwd, launch, stop: stopAgent = () => undefined, onError }: IssueMachinesOptions) => {
   const tracked = new Map<number, Tracked>();
 
   const agent = (number: number, entry: Tracked) => async () => {
     if (entry.issue === undefined) { return; }
+    if (!entry.commentsRead) {
+      entry.comments = [...(await gh.datedIssueComments(github, repo, number)), ...entry.comments];
+      entry.commentsRead = true;
+    }
     const { title, labels } = entry.issue;
     const target = issueAgent({ github, repo, cwd, issue: { number, title, labels }, launch: launch(number) });
     const state = await agentStep(target, { labels, lastChange: targetLastChange(entry.comments) });
@@ -115,7 +132,14 @@ export const issueMachines = ({ events, github, repo, cwd, launch, onError }: Is
     // Lets the machine take the pushes before the state is read.
     await settle();
     if (entry.state === undefined) { return; }
-    const actions = issueImplementor({ github, repo, cwd, issue: number, agent: entry.state === "AGENT" ? agent(number, entry) : nothing });
+    const actions = issueImplementor({
+      github,
+      repo,
+      cwd,
+      issue: number,
+      agent: entry.state === "AGENT" ? agent(number, entry) : nothing,
+      stopAgent: () => stopAgent(number),
+    });
     await actions[entry.state]();
   };
 
@@ -128,7 +152,7 @@ export const issueMachines = ({ events, github, repo, cwd, launch, onError }: Is
     const known = tracked.get(number);
     if (known) { return known; }
     const inputs: Channels = { issue: channel(), labels: channel(), subIssues: channel(), worktree: channel(), agentState: channel() };
-    const entry: Tracked = { inputs, state: undefined, issue: undefined, comments: [], run: async () => undefined };
+    const entry: Tracked = { inputs, state: undefined, issue: undefined, comments: [], commentsRead: false, run: async () => undefined };
     entry.run = entity(() => step(number, entry));
     // Only an epic's sub-issues fire events.
     inputs.subIssues.push({ total: 0, open: 0 });
