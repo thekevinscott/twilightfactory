@@ -3,7 +3,7 @@ import { mainStateMachine } from "main-state-machine";
 import { type Config, intervals } from "./config.js";
 import { appConfigFile } from "./token.js";
 
-// The main machine's run: reads its inputs from GH's main events, decides, and does what the state says (docs/state-machines/system.md).
+// The main machine's run: reads its inputs from GH's main events, decides, and does what the state says (packages/state-machines/system/README.md).
 type FailedRun = Pick<gh.Run, "id" | "url" | "headSha">;
 type GitHub = ReturnType<typeof gh.client>;
 

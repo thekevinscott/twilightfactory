@@ -53,7 +53,7 @@ Agents merge their own PRs, and don't wait on CI to do it. Write the spec and th
 
 When a tests run on `main` goes red, tf's fixer handles it. Nobody else does.
 
-- The main machine reads FILE_ISSUE and tf starts the fixer. The fixer files the issue labeled `red`, finds the breaking change and fixes forward (`docs/state-machines/system.md`).
+- The main machine reads FILE_ISSUE and tf starts the fixer. The fixer files the issue labeled `red`, finds the breaking change and fixes forward (`packages/state-machines/system/README.md`).
 - No other agent and no orchestrator files issues for a red `main`, starts agents on it, or reports it to Kevin. The one exception is the fixer asking for him: phase `question`, when tf has commented on the red issue that Kevin is needed.
 - STOP with a red issue open is correct, not a bug: the fixer is on it.
 - If you find `main` broken while working on something else, keep to your own change. Don't fix `main` in your PR.
@@ -78,7 +78,7 @@ When Kevin asks for agents on several issues, start them all at once, one per is
 
 tf runs a set of state machines. On each tick a machine reads its inputs (GitHub, git, the OS), returns one state, and tf runs the action for that state. Machines only decide; they never act. The docs below are the source of truth. Read them, not this summary:
 
-- [system.md](docs/state-machines/system.md): CI on `main`; files an issue when a run fails.
+- [system](packages/state-machines/system/README.md): CI on `main`; files an issue when a run fails.
 - [issue.md](docs/state-machines/issue.md): one issue, from `claim` to PR or comment.
 - [pull-request.md](docs/state-machines/pull-request.md): one PR: auto-merge, conflicts, new comments.
 - [agent.md](docs/state-machines/agent.md): one agent in a worktree; issue.md and pull-request.md enter it.
