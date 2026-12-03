@@ -165,7 +165,7 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
           for (const stop of stops) { stop(); }
           hub.stop();
         };
-        return pullRequestEvents(cwd, signIn, onError, conflicts, closed, poll);
+        return pullRequestEvents(cwd, signIn, onError, conflicts, closed, { hub, watch: every, poll });
       })
       .then(source => {
         if (source === undefined || stopListening === undefined) { return; }
