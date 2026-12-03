@@ -20,7 +20,9 @@ flowchart TD
     N -- yes --> C{Last run<br/>in progress?}
     C -- yes --> S[STOP]
     C -- no --> F{Last run failed<br/>or timed out?}
-    F -- yes --> I{Red issue<br/>open?}
+    F -- yes --> FC{New commits since<br/>the last run?}
+    FC -- yes --> G
+    FC -- no --> I{Red issue<br/>open?}
     I -- yes --> S
     I -- no --> FI[FILE_ISSUE]
     F -- no --> H{Last run under<br/>an hour old?}
@@ -42,6 +44,7 @@ Decisions (Kevin, 11-24):
 - Anything but success is red: "a run has to pass to stay green. Anything else, it's red." Evidence: GitHub reports a job timeout as `cancelled`, never `timed_out` (thekevinbot/schedule-check run 45392870251; a manual cancel, run 45393423356, looks the same apart from its annotation text).
 - ~~RECHECK_PRS re-runs the blocked checks once main is green, since GitHub does not re-run them itself.~~
 - (Kevin, 11-25) RECHECK_PRS removed entirely. "Upon fixing main, PRs should automatically have their actions rerun. Don't worry about edge cases." Done by a GitHub Actions workflow when a tests run on main passes, outside the machine. Any future change to this machine needs Kevin's explicit approval.
+- (Kevin, 12-03) A failed run with new commits on `main` goes to GO, before the red issue check. The fix PR closes the red issue when it merges, so without this the next tick filed a duplicate issue instead of testing the fix (#791).
 
 ## Package
 

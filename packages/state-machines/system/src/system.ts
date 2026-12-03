@@ -26,9 +26,13 @@ export const systemState = ({ lastRun, head, redIssueOpen, now }: SystemInput): 
   if (lastRun === null) { return "GO"; }
   if (lastRun.status !== "completed") { return "STOP"; }
   // GitHub reports a job timeout as `cancelled`, so anything but success is red.
-  if (lastRun.conclusion !== "success") { return redIssueOpen ? "STOP" : "FILE_ISSUE"; }
+  const newCommits = lastRun.headSha !== head;
+  if (lastRun.conclusion !== "success") {
+    if (newCommits) { return "GO"; }
+    return redIssueOpen ? "STOP" : "FILE_ISSUE";
+  }
   if (now - Date.parse(lastRun.createdAt) < HOUR) { return "STOP"; }
-  return lastRun.headSha === head ? "STOP" : "GO";
+  return newCommits ? "GO" : "STOP";
 };
 
 export const systemMachine = (inputs: SystemInputs): AsyncGenerator<SystemState, void, undefined> => machine(inputs, systemState);
