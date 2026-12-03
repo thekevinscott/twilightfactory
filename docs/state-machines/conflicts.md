@@ -21,7 +21,7 @@ At start, when the open PR list or main's head changes (watched every `watch_ms`
 - **unknown**: GitHub has not computed it yet. The next pass reads it again.
 - Drafts and closed PRs drop out of the conflicting set.
 
-Nothing is kept between passes except what the pane shows: an unknown PR keeps the mark it last had on screen. After each pass tf looks up the issues all open PRs close, drafts included, in one query (only when the conflicting, open or draft set changed). The pane marks the issues a conflicting PR closes ⚔️, those a draft waiting on Kevin's approval closes 🙋, and those any other open PR closes 📝 ([issue.md](issue.md)).
+Nothing is kept between passes except what the pane shows: an unknown PR keeps the mark it last had on screen. After each pass tf looks up the issues all open PRs close, drafts included, in one query (only when the conflicting, open or draft set changed). The pane marks the issues a conflicting PR closes 🩹, those a draft waiting on Kevin's approval closes 🙋, and those any other open PR closes 📝 ([issue.md](issue.md)).
 
 ## Transitions
 
