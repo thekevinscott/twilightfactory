@@ -33,15 +33,15 @@ export async function resumeFading($: EngineInterface) {
   if ((await read($, fading)).issues.length > 0) { startTicking($) }
 }
 
-// An issue that leaves the open list stays as a purple row, holds at full colour, then fades and goes.
+// An issue that leaves the open list stays as a purple ✅ row, holds at full colour, then fades and goes.
+// A lagging read of GitHub can list it open again meanwhile; its fading row wins until the fade ends (#715).
 export async function trackClosed($: EngineInterface, previous: Issue[], current: Issue[]) {
   const still = new Set(current.map(({ number }) => number))
   const now = await $.clock.now()
   const { issues } = await update($, fading, last => {
-    const kept = last.issues.filter(({ issue }) => !still.has(issue.number))
-    const known = new Set(kept.map(({ issue }) => issue.number))
+    const known = new Set(last.issues.map(({ issue }) => issue.number))
     const gone = previous.filter(({ number }) => !(still.has(number) || known.has(number)))
-    return { now, issues: [...kept, ...gone.map(issue => ({ issue: { ...issue, state: 'closed' as const, icon: '✅' }, start: now }))] }
+    return { now, issues: [...last.issues, ...gone.map(issue => ({ issue: { ...issue, state: 'closed' as const, icon: '✅' }, start: now }))] }
   })
   if (issues.length > 0) { startTicking($) }
 }
@@ -73,7 +73,7 @@ export function issueRows($: Render$, { Box, Button, Text }: Ui, shown: Snapshot
   }
   // Newest first, as tf state lists them, so a fading row keeps its place.
   const starts = new Map(faded.issues.map(({ issue, start }) => [issue.number, start]))
-  const rows = [...shown.issues.map(atWork(live)), ...faded.issues.map(({ issue }) => issue)].sort((a, b) => b.number - a.number)
+  const rows = [...shown.issues.filter(({ number }) => !starts.has(number)).map(atWork(live)), ...faded.issues.map(({ issue }) => issue)].sort((a, b) => b.number - a.number)
   const color = (issue: Issue) => {
     const start = starts.get(issue.number)
     return start === undefined ? undefined : hex(Math.min(1, Math.max(0, 1 - (faded.now - start - session.hold) / session.duration)))
