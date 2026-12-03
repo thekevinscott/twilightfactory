@@ -38,13 +38,13 @@ const configDir = (cwd: string) => {
 // tf's mod starts tf's loop with systemd-run and reads its journal. A spec must never reach the real ones: the loop would run
 // against GitHub itself. This one appends its arguments to $TF_SYSTEMD_LOG when that is set, one per line,
 // each call ended by an empty line. Its systemctl lists every tf-session unit in that log as running, says the
-// loop started at $TF_LOOP_STARTED (seconds since the epoch) when that is set, and logs a stop or start as systemd-run does.
+// loop started at $TF_LOOP_STARTED (seconds since the epoch) when that is set, and logs a stop, start or environment change as systemd-run does.
 // With $TF_LOOP_LOADED set, the loop's unit exited but stays loaded, so systemd-run refuses its name.
 const STUBS = {
   'systemd-run':
     '#!/bin/sh\nif [ -n "$TF_SYSTEMD_LOG" ]; then printf \'%s\\n\' "$@" "" >> "$TF_SYSTEMD_LOG"; fi\ncase "$*" in *--unit=tf-run-*) [ -n "$TF_LOOP_LOADED" ] && echo "Failed to start transient service unit: Unit already loaded" >&2 && exit 1;; esac\nexit 0\n',
   systemctl:
-    '#!/bin/sh\ncase "$2" in\nshow) [ -n "$TF_LOOP_STARTED" ] && echo "@$TF_LOOP_STARTED"; exit 0;;\nstop|start) [ -n "$TF_SYSTEMD_LOG" ] && printf \'%s\\n\' "$@" "" >> "$TF_SYSTEMD_LOG"; exit 0;;\nesac\nif [ -e "$TF_SYSTEMD_LOG" ]; then sed -n \'s/^--unit=\\(tf-session-.*\\)$/\\1.service loaded active running/p\' "$TF_SYSTEMD_LOG"; fi\n',
+    '#!/bin/sh\ncase "$2" in\nshow) [ -n "$TF_LOOP_STARTED" ] && echo "@$TF_LOOP_STARTED"; exit 0;;\nstop|start|set-environment|unset-environment) [ -n "$TF_SYSTEMD_LOG" ] && printf \'%s\\n\' "$@" "" >> "$TF_SYSTEMD_LOG"; exit 0;;\nesac\nif [ -e "$TF_SYSTEMD_LOG" ]; then sed -n \'s/^--unit=\\(tf-session-.*\\)$/\\1.service loaded active running/p\' "$TF_SYSTEMD_LOG"; fi\n',
 };
 
 export const stubBin = () => {
