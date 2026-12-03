@@ -6,7 +6,7 @@ Parameters:
 
 | | Issue | Pull request |
 | --- | --- | --- |
-| state file | `.state/agent/agent.json` | `.state/conflict/agent.json` |
+| state file | `.state/agent/agent.json` | `.state/pr/agent.json` |
 | target | the issue | the PR |
 | delivered? | PR created, branch pushed? | Pushed? |
 | DELIVER | CREATE_PR, or PUSH once the PR exists | PUSH |
