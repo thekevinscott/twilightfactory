@@ -48,9 +48,15 @@ export async function trackClosed($: EngineInterface, previous: Issue[], current
 
 const AT_WORK = '🤖'
 
-// An open issue with one of this session's agents at work on it shows a robot (#659). The mod starts each as `issue #N`.
-const atWork = (live: Running[]) => (issue: Issue) =>
-  issue.state === 'open' && live.some(({ description }) => description === `issue #${issue.number}`) ? { ...issue, icon: AT_WORK } : issue
+// An open issue or sub-issue with one of this session's agents at work on it shows a robot (#659, #682).
+// The mod starts each as `issue #N`.
+const atWork =
+  (live: Running[]) =>
+  (issue: Issue): Issue => {
+    const subIssues = issue.subIssues?.map(atWork(live))
+    const marked = subIssues ? { ...issue, subIssues } : issue
+    return issue.state === 'open' && live.some(({ description }) => description === `issue #${issue.number}`) ? { ...marked, icon: AT_WORK } : marked
+  }
 
 // A row is a Button, keyed by its number, so ctrl+x tab, the arrows and Enter reach it.
 // Enter drills down into the issue, as tf's own pane does, until Escape.
