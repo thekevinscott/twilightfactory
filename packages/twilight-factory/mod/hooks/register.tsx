@@ -10,7 +10,7 @@ import { cliPath, crashReason, failed, status, wanted } from './format'
 import { issueRows, resumeFading, trackClosed } from './issue-list'
 import { backKeys, openedIssue } from './issue-view'
 import { agentKey, upKey, vimKey } from './keys'
-import { startLoop } from './loop'
+import { originRepo, startLoop } from './loop'
 import { followNotices } from './notices'
 import { PANE, TITLE, refreshAgents, resize, session } from './pane'
 import { about, flakeAuditor } from './prompts'
@@ -60,14 +60,20 @@ export const register: Register = on => {
     }
     session.hold = envMs(await $.env.get('TF_FADE_HOLD_MS'), HOLD_MS)
     session.duration = Number(await $.env.get('TF_FADE_MS')) || FADE_MS
-    const atRepo = async (repo: string, auto: Snapshot['auto']) => {
-      journal(repo)
+    const loop = async () => {
+      const repo = await originRepo($, e.cwd).catch(() => undefined)
+      if (!repo) { return }
       const { checkout, readOnly } = await startLoop($, cli, e.cwd, repo)
       if (readOnly !== undefined) { await update($, snapshot, last => ({ ...last, readOnly })) }
-      await resolveConflicts($, cli, checkout).catch(() => undefined)
+      return checkout
+    }
+    const atRepo = async (repo: string, auto: Snapshot['auto'], checkout: string | undefined) => {
+      journal(repo)
+      if (checkout) { await resolveConflicts($, cli, checkout).catch(() => undefined) }
       if (auto) { await fillSlots($, e.cwd, repo, auto).catch(() => undefined) }
     }
     const refreshOnce = async () => {
+      const checkout = await loop().catch(() => undefined)
       const fresh = await $.process
         .run(['node', cli, 'state', '--json'], { cwd: e.cwd })
         .then(
@@ -81,7 +87,7 @@ export const register: Register = on => {
       if (!(fresh.error || fresh.issuesError)) { await trackClosed($, previous, fresh.issues) }
       $.ui.status(`tf ${status(await read($, snapshot))}`)
       await resize($)
-      if (fresh.repo) { await atRepo(fresh.repo, fresh.auto) }
+      if (fresh.repo) { await atRepo(fresh.repo, fresh.auto, checkout) }
       await followUps($, cli, e.cwd).catch(() => undefined)
     }
     const refresh = async () => {
