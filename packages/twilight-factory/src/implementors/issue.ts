@@ -5,6 +5,7 @@ import type { IssueState } from "twilight-issue-machine";
 import type { Implementor } from "twilight-state-machine";
 import { agentWorktree, dropWorktree, issueBranch } from "../agent-worktree.js";
 import { type Action, type GitHub, git, nothing, push, pushed } from "./action.js";
+import { machineDiagrams } from "../machine-diagrams.js";
 import type { AgentTarget } from "./agent.js";
 
 export const ISSUE_STATE_FILE = ".state/agent/agent.json";
@@ -62,7 +63,8 @@ const deliver = (context: IssueAgentContext, branch: string) => async (dir: stri
   if (open) { return; }
   const subjects = await git(dir, "log", "--format=%s", "origin/main..HEAD");
   const approval = await needsApproval(dir);
-  const summary = `${subjects}\n\nFixes #${issue.number}`.trimStart();
+  const diagrams = approval ? await machineDiagrams(dir) : "";
+  const summary = [subjects, diagrams, `Fixes #${issue.number}`].filter(Boolean).join("\n\n");
   const body = approval ? `${approval}\n\n${summary}` : summary;
   const url = await gh.createPullRequest(github, repo, { head: branch, base: "main", title: issue.title, body, draft: Boolean(approval) });
   const number = Number(url.split("/").at(-1));
