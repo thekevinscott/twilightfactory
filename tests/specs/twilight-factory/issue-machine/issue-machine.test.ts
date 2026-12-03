@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, test } from 'vitest';
 import { issueMachines } from '../../../../packages/twilight-factory/src/issue-machines.ts';
-import { checkout, fakeGitHub, git, repo } from '../implementors/fakes.ts';
+import { checkout, fakeGitHub, git, type Request, repo } from '../implementors/fakes.ts';
 
 // #781: tf ticks the issue machine (packages/state-machines/issue/README.md) per issue, from GitHub's events, and
 // runs its implementor. AGENT runs the agent machine with the issue's parameters.
@@ -27,9 +27,9 @@ const events = () => {
 const issue = (number: number, labels: string[] = [], state = 'open') =>
   ({ number, title: `Issue ${number}`, body: '', state, labels, author: 'kevin', url: `https://github.com/${repo}/issues/${number}` });
 
-const setup = () => {
+const setup = (answer?: (request: Request) => unknown) => {
   const { cwd } = checkout();
-  const github = fakeGitHub();
+  const github = fakeGitHub(answer);
   const source = events();
   const launched: string[] = [];
   const errors: unknown[] = [];
@@ -123,6 +123,24 @@ test("A new comment from someone else after the agent's run starts the agent aga
   await machines.tick();
   expect(launched).toEqual([]);
   source.emit('issue_comment.created', { issue: 12, id: 2, body: 'Try the other way.', author: 'kevin', url: '', createdAt: '2026-12-02T01:00:00Z' });
+  await machines.tick();
+  expect(launched).toEqual(['.state/agent/agent.json']);
+  machines.stop();
+});
+
+// #802: a comment made while tf was down still counts, as lastChange comes from the issue's comments on GitHub.
+test("A comment made before tf started, after the agent's run, starts the agent again", async () => {
+  const comments = [
+    { id: 1, body: 'Its answer\n\n<!-- tf:agent-comment -->', created_at: '2026-12-02T00:00:00Z' },
+    { id: 2, body: 'Try the other way.', created_at: '2026-12-02T01:00:00Z' },
+  ];
+  const { cwd, source, machines, dir, launched } = setup(({ method, url }) =>
+    method === 'GET' && new URL(url).pathname === '/repos/owner/name/issues/12/comments' ? comments : undefined);
+  git(cwd, 'worktree', 'add', '-q', dir(12), '-b', 'issue-12', 'origin/main');
+  const stateFile = path.join(dir(12), '.state/agent/agent.json');
+  mkdirSync(path.dirname(stateFile), { recursive: true });
+  writeFileSync(stateFile, JSON.stringify({ state: 'complete', tries: 1, seen: '2026-12-01T00:00:00Z' }));
+  source.emit('issues.opened', issue(12, ['claim', 'complete']));
   await machines.tick();
   expect(launched).toEqual(['.state/agent/agent.json']);
   machines.stop();

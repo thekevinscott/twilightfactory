@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { setImmediate as settle } from "node:timers/promises";
 import type { AgentStateFile } from "twilight-agent-machine";
-import type * as gh from "twilight-gh";
+import * as gh from "twilight-gh";
 import { type IssueInput, type IssueInputs, type IssueState, issueMachine } from "twilight-issue-machine";
 import type { Launch } from "./agent-wrapper.js";
 import { agentWorktree, issueBranch } from "./agent-worktree.js";
@@ -83,6 +83,8 @@ interface Tracked {
   state: IssueState | undefined;
   issue: gh.Issue | undefined;
   comments: { body: string; createdAt: string }[];
+  // Read from GitHub once, so comments made while tf was down count; events add the rest.
+  commentsRead: boolean;
   run: () => Promise<void>;
 }
 
@@ -97,6 +99,10 @@ export const issueMachines = ({ events, github, repo, cwd, launch, onError }: Is
 
   const agent = (number: number, entry: Tracked) => async () => {
     if (entry.issue === undefined) { return; }
+    if (!entry.commentsRead) {
+      entry.comments = [...(await gh.datedIssueComments(github, repo, number)), ...entry.comments];
+      entry.commentsRead = true;
+    }
     const { title, labels } = entry.issue;
     const target = issueAgent({ github, repo, cwd, issue: { number, title, labels }, launch: launch(number) });
     const state = await agentStep(target, { labels, lastChange: targetLastChange(entry.comments) });
@@ -128,7 +134,7 @@ export const issueMachines = ({ events, github, repo, cwd, launch, onError }: Is
     const known = tracked.get(number);
     if (known) { return known; }
     const inputs: Channels = { issue: channel(), labels: channel(), subIssues: channel(), worktree: channel(), agentState: channel() };
-    const entry: Tracked = { inputs, state: undefined, issue: undefined, comments: [], run: async () => undefined };
+    const entry: Tracked = { inputs, state: undefined, issue: undefined, comments: [], commentsRead: false, run: async () => undefined };
     entry.run = entity(() => step(number, entry));
     // Only an epic's sub-issues fire events.
     inputs.subIssues.push({ total: 0, open: 0 });
