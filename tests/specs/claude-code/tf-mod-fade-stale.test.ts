@@ -3,20 +3,25 @@ import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
 import { expect } from 'vitest';
-import { claudeVersion, startClaude } from '../../claude-code.ts';
+import { claudeVersion, loopJournal, startClaude } from '../../claude-code.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 
-// #41 closes, then a lagging read of GitHub lists it open again while its row still fades (#715).
+// #41 closes, then a lagging read of GitHub lists it open again while its row still fades (#715). The loop's journal
+// says GitHub changed before each read (#749).
 test('A completed issue keeps its ✅ while it fades, even when a stale read lists it open again', async ({ terminal }) => {
-  const env = { TF_REFRESH_MS: '500', TF_FADE_HOLD_MS: '8000', TF_FADE_MS: '1000' };
+  const journal = loopJournal();
+  const env = { TF_JOURNAL: journal.file, TF_FADE_HOLD_MS: '8000', TF_FADE_MS: '1000' };
   const { log } = await proxyRequests();
+  const stateReads = () => requestLog(log).filter(({ url }) => url.includes('/actions/workflows/tests.yml/runs')).length;
   const term = startClaude(terminal, { mod, env: { ...proxyEnv('pr-pane/fading', log), GH_TOKEN: 'gho_mod', ...env }, cols: 160, cwd: gitRepo() });
   await expectTerminal(term.getByText(`Claude Code v${claudeVersion}`)).toBeVisible({ timeout: 15_000 });
   await expectTerminal(term.getByText(/#41 Merges second/)).toBeVisible({ timeout: 15_000 });
   proxyEnv('pr-pane/fading-merged', log);
+  journal.write('changed: issues');
   await expectTerminal(term.getByText(/✅ +#41 Merges second/)).toBeVisible({ timeout: 15_000 });
   proxyEnv('pr-pane/fading', log);
-  await sleep(2500);
+  await journal.refreshes(stateReads, 2);
+  await sleep(500);
   expect(term.getByText(/✅ +#41 Merges second/).cells.length).toBeGreaterThan(0);
 }, 40_000);
