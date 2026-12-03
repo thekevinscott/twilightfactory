@@ -25,6 +25,7 @@
     "pi-subagents": "0.90.0",
     "smol-toml": "^1.9.1",
     "twilight-gh": "link:../gh",
+    "twilight-machine": "link:../machine",
     "main-state-machine": "link:../main-state-machine",
     "typebox": "1.3.27",
     "undici": "^8.13.0",
@@ -47,7 +48,8 @@
       "command": "tsc -p tsconfig.json",
       "dependencies": [
         "../gh:build",
-        "../main-state-machine:build"
+        "../main-state-machine:build",
+        "../machine:build"
       ],
       "files": [
         "src/**/*.ts",
@@ -64,7 +66,8 @@
       "command": "tsc -p tsconfig.json --noEmit",
       "dependencies": [
         "../gh:build",
-        "../main-state-machine:build"
+        "../main-state-machine:build",
+        "../machine:build"
       ],
       "files": [
         "src/**/*.ts",

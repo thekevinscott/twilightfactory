@@ -1,10 +1,10 @@
 import { expect, test } from "vitest";
-import { epicMachine, type IssueStatus } from "../src/index.js";
+import { type EpicInput, epicMachine } from "../src/index.js";
 
-const issue = (number: number, state: IssueStatus["state"] = "open", subIssues?: IssueStatus[], total = subIssues?.length): IssueStatus => ({
+type Issue = EpicInput & { stateReason?: string };
+
+const issue = (number: number, state: Issue["state"] = "open", subIssues?: Issue[], total = subIssues?.length): Issue => ({
   number,
-  title: `#${number}`,
-  url: `https://github.com/o/r/issues/${number}`,
   state,
   ...(subIssues ? { subIssues, progress: { done: subIssues.filter(sub => sub.state === "closed").length, total: total ?? 0 } } : {}),
 });

@@ -1,6 +1,6 @@
 # Epic close
 
-tf closes an epic once its work is done. Code: `epicMachine` and `closeDoneEpics` in `packages/gh/src/epics.ts`, called by the pane machine in `packages/twilight-factory/src/core.ts` after each refresh's `gh.paneIssues` read. `epicMachine` is built on the generic machine (`packages/machine`, #668): each refresh's issue list is its input, and it emits each open epic's state, `OPEN` or `DONE`.
+tf closes an epic once its work is done. Code: `epicMachine` in `packages/machine/src/epic.ts`, next to the issue machine, and `closeDoneEpics` in `packages/gh/src/epics.ts`, both called by the pane machine in `packages/twilight-factory/src/core.ts` after each refresh's `gh.paneIssues` read. `epicMachine` is built on the generic machine (#668, moved out of `packages/gh` in #683): each refresh's issue list is its input, and it emits each open epic's state, `OPEN` or `DONE`.
 
 ## Inputs
 
