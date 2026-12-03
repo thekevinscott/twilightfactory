@@ -7,7 +7,7 @@ import { branch } from './epics'
 import { FADE_MS, HOLD_MS, envMs } from './fade'
 import { tend } from './fixer'
 import { cliPath, crashReason, failed, status, wanted } from './format'
-import { issueRows, resumeFading, rowKeys, trackClosed } from './issue-list'
+import { issueRows, rereadCrashedIssue, resumeFading, rowKeys, trackClosed } from './issue-list'
 import { backKeys, openedIssue } from './issue-view'
 import { agentKey, upKey, vimKey } from './keys'
 import { originRepo, startLoop } from './loop'
@@ -80,7 +80,10 @@ export const register: Register = on => {
           ({ exitCode, stdout, stderr }): Snapshot => (exitCode === 0 ? JSON.parse(stdout) : failed(crashReason(stderr, exitCode))),
           (error: unknown) => failed(error instanceof Error ? error.message : String(error)),
         )
-      if (!fresh.error) { fresh.phase = await tend($, cli, e.cwd, fresh.main).catch(() => undefined) }
+      if (!fresh.error) {
+        fresh.phase = await tend($, cli, e.cwd, fresh.main).catch(() => undefined)
+        await rereadCrashedIssue($).catch(() => undefined)
+      }
       const { issues: previous } = await read($, snapshot)
       // A failed read keeps the issues last shown.
       await update($, snapshot, last => (fresh.error ? { ...last, error: fresh.error } : { ...fresh, readOnly: last.readOnly }))
