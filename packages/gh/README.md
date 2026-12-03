@@ -38,6 +38,8 @@ Every event `on` supports:
 | `issues.opened`, `.edited`, `.closed`, `.reopened` | the same actions of `issues` | issue list, `since` the newest `updated_at` seen | `interval` (60s) | `{ number, title, body, state, labels, author, url }` |
 | `issues.labeled`, `.unlabeled` | the same actions of `issues` | the same | `interval` (60s) | the same plus `label` |
 | `issue_comment.created` | `issue_comment.created` | the same list; comments by GraphQL for entries whose count rose | `interval` (60s) | `{ issue, id, body, author, url, createdAt }` |
+| `sub_issues.sub_issue_added`, `.sub_issue_removed` | the same actions of `sub_issues` | the same list; sub-issues by GraphQL, in the comments' query, for issues whose `updated_at` moved and the epics they were under | `interval` (60s) | `{ parent, sub, subIssues: { total, open } }`, the epic's counts after the change |
+| `sub_issues.sub_issue_closed`, `.sub_issue_reopened` | none: the poll fires them when a sub-issue's state changes | the same | `interval` (60s) | the same |
 | `workflow_run.requested`, `.in_progress`, `.completed` | `workflow_run` on `tests.yml`, `main` | `tests.yml` runs on main | `interval` (60s) | `Run` |
 
 A listener on a family (`pull_request`) hears every type under it. `on` returns the unsubscribe; a family nobody listens to is not polled, and its webhooks are ignored.
@@ -87,6 +89,7 @@ Shaped like the webhooks of the same name, so a consumer never knows they come f
 - The first poll reads the open issues and fires each as `issues.opened`, and fires each listed run's current action: the last state lives in memory, so a restart re-emits current state. Comments already there do not fire.
 - Later polls read issues `since` the newest `updated_at` seen. On an idle repo that URL and its etag stay the same, so every poll is a 304 and costs no rate limit (`tests/request-count.test.ts`).
 - Comments are fetched only for issues and pull requests whose comment count rose, in one GraphQL query per poll.
+- Sub-issues join that query for each issue whose `updated_at` moved, plus the epic it was last seen under, so an idle repo still costs nothing. The first poll reads every open epic's and fires each sub-issue as added. Keys are `<parent>:<sub>:<sub updated_at>`.
 - A response's `X-Poll-Interval` sets the least wait before the watcher's next poll. A low `X-RateLimit-Remaining` slows every call on the token (`client`).
 
 ### Main

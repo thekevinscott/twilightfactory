@@ -69,6 +69,8 @@ export const run = (id: number, extra: Partial<FakeRun> = {}): FakeRun => ({
 export interface FakeState {
   issues: FakeIssue[];
   comments: Map<number, FakeComment[]>;
+  // Each epic's sub-issue numbers, in order.
+  subIssues: Map<number, number[]>;
   runs: FakeRun[];
   head: string;
   // Seconds, sent as X-Poll-Interval when set.
@@ -86,10 +88,10 @@ const api = `https://api.github.com/repos/${repo}`;
 // The pool remembers answers per token; a token per fake keeps one test's answers from standing in for another's.
 let fakes = 0;
 
-// A whole repo behind one fetch: issues (pull requests among them, as GitHub lists them), comments by GraphQL, pull
+// A whole repo behind one fetch: issues (pull requests among them, as GitHub lists them), comments and sub-issues by GraphQL, pull
 // requests, tests.yml runs and HEAD. Answers 304 to an etag that still matches, as GitHub does.
 export const fakeRepo = (): { github: Octokit; state: FakeState; requests: Request[] } => {
-  const state: FakeState = { issues: [], comments: new Map(), runs: [], head: "abcdef0123" };
+  const state: FakeState = { issues: [], comments: new Map(), subIssues: new Map(), runs: [], head: "abcdef0123" };
   const requests: Request[] = [];
 
   const issues = (params: URLSearchParams) => {
@@ -104,8 +106,28 @@ export const fakeRepo = (): { github: Octokit; state: FakeState; requests: Reque
       .filter(item => label === null || item.labels.some(({ name }) => name === label))
       .filter(item => since === null || Date.parse(item.updated_at) >= Date.parse(since))
       .toSorted((a, b) => (asc ? 1 : -1) * (Date.parse(a.updated_at) - Date.parse(b.updated_at) || a.number - b.number))
-      .slice((page - 1) * perPage, page * perPage);
+      .slice((page - 1) * perPage, page * perPage)
+      .map(withSummary);
   };
+
+  const withSummary = (item: FakeIssue) => ({ ...item, sub_issues_summary: summary(item.number) });
+
+  const byNumber = (number: number) => state.issues.find(item => item.number === number);
+
+  const summary = (number: number) => {
+    const subs = (state.subIssues.get(number) ?? []).map(byNumber);
+    return { total: subs.length, completed: subs.filter(sub => sub?.state === "closed").length };
+  };
+
+  const subNodes = (number: number) => ({
+    nodes: (state.subIssues.get(number) ?? []).map(sub => ({
+      number: sub,
+      state: byNumber(sub)?.state === "closed" ? "CLOSED" : "OPEN",
+      updatedAt: byNumber(sub)?.updated_at ?? longAgo,
+    })),
+  });
+
+  const parentOf = (number: number) => [...state.subIssues].find(([, subs]) => subs.includes(number))?.[0];
 
   const pull = (item: FakeIssue) => ({
     number: item.number,
@@ -130,6 +152,15 @@ export const fakeRepo = (): { github: Octokit; state: FakeState; requests: Reque
     for (const { groups } of query.matchAll(/i(?<number>\d+): issueOrPullRequest\(number: \d+\)[\s\S]*?comments\(last: (?<last>\d+)\)/g)) {
       const number = Number(groups?.number);
       repository[`i${number}`] = { comments: { nodes: (state.comments.get(number) ?? []).slice(-Number(groups?.last)) } };
+    }
+    for (const { groups } of query.matchAll(/s(?<number>\d+): issue\(number: \d+\)/g)) {
+      const number = Number(groups?.number);
+      const parent = parentOf(number);
+      repository[`s${number}`] = {
+        updatedAt: byNumber(number)?.updated_at ?? longAgo,
+        subIssues: subNodes(number),
+        parent: parent === undefined ? null : { number: parent, subIssues: subNodes(parent) },
+      };
     }
     return { data: { repository } };
   };
