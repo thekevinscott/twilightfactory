@@ -37,10 +37,12 @@ const configDir = (cwd: string) => {
 
 // tf's mod starts tf's loop with systemd-run and reads its journal. A spec must never reach the real ones: the loop would run
 // against GitHub itself. This one appends its arguments to $TF_SYSTEMD_LOG when that is set, one per line,
-// each call ended by an empty line. Its systemctl lists every tf-session unit in that log as running.
+// each call ended by an empty line. Its systemctl lists every tf-session unit in that log as running, says the
+// loop started at $TF_LOOP_STARTED (seconds since the epoch) when that is set, and logs a stop as systemd-run does.
 const STUBS = {
   'systemd-run': '#!/bin/sh\nif [ -n "$TF_SYSTEMD_LOG" ]; then printf \'%s\\n\' "$@" "" >> "$TF_SYSTEMD_LOG"; fi\n',
-  systemctl: '#!/bin/sh\nif [ -e "$TF_SYSTEMD_LOG" ]; then sed -n \'s/^--unit=\\(tf-session-.*\\)$/\\1.service loaded active running/p\' "$TF_SYSTEMD_LOG"; fi\n',
+  systemctl:
+    '#!/bin/sh\ncase "$2" in\nshow) [ -n "$TF_LOOP_STARTED" ] && echo "@$TF_LOOP_STARTED"; exit 0;;\nstop) [ -n "$TF_SYSTEMD_LOG" ] && printf \'%s\\n\' "$@" "" >> "$TF_SYSTEMD_LOG"; exit 0;;\nesac\nif [ -e "$TF_SYSTEMD_LOG" ]; then sed -n \'s/^--unit=\\(tf-session-.*\\)$/\\1.service loaded active running/p\' "$TF_SYSTEMD_LOG"; fi\n',
 };
 
 export const stubBin = () => {

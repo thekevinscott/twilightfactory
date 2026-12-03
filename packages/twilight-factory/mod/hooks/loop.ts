@@ -1,5 +1,16 @@
 import type { EngineInterface } from 'claude-code'
 
+// A loop that started before tf's code was last built runs old code. One from before `tf run` exited on new code
+// never stops by itself (#658), so the mod stops it and starts it again below.
+async function stopIfStale($: EngineInterface, cli: string, unit: string) {
+  const shown = await $.process.run(['systemctl', '--user', 'show', '--timestamp=unix', '-P', 'ExecMainStartTimestamp', unit])
+  const started = /^@(?<seconds>\d+)$/m.exec(shown.stdout)?.groups?.seconds
+  if (!started) { return }
+  const dist = cli.replace(/\/[^/]+$/, '')
+  const newer = await $.process.run(['find', dist, '-name', '*.js', '-newermt', `@${started}`, '-print', '-quit'])
+  if (newer.stdout.trim()) { await $.process.run(['systemctl', '--user', 'stop', unit]) }
+}
+
 // systemd refuses a second unit of the same name, so every session asks and one loop runs per repository.
 // Each session also runs a unit that lives as long as its Claude Code process and wants the loop; the loop
 // stops once no unit wants it, so it outlives every session but the last.
@@ -8,6 +19,7 @@ async function daemon($: EngineInterface, cli: string, repo: string, checkout: s
   const name = repo.replaceAll(/[^A-Za-z0-9]+/g, '-')
   const claude = (await $.process.run(['sh', '-c', 'echo $PPID'])).stdout.trim()
   await $.process.run(['systemd-run', '--user', '--collect', `--unit=tf-session-${name}-${claude}`, `--property=Wants=tf-run-${name}.service`, 'tail', `--pid=${claude}`, '-f', '/dev/null'])
+  await stopIfStale($, cli, `tf-run-${name}.service`)
   await $.process.run(['systemd-run', '--user', '--collect', `--unit=tf-run-${name}`, '--property=StopWhenUnneeded=yes', `--working-directory=${checkout}`, ...token, 'node', cli, 'run'])
   return claude
 }
