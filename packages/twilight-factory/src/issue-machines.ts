@@ -41,6 +41,7 @@ export const issueAgentPrompt = async (github: GitHub, repo: string, issue: numb
     "",
     `You are in the issue's worktree, on branch \`${issueBranch(issue)}\`. Commit your work there; tf pushes it and opens the pull request.`,
     `If you can't go on without an answer, or there is nothing to change, write what you have to say to \`${path.join(path.dirname(ISSUE_STATE_FILE), "comment.md")}\` and finish without committing. tf posts it on the issue.`,
+    "If the change touches a state machine or adds stored state, put a line in a commit message that starts `Needs Kevin's approval: changes the state machine` (or `adds stored state`). tf then opens the pull request as a draft with auto-merge off.",
     "",
     "The issue:",
     "",

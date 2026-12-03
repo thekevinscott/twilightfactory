@@ -108,3 +108,19 @@ test("The issue's DELIVER only pushes once its PR exists", async () => {
   expect(git(origin, 'log', '-1', '--format=%s', 'issue-12')).toBe('Fix the thing');
   expect(graphql(github.requests)).toEqual(['IssuePullRequests']);
 });
+
+test("The issue's DELIVER opens a draft without auto-merge when a commit says it needs Kevin's approval", async () => {
+  const { cwd, dir } = setup();
+  git(cwd, 'worktree', 'add', '-q', dir, '-b', 'issue-12');
+  git(dir, 'commit', '-q', '--allow-empty', '-m', 'Add a state to the agent machine', '-m', "Needs Kevin's approval: changes the state machine");
+  const github = delivering([]);
+  const target = issueAgent({ github: github.github, repo, cwd, issue: { number: 12, title: 't', labels: ['claim'] }, launch: async () => undefined });
+  await target.deliver(dir);
+  expect(graphql(github.requests)).toEqual(['IssuePullRequests', 'RepositoryId', 'PullRequestCreate']);
+  const created = github.requests.find(({ body }) => String(body?.query).includes('PullRequestCreate'));
+  const { input } = (created?.body?.variables ?? {}) as { input: { body: string; draft: boolean } };
+  expect(input.draft).toBe(true);
+  expect(input.body.split('\n')[0]).toBe("Needs Kevin's approval: changes the state machine");
+  expect(input.body).toContain('Add a state to the agent machine');
+  expect(input.body).toContain('Fixes #12');
+});

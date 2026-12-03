@@ -48,6 +48,12 @@ export interface IssueAgentContext {
 const openPullRequest = async ({ github, repo, issue }: IssueAgentContext, branch: string) =>
   (await gh.issuePullRequests(github, repo, issue.number)).some(pr => !pr.merged && pr.branch === branch);
 
+const APPROVAL_PREFIX = "Needs Kevin's approval:";
+
+// A state machine or stored state change opens as a draft with auto-merge off, so it waits on Kevin (AGENTS.md).
+const needsApproval = async (dir: string) =>
+  (await git(dir, "log", "--format=%B", "origin/main..HEAD")).split("\n").map(line => line.trim()).find(line => line.startsWith(APPROVAL_PREFIX));
+
 // CREATE_PR, or PUSH once the PR exists. The PR's body names the issue, so the issue closes when it merges.
 const deliver = (context: IssueAgentContext, branch: string) => async (dir: string) => {
   const { github, repo, issue } = context;
@@ -55,10 +61,12 @@ const deliver = (context: IssueAgentContext, branch: string) => async (dir: stri
   await push(dir, branch);
   if (open) { return; }
   const subjects = await git(dir, "log", "--format=%s", "origin/main..HEAD");
-  const body = `${subjects}\n\nFixes #${issue.number}`.trimStart();
-  const url = await gh.createPullRequest(github, repo, { head: branch, base: "main", title: issue.title, body });
+  const approval = await needsApproval(dir);
+  const summary = `${subjects}\n\nFixes #${issue.number}`.trimStart();
+  const body = approval ? `${approval}\n\n${summary}` : summary;
+  const url = await gh.createPullRequest(github, repo, { head: branch, base: "main", title: issue.title, body, draft: Boolean(approval) });
   const number = Number(url.split("/").at(-1));
-  await gh.autoMerge(github, repo, number);
+  if (!approval) { await gh.autoMerge(github, repo, number); }
   if (issue.labels.includes(gh.RED_LABEL)) { await gh.addLabel(github, repo, number, gh.RUN_CI_LABEL); }
 };
 

@@ -37,3 +37,7 @@ test('The agent type runs the guard on Bash and keeps to the coding tools', () =
   expect(brief).toContain('comment.md');
   expect(brief).toMatch(/never push/i);
 });
+
+test("The brief says how to mark a change that needs Kevin's approval", () => {
+  expect(readFileSync(`${root}.claude/agents/tf-worker.md`, 'utf8')).toContain("Needs Kevin's approval:");
+});

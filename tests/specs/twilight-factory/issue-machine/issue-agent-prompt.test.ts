@@ -15,3 +15,8 @@ test("The issue agent's task carries the issue's title, body and comments, and n
   expect(prompt).toContain('.state/agent/comment.md');
   expect(prompt).toContain('`issue-12`');
 });
+
+test("The issue agent's task says how to mark a change that needs Kevin's approval", async () => {
+  const { github } = fakeGitHub(({ url }) => (new URL(url).pathname.endsWith('/comments') ? [] : { title: 't', body: 'b' }));
+  expect(await issueAgentPrompt(github, repo, 12)).toContain("Needs Kevin's approval:");
+});
