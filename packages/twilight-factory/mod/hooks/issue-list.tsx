@@ -78,7 +78,9 @@ export function issueRows($: Render$, { Box, Button, Text }: Ui, shown: Snapshot
     const start = starts.get(issue.number)
     return start === undefined ? undefined : hex(Math.min(1, Math.max(0, 1 - (faded.now - start - session.hold) / session.duration)))
   }
-  return treeRows(rows, open).slice(0, room).map(({ issue, epic }, index) => (
+  const drawn = treeRows(rows, open).slice(0, room)
+  session.rows = drawn.map(({ issue }) => `#${issue.number}`)
+  return drawn.map(({ issue, epic }, index) => (
     <Box key={`#${issue.number}`} height={1} overflow="hidden">
       <Button key={`#${issue.number}`} plain={true} autoFocus={index === 0 || undefined} onPress={pick}>
         <Text color={color(issue)} dimColor={issue.state === 'closed' && !starts.has(issue.number)}>

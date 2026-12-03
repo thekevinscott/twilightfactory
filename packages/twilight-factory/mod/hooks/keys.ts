@@ -31,3 +31,19 @@ export async function agentKey($: EngineInterface, ringed: string | undefined) {
   void startAgent($, session.cwd, repo, issue.number)
   return true
 }
+
+const MOVES: Record<string, (rows: string[], at: number) => string | undefined> = {
+  j: (rows, at) => (at < 0 ? undefined : rows[at + 1]),
+  k: (rows, at) => (at < 0 ? undefined : rows[at - 1]),
+  g: rows => rows[0],
+  G: rows => rows.at(-1),
+}
+
+// j and k move the list's ring down and up a row, g and G to its first and last. Whether the key was taken.
+export async function vimKey($: EngineInterface, ringed: string | undefined, { key, shift }: { key: string; shift?: true }) {
+  if ((await read($, opened)).number !== 0 || (await read($, diff)).length > 0) { return false }
+  const target = MOVES[key === 'g' && shift ? 'G' : key]?.(session.rows, session.rows.indexOf(ringed ?? ''))
+  if (target === undefined || target === ringed) { return false }
+  await $.ui.focus({ requestId: PANE, key: target })
+  return true
+}
