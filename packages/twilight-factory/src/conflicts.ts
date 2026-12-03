@@ -1,10 +1,7 @@
 import * as gh from "twilight-gh";
-import { conflictedIssues } from "./conflict-resolver.js";
+import { conflictedIssues, tried } from "./conflict-resolver.js";
 
 type GitHub = ReturnType<typeof gh.client>;
-
-// Marks the head tf started a resolver at, so no later pass or restart starts another there. A push makes a new head.
-export const tried = (sha: string) => `<!-- tf:conflict-resolver ${sha} -->`;
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
