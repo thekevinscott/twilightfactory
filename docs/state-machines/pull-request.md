@@ -10,8 +10,8 @@ flowchart TD
     T[Tick] --> AM{Set to auto-merge?}
     AM -- no --> SAM[SET_TO_AUTOMERGE]
     AM -- yes --> MC{Has merge conflicts?}
-    MC -- yes --> AG[[agent.md: pull request]]
     MC -- no --> WT[WAIT]
+    MC -- yes --> AG[[agent.md: pull request]]
 ```
 
 Actions:
