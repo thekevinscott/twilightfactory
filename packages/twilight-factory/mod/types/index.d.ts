@@ -3,7 +3,7 @@ export interface Issue {
   number: number
   title: string
   state: 'open' | 'closed'
-  // The issue machine's icon (docs/state-machines/issue.md).
+  // The issue machine's icon.
   icon?: string
   progress?: { done: number; total: number }
   // tf's newest comment on the issue or on an open pull request that closes it.

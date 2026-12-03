@@ -53,7 +53,7 @@ Agents merge their own PRs, and don't wait on CI to do it. Write the spec and th
 
 When a tests run on `main` goes red, tf's fixer handles it. Nobody else does.
 
-- The main machine reads FILE_ISSUE and tf starts the fixer. The fixer files the issue labeled `red`, finds the breaking change and fixes forward (`docs/state-machines/main.md`, `docs/state-machines/red-fixer.md`).
+- The main machine reads FILE_ISSUE and tf starts the fixer. The fixer files the issue labeled `red`, finds the breaking change and fixes forward (`docs/state-machines/system.md`).
 - No other agent and no orchestrator files issues for a red `main`, starts agents on it, or reports it to Kevin. The one exception is the fixer asking for him: phase `question`, when tf has commented on the red issue that Kevin is needed.
 - STOP with a red issue open is correct, not a bug: the fixer is on it.
 - If you find `main` broken while working on something else, keep to your own change. Don't fix `main` in your PR.
@@ -90,7 +90,7 @@ The approved machine is v2 in Kevin's vault note `Notes/new CI flow/dirsql markd
 
 tf stores no state. Everything is derived on each refresh from what already exists: GitHub (runs, PRs, issues, labels, comments, commit statuses), git (worktrees, branches, commits) and the OS (running processes). No in-memory record that decides what tf does, no JSON file, no database. A restart must change nothing. Screen-only state (selection, scroll, pane height) is the one exception. Any other stored state needs Kevin's explicit approval, given the same way as for the state machine: a small draft PR with `Needs Kevin's approval: adds stored state` and a plain before/after at the top of the body, and ask nothing up front.
 
-Every state machine, including offline ones like the fixer, is documented in `docs/state-machines/`. A PR that changes a machine updates its doc.
+The approved machine is in `docs/state-machines/system.md`. A PR that changes it updates that doc.
 
 ## Answer your own questions
 
