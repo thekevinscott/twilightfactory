@@ -12,7 +12,7 @@ import { type IssueMarks, noMarks, stateIcon } from "./issue-rows.js";
 import { fixerStep } from "./red-fixer.js";
 import { pausedLine } from "./rate-limit.js";
 import { isDue, releaseTag } from "./release.js";
-import { isFull, reviewBar, reviewSize, unreviewedLines } from "./review-bar.js";
+import { isFull, reviewSize, shortReviewBar, unreviewedLines } from "./review-bar.js";
 import { lastReviewedCommit } from "./reviews.js";
 import { appConfigFile, githubToken } from "./token.js";
 import { behindOrigin } from "./worktrees.js";
@@ -79,7 +79,7 @@ const review = async (cwd: string, config: Config) => {
   try {
     const size = reviewSize(config);
     const lines = await unreviewedLines(cwd);
-    return { text: reviewBar(lines, size), full: isFull(lines, size), from: await lastReviewedCommit(cwd) };
+    return { ...shortReviewBar(lines, size), full: isFull(lines, size), from: await lastReviewedCommit(cwd) };
   } catch (error) {
     return { text: `review: ${message(error).split("\n")[0]}`, full: true };
   }
