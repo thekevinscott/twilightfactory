@@ -1,0 +1,82 @@
+[
+  {
+    "number": 130,
+    "node_id": "I_node130",
+    "title": "A newer issue",
+    "body": null,
+    "html_url": "https://github.com/thekevinscott/twilightfactory/issues/130",
+    "state": "open",
+    "user": {
+      "login": "thekevinbot"
+    },
+    "labels": [],
+    "created_at": "2026-11-02T00:00:00Z",
+    "updated_at": "2026-11-25T00:00:00Z",
+    "closed_at": null
+  },
+  {
+    "number": 122,
+    "node_id": "I_node122",
+    "title": "Second child task",
+    "body": null,
+    "html_url": "https://github.com/thekevinscott/twilightfactory/issues/122",
+    "state": "open",
+    "user": {
+      "login": "thekevinbot"
+    },
+    "labels": [],
+    "created_at": "2026-11-01T00:00:00Z",
+    "updated_at": "2026-11-24T23:00:00Z",
+    "closed_at": null
+  },
+  {
+    "number": 121,
+    "node_id": "I_node121",
+    "title": "First child task",
+    "body": "The first child body.",
+    "html_url": "https://github.com/thekevinscott/twilightfactory/issues/121",
+    "state": "open",
+    "user": {
+      "login": "thekevinbot"
+    },
+    "labels": [],
+    "created_at": "2026-11-01T00:00:00Z",
+    "updated_at": "2026-11-24T23:00:00Z",
+    "closed_at": null
+  },
+  {
+    "number": 120,
+    "node_id": "I_node120",
+    "title": "Nest the pane",
+    "body": "The epic body says what nesting is for.",
+    "html_url": "https://github.com/thekevinscott/twilightfactory/issues/120",
+    "state": "open",
+    "user": {
+      "login": "thekevinbot"
+    },
+    "labels": [],
+    "created_at": "2026-11-01T00:00:00Z",
+    "updated_at": "2026-11-24T23:00:00Z",
+    "closed_at": null,
+    "sub_issues_summary": {
+      "total": 3,
+      "completed": 1,
+      "percent_completed": 33
+    }
+  },
+  {
+    "number": 90,
+    "node_id": "I_node90",
+    "title": "A plain issue",
+    "body": null,
+    "html_url": "https://github.com/thekevinscott/twilightfactory/issues/90",
+    "state": "open",
+    "user": {
+      "login": "thekevinbot"
+    },
+    "labels": [],
+    "created_at": "2026-11-01T00:00:00Z",
+    "updated_at": "2026-11-24T23:00:00Z",
+    "closed_at": null
+  }
+]
