@@ -163,7 +163,7 @@ export const register: Register = on => {
     const { Box } = ui
     return (
       <Box flexDirection="column">
-        {statusRow($, ui, shown, await read($, agents))}
+        {statusRow($, ui, shown, await read($, agents), e.props.bodyColumns)}
         {items}
         {issueRows($, ui, shown, await read($, fading), await read($, expanded), room, await read($, agents))}
       </Box>

@@ -7,13 +7,13 @@ import { resize, session } from './pane'
 import type { Render$, Ui } from './pane'
 import { cut } from './release'
 import { openReview } from './review'
-import { runningButtons } from './running'
+import { cells, GAP, runningButtons } from './running'
 import type { RunMenu, Running, Snapshot } from '../types'
 
 const menu = atom({ plugin: 'tf', key: 'menu' } as const, { open: false } as RunMenu, { shape: 'menu-1' })
 const snapshot = atom({ plugin: 'tf', key: 'snapshot' } as const, { issues: [] } as Snapshot, { shape: 'snapshot-1' })
 
-export function statusRow($: Render$, ui: Ui, shown: Snapshot, live: Running[]) {
+export function statusRow($: Render$, ui: Ui, shown: Snapshot, live: Running[], columns: number) {
   const { Box, Button, Text } = ui
   const toggleMenu = async () => {
     await update($, menu, last => ({ open: !last.open }))
@@ -23,19 +23,21 @@ export function statusRow($: Render$, ui: Ui, shown: Snapshot, live: Running[]) 
   const pressReview = () => void openReview($, review?.from)
   const pressRelease = () => void cut($, release)
   const watch = ({ element }: UiPressArgument) => void $.ui.view({ agentId: element.slice('agent:'.length) })
+  const releaseText = release.due ? 'release due' : 'release'
+  const room = columns - cells(status(shown)) - (review ? GAP + cells(review.text) : 0) - GAP - cells(releaseText)
   return (
     <Box flexDirection="row" gap={2}>
       <Button key="status" plain={true} onPress={toggleMenu}>
         <Text>{status(shown)}</Text>
       </Button>
-      {runningButtons(ui, live, watch)}
+      {runningButtons(ui, live, room, watch)}
       {review ? (
         <Button key="review" plain={true} onPress={pressReview}>
           <Text color={review.full ? 'error' : 'warning'}>{review.text}</Text>
         </Button>
       ) : null}
       <Button key="release" plain={true} onPress={pressRelease}>
-        <Text bold={release.due} color={release.due ? 'warning' : undefined} dimColor={!release.due}>{release.due ? 'release due' : 'release'}</Text>
+        <Text bold={release.due} color={release.due ? 'warning' : undefined} dimColor={!release.due}>{releaseText}</Text>
       </Button>
     </Box>
   )
