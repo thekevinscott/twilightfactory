@@ -17,7 +17,7 @@ const tfCrashingOnIssue = () => {
   mkdirSync(path.join(pkg, 'dist'));
   writeFileSync(
     path.join(pkg, 'dist/cli.js'),
-    `if (process.argv[2] === 'issue') { throw new Error('tf crashed on issue'); }\nimport(${JSON.stringify(realCli)});\n`,
+    `if (process.argv[2] === 'issue') { throw new Error('boom on issue'); }\nimport(${JSON.stringify(realCli)});\n`,
   );
   return path.join(pkg, 'mod');
 };
@@ -29,7 +29,7 @@ const holdsFocus = (term: ReturnType<typeof startClaude>, text: string) => () =>
   return cells.length > 0 && cells.every(({ row, col }) => term._getCharAt(row, col).reverse);
 };
 
-test("It shows the error of a tf crash in the issue view, not Node's version", async ({ terminal }) => {
+test("It shows a tf crash in the issue view as 'tf crashed', not its error or Node's version", async ({ terminal }) => {
   const { log } = await proxyRequests();
   const env = { ...proxyEnv('claude-code/issue-view', log), GH_TOKEN: 'gho_mod' };
   const term = startClaude(terminal, { mod: tfCrashingOnIssue(), env, cols: 160, cwd: gitRepo() });
@@ -39,6 +39,7 @@ test("It shows the error of a tf crash in the issue view, not Node's version", a
   term.write('\t');
   await expect.poll(holdsFocus(term, '#91 Open and in review')).toBe(true);
   term.write('\r');
-  await expectTerminal(term.getByText('Error: tf crashed on issue')).toBeVisible({ timeout: 15_000 });
+  await expectTerminal(term.getByText('tf crashed')).toBeVisible({ timeout: 15_000 });
+  await expectTerminal(term.getByText('boom on issue')).notToBeVisible();
   await expectTerminal(term.getByText('Node.js v')).notToBeVisible();
 });

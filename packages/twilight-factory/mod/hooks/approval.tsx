@@ -1,7 +1,7 @@
 import type { ElementTable, UiPressArgument } from 'claude-code'
 
-import type { Answer, Approval, IssueDetail, Opened } from '../types'
-import { crashReason } from './format'
+import type { Answer, Approval, Failure, IssueDetail, Opened } from '../types'
+import { FAILED } from './failure'
 
 // The draft's body opens with "Needs Kevin's approval: <what for>."; the rest is its summary, less the line linking
 // the issue already open, so the pane's few rows go to the before/after.
@@ -86,8 +86,8 @@ export const approvalView = (ui: ElementTable, { approvals = [] }: IssueDetail, 
 }
 
 type Set = (change: (last: Opened) => Opened) => Promise<unknown>
-type Run = (argv: string[]) => Promise<{ exitCode: number; stderr: string }>
-type Refusal = (action: Answer) => Promise<string | undefined>
+type Run = (argv: string[]) => Promise<Failure | undefined>
+type Refusal = (action: Answer) => Promise<Failure | undefined>
 
 export const approvalPress = (set: Set, run: Run, refusal: Refusal, number: number, detail: IssueDetail | undefined) => {
   // Kevin's answer goes through tf, which marks the draft ready or closes it with a comment.
@@ -95,11 +95,11 @@ export const approvalPress = (set: Set, run: Run, refusal: Refusal, number: numb
     const words = ANSWERS[action]
     await set(({ confirming: _, ...last }) => ({ ...last, answered: `${words.doing} PR #${pr.number}…` }))
     const refused = await refusal(action)
-    if (refused) { return set(last => (last.number === number ? { ...last, answered: `PR #${pr.number}: ${refused}` } : last)) }
-    const { exitCode, stderr } = await run([action, String(pr.number)])
+    if (refused) { return set(last => (last.number === number ? { ...last, answered: `PR #${pr.number}: ${FAILED[refused]}` } : last)) }
+    const failure = await run([action, String(pr.number)])
     await set(last => {
       if (last.number !== number || !last.issue) { return last }
-      if (exitCode !== 0) { return { ...last, answered: `PR #${pr.number}: ${crashReason(stderr, exitCode)}` } }
+      if (failure) { return { ...last, answered: `PR #${pr.number}: ${FAILED[failure]}` } }
       const approvals = (last.issue.approvals ?? []).filter(other => other.number !== pr.number)
       return { ...last, issue: { ...last.issue, approvals }, answered: `${words.done} PR #${pr.number}: ${words.after}` }
     })

@@ -19,7 +19,7 @@ const tfRebuilding = () => {
   mkdirSync(path.join(pkg, 'dist'));
   writeFileSync(
     path.join(pkg, 'dist/cli.js'),
-    `import { existsSync } from 'node:fs';\nif (process.argv[2] === 'issue' && existsSync(${JSON.stringify(rebuilding)})) { throw new Error('tf crashed mid-rebuild'); }\nimport(${JSON.stringify(realCli)});\n`,
+    `import { existsSync } from 'node:fs';\nif (process.argv[2] === 'issue' && existsSync(${JSON.stringify(rebuilding)})) { throw new Error('boom mid-rebuild'); }\nimport(${JSON.stringify(realCli)});\n`,
   );
   return { mod: path.join(pkg, 'mod'), rebuilt: () => rmSync(rebuilding) };
 };
@@ -42,8 +42,8 @@ test('An issue view that shows a tf crash reads the issue again once tf answers'
   term.write('\t');
   await expect.poll(holdsFocus(term, '#91 Open and in review')).toBe(true);
   term.write('\r');
-  await expectTerminal(term.getByText('Error: tf crashed mid-rebuild')).toBeVisible({ timeout: 15_000 });
+  await expectTerminal(term.getByText('tf crashed')).toBeVisible({ timeout: 15_000 });
   tf.rebuilt();
   await expectTerminal(term.getByText('Last line of the body')).toBeVisible({ timeout: 15_000 });
-  await expectTerminal(term.getByText('Error: tf crashed mid-rebuild')).notToBeVisible();
+  await expectTerminal(term.getByText('tf crashed')).notToBeVisible();
 });
