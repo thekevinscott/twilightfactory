@@ -6,6 +6,7 @@ Inputs:
 - `tests.yml` runs on `main`: whether any exist, and the last one's status, conclusion and age (GitHub)
 - `main`'s head commit, against the last run's (GitHub)
 - open issues labeled `red` (GitHub)
+- whether `main`'s head has the latest fix's code and that fix's own run passed (GitHub)
 
 ## v2
 
@@ -21,7 +22,9 @@ flowchart TD
     C -- yes --> S[STOP]
     C -- no --> F{Last run failed<br/>or timed out?}
     F -- yes --> FC{New commits since<br/>the last run?}
-    FC -- yes --> G
+    FC -- yes --> FP{Head is the latest fix's<br/>code, and its run passed?}
+    FP -- yes --> S
+    FP -- no --> G
     FC -- no --> I{Red issue<br/>open?}
     I -- yes --> S
     I -- no --> FI[FILE_ISSUE]
@@ -45,6 +48,7 @@ Decisions (Kevin, 11-24):
 - ~~RECHECK_PRS re-runs the blocked checks once main is green, since GitHub does not re-run them itself.~~
 - (Kevin, 11-25) RECHECK_PRS removed entirely. "Upon fixing main, PRs should automatically have their actions rerun. Don't worry about edge cases." Done by a GitHub Actions workflow when a tests run on main passes, outside the machine. Any future change to this machine needs Kevin's explicit approval.
 - (Kevin, 12-03) A failed run with new commits on `main` goes to GO, before the red issue check. The fix PR closes the red issue when it merges, so without this the next tick filed a duplicate issue instead of testing the fix (#791).
+- (Kevin, 12-03) A failed run with new commits STOPs instead of GO when `main`'s head has the same tree as the most recently merged `run-ci` PR and that PR's own `tests.yml` run passed. Main counts as green and is not re-run: "Doesn't the green merged fix suffice?" Once another PR merges, the trees differ and it goes to GO (#498).
 
 ## Package
 
@@ -53,11 +57,12 @@ Decisions (Kevin, 11-24):
 ```typescript
 import { type SystemState, systemMachine, systemState } from 'twilight-system-machine';
 
-systemState({ lastRun, head, redIssueOpen, now }); // 'GO' | 'STOP' | 'FILE_ISSUE'
-systemMachine({ lastRun, head, redIssueOpen, now }); // the same over async iterables
+systemState({ lastRun, head, redIssueOpen, fixPassed, now }); // 'GO' | 'STOP' | 'FILE_ISSUE'
+systemMachine({ lastRun, head, redIssueOpen, fixPassed, now }); // the same over async iterables
 ```
 
 - `lastRun`: the last `tests.yml` run on `main` (`status`, `conclusion`, `createdAt`, `headSha`), or `null` if there is none.
 - `head`: `main`'s head commit.
 - `redIssueOpen`: whether an issue labeled `red` is open.
+- `fixPassed`: whether `main`'s head has the same tree as the most recently merged `run-ci` PR's head, and that PR's newest `tests.yml` run succeeded (`gh.fixPassed`).
 - `now`: epoch milliseconds, so the machine stays pure.
