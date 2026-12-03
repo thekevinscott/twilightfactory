@@ -39,11 +39,11 @@ const MOVES: Record<string, (rows: string[], at: number) => string | undefined> 
   G: rows => rows.at(-1),
 }
 
-// j and k move the list's ring down and up a row, g and G to its first and last. Whether the key was taken.
+// j and k move the list's ring down and up a row, g and G to its first and last. The row it moved to, if the key was taken.
 export async function vimKey($: EngineInterface, ringed: string | undefined, { key, shift }: { key: string; shift?: true }) {
-  if ((await read($, opened)).number !== 0 || (await read($, diff)).length > 0) { return false }
+  if ((await read($, opened)).number !== 0 || (await read($, diff)).length > 0) { return }
   const target = MOVES[key === 'g' && shift ? 'G' : key]?.(session.rows, session.rows.indexOf(ringed ?? ''))
-  if (target === undefined || target === ringed) { return false }
+  if (target === undefined || target === ringed) { return }
   await $.ui.focus({ requestId: PANE, key: target })
-  return true
+  return target
 }

@@ -177,10 +177,15 @@ export const register: Register = on => {
   on('ui.key', { component: 'Pane', requestId: PANE, key: 'right' }, async ($, e, next) => ((await branch($, ringed, true)) ? {} : next(e)))
   on('ui.key', { component: 'Pane', requestId: PANE, key: 'left' }, async ($, e, next) => ((await branch($, ringed, false)) ? {} : next(e)))
   on('ui.key', { component: 'Pane', requestId: PANE, key: 'a' }, async ($, e, next) => (!(e.ctrl || e.meta) && (await agentKey($, ringed)) ? {} : next(e)))
-  on('ui.key', { component: 'Pane', requestId: PANE, key: 'j' }, async ($, e, next) => (!(e.ctrl || e.meta) && (await vimKey($, ringed, e)) ? {} : next(e)))
-  on('ui.key', { component: 'Pane', requestId: PANE, key: 'k' }, async ($, e, next) => (!(e.ctrl || e.meta) && (await vimKey($, ringed, e)) ? {} : next(e)))
-  on('ui.key', { component: 'Pane', requestId: PANE, key: 'g' }, async ($, e, next) => (!(e.ctrl || e.meta) && (await vimKey($, ringed, e)) ? {} : next(e)))
-  on('ui.key', { component: 'Pane', requestId: PANE, key: 'G' }, async ($, e, next) => (!(e.ctrl || e.meta) && (await vimKey($, ringed, e)) ? {} : next(e)))
+  // The ring's own ui.focus can land after the next key under load, so a move records where it put the ring.
+  const moved = (row: string | false | undefined) => {
+    if (row) { ringed = row }
+    return Boolean(row)
+  }
+  on('ui.key', { component: 'Pane', requestId: PANE, key: 'j' }, async ($, e, next) => (moved(!(e.ctrl || e.meta) && (await vimKey($, ringed, e))) ? {} : next(e)))
+  on('ui.key', { component: 'Pane', requestId: PANE, key: 'k' }, async ($, e, next) => (moved(!(e.ctrl || e.meta) && (await vimKey($, ringed, e))) ? {} : next(e)))
+  on('ui.key', { component: 'Pane', requestId: PANE, key: 'g' }, async ($, e, next) => (moved(!(e.ctrl || e.meta) && (await vimKey($, ringed, e))) ? {} : next(e)))
+  on('ui.key', { component: 'Pane', requestId: PANE, key: 'G' }, async ($, e, next) => (moved(!(e.ctrl || e.meta) && (await vimKey($, ringed, e))) ? {} : next(e)))
 
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
     const ui = $.ui.resolve(e)
