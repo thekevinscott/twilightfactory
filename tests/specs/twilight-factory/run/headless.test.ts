@@ -22,8 +22,8 @@ const isDispatch = ({ method, url }: { method: string; url: string }) => method 
 test('It dispatches the run that is due with no screen attached', async () => {
   const { requests, output } = await run('state/tests-due');
   const dispatch = await requests.next(isDispatch);
-  expect(JSON.parse(dispatch.body).inputs).toEqual({ kind: 'measured' });
-  await expect.poll(output, { timeout: 15_000 }).toMatch(/^main: GO_MEASURED$/m);
+  expect(JSON.parse(dispatch.body).inputs).toEqual({ kind: 'plain' });
+  await expect.poll(output, { timeout: 15_000 }).toMatch(/^main: GO$/m);
 });
 
 test('It prints the state of a run in progress', async () => {

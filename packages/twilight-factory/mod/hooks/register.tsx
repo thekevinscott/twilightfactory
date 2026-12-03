@@ -5,7 +5,6 @@ import { fillSlots, followUps, resolveConflicts } from './agents'
 import { diffView } from './diff'
 import { branch } from './epics'
 import { FADE_MS, HOLD_MS, envMs } from './fade'
-import { tend } from './fixer'
 import { cliPath, crashReason, failed, wanted } from './format'
 import { issueRows, rereadCrashedIssue, resumeFading, rowKeys, trackClosed } from './issue-list'
 import { backKeys, openedIssue } from './issue-view'
@@ -27,7 +26,6 @@ const opened = atom({ plugin: 'tf', key: 'opened' } as const, { number: 0 } as O
 const snapshot = atom({ plugin: 'tf', key: 'snapshot' } as const, { issues: [] } as Snapshot, { shape: 'snapshot-1' })
 
 // The mod draws what `tf state --json` reads; Kevin's answers to drafts go through `tf approve` and `tf reject`. tf's loop is `tf run`, which the mod starts when none runs.
-// tf's loop starts no agents, so the mod starts the red fixer as a subagent, from what `tf fixer --json` derives.
 // /flakes starts tf's flake auditor as a subagent.
 // With `[agents] auto` on, the mod starts the agents itself, as Claude Code subagents.
 // The agents run here, as subagents of this session: tf's process starts none.
@@ -82,7 +80,6 @@ export const register: Register = on => {
           (error: unknown) => failed(error instanceof Error ? error.message : String(error)),
         )
       if (!fresh.error) {
-        fresh.phase = await tend($, cli, e.cwd, fresh.main).catch(() => undefined)
         await rereadCrashedIssue($).catch(() => undefined)
       }
       const { issues: previous } = await read($, snapshot)

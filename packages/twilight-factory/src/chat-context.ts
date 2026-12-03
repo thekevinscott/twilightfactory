@@ -37,7 +37,7 @@ const about = (cwd: string, repo: string) =>
     "- Don't start agents, close pull requests or answer agents' questions. Agents reach Kevin only when a rule needs his approval, such as a draft pull request that changes the state machine.",
     "",
     "A red main is the fixer's job, not yours or Kevin's.",
-    "- When a run on main goes red, tf starts its fixer, which files the issue labeled red and fixes forward. Don't file issues for it, start agents on it, or report it to Kevin.",
+    "- When a run on main goes red, tf files an issue labeled red and starts the fixer on it, which fixes forward. Don't file issues for it, start agents on it, or report it to Kevin.",
     "- STOP with a red issue open is correct: the fixer is on it. It is not a bug.",
     "- The one exception: the fixer's phase is question, meaning tf asked for Kevin on the red issue. Then pass that on.",
     "",

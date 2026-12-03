@@ -53,7 +53,7 @@ Agents merge their own PRs, and don't wait on CI to do it. Write the spec and th
 
 When a tests run on `main` goes red, tf's fixer handles it. Nobody else does.
 
-- The main machine reads FILE_ISSUE and tf starts the fixer. The fixer files the issue labeled `red`, finds the breaking change and fixes forward (`packages/state-machines/system/README.md`).
+- The system machine reads FILE_ISSUE and tf files the issue labeled `red` and `claim`. Its issue machine starts the fixer on it, which finds the breaking change and fixes forward (`packages/state-machines/system/README.md`).
 - No other agent and no orchestrator files issues for a red `main`, starts agents on it, or reports it to Kevin. The one exception is the fixer asking for him: phase `question`, when tf has commented on the red issue that Kevin is needed.
 - STOP with a red issue open is correct, not a bug: the fixer is on it.
 - If you find `main` broken while working on something else, keep to your own change. Don't fix `main` in your PR.
@@ -121,7 +121,7 @@ Do all work in a worktree under `.worktrees/`. Work on issue N is always `.workt
 git worktree add .worktrees/issue-<N> -b issue-<N> origin/main
 ```
 
-To resolve conflicts in an issue's PR, work in that issue's worktree; don't make a copy. A worktree with no issue gets a name that says what it is, such as the fixer's `red-<run id>`.
+To resolve conflicts in an issue's PR, work in that issue's worktree; don't make a copy. A worktree with no issue gets a name that says what it is.
 
 Never use `git stash`. Every worktree of a repo shares one stash, so a `git stash pop` can apply and drop another agent's entry. Commit work in progress on your branch instead.
 

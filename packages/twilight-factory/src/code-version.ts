@@ -7,7 +7,11 @@ import { fileURLToPath } from "node:url";
 export const codeDirs = (): string[] => [
   path.dirname(fileURLToPath(import.meta.url)),
   path.dirname(fileURLToPath(import.meta.resolve("twilight-gh"))),
-  path.dirname(fileURLToPath(import.meta.resolve("main-state-machine"))),
+  path.dirname(fileURLToPath(import.meta.resolve("twilight-state-machine"))),
+  path.dirname(fileURLToPath(import.meta.resolve("twilight-system-machine"))),
+  path.dirname(fileURLToPath(import.meta.resolve("twilight-issue-machine"))),
+  path.dirname(fileURLToPath(import.meta.resolve("twilight-agent-machine"))),
+  path.dirname(fileURLToPath(import.meta.resolve("twilight-pull-request-machine"))),
 ];
 
 // A hash of the code on disk now. Read again on each check, so nothing is kept but the version tf runs.

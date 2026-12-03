@@ -14,8 +14,7 @@ import { addNotice, issueRows, type Notice, noMarks, shownRows, treeRows } from 
 import type { IssueView } from "./issue-view.js";
 import { mergedFade } from "./merged-fade.js";
 import { fitPane, focusedComponent } from "./pane-layout.js";
-import type { FixPhase } from "./red-fixer.js";
-import { label, loud, type ReviewBar, rule, statusRow } from "./status-row.js";
+import { type FixPhase, label, loud, type ReviewBar, rule, statusRow } from "./status-row.js";
 
 export type Selection = number | "status" | "agent" | "review" | "release";
 

@@ -20,13 +20,6 @@ export interface Main {
   lastRun?: number
 }
 
-// What `tf fixer --json` prints: the red fixer's phase, and a prompt when a new fixer should start in `dir`.
-export interface FixerStep {
-  phase?: string
-  dir?: string
-  prompt?: string
-}
-
 export interface Review {
   text: string
   // The bar alone, for a row too narrow for text.

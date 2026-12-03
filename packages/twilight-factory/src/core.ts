@@ -28,10 +28,7 @@ export interface Screen {
 
 // The agents stay with the host until tf starts them itself (#544).
 export interface Agents {
-  onRed: (run: Pick<gh.Run, "id" | "url" | "headSha">, token: string, repo: string) => Promise<void>;
-  tendFixer: (token: string, repo: string, fixing: number[], run: gh.Run | null) => Promise<void>;
   tend: (token: string, repo: string, config: Promise<Config | undefined>) => Promise<void>;
-  showRed: (token: string, repo: string) => Promise<void>;
 }
 
 export interface Host {
@@ -67,7 +64,7 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
     return { token, repo };
   };
 
-  // The main machine, plus what hangs off its state: the fixer, the red issues it marks, the release check.
+  // The system machine, plus what hangs off its state: the red issues' fixes it labels, the release check.
   const runMain = async () => {
     let token: string;
     let repo: string;
@@ -78,18 +75,15 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
       screen.state(error instanceof NoClientIdError ? error.message : `error: ${message(error)}`);
       return;
     }
-    await Promise.all([
-      // After the state, so the release check never holds it up.
-      // A broken config holds tf back, as a broken app config does, rather than running on guessed settings.
-      config()
-        .then(loaded => currentState(token, repo, loaded, run => agents.onRed(run, token, repo)).finally(() => screen.warn(loaded.warning)))
-        .then(async ({ state: next, running, fixing, lastRun, run }) => {
-          // Before the status, which shows the phase tend derives.
-          if (next === "STOP" && fixing && fixing.length > 0) { await agents.tendFixer(token, repo, fixing, run); }
-          screen.state(next, running, fixing, lastRun);
-        }, (error: unknown) => screen.state(gh.isRateLimit(error) ? pausedLine(error) : `error: ${message(error)}`)).then(() => afterState?.(token, repo)),
-      agents.showRed(token, repo).catch(unlessRateLimit(error => screen.fail(message(error)))),
-    ]);
+    // After the state, so the release check never holds it up.
+    // A broken config holds tf back, as a broken app config does, rather than running on guessed settings.
+    await config()
+      .then(loaded => currentState(token, repo).finally(() => screen.warn(loaded.warning)))
+      .then(
+        ({ state: next, running, fixing, lastRun }) => screen.state(next, running, fixing, lastRun),
+        (error: unknown) => screen.state(gh.isRateLimit(error) ? pausedLine(error) : `error: ${message(error)}`),
+      )
+      .then(() => afterState?.(token, repo));
   };
 
   // The other machines leave a failed sign-in to main, so the status shows it once.
@@ -162,7 +156,7 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
         const hub = gh.subscriptions({ github, repo: () => githubRepo(cwd) });
         const { main, pane: issues, pullRequests, agents: tendAgents, review } = machines;
         const stops = [
-          // `refresh` stands for the clock (interval_ms) and the fixer's process.
+          // `refresh` stands for the clock.
           listen(hub, { endpoints: [gh.mainRunsEndpoint, gh.headEndpoint, gh.redIssuesEndpoint], watch: every, timer: refresh }, () => void main()),
           // The open issue list holds open PRs too, so a new or updated issue or PR shows within seconds (#441).
           listen(hub, { endpoints: [gh.openIssuesEndpoint], watch: every }, () => void issues()),
