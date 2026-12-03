@@ -93,6 +93,7 @@ file tf runs on the defaults.
 poll_ms = 60000                  # how often tf checks open pull requests for conflicts
 refresh_ms = 60000               # how often tf reruns main, the issue agents and the review bar on a timer
 watch_ms = 5000                  # how often tf polls each GitHub input of its machines (docs/state-machines/listeners.md)
+webhooks = false                 # take the repo's webhooks through `gh webhook forward`; then poll only every poll_ms
 interval_ms = 3600000            # wait after a passing run on main before testing again
 measured_interval_ms = 86400000  # how often tf forces a measured run
 review_chunk_size = 1000         # unreviewed lines that fill the review bar
@@ -105,15 +106,17 @@ max_running = 3                  # auto mode starts no agent while this many age
 ```
 
 The defaults are the values above, except `after_pull`, which has none.
+`webhooks` needs the `cli/gh-webhook` extension (`gh extension install cli/gh-webhook`)
+and a `gh` login with admin on the repo.
 The status row's menu turns `auto` on and off; it rewrites only that line.
 `interval_ms` and `measured_interval_ms` are not checked; tf assumes the
 measured interval is longer than the plain one and a multiple of it. See
 `docs/state-machines/main.md` for where they apply.
 
-`poll_ms`, `refresh_ms` and `watch_ms` are read when tf starts. The other keys
+`poll_ms`, `refresh_ms`, `watch_ms` and `webhooks` are read when tf starts. The other keys
 are read again each time they are used. `TF_POLL_MS`, `TF_REFRESH_MS`,
-`TF_WATCH_MS` and `TF_REVIEW_MAX_LOC` override `poll_ms`, `refresh_ms`,
-`watch_ms` and `review_chunk_size`.
+`TF_WATCH_MS`, `TF_WEBHOOKS` (`1` or `0`) and `TF_REVIEW_MAX_LOC` override
+`poll_ms`, `refresh_ms`, `watch_ms`, `webhooks` and `review_chunk_size`.
 
 A file that is not TOML, or a key with a value of the wrong type, shows as an
 error in the status and holds tf back until it is fixed. An unknown key only

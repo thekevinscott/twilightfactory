@@ -19,6 +19,20 @@ export const recentPullsEndpoint = get("/pulls", { state: "all", sort: "updated"
 export const mainRunsEndpoint = get("/actions/workflows/{workflow_id}/runs", { workflow_id: "tests.yml", branch: "main", per_page: 100 });
 export const headEndpoint = get("/commits/{ref}", { ref: "HEAD" });
 
+// The repo webhooks that move an input above, and the routes each one moves. The open issue list holds pull requests too.
+const ISSUES = "/repos/{owner}/{repo}/issues";
+const PULLS = "/repos/{owner}/{repo}/pulls";
+const RUNS = "/repos/{owner}/{repo}/actions/workflows/{workflow_id}/runs";
+const HEAD = "/repos/{owner}/{repo}/commits/{ref}";
+export const webhookRoutes: Record<string, string[]> = {
+  issues: [ISSUES],
+  issue_comment: [ISSUES],
+  pull_request: [PULLS, ISSUES],
+  push: [HEAD, PULLS],
+  workflow_run: [RUNS],
+  check_suite: [RUNS],
+};
+
 export type Listener = () => void;
 
 export interface SubscriptionsOptions {
@@ -81,6 +95,17 @@ export const subscriptions = ({ github, repo, onError = () => undefined }: Subsc
     }, Math.min(...entry.listeners.values()));
   };
 
+  // A webhook says something under `route` changed: read every endpoint on it now and restart its poll.
+  const ping = (route: string) => {
+    for (const entry of watched.values()) {
+      if (entry.endpoint.route !== route) { continue; }
+      clearTimeout(entry.timer);
+      void read(entry).then(() => {
+        if (watched.get(keyOf(entry.endpoint)) === entry) { schedule(entry); }
+      });
+    }
+  };
+
   return {
     // Polls the endpoint every `every` ms, or more often if another subscriber asks; the first poll waits one interval.
     // Returns the unsubscribe.
@@ -99,15 +124,12 @@ export const subscriptions = ({ github, repo, onError = () => undefined }: Subsc
       };
     },
 
-    // A webhook says something under `route` changed: read every endpoint on it now and restart its poll.
-    ping: (route: string) => {
-      for (const entry of watched.values()) {
-        if (entry.endpoint.route !== route) { continue; }
-        clearTimeout(entry.timer);
-        void read(entry).then(() => {
-          if (watched.get(keyOf(entry.endpoint)) === entry) { schedule(entry); }
-        });
-      }
+    ping,
+
+    // A repo webhook arrived: ping the routes it moves.
+    deliver: (event: string) => {
+      const routes = webhookRoutes[event] ?? [];
+      for (const route of routes) { ping(route); }
     },
 
     stop: () => {

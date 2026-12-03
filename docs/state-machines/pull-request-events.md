@@ -1,6 +1,6 @@
 # Pull request events
 
-What tf does about open PRs, and about PRs that closed. Polls only; webhooks need a registered hook or a smee channel. Each pass reruns when an input it reads changes, through the ETag watches of [listeners.md](listeners.md), and once at start. Nothing runs on a clock of its own (#670). Code: `autoMergeOpen`, `enableAutoMerge` in `packages/gh/src/pull-requests.ts`; `packages/twilight-factory/src/pull-request-events.ts`; `spec-reviewer.ts`; `worktrees.ts`. Conflicts are in [conflicts.md](conflicts.md).
+What tf does about open PRs, and about PRs that closed. Polls, or takes webhooks with `webhooks = true` ([listeners.md](listeners.md#webhooks)). Each pass reruns when an input it reads changes, through the ETag watches of [listeners.md](listeners.md), and once at start. Nothing runs on a clock of its own (#670). Code: `autoMergeOpen`, `enableAutoMerge` in `packages/gh/src/pull-requests.ts`; `packages/twilight-factory/src/pull-request-events.ts`; `spec-reviewer.ts`; `worktrees.ts`. Conflicts are in [conflicts.md](conflicts.md).
 
 ## Inputs
 

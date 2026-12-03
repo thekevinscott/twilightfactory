@@ -26,4 +26,13 @@ Machines never call GitHub on their own schedule. They subscribe to endpoints th
 - An endpoint polls as often as its most eager subscriber asks (`watch_ms`, default 5 seconds; `TF_WATCH_MS` overrides it), and slows once that one leaves.
 - The first poll waits one interval, after each machine's first run. A listener hears the first read and every read that differs from the one before: the ETag, or a hash of the body when GitHub sends none. A failed read forgets the last answer, so the next good one is heard; the machine's own read reports the error.
 - Polls go through the token's pool in `client`: an unchanged answer is a 304, which costs no rate limit, and the pool's pause on a rate limit stops polls too. Identical GETs in flight on one pool share one request.
-- `ping(route)` is the webhook path: it reads every subscribed endpoint on that route at once and restarts its poll. No webhook is registered yet (#441), so nothing calls it.
+- `ping(route)` is the webhook path: it reads every subscribed endpoint on that route at once and restarts its poll. `deliver(event)` pings the routes a repo webhook moves (`webhookRoutes`).
+
+## Webhooks
+
+With `webhooks = true` in the config (`TF_WEBHOOKS=1`), GitHub calls tf back (#744). Code: `packages/twilight-factory/src/webhooks.ts`, `packages/gh/src/webhook-server.ts`.
+
+- At start the loop listens on a random localhost port with a random secret, and runs `gh webhook forward` (the `cli/gh-webhook` extension) for `push`, `pull_request`, `issues`, `issue_comment`, `workflow_run` and `check_suite`. The forwarder makes a temporary repo hook and relays its deliveries over a websocket, so there is no public endpoint. It needs a `gh` login with admin on the repo, and GitHub allows one forwarder per repo, so only one tf loop per repo can take webhooks.
+- A delivery whose signature checks out calls `deliver`: it only pings, so the machines still read every input fresh and a webhook is never state.
+- Every endpoint is then polled every `poll_ms` instead of `watch_ms`. Each machine runs once at start, and the slow poll catches deliveries missed while tf or the forwarder was down.
+- A forwarder that exits is reported and started again after `poll_ms`.

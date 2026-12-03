@@ -9,6 +9,7 @@ import { type ClosedReactions, pullRequestEvents } from "./pull-request-events.j
 import { pausedLine, unlessRateLimit } from "./rate-limit.js";
 import { isFull, reviewBar, reviewSize, unreviewedLines } from "./review-bar.js";
 import { githubToken, NoClientIdError, type Verification } from "./token.js";
+import { forwardWebhooks } from "./webhooks.js";
 
 // tf's loop with no screen of its own: the machines, what reruns them and the pull request passes.
 // A host draws what it reports. Pi's is extension.ts; `tf run` prints it (run.ts).
@@ -144,12 +145,25 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
   let stopListening: (() => void) | undefined;
   let events: Awaited<ReturnType<typeof pullRequestEvents>> | undefined;
 
+  const forward = (hub: gh.Subscriptions, retry: number, onError: (error: unknown) => void) =>
+    githubRepo(cwd).then(repo => forwardWebhooks(repo, hub, retry, onError)).catch((error: unknown) => {
+      onError(error);
+    });
+
   const start = ({ conflicts, closed, onError }: Reactions) =>
     timing(cwd)
-      .then(({ poll, refresh, watch: every }) => {
+      .then(async ({ poll, refresh, watch, webhooks }) => {
         // Stopped while the config loaded.
         if (stopped) { return; }
         const hub = gh.subscriptions({ github, repo: () => githubRepo(cwd) });
+        // Webhooks carry the changes, so the poll only catches what they miss.
+        const every = webhooks ? poll : watch;
+        const stopForwarding = webhooks ? await forward(hub, poll, onError) : undefined;
+        if (stopped) {
+          stopForwarding?.();
+          hub.stop();
+          return;
+        }
         const { main, pane: issues, autoMerge, agents: tendAgents, review } = machines;
         const stops = [
           // `refresh` stands for the clock (interval_ms) and the fixer's process.
@@ -163,6 +177,7 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
         ];
         stopListening = () => {
           for (const stop of stops) { stop(); }
+          stopForwarding?.();
           hub.stop();
         };
         return pullRequestEvents(cwd, signIn, onError, conflicts, closed, { hub, watch: every, poll });

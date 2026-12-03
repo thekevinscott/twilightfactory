@@ -12,6 +12,8 @@ const schema = (zod: typeof z) =>
     refresh_ms: zod.number().int().positive().optional(),
     // How often tf polls each GitHub input of its machines; a change reruns only the machines that read it (#448).
     watch_ms: zod.number().int().positive().optional(),
+    // Take the repo's webhooks through `gh webhook forward` and poll only every poll_ms, to catch what they miss (#744).
+    webhooks: zod.boolean().optional(),
     // The review bar's maximum: unreviewed lines that fill it.
     review_chunk_size: zod.number().int().positive().default(1000),
     // A shell command run at the repo root each time tf fast-forwards main, e.g. to rebuild tf itself.
@@ -110,5 +112,6 @@ export const timing = async (cwd: string) => {
     poll: Number(process.env.TF_POLL_MS) || config?.poll_ms || MINUTE,
     refresh: Number(process.env.TF_REFRESH_MS) || config?.refresh_ms || MINUTE,
     watch: Number(process.env.TF_WATCH_MS) || config?.watch_ms || WATCH,
+    webhooks: process.env.TF_WEBHOOKS === undefined ? (config?.webhooks ?? false) : process.env.TF_WEBHOOKS === "1",
   };
 };

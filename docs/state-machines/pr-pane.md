@@ -6,7 +6,7 @@ What the pane pinned to the top of Pi shows: the status row, then one row per is
 
 Each cell is fed by its own machine, which reruns when one of its inputs changes ([listeners.md](listeners.md)). The issue rows rerun when the open issue list changes, polled every `watch_ms` (default 5 seconds; `TF_WATCH_MS` overrides it). An unchanged list answers 304, which costs no rate limit. The list holds open PRs too, so a new or updated issue or PR shows within seconds (#441). The status row follows the main machine, the review bar a `refresh_ms` timer.
 
-Webhooks would avoid even the 304s, but none is registered: the `webhook forward` extension of the GitHub CLI needs repo admin and allows one forwarder per repo, and a relay such as smee needs a registered hook and a secret. `gh.subscriptions` takes a webhook's `ping` for when one is.
+With `webhooks = true`, the repo's webhooks rerun the rows instead, and the list is polled only every `poll_ms` ([listeners.md](listeners.md#webhooks)).
 
 ## Status row
 
