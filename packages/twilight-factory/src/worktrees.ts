@@ -138,13 +138,20 @@ export const sweepWorktrees = (cwd: string, closed: Map<string, ClosedPullReques
     return lines;
   });
 
+// A build's first line is its banner, like `$ wireit`; the error line says why it failed (#829).
+const buildFailure = (error: unknown) => {
+  const { stdout = "", stderr = "" } = error as { stdout?: string; stderr?: string };
+  const lines = (text: string) => text.split("\n").map(line => line.trim()).filter(Boolean);
+  return [...lines(stderr), ...lines(stdout)].find(line => /\berror\b/i.test(line)) ?? lines(stderr).at(-1) ?? lines(stdout).at(-1) ?? failure(error);
+};
+
 const afterPull = async (cwd: string): Promise<{ line: string; built: boolean } | undefined> => {
   const command = (await loadConfig(cwd).catch(() => undefined))?.after_pull;
   if (!command) { return undefined; }
   try {
     await promisify(execFile)("sh", ["-c", command], { cwd: await git(cwd, "rev-parse", "--show-toplevel") });
   } catch (error) {
-    return { line: `after_pull failed: ${failure(error)}`, built: false };
+    return { line: `after_pull failed: ${buildFailure(error)}`, built: false };
   }
   return { line: `ran after_pull: ${command}`, built: true };
 };

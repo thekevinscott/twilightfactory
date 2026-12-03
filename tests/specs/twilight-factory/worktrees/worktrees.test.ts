@@ -111,6 +111,15 @@ test('It shows when after_pull fails', async ({ terminal }) => {
   await waitForStatus(await startIn(terminal, repo), 'tf: after_pull failed: no compiler');
 });
 
+test('It shows the error line when after_pull fails', async ({ terminal }) => {
+  const repo = repoWith();
+  writeFileSync(path.join(repo, '.twilightfactory.toml'), `after_pull = "echo '$ wireit' >&2; echo 'a.ts: error TS2304'; echo 'exit status 2' >&2; exit 2"\n`);
+  git(repo, 'add', '.twilightfactory.toml');
+  git(repo, 'commit', '-q', '-m', 'config');
+  upstreamAhead(repo);
+  await waitForStatus(await startIn(terminal, repo), 'tf: after_pull failed: a.ts: error TS2304');
+});
+
 test('It leaves main alone when it has uncommitted changes', async ({ terminal }) => {
   const repo = repoWith();
   writeFileSync(path.join(repo, 'tracked.txt'), 'one\n');
