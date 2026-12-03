@@ -1,7 +1,7 @@
 import * as gh from "twilight-gh";
 import { closeSuperseded } from "./agent-owner.js";
 import { agentIssues } from "./agent-worktree.js";
-import { watchCode } from "./code-reload.js";
+import { watchCode } from "./code-version.js";
 import { serveActiveSession } from "./active-session.js";
 import { journalRequests } from "./agent-requests.js";
 import { tfCore } from "./core.js";

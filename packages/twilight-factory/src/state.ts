@@ -4,7 +4,7 @@ import { agentIssues, alive } from "./agent-worktree.js";
 import { type Config, loadConfig } from "./config.js";
 import { type MainState, readState } from "./current-state.js";
 import { githubRepo } from "./github-repo.js";
-import { type IssueMarks, noMarks, stateIcon } from "./issue-rows.js";
+import { type IssueMarks, noMarks, stateIcon } from "./issue-marks.js";
 import { pausedLine } from "./rate-limit.js";
 import { isDue, releaseTag } from "./release.js";
 import { isFull, reviewSize, shortReviewBar, unreviewedLines } from "./review-bar.js";

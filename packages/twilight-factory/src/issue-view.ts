@@ -2,7 +2,8 @@ import { type ExtensionContext, getMarkdownTheme, type Theme } from "@earendil-w
 import { Key, type KeyId, Markdown, matchesKey, truncateToWidth } from "@earendil-works/pi-tui";
 import type { IssueDetail, IssueStatus } from "twilight-gh";
 import { type Approvals, approvalPanel, issueApprovals } from "./approval-view.js";
-import { type IssueMarks, issueIcon, type Notice, noMarks } from "./issue-rows.js";
+import { type IssueMarks, noMarks } from "./issue-marks.js";
+import { issueIcon, type Notice } from "./issue-rows.js";
 import type { EmbeddedAgent } from "./subagents.js";
 
 // Header, byline and rule above the scrolling part; the key hint below it. An attached agent adds a row.

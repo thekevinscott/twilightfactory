@@ -39,3 +39,22 @@ export const builtVersion = (): string | undefined => {
 
 // A reloaded module graph carries its version in its URLs (hot-reload.ts); the one tf started with reads it from disk.
 export const loadedVersion: string = new URL(import.meta.url).searchParams.get("v") ?? codeVersion();
+
+const SECOND = 1000;
+// Checks in a row that must read the same new build: a rebuild writes for a while, so a build counts once it holds still.
+const STILL = 3;
+
+// Any rebuild, not only after_pull's: a local build to preview a change reloads too (#501).
+export const watchCode = (onChange: () => void, every = SECOND) => {
+  let last: string | undefined;
+  let still = 0;
+  const timer = setInterval(() => {
+    const version = builtVersion();
+    still = version !== undefined && version === last ? still + 1 : 1;
+    last = version;
+    if (version === undefined || version === loadedVersion || still < STILL) { return; }
+    onChange();
+  }, every);
+  timer.unref();
+  return () => clearInterval(timer);
+};

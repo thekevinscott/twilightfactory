@@ -1,0 +1,64 @@
+import type { IssueStatus } from "twilight-gh";
+
+// One icon per state, so each reads on sight (#439). Most rows are unclaimed, so theirs is a quiet filled circle,
+// drawn dim and padded to the two cells an emoji takes so titles stay in one column (#499).
+export const ISSUE_ICONS = {
+  working: "🟡",
+  question: "🙋",
+  conflicted: "🩹",
+  inReview: "📝",
+  unclaimed: "● ",
+  done: "✅",
+  notPlanned: "🚫",
+} as const;
+
+// What tf knows about the issues beyond GitHub's open or closed, read on every render.
+export interface IssueMarks {
+  // Issues an agent works on.
+  working: Set<number>;
+  // Issues whose open pull request conflicts.
+  conflicted: Set<number>;
+  // Issues an open pull request closes, draft or not.
+  inReview: Set<number>;
+  // Issues a draft pull request closes that waits on Kevin's approval (#444).
+  awaiting: Set<number>;
+  // The red fixer's phase per red issue.
+  phases: Map<number, string>;
+  // Issues whose agents ran out of tries, so tf asked Kevin (#514).
+  asking: Set<number>;
+}
+
+export const noMarks = (): IssueMarks => ({
+  working: new Set(),
+  conflicted: new Set(),
+  inReview: new Set(),
+  awaiting: new Set(),
+  phases: new Map(),
+  asking: new Set(),
+});
+
+type RowState = "MERGED" | "CLOSED" | "NEEDS_KEVIN" | "WORKING" | "CONFLICTED" | "PR" | "UNCLAIMED";
+
+// One state per row, derived on every render, never stored. First match wins: an agent at work wins over a conflict it
+// is there to fix, and a conflict over a plain open PR.
+export const issueState = (issue: IssueStatus, { working, conflicted, inReview, awaiting, phases, asking }: IssueMarks): RowState => {
+  if (issue.state !== "open") { return issue.stateReason === "not_planned" ? "CLOSED" : "MERGED"; }
+  const { number } = issue;
+  if (phases.get(number) === "question" || asking.has(number) || awaiting.has(number)) { return "NEEDS_KEVIN"; }
+  if (working.has(number)) { return "WORKING"; }
+  if (conflicted.has(number)) { return "CONFLICTED"; }
+  if (inReview.has(number)) { return "PR"; }
+  return "UNCLAIMED";
+};
+
+export const STATE_ICONS: Record<RowState, string> = {
+  MERGED: ISSUE_ICONS.done,
+  CLOSED: ISSUE_ICONS.notPlanned,
+  NEEDS_KEVIN: ISSUE_ICONS.question,
+  WORKING: ISSUE_ICONS.working,
+  CONFLICTED: ISSUE_ICONS.conflicted,
+  PR: ISSUE_ICONS.inReview,
+  UNCLAIMED: ISSUE_ICONS.unclaimed,
+};
+
+export const stateIcon = (issue: IssueStatus, marks: IssueMarks) => STATE_ICONS[issueState(issue, marks)];
