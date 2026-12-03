@@ -12,6 +12,9 @@ const git = async (cwd: string, ...args: string[]) =>
 const failure = (error: unknown) =>
   ((error as { stderr?: string }).stderr?.trim() || (error instanceof Error ? error.message : String(error))).split("\n")[0];
 
+// Marks the process output that follows it, so a reader can tell it from tf's own reasons (#852).
+const gitFailed = (error: unknown) => `git failed: ${failure(error)}`;
+
 interface Worktree {
   path: string;
   branch?: string;
@@ -53,7 +56,7 @@ const reasonToKeep = async (main: string, { path: dir, branch }: Worktree & { br
   try {
     pid = await processIn(dir);
   } catch (error) {
-    return `cannot check for running processes: ${failure(error)}`;
+    return `process check failed: ${failure(error)}`;
   }
   if (pid !== undefined) { return `a process is running in it (pid ${pid})`; }
   // A Claude Code subagent runs in its parent's process, so between commands only its changes show it is there (#687).
@@ -103,13 +106,13 @@ const remove = async (main: string, worktree: Worktree & { branch: string }, mer
   try {
     await git(main, "worktree", "remove", worktree.path);
   } catch (error) {
-    return `kept ${name}: ${failure(error)}`;
+    return `kept ${name}: ${gitFailed(error)}`;
   }
   try {
     // reasonToKeep has checked that every commit is on the remote, so a closed branch can go unmerged.
     await git(main, "branch", merged ? "-d" : "-D", worktree.branch);
   } catch (error) {
-    return `removed ${name}, kept branch ${worktree.branch}: ${failure(error)}`;
+    return `removed ${name}, kept branch ${worktree.branch}: ${gitFailed(error)}`;
   }
   return `removed ${name} and branch ${worktree.branch}`;
 };

@@ -16,16 +16,18 @@ const eachLine = async (chunks: AsyncIterable<{ stream: string; text: string }>,
 const noticeText = (line: string) => /^notice: (?!#\d)(?<text>.+)$/.exec(line)?.groups?.text
 
 // A notice whose tail is a process's output shows in the chat as tf's fixed words; the output goes to the pane's
-// error rows (#849). tf's own reasons for not pulling stay in the chat.
-const OUTPUT: [RegExp, string][] = [
+// error rows (#849). tf's own reasons for not pulling stay in the chat. A sweep notice marks its output with a fixed
+// reason, which stays (#852).
+const OUTPUT: [RegExp, string?][] = [
   [/^after_pull failed: (?<output>.+)$/, 'rebuild after pull failed'],
   [/^did not pull main: (?!uncommitted changes$|the checkout is on |There is no tracking information for main$)(?<output>.+)$/, 'did not pull main'],
+  [/^(?<fixed>.+?: (?:git|process check) failed): (?<output>.+)$/],
 ]
 
 const chatNotice = (text: string) => {
   for (const [pattern, fixed] of OUTPUT) {
-    const output = pattern.exec(text)?.groups?.output
-    if (output) { return { text: fixed, output } }
+    const groups = pattern.exec(text)?.groups
+    if (groups?.output) { return { text: fixed ?? groups.fixed ?? text, output: groups.output } }
   }
   return { text }
 }
