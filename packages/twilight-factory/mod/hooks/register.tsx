@@ -9,7 +9,7 @@ import { tend } from './fixer'
 import { cliPath, crashReason, failed, wanted } from './format'
 import { issueRows, rereadCrashedIssue, resumeFading, rowKeys, trackClosed } from './issue-list'
 import { backKeys, openedIssue } from './issue-view'
-import { agentKey, upKey, vimKey } from './keys'
+import { agentKey, enterKey, upKey, vimKey } from './keys'
 import { originRepo, startLoop } from './loop'
 import { followNotices } from './notices'
 import { PANE, TITLE, refreshAgents, resize, session } from './pane'
@@ -176,6 +176,7 @@ export const register: Register = on => {
   })
   on('ui.key', { component: 'Pane', requestId: PANE, key: 'right' }, async ($, e, next) => ((await branch($, ringed, true)) ? {} : next(e)))
   on('ui.key', { component: 'Pane', requestId: PANE, key: 'left' }, async ($, e, next) => ((await branch($, ringed, false)) ? {} : next(e)))
+  on('ui.key', { component: 'Pane', requestId: PANE, key: 'return' }, async ($, e, next) => (!(e.ctrl || e.meta || e.shift) && (await enterKey($, ringed)) ? {} : next(e)))
   on('ui.key', { component: 'Pane', requestId: PANE, key: 'a' }, async ($, e, next) => (!(e.ctrl || e.meta) && (await agentKey($, ringed)) ? {} : next(e)))
   // The ring's own ui.focus can land after the next key under load, so a move records where it put the ring.
   const moved = (row: string | false | undefined) => {
