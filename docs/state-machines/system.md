@@ -42,5 +42,3 @@ Decisions (Kevin, 11-24):
 - Anything but success is red: "a run has to pass to stay green. Anything else, it's red." Evidence: GitHub reports a job timeout as `cancelled`, never `timed_out` (thekevinbot/schedule-check run 45392870251; a manual cancel, run 45393423356, looks the same apart from its annotation text).
 - ~~RECHECK_PRS re-runs the blocked checks once main is green, since GitHub does not re-run them itself.~~
 - (Kevin, 11-25) RECHECK_PRS removed entirely. "Upon fixing main, PRs should automatically have their actions rerun. Don't worry about edge cases." Done by a GitHub Actions workflow when a tests run on main passes, outside the machine. Any future change to this machine needs Kevin's explicit approval.
-
-Open: telling a test failure from an infra failure (Claude's suggestion: separate workflow jobs, read the test job's conclusion).
