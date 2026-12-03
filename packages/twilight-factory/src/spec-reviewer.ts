@@ -52,12 +52,19 @@ export const specEdit = async (
 ): Promise<SpecEdit | undefined> => {
   const [owner, name] = repo.split("/") as [string, string];
   const changed = await github.paginate(github.rest.pulls.listFiles, { owner, repo: name, pull_number: pr.number, per_page: 100 });
+  return specEditOf({ number: pr.number, body: pr.body, url: pr.html_url }, changed);
+};
+
+export const specEditOf = (
+  pr: { number: number; body: string | null; url: string },
+  changed: { filename: string; status: string; previous_filename?: string }[],
+): SpecEdit | undefined => {
   const files = changed
     .filter(file => file.status !== "added" && (isSpec(file.filename) || isSpec(file.previous_filename)))
     .map(file => file.filename);
   if (files.length === 0) { return undefined; }
   const issues = [...new Set([...(pr.body ?? "").matchAll(LINK)].map(match => Number(match.groups?.issue)))];
-  return { number: pr.number, url: pr.html_url, files, issues };
+  return { number: pr.number, url: pr.url, files, issues };
 };
 
 export const registerSpecReviewer = (pi: ExtensionAPI): { dispose: () => void } =>

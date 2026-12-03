@@ -1,0 +1,26 @@
+{
+  "data": {
+    "repository": {
+      "pr51": {
+        "number": 51,
+        "comments": {
+          "nodes": [
+            {
+              "body": "tf started the spec reviewer on this pull request.\n\n<!-- tf:spec-review -->"
+            }
+          ]
+        }
+      },
+      "pr55": {
+        "number": 55,
+        "comments": {
+          "nodes": [
+            {
+              "body": "tf started the spec reviewer on this pull request.\n\n<!-- tf:spec-review -->"
+            }
+          ]
+        }
+      }
+    }
+  }
+}

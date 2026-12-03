@@ -1,0 +1,70 @@
+{
+  "data": {
+    "repository": {
+      "pullRequests": {
+        "nodes": [
+          {
+            "number": 51,
+            "body": "Fixes #50\n\nThe author says this spec change is fine.",
+            "url": "https://github.com/thekevinscott/twilightfactory/pull/51",
+            "mergedAt": "2099-01-01T00:00:00Z",
+            "files": {
+              "nodes": [
+                {
+                  "path": "tests/specs/gh/gh.test.ts",
+                  "changeType": "MODIFIED"
+                },
+                {
+                  "path": "packages/gh/src/index.ts",
+                  "changeType": "MODIFIED"
+                }
+              ]
+            }
+          },
+          {
+            "number": 52,
+            "body": "Fixes #49",
+            "url": "https://github.com/thekevinscott/twilightfactory/pull/52",
+            "mergedAt": "2099-01-01T00:00:00Z",
+            "files": {
+              "nodes": [
+                {
+                  "path": "tests/specs/gh/new.test.ts",
+                  "changeType": "ADDED"
+                }
+              ]
+            }
+          },
+          {
+            "number": 54,
+            "body": "Fixes #47",
+            "url": "https://github.com/thekevinscott/twilightfactory/pull/54",
+            "mergedAt": "2099-01-01T00:00:00Z",
+            "files": {
+              "nodes": [
+                {
+                  "path": "packages/gh/src/index.ts",
+                  "changeType": "MODIFIED"
+                }
+              ]
+            }
+          },
+          {
+            "number": 55,
+            "body": "Tidies up.",
+            "url": "https://github.com/thekevinscott/twilightfactory/pull/55",
+            "mergedAt": "2099-01-01T00:00:00Z",
+            "files": {
+              "nodes": [
+                {
+                  "path": "tests/specs/gh/conflicts.test.ts",
+                  "changeType": "DELETED"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    }
+  }
+}
