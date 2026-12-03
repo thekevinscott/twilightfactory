@@ -46,6 +46,24 @@ async function stop($: EngineInterface, name: string) {
   }
 }
 
+const TF_AGENT = /^(?:issue|pr) #\d+$/
+const HUNG_MS = 20 * 60_000
+
+// A subagent with no model request for this long is taken for dead or stuck, as tf takes an agent whose worktree
+// changed nothing (TF_HUNG_MS, src/agent-worktree.ts). Stopping it leaves its state file working with no pid, so the
+// agent machine starts it again (#609).
+export async function stopIdle($: EngineInterface) {
+  const hungMs = Number(await $.env.get('TF_HUNG_MS')) || HUNG_MS
+  const now = await $.clock.now()
+  const agents = await $.agent.list()
+  for (const { id, kind, description, status, startTime, lastRequest } of agents) {
+    if (!(kind === 'local_agent' && TF_AGENT.test(description) && LIVE.has(status))) { continue }
+    if (now - (lastRequest?.at ?? startTime) < hungMs) { continue }
+    const { deny } = await $.tool.call({ tool: 'TaskStop', task_id: id })
+    $.ui.toast(deny ? `tf: couldn't stop the idle agent on ${description}: ${deny}` : `tf: stopped the agent on ${description}: idle for ${Math.round(hungMs / 60_000)} min`)
+  }
+}
+
 // Carries out an `agent:` line from tf's journal; any other line is not one.
 export function agentRequest($: EngineInterface, cwd: string, line: string) {
   const started = parse<Start>(START.exec(line)?.groups?.json)
@@ -58,7 +76,7 @@ export function agentRequest($: EngineInterface, cwd: string, line: string) {
 // starts it again. A file that names another subagent belongs to a later start and is left alone.
 export async function agentEnded($: EngineInterface, agentId: string, answered: boolean) {
   const agent = (await $.agent.list()).find(({ id }) => id === agentId)
-  if (!(agent && /^(?:issue|pr) #\d+$/.test(agent.description))) { return }
+  if (!(agent && TF_AGENT.test(agent.description))) { return }
   const stateFile = `${agent.cwd}/.state/${agent.description.startsWith('pr ') ? 'pr' : 'agent'}/agent.json`
   const state = await readState($, stateFile)
   if (state.agent !== agentId) { return }
