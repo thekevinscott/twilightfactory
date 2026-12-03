@@ -4,7 +4,7 @@ import { agentIssues, alive } from "./agent-worktree.js";
 import { claudeCodeResolverTask } from "./conflict-resolver.js";
 import { claimConflicts } from "./conflicts.js";
 import { type Config, loadConfig } from "./config.js";
-import { readState } from "./current-state.js";
+import { type MainState, readState } from "./current-state.js";
 import { githubRepo } from "./github-repo.js";
 import { claimSpecEdits } from "./pull-request-events.js";
 import { specReviewPrompt } from "./spec-reviewer.js";
@@ -60,7 +60,7 @@ const issueMarks = async (github: GitHub, repo: string, cwd: string, red: Promis
 };
 
 // The fixer's phase as tf's status row reads it once tf asked Kevin on a red issue (#612).
-const withFixerPhase = async (github: GitHub, repo: string, main: Awaited<ReturnType<typeof readState>>) => {
+const withFixerPhase = async (github: GitHub, repo: string, main: MainState) => {
   const gaveUp = await Promise.all((main.fixing ?? []).map(number => asked(github, repo, number)));
   return gaveUp.includes(true) ? { ...main, phase: "question" as const } : main;
 };
@@ -108,7 +108,7 @@ export const snapshot = async (cwd: string) => {
   const config = await loadConfig(cwd);
   const { warning } = config;
   try {
-    const main = readState(github, repo, config).then(read => withFixerPhase(github, repo, read));
+    const main = readState(github, repo, config).then(({ run: _run, ...read }) => withFixerPhase(github, repo, read));
     const marked = issueMarks(github, repo, cwd, main.then(({ fixing }) => fixing ?? [], () => []));
     const [state, issues, { marks, closers }, bar, due, auto, notes] = await Promise.all([
       main,
