@@ -1,5 +1,5 @@
 import * as gh from "twilight-gh";
-import { twilightStateMachine, type Inputs } from "twilight-state-machine";
+import { mainStateMachine, type Inputs } from "main-state-machine";
 import { type Config, intervals } from "./config.js";
 import { appConfigFile } from "./token.js";
 
@@ -30,7 +30,7 @@ const decide = async (github: GitHub, repo: string, config: Config) => {
     },
     openRedIssue: () => gh.openRedIssues(github, repo).then(issues => { seen.fixing = issues; return issues.length > 0; }),
   };
-  const state = await twilightStateMachine({ ...inputs, ...intervals(config) });
+  const state = await mainStateMachine({ ...inputs, ...intervals(config) });
   const run = seen.lastRun;
   const shown: MainState = run && run.status !== "completed" ? { state, running: gh.runKind(run) } : { state, fixing: seen.fixing, lastRun: run?.id };
   // GO_MEASURED can be decided before the state machine reads head.

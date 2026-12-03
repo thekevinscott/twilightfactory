@@ -10,7 +10,7 @@
     "lefthook": "2.2.2",
     "test-proxy": "link:./packages/test-proxy",
     "twilight-gh": "link:./packages/gh",
-    "twilight-state-machine": "link:./packages/state-machine",
+    "main-state-machine": "link:./packages/main-state-machine",
     "vitest": "^5.1.1",
     "wireit": "^0.15.0",
     "yaml": "^2.9.1"
@@ -24,7 +24,7 @@
     "build": {
       "dependencies": [
         "./packages/test-proxy:build",
-        "./packages/state-machine:build",
+        "./packages/main-state-machine:build",
         "./packages/machine:build",
         "./packages/gh:build",
         "./packages/twilight-factory:build"
@@ -33,7 +33,7 @@
     "typecheck": {
       "dependencies": [
         "./packages/test-proxy:typecheck",
-        "./packages/state-machine:typecheck",
+        "./packages/main-state-machine:typecheck",
         "./packages/machine:typecheck",
         "./packages/gh:typecheck",
         "./packages/twilight-factory:typecheck"

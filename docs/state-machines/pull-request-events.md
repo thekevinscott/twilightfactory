@@ -25,7 +25,7 @@ Every poll, a pass over the recent PRs. It reacts to what they say now, so a PR 
 
 The pane fades closed issues out on its own, from the issue list ([pr-pane.md](pr-pane.md)).
 
-When `after_pull` ran and finished, and tf's code on disk (its `dist/` and the `dist/` of `twilight-gh` and `twilight-state-machine`) hashes differently from the code tf runs, tf says `reloading: its code changed` and runs Pi's reload (`/tf-reload`), after the chat's turn ends if one is running. The reload loads the new code in the same process and the same Pi session, so the chat stays and agents keep running; only screen state (selection, scroll, pane height) starts fresh (#464).
+When `after_pull` ran and finished, and tf's code on disk (its `dist/` and the `dist/` of `twilight-gh` and `main-state-machine`) hashes differently from the code tf runs, tf says `reloading: its code changed` and runs Pi's reload (`/tf-reload`), after the chat's turn ends if one is running. The reload loads the new code in the same process and the same Pi session, so the chat stays and agents keep running; only screen state (selection, scroll, pane height) starts fresh (#464).
 
 The same reload follows any rebuild, not only `after_pull`'s: once a second tf hashes that code, and when a new hash holds for three checks in a row, with every one of those `dist/` folders holding code, it reloads. So a local build to preview a change shows without `/tf-reload` (#501).
 
