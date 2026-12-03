@@ -19,7 +19,13 @@ const signIn = () =>
     process.stderr.write(`sign in to GitHub: enter ${userCode} at ${verificationUri}\n`);
   });
 
-export const signedIn = async (cwd: string) => ({ github: gh.client(await signIn(), {}, { paced: false }), repo: await githubRepo(cwd) });
+// Short enough that a few requests in a row still fit in the mod's 30s wait for `tf state --json` (#838).
+const REQUEST_TIMEOUT = 5000;
+
+export const signedIn = async (cwd: string) => ({
+  github: gh.client(await signIn(), {}, { paced: false, timeout: REQUEST_TIMEOUT }),
+  repo: await githubRepo(cwd),
+});
 
 type GitHub = ReturnType<typeof gh.client>;
 
