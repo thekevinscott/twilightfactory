@@ -25,6 +25,13 @@ export const status = ({ main, error, warning, behind, readOnly }: Snapshot) => 
   return [state, ...[...lag, ...(warning ? [warning] : [])].map(text => `⚠ ${text}`)].join(' · ')
 }
 
+// The status's leading emoji apart from its text, so the row can draw it in a box of its own (#719).
+export const statusParts = (snapshot: Snapshot) => {
+  const text = status(snapshot)
+  const icon = /^\p{Emoji_Presentation}/u.exec(text)?.[0] ?? ''
+  return { icon, text: text.slice(icon.length).trimStart() }
+}
+
 // An epic's title leads with ▸ while collapsed and ▾ while expanded.
 const marker = (open: boolean) => (open ? '▾' : '▸')
 
