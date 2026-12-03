@@ -48,6 +48,8 @@ jobs:
           path: |
             packages/*/dist
             packages/*/.wireit
+            packages/state-machines/*/dist
+            packages/state-machines/*/.wireit
           key: build-${{ github.run_id }}-${{ github.run_attempt }}
       # For the median job, whether the shard passed or not.
       - if: always()

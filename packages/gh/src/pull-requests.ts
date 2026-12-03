@@ -61,6 +61,13 @@ export const autoMergeOpen = async (github: Octokit, repo: string, onError: (num
   }
 };
 
+// Each open pull request's head branch and commit, drafts included.
+export const openHeads = async (github: Octokit, repo: string) => {
+  const [owner = "", name = ""] = repo.split("/");
+  const { data } = await github.rest.pulls.list({ owner, repo: name, state: "open", per_page: PER_PAGE });
+  return data.map(({ number, head }) => ({ number, head: head.ref, headSha: head.sha }));
+};
+
 export interface ConflictedPullRequest extends PullRequest {
   headSha: string;
 }
