@@ -81,7 +81,7 @@ Any change to the state machine (`packages/main-state-machine`: its states, inpu
 - Open it as a draft (`gh pr create --draft`), so tf leaves auto-merge off. Don't turn auto-merge on yourself.
 - Keep it as small as possible: only the change Kevin has to approve, e.g. the diff to `packages/main-state-machine`, its unit test and the doc paragraph. He must be able to read the whole diff and know what he's approving.
 - Land everything else in separate ordinary PRs that merge on their own: GitHub fetchers, fixtures, prompts, display. They can land first, unwired, or after the approval.
-- Start the body with `Needs Kevin's approval: changes the state machine`. Then say in plain English, in a sentence or two, what changes in the machine, with a before/after of the states or checks. Then the usual summary and `Fixes #N`.
+- Start the body with `Needs Kevin's approval: changes the state machine`. Then say in plain English, in a sentence or two, what changes in the machine. Then two mermaid diagrams of the machine, headed Before and After. In After, color what changes yellow: `classDef changed fill:#fde047,stroke:#a16207,color:#000` on new or changed states, and `linkStyle <n> stroke:#eab308,stroke-width:3px` on new or changed transitions. Name a removed state or transition under the diagrams. Then the usual summary and `Fixes #N`.
 - Kevin approves by marking it ready or approving the review. Then auto-merge takes over.
 
 The approved machine is v2 in Kevin's vault note `Notes/new CI flow/dirsql markdown tests CI flow.md`.
