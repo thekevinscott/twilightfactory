@@ -126,7 +126,7 @@ export const register: Register = on => {
     return { text: deny ? `tf: couldn't start the flake auditor: ${deny}` : 'tf: started the flake auditor' }
   })
 
-  // The status row and the issue view's agent row follow agents as they start and stop.
+  // The issue rows and the issue view's agent row follow agents as they start and stop.
   on('agent.spawn', async ($, e, next) => {
     const started = await next(e)
     void refreshAgents($).catch(() => undefined)
@@ -167,7 +167,7 @@ export const register: Register = on => {
     const { Box } = ui
     return (
       <Box flexDirection="column">
-        {statusRow($, ui, shown, await read($, agents), e.props.bodyColumns)}
+        {statusRow($, ui, shown)}
         {items}
         {issueRows($, ui, shown, await read($, fading), await read($, expanded), room, await read($, agents))}
       </Box>

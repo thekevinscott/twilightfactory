@@ -26,7 +26,7 @@ test('It starts no new agent in an issue worktree while an agent that names the 
   const term = startClaude(terminal, { mod, env: { ...proxyEnv('tf-mod/follow-up-busy', requests.log), GH_TOKEN: 'gho_mod', TF_REFRESH_MS: '500' }, cols: 160, cwd });
   await expectTerminal(term.getByText('tests running (plain)')).toBeVisible({ timeout: 15_000 });
   term.submit('work on #91');
-  await expectTerminal(term.getByText('▶ Issue #91 robot icon')).toBeVisible({ timeout: 15_000 });
+  await expectTerminal(term.getByText('Issue #91 robot icon')).toBeVisible({ timeout: 15_000 });
   execFileSync('git', ['worktree', 'add', '-q', '.worktrees/issue-91', '-b', 'issue-91', 'origin/main'], { cwd });
   const refreshes = requestLog(requests.log).filter(isRefresh).length;
   await vi.waitFor(() => {
