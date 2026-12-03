@@ -8,7 +8,8 @@ import { isGithubWrite, startReadOnly } from '../../claude-code.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 
-const REFUSED = 'read-only: session 1 is active';
+// The fixed label for a refused write, not tf's own words (#835).
+const REFUSED = 'read-only: another session is active';
 
 type Term = Awaited<ReturnType<typeof startReadOnly>>['term'];
 

@@ -16,7 +16,7 @@ export const TITLE = 'twilight factory'
 export type Render$ = Parameters<Hook<'ui.render'>>[0]
 export type Ui = ReturnType<Render$['ui']['resolve']>
 
-export const snapshot = atom({ plugin: 'tf', key: 'snapshot' } as const, { issues: [] } as Snapshot, { shape: 'snapshot-1' })
+export const snapshot = atom({ plugin: 'tf', key: 'snapshot' } as const, { issues: [] } as Snapshot, { shape: 'snapshot-2' })
 
 export const opened = atom({ plugin: 'tf', key: 'opened' } as const, { number: 0 } as Opened, { shape: 'opened-1' })
 

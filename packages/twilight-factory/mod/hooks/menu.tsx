@@ -1,6 +1,7 @@
 import type { ElementTable, EngineInterface, UiPressArgument } from 'claude-code'
 
-import { cliPath, crashReason } from './format'
+import { FAILED, runOk } from './failure'
+import { cliPath } from './format'
 import { refusal } from './session'
 
 // The status row's menu, as tf's own (run-menu.ts): a run of either kind on main.
@@ -21,10 +22,10 @@ export async function runChoice($: EngineInterface, cwd: string | undefined, key
   const [done, undone] = [`started a ${key} run on main`, `start a ${key} run`]
   const refused = await refusal($, cwd, 'dispatch')
   if (refused) {
-    $.ui.toast(`tf: couldn't ${undone}: ${refused}`)
+    $.ui.toast(`tf: couldn't ${undone}: ${FAILED[refused]}`)
     return false
   }
-  const result = await $.process.run(['node', cliPath($.plugin.root), ...args], { cwd })
-  $.ui.toast(result.exitCode === 0 ? `tf: ${done}` : `tf: couldn't ${undone}: ${crashReason(result.stderr, result.exitCode)}`)
-  return result.exitCode === 0
+  const failure = await runOk($, ['node', cliPath($.plugin.root), ...args], { cwd })
+  $.ui.toast(failure ? `tf: couldn't ${undone}: ${FAILED[failure]}` : `tf: ${done}`)
+  return !failure
 }

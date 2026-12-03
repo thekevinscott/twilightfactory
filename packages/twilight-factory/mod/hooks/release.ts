@@ -1,5 +1,6 @@
 import type { EngineInterface } from 'claude-code'
 
+import { FAILED, runOk } from './failure'
 import { cliPath } from './format'
 import type { Release } from '../types'
 import { refusal } from './session'
@@ -14,9 +15,10 @@ export async function cut($: EngineInterface, { due, sha, tag, since }: Release)
   if (answer !== 'Release') { return }
   const refused = await refusal($, undefined, 'release')
   if (refused) {
-    $.ui.toast(`tf: no release: ${refused}`)
+    $.ui.toast(`tf: no release: ${FAILED[refused]}`)
     return
   }
-  const { exitCode, stdout, stderr } = await $.process.run(['node', cliPath($.plugin.root), 'release', sha])
-  $.ui.toast(exitCode === 0 ? `tf: ${stdout.trim()}` : stderr.trim() || `tf: release exited ${exitCode}`)
+  const failure = await runOk($, ['node', cliPath($.plugin.root), 'release', sha])
+  const name = tag ?? sha.slice(0, 7)
+  $.ui.toast(failure ? `tf: couldn't release ${name}: ${FAILED[failure]}` : `tf: released ${name}`)
 }

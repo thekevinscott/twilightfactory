@@ -19,7 +19,10 @@ const signIn = () =>
     process.stderr.write(`sign in to GitHub: enter ${userCode} at ${verificationUri}\n`);
   });
 
-export const signedIn = async (cwd: string) => ({ github: gh.client(await signIn(), {}, { paced: false }), repo: await githubRepo(cwd) });
+// The mod gives up on a read after 30s, so a stalled answer gets 8s before it is asked again (#836).
+const STALL_MS = 8000;
+
+export const signedIn = async (cwd: string) => ({ github: gh.client(await signIn(), {}, { paced: false, timeout: STALL_MS }), repo: await githubRepo(cwd) });
 
 type GitHub = ReturnType<typeof gh.client>;
 

@@ -1,5 +1,6 @@
 import type { EngineInterface } from 'claude-code'
 
+import { denied, FAILED } from './failure'
 import { cliPath } from './format'
 import { claudePid, refusal } from './session'
 
@@ -74,7 +75,7 @@ export async function stopIdle($: EngineInterface) {
     if (!(kind === 'local_agent' && TF_AGENT.test(description) && LIVE.has(status))) { continue }
     if (now - (lastRequest?.at ?? startTime) < hungMs) { continue }
     const { deny } = await $.tool.call({ tool: 'TaskStop', task_id: id })
-    $.ui.toast(deny ? `tf: couldn't stop the idle agent on ${description}: ${deny}` : `tf: stopped the agent on ${description}: idle for ${Math.round(hungMs / 60_000)} min`)
+    $.ui.toast(deny ? `tf: couldn't stop the idle agent on ${description}: ${FAILED[denied($, description, deny)]}` : `tf: stopped the agent on ${description}: idle for ${Math.round(hungMs / 60_000)} min`)
   }
 }
 

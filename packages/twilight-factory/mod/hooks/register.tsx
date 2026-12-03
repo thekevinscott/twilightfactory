@@ -5,7 +5,8 @@ import { agentEnded, agentRequest, stopIdle } from './agent-requests'
 import { diffView } from './diff'
 import { branch } from './epics'
 import { FADE_MS, HOLD_MS, envMs } from './fade'
-import { cliPath, crashReason, failed, wanted } from './format'
+import { denied, FAILED, runJson } from './failure'
+import { cliPath, wanted } from './format'
 import { issueRows, rereadCrashedIssue, resumeFading, rowKeys, trackClosed } from './issue-list'
 import { backKeys, openedIssue } from './issue-view'
 import { agentKey, enterKey, upKey, vimKey } from './keys'
@@ -23,7 +24,7 @@ const diff = atom({ plugin: 'tf', key: 'diff' } as const, [] as string[], { shap
 const expanded = atom({ plugin: 'tf', key: 'expanded' } as const, [] as number[], { shape: 'expanded-1' })
 const fading = atom({ plugin: 'tf', key: 'fading' } as const, { now: 0, issues: [] } as Fading, { shape: 'fading-1' })
 const opened = atom({ plugin: 'tf', key: 'opened' } as const, { number: 0 } as Opened, { shape: 'opened-1' })
-const snapshot = atom({ plugin: 'tf', key: 'snapshot' } as const, { issues: [] } as Snapshot, { shape: 'snapshot-1' })
+const snapshot = atom({ plugin: 'tf', key: 'snapshot' } as const, { issues: [] } as Snapshot, { shape: 'snapshot-2' })
 
 // The mod draws what `tf state --json` reads; Kevin's answers to drafts go through `tf approve` and `tf reject`. tf's loop is `tf run`, which the mod starts when none runs.
 // /flakes starts tf's flake auditor as a subagent.
@@ -63,25 +64,23 @@ export const register: Register = on => {
       const { readOnly } = await startLoop($, cli, e.cwd, repo)
       if (readOnly !== undefined) { await update($, snapshot, last => ({ ...last, readOnly })) }
     }
+    const timeoutMs = envMs(await $.env.get('TF_STATE_TIMEOUT_MS'), 0)
     const readGithub = async () => {
-      const fresh = await $.process
-        .run(['node', cli, 'state', '--json'], { cwd: e.cwd })
-        .then(
-          ({ exitCode, stdout, stderr }): Snapshot => (exitCode === 0 ? JSON.parse(stdout) : failed(crashReason(stderr, exitCode))),
-          (error: unknown) => failed(error instanceof Error ? error.message : String(error)),
-        )
+      const { value, failure } = await runJson<Snapshot>($, ['node', cli, 'state', '--json'], { cwd: e.cwd, ...(timeoutMs ? { timeoutMs } : {}) })
       const { issues: previous } = await read($, snapshot)
       // A failed read keeps the issues last shown.
-      await update($, snapshot, last => (fresh.error ? { ...last, error: fresh.error } : { ...fresh, readOnly: last.readOnly }))
-      if (!(fresh.error || fresh.issuesError)) { await trackClosed($, previous, fresh.issues) }
+      await update($, snapshot, last => (value ? { ...value, readOnly: last.readOnly } : { ...last, failure }))
+      if (value && !(value.error || value.issuesError)) { await trackClosed($, previous, value.issues) }
       await resize($)
-      if (fresh.repo) { journal(fresh.repo) }
+      if (value?.repo) { journal(value.repo) }
     }
     // A tick reads GitHub only to retry a read that failed; GitHub's changes come from tf's loop (#749).
     const refreshOnce = async (github: boolean) => {
       await loop().catch(() => undefined)
-      if (github || (await read($, snapshot)).error) { await readGithub() }
-      if (!(await read($, snapshot)).error) { await rereadCrashedIssue($).catch(() => undefined) }
+      const { failure, error } = await read($, snapshot)
+      if (github || failure || error) { await readGithub() }
+      const after = await read($, snapshot)
+      if (!(after.failure || after.error)) { await rereadCrashedIssue($).catch(() => undefined) }
     }
     const refresh = async (reason: 'tick' | 'github') => {
       again = again === 'github' ? again : reason
@@ -126,9 +125,9 @@ export const register: Register = on => {
   // which it only reads: each fix gets a worktree of its own.
   on('command.run', { command: 'flakes' }, async $ => {
     const refused = await refusal($, session.cwd, 'agent')
-    if (refused) { return { text: `tf: couldn't start the flake auditor: ${refused}` } }
+    if (refused) { return { text: `tf: couldn't start the flake auditor: ${FAILED[refused]}` } }
     const { deny } = await $.agent.spawn({ prompt: flakeAuditor, description: 'flake audit' })
-    return { text: deny ? `tf: couldn't start the flake auditor: ${deny}` : 'tf: started the flake auditor' }
+    return { text: deny ? `tf: couldn't start the flake auditor: ${FAILED[denied($, 'flake audit', deny)]}` : 'tf: started the flake auditor' }
   })
 
   // The issue rows and the issue view's agent row follow agents as they start and stop.

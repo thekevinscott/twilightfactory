@@ -1,3 +1,4 @@
+import { FAILED } from './failure'
 import type { Issue, IssueDetail, Main, Opened, Snapshot } from '../types'
 
 // The text the pane shows for tf's state.
@@ -19,8 +20,8 @@ const label = ({ state, running, fixing = [], phase }: Main) => {
   return state
 }
 
-export const status = ({ main, error, warning, behind, readOnly }: Snapshot) => {
-  const state = error ?? [main ? label(main) : '⚪ checking', ...(readOnly ? ['read-only: another session is active'] : [])].join(' · ')
+export const status = ({ main, error, failure, warning, behind, readOnly }: Snapshot) => {
+  const state = (failure && `tf ${FAILED[failure]}`) ?? error ?? [main ? label(main) : '⚪ checking', ...(readOnly ? ['read-only: another session is active'] : [])].join(' · ')
   const lag = behind ? [`main is ${behind} commit${behind === 1 ? '' : 's'} behind origin/main`] : []
   return [state, ...[...lag, ...(warning ? [warning] : [])].map(text => `⚠ ${text}`)].join(' · ')
 }
@@ -61,12 +62,3 @@ export const wanted = ({ issues }: Snapshot, { number, issue }: Opened) => {
 }
 
 export const cliPath = (root: string) => `${root.replace(/\/[^/]+\/?$/, '')}/dist/cli.js`
-
-// Node ends a crash's stderr with its version, so a crash shows its error line instead of the last line.
-export const crashReason = (stderr: string, exitCode: number) => {
-  const output = stderr.trim().split('\n')
-  const line = output.find(text => /^\w*Error\b/.test(text)) ?? output.findLast(text => text && !/^Node\.js v/.test(text))
-  return line?.replace(/^tf: /, '') || `exit ${exitCode}`
-}
-
-export const failed = (reason: string): Snapshot => ({ issues: [], error: reason })

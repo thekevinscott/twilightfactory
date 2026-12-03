@@ -3,6 +3,7 @@ import type { EngineInterface, Register } from 'claude-code'
 
 import { startAgent } from './agents'
 import { approvalPress } from './approval'
+import { denied, FAILED, runOk } from './failure'
 import { cliPath } from './format'
 import { issueView, owns } from './issue'
 import { PANE, resize, session } from './pane'
@@ -42,13 +43,13 @@ export function backKeys(on: Parameters<Register>[0]) {
 export async function openedIssue($: Render$, ui: Ui, shown: Snapshot, shownIssue: Opened) {
   const { number, issue: detail } = shownIssue
   const set = (change: (last: Opened) => Opened) => update($, opened, change)
-  const run = (argv: string[]) => $.process.run(['node', cliPath($.plugin.root), ...argv])
+  const run = (argv: string[]) => runOk($, ['node', cliPath($.plugin.root), ...argv])
   const agent = (await $.agent.list()).find(owns(number))
   // Enter goes into the agent's session, as in tf's own issue view.
   const enter = async () => {
     if (!agent) { return }
     const { deny } = await $.ui.view({ agentId: agent.id })
-    if (deny) { $.ui.toast(`tf: ${deny}`) }
+    if (deny) { $.ui.toast(`tf: couldn't open the agent: ${FAILED[denied($, agent.id, deny)]}`) }
   }
   const startHere = () => {
     if (session.cwd && shown.repo) { void startAgent($, session.cwd, shown.repo, number) }

@@ -25,12 +25,19 @@ const apiRun = (id: number, head_sha: string, status: string, conclusion: string
 // Main's head mmm is the merge of fix branch fff, with the same tree; old fix ooo has another tree.
 const trees: Record<string, string> = { mmm: "t1", fff: "t1", ooo: "t0" };
 
-const fake = (pulls: unknown[], runsBySha: Record<string, unknown[]>) => {
+const fake = (pulls: ReturnType<typeof pull>[], runsBySha: Record<string, unknown[]>, asked: string[] = []) => {
   const fetch = async (url: string) => {
     const { pathname, searchParams } = new URL(url);
+    const labels = searchParams.get("labels");
+    asked.push(labels === null ? pathname : `${pathname}?labels=${labels}`);
     const commit = pathname.match(/\/git\/commits\/(?<sha>\w+)$/)?.groups?.sha;
     if (commit) { return json({ sha: commit, tree: { sha: trees[commit] }, parents: [] }); }
-    if (pathname.endsWith("/pulls")) { return json(pulls); }
+    const pulled = pulls.find(({ number }) => pathname.endsWith(`/pulls/${number}`));
+    if (pulled) { return json(pulled); }
+    if (pathname.endsWith("/issues")) {
+      const labeled = pulls.filter(listed => listed.labels.some(({ name }) => name === labels));
+      return json(labeled.map(({ number, merged_at }) => ({ number, pull_request: { merged_at } })));
+    }
     const runs = runsBySha[searchParams.get("head_sha") ?? ""] ?? [];
     return json({ total_count: runs.length, workflow_runs: runs });
   };
@@ -67,4 +74,13 @@ test("fixPassed is false when main's head is not the latest fix's code", async (
 test("fixPassed is false with no merged fix", async () => {
   const github = fake([pull(3, "2026-12-03T00:00:00Z", [], "fff")], { fff: [apiRun(6, "fff", "completed", "success")] });
   expect(await gh.fixPassed(github, repo, "mmm")).toBe(false);
+});
+
+// Listing every closed pull request ran to megabytes, and once stalled the state read past the mod's 30s limit (#836).
+test("fixPassed asks GitHub only for merged run-ci pull requests", async () => {
+  const asked: string[] = [];
+  const github = fake(fixes, { fff: [apiRun(6, "fff", "completed", "success")] }, asked);
+  expect(await gh.fixPassed(github, repo, "mmm")).toBe(true);
+  expect(asked).not.toContain("/repos/owner/name/pulls");
+  expect(asked).toContain("/repos/owner/name/issues?labels=run-ci");
 });
