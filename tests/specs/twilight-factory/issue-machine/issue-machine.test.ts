@@ -1,0 +1,133 @@
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { expect, test } from 'vitest';
+import { issueMachines } from '../../../../packages/twilight-factory/src/issue-machines.ts';
+import { checkout, fakeGitHub, git, repo } from '../implementors/fakes.ts';
+
+// #781: tf ticks the issue machine (packages/state-machines/issue/README.md) per issue, from GitHub's events, and
+// runs its implementor. AGENT runs the agent machine with the issue's parameters.
+
+type Handler = (event: { type: string; key: string; data: unknown; via: 'poll' }) => unknown;
+
+const events = () => {
+  const handlers: [string, Handler][] = [];
+  return {
+    on: (type: string, handler: Handler) => {
+      handlers.push([type, handler]);
+      return () => undefined;
+    },
+    emit: (type: string, data: unknown) => {
+      for (const [listened, handler] of handlers) {
+        if (type === listened || type.startsWith(`${listened}.`)) { handler({ type, key: '', data, via: 'poll' }); }
+      }
+    },
+  };
+};
+
+const issue = (number: number, labels: string[] = [], state = 'open') =>
+  ({ number, title: `Issue ${number}`, body: '', state, labels, author: 'kevin', url: `https://github.com/${repo}/issues/${number}` });
+
+const setup = () => {
+  const { cwd } = checkout();
+  const github = fakeGitHub();
+  const source = events();
+  const launched: string[] = [];
+  const errors: unknown[] = [];
+  const machines = issueMachines({
+    events: source as never,
+    github: github.github,
+    repo,
+    cwd,
+    launch: () => async (worktree, stateFile) => { launched.push(path.relative(worktree, stateFile)); },
+    onError: error => { errors.push(error); },
+  });
+  const dir = (number: number) => path.join(cwd, '.worktrees', `issue-${number}`);
+  const writes = () => github.requests.filter(({ method }) => method !== 'GET').map(({ method, url }) => `${method} ${new URL(url).pathname}`);
+  return { cwd, github, source, machines, launched, errors, dir, writes };
+};
+
+test('It closes an open epic once every sub-issue is closed', async () => {
+  const { source, machines, writes, errors } = setup();
+  source.emit('issues.opened', issue(130));
+  source.emit('sub_issues.sub_issue_closed', { parent: 130, sub: 131, subIssues: { total: 2, open: 0 } });
+  await machines.tick();
+  expect(writes()).toContain('PATCH /repos/owner/name/issues/130');
+  expect(errors).toEqual([]);
+  machines.stop();
+});
+
+test('It leaves an epic with an open sub-issue, and an unclaimed issue, alone', async () => {
+  const { source, machines, writes, launched, dir } = setup();
+  source.emit('issues.opened', issue(140, ['claim']));
+  source.emit('sub_issues.sub_issue_added', { parent: 140, sub: 141, subIssues: { total: 2, open: 1 } });
+  source.emit('issues.opened', issue(90));
+  await machines.tick();
+  await machines.tick();
+  expect(writes()).toEqual([]);
+  expect(launched).toEqual([]);
+  expect(existsSync(dir(140))).toBe(false);
+  expect(existsSync(dir(90))).toBe(false);
+  machines.stop();
+});
+
+test('A claimed issue gets a worktree and an agent, started once', async () => {
+  const { source, machines, launched, dir } = setup();
+  source.emit('issues.opened', issue(12, ['claim']));
+  await machines.tick();
+  await machines.tick();
+  await machines.tick();
+  expect(launched).toEqual(['.state/agent/agent.json']);
+  expect(JSON.parse(readFileSync(path.join(dir(12), '.state/agent/agent.json'), 'utf8'))).toMatchObject({ state: 'not-started', tries: 1 });
+  machines.stop();
+});
+
+test('An issue labeled claim later gets its agent then', async () => {
+  const { source, machines, launched } = setup();
+  source.emit('issues.opened', issue(12));
+  await machines.tick();
+  expect(launched).toEqual([]);
+  source.emit('issues.labeled', { ...issue(12, ['claim']), label: 'claim' });
+  await machines.tick();
+  await machines.tick();
+  expect(launched).toEqual(['.state/agent/agent.json']);
+  machines.stop();
+});
+
+test("A complete agent with no commits has its comment posted on the issue", async () => {
+  const { cwd, source, machines, writes, dir, launched } = setup();
+  git(cwd, 'worktree', 'add', '-q', dir(12), '-b', 'issue-12', 'origin/main');
+  const stateFile = path.join(dir(12), '.state/agent/agent.json');
+  mkdirSync(path.dirname(stateFile), { recursive: true });
+  writeFileSync(stateFile, JSON.stringify({ state: 'complete', tries: 1, seen: '2026-12-01T00:00:00Z' }));
+  writeFileSync(path.join(dir(12), '.state/agent/comment.md'), 'Nothing to change.');
+  source.emit('issues.opened', issue(12, ['claim']));
+  await machines.tick();
+  expect(writes()).toEqual(['POST /repos/owner/name/issues/12/comments', 'POST /repos/owner/name/issues/12/labels']);
+  expect(launched).toEqual([]);
+  machines.stop();
+});
+
+test("A new comment from someone else after the agent's run starts the agent again", async () => {
+  const { cwd, source, machines, dir, launched } = setup();
+  git(cwd, 'worktree', 'add', '-q', dir(12), '-b', 'issue-12', 'origin/main');
+  const stateFile = path.join(dir(12), '.state/agent/agent.json');
+  mkdirSync(path.dirname(stateFile), { recursive: true });
+  writeFileSync(stateFile, JSON.stringify({ state: 'complete', tries: 1, seen: '2026-12-01T00:00:00Z' }));
+  source.emit('issues.opened', issue(12, ['claim', 'complete']));
+  source.emit('issue_comment.created', { issue: 12, id: 1, body: 'Its answer\n\n<!-- tf:agent-comment -->', author: 'thekevinbot', url: '', createdAt: '2026-12-02T00:00:00Z' });
+  await machines.tick();
+  expect(launched).toEqual([]);
+  source.emit('issue_comment.created', { issue: 12, id: 2, body: 'Try the other way.', author: 'kevin', url: '', createdAt: '2026-12-02T01:00:00Z' });
+  await machines.tick();
+  expect(launched).toEqual(['.state/agent/agent.json']);
+  machines.stop();
+});
+
+test("A closed issue's worktree is removed", async () => {
+  const { cwd, source, machines, dir } = setup();
+  git(cwd, 'worktree', 'add', '-q', dir(14), '-b', 'issue-14', 'origin/main');
+  source.emit('issues.closed', issue(14, ['claim'], 'closed'));
+  await machines.tick();
+  expect(existsSync(dir(14))).toBe(false);
+  machines.stop();
+});
