@@ -1,7 +1,7 @@
 import { atom, read, update } from 'claude-code'
 import type { Register } from 'claude-code'
 
-import { agentEnded, agentRequest } from './agent-requests'
+import { agentEnded, agentRequest, stopIdle } from './agent-requests'
 import { diffView } from './diff'
 import { branch } from './epics'
 import { FADE_MS, HOLD_MS, envMs } from './fade'
@@ -105,6 +105,7 @@ export const register: Register = on => {
     // worktrees, git, and a loop that isn't running.
     $.clock.every(envMs(await $.env.get('TF_REFRESH_MS'), REFRESH_MS) || REFRESH_MS, () => void refresh('tick'))
     $.clock.every(AGENTS_MS, () => void refreshAgents($).catch(() => undefined))
+    $.clock.every(AGENTS_MS, () => void stopIdle($).catch(() => undefined))
     await resumeFading($)
     return next(e)
   })
