@@ -9,5 +9,5 @@ flowchart TD
     AM -- no --> SAM[SET_TO_AUTOMERGE]
     AM -- yes --> MC{Has merge conflicts?}
     MC -- yes --> FX[FIX]
-    MC -- no --> TBD[TBD]
+    MC -- no --> WT[WAIT]
 ```
