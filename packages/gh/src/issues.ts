@@ -1,4 +1,5 @@
 import type { Octokit } from "@octokit/rest";
+import { ICEBOX_LABEL } from "./fix-pull-requests.js";
 
 const split = (repo: string) => {
   const [owner = "", name = ""] = repo.split("/");
@@ -16,7 +17,6 @@ export interface IssueStatus {
 }
 
 const CLOSED_SHOWN = 5;
-const ICEBOX_LABEL = "icebox";
 // GitHub can't sort by close time, and the issues endpoint returns pull requests too, so read a wide margin and sort those.
 const CLOSED_SCANNED = 100;
 

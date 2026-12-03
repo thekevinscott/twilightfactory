@@ -16,6 +16,7 @@ export interface FixPullRequest {
 const fixPullRequestsQuery = `query FixPullRequests($owner: String!, $repo: String!, $number: Int!) {
   repository(owner: $owner, name: $repo) {
     issue(number: $number) {
+      labels(first: 50) { nodes { name } }
       closedByPullRequestsReferences(first: 50, includeClosedPrs: true) { nodes { number headRefName headRefOid merged closed isDraft body } }
       timelineItems(itemTypes: [CROSS_REFERENCED_EVENT], last: 100) { nodes { ... on CrossReferencedEvent { source { ... on PullRequest { number isDraft state body } } } } }
     }
@@ -37,6 +38,7 @@ interface MentionNode {
 }
 
 type FixIssue = {
+  labels?: { nodes: { name: string }[] };
   closedByPullRequestsReferences: { nodes: FixNode[] };
   timelineItems?: { nodes: MentionNode[] };
 } | null;
@@ -74,6 +76,12 @@ const issuePullRequestsQuery = `query IssuePullRequests($owner: String!, $repo: 
     }
   }
 }`;
+
+export const ICEBOX_LABEL = "icebox";
+
+// An iceboxed issue gets no new agent, though one already at work is left alone (#750).
+export const iceboxed = async (github: Octokit, repo: string, issues: number[]): Promise<boolean> =>
+  (await fixIssues(github, repo, issues)).some(issue => issue?.labels?.nodes.some(({ name }) => name === ICEBOX_LABEL));
 
 // Every open or merged pull request that closes the issue, newest first; one closed unmerged counts as none.
 export const issuePullRequests = async (github: Octokit, repo: string, issue: number): Promise<IssuePullRequest[]> => {

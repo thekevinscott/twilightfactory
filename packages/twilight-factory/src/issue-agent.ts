@@ -38,7 +38,7 @@ export const nextAgent = async (cwd: string, github: GitHub, repo: string, issue
   const dir = await agentWorktree(cwd, issueBranch(issue));
   if (!existsSync(dir) || (await alive(dir))) { return { phase: "fixing" }; }
   const next = await pullRequestFollowUp(github, repo, [issue], gh.PR_WORKFLOW, noPullRequest(issue));
-  if (next === undefined) { return { phase: "waiting" }; }
+  if (next === undefined || (await gh.iceboxed(github, repo, [issue]))) { return { phase: "waiting" }; }
   let prompt: string | undefined;
   const phase = await handOn(github, repo, [issue], "agent", async () => {
     const tools = "Use `gh` where this says `tf_`: `gh run view <id> --log-failed` reads a run's logs.";
@@ -74,7 +74,7 @@ export const issueAgents = (startAgent: StartAgent, onAnyChange: () => void) => 
       return;
     }
     const followUp = await pullRequestFollowUp(github, repo, [issue], gh.PR_WORKFLOW, noPullRequest(issue));
-    if (followUp === undefined) {
+    if (followUp === undefined || (await gh.iceboxed(github, repo, [issue]))) {
       show(issue, dir, "waiting");
       return;
     }
