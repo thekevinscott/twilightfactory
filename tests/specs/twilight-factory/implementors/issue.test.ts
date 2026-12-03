@@ -124,3 +124,37 @@ test("The issue's DELIVER opens a draft without auto-merge when a commit says it
   expect(input.body).toContain('Add a state to the agent machine');
   expect(input.body).toContain('Fixes #12');
 });
+
+const readme = (lines: string[]) => ['# Issue', '', '```mermaid', 'flowchart TD', ...lines.map(line => `    ${line}`), '```', ''].join('\n');
+
+// #867: an approval PR carries each changed machine's diagram, Before and After, with what changed colored.
+test("The issue's DELIVER puts Before and After diagrams of a changed machine in an approval PR's body", async () => {
+  const { cwd, dir } = setup();
+  const file = 'packages/state-machines/issue/README.md';
+  mkdirSync(path.join(cwd, path.dirname(file)), { recursive: true });
+  writeFileSync(path.join(cwd, file), readme(['T[Tick] --> C{Closed?}', 'C -- yes --> X[CLOSE]', 'C -- no --> O[OLD]']));
+  git(cwd, 'add', '.');
+  git(cwd, 'commit', '-q', '-m', 'Document the issue machine');
+  git(cwd, 'push', '-q', 'origin', 'main');
+  git(cwd, 'worktree', 'add', '-q', dir, '-b', 'issue-12');
+  writeFileSync(path.join(dir, file), readme(['T[Tick] --> C{Closed?}', 'C -- yes --> X[CLOSE]', 'C -- no --> W[WAIT]']));
+  git(dir, 'commit', '-q', '-am', 'Wait on an open issue', '-m', "Needs Kevin's approval: changes the state machine");
+  const github = delivering([]);
+  const target = issueAgent({ github: github.github, repo, cwd, issue: { number: 12, title: 't', labels: ['claim'] }, launch: async () => undefined });
+  await target.deliver(dir);
+  const created = github.requests.find(({ body }) => String(body?.query).includes('PullRequestCreate'));
+  const { input } = (created?.body?.variables ?? {}) as { input: { body: string } };
+  const before = readme(['T[Tick] --> C{Closed?}', 'C -- yes --> X[CLOSE]', 'C -- no --> O[OLD]']).split('```mermaid')[1]?.split('```')[0];
+  expect(input.body.split('\n')[0]).toBe("Needs Kevin's approval: changes the state machine");
+  expect(input.body).toContain(`### Before\n\n\`\`\`mermaid${before}\`\`\``);
+  expect(input.body).toContain('### After');
+  expect(input.body).toContain('C -- no --> W[WAIT]');
+  expect(input.body).toContain('classDef changed fill:#fde047,stroke:#a16207,color:#000');
+  expect(input.body).toContain('class W changed');
+  expect(input.body).toContain('linkStyle 2 stroke:#eab308,stroke-width:3px');
+  expect(input.body).not.toContain('linkStyle 0 ');
+  expect(input.body).not.toContain('linkStyle 1 ');
+  expect(input.body).toMatch(/Removed:.*O\[OLD\]/s);
+  expect(input.body).toMatch(/Removed:.*C -- no --> O/s);
+  expect(input.body).toContain('Fixes #12');
+});
