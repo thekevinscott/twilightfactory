@@ -74,6 +74,10 @@ When Kevin asks for agents on several issues, start them all at once, one per is
 - Start them in parallel even when the issues touch the same file. Each keeps its diff to its own issue and rebases if another lands first.
 - Agents don't start subagents of their own.
 
+## Running tf
+
+`tf` in the main checkout opens Claude Code with tf's mod (`packages/twilight-factory/mod`). The mod starts tf's loop (`tf run`) as a systemd user service and draws the pane. `tf pi` opens the old Pi screen; its specs stay, so going back is one command.
+
 ## State machines
 
 tf runs a set of state machines. On each tick a machine reads its inputs (GitHub, git, the OS), returns one state, and tf runs the action for that state. Machines only decide; they never act. The docs below are the source of truth. Read them, not this summary:

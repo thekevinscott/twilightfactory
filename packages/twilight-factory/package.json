@@ -1,7 +1,7 @@
 {
   "name": "twilightfactory-cli",
   "version": "0.0.1",
-  "description": "The Pi coding agent with the twilight factory extension: tests main on a timer, merges pull requests, and starts agents to fix failures and conflicts.",
+  "description": "Claude Code with the twilight factory mod: tests main on a timer, merges pull requests, and starts agents to fix failures and conflicts.",
   "license": "MIT",
   "type": "module",
   "bin": {

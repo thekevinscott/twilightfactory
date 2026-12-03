@@ -49,7 +49,7 @@ const commandOf = (pid: number) => {
 const startTfWithAgent = async (terminal: Parameters<typeof startTf>[0]) => {
   const requests = await proxyRequests();
   const env = proxyEnv('subagents/working', requests.log);
-  const shell = `${cli.join(' ')}; sleep 60`;
+  const shell = `${cli.join(' ')} pi; sleep 60`;
   const term = terminal(`env -C ${gitRepo()} bash -c '${shell}'`, {
     cols: 120,
     rows: 40,

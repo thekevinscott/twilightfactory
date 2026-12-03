@@ -1,7 +1,7 @@
 # twilightfactory-cli
 
-`tf`: the Pi coding agent with the twilight factory extension. Run it in a
-repo's main checkout. About once a minute it reads GitHub and acts: it
+`tf`: Claude Code with the twilight factory mod. Run it in a repo's main
+checkout. About once a minute it reads GitHub and acts: it
 dispatches tests on `main` when they are due, files a `red` issue for an agent
 to fix when a run fails, turns on auto-merge for every open pull request, and starts agents for
 conflicts and spec changes. `tf context` explains the process it serves.
@@ -29,11 +29,16 @@ pnpm add -g /path/to/twilightfactory/packages/twilight-factory
 ```
 
 ```text
-tf            open Pi with the factory extension, in the repo in the current directory
+tf            open Claude Code with tf's mod, in the repo in the current directory
+tf run        run tf's loop alone, with no screen
+tf pi         open Pi with the factory extension, the screen tf used before Claude Code
 tf context    print what twilight factory is, how it works and the rules agents follow
 ```
 
-Agents run through Claude (`pi-claude-bridge`);
+`tf` needs `claude` on `PATH`. The mod (`mod/`) starts the loop, `tf run`, as
+a systemd user service, one per repository, and shows its state in a pane.
+
+Under `tf pi`, agents run through Claude (`pi-claude-bridge`);
 tf keeps a copy of Claude's binary in `.cache/` so reinstalling
 `node_modules` under a running tf does not break it.
 
@@ -56,7 +61,7 @@ file a `red` issue, or wait. Separately, tf watches pull requests:
   reloads tf in place when that rebuilt tf's own code), removes
   worktrees under `.worktrees/` whose branch has merged.
 
-## In Pi
+## In Pi (`tf pi`)
 
 Above the editor:
 

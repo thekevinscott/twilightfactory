@@ -129,7 +129,7 @@ const fetchHeads = (cwd: string, dir: string) => {
 const startTf = async (terminal: TerminalFactory, { fixture, log, env = {}, cols, rows, cwd = gitRepo() }: StartOptions) => {
   fetchHeads(cwd, fixtures(fixture));
   const session = proxy.session(fixtures(fixture), log);
-  const command = ['env', '-C', cwd, ...cli];
+  const command = ['env', '-C', cwd, ...cli, 'pi'];
   const term = launch(terminal, command, session, { env, cols, rows });
   await waitForStatus(term, statusRow);
   await expectTerminal(term.getByText(checking)).notToBeVisible({ timeout: 15_000 });
