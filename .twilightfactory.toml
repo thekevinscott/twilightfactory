@@ -1,2 +1,3 @@
 # The global `tf` runs dist/ from the main checkout, so rebuild it whenever tf pulls new code (#362).
-after_pull = "pnpm --dir packages/twilight-factory run build"
+# No wireit cache: a cache hit deletes dist/ before it restores it, and tf runs from it meanwhile (#734).
+after_pull = "WIREIT_CACHE=none pnpm --dir packages/twilight-factory run build"

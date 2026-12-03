@@ -30,6 +30,7 @@
   "wireit": {
     "build": {
       "command": "tsc -p tsconfig.json",
+      "clean": false,
       "files": [
         "src/**/*.ts",
         "!src/**/*.test.ts",

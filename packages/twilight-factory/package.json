@@ -46,6 +46,7 @@
   "wireit": {
     "build": {
       "command": "tsc -p tsconfig.json",
+      "clean": false,
       "dependencies": [
         "../gh:build",
         "../main-state-machine:build",
