@@ -1,3 +1,6 @@
+// Why something the mod ran failed (#835). The mod draws a fixed label per kind, never the process's own text.
+export type Failure = 'crashed' | 'timed-out' | 'refused' | 'denied'
+
 // What `tf state --json` prints, as far as the mod draws it.
 export interface Issue {
   number: number
@@ -44,7 +47,10 @@ export interface Snapshot {
   issues: Issue[]
   // Set when the issues could not be read, so none of them left the open list.
   issuesError?: string
+  // tf's own pause line, in place of main's state.
   error?: string
+  // Set by the mod when `tf state --json` gave no snapshot.
+  failure?: Failure
   // tf's loop lets another Claude Code session in the repository write.
   readOnly?: boolean
   // The red fixer's phase, shown on the red issues' rows.
@@ -76,12 +82,12 @@ export interface IssueDetail {
 
 export type Answer = 'approve' | 'reject'
 
-// The issue Enter opened, number 0 for none: loading while neither `issue` nor `error` is set.
+// The issue Enter opened, number 0 for none: loading while neither `issue` nor `failure` is set.
 // `confirming` is Kevin's answer to the first draft awaiting its second press; `answered` says how it went.
 export interface Opened {
   number: number
   issue?: IssueDetail
-  error?: string
+  failure?: Failure
   confirming?: Answer
   answered?: string
 }

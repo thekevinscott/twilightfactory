@@ -1,6 +1,7 @@
 import type { EngineInterface } from 'claude-code'
 
-import { cliPath, crashReason } from './format'
+import { runOk } from './failure'
+import { cliPath } from './format'
 
 let claude: Promise<string> | undefined
 
@@ -22,6 +23,5 @@ export async function isSpare($: EngineInterface) {
 // tf's loop lets one Claude Code session per repository write (#623); every write the mod makes asks it first.
 // Returns why the loop refuses, or undefined when the session may write. Exit 2 is no loop answering, which allows it.
 export async function refusal($: EngineInterface, cwd: string | undefined, action: string) {
-  const { exitCode, stderr } = await $.process.run(['node', cliPath($.plugin.root), 'write', action, '--session', await claudePid($)], { cwd })
-  return exitCode === 0 || exitCode === 2 ? undefined : crashReason(stderr, exitCode)
+  return runOk($, ['node', cliPath($.plugin.root), 'write', action, '--session', await claudePid($)], { cwd }, [0, 2])
 }
