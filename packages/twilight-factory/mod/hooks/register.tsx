@@ -55,7 +55,19 @@ export const register: Register = on => {
     const journal = (repo: string) => {
       if (journaling) { return }
       journaling = true
-      void followNotices($, repo, () => void refresh('github'), line => void agentRequest($, e.cwd, line)).catch(() => undefined)
+      const onOutput = async (noticeDetail: string | undefined) => {
+        try {
+          await update($, snapshot, last => ({ ...last, noticeDetail }))
+          await resize($)
+        } catch {
+          // The next notice or read draws it.
+        }
+      }
+      void followNotices($, repo, {
+        onChange: () => void refresh('github'),
+        onLine: line => void agentRequest($, e.cwd, line),
+        onOutput: output => void onOutput(output),
+      }).catch(() => undefined)
     }
     session.hold = envMs(await $.env.get('TF_FADE_HOLD_MS'), HOLD_MS)
     session.duration = Number(await $.env.get('TF_FADE_MS')) || FADE_MS
@@ -70,7 +82,7 @@ export const register: Register = on => {
       const { value, failure, detail } = await runJson<Snapshot>($, ['node', cli, 'state', '--json'], { cwd: e.cwd, ...(timeoutMs ? { timeoutMs } : {}) })
       const { issues: previous } = await read($, snapshot)
       // A failed read keeps the issues last shown.
-      await update($, snapshot, last => (value ? { ...value, readOnly: last.readOnly } : { ...last, failure, failureDetail: detail }))
+      await update($, snapshot, last => (value ? { ...value, readOnly: last.readOnly, noticeDetail: last.noticeDetail } : { ...last, failure, failureDetail: detail }))
       if (value && !(value.error || value.issuesError)) { await trackClosed($, previous, value.issues) }
       await resize($)
       if (value?.repo) { journal(value.repo) }

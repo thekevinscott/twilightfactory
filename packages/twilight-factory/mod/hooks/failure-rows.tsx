@@ -6,15 +6,18 @@ import type { Snapshot } from '../types'
 const ROWS = 3
 const HEADING = 'ERROR'
 
-export const failureRowCount = ({ failureDetail }: Snapshot) => (failureDetail ? ROWS : 0)
+const detailOf = ({ failureDetail, noticeDetail }: Snapshot) => failureDetail ?? noticeDetail
 
-export function failureRows({ Box, Text }: Ui, { failureDetail }: Snapshot) {
-  if (!failureDetail) { return null }
+export const failureRowCount = (snapshot: Snapshot) => (detailOf(snapshot) ? ROWS : 0)
+
+export function failureRows({ Box, Text }: Ui, snapshot: Snapshot) {
+  const detail = detailOf(snapshot)
+  if (!detail) { return null }
   return (
     <Box key="failure" flexDirection="column" flexShrink={0} height={ROWS} overflow="hidden">
       <Text bold={true} color="error">{HEADING}</Text>
       <Box height={ROWS - 1} overflow="hidden">
-        <Text color="error" wrap="wrap">{failureDetail}</Text>
+        <Text color="error" wrap="wrap">{detail}</Text>
       </Box>
     </Box>
   )
