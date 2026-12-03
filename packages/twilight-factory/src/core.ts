@@ -6,6 +6,7 @@ import { currentState } from "./current-state.js";
 import { entity, listen } from "./entity.js";
 import { githubRepo } from "./github-repo.js";
 import { type ClosedReactions, pullRequestEvents } from "./pull-request-events.js";
+import { type PullRequestLaunch, tickPullRequests } from "./pull-request-tick.js";
 import { pausedLine, unlessRateLimit } from "./rate-limit.js";
 import { isFull, reviewBar, reviewSize, unreviewedLines } from "./review-bar.js";
 import { githubToken, NoClientIdError, type Verification } from "./token.js";
@@ -38,6 +39,7 @@ export interface Host {
   screen: Screen;
   agents: Agents;
   afterState?: (token: string, repo: string) => Promise<unknown>;
+  launchPullRequestAgent?: PullRequestLaunch;
 }
 
 export interface Reactions {
@@ -52,7 +54,7 @@ const pullRipCord = (_lines: number) => undefined;
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
-export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, afterState }: Host) => {
+export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, afterState, launchPullRequestAgent }: Host) => {
   const signIn = (verification: Verification) => screen.signIn(verification);
   const github = async () => gh.client(await githubToken(() => undefined));
 
@@ -107,11 +109,11 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
   };
 
   // Every refresh tries again, so each failure is shown once.
-  const autoMergeWarnings = new Set<string>();
-  const autoMergeFailed = (number: number, error: unknown) => {
-    const line = `tf: auto-merge #${number}: ${message(error)}`;
-    if (!(gh.isRateLimit(error) || autoMergeWarnings.has(line))) { screen.notify(line); }
-    autoMergeWarnings.add(line);
+  const pullRequestWarnings = new Set<string>();
+  const pullRequestFailed = (number: number, error: unknown) => {
+    const line = `tf: pull request #${number}: ${message(error)}`;
+    if (!(gh.isRateLimit(error) || pullRequestWarnings.has(line))) { screen.notify(line); }
+    pullRequestWarnings.add(line);
   };
 
   const showReview = async () => {
@@ -132,8 +134,10 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
       screen.issues(issues);
       return closeEpics(token, repo, issues);
     }, unlessRateLimit(error => screen.fail(message(error)))))),
-    autoMerge: entity(whenSignedIn((token, repo) =>
-      gh.autoMergeOpen(gh.client(token), repo, autoMergeFailed).catch(unlessRateLimit(error => screen.notify(`tf: auto-merge: ${message(error)}`))))),
+    // The pull request machine, once per open pull request (#782).
+    pullRequests: entity(whenSignedIn((token, repo) =>
+      tickPullRequests({ github: gh.client(token), repo, cwd, launch: launchPullRequestAgent }, pullRequestFailed)
+        .catch(unlessRateLimit(error => screen.notify(`tf: pull requests: ${message(error)}`))))),
     // Handled here, before tend awaits anything else: a broken config otherwise crashes Pi as an unhandled rejection.
     agents: entity(whenSignedIn((token, repo) => agents.tend(token, repo, loadConfig(cwd).catch(() => undefined)))),
     // Reads only git, so it shows while signed out.
@@ -150,13 +154,14 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
         // Stopped while the config loaded.
         if (stopped) { return; }
         const hub = gh.subscriptions({ github, repo: () => githubRepo(cwd) });
-        const { main, pane: issues, autoMerge, agents: tendAgents, review } = machines;
+        const { main, pane: issues, pullRequests, agents: tendAgents, review } = machines;
         const stops = [
           // `refresh` stands for the clock (interval_ms) and the fixer's process.
           listen(hub, { endpoints: [gh.mainRunsEndpoint, gh.headEndpoint, gh.redIssuesEndpoint], watch: every, timer: refresh }, () => void main()),
           // The open issue list holds open PRs too, so a new or updated issue or PR shows within seconds (#441).
           listen(hub, { endpoints: [gh.openIssuesEndpoint], watch: every }, () => void issues()),
-          listen(hub, { endpoints: [gh.openPullsEndpoint], watch: every }, () => void autoMerge()),
+          // The timer stands for the pull request agents' processes and worktrees.
+          listen(hub, { endpoints: [gh.openPullsEndpoint], watch: every, timer: refresh }, () => void pullRequests()),
           // Agents are processes in worktrees; the review bar reads git. No listener reaches either, so a timer does.
           listen(hub, { watch: every, timer: refresh }, () => void tendAgents()),
           listen(hub, { watch: every, timer: refresh }, () => void review()),
@@ -165,7 +170,7 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
           for (const stop of stops) { stop(); }
           hub.stop();
         };
-        return pullRequestEvents(cwd, signIn, onError, conflicts, closed, { hub, watch: every, poll });
+        return pullRequestEvents(cwd, signIn, onError, conflicts, closed, { hub, watch: every, poll }, () => void pullRequests());
       })
       .then(source => {
         if (source === undefined || stopListening === undefined) { return; }
