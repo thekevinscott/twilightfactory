@@ -26,6 +26,7 @@
     "smol-toml": "^1.9.1",
     "twilight-gh": "link:../gh",
     "main-state-machine": "link:../main-state-machine",
+    "twilight-machine": "link:../machine",
     "typebox": "1.3.27",
     "undici": "^8.13.0",
     "yaml": "^2.9.1",
@@ -47,6 +48,7 @@
       "command": "tsc -p tsconfig.json",
       "dependencies": [
         "../gh:build",
+        "../machine:build",
         "../main-state-machine:build"
       ],
       "files": [
@@ -64,6 +66,7 @@
       "command": "tsc -p tsconfig.json --noEmit",
       "dependencies": [
         "../gh:build",
+        "../machine:build",
         "../main-state-machine:build"
       ],
       "files": [

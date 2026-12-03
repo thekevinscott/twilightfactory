@@ -1,6 +1,7 @@
 import type { Theme } from "@earendil-works/pi-coding-agent";
 import { truncateToWidth } from "@earendil-works/pi-tui";
 import type { IssueStatus } from "twilight-gh";
+import { type IssueInput, type IssueState, issueState as machineState } from "twilight-machine";
 import { fadeColor } from "./merged-fade.js";
 
 // One icon per state, so each reads on sight (#439). Most rows are unclaimed, so theirs is a quiet open circle,
@@ -73,18 +74,22 @@ export const noMarks = (): IssueMarks => ({
   asking: new Set(),
 });
 
-// The issue machine (docs/state-machines/issue.md): one state per issue, derived on every render, never stored.
-export type IssueState = "MERGED" | "CLOSED" | "NEEDS_KEVIN" | "WORKING" | "CONFLICTED" | "PR" | "UNCLAIMED";
-
-// First match wins. An agent at work wins over a conflict it is there to fix, and a conflict over a plain open PR.
-export const issueState = (issue: IssueStatus, { working, conflicted, inReview, awaiting, phases, asking }: IssueMarks): IssueState => {
-  if (issue.state === "closed") { return issue.stateReason === "not_planned" ? "CLOSED" : "MERGED"; }
-  if (phases.get(issue.number) === "question" || asking.has(issue.number) || awaiting.has(issue.number)) { return "NEEDS_KEVIN"; }
-  if (working.has(issue.number)) { return "WORKING"; }
-  if (conflicted.has(issue.number)) { return "CONFLICTED"; }
-  if (inReview.has(issue.number)) { return "PR"; }
-  return "UNCLAIMED";
+const githubState = ({ state, stateReason }: IssueStatus): IssueInput["issue"] => {
+  if (state === "open") { return "open"; }
+  return stateReason === "not_planned" ? "not_planned" : "completed";
 };
+
+// The issue machine (docs/state-machines/issue.md): one state per issue, derived on every render, never stored.
+const issueState = (issue: IssueStatus, { working, conflicted, inReview, awaiting, phases, asking }: IssueMarks): IssueState =>
+  machineState({
+    issue: githubState(issue),
+    fixerPhase: phases.get(issue.number),
+    agentsAsking: asking.has(issue.number),
+    awaitingApproval: awaiting.has(issue.number),
+    agent: working.has(issue.number),
+    conflicted: conflicted.has(issue.number),
+    pullRequest: inReview.has(issue.number),
+  });
 
 const STATE_ICONS: Record<IssueState, string> = {
   MERGED: ISSUE_ICONS.done,
