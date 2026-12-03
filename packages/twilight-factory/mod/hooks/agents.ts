@@ -1,5 +1,6 @@
 import type { EngineInterface } from 'claude-code'
 
+import { crashReason } from './format'
 import { owns } from './issue'
 import { agentTask } from './prompts'
 import { refusal } from './session'
@@ -14,7 +15,7 @@ async function spawnAgent($: EngineInterface, cwd: string, repo: string, issue: 
   await $.process.run(['git', 'fetch', '-q', 'origin', 'main'], { cwd: top })
   const added = await $.process.run(['git', 'worktree', 'add', '-q', dir, '-b', `issue-${issue}`, 'origin/main'], { cwd: top })
   if (added.exitCode !== 0) {
-    $.ui.toast(`tf: no agent on #${issue}: ${added.stderr.trim().split('\n').at(-1)}`)
+    $.ui.toast(`tf: no agent on #${issue}: ${crashReason(added.stderr, added.exitCode)}`)
     return
   }
   const { deny } = await $.agent.spawn({ prompt: agentTask(repo, issue), description: `issue #${issue}`, cwd: dir })
