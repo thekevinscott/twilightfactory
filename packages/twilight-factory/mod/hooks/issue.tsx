@@ -2,6 +2,7 @@ import type { AgentInfo, ElementTable, UiPressArgument } from 'claude-code'
 
 import type { Opened } from '../types'
 import { approvalView } from './approval'
+import { FAILED } from './failure'
 import { byline } from './format'
 import { issueBranch } from './worktree'
 
@@ -26,7 +27,7 @@ interface Presses {
 
 export const issueView = (ui: ElementTable, shownIssue: Opened, agent: AgentInfo | undefined, { startHere, enter, press }: Presses) => {
   const { Box, Button, Markdown, Text } = ui
-  const { number, issue: detail, error } = shownIssue
+  const { number, issue: detail, failure } = shownIssue
   return (
     <Box flexDirection="column">
       <Box flexDirection="row" gap={2}>
@@ -53,7 +54,7 @@ export const issueView = (ui: ElementTable, shownIssue: Opened, agent: AgentInfo
           ))}
         </Box>
       ) : (
-        <Text dimColor={!error} color={error ? 'error' : undefined}>{error ?? `#${number} loading…`}</Text>
+        <Text dimColor={!failure} color={failure ? 'error' : undefined}>{failure ? `tf ${FAILED[failure]}` : `#${number} loading…`}</Text>
       )}
     </Box>
   )

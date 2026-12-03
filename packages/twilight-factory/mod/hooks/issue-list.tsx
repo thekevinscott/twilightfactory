@@ -2,10 +2,11 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, UiPressArgument } from 'claude-code'
 
 import { TICK_MS, hex } from './fade'
-import { cliPath, crashReason, row, rowIcon } from './format'
+import { runJson } from './failure'
+import { cliPath, row, rowIcon } from './format'
 import { PANE, resize, session, treeRows } from './pane'
 import type { Render$, Ui } from './pane'
-import type { Fading, Issue, Opened, Running, Snapshot } from '../types'
+import type { Fading, Issue, IssueDetail, Opened, Running, Snapshot } from '../types'
 
 const fading = atom({ plugin: 'tf', key: 'fading' } as const, { now: 0, issues: [] } as Fading, { shape: 'fading-1' })
 const opened = atom({ plugin: 'tf', key: 'opened' } as const, { number: 0 } as Opened, { shape: 'opened-1' })
@@ -70,16 +71,16 @@ export const rowKeys = (shown: Snapshot, faded: Fading, open: number[], room: nu
     .map(({ issue }) => `#${issue.number}`)
 
 async function loadIssue($: EngineInterface, number: number) {
-  const { exitCode, stdout, stderr } = await $.process.run(['node', cliPath($.plugin.root), 'issue', String(number), '--json'])
-  const loaded: Opened = exitCode === 0 ? { number, issue: JSON.parse(stdout) } : { number, error: crashReason(stderr, exitCode) }
+  const { value, failure } = await runJson<IssueDetail>($, ['node', cliPath($.plugin.root), 'issue', String(number), '--json'])
+  const loaded: Opened = value ? { number, issue: value } : { number, failure }
   await update($, opened, last => (last.number === number ? loaded : last))
   await resize($)
 }
 
 // An issue view that shows a tf crash reads again once tf answers, as it does mid-rebuild (#734).
 export async function rereadCrashedIssue($: EngineInterface) {
-  const { number, error } = await read($, opened)
-  if (number !== 0 && error) { await loadIssue($, number) }
+  const { number, failure } = await read($, opened)
+  if (number !== 0 && failure) { await loadIssue($, number) }
 }
 
 // Drills down into the issue, as tf's own pane does, until Escape.
