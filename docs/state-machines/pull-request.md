@@ -10,8 +10,7 @@ flowchart TD
     T[Tick] --> AM{Set to auto-merge?}
     AM -- no --> SAM[SET_TO_AUTOMERGE]
     AM -- yes --> MC{Has merge conflicts?}
-    MC -- yes --> FL{Labeled fixing?}
-    FL -- no --> W2{Local worktree<br/>exists?}
+    MC -- yes --> W2{Local worktree<br/>exists?}
     W2 -- no --> CW[CREATE_WORKTREE]
     W2 -- yes --> AC{Agent complete?}
     AC -- no --> AR{agent.json state<br/>is not not-started?}
@@ -24,7 +23,6 @@ flowchart TD
     HC -- yes --> PU{Pushed?}
     PU -- no --> P[PUSH]
     PU -- yes --> WT
-    FL -- yes --> WT
     MC -- no --> WT[WAIT]
 ```
 
