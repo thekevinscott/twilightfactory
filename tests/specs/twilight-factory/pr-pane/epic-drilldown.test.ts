@@ -1,7 +1,3 @@
-import { cpSync, mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { expect, vi } from 'vitest';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
@@ -12,12 +8,6 @@ const highlighted = (term: Term, number: string) => {
   const [cell] = term.getByText(number).cells;
   // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall has no public way to read a cell's reverse-video flag
   return cell !== undefined && term._getCharAt(cell.row, cell.col).reverse;
-};
-
-const agentDir = () => {
-  const dir = mkdtempSync(path.join(tmpdir(), 'tf-agent-'));
-  cpSync(fileURLToPath(new URL('../../../fixtures/conflict-resolver/agent', import.meta.url)), dir, { recursive: true });
-  return dir;
 };
 
 const openEpic = async (term: Term, epic: string) => {
@@ -55,17 +45,3 @@ test("A sub-issue's drilldown has no sub-issue list", async ({ terminal }) => {
   await expectTerminal(term.getByText('The first child body.')).toBeVisible();
   await expectTerminal(term.getByText('Sub-issues')).notToBeVisible();
 });
-
-// Epic #42 has sub-issues #40 and #39. Pull request #41 conflicts and closes #40; the fake model keeps the resolver busy.
-test("An epic's drilldown marks the sub-issues an agent is working on with 🟡", async ({ terminal }) => {
-  const { term } = await startTf(terminal, {
-    fixture: 'pr-pane/epic-agents',
-    env: { GH_TOKEN: 'gho_epic_agents', PI_CODING_AGENT_DIR: agentDir(), TF_POLL_MS: '50' },
-    cols: 120,
-    rows: 40,
-  });
-  await openEpic(term, '#42');
-  await expectTerminal(term.getByText('The epic with agents.')).toBeVisible();
-  await expectTerminal(term.getByText(/#40\s+🟡\s+Closed by the conflicted pull request/)).toBeVisible({ timeout: 15_000 });
-  await expectTerminal(term.getByText(/#39\s+●\s+Nobody is working on this/)).toBeVisible();
-}, 30_000);

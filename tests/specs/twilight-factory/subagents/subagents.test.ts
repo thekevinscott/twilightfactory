@@ -4,12 +4,13 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test } from 'curtaincall/vitest';
 import { expect, vi } from 'vitest';
+import { startIssueAgent } from './start-issue-agent.ts';
 
 // tf starts its agents attached, so they end with tf and nothing has to find them later (#461).
 
 const agentDir = () => {
   const dir = mkdtempSync(path.join(tmpdir(), 'tf-agent-'));
-  cpSync(fileURLToPath(new URL('../../../fixtures/conflict-resolver/agent', import.meta.url)), dir, { recursive: true });
+  cpSync(fileURLToPath(new URL('../../../fixtures/issue-agent/agent', import.meta.url)), dir, { recursive: true });
   return dir;
 };
 
@@ -44,7 +45,7 @@ const commandOf = (pid: number) => {
 };
 
 // tf runs under a shell that outlives it, as from a terminal, so tf leads no session and its death sends no SIGHUP.
-// The fake model's every turn runs `sleep 5`, so the conflict resolver's runner keeps running.
+// The fake model's every turn runs `sleep 5`, so the issue agent's runner keeps running.
 const startTfWithAgent = async (terminal: Parameters<typeof startTf>[0]) => {
   const requests = await proxyRequests();
   const env = proxyEnv('subagents/working', requests.log);
@@ -52,8 +53,9 @@ const startTfWithAgent = async (terminal: Parameters<typeof startTf>[0]) => {
   const term = terminal(`env -C ${gitRepo()} bash -c '${shell}'`, {
     cols: 120,
     rows: 40,
-    env: { ...env, GH_TOKEN: 'gho_red_working', PI_CODING_AGENT_DIR: agentDir(), TF_POLL_MS: '50' },
+    env: { ...env, GH_TOKEN: 'gho_issue_agent_start', PI_CODING_AGENT_DIR: agentDir(), TF_POLL_MS: '50', TF_REFRESH_MS: '200' },
   });
+  await startIssueAgent(term);
   await requests.next(asksTheModel);
   // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall keeps the pty private.
   const shellPid = (term as unknown as { _child: { pid: number } })._child.pid;

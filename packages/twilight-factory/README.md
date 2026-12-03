@@ -51,7 +51,7 @@ Each time one of its inputs changes, and every `refresh_ms`, the state machine
 file a `red` issue, or wait. Separately, tf watches pull requests:
 
 - a newly opened pull request gets auto-merge (merge commit);
-- a conflicted one gets a conflict resolver agent;
+- a conflicted one, or one with new comments, gets an agent in its worktree (`packages/state-machines/pull-request/README.md`);
 - a merged one fast-forwards the main checkout, runs `after_pull` (then
   reloads tf in place when that rebuilt tf's own code), removes
   worktrees under `.worktrees/` whose branch has merged.

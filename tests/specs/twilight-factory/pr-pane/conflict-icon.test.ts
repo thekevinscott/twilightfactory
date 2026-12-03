@@ -11,9 +11,7 @@ const agentDir = () => {
   return dir;
 };
 
-const isConflictCheck = ({ method, url }: { method: string; url: string }) => method === 'GET' && url.endsWith('/pulls/41');
-
-// Pull request #41 conflicts and closes #40. The fake model ends the resolver at once, so no agent is on it.
+// Pull request #41 conflicts and closes #40.
 test('It marks an open issue whose closing pull request conflicts with 🩹', async ({ terminal }) => {
   const { term } = await startTf(terminal, {
     fixture: 'pr-pane/conflicted',
@@ -26,7 +24,7 @@ test('It marks an open issue whose closing pull request conflicts with 🩹', as
 }, 30_000);
 
 // #41 stays dirty until the spec has seen 🩹, then the session switches to a fixture where it is clean,
-// as if the resolver pushed a fix.
+// as if an agent pushed a fix.
 test('It turns 🩹 into 📝 once the pull request is still open but no longer conflicts', async ({ terminal }) => {
   const { term, log } = await startTf(terminal, {
     fixture: 'pr-pane/conflicted',
@@ -37,22 +35,5 @@ test('It turns 🩹 into 📝 once the pull request is still open but no longer 
   await expectTerminal(term.getByText(/#40\s+🩹\s+Its pull request conflicts/)).toBeVisible({ timeout: 15_000 });
   proxyEnv('pr-pane/conflict-cleared', log);
   await expectTerminal(term.getByText(/#40\s+📝\s+Its pull request conflicts/)).toBeVisible({ timeout: 15_000 });
-  await expectTerminal(term.getByText(/#39\s+●\s+Nobody is working on this/)).toBeVisible();
-}, 30_000);
-
-// The same conflict, but the fake model keeps the resolver busy running `sleep`.
-test('It shows 🟡 over 🩹 while the conflict resolver works on the conflicted pull request', async ({ terminal }) => {
-  const requests = await proxyRequests();
-  const { term } = await startTf(terminal, {
-    fixture: 'pr-pane/conflicted-resolving',
-    log: requests.log,
-    env: { GH_TOKEN: 'gho_conflicted_resolving', PI_CODING_AGENT_DIR: agentDir(), TF_POLL_MS: '50' },
-    cols: 120,
-    rows: 40,
-  });
-  await expectTerminal(term.getByText(/#40\s+🟡\s+Closed by the conflicted pull request/)).toBeVisible({ timeout: 15_000 });
-  const checks = requestLog(requests.log).filter(isConflictCheck).length;
-  await requests.next(() => requestLog(requests.log).filter(isConflictCheck).length > checks + 2);
-  await expectTerminal(term.getByText(/#40\s+🟡\s+Closed by the conflicted pull request/)).toBeVisible();
   await expectTerminal(term.getByText(/#39\s+●\s+Nobody is working on this/)).toBeVisible();
 }, 30_000);

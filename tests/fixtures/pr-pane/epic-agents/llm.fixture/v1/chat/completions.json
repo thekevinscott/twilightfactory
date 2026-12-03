@@ -1,6 +1,0 @@
-data: {"id": "fake", "object": "chat.completion.chunk", "created": 0, "model": "fake", "choices": [{"index": 0, "delta": {"role": "assistant", "tool_calls": [{"index": 0, "id": "call_sleep", "type": "function", "function": {"name": "bash", "arguments": "{\"command\": \"sleep 60\"}"}}]}, "finish_reason": null}]}
-
-data: {"id": "fake", "object": "chat.completion.chunk", "created": 0, "model": "fake", "choices": [{"index": 0, "delta": {}, "finish_reason": "tool_calls"}], "usage": {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2}}
-
-data: [DONE]
-

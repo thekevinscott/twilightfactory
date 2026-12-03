@@ -52,15 +52,6 @@ export const enableAutoMerge = async (
   return "merged";
 };
 
-// Reconciled on every refresh rather than on open, so a pull request opened while tf was down gets it too.
-export const autoMergeOpen = async (github: Octokit, repo: string, onError: (number: number, error: unknown) => void): Promise<void> => {
-  const { data } = await github.rest.pulls.list({ owner: repo.split("/")[0] ?? "", repo: repo.split("/")[1] ?? "", state: "open", per_page: 100 });
-  for (const { number, node_id: nodeId, draft, auto_merge: autoMerge } of data) {
-    if (draft || autoMerge) { continue; }
-    await enableAutoMerge(github, { nodeId, draft: false }).catch((error: unknown) => onError(number, error));
-  }
-};
-
 // Each open pull request's head branch and commit, drafts included.
 export const openHeads = async (github: Octokit, repo: string) => {
   const [owner = "", name = ""] = repo.split("/");

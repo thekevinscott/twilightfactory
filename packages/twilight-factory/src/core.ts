@@ -28,7 +28,7 @@ export interface Screen {
 
 // The agents stay with the host until tf starts them itself (#544).
 export interface Agents {
-  tend: (token: string, repo: string, config: Promise<Config | undefined>) => Promise<void>;
+  tend: (token: string, repo: string) => Promise<void>;
 }
 
 export interface Host {
@@ -37,14 +37,12 @@ export interface Host {
   screen: Screen;
   agents: Agents;
   afterState?: (token: string, repo: string) => Promise<unknown>;
-  // START_AGENT and STOP_AGENT, which the Claude Code mod carries out (#805). Without them no issue machine runs.
+  // START_AGENT and STOP_AGENT, which the Claude Code mod carries out (#805). Without them no issue or pull request machine starts agents.
   agentRequests?: AgentRequests;
-  // Starts agents on pull requests that conflict or have new comments. Off while the old conflict resolvers run (#776).
-  pullRequestAgents?: boolean;
 }
 
 export interface Reactions {
-  // Absent when the host starts no resolver: a pass would mark pull requests as tried.
+  // Absent when the host shows no conflicts.
   conflicts?: ConflictReactions;
   closed: ClosedReactions;
   onError: (error: unknown) => void;
@@ -55,7 +53,7 @@ const pullRipCord = (_lines: number) => undefined;
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
-export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, afterState, agentRequests, pullRequestAgents = false }: Host) => {
+export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, afterState, agentRequests }: Host) => {
   const signIn = (verification: Verification) => screen.signIn(verification);
   const github = async () => gh.client(await githubToken(() => undefined));
 
@@ -146,10 +144,9 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
       gh.paneIssues(gh.client(token), repo).then(screen.issues, unlessRateLimit(error => screen.fail(message(error)))))),
     // The pull request machine, once per open pull request (#782).
     pullRequests: entity(whenSignedIn((token, repo) =>
-      tickPullRequests({ github: gh.client(token), repo, cwd, requests: pullRequestAgents ? agentRequests : undefined }, pullRequestFailed)
+      tickPullRequests({ github: gh.client(token), repo, cwd, requests: agentRequests }, pullRequestFailed)
         .catch(unlessRateLimit(error => screen.notify(`tf: pull requests: ${message(error)}`))))),
-    // Handled here, before tend awaits anything else: a broken config otherwise crashes Pi as an unhandled rejection.
-    agents: entity(whenSignedIn((token, repo) => agents.tend(token, repo, loadConfig(cwd).catch(() => undefined)))),
+    agents: entity(whenSignedIn((token, repo) => agents.tend(token, repo))),
     // Reads only git, so it shows while signed out.
     review: entity(showReview),
   };

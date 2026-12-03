@@ -2,7 +2,6 @@ import { atom, read, update } from 'claude-code'
 import type { Register } from 'claude-code'
 
 import { agentEnded, agentRequest, stopIdle } from './agent-requests'
-import { fillSlots, followUps, resolveConflicts } from './agents'
 import { diffView } from './diff'
 import { branch } from './epics'
 import { FADE_MS, HOLD_MS, envMs } from './fade'
@@ -28,10 +27,7 @@ const snapshot = atom({ plugin: 'tf', key: 'snapshot' } as const, { issues: [] }
 
 // The mod draws what `tf state --json` reads; Kevin's answers to drafts go through `tf approve` and `tf reject`. tf's loop is `tf run`, which the mod starts when none runs.
 // /flakes starts tf's flake auditor as a subagent.
-// With `[agents] auto` on, the mod starts the agents itself, as Claude Code subagents.
 // The agents run here, as subagents of this session: tf's process starts none.
-// The mod runs the issue agents, so it replaces a stopped one as tf does, through `tf follow-up`.
-// Agents run here as subagents: a conflict resolver on each head `tf conflicts --json` marks.
 // The status row's menu starts a tests run on main or turns auto mode on or off, as tf's own does.
 // tf's issue and pull request machines start and stop their agents here, as tf-worker subagents (#805).
 
@@ -64,16 +60,10 @@ export const register: Register = on => {
     const loop = async () => {
       const repo = await originRepo($, e.cwd).catch(() => undefined)
       if (!repo) { return }
-      const { checkout, readOnly } = await startLoop($, cli, e.cwd, repo)
+      const { readOnly } = await startLoop($, cli, e.cwd, repo)
       if (readOnly !== undefined) { await update($, snapshot, last => ({ ...last, readOnly })) }
-      return checkout
     }
-    const atRepo = async (repo: string, auto: Snapshot['auto'], checkout: string | undefined) => {
-      journal(repo)
-      if (checkout) { await resolveConflicts($, cli, checkout).catch(() => undefined) }
-      if (auto) { await fillSlots($, e.cwd, repo, auto).catch(() => undefined) }
-    }
-    const readGithub = async (checkout: string | undefined) => {
+    const readGithub = async () => {
       const fresh = await $.process
         .run(['node', cli, 'state', '--json'], { cwd: e.cwd })
         .then(
@@ -85,14 +75,13 @@ export const register: Register = on => {
       await update($, snapshot, last => (fresh.error ? { ...last, error: fresh.error } : { ...fresh, readOnly: last.readOnly }))
       if (!(fresh.error || fresh.issuesError)) { await trackClosed($, previous, fresh.issues) }
       await resize($)
-      if (fresh.repo) { await atRepo(fresh.repo, fresh.auto, checkout) }
+      if (fresh.repo) { journal(fresh.repo) }
     }
     // A tick reads GitHub only to retry a read that failed; GitHub's changes come from tf's loop (#749).
     const refreshOnce = async (github: boolean) => {
-      const checkout = await loop().catch(() => undefined)
-      if (github || (await read($, snapshot)).error) { await readGithub(checkout) }
+      await loop().catch(() => undefined)
+      if (github || (await read($, snapshot)).error) { await readGithub() }
       if (!(await read($, snapshot)).error) { await rereadCrashedIssue($).catch(() => undefined) }
-      await followUps($, cli, e.cwd).catch(() => undefined)
     }
     const refresh = async (reason: 'tick' | 'github') => {
       again = again === 'github' ? again : reason

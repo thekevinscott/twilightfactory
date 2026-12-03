@@ -5,7 +5,6 @@ default:
 
 install:
     cd packages/test-proxy && pnpm install
-    cd packages/main-state-machine && pnpm install
     cd packages/state-machines/state-machine && pnpm install
     cd packages/state-machines/agent && pnpm install
     cd packages/state-machines/issue && pnpm install
