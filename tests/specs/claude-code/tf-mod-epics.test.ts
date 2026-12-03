@@ -81,9 +81,9 @@ test('Left on a sub-issue in the pane goes up to its epic', async ({ terminal })
   await expectTerminal(term.getByText('#122 Second child task')).toBeVisible();
 });
 
-// A newer issue joins the list above the ring, and Claude Code keeps the ring at its index without raising ui.focus,
-// so the ring moves up from #90 onto the epic (#693).
-test('Right expands the epic the ring lands on when a newer issue joins the list', async ({ terminal }) => {
+// A newer issue joins the list above the ring. Claude Code keeps the ring at its index, but it stays on #90 (#718), and
+// the row above it is still the epic (#693).
+test('The ring stays on its row when a newer issue joins the list above it', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const env = { ...proxyEnv('pr-pane/epics', log), GH_TOKEN: 'gho_epics', TF_REFRESH_MS: '500' };
   const term = startClaude(terminal, { mod, env, cols: 160, cwd: gitRepo() });
@@ -95,6 +95,8 @@ test('Right expands the epic the ring lands on when a newer issue joins the list
   await expect.poll(holdsFocus(term, '#90 A plain issue')).toBe(true);
   proxyEnv('pr-pane/epics-newer', log);
   await expectTerminal(term.getByText('#130 A newer issue')).toBeVisible({ timeout: 15_000 });
+  await expect.poll(holdsFocus(term, '#90 A plain issue')).toBe(true);
+  term.write('\x1b[A');
   await expect.poll(holdsFocus(term, '#120 Nest the pane')).toBe(true);
   term.write('\x1b[C');
   await expectTerminal(term.getByText('#121 First child task')).toBeVisible();
