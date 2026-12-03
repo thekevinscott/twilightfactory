@@ -1,0 +1,50 @@
+import { expect, test } from "vitest";
+import { type Run, type SystemInput, systemMachine, systemState } from "../src/index.js";
+
+const HOUR = 60 * 60 * 1000;
+const now = Date.parse("2026-12-03T12:00:00Z");
+const ago = (ms: number) => new Date(now - ms).toISOString();
+
+const green: Run = { status: "completed", conclusion: "success", createdAt: ago(2 * HOUR), headSha: "a" };
+
+const base: SystemInput = { lastRun: green, head: "b", redIssueOpen: false, now };
+
+test.each<[string, Partial<SystemInput>, string]>([
+  ["no run yet", { lastRun: null }, "GO"],
+  ["the last run is in progress", { lastRun: { ...green, status: "in_progress", conclusion: "" } }, "STOP"],
+  ["the last run is queued", { lastRun: { ...green, status: "queued", conclusion: "" } }, "STOP"],
+  ["the last run failed and a red issue is open", { lastRun: { ...green, conclusion: "failure" }, redIssueOpen: true }, "STOP"],
+  ["the last run failed and no red issue is open", { lastRun: { ...green, conclusion: "failure" } }, "FILE_ISSUE"],
+  ["the last run timed out, which GitHub reports as cancelled", { lastRun: { ...green, conclusion: "cancelled" } }, "FILE_ISSUE"],
+  ["the last run ended any way but success", { lastRun: { ...green, conclusion: "startup_failure" } }, "FILE_ISSUE"],
+  ["a failed run with new commits still files the issue", { lastRun: { ...green, conclusion: "failure" }, head: "b" }, "FILE_ISSUE"],
+  ["the last green run is under an hour old", { lastRun: { ...green, createdAt: ago(HOUR - 1) } }, "STOP"],
+  ["the last green run is an hour old with no new commits", { lastRun: { ...green, createdAt: ago(HOUR) }, head: "a" }, "STOP"],
+  ["the last green run is an hour old with new commits", { lastRun: { ...green, createdAt: ago(HOUR) } }, "GO"],
+])("It follows the design: %s", (_, input, state) => {
+  expect(systemState({ ...base, ...input })).toBe(state);
+});
+
+const once = async function* once<T>(value: T) {
+  yield value;
+};
+
+// Each value after a timer, so the `once` inputs are all in before lastRun changes.
+const from = async function* from<T>(...values: T[]) {
+  for (const value of values) {
+    await new Promise(resolve => { setTimeout(resolve, 0); });
+    yield value;
+  }
+};
+
+test("It is a machine over async inputs", async () => {
+  const seen: string[] = [];
+  const states = systemMachine({
+    lastRun: from<Run | null>(green, { ...green, conclusion: "failure" }),
+    head: once("b"),
+    redIssueOpen: once(false),
+    now: once(now),
+  });
+  for await (const state of states) { seen.push(state); }
+  expect(seen).toEqual(["GO", "FILE_ISSUE"]);
+});

@@ -1,0 +1,83 @@
+{
+  "name": "twilight-system-machine",
+  "version": "0.0.1",
+  "description": "The CI machine: whether to test main, wait, or file an issue for a failed run",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "build": "wireit",
+    "typecheck": "wireit",
+    "test": "wireit"
+  },
+  "dependencies": {
+    "twilight-state-machine": "link:../state-machine"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.6",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.1",
+    "wireit": "^0.15.0"
+  },
+  "files": [
+    "dist/"
+  ],
+  "wireit": {
+    "build": {
+      "command": "tsc -p tsconfig.json",
+      "clean": false,
+      "files": [
+        "src/**/*.ts",
+        "!src/**/*.test.ts",
+        "tsconfig.json"
+      ],
+      "output": [
+        "dist/**"
+      ],
+      "packageLocks": [
+        "pnpm-lock.yaml"
+      ],
+      "dependencies": [
+        "../state-machine:build"
+      ]
+    },
+    "typecheck": {
+      "command": "tsc -p tsconfig.json --noEmit && tsc -p tests/tsconfig.json --noEmit",
+      "files": [
+        "src/**/*.ts",
+        "tests/**/*.ts",
+        "tsconfig.json",
+        "tests/tsconfig.json"
+      ],
+      "output": [],
+      "packageLocks": [
+        "pnpm-lock.yaml"
+      ],
+      "dependencies": [
+        "../state-machine:build"
+      ]
+    },
+    "test": {
+      "command": "vitest run",
+      "files": [
+        "src/**/*.ts",
+        "tests/**/*.ts"
+      ],
+      "output": [],
+      "packageLocks": [
+        "pnpm-lock.yaml"
+      ],
+      "dependencies": [
+        "../state-machine:build"
+      ]
+    }
+  }
+}

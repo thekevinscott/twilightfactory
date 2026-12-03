@@ -31,7 +31,7 @@ flowchart TD
 ```
 
 Actions:
-- **FILE_ISSUE**: files an issue labeled `red` and `claim` for the failed run. Its body names the failed job, its conclusion and its annotations (timeout, cancel, runner lost), so the agent knows a test failure from an infra failure. The [issue machine](../../packages/state-machines/issue/README.md) starts the agent that fixes it; its PR closes the issue when it merges.
+- **FILE_ISSUE**: files an issue labeled `red` and `claim` for the failed run. Its body names the failed job, its conclusion and its annotations (timeout, cancel, runner lost), so the agent knows a test failure from an infra failure. The [issue machine](../issue/README.md) starts the agent that fixes it; its PR closes the issue when it merges.
 
 Decisions (Kevin, 11-24):
 - Prefer derived state always; store only if absolutely necessary. No competing sources of truth.
@@ -42,3 +42,19 @@ Decisions (Kevin, 11-24):
 - Anything but success is red: "a run has to pass to stay green. Anything else, it's red." Evidence: GitHub reports a job timeout as `cancelled`, never `timed_out` (thekevinbot/schedule-check run 45392870251; a manual cancel, run 45393423356, looks the same apart from its annotation text).
 - ~~RECHECK_PRS re-runs the blocked checks once main is green, since GitHub does not re-run them itself.~~
 - (Kevin, 11-25) RECHECK_PRS removed entirely. "Upon fixing main, PRs should automatically have their actions rerun. Don't worry about edge cases." Done by a GitHub Actions workflow when a tests run on main passes, outside the machine. Any future change to this machine needs Kevin's explicit approval.
+
+## Package
+
+`twilight-system-machine`, built on [`twilight-state-machine`](../state-machine/README.md). It only decides; tf acts on the state.
+
+```typescript
+import { type SystemState, systemMachine, systemState } from 'twilight-system-machine';
+
+systemState({ lastRun, head, redIssueOpen, now }); // 'GO' | 'STOP' | 'FILE_ISSUE'
+systemMachine({ lastRun, head, redIssueOpen, now }); // the same over async iterables
+```
+
+- `lastRun`: the last `tests.yml` run on `main` (`status`, `conclusion`, `createdAt`, `headSha`), or `null` if there is none.
+- `head`: `main`'s head commit.
+- `redIssueOpen`: whether an issue labeled `red` is open.
+- `now`: epoch milliseconds, so the machine stays pure.

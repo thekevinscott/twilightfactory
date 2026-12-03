@@ -47,7 +47,7 @@ token`, then `$XDG_CONFIG_HOME/twilightfactory/github-token` (default
 ## What tf does
 
 Each time one of its inputs changes, and every `refresh_ms`, the state machine
-(`docs/state-machines/system.md` at the repo root) decides whether to dispatch `tests.yml` on `main` (plain or measured),
+(`packages/state-machines/system/README.md` at the repo root) decides whether to dispatch `tests.yml` on `main` (plain or measured),
 start the fixer, or wait. Separately, tf watches pull requests:
 
 - a newly opened pull request gets auto-merge (merge commit);
@@ -107,7 +107,7 @@ The defaults are the values above, except `after_pull`, which has none.
 The status row's menu turns `auto` on and off; it rewrites only that line.
 `interval_ms` and `measured_interval_ms` are not checked; tf assumes the
 measured interval is longer than the plain one and a multiple of it. See
-`docs/state-machines/system.md` for where they apply.
+`packages/state-machines/system/README.md` for where they apply.
 
 `poll_ms`, `refresh_ms` and `watch_ms` are read when tf starts. The other keys
 are read again each time they are used. `TF_POLL_MS`, `TF_REFRESH_MS`,

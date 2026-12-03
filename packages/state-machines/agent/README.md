@@ -1,6 +1,6 @@
 # Agent
 
-Runs one agent in a worktree until it has delivered. [issue](../../packages/state-machines/issue/README.md) and [pull-request](../../packages/state-machines/pull-request/README.md) enter it with their own parameters.
+Runs one agent in a worktree until it has delivered. [issue](../issue/README.md) and [pull-request](../pull-request/README.md) enter it with their own parameters.
 
 Parameters:
 
@@ -47,3 +47,7 @@ Actions:
 - **START_AGENT**: removes the target's `complete` label and any old `comment.md`, then launches the agent through a wrapper and increments `tries`. No limit on tries. The wrapper sets `state` to `working` with the agent's `pid` and `seen`, the time of the target's latest change, and to `complete` when the agent exits cleanly. An agent that exits with an error or dies stays `working` with a dead pid, so the next tick starts it again. "Target changed since the last run?" compares the target's latest change against `seen`.
 - **COMMENT**: posts `comment.md` on the target and labels the target `complete`. Agents have no GitHub access.
 - **DELIVER**: the parent's action, from the table, then what the table says to do with the state file.
+
+## API
+
+`agentState(input)` is the decision above, as a pure function from an `AgentInput` to an `AgentState`. `agentMachine(inputs)` runs it on the generic machine ([twilight-state-machine](../state-machine/README.md)) over one async iterable per input. The caller reduces the parameters to inputs: it reads the state file at its own path into `stateFile` (`undefined` when the worktree or the file is missing), and runs its own delivered check into `delivered`. `lastChange` is the time of the target's latest change not made by tf. CREATE_WORKTREE, START_AGENT, COMMENT and DELIVER are tf's to carry out.
