@@ -4,7 +4,7 @@ import { type AgentState, type AgentStateFile, agentState } from "twilight-agent
 import * as gh from "twilight-gh";
 import type { Implementor } from "twilight-state-machine";
 import { agentWorktree, ensureWorktree } from "../agent-worktree.js";
-import { type Launch, processAlive } from "../agent-wrapper.js";
+import { type Launch, processAlive } from "../agent-requests.js";
 import { type Action, type GitHub, git, nothing } from "./action.js";
 
 export const COMPLETE_LABEL = "complete";
@@ -22,7 +22,7 @@ export interface AgentTarget {
   from: string;
   // Relative to the worktree.
   stateFile: string;
-  // Starts the agent through the wrapper that keeps the state file (agentWrapper).
+  // Asks the Claude Code mod for the agent, which keeps the state file (requestAgent).
   launch: Launch;
   deliver: (dir: string) => Promise<void>;
   delivered: (dir: string) => Promise<boolean>;
@@ -36,7 +36,7 @@ const writeState = async (file: string, state: object) => {
   await writeFile(file, `${JSON.stringify(state)}\n`);
 };
 
-// `seen` is the time of the target's latest change, which the wrapper records for the next "Target changed?".
+// `seen` is the time of the target's latest change, which the mod records for the next "Target changed?".
 export const agentImplementor = (target: AgentTarget, seen?: string): Implementor<AgentState, Action> => {
   const { github, repo, number } = target;
   const where = async () => {
@@ -53,7 +53,7 @@ export const agentImplementor = (target: AgentTarget, seen?: string): Implemento
       await writeFile(path.join(dir, ".state", ".gitignore"), "*\n");
       await writeState(stateFile, { state: "not-started", tries: 0 });
     },
-    // Counted before the launch, so the wrapper's own writes come after it.
+    // Counted before the launch, so the mod's own writes come after it.
     START_AGENT: async () => {
       const { dir, stateFile, comment } = await where();
       await gh.removeLabel(github, repo, number, COMPLETE_LABEL);

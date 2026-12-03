@@ -1,6 +1,7 @@
 import { atom, read, update } from 'claude-code'
 import type { Register } from 'claude-code'
 
+import { agentEnded, agentRequest } from './agent-requests'
 import { fillSlots, followUps, resolveConflicts } from './agents'
 import { diffView } from './diff'
 import { branch } from './epics'
@@ -34,6 +35,7 @@ const snapshot = atom({ plugin: 'tf', key: 'snapshot' } as const, { issues: [] }
 // The mod runs the issue agents, so it replaces a stopped one as tf does, through `tf follow-up`.
 // Agents run here as subagents: a conflict resolver on each head `tf conflicts --json` marks.
 // The status row's menu starts a tests run on main or turns auto mode on or off, as tf's own does.
+// tf's issue and pull request machines start and stop their agents here, as tf-worker subagents (#805).
 
 const REFRESH_MS = 60_000
 const AGENTS_MS = 2000
@@ -57,7 +59,7 @@ export const register: Register = on => {
     const journal = (repo: string) => {
       if (journaling) { return }
       journaling = true
-      void followNotices($, repo, () => void refresh()).catch(() => undefined)
+      void followNotices($, repo, () => void refresh(), line => void agentRequest($, e.cwd, line)).catch(() => undefined)
     }
     session.hold = envMs(await $.env.get('TF_FADE_HOLD_MS'), HOLD_MS)
     session.duration = Number(await $.env.get('TF_FADE_MS')) || FADE_MS
@@ -147,6 +149,13 @@ export const register: Register = on => {
     void refreshAgents($).catch(() => undefined)
     $.ui.invalidate('ui.render')
     return started
+  })
+
+  // tf's machines read a tf-worker's end from its state file (#805).
+  on('turn.complete', async ($, e, next) => {
+    const ended = await next(e)
+    if (e.agentId) { await agentEnded($, e.agentId, e.reason === 'answer').catch(() => undefined) }
+    return ended
   })
 
   on('agent.report', async ($, e, next) => {

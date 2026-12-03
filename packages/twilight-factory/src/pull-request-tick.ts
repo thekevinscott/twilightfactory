@@ -1,9 +1,10 @@
 import * as gh from "twilight-gh";
 import { type PullRequestInput, pullRequestState } from "twilight-pull-request-machine";
-import { agentWrapper } from "./agent-wrapper.js";
+import { type AgentRequests, requestAgent } from "./agent-requests.js";
 import { type Action, type GitHub, nothing } from "./implementors/action.js";
 import { agentStep, targetLastChange } from "./implementors/agent.js";
 import { type PullRequestRef, pullRequestAgent, pullRequestImplementor } from "./implementors/pull-request.js";
+import { pullRequestAgentPrompt } from "./pull-request-agent.js";
 
 export interface OpenPullRequest extends PullRequestRef {
   url: string;
@@ -18,15 +19,12 @@ export interface Comment {
   createdAt: string;
 }
 
-// The command line of a pull request's agent, run in its worktree (pullRequestAgentCommand).
-export type PullRequestCommand = (pr: OpenPullRequest, comments: Comment[]) => (dir: string) => string[];
-
 export interface PullRequestTick {
   github: GitHub;
   repo: string;
   cwd: string;
-  // Without it, AGENT does nothing.
-  command?: PullRequestCommand;
+  // Without them, AGENT does nothing.
+  requests?: AgentRequests;
 }
 
 const split = (repo: string) => {
@@ -80,11 +78,12 @@ export const pullRequestInput = async (github: GitHub, repo: string, pr: OpenPul
 };
 
 // One step of the agent machine with the PR's parameters.
-const agentOf = ({ github, repo, cwd, command }: PullRequestTick, pr: OpenPullRequest): Action => {
-  if (!command) { return nothing; }
+const agentOf = ({ github, repo, cwd, requests }: PullRequestTick, pr: OpenPullRequest): Action => {
+  if (!requests) { return nothing; }
   return async () => {
     const all = await comments(github, repo, pr.number);
-    const target = pullRequestAgent({ github, repo, cwd, pr, launch: agentWrapper(command(pr, all)) });
+    const launch = requestAgent(requests, `pr #${pr.number}`, async () => pullRequestAgentPrompt(pr, all));
+    const target = pullRequestAgent({ github, repo, cwd, pr, launch });
     await agentStep(target, { labels: pr.labels, lastChange: targetLastChange(all) });
   };
 };

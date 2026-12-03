@@ -18,11 +18,3 @@ export const pullRequestAgentPrompt = (pr: OpenPullRequest, comments: readonly C
 Comments on the pull request, oldest first:
 
 ${commentLines(comments)}`;
-
-export const pullRequestAgentCommand = (pr: OpenPullRequest, comments: readonly Comment[]) => (_dir: string) => [
-  "claude",
-  "-p",
-  pullRequestAgentPrompt(pr, comments),
-  "--allowedTools",
-  "Read Edit Write Glob Grep Bash(git:*) Bash(just lint) Bash(just typecheck)",
-];

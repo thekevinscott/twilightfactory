@@ -38,7 +38,7 @@ const setup = (answer?: (request: Request) => unknown) => {
     github: github.github,
     repo,
     cwd,
-    // As agentWrapper does: resolves once the state file says working.
+    // As requestAgent does once the mod answers: resolves when the state file says working.
     launch: () => async (worktree, stateFile, seen) => {
       launched.push(path.relative(worktree, stateFile));
       const state = JSON.parse(readFileSync(stateFile, 'utf8'));
