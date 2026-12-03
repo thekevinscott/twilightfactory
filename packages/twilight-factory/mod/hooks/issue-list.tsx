@@ -82,16 +82,17 @@ export async function rereadCrashedIssue($: EngineInterface) {
   if (number !== 0 && error) { await loadIssue($, number) }
 }
 
-// A row is a Button, keyed by its number, so ctrl+x tab, the arrows and Enter reach it.
-// Enter drills down into the issue, as tf's own pane does, until Escape.
+// Drills down into the issue, as tf's own pane does, until Escape.
+export async function openIssue($: EngineInterface, picked: number) {
+  await update($, opened, () => ({ number: picked }))
+  // The ring keeps its place in the pane, so it would land wherever the row's index falls in the issue view, not on start agent.
+  await $.ui.focus({ requestId: PANE, key: 'start-agent' })
+  await loadIssue($, picked)
+}
+
+// A row is a Button, keyed by its number, so ctrl+x tab, the arrows and a click reach it. Enter is taken in keys.ts.
 export function issueRows($: Render$, { Box, Button, Text }: Ui, shown: Snapshot, faded: Fading, open: number[], room: number, live: Running[]) {
-  const pick = async ({ element }: UiPressArgument) => {
-    const picked = Number(element.slice(1))
-    await update($, opened, () => ({ number: picked }))
-    // The ring keeps its place in the pane, so it would land wherever the row's index falls in the issue view, not on start agent.
-    await $.ui.focus({ requestId: PANE, key: 'start-agent' })
-    await loadIssue($, picked)
-  }
+  const pick = ({ element }: UiPressArgument) => openIssue($, Number(element.slice(1)))
   const starts = new Map(faded.issues.map(({ issue, start }) => [issue.number, start]))
   const rows = listed(shown.issues.map(atWork(live)), faded)
   const color = (issue: Issue) => {

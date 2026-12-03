@@ -2,6 +2,7 @@ import { atom, read } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
 import { startAgent } from './agents'
+import { openIssue } from './issue-list'
 import { PANE, TITLE, session } from './pane'
 import type { Opened, Snapshot } from '../types'
 
@@ -29,6 +30,15 @@ export async function agentKey($: EngineInterface, ringed: string | undefined) {
   const issue = [...issues, ...issues.flatMap(top => top.subIssues ?? [])].find(({ number }) => `#${number}` === ringed)
   if (!(issue && repo && session.cwd)) { return false }
   void startAgent($, session.cwd, repo, issue.number)
+  return true
+}
+
+// Enter on the list's row `ringed` opens that issue. Taken here, not left to the row's onPress: a redraw that lands
+// with the key, as the one after the ring moves can under load, drops the press (#758). Whether the key was taken.
+export async function enterKey($: EngineInterface, ringed: string | undefined) {
+  if (!(ringed && session.rows.includes(ringed))) { return false }
+  if ((await read($, opened)).number !== 0 || (await read($, diff)).length > 0) { return false }
+  void openIssue($, Number(ringed.slice(1)))
   return true
 }
 
