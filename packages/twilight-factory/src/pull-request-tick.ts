@@ -76,21 +76,27 @@ export const pullRequestInput = async (github: GitHub, repo: string, pr: OpenPul
   return { autoMerge: true, conflicted: false, newComments: await newComments(github, repo, pr) };
 };
 
-// One step of the agent machine with the PR's parameters.
-const agentOf = ({ github, repo, cwd, requests }: PullRequestTick, pr: OpenPullRequest): Action => {
+const baseLastCommit = async (github: GitHub, repo: string, pr: OpenPullRequest) =>
+  (await github.rest.repos.getCommit({ ...split(repo), ref: pr.base })).data.commit.committer?.date;
+
+// One step of the agent machine with the PR's parameters. While the PR conflicts, its base moving counts as a change,
+// or a finished agent that changed nothing never runs again (#850).
+const agentOf = ({ github, repo, cwd, requests }: PullRequestTick, pr: OpenPullRequest, conflicting: boolean): Action => {
   if (!requests) { return nothing; }
   return async () => {
     const all = await comments(github, repo, pr.number);
+    const changes = [targetLastChange(all), conflicting ? await baseLastCommit(github, repo, pr) : undefined].filter(at => at !== undefined);
     const launch = requestAgent(requests, { kind: "pr", number: pr.number });
     const target = pullRequestAgent({ github, repo, cwd, pr, launch });
-    await agentStep(target, { labels: pr.labels, lastChange: targetLastChange(all) });
+    await agentStep(target, { labels: pr.labels, lastChange: latest(changes) });
   };
 };
 
 export const tickPullRequest = async (tick: PullRequestTick, pr: OpenPullRequest) => {
   const { github, repo } = tick;
-  const state = pullRequestState(await pullRequestInput(github, repo, pr));
-  await pullRequestImplementor({ github, repo, pr, agent: agentOf(tick, pr) })[state]();
+  const input = await pullRequestInput(github, repo, pr);
+  const state = pullRequestState(input);
+  await pullRequestImplementor({ github, repo, pr, agent: agentOf(tick, pr, input.conflicted) })[state]();
   return state;
 };
 
