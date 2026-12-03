@@ -26,6 +26,7 @@
         "./packages/test-proxy:build",
         "./packages/main-state-machine:build",
         "./packages/state-machines/state-machine:build",
+        "./packages/state-machines/agent:build",
         "./packages/gh:build",
         "./packages/twilight-factory:build"
       ]
@@ -35,6 +36,7 @@
         "./packages/test-proxy:typecheck",
         "./packages/main-state-machine:typecheck",
         "./packages/state-machines/state-machine:typecheck",
+        "./packages/state-machines/agent:typecheck",
         "./packages/gh:typecheck",
         "./packages/twilight-factory:typecheck"
       ]
