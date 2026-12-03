@@ -13,3 +13,8 @@ export const git = async (cwd: string, ...args: string[]) =>
 
 // Agents have no GitHub access, so tf pushes what they committed.
 export const push = (dir: string, branch: string) => git(dir, "push", "-q", "origin", `HEAD:refs/heads/${branch}`);
+
+export const pushed = async (dir: string, branch: string) => {
+  const remote = await git(dir, "rev-parse", "-q", "--verify", `refs/remotes/origin/${branch}`).catch(() => undefined);
+  return remote !== undefined && remote === (await git(dir, "rev-parse", "HEAD"));
+};
