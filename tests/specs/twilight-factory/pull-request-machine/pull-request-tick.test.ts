@@ -52,11 +52,12 @@ const withBranch = () => {
 
 const readState = (dir: string) => JSON.parse(readFileSync(path.join(dir, '.state/pr/agent.json'), 'utf8'));
 
-// As the Claude Code mod does: it starts the subagent and marks the state file working.
+// As the Claude Code mod does: it starts the subagent and marks the state file working, with the change it has seen.
 const mod = (started: AgentRequest[] = []): AgentRequests => ({
   start: request => {
     started.push(request);
-    writeFileSync(request.stateFile, JSON.stringify({ ...JSON.parse(readFileSync(request.stateFile, 'utf8')), state: 'working' }));
+    const seen = request.seen === undefined ? {} : { seen: request.seen };
+    writeFileSync(request.stateFile, JSON.stringify({ ...JSON.parse(readFileSync(request.stateFile, 'utf8')), state: 'working', ...seen }));
   },
   stop: () => undefined,
 });
@@ -88,9 +89,10 @@ test("The PR's agent pushes its commits once it is complete", async () => {
   const fake = github({ mergeable: 'dirty' });
   const tick = { github: fake.github, repo, cwd, requests: mod() };
   await tickPullRequest(tick, pr());
+  await tickPullRequest(tick, pr());
   git(dir, 'commit', '-q', '--allow-empty', '-m', 'Resolve the conflict');
   const stateFile = path.join(dir, '.state/pr/agent.json');
-  writeFileSync(stateFile, JSON.stringify({ state: 'complete', tries: 1 }));
+  writeFileSync(stateFile, JSON.stringify({ ...readState(dir), state: 'complete' }));
   await tickPullRequest(tick, pr());
   expect(git(origin, 'log', '-1', '--format=%s', 'fix-thing')).toBe('Resolve the conflict');
 });
