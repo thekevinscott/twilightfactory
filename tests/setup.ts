@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -101,9 +101,33 @@ const gitRepo = () => {
   return dir;
 };
 
+// Each open pull request's head, one commit past main on origin, as a fetch would leave it: tf makes a resolver's
+// worktree on it (#726).
+const fetchHeads = (cwd: string, dir: string) => {
+  const repos = path.join(dir, 'api.github.com', 'repos');
+  if (!existsSync(repos)) { return; }
+  const git = (...args: string[]) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+  const lists = readdirSync(repos).flatMap(owner => readdirSync(path.join(repos, owner)).map(name => path.join(repos, owner, name)))
+    .flatMap(repo => readdirSync(repo).filter(file => /^pulls(?:@\d+)?\.json$/.test(file)).map(file => path.join(repo, file)));
+  const heads = new Set(lists.flatMap(file => {
+    const pulls: unknown = JSON.parse(readFileSync(file, 'utf8'));
+    return Array.isArray(pulls) ? pulls.flatMap(pr => (typeof pr?.head?.ref === 'string' ? [pr.head.ref as string] : [])) : [];
+  }));
+  for (const head of heads) {
+    if (head === 'main') { continue; }
+    try {
+      const commit = git('-c', 'user.name=tf', '-c', 'user.email=tf@example.com', 'commit-tree', 'origin/main^{tree}', '-p', 'origin/main', '-m', head);
+      git('update-ref', `refs/remotes/origin/${head}`, commit, '');
+    } catch {
+      // Already there, or not a repo of the test's own with an origin/main.
+    }
+  }
+};
+
 // curtaincall has no cwd option, so `cwd` goes through `env -C`.
 // Returns once the status has left `checking`, so a spec's first assertion does not also wait out tf's GitHub startup.
 const startTf = async (terminal: TerminalFactory, { fixture, log, env = {}, cols, rows, cwd = gitRepo() }: StartOptions) => {
+  fetchHeads(cwd, fixtures(fixture));
   const session = proxy.session(fixtures(fixture), log);
   const command = ['env', '-C', cwd, ...cli];
   const term = launch(terminal, command, session, { env, cols, rows });

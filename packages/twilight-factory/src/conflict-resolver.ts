@@ -1,24 +1,24 @@
-import path from "node:path";
+import { existsSync } from "node:fs";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import * as gh from "twilight-gh";
 import { type ConflictedPullRequest, type client, NEEDS_APPROVAL, pullRequestDetails } from "twilight-gh";
 import type { StartAgent } from "./agent-host.js";
 import { agentOwner } from "./agent-owner.js";
-import { agentWorktree, dropWorktree, ensureDetachedWorktree } from "./agent-worktree.js";
+import { agentWorktree, alive, ensureWorktree } from "./agent-worktree.js";
 import { registerAgent } from "./subagents.js";
-import { worktrees } from "./worktrees.js";
 
 export const CONFLICT_RESOLVER = "conflict-resolver";
 
-// Pi's resolvers start in the worktree tf made for them and leave it to tf. Claude Code's reuse the pull request's
-// own worktree, so an issue's pull request is resolved in .worktrees/issue-<N> (#701); tf sweeps it after the merge.
+// Every resolver works in the pull request's own worktree, so an issue's pull request is resolved in
+// .worktrees/issue-<N> (#701, #726). tf makes it for Pi's; Claude Code's make it themselves. tf sweeps it after the merge.
+const KEEP = "Stop there and leave the worktree in place: tf removes it once the pull request merges.";
 const ownWorktree = (head: string) => ({
   start: `Work in the pull request's own worktree, \`.worktrees/${head}\` on branch \`${head}\`. If it exists, cd there and run \`git fetch origin\`; never discard uncommitted changes in it. If it does not, from the main checkout run \`git fetch origin\`, then \`git worktree add -B ${head} .worktrees/${head} origin/${head}\` and cd there. Then \`git merge --ff-only origin/${head}\`.`,
-  end: "Stop there and leave the worktree in place: tf removes it once the pull request merges.",
+  end: KEEP,
 });
 const TF_WORKTREE = {
-  start: "You start in your own worktree, `.worktrees/conflict-<number>`. Work there. Check out the pull request's branch first: `git fetch origin`, then `git checkout -B conflict-<number> origin/<head branch>`.",
-  end: "Stop there. tf removes your worktree once you have stopped.",
+  start: "You start in the pull request's own worktree, `.worktrees/<head branch>` on that branch. Run `git fetch origin`, then `git merge --ff-only origin/<head branch>`; never discard uncommitted changes in it.",
+  end: KEEP,
 };
 
 // Pi's agents read and comment through tf's tools; Claude Code's subagents through gh.
@@ -52,21 +52,12 @@ export const registerConflictResolver = (pi: ExtensionAPI): { dispose: () => voi
 
 type GitHub = ReturnType<typeof gh.client>;
 
-const NAME = /^conflict-(?<number>\d+)$/;
-const branchOf = (number: number) => `conflict-${number}`;
+// Marks the head tf started a resolver at, so no later pass or restart starts another there. A push makes a new head.
+export const tried = (sha: string) => `<!-- tf:conflict-resolver ${sha} -->`;
 
-// A pull request has a resolver while tf's worktree .worktrees/conflict-<N> exists.
-const resolverWorktrees = async (cwd: string) => {
-  const root = path.dirname(await agentWorktree(cwd, branchOf(0)));
-  return (await worktrees(cwd)).flatMap(({ path: dir }) => {
-    const number = Number(path.basename(dir).match(NAME)?.groups?.number);
-    return number && path.dirname(dir) === root ? [{ number, dir }] : [];
-  });
-};
-
-// A resolver is at work while a process has its cwd in its worktree, so a restart picks it up again.
-// Each pass removes the worktrees with none. What it keeps is for the screen only: the pull requests the last pass
-// found a resolver on, and the issues each closes.
+// A pull request has a resolver while tf's marker is at its head and a process is at work in its head's worktree,
+// so a restart picks it up again. The worktree is the pull request's own, so it stays when the resolver stops.
+// What it keeps is for the screen only: the pull requests the last pass found a resolver on, and the issues each closes.
 export const conflictResolvers = (startAgent: StartAgent, onChange: () => void) => {
   const owner = agentOwner(startAgent, CONFLICT_RESOLVER, () => onChange());
   let live: number[] = [];
@@ -79,11 +70,13 @@ export const conflictResolvers = (startAgent: StartAgent, onChange: () => void) 
     for (const number of unknown) { closes.set(number, await gh.closingIssues(github, repo, number)); }
     onChange();
   };
+  const marked = async (github: GitHub, repo: string, number: number, sha: string) =>
+    (await gh.issueComments(github, repo, number)).some(body => body.includes(tried(sha)));
   return {
     start: async (cwd: string, github: GitHub, repo: string, pr: ConflictedPullRequest) => {
-      await owner.once(branchOf(pr.number), async () => {
-        const dir = await agentWorktree(cwd, branchOf(pr.number));
-        await ensureDetachedWorktree(cwd, dir);
+      await owner.once(pr.head, async () => {
+        const dir = await agentWorktree(cwd, pr.head);
+        await ensureWorktree(cwd, dir, pr.head, pr.head);
         await owner.launch(dir, task(pr));
       });
       live = [...new Set([...live, pr.number])];
@@ -91,15 +84,11 @@ export const conflictResolvers = (startAgent: StartAgent, onChange: () => void) 
     },
     tend: async (cwd: string, github: GitHub, repo: string) => {
       const found: number[] = [];
-      const dirs = await resolverWorktrees(cwd);
-      for (const { number, dir } of dirs) {
-        const atWork = await owner.once(branchOf(number), async () => {
-          if (await owner.atWork(dir)) { return true; }
-          await dropWorktree(cwd, dir, branchOf(number));
-          return false;
-        });
-        // Undefined while a start holds it.
-        if (atWork !== false) { found.push(number); }
+      const heads = await gh.openHeads(github, repo);
+      for (const { number, head, headSha } of heads) {
+        const dir = await agentWorktree(cwd, head);
+        if (!(owner.starting(dir) || (existsSync(dir) && (await alive(dir))))) { continue; }
+        if ((await marked(github, repo, number, headSha)) && (await owner.atWork(dir))) { found.push(number); }
       }
       live = found;
       await show(github, repo);
