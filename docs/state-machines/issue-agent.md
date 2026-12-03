@@ -14,6 +14,7 @@ Works one issue through to a PR that fixes it. Kevin starts one from the pane or
 | fix PR | newest open or merged PR that closes the issue (`gh.fixPullRequest`) |
 | fix PRs | every open or merged PR that closes the issue, with whether each is a draft (`gh.issuePullRequests`) |
 | PR run | newest completed `pr-tests.yml` run on the fix PR's branch (`gh.lastBranchRun`) |
+| iceboxed | the issue's `icebox` label (`gh.iceboxed`) |
 | agents started | tf's comments on the issue marked `<!-- tf:resumed -->`; one marked `<!-- tf:asked -->` hands it to Kevin |
 
 Nothing is stored. An issue has an agent while its worktree exists, so a restart picks every issue agent up again on the first refresh. What tf keeps is for the screen only: each issue's last phase and the run to open in the inspector.
@@ -35,7 +36,7 @@ The drilldown adds **completed**: **waiting** and its last fix PR lookup found t
 - Every refresh, for each issue worktree, one at a time per issue:
   1. More than one open fix PR that is not a draft: tf closes each but the newest, with a comment naming the one it keeps. Drafts wait on Kevin, so tf leaves them. `tf run` does this step alone, for the Claude Code mod, which runs the agents (#611).
   2. An agent at work: **fixing**. One whose worktree changed nothing for `TF_HUNG_MS` (20 minutes) is stopped, and the next refresh replaces it.
-  3. Follow-up ([agent owner](agent-owner.md)): nothing to act on is **waiting**.
+  3. Follow-up ([agent owner](agent-owner.md)): nothing to act on is **waiting**. So is an issue labeled `icebox`: it gets no new agent, from tf or from `tf follow-up` (#750).
   4. The issue has the asked comment, or an open draft whose body starts with `Needs Kevin's approval` closes or mentions it (`Fixes #N` or `Refs #N`): **question**. No comment and no new agent for the draft (#518).
   5. tf already started `MAX_RESUMES` (3) new agents there: comment that Kevin is needed: **question**.
   6. Otherwise comment the next count and start a fresh agent in the worktree with the task and the follow-up: no fix PR, "open one that says `Fixes #N`"; a failed `pr-tests.yml` run on the PR's head, its logs.
