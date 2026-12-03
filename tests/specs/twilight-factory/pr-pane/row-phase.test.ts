@@ -39,7 +39,7 @@ test('An issue row with an agent at work shows the working icon and no fixing te
   await expectTerminal(term.getByText(/#40\s+🟡\s+main is red at aaa/)).toBeVisible({ timeout: 15_000 });
   // Read the screen now: the fixer is still at work, so 🟡 is up and a `fixing` suffix would be too.
   expect(term.getByText(/main is red at aaa\s+fixing/).cells).toHaveLength(0);
-  await expectTerminal(term.getByText(/#39\s+○\s+Nobody is working on this\s+\S/)).notToBeVisible();
+  await expectTerminal(term.getByText(/#39\s+●\s+Nobody is working on this\s+\S/)).notToBeVisible();
 }, 45_000);
 
 // The fixer stops after one turn; its PR #41 is open and the tests run at its head is still going.

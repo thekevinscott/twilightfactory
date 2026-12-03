@@ -50,7 +50,7 @@ const refreshes = async (log: string, count: number) => {
 // #91's open PR #95 closes it, from a branch that is not issue-91.
 test('a on an issue that an open pull request already fixes starts no agent and makes no worktree', async ({ terminal }) => {
   const { term, requests, cwd } = await start(terminal, 'issue-agent/fixed', 'gho_one_per_issue_open');
-  await expectTerminal(term.getByText(/#91\s+○/)).toBeVisible({ timeout: 15_000 });
+  await expectTerminal(term.getByText(/#91\s+●/)).toBeVisible({ timeout: 15_000 });
   term.keyUp();
   await vi.waitFor(() => {
     if (!highlighted(term, '#91')) { throw new Error('#91 is not selected'); }
@@ -65,7 +65,7 @@ test('a on an issue that an open pull request already fixes starts no agent and 
 test('Auto mode starts no agent on an issue with an open or merged fix pull request', async ({ terminal }) => {
   const { term, requests, cwd } = await start(terminal, 'issue-agent/fixed', 'gho_one_per_issue_auto', dir =>
     writeFileSync(path.join(dir, '.twilightfactory.toml'), '[agents]\nauto = true\nmax_running = 3\n'));
-  await expectTerminal(term.getByText(/#91\s+○/)).toBeVisible({ timeout: 15_000 });
+  await expectTerminal(term.getByText(/#91\s+●/)).toBeVisible({ timeout: 15_000 });
   await refreshes(requests.log, 10);
   expect(agentTurns(requests.log)).toEqual([]);
   expect(existsSync(path.join(cwd, '.worktrees', 'issue-90'))).toBe(false);

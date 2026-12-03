@@ -13,7 +13,7 @@ const highlighted = (term: Term, number: string) => {
 // Issue #91 in the pr-pane/issue-view fixture has labels, a long markdown body and one comment.
 const openIssue = async (terminal) => {
   const { term } = await startTf(terminal, { fixture: 'pr-pane/issue-view', env: { GH_TOKEN: 'gho_issue' }, cols: 120, rows: 40 });
-  await expectTerminal(term.getByText(/#90\s+○/)).toBeVisible();
+  await expectTerminal(term.getByText(/#90\s+●/)).toBeVisible();
   term.keyUp();
   await vi.waitFor(() => {
     if (!highlighted(term, '#91')) { throw new Error('#91 is not highlighted'); }
@@ -25,7 +25,7 @@ const openIssue = async (terminal) => {
 
 test('Enter on an issue shows it over the whole window', async ({ terminal }) => {
   const term = await openIssue(terminal);
-  await expectTerminal(term.getByText(/#91\s+○\s+Open and in review/)).toBeVisible();
+  await expectTerminal(term.getByText(/#91\s+●\s+Open and in review/)).toBeVisible();
   await expectTerminal(term.getByText('bug, pane')).toBeVisible();
   await expectTerminal(term.getByText('bold words')).toBeVisible();
   await expectTerminal(term.getByText('**bold words**')).notToBeVisible();
