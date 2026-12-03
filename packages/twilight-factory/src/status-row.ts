@@ -6,8 +6,7 @@ import type { FixPhase } from "./red-fixer.js";
 
 const labels: Record<string, [dot: string, text: string]> = {
   "…": ["⚪", "checking"],
-  GO_PLAIN: ["🔵", "tests due"],
-  GO_MEASURED: ["🔵", "tests due"],
+  GO: ["🔵", "tests due"],
   // tf starts the fixer as soon as it sees the failure.
   FILE_ISSUE: ["🟠", "fixing"],
   SIGN_IN: ["🟡", "sign in to GitHub"],

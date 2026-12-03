@@ -97,7 +97,7 @@ export const setAutoAgents = async (cwd: string, on: boolean) => {
   await writeFile(file, withAuto((await read(file)) ?? "", on));
 };
 
-export const intervals = (config: Config) => ({ interval: config.interval_ms, measuredInterval: config.measured_interval_ms });
+export const intervals = (config: Config) => ({ interval: config.interval_ms });
 
 const MINUTE = 60 * 1000;
 // An unchanged read answers 304, which costs no rate limit, so the watch can run often.

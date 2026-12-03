@@ -16,13 +16,6 @@ const repoWith = (config?: string) => {
 const isDispatch = ({ method, url }: { method: string; url: string }) =>
   method === 'POST' && url.endsWith('/actions/workflows/tests.yml/dispatches');
 
-const dispatchedKind = async (terminal, fixture: string, config?: string) => {
-  const requests = await proxyRequests();
-  await startTf(terminal, { fixture, log: requests.log, cwd: repoWith(config), env: { GH_TOKEN: 'gho_run' } });
-  const dispatch = await requests.next(isDispatch);
-  return JSON.parse(dispatch.body as string).inputs.kind;
-};
-
 // Fixture runs are dated 2000, so only an interval of centuries (1e13 ms) holds them back.
 const CENTURIES = 10_000_000_000_000;
 
@@ -31,12 +24,4 @@ test('interval_ms sets how long tf waits after a passing run before testing agai
   const { term } = await startTf(terminal, { fixture: 'run/go-plain', log: requests.log, cwd: repoWith(`interval_ms = ${CENTURIES}\n`), env: { GH_TOKEN: 'gho_run' } });
   await waitForStatus(term, /🟢/);
   expect(requestLog(requests.log).filter(isDispatch)).toEqual([]);
-});
-
-test('Without measured_interval_ms a measured run is due a day after the last one', async ({ terminal }) => {
-  expect(await dispatchedKind(terminal, 'run/measured-due')).toBe('measured');
-});
-
-test('measured_interval_ms sets how often tf forces a measured run', async ({ terminal }) => {
-  expect(await dispatchedKind(terminal, 'run/measured-due', `measured_interval_ms = ${CENTURIES}\n`)).toBe('plain');
 });

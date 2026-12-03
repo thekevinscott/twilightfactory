@@ -14,7 +14,6 @@ interface Case {
   name: string;
   inputs: {
     lastRun: Run | null;
-    lastMeasuredRun: Run | null;
     head: string;
     openRedIssue?: boolean;
   };
@@ -22,8 +21,6 @@ interface Case {
 }
 
 const passed2h = run("completed", "success", 2 * HOURS, "aaa");
-const measured2h = passed2h;
-const measured25h = run("completed", "success", 25 * HOURS, "zzz");
 
 const passed = (minutes: number, headSha = "aaa") => run("completed", "success", minutes, headSha);
 const failed = (minutes: number, headSha = "aaa") => run("completed", "failure", minutes, headSha);
@@ -32,130 +29,93 @@ const cases: Case[] = [
   // No history
   {
     name: "never run",
-    inputs: { lastRun: null, lastMeasuredRun: null, head: "bbb" },
-    outputs: { state: "GO_MEASURED", fetched: ["lastRun"] },
+    inputs: { lastRun: null, head: "bbb" },
+    outputs: { state: "GO", fetched: ["lastRun"] },
   },
 
   // A run is underway
   {
     name: "a run is queued",
-    inputs: { lastRun: run("queued", "", 1, "aaa"), lastMeasuredRun: measured25h, head: "bbb" },
+    inputs: { lastRun: run("queued", "", 1, "aaa"), head: "bbb" },
     outputs: { state: "STOP", fetched: ["lastRun"] },
   },
   {
     name: "a run is in progress",
-    inputs: { lastRun: run("in_progress", "", 30, "aaa"), lastMeasuredRun: measured25h, head: "bbb" },
+    inputs: { lastRun: run("in_progress", "", 30, "aaa"), head: "bbb" },
     outputs: { state: "STOP", fetched: ["lastRun"] },
   },
   {
     name: "a run has been in progress for two hours",
-    inputs: { lastRun: run("in_progress", "", 2 * HOURS, "aaa"), lastMeasuredRun: measured25h, head: "bbb" },
+    inputs: { lastRun: run("in_progress", "", 2 * HOURS, "aaa"), head: "bbb" },
     outputs: { state: "STOP", fetched: ["lastRun"] },
   },
 
   // Red
   {
     name: "failed 30 minutes ago, no red issue",
-    inputs: { lastRun: failed(30), lastMeasuredRun: measured25h, head: "aaa" },
+    inputs: { lastRun: failed(30), head: "aaa" },
     outputs: { state: "FILE_ISSUE", fetched: ["lastRun", "head", "openRedIssue"] },
   },
   {
     name: "failed two hours ago, new commits, no red issue",
-    inputs: { lastRun: failed(2 * HOURS), lastMeasuredRun: measured25h, head: "bbb" },
-    outputs: { state: "GO_PLAIN", fetched: ["lastRun", "head", "lastMeasuredRun"] },
+    inputs: { lastRun: failed(2 * HOURS), head: "bbb" },
+    outputs: { state: "GO", fetched: ["lastRun", "head"] },
   },
   {
-    name: "failed two hours ago, new commits, measured run red",
-    inputs: { lastRun: failed(2 * HOURS), lastMeasuredRun: failed(2 * HOURS), head: "bbb" },
-    outputs: { state: "GO_MEASURED", fetched: ["lastRun", "head", "lastMeasuredRun"] },
+    name: "timed out two hours ago, new commits",
+    inputs: { lastRun: run("completed", "timed_out", 2 * HOURS, "aaa"), head: "bbb" },
+    outputs: { state: "GO", fetched: ["lastRun", "head"] },
   },
   {
     name: "failed 30 minutes ago, red issue open",
-    inputs: { lastRun: failed(30), lastMeasuredRun: measured25h, head: "aaa", openRedIssue: true },
+    inputs: { lastRun: failed(30), head: "aaa", openRedIssue: true },
     outputs: { state: "STOP", fetched: ["lastRun", "head", "openRedIssue"] },
   },
   {
     name: "failed two days ago, red issue open",
-    inputs: { lastRun: failed(48 * HOURS), lastMeasuredRun: measured25h, head: "aaa", openRedIssue: true },
+    inputs: { lastRun: failed(48 * HOURS), head: "aaa", openRedIssue: true },
     outputs: { state: "STOP", fetched: ["lastRun", "head", "openRedIssue"] },
-  },
-  {
-    name: "failed measured run, no red issue",
-    inputs: { lastRun: failed(2 * HOURS), lastMeasuredRun: failed(2 * HOURS), head: "aaa" },
-    outputs: { state: "FILE_ISSUE", fetched: ["lastRun", "head", "openRedIssue"] },
   },
 
   // Green again
   {
     name: "passed, red issue still open",
-    inputs: { lastRun: passed(30), lastMeasuredRun: measured25h, head: "bbb", openRedIssue: true },
+    inputs: { lastRun: passed(30), head: "bbb", openRedIssue: true },
     outputs: { state: "STOP", fetched: ["lastRun"] },
   },
 
   // Green, waiting
   {
     name: "passed 30 minutes ago, new commits",
-    inputs: { lastRun: passed(30), lastMeasuredRun: measured25h, head: "bbb" },
+    inputs: { lastRun: passed(30), head: "bbb" },
     outputs: { state: "STOP", fetched: ["lastRun"] },
   },
   {
     name: "passed 59 minutes ago, new commits",
-    inputs: { lastRun: passed(59), lastMeasuredRun: measured25h, head: "bbb" },
+    inputs: { lastRun: passed(59), head: "bbb" },
     outputs: { state: "STOP", fetched: ["lastRun"] },
   },
   {
-    name: "passed two hours ago, no new commits, measured run overdue",
-    inputs: { lastRun: passed2h, lastMeasuredRun: measured25h, head: "aaa" },
-    outputs: { state: "STOP", fetched: ["lastRun", "lastMeasuredRun", "head"] },
+    name: "passed two hours ago, no new commits",
+    inputs: { lastRun: passed2h, head: "aaa" },
+    outputs: { state: "STOP", fetched: ["lastRun", "head"] },
   },
   {
     name: "passed two days ago, no new commits",
-    inputs: { lastRun: passed(48 * HOURS), lastMeasuredRun: passed(48 * HOURS), head: "aaa" },
-    outputs: { state: "STOP", fetched: ["lastRun", "lastMeasuredRun", "head"] },
+    inputs: { lastRun: passed(48 * HOURS), head: "aaa" },
+    outputs: { state: "STOP", fetched: ["lastRun", "head"] },
   },
 
   // Green, go
   {
-    name: "passed two hours ago, new commits, measured two hours ago",
-    inputs: { lastRun: passed2h, lastMeasuredRun: measured2h, head: "bbb" },
-    outputs: { state: "GO_PLAIN", fetched: ["lastRun", "lastMeasuredRun", "head"] },
+    name: "passed two hours ago, new commits",
+    inputs: { lastRun: passed2h, head: "bbb" },
+    outputs: { state: "GO", fetched: ["lastRun", "head"] },
   },
   {
-    name: "passed two hours ago, new commits, measured 23 hours ago",
-    inputs: { lastRun: passed2h, lastMeasuredRun: passed(23 * HOURS, "yyy"), head: "bbb" },
-    outputs: { state: "GO_PLAIN", fetched: ["lastRun", "lastMeasuredRun", "head"] },
-  },
-  {
-    name: "passed two hours ago, new commits, measured 25 hours ago",
-    inputs: { lastRun: passed2h, lastMeasuredRun: measured25h, head: "bbb" },
-    outputs: { state: "GO_MEASURED", fetched: ["lastRun", "lastMeasuredRun", "head"] },
-  },
-  {
-    name: "passed two hours ago, new commits, never measured",
-    inputs: { lastRun: passed2h, lastMeasuredRun: null, head: "bbb" },
-    outputs: { state: "GO_MEASURED", fetched: ["lastRun", "lastMeasuredRun", "head"] },
-  },
-  {
-    name: "passed two hours ago, new commits, last measured run failed 25 hours ago",
-    inputs: { lastRun: passed2h, lastMeasuredRun: failed(25 * HOURS), head: "bbb" },
-    outputs: { state: "GO_MEASURED", fetched: ["lastRun", "lastMeasuredRun"] },
-  },
-
-  // Green after a fix, but the last measured run did not pass
-  {
-    name: "fixed 30 minutes ago by a plain run, measured run failed",
-    inputs: { lastRun: passed(30), lastMeasuredRun: failed(3 * HOURS), head: "aaa" },
-    outputs: { state: "STOP", fetched: ["lastRun"] },
-  },
-  {
-    name: "fixed two hours ago by a plain run, measured run failed, no new commits",
-    inputs: { lastRun: passed2h, lastMeasuredRun: failed(3 * HOURS), head: "aaa" },
-    outputs: { state: "GO_MEASURED", fetched: ["lastRun", "lastMeasuredRun"] },
-  },
-  {
-    name: "fixed two hours ago by a plain run, measured run failed, new commits",
-    inputs: { lastRun: passed2h, lastMeasuredRun: failed(3 * HOURS), head: "bbb" },
-    outputs: { state: "GO_MEASURED", fetched: ["lastRun", "lastMeasuredRun"] },
+    name: "passed two days ago, new commits",
+    inputs: { lastRun: passed(48 * HOURS), head: "bbb" },
+    outputs: { state: "GO", fetched: ["lastRun", "head"] },
   },
 ];
 
@@ -170,7 +130,6 @@ test.for(cases)("$name is $outputs.state", async ({ inputs, outputs }) => {
 
   const state = await mainStateMachine({
     lastRun: fetcher("lastRun", inputs.lastRun),
-    lastMeasuredRun: fetcher("lastMeasuredRun", inputs.lastMeasuredRun),
     head: fetcher("head", inputs.head),
     openRedIssue: fetcher("openRedIssue", inputs.openRedIssue ?? false),
   });
@@ -181,7 +140,6 @@ test.for(cases)("$name is $outputs.state", async ({ inputs, outputs }) => {
 test.for([
   ["lastRun", passed2h],
   ["head", passed2h],
-  ["lastMeasuredRun", passed2h],
   ["openRedIssue", failed(30, "bbb")],
 ] as const)("a failure fetching %s is fatal", async ([failing, lastRun]) => {
   const fetch = <Value>(name: string, value: Value) => async () => {
@@ -195,7 +153,6 @@ test.for([
     mainStateMachine({
       lastRun: fetch("lastRun", lastRun),
       head: fetch("head", "bbb"),
-      lastMeasuredRun: fetch("lastMeasuredRun", measured25h),
       openRedIssue: fetch("openRedIssue", false),
     }),
   ).rejects.toThrow(`could not fetch ${failing}`);

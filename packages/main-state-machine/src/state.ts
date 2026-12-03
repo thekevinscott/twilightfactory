@@ -8,30 +8,26 @@ export interface Run {
 
 // Each input is fetched only when the state depends on it.
 export interface Inputs<Args extends unknown[] = []> {
-  // The latest run of either kind, plain or measured, skipping runs that never finished testing. A job timeout reads as `timed_out`.
+  // The latest run, skipping runs that never finished testing. A job timeout reads as `timed_out`.
   lastRun: (...args: Args) => Promise<Run | null>;
-  lastMeasuredRun: (...args: Args) => Promise<Run | null>;
   // The head commit of the default branch.
   head: (...args: Args) => Promise<string>;
   // Whether an issue for the red main branch is open.
   openRedIssue: (...args: Args) => Promise<boolean>;
-  // Milliseconds to wait after a green run before testing again, and between measured runs. Defaults: an hour, a day.
+  // Milliseconds to wait after a green run before testing again. Default: an hour.
   interval?: number;
-  measuredInterval?: number;
 }
 
-export type State = "STOP" | "GO_PLAIN" | "GO_MEASURED" | "FILE_ISSUE";
+export type State = "STOP" | "GO" | "FILE_ISSUE";
 
 const isRed = (run: Run) => run.conclusion === "failure" || run.conclusion === "timed_out";
 
 const HOUR = 60 * 60 * 1000;
-const DAY = 24 * HOUR;
 
 const red = async <Args extends unknown[]>(inputs: Inputs<Args>, args: Args, lastRun: Run): Promise<State> => {
   // Only the fix can merge while main is red, so a moved head means the fix landed and needs confirming.
   if (lastRun.headSha !== (await inputs.head(...args))) {
-    const lastMeasuredRun = await inputs.lastMeasuredRun(...args);
-    return lastMeasuredRun !== null && isRed(lastMeasuredRun) ? "GO_MEASURED" : "GO_PLAIN";
+    return "GO";
   }
   return (await inputs.openRedIssue(...args)) ? "STOP" : "FILE_ISSUE";
 };
@@ -43,7 +39,7 @@ export const state = async <Args extends unknown[]>(
 ): Promise<State> => {
   const lastRun = await inputs.lastRun(...args);
   if (lastRun === null) {
-    return "GO_MEASURED";
+    return "GO";
   }
   if (lastRun.status !== "completed") {
     return "STOP";
@@ -54,16 +50,5 @@ export const state = async <Args extends unknown[]>(
   if (now.getTime() - new Date(lastRun.createdAt).getTime() < (inputs.interval ?? HOUR)) {
     return "STOP";
   }
-  const lastMeasuredRun = await inputs.lastMeasuredRun(...args);
-  // A fix confirmed by a plain run says nothing about the speed or memory failure it followed.
-  if (lastMeasuredRun !== null && isRed(lastMeasuredRun)) {
-    return "GO_MEASURED";
-  }
-  if (lastRun.headSha === (await inputs.head(...args))) {
-    return "STOP";
-  }
-  if (lastMeasuredRun === null || now.getTime() - new Date(lastMeasuredRun.createdAt).getTime() >= (inputs.measuredInterval ?? DAY)) {
-    return "GO_MEASURED";
-  }
-  return "GO_PLAIN";
+  return lastRun.headSha === (await inputs.head(...args)) ? "STOP" : "GO";
 };

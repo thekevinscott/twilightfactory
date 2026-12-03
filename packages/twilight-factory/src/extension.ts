@@ -104,7 +104,7 @@ export default function tfExtension(pi: ExtensionAPI) {
   const showState = (text: string, running?: gh.Kind, fixing?: number[], lastRun?: number) => {
     state = text;
     // A failed run with a moved head means the fix landed (see the state machine).
-    const phase = fixer.phase(lastRun, text === "GO_PLAIN" || text === "GO_MEASURED");
+    const phase = fixer.phase(lastRun, text === "GO");
     pane.status(text, running, fixing, phase);
     pane.agent(phase && fixer.attached() ? `fixer · ${phase}` : undefined);
     pane.phases(new Map(phase ? (fixing ?? []).map(issue => [issue, phase]) : []));
