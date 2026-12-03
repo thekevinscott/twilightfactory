@@ -113,12 +113,6 @@ export interface Opened {
   answered?: string
 }
 
-// One entry of what `tf spec-reviews --json` prints: a merged pull request and its reviewer's task.
-export interface SpecReview {
-  number: number
-  prompt: string
-}
-
 // Issues that left the open list, each since `start`, and the time the fade last drew at.
 export interface Fading {
   now: number

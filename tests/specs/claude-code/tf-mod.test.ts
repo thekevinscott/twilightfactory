@@ -200,21 +200,16 @@ test('With [agents] auto on, the mod starts a Claude Code agent on the oldest re
   expect(existsSync(path.join(cwd, '.worktrees/issue-91'))).toBe(false);
 }, 60_000);
 
-const toReviewer = (pr: number) => ({ url, body }: { url: string; body: string }) =>
-  url.includes('/v1/messages') && body.includes(`Pull request #${pr} (https://github.com/thekevinscott/twilightfactory/pull/${pr}) merged`);
-
-test('It starts the spec reviewer as a subagent on each merged pull request that edits or deletes a spec', async ({ terminal }) => {
-  const { log, next } = await proxyRequests();
-  startClaude(terminal, { mod, env: { ...proxyEnv('spec-reviewer/merged', log), GH_TOKEN: 'gho_mod' }, cols: 160, cwd: gitRepo() });
-  const [edited, deleted] = await Promise.all([next(toReviewer(51)), next(toReviewer(55))]);
-  expect(edited.body).toContain('tests/specs/gh/gh.test.ts');
-  expect(edited.body).toContain('Linked issues: #50.');
-  expect(edited.body).not.toContain('The author says this spec change is fine.');
-  expect(deleted.body).toContain('tests/specs/gh/conflicts.test.ts');
-  expect(deleted.body).toContain('It links no issue.');
-  const comments = requestLog(log).filter(({ method, url }) => method === 'POST' && url.includes('/comments'));
-  expect(comments.map(({ url }) => url.match(/issues\/(?<pr>\d+)\/comments/)?.groups?.pr).sort()).toEqual(['51', '55']);
-});
+// #51 and #55 merged and edited specs. Test changes are checked in the review step instead (#747).
+test('It starts no spec reviewer on a merged pull request that edits a spec', async ({ terminal }) => {
+  const { log } = await proxyRequests();
+  startClaude(terminal, { mod, env: { ...proxyEnv('tf-mod/merged-spec-edit', log), GH_TOKEN: 'gho_mod', TF_REFRESH_MS: '500' }, cols: 160, cwd: gitRepo() });
+  const stateReads = () => requestLog(log).filter(({ method, url }) => method === 'GET' && url.includes('/actions/workflows/tests.yml/runs')).length;
+  await expect.poll(stateReads, { timeout: 30_000 }).toBeGreaterThan(3);
+  expect(requestLog(log).filter(({ url, body }) => url.includes('/v1/messages') && /Pull request #5[15]\b/.test(String(body)))).toEqual([]);
+  expect(requestLog(log).filter(({ url, body }) => url.includes('api.github.com/graphql') && String(body).includes('MergedPullRequests'))).toEqual([]);
+  expect(requestLog(log).filter(({ method, url }) => method === 'POST' && url.includes('/comments'))).toEqual([]);
+}, 60_000);
 
 test('It starts a conflict resolver subagent on a conflicting pull request, once per head', async ({ terminal }) => {
   const { log, next } = await proxyRequests();

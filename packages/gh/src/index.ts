@@ -71,44 +71,6 @@ export const pullRequestDetails = async (github: Octokit, repo: string, numbers:
     .map(node => ({ number: node.number, title: node.title, body: node.body, closes: node.closingIssuesReferences.nodes.map(issue => issue.number) }));
 };
 
-export interface MergedPullRequest {
-  number: number;
-  body: string;
-  url: string;
-  mergedAt: string;
-  // changeType as GitHub gives it: ADDED, MODIFIED, DELETED, RENAMED, COPIED or CHANGED. A rename's old path is not given.
-  files: { path: string; changeType: string }[];
-}
-
-const mergedPullRequestsQuery = `query MergedPullRequests($owner: String!, $repo: String!) {
-  repository(owner: $owner, name: $repo) {
-    pullRequests(states: MERGED, first: 100, orderBy: { field: UPDATED_AT, direction: DESC }) {
-      nodes { number body url mergedAt files(first: 100) { nodes { path changeType } } }
-    }
-  }
-}`;
-
-// The 100 most recently updated merged pull requests with their files, in one call where REST takes one each.
-export const mergedPullRequests = async (github: Octokit, repo: string): Promise<MergedPullRequest[]> => {
-  type Node = Omit<MergedPullRequest, "files"> & { files: { nodes: MergedPullRequest["files"] } | null };
-  const result = await github.graphql<{ repository: { pullRequests: { nodes: Node[] } } }>(mergedPullRequestsQuery, split(repo));
-  return result.repository.pullRequests.nodes.map(({ number, body, url, mergedAt, files }) => ({ number, body, url, mergedAt, files: files?.nodes ?? [] }));
-};
-
-// The last 100 comments' bodies on each pull request, in one call.
-export const pullRequestComments = async (github: Octokit, repo: string, numbers: number[]): Promise<Map<number, string[]>> => {
-  if (numbers.length === 0) { return new Map(); }
-  const fields = numbers.map(number => `pr${number}: pullRequest(number: ${number}) { number comments(last: 100) { nodes { body } } }`);
-  type Node = { number: number; comments: { nodes: { body: string }[] } } | null;
-  const result = await github.graphql<{ repository: Record<string, Node> }>(
-    `query PullRequestComments($owner: String!, $repo: String!) { repository(owner: $owner, name: $repo) { ${fields.join(" ")} } }`,
-    split(repo),
-  );
-  return new Map(Object.values(result.repository)
-    .filter((node): node is NonNullable<Node> => node !== null)
-    .map(node => [node.number, node.comments.nodes.map(({ body }) => body)]));
-};
-
 export const startRun = async (github: Octokit, repo: string, kind: Kind): Promise<void> => {
   await github.rest.actions.createWorkflowDispatch({ ...split(repo), workflow_id: WORKFLOW, ref: "main", inputs: { kind } });
 };

@@ -71,15 +71,6 @@ program
   });
 
 program
-  .command("spec-reviews")
-  .description("claim the merged pull requests whose spec edits no reviewer has seen, and print each reviewer's task")
-  .requiredOption("--json", "as JSON")
-  .action(async () => {
-    const { specReviews } = await import("./state.js");
-    process.stdout.write(`${JSON.stringify(await specReviews(process.cwd()), null, 2)}\n`);
-  });
-
-program
   .command("follow-up <number>")
   .description("for the issue's stopped agent: comment on the issue and print the next agent's task, or hand the issue to Kevin")
   .requiredOption("--json", "as JSON")

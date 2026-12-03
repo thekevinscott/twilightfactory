@@ -4,7 +4,7 @@ import { crashReason } from './format'
 import { owns } from './issue'
 import { agentTask } from './prompts'
 import { refusal } from './session'
-import type { Auto, Conflict, FollowUp, SpecReview } from '../types'
+import type { Auto, Conflict, FollowUp } from '../types'
 import { ISSUE_WORKTREE, issueBranch, issueWorktree } from './worktree'
 
 // The issue agents the mod starts as subagents of this session.
@@ -63,16 +63,6 @@ export async function followUps($: EngineInterface, cli: string, cwd: string) {
     if (!prompt) { continue }
     const { deny } = await $.agent.spawn({ prompt, description: `issue #${issue}`, cwd: dir })
     $.ui.toast(deny ? `tf: no agent on #${issue}: ${deny}` : `tf: new agent on #${issue}`)
-  }
-}
-
-// The CLI comments on each pull request it hands out, so each gets one reviewer across sessions and restarts.
-export async function reviewSpecs($: EngineInterface, cli: string, cwd: string) {
-  if (await refusal($, cwd, 'agent')) { return }
-  const { exitCode, stdout } = await $.process.run(['node', cli, 'spec-reviews', '--json'], { cwd })
-  if (exitCode !== 0) { return }
-  for (const { number, prompt } of JSON.parse(stdout) as SpecReview[]) {
-    await $.agent.spawn({ prompt, description: `spec review #${number}`, cwd })
   }
 }
 
