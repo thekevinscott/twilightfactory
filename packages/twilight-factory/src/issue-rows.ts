@@ -1,7 +1,6 @@
 import type { Theme } from "@earendil-works/pi-coding-agent";
 import { truncateToWidth } from "@earendil-works/pi-tui";
 import type { IssueStatus } from "twilight-gh";
-import { type IssueInput, type IssueState, issueState as machineState } from "twilight-state-machine";
 import { fadeColor } from "./merged-fade.js";
 
 // One icon per state, so each reads on sight (#439). Most rows are unclaimed, so theirs is a quiet filled circle,
@@ -74,24 +73,21 @@ export const noMarks = (): IssueMarks => ({
   asking: new Set(),
 });
 
-const githubState = ({ state, stateReason }: IssueStatus): IssueInput["issue"] => {
-  if (state === "open") { return "open"; }
-  return stateReason === "not_planned" ? "not_planned" : "completed";
+type RowState = "MERGED" | "CLOSED" | "NEEDS_KEVIN" | "WORKING" | "CONFLICTED" | "PR" | "UNCLAIMED";
+
+// One state per row, derived on every render, never stored. First match wins: an agent at work wins over a conflict it
+// is there to fix, and a conflict over a plain open PR.
+const issueState = (issue: IssueStatus, { working, conflicted, inReview, awaiting, phases, asking }: IssueMarks): RowState => {
+  if (issue.state !== "open") { return issue.stateReason === "not_planned" ? "CLOSED" : "MERGED"; }
+  const { number } = issue;
+  if (phases.get(number) === "question" || asking.has(number) || awaiting.has(number)) { return "NEEDS_KEVIN"; }
+  if (working.has(number)) { return "WORKING"; }
+  if (conflicted.has(number)) { return "CONFLICTED"; }
+  if (inReview.has(number)) { return "PR"; }
+  return "UNCLAIMED";
 };
 
-// The issue machine: one state per issue, derived on every render, never stored.
-const issueState = (issue: IssueStatus, { working, conflicted, inReview, awaiting, phases, asking }: IssueMarks): IssueState =>
-  machineState({
-    issue: githubState(issue),
-    fixerPhase: phases.get(issue.number),
-    agentsAsking: asking.has(issue.number),
-    awaitingApproval: awaiting.has(issue.number),
-    agent: working.has(issue.number),
-    conflicted: conflicted.has(issue.number),
-    pullRequest: inReview.has(issue.number),
-  });
-
-const STATE_ICONS: Record<IssueState, string> = {
+const STATE_ICONS: Record<RowState, string> = {
   MERGED: ISSUE_ICONS.done,
   CLOSED: ISSUE_ICONS.notPlanned,
   NEEDS_KEVIN: ISSUE_ICONS.question,

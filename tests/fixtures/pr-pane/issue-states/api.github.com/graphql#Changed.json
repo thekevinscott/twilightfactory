@@ -1,0 +1,24 @@
+{
+  "data": {
+    "repository": {
+      "s52": {
+        "updatedAt": "2026-11-24T23:00:00Z",
+        "subIssues": {
+          "nodes": [
+            {
+              "number": 53,
+              "state": "CLOSED",
+              "updatedAt": "2026-11-24T23:00:00Z"
+            },
+            {
+              "number": 54,
+              "state": "CLOSED",
+              "updatedAt": "2026-11-24T23:00:00Z"
+            }
+          ]
+        },
+        "parent": null
+      }
+    }
+  }
+}
