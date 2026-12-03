@@ -39,8 +39,9 @@ const upstreamAhead = (repo: string) => {
   return git(clone, 'rev-parse', '--short', 'HEAD');
 };
 
-const startIn = async (terminal: Parameters<typeof startTf>[0], repo: string, fixture = 'worktrees/closed') =>
-  (await startTf(terminal, { fixture, cwd: repo, cols: 160, env: { GH_TOKEN: 'gho_worktrees', TF_POLL_MS: '50' } })).term;
+// A worktree that changed within TF_HUNG_MS may have a Claude Code subagent at work in it (#687); these worktrees are all fresh.
+const startIn = async (terminal: Parameters<typeof startTf>[0], repo: string, fixture = 'worktrees/closed', hungMs = '1') =>
+  (await startTf(terminal, { fixture, cwd: repo, cols: 160, env: { GH_TOKEN: 'gho_worktrees', TF_POLL_MS: '50', TF_HUNG_MS: hungMs } })).term;
 
 test('It removes the worktree and branch of a merged pull request', async ({ terminal }) => {
   const repo = repoWith('merged');
@@ -142,4 +143,12 @@ test('It keeps the worktree of a merged pull request while a process runs in it'
   onTestFinished(() => void busy.kill());
   await waitForStatus(await startIn(terminal, repo), `#43 merged: kept .worktrees/busy: a process is running in it (pid ${busy.pid})`);
   expect(existsSync(path.join(repo, '.worktrees/busy'))).toBe(true);
+});
+
+// A Claude Code subagent runs inside its parent's process, so between commands no process is in its worktree (#687).
+test('It keeps the worktree of a merged pull request that changed within TF_HUNG_MS, as an agent may still be working in it', async ({ terminal }) => {
+  const repo = repoWith('merged');
+  await waitForStatus(await startIn(terminal, repo, 'worktrees/closed', '600000'), '#44 merged: kept .worktrees/merged: it changed in the last 10 min, so an agent may still be working in it');
+  expect(existsSync(path.join(repo, '.worktrees/merged'))).toBe(true);
+  expect(hasBranch(repo, 'merged')).toBe(true);
 });
