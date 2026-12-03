@@ -1,7 +1,7 @@
 # Issue
 
 Inputs:
-- the issue (GitHub)
+- the issue and, if it is an epic, its sub-issues (GitHub)
 - its local worktree, `.worktrees/issue-<N>` (git)
 - `.state/agent/agent.json` in the worktree
 
@@ -14,7 +14,9 @@ flowchart TD
     RA -- no --> CU[CLEANUP]
     W -- no --> WT[WAIT]
     C -- no --> EP{Epic?}
-    EP -- yes --> TBD[TBD]
+    EP -- yes --> SI{Has open<br/>sub-issues?}
+    SI -- yes --> WT
+    SI -- no --> CL[CLOSE]
     EP -- no --> IB{Labeled claim?}
     IB -- no --> WT
     IB -- yes --> W2{Local worktree<br/>exists?}
@@ -35,6 +37,7 @@ flowchart TD
 "Agent complete?" reads `state` in `agent.json`.
 
 Actions:
+- **CLOSE**: closes the epic.
 - **CREATE_WORKTREE**: deterministically checks out the issue's worktree. Inside it, `.state/agent/agent.json` holds the agent's state, starting as `{ "state": "not-started", "tries": 0 }`. `state` becomes `working` once an agent picks it up and `complete` when it finishes. `.state/` is gitignored.
 - **START_AGENT**: starts an agent in the worktree and increments `tries`. No limit on tries.
 - **STOP_AGENT**: kills any active agent in the worktree and sets `state` to `stopped`. The next tick cleans up.
