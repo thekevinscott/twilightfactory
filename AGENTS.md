@@ -116,6 +116,8 @@ Do all work in a worktree under `.worktrees/`:
 git worktree add .worktrees/<branch> -b <branch> origin/main
 ```
 
+Never use `git stash`. Every worktree of a repo shares one stash, so a `git stash pop` can apply and drop another agent's entry. Commit work in progress on your branch instead.
+
 Once a PR merges, tf removes its worktree, so start each next change in a new worktree from `origin/main`.
 
 To remove one, `cd` to the main checkout first, then `git worktree remove .worktrees/<branch>`.
