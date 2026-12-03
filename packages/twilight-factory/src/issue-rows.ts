@@ -4,14 +4,14 @@ import type { IssueStatus } from "twilight-gh";
 import { type IssueInput, type IssueState, issueState as machineState } from "twilight-machine";
 import { fadeColor } from "./merged-fade.js";
 
-// One icon per state, so each reads on sight (#439). Most rows are unclaimed, so theirs is a quiet open circle,
+// One icon per state, so each reads on sight (#439). Most rows are unclaimed, so theirs is a quiet filled circle,
 // drawn dim and padded to the two cells an emoji takes so titles stay in one column (#499).
 export const ISSUE_ICONS = {
   working: "🟡",
   question: "🙋",
   conflicted: "⚔️",
   inReview: "📝",
-  unclaimed: "○ ",
+  unclaimed: "● ",
   done: "✅",
   notPlanned: "🚫",
 } as const;

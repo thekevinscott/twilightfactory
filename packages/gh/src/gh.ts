@@ -6,6 +6,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { isRateLimit } from "./client.js";
 import { definitions } from "./definitions.js";
 import type { Found, GitHubEvent, Handler, PollContext, Watcher } from "./events.js";
+import type { MainValues } from "./main-watcher.js";
 import type { ClosedPullRequest, ConflictedPullRequest, PullRequest } from "./pull-requests.js";
 
 // What each event type carries. A family (`pull_request`) gets every event of its types.
@@ -15,6 +16,12 @@ export interface GHEvents {
   "pull_request.edited": PullRequest;
   "pull_request.closed": ClosedPullRequest;
   "pull_request.conflicted": ConflictedPullRequest;
+  main: MainValues[keyof MainValues];
+  "main.run": MainValues["main.run"];
+  "main.measured_run": MainValues["main.measured_run"];
+  "main.red_run": MainValues["main.red_run"];
+  "main.head": MainValues["main.head"];
+  "main.red_issues": MainValues["main.red_issues"];
 }
 
 export interface GHOptions {
@@ -43,6 +50,7 @@ interface Watch {
   since: Date | null;
   timer?: NodeJS.Timeout;
   polling?: Promise<void>;
+  again?: boolean;
 }
 
 // `pull_request.opened` is heard by `pull_request.opened` and `pull_request`.
@@ -99,9 +107,15 @@ export class GH {
 
   // Starts watching the family on the first listener. Returns the unsubscribe.
   on<K extends keyof GHEvents>(type: K, handler: Handler<GHEvents[K]>): () => void {
+    const heard = this.#watches.map(watch => watch.watcher.types.filter(own => this.#heard(own)).length);
     this.#handlers.set(type, [...(this.#handlers.get(type) ?? []), handler as Handler]);
-    for (const watch of this.#watches) {
-      if (watch.timer === undefined && watch.polling === undefined && this.#listened(watch)) { this.#schedule(watch); }
+    for (const [index, watch] of this.#watches.entries()) {
+      if (!this.#listened(watch)) { continue; }
+      if (watch.timer === undefined && watch.polling === undefined) {
+        this.#schedule(watch, watch.watcher.immediate ? 0 : watch.interval);
+      } else if (watch.watcher.immediate && watch.watcher.types.filter(own => this.#heard(own)).length > (heard[index] ?? 0)) {
+        this.#pollSoon(watch);
+      }
     }
     return () => {
       this.#handlers.set(type, (this.#handlers.get(type) ?? []).filter(other => other !== handler));
@@ -134,8 +148,22 @@ export class GH {
     await this.idle();
   }
 
+  #heard(own: string) {
+    return [...this.#handlers].some(([type, handlers]) => handlers.length > 0 && covers(type, own));
+  }
+
   #listened(watch: Watch) {
-    return [...this.#handlers].some(([type, handlers]) => handlers.length > 0 && watch.watcher.types.some(own => covers(type, own)));
+    return watch.watcher.types.some(own => this.#heard(own));
+  }
+
+  // A poll under way read without the new listener's type, so another follows it at once.
+  #pollSoon(watch: Watch) {
+    if (watch.polling !== undefined) {
+      watch.again = true;
+      return;
+    }
+    clearTimeout(watch.timer);
+    this.#schedule(watch, 0);
   }
 
   #context(watch: Watch, via: GitHubEvent["via"]): PollContext {
@@ -148,7 +176,7 @@ export class GH {
       }
       return value;
     };
-    return { github: this.#github, repo: this.#repo, since: watch.since, get: this.#get, settle };
+    return { github: this.#github, repo: this.#repo, since: watch.since, get: this.#get, settle, listens: own => this.#heard(own) };
   }
 
   // The interval after a success; after failures, the interval doubled per failure up to `maxBackoff`; after a rate
@@ -222,8 +250,43 @@ export class GH {
         }
       })().finally(() => {
         watch.polling = undefined;
-        if (this.#listened(watch)) { this.#schedule(watch, this.#wait(watch, failed)); }
+        const next = watch.again ? 0 : this.#wait(watch, failed);
+        watch.again = false;
+        if (this.#listened(watch)) { this.#schedule(watch, next); }
       });
     }, wait);
   }
 }
+
+// A listener as an async iterable of each event's data, for a machine input. `return` (a `break`) unsubscribes.
+export const stream = <K extends keyof GHEvents>(source: GH, type: K): AsyncIterableIterator<GHEvents[K]> => {
+  const buffered: GHEvents[K][] = [];
+  let waiting: ((result: IteratorResult<GHEvents[K], undefined>) => void) | undefined;
+  let done = false;
+  const off = source.on(type, ({ data }) => {
+    if (waiting) {
+      const resolve = waiting;
+      waiting = undefined;
+      resolve({ value: data, done: false });
+      return;
+    }
+    buffered.push(data);
+  });
+  const end = { value: undefined, done: true } as const;
+  const iterator: AsyncIterableIterator<GHEvents[K]> = {
+    [Symbol.asyncIterator]: () => iterator,
+    next: () => {
+      if (buffered.length > 0) { return Promise.resolve({ value: buffered.shift() as GHEvents[K], done: false }); }
+      if (done) { return Promise.resolve(end); }
+      return new Promise(resolve => { waiting = resolve; });
+    },
+    return: () => {
+      done = true;
+      off();
+      waiting?.(end);
+      waiting = undefined;
+      return Promise.resolve(end);
+    },
+  };
+  return iterator;
+};

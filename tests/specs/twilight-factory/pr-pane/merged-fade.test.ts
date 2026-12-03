@@ -18,7 +18,7 @@ const pane = async (terminal, { hold = HOLD_MS, fade = FADE_MS } = {}) => {
     cols: 120,
     rows: 40,
   });
-  await expectTerminal(term.getByText(/#41\s+○\s+Merges second/)).toBeVisible();
+  await expectTerminal(term.getByText(/#41\s+●\s+Merges second/)).toBeVisible();
   return { term, merge: () => proxyEnv('pr-pane/fading-merged', requests.log) };
 };
 
@@ -40,7 +40,7 @@ test('Merged issue rows turn purple, then disappear once they have faded', async
   await expectTerminal(term.getByText(/#40\s+✅\s+Merges first/)).toBeVisible();
   await expectTerminal(term.getByText('Merges second')).notToBeVisible({ timeout: (HOLD_MS + FADE_MS) * 3 });
   await expectTerminal(term.getByText('Merges first')).notToBeVisible();
-  await expectTerminal(term.getByText(/#39\s+○\s+Stays open/)).toBeVisible();
+  await expectTerminal(term.getByText(/#39\s+●\s+Stays open/)).toBeVisible();
 }, 30_000);
 
 test('A selected merged row stays at full purple while selected, and fades out once the selection moves off', async ({ terminal }) => {

@@ -1,14 +1,15 @@
 # Pull request events
 
-What tf does about open PRs, and about PRs that closed. Polls only; webhooks need a registered hook or a smee channel. A cheap ETag watch of the open issue list runs the refresh (so auto-merge) as soon as a PR opens or changes; the closed-PR pass below still waits for its poll ([pr-pane.md](pr-pane.md#refreshes)). Code: `autoMergeOpen`, `enableAutoMerge` in `packages/gh/src/pull-requests.ts`; `packages/twilight-factory/src/pull-request-events.ts`; `spec-reviewer.ts`; `worktrees.ts`. Conflicts are in [conflicts.md](conflicts.md).
+What tf does about open PRs, and about PRs that closed. Polls only; webhooks need a registered hook or a smee channel. Each pass reruns when an input it reads changes, through the ETag watches of [listeners.md](listeners.md), and once at start. Nothing runs on a clock of its own (#670). Code: `autoMergeOpen`, `enableAutoMerge` in `packages/gh/src/pull-requests.ts`; `packages/twilight-factory/src/pull-request-events.ts`; `spec-reviewer.ts`; `worktrees.ts`. Conflicts are in [conflicts.md](conflicts.md).
 
 ## Inputs
 
 | Input | Read from |
 | --- | --- |
 | open PRs | `GET /pulls?state=open`, every refresh, with `draft` and `auto_merge` |
-| recent PRs | `GET /pulls?state=all&sort=updated&per_page=100`, every poll (`poll_ms`, default a minute), with ETags |
-| changed files | `GET /pulls/<n>/files`, every poll, for each PR merged in the last 24 hours, with ETags |
+| recent PRs | `GET /pulls?state=all&sort=updated&direction=desc&per_page=100`, watched every `watch_ms`; a change reruns the pass |
+| main's head | `GET /commits/HEAD`, watched every `watch_ms`; a change reruns the pass |
+| changed files | `GET /pulls/<n>/files`, each pass, for each PR merged in the last 24 hours, with ETags |
 | PR comments | `GET /issues/<n>/comments`, for each of those that changed specs |
 
 ## Auto-merge
@@ -17,7 +18,7 @@ Every refresh: each open PR that is not a draft and has no auto-merge gets it (m
 
 ## Closed PRs
 
-Every poll, a pass over the recent PRs. It reacts to what they say now, so a PR that merged while tf was down counts the same as one that merged a second ago. One pass runs at a time.
+At start, and whenever the recent PRs or main's head change, a pass over the recent PRs. It reacts to what they say now, so a PR that merged while tf was down counts the same as one that merged a second ago. One pass runs at a time; a change during a pass folds into one more pass after it. A worktree kept for uncommitted changes or a running process is checked again on the next change, not on a clock.
 
 1. Fast-forward the main checkout (`pullMain`), then run `after_pull` from the config if it is set. Skipped when the checkout is not on `main` or has uncommitted changes. Runs whether or not a PR merged, so a main that fell behind while tf was down catches up.
 2. Sweep worktrees ([worktree-sweep.md](worktree-sweep.md)).

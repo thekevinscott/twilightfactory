@@ -1,6 +1,6 @@
 # Worktree sweep
 
-Removes worktrees under `.worktrees/` whose work is done. Runs on every poll ([pull-request-events.md](pull-request-events.md)). Code: `sweepWorktrees`, `closedBranches`, `recentPullRequests` in `packages/twilight-factory/src/worktrees.ts`. Sweeps and main pulls run one at a time.
+Removes worktrees under `.worktrees/` whose work is done. Runs in each closed-PR pass ([pull-request-events.md](pull-request-events.md)). Code: `sweepWorktrees`, `closedBranches`, `recentPullRequests` in `packages/twilight-factory/src/worktrees.ts`. Sweeps and main pulls run one at a time.
 
 ## Inputs
 

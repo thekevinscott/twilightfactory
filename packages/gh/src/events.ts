@@ -27,6 +27,8 @@ export interface PollContext {
   // Reads again while `settled` is false, for data GitHub computes late. `GH` owns the attempts and the wait between
   // them; a poll reads once, since the next poll reads again.
   settle: <T>(read: () => Promise<T>, settled: (value: T) => boolean) => Promise<T>;
+  // Whether something listens to the event type, so a watcher can skip reads nobody needs.
+  listens: (type: string) => boolean;
 }
 
 // How `GH` watches one or more event types that share a read: the webhook that carries them, how to read its
@@ -42,6 +44,9 @@ export interface Watcher<E extends EmitterWebhookEventName = EmitterWebhookEvent
     changes: (event: EmitterWebhookEvent<E>, context: PollContext) => Found[] | Promise<Found[]>;
   };
   poll?: (context: PollContext) => Promise<Found[]>;
+  // Its events are current values a listener needs before it can act, so it polls at once when a type of it gains a
+  // listener, rather than after one interval.
+  immediate?: boolean;
 }
 
 // The one way to define an event `gh.on` supports. Register the factory in `definitions.ts` and list its types in the

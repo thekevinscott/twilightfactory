@@ -2,7 +2,7 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, UiPressArgument } from 'claude-code'
 
 import { TICK_MS, hex } from './fade'
-import { cliPath, row, rowIcon } from './format'
+import { cliPath, crashReason, row, rowIcon } from './format'
 import { PANE, resize, session, treeRows } from './pane'
 import type { Render$, Ui } from './pane'
 import type { Fading, Issue, Opened, Running, Snapshot } from '../types'
@@ -33,15 +33,15 @@ export async function resumeFading($: EngineInterface) {
   if ((await read($, fading)).issues.length > 0) { startTicking($) }
 }
 
-// An issue that leaves the open list stays as a purple row, holds at full colour, then fades and goes.
+// An issue that leaves the open list stays as a purple ✅ row, holds at full colour, then fades and goes.
+// A lagging read of GitHub can list it open again meanwhile; its fading row wins until the fade ends (#715).
 export async function trackClosed($: EngineInterface, previous: Issue[], current: Issue[]) {
   const still = new Set(current.map(({ number }) => number))
   const now = await $.clock.now()
   const { issues } = await update($, fading, last => {
-    const kept = last.issues.filter(({ issue }) => !still.has(issue.number))
-    const known = new Set(kept.map(({ issue }) => issue.number))
+    const known = new Set(last.issues.map(({ issue }) => issue.number))
     const gone = previous.filter(({ number }) => !(still.has(number) || known.has(number)))
-    return { now, issues: [...kept, ...gone.map(issue => ({ issue: { ...issue, state: 'closed' as const, icon: '✅' }, start: now }))] }
+    return { now, issues: [...last.issues, ...gone.map(issue => ({ issue: { ...issue, state: 'closed' as const, icon: '✅' }, start: now }))] }
   })
   if (issues.length > 0) { startTicking($) }
 }
@@ -67,20 +67,22 @@ export function issueRows($: Render$, { Box, Button, Text }: Ui, shown: Snapshot
     // The ring keeps its place in the pane, so it would land wherever the row's index falls in the issue view, not on start agent.
     await $.ui.focus({ requestId: PANE, key: 'start-agent' })
     const { exitCode, stdout, stderr } = await $.process.run(['node', cliPath($.plugin.root), 'issue', String(picked), '--json'])
-    const loaded: Opened = exitCode === 0 ? { number: picked, issue: JSON.parse(stdout) } : { number: picked, error: stderr.trim().split('\n').at(-1) || `exit ${exitCode}` }
+    const loaded: Opened = exitCode === 0 ? { number: picked, issue: JSON.parse(stdout) } : { number: picked, error: crashReason(stderr, exitCode) }
     await update($, opened, last => (last.number === picked ? loaded : last))
     await resize($)
   }
   // Newest first, as tf state lists them, so a fading row keeps its place.
   const starts = new Map(faded.issues.map(({ issue, start }) => [issue.number, start]))
-  const rows = [...shown.issues.map(atWork(live)), ...faded.issues.map(({ issue }) => issue)].sort((a, b) => b.number - a.number)
+  const rows = [...shown.issues.filter(({ number }) => !starts.has(number)).map(atWork(live)), ...faded.issues.map(({ issue }) => issue)].sort((a, b) => b.number - a.number)
   const color = (issue: Issue) => {
     const start = starts.get(issue.number)
     return start === undefined ? undefined : hex(Math.min(1, Math.max(0, 1 - (faded.now - start - session.hold) / session.duration)))
   }
   // The icon sits outside the button, then a blank cell the focus ring never paints. Claude Code skips that unchanged
   // cell with an absolute move, so the title lands in its column even where the terminal draws an emoji narrower (#697).
-  return treeRows(rows, open).slice(0, room).map(({ issue, epic }, index) => {
+  const drawn = treeRows(rows, open).slice(0, room)
+  session.rows = drawn.map(({ issue }) => `#${issue.number}`)
+  return drawn.map(({ issue, epic }, index) => {
     const icon = rowIcon(issue)
     const dimColor = issue.state === 'closed' && !starts.has(issue.number)
     return (

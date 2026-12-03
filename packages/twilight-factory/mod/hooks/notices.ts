@@ -15,11 +15,15 @@ const eachLine = async (chunks: AsyncIterable<{ stream: string; text: string }>,
 // A notice that names an issue or pull request belongs to its row, not the chat (notices.ts).
 const chatNotice = (line: string) => /^notice: (?!#\d)(?<text>.+)$/.exec(line)?.groups?.text
 
+// tf run prints main's state when it changes, and `changed:` when GitHub's open issue list does (#670).
+const changed = (line: string) => /^(?:main|changed): /.test(line)
+
 // tf run writes its notices to its unit's journal. Following from now on shows each once, as they come, with
-// nothing kept.
-export async function followNotices($: EngineInterface, repo: string) {
+// nothing kept. A line that says GitHub changed calls `onChange`.
+export async function followNotices($: EngineInterface, repo: string, onChange: () => void) {
   const journal = $.process.spawn({ argv: ['journalctl', '--user', `--unit=${unitOf(repo)}`, '--follow', '--lines=0', '--output=cat'] })
   await eachLine(journal, line => {
+    if (changed(line)) { onChange() }
     const notice = chatNotice(line)
     if (notice) { $.ui.log(`tf: ${notice}`) }
   })

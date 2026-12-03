@@ -4,7 +4,7 @@ import { agentIssues, alive } from "./agent-worktree.js";
 import { claudeCodeResolverTask } from "./conflict-resolver.js";
 import { claimConflicts } from "./conflicts.js";
 import { type Config, loadConfig } from "./config.js";
-import { readState } from "./current-state.js";
+import { type MainState, readState } from "./current-state.js";
 import { githubRepo } from "./github-repo.js";
 import { claimSpecEdits } from "./pull-request-events.js";
 import { specReviewPrompt } from "./spec-reviewer.js";
@@ -12,9 +12,10 @@ import { type IssueMarks, noMarks, stateIcon } from "./issue-rows.js";
 import { fixerStep } from "./red-fixer.js";
 import { pausedLine } from "./rate-limit.js";
 import { isDue, releaseTag } from "./release.js";
-import { isFull, reviewBar, reviewSize, unreviewedLines } from "./review-bar.js";
+import { isFull, reviewSize, shortReviewBar, unreviewedLines } from "./review-bar.js";
 import { lastReviewedCommit } from "./reviews.js";
 import { appConfigFile, githubToken } from "./token.js";
+import { behindOrigin } from "./worktrees.js";
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
@@ -60,7 +61,7 @@ const issueMarks = async (github: GitHub, repo: string, cwd: string, red: Promis
 };
 
 // The fixer's phase as tf's status row reads it once tf asked Kevin on a red issue (#612).
-const withFixerPhase = async (github: GitHub, repo: string, main: Awaited<ReturnType<typeof readState>>) => {
+const withFixerPhase = async (github: GitHub, repo: string, main: MainState) => {
   const gaveUp = await Promise.all((main.fixing ?? []).map(number => asked(github, repo, number)));
   return gaveUp.includes(true) ? { ...main, phase: "question" as const } : main;
 };
@@ -78,7 +79,7 @@ const review = async (cwd: string, config: Config) => {
   try {
     const size = reviewSize(config);
     const lines = await unreviewedLines(cwd);
-    return { text: reviewBar(lines, size), full: isFull(lines, size), from: await lastReviewedCommit(cwd) };
+    return { ...shortReviewBar(lines, size), full: isFull(lines, size), from: await lastReviewedCommit(cwd) };
   } catch (error) {
     return { text: `review: ${message(error).split("\n")[0]}`, full: true };
   }
@@ -108,9 +109,9 @@ export const snapshot = async (cwd: string) => {
   const config = await loadConfig(cwd);
   const { warning } = config;
   try {
-    const main = readState(github, repo, config).then(read => withFixerPhase(github, repo, read));
+    const main = readState(github, repo, config).then(({ run: _run, ...read }) => withFixerPhase(github, repo, read));
     const marked = issueMarks(github, repo, cwd, main.then(({ fixing }) => fixing ?? [], () => []));
-    const [state, issues, { marks, closers }, bar, due, auto, notes] = await Promise.all([
+    const [state, issues, { marks, closers }, bar, due, auto, notes, behind] = await Promise.all([
       main,
       gh.paneIssues(github, repo).catch((error: unknown) => ({ error: message(error) })),
       marked,
@@ -118,8 +119,9 @@ export const snapshot = async (cwd: string) => {
       release(github, repo),
       autoStarts(github, repo, cwd, config.agents, marked.then(({ marks: { inReview } }) => inReview)).catch(() => undefined),
       gh.tfNotes(github, repo).catch(() => []),
+      behindOrigin(cwd),
     ]);
-    const shared = { repo, main: state, warning, review: bar, release: due, auto, autoMode: config.agents.auto };
+    const shared = { repo, main: state, warning, behind, review: bar, release: due, auto, autoMode: config.agents.auto };
     if ("error" in issues) { return { ...shared, issues: [], issuesError: issues.error }; }
     const note = (shown: number) => latestNote(notes, shown, closers.get(shown) ?? []);
     return { ...shared, issues: issues.map(listed => Object.assign(listed, { icon: stateIcon(listed, marks), note: note(listed.number) })) };

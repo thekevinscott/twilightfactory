@@ -29,6 +29,8 @@ export interface FixerStep {
 
 export interface Review {
   text: string
+  // The bar alone, for a row too narrow for text.
+  bare?: string
   full: boolean
   // The newest commit a review record covers; none before the first review.
   from?: string
@@ -64,6 +66,8 @@ export interface Snapshot {
   // The red fixer's phase, shown on the red issues' rows.
   phase?: string
   warning?: string
+  // Commits main lacks from origin/main, set once tf should have pulled them.
+  behind?: number
 }
 
 // A draft waiting on Kevin's approval for the issue (#519).

@@ -19,9 +19,10 @@ const label = ({ state, running, fixing = [], phase }: Main) => {
   return state
 }
 
-export const status = ({ main, error, warning, readOnly }: Snapshot) => {
+export const status = ({ main, error, warning, behind, readOnly }: Snapshot) => {
   const state = error ?? [main ? label(main) : '⚪ checking', ...(readOnly ? ['read-only: another session is active'] : [])].join(' · ')
-  return warning ? `${state} · ⚠ ${warning}` : state
+  const lag = behind ? [`main is ${behind} commit${behind === 1 ? '' : 's'} behind origin/main`] : []
+  return [state, ...[...lag, ...(warning ? [warning] : [])].map(text => `⚠ ${text}`)].join(' · ')
 }
 
 // An epic's title leads with ▸ while collapsed and ▾ while expanded.
@@ -54,4 +55,11 @@ export const wanted = ({ issues }: Snapshot, { number, issue }: Opened) => {
 
 export const cliPath = (root: string) => `${root.replace(/\/[^/]+\/?$/, '')}/dist/cli.js`
 
-export const failed = (reason: string): Snapshot => ({ issues: [], error: `tf: ${reason}` })
+// Node ends a crash's stderr with its version, so a crash shows its error line instead of the last line.
+export const crashReason = (stderr: string, exitCode: number) => {
+  const output = stderr.trim().split('\n')
+  const line = output.find(text => /^\w*Error\b/.test(text)) ?? output.findLast(text => text && !/^Node\.js v/.test(text))
+  return line?.replace(/^tf: /, '') || `exit ${exitCode}`
+}
+
+export const failed = (reason: string): Snapshot => ({ issues: [], error: reason })

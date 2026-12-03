@@ -8,12 +8,12 @@ const HINT = '↑↓ move · Enter open · Esc back';
 // In the pr-pane/recent fixture #91 is the newest open issue, on the row just above the pane's bottom rule.
 const reloaded = async (terminal) => {
   const { term } = await startTf(terminal, { fixture: 'pr-pane/recent', env: { GH_TOKEN: 'gho_pane' }, cols: 120, rows: 40 });
-  await expectTerminal(term.getByText(/#91\s+○/)).toBeVisible();
+  await expectTerminal(term.getByText(/#91\s+●/)).toBeVisible();
   term.write('/tf-reload');
   term.keyEnter();
   await expectTerminal(term.getByText('Reloaded keybindings')).toBeVisible();
-  await expectTerminal(term.getByText(/#91\s+○/)).toBeVisible();
-  const ruleLine = () => term.getViewableBuffer()[(term.getByText(/#91\s+○/).cells[0]?.row ?? -1) + 1].join('');
+  await expectTerminal(term.getByText(/#91\s+●/)).toBeVisible();
+  const ruleLine = () => term.getViewableBuffer()[(term.getByText(/#91\s+●/).cells[0]?.row ?? -1) + 1].join('');
   return { term, ruleLine };
 };
 

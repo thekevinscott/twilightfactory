@@ -6,10 +6,10 @@ import { diffView } from './diff'
 import { branch } from './epics'
 import { FADE_MS, HOLD_MS, envMs } from './fade'
 import { tend } from './fixer'
-import { cliPath, failed, status, wanted } from './format'
+import { cliPath, crashReason, failed, status, wanted } from './format'
 import { issueRows, resumeFading, trackClosed } from './issue-list'
-import { escapeKey, openedIssue } from './issue-view'
-import { agentKey, upKey } from './keys'
+import { backKeys, openedIssue } from './issue-view'
+import { agentKey, upKey, vimKey } from './keys'
 import { startLoop } from './loop'
 import { followNotices } from './notices'
 import { PANE, TITLE, refreshAgents, resize, session } from './pane'
@@ -40,12 +40,14 @@ const AGENTS_MS = 2000
 
 export const register: Register = on => {
   // One refresh at a time: a slow one must not overlap the next tick, or it starts a second agent in a worktree.
+  // A change during a refresh folds into one more after it, since that refresh may have read GitHub before it.
   let refreshing = false
+  let again = false
   // One journal follower per session, started once the repository is known.
   let journaling = false
 
   upKey(on)
-  escapeKey(on)
+  backKeys(on)
 
   on('session.start', async ($, e, next) => {
     if (await isSpare($).catch(() => false)) { return next(e) }
@@ -54,7 +56,7 @@ export const register: Register = on => {
     const journal = (repo: string) => {
       if (journaling) { return }
       journaling = true
-      void followNotices($, repo).catch(() => undefined)
+      void followNotices($, repo, () => void refresh()).catch(() => undefined)
     }
     session.hold = envMs(await $.env.get('TF_FADE_HOLD_MS'), HOLD_MS)
     session.duration = Number(await $.env.get('TF_FADE_MS')) || FADE_MS
@@ -69,7 +71,7 @@ export const register: Register = on => {
       const fresh = await $.process
         .run(['node', cli, 'state', '--json'], { cwd: e.cwd })
         .then(
-          ({ exitCode, stdout, stderr }): Snapshot => (exitCode === 0 ? JSON.parse(stdout) : failed(stderr.trim().split('\n').at(-1) || `exit ${exitCode}`)),
+          ({ exitCode, stdout, stderr }): Snapshot => (exitCode === 0 ? JSON.parse(stdout) : failed(crashReason(stderr, exitCode))),
           (error: unknown) => failed(error instanceof Error ? error.message : String(error)),
         )
       if (!fresh.error) { fresh.phase = await tend($, cli, e.cwd, fresh.main).catch(() => undefined) }
@@ -83,10 +85,16 @@ export const register: Register = on => {
       await followUps($, cli, e.cwd).catch(() => undefined)
     }
     const refresh = async () => {
-      if (refreshing) { return }
+      if (refreshing) {
+        again = true
+        return
+      }
       refreshing = true
       try {
-        await refreshOnce()
+        do {
+          again = false
+          await refreshOnce()
+        } while (again)
       } finally {
         refreshing = false
       }
@@ -96,6 +104,8 @@ export const register: Register = on => {
     void $.ui.open({ id: PANE, title: TITLE })
     void refresh()
     void reviewSpecs($, cli, e.cwd).catch(() => undefined)
+    // GitHub's changes come from tf's loop (followNotices). The clock stands for the inputs no event reaches: the agents'
+    // worktrees, git, and a loop that isn't running.
     $.clock.every(envMs(await $.env.get('TF_REFRESH_MS'), REFRESH_MS) || REFRESH_MS, () => {
       void refresh()
       void reviewSpecs($, cli, e.cwd).catch(() => undefined)
@@ -126,7 +136,7 @@ export const register: Register = on => {
     return { text: deny ? `tf: couldn't start the flake auditor: ${deny}` : 'tf: started the flake auditor' }
   })
 
-  // The status row and the issue view's agent row follow agents as they start and stop.
+  // The issue rows and the issue view's agent row follow agents as they start and stop.
   on('agent.spawn', async ($, e, next) => {
     const started = await next(e)
     void refreshAgents($).catch(() => undefined)
@@ -149,6 +159,10 @@ export const register: Register = on => {
   on('ui.key', { component: 'Pane', requestId: PANE, key: 'right' }, async ($, e, next) => ((await branch($, ringed, true)) ? {} : next(e)))
   on('ui.key', { component: 'Pane', requestId: PANE, key: 'left' }, async ($, e, next) => ((await branch($, ringed, false)) ? {} : next(e)))
   on('ui.key', { component: 'Pane', requestId: PANE, key: 'a' }, async ($, e, next) => (!(e.ctrl || e.meta) && (await agentKey($, ringed)) ? {} : next(e)))
+  on('ui.key', { component: 'Pane', requestId: PANE, key: 'j' }, async ($, e, next) => (!(e.ctrl || e.meta) && (await vimKey($, ringed, e)) ? {} : next(e)))
+  on('ui.key', { component: 'Pane', requestId: PANE, key: 'k' }, async ($, e, next) => (!(e.ctrl || e.meta) && (await vimKey($, ringed, e)) ? {} : next(e)))
+  on('ui.key', { component: 'Pane', requestId: PANE, key: 'g' }, async ($, e, next) => (!(e.ctrl || e.meta) && (await vimKey($, ringed, e)) ? {} : next(e)))
+  on('ui.key', { component: 'Pane', requestId: PANE, key: 'G' }, async ($, e, next) => (!(e.ctrl || e.meta) && (await vimKey($, ringed, e)) ? {} : next(e)))
 
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
     const ui = $.ui.resolve(e)
@@ -163,7 +177,7 @@ export const register: Register = on => {
     const { Box } = ui
     return (
       <Box flexDirection="column">
-        {statusRow($, ui, shown, await read($, agents))}
+        {statusRow($, ui, shown, e.props.bodyColumns)}
         {items}
         {issueRows($, ui, shown, await read($, fading), await read($, expanded), room, await read($, agents))}
       </Box>

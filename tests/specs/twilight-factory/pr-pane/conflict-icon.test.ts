@@ -22,7 +22,7 @@ test('It marks an open issue whose closing pull request conflicts with ⚔️', 
     rows: 40,
   });
   await expectTerminal(term.getByText(/#40\s+⚔️\s+Its pull request conflicts/)).toBeVisible({ timeout: 15_000 });
-  await expectTerminal(term.getByText(/#39\s+○\s+Nobody is working on this/)).toBeVisible();
+  await expectTerminal(term.getByText(/#39\s+●\s+Nobody is working on this/)).toBeVisible();
 }, 30_000);
 
 // #41 stays dirty until the spec has seen ⚔️, then the session switches to a fixture where it is clean,
@@ -37,7 +37,7 @@ test('It turns ⚔️ into 📝 once the pull request is still open but no longe
   await expectTerminal(term.getByText(/#40\s+⚔️\s+Its pull request conflicts/)).toBeVisible({ timeout: 15_000 });
   proxyEnv('pr-pane/conflict-cleared', log);
   await expectTerminal(term.getByText(/#40\s+📝\s+Its pull request conflicts/)).toBeVisible({ timeout: 15_000 });
-  await expectTerminal(term.getByText(/#39\s+○\s+Nobody is working on this/)).toBeVisible();
+  await expectTerminal(term.getByText(/#39\s+●\s+Nobody is working on this/)).toBeVisible();
 }, 30_000);
 
 // The same conflict, but the fake model keeps the resolver busy running `sleep`.
@@ -54,5 +54,5 @@ test('It shows 🟡 over ⚔️ while the conflict resolver works on the conflic
   const checks = requestLog(requests.log).filter(isConflictCheck).length;
   await requests.next(() => requestLog(requests.log).filter(isConflictCheck).length > checks + 2);
   await expectTerminal(term.getByText(/#40\s+🟡\s+Closed by the conflicted pull request/)).toBeVisible();
-  await expectTerminal(term.getByText(/#39\s+○\s+Nobody is working on this/)).toBeVisible();
+  await expectTerminal(term.getByText(/#39\s+●\s+Nobody is working on this/)).toBeVisible();
 }, 30_000);

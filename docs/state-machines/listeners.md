@@ -14,7 +14,7 @@ An event only says "rerun". The machine still reads every input fresh from GitHu
 | issue agents | [issue-agent.md](issue-agent.md) | timer `refresh_ms` (agents are processes in worktrees) |
 | review | the review bar ([review.md](review.md)) | timer `refresh_ms` (it reads git) |
 
-Pull request events (opened, edited, closed, conflicted) keep their own poll at `poll_ms` ([pull-request-events.md](pull-request-events.md), [conflicts.md](conflicts.md)).
+The pull request passes listen the same way: the closed-PR pass to the recent PR list and main's head, the conflict pass to the open PR list, main's head and GH's `pull_request.conflicted` event, which `packages/gh` polls every `poll_ms` ([pull-request-events.md](pull-request-events.md), [conflicts.md](conflicts.md)).
 
 Starting a run from the run menu or confirming a release reruns main.
 

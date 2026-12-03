@@ -4,13 +4,10 @@ The GitHub calls twilightfactory needs, one function each, on Octokit. Every fun
 
 | Function | Call |
 |---|---|
-| `lastRun(github, repo)` | newest run of `tests.yml` on main |
-| `lastMeasuredRun(github, repo)` | newest of the last 100 runs whose title has `(measured)` |
-| `head(github, repo)` | `GET /repos/{repo}/commits/HEAD` |
-| `openRedIssue(github, repo)` | open issues labelled `red` |
 | `startRun(github, repo, kind)` | dispatch `tests.yml` on main with `kind=plain\|measured` |
 | `fileIssue(github, repo, run)` | create an issue labelled `red` |
-| `confirmFix(github, repo)` | dispatch `tests.yml` with the kind of the newest red run, for the fixing agent |
+
+What main's machine reads comes from `GH` events (`main.*`, below). To confirm a fix, take the kind of `main.red_run` with `runKind` and call `startRun`.
 
 The workflow must set `run-name: Tests (${{ inputs.kind }})` so measured runs can be told apart.
 
@@ -33,6 +30,11 @@ Every event `on` supports:
 | `pull_request.edited` | `pull_request.edited` | pull request list, by `updated` | `interval` (60s) | the same |
 | `pull_request.closed` | `pull_request.closed` | pull request list, by `updated` | `interval` (60s) | the same plus `merged` |
 | `pull_request.conflicted` | `push` to the default branch; `pull_request` `closed` (merged), `opened`, `synchronize`, `reopened` | open pull requests, each fetched | `interval` (60s) | the same plus `headSha` |
+| `main.run` | `workflow_run`, `push`, `issues` | `tests.yml` runs on main | `interval` (60s) | the newest run that tested (cancelled and skipped runs don't), or `null`; a job timeout reads as `timed_out` |
+| `main.measured_run` | the same | the same | `interval` (60s) | the same among runs whose title has `(measured)` |
+| `main.red_run` | the same | the same | `interval` (60s) | the newest failed or timed-out run, or `null` |
+| `main.head` | the same | `/commits/HEAD` | `interval` (60s) | the sha of `HEAD` |
+| `main.red_issues` | the same | open issues labelled `red` | `interval` (60s) | their numbers |
 
 A listener on a family (`pull_request`) hears every type under it. `on` returns the unsubscribe; a family nobody listens to is not polled, and its webhooks are ignored.
 
@@ -53,7 +55,7 @@ export const issueWatcher = () => defineWatcher({
 
 Types that share one read go in one definition, as opened, edited and closed do. A definition never sleeps or retries: `GH` owns all of the timing.
 
-- Interval: `intervals["pull_request.opened"]` (a type or a family) wins, then the definition's `interval`, then `interval` (default 60s). Types that share a definition poll at the shortest interval set for any of them. The first poll waits one interval.
+- Interval: `intervals["pull_request.opened"]` (a type or a family) wins, then the definition's `interval`, then `interval` (default 60s). Types that share a definition poll at the shortest interval set for any of them. The first poll waits one interval, except for an `immediate` definition (`main.*`).
 - Backoff: a failed poll doubles the wait, up to `maxBackoff` (default 15 minutes), and a success returns to the interval. A rate-limited poll waits for the limit's reset.
 - Retries: `settle(read, settled)` reads again while `settled` is false, up to `retries` times (default 5), `delay` ms apart (default 2000), in a webhook. A poll reads once; the next poll reads again.
 - Webhook and poll both run while something listens; the poll catches webhooks that never arrive.
@@ -73,3 +75,9 @@ Types that share one read go in one definition, as opened, edited and closed do.
 
 - Webhooks: a push to the default branch or a merged pull request checks every open pull request; `opened`, `synchronize` and `reopened` check that one. Payloads carry no mergeability, so each check fetches the pull request and settles while it is `unknown`.
 - Poll: fetches every open pull request. Unlike the others, the first poll fires.
+
+### Main
+
+- Each `main.*` event is a current value, not a change. It fires on the first read after its type gains a listener, then whenever the value differs from the one before. Read the first event to get the value now; `stream(gh, type)` gives the events as an async iterable for a machine input.
+- The definition is `immediate`: a type gaining a listener polls at once rather than after one interval, and a poll reads only the types something listens to (`PollContext.listens`), so a caller that needs `main.head` alone reads only `/commits/HEAD`.
+- Webhooks: `workflow_run`, `push` and `issues` read every listened type again.
