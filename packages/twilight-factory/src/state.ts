@@ -6,8 +6,6 @@ import { claimConflicts } from "./conflicts.js";
 import { type Config, loadConfig } from "./config.js";
 import { type MainState, readState } from "./current-state.js";
 import { githubRepo } from "./github-repo.js";
-import { claimSpecEdits } from "./pull-request-events.js";
-import { specReviewPrompt } from "./spec-reviewer.js";
 import { type IssueMarks, noMarks, stateIcon } from "./issue-rows.js";
 import { fixerStep } from "./red-fixer.js";
 import { pausedLine } from "./rate-limit.js";
@@ -162,13 +160,6 @@ export const cutRelease = async (cwd: string, sha: string) => {
   if (!isDue(candidate) || candidate.sha !== sha) { throw new Error(`no release due at ${sha.slice(0, 7)}`); }
   const tag = releaseTag(sha);
   return `released ${tag} ${await gh.createRelease(github, repo, tag, sha)}`;
-};
-
-// The spec reviews no one has started yet, each claimed with a comment on its pull request, for a screen that
-// starts its own agents.
-export const specReviews = async (cwd: string) => {
-  const { github, repo } = await signedIn(cwd);
-  return (await claimSpecEdits(github, repo)).map(edit => ({ number: edit.number, prompt: specReviewPrompt(edit) }));
 };
 
 // The conflict resolvers a screen that isn't tf's own is to start, each head marked on GitHub as tf marks it.

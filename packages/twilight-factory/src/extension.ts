@@ -19,7 +19,6 @@ import { releaseCheck } from "./release.js";
 import { unlessRateLimit } from "./rate-limit.js";
 import { openReview } from "./review-view.js";
 import { openRunMenu } from "./run-menu.js";
-import { registerSpecReviewer, type SpecEdit, startSpecReviewer } from "./spec-reviewer.js";
 import { openAgent, piAgents } from "./subagents.js";
 import { appConfigFile, githubToken, type Verification } from "./token.js";
 
@@ -153,7 +152,7 @@ export default function tfExtension(pi: ExtensionAPI) {
   pi.on("session_start", liveContext(pi, async (_event, ctx) => {
     if (!ctx.hasUI) { return; }
     pane.attach(ctx);
-    agents = [registerRedFixer(pi), registerConflictResolver(pi), registerSpecReviewer(pi), registerIssueAgent(pi), registerFlakeAuditor(pi)];
+    agents = [registerRedFixer(pi), registerConflictResolver(pi), registerIssueAgent(pi), registerFlakeAuditor(pi)];
     void coreOf(ctx).show();
     const onError = unlessRateLimit(error => ctx.ui.notify(`tf: ${message(error)}`, "warning"));
     const onNotice = noticeRouter(pane.notice, async n => gh.closingIssues(gh.client(await githubToken(() => undefined)), await githubRepo(ctx.cwd), n), toChat, onError);
@@ -161,11 +160,7 @@ export default function tfExtension(pi: ExtensionAPI) {
       await resolvers.start(ctx.cwd, gh.client(await githubToken(() => undefined)), await githubRepo(ctx.cwd), pr);
       onNotice(`#${pr.number} has conflicts: started the conflict resolver`);
     };
-    const onSpecEdit = async (edit: SpecEdit) => {
-      await startSpecReviewer(pi, ctx.cwd, edit);
-      onNotice(`#${edit.number} changed specs: started the spec reviewer`);
-    };
-    void coreOf(ctx).start({ conflicts: { start: onConflict, show: pane.conflicted }, closed: { onNotice, onSpecEdit, onBuilt: onBuilt(ctx, onNotice) }, onError });
+    void coreOf(ctx).start({ conflicts: { start: onConflict, show: pane.conflicted }, closed: { onNotice, onBuilt: onBuilt(ctx, onNotice) }, onError });
   }));
   pi.on("session_shutdown", async () => {
     core?.stop();

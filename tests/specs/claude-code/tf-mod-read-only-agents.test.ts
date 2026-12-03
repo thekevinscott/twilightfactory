@@ -7,7 +7,6 @@ import { expect, vi } from 'vitest';
 import { isGithubWrite, startReadOnly } from '../../claude-code.ts';
 
 // Each refresh the mod could start an agent on; a session that isn't the active one starts none (#625).
-// tf-mod/read-only-spec-review is spec-reviewer/merged with pr-pane/recent's state, so the status row shows read-only.
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 
@@ -41,13 +40,6 @@ test('A read-only session starts no new agent in an issue worktree whose agent s
   const { log } = await startReadOnly(terminal, { mod, fixture: 'tf-mod/follow-up', cwd, env: { TF_REFRESH_MS: '500' } });
   await afterRefreshes(log);
   expect(toModel('Work on issue #91')(log)).toEqual([]);
-  expect(requestLog(log).filter(isGithubWrite)).toEqual([]);
-}, 60_000);
-
-test('A read-only session neither claims nor reviews a merged pull request that edits a spec', async ({ terminal }) => {
-  const { log } = await startReadOnly(terminal, { mod, fixture: 'tf-mod/read-only-spec-review', env: { TF_REFRESH_MS: '500' } });
-  await afterRefreshes(log);
-  expect(toModel('merged')(log).filter(({ body }) => body.includes('Pull request #5'))).toEqual([]);
   expect(requestLog(log).filter(isGithubWrite)).toEqual([]);
 }, 60_000);
 
