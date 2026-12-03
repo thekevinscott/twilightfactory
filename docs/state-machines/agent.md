@@ -1,6 +1,6 @@
 # Agent
 
-Runs one agent in a worktree until it has delivered. [issue.md](issue.md) and [pull-request.md](pull-request.md) enter it with their own parameters.
+Runs one agent in a worktree until it has delivered. [issue](../../packages/state-machines/issue/README.md) and [pull-request.md](pull-request.md) enter it with their own parameters.
 
 Parameters:
 
