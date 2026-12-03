@@ -49,6 +49,18 @@ jobs:
           SUITE: ${{ matrix.suite }}
         run: tests/docker/run.sh replay $ARGS
 
+  # Once per run, not in every tests job (#859).
+  typecheck:
+    if: github.ref != 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/setup-tests
+      - name: Typecheck
+        timeout-minutes: 5
+        run: docker run --rm -u "$(id -u):$(id -g)" -v "$PWD:$PWD" -w "$PWD" tf-tests just typecheck
+
   repeat:
     name: repeat added or changed specs
     needs: select
