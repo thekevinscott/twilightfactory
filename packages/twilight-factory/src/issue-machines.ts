@@ -17,7 +17,7 @@ export interface IssueMachinesOptions {
   github: GitHub;
   repo: string;
   cwd: string;
-  // Starts the issue's agent: requestAgent over issueAgentPrompt.
+  // Starts the issue's agent: requestAgent. The mod builds its prompt with issueAgentPrompt (`tf prompt`).
   launch: (issue: number) => Launch;
   // Stops it (AgentRequests.stop). Without it, STOP_AGENT only marks the state file.
   stop?: (issue: number) => void;

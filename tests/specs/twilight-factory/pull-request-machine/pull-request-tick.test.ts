@@ -77,7 +77,7 @@ test('A conflicted pull request enters the agent machine, which makes its worktr
   expect(git(dir, 'branch', '--show-current')).toBe('fix-thing');
   expect(started).toEqual([]);
   await tickPullRequest(tick, pr());
-  expect(started.map(request => [request.name, request.dir])).toEqual([['pr #40', dir]]);
+  expect(started.map(request => [request.kind, request.number, request.dir])).toEqual([['pr', 40, dir]]);
   expect(readState(dir)).toMatchObject({ tries: 1, state: expect.stringMatching(/^(?:working|complete)$/) });
 });
 
