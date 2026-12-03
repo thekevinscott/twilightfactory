@@ -29,6 +29,8 @@ export interface FixerStep {
 
 export interface Review {
   text: string
+  // The bar alone, for a row too narrow for text.
+  bare?: string
   full: boolean
   // The newest commit a review record covers; none before the first review.
   from?: string
