@@ -51,6 +51,8 @@ export interface Snapshot {
   error?: string
   // Set by the mod when `tf state --json` gave no snapshot.
   failure?: Failure
+  // That failure's error line or exception message, drawn only in the pane's error rows (#839).
+  failureDetail?: string
   // tf's loop lets another Claude Code session in the repository write.
   readOnly?: boolean
   // The red fixer's phase, shown on the red issues' rows.

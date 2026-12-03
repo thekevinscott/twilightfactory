@@ -6,6 +6,7 @@ import { diffView } from './diff'
 import { branch } from './epics'
 import { FADE_MS, HOLD_MS, envMs } from './fade'
 import { denied, FAILED, runJson } from './failure'
+import { failureRowCount, failureRows } from './failure-rows'
 import { cliPath, wanted } from './format'
 import { issueRows, rereadCrashedIssue, resumeFading, rowKeys, trackClosed } from './issue-list'
 import { backKeys, openedIssue } from './issue-view'
@@ -66,10 +67,10 @@ export const register: Register = on => {
     }
     const timeoutMs = envMs(await $.env.get('TF_STATE_TIMEOUT_MS'), 0)
     const readGithub = async () => {
-      const { value, failure } = await runJson<Snapshot>($, ['node', cli, 'state', '--json'], { cwd: e.cwd, ...(timeoutMs ? { timeoutMs } : {}) })
+      const { value, failure, detail } = await runJson<Snapshot>($, ['node', cli, 'state', '--json'], { cwd: e.cwd, ...(timeoutMs ? { timeoutMs } : {}) })
       const { issues: previous } = await read($, snapshot)
       // A failed read keeps the issues last shown.
-      await update($, snapshot, last => (value ? { ...value, readOnly: last.readOnly } : { ...last, failure }))
+      await update($, snapshot, last => (value ? { ...value, readOnly: last.readOnly } : { ...last, failure, failureDetail: detail }))
       if (value && !(value.error || value.issuesError)) { await trackClosed($, previous, value.issues) }
       await resize($)
       if (value?.repo) { journal(value.repo) }
@@ -199,7 +200,7 @@ export const register: Register = on => {
       return openedIssue($, ui, shown, shownIssue)
     }
     const items = await statusMenu($, ui)
-    const room = Math.max(1, (e.viewport?.rows ?? 24) - 3 - items.length)
+    const room = Math.max(1, (e.viewport?.rows ?? 24) - 3 - items.length - failureRowCount(shown))
     const [live, faded, open] = [await read($, agents), await read($, fading), await read($, expanded)]
     const back = follow([...statusKeys(shown, items.length > 0), ...rowKeys(shown, faded, open, room)])
     if (back) { $.clock.after(REFOCUS_MS, () => void $.ui.focus({ requestId: PANE, key: back }).catch(() => undefined)) }
@@ -209,6 +210,7 @@ export const register: Register = on => {
         {statusRow($, ui, shown, e.props.bodyColumns)}
         {items}
         {issueRows($, ui, shown, faded, open, room, live)}
+        {failureRows(ui, shown)}
       </Box>
     )
   })

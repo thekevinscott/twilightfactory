@@ -4,6 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
+import { expect } from 'vitest';
 import { claudeVersion, startClaude } from '../../claude-code.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
@@ -18,13 +19,15 @@ const crashingTf = () => {
   return path.join(pkg, 'mod');
 };
 
-test("It shows a tf crash in the status row as 'tf crashed', not its error or Node's version", async ({ terminal }) => {
+test("It shows a tf crash in the status row as 'tf crashed', its error only in the error rows, and not Node's version", async ({ terminal }) => {
   const { log } = await proxyRequests();
   const env = { ...proxyEnv('pr-pane/recent', log), GH_TOKEN: 'gho_mod' };
   const term = startClaude(terminal, { mod: crashingTf(), env, cols: 160, cwd: gitRepo() });
   await expectTerminal(term.getByText(`Claude Code v${claudeVersion}`)).toBeVisible({ timeout: 15_000 });
   await expectTerminal(term.getByText('tf crashed')).toBeVisible({ timeout: 15_000 });
-  await expectTerminal(term.getByText('missing.js')).notToBeVisible();
+  await expectTerminal(term.getByText('missing.js')).toBeVisible({ timeout: 15_000 });
+  const rowOf = (text: string) => term.getByText(text).cells[0]?.row ?? -1;
+  expect(rowOf('missing.js')).toBeGreaterThan(rowOf('tf crashed'));
   await expectTerminal(term.getByText('Node.js v')).notToBeVisible();
   await expectTerminal(term.getByText('tf tf')).notToBeVisible();
 });
