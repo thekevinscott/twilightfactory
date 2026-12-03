@@ -33,8 +33,7 @@ test("It shows the issue's agent in the issue view and opens its session on Ente
   await expect.poll(holdsFocus(term, '#91 Open and in review')).toBe(true);
   term.write('\r');
   await expectTerminal(term.getByText('agent · running')).toBeVisible({ timeout: 15_000 });
-  // Back and start agent share the top row; the agent's row is under them.
-  term.write('\x1b[B');
+  // The ring opens on start agent; the agent's row is under it.
   await expect.poll(holdsFocus(term, 'start agent')).toBe(true);
   term.write('\x1b[B');
   await expect.poll(holdsFocus(term, 'agent · running')).toBe(true);

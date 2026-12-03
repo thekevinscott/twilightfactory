@@ -2,7 +2,7 @@ import type { AgentInfo, ElementTable, UiPressArgument } from 'claude-code'
 
 import type { Opened } from '../types'
 import { approvalView } from './approval'
-import { BACK, byline } from './format'
+import { byline } from './format'
 
 // The issue's agent works in the issue's worktree, as tf's do, or was started as `issue #N`.
 export const owns =
@@ -14,23 +14,22 @@ const START_AGENT = 'start agent'
 
 const AGENT_HINT = ' · Enter agent session'
 
+const ESC_HINT = 'Esc back'
+
 interface Presses {
-  back: () => unknown
   startHere: () => unknown
   enter: () => unknown
   press: (e: UiPressArgument) => Promise<unknown>
 }
 
-export const issueView = (ui: ElementTable, shownIssue: Opened, agent: AgentInfo | undefined, { back, startHere, enter, press }: Presses) => {
+export const issueView = (ui: ElementTable, shownIssue: Opened, agent: AgentInfo | undefined, { startHere, enter, press }: Presses) => {
   const { Box, Button, Markdown, Text } = ui
   const { number, issue: detail, error } = shownIssue
   return (
     <Box flexDirection="column">
       <Box flexDirection="row" gap={2}>
-        <Button key="back" plain={true} onPress={back}>
-          <Text dimColor={true}>{BACK}</Text>
-        </Button>
         <Button key="start-agent" plain={true} hotkey="a" onPress={startHere}>{START_AGENT}</Button>
+        <Text dimColor={true}>{ESC_HINT}</Text>
       </Box>
       {agent ? (
         <Button key="agent" plain={true} onPress={enter}>

@@ -32,10 +32,9 @@ export function escapeKey(on: Parameters<Register>[0]) {
   })
 }
 
-// One issue, drilled into from the list, until back.
+// One issue, drilled into from the list, until Escape.
 export async function openedIssue($: Render$, ui: Ui, shown: Snapshot, shownIssue: Opened) {
   const { number, issue: detail } = shownIssue
-  const back = () => closeIssue($)
   const set = (change: (last: Opened) => Opened) => update($, opened, change)
   const run = (argv: string[]) => $.process.run(['node', cliPath($.plugin.root), ...argv])
   const agent = (await $.agent.list()).find(owns(number))
@@ -48,5 +47,5 @@ export async function openedIssue($: Render$, ui: Ui, shown: Snapshot, shownIssu
   const startHere = () => {
     if (session.cwd && shown.repo) { void startAgent($, session.cwd, shown.repo, number) }
   }
-  return issueView(ui, shownIssue, agent, { back, startHere, enter, press: approvalPress(set, run, action => refusal($, session.cwd, action), number, detail) })
+  return issueView(ui, shownIssue, agent, { startHere, enter, press: approvalPress(set, run, action => refusal($, session.cwd, action), number, detail) })
 }
