@@ -13,11 +13,13 @@ test.each<[string, Partial<SystemInput>, string]>([
   ["no run yet", { lastRun: null }, "GO"],
   ["the last run is in progress", { lastRun: { ...green, status: "in_progress", conclusion: "" } }, "STOP"],
   ["the last run is queued", { lastRun: { ...green, status: "queued", conclusion: "" } }, "STOP"],
-  ["the last run failed and a red issue is open", { lastRun: { ...green, conclusion: "failure" }, redIssueOpen: true }, "STOP"],
-  ["the last run failed and no red issue is open", { lastRun: { ...green, conclusion: "failure" } }, "FILE_ISSUE"],
-  ["the last run timed out, which GitHub reports as cancelled", { lastRun: { ...green, conclusion: "cancelled" } }, "FILE_ISSUE"],
-  ["the last run ended any way but success", { lastRun: { ...green, conclusion: "startup_failure" } }, "FILE_ISSUE"],
-  ["a failed run with new commits still files the issue", { lastRun: { ...green, conclusion: "failure" }, head: "b" }, "FILE_ISSUE"],
+  ["the last run failed and a red issue is open", { lastRun: { ...green, conclusion: "failure" }, head: "a", redIssueOpen: true }, "STOP"],
+  ["the last run failed and no red issue is open", { lastRun: { ...green, conclusion: "failure" }, head: "a" }, "FILE_ISSUE"],
+  ["the last run timed out, which GitHub reports as cancelled", { lastRun: { ...green, conclusion: "cancelled" }, head: "a" }, "FILE_ISSUE"],
+  ["the last run ended any way but success", { lastRun: { ...green, conclusion: "startup_failure" }, head: "a" }, "FILE_ISSUE"],
+  ["a failed run with new commits on main tests them", { lastRun: { ...green, conclusion: "failure" } }, "GO"],
+  ["a failed run with new commits tests them even with a red issue open", { lastRun: { ...green, conclusion: "failure" }, redIssueOpen: true }, "GO"],
+  ["a fresh failed run with new commits tests them", { lastRun: { ...green, conclusion: "failure", createdAt: ago(1) } }, "GO"],
   ["the last green run is under an hour old", { lastRun: { ...green, createdAt: ago(HOUR - 1) } }, "STOP"],
   ["the last green run is an hour old with no new commits", { lastRun: { ...green, createdAt: ago(HOUR) }, head: "a" }, "STOP"],
   ["the last green run is an hour old with new commits", { lastRun: { ...green, createdAt: ago(HOUR) } }, "GO"],
@@ -40,7 +42,7 @@ const from = async function* from<T>(...values: T[]) {
 test("It is a machine over async inputs", async () => {
   const seen: string[] = [];
   const states = systemMachine({
-    lastRun: from<Run | null>(green, { ...green, conclusion: "failure" }),
+    lastRun: from<Run | null>(green, { ...green, conclusion: "failure", headSha: "b" }),
     head: once("b"),
     redIssueOpen: once(false),
     now: once(now),
