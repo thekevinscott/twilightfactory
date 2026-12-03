@@ -112,6 +112,14 @@ test('A comment that tf answered with a comment leaves the pull request waiting,
   expect(paths(fake.requests).some(line => line.includes('/commits/'))).toBe(false);
 });
 
+test('A bot\'s comment after tf\'s push leaves the pull request waiting (#799)', async () => {
+  const fake = github({
+    comments: [comment('Please rename it', '2026-12-02T00:00:00Z'), { ...comment('Coverage report', '2026-12-04T00:00:00Z'), user: { type: 'Bot' } }],
+    pushed: '2026-12-03T00:00:00Z',
+  });
+  expect(await tickPullRequest({ github: fake.github, repo, cwd: '.' }, pr())).toBe('WAIT');
+});
+
 test('With no agent requests from the host, AGENT does nothing', async () => {
   const { cwd, dir } = withBranch();
   const fake = github({ mergeable: 'dirty' });
