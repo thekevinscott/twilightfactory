@@ -21,3 +21,10 @@ flowchart TD
 Actions:
 - **PUSH** (the agent's DELIVER): pushes the agent's commits to the PR's branch.
 - The agent's COMMENT goes on the PR.
+
+## Package
+
+`twilight-pull-request-machine`, on the [generic machine](../state-machine/README.md). It only decides; tf acts on the state.
+
+- `pullRequestState({ autoMerge, conflicted, newComments })` returns `SET_TO_AUTOMERGE`, `AGENT` or `WAIT`. `newComments` means since tf last acted on the PR. `AGENT` enters the [agent machine](../../../docs/state-machines/agent.md) with the PR's parameters.
+- `pullRequestMachine(inputs)` runs it over an async iterable per input.

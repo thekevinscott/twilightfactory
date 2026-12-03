@@ -80,7 +80,7 @@ tf runs a set of state machines. On each tick a machine reads its inputs (GitHub
 
 - [system.md](docs/state-machines/system.md): CI on `main`; files an issue when a run fails.
 - [issue.md](docs/state-machines/issue.md): one issue, from `claim` to PR or comment.
-- [pull-request.md](docs/state-machines/pull-request.md): one PR: auto-merge, conflicts, new comments.
+- [pull-request](packages/state-machines/pull-request/README.md): one PR: auto-merge, conflicts, new comments.
 - [agent.md](docs/state-machines/agent.md): one agent in a worktree; issue.md and pull-request.md enter it.
 
 These move to the READMEs of the packages under `packages/state-machines/` (#770).
