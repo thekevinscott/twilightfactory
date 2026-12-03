@@ -1,10 +1,11 @@
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
-import type { AgentState } from "twilight-agent-machine";
+import { type AgentState, type AgentStateFile, agentState } from "twilight-agent-machine";
 import * as gh from "twilight-gh";
 import type { Implementor } from "twilight-state-machine";
 import { agentWorktree, ensureWorktree } from "../agent-worktree.js";
-import { type Action, type GitHub, nothing } from "./action.js";
+import { type Launch, processAlive } from "../agent-wrapper.js";
+import { type Action, type GitHub, git, nothing } from "./action.js";
 
 export const COMPLETE_LABEL = "complete";
 const COMMENT_MARKER = "<!-- tf:agent-comment -->";
@@ -21,9 +22,10 @@ export interface AgentTarget {
   from: string;
   // Relative to the worktree.
   stateFile: string;
-  // Starts the agent through the wrapper that keeps the state file.
-  launch: (dir: string, stateFile: string) => Promise<void>;
+  // Starts the agent through the wrapper that keeps the state file (agentWrapper).
+  launch: Launch;
   deliver: (dir: string) => Promise<void>;
+  delivered: (dir: string) => Promise<boolean>;
   keepStateFile: boolean;
 }
 
@@ -34,7 +36,8 @@ const writeState = async (file: string, state: object) => {
   await writeFile(file, `${JSON.stringify(state)}\n`);
 };
 
-export const agentImplementor = (target: AgentTarget): Implementor<AgentState, Action> => {
+// `seen` is the time of the target's latest change, which the wrapper records for the next "Target changed?".
+export const agentImplementor = (target: AgentTarget, seen?: string): Implementor<AgentState, Action> => {
   const { github, repo, number } = target;
   const where = async () => {
     const dir = await agentWorktree(target.cwd, target.branch);
@@ -57,7 +60,7 @@ export const agentImplementor = (target: AgentTarget): Implementor<AgentState, A
       await rm(comment, { force: true });
       const state = await readState(stateFile);
       await writeState(stateFile, { ...state, tries: (state.tries ?? 0) + 1 });
-      await target.launch(dir, stateFile);
+      await target.launch(dir, stateFile, seen);
     },
     WAIT: nothing,
     // Labeled complete even with no comment.md, or the machine would post again on every tick.
@@ -73,4 +76,40 @@ export const agentImplementor = (target: AgentTarget): Implementor<AgentState, A
       if (!target.keepStateFile) { await rm(stateFile, { force: true }); }
     },
   };
+};
+
+// What GitHub says about the target, which the issue and pull request machines read already.
+export interface TargetInput {
+  labels: readonly string[];
+  // targetLastChange of its comments, or later still for commits pushed by others.
+  lastChange: string | undefined;
+}
+
+const TF_MARKER = "<!-- tf:";
+
+export const targetLastChange = (comments: readonly { body: string; createdAt: string }[]): string | undefined =>
+  comments
+    .filter(({ body }) => !body.includes(TF_MARKER))
+    .map(({ createdAt }) => createdAt)
+    .reduce<string | undefined>((last, at) => (last === undefined || Date.parse(at) > Date.parse(last) ? at : last), undefined);
+
+const readStateFile = (file: string) => readFile(file, "utf8").then(text => JSON.parse(text) as AgentStateFile, () => undefined);
+
+// One tick of the agent machine with the parent's parameters: reads the rest of its inputs from the worktree, the state
+// file and the OS, then acts on the state. Resolves with the state it acted on.
+export const agentStep = async (target: AgentTarget, { labels, lastChange }: TargetInput): Promise<AgentState> => {
+  const dir = await agentWorktree(target.cwd, target.branch);
+  const stateFile = await readStateFile(path.join(dir, target.stateFile));
+  const hasCommits = stateFile?.state === "complete" && Number(await git(dir, "rev-list", "--count", `origin/${target.from}..HEAD`)) > 0;
+  const state = agentState({
+    stateFile,
+    alive: processAlive(stateFile?.pid),
+    labels,
+    lastChange,
+    hasCommits,
+    // Only asked when it matters, as the issue's check reads GitHub.
+    delivered: hasCommits && (await target.delivered(dir)),
+  });
+  await agentImplementor(target, lastChange)[state]();
+  return state;
 };

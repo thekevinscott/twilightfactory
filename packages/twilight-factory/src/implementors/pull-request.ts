@@ -1,7 +1,7 @@
 import * as gh from "twilight-gh";
 import type { PullRequestState } from "twilight-pull-request-machine";
 import type { Implementor } from "twilight-state-machine";
-import { type Action, type GitHub, nothing, push } from "./action.js";
+import { type Action, type GitHub, nothing, push, pushed } from "./action.js";
 import type { AgentTarget } from "./agent.js";
 
 export const PULL_REQUEST_STATE_FILE = ".state/pr/agent.json";
@@ -45,5 +45,6 @@ export const pullRequestAgent = ({ github, repo, cwd, pr, launch }: PullRequestA
   stateFile: PULL_REQUEST_STATE_FILE,
   launch,
   deliver: async dir => { await push(dir, pr.head); },
+  delivered: dir => pushed(dir, pr.head),
   keepStateFile: false,
 });

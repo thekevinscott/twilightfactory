@@ -4,7 +4,7 @@ import * as gh from "twilight-gh";
 import type { IssueState } from "twilight-issue-machine";
 import type { Implementor } from "twilight-state-machine";
 import { agentWorktree, dropWorktree, issueBranch, stopIn } from "../agent-worktree.js";
-import { type Action, type GitHub, git, nothing, push } from "./action.js";
+import { type Action, type GitHub, git, nothing, push, pushed } from "./action.js";
 import type { AgentTarget } from "./agent.js";
 
 export const ISSUE_STATE_FILE = ".state/agent/agent.json";
@@ -43,9 +43,13 @@ export interface IssueAgentContext {
   launch: AgentTarget["launch"];
 }
 
+const openPullRequest = async ({ github, repo, issue }: IssueAgentContext, branch: string) =>
+  (await gh.issuePullRequests(github, repo, issue.number)).some(pr => !pr.merged && pr.branch === branch);
+
 // CREATE_PR, or PUSH once the PR exists. The PR's body names the issue, so the issue closes when it merges.
-const deliver = ({ github, repo, issue }: IssueAgentContext, branch: string) => async (dir: string) => {
-  const open = (await gh.issuePullRequests(github, repo, issue.number)).some(pr => !pr.merged && pr.branch === branch);
+const deliver = (context: IssueAgentContext, branch: string) => async (dir: string) => {
+  const { github, repo, issue } = context;
+  const open = await openPullRequest(context, branch);
   await push(dir, branch);
   if (open) { return; }
   const subjects = await git(dir, "log", "--format=%s", "origin/main..HEAD");
@@ -68,6 +72,7 @@ export const issueAgent = (context: IssueAgentContext): AgentTarget => {
     stateFile: ISSUE_STATE_FILE,
     launch: context.launch,
     deliver: deliver(context, branch),
+    delivered: async dir => (await pushed(dir, branch)) && (await openPullRequest(context, branch)),
     keepStateFile: true,
   };
 };
