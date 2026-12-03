@@ -15,4 +15,4 @@ for await (const state of states) { act(state); }
 - The machine is itself an async generator, so a machine is an input of another machine.
 - It ends when every input ends. A consumer that stops early (`break`) stops every input.
 
-The other tf machines (issue, epic, agents) are meant to be built on this one (#664).
+The issue machine (`issueMachine`, `issueState`) is built on it (#667). The other tf machines (epic, agents) are meant to follow (#664).
