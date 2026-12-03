@@ -5,7 +5,7 @@ import { currentState } from "./current-state.js";
 import { type AgentRequests, requestAgent } from "./agent-requests.js";
 import { entity, listen } from "./entity.js";
 import { githubRepo } from "./github-repo.js";
-import { issueAgentPrompt, issueMachines } from "./issue-machines.js";
+import { issueMachines } from "./issue-machines.js";
 import { type ClosedReactions, pullRequestEvents } from "./pull-request-events.js";
 import { tickPullRequests } from "./pull-request-tick.js";
 import { pausedLine, unlessRateLimit } from "./rate-limit.js";
@@ -114,7 +114,7 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
       github: client,
       repo,
       cwd,
-      launch: issue => requestAgent(agentRequests, `issue #${issue}`, () => issueAgentPrompt(client, repo, issue)),
+      launch: issue => requestAgent(agentRequests, { kind: "issue", number: issue }),
       stop: issue => agentRequests.stop(`issue #${issue}`),
       onError: failed,
     });

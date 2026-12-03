@@ -80,6 +80,24 @@ program
   });
 
 program
+  .command("prompt")
+  .description("print the task of the agent a start request asks for, changing nothing")
+  .addArgument(new Argument("<kind>").choices(["issue", "pr"]))
+  .argument("<number>")
+  .action(async (kind: "issue" | "pr", number: string) => {
+    const [gh, { agentPrompt }, { githubRepo }, { githubToken }] = await Promise.all([
+      import("twilight-gh"),
+      import("./agent-prompt.js"),
+      import("./github-repo.js"),
+      import("./token.js"),
+    ]);
+    const token = await githubToken(({ userCode, verificationUri }) => {
+      process.stderr.write(`sign in to GitHub: enter ${userCode} at ${verificationUri}\n`);
+    });
+    process.stdout.write(await agentPrompt(gh.client(token), await githubRepo(process.cwd()), kind, Number(number)));
+  });
+
+program
   .command("conflicts")
   .description("mark each conflicting pull request's head on GitHub and print the conflict resolver task for each one newly marked")
   .requiredOption("--json", "as JSON")

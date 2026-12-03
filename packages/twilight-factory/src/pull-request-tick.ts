@@ -4,7 +4,6 @@ import { type AgentRequests, requestAgent } from "./agent-requests.js";
 import { type Action, type GitHub, nothing } from "./implementors/action.js";
 import { agentStep, targetLastChange } from "./implementors/agent.js";
 import { type PullRequestRef, pullRequestAgent, pullRequestImplementor } from "./implementors/pull-request.js";
-import { pullRequestAgentPrompt } from "./pull-request-agent.js";
 
 export interface OpenPullRequest extends PullRequestRef {
   url: string;
@@ -48,7 +47,7 @@ export const openPullRequests = async (github: GitHub, repo: string): Promise<Op
 };
 
 // A bot that comments after each push would otherwise restart the agent after every delivery (#799).
-const comments = async (github: GitHub, repo: string, number: number): Promise<Comment[]> =>
+export const comments = async (github: GitHub, repo: string, number: number): Promise<Comment[]> =>
   (await github.rest.issues.listComments({ ...split(repo), issue_number: number, per_page: 100 })).data.filter(({ user }) => user?.type !== "Bot").map(({ body, created_at }) => ({
     body: body ?? "",
     createdAt: created_at,
@@ -82,7 +81,7 @@ const agentOf = ({ github, repo, cwd, requests }: PullRequestTick, pr: OpenPullR
   if (!requests) { return nothing; }
   return async () => {
     const all = await comments(github, repo, pr.number);
-    const launch = requestAgent(requests, `pr #${pr.number}`, async () => pullRequestAgentPrompt(pr, all));
+    const launch = requestAgent(requests, { kind: "pr", number: pr.number });
     const target = pullRequestAgent({ github, repo, cwd, pr, launch });
     await agentStep(target, { labels: pr.labels, lastChange: targetLastChange(all) });
   };
