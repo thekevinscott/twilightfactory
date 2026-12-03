@@ -114,7 +114,7 @@ describe('Shared files', () => {
 describe('Package tests', () => {
   test.each([
     ['packages/gh/tests/gh.test.ts', 'packages/gh/tests/'],
-    ['packages/state-machine/tests/twilightStateMachine.test.ts', 'packages/state-machine/tests/'],
+    ['packages/main-state-machine/tests/mainStateMachine.test.ts', 'packages/main-state-machine/tests/'],
   ])('a change to %s runs its package tests', (path, folder) => {
     expect(pick(path)).toMatchObject({ mode: 'subset', specs: [folder] });
   });

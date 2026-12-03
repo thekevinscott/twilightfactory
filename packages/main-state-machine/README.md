@@ -1,11 +1,11 @@
-# twilight-state-machine
+# main-state-machine
 
 Decides what twilightfactory does next. The caller supplies how to fetch each input; the machine returns one state. The caller acts on it and exits; the next tick calls the machine again.
 
 ```typescript
-import { twilightStateMachine } from 'twilight-state-machine';
+import { mainStateMachine } from 'main-state-machine';
 
-const state = await twilightStateMachine(inputs); // STOP | GO_PLAIN | GO_MEASURED | FILE_ISSUE
+const state = await mainStateMachine(inputs); // STOP | GO_PLAIN | GO_MEASURED | FILE_ISSUE
 ```
 
 `inputs` is `{ lastRun, openRedIssue, lastMeasuredRun, head }`, each an async function, called only when the state depends on it. `lastRun` returns the latest run of either kind, one entry of `gh run list --json status,conclusion,createdAt,headSha`, or `null`. `head` returns the head commit of the default branch, and is called when the last run is red, or passed an hour ago or more and the last measured run passed. `lastMeasuredRun` returns the latest speed and memory run. `openRedIssue` returns whether an issue for the red main branch is open, and is called only when the last run is red and main has not moved past it; FILE_ISSUE tells the caller to open one. A measured run replaces the plain run. Everything is derived from GitHub; the machine needs no stored state.

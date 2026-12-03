@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { type Run, type State, twilightStateMachine } from "../src/index.js";
+import { type Run, type State, mainStateMachine } from "../src/index.js";
 
 const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60 * 1000).toISOString();
 const run = (status: string, conclusion: string, minutes: number, headSha: string): Run => ({
@@ -168,7 +168,7 @@ test.for(cases)("$name is $outputs.state", async ({ inputs, outputs }) => {
       return value;
     };
 
-  const state = await twilightStateMachine({
+  const state = await mainStateMachine({
     lastRun: fetcher("lastRun", inputs.lastRun),
     lastMeasuredRun: fetcher("lastMeasuredRun", inputs.lastMeasuredRun),
     head: fetcher("head", inputs.head),
@@ -192,7 +192,7 @@ test.for([
   };
 
   await expect(
-    twilightStateMachine({
+    mainStateMachine({
       lastRun: fetch("lastRun", lastRun),
       head: fetch("head", "bbb"),
       lastMeasuredRun: fetch("lastMeasuredRun", measured25h),
