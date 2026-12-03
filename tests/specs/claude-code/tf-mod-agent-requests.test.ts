@@ -8,7 +8,8 @@ import { expect, onTestFinished, vi } from 'vitest';
 import { startClaude } from '../../claude-code.ts';
 
 // #805: tf's loop writes START_AGENT and STOP_AGENT to its journal; the mod carries them out with a tf-worker subagent
-// and writes the agent's state file from the subagent's lifecycle.
+// and writes the agent's state file from the subagent's lifecycle. The request names the issue; the mod fetches the
+// prompt with `tf prompt` (#817).
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 const root = fileURLToPath(new URL('../../../', import.meta.url));
@@ -36,7 +37,7 @@ const start = async (terminal: Parameters<typeof startClaude>[0], fixture: strin
   onTestFinished(() => { journal.end(); });
   const env = { ...proxyEnv(fixture, requests.log), GH_TOKEN: 'gho_mod', TF_JOURNAL: fifo, CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1' };
   startClaude(terminal, { mod, env, cols: 160, cwd });
-  const request = { name: 'issue #91', dir, stateFile, prompt: 'Work on issue #91: fix the thing.', seen: '2026-12-01T00:00:00Z' };
+  const request = { kind: 'issue', number: 91, dir, stateFile, seen: '2026-12-01T00:00:00Z' };
   journal.write(`agent: start ${JSON.stringify(request)}\n`);
   const readState = () => JSON.parse(readFileSync(stateFile, 'utf8'));
   return { ...requests, journal, readState };
@@ -45,7 +46,8 @@ const start = async (terminal: Parameters<typeof startClaude>[0], fixture: strin
 test("A start request runs a tf-worker subagent on the prompt and marks the state file complete when it answers", async ({ terminal }) => {
   const { next, readState } = await start(terminal, 'tf-mod/agent-request');
   const { body } = await next(isAgent);
-  expect(body).toContain('Work on issue #91: fix the thing.');
+  expect(body).toContain('Work on issue #91: Fix the thing');
+  expect(body).toContain('The widget breaks on empty input.');
   // tf-worker's brief, which holds the machine's contract.
   expect(body).toContain('comment.md');
   await vi.waitFor(() => expect(readState()).toMatchObject({ state: 'complete', tries: 1, seen: '2026-12-01T00:00:00Z' }), { timeout: 20_000 });
