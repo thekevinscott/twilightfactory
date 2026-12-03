@@ -79,7 +79,7 @@ When Kevin asks for agents on several issues, start them all at once, one per is
 tf runs a set of state machines. On each tick a machine reads its inputs (GitHub, git, the OS), returns one state, and tf runs the action for that state. Machines only decide; they never act. The docs below are the source of truth. Read them, not this summary:
 
 - [system.md](docs/state-machines/system.md): CI on `main`; files an issue when a run fails.
-- [issue.md](docs/state-machines/issue.md): one issue, from `claim` to PR or comment.
+- [issue](packages/state-machines/issue/README.md): one issue, from `claim` to PR or comment.
 - [pull-request.md](docs/state-machines/pull-request.md): one PR: auto-merge, conflicts, new comments.
 - [agent](packages/state-machines/agent/README.md): one agent in a worktree; issue.md and pull-request.md enter it.
 
@@ -95,7 +95,7 @@ No new state machine, and no change to a machine's mermaid diagram, without Kevi
 
 ## No stored state
 
-tf stores no state. Everything is derived on each refresh from what already exists: GitHub (runs, PRs, issues, labels, comments, commit statuses), git (worktrees, branches, commits) and the OS (running processes). No in-memory record that decides what tf does, no JSON file, no database. A restart must change nothing. Screen-only state (selection, scroll, pane height) is the one exception. The `.state/` files in [agent.md](docs/state-machines/agent.md) are approved. Any other stored state needs Kevin's explicit approval, given the same way as for the state machine: a small draft PR with `Needs Kevin's approval: adds stored state` and a plain before/after at the top of the body, and ask nothing up front.
+tf stores no state. Everything is derived on each refresh from what already exists: GitHub (runs, PRs, issues, labels, comments, commit statuses), git (worktrees, branches, commits) and the OS (running processes). No in-memory record that decides what tf does, no JSON file, no database. A restart must change nothing. Screen-only state (selection, scroll, pane height) is the one exception. The `.state/` files in [agent](packages/state-machines/agent/README.md) are approved. Any other stored state needs Kevin's explicit approval, given the same way as for the state machine: a small draft PR with `Needs Kevin's approval: adds stored state` and a plain before/after at the top of the body, and ask nothing up front.
 
 ## Answer your own questions
 

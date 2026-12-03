@@ -27,3 +27,12 @@ Actions:
 - **STOP_AGENT**: kills any active agent in the worktree and sets `state` to `stopped`. The next tick cleans up.
 - **CREATE_PR** (the agent's DELIVER): deterministically opens a PR from the worktree's branch. Its body names the issue (`Fixes #N`), so the issue closes when it merges, and auto-merge is turned on. If the issue is labeled `red`, it also labels the PR `run-ci`, so the PR is judged by its own tests and can merge while main is failing.
 - The agent's COMMENT goes on the issue. Kevin then closes it or answers.
+
+## Package
+
+`twilight-issue-machine`, on [the generic machine](../state-machine/README.md). It only decides; tf acts on the state.
+
+- `issueState(input)`: the pure decision, from an `IssueInput` to an `IssueState`: `WAIT`, `STOP_AGENT`, `CLEANUP`, `CLOSE` or `AGENT`.
+- `issueMachine(inputs)`: the machine, one async iterable per field of `IssueInput`.
+
+`AGENT` is the `agent.md: issue` arm: tf runs the [agent machine](../agent/README.md) with the issue's parameters, whose DELIVER is CREATE_PR. An issue is an epic when it has any sub-issues.
