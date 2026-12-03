@@ -35,12 +35,20 @@ Every event `on` supports:
 | `main.red_run` | the same | the same | `interval` (60s) | the newest failed or timed-out run, or `null` |
 | `main.head` | the same | `/commits/HEAD` | `interval` (60s) | the sha of `HEAD` |
 | `main.red_issues` | the same | open issues labelled `red` | `interval` (60s) | their numbers |
-| `issues.opened`, `.edited`, `.closed`, `.reopened` | the same actions of `issues` | issue list, `since` the newest `updated_at` seen | `interval` (60s) | `{ number, title, body, state, labels, author, url }` |
-| `issues.labeled`, `.unlabeled` | the same actions of `issues` | the same | `interval` (60s) | the same plus `label` |
+| `issues.opened` | the same actions of `issues` | issue list, `since` the newest `updated_at` seen | `interval` (60s) | `{ number, title, body, state, labels, author, url }` |
+| `issues.edited` | the same actions of `issues` | issue list, `since` the newest `updated_at` seen | `interval` (60s) | `{ number, title, body, state, labels, author, url }` |
+| `issues.closed` | the same actions of `issues` | issue list, `since` the newest `updated_at` seen | `interval` (60s) | `{ number, title, body, state, labels, author, url }` |
+| `issues.reopened` | the same actions of `issues` | issue list, `since` the newest `updated_at` seen | `interval` (60s) | `{ number, title, body, state, labels, author, url }` |
+| `issues.labeled` | the same actions of `issues` | the same | `interval` (60s) | the same plus `label` |
+| `issues.unlabeled` | the same actions of `issues` | the same | `interval` (60s) | the same plus `label` |
 | `issue_comment.created` | `issue_comment.created` | the same list; comments by GraphQL for entries whose count rose | `interval` (60s) | `{ issue, id, body, author, url, createdAt }` |
-| `sub_issues.sub_issue_added`, `.sub_issue_removed` | the same actions of `sub_issues` | the same list; sub-issues by GraphQL, in the comments' query, for issues whose `updated_at` moved and the epics they were under | `interval` (60s) | `{ parent, sub, subIssues: { total, open } }`, the epic's counts after the change |
-| `sub_issues.sub_issue_closed`, `.sub_issue_reopened` | none: the poll fires them when a sub-issue's state changes | the same | `interval` (60s) | the same |
-| `workflow_run.requested`, `.in_progress`, `.completed` | `workflow_run` on `tests.yml`, `main` | `tests.yml` runs on main | `interval` (60s) | `Run` |
+| `sub_issues.sub_issue_added` | the same actions of `sub_issues` | the same list; sub-issues by GraphQL, in the comments' query, for issues whose `updated_at` moved and the epics they were under | `interval` (60s) | `{ parent, sub, subIssues: { total, open } }`, the epic's counts after the change |
+| `sub_issues.sub_issue_removed` | the same actions of `sub_issues` | the same list; sub-issues by GraphQL, in the comments' query, for issues whose `updated_at` moved and the epics they were under | `interval` (60s) | `{ parent, sub, subIssues: { total, open } }`, the epic's counts after the change |
+| `sub_issues.sub_issue_closed` | none: the poll fires them when a sub-issue's state changes | the same | `interval` (60s) | the same |
+| `sub_issues.sub_issue_reopened` | none: the poll fires them when a sub-issue's state changes | the same | `interval` (60s) | the same |
+| `workflow_run.requested` | `workflow_run` on `tests.yml`, `main` | `tests.yml` runs on main | `interval` (60s) | `Run` |
+| `workflow_run.in_progress` | `workflow_run` on `tests.yml`, `main` | `tests.yml` runs on main | `interval` (60s) | `Run` |
+| `workflow_run.completed` | `workflow_run` on `tests.yml`, `main` | `tests.yml` runs on main | `interval` (60s) | `Run` |
 
 A listener on a family (`pull_request`) hears every type under it. `on` returns the unsubscribe; a family nobody listens to is not polled, and its webhooks are ignored.
 
