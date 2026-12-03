@@ -48,7 +48,7 @@ token`, then `$XDG_CONFIG_HOME/twilightfactory/github-token` (default
 
 Each time one of its inputs changes, and every `refresh_ms`, the state machine
 (`docs/state-machines/main.md` at the repo root) decides whether to dispatch `tests.yml` on `main` (plain or measured),
-start the fixer, or wait. Separately, tf polls pull requests:
+start the fixer, or wait. Separately, tf watches pull requests:
 
 - a newly opened pull request gets auto-merge (merge commit);
 - a conflicted one gets a conflict resolver agent;
@@ -90,7 +90,7 @@ binary, and Node's compile cache under `$XDG_CACHE_HOME/twilightfactory/`.
 file tf runs on the defaults.
 
 ```toml
-poll_ms = 60000                  # how often tf polls pull requests
+poll_ms = 60000                  # how often tf checks open pull requests for conflicts
 refresh_ms = 60000               # how often tf reruns main, the issue agents and the review bar on a timer
 watch_ms = 5000                  # how often tf polls each GitHub input of its machines (docs/state-machines/listeners.md)
 interval_ms = 3600000            # wait after a passing run on main before testing again

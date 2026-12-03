@@ -1,5 +1,6 @@
 import * as gh from "twilight-gh";
 import { type ConflictReactions, conflictPass } from "./conflicts.js";
+import { entity, listen } from "./entity.js";
 import { githubRepo } from "./github-repo.js";
 import { type SpecEdit, specEdit } from "./spec-reviewer.js";
 import { githubToken, type Verification } from "./token.js";
@@ -12,15 +13,6 @@ const DAY = 24 * 60 * 60 * 1000;
 const REVIEWED = "<!-- tf:spec-review -->";
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
-
-// A pass still running when the next poll comes skips that poll.
-const single = (pass: () => Promise<void>) => {
-  let running: Promise<void> | undefined;
-  return () => {
-    running ??= pass().finally(() => { running = undefined; });
-    return running;
-  };
-};
 
 const reviewed = (comments: string[]) => comments.some(body => body.includes(REVIEWED) || body.startsWith("Spec review:"));
 
@@ -60,7 +52,7 @@ export interface ClosedReactions {
 const closedPullRequests = (cwd: string, github: GitHub, repo: string, { onNotice, onSpecEdit, onBuilt }: ClosedReactions) => {
   // Screen-only: a line is shown when it first appears, not again while later passes repeat it.
   let shown = new Set<string>();
-  return single(async () => {
+  return entity(async () => {
     const recent = await recentPullRequests(github, repo);
     const pulled = await pullMain(cwd);
     const lines = [...pulled.lines, ...(await sweepWorktrees(cwd, closedBranches(recent)))];
@@ -77,27 +69,43 @@ const closedPullRequests = (cwd: string, github: GitHub, repo: string, { onNotic
   });
 };
 
-// Polls only. Each pass reads GitHub afresh, so a restart changes nothing.
+export interface Watches {
+  hub: gh.Subscriptions;
+  // ms between polls of the endpoints the passes read, and of GH's conflict event.
+  watch: number;
+  poll: number;
+}
+
+// Each pass reruns when an input it reads changes, and once at start to catch what changed while tf was down.
+// No list read shows a pull request becoming conflicted (GitHub computes it after main moves), so GH's event does.
 export const pullRequestEvents = async (
   cwd: string,
   onVerification: (verification: Verification) => void,
   onError: (error: unknown) => void,
   conflicts: ConflictReactions | undefined,
   closed: ClosedReactions,
-  interval: number,
+  { hub, watch, poll }: Watches,
 ) => {
   const github = gh.client(await githubToken(onVerification));
   const repo = await githubRepo(cwd);
-  const passes = [closedPullRequests(cwd, github, repo, closed), ...(conflicts ? [single(conflictPass(github, repo, conflicts, onError))] : [])];
-  let timer: NodeJS.Timeout | undefined;
+  const run = (pass: () => Promise<void>) => () => void pass().catch(onError);
+  const closedPass = run(closedPullRequests(cwd, github, repo, closed));
+  const conflictsPass = conflicts ? run(entity(conflictPass(github, repo, conflicts, onError))) : undefined;
+  const events = new gh.GH({ github, repo, interval: poll, onError });
+  const stops: (() => void)[] = [];
   return {
     start: () => {
-      const tick = () => {
-        for (const pass of passes) { void pass().catch(onError); }
-      };
-      tick();
-      timer = setInterval(tick, interval);
+      closedPass();
+      stops.push(listen(hub, { endpoints: [gh.recentPullsEndpoint, gh.headEndpoint], watch }, closedPass));
+      if (conflictsPass) {
+        conflictsPass();
+        stops.push(listen(hub, { endpoints: [gh.openPullsEndpoint, gh.headEndpoint], watch }, conflictsPass));
+        stops.push(events.on("pull_request.conflicted", conflictsPass));
+      }
     },
-    stop: () => clearInterval(timer),
+    stop: () => {
+      for (const stop of stops.splice(0)) { stop(); }
+      void events.stop();
+    },
   };
 };

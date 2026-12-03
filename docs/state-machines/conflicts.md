@@ -6,28 +6,32 @@ Finds open PRs that conflict with their base and starts the conflict resolver on
 
 | Input | Read from |
 | --- | --- |
-| open PRs | `GET /pulls?state=open`, every poll (`poll_ms`, default a minute), with ETags |
-| mergeability | `GET /pulls/<n>` for each open non-draft PR, every poll, with ETags |
+| open PRs | `GET /pulls?state=open`, each pass, with ETags |
+| mergeability | `GET /pulls/<n>` for each open non-draft PR, each pass, with ETags |
 | tried heads | the PR's comments, for `<!-- tf:conflict-resolver <head sha> -->` |
+
+## When a pass runs
+
+At start, when the open PR list or main's head changes (watched every `watch_ms`, [listeners.md](listeners.md)), and on GH's `pull_request.conflicted` event. No GitHub event says a PR became conflicted, and GitHub computes mergeability some time after main moves, so `packages/gh` polls mergeability every `poll_ms` and fires that event once per conflicting head. One pass runs at a time; a change during a pass folds into one more pass after it.
 
 ## States per PR
 
 - **clean**: not a draft and `mergeable_state` is anything but `dirty` or `unknown`.
 - **conflicting**: not a draft and `dirty`.
-- **unknown**: GitHub has not computed it yet. The next poll reads it again.
+- **unknown**: GitHub has not computed it yet. The next pass reads it again.
 - Drafts and closed PRs drop out of the conflicting set.
 
-Nothing is kept between polls except what the pane shows: an unknown PR keeps the mark it last had on screen. After each poll tf looks up the issues all open PRs close, drafts included, in one query (only when the conflicting, open or draft set changed). The pane marks the issues a conflicting PR closes ⚔️, those a draft waiting on Kevin's approval closes 🙋, and those any other open PR closes 📝 ([issue.md](issue.md)).
+Nothing is kept between passes except what the pane shows: an unknown PR keeps the mark it last had on screen. After each pass tf looks up the issues all open PRs close, drafts included, in one query (only when the conflicting, open or draft set changed). The pane marks the issues a conflicting PR closes ⚔️, those a draft waiting on Kevin's approval closes 🙋, and those any other open PR closes 📝 ([issue.md](issue.md)).
 
 ## Transitions
 
-Each poll, for each **conflicting** PR at head H:
+Each pass, for each **conflicting** PR at head H:
 
 - A comment carries the marker for H: tf already started a resolver at this head, before or after a restart. Nothing happens.
 - No such comment: tf comments the marker, then starts the conflict resolver (Haiku) with the PR, its head and base, and posts the notice "#N has conflicts: started the conflict resolver".
 - A push to the PR gives a new head with no marker, so if it still conflicts, a new resolver starts.
-- **unknown** PRs start nothing until a poll reads them as conflicting.
-- A failed read or comment shows a warning "conflict resolver on #N: …", and the next poll tries again. A start that fails after the marker is written leaves that head without a resolver; the next push gets one. A rate limit ends the pass.
+- **unknown** PRs start nothing until a pass reads them as conflicting.
+- A failed read or comment shows a warning "conflict resolver on #N: …", and the next pass tries again. A start that fails after the marker is written leaves that head without a resolver; the next push gets one. A rate limit ends the pass.
 
 ## The resolver
 

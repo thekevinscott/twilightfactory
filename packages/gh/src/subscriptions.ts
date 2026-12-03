@@ -15,6 +15,7 @@ const get = (path: string, params: Record<string, unknown> = {}): Endpoint => ({
 export const openIssuesEndpoint = get("/issues", { state: "open", per_page: 100 });
 export const redIssuesEndpoint = get("/issues", { labels: "red", state: "open", per_page: 100 });
 export const openPullsEndpoint = get("/pulls", { state: "open", per_page: 100 });
+export const recentPullsEndpoint = get("/pulls", { state: "all", sort: "updated", direction: "desc", per_page: 100 });
 export const mainRunsEndpoint = get("/actions/workflows/{workflow_id}/runs", { workflow_id: "tests.yml", branch: "main", per_page: 100 });
 export const headEndpoint = get("/commits/{ref}", { ref: "HEAD" });
 
