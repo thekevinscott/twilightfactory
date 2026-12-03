@@ -1,7 +1,7 @@
 import { atom, read, update } from 'claude-code'
 import type { UiPressArgument } from 'claude-code'
 
-import { status } from './format'
+import { status, statusParts } from './format'
 import { MENU, menuItems, runChoice } from './menu'
 import { resize, session } from './pane'
 import type { Render$, Ui } from './pane'
@@ -30,11 +30,16 @@ export function statusRow($: Render$, ui: Ui, shown: Snapshot, columns: number) 
   const releaseText = release.due ? 'release due' : 'release'
   const fits = (text: string) => cells(status(shown)) + GAP + cells(text) + GAP + cells(releaseText) <= columns
   const reviewText = review && !fits(review.text) && review.bare ? review.bare : review?.text
+  // The icon sits outside the button, then a blank cell the focus ring never paints, as on the issue rows (#697).
+  const { icon, text: stateText } = statusParts(shown)
   return (
     <Box flexDirection="row" gap={2}>
-      <Button key="status" plain={true} onPress={toggleMenu}>
-        <Text>{status(shown)}</Text>
-      </Button>
+      <Box flexDirection="row">
+        {icon ? <Text>{`${icon} `}</Text> : null}
+        <Button key="status" plain={true} onPress={toggleMenu}>
+          <Text>{stateText}</Text>
+        </Button>
+      </Box>
       {review ? (
         <Button key="review" plain={true} onPress={pressReview}>
           <Text color={review.full ? 'error' : 'warning'}>{reviewText}</Text>
