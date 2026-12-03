@@ -1,0 +1,32 @@
+import type { Issue, IssueComment, LabeledIssue } from "./issue-watchers.js";
+import type { MainValues } from "./main-watcher.js";
+import type { ClosedPullRequest, ConflictedPullRequest, PullRequest } from "./pull-requests.js";
+import type { Run } from "./runs.js";
+
+// What each event type carries. A family (`pull_request`) gets every event of its types.
+export interface GHEvents {
+  pull_request: PullRequest | ClosedPullRequest | ConflictedPullRequest;
+  "pull_request.opened": PullRequest;
+  "pull_request.edited": PullRequest;
+  "pull_request.closed": ClosedPullRequest;
+  "pull_request.conflicted": ConflictedPullRequest;
+  main: MainValues[keyof MainValues];
+  "main.run": MainValues["main.run"];
+  "main.measured_run": MainValues["main.measured_run"];
+  "main.red_run": MainValues["main.red_run"];
+  "main.head": MainValues["main.head"];
+  "main.red_issues": MainValues["main.red_issues"];
+  issues: Issue | LabeledIssue;
+  "issues.opened": Issue;
+  "issues.edited": Issue;
+  "issues.closed": Issue;
+  "issues.reopened": Issue;
+  "issues.labeled": LabeledIssue;
+  "issues.unlabeled": LabeledIssue;
+  issue_comment: IssueComment;
+  "issue_comment.created": IssueComment;
+  workflow_run: Run;
+  "workflow_run.requested": Run;
+  "workflow_run.in_progress": Run;
+  "workflow_run.completed": Run;
+}

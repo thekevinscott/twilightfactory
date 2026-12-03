@@ -6,23 +6,9 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { isRateLimit } from "./client.js";
 import { definitions } from "./definitions.js";
 import type { Found, GitHubEvent, Handler, PollContext, Watcher } from "./events.js";
-import type { MainValues } from "./main-watcher.js";
-import type { ClosedPullRequest, ConflictedPullRequest, PullRequest } from "./pull-requests.js";
+import type { GHEvents } from "./gh-events.js";
 
-// What each event type carries. A family (`pull_request`) gets every event of its types.
-export interface GHEvents {
-  pull_request: PullRequest | ClosedPullRequest | ConflictedPullRequest;
-  "pull_request.opened": PullRequest;
-  "pull_request.edited": PullRequest;
-  "pull_request.closed": ClosedPullRequest;
-  "pull_request.conflicted": ConflictedPullRequest;
-  main: MainValues[keyof MainValues];
-  "main.run": MainValues["main.run"];
-  "main.measured_run": MainValues["main.measured_run"];
-  "main.red_run": MainValues["main.red_run"];
-  "main.head": MainValues["main.head"];
-  "main.red_issues": MainValues["main.red_issues"];
-}
+export type { GHEvents } from "./gh-events.js";
 
 export interface GHOptions {
   github: Octokit;
@@ -51,6 +37,8 @@ interface Watch {
   timer?: NodeJS.Timeout;
   polling?: Promise<void>;
   again?: boolean;
+  // GitHub's X-Poll-Interval from this poll's reads, in ms: the least wait it asks for before the next.
+  asked: number;
 }
 
 // `pull_request.opened` is heard by `pull_request.opened` and `pull_request`.
@@ -100,7 +88,7 @@ export class GH {
     this.#watches = definitions.map(define => {
       const watcher = define();
       const own = Object.entries(intervals).filter(([type]) => watcher.types.some(fired => covers(type, fired))).map(([, ms]) => ms);
-      return { watcher, interval: own.length > 0 ? Math.min(...own) : (watcher.interval ?? interval), failures: 0, since: null };
+      return { watcher, interval: own.length > 0 ? Math.min(...own) : (watcher.interval ?? interval), failures: 0, since: null, asked: 0 };
     });
     for (const watch of this.#watches) { this.#hook(watch); }
   }
@@ -176,21 +164,24 @@ export class GH {
       }
       return value;
     };
-    return { github: this.#github, repo: this.#repo, since: watch.since, get: this.#get, settle, listens: own => this.#heard(own) };
+    const get = <T>(route: string, params: Record<string, unknown> = {}): Promise<T> => {
+      const [owner = "", name = ""] = this.#repo.split("/");
+      // The client sends the last ETag back, so an unchanged answer is a 304 that costs no rate limit.
+      return this.#github.request(route, { owner, repo: name, ...params }).then(response => {
+        const asked = Number(response.headers["x-poll-interval"]) * 1000;
+        if (asked > 0) { watch.asked = Math.max(watch.asked, asked); }
+        return response.data as T;
+      });
+    };
+    return { github: this.#github, repo: this.#repo, since: watch.since, get, settle, listens: own => this.#heard(own) };
   }
 
   // The interval after a success; after failures, the interval doubled per failure up to `maxBackoff`; after a rate
   // limit, until its reset.
   #wait(watch: Watch, error?: unknown) {
     if (isRateLimit(error)) { return Math.max(watch.interval, error.reset.getTime() - Date.now()); }
-    return Math.min(watch.interval * 2 ** watch.failures, Math.max(watch.interval, this.#maxBackoff));
+    return Math.max(watch.asked, Math.min(watch.interval * 2 ** watch.failures, Math.max(watch.interval, this.#maxBackoff)));
   }
-
-  readonly #get = <T>(route: string, params: Record<string, unknown> = {}): Promise<T> => {
-    const [owner = "", name = ""] = this.#repo.split("/");
-    // The client sends the last ETag back, so an unchanged answer is a 304 that costs no rate limit.
-    return this.#github.request(route, { owner, repo: name, ...params }).then(response => response.data as T);
-  };
 
   #enqueue(via: GitHubEvent["via"], found: Found[]) {
     for (const change of found) {
@@ -237,6 +228,7 @@ export class GH {
     watch.timer = setTimeout(() => {
       watch.timer = undefined;
       let failed: unknown;
+      watch.asked = 0;
       watch.polling = (async () => {
         const started = new Date();
         try {

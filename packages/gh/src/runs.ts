@@ -25,6 +25,26 @@ const split = (repo: string) => {
   return { owner, repo: name };
 };
 
+export interface ApiRun {
+  id: number;
+  status: string | null;
+  conclusion: string | null;
+  created_at: string;
+  head_sha: string;
+  display_title: string;
+  html_url: string;
+}
+
+export const toRun = (run: ApiRun): Run => ({
+  id: run.id,
+  status: run.status ?? "",
+  conclusion: run.conclusion ?? "",
+  createdAt: run.created_at,
+  headSha: run.head_sha,
+  displayTitle: run.display_title,
+  url: run.html_url,
+});
+
 // The workflow sets `run-name: Tests (${{ inputs.kind }})`, so the kind shows in the title.
 const runs = async (github: Octokit, repo: string, perPage: number, branch = "main", workflow = WORKFLOW): Promise<Run[]> => {
   const { data } = await github.rest.actions.listWorkflowRuns({
@@ -33,15 +53,7 @@ const runs = async (github: Octokit, repo: string, perPage: number, branch = "ma
     branch,
     per_page: perPage,
   });
-  return data.workflow_runs.map(run => ({
-    id: run.id,
-    status: run.status ?? "",
-    conclusion: run.conclusion ?? "",
-    createdAt: run.created_at,
-    headSha: run.head_sha,
-    displayTitle: run.display_title,
-    url: run.html_url,
-  }));
+  return data.workflow_runs.map(toRun);
 };
 
 // GitHub reports a job that hit `timeout-minutes` as cancelled, same as a manual cancel; only this annotation tells them apart.
