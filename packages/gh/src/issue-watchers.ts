@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import type { Found, PollContext } from "./events.js";
 import { defineWatcher } from "./events.js";
+import { SUB_ISSUE_TYPES, subIssuesField, subIssueTracker, subIssueWebhook } from "./sub-issues.js";
 
 export interface Issue {
   number: number;
@@ -40,6 +41,7 @@ interface Entry {
   updated_at: string;
   closed_at: string | null;
   pull_request?: unknown;
+  sub_issues_summary?: { total: number; completed: number };
 }
 
 interface Seen {
@@ -47,6 +49,7 @@ interface Seen {
   edit: string;
   labels: string[];
   comments: number;
+  updated: string;
 }
 
 const PER_PAGE = 100;
@@ -70,7 +73,7 @@ const toIssue = (entry: Entry): Issue => ({
 // An edit leaves no timestamp of its own, so the key is the edited content.
 const editOf = (entry: Entry) => createHash("sha1").update(JSON.stringify([entry.title, entry.body ?? ""])).digest("hex").slice(0, 12);
 
-const seenOf = (entry: Entry): Seen => ({ state: entry.state, edit: editOf(entry), labels: labelsOf(entry), comments: entry.comments });
+const seenOf = (entry: Entry): Seen => ({ state: entry.state, edit: editOf(entry), labels: labelsOf(entry), comments: entry.comments, updated: entry.updated_at });
 
 // Keys a webhook and a poll agree on, so one change fires once whichever sees it first.
 const opened = (entry: Entry): Found<Issue> => ({ type: "issues.opened", key: `${entry.number}`, data: toIssue(entry) });
@@ -104,27 +107,29 @@ interface CommentNode {
   author: { login: string } | null;
 }
 
-// The newest `count` comments of each issue or pull request, in one query.
-const newComments = async ({ github, repo }: PollContext, counts: Map<number, number>): Promise<Found<IssueComment>[]> => {
-  if (counts.size === 0) { return []; }
+// The newest `count` comments of each issue or pull request, and the sub-issues of each issue `asked`, in one query.
+const readChanged = async ({ github, repo }: PollContext, counts: Map<number, number>, asked: number[]) => {
   const [owner = "", name = ""] = repo.split("/");
   const nodes = "nodes { databaseId body url createdAt author { login } }";
   const fields = [...counts].map(([number, count]) => {
     const last = `comments(last: ${Math.min(count, MOST_COMMENTS)}) { ${nodes} }`;
     return `i${number}: issueOrPullRequest(number: ${number}) { ... on Issue { ${last} } ... on PullRequest { ${last} } }`;
   });
-  const result = await github.graphql<{ repository: Record<string, { comments: { nodes: CommentNode[] } } | null> }>(
-    `query NewComments($owner: String!, $repo: String!) { repository(owner: $owner, name: $repo) { ${fields.join(" ")} } }`,
+  const result = await github.graphql<{ repository: Record<string, unknown> }>(
+    `query Changed($owner: String!, $repo: String!) { repository(owner: $owner, name: $repo) { ${[...fields, ...asked.map(subIssuesField)].join(" ")} } }`,
     { owner, repo: name },
   );
-  return [...counts.keys()].flatMap(number =>
-    (result.repository[`i${number}`]?.comments.nodes ?? []).map(node => ({
+  return result.repository;
+};
+
+const newComments = (repository: Record<string, unknown>, counts: Map<number, number>): Found<IssueComment>[] =>
+  [...counts.keys()].flatMap(number =>
+    ((repository[`i${number}`] as { comments: { nodes: CommentNode[] } } | null | undefined)?.comments.nodes ?? []).map(node => ({
       type: "issue_comment.created",
       key: `${node.databaseId}`,
       data: { issue: number, id: node.databaseId, body: node.body, author: node.author?.login ?? "", url: node.url, createdAt: node.createdAt },
     })),
   );
-};
 
 const pages = async ({ get }: PollContext, params: Record<string, unknown>): Promise<Entry[]> => {
   const entries: Entry[] = [];
@@ -139,9 +144,10 @@ const pages = async ({ get }: PollContext, params: Record<string, unknown>): Pro
 // The first poll reads the open issues and fires each as opened: the last state lives in memory, so a restart
 // re-emits current state. Later polls read only what changed since the newest `updated_at` seen, so an idle repo
 // answers the same URL with the same etag, a 304. Comments are fetched, in one GraphQL query, only for entries whose
-// comment count rose.
+// comment count rose. Sub-issues join that query for each changed issue; on the first poll, for each open epic.
 export const issueWatcher = () => {
   const last = new Map<number, Seen>();
+  const tracker = subIssueTracker();
   let cursor: string | null = null;
   let started = 0;
 
@@ -153,13 +159,26 @@ export const issueWatcher = () => {
     return { ...seenOf(entry), state: "closed" };
   };
 
+  const listensSubIssues = (context: PollContext) => SUB_ISSUE_TYPES.some(type => context.listens(type));
+
+  const commentsAndSubIssues = async (context: PollContext, counts: Map<number, number>, changed: number[]) => {
+    const asked = listensSubIssues(context) ? tracker.asks(changed) : [];
+    const commented = context.listens("issue_comment.created") ? counts : new Map<number, number>();
+    if (asked.length === 0 && commented.size === 0) { return []; }
+    const repository = await readChanged(context, commented, asked);
+    return [...newComments(repository, commented), ...tracker.read(repository, asked)];
+  };
+
   const first = async (context: PollContext): Promise<Found[]> => {
     last.clear();
+    tracker.clear();
     started = Date.now();
     const open = await pages(context, { state: "open", sort: "updated", direction: "desc" });
     for (const entry of open) { last.set(entry.number, seenOf(entry)); }
     cursor = open.map(({ updated_at }) => updated_at).toSorted().at(-1) ?? new Date(started - SKEW).toISOString();
-    return context.listens("issues.opened") ? open.filter(entry => !entry.pull_request).map(opened) : [];
+    const issues = open.filter(entry => !entry.pull_request);
+    const epics = issues.filter(entry => (entry.sub_issues_summary?.total ?? 0) > 0).map(({ number }) => number);
+    return [...(context.listens("issues.opened") ? issues.map(opened) : []), ...(await commentsAndSubIssues(context, new Map(), epics))];
   };
 
   const poll = async (context: PollContext): Promise<Found[]> => {
@@ -167,6 +186,7 @@ export const issueWatcher = () => {
     const entries = await pages(context, { state: "all", sort: "updated", direction: "asc", since: cursor });
     const found: Found[] = [];
     const counts = new Map<number, number>();
+    const changed = entries.filter(entry => !entry.pull_request && last.get(entry.number)?.updated !== entry.updated_at).map(({ number }) => number);
     for (const entry of entries) {
       const before = previous(entry);
       last.set(entry.number, seenOf(entry));
@@ -175,15 +195,25 @@ export const issueWatcher = () => {
       if (!entry.pull_request) { found.push(...issueChanges(entry, before)); }
     }
     cursor = [cursor, ...entries.map(({ updated_at }) => updated_at)].toSorted().at(-1) ?? cursor;
-    const comments = context.listens("issue_comment.created") ? await newComments(context, counts) : [];
-    return [...found, ...comments];
+    return [...found, ...(await commentsAndSubIssues(context, counts, changed))];
   };
 
   return defineWatcher({
-    types: ["issues.opened", "issues.edited", "issues.closed", "issues.reopened", "issues.labeled", "issues.unlabeled", "issue_comment.created"],
+    types: ["issues.opened", "issues.edited", "issues.closed", "issues.reopened", "issues.labeled", "issues.unlabeled", "issue_comment.created", ...SUB_ISSUE_TYPES],
     webhook: {
-      event: ["issues.opened", "issues.edited", "issues.closed", "issues.reopened", "issues.labeled", "issues.unlabeled", "issue_comment.created"],
+      event: [
+        "issues.opened",
+        "issues.edited",
+        "issues.closed",
+        "issues.reopened",
+        "issues.labeled",
+        "issues.unlabeled",
+        "issue_comment.created",
+        "sub_issues.sub_issue_added",
+        "sub_issues.sub_issue_removed",
+      ],
       changes: webhook => {
+        if (webhook.name === "sub_issues") { return subIssueWebhook(webhook.payload); }
         if (webhook.name === "issue_comment") {
           const { issue, comment } = webhook.payload;
           return [{
