@@ -21,6 +21,10 @@ lint:
 typecheck:
     pnpm run typecheck
 
+# Refresh the mod's checked-in types from the ones Claude Code writes when it loads the mod (#853).
+mod-types:
+    cp packages/twilight-factory/mod/.claude-plugin/types/claude-code/index.d.ts packages/twilight-factory/mod-types/claude-code/index.d.ts
+
 build:
     pnpm run build
 
