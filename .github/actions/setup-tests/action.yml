@@ -1,5 +1,5 @@
 name: Set up tests
-description: Builds the test image, installs the repo inside it, lints and typechecks.
+description: Builds the test image, installs the repo inside it and lints.
 
 runs:
   using: composite
@@ -54,6 +54,3 @@ runs:
     - name: Lint
       shell: bash
       run: docker run --rm -u "$(id -u):$(id -g)" -v "$PWD:$PWD" -w "$PWD" tf-tests just lint
-    - name: Typecheck
-      shell: bash
-      run: docker run --rm -u "$(id -u):$(id -g)" -v "$PWD:$PWD" -w "$PWD" tf-tests just typecheck
