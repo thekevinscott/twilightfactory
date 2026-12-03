@@ -1,5 +1,5 @@
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
-import { builtVersion, codeVersion, loadedVersion } from "./code-version.js";
+import { codeVersion, loadedVersion, watchCode } from "./code-version.js";
 
 // tf's code on disk changed: Pi's reload runs the new code in this session (hot-reload.ts), and the chat stays.
 // Pi can't reload during a turn, so a reload then waits for the turn to end.
@@ -38,23 +38,4 @@ export const codeReload = (pi: ExtensionAPI) => {
     stopWatching = watchCode(reloadIfChanged);
     return reloadIfChanged;
   };
-};
-
-const SECOND = 1000;
-// Checks in a row that must read the same new build: a rebuild writes for a while, so a build counts once it holds still.
-const STILL = 3;
-
-// Any rebuild, not only after_pull's: a local build to preview a change reloads too (#501).
-export const watchCode = (onChange: () => void, every = SECOND) => {
-  let last: string | undefined;
-  let still = 0;
-  const timer = setInterval(() => {
-    const version = builtVersion();
-    still = version !== undefined && version === last ? still + 1 : 1;
-    last = version;
-    if (version === undefined || version === loadedVersion || still < STILL) { return; }
-    onChange();
-  }, every);
-  timer.unref();
-  return () => clearInterval(timer);
 };

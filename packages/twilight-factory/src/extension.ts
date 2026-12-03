@@ -12,7 +12,7 @@ import { showIssue } from "./issue-view.js";
 import { manualRun } from "./manual-run.js";
 import { chatNotices, noticeRouter } from "./notices.js";
 import { pullRequestPane } from "./pr-pane.js";
-import { releaseCheck } from "./release.js";
+import { releaseCheck } from "./release-confirm.js";
 import { unlessRateLimit } from "./rate-limit.js";
 import { openReview } from "./review-view.js";
 import { openRunMenu } from "./run-menu.js";

@@ -10,7 +10,8 @@ import {
   truncateToWidth,
 } from "@earendil-works/pi-tui";
 import type { IssueStatus, Kind } from "twilight-gh";
-import { addNotice, issueRows, type Notice, noMarks, shownRows, treeRows } from "./issue-rows.js";
+import { noMarks } from "./issue-marks.js";
+import { addNotice, issueRows, type Notice, shownRows, treeRows } from "./issue-rows.js";
 import type { IssueView } from "./issue-view.js";
 import { mergedFade } from "./merged-fade.js";
 import { fitPane, focusedComponent } from "./pane-layout.js";
