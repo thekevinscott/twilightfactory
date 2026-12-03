@@ -67,7 +67,7 @@ const content = (issue: IssueDetail, theme: Theme, width: number): { body: strin
   return { body: markdown(issue.body || "_No description._"), comments };
 };
 
-// The issue machine's icon, the same as on the pane row (docs/state-machines/issue.md). With no row, GitHub's state alone.
+// The issue machine's icon, the same as on the pane row. With no row, GitHub's state alone.
 const heading = (issue: IssueDetail, row: IssueView | undefined, theme: Theme): [string, string] => {
   const labels = issue.labels.length > 0 ? ` · ${issue.labels.join(", ")}` : "";
   const id = theme.fg("dim", `#${issue.number}`);

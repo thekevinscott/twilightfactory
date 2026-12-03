@@ -125,7 +125,7 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
     }
   };
 
-  // One entity per machine; each reruns alone when one of its inputs changes (#448). See docs/state-machines.
+  // One entity per machine; each reruns alone when one of its inputs changes (#448).
   const machines = {
     main: entity(runMain),
     pane: entity(whenSignedIn((token, repo) => gh.paneIssues(gh.client(token), repo).then(issues => {

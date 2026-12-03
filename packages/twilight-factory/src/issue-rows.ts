@@ -79,7 +79,7 @@ const githubState = ({ state, stateReason }: IssueStatus): IssueInput["issue"] =
   return stateReason === "not_planned" ? "not_planned" : "completed";
 };
 
-// The issue machine (docs/state-machines/issue.md): one state per issue, derived on every render, never stored.
+// The issue machine: one state per issue, derived on every render, never stored.
 const issueState = (issue: IssueStatus, { working, conflicted, inReview, awaiting, phases, asking }: IssueMarks): IssueState =>
   machineState({
     issue: githubState(issue),
