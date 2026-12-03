@@ -31,7 +31,7 @@ test('It stops a tf-worker subagent idle for longer than TF_HUNG_MS, leaving the
   // The fixture's agent runs a minute-long command after its first answer, so it makes no request for that long.
   const env = { ...proxyEnv('tf-mod/agent-request-stop', log), GH_TOKEN: 'gho_mod', TF_JOURNAL: fifo, TF_HUNG_MS: '3000', CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1' };
   startClaude(terminal, { mod, env, cols: 160, cwd });
-  const request = { name: 'issue #91', dir, stateFile, prompt: 'Work on issue #91: fix the thing.' };
+  const request = { kind: 'issue', number: 91, dir, stateFile };
   journal.write(`agent: start ${JSON.stringify(request)}\n`);
   const readState = () => JSON.parse(readFileSync(stateFile, 'utf8'));
   await next(({ url, body }) => url.includes('/v1/messages') && body.includes('Work on issue #91'));
