@@ -74,14 +74,22 @@ interface StartOptions {
   cwd?: string;
   // The name Claude Code runs under, as a spare Claude Code keeps warm runs as `claude bg-spare`.
   argv0?: string;
+  // The name of the process Claude Code runs under, as a background job runs under `claude bg-pty-host`.
+  parent?: string;
 }
+
+const command = (mod: string, argv0?: string, parent?: string) => {
+  if (parent) { return ['bash', '-c', `'exec -a "${parent}" bash -c "${binary} --plugin-dir ${mod}; exit"'`]; }
+  if (argv0) { return ['bash', '-c', `'exec -a "${argv0}" ${binary} --plugin-dir ${mod}'`]; }
+  return [binary, '--plugin-dir', mod];
+};
 
 // `env` is the proxy session's, so every request Claude Code makes is answered and logged by the test's proxy.
 export const startClaude = (
   terminal: TerminalFactory,
-  { mod, env, cols = 120, cwd = mkdtempSync(path.join(tmpdir(), 'tf-claude-cwd-')), argv0 }: StartOptions,
+  { mod, env, cols = 120, cwd = mkdtempSync(path.join(tmpdir(), 'tf-claude-cwd-')), argv0, parent }: StartOptions,
 ) =>
-  terminal(['env', '-C', cwd, ...(argv0 ? ['bash', '-c', `'exec -a "${argv0}" ${binary} --plugin-dir ${mod}'`] : [binary, '--plugin-dir', mod])].join(' '), {
+  terminal(['env', '-C', cwd, ...command(mod, argv0, parent)].join(' '), {
     cols,
     rows: 40,
     // A runtime folder of its own, so the mod never asks a real tf loop which session may write.
