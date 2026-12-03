@@ -10,7 +10,7 @@ const ROWS = 40;
 // The tall fixture has 40 open issues, so the pane is always full.
 const tallPane = async (terminal) => {
   const { term } = await startTf(terminal, { fixture: 'pr-pane/tall', env: { GH_TOKEN: 'gho_pane' }, cols: 100, rows: ROWS });
-  await expectTerminal(term.getByText(/#140\s+○/)).toBeVisible();
+  await expectTerminal(term.getByText(/#140\s+●/)).toBeVisible();
   return term;
 };
 

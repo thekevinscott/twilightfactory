@@ -35,8 +35,8 @@ test("An epic's drilldown lists its sub-issues with their state and the epic's p
   await openEpic(term, '#120');
   await expectTerminal(term.getByText('The epic body says what nesting is for.')).toBeVisible();
   await expectTerminal(term.getByText(/Sub-issues\s+1\/3/)).toBeVisible();
-  await expectTerminal(term.getByText(/#121\s+○\s+First child task/)).toBeVisible();
-  await expectTerminal(term.getByText(/#122\s+○\s+Second child task/)).toBeVisible();
+  await expectTerminal(term.getByText(/#121\s+●\s+First child task/)).toBeVisible();
+  await expectTerminal(term.getByText(/#122\s+●\s+Second child task/)).toBeVisible();
   await expectTerminal(term.getByText(/#123\s+✅\s+Finished child task/)).toBeVisible();
 });
 
@@ -48,7 +48,7 @@ test("A sub-issue's drilldown has no sub-issue list", async ({ terminal }) => {
   term.keyEscape();
   await expectTerminal(term.getByText('The epic body says what nesting is for.')).notToBeVisible();
   term.keyRight();
-  await expectTerminal(term.getByText(/#121\s+○\s+First child task/)).toBeVisible();
+  await expectTerminal(term.getByText(/#121\s+●\s+First child task/)).toBeVisible();
   term.keyDown();
   await expect.poll(() => highlighted(term, '#121')).toBe(true);
   term.keyEnter();
@@ -67,5 +67,5 @@ test("An epic's drilldown marks the sub-issues an agent is working on with 🟡"
   await openEpic(term, '#42');
   await expectTerminal(term.getByText('The epic with agents.')).toBeVisible();
   await expectTerminal(term.getByText(/#40\s+🟡\s+Closed by the conflicted pull request/)).toBeVisible({ timeout: 15_000 });
-  await expectTerminal(term.getByText(/#39\s+○\s+Nobody is working on this/)).toBeVisible();
+  await expectTerminal(term.getByText(/#39\s+●\s+Nobody is working on this/)).toBeVisible();
 }, 30_000);

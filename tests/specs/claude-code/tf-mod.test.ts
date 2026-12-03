@@ -133,7 +133,7 @@ test('It cuts a long issue title to one row of the pane', async ({ terminal }) =
 test("It heads each issue with the icon of its state in tf's issue machine", async ({ terminal }) => {
   const { term } = await start(terminal, 160, 'tf-mod/issue-states');
   await expectTerminal(term.getByText(/📝 +#91 Open and in review/)).toBeVisible({ timeout: 15_000 });
-  await expectTerminal(term.getByText(/○ +#90 Open since last week/)).toBeVisible();
+  await expectTerminal(term.getByText(/● +#90 Open since last week/)).toBeVisible();
 });
 
 test('It starts a unit that lives as long as this Claude Code process and wants the loop, so the loop stops after the last session exits', async ({ terminal }) => {
