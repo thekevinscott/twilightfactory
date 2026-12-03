@@ -43,7 +43,7 @@ export const register: Register = on => {
   // One refresh at a time: a slow one must not overlap the next tick, or it starts a second agent in a worktree.
   // A change during a refresh folds into one more after it, since that refresh may have read GitHub before it.
   let refreshing = false
-  let again = false
+  let again: 'tick' | 'github' | undefined
   // One journal follower per session, started once the repository is known.
   let journaling = false
 
@@ -57,7 +57,7 @@ export const register: Register = on => {
     const journal = (repo: string) => {
       if (journaling) { return }
       journaling = true
-      void followNotices($, repo, () => void refresh(), line => void agentRequest($, e.cwd, line)).catch(() => undefined)
+      void followNotices($, repo, () => void refresh('github'), line => void agentRequest($, e.cwd, line)).catch(() => undefined)
     }
     session.hold = envMs(await $.env.get('TF_FADE_HOLD_MS'), HOLD_MS)
     session.duration = Number(await $.env.get('TF_FADE_MS')) || FADE_MS
@@ -73,36 +73,37 @@ export const register: Register = on => {
       if (checkout) { await resolveConflicts($, cli, checkout).catch(() => undefined) }
       if (auto) { await fillSlots($, e.cwd, repo, auto).catch(() => undefined) }
     }
-    const refreshOnce = async () => {
-      const checkout = await loop().catch(() => undefined)
+    const readGithub = async (checkout: string | undefined) => {
       const fresh = await $.process
         .run(['node', cli, 'state', '--json'], { cwd: e.cwd })
         .then(
           ({ exitCode, stdout, stderr }): Snapshot => (exitCode === 0 ? JSON.parse(stdout) : failed(crashReason(stderr, exitCode))),
           (error: unknown) => failed(error instanceof Error ? error.message : String(error)),
         )
-      if (!fresh.error) {
-        await rereadCrashedIssue($).catch(() => undefined)
-      }
       const { issues: previous } = await read($, snapshot)
       // A failed read keeps the issues last shown.
       await update($, snapshot, last => (fresh.error ? { ...last, error: fresh.error } : { ...fresh, readOnly: last.readOnly }))
       if (!(fresh.error || fresh.issuesError)) { await trackClosed($, previous, fresh.issues) }
       await resize($)
       if (fresh.repo) { await atRepo(fresh.repo, fresh.auto, checkout) }
+    }
+    // A tick reads GitHub only to retry a read that failed; GitHub's changes come from tf's loop (#749).
+    const refreshOnce = async (github: boolean) => {
+      const checkout = await loop().catch(() => undefined)
+      if (github || (await read($, snapshot)).error) { await readGithub(checkout) }
+      if (!(await read($, snapshot)).error) { await rereadCrashedIssue($).catch(() => undefined) }
       await followUps($, cli, e.cwd).catch(() => undefined)
     }
-    const refresh = async () => {
-      if (refreshing) {
-        again = true
-        return
-      }
+    const refresh = async (reason: 'tick' | 'github') => {
+      again = again === 'github' ? again : reason
+      if (refreshing) { return }
       refreshing = true
       try {
-        do {
-          again = false
-          await refreshOnce()
-        } while (again)
+        while (again) {
+          const github = again === 'github'
+          again = undefined
+          await refreshOnce(github)
+        }
       } finally {
         refreshing = false
       }
@@ -110,10 +111,10 @@ export const register: Register = on => {
     await $.command.register({ name: 'twilightfactory', description: 'Show twilight factory: the state of main and the issues' })
     await $.command.register({ name: 'flakes', description: 'Start an agent that finds flaky tests and fixes the root cause of each' })
     void $.ui.open({ id: PANE, title: TITLE })
-    void refresh()
+    void refresh('github')
     // GitHub's changes come from tf's loop (followNotices). The clock stands for the inputs no event reaches: the agents'
     // worktrees, git, and a loop that isn't running.
-    $.clock.every(envMs(await $.env.get('TF_REFRESH_MS'), REFRESH_MS) || REFRESH_MS, () => void refresh())
+    $.clock.every(envMs(await $.env.get('TF_REFRESH_MS'), REFRESH_MS) || REFRESH_MS, () => void refresh('tick'))
     $.clock.every(AGENTS_MS, () => void refreshAgents($).catch(() => undefined))
     await resumeFading($)
     return next(e)

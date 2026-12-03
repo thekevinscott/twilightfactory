@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
 import { expect } from 'vitest';
-import { claudeVersion, startClaude, systemdCalls } from '../../claude-code.ts';
+import { claudeVersion, loopJournal, startClaude, systemdCalls } from '../../claude-code.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 
@@ -183,12 +183,15 @@ test('With [agents] auto on, the mod starts a Claude Code agent on the oldest re
   expect(existsSync(path.join(cwd, '.worktrees/issue-91'))).toBe(false);
 }, 60_000);
 
-// #51 and #55 merged and edited specs. Test changes are checked in the review step instead (#747).
+// #51 and #55 merged and edited specs. Test changes are checked in the review step instead (#747). The loop's journal
+// says GitHub changed three times, so the mod refreshes four times (#749).
 test('It starts no spec reviewer on a merged pull request that edits a spec', async ({ terminal }) => {
   const { log } = await proxyRequests();
-  startClaude(terminal, { mod, env: { ...proxyEnv('tf-mod/merged-spec-edit', log), GH_TOKEN: 'gho_mod', TF_REFRESH_MS: '500' }, cols: 160, cwd: gitRepo() });
+  const journal = loopJournal();
+  startClaude(terminal, { mod, env: { ...proxyEnv('tf-mod/merged-spec-edit', log), GH_TOKEN: 'gho_mod', TF_JOURNAL: journal.file }, cols: 160, cwd: gitRepo() });
   const stateReads = () => requestLog(log).filter(({ method, url }) => method === 'GET' && url.includes('/actions/workflows/tests.yml/runs')).length;
-  await expect.poll(stateReads, { timeout: 30_000 }).toBeGreaterThan(3);
+  await expect.poll(stateReads, { timeout: 30_000 }).toBeGreaterThan(0);
+  await journal.refreshes(stateReads, 3);
   expect(requestLog(log).filter(({ url, body }) => url.includes('/v1/messages') && /Pull request #5[15]\b/.test(String(body)))).toEqual([]);
   expect(requestLog(log).filter(({ url, body }) => url.includes('api.github.com/graphql') && String(body).includes('MergedPullRequests'))).toEqual([]);
   expect(requestLog(log).filter(({ method, url }) => method === 'POST' && url.includes('/comments'))).toEqual([]);
@@ -230,15 +233,17 @@ test("It shows tf's notices that name no issue in the chat, and leaves the rest 
   expect(term.getByText('main: STOP').cells).toEqual([]);
 });
 
-// #41 and #40 are open, then both close at once; #39 stays open.
+// #41 and #40 are open, then both close at once, and the loop's journal says GitHub changed (#749); #39 stays open.
 test('It keeps a merged issue as a purple row, then fades it out of the pane', async ({ terminal }) => {
   const hold = 1500;
   const fade = 1500;
   // Without COLORTERM, Claude Code rounds the purple to the 256-colour palette.
-  const env = { COLORTERM: 'truecolor', TF_REFRESH_MS: '500', TF_FADE_HOLD_MS: String(hold), TF_FADE_MS: String(fade) };
+  const journal = loopJournal();
+  const env = { COLORTERM: 'truecolor', TF_JOURNAL: journal.file, TF_FADE_HOLD_MS: String(hold), TF_FADE_MS: String(fade) };
   const { term, log } = await start(terminal, 160, 'pr-pane/fading', env);
   await expectTerminal(term.getByText(/#41 Merges second/)).toBeVisible({ timeout: 15_000 });
   proxyEnv('pr-pane/fading-merged', log);
+  journal.write('changed: issues');
   await expectTerminal(term.getByText(/✅ +#41 Merges second/)).toBeVisible({ timeout: 15_000 });
   await expectTerminal(term.getByText(/✅ +#40 Merges first/)).toBeVisible();
   await expectTerminal(term.getByText('Merges second')).toHaveFgColor('a371f7');

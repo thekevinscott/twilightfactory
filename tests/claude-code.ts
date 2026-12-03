@@ -1,5 +1,5 @@
-import { spawn, spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import { chmodSync, createWriteStream, existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -60,6 +60,29 @@ export const stubBin = () => {
   chmodSync(journal, 0o755);
   return dir;
 };
+
+// The loop's journal as a pipe the spec writes to line by line, for the stub journalctl's $TF_JOURNAL. The mod reads
+// GitHub only when a line says it changed (#749).
+export const loopJournal = () => {
+  const file = path.join(mkdtempSync(path.join(tmpdir(), 'tf-journal-')), 'journal');
+  execFileSync('mkfifo', [file]);
+  const stream = createWriteStream(file);
+  onTestFinished(() => { stream.end(); });
+  const write = (line: string) => stream.write(`${line}\n`);
+  // Says GitHub changed, then waits until `reads`, which counts a request each refresh makes, has grown; `times` over.
+  const refreshes = async (reads: () => number, times: number, tries = 150): Promise<void> => {
+    if (times === 0) { return; }
+    const seen = reads();
+    write('changed: issues');
+    await answered(() => reads() > seen, tries);
+    if (reads() === seen) { throw new Error('the mod did not refresh on a changed line'); }
+    return refreshes(reads, times - 1, tries);
+  };
+  return { file, write, refreshes };
+};
+
+// Each clock tick of the mod asks systemd for tf's loop, so with $TF_SYSTEMD_LOG set this counts the ticks.
+export const clockTicks = (log: string) => systemdCalls(log).filter(call => call.includes('--unit=tf-run-thekevinscott-twilightfactory')).length;
 
 // Every call the stub systemd-run logged, each as its argument list.
 export const systemdCalls = (log: string): string[][] =>
