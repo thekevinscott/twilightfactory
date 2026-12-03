@@ -46,6 +46,8 @@ export const session = {
   // The pane's fade timings, read once a session starts.
   hold: HOLD_MS,
   duration: FADE_MS,
+  // The list's rows as last drawn, top to bottom, by key: j, k, g and G walk them.
+  rows: [] as string[],
 }
 
 export async function refreshAgents($: EngineInterface) {

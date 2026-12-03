@@ -1,6 +1,7 @@
 import type { EngineInterface } from 'claude-code'
 
 import type { FixerStep, Main } from '../types'
+import { crashReason } from './format'
 import { refusal } from './session'
 
 const FIXER_DIR = /\/\.worktrees\/red-\d+$/
@@ -13,8 +14,7 @@ async function fixerStep($: EngineInterface, cli: string, cwd: string): Promise<
   const working = (await $.agent.list()).some(agent => FIXER_DIR.test(agent.cwd) && !DONE.includes(agent.taskStatus))
   const { exitCode, stdout, stderr } = await $.process.run(['node', cli, 'fixer', '--json', ...(working ? ['--working'] : [])], { cwd })
   if (exitCode !== 0) {
-    const reason = stderr.trim().split('\n').at(-1) || `exit ${exitCode}`
-    $.ui.toast(`tf: fixer: ${reason}`)
+    $.ui.toast(`tf: fixer: ${crashReason(stderr, exitCode)}`)
     return undefined
   }
   const { phase, dir, prompt }: FixerStep = JSON.parse(stdout)

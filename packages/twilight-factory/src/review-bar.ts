@@ -27,9 +27,20 @@ export const unreviewedLines = async (cwd: string): Promise<number> => {
 
 export const isFull = (lines: number, { max }: ReviewSize) => lines >= max;
 
-export const reviewBar = (lines: number, size: ReviewSize) => {
+const boxes = (lines: number, size: ReviewSize) => {
   const filled = Math.min(size.chunks, Math.floor((lines * size.chunks) / size.max));
-  const boxes = `${"▰".repeat(filled)}${"▱".repeat(size.chunks - filled)}`;
-  const bar = `review ${boxes} ${lines}/${size.max}`;
+  return `review ${"▰".repeat(filled)}${"▱".repeat(size.chunks - filled)}`;
+};
+
+export const reviewBar = (lines: number, size: ReviewSize) => {
+  const bar = `${boxes(lines, size)} ${lines}/${size.max}`;
   return isFull(lines, size) ? `${bar} full` : bar;
 };
+
+const thousands = (lines: number) => (lines < 10_000 ? `${Number((lines / 1000).toFixed(1))}k` : `${Math.round(lines / 1000)}k`);
+
+// The Claude Code mod's narrow row: over the maximum, `27946/1000` read as nonsense (#710), so it says how many lines.
+export const shortReviewBar = (lines: number, size: ReviewSize) => ({
+  text: isFull(lines, size) ? `${boxes(lines, size)} ${thousands(lines)} lines` : reviewBar(lines, size),
+  bare: boxes(lines, size),
+});

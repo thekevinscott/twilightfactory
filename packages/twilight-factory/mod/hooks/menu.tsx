@@ -1,9 +1,7 @@
 import type { ElementTable, EngineInterface, UiPressArgument } from 'claude-code'
 
-import { cliPath } from './format'
+import { cliPath, crashReason } from './format'
 import { refusal } from './session'
-
-const lastLine = ({ exitCode, stderr }: { exitCode: number; stderr: string }) => stderr.trim().split('\n').at(-1) || `exit ${exitCode}`
 
 // The status row's menu, as tf's own (run-menu.ts): a run of either kind on main, then auto mode.
 export const MENU = ['plain', 'measured', 'auto'] as const
@@ -30,6 +28,6 @@ export async function runChoice($: EngineInterface, cwd: string | undefined, key
     return false
   }
   const result = await $.process.run(['node', cliPath($.plugin.root), ...args], { cwd })
-  $.ui.toast(result.exitCode === 0 ? `tf: ${done}` : `tf: couldn't ${undone}: ${lastLine(result)}`)
+  $.ui.toast(result.exitCode === 0 ? `tf: ${done}` : `tf: couldn't ${undone}: ${crashReason(result.stderr, result.exitCode)}`)
   return result.exitCode === 0
 }

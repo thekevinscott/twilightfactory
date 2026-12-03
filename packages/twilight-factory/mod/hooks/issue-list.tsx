@@ -2,7 +2,7 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, UiPressArgument } from 'claude-code'
 
 import { TICK_MS, hex } from './fade'
-import { cliPath, row } from './format'
+import { cliPath, crashReason, row } from './format'
 import { PANE, resize, session, treeRows } from './pane'
 import type { Render$, Ui } from './pane'
 import type { Fading, Issue, Opened, Running, Snapshot } from '../types'
@@ -33,15 +33,15 @@ export async function resumeFading($: EngineInterface) {
   if ((await read($, fading)).issues.length > 0) { startTicking($) }
 }
 
-// An issue that leaves the open list stays as a purple row, holds at full colour, then fades and goes.
+// An issue that leaves the open list stays as a purple ✅ row, holds at full colour, then fades and goes.
+// A lagging read of GitHub can list it open again meanwhile; its fading row wins until the fade ends (#715).
 export async function trackClosed($: EngineInterface, previous: Issue[], current: Issue[]) {
   const still = new Set(current.map(({ number }) => number))
   const now = await $.clock.now()
   const { issues } = await update($, fading, last => {
-    const kept = last.issues.filter(({ issue }) => !still.has(issue.number))
-    const known = new Set(kept.map(({ issue }) => issue.number))
+    const known = new Set(last.issues.map(({ issue }) => issue.number))
     const gone = previous.filter(({ number }) => !(still.has(number) || known.has(number)))
-    return { now, issues: [...kept, ...gone.map(issue => ({ issue: { ...issue, state: 'closed' as const, icon: '✅' }, start: now }))] }
+    return { now, issues: [...last.issues, ...gone.map(issue => ({ issue: { ...issue, state: 'closed' as const, icon: '✅' }, start: now }))] }
   })
   if (issues.length > 0) { startTicking($) }
 }
@@ -58,8 +58,11 @@ const atWork =
     return issue.state === 'open' && live.some(({ description }) => description === `issue #${issue.number}`) ? { ...marked, icon: AT_WORK } : marked
   }
 
-// Newest first, as tf state lists them, so a fading row keeps its place.
-const listed = (issues: Issue[], faded: Fading) => [...issues, ...faded.issues.map(({ issue }) => issue)].sort((a, b) => b.number - a.number)
+// Newest first, as tf state lists them, so a fading row keeps its place. A fading row wins over a lagging read that lists it open (#715).
+const listed = (issues: Issue[], faded: Fading) => {
+  const fadingNow = new Set(faded.issues.map(({ issue }) => issue.number))
+  return [...issues.filter(({ number }) => !fadingNow.has(number)), ...faded.issues.map(({ issue }) => issue)].sort((a, b) => b.number - a.number)
+}
 
 export const rowKeys = (shown: Snapshot, faded: Fading, open: number[], room: number) =>
   treeRows(listed(shown.issues, faded), open)
@@ -75,7 +78,7 @@ export function issueRows($: Render$, { Box, Button, Text }: Ui, shown: Snapshot
     // The ring keeps its place in the pane, so it would land wherever the row's index falls in the issue view, not on start agent.
     await $.ui.focus({ requestId: PANE, key: 'start-agent' })
     const { exitCode, stdout, stderr } = await $.process.run(['node', cliPath($.plugin.root), 'issue', String(picked), '--json'])
-    const loaded: Opened = exitCode === 0 ? { number: picked, issue: JSON.parse(stdout) } : { number: picked, error: stderr.trim().split('\n').at(-1) || `exit ${exitCode}` }
+    const loaded: Opened = exitCode === 0 ? { number: picked, issue: JSON.parse(stdout) } : { number: picked, error: crashReason(stderr, exitCode) }
     await update($, opened, last => (last.number === picked ? loaded : last))
     await resize($)
   }
@@ -85,7 +88,9 @@ export function issueRows($: Render$, { Box, Button, Text }: Ui, shown: Snapshot
     const start = starts.get(issue.number)
     return start === undefined ? undefined : hex(Math.min(1, Math.max(0, 1 - (faded.now - start - session.hold) / session.duration)))
   }
-  return treeRows(rows, open).slice(0, room).map(({ issue, epic }, index) => (
+  const drawn = treeRows(rows, open).slice(0, room)
+  session.rows = drawn.map(({ issue }) => `#${issue.number}`)
+  return drawn.map(({ issue, epic }, index) => (
     <Box key={`#${issue.number}`} height={1} overflow="hidden">
       <Button key={`#${issue.number}`} plain={true} autoFocus={index === 0 || undefined} onPress={pick}>
         <Text color={color(issue)} dimColor={issue.state === 'closed' && !starts.has(issue.number)}>

@@ -10,11 +10,12 @@ import { worktrees } from "./worktrees.js";
 
 export const CONFLICT_RESOLVER = "conflict-resolver";
 
-// Pi's resolvers start in the worktree tf made for them and leave it to tf; Claude Code's make and remove their own.
-const OWN_WORKTREE = {
-  start: "Work in your own worktree from the main checkout: `git fetch origin`, then `git worktree add .worktrees/conflict-<number> -b conflict-<number> origin/<head branch>`.",
-  end: "When done, cd to the main checkout and remove your worktree and branch: `git worktree remove .worktrees/conflict-<number>`, `git branch -D conflict-<number>`.",
-};
+// Pi's resolvers start in the worktree tf made for them and leave it to tf. Claude Code's reuse the pull request's
+// own worktree, so an issue's pull request is resolved in .worktrees/issue-<N> (#701); tf sweeps it after the merge.
+const ownWorktree = (head: string) => ({
+  start: `Work in the pull request's own worktree, \`.worktrees/${head}\` on branch \`${head}\`. If it exists, cd there and run \`git fetch origin\`; never discard uncommitted changes in it. If it does not, from the main checkout run \`git fetch origin\`, then \`git worktree add -B ${head} .worktrees/${head} origin/${head}\` and cd there. Then \`git merge --ff-only origin/${head}\`.`,
+  end: "Stop there and leave the worktree in place: tf removes it once the pull request merges.",
+});
 const TF_WORKTREE = {
   start: "You start in your own worktree, `.worktrees/conflict-<number>`. Work there. Check out the pull request's branch first: `git fetch origin`, then `git checkout -B conflict-<number> origin/<head branch>`.",
   end: "Stop there. tf removes your worktree once you have stopped.",
@@ -39,7 +40,7 @@ const task = (pr: ConflictedPullRequest) =>
 // The whole task for a Claude Code subagent, which has no system prompt of tf's.
 export const claudeCodeResolverTask = (pr: ConflictedPullRequest) => {
   const command = (name: string) => `\`gh pr ${name} ${pr.number}\``;
-  return `${prompt(command("view"), command("comment"), OWN_WORKTREE)}\n\n${task(pr)}`;
+  return `${prompt(command("view"), command("comment"), ownWorktree(pr.head))}\n\n${task(pr)}`;
 };
 
 export const registerConflictResolver = (pi: ExtensionAPI): { dispose: () => void } =>

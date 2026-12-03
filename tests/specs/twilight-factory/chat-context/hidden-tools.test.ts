@@ -21,7 +21,7 @@ test('It hides tool calls in the chat until Ctrl+O shows them', async ({ termina
     cols: 120,
     rows: 40,
   });
-  await expectTerminal(term.getByText(/#310\s+○/)).toBeVisible();
+  await expectTerminal(term.getByText(/#310\s+●/)).toBeVisible();
   // Typed text and Enter apart, so the editor has the line before submitting it.
   term.write('/model fake/fake');
   await expectTerminal(term.getByText('/model fake/fake')).toBeVisible();

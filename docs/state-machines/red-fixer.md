@@ -9,7 +9,7 @@ It stores nothing. Every decision is read from the fixer's worktree, the process
 | Input | Read from |
 | --- | --- |
 | main state | the [main machine](main.md), each time it reruns ([listeners.md](listeners.md)) |
-| `lastRun` | newest tested `tests.yml` run on `main` (`gh.lastRun`) |
+| `lastRun` | newest tested `tests.yml` run on `main`, as main's machine read it (`main.run` event) |
 | red issues | open issues labeled `red` (`gh.openRedIssues`) |
 | worktree | `.worktrees/red-<run id>` in the checkout tf runs in, on branch `red-<run id>` |
 | at work | any process whose cwd is in the worktree (`/proc/*/cwd`) |

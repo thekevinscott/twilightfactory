@@ -19,7 +19,7 @@ async function closeIssue($: EngineInterface) {
 
 // Escape cancels a confirmation, else leaves the issue view, as in tf's own. The key goes on unanswered after 50 ms, so
 // neither is awaited.
-export function escapeKey(on: Parameters<Register>[0]) {
+export function backKeys(on: Parameters<Register>[0]) {
   on('ui.key', { component: 'Pane', requestId: PANE, key: 'escape' }, async ($, e, next) => {
     const last = await read($, opened)
     if (last.number === 0) { return next(e) }
@@ -30,9 +30,15 @@ export function escapeKey(on: Parameters<Register>[0]) {
     void closeIssue($)
     return {}
   })
+  // Left is back too. Passed on, Claude Code takes it to background the session.
+  on('ui.key', { component: 'Pane', requestId: PANE, key: 'left' }, async ($, e, next) => {
+    if ((await read($, opened)).number === 0) { return next(e) }
+    void closeIssue($)
+    return {}
+  })
 }
 
-// One issue, drilled into from the list, until Escape.
+// One issue, drilled into from the list, until Escape or Left.
 export async function openedIssue($: Render$, ui: Ui, shown: Snapshot, shownIssue: Opened) {
   const { number, issue: detail } = shownIssue
   const set = (change: (last: Opened) => Opened) => update($, opened, change)

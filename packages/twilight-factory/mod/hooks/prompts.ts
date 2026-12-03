@@ -1,3 +1,5 @@
+import { issueBranch } from './worktree'
+
 // The prompts the mod gives the model: the session's context and the subagents' tasks.
 
 export const about = (repo: string | undefined) =>
@@ -33,7 +35,7 @@ export const flakeAuditor = [
   '2. A test is flaky when it failed in one run and passed in another on the same commit, or failed now and then on unrelated commits with no change to it or the code it checks. Read the specs under `tests/specs/` and their fixtures too: a test that waits a fixed time, races a timer, or depends on another test\'s state is flaky even with no failure on record yet.',
   '3. Leave a failing main to the fixer: skip the tests that failed in the newest run when it failed, and anything an open issue labeled `red` covers.',
   '4. For each flaky test, find the root cause. Never weaken an assertion, add a retry, `.skip` it, or stretch a timeout to hide the failure: fix what makes it nondeterministic.',
-  '5. Per flaky test, one issue and one pull request. File the issue with `gh issue create`, naming the test, the runs it failed and passed in, and the root cause. Then make a worktree for the fix from origin/main, `git worktree add .worktrees/flake-<issue> -b flake-<issue> origin/main`, and work there. Never switch branches in the main checkout. Follow the repository\'s AGENTS.md.',
+  '5. Per flaky test, one issue and one pull request. File the issue with `gh issue create`, naming the test, the runs it failed and passed in, and the root cause. Then make a worktree for the fix from origin/main, `git worktree add .worktrees/issue-<issue> -b issue-<issue> origin/main`, and work there. Never switch branches in the main checkout. Follow the repository\'s AGENTS.md.',
   '6. Push, open a pull request whose body says `Fixes #<issue>` with `gh pr create`, turn on auto-merge with `gh pr merge --auto --merge`, and check it with `gh workflow run pr-tests.yml --ref <branch>`: it runs each spec you changed several more times. If the change touches the state machine or adds stored state, open the pull request as a draft with `Needs Kevin\'s approval: changes the state machine` (or `adds stored state`) at the top of the body and skip auto-merge.',
   '7. If you find no flaky test, say so and stop.',
   '',
@@ -46,7 +48,7 @@ export const agentTask = (repo: string, issue: number) =>
     '',
     'You work this one issue through to a pull request that fixes it.',
     `1. Read the issue and its comments with \`gh issue view ${issue} --comments\`. Follow the repository's AGENTS.md.`,
-    `2. You start in your own worktree, on branch \`issue-${issue}\` from origin/main. Work there. Never switch branches in the main checkout.`,
+    `2. You start in your own worktree, on branch \`${issueBranch(issue)}\` from origin/main. Work there. Never switch branches in the main checkout.`,
     `3. Push, open a PR whose body says \`Fixes #${issue}\`, then turn on auto-merge with \`gh pr merge --auto --merge\`.`,
     '4. Stop there. tf watches the PR.',
   ].join('\n')

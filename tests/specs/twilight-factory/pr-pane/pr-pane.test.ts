@@ -31,29 +31,29 @@ const repoWithMergedWorktree = () => {
 
 test('It shows every open issue in a pane at the top', async ({ terminal }) => {
   const term = await pane(terminal);
-  await expectTerminal(term.getByText(/#91\s+○\s+Open and in review/)).toBeVisible();
-  await expectTerminal(term.getByText(/#90\s+○\s+Open since last week/)).toBeVisible();
+  await expectTerminal(term.getByText(/#91\s+●\s+Open and in review/)).toBeVisible();
+  await expectTerminal(term.getByText(/#90\s+●\s+Open since last week/)).toBeVisible();
 });
 
 test("It shows tf's status on the pane's first row, above the issues", async ({ terminal }) => {
   const term = await pane(terminal);
-  await expectTerminal(term.getByText(/#91\s+○/)).toBeVisible();
+  await expectTerminal(term.getByText(/#91\s+●/)).toBeVisible();
   await expectTerminal(term.getByText(/🟢\s+tests running \(plain\)/)).toBeVisible();
-  await expectTerminal(term.getByText(/#90\s+○/)).toBeVisible();
+  await expectTerminal(term.getByText(/#90\s+●/)).toBeVisible();
   expect(term.getByText(/🟢\s+tests running \(plain\)/).cells[0]?.row).toBe(0);
-  expect(term.getByText(/#90\s+○/).cells[0]?.row).toBe(1);
+  expect(term.getByText(/#90\s+●/).cells[0]?.row).toBe(1);
 });
 
 test("It hides Pi's startup header and resource lists", async ({ terminal }) => {
   const term = await pane(terminal);
-  await expectTerminal(term.getByText(/#91\s+○/)).toBeVisible();
+  await expectTerminal(term.getByText(/#91\s+●/)).toBeVisible();
   await expectTerminal(term.getByText('Pi can explain its own features')).notToBeVisible();
   await expectTerminal(term.getByText('[Extensions]')).notToBeVisible();
 });
 
 test('It leaves closed issues out of the pane', async ({ terminal }) => {
   const term = await pane(terminal);
-  await expectTerminal(term.getByText(/#90\s+○\s+Open since last week/)).toBeVisible();
+  await expectTerminal(term.getByText(/#90\s+●\s+Open since last week/)).toBeVisible();
   await expectTerminal(term.getByText('✅')).notToBeVisible();
   await expectTerminal(term.getByText('Closed on the')).notToBeVisible();
 });
@@ -62,8 +62,8 @@ const rowOf = (term, text: string | RegExp) => term.getByText(text).cells[0]?.ro
 
 test('It lists the newest open issue last', async ({ terminal }) => {
   const term = await pane(terminal);
-  await expectTerminal(term.getByText(/#90\s+○/)).toBeVisible();
-  await expectTerminal(term.getByText(/#91\s+○/)).toBeVisible();
+  await expectTerminal(term.getByText(/#90\s+●/)).toBeVisible();
+  await expectTerminal(term.getByText(/#91\s+●/)).toBeVisible();
   const order = ['#90', '#91'].map(number => rowOf(term, number));
   expect(order).toEqual([...order].sort((a, b) => a - b));
   expect(new Set(order).size).toBe(order.length);
@@ -72,7 +72,7 @@ test('It lists the newest open issue last', async ({ terminal }) => {
 // 18 rows leave the pane 8 after chat's floor: the status row, "+7 more", #108 to #112 and the rule.
 test('It folds the oldest issues into "+N more" above the rest, keeping the newest by the input', async ({ terminal }) => {
   const { term } = await startTf(terminal, { fixture: 'pr-pane/many', env: { GH_TOKEN: 'gho_pane' }, cols: 120, rows: 18 });
-  await expectTerminal(term.getByText(/#112\s+○\s+Open issue 112/)).toBeVisible();
+  await expectTerminal(term.getByText(/#112\s+●\s+Open issue 112/)).toBeVisible();
   await expectTerminal(term.getByText('+7 more')).toBeVisible();
   await expectTerminal(term.getByText('#111')).toBeVisible();
   expect(rowOf(term, '+7 more')).toBeLessThan(rowOf(term, '#111'));
@@ -82,7 +82,7 @@ test('It folds the oldest issues into "+N more" above the rest, keeping the newe
 
 test('It leaves pull requests out of the pane', async ({ terminal }) => {
   const term = await pane(terminal);
-  await expectTerminal(term.getByText(/#91\s+○\s+Open and in review/)).toBeVisible();
+  await expectTerminal(term.getByText(/#91\s+●\s+Open and in review/)).toBeVisible();
   await expectTerminal(term.getByText('Open pull request')).notToBeVisible();
   await expectTerminal(term.getByText('Pull request closed on the 23rd')).notToBeVisible();
 });
@@ -94,6 +94,6 @@ test('It keeps chat below the pane, so a notice is not covered', async ({ termin
     env: { GH_TOKEN: 'gho_pane', TF_POLL_MS: '50' },
     cols: 120,
   });
-  await expectTerminal(term.getByText(/#91\s+○\s+Open and in review/)).toBeVisible();
+  await expectTerminal(term.getByText(/#91\s+●\s+Open and in review/)).toBeVisible();
   await expectTerminal(term.getByText('tf: did not pull main: There is no tracking information')).toBeVisible();
 });

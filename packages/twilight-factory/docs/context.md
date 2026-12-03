@@ -31,7 +31,7 @@ None of that is yours to manage. Don't dispatch runs on `main`, don't merge by h
 
 ## What you own
 
-- Work in your own worktree (`git worktree add .worktrees/<branch> -b <branch> origin/main`), never in the main checkout.
+- Work in your own worktree, never in the main checkout. For issue N it is always `.worktrees/issue-<N>` on branch `issue-<N>` (`git worktree add .worktrees/issue-<N> -b issue-<N> origin/main`).
 - Write the failing test first. Run only that test locally; the full suite runs in CI. Lint and typecheck locally.
 - Open the pull request ready, not as a draft. Auto-merge goes on by itself. Use a draft only for work that is not ready, or for a change that needs Kevin's approval (the state machine, stored state).
 - A change to an existing spec must follow the issue that asks for it. Never weaken an assertion to make a test pass.

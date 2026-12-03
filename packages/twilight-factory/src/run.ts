@@ -25,7 +25,11 @@ export const run = (cwd: string) => {
       signIn: verification => print("sign in", verification && `enter ${verification.userCode} at ${verification.verificationUri}`),
       state: (text, running) => print("main", running ? `${text} (${running} run in progress)` : text),
       warn: warning => print("warning", warning),
-      issues: issues => print("issues", `${issues.length} open`),
+      // The pane machine reruns only when GitHub's open issue list changes; the Claude Code mod refreshes on this line (#670).
+      issues: issues => {
+        print("issues", `${issues.length} open`);
+        process.stdout.write("changed: issues\n");
+      },
       fail: text => print("issues", text),
       review: ({ text }) => print("review", text),
       notify: text => process.stdout.write(`${text}\n`),

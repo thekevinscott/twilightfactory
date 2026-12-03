@@ -130,7 +130,7 @@ export default function tfExtension(pi: ExtensionAPI) {
     },
     agents: {
       onRed: async (run, token, repo) => { await fixer.start(ctx.cwd, run, gh.client(token), repo); },
-      tendFixer: (token, repo, fixing) => fixer.tend(ctx.cwd, gh.client(token), repo, fixing, unlessRateLimit(error => ctx.ui.notify(`tf: fixer: ${message(error)}`, "warning"))),
+      tendFixer: (token, repo, fixing, run) => fixer.tend(ctx.cwd, gh.client(token), repo, fixing, run, unlessRateLimit(error => ctx.ui.notify(`tf: fixer: ${message(error)}`, "warning"))),
       tend: (token, repo, config) => tendIssueAgents(ctx, token, repo, config),
       showRed: showRedIssues,
     },

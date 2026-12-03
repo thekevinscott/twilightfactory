@@ -20,7 +20,14 @@ async function daemon($: EngineInterface, cli: string, repo: string, checkout: s
   const claude = (await $.process.run(['sh', '-c', 'echo $PPID'])).stdout.trim()
   await $.process.run(['systemd-run', '--user', '--collect', `--unit=tf-session-${name}-${claude}`, `--property=Wants=tf-run-${name}.service`, 'tail', `--pid=${claude}`, '-f', '/dev/null'])
   await stopIfStale($, cli, `tf-run-${name}.service`)
-  await $.process.run(['systemd-run', '--user', '--collect', `--unit=tf-run-${name}`, '--property=StopWhenUnneeded=yes', `--working-directory=${checkout}`, ...token, 'node', cli, 'run'])
+  // The loop pulls main over SSH (#689). A loaded unit keeps the environment it was made with, so the key goes
+  // through the user manager for this one start, which reaches the loop on either path below.
+  const ssh = await $.env.get('GIT_SSH_COMMAND')
+  if (ssh) { await $.process.run(['systemctl', '--user', 'set-environment', `GIT_SSH_COMMAND=${ssh}`]) }
+  const run = await $.process.run(['systemd-run', '--user', '--collect', `--unit=tf-run-${name}`, '--property=StopWhenUnneeded=yes', `--working-directory=${checkout}`, ...token, 'node', cli, 'run'])
+  // A loop that exited stays loaded while a session's unit wants it, and systemd-run refuses a loaded name (#698).
+  if (run.exitCode !== 0) { await $.process.run(['systemctl', '--user', 'start', `tf-run-${name}.service`]) }
+  if (ssh) { await $.process.run(['systemctl', '--user', 'unset-environment', 'GIT_SSH_COMMAND']) }
   return claude
 }
 

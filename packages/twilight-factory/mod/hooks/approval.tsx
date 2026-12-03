@@ -1,6 +1,7 @@
 import type { ElementTable, UiPressArgument } from 'claude-code'
 
 import type { Answer, Approval, IssueDetail, Opened } from '../types'
+import { crashReason } from './format'
 
 // The draft's body opens with "Needs Kevin's approval: <what for>."; the rest is its summary, less the line linking
 // the issue already open, so the pane's few rows go to the before/after.
@@ -30,8 +31,6 @@ const CANCEL = { key: 'c', label: 'cancel' }
 const ALSO_WAITING = 'Also waiting on you:'
 
 const asking = (action: Answer, pr: Approval) => `${ANSWERS[action].ask} PR #${pr.number}? ${ANSWERS[action].effect}. ${ANSWERS[action].key} again confirms.`
-
-const lastLine = (stderr: string, exitCode: number) => stderr.trim().split('\n').at(-1) || `exit ${exitCode}`
 
 // The buttons' keys are the answers, so one handler serves them all.
 const approvalButtons = (ui: ElementTable, confirming: Answer | undefined, press: (e: UiPressArgument) => Promise<unknown>) => {
@@ -100,7 +99,7 @@ export const approvalPress = (set: Set, run: Run, refusal: Refusal, number: numb
     const { exitCode, stderr } = await run([action, String(pr.number)])
     await set(last => {
       if (last.number !== number || !last.issue) { return last }
-      if (exitCode !== 0) { return { ...last, answered: `PR #${pr.number}: ${lastLine(stderr, exitCode)}` } }
+      if (exitCode !== 0) { return { ...last, answered: `PR #${pr.number}: ${crashReason(stderr, exitCode)}` } }
       const approvals = (last.issue.approvals ?? []).filter(other => other.number !== pr.number)
       return { ...last, issue: { ...last.issue, approvals }, answered: `${words.done} PR #${pr.number}: ${words.after}` }
     })
