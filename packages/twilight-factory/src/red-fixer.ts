@@ -70,7 +70,10 @@ const takeOver = (run: Run, issues: number[], followUp: string) =>
 // What it keeps is for the screen only: the phase last derived and the run to open in the inspector.
 export const redFixerOwner = (startAgent: StartAgent, onChange: () => void) => {
   let shown: { run: number; dir: string; phase: FixPhase } | undefined;
+  // A fixer that ends while a refresh reads its worktree must not be shown at work again by that refresh (#765).
+  let exits = 0;
   const owner = agentOwner(startAgent, RED_FIXER, dir => {
+    exits += 1;
     if (shown?.dir === dir && shown.phase === "fixing") { shown.phase = "waiting"; }
     onChange();
   });
@@ -80,10 +83,11 @@ export const redFixerOwner = (startAgent: StartAgent, onChange: () => void) => {
   const atWork = async (dir: string) => existsSync(dir) && (await owner.atWork(dir));
   // Until the issue is filed. A fixer that ended without filing it, as on a usage limit, gets a new one at once (#429).
   const fileIssue = async (cwd: string, run: Run, github: GitHub, repo: string) => {
+    const seen = exits;
     const branch = `red-${run.id}`;
     const dir = await agentWorktree(cwd, branch);
     if (await atWork(dir)) {
-      show(run, dir, "fixing");
+      if (exits === seen) { show(run, dir, "fixing"); }
       return;
     }
     await ensureWorktree(cwd, dir, branch);
@@ -93,11 +97,12 @@ export const redFixerOwner = (startAgent: StartAgent, onChange: () => void) => {
     await owner.launch(dir, task(run, jobs));
   };
   const tendIssue = async (cwd: string, github: GitHub, repo: string, issues: number[], run: gh.Run | null) => {
+    const seen = exits;
     if (!(run && failed(run))) { return; }
     const branch = `red-${run.id}`;
     const dir = await agentWorktree(cwd, branch);
     if (await atWork(dir)) {
-      show(run, dir, "fixing");
+      if (exits === seen) { show(run, dir, "fixing"); }
       return;
     }
     const followUp = await fixerFollowUp(github, repo, run, issues);
