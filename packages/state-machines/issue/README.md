@@ -35,4 +35,4 @@ Actions:
 - `issueState(input)`: the pure decision, from an `IssueInput` to an `IssueState`: `WAIT`, `STOP_AGENT`, `CLEANUP`, `CLOSE` or `AGENT`.
 - `issueMachine(inputs)`: the machine, one async iterable per field of `IssueInput`.
 
-`AGENT` is the `agent.md: issue` arm: tf runs the [agent machine](../../../docs/state-machines/agent.md) with the issue's parameters, whose DELIVER is CREATE_PR. An issue is an epic when it has any sub-issues.
+`AGENT` is the `agent.md: issue` arm: tf runs the [agent machine](../agent/README.md) with the issue's parameters, whose DELIVER is CREATE_PR. An issue is an epic when it has any sub-issues.
