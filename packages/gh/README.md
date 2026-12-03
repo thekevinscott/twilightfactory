@@ -35,6 +35,10 @@ Every event `on` supports:
 | `main.red_run` | the same | the same | `interval` (60s) | the newest failed or timed-out run, or `null` |
 | `main.head` | the same | `/commits/HEAD` | `interval` (60s) | the sha of `HEAD` |
 | `main.red_issues` | the same | open issues labelled `red` | `interval` (60s) | their numbers |
+| `issues.opened`, `.edited`, `.closed`, `.reopened` | the same actions of `issues` | issue list, `since` the newest `updated_at` seen | `interval` (60s) | `{ number, title, body, state, labels, author, url }` |
+| `issues.labeled`, `.unlabeled` | the same actions of `issues` | the same | `interval` (60s) | the same plus `label` |
+| `issue_comment.created` | `issue_comment.created` | the same list; comments by GraphQL for entries whose count rose | `interval` (60s) | `{ issue, id, body, author, url, createdAt }` |
+| `workflow_run.requested`, `.in_progress`, `.completed` | `workflow_run` on `tests.yml`, `main` | `tests.yml` runs on main | `interval` (60s) | `Run` |
 
 A listener on a family (`pull_request`) hears every type under it. `on` returns the unsubscribe; a family nobody listens to is not polled, and its webhooks are ignored.
 
@@ -75,6 +79,15 @@ Types that share one read go in one definition, as opened, edited and closed do.
 
 - Webhooks: a push to the default branch or a merged pull request checks every open pull request; `opened`, `synchronize` and `reopened` check that one. Payloads carry no mergeability, so each check fetches the pull request and settles while it is `unknown`.
 - Poll: fetches every open pull request. Unlike the others, the first poll fires.
+
+### Issues, comments and workflow runs
+
+Shaped like the webhooks of the same name, so a consumer never knows they come from a poll; swapping in webhooks changes only the source (#784).
+
+- The first poll reads the open issues and fires each as `issues.opened`, and fires each listed run's current action: the last state lives in memory, so a restart re-emits current state. Comments already there do not fire.
+- Later polls read issues `since` the newest `updated_at` seen. On an idle repo that URL and its etag stay the same, so every poll is a 304 and costs no rate limit (`tests/request-count.test.ts`).
+- Comments are fetched only for issues and pull requests whose comment count rose, in one GraphQL query per poll.
+- A response's `X-Poll-Interval` sets the least wait before the watcher's next poll. A low `X-RateLimit-Remaining` slows every call on the token (`client`).
 
 ### Main
 

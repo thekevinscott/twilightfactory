@@ -113,3 +113,4 @@ export * from "./fix.js";
 export * from "./flake.js";
 export * from "./approvals.js";
 export * from "./subscriptions.js";
+export type { Issue, IssueComment, LabeledIssue } from "./issue-watchers.js";
