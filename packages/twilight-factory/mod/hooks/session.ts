@@ -10,12 +10,13 @@ export function claudePid($: EngineInterface) {
   return claude
 }
 
-// Claude Code keeps a spare process warm for its next background session, run as `claude bg-spare --bg-spare`.
-// Nobody sees it, so it must not become tf's active session or start agents (#655).
+// Claude Code keeps a spare process warm for its next background session, run as `claude bg-spare --bg-spare`,
+// and runs each background job as a child of `claude bg-pty-host --bg-pty-host`.
+// Nobody sees either, so it must not become tf's active session or start agents (#655, #663).
 export async function isSpare($: EngineInterface) {
-  const { stdout } = await $.process.run(['sh', '-c', 'tr "\\0" "\\n" < /proc/$PPID/cmdline'])
+  const { stdout } = await $.process.run(['sh', '-c', 'tr "\\0" "\\n" < /proc/$PPID/cmdline; echo; tr "\\0" "\\n" < /proc/$(awk "/^PPid/{print \\$2}" /proc/$PPID/status)/cmdline'])
   const argv = stdout.split('\n')
-  return argv[0] === 'claude bg-spare' || argv.includes('--bg-spare')
+  return argv.some(arg => ['claude bg-spare', '--bg-spare', 'claude bg-pty-host', '--bg-pty-host'].includes(arg))
 }
 
 // tf's loop lets one Claude Code session per repository write (#623); every write the mod makes asks it first.
