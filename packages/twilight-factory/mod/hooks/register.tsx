@@ -53,10 +53,15 @@ export const register: Register = on => {
     if (await isSpare($).catch(() => false)) { return next(e) }
     session.cwd = e.cwd
     const cli = cliPath($.plugin.root)
+    // A merge closes its issue and pull request, so the spec-review claim has new work only on the journal's lines (#741).
+    const onChange = () => {
+      void refresh()
+      void reviewSpecs($, cli, e.cwd).catch(() => undefined)
+    }
     const journal = (repo: string) => {
       if (journaling) { return }
       journaling = true
-      void followNotices($, repo, () => void refresh()).catch(() => undefined)
+      void followNotices($, repo, onChange).catch(() => undefined)
     }
     session.hold = envMs(await $.env.get('TF_FADE_HOLD_MS'), HOLD_MS)
     session.duration = Number(await $.env.get('TF_FADE_MS')) || FADE_MS
@@ -115,10 +120,7 @@ export const register: Register = on => {
     void reviewSpecs($, cli, e.cwd).catch(() => undefined)
     // GitHub's changes come from tf's loop (followNotices). The clock stands for the inputs no event reaches: the agents'
     // worktrees, git, and a loop that isn't running.
-    $.clock.every(envMs(await $.env.get('TF_REFRESH_MS'), REFRESH_MS) || REFRESH_MS, () => {
-      void refresh()
-      void reviewSpecs($, cli, e.cwd).catch(() => undefined)
-    })
+    $.clock.every(envMs(await $.env.get('TF_REFRESH_MS'), REFRESH_MS) || REFRESH_MS, () => void refresh())
     $.clock.every(AGENTS_MS, () => void refreshAgents($).catch(() => undefined))
     await resumeFading($)
     return next(e)
