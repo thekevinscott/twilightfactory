@@ -2,7 +2,7 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, UiPressArgument } from 'claude-code'
 
 import { TICK_MS, hex } from './fade'
-import { cliPath, row } from './format'
+import { cliPath, row, rowIcon } from './format'
 import { PANE, resize, session, treeRows } from './pane'
 import type { Render$, Ui } from './pane'
 import type { Fading, Issue, Opened, Running, Snapshot } from '../types'
@@ -78,14 +78,24 @@ export function issueRows($: Render$, { Box, Button, Text }: Ui, shown: Snapshot
     const start = starts.get(issue.number)
     return start === undefined ? undefined : hex(Math.min(1, Math.max(0, 1 - (faded.now - start - session.hold) / session.duration)))
   }
-  return treeRows(rows, open).slice(0, room).map(({ issue, epic }, index) => (
-    <Box key={`#${issue.number}`} height={1} overflow="hidden">
-      <Button key={`#${issue.number}`} plain={true} autoFocus={index === 0 || undefined} onPress={pick}>
-        <Text color={color(issue)} dimColor={issue.state === 'closed' && !starts.has(issue.number)}>
-          {`${epic === undefined ? '' : SUB_INDENT}${row(issue, shown.main?.fixing?.includes(issue.number) ? shown.phase : undefined, open.includes(issue.number))}`}
-          {issue.note ? <Text dimColor={true}>{`  ${issue.note}`}</Text> : null}
-        </Text>
-      </Button>
-    </Box>
-  ))
+  // The icon sits outside the button, then a blank cell the focus ring never paints. Claude Code skips that unchanged
+  // cell with an absolute move, so the title lands in its column even where the terminal draws an emoji narrower (#697).
+  return treeRows(rows, open).slice(0, room).map(({ issue, epic }, index) => {
+    const icon = rowIcon(issue)
+    const dimColor = issue.state === 'closed' && !starts.has(issue.number)
+    return (
+      <Box key={`#${issue.number}`} height={1} overflow="hidden">
+        <Box flexShrink={0}>
+          {epic === undefined ? null : <Text>{SUB_INDENT}</Text>}
+          {icon ? <Text color={color(issue)} dimColor={dimColor}>{`${icon} `}</Text> : null}
+        </Box>
+        <Button key={`#${issue.number}`} plain={true} autoFocus={index === 0 || undefined} onPress={pick}>
+          <Text color={color(issue)} dimColor={dimColor}>
+            {row(issue, shown.main?.fixing?.includes(issue.number) ? shown.phase : undefined, open.includes(issue.number))}
+            {issue.note ? <Text dimColor={true}>{`  ${issue.note}`}</Text> : null}
+          </Text>
+        </Button>
+      </Box>
+    )
+  })
 }
