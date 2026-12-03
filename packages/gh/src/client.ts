@@ -124,6 +124,7 @@ type Fetch = typeof globalThis.fetch;
 const NO_BODY = new Set([101, 204, 205, 304]);
 
 const timedOut = (signal: AbortSignal) => new Promise<never>((_, reject) => {
+  if (signal.aborted) { reject(signal.reason); }
   signal.addEventListener("abort", () => reject(signal.reason), { once: true });
 });
 
@@ -143,34 +144,38 @@ const readWithin = async (fetch: Fetch, input: Parameters<Fetch>[0], init: Reque
 
 // GitHub sometimes stalls an answer, before its headers or mid-body, and undici waits five minutes for each (#836). So
 // each try gets `ms` for the whole answer, and a read that stalls is asked once more; a write is never sent twice.
-const timed = (fetch: Fetch, ms: number): Fetch => async (input, init = {}) => {
+// Every try also ends once `spent` aborts, so stalls in a row can't add up past the caller's wait (#838).
+const timed = (fetch: Fetch, ms: number, spent?: AbortSignal): Fetch => async (input, init = {}) => {
+  spent?.throwIfAborted();
   const tryOnce = (deadline: AbortSignal) =>
-    readWithin(fetch, input, init, init.signal ? AbortSignal.any([deadline, init.signal]) : deadline);
+    readWithin(fetch, input, init, AbortSignal.any([deadline, ...(spent ? [spent] : []), ...(init.signal ? [init.signal] : [])]));
   const first = AbortSignal.timeout(ms);
   const retry = (init.method ?? "GET").toUpperCase() === "GET";
   return tryOnce(first).catch((error: unknown) => {
-    if (!(retry && first.aborted) || init.signal?.aborted) { throw error; }
+    if (!(retry && first.aborted) || init.signal?.aborted || spent?.aborted) { throw error; }
     return tryOnce(AbortSignal.timeout(ms));
   });
 };
 
-interface Pacing { paced?: boolean; timeout?: number }
+interface Pacing { paced?: boolean; timeout?: number; budget?: number }
 
 // The throttling plugin spaces writes and retries secondary limits, but on a primary limit it only retries the call
 // that hit it; new calls would still go out. So the pool refuses them itself until the reset.
 // A one-shot read (`tf state`) isn't paced: its caller waits on it, and a paced read outlasts the wait (#724).
-// `timeout` bounds each try of a request, for a read whose caller gives up after a while (#836).
-export const pooled = (pool: string, options: Options = {}, { paced = true, timeout }: Pacing = {}): Octokit => {
+// `timeout` bounds each try of a request, for a read whose caller gives up after a while (#836), and `budget` all the
+// client's requests together, counted from its creation. Such a client fails a secondary limit rather than wait to retry (#838).
+export const pooled = (pool: string, options: Options = {}, { paced = true, timeout, budget }: Pacing = {}): Octokit => {
   const fetch = options.request?.fetch as Fetch | undefined;
+  const spent = budget === undefined ? undefined : AbortSignal.timeout(budget);
   const octokit = new Throttled({
     log: silent,
     ...options,
     // @octokit/request logs through request.log, not the client's log, e.g. a deprecation header's warning (#462).
-    request: { log: silent, ...options.request, ...(timeout === undefined ? {} : { fetch: timed(fetch ?? globalThis.fetch, timeout) }) },
+    request: { log: silent, ...options.request, ...(timeout === undefined ? {} : { fetch: timed(fetch ?? globalThis.fetch, timeout, spent) }) },
     throttle: {
       id: pool,
       onRateLimit: () => false,
-      onSecondaryRateLimit: (_retryAfter, _options, _octokit, retryCount) => retryCount === 0,
+      onSecondaryRateLimit: (_retryAfter, _options, _octokit, retryCount) => timeout === undefined && retryCount === 0,
     },
   });
   octokit.hook.wrap("request", async (request, requestOptions) => {
