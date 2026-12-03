@@ -10,10 +10,12 @@ Parameters:
 | target | the issue | the PR |
 | delivered? | PR created? | Pushed? |
 | DELIVER | CREATE_PR | PUSH |
+| after DELIVER | keep the state file | delete the state file |
 
 Inputs:
 - the worktree (git)
 - the state file in it
+- whether the agent's process is alive (OS)
 - the target's labels (GitHub)
 
 ```mermaid
@@ -21,9 +23,11 @@ flowchart TD
     E[Enter] --> W{Worktree with<br/>state file exists?}
     W -- no --> CW[CREATE_WORKTREE]
     W -- yes --> AC{state is complete?}
-    AC -- no --> AR{state is not<br/>not-started?}
-    AR -- yes --> WT[WAIT]
-    AR -- no --> SA[START_AGENT]
+    AC -- no --> NS{state is<br/>not-started?}
+    NS -- yes --> SA[START_AGENT]
+    NS -- no --> AL{Agent process<br/>alive?}
+    AL -- yes --> WT[WAIT]
+    AL -- no --> SA
     AC -- yes --> HC{Has commits?}
     HC -- no --> LC{Target labeled<br/>complete?}
     LC -- yes --> WT
@@ -33,14 +37,10 @@ flowchart TD
     DV -- yes --> WT
 ```
 
-Actions:
-- **CREATE_WORKTREE**: deterministically checks out the worktree if it is missing, and writes the state file as `{ "state": "not-started", "tries": 0 }`. `state` becomes `working` once an agent picks it up and `complete` when it finishes. `.state/` is gitignored.
-- **START_AGENT**: starts an agent in the worktree and increments `tries`. No limit on tries.
-- **COMMENT**: posts the agent's comment on the target for it and labels the target `complete`. Agents have no GitHub access.
-- **DELIVER**: the parent's action, from the table.
+The machine writes the state file; the agent never does. The agent writes only code and, if it has something to say, `comment.md` next to the state file.
 
-Open:
-- How the agent hands its comment back.
-- A crashed agent leaves `state` at `working`.
-- `working` and `complete` are written by the agent, or by this machine.
-- After a delivery the state file stays `complete`, so a second run on the same target (a PR's next conflict) skips the agent.
+Actions:
+- **CREATE_WORKTREE**: deterministically checks out the worktree if it is missing, and writes the state file as `{ "state": "not-started", "tries": 0 }`. `.state/` is gitignored.
+- **START_AGENT**: launches the agent through a wrapper and increments `tries`. No limit on tries. The wrapper sets `state` to `working` with the agent's `pid`, and to `complete` when the agent exits cleanly. An agent that exits with an error or dies stays `working` with a dead pid, so the next tick starts it again.
+- **COMMENT**: posts `comment.md` on the target and labels the target `complete`. Agents have no GitHub access.
+- **DELIVER**: the parent's action, from the table, then what the table says to do with the state file.
