@@ -19,9 +19,10 @@ const label = ({ state, running, fixing = [], phase }: Main) => {
   return state
 }
 
-export const status = ({ main, error, warning, readOnly }: Snapshot) => {
+export const status = ({ main, error, warning, behind, readOnly }: Snapshot) => {
   const state = error ?? [main ? label(main) : '⚪ checking', ...(readOnly ? ['read-only: another session is active'] : [])].join(' · ')
-  return warning ? `${state} · ⚠ ${warning}` : state
+  const lag = behind ? [`main is ${behind} commit${behind === 1 ? '' : 's'} behind origin/main`] : []
+  return [state, ...[...lag, ...(warning ? [warning] : [])].map(text => `⚠ ${text}`)].join(' · ')
 }
 
 // An epic's title leads with ▸ while collapsed and ▾ while expanded.

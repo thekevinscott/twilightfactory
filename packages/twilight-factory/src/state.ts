@@ -15,6 +15,7 @@ import { isDue, releaseTag } from "./release.js";
 import { isFull, reviewBar, reviewSize, unreviewedLines } from "./review-bar.js";
 import { lastReviewedCommit } from "./reviews.js";
 import { appConfigFile, githubToken } from "./token.js";
+import { behindOrigin } from "./worktrees.js";
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
@@ -110,7 +111,7 @@ export const snapshot = async (cwd: string) => {
   try {
     const main = readState(github, repo, config).then(({ run: _run, ...read }) => withFixerPhase(github, repo, read));
     const marked = issueMarks(github, repo, cwd, main.then(({ fixing }) => fixing ?? [], () => []));
-    const [state, issues, { marks, closers }, bar, due, auto, notes] = await Promise.all([
+    const [state, issues, { marks, closers }, bar, due, auto, notes, behind] = await Promise.all([
       main,
       gh.paneIssues(github, repo).catch((error: unknown) => ({ error: message(error) })),
       marked,
@@ -118,8 +119,9 @@ export const snapshot = async (cwd: string) => {
       release(github, repo),
       autoStarts(github, repo, cwd, config.agents, marked.then(({ marks: { inReview } }) => inReview)).catch(() => undefined),
       gh.tfNotes(github, repo).catch(() => []),
+      behindOrigin(cwd),
     ]);
-    const shared = { repo, main: state, warning, review: bar, release: due, auto, autoMode: config.agents.auto };
+    const shared = { repo, main: state, warning, behind, review: bar, release: due, auto, autoMode: config.agents.auto };
     if ("error" in issues) { return { ...shared, issues: [], issuesError: issues.error }; }
     const note = (shown: number) => latestNote(notes, shown, closers.get(shown) ?? []);
     return { ...shared, issues: issues.map(listed => Object.assign(listed, { icon: stateIcon(listed, marks), note: note(listed.number) })) };

@@ -167,3 +167,13 @@ export const pullMain = (cwd: string): Promise<{ lines: string[]; built: boolean
     const ran = await afterPull(cwd);
     return ran ? { lines: [pulled, ran.line], built: ran.built } : { lines: [pulled], built: false };
   });
+
+// tf pulls main within a minute or two of a merge, so main still behind origin/main past this means the pull failed.
+const PULL_GRACE_MS = 5 * 60_000;
+
+// The commits main lacks from origin/main, once the oldest landed long enough ago that tf should have pulled it (#706).
+export const behindOrigin = async (cwd: string, now = Date.now()) => {
+  const missing = (await git(cwd, "log", "--format=%ct", "main..origin/main").catch(() => "")).split("\n").filter(Boolean);
+  const oldest = Math.min(...missing.map(Number)) * 1000;
+  return missing.length > 0 && now - oldest > PULL_GRACE_MS ? missing.length : undefined;
+};
