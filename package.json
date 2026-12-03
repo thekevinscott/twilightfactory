@@ -25,6 +25,7 @@
       "dependencies": [
         "./packages/test-proxy:build",
         "./packages/state-machine:build",
+        "./packages/machine:build",
         "./packages/gh:build",
         "./packages/twilight-factory:build"
       ]
@@ -33,6 +34,7 @@
       "dependencies": [
         "./packages/test-proxy:typecheck",
         "./packages/state-machine:typecheck",
+        "./packages/machine:typecheck",
         "./packages/gh:typecheck",
         "./packages/twilight-factory:typecheck"
       ]
