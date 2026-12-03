@@ -1,4 +1,5 @@
 import * as gh from "twilight-gh";
+import { epicMachine } from "twilight-machine";
 import { type Config, loadConfig, timing } from "./config.js";
 import type { ConflictReactions } from "./conflicts.js";
 import { currentState } from "./current-state.js";
@@ -97,7 +98,7 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
   const closeEpics = async (token: string, repo: string, issues: gh.IssueStatus[]) => {
     try {
       const refresh = async function* refresh() { yield issues; };
-      for await (const epics of gh.epicMachine(refresh())) {
+      for await (const epics of epicMachine(refresh())) {
         await gh.closeDoneEpics(gh.client(token), repo, epics);
       }
     } catch (error) {
