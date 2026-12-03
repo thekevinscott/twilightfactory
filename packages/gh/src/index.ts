@@ -214,6 +214,7 @@ export * from "./jobs.js";
 export * from "./fix-pull-requests.js";
 export * from "./statuses.js";
 export * from "./agent.js";
+export * from "./epics.js";
 export * from "./issues.js";
 export * from "./fix.js";
 export * from "./flake.js";

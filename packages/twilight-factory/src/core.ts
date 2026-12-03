@@ -93,10 +93,13 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
     if (found) { await run(found.token, found.repo); }
   };
 
-  // An open epic whose sub-issues are all closed is done (#442).
+  // An open epic whose sub-issues are all closed is done (#442). The pane's refresh is the epic machine's input (#668).
   const closeEpics = async (token: string, repo: string, issues: gh.IssueStatus[]) => {
     try {
-      await gh.closeDoneEpics(gh.client(token), repo, issues);
+      const refresh = async function* refresh() { yield issues; };
+      for await (const epics of gh.epicMachine(refresh())) {
+        await gh.closeDoneEpics(gh.client(token), repo, epics);
+      }
     } catch (error) {
       unlessRateLimit(failure => screen.notify(`tf: close epic: ${message(failure)}`))(error);
     }

@@ -35,11 +35,15 @@
     "@octokit/webhooks": "^14.2.0",
     "bottleneck": "^2.19.5",
     "lru-cache": "^11.5.3",
-    "p-queue": "^10.0.0"
+    "p-queue": "^10.0.0",
+    "twilight-machine": "link:../machine"
   },
   "wireit": {
     "build": {
       "command": "tsc -p tsconfig.json",
+      "dependencies": [
+        "../machine:build"
+      ],
       "files": [
         "src/**/*.ts",
         "!src/**/*.test.ts",
@@ -54,6 +58,9 @@
     },
     "typecheck": {
       "command": "tsc -p tsconfig.json --noEmit && tsc -p tests/tsconfig.json --noEmit",
+      "dependencies": [
+        "../machine:build"
+      ],
       "files": [
         "src/**/*.ts",
         "tests/**/*.ts",
