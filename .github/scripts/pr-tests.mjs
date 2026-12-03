@@ -23,13 +23,17 @@ const SHARED = [
 const LINT_ONLY = [/\.md$/, /^docs\//, /^LICENSE$/, /^biome\.jsonc$/, /^lefthook\.yml$/, /^\.gitignore$/, /^\.github\/workflows\//];
 
 // Packages whose tests/ folder is in tests/vitest.config.ts. Any change inside one also runs that folder.
-const TESTED_PACKAGES = ['gh', 'main-state-machine', 'machine'];
+const TESTED_PACKAGES = [/^packages\/(?:gh|main-state-machine)\//, /^packages\/state-machines\/[^/]+\//];
 
 // Other packages' own tests are not in the vitest include, so they never run in CI.
 const OUTSIDE_SUITE = [/^packages\/[^/]+\/tests\//, /^packages\/[^/]+\/src\/.*\.test\.ts$/];
 
 // Spec files in the vitest include. An added or changed one runs repeatedly, so a timing flake shows before merge.
-const SPEC_FILE = [/^tests\/.*\.test\.ts$/, /^packages\/(?:gh|main-state-machine|machine|test-proxy)\/tests\/.*\.test\.ts$/];
+const SPEC_FILE = [
+  /^tests\/.*\.test\.ts$/,
+  /^packages\/(?:gh|main-state-machine|test-proxy)\/tests\/.*\.test\.ts$/,
+  /^packages\/state-machines\/[^/]+\/tests\/.*\.test\.ts$/,
+];
 
 const FULL = Symbol('full');
 const NOTHING = Symbol('nothing');
@@ -62,8 +66,8 @@ const source = (specs, prefix, name) => {
 };
 
 const packageTests = path => {
-  const pkg = path.match(/^packages\/(?<pkg>[^/]+)\//)?.groups.pkg;
-  return TESTED_PACKAGES.includes(pkg) ? `packages/${pkg}/tests/` : null;
+  const root = TESTED_PACKAGES.map(pattern => path.match(pattern)?.[0]).find(Boolean);
+  return root ? `${root}tests/` : null;
 };
 
 const classify = (change, specs) => {

@@ -115,6 +115,7 @@ describe('Package tests', () => {
   test.each([
     ['packages/gh/tests/gh.test.ts', 'packages/gh/tests/'],
     ['packages/main-state-machine/tests/mainStateMachine.test.ts', 'packages/main-state-machine/tests/'],
+    ['packages/state-machines/state-machine/tests/machine.test.ts', 'packages/state-machines/state-machine/tests/'],
   ])('a change to %s runs its package tests', (path, folder) => {
     expect(pick(path)).toMatchObject({ mode: 'subset', specs: [folder] });
   });
