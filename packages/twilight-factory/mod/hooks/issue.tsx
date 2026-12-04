@@ -1,6 +1,6 @@
 import type { AgentInfo, ElementTable, UiPressArgument } from 'claude-code'
 
-import type { Opened } from '../types'
+import type { Issue, Opened } from '../types'
 import { approvalView } from './approval'
 import { FAILED } from './failure'
 import { byline } from './format'
@@ -13,6 +13,16 @@ export const owns =
   ({ cwd, description }: AgentInfo) =>
     cwd.endsWith(`/.worktrees/${issueBranch(issue)}`) || new RegExp(`(?:#|\\bissue[- ]?)${issue}(?!\\d)`, 'i').test(description)
 
+const LIVE = new Set(['pending', 'running', 'waiting'])
+
+// An agent can usefully start on an open issue with none at work on it and no open pull request that closes it:
+// tf's pull-request machine starts the agents on those (#938).
+export const startable = (issues: Issue[], number: number, agents: AgentInfo[]) => {
+  const issue = [...issues, ...issues.flatMap(top => top.subIssues ?? [])].find(listed => listed.number === number)
+  const working = agents.some(agent => owns(number)(agent) && LIVE.has(agent.status))
+  return issue?.state === 'open' && (issue.pullRequests ?? []).length === 0 && !working
+}
+
 const START_AGENT = 'start agent'
 
 const AGENT_HINT = ' · Enter agent session'
@@ -20,7 +30,8 @@ const AGENT_HINT = ' · Enter agent session'
 const ESC_HINT = 'Esc back'
 
 interface Presses {
-  startHere: () => unknown
+  // Undefined when no agent can usefully start.
+  startHere?: () => unknown
   back: () => unknown
   enter: () => unknown
   press: (e: UiPressArgument) => Promise<unknown>
@@ -36,7 +47,11 @@ export const issueView = (ui: ElementTable, shownIssue: Opened, agent: AgentInfo
         <Button key="back" plain={true} onPress={back}>
           <Text dimColor={true}>{ESC_HINT}</Text>
         </Button>
-        <Button key="start-agent" plain={true} hotkey="a" onPress={startHere}>{START_AGENT}</Button>
+        {startHere ? (
+          <Button key="start-agent" plain={true} hotkey="a" onPress={startHere}>
+            {START_AGENT}
+          </Button>
+        ) : null}
       </Box>
       {agent ? (
         <Button key="agent" plain={true} onPress={enter}>

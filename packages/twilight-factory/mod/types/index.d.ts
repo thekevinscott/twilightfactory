@@ -11,6 +11,8 @@ export interface Issue {
   progress?: { done: number; total: number }
   // tf's newest comment on the issue or on an open pull request that closes it.
   note?: string
+  // The open pull requests that close it.
+  pullRequests?: number[]
   subIssues?: Issue[]
 }
 

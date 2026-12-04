@@ -33,10 +33,9 @@ test("It shows the issue's agent in the issue view and opens its session on Ente
   await expect.poll(holdsFocus(term, '#91 Open and in review')).toBe(true);
   term.write('\r');
   await expectTerminal(term.getByText('agent · running')).toBeVisible({ timeout: 15_000 });
-  // The ring opens on start agent; the agent's row is under it.
-  await expect.poll(holdsFocus(term, 'start agent')).toBe(true);
-  term.write('\x1b[B');
+  // An agent already at work leaves nothing to start, so the ring opens on the agent's row (#938).
   await expect.poll(holdsFocus(term, 'agent · running')).toBe(true);
+  expect(term.getByText('start agent').cells).toEqual([]);
   term.write('\r');
   await expectTerminal(term.getByText('Message @general-purpose')).toBeVisible({ timeout: 15_000 });
   await expectTerminal(term.getByText('Work on issue #91.')).toBeVisible();

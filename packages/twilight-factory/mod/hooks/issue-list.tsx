@@ -2,6 +2,7 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, UiPressArgument } from 'claude-code'
 
 import { TICK_MS, hex } from './fade'
+import { owns, startable } from './issue'
 import { runJson } from './failure'
 import { cliPath, row, rowIcon } from './format'
 import { PANE, TITLE, resize, session, treeRows } from './pane'
@@ -10,6 +11,7 @@ import type { Fading, Issue, IssueDetail, Opened, Running, Snapshot } from '../t
 
 const fading = atom({ plugin: 'tf', key: 'fading' } as const, { now: 0, issues: [] } as Fading, { shape: 'fading-1' })
 const opened = atom({ plugin: 'tf', key: 'opened' } as const, { number: 0 } as Opened, { shape: 'opened-1' })
+const snapshot = atom({ plugin: 'tf', key: 'snapshot' } as const, { issues: [] } as Snapshot, { shape: 'snapshot-2' })
 
 // An epic's number sits 5 columns in, past its icon and ▸; a sub-issue sits past that, as it carries no icon of its own.
 const SUB_INDENT = ' '.repeat(7)
@@ -103,8 +105,12 @@ export async function rereadCrashedIssue($: EngineInterface) {
 // Drills down into the issue, as tf's own pane does, until Escape.
 export async function openIssue($: EngineInterface, picked: number) {
   await update($, opened, () => ({ number: picked }))
-  // The ring keeps its place in the pane, so it would land wherever the row's index falls in the issue view, not on start agent.
-  await $.ui.focus({ requestId: PANE, key: 'start-agent' })
+  // The ring keeps its place in the pane, so it would land wherever the row's index falls in the issue view. It goes on
+  // start agent, else on the issue's agent, else on Esc back.
+  const agents = await $.agent.list()
+  const ringOn = (key: string) => $.ui.focus({ requestId: PANE, key })
+  if (startable((await read($, snapshot)).issues, picked, agents)) { await ringOn('start-agent') }
+  else { await ringOn(agents.some(owns(picked)) ? 'agent' : 'back') }
   await loadIssue($, picked)
 }
 
