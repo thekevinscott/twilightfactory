@@ -16,3 +16,5 @@ tests/docker/recordings/
 /.cache/
 .wireit/
 test-results/
+# Per-checkout tf settings (#959).
+.twilightfactory/
