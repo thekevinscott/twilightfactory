@@ -1,5 +1,5 @@
 import * as gh from 'twilight-gh';
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 
 const repo = 'thekevinscott/twilightfactory';
 
@@ -73,4 +73,17 @@ test('It fires opened and closed pull requests on a later poll', async () => {
 test('It fires no edit when nothing about a pull request changed between polls', async () => {
   const { events } = await poll(3);
   expect(events.map((event: { type: string }) => event.type)).not.toContain('pull_request.edited');
+});
+
+test('It emits the open pull requests to a new pull_request listener at once, with an hour between polls', async () => {
+  const session = proxySession('gh/pulls');
+  const hub = new gh.GH({ github: gh.client('gho_gh', { request: { fetch: session.fetch } }), repo, interval: 3_600_000, onError: () => undefined });
+  const seen: gh.GitHubEvent[] = [];
+  hub.on('pull_request', event => void seen.push(event));
+  await vi.waitFor(() => expect(seen).toHaveLength(2));
+  await hub.stop();
+  expect(seen).toEqual([
+    { type: 'pull_request.opened', via: 'poll', key: '21', data: pr(21, 'Opened after the first poll') },
+    { type: 'pull_request.opened', via: 'poll', key: '24', data: pr(24, 'Open since before tf started') },
+  ]);
 });
