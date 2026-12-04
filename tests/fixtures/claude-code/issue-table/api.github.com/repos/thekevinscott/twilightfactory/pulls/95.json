@@ -1,0 +1,25 @@
+{
+  "number": 95,
+  "node_id": "PR_node95",
+  "title": "Show bold words in the pane",
+  "body": "The pane draws markdown now.\n\nFixes #91",
+  "html_url": "https://github.com/thekevinscott/twilightfactory/pull/95",
+  "draft": false,
+  "user": {
+    "login": "thekevinbot"
+  },
+  "head": {
+    "ref": "issue-91",
+    "sha": "sha95"
+  },
+  "base": {
+    "ref": "main"
+  },
+  "created_at": "2026-11-03T00:00:00Z",
+  "updated_at": "2026-11-03T00:00:00Z",
+  "closed_at": null,
+  "merged_at": null,
+  "auto_merge": null,
+  "mergeable": true,
+  "mergeable_state": "clean"
+}
