@@ -1,7 +1,7 @@
 import { machine } from "twilight-state-machine";
 
 // AGENT enters the agent machine with the pull request's parameters (agent.md).
-export type PullRequestState = "MARK_READY" | "DISABLE_AUTOMERGE" | "SET_TO_AUTOMERGE" | "AGENT" | "WAIT";
+export type PullRequestState = "DISABLE_AUTOMERGE" | "SET_TO_AUTOMERGE" | "AGENT" | "WAIT";
 
 export interface PullRequestInput {
   draft: boolean;
@@ -18,7 +18,7 @@ export interface PullRequestInput {
 export type PullRequestInputs = { [K in keyof PullRequestInput]: AsyncIterable<PullRequestInput[K]> };
 
 export const pullRequestState = (input: PullRequestInput): PullRequestState => {
-  if (input.draft) { return input.approved ? "MARK_READY" : "WAIT"; }
+  if (input.draft) { return input.approved ? "SET_TO_AUTOMERGE" : "WAIT"; }
   if (input.agentWorking) { return input.autoMerge ? "DISABLE_AUTOMERGE" : "AGENT"; }
   if (!input.autoMerge) { return "SET_TO_AUTOMERGE"; }
   if (input.conflicted || input.newComments) { return "AGENT"; }
