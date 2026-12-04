@@ -70,7 +70,7 @@ const pickInMenu = async (term: Term, items: RegExp[]) => {
   await until(ringHolds(term, /#91 /));
   await walk(term, '\x1b[A', ringHolds(term, /tests running \(plain\)/));
   term.write('\r');
-  await expectTerminal(term.getByText('measured run')).toBeVisible();
+  await expectTerminal(term.getByText('plain run')).toBeVisible();
   for (const item of items) {
     await walk(term, '\x1b[B', ringHolds(term, item));
   }
