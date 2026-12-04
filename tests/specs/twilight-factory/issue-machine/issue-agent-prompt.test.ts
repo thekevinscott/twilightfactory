@@ -20,3 +20,9 @@ test("The issue agent's task says how to mark a change that needs Kevin's approv
   const { github } = fakeGitHub(({ url }) => (new URL(url).pathname.endsWith('/comments') ? [] : { title: 't', body: 'b' }));
   expect(await issueAgentPrompt(github, repo, 12)).toContain("Needs Kevin's approval:");
 });
+
+// #251: the first commit's body opens the PR body, so the task asks for a summary there.
+test("The issue agent's task asks for a commit body that says what changed and why", async () => {
+  const { github } = fakeGitHub(({ url }) => (new URL(url).pathname.endsWith('/comments') ? [] : { title: 't', body: 'b' }));
+  expect(await issueAgentPrompt(github, repo, 12)).toContain('commit message a body of one or two plain sentences on what changed and why');
+});

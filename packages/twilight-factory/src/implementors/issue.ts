@@ -55,13 +55,20 @@ const APPROVAL_PREFIX = "Needs Kevin's approval:";
 const needsApproval = async (dir: string) =>
   (await git(dir, "log", "--format=%B", "origin/main..HEAD")).split("\n").map(line => line.trim()).find(line => line.startsWith(APPROVAL_PREFIX));
 
+// The agent writes what changed and why as its first commit's body (#251); without one, the subjects stand in.
+const firstCommitBody = async (dir: string) => {
+  const [first] = (await git(dir, "rev-list", "--reverse", "origin/main..HEAD")).split("\n");
+  if (!first) { return ""; }
+  return (await git(dir, "log", "-1", "--format=%b", first)).split("\n").filter(line => !line.trimStart().startsWith(APPROVAL_PREFIX)).join("\n").trim();
+};
+
 // CREATE_PR, or PUSH once the PR exists. The PR's body names the issue, so the issue closes when it merges.
 const deliver = (context: IssueAgentContext, branch: string) => async (dir: string) => {
   const { github, repo, issue } = context;
   const open = await openPullRequest(context, branch);
   await push(dir, branch);
   if (open) { return; }
-  const subjects = await git(dir, "log", "--format=%s", "origin/main..HEAD");
+  const subjects = (await firstCommitBody(dir)) || (await git(dir, "log", "--format=%s", "origin/main..HEAD"));
   const approval = await needsApproval(dir);
   const diagrams = approval ? await machineDiagrams(dir) : "";
   const summary = [subjects, diagrams, `Fixes #${issue.number}`].filter(Boolean).join("\n\n");

@@ -125,6 +125,32 @@ test("The issue's DELIVER opens a draft without auto-merge when a commit says it
   expect(input.body).toContain('Fixes #12');
 });
 
+// #251: the first commit's body is the PR's summary, ahead of the subjects it would otherwise repeat.
+test("The issue's DELIVER opens the PR body with the first commit's body", async () => {
+  const { cwd, dir } = setup();
+  git(cwd, 'worktree', 'add', '-q', dir, '-b', 'issue-12');
+  git(dir, 'commit', '-q', '--allow-empty', '-m', 'Fix the thing', '-m', 'The thing crashed on empty input, so it now returns early.');
+  git(dir, 'commit', '-q', '--allow-empty', '-m', 'Tidy the thing', '-m', 'A later body.');
+  const github = delivering([]);
+  const target = issueAgent({ github: github.github, repo, cwd, issue: { number: 12, title: 't', labels: ['claim'] }, launch: async () => undefined });
+  await target.deliver(dir);
+  const created = github.requests.find(({ body }) => String(body?.query).includes('PullRequestCreate'));
+  const { input } = (created?.body?.variables ?? {}) as { input: { body: string } };
+  expect(input.body).toBe('The thing crashed on empty input, so it now returns early.\n\nFixes #12');
+});
+
+test("The issue's DELIVER puts the first commit's body after the approval line, without repeating it", async () => {
+  const { cwd, dir } = setup();
+  git(cwd, 'worktree', 'add', '-q', dir, '-b', 'issue-12');
+  git(dir, 'commit', '-q', '--allow-empty', '-m', 'Add a state', '-m', 'Agents wait on review now.', '-m', "Needs Kevin's approval: changes the state machine");
+  const github = delivering([]);
+  const target = issueAgent({ github: github.github, repo, cwd, issue: { number: 12, title: 't', labels: ['claim'] }, launch: async () => undefined });
+  await target.deliver(dir);
+  const created = github.requests.find(({ body }) => String(body?.query).includes('PullRequestCreate'));
+  const { input } = (created?.body?.variables ?? {}) as { input: { body: string } };
+  expect(input.body).toBe("Needs Kevin's approval: changes the state machine\n\nAgents wait on review now.\n\nFixes #12");
+});
+
 const readme = (lines: string[]) => ['# Issue', '', '```mermaid', 'flowchart TD', ...lines.map(line => `    ${line}`), '```', ''].join('\n');
 
 // #867: an approval PR carries each changed machine's diagram, Before and After, with what changed colored.
