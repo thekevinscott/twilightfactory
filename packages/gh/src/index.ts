@@ -136,6 +136,7 @@ export * from "./issues.js";
 export * from "./fix.js";
 export * from "./flake.js";
 export * from "./approvals.js";
+export * from "./issue-pull-request.js";
 export * from "./subscriptions.js";
 export type { Issue, IssueComment, LabeledIssue } from "./issue-watchers.js";
 export type { SubIssueChange } from "./sub-issues.js";
