@@ -1,5 +1,5 @@
 // tf-worker's PreToolUse hook on Bash: tf pushes and talks to GitHub for its agents, so the agent may do neither.
-// A commit that stages a spec must say under Red: that the agent watched it fail (#924). The answer is trusted; nothing runs.
+// A commit that stages a spec, or adds one earlier in the same command, must say under Red: that the agent watched it fail (#924). The answer is trusted; nothing runs.
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -31,10 +31,11 @@ const git = (dir, args) => {
   }
 };
 
-const stagedSpec = (dir, all) => {
+const stagedSpec = (dir, all, added) => {
   const staged = git(dir, ["diff", "--cached", "--name-only", "--diff-filter=AM"]);
-  const tracked = all ? git(dir, ["diff", "--name-only", "--diff-filter=M"]) : "";
-  return `${staged}\n${tracked}`.split("\n").some(file => spec.test(file));
+  const tracked = all || added ? git(dir, ["diff", "--name-only", "--diff-filter=M"]) : "";
+  const untracked = added ? git(dir, ["ls-files", "--others", "--exclude-standard"]) : "";
+  return `${staged}\n${tracked}\n${untracked}`.split("\n").some(file => spec.test(file));
 };
 
 const commitMessage = dir => {
@@ -62,8 +63,9 @@ if (gh.test(command) || push.test(command)) {
   const at = committing.groups.options.match(/\s-C\s+(?<dir>\S+)/);
   const dir = at ? resolve(cwd, unquote(at.groups.dir)) : cwd;
   const all = /(?:^|\s)(?:-[a-zA-Z]*a[a-zA-Z]*|--all)(?:\s|$)/.test(command.slice(committing.index));
+  const added = /(?:^|[\s;&|(`])git(?:\s+-[cC]\s+\S+|\s+--?[\w-]+(?:=\S+)?)*\s+add(?:\s|$)/.test(command.slice(0, committing.index));
   const message = commitMessage(dir);
-  if (message !== undefined && !/^\s*Red:/m.test(message) && stagedSpec(dir, all)) {
+  if (message !== undefined && !/^\s*Red:/m.test(message) && stagedSpec(dir, all, added)) {
     deny(
       "You're committing a spec. Did you watch it fail on its assertion? Add a `Red:` section to the message quoting the failure. If it has no behaviour to go red, say why under `Red:`.",
     );
