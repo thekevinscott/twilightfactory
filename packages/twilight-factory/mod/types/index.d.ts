@@ -11,6 +11,8 @@ export interface Issue {
   progress?: { done: number; total: number }
   // tf's newest comment on the issue or on an open pull request that closes it.
   note?: string
+  // The open pull requests that close it.
+  pullRequests?: number[]
   subIssues?: Issue[]
 }
 
@@ -95,6 +97,8 @@ export interface IssueDetail {
   // Smallest first: the first is the one to approve.
   approvals?: Approval[]
   pullRequest?: IssuePullRequest
+  // The URL of the newest open or merged pull request that closes the issue.
+  closingPullRequest?: string
 }
 
 export type Tab = 'issue' | 'pr' | 'diff' | 'agent'

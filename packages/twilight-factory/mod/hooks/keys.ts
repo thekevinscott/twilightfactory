@@ -2,6 +2,7 @@ import { atom, read } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
 import { startAgent } from './agents'
+import { startable } from './issue'
 import { openIssue } from './issue-list'
 import { PANE, TITLE, session } from './pane'
 import type { Opened, Snapshot } from '../types'
@@ -28,7 +29,7 @@ export async function agentKey($: EngineInterface, ringed: string | undefined) {
   if ((await read($, opened)).number !== 0 || (await read($, diff)).length > 0) { return false }
   const { repo, issues } = await read($, snapshot)
   const issue = [...issues, ...issues.flatMap(top => top.subIssues ?? [])].find(({ number }) => `#${number}` === ringed)
-  if (!(issue && repo && session.cwd)) { return false }
+  if (!(issue && repo && session.cwd && startable(issues, issue.number, await $.agent.list()))) { return false }
   void startAgent($, session.cwd, repo, issue.number)
   return true
 }

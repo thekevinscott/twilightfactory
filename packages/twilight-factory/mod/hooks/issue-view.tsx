@@ -5,7 +5,7 @@ import { startAgent } from './agents'
 import { approvalPress } from './approval'
 import { denied, FAILED, runOk } from './failure'
 import { AGENT_LOG, cliPath } from './format'
-import { type AgentLog, issueView, owns } from './issue'
+import { type AgentLog, issueView, owns, startable } from './issue'
 import { PANE, resize, session } from './pane'
 import type { Render$, Ui } from './pane'
 import { refusal } from './session'
@@ -71,16 +71,19 @@ export async function openedIssue($: Render$, ui: Ui, shown: Snapshot, shownIssu
   const { number, issue: detail, tab } = shownIssue
   const set = (change: (last: Opened) => Opened) => update($, opened, change)
   const run = (argv: string[]) => runOk($, ['node', cliPath($.plugin.root), ...argv])
-  const agent = (await $.agent.list()).find(owns(number))
+  const agents = await $.agent.list()
+  const agent = agents.find(owns(number))
   // Enter goes into the agent's session, as in tf's own issue view.
   const enter = async () => {
     if (!agent) { return }
     const { deny } = await $.ui.view({ agentId: agent.id })
     if (deny) { $.ui.toast(`tf: couldn't open the agent: ${FAILED[denied($, agent.id, deny)]}`) }
   }
-  const startHere = () => {
-    if (session.cwd && shown.repo) { void startAgent($, session.cwd, shown.repo, number) }
-  }
+  const startHere = startable(shown.issues, number, agents)
+    ? () => {
+        if (session.cwd && shown.repo) { void startAgent($, session.cwd, shown.repo, number) }
+      }
+    : undefined
   const log = agent && tab === 'agent' ? await agentLog($, agent, number) : undefined
   return issueView(ui, shownIssue, agent, log, { pick: each => pickTab($, each), startHere, back: () => back($), enter, press: approvalPress(set, run, action => refusal($, session.cwd, action), number, detail) })
 }

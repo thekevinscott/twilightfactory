@@ -134,7 +134,10 @@ export const snapshot = async (cwd: string) => {
     const shared = { repo, main: state, warning, behind, review: bar, release: due };
     if ("error" in issues) { return { ...shared, issues: [], issuesError: issues.error }; }
     const note = (shown: number) => latestNote(notes, shown, closers.get(shown) ?? []);
-    return { ...shared, issues: issues.map(listed => Object.assign(listed, { icon: stateIcon(listed, marks), note: note(listed.number) })) };
+    // The open pull requests that close each issue, so the mod offers no agent where tf's pull-request machine starts them (#938).
+    const withPullRequests = (listed: gh.IssueStatus): gh.IssueStatus & { pullRequests: number[] } =>
+      Object.assign(listed, { pullRequests: closers.get(listed.number) ?? [], ...(listed.subIssues ? { subIssues: listed.subIssues.map(withPullRequests) } : {}) });
+    return { ...shared, issues: issues.map(listed => Object.assign(withPullRequests(listed), { icon: stateIcon(listed, marks), note: note(listed.number) })) };
   } catch (error) {
     if (gh.isRateLimit(error)) { return { repo, warning, issues: [], error: pausedLine(error) }; }
     throw error;
@@ -148,15 +151,16 @@ export const dispatch = async (cwd: string, kind: gh.Kind) => {
   await gh.startRun(gh.dispatchClient(token, app), await githubRepo(cwd), kind);
 };
 
-// One issue with its body, its comments and the drafts it waits on Kevin to approve, for a screen that isn't tf's own to drill into.
+// One issue with its body, its comments, the newest pull request that closes it and the drafts it waits on Kevin to approve, for a screen that isn't tf's own to drill into.
 export const issue = async (cwd: string, number: number) => {
   const { github, repo } = await signedIn(cwd);
-  const [detail, approvals, pullRequest] = await Promise.all([
+  const [detail, approvals, pullRequest, closing] = await Promise.all([
     gh.issueDetail(github, repo, number),
     gh.approvalPullRequests(github, repo, number).catch(() => []),
     gh.issuePullRequest(github, repo, number).catch(() => undefined),
+    gh.issuePullRequests(github, repo, number).catch(() => []),
   ]);
-  return { ...detail, approvals, pullRequest };
+  return { ...detail, approvals, pullRequest, closingPullRequest: closing[0]?.url };
 };
 
 // The release the button offers, cut only while it is still the one offered: main may have moved since.
