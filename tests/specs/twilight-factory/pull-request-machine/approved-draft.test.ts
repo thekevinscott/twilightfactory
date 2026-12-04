@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import { type OpenPullRequest, tickPullRequest, tickPullRequests } from '../../../../packages/twilight-factory/src/pull-request-tick.ts';
 import { fakeGitHub, repo, type Request } from '../implementors/fakes.ts';
 
-// #977: Kevin approving a draft's review marks it ready; until then the draft waits.
+// #977: Kevin approving a draft's review marks it ready and turns auto-merge on; until then the draft waits.
 
 const draft = (extra: Partial<OpenPullRequest> = {}): OpenPullRequest => ({
   number: 41,
@@ -31,11 +31,12 @@ const github = (reviews: object[]) =>
 
 const mutations = (requests: Request[]) => requests.filter(({ url }) => url.endsWith('/graphql')).map(({ body }) => String(body?.query));
 
-test('A draft whose latest review is an approval is marked ready', async () => {
+test('A draft whose latest review is an approval is marked ready, then set to auto-merge', async () => {
   const fake = github([review('CHANGES_REQUESTED', '2026-12-04T21:00:00Z'), review('APPROVED', '2026-12-04T21:16:00Z'), review('COMMENTED', '2026-12-04T21:20:00Z')]);
-  expect(await tickPullRequest({ github: fake.github, repo, cwd: '.' }, draft())).toBe('MARK_READY');
-  const [mutation] = mutations(fake.requests);
-  expect(mutation).toMatch(/markPullRequestReady/);
+  expect(await tickPullRequest({ github: fake.github, repo, cwd: '.' }, draft())).toBe('SET_TO_AUTOMERGE');
+  const [ready, autoMerge] = mutations(fake.requests);
+  expect(ready).toMatch(/markPullRequestReady/);
+  expect(autoMerge).toMatch(/enablePullRequestAutoMerge/);
 });
 
 test('A draft whose approval was followed by a request for changes waits', async () => {
@@ -55,8 +56,10 @@ test("A bot's approval does not mark a draft ready", async () => {
   expect(await tickPullRequest({ github: fake.github, repo, cwd: '.' }, draft())).toBe('WAIT');
 });
 
-test('tf ticks open drafts, so an approved one is marked ready', async () => {
+test('tf ticks open drafts, so an approved one is marked ready and set to auto-merge', async () => {
   const fake = github([review('APPROVED', '2026-12-04T21:16:00Z')]);
   await tickPullRequests({ github: fake.github, repo, cwd: '.' }, (_number, error) => { throw error; });
-  expect(mutations(fake.requests).some(query => /markPullRequestReady/.test(query))).toBe(true);
+  const queries = mutations(fake.requests);
+  expect(queries.some(query => /markPullRequestReady/.test(query))).toBe(true);
+  expect(queries.some(query => /enablePullRequestAutoMerge/.test(query))).toBe(true);
 });
