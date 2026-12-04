@@ -25,8 +25,8 @@ test('m in the review asks to mark main reviewed as of the commit the review ope
   term.write('\t');
   await expect.poll(ringed(term)).toContainEqual(expect.stringMatching(/#91 /));
   term.write('\x1b[A');
-  await expect.poll(ringed(term)).toContain('release');
-  term.write('\x1b[A');
+  await expect.poll(ringed(term)).toContainEqual(expect.stringMatching(/tests running \(plain\)$/));
+  term.write('\x1b[C');
   await expect.poll(ringed(term)).toContainEqual(expect.stringMatching(/^review /));
   term.write('\r');
   await expectTerminal(term.getByText('diff --git a/src/add.ts b/src/add.ts')).toBeVisible({ timeout: 15_000 });
