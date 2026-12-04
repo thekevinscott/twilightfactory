@@ -1,0 +1,107 @@
+[
+  {
+    "number": 96,
+    "node_id": "PR_node96",
+    "title": "Fixes #95",
+    "body": "Fixes #95",
+    "html_url": "https://github.com/thekevinscott/twilightfactory/pull/96",
+    "draft": false,
+    "user": {
+      "login": "thekevinbot"
+    },
+    "head": {
+      "ref": "issue-95",
+      "sha": "sha96"
+    },
+    "base": {
+      "ref": "main"
+    },
+    "created_at": "2026-11-01T00:00:00Z",
+    "updated_at": "2026-11-24T23:00:00Z",
+    "closed_at": null,
+    "merged_at": null,
+    "auto_merge": {
+      "merge_method": "merge",
+      "enabled_by": {
+        "login": "thekevinbot"
+      },
+      "commit_title": "",
+      "commit_message": ""
+    },
+    "labels": [
+      {
+        "name": "run-ci"
+      }
+    ]
+  },
+  {
+    "number": 94,
+    "node_id": "PR_node94",
+    "title": "Fixes #93",
+    "body": "Fixes #93",
+    "html_url": "https://github.com/thekevinscott/twilightfactory/pull/94",
+    "draft": false,
+    "user": {
+      "login": "thekevinbot"
+    },
+    "head": {
+      "ref": "issue-93",
+      "sha": "sha94"
+    },
+    "base": {
+      "ref": "main"
+    },
+    "created_at": "2026-11-01T00:00:00Z",
+    "updated_at": "2026-11-24T23:00:00Z",
+    "closed_at": null,
+    "merged_at": null,
+    "auto_merge": {
+      "merge_method": "merge",
+      "enabled_by": {
+        "login": "thekevinbot"
+      },
+      "commit_title": "",
+      "commit_message": ""
+    },
+    "labels": [
+      {
+        "name": "run-ci"
+      }
+    ]
+  },
+  {
+    "number": 92,
+    "node_id": "PR_node92",
+    "title": "Fixes #91",
+    "body": "Fixes #91",
+    "html_url": "https://github.com/thekevinscott/twilightfactory/pull/92",
+    "draft": false,
+    "user": {
+      "login": "thekevinbot"
+    },
+    "head": {
+      "ref": "issue-91",
+      "sha": "sha92"
+    },
+    "base": {
+      "ref": "main"
+    },
+    "created_at": "2026-11-01T00:00:00Z",
+    "updated_at": "2026-11-24T23:00:00Z",
+    "closed_at": null,
+    "merged_at": null,
+    "auto_merge": {
+      "merge_method": "merge",
+      "enabled_by": {
+        "login": "thekevinbot"
+      },
+      "commit_title": "",
+      "commit_message": ""
+    },
+    "labels": [
+      {
+        "name": "run-ci"
+      }
+    ]
+  }
+]

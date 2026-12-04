@@ -7,6 +7,9 @@ export const ISSUE_ICONS = {
   question: "🙋",
   conflicted: "🩹",
   inReview: "📝",
+  testing: "⏳",
+  testsFailed: "❌",
+  merging: "🚀",
   unclaimed: "● ",
   done: "✅",
   notPlanned: "🚫",
@@ -26,7 +29,11 @@ export interface IssueMarks {
   phases: Map<number, string>;
   // Issues whose agents ran out of tries, so tf asked Kevin (#514).
   asking: Set<number>;
+  // How the own tests.yml run went on the head of a run-ci pull request that closes the issue (#891).
+  ci: Map<number, FixCi>;
 }
+
+export type FixCi = "running" | "failed" | "passed";
 
 export const noMarks = (): IssueMarks => ({
   working: new Set(),
@@ -35,18 +42,23 @@ export const noMarks = (): IssueMarks => ({
   awaiting: new Set(),
   phases: new Map(),
   asking: new Set(),
+  ci: new Map(),
 });
 
-type RowState = "MERGED" | "CLOSED" | "NEEDS_KEVIN" | "WORKING" | "CONFLICTED" | "PR" | "UNCLAIMED";
+type RowState = "MERGED" | "CLOSED" | "NEEDS_KEVIN" | "WORKING" | "CONFLICTED" | "TESTING" | "TESTS_FAILED" | "MERGING" | "PR" | "UNCLAIMED";
+
+const CI_STATES: Record<FixCi, RowState> = { running: "TESTING", failed: "TESTS_FAILED", passed: "MERGING" };
 
 // One state per row, derived on every render, never stored. First match wins: an agent at work wins over a conflict it
 // is there to fix, and a conflict over a plain open PR.
-export const issueState = (issue: IssueStatus, { working, conflicted, inReview, awaiting, phases, asking }: IssueMarks): RowState => {
+export const issueState = (issue: IssueStatus, { working, conflicted, inReview, awaiting, phases, asking, ci }: IssueMarks): RowState => {
   if (issue.state !== "open") { return issue.stateReason === "not_planned" ? "CLOSED" : "MERGED"; }
   const { number } = issue;
   if (phases.get(number) === "question" || asking.has(number) || awaiting.has(number)) { return "NEEDS_KEVIN"; }
   if (working.has(number)) { return "WORKING"; }
   if (conflicted.has(number)) { return "CONFLICTED"; }
+  const fix = ci.get(number);
+  if (fix) { return CI_STATES[fix]; }
   if (inReview.has(number)) { return "PR"; }
   return "UNCLAIMED";
 };
@@ -57,6 +69,9 @@ export const STATE_ICONS: Record<RowState, string> = {
   NEEDS_KEVIN: ISSUE_ICONS.question,
   WORKING: ISSUE_ICONS.working,
   CONFLICTED: ISSUE_ICONS.conflicted,
+  TESTING: ISSUE_ICONS.testing,
+  TESTS_FAILED: ISSUE_ICONS.testsFailed,
+  MERGING: ISSUE_ICONS.merging,
   PR: ISSUE_ICONS.inReview,
   UNCLAIMED: ISSUE_ICONS.unclaimed,
 };
