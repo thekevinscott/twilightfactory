@@ -5,14 +5,20 @@ import { DIFF_PAGE } from './pane'
 
 const stay = () => undefined
 
-export const diffView = ({ Box, Button, Text }: ElementTable, lines: string[], page: number, back: () => void, turn: (page: number) => void) => {
+const MARK = 'mark reviewed'
+
+export const diffView = ({ Box, Button, Text }: ElementTable, lines: string[], page: number, back: () => void, turn: (page: number) => void, mark: () => void) => {
   const start = page * DIFF_PAGE
   const end = Math.min(lines.length, start + DIFF_PAGE)
   return (
     <Box flexDirection="column">
-      <Button key="back" plain={true} autoFocus={true} onPress={back}>
-        <Text dimColor={true}>{BACK}</Text>
-      </Button>
+      {/* Drawn reversed, so mark reviewed sits right of back but Tab goes from back to the first file. */}
+      <Box flexDirection="row-reverse" justifyContent="flex-end" gap={4}>
+        <Button key="mark" plain={true} hotkey="m" onPress={mark}>{MARK}</Button>
+        <Button key="back" plain={true} autoFocus={true} onPress={back}>
+          <Text dimColor={true}>{BACK}</Text>
+        </Button>
+      </Box>
       {page > 0 ? (
         <Button key="earlier" plain={true} onPress={() => turn(page - 1)}>
           <Text dimColor={true}>{`↑ lines ${start - DIFF_PAGE + 1}–${start} of ${lines.length}`}</Text>

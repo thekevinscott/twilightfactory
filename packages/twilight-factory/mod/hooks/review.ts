@@ -1,20 +1,30 @@
-import { atom, update } from 'claude-code'
+import { atom, read, update } from 'claude-code'
 import type { EngineInterface } from 'claude-code'
 
-import { PANE, resize } from './pane'
+import { FAILED, runOk } from './failure'
+import { cliPath } from './format'
+import { PANE, resize, session } from './pane'
 import type { Render$ } from './pane'
+import { refusal } from './session'
 
 const diff = atom({ plugin: 'tf', key: 'diff' } as const, [] as string[], { shape: 'diff-1' })
 const diffPage = atom({ plugin: 'tf', key: 'diffPage' } as const, 0, { shape: 'diff-page-1' })
+// The origin/main commit the review opened on: marking it reviewed leaves whatever merged since unreviewed.
+const reviewing = atom({ plugin: 'tf', key: 'reviewing' } as const, '', { shape: 'reviewing-1' })
+
+const MARK = 'Mark reviewed'
+const CANCEL = 'Cancel'
 
 // The review view: the diff since the last review, which takes the pane over until back.
 export async function openReview($: Render$, from?: string) {
+  const to = (await $.process.run(['git', 'rev-parse', 'refs/remotes/origin/main'])).stdout.trim()
   const lines = from
-    ? await $.process.run(['git', 'diff', '--no-color', `${from}..refs/remotes/origin/main`]).then(
+    ? await $.process.run(['git', 'diff', '--no-color', `${from}..${to}`]).then(
       ({ exitCode, stdout, stderr }) => (exitCode === 0 ? stdout.replace(/\n$/, '').replaceAll('\t', '    ').split('\n') : [`couldn't read the diff: ${stderr.trim()}`]),
     )
     : ['No review yet: reviews/ has no record to start from']
   await resize($, lines, 0)
+  await update($, reviewing, () => to)
   await update($, diffPage, () => 0)
   await update($, diff, () => lines)
   // The ring keeps its place in the pane, so it would land on a file's header, not back.
@@ -28,3 +38,25 @@ export async function turnPage($: EngineInterface, lines: string[], page: number
 }
 
 export function closeReview($: EngineInterface) { void update($, diff, () => []).then(() => resize($)) }
+
+// Text typed under the dialog's Other is Kevin's comments, and marks it reviewed too.
+export async function markReviewed($: EngineInterface) {
+  const sha = await read($, reviewing)
+  if (!sha) { return }
+  const short = sha.slice(0, 7)
+  const answer = await $.ui.ask(`Comments typed under Other go in the record. Mark main as of ${short} reviewed?`, [MARK, CANCEL]).catch(() => CANCEL)
+  if (answer === CANCEL) { return }
+  const refused = await refusal($, session.cwd, 'review')
+  if (refused) {
+    $.ui.toast(`tf: not marked reviewed: ${FAILED[refused]}`)
+    return
+  }
+  const comments = answer === MARK ? '' : answer
+  const failure = await runOk($, ['node', cliPath($.plugin.root), 'mark-reviewed', sha, '--comments', comments], { cwd: session.cwd })
+  if (failure) {
+    $.ui.toast(`tf: couldn't mark ${short} reviewed: ${FAILED[failure]}`)
+    return
+  }
+  $.ui.toast(`tf: marked ${short} reviewed; its PR merges on its own`)
+  closeReview($)
+}
