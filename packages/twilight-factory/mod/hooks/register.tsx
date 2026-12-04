@@ -18,7 +18,7 @@ import { PANE, TITLE, refreshAgents, resize, session } from './pane'
 import { about } from './prompts'
 import { closeReview, markReviewed, turnPage } from './review'
 import { isSpare } from './session'
-import { statusKeys, statusMenu, statusRow } from './status-row'
+import { menuEscape, statusKeys, statusMenu, statusRow } from './status-row'
 import type { Fading, Opened, Running, Snapshot } from '../types'
 
 const agents = atom({ plugin: 'tf', key: 'agents' } as const, [] as Running[], { shape: 'agents-1' })
@@ -53,6 +53,7 @@ export const register: Register = on => {
 
   upKey(on)
   backKeys(on)
+  menuEscape(on)
 
   on('session.start', async ($, e, next) => {
     if (await isSpare($).catch(() => false)) { return next(e) }
