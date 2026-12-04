@@ -28,22 +28,15 @@ tf is a deterministic loop. About once a minute it reads GitHub and acts:
 
 Run `tf` in the repo's main checkout. It opens Claude Code with tf's mod, and the mod starts the loop as a systemd user service, one per repository, that outlives the session. The mod shows the state of `main` and the open issues and pull requests in a pane. `tf run` runs the loop alone, with no screen. `tf pi` opens the older Pi screen, kept in case we go back to it.
 
-The state machines decide every one of those steps. Their READMEs are the source of truth. Before you answer how tf behaves, read all four:
+Four state machines decide every one of those steps. On each tick a machine reads GitHub, git and the OS, returns one state, and tf acts on it. The machines only decide. Their READMEs are the source of truth: read them before you answer how tf behaves.
 
-- `packages/state-machines/system/README.md`: CI on `main`; files an issue when a run fails.
-- `packages/state-machines/issue/README.md`: one issue, from `claim` to PR or comment.
-- `packages/state-machines/pull-request/README.md`: one PR: auto-merge, conflicts, new comments.
-- `packages/state-machines/agent/README.md`: one agent in a worktree; issue and pull-request enter it.
+The [system machine](../../state-machines/system/README.md) (`packages/state-machines/system/README.md`) watches CI on `main`. It returns GO to dispatch a `tests.yml` run when `main` has new commits and the last run is over an hour old, and STOP while a run is in progress or nothing has changed. When the last run failed and nothing new has landed, it returns FILE_ISSUE, and tf files an issue labeled `red` and `claim`, unless a `red` issue is already open. Once a fix lands, a failed run with new commits on `main` goes back to GO, except when `main`'s head has the same tree as the last merged `run-ci` pull request and that pull request's own run passed. Then `main` counts as green without a re-run.
 
-## A failing main, end to end
+The [issue machine](../../state-machines/issue/README.md) (`packages/state-machines/issue/README.md`) runs one issue from `claim` to a pull request or a comment. An open issue without `claim` waits. With `claim`, it starts an agent in `.worktrees/issue-<N>`. When that agent has commits, CREATE_PR opens a pull request with `Fixes #N` and auto-merge on. If the issue is labeled `red`, the pull request also gets the `run-ci` label, so the "Main is green" check judges it by its own `tests.yml` run and it can merge while `main` is failing. When the issue closes, the machine stops its agent and cleans up the worktree. An epic closes once its sub-issues have.
 
-1. A `tests.yml` run on `main` fails.
-2. The system machine returns FILE_ISSUE. tf files an issue labeled `red` and `claim`.
-3. The issue machine sees `claim` and starts the fixer agent in `.worktrees/issue-<N>`. It finds the breaking change and fixes forward.
-4. The agent delivers, and CREATE_PR opens the PR. Because the issue is `red`, the PR also gets the `run-ci` label.
-5. `run-ci` exempts the PR from the gate: the "Main is green" check judges it by its own `tests.yml` run, not by the run on `main`.
-6. The PR merges while `main` is still failing, and closes the issue.
-7. `fixPassed`: `main`'s head now has the same tree as the merged `run-ci` PR, whose own run passed. The system machine counts `main` as green without re-running it, and "Main is green" passes again for the work that stacked up.
+The [pull-request machine](../../state-machines/pull-request/README.md) (`packages/state-machines/pull-request/README.md`) runs one open pull request. It turns auto-merge on if it is off. When the pull request has merge conflicts, or new comments since tf last pushed or commented on it, it starts an agent in the pull request's worktree, which merges `main` in, acts on the comments, and has tf push its commits. A pull request labeled `run-ci` goes through the same path. The "Main is green" check judges it by its own `tests.yml` run instead of the last run on `main`, so it can merge while `main` is failing. Otherwise the machine waits.
+
+The [agent machine](../../state-machines/agent/README.md) (`packages/state-machines/agent/README.md`) runs one agent in a worktree until it has delivered, and both the issue and pull-request machines enter it. It creates the worktree and a state file under `.state/`, starts a Claude Code subagent named `issue #N` or `pr #N`, and restarts it if its process dies or the target gets new comments or commits. When the agent finishes with commits, tf delivers them: CREATE_PR or a push for an issue, a push for a pull request. When it finishes with none, tf posts its `comment.md` on the target and labels it `complete`. Agents never touch GitHub themselves.
 
 None of that is yours to manage. Don't dispatch runs on `main`, don't merge by hand, don't clean up other worktrees, and don't merge a change to the state machine without Kevin's explicit approval. Don't ask him first: open that PR as a draft with `Needs Kevin's approval: changes the state machine` at the top of the body, and he approves it there.
 
