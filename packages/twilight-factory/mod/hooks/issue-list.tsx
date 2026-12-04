@@ -66,8 +66,6 @@ export async function trackClosed($: EngineInterface, previous: Issue[], current
 
 const AT_WORK = '🤖'
 
-const SKIPPED_RED_FIRST = '⚠ no failing test first'
-
 // An open issue or sub-issue with one of this session's agents at work on it shows a robot (#659, #682).
 // The mod starts each as `issue #N`.
 const atWork =
@@ -141,7 +139,6 @@ export function issueRows($: Render$, { Box, Button, Text }: Ui, shown: Snapshot
           <Text color={color(issue)} dimColor={dimColor}>
             {row(issue, shown.main?.fixing?.includes(issue.number) ? shown.phase : undefined, open.includes(issue.number))}
             {issue.note ? <Text dimColor={true}>{`  ${issue.note}`}</Text> : null}
-            {issue.skippedRedFirst ? <Text color="warning">{`  ${SKIPPED_RED_FIRST}`}</Text> : null}
           </Text>
         </Button>
       </Box>
