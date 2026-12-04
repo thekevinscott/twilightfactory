@@ -67,6 +67,19 @@ export const statusKeys = ({ review }: Snapshot, menuOpen: boolean) => [
   ...(menuOpen ? MENU : []),
 ]
 
+// Where an arrow moves the ring on or onto the status row, if it does, given the keys as drawn: the row is one stop
+// for up and down, and left and right walk it (#954).
+export function statusRowMove(drawn: string[], ringed: string | undefined, key: 'up' | 'down' | 'left' | 'right') {
+  const end = drawn.indexOf('release')
+  if (end < 0 || ringed === undefined) { return }
+  if (key === 'up') { return drawn[end + 1] === ringed ? 'status' : undefined }
+  const at = drawn.slice(0, end + 1).indexOf(ringed)
+  if (at < 0) { return }
+  if (key === 'down') { return drawn[end + 1] }
+  if (key === 'left') { return drawn[at - 1] }
+  return at < end ? drawn[at + 1] : undefined
+}
+
 // The status row's menu, open under it until a pick or Escape.
 export async function statusMenu($: Render$, ui: Ui) {
   const choose = async ({ element }: UiPressArgument) => {

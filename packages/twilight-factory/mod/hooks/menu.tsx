@@ -4,8 +4,8 @@ import { FAILED, runOk } from './failure'
 import { cliPath } from './format'
 import { refusal } from './session'
 
-// The status row's menu, as tf's own (run-menu.ts): a run of either kind on main.
-export const MENU = ['plain', 'measured'] as const
+// The status row's menu: a plain run on main. Measured runs stay off it (#957).
+export const MENU = ['plain'] as const
 
 export const MENU_ROWS = MENU.length
 
