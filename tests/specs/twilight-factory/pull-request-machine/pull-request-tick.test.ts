@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, test } from 'vitest';
-import { type OpenPullRequest, tickPullRequest, tickPullRequests } from '../../../../packages/twilight-factory/src/pull-request-tick.ts';
+import { type OpenPullRequest, ownTestsFailed, tickPullRequest, tickPullRequests } from '../../../../packages/twilight-factory/src/pull-request-tick.ts';
 import type { AgentRequest, AgentRequests } from '../../../../packages/twilight-factory/src/agent-requests.ts';
 import { pullRequestAgentPrompt } from '../../../../packages/twilight-factory/src/pull-request-agent.ts';
 import { checkout, fakeGitHub, git, repo, type Request } from '../implementors/fakes.ts';
@@ -29,12 +29,14 @@ interface World {
   pushed?: string;
   based?: string;
   pulls?: object[];
+  runs?: object[];
 }
 
-const github = ({ mergeable = 'clean', comments = [], pushed = '2026-12-01T00:00:00Z', based = '2026-12-01T00:00:00Z', pulls = [] }: World = {}) =>
+const github = ({ mergeable = 'clean', comments = [], pushed = '2026-12-01T00:00:00Z', based = '2026-12-01T00:00:00Z', pulls = [], runs = [] }: World = {}) =>
   fakeGitHub(({ url }: Request) => {
     const { pathname } = new URL(url);
     if (pathname.endsWith('/pulls')) { return pulls; }
+    if (pathname.endsWith('/actions/workflows/tests.yml/runs')) { return { total_count: runs.length, workflow_runs: runs }; }
     if (/\/pulls\/\d+$/.test(pathname)) { return { mergeable_state: mergeable }; }
     if (pathname.endsWith('/comments')) { return comments; }
     if (pathname.endsWith('/commits/main')) { return { commit: { committer: { date: based } } }; }
@@ -182,4 +184,23 @@ test("The agent's prompt names the PR's branches and carries its comments", () =
   expect(prompt).toContain('`fix-thing`');
   expect(prompt).toContain('Please rename it');
   expect(prompt).toContain('.state/pr/comment.md');
+});
+
+// #974: a run-ci PR's failed run counts only if it finished after tf last acted, so a tf comment stops the agent loop.
+const failedRun = (updatedAt: string) => ({ id: 1, status: 'completed', conclusion: 'failure', head_sha: 'abc', updated_at: updatedAt });
+const tfComment = (createdAt: string) => comment('<!-- tf:agent-comment -->\nCould not fix it.', createdAt);
+
+test('A run-ci pull request whose failed run completed before tf\'s latest comment waits', async () => {
+  const fake = github({ runs: [failedRun('2026-12-02T00:00:00Z')], comments: [tfComment('2026-12-03T00:00:00Z')] });
+  expect(await ownTestsFailed(fake.github, repo, pr({ labels: ['run-ci'] }))).toBe(false);
+});
+
+test('A run-ci pull request whose failed run completed after tf\'s latest push and comment counts it', async () => {
+  const fake = github({ runs: [failedRun('2026-12-04T00:00:00Z')], comments: [tfComment('2026-12-03T00:00:00Z')] });
+  expect(await ownTestsFailed(fake.github, repo, pr({ labels: ['run-ci'] }))).toBe(true);
+});
+
+test('A run-ci pull request whose failed run completed before tf\'s latest push waits', async () => {
+  const fake = github({ runs: [failedRun('2026-11-30T00:00:00Z')] });
+  expect(await ownTestsFailed(fake.github, repo, pr({ labels: ['run-ci'] }))).toBe(false);
 });
