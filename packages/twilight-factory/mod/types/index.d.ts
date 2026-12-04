@@ -86,6 +86,8 @@ export interface IssueDetail {
   comments: { author: string; createdAt: string; body: string }[]
   // Smallest first: the first is the one to approve.
   approvals?: Approval[]
+  // The URL of the newest open or merged pull request that closes the issue.
+  pullRequest?: string
 }
 
 export type Answer = 'approve' | 'reject'
