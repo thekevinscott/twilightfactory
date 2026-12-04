@@ -17,12 +17,12 @@ test("nothing is polled until something listens", async () => {
   expect(requests[0]?.url).toBe(listUrl);
 });
 
-test("the first poll waits one interval", async () => {
-  const { hub, requests } = setup({ interval: 60_000 });
+test("the first poll runs at once, without waiting an interval", async () => {
+  const { hub, requests } = setup({ interval: 3_600_000 });
   hub.on("pull_request", () => undefined);
-  await sleep(30);
+  await vi.waitFor(() => expect(requests).toHaveLength(1));
   await hub.stop();
-  expect(requests).toEqual([]);
+  expect(requests[0]?.url).toBe(listUrl);
 });
 
 test("pull_request hears every pull request change", async () => {

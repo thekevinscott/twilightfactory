@@ -15,7 +15,7 @@ export interface GHOptions {
   repo: string;
   // Checks webhook signatures; without it `receive` rejects and events come from polls only.
   secret?: string;
-  // Default ms between polls, for events with no interval of their own; the first poll waits one interval.
+  // Default ms between polls, for events with no interval of their own. The first poll runs at once.
   interval?: number;
   // Ms between polls per event type or family. Types that share a read poll at the shortest interval set for any.
   intervals?: { [K in keyof GHEvents]?: number };
@@ -93,15 +93,15 @@ export class GH {
     for (const watch of this.#watches) { this.#hook(watch); }
   }
 
-  // Starts watching the family on the first listener. Returns the unsubscribe.
+  // Starts watching the family on the first listener, with a poll at once. Returns the unsubscribe.
   on<K extends keyof GHEvents>(type: K, handler: Handler<GHEvents[K]>): () => void {
     const heard = this.#watches.map(watch => watch.watcher.types.filter(own => this.#heard(own)).length);
     this.#handlers.set(type, [...(this.#handlers.get(type) ?? []), handler as Handler]);
     for (const [index, watch] of this.#watches.entries()) {
       if (!this.#listened(watch)) { continue; }
       if (watch.timer === undefined && watch.polling === undefined) {
-        this.#schedule(watch, watch.watcher.immediate ? 0 : watch.interval);
-      } else if (watch.watcher.immediate && watch.watcher.types.filter(own => this.#heard(own)).length > (heard[index] ?? 0)) {
+        this.#schedule(watch, 0);
+      } else if (watch.watcher.types.filter(own => this.#heard(own)).length > (heard[index] ?? 0)) {
         this.#pollSoon(watch);
       }
     }
