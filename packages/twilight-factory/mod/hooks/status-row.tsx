@@ -3,7 +3,7 @@ import type { UiPressArgument } from 'claude-code'
 
 import { cells, status, statusParts } from './format'
 import { MENU, menuItems, runChoice } from './menu'
-import { resize, session } from './pane'
+import { PANE, TITLE, resize, session } from './pane'
 import type { Render$, Ui } from './pane'
 import { cut } from './release'
 import { openReview } from './review'
@@ -17,9 +17,13 @@ const GAP = 2
 // Three columns: the state left, the review bar centered in the pane, or pushed right of a long state, and release right.
 export function statusRow($: Render$, ui: Ui, shown: Snapshot, columns: number) {
   const { Box, Button, Text } = ui
+  // An open menu takes the keys and rings its first item, as a click on an issue row does (#918, #951).
   const toggleMenu = async () => {
-    await update($, menu, last => ({ open: !last.open }))
+    const { open } = await update($, menu, last => ({ open: !last.open }))
     await resize($)
+    if (!open) { return }
+    await $.ui.open({ id: PANE, title: TITLE, rows: session.paneRows, focus: true }).catch(() => undefined)
+    await $.ui.focus({ requestId: PANE, key: MENU[0] }).catch(() => undefined)
   }
   const { review, release = { due: false } } = shown
   const pressReview = () => void openReview($, columns, review?.from)
