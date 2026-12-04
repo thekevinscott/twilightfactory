@@ -45,6 +45,9 @@ test("A read-only session starts no agent from the issue's start agent button", 
 const answer = async (terminal: Parameters<typeof startReadOnly>[0], key: string) => {
   const { term, log } = await startReadOnly(terminal, { mod, fixture: 'pr-pane/approval' });
   await openIssue(term, '#55 A red run');
+  // The approval lives on the PR tab (#967).
+  await expectTerminal(term.getByText(/PR #6[12]\b/)).toBeVisible({ timeout: 15_000 });
+  term.write('2');
   await expectTerminal(term.getByText(/Needs you: approve or reject PR #61\b/)).toBeVisible({ timeout: 15_000 });
   term.write(key);
   await expectTerminal(term.getByText(/(?:Approve|Reject) PR #61\?/)).toBeVisible();
