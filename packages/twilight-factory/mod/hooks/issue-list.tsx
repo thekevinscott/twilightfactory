@@ -91,9 +91,10 @@ export async function openIssue($: EngineInterface, picked: number) {
   await loadIssue($, picked)
 }
 
-// A row is a Button, keyed by its number, so ctrl+x tab, the arrows and a click reach it. Enter is taken in keys.ts.
+// A row is a Button, keyed by its number, so ctrl+x tab, the arrows and a click reach it. Enter, taken in keys.ts,
+// opens it; a click only puts the ring on it (#873).
 export function issueRows($: Render$, { Box, Button, Text }: Ui, shown: Snapshot, faded: Fading, open: number[], room: number, live: Running[]) {
-  const pick = ({ element }: UiPressArgument) => openIssue($, Number(element.slice(1)))
+  const pick = ({ element }: UiPressArgument) => $.ui.focus({ requestId: PANE, key: element }).catch(() => undefined)
   const starts = new Map(faded.issues.map(({ issue, start }) => [issue.number, start]))
   const rows = listed(shown.issues.map(atWork(live)), faded)
   const color = (issue: Issue) => {
