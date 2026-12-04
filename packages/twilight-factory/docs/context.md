@@ -28,6 +28,23 @@ tf is a deterministic loop. About once a minute it reads GitHub and acts:
 
 Run `tf` in the repo's main checkout. It opens Claude Code with tf's mod, and the mod starts the loop as a systemd user service, one per repository, that outlives the session. The mod shows the state of `main` and the open issues and pull requests in a pane. `tf run` runs the loop alone, with no screen. `tf pi` opens the older Pi screen, kept in case we go back to it.
 
+The state machines decide every one of those steps. Their READMEs are the source of truth. Before you answer how tf behaves, read all four:
+
+- `packages/state-machines/system/README.md`: CI on `main`; files an issue when a run fails.
+- `packages/state-machines/issue/README.md`: one issue, from `claim` to PR or comment.
+- `packages/state-machines/pull-request/README.md`: one PR: auto-merge, conflicts, new comments.
+- `packages/state-machines/agent/README.md`: one agent in a worktree; issue and pull-request enter it.
+
+## A failing main, end to end
+
+1. A `tests.yml` run on `main` fails.
+2. The system machine returns FILE_ISSUE. tf files an issue labeled `red` and `claim`.
+3. The issue machine sees `claim` and starts the fixer agent in `.worktrees/issue-<N>`. It finds the breaking change and fixes forward.
+4. The agent delivers, and CREATE_PR opens the PR. Because the issue is `red`, the PR also gets the `run-ci` label.
+5. `run-ci` exempts the PR from the gate: the "Main is green" check judges it by its own `tests.yml` run, not by the run on `main`.
+6. The PR merges while `main` is still failing, and closes the issue.
+7. `fixPassed`: `main`'s head now has the same tree as the merged `run-ci` PR, whose own run passed. The system machine counts `main` as green without re-running it, and "Main is green" passes again for the work that stacked up.
+
 None of that is yours to manage. Don't dispatch runs on `main`, don't merge by hand, don't clean up other worktrees, and don't merge a change to the state machine without Kevin's explicit approval. Don't ask him first: open that PR as a draft with `Needs Kevin's approval: changes the state machine` at the top of the body, and he approves it there.
 
 ## What you own
