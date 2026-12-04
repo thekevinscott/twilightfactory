@@ -202,6 +202,36 @@ test('A bot\'s comment after tf\'s push leaves the pull request waiting (#799)',
   expect(await tickPullRequest({ github: fake.github, repo, cwd: '.' }, pr())).toBe('WAIT');
 });
 
+// #893: a run-ci pull request is judged by its own tests run, so a failed one blocks it until an agent fixes it forward.
+const run = (status: string, conclusion: string | null, updatedAt = '2026-12-02T00:00:00Z') => ({ id: 1, status, conclusion, head_sha: 'abc', updated_at: updatedAt });
+
+test('A run-ci pull request whose newest own tests run on its head failed enters the agent machine', async () => {
+  const fake = github({ runs: [run('completed', 'failure')] });
+  expect(await tickPullRequest({ github: fake.github, repo, cwd: '.' }, pr({ labels: ['run-ci'] }))).toBe('AGENT');
+  const listed = fake.requests.find(({ url }) => url.includes('/actions/workflows/tests.yml/runs'));
+  expect(new URL(String(listed?.url)).searchParams.get('head_sha')).toBe('abc');
+});
+
+test('A run-ci pull request whose newest own tests run timed out enters the agent machine', async () => {
+  const fake = github({ runs: [run('completed', 'timed_out')] });
+  expect(await tickPullRequest({ github: fake.github, repo, cwd: '.' }, pr({ labels: ['run-ci'] }))).toBe('AGENT');
+});
+
+test.each([
+  ['still running', [run('in_progress', null)]],
+  ['passed', [run('completed', 'success')]],
+  ['not started', []],
+])('A run-ci pull request whose newest own tests run is %s waits', async (_, runs) => {
+  const fake = github({ runs });
+  expect(await tickPullRequest({ github: fake.github, repo, cwd: '.' }, pr({ labels: ['run-ci'] }))).toBe('WAIT');
+});
+
+test('A pull request without run-ci waits without reading its tests runs', async () => {
+  const fake = github({ runs: [run('completed', 'failure')] });
+  expect(await tickPullRequest({ github: fake.github, repo, cwd: '.' }, pr())).toBe('WAIT');
+  expect(paths(fake.requests).some(line => line.includes('/actions/'))).toBe(false);
+});
+
 test('With no agent requests from the host, AGENT does nothing', async () => {
   const { cwd, dir } = withBranch();
   const fake = github({ mergeable: 'dirty' });

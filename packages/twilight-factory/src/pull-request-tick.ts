@@ -89,11 +89,12 @@ const prAgentWorking = (cwd: string, pr: OpenPullRequest) =>
 
 // Read in the machine's order and only as far as it looks, which spares GitHub's rate limit.
 export const pullRequestInput = async (github: GitHub, repo: string, cwd: string, pr: OpenPullRequest): Promise<PullRequestInput> => {
-  const none = { autoMerge: pr.autoMerge, conflicted: false, newComments: false };
+  const none = { autoMerge: pr.autoMerge, conflicted: false, newComments: false, ownTestsFailed: false };
   if (await prAgentWorking(cwd, pr)) { return { ...none, agentWorking: true }; }
   if (!pr.autoMerge) { return { ...none, agentWorking: false }; }
   if (await conflicted(github, repo, pr.number)) { return { ...none, agentWorking: false, conflicted: true }; }
-  return { ...none, agentWorking: false, newComments: await newComments(github, repo, pr) };
+  if (await newComments(github, repo, pr)) { return { ...none, agentWorking: false, newComments: true }; }
+  return { ...none, agentWorking: false, ownTestsFailed: await ownTestsFailed(github, repo, pr) };
 };
 
 const baseLastCommit = async (github: GitHub, repo: string, pr: OpenPullRequest) =>
