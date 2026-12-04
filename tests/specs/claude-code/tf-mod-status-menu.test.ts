@@ -41,7 +41,7 @@ const walk = async (term: ReturnType<typeof startClaude>, key: string, check: ()
   await until(check);
 };
 
-// ctrl+x tab rings the first issue; Up walks back over the release and review buttons to the status, and Enter on that opens its menu.
+// ctrl+x tab rings the first issue; Up rings the status, and Enter on that opens its menu.
 const openMenu = async (term: ReturnType<typeof startClaude>) => {
   await expectTerminal(term.getByText(/#91 /)).toBeVisible({ timeout: 15_000 });
   term.write('\x18');
