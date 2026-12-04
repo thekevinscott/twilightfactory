@@ -52,7 +52,7 @@ export const pullRequestEvents = async (
   const run = (pass: () => Promise<void>) => () => void pass().catch(onError);
   const closedPass = run(closedPullRequests(cwd, github, repo, closed));
   const conflictsPass = conflicts ? run(entity(conflictPass(github, repo, conflicts, onError))) : undefined;
-  const events = new gh.GH({ github, repo, interval: poll, onError });
+  const events = new gh.GH({ github, repo, interval: poll, onError, streams: true });
   const stops: (() => void)[] = [];
   return {
     start: () => {

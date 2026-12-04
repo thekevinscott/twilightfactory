@@ -1,14 +1,16 @@
 import type { Octokit } from "@octokit/rest";
-import { Webhooks } from "@octokit/webhooks";
+import { type EmitterWebhookEvent, Webhooks } from "@octokit/webhooks";
 import { LRUCache } from "lru-cache";
 import PQueue from "p-queue";
 import { setTimeout as sleep } from "node:timers/promises";
 import { isRateLimit } from "./client.js";
 import { definitions } from "./definitions.js";
+import { eventStreams, type StreamedPullRequest } from "./event-streams.js";
 import type { Found, GitHubEvent, Handler, PollContext, Watcher } from "./events.js";
 import type { GHEvents } from "./gh-events.js";
 
 export type { GHEvents } from "./gh-events.js";
+export { stream } from "./stream.js";
 
 export interface GHOptions {
   github: Octokit;
@@ -27,6 +29,9 @@ export interface GHOptions {
   // Event keys kept for dedupe.
   remember?: number;
   onError?: (error: unknown, event?: GitHubEvent) => void;
+  // Feeds pull request events from GitHub Event Streams (preview) through the webhook path, with no public endpoint.
+  // Needs a user token on an account in the preview; otherwise the polls carry on alone.
+  streams?: boolean;
 }
 
 interface Watch {
@@ -62,6 +67,7 @@ export class GH {
   readonly #webhooks: Webhooks | undefined;
   readonly #pending = new Set<Promise<void>>();
   readonly #watches: Watch[];
+  readonly #streams: ReturnType<typeof eventStreams> | undefined;
   #stopped = false;
 
   constructor({
@@ -76,6 +82,7 @@ export class GH {
     delay = 2000,
     // biome-ignore lint/suspicious/noConsole: the default for callers that pass no onError
     onError = error => console.error(error),
+    streams = false,
   }: GHOptions) {
     this.#github = github;
     this.#repo = repo;
@@ -91,6 +98,7 @@ export class GH {
       return { watcher, interval: own.length > 0 ? Math.min(...own) : (watcher.interval ?? interval), failures: 0, since: null, asked: 0 };
     });
     for (const watch of this.#watches) { this.#hook(watch); }
+    this.#streams = streams ? eventStreams({ github, repo, interval, deliver: (action, pull) => this.#streamed(action, pull) }) : undefined;
   }
 
   // Starts watching the family on the first listener. Returns the unsubscribe.
@@ -105,6 +113,7 @@ export class GH {
         this.#pollSoon(watch);
       }
     }
+    this.#syncStreams();
     return () => {
       this.#handlers.set(type, (this.#handlers.get(type) ?? []).filter(other => other !== handler));
       for (const watch of this.#watches) {
@@ -114,6 +123,7 @@ export class GH {
         watch.since = null;
         watch.failures = 0;
       }
+      this.#syncStreams();
     };
   }
 
@@ -133,6 +143,7 @@ export class GH {
   async stop(): Promise<void> {
     this.#stopped = true;
     for (const watch of this.#watches) { clearTimeout(watch.timer); }
+    this.#streams?.stop();
     await this.idle();
   }
 
@@ -203,23 +214,46 @@ export class GH {
   }
 
   // An async `changes` is not awaited, so the delivery is acknowledged before its fetches finish; `idle` waits for them.
+  #feed(watch: Watch, delivery: EmitterWebhookEvent) {
+    const { webhook } = watch.watcher;
+    if (!webhook || this.#stopped || !this.#listened(watch)) { return; }
+    const result = webhook.changes(delivery, this.#context(watch, "webhook"));
+    if (Array.isArray(result)) {
+      this.#enqueue("webhook", result);
+      return;
+    }
+    const work = result.then(
+      found => this.#enqueue("webhook", found),
+      error => this.#onError(error),
+    );
+    this.#pending.add(work);
+    void work.finally(() => this.#pending.delete(work));
+  }
+
   #hook(watch: Watch) {
     const { webhook } = watch.watcher;
     if (!(this.#webhooks && webhook)) { return; }
-    this.#webhooks.on(webhook.event, delivery => {
-      if (this.#stopped || !this.#listened(watch)) { return; }
-      const result = webhook.changes(delivery, this.#context(watch, "webhook"));
-      if (Array.isArray(result)) {
-        this.#enqueue("webhook", result);
-        return;
-      }
-      const work = result.then(
-        found => this.#enqueue("webhook", found),
-        error => this.#onError(error),
-      );
-      this.#pending.add(work);
-      void work.finally(() => this.#pending.delete(work));
-    });
+    this.#webhooks.on(webhook.event, delivery => this.#feed(watch, delivery));
+  }
+
+  // A streamed event goes to each watcher whose webhook takes the `pull_request` action it stands for.
+  #streamed(action: string, pull: StreamedPullRequest) {
+    const name = `pull_request.${action}`;
+    const delivery = { id: `stream-${pull.number}`, name: "pull_request", payload: { action, number: pull.number, pull_request: pull } };
+    for (const watch of this.#watches) {
+      const events: string[] = [watch.watcher.webhook?.event ?? []].flat();
+      if (events.some(event => event === "pull_request" || event === name)) { this.#feed(watch, delivery as unknown as EmitterWebhookEvent); }
+    }
+  }
+
+  // Streams run while a pull request type that a stream can fire has a listener.
+  #syncStreams() {
+    const heard = ["pull_request.opened", "pull_request.closed", "pull_request.conflicted"].some(own => this.#heard(own));
+    if (heard && !this.#stopped) {
+      this.#streams?.start();
+    } else {
+      this.#streams?.stop();
+    }
   }
 
   #schedule(watch: Watch, wait = watch.interval) {
@@ -249,36 +283,3 @@ export class GH {
     }, wait);
   }
 }
-
-// A listener as an async iterable of each event's data, for a machine input. `return` (a `break`) unsubscribes.
-export const stream = <K extends keyof GHEvents>(source: GH, type: K): AsyncIterableIterator<GHEvents[K]> => {
-  const buffered: GHEvents[K][] = [];
-  let waiting: ((result: IteratorResult<GHEvents[K], undefined>) => void) | undefined;
-  let done = false;
-  const off = source.on(type, ({ data }) => {
-    if (waiting) {
-      const resolve = waiting;
-      waiting = undefined;
-      resolve({ value: data, done: false });
-      return;
-    }
-    buffered.push(data);
-  });
-  const end = { value: undefined, done: true } as const;
-  const iterator: AsyncIterableIterator<GHEvents[K]> = {
-    [Symbol.asyncIterator]: () => iterator,
-    next: () => {
-      if (buffered.length > 0) { return Promise.resolve({ value: buffered.shift() as GHEvents[K], done: false }); }
-      if (done) { return Promise.resolve(end); }
-      return new Promise(resolve => { waiting = resolve; });
-    },
-    return: () => {
-      done = true;
-      off();
-      waiting?.(end);
-      waiting = undefined;
-      return Promise.resolve(end);
-    },
-  };
-  return iterator;
-};
