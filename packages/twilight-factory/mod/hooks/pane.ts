@@ -48,7 +48,7 @@ export const treeRows = (issues: Issue[], open: number[]) =>
   ])
 
 export const session = {
-  // The checkout the session runs in, where the menu's commands run.
+  // The repository's main checkout, where the mod's commands run.
   cwd: undefined as string | undefined,
   // Re-opening an open pane sets its rows anew; a pane the person closed stays closed.
   paneRows: 0,

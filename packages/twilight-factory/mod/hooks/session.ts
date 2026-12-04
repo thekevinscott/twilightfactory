@@ -1,5 +1,6 @@
 import type { EngineInterface } from 'claude-code'
 
+import { run } from './home'
 import { runOk } from './failure'
 import { cliPath } from './format'
 
@@ -7,7 +8,7 @@ let claude: Promise<string> | undefined
 
 // The Claude Code process this mod runs in: sh's parent.
 export function claudePid($: EngineInterface) {
-  claude ??= $.process.run(['sh', '-c', 'echo $PPID']).then(({ stdout }) => stdout.trim())
+  claude ??= run($, ['sh', '-c', 'echo $PPID']).then(({ stdout }) => stdout.trim())
   return claude
 }
 
@@ -15,7 +16,7 @@ export function claudePid($: EngineInterface) {
 // and runs each background job as a child of `claude bg-pty-host --bg-pty-host`.
 // Nobody sees either, so it must not become tf's active session or start agents (#655, #663).
 export async function isSpare($: EngineInterface) {
-  const { stdout } = await $.process.run(['sh', '-c', 'tr "\\0" "\\n" < /proc/$PPID/cmdline; echo; tr "\\0" "\\n" < /proc/$(awk "/^PPid/{print \\$2}" /proc/$PPID/status)/cmdline'])
+  const { stdout } = await run($, ['sh', '-c', 'tr "\\0" "\\n" < /proc/$PPID/cmdline; echo; tr "\\0" "\\n" < /proc/$(awk "/^PPid/{print \\$2}" /proc/$PPID/status)/cmdline'])
   const argv = stdout.split('\n')
   return argv.some(arg => ['claude bg-spare', '--bg-spare', 'claude bg-pty-host', '--bg-pty-host'].includes(arg))
 }

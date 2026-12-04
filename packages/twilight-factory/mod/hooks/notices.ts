@@ -1,5 +1,7 @@
 import type { EngineInterface } from 'claude-code'
 
+import { spawn } from './home'
+
 const unitOf = (repo: string) => `tf-run-${repo.replaceAll(/[^A-Za-z0-9]+/g, '-')}`
 
 const eachLine = async (chunks: AsyncIterable<{ stream: string; text: string }>, onLine: (line: string) => void) => {
@@ -47,7 +49,7 @@ interface Listeners {
 // tf run writes its notices to its unit's journal. Following from now on shows each once, as they come, with
 // nothing kept.
 export async function followNotices($: EngineInterface, repo: string, { onChange, onLine, onOutput }: Listeners) {
-  const journal = $.process.spawn({ argv: ['journalctl', '--user', `--unit=${unitOf(repo)}`, '--follow', '--lines=0', '--output=cat'] })
+  const journal = spawn($, { argv: ['journalctl', '--user', `--unit=${unitOf(repo)}`, '--follow', '--lines=0', '--output=cat'] })
   await eachLine(journal, line => {
     onLine?.(line)
     if (changed(line)) { onChange() }

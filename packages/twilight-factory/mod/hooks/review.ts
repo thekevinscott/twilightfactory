@@ -3,6 +3,7 @@ import type { EngineInterface } from 'claude-code'
 
 import { FAILED, runOk } from './failure'
 import { cliPath, wrapDiff } from './format'
+import { run } from './home'
 import { PANE, resize, session } from './pane'
 import type { Render$ } from './pane'
 import { refusal } from './session'
@@ -17,9 +18,9 @@ const CANCEL = 'Cancel'
 
 // The review view: the diff since the last review, which takes the pane over until back.
 export async function openReview($: Render$, columns: number, from?: string) {
-  const to = (await $.process.run(['git', 'rev-parse', 'refs/remotes/origin/main'])).stdout.trim()
+  const to = (await run($, ['git', 'rev-parse', 'refs/remotes/origin/main'])).stdout.trim()
   const raw = from
-    ? await $.process.run(['git', 'diff', '--no-color', `${from}..${to}`]).then(
+    ? await run($, ['git', 'diff', '--no-color', `${from}..${to}`]).then(
       ({ exitCode, stdout, stderr }) => (exitCode === 0 ? stdout.replace(/\n$/, '').replaceAll('\t', '    ').split('\n') : [`couldn't read the diff: ${stderr.trim()}`]),
     )
     : ['No review yet: reviews/ has no record to start from']
