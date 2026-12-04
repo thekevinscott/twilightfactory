@@ -85,10 +85,28 @@ const approvalRows = ({ approvals: [pr, ...others] = [] }: IssueDetail) =>
 
 // Claude Code opens an inline pane at a third of the terminal unless asked for more, caps it to what chat spares,
 // and lets a size the person dragged or keyed win.
-export const wanted = (snapshot: Snapshot, { number, issue }: Opened) => {
+// The issue view's Diff tab draws this many lines at most: the host refuses a tree over 20000 nodes (#870).
+export const DIFF_TAB = 1000
+
+// The Agent log tab's newest rows.
+export const AGENT_LOG = 40
+
+const commentRows = (comments: IssueDetail['comments']) => comments.reduce((sum, { body }) => sum + 2 + lines(body), 0)
+
+// Back, title, byline and the tabs, then the tab's own rows.
+const tabRows = (issue: IssueDetail, tab: Opened['tab']) => {
+  const pr = issue.pullRequest
+  if (tab === 'agent') { return 2 + AGENT_LOG }
+  if (tab === 'pr' && pr) { return 1 + lines(pr.body || ' ') + commentRows(pr.comments) }
+  if (tab === 'diff' && pr) { return Math.min(pr.diff.length, DIFF_TAB) + 1 }
+  if (tab === 'pr' || tab === 'diff') { return 1 }
+  return approvalRows(issue) + lines(issue.body || ' ') + commentRows(issue.comments)
+}
+
+export const wanted = (snapshot: Snapshot, { number, issue, tab }: Opened) => {
   if (number === 0) { return 1 + snapshot.issues.length + failureRowCount(snapshot) }
   if (!issue) { return 2 }
-  return 3 + approvalRows(issue) + lines(issue.body || ' ') + issue.comments.reduce((sum, { body }) => sum + 2 + lines(body), 0)
+  return 4 + tabRows(issue, tab)
 }
 
 export const cliPath = (root: string) => `${root.replace(/\/[^/]+\/?$/, '')}/dist/cli.js`

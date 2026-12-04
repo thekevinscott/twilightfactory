@@ -1,15 +1,16 @@
 import { atom, read, update } from 'claude-code'
-import type { EngineInterface, Register } from 'claude-code'
+import type { AgentInfo, EngineInterface, Register } from 'claude-code'
 
 import { startAgent } from './agents'
 import { approvalPress } from './approval'
 import { denied, FAILED, runOk } from './failure'
-import { cliPath } from './format'
-import { issueView, owns, startable } from './issue'
+import { AGENT_LOG, cliPath } from './format'
+import { type AgentLog, issueView, owns, startable } from './issue'
 import { PANE, resize, session } from './pane'
 import type { Render$, Ui } from './pane'
 import { refusal } from './session'
-import type { Opened, Snapshot } from '../types'
+import { issueWorktree } from './worktree'
+import type { Opened, Snapshot, Tab } from '../types'
 
 const opened = atom({ plugin: 'tf', key: 'opened' } as const, { number: 0 } as Opened, { shape: 'opened-1' })
 
@@ -42,9 +43,32 @@ export function backKeys(on: Parameters<Register>[0]) {
   })
 }
 
+const firstLine = (text: string) => text.trim().split('\n')[0] ?? ''
+
+// What a tool call worked on, where its input names it.
+const subject = (input: Record<string, unknown>) => {
+  const named = input.command ?? input.file_path ?? input.pattern ?? input.description
+  return typeof named === 'string' ? ` ${firstLine(named)}` : ''
+}
+
+async function agentLog($: Render$, agent: AgentInfo, number: number): Promise<AgentLog> {
+  const worktree = session.cwd ? issueWorktree(session.cwd, number) : agent.cwd
+  const messages = await $.session.messages({ agentId: agent.id, last: AGENT_LOG })
+  if ('deny' in messages) { return { worktree, rows: ["couldn't read the agent's log"] } }
+  const rows = messages.flatMap(({ role, text, toolUses }) =>
+    (text.trim() ? [`${role === 'user' ? '> ' : ''}${firstLine(text)}`] : []).concat(toolUses.map(({ tool, input }) => `· ${tool}${subject(input)}`)),
+  )
+  return { worktree, rows: rows.slice(-AGENT_LOG) }
+}
+
+async function pickTab($: EngineInterface, tab: Tab) {
+  await update($, opened, last => ({ ...last, tab }))
+  await resize($)
+}
+
 // One issue, drilled into from the list, until Escape or Left.
 export async function openedIssue($: Render$, ui: Ui, shown: Snapshot, shownIssue: Opened) {
-  const { number, issue: detail } = shownIssue
+  const { number, issue: detail, tab } = shownIssue
   const set = (change: (last: Opened) => Opened) => update($, opened, change)
   const run = (argv: string[]) => runOk($, ['node', cliPath($.plugin.root), ...argv])
   const agents = await $.agent.list()
@@ -60,5 +84,6 @@ export async function openedIssue($: Render$, ui: Ui, shown: Snapshot, shownIssu
         if (session.cwd && shown.repo) { void startAgent($, session.cwd, shown.repo, number) }
       }
     : undefined
-  return issueView(ui, shownIssue, agent, { startHere, back: () => back($), enter, press: approvalPress(set, run, action => refusal($, session.cwd, action), number, detail) })
+  const log = agent && tab === 'agent' ? await agentLog($, agent, number) : undefined
+  return issueView(ui, shownIssue, agent, log, { pick: each => pickTab($, each), startHere, back: () => back($), enter, press: approvalPress(set, run, action => refusal($, session.cwd, action), number, detail) })
 }

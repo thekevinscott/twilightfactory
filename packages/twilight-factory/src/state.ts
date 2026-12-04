@@ -154,12 +154,13 @@ export const dispatch = async (cwd: string, kind: gh.Kind) => {
 // One issue with its body, its comments, the newest pull request that closes it and the drafts it waits on Kevin to approve, for a screen that isn't tf's own to drill into.
 export const issue = async (cwd: string, number: number) => {
   const { github, repo } = await signedIn(cwd);
-  const [detail, approvals, closing] = await Promise.all([
+  const [detail, approvals, pullRequest, closing] = await Promise.all([
     gh.issueDetail(github, repo, number),
     gh.approvalPullRequests(github, repo, number).catch(() => []),
+    gh.issuePullRequest(github, repo, number).catch(() => undefined),
     gh.issuePullRequests(github, repo, number).catch(() => []),
   ]);
-  return { ...detail, approvals, pullRequest: closing[0]?.url };
+  return { ...detail, approvals, pullRequest, closingPullRequest: closing[0]?.url };
 };
 
 // The release the button offers, cut only while it is still the one offered: main may have moved since.

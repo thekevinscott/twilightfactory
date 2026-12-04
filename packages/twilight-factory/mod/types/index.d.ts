@@ -74,6 +74,16 @@ export interface Approval {
   files: { name: string; additions: number; deletions: number }[]
 }
 
+// The open pull request on the issue's branch.
+export interface IssuePullRequest {
+  number: number
+  title: string
+  url: string
+  body: string
+  comments: { author: string; createdAt: string; body: string }[]
+  diff: string[]
+}
+
 // What `tf issue <number> --json` prints.
 export interface IssueDetail {
   number: number
@@ -86,9 +96,12 @@ export interface IssueDetail {
   comments: { author: string; createdAt: string; body: string }[]
   // Smallest first: the first is the one to approve.
   approvals?: Approval[]
+  pullRequest?: IssuePullRequest
   // The URL of the newest open or merged pull request that closes the issue.
-  pullRequest?: string
+  closingPullRequest?: string
 }
+
+export type Tab = 'issue' | 'pr' | 'diff' | 'agent'
 
 export type Answer = 'approve' | 'reject'
 
@@ -100,6 +113,8 @@ export interface Opened {
   failure?: Failure
   confirming?: Answer
   answered?: string
+  // The issue view's tab; the issue itself when unset.
+  tab?: Tab
 }
 
 // Issues that left the open list, each since `start`, and the time the fade last drew at.
