@@ -1,6 +1,8 @@
 # Agents
 
-Run `tf context` before anything else. It explains how this repository works and why: merge by default, `main` is often red, and red gets fixed forward. Read it, then follow the rules below.
+@packages/twilight-factory/docs/context.md
+
+The import above explains how this repository works and why: merge by default, `main` is often red, and red gets fixed forward. Harnesses that don't expand `@` imports can print it with `tf context`. Read it, then follow the rules below.
 
 ## Red/green TDD
 
