@@ -8,7 +8,7 @@ import { FADE_MS, HOLD_MS, envMs } from './fade'
 import { denied, FAILED, runJson } from './failure'
 import { failureRowCount, failureRows } from './failure-rows'
 import { cliPath, wanted } from './format'
-import { issueRows, rereadCrashedIssue, resumeFading, rowKeys, trackClosed } from './issue-list'
+import { closedIcons, issueRows, rereadCrashedIssue, resumeFading, rowKeys, trackClosed } from './issue-list'
 import { backKeys, openedIssue } from './issue-view'
 import { agentKey, enterKey, upKey, vimKey } from './keys'
 import { findHome } from './home'
@@ -28,6 +28,9 @@ const expanded = atom({ plugin: 'tf', key: 'expanded' } as const, [] as number[]
 const fading = atom({ plugin: 'tf', key: 'fading' } as const, { now: 0, issues: [] } as Fading, { shape: 'fading-1' })
 const opened = atom({ plugin: 'tf', key: 'opened' } as const, { number: 0 } as Opened, { shape: 'opened-1' })
 const snapshot = atom({ plugin: 'tf', key: 'snapshot' } as const, { issues: [] } as Snapshot, { shape: 'snapshot-2' })
+
+// A read that failed to list the issues closed none of them.
+const readIssues = (value: Snapshot | undefined) => (value && !(value.error || value.issuesError) ? value.issues : undefined)
 
 // The mod draws what `tf state --json` reads; Kevin's answers to drafts go through `tf approve` and `tf reject`. tf's loop is `tf run`, which the mod starts when none runs.
 // /flakes starts tf's flake auditor as a subagent.
@@ -84,9 +87,11 @@ export const register: Register = on => {
     const readGithub = async () => {
       const { value, failure, detail } = await runJson<Snapshot>($, ['node', cli, 'state', '--json'], timeoutMs ? { timeoutMs } : undefined)
       const { issues: previous } = await read($, snapshot)
+      const listed = readIssues(value)
+      const icons = listed && (await closedIcons($, previous, listed))
       // A failed read keeps the issues last shown.
       await update($, snapshot, last => (value ? { ...value, readOnly: last.readOnly, noticeDetail: last.noticeDetail } : { ...last, failure, failureDetail: detail }))
-      if (value && !(value.error || value.issuesError)) { await trackClosed($, previous, value.issues) }
+      if (listed && icons) { await trackClosed($, previous, listed, icons) }
       await resize($)
       if (value?.repo) { journal(value.repo) }
     }

@@ -78,6 +78,8 @@ export interface IssueDetail {
   title: string
   author: string
   labels: string[]
+  // GitHub's: `completed`, `not_planned`, ...
+  stateReason?: string
   body: string
   comments: { author: string; createdAt: string; body: string }[]
   // Smallest first: the first is the one to approve.
