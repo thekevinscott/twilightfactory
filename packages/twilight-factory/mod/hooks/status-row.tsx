@@ -1,7 +1,7 @@
 import { atom, read, update } from 'claude-code'
 import type { UiPressArgument } from 'claude-code'
 
-import { status, statusParts } from './format'
+import { cells, status, statusParts } from './format'
 import { MENU, menuItems, runChoice } from './menu'
 import { resize, session } from './pane'
 import type { Render$, Ui } from './pane'
@@ -13,9 +13,6 @@ const menu = atom({ plugin: 'tf', key: 'menu' } as const, { open: false } as Run
 
 const GAP = 2
 
-// Cells a text takes on the terminal: an emoji drawn as one takes two.
-const cells = (text: string) => [...text].reduce((sum, char) => sum + (/\p{Emoji_Presentation}/u.test(char) ? 2 : 1), 0)
-
 // Status, review and release only, as tf's top row: agents show as a robot on their issue rows.
 // Three columns: the state left, the review bar centered in the pane, or pushed right of a long state, and release right.
 export function statusRow($: Render$, ui: Ui, shown: Snapshot, columns: number) {
@@ -25,7 +22,7 @@ export function statusRow($: Render$, ui: Ui, shown: Snapshot, columns: number) 
     await resize($)
   }
   const { review, release = { due: false } } = shown
-  const pressReview = () => void openReview($, review?.from)
+  const pressReview = () => void openReview($, columns, review?.from)
   const pressRelease = () => void cut($, release)
   const releaseText = release.due ? 'release due' : 'release'
   const fits = (text: string) => cells(status(shown)) + GAP + cells(text) + GAP + cells(releaseText) <= columns

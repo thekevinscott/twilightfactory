@@ -1,7 +1,7 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import type { ExtensionContext, Theme } from "@earendil-works/pi-coding-agent";
-import { Key, type KeyId, matchesKey, truncateToWidth } from "@earendil-works/pi-tui";
+import { Key, type KeyId, matchesKey, truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
 import { lastReviewedCommit } from "./reviews.js";
 
 // Title and rule above the scrolling part; the key hint below it.
@@ -27,11 +27,39 @@ const loadRange = async (cwd: string): Promise<Range> => {
   return { kind: "diff", from, to, lines: diff.replace(/\n$/, "").replaceAll("\t", "    ").split("\n") };
 };
 
+// Only a file's own headers: a wrapped row of `i++` reads +++ too.
+const HEADER = /^(?:\+\+\+ (?:b\/|\/dev\/null)|--- (?:a\/|\/dev\/null))/;
+
 const paint = (theme: Theme, line: string) => {
-  if (line.startsWith("+") && !line.startsWith("+++")) { return theme.fg("toolDiffAdded", line); }
-  if (line.startsWith("-") && !line.startsWith("---")) { return theme.fg("toolDiffRemoved", line); }
+  if (HEADER.test(line)) { return line; }
+  if (line.startsWith("+")) { return theme.fg("toolDiffAdded", line); }
+  if (line.startsWith("-")) { return theme.fg("toolDiffRemoved", line); }
   return line;
 };
+
+const cut = (text: string, first: number, rest: number) => {
+  const pieces = [""];
+  let width = 0;
+  for (const char of text) {
+    const size = visibleWidth(char);
+    if (width + size > (pieces.length === 1 ? first : rest)) {
+      pieces.push("");
+      width = 0;
+    }
+    pieces[pieces.length - 1] += char;
+    width += size;
+  }
+  return pieces;
+};
+
+// A line wider than the window, as rows that each repeat its +/- gutter, so scrolling counts rows and colour holds (#883).
+const wrap = (diff: string[], width: number) =>
+  diff.flatMap(line => {
+    if (visibleWidth(line) <= width) { return [line]; }
+    const gutter = /^[+\- ]/.test(line) && !HEADER.test(line) ? line.slice(0, 1) : "";
+    const [head = "", ...tail] = cut(line, width, Math.max(1, width - gutter.length));
+    return [head, ...tail.map(piece => gutter + piece)];
+  });
 
 // One file's diff from GitHub's patch, with the git headers the view colours as it does main's diff.
 export interface FilePatch {
@@ -53,6 +81,8 @@ const showDiff = (ctx: ExtensionContext, load: () => Promise<Range>, subtitle: (
       let range: Range | undefined;
       let failure: string | undefined;
       let top = 0;
+      let { columns } = tui.terminal;
+      let wrapped: { lines: string[]; width: number; rows: string[] } | undefined;
       const viewport = () => Math.max(1, tui.terminal.rows - CHROME_ROWS);
 
       load().then(
@@ -70,7 +100,10 @@ const showDiff = (ctx: ExtensionContext, load: () => Promise<Range>, subtitle: (
         if (failure !== undefined) { return [theme.fg("error", ` ${failure}`)]; }
         if (range === undefined) { return [theme.fg("dim", " loading…")]; }
         if (range.kind === "empty") { return [` ${range.text}`]; }
-        return range.lines;
+        if (wrapped?.lines !== range.lines || wrapped.width !== columns) {
+          wrapped = { lines: range.lines, width: columns, rows: wrap(range.lines, columns) };
+        }
+        return wrapped.rows;
       };
 
       const scroll = (to: number) => {
@@ -109,6 +142,7 @@ const showDiff = (ctx: ExtensionContext, load: () => Promise<Range>, subtitle: (
           }
         },
         render(width: number) {
+          columns = width;
           const shown = body()
             .slice(top, top + viewport())
             .map(line => (range?.kind === "diff" ? paint(theme, line) : line));
