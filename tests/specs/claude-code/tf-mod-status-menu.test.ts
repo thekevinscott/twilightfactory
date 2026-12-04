@@ -70,3 +70,14 @@ test('The status row opens a menu, and picking a run dispatches tests.yml on mai
   expect(JSON.parse(dispatch.body)).toEqual({ ref: 'main', inputs: { kind: 'measured' } });
   await expectTerminal(term.getByText('tf: started a measured run on main')).toBeVisible({ timeout: 15_000 });
 });
+
+test('Esc closes the status row menu without a dispatch, and the ring goes back to the status', async ({ terminal }) => {
+  const { log } = await proxyRequests();
+  const term = startClaude(terminal, { mod, env: { ...proxyEnv('pr-pane/status-menu', log), GH_TOKEN: 'gho_mod' }, cols: 160, cwd: gitRepo() });
+  await openMenu(term);
+  term.write('\x1b');
+  await expectTerminal(term.getByText('measured run')).notToBeVisible();
+  await until(ringsStatus(term));
+  await settle();
+  expect(requestLog(log).filter(isDispatch)).toEqual([]);
+});
