@@ -37,6 +37,7 @@ export const issueView = (ui: ElementTable, shownIssue: Opened, agent: AgentInfo
           <Text dimColor={true}>{ESC_HINT}</Text>
         </Button>
         <Button key="start-agent" plain={true} hotkey="a" onPress={startHere}>{START_AGENT}</Button>
+        {detail?.pullRequest ? <Text>{detail.pullRequest}</Text> : null}
       </Box>
       {agent ? (
         <Button key="agent" plain={true} onPress={enter}>
