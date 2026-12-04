@@ -25,6 +25,14 @@ test('SET_TO_AUTOMERGE turns on auto-merge', async () => {
   expect(github.requests[0]?.body?.variables).toMatchObject({ pullRequestId: 'PR_40' });
 });
 
+test('DISABLE_AUTOMERGE turns off auto-merge (#915)', async () => {
+  const { github, actions, entered } = setup();
+  await actions.DISABLE_AUTOMERGE();
+  expect(github.requests.map(({ body }) => String(body?.query))).toEqual([expect.stringContaining('disablePullRequestAutoMerge')]);
+  expect(github.requests[0]?.body?.variables).toMatchObject({ pullRequestId: 'PR_40' });
+  expect(entered()).toBe(0);
+});
+
 test('AGENT enters the agent machine', async () => {
   const { github, actions, entered } = setup();
   await actions.AGENT();

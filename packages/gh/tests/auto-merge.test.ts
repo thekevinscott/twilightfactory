@@ -50,3 +50,11 @@ test("enableAutoMerge rejects when GitHub refuses", async () => {
   const { github } = fake(failed("Auto merge is not allowed for this repository"));
   await expect(gh.enableAutoMerge(github, { nodeId: "PR_node7", draft: false })).rejects.toThrow(/not allowed/);
 });
+
+test("disableAutoMerge turns off auto-merge (#915)", async () => {
+  const { github, requests } = fake({ data: { disablePullRequestAutoMerge: { pullRequest: { number: 7 } } } });
+  await gh.disableAutoMerge(github, { nodeId: "PR_node7" });
+  expect(requests).toHaveLength(1);
+  expect(requests[0]!.body.query).toContain("disablePullRequestAutoMerge");
+  expect(requests[0]!.body.variables).toEqual({ pullRequestId: "PR_node7" });
+});

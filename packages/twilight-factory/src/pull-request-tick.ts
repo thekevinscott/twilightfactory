@@ -1,9 +1,9 @@
 import * as gh from "twilight-gh";
 import { type PullRequestInput, pullRequestState } from "twilight-pull-request-machine";
 import { type AgentRequests, requestAgent } from "./agent-requests.js";
-import { type Action, type GitHub, nothing } from "./implementors/action.js";
-import { agentStep, targetLastChange } from "./implementors/agent.js";
-import { type PullRequestRef, pullRequestAgent, pullRequestImplementor } from "./implementors/pull-request.js";
+import { type Action, type GitHub, nothing, pushed } from "./implementors/action.js";
+import { agentStep, agentWorking, targetLastChange } from "./implementors/agent.js";
+import { PULL_REQUEST_STATE_FILE, type PullRequestRef, pullRequestImplementor, pullRequestAgent } from "./implementors/pull-request.js";
 
 export interface OpenPullRequest extends PullRequestRef {
   url: string;
@@ -69,8 +69,8 @@ const newComments = async (github: GitHub, repo: string, pr: OpenPullRequest) =>
   const others = targetLastChange(all);
   const tf = tfCommented(all);
   if (others === undefined || (tf !== undefined && Date.parse(tf) >= Date.parse(others))) { return false; }
-  const pushed = await headPushed(github, repo, pr);
-  return pushed === undefined || Date.parse(others) > Date.parse(pushed);
+  const pushedAt = await headPushed(github, repo, pr);
+  return pushedAt === undefined || Date.parse(others) > Date.parse(pushedAt);
 };
 
 // Same rule as main: only a failure or a job timeout counts, and a run still going does not. It must also have finished
@@ -84,13 +84,17 @@ export const ownTestsFailed = async (github: GitHub, repo: string, pr: OpenPullR
   return acted === undefined || Date.parse(run.updated_at) > Date.parse(acted);
 };
 
+const prAgentWorking = (cwd: string, pr: OpenPullRequest) =>
+  agentWorking({ cwd, branch: pr.head, from: pr.head, stateFile: PULL_REQUEST_STATE_FILE, delivered: dir => pushed(dir, pr.head) }, pr.labels);
+
 // Read in the machine's order and only as far as it looks, which spares GitHub's rate limit.
-// agentWorking is false until its fetch lands (#913).
-export const pullRequestInput = async (github: GitHub, repo: string, pr: OpenPullRequest): Promise<PullRequestInput> => {
-  if (!pr.autoMerge) { return { agentWorking: false, autoMerge: false, conflicted: false, newComments: false, ownTestsFailed: false }; }
-  if (await conflicted(github, repo, pr.number)) { return { agentWorking: false, autoMerge: true, conflicted: true, newComments: false, ownTestsFailed: false }; }
-  if (await newComments(github, repo, pr)) { return { agentWorking: false, autoMerge: true, conflicted: false, newComments: true, ownTestsFailed: false }; }
-  return { agentWorking: false, autoMerge: true, conflicted: false, newComments: false, ownTestsFailed: await ownTestsFailed(github, repo, pr) };
+export const pullRequestInput = async (github: GitHub, repo: string, cwd: string, pr: OpenPullRequest): Promise<PullRequestInput> => {
+  const none = { autoMerge: pr.autoMerge, conflicted: false, newComments: false, ownTestsFailed: false };
+  if (await prAgentWorking(cwd, pr)) { return { ...none, agentWorking: true }; }
+  if (!pr.autoMerge) { return { ...none, agentWorking: false }; }
+  if (await conflicted(github, repo, pr.number)) { return { ...none, agentWorking: false, conflicted: true }; }
+  if (await newComments(github, repo, pr)) { return { ...none, agentWorking: false, newComments: true }; }
+  return { ...none, agentWorking: false, ownTestsFailed: await ownTestsFailed(github, repo, pr) };
 };
 
 const baseLastCommit = async (github: GitHub, repo: string, pr: OpenPullRequest) =>
@@ -110,8 +114,8 @@ const agentOf = ({ github, repo, cwd, requests }: PullRequestTick, pr: OpenPullR
 };
 
 export const tickPullRequest = async (tick: PullRequestTick, pr: OpenPullRequest) => {
-  const { github, repo } = tick;
-  const input = await pullRequestInput(github, repo, pr);
+  const { github, repo, cwd } = tick;
+  const input = await pullRequestInput(github, repo, cwd, pr);
   const state = pullRequestState(input);
   await pullRequestImplementor({ github, repo, pr, agent: agentOf(tick, pr, input.conflicted) })[state]();
   return state;

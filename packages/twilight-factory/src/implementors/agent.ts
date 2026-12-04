@@ -113,3 +113,16 @@ export const agentStep = async (target: AgentTarget, { labels, lastChange }: Tar
   await agentImplementor(target, lastChange)[state]();
   return state;
 };
+
+// From its start until it has delivered or commented. A complete agent still counts while DELIVER or COMMENT is due,
+// so its parent keeps entering the agent machine until it has.
+export const agentWorking = async (target: Pick<AgentTarget, "cwd" | "branch" | "from" | "stateFile" | "delivered">, labels: readonly string[]) => {
+  const dir = await agentWorktree(target.cwd, target.branch);
+  const stateFile = await readStateFile(path.join(dir, target.stateFile));
+  if (stateFile === undefined) { return false; }
+  if (stateFile.state === "not-started") { return stateFile.tries > 0; }
+  if (stateFile.state === "working") { return true; }
+  if (labels.includes(COMPLETE_LABEL)) { return false; }
+  const hasCommits = Number(await git(dir, "rev-list", "--count", `origin/${target.from}..HEAD`)) > 0;
+  return !(hasCommits && (await target.delivered(dir)));
+};
