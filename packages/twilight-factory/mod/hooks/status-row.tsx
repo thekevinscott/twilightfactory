@@ -55,35 +55,43 @@ export function statusRow($: Render$, ui: Ui, shown: Snapshot, columns: number) 
   )
 }
 
-// The keys of what statusRow and an open menu draw, in order.
-export const statusKeys = ({ review }: Snapshot, menuOpen: boolean) => [
-  'status',
-  ...(review ? ['review'] : []),
-  'release',
-  ...(menuOpen ? MENU : []),
-]
+// The keys of what statusRow draws, in order.
+export const statusKeys = ({ review }: Snapshot) => ['status', ...(review ? ['review'] : []), 'release']
 
-// Where an arrow moves the ring on or onto the status row, if it does, given the keys as drawn: the row is one stop
-// for up and down, and left and right walk it (#954).
-export function statusRowMove(drawn: string[], ringed: string | undefined, key: 'up' | 'down' | 'left' | 'right') {
+type Arrow = 'up' | 'down' | 'left' | 'right'
+
+const isItem = (row: string) => (MENU as readonly string[]).includes(row)
+
+// Up and down walk the popover's items, up from the first to the status; left and right do nothing there.
+function popoverMove(items: string[], ringed: string, key: Arrow) {
+  const item = items.indexOf(ringed)
+  if (key === 'up') { return items[item - 1] ?? 'status' }
+  return key === 'down' ? (items[item + 1] ?? ringed) : undefined
+}
+
+// Where an arrow moves the ring on or onto the status row or its popover, if it does, given the keys as drawn: the row
+// is one stop for up and down, and left and right walk it (#954). The popover draws last, after the list (#950).
+export function statusRowMove(drawn: string[], ringed: string | undefined, key: Arrow) {
   const end = drawn.indexOf('release')
   if (end < 0 || ringed === undefined) { return }
+  const items = drawn.filter(isItem)
+  if (isItem(ringed)) { return popoverMove(items, ringed, key) }
   if (key === 'up') { return drawn[end + 1] === ringed ? 'status' : undefined }
   const at = drawn.slice(0, end + 1).indexOf(ringed)
   if (at < 0) { return }
-  if (key === 'down') { return drawn[end + 1] }
+  if (key === 'down') { return items[0] ?? drawn[end + 1] }
   if (key === 'left') { return drawn[at - 1] }
   return at < end ? drawn[at + 1] : undefined
 }
 
-// The status row's menu, open under it until a pick or Escape.
+// The status row's menu, open until a pick or Escape: a popover over the rows below, which stay where they are (#950).
 export async function statusMenu($: Render$, ui: Ui) {
+  // The popover is the last thing drawn, so the ring goes back to the status rather than to the list's last row.
   const choose = async ({ element }: UiPressArgument) => {
-    await update($, menu, () => ({ open: false }))
-    await resize($)
+    await closeMenu($)
     await runChoice($, session.cwd, element)
   }
-  return (await read($, menu)).open ? menuItems(ui, choose) : []
+  return (await read($, menu)).open ? menuItems(ui, choose) : null
 }
 
 async function closeMenu($: EngineInterface) {
