@@ -97,8 +97,6 @@ export interface IssueDetail {
   // Smallest first: the first is the one to approve.
   approvals?: Approval[]
   pullRequest?: IssuePullRequest
-  // The URL of the newest open or merged pull request that closes the issue.
-  closingPullRequest?: string
 }
 
 export type Tab = 'issue' | 'pr' | 'diff' | 'agent'
