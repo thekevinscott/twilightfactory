@@ -9,9 +9,12 @@ The import above explains how this repository works and why: merge by default, `
 Every feature and fix starts with a failing test.
 
 1. Write the new test first.
-2. Run only that test and watch it fail for the reason you expect.
-3. Write the code.
-4. Run lint and typecheck, open the PR ready with auto-merge on, and move on. CI runs the full suite on `main`.
+2. Run only that test and watch it fail on its assertion, not on a setup or import error.
+3. Commit only the new or changed spec. That first commit's body ends with a `Red:` section: the spec's name and its quoted failure. tf opens the PR body with the first commit's body, so the failure lands there.
+4. Write the code and commit it after. Don't run the spec again: the hourly run on `main` is the green check.
+5. Run lint and typecheck, open the PR ready with auto-merge on, and move on. CI runs the full suite on `main`.
+
+Work with no behaviour to test, such as docs or a refactor covered by existing specs, says so in one line under `Red:` instead. This is soft: nothing blocks a PR without it.
 
 Step 2 is the only time to run tests locally. Never run the full suite locally: CI is the source of truth, and speed and memory numbers are only accurate there.
 
