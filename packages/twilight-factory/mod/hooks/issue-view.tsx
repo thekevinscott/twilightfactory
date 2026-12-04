@@ -18,17 +18,20 @@ async function closeIssue($: EngineInterface) {
   await resize($)
 }
 
-// Escape cancels a confirmation, else leaves the issue view, as in tf's own. The key goes on unanswered after 50 ms, so
-// neither is awaited.
+// Escape, or a click on its hint, cancels a confirmation, else leaves the issue view, as in tf's own.
+async function back($: EngineInterface) {
+  if ((await read($, opened)).confirming) {
+    await update($, opened, ({ confirming: _, ...rest }) => rest)
+    return
+  }
+  await closeIssue($)
+}
+
+// The key goes on unanswered after 50 ms, so back is not awaited.
 export function backKeys(on: Parameters<Register>[0]) {
   on('ui.key', { component: 'Pane', requestId: PANE, key: 'escape' }, async ($, e, next) => {
-    const last = await read($, opened)
-    if (last.number === 0) { return next(e) }
-    if (last.confirming) {
-      void update($, opened, ({ confirming: _, ...rest }) => rest)
-      return {}
-    }
-    void closeIssue($)
+    if ((await read($, opened)).number === 0) { return next(e) }
+    void back($)
     return {}
   })
   // Left is back too. Passed on, Claude Code takes it to background the session.
@@ -54,5 +57,5 @@ export async function openedIssue($: Render$, ui: Ui, shown: Snapshot, shownIssu
   const startHere = () => {
     if (session.cwd && shown.repo) { void startAgent($, session.cwd, shown.repo, number) }
   }
-  return issueView(ui, shownIssue, agent, { startHere, enter, press: approvalPress(set, run, action => refusal($, session.cwd, action), number, detail) })
+  return issueView(ui, shownIssue, agent, { startHere, back: () => back($), enter, press: approvalPress(set, run, action => refusal($, session.cwd, action), number, detail) })
 }

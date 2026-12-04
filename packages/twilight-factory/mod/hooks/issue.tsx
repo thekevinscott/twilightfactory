@@ -21,18 +21,21 @@ const ESC_HINT = 'Esc back'
 
 interface Presses {
   startHere: () => unknown
+  back: () => unknown
   enter: () => unknown
   press: (e: UiPressArgument) => Promise<unknown>
 }
 
-export const issueView = (ui: ElementTable, shownIssue: Opened, agent: AgentInfo | undefined, { startHere, enter, press }: Presses) => {
+export const issueView = (ui: ElementTable, shownIssue: Opened, agent: AgentInfo | undefined, { startHere, back, enter, press }: Presses) => {
   const { Box, Button, Markdown, Text } = ui
   const { number, issue: detail, failure } = shownIssue
   return (
     <Box flexDirection="column">
       <Box flexDirection="row" gap={2}>
         <Button key="start-agent" plain={true} hotkey="a" onPress={startHere}>{START_AGENT}</Button>
-        <Text dimColor={true}>{ESC_HINT}</Text>
+        <Button key="back" plain={true} onPress={back}>
+          <Text dimColor={true}>{ESC_HINT}</Text>
+        </Button>
       </Box>
       {agent ? (
         <Button key="agent" plain={true} onPress={enter}>
