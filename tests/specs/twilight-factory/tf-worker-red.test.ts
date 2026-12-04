@@ -63,3 +63,22 @@ test.each([
 test('The guard lets a commit with no staged spec through', () => {
   expect(run(repo('src/bar.ts', 'tests/helpers/x.ts'), 'git commit -m "Fix bar"').status).toBe(0);
 });
+
+const unstaged = (file: string, existing: boolean) => {
+  const dir = repo(...(existing ? [file] : ['README.md']));
+  spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'base'], { cwd: dir });
+  mkdirSync(join(dir, file, '..'), { recursive: true });
+  writeFileSync(join(dir, file), 'y\n');
+  return dir;
+};
+
+test.each([
+  [`git add ${spec} && git commit -m "Add the spec"`, false],
+  [`git add ${spec} && git commit -m "Change the spec"`, true],
+  ['git add -A && git commit -m "Add the spec"', false],
+  ['git add -A && git commit -m "Change the spec"', true],
+])('The guard asks about a spec added in the same command: %s (tracked: %s)', (command, existing) => {
+  const dir = unstaged(spec, existing);
+  expect(run(dir, command).status).toBe(2);
+  expect(run(dir, command.replace(/"$/, '" -m "Red: bar.test.ts: expected 1 to be 2"')).status).toBe(0);
+});
