@@ -189,8 +189,15 @@ export const register: Register = on => {
     ringed = e.element
     return next(e)
   })
-  on('ui.key', { component: 'Pane', requestId: PANE, key: 'right' }, async ($, e, next) => ((await branch($, ringed, true)) ? {} : next(e)))
-  on('ui.key', { component: 'Pane', requestId: PANE, key: 'left' }, async ($, e, next) => ((await branch($, ringed, false)) ? {} : next(e)))
+  // The pane never passes left or right on: Claude Code takes left to background the session, and the pane goes with it (#947).
+  on('ui.key', { component: 'Pane', requestId: PANE, key: 'right' }, async $ => {
+    await branch($, ringed, true)
+    return {}
+  })
+  on('ui.key', { component: 'Pane', requestId: PANE, key: 'left' }, async $ => {
+    await branch($, ringed, false)
+    return {}
+  })
   on('ui.key', { component: 'Pane', requestId: PANE, key: 'return' }, async ($, e, next) => (!(e.ctrl || e.meta || e.shift) && (await enterKey($, ringed)) ? {} : next(e)))
   on('ui.key', { component: 'Pane', requestId: PANE, key: 'a' }, async ($, e, next) => (!(e.ctrl || e.meta) && (await agentKey($, ringed)) ? {} : next(e)))
   // The ring's own ui.focus can land after the next key under load, so a move records where it put the ring.
