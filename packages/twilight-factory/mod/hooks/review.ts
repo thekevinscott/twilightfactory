@@ -2,6 +2,7 @@ import { atom, update } from 'claude-code'
 import type { EngineInterface } from 'claude-code'
 
 import { wrapDiff } from './format'
+import { run } from './home'
 import { PANE, resize } from './pane'
 import type { Render$ } from './pane'
 
@@ -11,7 +12,7 @@ const diffPage = atom({ plugin: 'tf', key: 'diffPage' } as const, 0, { shape: 'd
 // The review view: the diff since the last review, which takes the pane over until back.
 export async function openReview($: Render$, columns: number, from?: string) {
   const raw = from
-    ? await $.process.run(['git', 'diff', '--no-color', `${from}..refs/remotes/origin/main`]).then(
+    ? await run($, ['git', 'diff', '--no-color', `${from}..refs/remotes/origin/main`]).then(
       ({ exitCode, stdout, stderr }) => (exitCode === 0 ? stdout.replace(/\n$/, '').replaceAll('\t', '    ').split('\n') : [`couldn't read the diff: ${stderr.trim()}`]),
     )
     : ['No review yet: reviews/ has no record to start from']

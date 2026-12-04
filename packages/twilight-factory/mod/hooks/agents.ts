@@ -1,5 +1,6 @@
 import type { EngineInterface } from 'claude-code'
 
+import { run } from './home'
 import { denied, exited, FAILED, thrown } from './failure'
 import { agentTask } from './prompts'
 import { refusal } from './session'
@@ -9,11 +10,11 @@ import { issueBranch, issueWorktree } from './worktree'
 
 // Like tf's dispatch: an issue whose worktree exists already has an agent.
 async function spawnAgent($: EngineInterface, cwd: string, repo: string, issue: number) {
-  const top = (await $.process.run(['git', 'rev-parse', '--show-toplevel'], { cwd })).stdout.trim()
+  const top = (await run($, ['git', 'rev-parse', '--show-toplevel'], { cwd })).stdout.trim()
   const dir = issueWorktree(top, issue)
-  await $.process.run(['git', 'fetch', '-q', 'origin', 'main'], { cwd: top })
+  await run($, ['git', 'fetch', '-q', 'origin', 'main'], { cwd: top })
   const argv = ['git', 'worktree', 'add', '-q', dir, '-b', issueBranch(issue), 'origin/main']
-  const added = await $.process.run(argv, { cwd: top })
+  const added = await run($, argv, { cwd: top })
   if (added.exitCode !== 0) {
     $.ui.toast(`tf: no agent on #${issue}: git ${FAILED[exited($, argv, added)]}`)
     return

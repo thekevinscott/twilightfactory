@@ -1,5 +1,6 @@
 import type { EngineInterface } from 'claude-code'
 
+import { run } from './home'
 import type { Failure } from '../types'
 
 // The pane and the toasts draw only a failure's fixed label (#835). What the process or the exception said goes to
@@ -13,7 +14,7 @@ export const FAILED: Record<Failure, string> = {
 }
 
 type Logs = Pick<EngineInterface, 'ui'>
-type Runs = Pick<EngineInterface, 'ui' | 'process'>
+type Runs = Pick<EngineInterface, 'ui' | 'process' | 'fs'>
 interface Init {
   cwd?: string
   timeoutMs?: number
@@ -53,7 +54,7 @@ const message = (error: unknown) => oneLine((error instanceof Error ? error.mess
 // A command's stdout parsed as JSON, or why it gave none.
 export async function runJson<T>($: Runs, argv: readonly string[], init?: Init): Promise<{ value?: T; failure?: Failure; detail?: string }> {
   try {
-    const ran = await $.process.run(argv, init)
+    const ran = await run($, argv, init)
     if (ran.exitCode !== 0) { return { failure: exited($, argv, ran), detail: stderrLine(ran.stderr, ran.exitCode) } }
     return { value: JSON.parse(ran.stdout) as T }
   } catch (error) {
@@ -64,7 +65,7 @@ export async function runJson<T>($: Runs, argv: readonly string[], init?: Init):
 // Runs a command for its exit alone: undefined once it exits with one of `allowed`, else why not.
 export async function runOk($: Runs, argv: readonly string[], init?: Init, allowed: number[] = [0]) {
   try {
-    const ran = await $.process.run(argv, init)
+    const ran = await run($, argv, init)
     return allowed.includes(ran.exitCode) ? undefined : exited($, argv, ran)
   } catch (error) {
     return thrown($, argv, error)

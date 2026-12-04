@@ -11,6 +11,7 @@ import { cliPath, wanted } from './format'
 import { issueRows, rereadCrashedIssue, resumeFading, rowKeys, trackClosed } from './issue-list'
 import { backKeys, openedIssue } from './issue-view'
 import { agentKey, enterKey, upKey, vimKey } from './keys'
+import { findHome } from './home'
 import { originRepo, startLoop } from './loop'
 import { followNotices } from './notices'
 import { PANE, TITLE, refreshAgents, resize, session } from './pane'
@@ -51,7 +52,8 @@ export const register: Register = on => {
 
   on('session.start', async ($, e, next) => {
     if (await isSpare($).catch(() => false)) { return next(e) }
-    session.cwd = e.cwd
+    const home = await findHome($, e.cwd)
+    session.cwd = home
     const cli = cliPath($.plugin.root)
     const journal = (repo: string) => {
       if (journaling) { return }
@@ -66,21 +68,21 @@ export const register: Register = on => {
       }
       void followNotices($, repo, {
         onChange: () => void refresh('github'),
-        onLine: line => void agentRequest($, e.cwd, line),
+        onLine: line => void agentRequest($, home, line),
         onOutput: output => void onOutput(output),
       }).catch(() => undefined)
     }
     session.hold = envMs(await $.env.get('TF_FADE_HOLD_MS'), HOLD_MS)
     session.duration = Number(await $.env.get('TF_FADE_MS')) || FADE_MS
     const loop = async () => {
-      const repo = await originRepo($, e.cwd).catch(() => undefined)
+      const repo = await originRepo($, home).catch(() => undefined)
       if (!repo) { return }
-      const { readOnly } = await startLoop($, cli, e.cwd, repo)
+      const { readOnly } = await startLoop($, cli, home, repo)
       if (readOnly !== undefined) { await update($, snapshot, last => ({ ...last, readOnly })) }
     }
     const timeoutMs = envMs(await $.env.get('TF_STATE_TIMEOUT_MS'), 0)
     const readGithub = async () => {
-      const { value, failure, detail } = await runJson<Snapshot>($, ['node', cli, 'state', '--json'], { cwd: e.cwd, ...(timeoutMs ? { timeoutMs } : {}) })
+      const { value, failure, detail } = await runJson<Snapshot>($, ['node', cli, 'state', '--json'], timeoutMs ? { timeoutMs } : undefined)
       const { issues: previous } = await read($, snapshot)
       // A failed read keeps the issues last shown.
       await update($, snapshot, last => (value ? { ...value, readOnly: last.readOnly, noticeDetail: last.noticeDetail } : { ...last, failure, failureDetail: detail }))
