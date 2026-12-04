@@ -34,15 +34,32 @@ export async function resumeFading($: EngineInterface) {
   if ((await read($, fading)).issues.length > 0) { startTicking($) }
 }
 
-// An issue that leaves the open list stays as a purple ✅ row, holds at full colour, then fades and goes.
-// A lagging read of GitHub can list it open again meanwhile; its fading row wins until the fade ends (#715).
-export async function trackClosed($: EngineInterface, previous: Issue[], current: Issue[]) {
+const FIXED = '✅'
+const NOT_PLANNED = '🚫'
+
+const gone = (previous: Issue[], current: Issue[], known: Set<number>) => {
   const still = new Set(current.map(({ number }) => number))
+  return previous.filter(({ number }) => !(still.has(number) || known.has(number)))
+}
+
+// Read before the open list drops them, so a row never shows without its icon. A failed read counts as fixed (#914).
+export async function closedIcons($: EngineInterface, previous: Issue[], current: Issue[]) {
+  const known = new Set((await read($, fading)).issues.map(({ issue }) => issue.number))
+  const iconOf = async ({ number }: Issue) => {
+    const { value } = await runJson<IssueDetail>($, ['node', cliPath($.plugin.root), 'issue', String(number), '--json'])
+    return [number, value?.stateReason === 'not_planned' ? NOT_PLANNED : FIXED] as const
+  }
+  return new Map(await Promise.all(gone(previous, current, known).map(iconOf)))
+}
+
+// An issue that leaves the open list stays as a purple row, ✅ when fixed and 🚫 when closed without a fix, holds at full
+// colour, then fades and goes. A lagging read of GitHub can list it open again meanwhile; its fading row wins until the fade ends (#715).
+export async function trackClosed($: EngineInterface, previous: Issue[], current: Issue[], icons: Map<number, string>) {
   const now = await $.clock.now()
   const { issues } = await update($, fading, last => {
-    const known = new Set(last.issues.map(({ issue }) => issue.number))
-    const gone = previous.filter(({ number }) => !(still.has(number) || known.has(number)))
-    return { now, issues: [...last.issues, ...gone.map(issue => ({ issue: { ...issue, state: 'closed' as const, icon: '✅' }, start: now }))] }
+    const left = gone(previous, current, new Set(last.issues.map(({ issue }) => issue.number)))
+    const closed = left.map(issue => ({ issue: { ...issue, state: 'closed' as const, icon: icons.get(issue.number) ?? FIXED }, start: now }))
+    return { now, issues: [...last.issues, ...closed] }
   })
   if (issues.length > 0) { startTicking($) }
 }
