@@ -156,21 +156,6 @@ test('It starts a unit that lives as long as this Claude Code process and wants 
   expect(calls().findIndex(unit('tf-session-'))).toBeLessThan(calls().findIndex(unit('tf-run-')));
 });
 
-const toAuditor = ({ url, body }: { url: string; body: string }) => url.includes('/v1/messages') && body.includes('flaky');
-
-test('It starts the flake auditor as a subagent from /flakes', async ({ terminal }) => {
-  const { log, next } = await proxyRequests();
-  const env = { ...proxyEnv('pr-pane/recent', log), GH_TOKEN: 'gho_mod' };
-  const term = startClaude(terminal, { mod, env, cols: 160, cwd: gitRepo() });
-  await expectTerminal(term.getByText(`Claude Code v${claudeVersion}`)).toBeVisible({ timeout: 15_000 });
-  term.submit('/flakes');
-  const { body } = await next(toAuditor);
-  expect(body).toContain('You audit this repository');
-  expect(body).toContain('gh run list --workflow tests.yml --branch main');
-  expect(body).toContain('Never weaken an assertion');
-  await expectTerminal(term.getByText('tf: started the flake auditor')).toBeVisible({ timeout: 15_000 });
-});
-
 // #51 and #55 merged and edited specs. Test changes are checked in the review step instead (#747). The loop's journal
 // says GitHub changed three times, so the mod refreshes four times (#749).
 test('It starts no spec reviewer on a merged pull request that edits a spec', async ({ terminal }) => {

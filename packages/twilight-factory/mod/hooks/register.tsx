@@ -5,7 +5,7 @@ import { agentEnded, agentRequest, stopIdle } from './agent-requests'
 import { diffView } from './diff'
 import { branch } from './epics'
 import { FADE_MS, HOLD_MS, envMs } from './fade'
-import { denied, FAILED, runJson } from './failure'
+import { runJson } from './failure'
 import { failureRowCount, failureRows } from './failure-rows'
 import { cliPath, wanted } from './format'
 import { closedIcons, issueRows, rereadCrashedIssue, resumeFading, rowKeys, trackClosed } from './issue-list'
@@ -15,9 +15,9 @@ import { findHome } from './home'
 import { originRepo, startLoop } from './loop'
 import { followNotices } from './notices'
 import { PANE, TITLE, refreshAgents, resize, session } from './pane'
-import { about, flakeAuditor } from './prompts'
+import { about } from './prompts'
 import { closeReview, markReviewed, turnPage } from './review'
-import { isSpare, refusal } from './session'
+import { isSpare } from './session'
 import { statusKeys, statusMenu, statusRow } from './status-row'
 import type { Fading, Opened, Running, Snapshot } from '../types'
 
@@ -33,7 +33,6 @@ const snapshot = atom({ plugin: 'tf', key: 'snapshot' } as const, { issues: [] }
 const readIssues = (value: Snapshot | undefined) => (value && !(value.error || value.issuesError) ? value.issues : undefined)
 
 // The mod draws what `tf state --json` reads; Kevin's answers to drafts go through `tf approve` and `tf reject`. tf's loop is `tf run`, which the mod starts when none runs.
-// /flakes starts tf's flake auditor as a subagent.
 // The agents run here, as subagents of this session: tf's process starts none.
 // The status row's menu starts a tests run on main, as tf's own does.
 // tf's issue and pull request machines start and stop their agents here, as tf-worker subagents (#805).
@@ -118,7 +117,6 @@ export const register: Register = on => {
       }
     }
     await $.command.register({ name: 'twilightfactory', description: 'Show twilight factory: the state of main and the issues' })
-    await $.command.register({ name: 'flakes', description: 'Start an agent that finds flaky tests and fixes the root cause of each' })
     void $.ui.open({ id: PANE, title: TITLE })
     void refresh('github')
     // GitHub's changes come from tf's loop (followNotices). The clock stands for the inputs no event reaches: the agents'
@@ -140,15 +138,6 @@ export const register: Register = on => {
     session.paneRows = wanted(await read($, snapshot), await read($, opened))
     await $.ui.open({ id: PANE, title: TITLE, rows: session.paneRows })
     return { text: 'tf pane opened' }
-  })
-
-  // Kevin starts an audit by hand, so tf's machines are unchanged (#520). It starts in the session's checkout,
-  // which it only reads: each fix gets a worktree of its own.
-  on('command.run', { command: 'flakes' }, async $ => {
-    const refused = await refusal($, session.cwd, 'agent')
-    if (refused) { return { text: `tf: couldn't start the flake auditor: ${FAILED[refused]}` } }
-    const { deny } = await $.agent.spawn({ prompt: flakeAuditor, description: 'flake audit' })
-    return { text: deny ? `tf: couldn't start the flake auditor: ${FAILED[denied($, 'flake audit', deny)]}` : 'tf: started the flake auditor' }
   })
 
   // The issue rows and the issue view's agent row follow agents as they start and stop.

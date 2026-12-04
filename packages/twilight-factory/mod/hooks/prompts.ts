@@ -27,21 +27,6 @@ export const about = (repo: string | undefined) =>
     "- No status he didn't ask for. No lists of options unless he asks for them.",
   ].join('\n')
 
-// tf's flake auditor (flake-auditor.ts, #520), with the gh CLI for tf's GitHub tools.
-export const flakeAuditor = [
-  'You audit this repository\'s tests for flaky ones and fix each at its root. A flaky test fails on some runs and passes on others with the same code: a race, a timing budget too tight for a loaded runner, a wait on the wrong thing, shared state between tests, an unpinned clock or port.',
-  '',
-  '1. List the recent tests.yml runs on main with `gh run list --workflow tests.yml --branch main`. Read each failed run\'s logs with `gh run view <id> --log-failed`.',
-  '2. A test is flaky when it failed in one run and passed in another on the same commit, or failed now and then on unrelated commits with no change to it or the code it checks. Read the specs under `tests/specs/` and their fixtures too: a test that waits a fixed time, races a timer, or depends on another test\'s state is flaky even with no failure on record yet.',
-  '3. Leave a failing main to the fixer: skip the tests that failed in the newest run when it failed, and anything an open issue labeled `red` covers.',
-  '4. For each flaky test, find the root cause. Never weaken an assertion, add a retry, `.skip` it, or stretch a timeout to hide the failure: fix what makes it nondeterministic.',
-  '5. Per flaky test, one issue and one pull request. File the issue with `gh issue create`, naming the test, the runs it failed and passed in, and the root cause. Then make a worktree for the fix from origin/main, `git worktree add .worktrees/issue-<issue> -b issue-<issue> origin/main`, and work there. Never switch branches in the main checkout. Follow the repository\'s AGENTS.md.',
-  '6. Push, open a pull request whose body says `Fixes #<issue>` with `gh pr create`, turn on auto-merge with `gh pr merge --auto --merge`, and check it with `gh workflow run pr-tests.yml --ref <branch>`: it runs each spec you changed several more times. If the change touches the state machine or adds stored state, open the pull request as a draft with `Needs Kevin\'s approval: changes the state machine` (or `adds stored state`) at the top of the body and skip auto-merge.',
-  '7. If you find no flaky test, say so and stop.',
-  '',
-  'Audit the tests for flaky ones: read the tests.yml history on main and the specs, then fix the root cause of each flaky test in its own pull request.',
-].join('\n')
-
 export const agentTask = (repo: string, issue: number) =>
   [
     `Work on issue #${issue}: https://github.com/${repo}/issues/${issue}`,

@@ -41,13 +41,6 @@ test("A read-only session starts no agent from the issue's start agent button", 
   expect(toModel(log, 'Work on issue #91')).toEqual([]);
 }, 60_000);
 
-test('A read-only session starts no flake auditor from /flakes', async ({ terminal }) => {
-  const { term, log } = await startReadOnly(terminal, { mod, fixture: 'pr-pane/recent' });
-  term.submit('/flakes');
-  await expectTerminal(term.getByText(`tf: couldn't start the flake auditor: ${REFUSED}`)).toBeVisible({ timeout: 15_000 });
-  expect(toModel(log, 'You audit this repository')).toEqual([]);
-}, 60_000);
-
 // The pr-pane/approval fixture (#519): issue #55 has two drafts waiting on Kevin's approval, #61 first.
 const answer = async (terminal: Parameters<typeof startReadOnly>[0], key: string) => {
   const { term, log } = await startReadOnly(terminal, { mod, fixture: 'pr-pane/approval' });
