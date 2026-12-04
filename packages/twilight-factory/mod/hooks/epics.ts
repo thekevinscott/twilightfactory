@@ -10,7 +10,8 @@ const opened = atom({ plugin: 'tf', key: 'opened' } as const, { number: 0 } as O
 const snapshot = atom({ plugin: 'tf', key: 'snapshot' } as const, { issues: [] } as Snapshot, { shape: 'snapshot-2' })
 
 // Right or left on the list's row `ringed`: on an epic they open and close its sub-issues, on a sub-issue left goes
-// up to its epic. Whether the key was taken. A declaration, so the hooks module follows $ into it.
+// up to its epic. The list takes both on every row: passed on, Claude Code takes left to background the session (#928).
+// Whether the key was taken. A declaration, so the hooks module follows $ into it.
 export async function branch($: EngineInterface, ringed: string | undefined, open: boolean) {
   if ((await read($, opened)).number !== 0 || (await read($, diff)).length > 0) { return false }
   const { issues } = await read($, snapshot)
@@ -24,7 +25,6 @@ export async function branch($: EngineInterface, ringed: string | undefined, ope
   const parent = issues.find(issue => shown.includes(issue.number) && issue.subIssues?.some(sub => `#${sub.number}` === ringed))
   if (parent && !open) {
     await $.ui.focus({ requestId: PANE, key: `#${parent.number}` })
-    return true
   }
-  return false
+  return true
 }
