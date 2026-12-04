@@ -69,12 +69,23 @@ const newComments = async (github: GitHub, repo: string, pr: OpenPullRequest) =>
   return pushed === undefined || Date.parse(others) > Date.parse(pushed);
 };
 
-// Same rule as main: only a failure or a job timeout counts, and a run still going does not.
+const tfLastActed = async (github: GitHub, repo: string, pr: OpenPullRequest) => {
+  const all = await comments(github, repo, pr.number);
+  const tf = all.filter(comment => targetLastChange([comment]) === undefined).map(({ createdAt }) => createdAt);
+  const { data } = await github.rest.repos.getCommit({ ...split(repo), ref: pr.headSha });
+  const pushed = data.commit.committer?.date;
+  return latest(pushed === undefined ? tf : [...tf, pushed]);
+};
+
+// Same rule as main: only a failure or a job timeout counts, and a run still going does not. A run that finished
+// before tf last acted was already the agent's turn, or an agent that can't fix it would restart every tick.
 const ownTestsFailed = async (github: GitHub, repo: string, pr: OpenPullRequest) => {
   if (!pr.labels.includes(gh.RUN_CI_LABEL)) { return false; }
   const { data } = await github.rest.actions.listWorkflowRuns({ ...split(repo), workflow_id: gh.WORKFLOW, head_sha: pr.headSha, per_page: 1 });
   const [run] = data.workflow_runs;
-  return run?.status === "completed" && (run.conclusion === "failure" || run.conclusion === "timed_out");
+  if (run?.status !== "completed" || (run.conclusion !== "failure" && run.conclusion !== "timed_out")) { return false; }
+  const acted = await tfLastActed(github, repo, pr);
+  return acted === undefined || Date.parse(run.updated_at) > Date.parse(acted);
 };
 
 // Read in the machine's order and only as far as it looks, which spares GitHub's rate limit.

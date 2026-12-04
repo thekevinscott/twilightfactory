@@ -10,7 +10,7 @@ export interface PullRequestInput {
   conflicted: boolean;
   // Since tf's latest push or comment on the PR.
   newComments: boolean;
-  // Labeled run-ci, and its newest own tests.yml run on its head failed.
+  // Labeled run-ci, and its newest own tests.yml run on its head failed after tf's latest push or comment on the PR.
   ownTestsFailed: boolean;
 }
 

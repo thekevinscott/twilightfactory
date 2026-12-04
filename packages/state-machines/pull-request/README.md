@@ -19,7 +19,7 @@ flowchart TD
     MC -- yes --> AG[[agent.md: pull request]]
     MC -- no --> NC{New comments since<br/>tf last acted on it?}
     NC -- yes --> AG
-    NC -- no --> RF{Labeled run-ci and its newest<br/>own tests run failed?}
+    NC -- no --> RF{Labeled run-ci and its newest<br/>own tests run failed since<br/>tf last acted on it?}
     RF -- yes --> AG
     RF -- no --> WT[WAIT]
 ```
@@ -28,7 +28,7 @@ flowchart TD
 
 Auto-merge is on only while no agent is working, so the PR can't merge under an agent and lose its commits (#913). Once the agent has delivered or commented, SET_TO_AUTOMERGE turns it back on.
 
-A `run-ci` PR is judged by its own `tests.yml` run on its head, so a failed one blocks it until a new head passes. An agent fixes it forward; its push starts a new run (#893).
+A `run-ci` PR is judged by its own `tests.yml` run on its head, so a failed one blocks it until a new head passes. An agent fixes it forward; its push starts a new run (#893). A failed run counts only if it finished after tf last acted, so an agent that can't fix it and finishes with nothing isn't started again on the same run.
 
 Actions:
 - **DISABLE_AUTOMERGE**: turns off the PR's auto-merge.
@@ -39,5 +39,5 @@ Actions:
 
 `twilight-pull-request-machine`, on the [generic machine](../state-machine/README.md). It only decides; tf acts on the state.
 
-- `pullRequestState({ agentWorking, autoMerge, conflicted, newComments, ownTestsFailed })` returns `DISABLE_AUTOMERGE`, `SET_TO_AUTOMERGE`, `AGENT` or `WAIT`. `newComments` means since tf last acted on the PR. `ownTestsFailed` means it is labeled `run-ci` and its newest `tests.yml` run on its head failed or timed out. `AGENT` enters the [agent machine](../agent/README.md) with the PR's parameters.
+- `pullRequestState({ agentWorking, autoMerge, conflicted, newComments, ownTestsFailed })` returns `DISABLE_AUTOMERGE`, `SET_TO_AUTOMERGE`, `AGENT` or `WAIT`. `newComments` means since tf last acted on the PR. `ownTestsFailed` means it is labeled `run-ci` and its newest `tests.yml` run on its head failed or timed out after tf last acted on the PR. `AGENT` enters the [agent machine](../agent/README.md) with the PR's parameters.
 - `pullRequestMachine(inputs)` runs it over an async iterable per input.
