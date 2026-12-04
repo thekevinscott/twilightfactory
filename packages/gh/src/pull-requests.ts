@@ -52,6 +52,17 @@ export const enableAutoMerge = async (
   return "merged";
 };
 
+const disableAutoMergeMutation = `
+mutation DisableAutoMerge($pullRequestId: ID!) {
+  disablePullRequestAutoMerge(input: { pullRequestId: $pullRequestId }) {
+    pullRequest { number }
+  }
+}`;
+
+export const disableAutoMerge = async (github: Octokit, { nodeId }: Pick<PullRequest, "nodeId">) => {
+  await github.graphql(disableAutoMergeMutation, { pullRequestId: nodeId });
+};
+
 // Each open pull request's head branch and commit, drafts included.
 export const openHeads = async (github: Octokit, repo: string) => {
   const [owner = "", name = ""] = repo.split("/");
