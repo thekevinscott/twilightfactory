@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
 import { expect } from 'vitest';
-import { claudeVersion, startClaude } from '../../claude-code.ts';
+import { claudeVersion, clickable, startClaude } from '../../claude-code.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 
@@ -32,19 +32,13 @@ test('A click on an issue row moves the ring to it and stays on the list', async
   const term = startClaude(terminal, { mod, env, cols: 160, cwd: gitRepo() });
   await expectTerminal(term.getByText(`Claude Code v${claudeVersion}`)).toBeVisible({ timeout: 15_000 });
   await expectTerminal(term.getByText('#90 A plain issue')).toBeVisible({ timeout: 15_000 });
+  const seenAt = Date.now();
   term.write('\x18');
   term.write('\t');
   await expect.poll(holdsFocus(term, '#120 Nest the pane')).toBe(true);
-  // Claude Code can drop a click that lands just after the pane takes the keys; a click only selects, so clicking again is safe.
-  await expect
-    .poll(
-      async () => {
-        if (!holdsFocus(term, '#90 A plain issue')()) { await click(term, '#90 A plain issue'); }
-        return holdsFocus(term, '#90 A plain issue')();
-      },
-      { interval: 500, timeout: 10_000 },
-    )
-    .toBe(true);
+  await clickable(seenAt);
+  await click(term, '#90 A plain issue');
+  await expect.poll(holdsFocus(term, '#90 A plain issue')).toBe(true);
   // An opened issue loads its detail first; give it the time it takes to draw.
   await sleep(2000);
   expect(term.getByText('Esc back').cells).toEqual([]);

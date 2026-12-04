@@ -16,7 +16,7 @@ import { originRepo, startLoop } from './loop'
 import { followNotices } from './notices'
 import { PANE, TITLE, refreshAgents, resize, session } from './pane'
 import { about, flakeAuditor } from './prompts'
-import { closeReview, turnPage } from './review'
+import { closeReview, markReviewed, turnPage } from './review'
 import { isSpare, refusal } from './session'
 import { statusKeys, statusMenu, statusRow } from './status-row'
 import type { Fading, Opened, Running, Snapshot } from '../types'
@@ -206,7 +206,7 @@ export const register: Register = on => {
     const shownDiff = await read($, diff)
     if (shownDiff.length > 0) {
       drawn = []
-      return diffView(ui, shownDiff, await read($, diffPage), () => closeReview($), page => void turnPage($, shownDiff, page))
+      return diffView(ui, shownDiff, await read($, diffPage), () => closeReview($), page => void turnPage($, shownDiff, page), () => void markReviewed($))
     }
     const shown = await read($, snapshot)
     const shownIssue = await read($, opened)
