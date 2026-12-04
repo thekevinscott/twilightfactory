@@ -87,9 +87,10 @@ export const ownTestsFailed = async (github: GitHub, repo: string, pr: OpenPullR
 // Read in the machine's order and only as far as it looks, which spares GitHub's rate limit.
 // agentWorking is false until its fetch lands (#913).
 export const pullRequestInput = async (github: GitHub, repo: string, pr: OpenPullRequest): Promise<PullRequestInput> => {
-  if (!pr.autoMerge) { return { agentWorking: false, autoMerge: false, conflicted: false, newComments: false }; }
-  if (await conflicted(github, repo, pr.number)) { return { agentWorking: false, autoMerge: true, conflicted: true, newComments: false }; }
-  return { agentWorking: false, autoMerge: true, conflicted: false, newComments: await newComments(github, repo, pr) };
+  if (!pr.autoMerge) { return { agentWorking: false, autoMerge: false, conflicted: false, newComments: false, ownTestsFailed: false }; }
+  if (await conflicted(github, repo, pr.number)) { return { agentWorking: false, autoMerge: true, conflicted: true, newComments: false, ownTestsFailed: false }; }
+  if (await newComments(github, repo, pr)) { return { agentWorking: false, autoMerge: true, conflicted: false, newComments: true, ownTestsFailed: false }; }
+  return { agentWorking: false, autoMerge: true, conflicted: false, newComments: false, ownTestsFailed: await ownTestsFailed(github, repo, pr) };
 };
 
 const baseLastCommit = async (github: GitHub, repo: string, pr: OpenPullRequest) =>
