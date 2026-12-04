@@ -1,5 +1,5 @@
 import { atom, read, update } from 'claude-code'
-import type { UiPressArgument } from 'claude-code'
+import type { EngineInterface, Register, UiPressArgument } from 'claude-code'
 
 import { cells, status, statusParts } from './format'
 import { MENU, menuItems, runChoice } from './menu'
@@ -7,9 +7,11 @@ import { PANE, TITLE, resize, session } from './pane'
 import type { Render$, Ui } from './pane'
 import { cut } from './release'
 import { openReview } from './review'
-import type { RunMenu, Snapshot } from '../types'
+import type { Opened, RunMenu, Snapshot } from '../types'
 
 const menu = atom({ plugin: 'tf', key: 'menu' } as const, { open: false } as RunMenu, { shape: 'menu-1' })
+const diff = atom({ plugin: 'tf', key: 'diff' } as const, [] as string[], { shape: 'diff-1' })
+const opened = atom({ plugin: 'tf', key: 'opened' } as const, { number: 0 } as Opened, { shape: 'opened-1' })
 
 const GAP = 2
 
@@ -65,7 +67,7 @@ export const statusKeys = ({ review }: Snapshot, menuOpen: boolean) => [
   ...(menuOpen ? MENU : []),
 ]
 
-// The status row's menu, open under it until a pick.
+// The status row's menu, open under it until a pick or Escape.
 export async function statusMenu($: Render$, ui: Ui) {
   const choose = async ({ element }: UiPressArgument) => {
     await update($, menu, () => ({ open: false }))
@@ -73,4 +75,23 @@ export async function statusMenu($: Render$, ui: Ui) {
     await runChoice($, session.cwd, element)
   }
   return (await read($, menu)).open ? menuItems(ui, choose) : []
+}
+
+async function closeMenu($: EngineInterface) {
+  await update($, menu, () => ({ open: false }))
+  await resize($)
+  await $.ui.focus({ requestId: PANE, key: 'status' }).catch(() => undefined)
+}
+
+// The menu stays open behind an issue or the review, where Escape belongs to them.
+const menuShown = async ($: EngineInterface) =>
+  (await read($, menu)).open && (await read($, opened)).number === 0 && (await read($, diff)).length === 0
+
+// The key goes on unanswered after 50 ms, so closeMenu is not awaited.
+export function menuEscape(on: Parameters<Register>[0]) {
+  on('ui.key', { component: 'Pane', requestId: PANE, key: 'escape' }, async ($, e, next) => {
+    if (!(await menuShown($))) { return next(e) }
+    void closeMenu($)
+    return {}
+  })
 }
