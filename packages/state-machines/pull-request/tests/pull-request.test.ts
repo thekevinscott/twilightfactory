@@ -1,14 +1,15 @@
 import { expect, test } from "vitest";
 import { type PullRequestInput, pullRequestMachine, pullRequestState } from "../src/index.js";
 
-const quiet: PullRequestInput = { autoMerge: true, conflicted: false, newComments: false };
+const quiet: PullRequestInput = { autoMerge: true, conflicted: false, newComments: false, ownTestsFailed: false };
 
 test.each<[string, Partial<PullRequestInput>, string]>([
   ["auto-merge is off", { autoMerge: false }, "SET_TO_AUTOMERGE"],
   ["auto-merge is off, even with a conflict and new comments", { autoMerge: false, conflicted: true, newComments: true }, "SET_TO_AUTOMERGE"],
   ["it has merge conflicts", { conflicted: true }, "AGENT"],
   ["it has new comments since tf last acted on it", { newComments: true }, "AGENT"],
-  ["auto-merge is on, no conflict, no new comments", {}, "WAIT"],
+  ["it is labeled run-ci and its newest own tests run on its head failed", { ownTestsFailed: true }, "AGENT"],
+  ["auto-merge is on, no conflict, no new comments, no failed own tests run", {}, "WAIT"],
 ])("The pull request machine: %s", (_, input, state) => {
   expect(pullRequestState({ ...quiet, ...input })).toBe(state);
 });
@@ -27,6 +28,6 @@ const collect = async <T>(states: AsyncIterable<T>) => {
 };
 
 test("The pull request machine follows its inputs: a new comment enters the agent machine", async () => {
-  const machine = pullRequestMachine({ autoMerge: from(true), conflicted: from(false), newComments: from(false, true) });
+  const machine = pullRequestMachine({ autoMerge: from(true), conflicted: from(false), newComments: from(false, true), ownTestsFailed: from(false) });
   expect(await collect(machine)).toEqual(["WAIT", "AGENT"]);
 });
