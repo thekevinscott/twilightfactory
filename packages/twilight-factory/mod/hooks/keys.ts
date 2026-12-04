@@ -33,8 +33,13 @@ export async function agentKey($: EngineInterface, ringed: string | undefined) {
   if ((await read($, opened)).number !== 0 || (await read($, diff)).length > 0) { return false }
   const { repo, issues } = await read($, snapshot)
   const issue = [...issues, ...issues.flatMap(top => top.subIssues ?? [])].find(({ number }) => `#${number}` === rowOf(ringed ?? ''))
-  if (!(issue && repo && session.cwd && startable(issues, issue.number, await $.agent.list()))) { return false }
-  void startAgent($, session.cwd, repo, issue.number)
+  if (!issue) { return false }
+  // Taken even when no agent starts, or the a goes on to the prompt (#938).
+  if (repo && session.cwd && startable(issues, issue.number, await $.agent.list())) {
+    void startAgent($, session.cwd, repo, issue.number)
+  } else if ((issue.pullRequests ?? []).length > 0) {
+    $.ui.toast(`tf: no agent: a pull request closes #${issue.number}`)
+  }
   return true
 }
 

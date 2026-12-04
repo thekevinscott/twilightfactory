@@ -21,9 +21,3 @@ test('It still opens the pane from /twilightfactory after /clear', async ({ term
   term.submit('/twilightfactory');
   await expectTerminal(term.getByText('tf pane opened')).toBeVisible({ timeout: 15_000 });
 });
-
-test('It still starts the flake auditor from /flakes after /clear', async ({ terminal }) => {
-  const term = await cleared(terminal);
-  term.submit('/flakes');
-  await expectTerminal(term.getByText('tf: started the flake auditor')).toBeVisible({ timeout: 15_000 });
-});

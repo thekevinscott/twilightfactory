@@ -24,7 +24,9 @@ test('It offers no start agent on an issue an open pull request closes, in its v
   term.write('\x18');
   term.write('\t');
   await expect.poll(holdsFocus(term, '#91 Open and in review')).toBe(true);
+  // Keys sent together reach the prompt as one chunk of text, so Enter waits until the a is taken.
   term.write('a');
+  await expectTerminal(term.getByText('tf: no agent: a pull request closes #91')).toBeVisible();
   term.write('\r');
   await expectTerminal(term.getByText('Last line of the body')).toBeVisible({ timeout: 15_000 });
   term.write('a');

@@ -6,11 +6,12 @@ import { TICK_MS, hex, spinFrame } from './fade'
 import { owns, startable } from './issue'
 import { runJson } from './failure'
 import { cliPath, row, rowIcon } from './format'
-import { PANE, TITLE, agents as liveAgents, resize, session, treeRows } from './pane'
+import { PANE, TITLE, resize, session, treeRows } from './pane'
 import type { Render$, Ui } from './pane'
 import { cellKeys, hasPullRequest, isEpicRow, openKey, prKey } from './table'
 import type { Fading, Issue, IssueDetail, Opened, Running, Snapshot, Tab } from '../types'
 
+const agents = atom({ plugin: 'tf', key: 'agents' } as const, [] as Running[], { shape: 'agents-1' })
 const fading = atom({ plugin: 'tf', key: 'fading' } as const, { now: 0, issues: [] } as Fading, { shape: 'fading-1' })
 const opened = atom({ plugin: 'tf', key: 'opened' } as const, { number: 0 } as Opened, { shape: 'opened-1' })
 const snapshot = atom({ plugin: 'tf', key: 'snapshot' } as const, { issues: [] } as Snapshot, { shape: 'snapshot-2' })
@@ -47,7 +48,7 @@ const anySpins = (issues: Issue[]): boolean => issues.some(issue => spins(issue)
 
 // The clock runs while a dot spins, unless a spec pinned its frame.
 async function spinning($: EngineInterface) {
-  return session.spinFrame === undefined && anySpins((await read($, snapshot)).issues.map(atWork(await read($, liveAgents))))
+  return session.spinFrame === undefined && anySpins((await read($, snapshot)).issues.map(atWork(await read($, agents))))
 }
 
 const unclaimed = (issue: Issue) => issue.state === 'open' && issue.icon?.trim() === UNCLAIMED
@@ -129,10 +130,10 @@ export async function openIssue($: EngineInterface, picked: number, tab?: Tab) {
   await update($, opened, () => (tab ? { number: picked, tab } : { number: picked }))
   // The ring keeps its place in the pane, so it would land wherever the row's index falls in the issue view. It goes on
   // start agent, else on the issue's agent, else on Esc back.
-  const agents = await $.agent.list()
+  const running = await $.agent.list()
   const ringOn = (key: string) => $.ui.focus({ requestId: PANE, key })
-  if (startable((await read($, snapshot)).issues, picked, agents)) { await ringOn('start-agent') }
-  else { await ringOn(agents.some(owns(picked)) ? 'agent' : 'back') }
+  if (startable((await read($, snapshot)).issues, picked, running)) { await ringOn('start-agent') }
+  else { await ringOn(running.some(owns(picked)) ? 'agent' : 'back') }
   await loadIssue($, picked)
 }
 
