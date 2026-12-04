@@ -2,6 +2,7 @@ import { atom, read, update } from 'claude-code'
 import type { Register } from 'claude-code'
 
 import { agentEnded, agentRequest, stopIdle } from './agent-requests'
+import { commandBar, ringedCommands } from './command-bar'
 import { diffView } from './diff'
 import { branch } from './epics'
 import { FADE_MS, HOLD_MS, envMs } from './fade'
@@ -189,9 +190,12 @@ export const register: Register = on => {
     if (now < 0) { ringed = keys[Math.min(at, keys.length - 1)] }
     return now >= 0 && now !== at ? ringed : undefined
   }
-  on('ui.focus', { component: 'Pane', requestId: PANE }, (_$, e, next) => {
+  // The command bar follows the ring.
+  on('ui.focus', { component: 'Pane', requestId: PANE }, async ($, e, next) => {
     ringed = e.element
-    return next(e)
+    const focused = await next(e)
+    $.ui.invalidate('ui.render')
+    return focused
   })
   // The ring's own ui.focus can land after the next key under load, so a move records where it put the ring.
   const moved = (row: string | false | undefined) => {
@@ -237,7 +241,8 @@ export const register: Register = on => {
       return openedIssue($, ui, shown, shownIssue)
     }
     const popover = await statusMenu($, ui)
-    const room = Math.max(1, (e.viewport?.rows ?? 24) - 3 - failureRowCount(shown))
+    const commands = await ringedCommands($, shown, e.props.isFocused ? ringed : undefined)
+    const room = Math.max(1, (e.viewport?.rows ?? 24) - 3 - failureRowCount(shown) - (session.bar ? 1 : 0))
     const [live, faded, open] = [await read($, agents), await read($, fading), await read($, expanded)]
     const back = follow([...statusKeys(shown), ...rowKeys(shown, faded, open, room), ...(popover ? MENU : [])])
     if (back) { $.clock.after(REFOCUS_MS, () => void $.ui.focus({ requestId: PANE, key: back }).catch(() => undefined)) }
@@ -248,6 +253,7 @@ export const register: Register = on => {
         {statusRow($, ui, shown, e.props.bodyColumns)}
         {issueRows($, ui, shown, faded, open, room, live)}
         {failureRows(ui, shown)}
+        {commandBar(ui, commands)}
         {popover}
       </Box>
     )
