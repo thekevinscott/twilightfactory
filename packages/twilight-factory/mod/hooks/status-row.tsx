@@ -89,6 +89,12 @@ export function statusRowMove(drawn: string[], ringed: string | undefined, key: 
   return at < end ? drawn[at + 1] : undefined
 }
 
+// Puts the ring on the row an arrow moved it to, if any.
+export function focusRow($: EngineInterface, row: string | undefined) {
+  if (row) { void $.ui.focus({ requestId: PANE, key: row }).catch(() => undefined) }
+  return Boolean(row)
+}
+
 // The status row's menu, open until a pick or Escape: a popover over the rows below, which stay where they are (#950).
 export async function statusMenu($: Render$, ui: Ui) {
   // The popover is the last thing drawn, so the ring goes back to the status rather than to the list's last row.
