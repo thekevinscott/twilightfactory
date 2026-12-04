@@ -64,6 +64,21 @@ program
   });
 
 program
+  .command("mark-reviewed")
+  .description("record main as reviewed up to <sha> in reviews/, on a branch of its own, and open a PR with auto-merge on")
+  .argument("<sha>", "the last commit the review covered")
+  .option("--comments <text>", "Kevin's comments, the record's body", "")
+  .action(async (sha: string, { comments }: { comments: string }) => {
+    const { markReviewed } = await import("./mark-reviewed.js");
+    try {
+      process.stdout.write(`${await markReviewed(process.cwd(), sha, comments)}\n`);
+    } catch (error) {
+      process.stderr.write(`tf: couldn't mark reviewed: ${error instanceof Error ? error.message : String(error)}\n`);
+      process.exitCode = 1;
+    }
+  });
+
+program
   .command("prompt")
   .description("print the task of the agent a start request asks for, changing nothing")
   .addArgument(new Argument("<kind>").choices(["issue", "pr"]))

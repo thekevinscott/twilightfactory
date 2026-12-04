@@ -53,7 +53,6 @@ export const mainWatcher = () => {
   };
   return defineWatcher({
     types: ["main.run", "main.measured_run", "main.red_run", "main.head", "main.red_issues"],
-    immediate: true,
     webhook: { event: ["workflow_run", "push", "issues"], changes: (_event, context) => changed(context) },
     poll: changed,
   });

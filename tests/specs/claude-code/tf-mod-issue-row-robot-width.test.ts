@@ -29,6 +29,6 @@ test('It keeps the robot row title in the column of the other rows when the term
   term.write('\x1b[A');
   await expect.poll(holdsFocus(term, '#91 Worktree'), { timeout: 15_000 }).toBe(true);
   term.write('a');
-  await expectTerminal(term.getByText(/🤖 +#91 Worktree/)).toBeVisible({ timeout: 15_000 });
+  await expectTerminal(term.getByText(/🤖 +[◐◓◑◒] #91 Worktree/)).toBeVisible({ timeout: 15_000 });
   await expect.poll(() => column(term, '#91 Worktree')).toBe(column(term, '#90 Open'));
 }, 60_000);

@@ -19,9 +19,9 @@ test('A completed issue keeps its ✅ while it fades, even when a stale read lis
   await expectTerminal(term.getByText(/#41 Merges second/)).toBeVisible({ timeout: 15_000 });
   proxyEnv('pr-pane/fading-merged', log);
   journal.write('changed: issues');
-  await expectTerminal(term.getByText(/✅ +#41 Merges second/)).toBeVisible({ timeout: 15_000 });
+  await expectTerminal(term.getByText(/✅ +● #41 Merges second/)).toBeVisible({ timeout: 15_000 });
   proxyEnv('pr-pane/fading', log);
   await journal.refreshes(stateReads, 2);
   await sleep(500);
-  expect(term.getByText(/✅ +#41 Merges second/).cells.length).toBeGreaterThan(0);
+  expect(term.getByText(/✅ +● #41 Merges second/).cells.length).toBeGreaterThan(0);
 }, 40_000);

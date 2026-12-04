@@ -22,5 +22,5 @@ test('It shows a robot on an issue row while the agent started on it works', asy
   term.write('\t');
   await expect.poll(holdsFocus(term, '#91 Open and in review')).toBe(true);
   term.write('a');
-  await expectTerminal(term.getByText(/🤖 +#91 Open and in review/)).toBeVisible({ timeout: 15_000 });
+  await expectTerminal(term.getByText(/🤖 +[◐◓◑◒] #91 Open and in review/)).toBeVisible({ timeout: 15_000 });
 }, 60_000);

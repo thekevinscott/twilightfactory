@@ -4,7 +4,7 @@ import { agentIssues, alive } from "./agent-worktree.js";
 import { type Config, loadConfig } from "./config.js";
 import { type MainState, readState } from "./current-state.js";
 import { githubRepo } from "./github-repo.js";
-import { type IssueMarks, noMarks, stateIcon } from "./issue-marks.js";
+import { type FixCi, type IssueMarks, noMarks, stateIcon } from "./issue-marks.js";
 import { pausedLine } from "./rate-limit.js";
 import { isDue, releaseTag } from "./release.js";
 import { isFull, reviewSize, shortReviewBar, unreviewedLines } from "./review-bar.js";
@@ -31,6 +31,20 @@ export const signedIn = async (cwd: string) => ({
 
 type GitHub = ReturnType<typeof gh.client>;
 
+const fixCi = (run: gh.Run | null): FixCi | undefined => {
+  if (!run) { return undefined; }
+  if (run.status !== "completed") { return "running"; }
+  if (run.conclusion === "success") { return "passed"; }
+  return run.conclusion === "failure" || run.conclusion === "timed_out" ? "failed" : undefined;
+};
+
+// A run-ci pull request is judged by its own tests.yml run, so its issue's icon follows that run (#891).
+const fixRuns = (github: GitHub, repo: string, marks: IssueMarks, details: gh.PullRequestDetail[]) =>
+  Promise.all(details.filter(({ labels, headSha }) => labels.includes(gh.RUN_CI_LABEL) && headSha !== "").map(async ({ headSha, closes }) => {
+    const ci = fixCi(await gh.headRun(github, repo, headSha).catch(() => null));
+    if (ci) { for (const issue of closes) { marks.ci.set(issue, ci); } }
+  }));
+
 const asked = (github: GitHub, repo: string, number: number) => gh.issueComments(github, repo, number).then(askedKevin, () => false);
 
 // The marks tf's own pane gets from its loop, read from GitHub and the agents' worktrees. tf asks Kevin in a comment,
@@ -53,10 +67,13 @@ const issueMarks = async (github: GitHub, repo: string, cwd: string, red: Promis
       if (merge.drafts.includes(pr.number) && pr.body.trimStart().startsWith(gh.NEEDS_APPROVAL)) { marks.awaiting.add(issue); }
     }
   }
-  await Promise.all(agents.map(async ({ issue: number, dir }) => {
-    if (await alive(dir)) { marks.working.add(number); }
-    else if (await asked(github, repo, number)) { marks.asking.add(number); }
-  }));
+  await Promise.all([
+    fixRuns(github, repo, marks, details),
+    ...agents.map(async ({ issue: number, dir }) => {
+      if (await alive(dir)) { marks.working.add(number); }
+      else if (await asked(github, repo, number)) { marks.asking.add(number); }
+    }),
+  ]);
   await Promise.all((await red).map(async number => {
     if (await asked(github, repo, number)) { marks.phases.set(number, "question"); }
   }));
@@ -117,7 +134,10 @@ export const snapshot = async (cwd: string) => {
     const shared = { repo, main: state, warning, behind, review: bar, release: due };
     if ("error" in issues) { return { ...shared, issues: [], issuesError: issues.error }; }
     const note = (shown: number) => latestNote(notes, shown, closers.get(shown) ?? []);
-    return { ...shared, issues: issues.map(listed => Object.assign(listed, { icon: stateIcon(listed, marks), note: note(listed.number) })) };
+    // The open pull requests that close each issue, so the mod offers no agent where tf's pull-request machine starts them (#938).
+    const withPullRequests = (listed: gh.IssueStatus): gh.IssueStatus & { pullRequests: number[] } =>
+      Object.assign(listed, { pullRequests: closers.get(listed.number) ?? [], ...(listed.subIssues ? { subIssues: listed.subIssues.map(withPullRequests) } : {}) });
+    return { ...shared, issues: issues.map(listed => Object.assign(withPullRequests(listed), { icon: stateIcon(listed, marks), note: note(listed.number) })) };
   } catch (error) {
     if (gh.isRateLimit(error)) { return { repo, warning, issues: [], error: pausedLine(error) }; }
     throw error;
@@ -131,14 +151,16 @@ export const dispatch = async (cwd: string, kind: gh.Kind) => {
   await gh.startRun(gh.dispatchClient(token, app), await githubRepo(cwd), kind);
 };
 
-// One issue with its body, its comments and the drafts it waits on Kevin to approve, for a screen that isn't tf's own to drill into.
+// One issue with its body, its comments, the newest pull request that closes it and the drafts it waits on Kevin to approve, for a screen that isn't tf's own to drill into.
 export const issue = async (cwd: string, number: number) => {
   const { github, repo } = await signedIn(cwd);
-  const [detail, approvals] = await Promise.all([
+  const [detail, approvals, pullRequest, closing] = await Promise.all([
     gh.issueDetail(github, repo, number),
     gh.approvalPullRequests(github, repo, number).catch(() => []),
+    gh.issuePullRequest(github, repo, number).catch(() => undefined),
+    gh.issuePullRequests(github, repo, number).catch(() => []),
   ]);
-  return { ...detail, approvals };
+  return { ...detail, approvals, pullRequest, closingPullRequest: closing[0]?.url };
 };
 
 // The release the button offers, cut only while it is still the one offered: main may have moved since.

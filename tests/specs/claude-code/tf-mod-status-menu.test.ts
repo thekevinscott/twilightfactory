@@ -41,7 +41,7 @@ const walk = async (term: ReturnType<typeof startClaude>, key: string, check: ()
   await until(check);
 };
 
-// ctrl+x tab rings the first issue; Up walks back over the release and review buttons to the status, and Enter on that opens its menu.
+// ctrl+x tab rings the first issue; Up rings the status, and Enter on that opens its menu.
 const openMenu = async (term: ReturnType<typeof startClaude>) => {
   await expectTerminal(term.getByText(/#91 /)).toBeVisible({ timeout: 15_000 });
   term.write('\x18');
@@ -49,10 +49,10 @@ const openMenu = async (term: ReturnType<typeof startClaude>) => {
   await until(holdsFocus(term, '#91 Open and in review'));
   await walk(term, '\x1b[A', ringsStatus(term));
   term.write('\r');
-  await expectTerminal(term.getByText('measured run')).toBeVisible();
+  await expectTerminal(term.getByText('plain run')).toBeVisible();
 };
 
-// The menu sits under the status row and its buttons: plain run, then measured run.
+// The menu sits under the status row and its buttons.
 const pickInMenu = async (term: ReturnType<typeof startClaude>, items: string[]) => {
   for (const item of items) {
     await walk(term, '\x1b[B', holdsFocus(term, item));
@@ -64,9 +64,27 @@ test('The status row opens a menu, and picking a run dispatches tests.yml on mai
   const { log, next } = await proxyRequests();
   const term = startClaude(terminal, { mod, env: { ...proxyEnv('pr-pane/status-menu', log), GH_TOKEN: 'gho_mod' }, cols: 160, cwd: gitRepo() });
   await openMenu(term);
-  await expectTerminal(term.getByText('plain run')).toBeVisible();
-  await pickInMenu(term, ['plain run', 'measured run']);
+  await pickInMenu(term, ['plain run']);
   const dispatch = await next(isDispatch);
-  expect(JSON.parse(dispatch.body)).toEqual({ ref: 'main', inputs: { kind: 'measured' } });
-  await expectTerminal(term.getByText('tf: started a measured run on main')).toBeVisible({ timeout: 15_000 });
+  expect(JSON.parse(dispatch.body)).toEqual({ ref: 'main', inputs: { kind: 'plain' } });
+  await expectTerminal(term.getByText('tf: started a plain run on main')).toBeVisible({ timeout: 15_000 });
+});
+
+test('The status row menu offers no measured run', async ({ terminal }) => {
+  const { log } = await proxyRequests();
+  const term = startClaude(terminal, { mod, env: { ...proxyEnv('pr-pane/status-menu', log), GH_TOKEN: 'gho_mod' }, cols: 160, cwd: gitRepo() });
+  await openMenu(term);
+  await settle();
+  await expectTerminal(term.getByText('measured run')).notToBeVisible();
+});
+
+test('Esc closes the status row menu without a dispatch, and the ring goes back to the status', async ({ terminal }) => {
+  const { log } = await proxyRequests();
+  const term = startClaude(terminal, { mod, env: { ...proxyEnv('pr-pane/status-menu', log), GH_TOKEN: 'gho_mod' }, cols: 160, cwd: gitRepo() });
+  await openMenu(term);
+  term.write('\x1b');
+  await expectTerminal(term.getByText('plain run')).notToBeVisible();
+  await until(ringsStatus(term));
+  await settle();
+  expect(requestLog(log).filter(isDispatch)).toEqual([]);
 });

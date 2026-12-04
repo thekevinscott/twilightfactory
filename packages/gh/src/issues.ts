@@ -86,6 +86,11 @@ export const closeIssue = async (github: Octokit, repo: string, number: number):
   await github.rest.issues.update({ ...split(repo), issue_number: number, state: "closed", state_reason: "completed" });
 };
 
+export const closeDuplicateIssue = async (github: Octokit, repo: string, number: number, of: number): Promise<void> => {
+  await github.rest.issues.createComment({ ...split(repo), issue_number: number, body: `Duplicate of #${of}` });
+  await github.rest.issues.update({ ...split(repo), issue_number: number, state: "closed", state_reason: "not_planned" });
+};
+
 export const addLabel = async (github: Octokit, repo: string, number: number, label: string): Promise<void> => {
   await github.rest.issues.addLabels({ ...split(repo), issue_number: number, labels: [label] });
 };

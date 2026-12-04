@@ -21,5 +21,5 @@ test("The pane refreshes when tf's loop says GitHub changed, not on its clock", 
   await expectTerminal(term.getByText(/#41 Merges second/)).toBeVisible({ timeout: 15_000 });
   proxyEnv('pr-pane/fading-merged', log);
   await writeFile(journal, 'changed: issues\n');
-  await expectTerminal(term.getByText(/✅ +#41 Merges second/)).toBeVisible({ timeout: 10_000 });
+  await expectTerminal(term.getByText(/✅ +● #41 Merges second/)).toBeVisible({ timeout: 10_000 });
 }, 40_000);

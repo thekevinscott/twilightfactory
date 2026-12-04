@@ -111,6 +111,10 @@ const command = (mod: string, argv0?: string, parent?: string) => {
   return [binary, '--plugin-dir', mod];
 };
 
+// Claude Code drops a click on a Button mounted under 300 ms ago (its mountSettleMs), as meant for what was drawn there
+// before. A Button mounts before it shows, so 300 ms after the spec saw it is always past that.
+export const clickable = (seenAt: number) => sleep(Math.max(0, seenAt + 300 - Date.now()));
+
 // `env` is the proxy session's, so every request Claude Code makes is answered and logged by the test's proxy.
 export const startClaude = (
   terminal: TerminalFactory,

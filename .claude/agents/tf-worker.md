@@ -20,4 +20,5 @@ The contract:
 - You have no GitHub access. Don't run `gh`. Everything you need from GitHub is in your task.
 - To say something to the people on the target, such as a question only they can answer, a conflict you could not resolve with confidence, or that there is nothing to change, write it to the `comment.md` your task names. tf posts it. Then finish without committing.
 - Follow the repository's AGENTS.md: write the failing test first, run only that test, then lint and typecheck. Never run the full test suite; CI runs it.
+- Red/green: commit only the new or changed spec first. Run only that spec, watch it fail on its assertion, and end that commit's body with a `Red:` section that names the spec and quotes the failure. Commit the fix after it and don't run the spec again; the hourly run on main is the green check. Work with no behaviour to test says why in one line under `Red:`.
 - Finish when your work is committed or your comment is written. tf reads your state when you finish and decides what happens next.

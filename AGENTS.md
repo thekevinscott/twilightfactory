@@ -1,15 +1,20 @@
 # Agents
 
-Run `tf context` before anything else. It explains how this repository works and why: merge by default, `main` is often red, and red gets fixed forward. Read it, then follow the rules below.
+@packages/twilight-factory/docs/context.md
+
+The import above explains how this repository works and why: merge by default, `main` is often red, and red gets fixed forward. Harnesses that don't expand `@` imports can print it with `tf context`. Read it, then follow the rules below.
 
 ## Red/green TDD
 
 Every feature and fix starts with a failing test.
 
 1. Write the new test first.
-2. Run only that test and watch it fail for the reason you expect.
-3. Write the code.
-4. Run lint and typecheck, open the PR ready with auto-merge on, and move on. CI runs the full suite on `main`.
+2. Run only that test and watch it fail on its assertion, not on a setup or import error.
+3. Commit only the new or changed spec. That first commit's body ends with a `Red:` section: the spec's name and its quoted failure. tf opens the PR body with the first commit's body, so the failure lands there.
+4. Write the code and commit it after. Don't run the spec again: the hourly run on `main` is the green check.
+5. Run lint and typecheck, open the PR ready with auto-merge on, and move on. CI runs the full suite on `main`.
+
+Work with no behaviour to test, such as docs or a refactor covered by existing specs, says so in one line under `Red:` instead. This is soft: nothing blocks a PR without it.
 
 Step 2 is the only time to run tests locally. Never run the full suite locally: CI is the source of truth, and speed and memory numbers are only accurate there.
 
@@ -45,7 +50,7 @@ Agents merge their own PRs, and don't wait on CI to do it. Write the spec and th
 
 - Open a finished PR ready, with auto-merge on: `gh pr merge <number> --auto --merge`. It merges right away.
 - While `tf` runs, it turns on auto-merge (merge commit) on every refresh for each open pull request that lacks it, so this usually happens without you. It skips drafts.
-- Avoid turning auto-merge off (`gh pr merge --disable-auto`).
+- Avoid turning auto-merge off (`gh pr merge --disable-auto`). tf itself turns it off while an agent works on the pull request, and back on once the agent is done (#913).
 - Don't push work that isn't ready. If you have to push it early, open the PR as a draft (`gh pr create --draft`) and turn on auto-merge only after `gh pr ready`.
 - `pr-tests.yml` is an optional check. Never wait on it before opening or merging. To run it, dispatch it on your branch: `gh workflow run pr-tests.yml --ref <branch>`. It runs only the specs your diff against main touches (`.github/scripts/pr-tests.mjs` prints why), the full suite in four shards when the diff touches shared files, and only lint for docs. Specs and shards run twice, in parallel jobs. It also runs each spec file you added or changed three more times, so a timing flake fails here instead of on main. Each step is capped at 5 minutes; over that, the run aborts. Use it instead of `tests.yml`, which always runs the full suite. Never use `--ref main` for either: only `tf` dispatches runs on main, because those runs belong to its state machine.
 
@@ -101,7 +106,7 @@ No new state machine, and no change to a machine's mermaid diagram, without Kevi
 - Open it as a draft (`gh pr create --draft`), so tf leaves auto-merge off. Don't turn auto-merge on yourself.
 - Keep it as small as possible: only the change Kevin has to approve, e.g. the machine's diff, its unit test and its doc. He must be able to read the whole diff and know what he's approving.
 - Land everything else in separate ordinary PRs that merge on their own: GitHub fetchers, fixtures, prompts, display. They can land first, unwired, or after the approval.
-- Start the body with `Needs Kevin's approval: changes the state machine`. Then say in plain English, in a sentence or two, what changes in the machine. Then two mermaid diagrams of the machine, headed Before and After. In After, color what changes yellow: `classDef changed fill:#fde047,stroke:#a16207,color:#000` on new or changed states, and `linkStyle <n> stroke:#eab308,stroke-width:3px` on new or changed transitions. Name a removed state or transition under the diagrams. Then the usual summary and `Fixes #N`.
+- Start the body with `Needs Kevin's approval: changes the state machine`. Then say in plain English, in a sentence or two, what changes in the machine. Then two mermaid diagrams of the machine, headed After and Before, in that order. In After, color what changes yellow: `classDef changed fill:#fde047,stroke:#a16207,color:#000` on new or changed states, and `linkStyle <n> stroke:#eab308,stroke-width:3px` on new or changed transitions. Name a removed state or transition under the diagrams. Then the usual summary and `Fixes #N`.
 - Kevin approves by marking it ready or approving the review. Then auto-merge takes over.
 
 ## No stored state

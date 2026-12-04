@@ -27,5 +27,5 @@ test("The mod's clock reads nothing from GitHub; a changed line in the loop's jo
   expect(githubReads(log)).toBe(reads);
   proxyEnv('pr-pane/fading-merged', log);
   journal.write('changed: issues');
-  await expectTerminal(term.getByText(/✅ +#41 Merges second/)).toBeVisible({ timeout: 10_000 });
+  await expectTerminal(term.getByText(/✅ +● #41 Merges second/)).toBeVisible({ timeout: 10_000 });
 }, 60_000);

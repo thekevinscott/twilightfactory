@@ -67,12 +67,13 @@ export const fixPullRequest = async (github: Octokit, repo: string, issues: numb
 
 export interface IssuePullRequest extends FixPullRequest {
   draft: boolean;
+  url: string;
 }
 
 const issuePullRequestsQuery = `query IssuePullRequests($owner: String!, $repo: String!, $number: Int!) {
   repository(owner: $owner, name: $repo) {
     issue(number: $number) {
-      closedByPullRequestsReferences(first: 50, includeClosedPrs: true) { nodes { number headRefName headRefOid merged closed isDraft } }
+      closedByPullRequestsReferences(first: 50, includeClosedPrs: true) { nodes { number url headRefName headRefOid merged closed isDraft } }
     }
   }
 }`;
@@ -86,11 +87,11 @@ export const iceboxed = async (github: Octokit, repo: string, issues: number[]):
 // Every open or merged pull request that closes the issue, newest first; one closed unmerged counts as none.
 export const issuePullRequests = async (github: Octokit, repo: string, issue: number): Promise<IssuePullRequest[]> => {
   const result = await github.graphql<{
-    repository: { issue: { closedByPullRequestsReferences: { nodes: (FixNode & { isDraft: boolean })[] } } | null };
+    repository: { issue: { closedByPullRequestsReferences: { nodes: (FixNode & { isDraft: boolean; url: string })[] } } | null };
   }>(issuePullRequestsQuery, { ...split(repo), number: issue });
   return (result.repository.issue?.closedByPullRequestsReferences.nodes ?? [])
     .filter(node => node.merged || !node.closed)
-    .map(node => ({ number: node.number, branch: node.headRefName, headSha: node.headRefOid, merged: node.merged, draft: node.isDraft }))
+    .map(node => ({ number: node.number, branch: node.headRefName, headSha: node.headRefOid, merged: node.merged, draft: node.isDraft, url: node.url }))
     .toSorted((a, b) => b.number - a.number);
 };
 

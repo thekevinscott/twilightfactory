@@ -59,22 +59,38 @@ export interface PullRequestDetail {
   title: string;
   body: string;
   closes: number[];
+  headSha: string;
+  labels: string[];
 }
 
 // One query for every pull request, aliased by number, rather than a round trip each.
 export const pullRequestDetails = async (github: Octokit, repo: string, numbers: number[]): Promise<PullRequestDetail[]> => {
   if (numbers.length === 0) { return []; }
   const fields = numbers.map(
-    number => `pr${number}: pullRequest(number: ${number}) { number title body closingIssuesReferences(first: 50) { nodes { number } } }`,
+    number => `pr${number}: pullRequest(number: ${number}) { number title body headRefOid labels(first: 20) { nodes { name } } closingIssuesReferences(first: 50) { nodes { number } } }`,
   );
-  type Node = { number: number; title: string; body: string; closingIssuesReferences: { nodes: { number: number }[] } } | null;
+  type Node = {
+    number: number;
+    title: string;
+    body: string;
+    headRefOid?: string;
+    labels?: { nodes: { name: string }[] };
+    closingIssuesReferences: { nodes: { number: number }[] };
+  } | null;
   const result = await github.graphql<{ repository: Record<string, Node> }>(
     `query PullRequestDetails($owner: String!, $repo: String!) { repository(owner: $owner, name: $repo) { ${fields.join(" ")} } }`,
     split(repo),
   );
   return Object.values(result.repository)
     .filter((node): node is NonNullable<Node> => node !== null)
-    .map(node => ({ number: node.number, title: node.title, body: node.body, closes: node.closingIssuesReferences.nodes.map(issue => issue.number) }));
+    .map(node => ({
+      number: node.number,
+      title: node.title,
+      body: node.body,
+      closes: node.closingIssuesReferences.nodes.map(issue => issue.number),
+      headSha: node.headRefOid ?? "",
+      labels: node.labels?.nodes.map(({ name }) => name) ?? [],
+    }));
 };
 
 export const startRun = async (github: Octokit, repo: string, kind: Kind): Promise<void> => {
@@ -91,6 +107,7 @@ export const fileIssue = async (github: Octokit, repo: string, run: Run): Promis
 };
 
 export {
+  headRun,
   type Kind,
   lastBranchRun,
   lastCompletedRun,
@@ -119,6 +136,7 @@ export * from "./issues.js";
 export * from "./fix.js";
 export * from "./flake.js";
 export * from "./approvals.js";
+export * from "./issue-pull-request.js";
 export * from "./subscriptions.js";
 export type { Issue, IssueComment, LabeledIssue } from "./issue-watchers.js";
 export type { SubIssueChange } from "./sub-issues.js";

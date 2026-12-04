@@ -1,23 +1,25 @@
 import { atom, read, update } from 'claude-code'
-import type { Register } from 'claude-code'
+import type { EngineInterface, Register } from 'claude-code'
 
 import { agentEnded, agentRequest, stopIdle } from './agent-requests'
 import { diffView } from './diff'
 import { branch } from './epics'
 import { FADE_MS, HOLD_MS, envMs } from './fade'
-import { denied, FAILED, runJson } from './failure'
+import { runJson } from './failure'
 import { failureRowCount, failureRows } from './failure-rows'
 import { cliPath, wanted } from './format'
-import { issueRows, rereadCrashedIssue, resumeFading, rowKeys, trackClosed } from './issue-list'
+import { closedIcons, issueRows, rereadCrashedIssue, resumeFading, rowKeys, trackClosed } from './issue-list'
 import { backKeys, openedIssue } from './issue-view'
 import { agentKey, enterKey, upKey, vimKey } from './keys'
+import { findHome } from './home'
 import { originRepo, startLoop } from './loop'
 import { followNotices } from './notices'
 import { PANE, TITLE, refreshAgents, resize, session } from './pane'
-import { about, flakeAuditor } from './prompts'
-import { closeReview, turnPage } from './review'
-import { isSpare, refusal } from './session'
-import { statusKeys, statusMenu, statusRow } from './status-row'
+import { MENU, MENU_ROWS } from './menu'
+import { about } from './prompts'
+import { closeReview, markReviewed, turnPage } from './review'
+import { isSpare } from './session'
+import { menuEscape, statusKeys, statusMenu, statusRow, statusRowMove } from './status-row'
 import type { Fading, Opened, Running, Snapshot } from '../types'
 
 const agents = atom({ plugin: 'tf', key: 'agents' } as const, [] as Running[], { shape: 'agents-1' })
@@ -28,8 +30,10 @@ const fading = atom({ plugin: 'tf', key: 'fading' } as const, { now: 0, issues: 
 const opened = atom({ plugin: 'tf', key: 'opened' } as const, { number: 0 } as Opened, { shape: 'opened-1' })
 const snapshot = atom({ plugin: 'tf', key: 'snapshot' } as const, { issues: [] } as Snapshot, { shape: 'snapshot-2' })
 
+// A read that failed to list the issues closed none of them.
+const readIssues = (value: Snapshot | undefined) => (value && !(value.error || value.issuesError) ? value.issues : undefined)
+
 // The mod draws what `tf state --json` reads; Kevin's answers to drafts go through `tf approve` and `tf reject`. tf's loop is `tf run`, which the mod starts when none runs.
-// /flakes starts tf's flake auditor as a subagent.
 // The agents run here, as subagents of this session: tf's process starts none.
 // The status row's menu starts a tests run on main, as tf's own does.
 // tf's issue and pull request machines start and stop their agents here, as tf-worker subagents (#805).
@@ -45,13 +49,17 @@ export const register: Register = on => {
   let again: 'tick' | 'github' | undefined
   // One journal follower per session, started once the repository is known.
   let journaling = false
+  // Set once session.start has run; /clear binds a new session with the atoms reset and raises no session.start (#927).
+  let reread: (() => Promise<void>) | undefined
 
   upKey(on)
   backKeys(on)
+  menuEscape(on)
 
   on('session.start', async ($, e, next) => {
     if (await isSpare($).catch(() => false)) { return next(e) }
-    session.cwd = e.cwd
+    const home = await findHome($, e.cwd)
+    session.cwd = home
     const cli = cliPath($.plugin.root)
     const journal = (repo: string) => {
       if (journaling) { return }
@@ -66,25 +74,29 @@ export const register: Register = on => {
       }
       void followNotices($, repo, {
         onChange: () => void refresh('github'),
-        onLine: line => void agentRequest($, e.cwd, line),
+        onLine: line => void agentRequest($, home, line),
         onOutput: output => void onOutput(output),
       }).catch(() => undefined)
     }
     session.hold = envMs(await $.env.get('TF_FADE_HOLD_MS'), HOLD_MS)
     session.duration = Number(await $.env.get('TF_FADE_MS')) || FADE_MS
+    const pinned = envMs(await $.env.get('TF_SPIN_FRAME'), -1)
+    session.spinFrame = pinned < 0 ? undefined : pinned
     const loop = async () => {
-      const repo = await originRepo($, e.cwd).catch(() => undefined)
+      const repo = await originRepo($, home).catch(() => undefined)
       if (!repo) { return }
-      const { readOnly } = await startLoop($, cli, e.cwd, repo)
+      const { readOnly } = await startLoop($, cli, home, repo)
       if (readOnly !== undefined) { await update($, snapshot, last => ({ ...last, readOnly })) }
     }
     const timeoutMs = envMs(await $.env.get('TF_STATE_TIMEOUT_MS'), 0)
     const readGithub = async () => {
-      const { value, failure, detail } = await runJson<Snapshot>($, ['node', cli, 'state', '--json'], { cwd: e.cwd, ...(timeoutMs ? { timeoutMs } : {}) })
+      const { value, failure, detail } = await runJson<Snapshot>($, ['node', cli, 'state', '--json'], timeoutMs ? { timeoutMs } : undefined)
       const { issues: previous } = await read($, snapshot)
+      const listed = readIssues(value)
+      const icons = listed && (await closedIcons($, previous, listed))
       // A failed read keeps the issues last shown.
       await update($, snapshot, last => (value ? { ...value, readOnly: last.readOnly, noticeDetail: last.noticeDetail } : { ...last, failure, failureDetail: detail }))
-      if (value && !(value.error || value.issuesError)) { await trackClosed($, previous, value.issues) }
+      if (listed && icons) { await trackClosed($, previous, listed, icons) }
       await resize($)
       if (value?.repo) { journal(value.repo) }
     }
@@ -111,8 +123,8 @@ export const register: Register = on => {
       }
     }
     await $.command.register({ name: 'twilightfactory', description: 'Show twilight factory: the state of main and the issues' })
-    await $.command.register({ name: 'flakes', description: 'Start an agent that finds flaky tests and fixes the root cause of each' })
     void $.ui.open({ id: PANE, title: TITLE })
+    reread = () => refresh('github')
     void refresh('github')
     // GitHub's changes come from tf's loop (followNotices). The clock stands for the inputs no event reaches: the agents'
     // worktrees, git, and a loop that isn't running.
@@ -121,6 +133,12 @@ export const register: Register = on => {
     $.clock.every(AGENTS_MS, () => void stopIdle($).catch(() => undefined))
     await resumeFading($)
     return next(e)
+  })
+
+  on('session.load', async (_$, e, next) => {
+    const loaded = await next(e)
+    if (loaded.id) { void reread?.() }
+    return loaded
   })
 
   on('prompt.compose', async ($, e, next) => {
@@ -133,15 +151,6 @@ export const register: Register = on => {
     session.paneRows = wanted(await read($, snapshot), await read($, opened))
     await $.ui.open({ id: PANE, title: TITLE, rows: session.paneRows })
     return { text: 'tf pane opened' }
-  })
-
-  // Kevin starts an audit by hand, so tf's machines are unchanged (#520). It starts in the session's checkout,
-  // which it only reads: each fix gets a worktree of its own.
-  on('command.run', { command: 'flakes' }, async $ => {
-    const refused = await refusal($, session.cwd, 'agent')
-    if (refused) { return { text: `tf: couldn't start the flake auditor: ${FAILED[refused]}` } }
-    const { deny } = await $.agent.spawn({ prompt: flakeAuditor, description: 'flake audit' })
-    return { text: deny ? `tf: couldn't start the flake auditor: ${FAILED[denied($, 'flake audit', deny)]}` : 'tf: started the flake auditor' }
   })
 
   // The issue rows and the issue view's agent row follow agents as they start and stop.
@@ -184,15 +193,29 @@ export const register: Register = on => {
     ringed = e.element
     return next(e)
   })
-  on('ui.key', { component: 'Pane', requestId: PANE, key: 'right' }, async ($, e, next) => ((await branch($, ringed, true)) ? {} : next(e)))
-  on('ui.key', { component: 'Pane', requestId: PANE, key: 'left' }, async ($, e, next) => ((await branch($, ringed, false)) ? {} : next(e)))
-  on('ui.key', { component: 'Pane', requestId: PANE, key: 'return' }, async ($, e, next) => (!(e.ctrl || e.meta || e.shift) && (await enterKey($, ringed)) ? {} : next(e)))
-  on('ui.key', { component: 'Pane', requestId: PANE, key: 'a' }, async ($, e, next) => (!(e.ctrl || e.meta) && (await agentKey($, ringed)) ? {} : next(e)))
   // The ring's own ui.focus can land after the next key under load, so a move records where it put the ring.
   const moved = (row: string | false | undefined) => {
     if (row) { ringed = row }
     return Boolean(row)
   }
+  const statusMove = ($: EngineInterface, key: 'up' | 'down' | 'left' | 'right') => {
+    const target = statusRowMove(drawn, ringed, key)
+    if (target) { void $.ui.focus({ requestId: PANE, key: target }).catch(() => undefined) }
+    return moved(target)
+  }
+  // The pane never passes left or right on: Claude Code takes left to background the session, and the pane goes with it (#947).
+  on('ui.key', { component: 'Pane', requestId: PANE, key: 'right' }, async $ => {
+    if (!statusMove($, 'right')) { await branch($, ringed, true) }
+    return {}
+  })
+  on('ui.key', { component: 'Pane', requestId: PANE, key: 'left' }, async $ => {
+    if (!statusMove($, 'left')) { await branch($, ringed, false) }
+    return {}
+  })
+  on('ui.key', { component: 'Pane', requestId: PANE, key: 'up' }, async ($, e, next) => (!(e.ctrl || e.meta || e.shift) && statusMove($, 'up') ? {} : next(e)))
+  on('ui.key', { component: 'Pane', requestId: PANE, key: 'down' }, async ($, e, next) => (!(e.ctrl || e.meta || e.shift) && statusMove($, 'down') ? {} : next(e)))
+  on('ui.key', { component: 'Pane', requestId: PANE, key: 'return' }, async ($, e, next) => (!(e.ctrl || e.meta || e.shift) && (await enterKey($, ringed)) ? {} : next(e)))
+  on('ui.key', { component: 'Pane', requestId: PANE, key: 'a' }, async ($, e, next) => (!(e.ctrl || e.meta) && (await agentKey($, ringed)) ? {} : next(e)))
   on('ui.key', { component: 'Pane', requestId: PANE, key: 'j' }, async ($, e, next) => (moved(!(e.ctrl || e.meta) && (await vimKey($, ringed, e))) ? {} : next(e)))
   on('ui.key', { component: 'Pane', requestId: PANE, key: 'k' }, async ($, e, next) => (moved(!(e.ctrl || e.meta) && (await vimKey($, ringed, e))) ? {} : next(e)))
   on('ui.key', { component: 'Pane', requestId: PANE, key: 'g' }, async ($, e, next) => (moved(!(e.ctrl || e.meta) && (await vimKey($, ringed, e))) ? {} : next(e)))
@@ -204,7 +227,7 @@ export const register: Register = on => {
     const shownDiff = await read($, diff)
     if (shownDiff.length > 0) {
       drawn = []
-      return diffView(ui, shownDiff, await read($, diffPage), () => closeReview($), page => void turnPage($, shownDiff, page))
+      return diffView(ui, shownDiff, await read($, diffPage), () => closeReview($), page => void turnPage($, shownDiff, page), () => void markReviewed($))
     }
     const shown = await read($, snapshot)
     const shownIssue = await read($, opened)
@@ -212,18 +235,19 @@ export const register: Register = on => {
       drawn = []
       return openedIssue($, ui, shown, shownIssue)
     }
-    const items = await statusMenu($, ui)
-    const room = Math.max(1, (e.viewport?.rows ?? 24) - 3 - items.length - failureRowCount(shown))
+    const popover = await statusMenu($, ui)
+    const room = Math.max(1, (e.viewport?.rows ?? 24) - 3 - failureRowCount(shown))
     const [live, faded, open] = [await read($, agents), await read($, fading), await read($, expanded)]
-    const back = follow([...statusKeys(shown, items.length > 0), ...rowKeys(shown, faded, open, room)])
+    const back = follow([...statusKeys(shown), ...rowKeys(shown, faded, open, room), ...(popover ? MENU : [])])
     if (back) { $.clock.after(REFOCUS_MS, () => void $.ui.focus({ requestId: PANE, key: back }).catch(() => undefined)) }
     const { Box } = ui
+    // The popover takes no room in the column, so a short list still grows to hold it.
     return (
-      <Box flexDirection="column">
+      <Box flexDirection="column" minHeight={popover ? 1 + MENU_ROWS : undefined}>
         {statusRow($, ui, shown, e.props.bodyColumns)}
-        {items}
         {issueRows($, ui, shown, faded, open, room, live)}
         {failureRows(ui, shown)}
+        {popover}
       </Box>
     )
   })

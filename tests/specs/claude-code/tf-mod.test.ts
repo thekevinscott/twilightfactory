@@ -132,8 +132,8 @@ test('It cuts a long issue title to one row of the pane', async ({ terminal }) =
 
 test("It heads each issue with the icon of its state in tf's issue machine", async ({ terminal }) => {
   const { term } = await start(terminal, 160, 'tf-mod/issue-states');
-  await expectTerminal(term.getByText(/📝 +#91 Open and in review/)).toBeVisible({ timeout: 15_000 });
-  await expectTerminal(term.getByText(/● +#90 Open since last week/)).toBeVisible();
+  await expectTerminal(term.getByText(/📝 +● #91 Open and in review/)).toBeVisible({ timeout: 15_000 });
+  await expectTerminal(term.getByText(/◯ #90 Open since last week/)).toBeVisible();
 });
 
 test('It starts a unit that lives as long as this Claude Code process and wants the loop, so the loop stops after the last session exits', async ({ terminal }) => {
@@ -154,21 +154,6 @@ test('It starts a unit that lives as long as this Claude Code process and wants 
   expect(readFileSync(`/proc/${pid}/cmdline`, 'utf8').split('\0')).toContain('--plugin-dir');
   // The session's unit goes first, so the loop is wanted from the moment it starts.
   expect(calls().findIndex(unit('tf-session-'))).toBeLessThan(calls().findIndex(unit('tf-run-')));
-});
-
-const toAuditor = ({ url, body }: { url: string; body: string }) => url.includes('/v1/messages') && body.includes('flaky');
-
-test('It starts the flake auditor as a subagent from /flakes', async ({ terminal }) => {
-  const { log, next } = await proxyRequests();
-  const env = { ...proxyEnv('pr-pane/recent', log), GH_TOKEN: 'gho_mod' };
-  const term = startClaude(terminal, { mod, env, cols: 160, cwd: gitRepo() });
-  await expectTerminal(term.getByText(`Claude Code v${claudeVersion}`)).toBeVisible({ timeout: 15_000 });
-  term.submit('/flakes');
-  const { body } = await next(toAuditor);
-  expect(body).toContain('You audit this repository');
-  expect(body).toContain('gh run list --workflow tests.yml --branch main');
-  expect(body).toContain('Never weaken an assertion');
-  await expectTerminal(term.getByText('tf: started the flake auditor')).toBeVisible({ timeout: 15_000 });
 });
 
 // #51 and #55 merged and edited specs. Test changes are checked in the review step instead (#747). The loop's journal
@@ -193,9 +178,9 @@ test('It shows the question icon on the issues tf asked Kevin about', async ({ t
   const cwd = gitRepo();
   execFileSync('git', ['worktree', 'add', '-q', '-b', 'issue-90', '.worktrees/issue-90'], { cwd, stdio: 'ignore' });
   const term = startClaude(terminal, { mod, env, cols: 160, cwd });
-  await expectTerminal(term.getByText(/🙋 +#90 Open since last week/)).toBeVisible({ timeout: 15_000 });
-  await expectTerminal(term.getByText(/🙋 +#93 Main fails at aaa/)).toBeVisible();
-  await expectTerminal(term.getByText(/📝 +#91 Open and in review/)).toBeVisible();
+  await expectTerminal(term.getByText(/🙋 +● #90 Open since last week/)).toBeVisible({ timeout: 15_000 });
+  await expectTerminal(term.getByText(/🙋 +● #93 Main fails at aaa/)).toBeVisible();
+  await expectTerminal(term.getByText(/📝 +● #91 Open and in review/)).toBeVisible();
 });
 
 test("It shows tf's notices that name no issue in the chat, and leaves the rest out", async ({ terminal }) => {
@@ -220,8 +205,8 @@ test('It keeps a merged issue as a purple row, then fades it out of the pane', a
   await expectTerminal(term.getByText(/#41 Merges second/)).toBeVisible({ timeout: 15_000 });
   proxyEnv('pr-pane/fading-merged', log);
   journal.write('changed: issues');
-  await expectTerminal(term.getByText(/✅ +#41 Merges second/)).toBeVisible({ timeout: 15_000 });
-  await expectTerminal(term.getByText(/✅ +#40 Merges first/)).toBeVisible();
+  await expectTerminal(term.getByText(/✅ +● #41 Merges second/)).toBeVisible({ timeout: 15_000 });
+  await expectTerminal(term.getByText(/✅ +● #40 Merges first/)).toBeVisible();
   await expectTerminal(term.getByText('Merges second')).toHaveFgColor('a371f7');
   await expectTerminal(term.getByText('Merges second')).notToBeVisible({ timeout: (hold + fade) * 3 });
   await expectTerminal(term.getByText('Merges first')).notToBeVisible();

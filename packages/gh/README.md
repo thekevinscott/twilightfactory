@@ -52,7 +52,7 @@ Every event `on` supports:
 
 A listener on a family (`pull_request`) hears every type under it. `on` returns the unsubscribe; a family nobody listens to is not polled, and its webhooks are ignored.
 
-Options: `github` (a client from `client(token)`, which sends ETags back so an unchanged poll is a free 304), `repo` as `owner/name`, `secret`, `interval`, `intervals`, `maxBackoff`, `remember`, `retries`, `delay`, `onError`.
+Options: `github` (a client from `client(token)`, which sends ETags back so an unchanged poll is a free 304), `repo` as `owner/name`, `secret`, `interval`, `intervals`, `maxBackoff`, `remember`, `retries`, `delay`, `onError`, `streams`.
 
 ### Defining an event
 
@@ -69,7 +69,7 @@ export const issueWatcher = () => defineWatcher({
 
 Types that share one read go in one definition, as opened, edited and closed do. A definition never sleeps or retries: `GH` owns all of the timing.
 
-- Interval: `intervals["pull_request.opened"]` (a type or a family) wins, then the definition's `interval`, then `interval` (default 60s). Types that share a definition poll at the shortest interval set for any of them. The first poll waits one interval, except for an `immediate` definition (`main.*`).
+- Interval: `intervals["pull_request.opened"]` (a type or a family) wins, then the definition's `interval`, then `interval` (default 60s). Types that share a definition poll at the shortest interval set for any of them. A definition polls at once when it gains its first listener, and again at once when a type of it gains one, so a listener hears the current state without waiting an interval.
 - Backoff: a failed poll doubles the wait, up to `maxBackoff` (default 15 minutes), and a success returns to the interval. A rate-limited poll waits for the limit's reset.
 - Retries: `settle(read, settled)` reads again while `settled` is false, up to `retries` times (default 5), `delay` ms apart (default 2000), in a webhook. A poll reads once; the next poll reads again.
 - Webhook and poll both run while something listens; the poll catches webhooks that never arrive.
@@ -77,18 +77,19 @@ Types that share one read go in one definition, as opened, edited and closed do.
 - Queue: webhooks and polls feed one in-process queue ([p-queue](https://github.com/sindresorhus/p-queue), one handler at a time, in arrival order), so a webhook that never arrives is caught by the next poll.
 - Dedupe: an event fires once per `type` + `key`, whether by webhook or poll. The last 10,000 keys are kept in memory (`remember`), so a restart can fire a change again.
 - Webhooks: `receive(delivery)` takes one delivery, its signature checked by [@octokit/webhooks](https://github.com/octokit/webhooks.js) against `secret`. Without `secret`, events come from polls only and `receive` rejects. A webhook that needs more than its payload fetches it; the delivery is acknowledged first.
+- Event streams: with `streams: true`, `GH` keeps a [GitHub Event Streams](https://docs.github.com/integrations/how-tos/using-github-event-streams) (preview) subscription on each open pull request while a `pull_request` type has a listener, and refreshes the set every `interval`. GitHub offers no stream for a whole repository. A state change, a push to the head, or a merge conflict reads the pull request and goes through the `pull_request` webhook path as `closed`, `reopened` or `synchronize`, with `via: "webhook"`, and no secret. Streams need a user token on an account in the preview. A 403 stops streaming for good, and other stream failures are dropped. The polls carry on either way.
 - `idle()` resolves once the polls and webhooks under way are handled. `stop()` stops polling and drains the queue.
 
 ### Pull requests
 
 - Keys: opened `<number>`, closed `<number>:<closed_at>`, edited `<number>:<hash of title, body, base>`, conflicted `<number>:<head sha>`, so one push fires a conflict at most once.
 - Poll: one read of the pull request list, by `updated`, for opened, edited and closed. Opened comes from `created_at` and closed from `closed_at`, both at or after the last poll (less a minute for clock skew). Edited is a change in title, body or base from the last poll.
-- The first poll fires nothing and records a baseline, so a restart does not replay every pull request. Changes made while nothing was watching are missed.
+- The first poll fires each open pull request on the list's first page as `pull_request.opened`, so a new listener gets the current list. Dedupe lives in memory, so a restart fires them again. Closes and edits made while nothing was watching are missed.
 
 `pull_request.conflicted` is an open pull request that is not a draft and conflicts with its base (`mergeable_state` `dirty`).
 
 - Webhooks: a push to the default branch or a merged pull request checks every open pull request; `opened`, `synchronize` and `reopened` check that one. Payloads carry no mergeability, so each check fetches the pull request and settles while it is `unknown`.
-- Poll: fetches every open pull request. Unlike the others, the first poll fires.
+- Poll: fetches every open pull request.
 
 ### Issues, comments and workflow runs
 
@@ -103,5 +104,5 @@ Shaped like the webhooks of the same name, so a consumer never knows they come f
 ### Main
 
 - Each `main.*` event is a current value, not a change. It fires on the first read after its type gains a listener, then whenever the value differs from the one before. Read the first event to get the value now; `stream(gh, type)` gives the events as an async iterable for a machine input.
-- The definition is `immediate`: a type gaining a listener polls at once rather than after one interval, and a poll reads only the types something listens to (`PollContext.listens`), so a caller that needs `main.head` alone reads only `/commits/HEAD`.
+- A poll reads only the types something listens to (`PollContext.listens`), so a caller that needs `main.head` alone reads only `/commits/HEAD`.
 - Webhooks: `workflow_run`, `push` and `issues` read every listened type again.

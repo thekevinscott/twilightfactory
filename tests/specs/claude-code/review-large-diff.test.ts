@@ -25,8 +25,8 @@ test('A review of a huge diff still draws, under the node cap', async ({ termina
   term.write('\t');
   await expect.poll(ringed(term)).toContainEqual(expect.stringMatching(/#91 /));
   term.write('\x1b[A');
-  await expect.poll(ringed(term)).toContain('release');
-  term.write('\x1b[A');
+  await expect.poll(ringed(term)).toContainEqual(expect.stringMatching(/tests running \(plain\)$/));
+  term.write('\x1b[C');
   await expect.poll(ringed(term)).toContainEqual(expect.stringMatching(/^review /));
   term.write('\r');
   await expectTerminal(term.getByText('diff --git a/big.txt b/big.txt')).toBeVisible({ timeout: 15_000 });

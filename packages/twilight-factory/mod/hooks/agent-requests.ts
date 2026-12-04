@@ -1,5 +1,6 @@
 import type { EngineInterface } from 'claude-code'
 
+import { run } from './home'
 import { denied, FAILED } from './failure'
 import { cliPath } from './format'
 import { claudePid, refusal } from './session'
@@ -34,7 +35,7 @@ async function live($: EngineInterface, name: string) {
 // The state file names the subagent and this session's pid, which tf reads as "agent process alive?".
 // The request carries no prompt (#817); with none to fetch, no subagent starts and tf asks again on a later tick.
 async function prompt($: EngineInterface, cwd: string, { kind, number }: Start) {
-  const { exitCode, stdout } = await $.process.run(['node', cliPath($.plugin.root), 'prompt', kind, String(number)], { cwd })
+  const { exitCode, stdout } = await run($, ['node', cliPath($.plugin.root), 'prompt', kind, String(number)], { cwd })
   return exitCode === 0 && stdout ? stdout : undefined
 }
 

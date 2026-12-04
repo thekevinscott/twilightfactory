@@ -1,43 +1,47 @@
 import { atom, read, update } from 'claude-code'
-import type { UiPressArgument } from 'claude-code'
+import type { EngineInterface, Register, UiPressArgument } from 'claude-code'
 
-import { status, statusParts } from './format'
+import { EMPTY, FULL, LEAD_CELLS, lead } from './columns'
+import { cells, statusParts } from './format'
 import { MENU, menuItems, runChoice } from './menu'
-import { resize, session } from './pane'
+import { PANE, TITLE, resize, session } from './pane'
 import type { Render$, Ui } from './pane'
 import { cut } from './release'
 import { openReview } from './review'
-import type { RunMenu, Snapshot } from '../types'
+import type { Opened, RunMenu, Snapshot } from '../types'
 
 const menu = atom({ plugin: 'tf', key: 'menu' } as const, { open: false } as RunMenu, { shape: 'menu-1' })
+const diff = atom({ plugin: 'tf', key: 'diff' } as const, [] as string[], { shape: 'diff-1' })
+const opened = atom({ plugin: 'tf', key: 'opened' } as const, { number: 0 } as Opened, { shape: 'opened-1' })
 
 const GAP = 2
-
-// Cells a text takes on the terminal: an emoji drawn as one takes two.
-const cells = (text: string) => [...text].reduce((sum, char) => sum + (/\p{Emoji_Presentation}/u.test(char) ? 2 : 1), 0)
 
 // Status, review and release only, as tf's top row: agents show as a robot on their issue rows.
 // Three columns: the state left, the review bar centered in the pane, or pushed right of a long state, and release right.
 export function statusRow($: Render$, ui: Ui, shown: Snapshot, columns: number) {
   const { Box, Button, Text } = ui
+  // An open menu takes the keys and rings its first item, as a click on an issue row does (#918, #951).
   const toggleMenu = async () => {
-    await update($, menu, last => ({ open: !last.open }))
+    const { open } = await update($, menu, last => ({ open: !last.open }))
     await resize($)
+    if (!open) { return }
+    await $.ui.open({ id: PANE, title: TITLE, rows: session.paneRows, focus: true }).catch(() => undefined)
+    await $.ui.focus({ requestId: PANE, key: MENU[0] }).catch(() => undefined)
   }
   const { review, release = { due: false } } = shown
-  const pressReview = () => void openReview($, review?.from)
+  const pressReview = () => void openReview($, columns, review?.from)
   const pressRelease = () => void cut($, release)
   const releaseText = release.due ? 'release due' : 'release'
-  const fits = (text: string) => cells(status(shown)) + GAP + cells(text) + GAP + cells(releaseText) <= columns
-  const reviewText = review && !fits(review.text) && review.bare ? review.bare : review?.text
-  // The icon sits outside the button, then a blank cell the focus ring never paints, as on the issue rows (#697).
+  // The icon and dot sit outside the button, as on the issue rows. The dot is full while tests run on main.
   const { icon, text: stateText } = statusParts(shown)
-  const stateCells = (icon ? cells(icon) + 1 : 0) + cells(stateText)
+  const stateCells = LEAD_CELLS + cells(stateText)
+  const fits = (text: string) => stateCells + GAP + cells(text) + GAP + cells(releaseText) <= columns
+  const reviewText = review && !fits(review.text) && review.bare ? review.bare : review?.text
   const reviewGap = Math.max(GAP, Math.floor((columns - cells(reviewText ?? '')) / 2) - stateCells)
   return (
     <Box flexDirection="row" width={columns}>
       <Box flexDirection="row">
-        {icon ? <Text>{`${icon} `}</Text> : null}
+        {lead(ui, icon, shown.main?.running ? FULL : EMPTY)}
         <Button key="status" plain={true} onPress={toggleMenu}>
           <Text>{stateText}</Text>
         </Button>
@@ -56,20 +60,60 @@ export function statusRow($: Render$, ui: Ui, shown: Snapshot, columns: number) 
   )
 }
 
-// The keys of what statusRow and an open menu draw, in order.
-export const statusKeys = ({ review }: Snapshot, menuOpen: boolean) => [
-  'status',
-  ...(review ? ['review'] : []),
-  'release',
-  ...(menuOpen ? MENU : []),
-]
+// The keys of what statusRow draws, in order.
+export const statusKeys = ({ review }: Snapshot) => ['status', ...(review ? ['review'] : []), 'release']
 
-// The status row's menu, open under it until a pick.
+type Arrow = 'up' | 'down' | 'left' | 'right'
+
+const isItem = (row: string) => (MENU as readonly string[]).includes(row)
+
+// Up and down walk the popover's items, up from the first to the status; left and right do nothing there.
+function popoverMove(items: string[], ringed: string, key: Arrow) {
+  const item = items.indexOf(ringed)
+  if (key === 'up') { return items[item - 1] ?? 'status' }
+  return key === 'down' ? (items[item + 1] ?? ringed) : undefined
+}
+
+// Where an arrow moves the ring on or onto the status row or its popover, if it does, given the keys as drawn: the row
+// is one stop for up and down, and left and right walk it (#954). The popover draws last, after the list (#950).
+export function statusRowMove(drawn: string[], ringed: string | undefined, key: Arrow) {
+  const end = drawn.indexOf('release')
+  if (end < 0 || ringed === undefined) { return }
+  const items = drawn.filter(isItem)
+  if (isItem(ringed)) { return popoverMove(items, ringed, key) }
+  if (key === 'up') { return drawn[end + 1] === ringed ? 'status' : undefined }
+  const at = drawn.slice(0, end + 1).indexOf(ringed)
+  if (at < 0) { return }
+  if (key === 'down') { return items[0] ?? drawn[end + 1] }
+  if (key === 'left') { return drawn[at - 1] }
+  return at < end ? drawn[at + 1] : undefined
+}
+
+// The status row's menu, open until a pick or Escape: a popover over the rows below, which stay where they are (#950).
 export async function statusMenu($: Render$, ui: Ui) {
+  // The popover is the last thing drawn, so the ring goes back to the status rather than to the list's last row.
   const choose = async ({ element }: UiPressArgument) => {
-    await update($, menu, () => ({ open: false }))
-    await resize($)
+    await closeMenu($)
     await runChoice($, session.cwd, element)
   }
-  return (await read($, menu)).open ? menuItems(ui, choose) : []
+  return (await read($, menu)).open ? menuItems(ui, choose) : null
+}
+
+async function closeMenu($: EngineInterface) {
+  await update($, menu, () => ({ open: false }))
+  await resize($)
+  await $.ui.focus({ requestId: PANE, key: 'status' }).catch(() => undefined)
+}
+
+// The menu stays open behind an issue or the review, where Escape belongs to them.
+const menuShown = async ($: EngineInterface) =>
+  (await read($, menu)).open && (await read($, opened)).number === 0 && (await read($, diff)).length === 0
+
+// The key goes on unanswered after 50 ms, so closeMenu is not awaited.
+export function menuEscape(on: Parameters<Register>[0]) {
+  on('ui.key', { component: 'Pane', requestId: PANE, key: 'escape' }, async ($, e, next) => {
+    if (!(await menuShown($))) { return next(e) }
+    void closeMenu($)
+    return {}
+  })
 }

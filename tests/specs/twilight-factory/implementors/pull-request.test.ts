@@ -15,7 +15,7 @@ const setup = () => {
 };
 
 test('It has an action for every state of the pull request machine', () => {
-  expect(Object.keys(setup().actions).toSorted()).toEqual(['AGENT', 'SET_TO_AUTOMERGE', 'WAIT']);
+  expect(Object.keys(setup().actions).toSorted()).toEqual(['AGENT', 'DISABLE_AUTOMERGE', 'SET_TO_AUTOMERGE', 'WAIT']);
 });
 
 test('SET_TO_AUTOMERGE turns on auto-merge', async () => {

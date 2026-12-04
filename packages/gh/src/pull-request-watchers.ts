@@ -74,8 +74,8 @@ const recent = async ({ get }: PollContext, since: Date | null): Promise<Item[]>
 };
 
 // Opened, edited and closed from one read of the pull request list per poll.
-// The first poll fires nothing. Dedupe lives in memory, so firing on it would replay every pull request on each
-// restart; changes made while nothing was watching are missed instead.
+// The first poll fires each open pull request it reads as opened, so a new listener gets the current list. Dedupe lives
+// in memory, so a restart fires them again; closes and edits made while nothing was watching are missed.
 // A poll sees an edit as a change in title, body or base since the last poll, so it keeps the last content it saw.
 export const pullRequestWatcher = () => {
   const last = new Map<number, string>();
@@ -97,7 +97,8 @@ export const pullRequestWatcher = () => {
         const key = editedKey(item);
         const previous = last.get(item.number);
         last.set(item.number, key);
-        return since === null ? [] : changed(item, since, previous !== undefined && previous !== key);
+        if (since === null) { return item.closed_at === null ? [opened(item)] : []; }
+        return changed(item, since, previous !== undefined && previous !== key);
       });
     },
   });

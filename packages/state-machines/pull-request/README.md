@@ -5,10 +5,15 @@ Inputs:
 - its local worktree, `.worktrees/<head branch>` (git)
 - `.state/pr/agent.json` in the worktree, separate from the issue's `.state/agent/agent.json`
 - its labels, and its newest `tests.yml` run on its head (GitHub)
+- whether an agent is working on the PR: from its start until it has delivered or commented
 
 ```mermaid
 flowchart TD
-    T[Tick] --> AM{Set to auto-merge?}
+    T[Tick] --> AW{Agent working?}
+    AW -- yes --> AWM{Set to auto-merge?}
+    AWM -- yes --> DAM[DISABLE_AUTOMERGE]
+    AWM -- no --> AG
+    AW -- no --> AM{Set to auto-merge?}
     AM -- no --> SAM[SET_TO_AUTOMERGE]
     AM -- yes --> MC{Has merge conflicts?}
     MC -- yes --> AG[[agent.md: pull request]]
@@ -21,9 +26,12 @@ flowchart TD
 
 "tf last acted" is the latest push or comment tf made on the PR.
 
+Auto-merge is on only while no agent is working, so the PR can't merge under an agent and lose its commits (#913). Once the agent has delivered or commented, SET_TO_AUTOMERGE turns it back on.
+
 A `run-ci` PR is judged by its own `tests.yml` run on its head, so a failed one blocks it until a new head passes. An agent fixes it forward; its push starts a new run (#893).
 
 Actions:
+- **DISABLE_AUTOMERGE**: turns off the PR's auto-merge.
 - **PUSH** (the agent's DELIVER): pushes the agent's commits to the PR's branch.
 - The agent's COMMENT goes on the PR.
 
@@ -31,5 +39,5 @@ Actions:
 
 `twilight-pull-request-machine`, on the [generic machine](../state-machine/README.md). It only decides; tf acts on the state.
 
-- `pullRequestState({ autoMerge, conflicted, newComments, ownTestsFailed })` returns `SET_TO_AUTOMERGE`, `AGENT` or `WAIT`. `newComments` means since tf last acted on the PR. `ownTestsFailed` means it is labeled `run-ci` and its newest `tests.yml` run on its head failed or timed out. `AGENT` enters the [agent machine](../agent/README.md) with the PR's parameters.
+- `pullRequestState({ agentWorking, autoMerge, conflicted, newComments, ownTestsFailed })` returns `DISABLE_AUTOMERGE`, `SET_TO_AUTOMERGE`, `AGENT` or `WAIT`. `newComments` means since tf last acted on the PR. `ownTestsFailed` means it is labeled `run-ci` and its newest `tests.yml` run on its head failed or timed out. `AGENT` enters the [agent machine](../agent/README.md) with the PR's parameters.
 - `pullRequestMachine(inputs)` runs it over an async iterable per input.

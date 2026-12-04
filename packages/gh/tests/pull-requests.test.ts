@@ -8,7 +8,12 @@ const setup = () => {
   for (const type of ["pull_request.opened", "pull_request.edited", "pull_request.closed"] as const) {
     github.hub.on(type, event => void seen.push(event));
   }
-  return { ...github, seen };
+  // The first poll, without the open pull requests it fires.
+  const start = async () => {
+    await github.polls();
+    seen.length = 0;
+  };
+  return { ...github, seen, start };
 };
 
 test("an opened webhook fires pull_request.opened", async () => {
@@ -47,12 +52,12 @@ test("other pull request actions fire nothing", async () => {
   expect(seen).toEqual([]);
 });
 
-test("the first poll fires nothing, even for open and closed pull requests", async () => {
+test("the first poll fires each open pull request as opened, and nothing for closed ones", async () => {
   const { hub, state, seen, requests, polls } = setup();
   state.pulls = [pull(6), pull(7, { closed_at: long_ago, merged_at: long_ago })];
   await polls(2);
   await hub.stop();
-  expect(seen).toEqual([]);
+  expect(seen).toEqual([{ type: "pull_request.opened", via: "poll", key: "6", data: data(pull(6)) }]);
   expect(requests[0]?.url).toBe(listUrl);
 });
 
@@ -67,9 +72,9 @@ test("a poll fires pull_request.opened for a pull request created since the last
 });
 
 test("a poll fires pull_request.edited when the title, body or base changes", async () => {
-  const { hub, state, seen, polls } = setup();
+  const { hub, state, seen, start } = setup();
   state.pulls = [pull(9), pull(10), pull(11)];
-  await polls();
+  await start();
   state.pulls = [
     pull(9, { title: "renamed", updated_at: now() }),
     pull(10, { body: "described", updated_at: now() }),
@@ -85,9 +90,9 @@ test("a poll fires pull_request.edited when the title, body or base changes", as
 });
 
 test("a poll does not call other activity an edit", async () => {
-  const { hub, state, seen, polls } = setup();
+  const { hub, state, seen, polls, start } = setup();
   state.pulls = [pull(12)];
-  await polls();
+  await start();
   state.pulls = [pull(12, { updated_at: now(), head: { ref: "branch-12" } })];
   await polls();
   await hub.stop();
@@ -95,9 +100,9 @@ test("a poll does not call other activity an edit", async () => {
 });
 
 test("a poll fires pull_request.closed and says whether it merged", async () => {
-  const { hub, state, seen, polls } = setup();
+  const { hub, state, seen, start } = setup();
   state.pulls = [pull(13), pull(14)];
-  await polls();
+  await start();
   const closed = now();
   state.pulls = [
     pull(13, { closed_at: closed, merged_at: closed, updated_at: closed }),
@@ -127,10 +132,10 @@ const changes: [string, (pr: Pull) => Pull, (pr: Pull) => Pull][] = [
 ];
 
 test.each(changes)("a %s change seen by webhook and then by poll fires once", async (action, before, after) => {
-  const { hub, state, seen, polls } = setup();
+  const { hub, state, seen, polls, start } = setup();
   const pr = pull(16);
   if (action !== "opened") { state.pulls = [before(pr)]; }
-  await polls();
+  await start();
   const changed = after(pr);
   await hub.receive(await delivery(action, changed));
   state.pulls = [changed];
@@ -140,10 +145,10 @@ test.each(changes)("a %s change seen by webhook and then by poll fires once", as
 });
 
 test.each(changes)("a %s change seen by poll and then by webhook fires once", async (action, before, after) => {
-  const { hub, state, seen, polls } = setup();
+  const { hub, state, seen, start } = setup();
   const pr = pull(17);
   if (action !== "opened") { state.pulls = [before(pr)]; }
-  await polls();
+  await start();
   const changed = after(pr);
   state.pulls = [changed];
   await vi.waitFor(() => expect(seen).toHaveLength(1));
