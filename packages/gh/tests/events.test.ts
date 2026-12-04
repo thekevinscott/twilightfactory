@@ -19,7 +19,8 @@ test("nothing is polled until something listens", async () => {
 
 test("the first poll runs at once, without waiting an interval", async () => {
   const { hub, requests } = setup({ interval: 3_600_000 });
-  hub.on("pull_request", () => undefined);
+  // One watcher's type: "pull_request" also covers conflicted, whose watcher polls at once too.
+  hub.on("pull_request.opened", () => undefined);
   await vi.waitFor(() => expect(requests).toHaveLength(1));
   await hub.stop();
   expect(requests[0]?.url).toBe(listUrl);

@@ -58,15 +58,30 @@ const conflicted = async (github: GitHub, repo: string, number: number) =>
 
 const latest = (times: string[]) => times.toSorted((a, b) => Date.parse(a) - Date.parse(b)).at(-1);
 
+const headPushed = async (github: GitHub, repo: string, pr: OpenPullRequest) =>
+  (await github.rest.repos.getCommit({ ...split(repo), ref: pr.headSha })).data.commit.committer?.date;
+
+const tfCommented = (all: Comment[]) => latest(all.filter(comment => targetLastChange([comment]) === undefined).map(({ createdAt }) => createdAt));
+
 // tf last acted at its latest comment or push; the head commit's date stands for the push.
 const newComments = async (github: GitHub, repo: string, pr: OpenPullRequest) => {
   const all = await comments(github, repo, pr.number);
   const others = targetLastChange(all);
-  const tf = latest(all.filter(comment => targetLastChange([comment]) === undefined).map(({ createdAt }) => createdAt));
+  const tf = tfCommented(all);
   if (others === undefined || (tf !== undefined && Date.parse(tf) >= Date.parse(others))) { return false; }
-  const { data } = await github.rest.repos.getCommit({ ...split(repo), ref: pr.headSha });
-  const pushedAt = data.commit.committer?.date;
+  const pushedAt = await headPushed(github, repo, pr);
   return pushedAt === undefined || Date.parse(others) > Date.parse(pushedAt);
+};
+
+// Same rule as main: only a failure or a job timeout counts, and a run still going does not. It must also have finished
+// after tf last acted, the rule newComments uses, or an agent that gave up with a comment restarts on the same run (#974).
+export const ownTestsFailed = async (github: GitHub, repo: string, pr: OpenPullRequest) => {
+  if (!pr.labels.includes(gh.RUN_CI_LABEL)) { return false; }
+  const { data } = await github.rest.actions.listWorkflowRuns({ ...split(repo), workflow_id: gh.WORKFLOW, head_sha: pr.headSha, per_page: 1 });
+  const [run] = data.workflow_runs;
+  if (run?.status !== "completed" || (run.conclusion !== "failure" && run.conclusion !== "timed_out")) { return false; }
+  const acted = latest([tfCommented(await comments(github, repo, pr.number)), await headPushed(github, repo, pr)].filter(at => at !== undefined));
+  return acted === undefined || Date.parse(run.updated_at) > Date.parse(acted);
 };
 
 const prAgentWorking = (cwd: string, pr: OpenPullRequest) =>

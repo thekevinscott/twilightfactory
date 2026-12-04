@@ -118,13 +118,15 @@ test('A check that never gets past unknown fires nothing', async () => {
   expect(seen).toEqual([]);
 });
 
-test('A conflict seen by webhook and then by poll fires once', async () => {
-  // The first poll waits one interval, so the webhook is handled before it.
+test('A conflict seen by poll and then by webhook fires once', async () => {
+  // The first poll runs at once (#949), so it sees the conflict before the webhook does.
   const { events, seen, requests } = setup({ interval: 300 });
   const lists = () => requests.filter(({ url }) => url.endsWith('/pulls?state=open&per_page=100')).length;
+  await vi.waitFor(() => expect(lists()).toBe(1));
+  await events.idle();
   await deliver(events, 'push', { ref: 'refs/heads/main', repository });
   await events.idle();
-  await vi.waitFor(() => expect(lists()).toBe(2));
+  await vi.waitFor(() => expect(lists()).toBe(3));
   await events.stop();
-  expect(seen).toEqual([conflicted]);
+  expect(seen).toEqual([{ ...conflicted, via: 'poll' }]);
 });

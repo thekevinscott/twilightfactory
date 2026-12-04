@@ -44,9 +44,13 @@ export interface AgentLog {
   rows: string[]
 }
 
+// The PR tab also carries the drafts waiting on Kevin's approval (#967), so it shows when there are any.
+const prNumber = ({ pullRequest, approvals = [] }: IssueDetail) => pullRequest?.number ?? approvals[0]?.number
+
 const tabs = (detail: IssueDetail, agent: AgentInfo | undefined) => [
   { tab: 'issue' as Tab, label: 'Issue', hotkey: '1' },
-  ...(detail.pullRequest ? [{ tab: 'pr' as Tab, label: `PR #${detail.pullRequest.number}`, hotkey: '2' }, { tab: 'diff' as Tab, label: 'Diff', hotkey: '3' }] : []),
+  ...(prNumber(detail) ? [{ tab: 'pr' as Tab, label: `PR #${prNumber(detail)}`, hotkey: '2' }] : []),
+  ...(detail.pullRequest ? [{ tab: 'diff' as Tab, label: 'Diff', hotkey: '3' }] : []),
   ...(agent ? [{ tab: 'agent' as Tab, label: 'Agent log', hotkey: '4' }] : []),
 ]
 
@@ -91,24 +95,33 @@ const diffTab = ({ Box, Text }: ElementTable, diff: string[]) => {
   )
 }
 
+// The drafts waiting on Kevin's approval, then the pull request on the issue's branch.
+const prTab = (ui: ElementTable, detail: IssueDetail, shownIssue: Opened, press: Presses['press']) => {
+  const { Box, Markdown, Text } = ui
+  const pr = detail.pullRequest
+  return (
+    <Box flexDirection="column">
+      {approvalView(ui, detail, shownIssue, press)}
+      {pr ? (
+        <Box flexDirection="column">
+          <Text dimColor={true}>{pr.url}</Text>
+          <Markdown text={pr.body || '_No description._'} />
+          {commentViews(ui, pr.comments)}
+        </Box>
+      ) : null}
+    </Box>
+  )
+}
+
 const tabView = (ui: ElementTable, tab: Tab, detail: IssueDetail, shownIssue: Opened, log: AgentLog | undefined, press: Presses['press']) => {
   const { Box, Markdown, Text } = ui
   const pr = detail.pullRequest
   if (tab === 'agent') { return agentTab(ui, log) }
+  if (tab === 'pr' && prNumber(detail)) { return prTab(ui, detail, shownIssue, press) }
   if ((tab === 'pr' || tab === 'diff') && !pr) { return <Text dimColor={true}>{NO_PR}</Text> }
   if (tab === 'diff' && pr) { return diffTab(ui, pr.diff) }
-  if (tab === 'pr' && pr) {
-    return (
-      <Box flexDirection="column">
-        <Text dimColor={true}>{pr.url}</Text>
-        <Markdown text={pr.body || '_No description._'} />
-        {commentViews(ui, pr.comments)}
-      </Box>
-    )
-  }
   return (
     <Box flexDirection="column">
-      {approvalView(ui, detail, shownIssue, press)}
       <Markdown text={detail.body || '_No description._'} />
       {commentViews(ui, detail.comments)}
     </Box>
