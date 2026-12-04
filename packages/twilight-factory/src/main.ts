@@ -1,6 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { createRequire, flushCompileCache } from "node:module";
+import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { Argument, Command } from "commander";
 import type { CreateAgentSessionRuntimeFactory } from "@earendil-works/pi-coding-agent";
@@ -152,9 +153,16 @@ program
   });
 
 // The mod starts tf's loop when Claude Code opens (#545).
+// Installed in local scope, read in place from its folder, so a session resumed outside tf keeps it (#872).
 program.action(() => {
   const mod = fileURLToPath(new URL("../mod", import.meta.url));
-  const claude = spawnSync("claude", ["--plugin-dir", mod], { stdio: "inherit" });
+  const pkg = path.dirname(mod);
+  const install = [
+    ["plugin", "marketplace", "add", pkg, "--scope", "local"],
+    ["plugin", "install", "tf@twilight-factory", "--scope", "local"],
+  ].every(args => spawnSync("claude", args, { stdio: "ignore" }).status === 0);
+  if (!install) { process.stderr.write("tf: couldn't install the mod for this repo; it loads for this session only.\n"); }
+  const claude = spawnSync("claude", install ? [] : ["--plugin-dir", mod], { stdio: "inherit" });
   if (claude.error) {
     process.stderr.write(`tf: couldn't start claude: ${claude.error.message}. Install Claude Code, or run \`tf pi\` for the Pi screen.\n`);
     process.exitCode = 1;
