@@ -22,6 +22,15 @@ export const opened = atom({ plugin: 'tf', key: 'opened' } as const, { number: 0
 
 export const diff = atom({ plugin: 'tf', key: 'diff' } as const, [] as string[], { shape: 'diff-1' })
 
+// The review draws its diff a page at a time: a line is up to four nodes, and the host refuses a tree over 20000 (#870).
+export const DIFF_PAGE = 2000
+
+export const diffPage = atom({ plugin: 'tf', key: 'diffPage' } as const, 0, { shape: 'diff-page-1' })
+
+// The rows a page of the diff draws: back, a row to the page before or after where there is one, and the page's lines.
+export const diffRows = (lines: string[], page: number) =>
+  1 + (page > 0 ? 1 : 0) + Math.min(DIFF_PAGE, lines.length - page * DIFF_PAGE) + ((page + 1) * DIFF_PAGE < lines.length ? 1 : 0)
+
 export const fading = atom({ plugin: 'tf', key: 'fading' } as const, { now: 0, issues: [] } as Fading, { shape: 'fading-1' })
 
 export const menu = atom({ plugin: 'tf', key: 'menu' } as const, { open: false } as RunMenu, { shape: 'menu-1' })
@@ -65,11 +74,10 @@ async function extraRows($: EngineInterface, number: number) {
   return (await $.agent.list()).some(owns(number)) ? 1 : 0
 }
 
-export async function resize($: EngineInterface, review?: string[]) {
+export async function resize($: EngineInterface, review?: string[], page?: number) {
   const shownDiff = review ?? (await read($, diff))
   const shownIssue = await read($, opened)
-  // The review takes the pane over: its back row, then the diff.
-  const next = shownDiff.length > 0 ? 1 + shownDiff.length : wanted(await read($, snapshot), shownIssue) + (await extraRows($, shownIssue.number))
+  const next = shownDiff.length > 0 ? diffRows(shownDiff, page ?? (await read($, diffPage))) : wanted(await read($, snapshot), shownIssue) + (await extraRows($, shownIssue.number))
   if (next === session.paneRows || (await $.ui.panes()).every(pane => pane.id !== PANE)) { return }
   session.paneRows = next
   await $.ui.open({ id: PANE, title: TITLE, rows: session.paneRows })

@@ -15,13 +15,14 @@ import { originRepo, startLoop } from './loop'
 import { followNotices } from './notices'
 import { PANE, TITLE, refreshAgents, resize, session } from './pane'
 import { about, flakeAuditor } from './prompts'
-import { closeReview } from './review'
+import { closeReview, turnPage } from './review'
 import { isSpare, refusal } from './session'
 import { statusKeys, statusMenu, statusRow } from './status-row'
 import type { Fading, Opened, Running, Snapshot } from '../types'
 
 const agents = atom({ plugin: 'tf', key: 'agents' } as const, [] as Running[], { shape: 'agents-1' })
 const diff = atom({ plugin: 'tf', key: 'diff' } as const, [] as string[], { shape: 'diff-1' })
+const diffPage = atom({ plugin: 'tf', key: 'diffPage' } as const, 0, { shape: 'diff-page-1' })
 const expanded = atom({ plugin: 'tf', key: 'expanded' } as const, [] as number[], { shape: 'expanded-1' })
 const fading = atom({ plugin: 'tf', key: 'fading' } as const, { now: 0, issues: [] } as Fading, { shape: 'fading-1' })
 const opened = atom({ plugin: 'tf', key: 'opened' } as const, { number: 0 } as Opened, { shape: 'opened-1' })
@@ -203,7 +204,7 @@ export const register: Register = on => {
     const shownDiff = await read($, diff)
     if (shownDiff.length > 0) {
       drawn = []
-      return diffView(ui, shownDiff, () => closeReview($))
+      return diffView(ui, shownDiff, await read($, diffPage), () => closeReview($), page => void turnPage($, shownDiff, page))
     }
     const shown = await read($, snapshot)
     const shownIssue = await read($, opened)
