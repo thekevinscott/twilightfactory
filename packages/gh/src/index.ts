@@ -60,6 +60,7 @@ export interface PullRequestDetail {
   body: string;
   closes: number[];
   headSha: string;
+  headRef: string;
   labels: string[];
 }
 
@@ -67,13 +68,14 @@ export interface PullRequestDetail {
 export const pullRequestDetails = async (github: Octokit, repo: string, numbers: number[]): Promise<PullRequestDetail[]> => {
   if (numbers.length === 0) { return []; }
   const fields = numbers.map(
-    number => `pr${number}: pullRequest(number: ${number}) { number title body headRefOid labels(first: 20) { nodes { name } } closingIssuesReferences(first: 50) { nodes { number } } }`,
+    number => `pr${number}: pullRequest(number: ${number}) { number title body headRefOid headRefName labels(first: 20) { nodes { name } } closingIssuesReferences(first: 50) { nodes { number } } }`,
   );
   type Node = {
     number: number;
     title: string;
     body: string;
     headRefOid?: string;
+    headRefName?: string;
     labels?: { nodes: { name: string }[] };
     closingIssuesReferences: { nodes: { number: number }[] };
   } | null;
@@ -89,6 +91,7 @@ export const pullRequestDetails = async (github: Octokit, repo: string, numbers:
       body: node.body,
       closes: node.closingIssuesReferences.nodes.map(issue => issue.number),
       headSha: node.headRefOid ?? "",
+      headRef: node.headRefName ?? "",
       labels: node.labels?.nodes.map(({ name }) => name) ?? [],
     }));
 };

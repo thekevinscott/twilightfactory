@@ -6,6 +6,7 @@ import { type MainState, readState } from "./current-state.js";
 import { githubRepo } from "./github-repo.js";
 import { type FixCi, type IssueMarks, noMarks, stateIcon } from "./issue-marks.js";
 import { pausedLine } from "./rate-limit.js";
+import { skippedRedFirst } from "./red-first.js";
 import { isDue, releaseTag } from "./release.js";
 import { isFull, reviewSize, shortReviewBar, unreviewedLines } from "./review-bar.js";
 import { lastReviewedCommit } from "./reviews.js";
@@ -49,10 +50,11 @@ const asked = (github: GitHub, repo: string, number: number) => gh.issueComments
 
 // The marks tf's own pane gets from its loop, read from GitHub and the agents' worktrees. tf asks Kevin in a comment,
 // on a stopped agent's issue or on the red issue its fixer gave up on, so those read the same as in tf (#580).
-// Also each issue's open pull requests, for its note.
+// Also each issue's open pull requests, for its note, and the issues one of them closes without red-first.
 const issueMarks = async (github: GitHub, repo: string, cwd: string, red: Promise<number[]>) => {
   const marks: IssueMarks = noMarks();
   const closers = new Map<number, number[]>();
+  const skipped = new Set<number>();
   const [merge, agents] = await Promise.all([
     gh.openMergeability(github, repo).catch((): gh.Mergeability => ({ conflicted: [], unknown: [], open: [], drafts: [] })),
     agentIssues(cwd).catch(() => []),
@@ -69,6 +71,9 @@ const issueMarks = async (github: GitHub, repo: string, cwd: string, red: Promis
   }
   await Promise.all([
     fixRuns(github, repo, marks, details),
+    ...details.map(async pr => {
+      if (await skippedRedFirst(cwd, pr)) { for (const issue of pr.closes) { skipped.add(issue); } }
+    }),
     ...agents.map(async ({ issue: number, dir }) => {
       if (await alive(dir)) { marks.working.add(number); }
       else if (await asked(github, repo, number)) { marks.asking.add(number); }
@@ -77,7 +82,7 @@ const issueMarks = async (github: GitHub, repo: string, cwd: string, red: Promis
   await Promise.all((await red).map(async number => {
     if (await asked(github, repo, number)) { marks.phases.set(number, "question"); }
   }));
-  return { marks, closers };
+  return { marks, closers, skipped };
 };
 
 // The fixer's phase as tf's status row reads it once tf asked Kevin on a red issue (#612).
@@ -122,7 +127,7 @@ export const snapshot = async (cwd: string) => {
   try {
     const main = readState(github, repo).then(({ run: _run, ...read }) => withFixerPhase(github, repo, read));
     const marked = issueMarks(github, repo, cwd, main.then(({ fixing }) => fixing ?? [], () => []));
-    const [state, issues, { marks, closers }, bar, due, notes, behind] = await Promise.all([
+    const [state, issues, { marks, closers, skipped }, bar, due, notes, behind] = await Promise.all([
       main,
       gh.paneIssues(github, repo).catch((error: unknown) => ({ error: message(error) })),
       marked,
@@ -134,7 +139,11 @@ export const snapshot = async (cwd: string) => {
     const shared = { repo, main: state, warning, behind, review: bar, release: due };
     if ("error" in issues) { return { ...shared, issues: [], issuesError: issues.error }; }
     const note = (shown: number) => latestNote(notes, shown, closers.get(shown) ?? []);
-    return { ...shared, issues: issues.map(listed => Object.assign(listed, { icon: stateIcon(listed, marks), note: note(listed.number) })) };
+    return { ...shared, issues: issues.map(listed => Object.assign(listed, {
+      icon: stateIcon(listed, marks),
+      note: note(listed.number),
+      ...(skipped.has(listed.number) ? { skippedRedFirst: true } : {}),
+    })) };
   } catch (error) {
     if (gh.isRateLimit(error)) { return { repo, warning, issues: [], error: pausedLine(error) }; }
     throw error;
