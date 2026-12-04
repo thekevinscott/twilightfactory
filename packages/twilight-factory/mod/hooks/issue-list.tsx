@@ -4,7 +4,7 @@ import type { EngineInterface, UiPressArgument } from 'claude-code'
 import { TICK_MS, hex } from './fade'
 import { runJson } from './failure'
 import { cliPath, row, rowIcon } from './format'
-import { PANE, resize, session, treeRows } from './pane'
+import { PANE, TITLE, resize, session, treeRows } from './pane'
 import type { Render$, Ui } from './pane'
 import type { Fading, Issue, IssueDetail, Opened, Running, Snapshot } from '../types'
 
@@ -109,9 +109,13 @@ export async function openIssue($: EngineInterface, picked: number) {
 }
 
 // A row is a Button, keyed by its number, so ctrl+x tab, the arrows and a click reach it. Enter, taken in keys.ts,
-// opens it; a click only puts the ring on it (#873).
+// opens it; a click only puts the ring on it (#873). A click leaves the keys with the prompt, which denies the ring
+// any move, so the press takes them for the pane first (#918).
 export function issueRows($: Render$, { Box, Button, Text }: Ui, shown: Snapshot, faded: Fading, open: number[], room: number, live: Running[]) {
-  const pick = ({ element }: UiPressArgument) => $.ui.focus({ requestId: PANE, key: element }).catch(() => undefined)
+  const pick = async ({ element }: UiPressArgument) => {
+    await $.ui.open({ id: PANE, title: TITLE, rows: session.paneRows, focus: true }).catch(() => undefined)
+    await $.ui.focus({ requestId: PANE, key: element }).catch(() => undefined)
+  }
   const starts = new Map(faded.issues.map(({ issue, start }) => [issue.number, start]))
   const rows = listed(shown.issues.map(atWork(live)), faded)
   const color = (issue: Issue) => {
