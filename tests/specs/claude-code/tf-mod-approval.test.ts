@@ -31,6 +31,9 @@ const openApproval = async (terminal: Parameters<typeof startClaude>[0]) => {
     if (!holdsFocus(term, '#55 A red run')()) { throw new Error('#55 does not hold the focus'); }
   });
   term.write('\r');
+  // The approval lives on the PR tab (#967).
+  await expectTerminal(term.getByText(/PR #6[12]\b/)).toBeVisible({ timeout: 15_000 });
+  term.write('2');
   await expectTerminal(term.getByText(/Needs you: approve PR #61\b/)).toBeVisible({ timeout: 15_000 });
   return { term, log };
 };

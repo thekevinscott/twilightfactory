@@ -59,6 +59,8 @@ export const session = {
   spinFrame: undefined as number | undefined,
   // The list's rows as last drawn, top to bottom, by key: j, k, g and G walk them.
   rows: [] as string[],
+  // Whether the list draws the command bar under its rows.
+  bar: false,
 }
 
 export async function refreshAgents($: EngineInterface) {
@@ -66,14 +68,15 @@ export async function refreshAgents($: EngineInterface) {
   if (JSON.stringify(live) !== JSON.stringify(await read($, agents))) { await update($, agents, () => live) }
 }
 
-// Rows the list or the issue view draws beyond what wanted counts: expanded sub-issues, the issue's agent, and room
+// Rows the list or the issue view draws beyond what wanted counts: expanded sub-issues, the command bar, the issue's agent, and room
 // under the status row for the open menu, which floats over the list (#950).
 async function extraRows($: EngineInterface, number: number) {
   if (number === 0) {
     const shown = await read($, snapshot)
     const subs = treeRows(shown.issues, await read($, expanded)).length - shown.issues.length
-    const rows = wanted(shown, { number: 0 }) + subs
-    return subs + ((await read($, menu)).open ? Math.max(0, 1 + MENU_ROWS - rows) : 0)
+    const extra = subs + (session.bar ? 1 : 0)
+    const rows = wanted(shown, { number: 0 }) + extra
+    return extra + ((await read($, menu)).open ? Math.max(0, 1 + MENU_ROWS - rows) : 0)
   }
   return (await $.agent.list()).some(owns(number)) ? 1 : 0
 }

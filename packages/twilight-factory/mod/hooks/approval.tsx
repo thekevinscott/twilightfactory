@@ -45,7 +45,7 @@ const approvalButtons = (ui: ElementTable, confirming: Answer | undefined, press
   ))
 }
 
-// Under the issue's byline: what Kevin must do, the draft to approve with its summary and files, then the others.
+// Atop the PR tab (#967): what Kevin must do, the draft to approve with its summary and files, then the others.
 export const approvalView = (ui: ElementTable, { approvals = [] }: IssueDetail, { confirming, answered }: Opened, press: (e: UiPressArgument) => Promise<unknown>) => {
   const { Box, Markdown, Text } = ui
   const said = answered ? <Text dimColor={true}>{answered}</Text> : null
