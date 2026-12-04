@@ -1,5 +1,5 @@
 import { execFileSync, spawn } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect } from 'vitest';
@@ -161,4 +161,25 @@ test('It keeps the worktree of a merged pull request that changed within TF_HUNG
   await waitForStatus(await startIn(terminal, repo, 'worktrees/closed', '600000'), '#44 merged: kept .worktrees/merged: it changed in the last 10 min, so an agent may still be working in it');
   expect(existsSync(path.join(repo, '.worktrees/merged'))).toBe(true);
   expect(hasBranch(repo, 'merged')).toBe(true);
+});
+
+// The agent can go quiet for longer than TF_HUNG_MS mid-run, and then commit (#906).
+test('It keeps the worktree of a merged pull request while its agent is working', async ({ terminal }) => {
+  const repo = repoWith('merged');
+  const state = path.join(repo, '.worktrees/merged/.state');
+  mkdirSync(path.join(state, 'pr'), { recursive: true });
+  writeFileSync(path.join(state, '.gitignore'), '*\n');
+  writeFileSync(path.join(state, 'pr/agent.json'), `${JSON.stringify({ state: 'working', tries: 1, pid: process.pid })}\n`);
+  await waitForStatus(await startIn(terminal, repo), '#44 merged: kept .worktrees/merged: its agent is working (.state/pr/agent.json)');
+  expect(existsSync(path.join(repo, '.worktrees/merged'))).toBe(true);
+  expect(hasBranch(repo, 'merged')).toBe(true);
+});
+
+test('It removes the worktree of a merged pull request whose agent stopped working', async ({ terminal }) => {
+  const repo = repoWith('merged');
+  const state = path.join(repo, '.worktrees/merged/.state');
+  mkdirSync(path.join(state, 'agent'), { recursive: true });
+  writeFileSync(path.join(state, '.gitignore'), '*\n');
+  writeFileSync(path.join(state, 'agent/agent.json'), `${JSON.stringify({ state: 'complete', tries: 1, pid: process.pid })}\n`);
+  await waitForStatus(await startIn(terminal, repo), '#44 merged: removed .worktrees/merged and branch merged');
 });
