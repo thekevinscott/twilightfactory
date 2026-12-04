@@ -69,11 +69,20 @@ const newComments = async (github: GitHub, repo: string, pr: OpenPullRequest) =>
   return pushed === undefined || Date.parse(others) > Date.parse(pushed);
 };
 
+// Same rule as main: only a failure or a job timeout counts, and a run still going does not.
+const ownTestsFailed = async (github: GitHub, repo: string, pr: OpenPullRequest) => {
+  if (!pr.labels.includes(gh.RUN_CI_LABEL)) { return false; }
+  const { data } = await github.rest.actions.listWorkflowRuns({ ...split(repo), workflow_id: gh.WORKFLOW, head_sha: pr.headSha, per_page: 1 });
+  const [run] = data.workflow_runs;
+  return run?.status === "completed" && (run.conclusion === "failure" || run.conclusion === "timed_out");
+};
+
 // Read in the machine's order and only as far as it looks, which spares GitHub's rate limit.
 export const pullRequestInput = async (github: GitHub, repo: string, pr: OpenPullRequest): Promise<PullRequestInput> => {
   if (!pr.autoMerge) { return { autoMerge: false, conflicted: false, newComments: false, ownTestsFailed: false }; }
   if (await conflicted(github, repo, pr.number)) { return { autoMerge: true, conflicted: true, newComments: false, ownTestsFailed: false }; }
-  return { autoMerge: true, conflicted: false, newComments: await newComments(github, repo, pr), ownTestsFailed: false };
+  if (await newComments(github, repo, pr)) { return { autoMerge: true, conflicted: false, newComments: true, ownTestsFailed: false }; }
+  return { autoMerge: true, conflicted: false, newComments: false, ownTestsFailed: await ownTestsFailed(github, repo, pr) };
 };
 
 const baseLastCommit = async (github: GitHub, repo: string, pr: OpenPullRequest) =>
