@@ -1,0 +1,66 @@
+{
+  "data": {
+    "repository": {
+      "pr96": {
+        "number": 96,
+        "title": "Fixes #95",
+        "body": "Fixes #95",
+        "headRefOid": "sha96",
+        "labels": {
+          "nodes": [
+            {
+              "name": "run-ci"
+            }
+          ]
+        },
+        "closingIssuesReferences": {
+          "nodes": [
+            {
+              "number": 95
+            }
+          ]
+        }
+      },
+      "pr94": {
+        "number": 94,
+        "title": "Fixes #93",
+        "body": "Fixes #93",
+        "headRefOid": "sha94",
+        "labels": {
+          "nodes": [
+            {
+              "name": "run-ci"
+            }
+          ]
+        },
+        "closingIssuesReferences": {
+          "nodes": [
+            {
+              "number": 93
+            }
+          ]
+        }
+      },
+      "pr92": {
+        "number": 92,
+        "title": "Fixes #91",
+        "body": "Fixes #91",
+        "headRefOid": "sha92",
+        "labels": {
+          "nodes": [
+            {
+              "name": "run-ci"
+            }
+          ]
+        },
+        "closingIssuesReferences": {
+          "nodes": [
+            {
+              "number": 91
+            }
+          ]
+        }
+      }
+    }
+  }
+}

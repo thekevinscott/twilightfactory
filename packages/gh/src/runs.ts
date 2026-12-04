@@ -123,6 +123,13 @@ export const lastCompletedRun = (github: Octokit, repo: string): Promise<Run | n
 export const lastBranchRun = (github: Octokit, repo: string, branch: string, workflow = WORKFLOW): Promise<Run | null> =>
   newest(github, repo, tested, branch, workflow);
 
+// The newest run of the workflow on one commit, or null.
+export const headRun = async (github: Octokit, repo: string, sha: string, workflow = WORKFLOW): Promise<Run | null> => {
+  const { data } = await github.rest.actions.listWorkflowRuns({ ...split(repo), workflow_id: workflow, head_sha: sha, per_page: 1 });
+  const [run] = data.workflow_runs;
+  return run ? toRun(run) : null;
+};
+
 export const openRedIssues = async (github: Octokit, repo: string): Promise<number[]> => {
   const { data } = await github.rest.issues.listForRepo({ ...split(repo), labels: RED_LABEL, state: "open", per_page: 100 });
   return data.filter(issue => !issue.pull_request).map(issue => issue.number);
