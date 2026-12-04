@@ -11,7 +11,9 @@ flowchart TD
     C -- yes --> W{Local worktree<br/>exists?}
     W -- yes --> RA{agent.json state<br/>is working?}
     RA -- yes --> SA[STOP_AGENT]
-    RA -- no --> CU[CLEANUP]
+    RA -- no --> UP{Worktree has<br/>unpushed changes?}
+    UP -- yes --> WT
+    UP -- no --> CU[CLEANUP]
     W -- no --> WT[WAIT]
     C -- no --> EP{Epic?}
     EP -- yes --> SI{Has open<br/>sub-issues?}
@@ -24,6 +26,7 @@ flowchart TD
 
 Actions:
 - **CLOSE**: closes the epic.
+- Unpushed changes in a closed issue's worktree wait: the [pull-request machine](../pull-request/README.md)'s FOLLOW_UP delivers them when the issue's PR merged, and CLEANUP's `--force` would delete them (#909).
 - **STOP_AGENT**: asks the Claude Code mod to stop the issue's subagent (`issue #N`) and sets `state` to `stopped`. The next tick cleans up.
 - **CREATE_PR** (the agent's DELIVER): deterministically opens a PR from the worktree's branch. Its body names the issue (`Fixes #N`), so the issue closes when it merges, and auto-merge is turned on. If the issue is labeled `red`, it also labels the PR `run-ci`, so the PR is judged by its own tests and can merge while main is failing.
 - The agent's COMMENT goes on the issue. Kevin then closes it or answers.

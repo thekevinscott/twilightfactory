@@ -70,10 +70,13 @@ const newComments = async (github: GitHub, repo: string, pr: OpenPullRequest) =>
 };
 
 // Read in the machine's order and only as far as it looks, which spares GitHub's rate limit.
+// Merged pull requests are not read yet, so FOLLOW_UP is never reached (#909).
+const unmerged = { merged: false, unpushed: false, agentWorking: false };
+
 export const pullRequestInput = async (github: GitHub, repo: string, pr: OpenPullRequest): Promise<PullRequestInput> => {
-  if (!pr.autoMerge) { return { autoMerge: false, conflicted: false, newComments: false }; }
-  if (await conflicted(github, repo, pr.number)) { return { autoMerge: true, conflicted: true, newComments: false }; }
-  return { autoMerge: true, conflicted: false, newComments: await newComments(github, repo, pr) };
+  if (!pr.autoMerge) { return { ...unmerged, autoMerge: false, conflicted: false, newComments: false }; }
+  if (await conflicted(github, repo, pr.number)) { return { ...unmerged, autoMerge: true, conflicted: true, newComments: false }; }
+  return { ...unmerged, autoMerge: true, conflicted: false, newComments: await newComments(github, repo, pr) };
 };
 
 const baseLastCommit = async (github: GitHub, repo: string, pr: OpenPullRequest) =>

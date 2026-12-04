@@ -24,6 +24,7 @@ export interface PullRequestContext {
 export const pullRequestImplementor = ({ github, pr, agent }: PullRequestContext): Implementor<PullRequestState, Action> => ({
   SET_TO_AUTOMERGE: async () => { await gh.enableAutoMerge(github, pr); },
   AGENT: agent,
+  FOLLOW_UP: nothing,
   WAIT: nothing,
 });
 

@@ -131,6 +131,8 @@ export const issueMachines = ({ events, github, repo, cwd, launch, stop: stopAge
     const dir = await agentWorktree(cwd, issueBranch(number));
     entry.inputs.worktree.push(existsSync(dir));
     entry.inputs.agentState.push(await agentStateOf(path.join(dir, ISSUE_STATE_FILE)));
+    // Not read yet (#909).
+    entry.inputs.unpushed.push(false);
     // Lets the machine take the pushes before the state is read.
     await settle();
     if (entry.state === undefined) { return; }
@@ -153,7 +155,7 @@ export const issueMachines = ({ events, github, repo, cwd, launch, stop: stopAge
   const track = (number: number) => {
     const known = tracked.get(number);
     if (known) { return known; }
-    const inputs: Channels = { issue: channel(), labels: channel(), subIssues: channel(), worktree: channel(), agentState: channel() };
+    const inputs: Channels = { issue: channel(), labels: channel(), subIssues: channel(), worktree: channel(), agentState: channel(), unpushed: channel() };
     const entry: Tracked = { inputs, state: undefined, issue: undefined, comments: [], commentsRead: false, run: async () => undefined };
     entry.run = entity(() => step(number, entry));
     // Only an epic's sub-issues fire events.
@@ -165,6 +167,7 @@ export const issueMachines = ({ events, github, repo, cwd, launch, stop: stopAge
       subIssues: inputs.subIssues.values,
       worktree: inputs.worktree.values,
       agentState: inputs.agentState.values,
+      unpushed: inputs.unpushed.values,
     };
     void (async () => {
       for await (const state of issueMachine(values)) {
