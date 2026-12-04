@@ -32,7 +32,7 @@ export interface PollContext {
 }
 
 // How `GH` watches one or more event types that share a read: the webhook that carries them, how to read its
-// changes, and how to poll for them. `GH` owns all of the timing (intervals, backoff, retries, the first-poll wait),
+// changes, and how to poll for them. `GH` owns all of the timing (intervals, backoff, retries),
 // so a watcher never sleeps or retries itself. Internal: callers only subscribe with `GH.on`.
 export interface Watcher<E extends EmitterWebhookEventName = EmitterWebhookEventName> {
   // The event types it fires.
@@ -44,9 +44,6 @@ export interface Watcher<E extends EmitterWebhookEventName = EmitterWebhookEvent
     changes: (event: EmitterWebhookEvent<E>, context: PollContext) => Found[] | Promise<Found[]>;
   };
   poll?: (context: PollContext) => Promise<Found[]>;
-  // Its events are current values a listener needs before it can act, so it polls at once when a type of it gains a
-  // listener, rather than after one interval.
-  immediate?: boolean;
 }
 
 // The one way to define an event `gh.on` supports. Register the factory in `definitions.ts` and list its types in the
