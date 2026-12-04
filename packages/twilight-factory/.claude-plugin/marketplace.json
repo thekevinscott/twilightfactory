@@ -1,0 +1,11 @@
+{
+  "name": "twilight-factory",
+  "owner": { "name": "twilight factory" },
+  "plugins": [
+    {
+      "name": "tf",
+      "source": "./mod",
+      "description": "Shows twilight factory in Claude Code: the state of main and the issues, in a pane and the status line."
+    }
+  ]
+}

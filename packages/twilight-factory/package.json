@@ -42,6 +42,7 @@
   },
   "repository": "https://github.com/thekevinscott/twilightfactory",
   "files": [
+    ".claude-plugin/",
     "dist/",
     "docs/",
     "mod/"
