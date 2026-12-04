@@ -1,8 +1,9 @@
 import { execFile } from "node:child_process";
-import { readdir, readlink } from "node:fs/promises";
+import { readdir, readFile, readlink } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
 import type { client } from "twilight-gh";
+import { processAlive } from "./agent-requests.js";
 import { hungMs, idle } from "./agent-worktree.js";
 import { loadConfig } from "./config.js";
 
@@ -49,6 +50,16 @@ export const processesIn = async (dir: string): Promise<number[]> => {
 
 const processIn = async (dir: string): Promise<number | undefined> => (await processesIn(dir))[0];
 
+const AGENT_STATE_FILES = [".state/pr/agent.json", ".state/agent/agent.json"];
+
+// The agent machine's state file, which the mod keeps while its subagent runs (#906).
+const workingAgent = async (dir: string) => {
+  for (const file of AGENT_STATE_FILES) {
+    const state = await readFile(path.join(dir, file), "utf8").then(text => JSON.parse(text) as { state?: string; pid?: number }, () => undefined);
+    if (state?.state === "working" && processAlive(state.pid)) { return file; }
+  }
+};
+
 const reasonToKeep = async (main: string, { path: dir, branch }: Worktree & { branch: string }) => {
   if (await git(dir, "status", "--porcelain")) { return "uncommitted changes"; }
   if ((await git(main, "rev-list", "--count", `refs/heads/${branch}`, "--not", "--remotes")) !== "0") { return "unpushed commits"; }
@@ -59,6 +70,8 @@ const reasonToKeep = async (main: string, { path: dir, branch }: Worktree & { br
     return `process check failed: ${failure(error)}`;
   }
   if (pid !== undefined) { return `a process is running in it (pid ${pid})`; }
+  const agent = await workingAgent(dir);
+  if (agent) { return `its agent is working (${agent})`; }
   // A Claude Code subagent runs in its parent's process, so between commands only its changes show it is there (#687).
   if (!(await idle(dir))) { return `it changed in the last ${Math.round(hungMs() / 60_000)} min, so an agent may still be working in it`; }
 };
