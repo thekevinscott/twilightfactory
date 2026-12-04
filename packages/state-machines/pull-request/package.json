@@ -1,7 +1,7 @@
 {
   "name": "twilight-pull-request-machine",
   "version": "0.0.1",
-  "description": "The pull request machine: sets auto-merge, enters the agent machine on a conflict or new comments, else waits",
+  "description": "The pull request machine: marks an approved draft ready, sets auto-merge, enters the agent machine on a conflict or new comments, else waits",
   "license": "MIT",
   "type": "module",
   "exports": {

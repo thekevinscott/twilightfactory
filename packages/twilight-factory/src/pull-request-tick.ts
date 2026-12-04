@@ -69,12 +69,23 @@ const newComments = async (github: GitHub, repo: string, pr: OpenPullRequest) =>
   return pushed === undefined || Date.parse(others) > Date.parse(pushed);
 };
 
+const DECISIVE = new Set(["APPROVED", "CHANGES_REQUESTED", "DISMISSED"]);
+
+// Only people review; a bot's approval is not Kevin's.
+const approved = async (github: GitHub, repo: string, number: number) => {
+  const { data } = await github.rest.pulls.listReviews({ ...split(repo), pull_number: number, per_page: 100 });
+  const decisive = data.filter(({ state, user }) => user?.type !== "Bot" && DECISIVE.has(state));
+  return decisive.toSorted((a, b) => Date.parse(a.submitted_at ?? "") - Date.parse(b.submitted_at ?? "")).at(-1)?.state === "APPROVED";
+};
+
 // Read in the machine's order and only as far as it looks, which spares GitHub's rate limit.
 // agentWorking is false until its fetch lands (#913).
 export const pullRequestInput = async (github: GitHub, repo: string, pr: OpenPullRequest): Promise<PullRequestInput> => {
-  if (!pr.autoMerge) { return { agentWorking: false, autoMerge: false, conflicted: false, newComments: false }; }
-  if (await conflicted(github, repo, pr.number)) { return { agentWorking: false, autoMerge: true, conflicted: true, newComments: false }; }
-  return { agentWorking: false, autoMerge: true, conflicted: false, newComments: await newComments(github, repo, pr) };
+  const idle = { draft: false, approved: false, agentWorking: false };
+  if (pr.draft) { return { ...idle, draft: true, approved: await approved(github, repo, pr.number), autoMerge: false, conflicted: false, newComments: false }; }
+  if (!pr.autoMerge) { return { ...idle, autoMerge: false, conflicted: false, newComments: false }; }
+  if (await conflicted(github, repo, pr.number)) { return { ...idle, autoMerge: true, conflicted: true, newComments: false }; }
+  return { ...idle, autoMerge: true, conflicted: false, newComments: await newComments(github, repo, pr) };
 };
 
 const baseLastCommit = async (github: GitHub, repo: string, pr: OpenPullRequest) =>
@@ -101,11 +112,9 @@ export const tickPullRequest = async (tick: PullRequestTick, pr: OpenPullRequest
   return state;
 };
 
-// Drafts wait on Kevin, and GitHub refuses them auto-merge, so they are not ticked.
 export const tickPullRequests = async (tick: PullRequestTick, onError: (number: number, error: unknown) => void) => {
   const open = await openPullRequests(tick.github, tick.repo);
   for (const pr of open) {
-    if (pr.draft) { continue; }
     await tickPullRequest(tick, pr).catch((error: unknown) => {
       if (gh.isRateLimit(error)) { throw error; }
       onError(pr.number, error);

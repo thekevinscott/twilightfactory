@@ -22,6 +22,7 @@ export interface PullRequestContext {
 }
 
 export const pullRequestImplementor = ({ github, pr, agent }: PullRequestContext): Implementor<PullRequestState, Action> => ({
+  MARK_READY: async () => { await gh.approvePullRequest(github, pr.nodeId); },
   // Does nothing until the GitHub call lands (#913).
   DISABLE_AUTOMERGE: nothing,
   SET_TO_AUTOMERGE: async () => { await gh.enableAutoMerge(github, pr); },
