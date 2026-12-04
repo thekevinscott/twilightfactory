@@ -63,15 +63,11 @@ export const statusParts = (snapshot: Snapshot) => {
   return { icon, text: text.slice(icon.length).trimStart() }
 }
 
-// An epic's title leads with ▸ while collapsed and ▾ while expanded.
-const marker = (open: boolean) => (open ? '▾' : '▸')
-
 export const rowIcon = ({ state, icon }: Issue) => icon ?? (state === 'closed' ? '✓' : '')
 
-export const row = ({ number, title, progress }: Issue, phase: string | undefined, open = false) => {
-  const tree = progress ? marker(open) : ''
+export const row = ({ number, title, progress }: Issue, phase: string | undefined) => {
   const count = progress ? ` (${progress.done}/${progress.total})` : ''
-  return [tree, `#${number} ${title}${count}`, phase].filter(Boolean).join(' ')
+  return [`#${number} ${title}${count}`, phase].filter(Boolean).join(' ')
 }
 
 export const byline = ({ author, labels }: IssueDetail) => [author, ...(labels.length > 0 ? [labels.join(', ')] : [])].join(' · ')

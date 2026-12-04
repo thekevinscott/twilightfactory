@@ -2,9 +2,13 @@ import { atom, read } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
 import { startAgent } from './agents'
+import { toggleEpic } from './epics'
 import { startable } from './issue'
 import { openIssue } from './issue-list'
 import { PANE, TITLE, session } from './pane'
+import { statusRowMove } from './status-row'
+import { kindOf, rowOf, tableMove } from './table'
+import type { Arrow } from './table'
 import type { Opened, Snapshot } from '../types'
 
 const diff = atom({ plugin: 'tf', key: 'diff' } as const, [] as string[], { shape: 'diff-1' })
@@ -28,19 +32,31 @@ export function upKey(on: Parameters<Register>[0]) {
 export async function agentKey($: EngineInterface, ringed: string | undefined) {
   if ((await read($, opened)).number !== 0 || (await read($, diff)).length > 0) { return false }
   const { repo, issues } = await read($, snapshot)
-  const issue = [...issues, ...issues.flatMap(top => top.subIssues ?? [])].find(({ number }) => `#${number}` === ringed)
+  const issue = [...issues, ...issues.flatMap(top => top.subIssues ?? [])].find(({ number }) => `#${number}` === rowOf(ringed ?? ''))
   if (!(issue && repo && session.cwd && startable(issues, issue.number, await $.agent.list()))) { return false }
   void startAgent($, session.cwd, repo, issue.number)
   return true
 }
 
-// Enter on the list's row `ringed` opens that issue. Taken here, not left to the row's onPress: a redraw that lands
-// with the key, as the one after the ring moves can under load, drops the press (#758). Whether the key was taken.
+// Enter on the list's cell `ringed`: an epic's disclosure opens or closes it, the issue opens it, and the checkmark opens
+// its pull request's tab (#980). Taken here, not left to the cell's onPress: a redraw that lands with the key, as the
+// one after the ring moves can under load, drops the press (#758). Whether the key was taken.
 export async function enterKey($: EngineInterface, ringed: string | undefined) {
-  if (!(ringed && session.rows.includes(ringed))) { return false }
+  if (!(ringed && session.rows.includes(rowOf(ringed)))) { return false }
   if ((await read($, opened)).number !== 0 || (await read($, diff)).length > 0) { return false }
-  void openIssue($, Number(ringed.slice(1)))
+  const number = Number(rowOf(ringed).slice(1))
+  const kind = kindOf(ringed)
+  if (kind === 'open') { void toggleEpic($, number) }
+  else { void openIssue($, number, kind === 'pr' ? 'pr' : undefined) }
   return true
+}
+
+// Where an arrow moves the ring on the status row or the list, given the keys as drawn and the list's cells by row.
+// The cell it moved to, if the key was taken; not awaited, as for vimKey.
+export function arrowKey($: EngineInterface, drawn: string[], table: string[][], ringed: string | undefined, key: Arrow) {
+  const target = statusRowMove(drawn, ringed, key, table[0]) ?? tableMove(table, ringed, key)
+  if (target && target !== ringed) { void $.ui.focus({ requestId: PANE, key: target }).catch(() => undefined) }
+  return target
 }
 
 const MOVES: Record<string, (rows: string[], at: number) => string | undefined> = {
@@ -54,7 +70,7 @@ const MOVES: Record<string, (rows: string[], at: number) => string | undefined> 
 // Not awaited: the ring is drawn before the focus call resolves, so a key sent on seeing it would read the old row.
 export async function vimKey($: EngineInterface, ringed: string | undefined, { key, shift }: { key: string; shift?: true }) {
   if ((await read($, opened)).number !== 0 || (await read($, diff)).length > 0) { return }
-  const target = MOVES[key === 'g' && shift ? 'G' : key]?.(session.rows, session.rows.indexOf(ringed ?? ''))
+  const target = MOVES[key === 'g' && shift ? 'G' : key]?.(session.rows, session.rows.indexOf(rowOf(ringed ?? '')))
   if (target === undefined || target === ringed) { return }
   void $.ui.focus({ requestId: PANE, key: target }).catch(() => undefined)
   return target
