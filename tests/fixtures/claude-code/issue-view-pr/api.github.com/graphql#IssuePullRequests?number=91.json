@@ -1,0 +1,1 @@
+{ "data": { "repository": { "issue": { "closedByPullRequestsReferences": { "nodes": [{ "number": 95, "url": "https://github.com/thekevinscott/twilightfactory/pull/95", "headRefName": "issue-91", "headRefOid": "bbb", "merged": false, "closed": false, "isDraft": false }] } } } } }
