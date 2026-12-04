@@ -7,14 +7,22 @@ import { refusal } from './session'
 // The status row's menu: a plain run on main. Measured runs stay off it (#957).
 export const MENU = ['plain'] as const
 
-export const MENU_ROWS = MENU.length
+// Drawn as a popover with a border: a row above and below its items.
+export const MENU_ROWS = MENU.length + 2
 
-export const menuItems = ({ Button, Text }: ElementTable, choose: (e: UiPressArgument) => unknown) =>
-  MENU.map(key => (
-    <Button key={key} plain={true} onPress={choose}>
-      <Text>{`  ${key} run`}</Text>
-    </Button>
-  ))
+const label = (key: string) => ` ${key} run`
+const width = Math.max(...MENU.map(key => label(key).length)) + 1
+
+// Each label is padded to the popover's width, so it paints over the row beneath.
+export const menuItems = ({ Box, Button, Text }: ElementTable, choose: (e: UiPressArgument) => unknown) => (
+  <Box position="absolute" top={1} left={0} flexDirection="column" borderStyle="round">
+    {MENU.map(key => (
+      <Button key={key} plain={true} onPress={choose}>
+        <Text>{label(key).padEnd(width)}</Text>
+      </Button>
+    ))}
+  </Box>
+)
 
 // Whether tf did it.
 export async function runChoice($: EngineInterface, cwd: string | undefined, key: string) {

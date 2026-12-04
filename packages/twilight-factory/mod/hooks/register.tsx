@@ -15,6 +15,7 @@ import { findHome } from './home'
 import { originRepo, startLoop } from './loop'
 import { followNotices } from './notices'
 import { PANE, TITLE, refreshAgents, resize, session } from './pane'
+import { MENU, MENU_ROWS } from './menu'
 import { about } from './prompts'
 import { closeReview, markReviewed, turnPage } from './review'
 import { isSpare } from './session'
@@ -232,18 +233,19 @@ export const register: Register = on => {
       drawn = []
       return openedIssue($, ui, shown, shownIssue)
     }
-    const items = await statusMenu($, ui)
-    const room = Math.max(1, (e.viewport?.rows ?? 24) - 3 - items.length - failureRowCount(shown))
+    const popover = await statusMenu($, ui)
+    const room = Math.max(1, (e.viewport?.rows ?? 24) - 3 - failureRowCount(shown))
     const [live, faded, open] = [await read($, agents), await read($, fading), await read($, expanded)]
-    const back = follow([...statusKeys(shown, items.length > 0), ...rowKeys(shown, faded, open, room)])
+    const back = follow([...statusKeys(shown), ...rowKeys(shown, faded, open, room), ...(popover ? MENU : [])])
     if (back) { $.clock.after(REFOCUS_MS, () => void $.ui.focus({ requestId: PANE, key: back }).catch(() => undefined)) }
     const { Box } = ui
+    // The popover takes no room in the column, so a short list still grows to hold it.
     return (
-      <Box flexDirection="column">
+      <Box flexDirection="column" minHeight={popover ? 1 + MENU_ROWS : undefined}>
         {statusRow($, ui, shown, e.props.bodyColumns)}
-        {items}
         {issueRows($, ui, shown, faded, open, room, live)}
         {failureRows(ui, shown)}
+        {popover}
       </Box>
     )
   })
