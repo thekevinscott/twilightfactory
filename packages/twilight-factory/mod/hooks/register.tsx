@@ -174,52 +174,50 @@ export const register: Register = on => {
     return reported
   })
 
-  // The key event doesn't say which row holds the ring, so the focus hook remembers it.
-  let ringed: string | undefined
   // When what the pane draws changes, Claude Code keeps the ring at its index and raises no ui.focus (#693). A row
   // still drawn gets the ring back a beat later, as the render runs before the frame is drawn (#718); one gone is
   // followed to its index.
   let drawn: string[] = []
   // The row to put the ring back on, if any.
   const follow = (keys: string[]) => {
-    const at = ringed === undefined ? -1 : drawn.indexOf(ringed)
+    const at = session.ringed === undefined ? -1 : drawn.indexOf(session.ringed)
     drawn = keys
-    if (at < 0 || keys.length === 0 || ringed === undefined) { return }
-    const now = keys.indexOf(ringed)
-    if (now < 0) { ringed = keys[Math.min(at, keys.length - 1)] }
-    return now >= 0 && now !== at ? ringed : undefined
+    if (at < 0 || keys.length === 0 || session.ringed === undefined) { return }
+    const now = keys.indexOf(session.ringed)
+    if (now < 0) { session.ringed = keys[Math.min(at, keys.length - 1)] }
+    return now >= 0 && now !== at ? session.ringed : undefined
   }
   on('ui.focus', { component: 'Pane', requestId: PANE }, (_$, e, next) => {
-    ringed = e.element
+    session.ringed = e.element
     return next(e)
   })
   // The ring's own ui.focus can land after the next key under load, so a move records where it put the ring.
   const moved = (row: string | false | undefined) => {
-    if (row) { ringed = row }
+    if (row) { session.ringed = row }
     return Boolean(row)
   }
   const statusMove = ($: EngineInterface, key: 'up' | 'down' | 'left' | 'right') => {
-    const target = statusRowMove(drawn, ringed, key)
+    const target = statusRowMove(drawn, session.ringed, key)
     if (target) { void $.ui.focus({ requestId: PANE, key: target }).catch(() => undefined) }
     return moved(target)
   }
   // The pane never passes left or right on: Claude Code takes left to background the session, and the pane goes with it (#947).
   on('ui.key', { component: 'Pane', requestId: PANE, key: 'right' }, async $ => {
-    if (!statusMove($, 'right')) { await branch($, ringed, true) }
+    if (!statusMove($, 'right')) { await branch($, session.ringed, true) }
     return {}
   })
   on('ui.key', { component: 'Pane', requestId: PANE, key: 'left' }, async $ => {
-    if (!statusMove($, 'left')) { await branch($, ringed, false) }
+    if (!statusMove($, 'left')) { await branch($, session.ringed, false) }
     return {}
   })
   on('ui.key', { component: 'Pane', requestId: PANE, key: 'up' }, async ($, e, next) => (!(e.ctrl || e.meta || e.shift) && statusMove($, 'up') ? {} : next(e)))
   on('ui.key', { component: 'Pane', requestId: PANE, key: 'down' }, async ($, e, next) => (!(e.ctrl || e.meta || e.shift) && statusMove($, 'down') ? {} : next(e)))
-  on('ui.key', { component: 'Pane', requestId: PANE, key: 'return' }, async ($, e, next) => (!(e.ctrl || e.meta || e.shift) && (await enterKey($, ringed)) ? {} : next(e)))
-  on('ui.key', { component: 'Pane', requestId: PANE, key: 'a' }, async ($, e, next) => (!(e.ctrl || e.meta) && (await agentKey($, ringed)) ? {} : next(e)))
-  on('ui.key', { component: 'Pane', requestId: PANE, key: 'j' }, async ($, e, next) => (moved(!(e.ctrl || e.meta) && (await vimKey($, ringed, e))) ? {} : next(e)))
-  on('ui.key', { component: 'Pane', requestId: PANE, key: 'k' }, async ($, e, next) => (moved(!(e.ctrl || e.meta) && (await vimKey($, ringed, e))) ? {} : next(e)))
-  on('ui.key', { component: 'Pane', requestId: PANE, key: 'g' }, async ($, e, next) => (moved(!(e.ctrl || e.meta) && (await vimKey($, ringed, e))) ? {} : next(e)))
-  on('ui.key', { component: 'Pane', requestId: PANE, key: 'G' }, async ($, e, next) => (moved(!(e.ctrl || e.meta) && (await vimKey($, ringed, e))) ? {} : next(e)))
+  on('ui.key', { component: 'Pane', requestId: PANE, key: 'return' }, async ($, e, next) => (!(e.ctrl || e.meta || e.shift) && (await enterKey($, session.ringed)) ? {} : next(e)))
+  on('ui.key', { component: 'Pane', requestId: PANE, key: 'a' }, async ($, e, next) => (!(e.ctrl || e.meta) && (await agentKey($, session.ringed)) ? {} : next(e)))
+  on('ui.key', { component: 'Pane', requestId: PANE, key: 'j' }, async ($, e, next) => (moved(!(e.ctrl || e.meta) && (await vimKey($, session.ringed, e))) ? {} : next(e)))
+  on('ui.key', { component: 'Pane', requestId: PANE, key: 'k' }, async ($, e, next) => (moved(!(e.ctrl || e.meta) && (await vimKey($, session.ringed, e))) ? {} : next(e)))
+  on('ui.key', { component: 'Pane', requestId: PANE, key: 'g' }, async ($, e, next) => (moved(!(e.ctrl || e.meta) && (await vimKey($, session.ringed, e))) ? {} : next(e)))
+  on('ui.key', { component: 'Pane', requestId: PANE, key: 'G' }, async ($, e, next) => (moved(!(e.ctrl || e.meta) && (await vimKey($, session.ringed, e))) ? {} : next(e)))
 
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
     const ui = $.ui.resolve(e)

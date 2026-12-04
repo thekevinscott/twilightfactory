@@ -59,6 +59,8 @@ export const session = {
   spinFrame: undefined as number | undefined,
   // The list's rows as last drawn, top to bottom, by key: j, k, g and G walk them.
   rows: [] as string[],
+  // The key event doesn't say which row holds the ring, so the focus hook, the key moves and a row's press record it.
+  ringed: undefined as string | undefined,
 }
 
 export async function refreshAgents($: EngineInterface) {
