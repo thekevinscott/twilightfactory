@@ -132,8 +132,8 @@ test('It cuts a long issue title to one row of the pane', async ({ terminal }) =
 
 test("It heads each issue with the icon of its state in tf's issue machine", async ({ terminal }) => {
   const { term } = await start(terminal, 160, 'tf-mod/issue-states');
-  await expectTerminal(term.getByText(/📝 +#91 Open and in review/)).toBeVisible({ timeout: 15_000 });
-  await expectTerminal(term.getByText(/● +#90 Open since last week/)).toBeVisible();
+  await expectTerminal(term.getByText(/📝 +● #91 Open and in review/)).toBeVisible({ timeout: 15_000 });
+  await expectTerminal(term.getByText(/◯ #90 Open since last week/)).toBeVisible();
 });
 
 test('It starts a unit that lives as long as this Claude Code process and wants the loop, so the loop stops after the last session exits', async ({ terminal }) => {
@@ -178,9 +178,9 @@ test('It shows the question icon on the issues tf asked Kevin about', async ({ t
   const cwd = gitRepo();
   execFileSync('git', ['worktree', 'add', '-q', '-b', 'issue-90', '.worktrees/issue-90'], { cwd, stdio: 'ignore' });
   const term = startClaude(terminal, { mod, env, cols: 160, cwd });
-  await expectTerminal(term.getByText(/🙋 +#90 Open since last week/)).toBeVisible({ timeout: 15_000 });
-  await expectTerminal(term.getByText(/🙋 +#93 Main fails at aaa/)).toBeVisible();
-  await expectTerminal(term.getByText(/📝 +#91 Open and in review/)).toBeVisible();
+  await expectTerminal(term.getByText(/🙋 +● #90 Open since last week/)).toBeVisible({ timeout: 15_000 });
+  await expectTerminal(term.getByText(/🙋 +● #93 Main fails at aaa/)).toBeVisible();
+  await expectTerminal(term.getByText(/📝 +● #91 Open and in review/)).toBeVisible();
 });
 
 test("It shows tf's notices that name no issue in the chat, and leaves the rest out", async ({ terminal }) => {
@@ -205,8 +205,8 @@ test('It keeps a merged issue as a purple row, then fades it out of the pane', a
   await expectTerminal(term.getByText(/#41 Merges second/)).toBeVisible({ timeout: 15_000 });
   proxyEnv('pr-pane/fading-merged', log);
   journal.write('changed: issues');
-  await expectTerminal(term.getByText(/✅ +#41 Merges second/)).toBeVisible({ timeout: 15_000 });
-  await expectTerminal(term.getByText(/✅ +#40 Merges first/)).toBeVisible();
+  await expectTerminal(term.getByText(/✅ +● #41 Merges second/)).toBeVisible({ timeout: 15_000 });
+  await expectTerminal(term.getByText(/✅ +● #40 Merges first/)).toBeVisible();
   await expectTerminal(term.getByText('Merges second')).toHaveFgColor('a371f7');
   await expectTerminal(term.getByText('Merges second')).notToBeVisible({ timeout: (hold + fade) * 3 });
   await expectTerminal(term.getByText('Merges first')).notToBeVisible();

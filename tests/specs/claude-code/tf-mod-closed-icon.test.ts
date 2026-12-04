@@ -15,6 +15,6 @@ test('An issue closed without a fix fades with 🚫, a fixed one with ✅', asyn
   await expectTerminal(term.getByText(/#40 Merges first/)).toBeVisible({ timeout: 15_000 });
   proxyEnv('pr-pane/fading-closed', log);
   journal.write('changed: issues');
-  await expectTerminal(term.getByText(/✅ +#41 Merges second/)).toBeVisible({ timeout: 15_000 });
-  await expectTerminal(term.getByText(/🚫 +#40 Merges first/)).toBeVisible();
+  await expectTerminal(term.getByText(/✅ +● #41 Merges second/)).toBeVisible({ timeout: 15_000 });
+  await expectTerminal(term.getByText(/🚫 +● #40 Merges first/)).toBeVisible();
 }, 40_000);

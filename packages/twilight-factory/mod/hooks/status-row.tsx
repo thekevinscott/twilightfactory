@@ -1,7 +1,8 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register, UiPressArgument } from 'claude-code'
 
-import { cells, status, statusParts } from './format'
+import { EMPTY, FULL, LEAD_CELLS, lead } from './columns'
+import { cells, statusParts } from './format'
 import { MENU, menuItems, runChoice } from './menu'
 import { PANE, resize, session } from './pane'
 import type { Render$, Ui } from './pane'
@@ -27,16 +28,16 @@ export function statusRow($: Render$, ui: Ui, shown: Snapshot, columns: number) 
   const pressReview = () => void openReview($, columns, review?.from)
   const pressRelease = () => void cut($, release)
   const releaseText = release.due ? 'release due' : 'release'
-  const fits = (text: string) => cells(status(shown)) + GAP + cells(text) + GAP + cells(releaseText) <= columns
-  const reviewText = review && !fits(review.text) && review.bare ? review.bare : review?.text
-  // The icon sits outside the button, then a blank cell the focus ring never paints, as on the issue rows (#697).
+  // The icon and dot sit outside the button, as on the issue rows. The dot is full while tests run on main.
   const { icon, text: stateText } = statusParts(shown)
-  const stateCells = (icon ? cells(icon) + 1 : 0) + cells(stateText)
+  const stateCells = LEAD_CELLS + cells(stateText)
+  const fits = (text: string) => stateCells + GAP + cells(text) + GAP + cells(releaseText) <= columns
+  const reviewText = review && !fits(review.text) && review.bare ? review.bare : review?.text
   const reviewGap = Math.max(GAP, Math.floor((columns - cells(reviewText ?? '')) / 2) - stateCells)
   return (
     <Box flexDirection="row" width={columns}>
       <Box flexDirection="row">
-        {icon ? <Text>{`${icon} `}</Text> : null}
+        {lead(ui, icon, shown.main?.running ? FULL : EMPTY)}
         <Button key="status" plain={true} onPress={toggleMenu}>
           <Text>{stateText}</Text>
         </Button>
