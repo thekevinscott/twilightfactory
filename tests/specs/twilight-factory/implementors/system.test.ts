@@ -95,3 +95,40 @@ test('FILE_ISSUE still files when the open red issues name other runs (#830)', a
   await implementor(github).FILE_ISSUE();
   expect(github.requests.filter(({ method, url }) => method === 'POST' && url.endsWith('/issues'))).toHaveLength(1);
 });
+
+test('FILE_ISSUE files nothing when an open red issue names the run in another format (#890)', async () => {
+  const github = fakeGitHub(({ method, url }) => {
+    if (method === 'GET' && new URL(url).pathname === '/repos/owner/name/issues') {
+      return [{ number: 884, title: 'Main is red at abcdef0', body: `Failed run: ${run.url}` }];
+    }
+    if (url.includes('/jobs')) { return { jobs: [] }; }
+    return [];
+  });
+  await implementor(github).FILE_ISSUE();
+  expect(github.requests.filter(({ method }) => method === 'POST')).toEqual([]);
+});
+
+test('FILE_ISSUE closes its own issue when another filer opened one for the same run first (#890)', async () => {
+  let filed = false;
+  const github = fakeGitHub(({ method, url }) => {
+    const { pathname } = new URL(url);
+    if (method === 'GET' && pathname === '/repos/owner/name/issues') {
+      return filed
+        ? [
+            { number: 9, title: 'main is red at abcdef0', body: `tests.yml run 7 on main failed at abcdef0123: ${run.url}` },
+            { number: 8, title: 'main is red at abcdef0', body: `tests.yml run 7 on main failed at abcdef0123: ${run.url}` },
+          ]
+        : [];
+    }
+    if (method === 'POST' && pathname === '/repos/owner/name/issues') {
+      filed = true;
+      return { number: 9, html_url: 'https://github.com/owner/name/issues/9' };
+    }
+    if (url.includes('/jobs')) { return { jobs: [] }; }
+    return [];
+  });
+  await implementor(github).FILE_ISSUE();
+  const closed = github.requests.find(({ method, url }) => method === 'PATCH' && new URL(url).pathname === '/repos/owner/name/issues/9');
+  expect(closed?.body).toMatchObject({ state: 'closed' });
+  expect(github.requests.some(({ method, url }) => method === 'PATCH' && new URL(url).pathname === '/repos/owner/name/issues/8')).toBe(false);
+});

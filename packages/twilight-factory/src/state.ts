@@ -4,7 +4,7 @@ import { agentIssues, alive } from "./agent-worktree.js";
 import { type Config, loadConfig } from "./config.js";
 import { type MainState, readState } from "./current-state.js";
 import { githubRepo } from "./github-repo.js";
-import { type IssueMarks, noMarks, stateIcon } from "./issue-marks.js";
+import { type FixCi, type IssueMarks, noMarks, stateIcon } from "./issue-marks.js";
 import { pausedLine } from "./rate-limit.js";
 import { isDue, releaseTag } from "./release.js";
 import { isFull, reviewSize, shortReviewBar, unreviewedLines } from "./review-bar.js";
@@ -31,6 +31,20 @@ export const signedIn = async (cwd: string) => ({
 
 type GitHub = ReturnType<typeof gh.client>;
 
+const fixCi = (run: gh.Run | null): FixCi | undefined => {
+  if (!run) { return undefined; }
+  if (run.status !== "completed") { return "running"; }
+  if (run.conclusion === "success") { return "passed"; }
+  return run.conclusion === "failure" || run.conclusion === "timed_out" ? "failed" : undefined;
+};
+
+// A run-ci pull request is judged by its own tests.yml run, so its issue's icon follows that run (#891).
+const fixRuns = (github: GitHub, repo: string, marks: IssueMarks, details: gh.PullRequestDetail[]) =>
+  Promise.all(details.filter(({ labels, headSha }) => labels.includes(gh.RUN_CI_LABEL) && headSha !== "").map(async ({ headSha, closes }) => {
+    const ci = fixCi(await gh.headRun(github, repo, headSha).catch(() => null));
+    if (ci) { for (const issue of closes) { marks.ci.set(issue, ci); } }
+  }));
+
 const asked = (github: GitHub, repo: string, number: number) => gh.issueComments(github, repo, number).then(askedKevin, () => false);
 
 // The marks tf's own pane gets from its loop, read from GitHub and the agents' worktrees. tf asks Kevin in a comment,
@@ -53,10 +67,13 @@ const issueMarks = async (github: GitHub, repo: string, cwd: string, red: Promis
       if (merge.drafts.includes(pr.number) && pr.body.trimStart().startsWith(gh.NEEDS_APPROVAL)) { marks.awaiting.add(issue); }
     }
   }
-  await Promise.all(agents.map(async ({ issue: number, dir }) => {
-    if (await alive(dir)) { marks.working.add(number); }
-    else if (await asked(github, repo, number)) { marks.asking.add(number); }
-  }));
+  await Promise.all([
+    fixRuns(github, repo, marks, details),
+    ...agents.map(async ({ issue: number, dir }) => {
+      if (await alive(dir)) { marks.working.add(number); }
+      else if (await asked(github, repo, number)) { marks.asking.add(number); }
+    }),
+  ]);
   await Promise.all((await red).map(async number => {
     if (await asked(github, repo, number)) { marks.phases.set(number, "question"); }
   }));

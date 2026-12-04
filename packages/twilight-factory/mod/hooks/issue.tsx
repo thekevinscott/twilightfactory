@@ -32,10 +32,11 @@ export const issueView = (ui: ElementTable, shownIssue: Opened, agent: AgentInfo
   return (
     <Box flexDirection="column">
       <Box flexDirection="row" gap={2}>
-        <Button key="start-agent" plain={true} hotkey="a" onPress={startHere}>{START_AGENT}</Button>
+        {/* Before start agent, so Down from start agent reaches the agent's row (#884). */}
         <Button key="back" plain={true} onPress={back}>
           <Text dimColor={true}>{ESC_HINT}</Text>
         </Button>
+        <Button key="start-agent" plain={true} hotkey="a" onPress={startHere}>{START_AGENT}</Button>
       </Box>
       {agent ? (
         <Button key="agent" plain={true} onPress={enter}>
