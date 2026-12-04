@@ -14,3 +14,8 @@ export const envMs = (value: string | undefined, fallback: number) => {
 
 export const hex = (opacity: number) =>
   `#${MERGED.map((full, i) => Math.round((GONE[i] ?? 0) + (full - (GONE[i] ?? 0)) * opacity).toString(16).padStart(2, '0')).join('')}`
+
+// The dot on a row whose agent is at work spins on the fade's clock, two ticks a frame.
+export const SPIN = ['◐', '◓', '◑', '◒']
+export const SPIN_MS = 2 * TICK_MS
+export const spinFrame = (now: number, pinned: number | undefined) => SPIN[(pinned ?? Math.floor(now / SPIN_MS)) % SPIN.length] ?? '◐'

@@ -80,6 +80,8 @@ export const register: Register = on => {
     }
     session.hold = envMs(await $.env.get('TF_FADE_HOLD_MS'), HOLD_MS)
     session.duration = Number(await $.env.get('TF_FADE_MS')) || FADE_MS
+    const pinned = envMs(await $.env.get('TF_SPIN_FRAME'), -1)
+    session.spinFrame = pinned < 0 ? undefined : pinned
     const loop = async () => {
       const repo = await originRepo($, home).catch(() => undefined)
       if (!repo) { return }

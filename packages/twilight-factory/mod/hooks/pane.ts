@@ -55,6 +55,8 @@ export const session = {
   // The pane's fade timings, read once a session starts.
   hold: HOLD_MS,
   duration: FADE_MS,
+  // A spinner frame pinned by TF_SPIN_FRAME, so specs read the same row on every draw.
+  spinFrame: undefined as number | undefined,
   // The list's rows as last drawn, top to bottom, by key: j, k, g and G walk them.
   rows: [] as string[],
 }
