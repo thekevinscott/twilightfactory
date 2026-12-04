@@ -1,5 +1,5 @@
 import { atom, read, update } from 'claude-code'
-import type { EngineInterface, Register } from 'claude-code'
+import type { Register } from 'claude-code'
 
 import { agentEnded, agentRequest, stopIdle } from './agent-requests'
 import { diffView } from './diff'
@@ -19,7 +19,7 @@ import { MENU, MENU_ROWS } from './menu'
 import { about } from './prompts'
 import { closeReview, markReviewed, turnPage } from './review'
 import { isSpare } from './session'
-import { menuEscape, statusKeys, statusMenu, statusRow, statusRowMove } from './status-row'
+import { focusRow, menuEscape, statusKeys, statusMenu, statusRow, statusRowMove } from './status-row'
 import type { Fading, Opened, Running, Snapshot } from '../types'
 
 const agents = atom({ plugin: 'tf', key: 'agents' } as const, [] as Running[], { shape: 'agents-1' })
@@ -198,22 +198,23 @@ export const register: Register = on => {
     if (row) { ringed = row }
     return Boolean(row)
   }
-  const statusMove = ($: EngineInterface, key: 'up' | 'down' | 'left' | 'right') => {
+  // The engine lets only top-level functions take $, so this one returns the row and focusRow focuses it.
+  const statusMove = (key: 'up' | 'down' | 'left' | 'right') => {
     const target = statusRowMove(drawn, ringed, key)
-    if (target) { void $.ui.focus({ requestId: PANE, key: target }).catch(() => undefined) }
-    return moved(target)
+    moved(target)
+    return target
   }
   // The pane never passes left or right on: Claude Code takes left to background the session, and the pane goes with it (#947).
   on('ui.key', { component: 'Pane', requestId: PANE, key: 'right' }, async $ => {
-    if (!statusMove($, 'right')) { await branch($, ringed, true) }
+    if (!focusRow($, statusMove('right'))) { await branch($, ringed, true) }
     return {}
   })
   on('ui.key', { component: 'Pane', requestId: PANE, key: 'left' }, async $ => {
-    if (!statusMove($, 'left')) { await branch($, ringed, false) }
+    if (!focusRow($, statusMove('left'))) { await branch($, ringed, false) }
     return {}
   })
-  on('ui.key', { component: 'Pane', requestId: PANE, key: 'up' }, async ($, e, next) => (!(e.ctrl || e.meta || e.shift) && statusMove($, 'up') ? {} : next(e)))
-  on('ui.key', { component: 'Pane', requestId: PANE, key: 'down' }, async ($, e, next) => (!(e.ctrl || e.meta || e.shift) && statusMove($, 'down') ? {} : next(e)))
+  on('ui.key', { component: 'Pane', requestId: PANE, key: 'up' }, async ($, e, next) => (!(e.ctrl || e.meta || e.shift) && focusRow($, statusMove('up')) ? {} : next(e)))
+  on('ui.key', { component: 'Pane', requestId: PANE, key: 'down' }, async ($, e, next) => (!(e.ctrl || e.meta || e.shift) && focusRow($, statusMove('down')) ? {} : next(e)))
   on('ui.key', { component: 'Pane', requestId: PANE, key: 'return' }, async ($, e, next) => (!(e.ctrl || e.meta || e.shift) && (await enterKey($, ringed)) ? {} : next(e)))
   on('ui.key', { component: 'Pane', requestId: PANE, key: 'a' }, async ($, e, next) => (!(e.ctrl || e.meta) && (await agentKey($, ringed)) ? {} : next(e)))
   on('ui.key', { component: 'Pane', requestId: PANE, key: 'j' }, async ($, e, next) => (moved(!(e.ctrl || e.meta) && (await vimKey($, ringed, e))) ? {} : next(e)))

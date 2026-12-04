@@ -4,6 +4,7 @@ import { expect, test, vi } from 'vitest';
 const repo = 'thekevinscott/twilightfactory';
 const api = `https://api.github.com/repos/${repo}`;
 const eventsUrl = 'https://api.github.com/event-subscriptions/sub_1/events';
+const listUrl = `${api}/pulls?state=all&sort=updated&direction=desc&per_page=100&page=1`;
 const closedAt = '2026-12-04T12:00:00Z';
 
 const pullRequest = {
@@ -75,7 +76,9 @@ const setup = ({ subscribe = 201 } = {}) => {
 
 test('It fires pull_request.closed from a streamed state change, with no poll in between', async () => {
   const { hub, seen, requests, send } = setup();
-  await vi.waitFor(() => expect(requests.map(({ url }) => url)).toContain(eventsUrl));
+  // GH polls once at the start (#949), so only a poll after the stream connected would count.
+  await vi.waitFor(() => expect(requests.map(({ url }) => url)).toEqual(expect.arrayContaining([eventsUrl, listUrl])));
+  const connected = requests.length;
   send('com.github.pull_request.state.changed.v1');
   await vi.waitFor(() => expect(seen).toHaveLength(1));
   await hub.stop();
@@ -97,7 +100,7 @@ test('It fires pull_request.closed from a streamed state change, with no poll in
       },
     },
   ]);
-  expect(requests.map(({ url }) => url)).not.toContain(`${api}/pulls?state=all&sort=updated&direction=desc&per_page=100&page=1`);
+  expect(requests.slice(connected).map(({ url }) => url)).not.toContain(listUrl);
 });
 
 test('It falls back to polling alone, with no error, when GitHub refuses the subscription', async () => {

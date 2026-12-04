@@ -93,6 +93,10 @@ test('Enter on the release button asks first, and confirming cuts a GitHub Relea
     if (!moved) { term.write('\x1b[B'); }
     return moved;
   }, { interval: 200 }).toBe(true);
+  // An Enter after a quick Down and Up is dropped: let the Down land first.
+  await new Promise(resolve => {
+    setTimeout(resolve, 300);
+  });
   term.write('\x1b[A');
   await expectTerminal(term.getByText('❯ 1. Release')).toBeVisible();
   term.write('\r');

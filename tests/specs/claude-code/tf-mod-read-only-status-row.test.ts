@@ -58,6 +58,8 @@ test('A read-only session cuts no release when Kevin confirms one', async ({ ter
     if (!moved) { term.write('\x1b[B'); }
     return moved;
   }, { interval: 200 }).toBe(true);
+  // An Enter after a quick Down and Up is dropped: let the Down land first.
+  await settle();
   term.write('\x1b[A');
   await expectTerminal(term.getByText('❯ 1. Release')).toBeVisible();
   term.write('\r');
