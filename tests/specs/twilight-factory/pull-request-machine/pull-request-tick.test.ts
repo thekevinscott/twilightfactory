@@ -153,7 +153,7 @@ test('A bot\'s comment after tf\'s push leaves the pull request waiting (#799)',
 });
 
 // #893: a run-ci pull request is judged by its own tests run, so a failed one blocks it until an agent fixes it forward.
-const run = (status: string, conclusion: string | null) => ({ id: 1, status, conclusion, head_sha: 'abc' });
+const run = (status: string, conclusion: string | null, updatedAt = '2026-12-02T00:00:00Z') => ({ id: 1, status, conclusion, head_sha: 'abc', updated_at: updatedAt });
 
 test('A run-ci pull request whose newest own tests run on its head failed enters the agent machine', async () => {
   const fake = github({ runs: [run('completed', 'failure')] });
@@ -173,6 +173,15 @@ test.each([
   ['not started', []],
 ])('A run-ci pull request whose newest own tests run is %s waits', async (_, runs) => {
   const fake = github({ runs });
+  expect(await tickPullRequest({ github: fake.github, repo, cwd: '.' }, pr({ labels: ['run-ci'] }))).toBe('WAIT');
+});
+
+// An agent that can't fix the run finishes with no commits; tf's comment then stands for its turn, or it would start again every tick.
+test('A run-ci pull request whose failed own tests run finished before tf\'s latest comment waits', async () => {
+  const fake = github({
+    comments: [comment('Could not fix it.\n\n<!-- tf:agent-comment -->', '2026-12-03T00:00:00Z')],
+    runs: [run('completed', 'failure', '2026-12-02T00:00:00Z')],
+  });
   expect(await tickPullRequest({ github: fake.github, repo, cwd: '.' }, pr({ labels: ['run-ci'] }))).toBe('WAIT');
 });
 
