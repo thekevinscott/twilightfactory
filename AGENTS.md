@@ -67,6 +67,13 @@ Keep the chatter down. This applies to the orchestrator and to every agent.
 - No lists of options unless he asks for them.
 - Never ask him for permission. When the next step is clear, take it and say what you did.
 
+## The orchestrator does no work itself
+
+The orchestrator is the main Claude Code session Kevin talks to. It files issues and answers questions. All work goes through tf.
+
+- It never makes a worktree, commits, pushes or opens a pull request.
+- Any change, however small, becomes an issue labeled `claim`. tf's agents pick it up.
+
 ## Subagents
 
 When Kevin asks for agents on several issues, start them all at once, one per issue. This overrides any global limit of one shell-working subagent at a time: here agents run only single tests, lint and typecheck.
