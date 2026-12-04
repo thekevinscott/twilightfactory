@@ -42,6 +42,18 @@ export function backKeys(on: Parameters<Register>[0]) {
   })
 }
 
+// Down from the top row goes to the agent's row under it. Claude Code's own Down takes the ring to the next Button
+// drawn, which is the Esc back hint beside start agent (#885). Opening the issue puts the ring on start agent but
+// raises no ui.focus, so `ringed` may still name the list's row. The row it moved to, if the key was taken.
+export async function downKey($: EngineInterface, ringed: string | undefined) {
+  const { number } = await read($, opened)
+  const onTop = ringed === 'start-agent' || ringed === 'back' || session.rows.includes(ringed ?? '')
+  if (number === 0 || !onTop) { return }
+  if (!(await $.agent.list()).some(owns(number))) { return }
+  void $.ui.focus({ requestId: PANE, key: 'agent' }).catch(() => undefined)
+  return 'agent'
+}
+
 // One issue, drilled into from the list, until Escape or Left.
 export async function openedIssue($: Render$, ui: Ui, shown: Snapshot, shownIssue: Opened) {
   const { number, issue: detail } = shownIssue

@@ -9,7 +9,7 @@ import { denied, FAILED, runJson } from './failure'
 import { failureRowCount, failureRows } from './failure-rows'
 import { cliPath, wanted } from './format'
 import { issueRows, rereadCrashedIssue, resumeFading, rowKeys, trackClosed } from './issue-list'
-import { backKeys, openedIssue } from './issue-view'
+import { backKeys, downKey, openedIssue } from './issue-view'
 import { agentKey, enterKey, upKey, vimKey } from './keys'
 import { originRepo, startLoop } from './loop'
 import { followNotices } from './notices'
@@ -193,6 +193,7 @@ export const register: Register = on => {
     if (row) { ringed = row }
     return Boolean(row)
   }
+  on('ui.key', { component: 'Pane', requestId: PANE, key: 'down' }, async ($, e, next) => (moved(await downKey($, ringed)) ? {} : next(e)))
   on('ui.key', { component: 'Pane', requestId: PANE, key: 'j' }, async ($, e, next) => (moved(!(e.ctrl || e.meta) && (await vimKey($, ringed, e))) ? {} : next(e)))
   on('ui.key', { component: 'Pane', requestId: PANE, key: 'k' }, async ($, e, next) => (moved(!(e.ctrl || e.meta) && (await vimKey($, ringed, e))) ? {} : next(e)))
   on('ui.key', { component: 'Pane', requestId: PANE, key: 'g' }, async ($, e, next) => (moved(!(e.ctrl || e.meta) && (await vimKey($, ringed, e))) ? {} : next(e)))
