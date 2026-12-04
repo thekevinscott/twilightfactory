@@ -45,9 +45,9 @@ test("A read-only session starts no agent from the issue's start agent button", 
 const answer = async (terminal: Parameters<typeof startReadOnly>[0], key: string) => {
   const { term, log } = await startReadOnly(terminal, { mod, fixture: 'pr-pane/approval' });
   await openIssue(term, '#55 A red run');
-  await expectTerminal(term.getByText(/Needs you: approve or reject PR #61\b/)).toBeVisible({ timeout: 15_000 });
+  await expectTerminal(term.getByText(/Needs you: approve PR #61\b/)).toBeVisible({ timeout: 15_000 });
   term.write(key);
-  await expectTerminal(term.getByText(/(?:Approve|Reject) PR #61\?/)).toBeVisible();
+  await expectTerminal(term.getByText(/Approve PR #61\?/)).toBeVisible();
   term.write(key);
   await expectTerminal(term.getByText(`PR #61: ${REFUSED}`)).toBeVisible({ timeout: 15_000 });
   return log;
@@ -55,10 +55,5 @@ const answer = async (terminal: Parameters<typeof startReadOnly>[0], key: string
 
 test('A read-only session does not mark a draft ready when Kevin approves it', async ({ terminal }) => {
   const log = await answer(terminal, 'y');
-  expect(requestLog(log).filter(isGithubWrite)).toEqual([]);
-}, 60_000);
-
-test('A read-only session neither comments on nor closes a draft when Kevin rejects it', async ({ terminal }) => {
-  const log = await answer(terminal, 'n');
   expect(requestLog(log).filter(isGithubWrite)).toEqual([]);
 }, 60_000);

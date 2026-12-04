@@ -25,11 +25,11 @@ test('Escape while confirming an approve cancels only the confirmation, as in tf
     if (!holdsFocus(term, '#55 A red run')()) { throw new Error('#55 does not hold the focus'); }
   });
   term.write('\r');
-  await expectTerminal(term.getByText(/Needs you: approve or reject PR #61\b/)).toBeVisible({ timeout: 15_000 });
+  await expectTerminal(term.getByText(/Needs you: approve PR #61\b/)).toBeVisible({ timeout: 15_000 });
   term.write('y');
   await expectTerminal(term.getByText(/Approve PR #61\?/)).toBeVisible();
   term.write('\x1b');
   await expectTerminal(term.getByText(/Approve PR #61\?/)).notToBeVisible();
-  await expectTerminal(term.getByText(/Needs you: approve or reject PR #61\b/)).toBeVisible();
+  await expectTerminal(term.getByText(/Needs you: approve PR #61\b/)).toBeVisible();
   await expectTerminal(term.getByText('Before: main red, no red issue, file a red issue.')).toBeVisible();
 });
