@@ -19,7 +19,7 @@ const holdsFocus = (term: ReturnType<typeof startClaude>, text: string) => () =>
 test('It offers no start agent on an issue an open pull request closes, in its view or by a on its row', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const cwd = gitRepo();
-  const term = startClaude(terminal, { mod, env: { ...proxyEnv('claude-code/issue-view-pr', log), GH_TOKEN: 'gho_mod' }, cols: 160, cwd });
+  const term = startClaude(terminal, { mod, env: { ...proxyEnv('claude-code/issue-view-open-pr', log), GH_TOKEN: 'gho_mod' }, cols: 160, cwd });
   await expectTerminal(term.getByText(/#91 /)).toBeVisible({ timeout: 15_000 });
   term.write('\x18');
   term.write('\t');
