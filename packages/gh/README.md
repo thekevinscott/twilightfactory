@@ -52,7 +52,7 @@ Every event `on` supports:
 
 A listener on a family (`pull_request`) hears every type under it. `on` returns the unsubscribe; a family nobody listens to is not polled, and its webhooks are ignored.
 
-Options: `github` (a client from `client(token)`, which sends ETags back so an unchanged poll is a free 304), `repo` as `owner/name`, `secret`, `interval`, `intervals`, `maxBackoff`, `remember`, `retries`, `delay`, `onError`.
+Options: `github` (a client from `client(token)`, which sends ETags back so an unchanged poll is a free 304), `repo` as `owner/name`, `secret`, `interval`, `intervals`, `maxBackoff`, `remember`, `retries`, `delay`, `onError`, `streams`.
 
 ### Defining an event
 
@@ -77,6 +77,7 @@ Types that share one read go in one definition, as opened, edited and closed do.
 - Queue: webhooks and polls feed one in-process queue ([p-queue](https://github.com/sindresorhus/p-queue), one handler at a time, in arrival order), so a webhook that never arrives is caught by the next poll.
 - Dedupe: an event fires once per `type` + `key`, whether by webhook or poll. The last 10,000 keys are kept in memory (`remember`), so a restart can fire a change again.
 - Webhooks: `receive(delivery)` takes one delivery, its signature checked by [@octokit/webhooks](https://github.com/octokit/webhooks.js) against `secret`. Without `secret`, events come from polls only and `receive` rejects. A webhook that needs more than its payload fetches it; the delivery is acknowledged first.
+- Event streams: with `streams: true`, `GH` keeps a [GitHub Event Streams](https://docs.github.com/integrations/how-tos/using-github-event-streams) (preview) subscription on each open pull request while a `pull_request` type has a listener, and refreshes the set every `interval`. GitHub offers no stream for a whole repository. A state change, a push to the head, or a merge conflict reads the pull request and goes through the `pull_request` webhook path as `closed`, `reopened` or `synchronize`, with `via: "webhook"`, and no secret. Streams need a user token on an account in the preview. A 403 stops streaming for good, and other stream failures are dropped. The polls carry on either way.
 - `idle()` resolves once the polls and webhooks under way are handled. `stop()` stops polling and drains the queue.
 
 ### Pull requests
