@@ -49,6 +49,8 @@ export const register: Register = on => {
   let again: 'tick' | 'github' | undefined
   // One journal follower per session, started once the repository is known.
   let journaling = false
+  // Set once session.start has run; /clear binds a new session with the atoms reset and raises no session.start (#927).
+  let reread: (() => Promise<void>) | undefined
 
   upKey(on)
   backKeys(on)
@@ -120,6 +122,7 @@ export const register: Register = on => {
     await $.command.register({ name: 'twilightfactory', description: 'Show twilight factory: the state of main and the issues' })
     await $.command.register({ name: 'flakes', description: 'Start an agent that finds flaky tests and fixes the root cause of each' })
     void $.ui.open({ id: PANE, title: TITLE })
+    reread = () => refresh('github')
     void refresh('github')
     // GitHub's changes come from tf's loop (followNotices). The clock stands for the inputs no event reaches: the agents'
     // worktrees, git, and a loop that isn't running.
@@ -128,6 +131,12 @@ export const register: Register = on => {
     $.clock.every(AGENTS_MS, () => void stopIdle($).catch(() => undefined))
     await resumeFading($)
     return next(e)
+  })
+
+  on('session.load', async (_$, e, next) => {
+    const loaded = await next(e)
+    if (loaded.id) { void reread?.() }
+    return loaded
   })
 
   on('prompt.compose', async ($, e, next) => {
