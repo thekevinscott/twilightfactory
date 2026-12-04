@@ -1,0 +1,29 @@
+{
+  "number": 94,
+  "node_id": "PR_node94",
+  "title": "Fixes #93",
+  "body": "Fixes #93",
+  "html_url": "https://github.com/thekevinscott/twilightfactory/pull/94",
+  "draft": false,
+  "user": {
+    "login": "thekevinbot"
+  },
+  "head": {
+    "ref": "issue-93",
+    "sha": "sha94"
+  },
+  "base": {
+    "ref": "main"
+  },
+  "created_at": "2026-11-01T00:00:00Z",
+  "updated_at": "2026-11-24T23:00:00Z",
+  "closed_at": null,
+  "merged_at": null,
+  "mergeable": true,
+  "mergeable_state": "clean",
+  "labels": [
+    {
+      "name": "run-ci"
+    }
+  ]
+}

@@ -2,7 +2,7 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface } from 'claude-code'
 
 import { FAILED, runOk } from './failure'
-import { cliPath } from './format'
+import { cliPath, wrapDiff } from './format'
 import { PANE, resize, session } from './pane'
 import type { Render$ } from './pane'
 import { refusal } from './session'
@@ -16,13 +16,14 @@ const MARK = 'Mark reviewed'
 const CANCEL = 'Cancel'
 
 // The review view: the diff since the last review, which takes the pane over until back.
-export async function openReview($: Render$, from?: string) {
+export async function openReview($: Render$, columns: number, from?: string) {
   const to = (await $.process.run(['git', 'rev-parse', 'refs/remotes/origin/main'])).stdout.trim()
-  const lines = from
+  const raw = from
     ? await $.process.run(['git', 'diff', '--no-color', `${from}..${to}`]).then(
       ({ exitCode, stdout, stderr }) => (exitCode === 0 ? stdout.replace(/\n$/, '').replaceAll('\t', '    ').split('\n') : [`couldn't read the diff: ${stderr.trim()}`]),
     )
     : ['No review yet: reviews/ has no record to start from']
+  const lines = wrapDiff(raw, columns)
   await resize($, lines, 0)
   await update($, reviewing, () => to)
   await update($, diffPage, () => 0)
