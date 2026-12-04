@@ -106,7 +106,7 @@ No new state machine, and no change to a machine's mermaid diagram, without Kevi
 - Open it as a draft (`gh pr create --draft`), so tf leaves auto-merge off. Don't turn auto-merge on yourself.
 - Keep it as small as possible: only the change Kevin has to approve, e.g. the machine's diff, its unit test and its doc. He must be able to read the whole diff and know what he's approving.
 - Land everything else in separate ordinary PRs that merge on their own: GitHub fetchers, fixtures, prompts, display. They can land first, unwired, or after the approval.
-- Start the body with `Needs Kevin's approval: changes the state machine`. Then say in plain English, in a sentence or two, what changes in the machine. Then two mermaid diagrams of the machine, headed Before and After. In After, color what changes yellow: `classDef changed fill:#fde047,stroke:#a16207,color:#000` on new or changed states, and `linkStyle <n> stroke:#eab308,stroke-width:3px` on new or changed transitions. Name a removed state or transition under the diagrams. Then the usual summary and `Fixes #N`.
+- Start the body with `Needs Kevin's approval: changes the state machine`. Then say in plain English, in a sentence or two, what changes in the machine. Then two mermaid diagrams of the machine, headed After and Before, in that order. In After, color what changes yellow: `classDef changed fill:#fde047,stroke:#a16207,color:#000` on new or changed states, and `linkStyle <n> stroke:#eab308,stroke-width:3px` on new or changed transitions. Name a removed state or transition under the diagrams. Then the usual summary and `Fixes #N`.
 - Kevin approves by marking it ready or approving the review. Then auto-merge takes over.
 
 ## No stored state
