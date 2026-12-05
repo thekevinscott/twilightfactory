@@ -1,12 +1,14 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register, UiPressArgument } from 'claude-code'
 
-import { EMPTY, FULL, LEAD_CELLS, lead } from './columns'
+import { DISCLOSURE_CELLS, EMPTY, FULL, LEAD_CELLS, lead } from './columns'
 import { cells, statusParts } from './format'
 import { MENU, menuItems, runChoice } from './menu'
 import { PANE, TITLE, resize, session } from './pane'
 import type { Render$, Ui } from './pane'
 import { cut } from './release'
+import { kindOf } from './table'
+import type { Arrow } from './table'
 import { openReview } from './review'
 import type { Opened, RunMenu, Snapshot } from '../types'
 
@@ -37,10 +39,12 @@ export function statusRow($: Render$, ui: Ui, shown: Snapshot, columns: number) 
   const stateCells = LEAD_CELLS + cells(stateText)
   const fits = (text: string) => stateCells + GAP + cells(text) + GAP + cells(releaseText) <= columns
   const reviewText = review && !fits(review.text) && review.bare ? review.bare : review?.text
-  const reviewGap = Math.max(GAP, Math.floor((columns - cells(reviewText ?? '')) / 2) - stateCells)
+  // Centered right of the blank disclosure column, so it sits midway between the state's icon and release.
+  const reviewGap = Math.max(GAP, Math.floor((columns - DISCLOSURE_CELLS - cells(reviewText ?? '')) / 2) - (stateCells - DISCLOSURE_CELLS))
   return (
     <Box flexDirection="row" width={columns}>
       <Box flexDirection="row">
+        <Box width={DISCLOSURE_CELLS} flexShrink={0} />
         {lead(ui, icon, shown.main?.running ? FULL : EMPTY)}
         <Button key="status" plain={true} onPress={toggleMenu}>
           <Text>{stateText}</Text>
@@ -63,8 +67,6 @@ export function statusRow($: Render$, ui: Ui, shown: Snapshot, columns: number) 
 // The keys of what statusRow draws, in order.
 export const statusKeys = ({ review }: Snapshot) => ['status', ...(review ? ['review'] : []), 'release']
 
-type Arrow = 'up' | 'down' | 'left' | 'right'
-
 const isItem = (row: string) => (MENU as readonly string[]).includes(row)
 
 // Up and down walk the popover's items, up from the first to the status; left and right do nothing there.
@@ -74,17 +76,18 @@ function popoverMove(items: string[], ringed: string, key: Arrow) {
   return key === 'down' ? (items[item + 1] ?? ringed) : undefined
 }
 
-// Where an arrow moves the ring on or onto the status row or its popover, if it does, given the keys as drawn: the row
-// is one stop for up and down, and left and right walk it (#954). The popover draws last, after the list (#950).
-export function statusRowMove(drawn: string[], ringed: string | undefined, key: Arrow) {
+// Where an arrow moves the ring on or onto the status row or its popover, if it does, given the keys as drawn and the
+// list's first row: the row is one stop for up and down, and left and right walk it (#954). Down lands on the first
+// row's issue cell. The popover draws last, after the list (#950).
+export function statusRowMove(drawn: string[], ringed: string | undefined, key: Arrow, first: string[] = []) {
   const end = drawn.indexOf('release')
   if (end < 0 || ringed === undefined) { return }
   const items = drawn.filter(isItem)
   if (isItem(ringed)) { return popoverMove(items, ringed, key) }
-  if (key === 'up') { return drawn[end + 1] === ringed ? 'status' : undefined }
+  if (key === 'up') { return first.includes(ringed) ? 'status' : undefined }
   const at = drawn.slice(0, end + 1).indexOf(ringed)
   if (at < 0) { return }
-  if (key === 'down') { return items[0] ?? drawn[end + 1] }
+  if (key === 'down') { return items[0] ?? first.find(cell => kindOf(cell) === 'issue') }
   if (key === 'left') { return drawn[at - 1] }
   return at < end ? drawn[at + 1] : undefined
 }

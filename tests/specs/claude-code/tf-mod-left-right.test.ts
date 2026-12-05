@@ -20,7 +20,7 @@ test('Left then right on a plain issue row keeps the pane open with the ring on 
   const env = { ...proxyEnv('pr-pane/epics', log), GH_TOKEN: 'gho_epics' };
   const term = startClaude(terminal, { mod, env, cols: 160, cwd: gitRepo() });
   await expectTerminal(term.getByText(`Claude Code v${claudeVersion}`)).toBeVisible({ timeout: 15_000 });
-  await expectTerminal(term.getByText(/▸ #120 Nest the pane/)).toBeVisible({ timeout: 15_000 });
+  await expectTerminal(term.getByText(/▸ .*#120 Nest the pane/)).toBeVisible({ timeout: 15_000 });
   term.write('\x18');
   term.write('\t');
   await expect.poll(holdsFocus(term, '#120 Nest the pane')).toBe(true);
