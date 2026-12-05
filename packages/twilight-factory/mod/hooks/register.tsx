@@ -20,7 +20,8 @@ import { MENU, MENU_ROWS } from './menu'
 import { about } from './prompts'
 import { closeReview, markReviewed, turnPage } from './review'
 import { isSpare } from './session'
-import { settingsKeys, settingsOpen, settingsView } from './settings'
+import type { Arrow } from './table'
+import { isSettingInput, settingsKeys, settingsMove, settingsPopover } from './settings'
 import { menuEscape, statusKeys, statusMenu, statusRow } from './status-row'
 import type { Fading, Opened, Running, Snapshot } from '../types'
 
@@ -44,7 +45,7 @@ const REFRESH_MS = 60_000
 const AGENTS_MS = 2000
 const REFOCUS_MS = 50
 
-// The review, an opened issue or the settings take the pane over until back, as tf's own take its window: a pane opened
+// The review or an opened issue take the pane over until back, as tf's own take its window: a pane opened
 // from a press here would open behind this one.
 async function takeover($: Render$, ui: Ui, shown: Snapshot) {
   const shownDiff = await read($, diff)
@@ -52,8 +53,15 @@ async function takeover($: Render$, ui: Ui, shown: Snapshot) {
     return diffView(ui, shownDiff, await read($, diffPage), () => closeReview($), page => void turnPage($, shownDiff, page), () => void markReviewed($))
   }
   const shownIssue = await read($, opened)
-  if (shownIssue.number !== 0) { return openedIssue($, ui, shown, shownIssue) }
-  return (await settingsOpen($)) ? settingsView($, ui) : undefined
+  return shownIssue.number === 0 ? undefined : openedIssue($, ui, shown, shownIssue)
+}
+
+// The status menu or the settings, drawn last over the list, with their keys in order and the rows they cover.
+async function popovers($: Render$, ui: Ui, columns: number) {
+  const menu = await statusMenu($, ui)
+  if (menu) { return { element: menu, keys: [...MENU], rows: MENU_ROWS, modal: [] as string[] } }
+  const shown = await settingsPopover($, ui, columns)
+  return shown && { ...shown, modal: shown.keys }
 }
 
 export const register: Register = on => {
@@ -195,6 +203,15 @@ export const register: Register = on => {
   let drawn: string[] = []
   // The list's focusable cells, by row, as last drawn.
   let table: string[][] = []
+  // The settings popover's keys, as last drawn; empty while it is closed.
+  let modal: string[] = []
+  // Where an arrow moves the ring: within the settings popover while it is open, else on the status row or the list.
+  const arrow = ($: Parameters<typeof arrowKey>[0], key: Arrow) => {
+    if (modal.length === 0) { return arrowKey($, drawn, table, session.ringed, key) }
+    const target = settingsMove(modal, session.ringed, key)
+    if (target && target !== session.ringed) { void $.ui.focus({ requestId: PANE, key: target }).catch(() => undefined) }
+    return target
+  }
   // The row to put the ring back on, if any.
   const follow = (keys: string[]) => {
     const at = session.ringed === undefined ? -1 : drawn.indexOf(session.ringed)
@@ -217,16 +234,19 @@ export const register: Register = on => {
     return Boolean(row)
   }
   // The pane never passes left or right on: Claude Code takes left to background the session, and the pane goes with it (#947).
-  on('ui.key', { component: 'Pane', requestId: PANE, key: 'right' }, async $ => {
-    moved(arrowKey($, drawn, table, session.ringed, 'right'))
+  // In a settings input they move its cursor.
+  on('ui.key', { component: 'Pane', requestId: PANE, key: 'right' }, async ($, e, next) => {
+    if (modal.length > 0 && isSettingInput(session.ringed)) { return next(e) }
+    moved(arrow($, 'right'))
     return {}
   })
-  on('ui.key', { component: 'Pane', requestId: PANE, key: 'left' }, async $ => {
-    moved(arrowKey($, drawn, table, session.ringed, 'left'))
+  on('ui.key', { component: 'Pane', requestId: PANE, key: 'left' }, async ($, e, next) => {
+    if (modal.length > 0 && isSettingInput(session.ringed)) { return next(e) }
+    moved(arrow($, 'left'))
     return {}
   })
-  on('ui.key', { component: 'Pane', requestId: PANE, key: 'up' }, async ($, e, next) => (!(e.ctrl || e.meta || e.shift) && moved(arrowKey($, drawn, table, session.ringed, 'up')) ? {} : next(e)))
-  on('ui.key', { component: 'Pane', requestId: PANE, key: 'down' }, async ($, e, next) => (!(e.ctrl || e.meta || e.shift) && moved(arrowKey($, drawn, table, session.ringed, 'down')) ? {} : next(e)))
+  on('ui.key', { component: 'Pane', requestId: PANE, key: 'up' }, async ($, e, next) => (!(e.ctrl || e.meta || e.shift) && (moved(arrow($, 'up')) || modal.length > 0) ? {} : next(e)))
+  on('ui.key', { component: 'Pane', requestId: PANE, key: 'down' }, async ($, e, next) => (!(e.ctrl || e.meta || e.shift) && (moved(arrow($, 'down')) || modal.length > 0) ? {} : next(e)))
   on('ui.key', { component: 'Pane', requestId: PANE, key: 'return' }, async ($, e, next) => (!(e.ctrl || e.meta || e.shift) && (await enterKey($, session.ringed)) ? {} : next(e)))
   on('ui.key', { component: 'Pane', requestId: PANE, key: 'a' }, async ($, e, next) => (!(e.ctrl || e.meta) && (await agentKey($, session.ringed)) ? {} : next(e)))
   on('ui.key', { component: 'Pane', requestId: PANE, key: 'j' }, async ($, e, next) => (moved(!(e.ctrl || e.meta) && (await vimKey($, session.ringed, e))) ? {} : next(e)))
@@ -241,24 +261,26 @@ export const register: Register = on => {
     if (over) {
       drawn = []
       table = []
+      modal = []
       return over
     }
-    const popover = await statusMenu($, ui)
+    const popover = await popovers($, ui, e.props.bodyColumns)
+    modal = popover?.modal ?? []
     const commands = await ringedCommands($, shown, e.props.isFocused ? session.ringed : undefined)
     const room = Math.max(1, (e.viewport?.rows ?? 24) - 3 - failureRowCount(shown) - (session.bar ? 1 : 0))
     const [live, faded, open] = [await read($, agents), await read($, fading), await read($, expanded)]
     table = rowKeys(shown, faded, open, room)
-    const back = follow([...statusKeys(shown), ...table.flat(), ...(popover ? MENU : [])])
+    const back = follow([...statusKeys(shown), ...table.flat(), ...(popover?.keys ?? [])])
     if (back) { $.clock.after(REFOCUS_MS, () => void $.ui.focus({ requestId: PANE, key: back }).catch(() => undefined)) }
     const { Box } = ui
     // The popover takes no room in the column, so a short list still grows to hold it.
     return (
-      <Box flexDirection="column" minHeight={popover ? 1 + MENU_ROWS : undefined}>
+      <Box flexDirection="column" minHeight={popover ? 1 + popover.rows : undefined}>
         {statusRow($, ui, shown, e.props.bodyColumns)}
         {issueRows($, ui, shown, faded, open, room, live, e.props.bodyColumns)}
         {failureRows(ui, shown)}
         {commandBar(ui, commands)}
-        {popover}
+        {popover?.element}
       </Box>
     )
   })

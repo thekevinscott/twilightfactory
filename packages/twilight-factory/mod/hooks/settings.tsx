@@ -3,10 +3,10 @@ import type { EngineInterface, Register } from 'claude-code'
 
 import { FAILED, runJson, runOk } from './failure'
 import { cliPath } from './format'
-import { PANE, resize, settings } from './pane'
+import { PANE, resize, settings, settingsRows } from './pane'
 import type { Ui } from './pane'
 
-// Settings are kept apart from the status menu's actions (#959): a view of this checkout's .twilightfactory/state.json,
+// Settings are kept apart from the status menu's actions (#959): a popover of this checkout's .twilightfactory/state.json,
 // read and written through tf's CLI, one row per key, edited in place (#1004).
 
 const REFOCUS_MS = 50
@@ -15,7 +15,7 @@ export const SETTINGS_ICON = '⚙'
 
 const NONE = 'No settings yet.'
 
-const ESC_HINT = 'Esc back'
+const ESC_HINT = 'Esc close'
 
 const inputKey = (key: string) => `setting-${key}`
 
@@ -58,14 +58,32 @@ export function settingsKeys(on: Parameters<Register>[0]) {
   })
 }
 
-export async function settingsView($: EngineInterface, { Box, Button, Input, Text }: Ui) {
-  const { values, failure } = await read($, settings)
+const WIDTH = 48
+
+// Up and down walk the popover; left and right go to an input's text, and do nothing elsewhere in it.
+export function settingsMove(keys: string[], ringed: string | undefined, key: 'up' | 'down' | 'left' | 'right') {
+  const at = keys.indexOf(ringed ?? '')
+  if (key === 'up') { return keys[Math.max(0, at - 1)] }
+  return key === 'down' ? (keys[at + 1] ?? keys.at(-1)) : undefined
+}
+
+export const isSettingInput = (ringed: string | undefined) => ringed?.startsWith('setting-') ?? false
+
+// A popover over the list under the settings button, as the status menu's is (#950): the rows beneath stay put. Its
+// keys in order, for the ring.
+export async function settingsPopover($: EngineInterface, { Box, Button, Input, Text }: Ui, columns: number) {
+  const view = await read($, settings)
+  if (!view.open) { return }
+  const { values, failure } = view
   const entries = Object.entries(values ?? {})
-  const empty = failure ? <Text color="error">{`tf ${FAILED[failure]}`}</Text> : <Text dimColor={true}>{values ? NONE : 'loading…'}</Text>
-  return (
-    <Box flexDirection="column">
+  const width = Math.min(columns, WIDTH)
+  // Padded to the popover's width, so it paints over the row beneath.
+  const pad = (text: string) => text.padEnd(width - 2)
+  const empty = failure ? <Text color="error">{pad(`tf ${FAILED[failure]}`)}</Text> : <Text dimColor={true}>{pad(values ? NONE : 'loading…')}</Text>
+  const element = (
+    <Box position="absolute" top={1} right={0} width={width} flexDirection="column" borderStyle="round">
       <Button key="settings-back" plain={true} onPress={() => void closeSettings($)}>
-        <Text dimColor={true}>{ESC_HINT}</Text>
+        <Text dimColor={true}>{pad(ESC_HINT)}</Text>
       </Button>
       {entries.length === 0
         ? empty
@@ -81,4 +99,5 @@ export async function settingsView($: EngineInterface, { Box, Button, Input, Tex
           ))}
     </Box>
   )
+  return { element, keys: ['settings-back', ...entries.map(([key]) => inputKey(key))], rows: settingsRows(view) }
 }

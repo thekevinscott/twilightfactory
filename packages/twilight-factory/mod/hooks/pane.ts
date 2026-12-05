@@ -37,8 +37,8 @@ export const menu = atom({ plugin: 'tf', key: 'menu' } as const, { open: false }
 
 export const settings = atom({ plugin: 'tf', key: 'settings' } as const, { open: false } as SettingsView, { shape: 'settings-1' })
 
-// Esc back, then a row per setting, or one saying there are none.
-export const settingsRows = ({ values }: SettingsView) => 1 + Math.max(1, Object.keys(values ?? {}).length)
+// The settings popover: a border above and below, the Esc hint, then a row per setting, or one saying there are none.
+export const settingsRows = ({ values }: SettingsView) => 3 + Math.max(1, Object.keys(values ?? {}).length)
 
 export const agents = atom({ plugin: 'tf', key: 'agents' } as const, [] as Running[], { shape: 'agents-1' })
 
@@ -76,14 +76,16 @@ export async function refreshAgents($: EngineInterface) {
 }
 
 // Rows the list or the issue view draws beyond what wanted counts: expanded sub-issues, the command bar, the issue's agent, and room
-// under the status row for the open menu, which floats over the list (#950).
+// under the status row for the open menu or settings, which float over the list (#950, #1004).
 async function extraRows($: EngineInterface, number: number) {
   if (number === 0) {
     const shown = await read($, snapshot)
     const subs = treeRows(shown.issues, await read($, expanded)).length - shown.issues.length
     const extra = subs + (session.bar ? 1 : 0)
     const rows = wanted(shown, { number: 0 }) + extra
-    return extra + ((await read($, menu)).open ? Math.max(0, 1 + MENU_ROWS - rows) : 0)
+    const shownSettings = await read($, settings)
+    const popover = Math.max((await read($, menu)).open ? MENU_ROWS : 0, shownSettings.open ? settingsRows(shownSettings) : 0)
+    return extra + (popover > 0 ? Math.max(0, 1 + popover - rows) : 0)
   }
   return (await $.agent.list()).some(owns(number)) ? 1 : 0
 }
@@ -91,10 +93,7 @@ async function extraRows($: EngineInterface, number: number) {
 export async function resize($: EngineInterface, review?: string[], page?: number) {
   const shownDiff = review ?? (await read($, diff))
   const shownIssue = await read($, opened)
-  const shownSettings = await read($, settings)
-  const list = async () => wanted(await read($, snapshot), shownIssue) + (await extraRows($, shownIssue.number))
-  const view = async () => (shownSettings.open && shownIssue.number === 0 ? settingsRows(shownSettings) : await list())
-  const next = shownDiff.length > 0 ? diffRows(shownDiff, page ?? (await read($, diffPage))) : await view()
+  const next = shownDiff.length > 0 ? diffRows(shownDiff, page ?? (await read($, diffPage))) : wanted(await read($, snapshot), shownIssue) + (await extraRows($, shownIssue.number))
   if (next === session.paneRows || (await $.ui.panes()).every(pane => pane.id !== PANE)) { return }
   session.paneRows = next
   await $.ui.open({ id: PANE, title: TITLE, rows: session.paneRows })
