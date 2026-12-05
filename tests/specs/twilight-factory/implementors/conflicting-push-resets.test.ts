@@ -5,7 +5,8 @@ import { agentStep } from '../../../../packages/twilight-factory/src/implementor
 import { PULL_REQUEST_STATE_FILE, pullRequestAgent } from '../../../../packages/twilight-factory/src/implementors/pull-request.ts';
 import { checkout, fakeGitHub, git, repo } from './fakes.ts';
 
-// #1042: an agent that can't resolve the conflict on push was restarted on every DELIVER, with no cap.
+// #1042: an agent that can't resolve the conflict on push was restarted on every DELIVER, with no cap. A fix for a
+// failing main must never wait on Kevin, so tf recovers on its own.
 
 const pr = { number: 40, nodeId: 'PR_40', draft: false, head: 'issue-12' };
 
@@ -31,7 +32,7 @@ const conflicting = (tries: number) => {
   const stateFile = path.join(dir, PULL_REQUEST_STATE_FILE);
   mkdirSync(path.dirname(stateFile), { recursive: true });
   writeFileSync(stateFile, JSON.stringify({ state: 'complete', tries }));
-  return { cwd, stateFile };
+  return { cwd, dir, stateFile };
 };
 
 // Comments posted on the target, read back on the next GET.
@@ -45,15 +46,27 @@ const commentingGitHub = () => {
   return { github, posted };
 };
 
-test('After three tries on a conflicting push, tf stops restarting the agent and asks Kevin once', async () => {
-  const { cwd, stateFile } = conflicting(3);
+const head = (dir: string, ref: string) => git(dir, 'rev-parse', ref).trim();
+
+test('After three tries on a conflicting push, tf resets the worktree to the remote branch and restarts the agent', async () => {
+  const { cwd, dir, stateFile } = conflicting(3);
+  const { github, posted } = commentingGitHub();
+  const target = pullRequestAgent({ github, repo, cwd, pr, launch: async () => undefined });
+  expect(await agentStep(target, { labels: [], lastChange: undefined })).toBe('DELIVER');
+  expect(head(dir, 'HEAD')).toBe(head(dir, 'origin/issue-12'));
+  expect(JSON.parse(readFileSync(stateFile, 'utf8'))).toEqual({ state: 'not-started', tries: 3 });
+  expect(posted).toEqual([]);
+});
+
+test('After six tries on a conflicting push, tf resets the worktree and stops restarting the agent, without asking Kevin', async () => {
+  const { cwd, dir, stateFile } = conflicting(6);
   const { github, posted } = commentingGitHub();
   const launched: string[] = [];
   const target = pullRequestAgent({ github, repo, cwd, pr, launch: async worktree => { launched.push(worktree); } });
   expect(await agentStep(target, { labels: [], lastChange: undefined })).toBe('DELIVER');
-  expect(JSON.parse(readFileSync(stateFile, 'utf8'))).toEqual({ state: 'complete', tries: 3 });
-  expect(await agentStep(target, { labels: [], lastChange: undefined })).toBe('DELIVER');
+  expect(head(dir, 'HEAD')).toBe(head(dir, 'origin/issue-12'));
+  expect(JSON.parse(readFileSync(stateFile, 'utf8'))).toEqual({ state: 'complete', tries: 6 });
+  expect(await agentStep(target, { labels: [], lastChange: undefined })).toBe('WAIT');
   expect(launched).toEqual([]);
-  expect(posted).toHaveLength(1);
-  expect(posted[0]).toContain('<!-- tf:asked -->');
+  expect(posted).toEqual([]);
 });
