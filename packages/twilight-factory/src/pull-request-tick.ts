@@ -73,6 +73,15 @@ const newComments = async (github: GitHub, repo: string, pr: OpenPullRequest) =>
   return pushedAt === undefined || Date.parse(others) > Date.parse(pushedAt);
 };
 
+const DECISIVE = new Set(["APPROVED", "CHANGES_REQUESTED", "DISMISSED"]);
+
+// Only people review; a bot's approval is not Kevin's.
+const approved = async (github: GitHub, repo: string, number: number) => {
+  const { data } = await github.rest.pulls.listReviews({ ...split(repo), pull_number: number, per_page: 100 });
+  const decisive = data.filter(({ state, user }) => user?.type !== "Bot" && DECISIVE.has(state));
+  return decisive.toSorted((a, b) => Date.parse(a.submitted_at ?? "") - Date.parse(b.submitted_at ?? "")).at(-1)?.state === "APPROVED";
+};
+
 // Same rule as main: only a failure or a job timeout counts, and a run still going does not. It must also have finished
 // after tf last acted, the rule newComments uses, or an agent that gave up with a comment restarts on the same run (#974).
 export const ownTestsFailed = async (github: GitHub, repo: string, pr: OpenPullRequest) => {
@@ -89,7 +98,8 @@ const prAgentWorking = (cwd: string, pr: OpenPullRequest) =>
 
 // Read in the machine's order and only as far as it looks, which spares GitHub's rate limit.
 export const pullRequestInput = async (github: GitHub, repo: string, cwd: string, pr: OpenPullRequest): Promise<PullRequestInput> => {
-  const none = { autoMerge: pr.autoMerge, conflicted: false, newComments: false, ownTestsFailed: false };
+  const none = { draft: false, approved: false, autoMerge: pr.autoMerge, conflicted: false, newComments: false, ownTestsFailed: false };
+  if (pr.draft) { return { ...none, draft: true, approved: await approved(github, repo, pr.number), agentWorking: false, autoMerge: false }; }
   if (await prAgentWorking(cwd, pr)) { return { ...none, agentWorking: true }; }
   if (!pr.autoMerge) { return { ...none, agentWorking: false }; }
   if (await conflicted(github, repo, pr.number)) { return { ...none, agentWorking: false, conflicted: true }; }
@@ -121,11 +131,9 @@ export const tickPullRequest = async (tick: PullRequestTick, pr: OpenPullRequest
   return state;
 };
 
-// Drafts wait on Kevin, and GitHub refuses them auto-merge, so they are not ticked.
 export const tickPullRequests = async (tick: PullRequestTick, onError: (number: number, error: unknown) => void) => {
   const open = await openPullRequests(tick.github, tick.repo);
   for (const pr of open) {
-    if (pr.draft) { continue; }
     await tickPullRequest(tick, pr).catch((error: unknown) => {
       if (gh.isRateLimit(error)) { throw error; }
       onError(pr.number, error);

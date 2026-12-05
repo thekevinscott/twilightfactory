@@ -19,8 +19,14 @@ const opened = atom({ plugin: 'tf', key: 'opened' } as const, { number: 0 } as O
 
 const GAP = 2
 
+const statusDot = ({ main }: Snapshot, icon: string) => {
+  if (main?.running) { return FULL }
+  return icon === '🟢' ? '' : EMPTY
+}
+
 // Theme names, so the dot follows Claude Code's light and dark themes (#992).
-const statusDot = ({ main, failure, error }: Snapshot): Style => {
+const dotStyle = ({ main, failure, error }: Snapshot): Style => {
+  if (main?.phase === 'question' && (main.fixing?.length ?? 0) > 0) { return { color: 'warning' } }
   if (failure || error || main?.state === 'FILE_ISSUE' || (main?.fixing?.length ?? 0) > 0) { return { color: 'error' } }
   return main?.state === 'STOP' ? { color: 'success' } : { dimColor: true }
 }
@@ -41,8 +47,10 @@ export function statusRow($: Render$, ui: Ui, shown: Snapshot, columns: number) 
   const pressReview = () => void openReview($, columns, review?.from)
   const pressRelease = () => void cut($, release)
   const releaseText = release.due ? 'release due' : 'release'
-  // The icon and dot sit outside the button, as on the issue rows. The dot is full while tests run on main.
+  // The icon and dot sit outside the button, as on the issue rows. The dot is full while tests run on main, and blank
+  // while it passes (#991).
   const { icon, text: stateText } = statusParts(shown)
+  const dot = statusDot(shown, icon)
   const stateCells = LEAD_CELLS + cells(stateText)
   const fits = (text: string) => stateCells + GAP + cells(text) + GAP + cells(releaseText) <= columns
   const reviewText = review && !fits(review.text) && review.bare ? review.bare : review?.text
@@ -52,7 +60,7 @@ export function statusRow($: Render$, ui: Ui, shown: Snapshot, columns: number) 
     <Box flexDirection="row" width={columns}>
       <Box flexDirection="row">
         <Box width={DISCLOSURE_CELLS} flexShrink={0} />
-        {lead(ui, icon, shown.main?.running ? FULL : EMPTY, {}, statusDot(shown))}
+        {lead(ui, icon, dot, {}, dotStyle(shown))}
         <Button key="status" plain={true} onPress={toggleMenu}>
           <Text>{stateText}</Text>
         </Button>
