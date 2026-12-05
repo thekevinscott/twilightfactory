@@ -21,12 +21,21 @@ export interface Issue {
 export interface Main {
   state: string
   running?: string
+  // A run in progress: when it started, and the last green run's duration in seconds.
+  started?: string
+  typical?: number
   fixing?: number[]
   // "question" once tf asked Kevin on a red issue.
   phase?: 'question'
   lastRun?: number
-  // Summed across a running tests run's shards; absent until one reports.
-  progress?: { done: number, total: number, failed: string[] }
+  // The running tests run's progress so far.
+  progress?: RunProgress
+}
+
+export interface RunProgress {
+  done: number
+  total: number
+  failed: string[]
 }
 
 export interface Review {
@@ -137,6 +146,8 @@ export interface SettingsView {
   open: boolean
   values?: Record<string, unknown>
   failure?: Failure
+  // Set once the ring is on the popover, so its values show only where typing reaches them.
+  ringed?: true
 }
 
 // A subagent of this session that has not ended, as the status row shows it.

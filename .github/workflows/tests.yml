@@ -29,12 +29,26 @@ jobs:
       fail-fast: false
       matrix:
         shard: [1, 2, 3, 4, 5, 6, 7, 8]
+    permissions:
+      contents: read
+      # The shard's progress check run (#1025).
+      checks: write
     env:
       pnpm_config_frozen_lockfile: "false"
     steps:
       - uses: actions/checkout@v5
       - uses: ./.github/actions/setup-tests
-      - run: tests/docker/run.sh replay --shard=${{ matrix.shard }}/8 --maxWorkers=2 --reporter=default --reporter=json --outputFile.json=test-results/shard-${{ matrix.shard }}.json
+      # The container has no network, so the reporter writes progress to a file and the runner posts it as a check run (#1025).
+      - env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          node .github/scripts/tests-progress.mjs ${{ matrix.shard }}/8 tests-progress/progress.json &
+          progress=$!
+          status=0
+          tests/docker/run.sh replay --shard=${{ matrix.shard }}/8 --maxWorkers=2 --reporter=default --reporter=json --outputFile.json=test-results/shard-${{ matrix.shard }}.json --reporter=./tests/progress-reporter.ts || status=$?
+          kill -TERM "$progress" || true
+          wait "$progress" || true
+          exit "$status"
       # One shard saves, so a run adds one entry; only main saves, so branches don't evict each other (#274).
       - if: always() && github.ref == 'refs/heads/main' && matrix.shard == 1
         uses: actions/cache/save@v4

@@ -151,8 +151,8 @@
       }
     },
     {
-      // Pi loads extensions and vitest loads configs through a default export.
-      "includes": ["packages/twilight-factory/src/extension.ts", "packages/twilight-factory/src/agent-tools.ts", "**/vitest.config.ts"],
+      // Pi loads extensions, and vitest loads configs and reporters, through a default export.
+      "includes": ["packages/twilight-factory/src/extension.ts", "packages/twilight-factory/src/agent-tools.ts", "**/vitest.config.ts", "tests/progress-reporter.ts"],
       "linter": { "rules": { "style": { "noDefaultExport": "off" } } }
     }
   ]

@@ -8,12 +8,16 @@ import { startClaude } from '../../claude-code.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 
-// The focus ring draws its row in reverse video.
-const holdsFocus = (term: ReturnType<typeof startClaude>, text: string) => () => {
-  const { cells } = term.getByText(text);
+// The focus ring draws its row in reverse video. Read cell by cell: curtaincall's getByText counts 🏷️'s variation selector
+// as a column of its own, so its columns run one right on #91's row (#1011).
+const ringedText = (term: ReturnType<typeof startClaude>, row: number) =>
   // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall's one way to read a cell's style.
-  return cells.length > 0 && cells.every(({ row, col }) => term._getCharAt(row, col).reverse);
-};
+  Array.from({ length: 160 }, (_, col) => term._getCharAt(row, col))
+    .filter(cell => cell.reverse)
+    .map(cell => cell.data)
+    .join('')
+    .trim();
+const holdsFocus = (term: ReturnType<typeof startClaude>, text: string) => () => Array.from({ length: 40 }, (_, row) => ringedText(term, row)).includes(text);
 
 // Pull request #92 closes #91, so tf's pull-request machine starts its agents: the pane offers none.
 test('It offers no start agent on an issue an open pull request closes, in its view or by a on its row', async ({ terminal }) => {

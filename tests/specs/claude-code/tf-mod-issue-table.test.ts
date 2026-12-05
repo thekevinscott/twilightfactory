@@ -105,21 +105,18 @@ test('Up past the top row rests on the status row, never on a PR cell', async ({
   expect(onStatusRow()).toBe(true);
 }, 60_000);
 
-test('An epic\'s row leads with its disclosure cell, and Enter on it opens and closes the epic', async ({ terminal }) => {
+test('An epic\'s row leads with its disclosure cell, which the ring never lands on, and e opens and closes the epic', async ({ terminal }) => {
   const term = await startEpics(terminal);
   expect(colOf(term, '▸')).toBeLessThan(colOf(term, '#120 Nest the pane') ?? 0);
   term.write('\x1b[D');
-  await expect.poll(ringOn(term, '▸')).toBe(true);
-  term.write('\r');
+  await new Promise(resolve => { setTimeout(resolve, 1000); });
+  expect(ringOn(term, /#120 Nest the pane/)()).toBe(true);
+  expect(ringOn(term, '▸')()).toBe(false);
+  term.write('e');
   await expectTerminal(term.getByText('#121 First child task')).toBeVisible();
-  await expect.poll(ringOn(term, '▾')).toBe(true);
-  term.write('\x1b[C');
+  await expectTerminal(term.getByText('▾')).toBeVisible();
   await expect.poll(ringOn(term, /#120 Nest the pane/)).toBe(true);
-  term.write('\x1b[C');
-  await expectTerminal(term.getByText('#121 First child task')).toBeVisible();
-  term.write('\x1b[D');
-  await expect.poll(ringOn(term, '▾')).toBe(true);
-  term.write('\r');
+  term.write('e');
   await expectTerminal(term.getByText('#121 First child task')).notToBeVisible();
   await expectTerminal(term.getByText('▸')).toBeVisible();
 }, 60_000);
@@ -129,7 +126,8 @@ test('A header row above the issue rows names the issue and PR columns, aligned 
   const first = rowOf(term, '#91 Open and in review') ?? 0;
   const header = line(term, first - 1).map(cell => cell.data).join('');
   const prEnd = line(term, first).map(cell => cell.data).lastIndexOf('#') + '#95'.length - 1;
-  expect(header.indexOf('Issue')).toBe(colOf(term, '#91 Open and in review'));
+  // #90's row, as curtaincall's getByText counts 🏷️'s variation selector on #91's as a column of its own (#1011).
+  expect(header.indexOf('Issue')).toBe(colOf(term, '#90 Open since last week'));
   expect(header.lastIndexOf('PR') + 'PR'.length - 1).toBe(prEnd);
   term.write('\x1b[C');
   await expect.poll(ringOn(term, '#95', first)).toBe(true);

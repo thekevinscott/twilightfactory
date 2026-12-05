@@ -16,11 +16,12 @@ export const owns =
 const LIVE = new Set(['pending', 'running', 'waiting'])
 
 // An agent can usefully start on an open issue with none at work on it and no open pull request that closes it:
-// tf's pull-request machine starts the agents on those (#938).
+// tf's pull-request machine starts the agents on those (#938). Never on an epic: agents work its sub-issues (#1028).
 export const startable = (issues: Issue[], number: number, agents: AgentInfo[]) => {
   const issue = [...issues, ...issues.flatMap(top => top.subIssues ?? [])].find(listed => listed.number === number)
   const working = agents.some(agent => owns(number)(agent) && LIVE.has(agent.status))
-  return issue?.state === 'open' && (issue.pullRequests ?? []).length === 0 && !working
+  const epic = (issue?.subIssues ?? []).length > 0
+  return issue?.state === 'open' && !epic && (issue.pullRequests ?? []).length === 0 && !working
 }
 
 const START_AGENT = 'start agent'

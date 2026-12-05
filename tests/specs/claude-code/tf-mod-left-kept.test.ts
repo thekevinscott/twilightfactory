@@ -42,10 +42,10 @@ test('Left keeps the pane on an epic, a sub-issue and a plain issue row', async 
   term.write('\t');
   await expect.poll(holdsFocus(term, '#120 Nest the pane')).toBe(true);
   await leftKeeps(term, /▸ .*#120 Nest the pane/);
-  // Left moved the ring onto the epic's disclosure cell, where Enter expands it (#980).
-  term.write('\r');
+  // Left keeps the ring on the epic, where e expands it (#1030).
+  await expect.poll(holdsFocus(term, '#120 Nest the pane')).toBe(true);
+  term.write('e');
   await expectTerminal(term.getByText('#121 First child task')).toBeVisible();
-  term.write('\x1b[C');
   await expect.poll(holdsFocus(term, '#120 Nest the pane')).toBe(true);
   term.write('\x1b[B');
   await expect.poll(holdsFocus(term, '#121 First child task')).toBe(true);

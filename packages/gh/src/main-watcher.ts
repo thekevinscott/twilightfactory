@@ -1,6 +1,6 @@
 import type { Found, PollContext } from "./events.js";
 import { defineWatcher } from "./events.js";
-import { headSha, isRed, listRuns, openRedIssues, picker, type Run, tested } from "./runs.js";
+import { headSha, isGreen, isRed, listRuns, openRedIssues, picker, type Run, tested } from "./runs.js";
 
 // What tf's main machine reads, each the current value rather than a change.
 export interface MainValues {
@@ -10,6 +10,8 @@ export interface MainValues {
   "main.measured_run": Run | null;
   // The newest red run, whose kind the fix is confirmed with.
   "main.red_run": Run | null;
+  // The newest green run, whose duration a run in progress is measured against.
+  "main.green_run": Run | null;
   "main.head": string;
   "main.red_issues": number[];
 }
@@ -25,6 +27,7 @@ const read = async ({ github, repo, listens }: PollContext): Promise<Partial<Mai
     "main.run": () => pick(tested),
     "main.measured_run": () => pick(tested, "(measured)"),
     "main.red_run": () => pick(isRed),
+    "main.green_run": () => pick(isGreen),
     "main.head": () => headSha(github, repo),
     "main.red_issues": () => openRedIssues(github, repo),
   };
@@ -52,7 +55,7 @@ export const mainWatcher = () => {
     });
   };
   return defineWatcher({
-    types: ["main.run", "main.measured_run", "main.red_run", "main.head", "main.red_issues"],
+    types: ["main.run", "main.measured_run", "main.red_run", "main.green_run", "main.head", "main.red_issues"],
     webhook: { event: ["workflow_run", "push", "issues"], changes: (_event, context) => changed(context) },
     poll: changed,
   });

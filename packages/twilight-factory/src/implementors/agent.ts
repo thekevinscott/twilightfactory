@@ -5,10 +5,13 @@ import * as gh from "twilight-gh";
 import type { Implementor } from "twilight-state-machine";
 import { agentWorktree, ensureWorktree } from "../agent-worktree.js";
 import { type Launch, processAlive } from "../agent-requests.js";
-import { type Action, type GitHub, git, nothing } from "./action.js";
+import { type Action, type GitHub, git, MergeConflict, nothing } from "./action.js";
 
 export const COMPLETE_LABEL = "complete";
 const COMMENT_MARKER = "<!-- tf:agent-comment -->";
+// Starts, counting the first, after which a push that still conflicts drops the agent's commits for the remote branch
+// and restarts it to redo them on top; after twice as many tf stops restarting it. Never asks Kevin (#1042).
+export const MAX_CONFLICT_TRIES = 3;
 
 // The parameters the issue and pull request machines enter the agent machine with (agent/README.md).
 export interface AgentTarget {
@@ -74,7 +77,16 @@ export const agentImplementor = (target: AgentTarget, seen?: string): Implemento
     },
     DELIVER: async () => {
       const { dir, stateFile } = await where();
-      await target.deliver(dir);
+      try {
+        await target.deliver(dir);
+      } catch (error) {
+        if (!(error instanceof MergeConflict)) { throw error; }
+        const state = await readState(stateFile);
+        const tries = state.tries ?? 0;
+        if (tries >= MAX_CONFLICT_TRIES) { await git(dir, "reset", "-q", "--hard", `origin/${target.branch}`); }
+        if (tries < 2 * MAX_CONFLICT_TRIES) { await writeState(stateFile, { ...state, state: "not-started" }); }
+        return;
+      }
       if (!target.keepStateFile) { await rm(stateFile, { force: true }); }
     },
   };

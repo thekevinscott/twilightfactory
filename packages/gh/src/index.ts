@@ -107,6 +107,7 @@ export const fileIssue = async (github: Octokit, repo: string, run: Run): Promis
 };
 
 export {
+  duration,
   headRun,
   type Kind,
   lastBranchRun,

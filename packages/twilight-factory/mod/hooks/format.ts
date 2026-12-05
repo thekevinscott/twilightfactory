@@ -1,6 +1,6 @@
 import { FAILED } from './failure'
 import { failureRowCount } from './failure-rows'
-import type { Issue, IssueDetail, Main, Opened, Snapshot } from '../types'
+import type { Issue, IssueDetail, Main, Opened, RunProgress, Snapshot } from '../types'
 
 // The text the pane shows for tf's state.
 
@@ -31,6 +31,9 @@ const cut = (text: string, first: number, rest: number) => {
   return pieces
 }
 
+// The text cut to at most `width` cells.
+export const clip = (text: string, width: number) => cut(text, Math.max(0, width), Math.max(1, width))[0] ?? ''
+
 // A diff line wider than the pane, as rows that each repeat its gutter, so paging counts rows and colour holds (#883).
 export const wrapDiff = (diff: string[], columns: number) =>
   diff.flatMap(line => {
@@ -40,8 +43,18 @@ export const wrapDiff = (diff: string[], columns: number) =>
     return [head, ...tail.map(piece => gutter + piece)]
   })
 
-const label = ({ state, running, fixing = [], phase }: Main) => {
-  if (state === 'STOP' && running) { return `🟢 tests running (${running})` }
+const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`
+
+// Elapsed against the last green run's duration; job counts sit still and then jump, as the shards finish together (#1023).
+const runProgress = ({ started, typical }: Main) => {
+  const elapsed = (Date.now() - Date.parse(started ?? '')) / 1000
+  if (!(elapsed >= 0)) { return '' }
+  return typical && elapsed < typical ? ` · ${clock(elapsed)} / ~${clock(typical)}` : ` · ${clock(elapsed)}`
+}
+
+const label = (main: Main) => {
+  const { state, running, fixing = [], phase } = main
+  if (state === 'STOP' && running) { return `🟢 tests running (${running})${runProgress(main)}` }
   if (state === 'STOP' && fixing.length > 0 && phase === 'question') { return `🔴 stuck · fixer gave up on #${fixing.join(' #')} · waiting on Kevin` }
   if (state === 'STOP' && fixing.length > 0) { return `🟠 fixing #${fixing.join(' #')}` }
   if (state === 'STOP') { return '🟢' }
@@ -54,6 +67,21 @@ export const status = ({ main, error, failure, warning, behind, readOnly }: Snap
   const state = (failure && `tf ${FAILED[failure]}`) ?? error ?? [main ? label(main) : '⚪ checking', ...(readOnly ? ['read-only: another session is active'] : [])].join(' · ')
   const lag = behind ? [`main is ${behind} commit${behind === 1 ? '' : 's'} behind origin/main`] : []
   return [state, ...[...lag, ...(warning ? [warning] : [])].map(text => `⚠ ${text}`)].join(' · ')
+}
+
+const PROGRESS_CHUNKS = 8
+
+// A running tests run's bar and count, e.g. `▰▰▰▱▱▱▱▱ 412/840`.
+export const progressText = ({ done, total }: RunProgress) => {
+  const filled = total > 0 ? Math.min(PROGRESS_CHUNKS, Math.floor((done * PROGRESS_CHUNKS) / total)) : 0
+  return `${'▰'.repeat(filled)}${'▱'.repeat(PROGRESS_CHUNKS - filled)} ${done}/${total}`
+}
+
+// A text cut to `width` cells, ending in an ellipsis when cut; nothing when no room is left for it.
+export const fitTo = (text: string, width: number) => {
+  if (cells(text) <= width) { return text }
+  if (width < 2) { return '' }
+  return `${cut(text, width - 1, width - 1)[0]}…`
 }
 
 // The status's leading emoji apart from its text, so the row can draw it in a box of its own (#719).

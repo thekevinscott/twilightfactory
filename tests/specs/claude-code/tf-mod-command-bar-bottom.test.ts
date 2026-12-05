@@ -18,5 +18,6 @@ test('It draws the command bar on the pane last row when the list is shorter tha
   term.write('\t');
   await expectTerminal(term.getByText(BAR)).toBeVisible();
   const [rule] = term.getByText(/^─{100,}/).cells;
-  await expect.poll(() => term.getByText(BAR).cells[0]?.row).toBe(rule.row - 1);
+  // The dock keeps its last row, beside the transcript's footer, for itself: the body ends on the row above it.
+  await expect.poll(() => term.getByText(BAR).cells[0]?.row).toBe(rule.row - 2);
 }, 60_000);
