@@ -2,6 +2,7 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register, UiPressArgument } from 'claude-code'
 
 import { DISCLOSURE_CELLS, EMPTY, FULL, LEAD_CELLS, lead } from './columns'
+import type { Style } from './columns'
 import { cells, statusParts } from './format'
 import { MENU, menuItems, runChoice } from './menu'
 import { PANE, TITLE, resize, session } from './pane'
@@ -21,6 +22,13 @@ const GAP = 2
 const statusDot = ({ main }: Snapshot, icon: string) => {
   if (main?.running) { return FULL }
   return icon === '🟢' ? '' : EMPTY
+}
+
+// Theme names, so the dot follows Claude Code's light and dark themes (#992).
+const dotStyle = ({ main, failure, error }: Snapshot): Style => {
+  if (main?.phase === 'question' && (main.fixing?.length ?? 0) > 0) { return { color: 'warning' } }
+  if (failure || error || main?.state === 'FILE_ISSUE' || (main?.fixing?.length ?? 0) > 0) { return { color: 'error' } }
+  return main?.state === 'STOP' ? { color: 'success' } : { dimColor: true }
 }
 
 // Status, review and release only, as tf's top row: agents show as a robot on their issue rows.
@@ -52,7 +60,7 @@ export function statusRow($: Render$, ui: Ui, shown: Snapshot, columns: number) 
     <Box flexDirection="row" width={columns}>
       <Box flexDirection="row">
         <Box width={DISCLOSURE_CELLS} flexShrink={0} />
-        {lead(ui, icon, dot)}
+        {lead(ui, icon, dot, {}, dotStyle(shown))}
         <Button key="status" plain={true} onPress={toggleMenu}>
           <Text>{stateText}</Text>
         </Button>
