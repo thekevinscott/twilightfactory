@@ -53,24 +53,24 @@ const startEpics = async (terminal: Parameters<typeof startClaude>[0]) => {
   return term;
 };
 
-test('A row with an open pull request ends in a checkmark at the right, and one without has none', async ({ terminal }) => {
+test('A row with an open pull request ends in its number at the right, and one without has none', async ({ terminal }) => {
   const term = await startTable(terminal);
   // The pane's border closes each row.
   const marks = (row: number | undefined) => line(term, row ?? -1).map(cell => cell.data).join('').replace(/│\s*$/, '').trimEnd();
-  expect(marks(rowOf(term, '#91 Open and in review'))).toMatch(/#91 Open and in review.* {10,}✓$/);
-  expect(marks(rowOf(term, '#89 Open with a pull request'))).toMatch(/ {10,}✓$/);
-  expect(marks(rowOf(term, '#90 Open since last week'))).not.toContain('✓');
+  expect(marks(rowOf(term, '#91 Open and in review'))).toMatch(/#91 Open and in review.* {10,}#95$/);
+  expect(marks(rowOf(term, '#89 Open with a pull request'))).toMatch(/ {10,}#96$/);
+  expect(marks(rowOf(term, '#90 Open since last week'))).not.toMatch(/#9[56]/);
 }, 60_000);
 
 test('Left and right move the ring between a row\'s issue and pull request cells, and Enter on the PR cell opens the PR tab', async ({ terminal }) => {
   const term = await startTable(terminal);
   const row = rowOf(term, '#91 Open and in review');
   term.write('\x1b[C');
-  await expect.poll(ringOn(term, '✓', row)).toBe(true);
+  await expect.poll(ringOn(term, '#95', row)).toBe(true);
   term.write('\x1b[D');
   await expect.poll(ringOn(term, /#91 Open and in review/, row)).toBe(true);
   term.write('\x1b[C');
-  await expect.poll(ringOn(term, '✓', row)).toBe(true);
+  await expect.poll(ringOn(term, '#95', row)).toBe(true);
   term.write('\r');
   await expectTerminal(term.getByText('https://github.com/thekevinscott/twilightfactory/pull/95')).toBeVisible({ timeout: 15_000 });
   expect(term.getByText('Last line of the body').cells).toEqual([]);
@@ -80,11 +80,11 @@ test('Up and down keep the column, and from a PR cell skip rows without one', as
   const term = await startTable(terminal);
   const [first, plain, last] = [rowOf(term, '#91 Open and in review'), rowOf(term, '#90 Open since last week'), rowOf(term, '#89 Open with a pull request')];
   term.write('\x1b[C');
-  await expect.poll(ringOn(term, '✓', first)).toBe(true);
+  await expect.poll(ringOn(term, '#95', first)).toBe(true);
   term.write('\x1b[B');
-  await expect.poll(ringOn(term, '✓', last)).toBe(true);
+  await expect.poll(ringOn(term, '#96', last)).toBe(true);
   term.write('\x1b[A');
-  await expect.poll(ringOn(term, '✓', first)).toBe(true);
+  await expect.poll(ringOn(term, '#95', first)).toBe(true);
   term.write('\x1b[D');
   await expect.poll(ringOn(term, /#91 Open and in review/, first)).toBe(true);
   term.write('\x1b[B');
