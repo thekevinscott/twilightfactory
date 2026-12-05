@@ -18,7 +18,7 @@ test("An issue whose draft pull request waits on Kevin's approval shows 🙋", a
   await expectTerminal(term.getByText(/#55\s+🙋\s+Its draft waits on Kevin/)).toBeVisible({ timeout: 15_000 });
 }, 30_000);
 
-test('An issue whose closing pull request is a draft shows 📝, not ●', async ({ terminal }) => {
+test('An issue whose closing pull request is a draft shows 🔀, not ●', async ({ terminal }) => {
   const term = await start(terminal);
-  await expectTerminal(term.getByText(/#56\s+📝\s+Its draft is in progress/)).toBeVisible({ timeout: 15_000 });
+  await expectTerminal(term.getByText(/#56\s+🔀\s+Its draft is in progress/)).toBeVisible({ timeout: 15_000 });
 }, 30_000);

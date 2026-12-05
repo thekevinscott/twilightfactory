@@ -6,7 +6,7 @@ export const ISSUE_ICONS = {
   working: "🟡",
   question: "🙋",
   conflicted: "🩹",
-  inReview: "📝",
+  inReview: "🔀",
   testing: "⏳",
   testsFailed: "❌",
   merging: "🚀",
