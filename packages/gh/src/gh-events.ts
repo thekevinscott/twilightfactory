@@ -15,6 +15,7 @@ export interface GHEvents {
   "main.run": MainValues["main.run"];
   "main.measured_run": MainValues["main.measured_run"];
   "main.red_run": MainValues["main.red_run"];
+  "main.green_run": MainValues["main.green_run"];
   "main.head": MainValues["main.head"];
   "main.red_issues": MainValues["main.red_issues"];
   issues: Issue | LabeledIssue;

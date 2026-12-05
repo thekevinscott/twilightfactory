@@ -43,8 +43,18 @@ export const wrapDiff = (diff: string[], columns: number) =>
     return [head, ...tail.map(piece => gutter + piece)]
   })
 
-const label = ({ state, running, fixing = [], phase }: Main) => {
-  if (state === 'STOP' && running) { return `🟢 tests running (${running})` }
+const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`
+
+// Elapsed against the last green run's duration; job counts sit still and then jump, as the shards finish together (#1023).
+const runProgress = ({ started, typical }: Main) => {
+  const elapsed = (Date.now() - Date.parse(started ?? '')) / 1000
+  if (!(elapsed >= 0)) { return '' }
+  return typical && elapsed < typical ? ` · ${clock(elapsed)} / ~${clock(typical)}` : ` · ${clock(elapsed)}`
+}
+
+const label = (main: Main) => {
+  const { state, running, fixing = [], phase } = main
+  if (state === 'STOP' && running) { return `🟢 tests running (${running})${runProgress(main)}` }
   if (state === 'STOP' && fixing.length > 0 && phase === 'question') { return `🔴 stuck · fixer gave up on #${fixing.join(' #')} · waiting on Kevin` }
   if (state === 'STOP' && fixing.length > 0) { return `🟠 fixing #${fixing.join(' #')}` }
   if (state === 'STOP') { return '🟢' }

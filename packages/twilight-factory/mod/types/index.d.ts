@@ -21,6 +21,9 @@ export interface Issue {
 export interface Main {
   state: string
   running?: string
+  // A run in progress: when it started, and the last green run's duration in seconds.
+  started?: string
+  typical?: number
   fixing?: number[]
   // "question" once tf asked Kevin on a red issue.
   phase?: 'question'

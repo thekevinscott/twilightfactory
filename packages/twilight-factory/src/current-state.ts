@@ -11,6 +11,9 @@ const HOUR = 60 * 60 * 1000;
 export interface MainState {
   state: string;
   running?: gh.Kind;
+  // A run in progress: when it started, and the last green run's duration in seconds, for the status row's progress.
+  started?: string;
+  typical?: number;
   fixing?: number[];
   lastRun?: number;
 }
@@ -39,10 +42,15 @@ const decide = async (github: GitHub, repo: string) => {
     const red = run !== null && !inProgress && run.conclusion !== "success";
     // A green run from the last hour stops whatever head is.
     const recentGreen = run !== null && !inProgress && !red && Date.now() - Date.parse(run.createdAt) < HOUR;
-    const [head, fixing] = await Promise.all([inProgress || recentGreen ? "" : first("main.head"), red ? first("main.red_issues") : []]);
+    const [head, fixing, green] = await Promise.all([
+      inProgress || recentGreen ? "" : first("main.head"),
+      red ? first("main.red_issues") : [],
+      inProgress ? first("main.green_run") : null,
+    ]);
     const fixPassed = red && head !== run.headSha ? await gh.fixPassed(github, repo, head) : false;
     const state = systemState({ lastRun: run, head, redIssueOpen: fixing.length > 0, fixPassed, now: Date.now() });
-    const shown: MainState = run && run.status !== "completed" ? { state, running: gh.runKind(run) } : { state, fixing, lastRun: run?.id };
+    const shown: MainState =
+      run && inProgress ? { state, running: gh.runKind(run), started: run.startedAt, typical: (green && gh.duration(green)) ?? undefined } : { state, fixing, lastRun: run?.id };
     return { state, run, fixing, shown, head };
   } finally {
     await source.stop();
