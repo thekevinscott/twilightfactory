@@ -46,6 +46,8 @@ const fixRuns = (github: GitHub, repo: string, marks: IssueMarks, details: gh.Pu
   }));
 
 const asked = (github: GitHub, repo: string, number: number) => gh.issueComments(github, repo, number).then(askedKevin, () => false);
+const anyAsked = async (github: GitHub, repo: string, numbers: number[]) =>
+  (await Promise.all(numbers.map(number => asked(github, repo, number)))).includes(true);
 
 // The marks tf's own pane gets from its loop, read from GitHub and the agents' worktrees. tf asks Kevin in a comment,
 // on a stopped agent's issue or on the red issue its fixer gave up on, so those read the same as in tf (#580).
@@ -71,7 +73,8 @@ const issueMarks = async (github: GitHub, repo: string, cwd: string, red: Promis
     fixRuns(github, repo, marks, details),
     ...agents.map(async ({ issue: number, dir }) => {
       if (await alive(dir)) { marks.working.add(number); }
-      else if (await asked(github, repo, number)) { marks.asking.add(number); }
+      // A pull request agent asks on its pull request (#1042).
+      else if (await anyAsked(github, repo, [number, ...(closers.get(number) ?? [])])) { marks.asking.add(number); }
     }),
   ]);
   await Promise.all((await red).map(async number => {

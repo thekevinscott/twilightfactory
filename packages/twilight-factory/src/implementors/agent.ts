@@ -4,11 +4,14 @@ import { type AgentState, type AgentStateFile, agentState } from "twilight-agent
 import * as gh from "twilight-gh";
 import type { Implementor } from "twilight-state-machine";
 import { agentWorktree, ensureWorktree } from "../agent-worktree.js";
+import { ASKED, askedKevin } from "../agent-owner.js";
 import { type Launch, processAlive } from "../agent-requests.js";
 import { type Action, type GitHub, git, MergeConflict, nothing } from "./action.js";
 
 export const COMPLETE_LABEL = "complete";
 const COMMENT_MARKER = "<!-- tf:agent-comment -->";
+// Starts, counting the first, after which a push that still conflicts goes to Kevin instead of a new agent (#1042).
+export const MAX_CONFLICT_TRIES = 3;
 
 // The parameters the issue and pull request machines enter the agent machine with (agent/README.md).
 export interface AgentTarget {
@@ -78,7 +81,12 @@ export const agentImplementor = (target: AgentTarget, seen?: string): Implemento
         await target.deliver(dir);
       } catch (error) {
         if (!(error instanceof MergeConflict)) { throw error; }
-        await writeState(stateFile, { ...(await readState(stateFile)), state: "not-started" });
+        const state = await readState(stateFile);
+        if ((state.tries ?? 0) < MAX_CONFLICT_TRIES) {
+          await writeState(stateFile, { ...state, state: "not-started" });
+        } else if (!askedKevin(await gh.issueComments(github, repo, number))) {
+          await gh.commentOnIssue(github, repo, number, `tf started an agent ${MAX_CONFLICT_TRIES} times and its commits still conflict with \`origin/${target.branch}\` on push. Kevin, this needs you.\n\n${ASKED}`);
+        }
         return;
       }
       if (!target.keepStateFile) { await rm(stateFile, { force: true }); }
