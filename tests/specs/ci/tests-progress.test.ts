@@ -1,0 +1,124 @@
+import { mkdtempSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { describe, expect, test } from 'vitest';
+import { parse } from 'yaml';
+import { createPoster } from '../../../.github/scripts/tests-progress.mjs';
+import ProgressReporter from '../../progress-reporter.ts';
+
+interface Call {
+  method: string;
+  url: string;
+  body: { name?: string; head_sha?: string; status?: string; conclusion?: string; output: { title: string; summary: string } };
+}
+
+const recorder = (fail = false) => {
+  const calls: Call[] = [];
+  const fetch = (url: string, init: { method: string; body: string }) => {
+    calls.push({ method: init.method, url, body: JSON.parse(init.body) });
+    if (fail) { return Promise.reject(new Error('network down')); }
+    return Promise.resolve(new Response(JSON.stringify({ id: 77 }), { status: 201 }));
+  };
+  return { calls, fetch };
+};
+
+const env = { GITHUB_TOKEN: 'token', GITHUB_SHA: 'abc123', GITHUB_REPOSITORY: 'owner/repo' };
+const progress = (done: number, total: number, failed: string[] = [], finished = false) => ({ done, total, failed, finished, ok: failed.length === 0 });
+
+describe('Each test shard reports its progress as a check run (#1025)', () => {
+  test('It creates a check run named for the shard on the commit under test', async () => {
+    const { calls, fetch } = recorder();
+    const poster = createPoster({ shard: '3/8', env, fetch, log: () => undefined, now: () => 0 });
+    await poster.update(progress(0, 10));
+    expect(calls).toEqual([
+      {
+        method: 'POST',
+        url: 'https://api.github.com/repos/owner/repo/check-runs',
+        body: { name: 'tests progress (3/8)', head_sha: 'abc123', status: 'in_progress', output: { title: '0/10', summary: '' } },
+      },
+    ]);
+  });
+
+  test('It updates the title and lists failed tests, at most once every 5 seconds', async () => {
+    const { calls, fetch } = recorder();
+    let clock = 0;
+    const poster = createPoster({ shard: '1/8', env, fetch, log: () => undefined, now: () => clock });
+    await poster.update(progress(0, 10));
+    clock = 4999;
+    await poster.update(progress(2, 10));
+    clock = 5000;
+    await poster.update(progress(4, 10, ['a > fails', 'b > also fails']));
+    expect(calls).toHaveLength(2);
+    expect(calls[1]).toMatchObject({
+      method: 'PATCH',
+      url: 'https://api.github.com/repos/owner/repo/check-runs/77',
+      body: { output: { title: '4/10', summary: 'a > fails\nb > also fails' } },
+    });
+  });
+
+  test('It completes the check run when the shard ends, whatever the throttle says', async () => {
+    const { calls, fetch } = recorder();
+    const poster = createPoster({ shard: '1/8', env, fetch, log: () => undefined, now: () => 0 });
+    await poster.update(progress(0, 2));
+    await poster.finish(progress(2, 2, ['a > fails'], true));
+    expect(calls[1]?.body).toMatchObject({ status: 'completed', conclusion: 'failure', output: { title: '2/2', summary: 'a > fails' } });
+
+    const green = recorder();
+    const passing = createPoster({ shard: '1/8', env, fetch: green.fetch, log: () => undefined, now: () => 0 });
+    await passing.finish(progress(2, 2, [], true));
+    expect(green.calls.at(-1)?.body).toMatchObject({ status: 'completed', conclusion: 'success' });
+  });
+
+  test('A shard that ended without finishing its run completes as a failure', async () => {
+    const { calls, fetch } = recorder();
+    const poster = createPoster({ shard: '1/8', env, fetch, log: () => undefined, now: () => 0 });
+    await poster.finish(progress(1, 5));
+    expect(calls.at(-1)?.body).toMatchObject({ status: 'completed', conclusion: 'failure' });
+  });
+
+  test('A failed API call logs one line and never throws', async () => {
+    const { fetch } = recorder(true);
+    const lines: string[] = [];
+    const poster = createPoster({ shard: '1/8', env, fetch, log: line => { lines.push(line); }, now: () => 0 });
+    await expect(poster.update(progress(0, 1))).resolves.toBeUndefined();
+    await expect(poster.finish(progress(1, 1, [], true))).resolves.toBeUndefined();
+    expect(lines).toHaveLength(2);
+    expect(lines.every(line => !line.includes('\n'))).toBe(true);
+  });
+
+  test('Outside CI, with no token or commit, it does nothing', async () => {
+    const { calls, fetch } = recorder();
+    for (const partial of [{}, { GITHUB_SHA: 'abc123' }, { GITHUB_TOKEN: 'token' }]) {
+      const poster = createPoster({ shard: '1/8', env: partial, fetch, log: () => undefined, now: () => 0 });
+      await poster.update(progress(0, 1));
+      await poster.finish(progress(1, 1, [], true));
+    }
+    expect(calls).toEqual([]);
+  });
+
+  test('The reporter writes done, total and the full names of failed tests as tests finish', () => {
+    const file = join(mkdtempSync(join(tmpdir(), 'tests-progress-')), 'progress.json');
+    const reporter = new ProgressReporter(file);
+    const read = () => JSON.parse(readFileSync(file, 'utf8'));
+    const testCase = (fullName: string, state: string) => ({ type: 'test', fullName, result: () => ({ state }) });
+    const cases = [testCase('a > passes', 'passed'), testCase('a > fails', 'failed'), testCase('b > skipped', 'skipped')];
+    const module = { children: { allTests: () => cases.values() } };
+
+    reporter.onTestModuleCollected(module as never);
+    expect(read()).toEqual({ done: 0, total: 3, failed: [], finished: false, ok: true });
+    for (const each of cases) { reporter.onTestCaseResult(each as never); }
+    expect(read()).toEqual({ done: 3, total: 3, failed: ['a > fails'], finished: false, ok: false });
+    reporter.onTestRunEnd([], [], 'failed');
+    expect(read()).toMatchObject({ done: 3, total: 3, finished: true, ok: false });
+  });
+
+  test('tests.yml wires the reporter and the poster into every shard, with checks: write', () => {
+    const workflow = parse(readFileSync(new URL('../../../.github/workflows/tests.yml', import.meta.url), 'utf8'));
+    const job = workflow.jobs.tests;
+    expect(job.permissions).toMatchObject({ contents: 'read', checks: 'write' });
+    const step = job.steps.find((each: { run?: string }) => each.run?.includes('tests/docker/run.sh'));
+    expect(step.run).toContain('--reporter=./tests/progress-reporter.ts');
+    expect(step.run).toMatch(/\.github\/scripts\/tests-progress\.mjs \$\{\{ matrix\.shard \}\}\/8\b/);
+    expect(step.env?.GITHUB_TOKEN).toMatch(/^\$\{\{ github\.token \}\}$/);
+  });
+});
