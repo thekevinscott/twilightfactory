@@ -143,7 +143,9 @@ export async function openIssue($: EngineInterface, picked: number, tab?: Tab) {
 // any move, so the press takes them for the pane first (#918).
 export function issueRows($: Render$, ui: Ui, shown: Snapshot, faded: Fading, open: number[], room: number, live: Running[], columns: number) {
   const { Box, Button, Text } = ui
+  // A click puts the ring on the row and raises no ui.focus, so Enter would open the row ringed before it (#969).
   const pick = async ({ element }: UiPressArgument) => {
+    session.ringed = element
     await $.ui.open({ id: PANE, title: TITLE, rows: session.paneRows, focus: true }).catch(() => undefined)
     await $.ui.focus({ requestId: PANE, key: element }).catch(() => undefined)
   }
