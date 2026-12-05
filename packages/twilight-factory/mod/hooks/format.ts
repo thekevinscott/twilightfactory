@@ -100,7 +100,7 @@ const tabRows = (issue: IssueDetail, tab: Opened['tab']) => {
 }
 
 export const wanted = (snapshot: Snapshot, { number, issue, tab }: Opened) => {
-  if (number === 0) { return 1 + snapshot.issues.length + failureRowCount(snapshot) }
+  if (number === 0) { return 1 + (snapshot.issues.length > 0 ? 1 : 0) + snapshot.issues.length + failureRowCount(snapshot) }
   if (!issue) { return 2 }
   return 4 + tabRows(issue, tab)
 }
