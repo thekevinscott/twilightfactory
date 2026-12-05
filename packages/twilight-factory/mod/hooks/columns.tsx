@@ -12,12 +12,14 @@ export const LEAD_CELLS = DISCLOSURE_CELLS + EMOJI_CELLS + DOT_CELLS
 export const FULL = '●'
 export const EMPTY = '◯'
 
-export function lead({ Box, Text }: Ui, emoji: string, dot: string, style: { color?: string; dimColor?: boolean } = {}) {
+export interface Style { color?: string; dimColor?: boolean }
+
+export function lead({ Box, Text }: Ui, emoji: string, dot: string, style: Style = {}, dotStyle: Style = style) {
   return (
     <Box flexDirection="row" flexShrink={0}>
       <Box width={EMOJI_CELLS} flexShrink={0}>{emoji ? <Text {...style}>{emoji}</Text> : null}</Box>
       <Box width={DOT_CELLS} flexShrink={0}>
-        <Text {...style}>{dot}</Text>
+        <Text {...dotStyle}>{dot}</Text>
       </Box>
     </Box>
   )
