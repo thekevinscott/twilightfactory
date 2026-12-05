@@ -89,7 +89,7 @@ export const AGENT_LOG = 40
 
 const commentRows = (comments: IssueDetail['comments']) => comments.reduce((sum, { body }) => sum + 2 + lines(body), 0)
 
-// Back and the tabs, then the tab's own rows; the Issue tab opens with the title and byline.
+// Back and the tabs on one row and the rule under it, then the tab's own rows; the Issue tab opens with the title and byline.
 const tabRows = (issue: IssueDetail, tab: Opened['tab']) => {
   const pr = issue.pullRequest
   if (tab === 'agent') { return 2 + AGENT_LOG }
@@ -101,7 +101,7 @@ const tabRows = (issue: IssueDetail, tab: Opened['tab']) => {
 
 export const wanted = (snapshot: Snapshot, { number, issue, tab }: Opened) => {
   if (number === 0) { return 1 + (snapshot.issues.length > 0 ? 1 : 0) + snapshot.issues.length + failureRowCount(snapshot) }
-  if (!issue) { return 2 }
+  if (!issue) { return 3 }
   return 2 + tabRows(issue, tab)
 }
 

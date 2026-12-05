@@ -47,13 +47,13 @@ const REFOCUS_MS = 50
 
 // The review or an opened issue take the pane over until back, as tf's own take its window: a pane opened
 // from a press here would open behind this one.
-async function takeover($: Render$, ui: Ui, shown: Snapshot) {
+async function takeover($: Render$, ui: Ui, shown: Snapshot, columns: number) {
   const shownDiff = await read($, diff)
   if (shownDiff.length > 0) {
     return diffView(ui, shownDiff, await read($, diffPage), () => closeReview($), page => void turnPage($, shownDiff, page), () => void markReviewed($))
   }
   const shownIssue = await read($, opened)
-  return shownIssue.number === 0 ? undefined : openedIssue($, ui, shown, shownIssue)
+  return shownIssue.number === 0 ? undefined : openedIssue($, ui, shown, shownIssue, columns)
 }
 
 // The status menu or the settings, drawn last over the list, with their keys in order and the rows they cover.
@@ -257,7 +257,7 @@ export const register: Register = on => {
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
     const ui = $.ui.resolve(e)
     const shown = await read($, snapshot)
-    const over = await takeover($, ui, shown)
+    const over = await takeover($, ui, shown, e.props.bodyColumns)
     if (over) {
       drawn = []
       table = []

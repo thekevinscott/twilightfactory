@@ -47,12 +47,17 @@ export interface AgentLog {
 // The PR tab also carries the drafts waiting on Kevin's approval (#967), so it shows when there are any.
 const prNumber = ({ pullRequest, approvals = [] }: IssueDetail) => pullRequest?.number ?? approvals[0]?.number
 
-export const tabs = (detail: IssueDetail, agent: AgentInfo | undefined) => [
-  { tab: 'issue' as Tab, label: 'Issue', hotkey: '1' },
-  ...(prNumber(detail) ? [{ tab: 'pr' as Tab, label: `PR #${prNumber(detail)}`, hotkey: '2' }] : []),
-  ...(detail.pullRequest ? [{ tab: 'diff' as Tab, label: 'Diff', hotkey: '3' }] : []),
-  ...(agent ? [{ tab: 'agent' as Tab, label: 'Agent log', hotkey: '4' }] : []),
-]
+// Until the detail loads, the tabs come from what the list knows: the pull requests that close the issue (#1017).
+export const tabs = (detail: IssueDetail | undefined, pullRequests: number[], agent: AgentInfo | undefined) => {
+  const pr = detail ? prNumber(detail) : pullRequests[0]
+  const diff = detail ? detail.pullRequest : pullRequests[0]
+  return [
+    { tab: 'issue' as Tab, label: 'Issue', hotkey: '1' },
+    ...(pr ? [{ tab: 'pr' as Tab, label: `PR #${pr}`, hotkey: '2' }] : []),
+    ...(diff ? [{ tab: 'diff' as Tab, label: 'Diff', hotkey: '3' }] : []),
+    ...(agent ? [{ tab: 'agent' as Tab, label: 'Agent log', hotkey: '4' }] : []),
+  ]
+}
 
 type Comment = IssueDetail['comments'][number]
 
@@ -113,10 +118,9 @@ const prTab = (ui: ElementTable, detail: IssueDetail, shownIssue: Opened, press:
   )
 }
 
-const tabView = (ui: ElementTable, tab: Tab, detail: IssueDetail, shownIssue: Opened, log: AgentLog | undefined, press: Presses['press']) => {
+const tabView = (ui: ElementTable, tab: Tab, detail: IssueDetail, shownIssue: Opened, press: Presses['press']) => {
   const { Box, Markdown, Text } = ui
   const pr = detail.pullRequest
-  if (tab === 'agent') { return agentTab(ui, log) }
   if (tab === 'pr' && prNumber(detail)) { return prTab(ui, detail, shownIssue, press) }
   if ((tab === 'pr' || tab === 'diff') && !pr) { return <Text dimColor={true}>{NO_PR}</Text> }
   if (tab === 'diff' && pr) { return diffTab(ui, pr.diff) }
@@ -130,9 +134,19 @@ const tabView = (ui: ElementTable, tab: Tab, detail: IssueDetail, shownIssue: Op
   )
 }
 
-export const issueView = (ui: ElementTable, shownIssue: Opened, agent: AgentInfo | undefined, log: AgentLog | undefined, { startHere, back, enter, press, pick }: Presses) => {
-  const { Box, Button, Text } = ui
+// The agent's log needs no detail; every other tab shows the loading line until it arrives.
+const content = (ui: ElementTable, shownIssue: Opened, log: AgentLog | undefined, press: Presses['press']) => {
   const { number, issue: detail, failure, tab = 'issue' } = shownIssue
+  if (tab === 'agent') { return agentTab(ui, log) }
+  if (detail) { return tabView(ui, tab, detail, shownIssue, press) }
+  const { Text } = ui
+  return <Text dimColor={!failure} color={failure ? 'error' : undefined}>{failure ? `tf ${FAILED[failure]}` : `#${number} loading…`}</Text>
+}
+
+// The pane's title row takes only a string (`$.ui.open({ title })`), so the tabs share the Esc back row.
+export const issueView = (ui: ElementTable, shownIssue: Opened, pullRequests: number[], agent: AgentInfo | undefined, log: AgentLog | undefined, { startHere, back, enter, press, pick }: Presses, columns: number) => {
+  const { Box, Button, Text } = ui
+  const { issue: detail, tab = 'issue' } = shownIssue
   return (
     <Box flexDirection="column">
       <Box flexDirection="row" gap={2}>
@@ -140,32 +154,25 @@ export const issueView = (ui: ElementTable, shownIssue: Opened, agent: AgentInfo
         <Button key="back" plain={true} onPress={back}>
           <Text dimColor={true}>{ESC_HINT}</Text>
         </Button>
+        {tabs(detail, pullRequests, agent).map(({ tab: each, label, hotkey }) => (
+          <Button key={`tab-${each}`} plain={true} hotkey={hotkey} onPress={() => pick(each)}>
+            <Text bold={each === tab} dimColor={each !== tab}>{label}</Text>
+          </Button>
+        ))}
         {startHere ? (
           <Button key="start-agent" plain={true} hotkey="a" onPress={startHere}>
             {START_AGENT}
           </Button>
         ) : null}
       </Box>
+      <Text dimColor={true}>{'─'.repeat(Math.max(1, columns))}</Text>
       {agent ? (
         <Button key="agent" plain={true} onPress={enter}>
           <Text>{`agent · ${agent.status}`}</Text>
           <Text dimColor={true}>{AGENT_HINT}</Text>
         </Button>
       ) : null}
-      {detail ? (
-        <Box flexDirection="column">
-          <Box flexDirection="row" gap={2}>
-            {tabs(detail, agent).map(({ tab: each, label, hotkey }) => (
-              <Button key={`tab-${each}`} plain={true} hotkey={hotkey} onPress={() => pick(each)}>
-                <Text bold={each === tab} dimColor={each !== tab}>{label}</Text>
-              </Button>
-            ))}
-          </Box>
-          {tabView(ui, tab, detail, shownIssue, log, press)}
-        </Box>
-      ) : (
-        <Text dimColor={!failure} color={failure ? 'error' : undefined}>{failure ? `tf ${FAILED[failure]}` : `#${number} loading…`}</Text>
-      )}
+      {content(ui, shownIssue, log, press)}
     </Box>
   )
 }

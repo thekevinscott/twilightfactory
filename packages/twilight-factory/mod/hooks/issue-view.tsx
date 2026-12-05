@@ -14,6 +14,10 @@ import { issueWorktree } from './worktree'
 import type { Opened, Snapshot, Tab } from '../types'
 
 const opened = atom({ plugin: 'tf', key: 'opened' } as const, { number: 0 } as Opened, { shape: 'opened-1' })
+const snapshot = atom({ plugin: 'tf', key: 'snapshot' } as const, { issues: [] } as Snapshot, { shape: 'snapshot-2' })
+
+const listedIssue = ({ issues }: Snapshot, number: number) =>
+  [...issues, ...issues.flatMap(top => top.subIssues ?? [])].find(each => each.number === number)
 
 async function closeIssue($: EngineInterface) {
   await update($, opened, () => ({ number: 0 }))
@@ -53,7 +57,8 @@ export function backKeys(on: Parameters<Register>[0]) {
 // Right stops on the last tab.
 async function stepTab($: EngineInterface, step: 1 | -1) {
   const { number, issue: detail, tab = 'issue' } = await read($, opened)
-  const shown = detail ? tabs(detail, (await $.agent.list()).find(owns(number))).map(each => each.tab) : ['issue' as Tab]
+  const pullRequests = listedIssue(await read($, snapshot), number)?.pullRequests ?? []
+  const shown = tabs(detail, pullRequests, (await $.agent.list()).find(owns(number))).map(each => each.tab)
   const next = shown[shown.indexOf(tab) + step]
   if (next) { return pickTab($, next) }
   if (step === -1) { return closeIssue($) }
@@ -83,7 +88,7 @@ async function pickTab($: EngineInterface, tab: Tab) {
 }
 
 // One issue, drilled into from the list, until Escape or Left.
-export async function openedIssue($: Render$, ui: Ui, shown: Snapshot, shownIssue: Opened) {
+export async function openedIssue($: Render$, ui: Ui, shown: Snapshot, shownIssue: Opened, columns: number) {
   const { number, issue: detail, tab } = shownIssue
   const set = (change: (last: Opened) => Opened) => update($, opened, change)
   const run = (argv: string[]) => runOk($, ['node', cliPath($.plugin.root), ...argv])
@@ -100,6 +105,7 @@ export async function openedIssue($: Render$, ui: Ui, shown: Snapshot, shownIssu
         if (session.cwd && shown.repo) { void startAgent($, session.cwd, shown.repo, number) }
       }
     : undefined
+  const listed = listedIssue(shown, number)
   const log = agent && tab === 'agent' ? await agentLog($, agent, number) : undefined
-  return issueView(ui, shownIssue, agent, log, { pick: each => pickTab($, each), startHere, back: () => back($), enter, press: approvalPress(set, run, action => refusal($, session.cwd, action), number, detail) })
+  return issueView(ui, shownIssue, listed?.pullRequests ?? [], agent, log, { pick: each => pickTab($, each), startHere, back: () => back($), enter, press: approvalPress(set, run, action => refusal($, session.cwd, action), number, detail) }, columns)
 }
