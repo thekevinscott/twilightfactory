@@ -57,7 +57,8 @@ export async function enterKey($: EngineInterface, ringed: string | undefined) {
 export async function expandKey($: EngineInterface, ringed: string | undefined) {
   if ((await read($, opened)).number !== 0 || (await read($, diff)).length > 0 || (await settingsOpen($))) { return false }
   const epic = epicAt((await read($, snapshot)).issues, ringed)
-  if (epic === undefined) { return false }
+  // Taken on any other row too, or it would land in the prompt and pull the ring off the list.
+  if (epic === undefined) { return Boolean(ringed && session.rows.includes(rowOf(ringed))) }
   await toggleEpic($, epic)
   return true
 }

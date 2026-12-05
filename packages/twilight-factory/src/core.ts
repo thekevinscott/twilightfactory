@@ -18,7 +18,7 @@ import { githubToken, NoClientIdError, type Verification } from "./token.js";
 export interface Screen {
   // Nothing once signed in.
   signIn: (verification: Verification | undefined) => void;
-  state: (text: string, running?: gh.Kind, fixing?: number[], lastRun?: number) => void;
+  state: (text: string, running?: gh.Kind, fixing?: number[], lastRun?: number, timing?: { started?: string; typical?: number }) => void;
   warn: (warning: string | undefined) => void;
   issues: (issues: gh.IssueStatus[]) => void;
   fail: (message: string) => void;
@@ -80,7 +80,7 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
     await config()
       .then(loaded => currentState(token, repo).finally(() => screen.warn(loaded.warning)))
       .then(
-        ({ state: next, running, fixing, lastRun }) => screen.state(next, running, fixing, lastRun),
+        ({ state: next, running, fixing, lastRun, started, typical }) => screen.state(next, running, fixing, lastRun, { started, typical }),
         (error: unknown) => screen.state(gh.isRateLimit(error) ? pausedLine(error) : `error: ${message(error)}`),
       )
       .then(() => afterState?.(token, repo));

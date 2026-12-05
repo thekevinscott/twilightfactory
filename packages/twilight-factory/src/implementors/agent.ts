@@ -85,6 +85,8 @@ export const agentImplementor = (target: AgentTarget, seen?: string): Implemento
         const tries = state.tries ?? 0;
         if (tries >= MAX_CONFLICT_TRIES) { await git(dir, "reset", "-q", "--hard", `origin/${target.branch}`); }
         if (tries < 2 * MAX_CONFLICT_TRIES) { await writeState(stateFile, { ...state, state: "not-started" }); }
+        // The reset left nothing to deliver, so without the label the next tick would COMMENT.
+        else { await gh.addLabel(github, repo, number, COMPLETE_LABEL); }
         return;
       }
       if (!target.keepStateFile) { await rm(stateFile, { force: true }); }
