@@ -3,6 +3,7 @@ import path from "node:path";
 import * as gh from "twilight-gh";
 import type { IssueState } from "twilight-issue-machine";
 import type { Implementor } from "twilight-state-machine";
+import { ASKED } from "../agent-owner.js";
 import { agentWorktree, dropWorktree, issueBranch } from "../agent-worktree.js";
 import { type Action, type GitHub, git, nothing, push, pushed } from "./action.js";
 import { machineDiagrams } from "../machine-diagrams.js";
@@ -79,6 +80,9 @@ const deliver = (context: IssueAgentContext, branch: string) => async (dir: stri
   if (issue.labels.includes(gh.RED_LABEL)) { await gh.addLabel(github, repo, number, gh.RUN_CI_LABEL); }
 };
 
+// A fixer that ends with no fix leaves main failing, which is never done: tf hands the red issue to Kevin (#987).
+const NO_FIX = `The fixer finished with no fix, so main is still failing. Kevin, this needs you.\n\n${ASKED}`;
+
 export const issueAgent = (context: IssueAgentContext): AgentTarget => {
   const branch = issueBranch(context.issue.number);
   return {
@@ -93,5 +97,6 @@ export const issueAgent = (context: IssueAgentContext): AgentTarget => {
     deliver: deliver(context, branch),
     delivered: async dir => (await pushed(dir, branch)) && (await openPullRequest(context, branch)),
     keepStateFile: true,
+    ...(context.issue.labels.includes(gh.RED_LABEL) ? { commentFooter: NO_FIX } : {}),
   };
 };

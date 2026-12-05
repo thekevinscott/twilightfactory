@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, test } from 'vitest';
 import { type OpenPullRequest, ownTestsFailed, tickPullRequest, tickPullRequests } from '../../../../packages/twilight-factory/src/pull-request-tick.ts';
@@ -95,7 +95,8 @@ test("The PR's agent pushes its commits once it is complete", async () => {
   git(dir, 'commit', '-q', '--allow-empty', '-m', 'Resolve the conflict');
   const stateFile = path.join(dir, '.state/pr/agent.json');
   writeFileSync(stateFile, JSON.stringify({ ...readState(dir), state: 'complete' }));
-  await tickPullRequest(tick, pr());
+  // The working agent has turned auto-merge off by now (#915).
+  await tickPullRequest(tick, pr({ autoMerge: false }));
   expect(git(origin, 'log', '-1', '--format=%s', 'fix-thing')).toBe('Resolve the conflict');
 });
 
@@ -125,6 +126,55 @@ test('A conflicted pull request whose agent finished waits while main has not mo
   expect(started).toEqual([]);
 });
 
+// #915: an agent works on the PR from its start until it has delivered or commented, and auto-merge stays off meanwhile.
+const agentAt = (state: object, commit = false) => {
+  const { cwd, origin, dir } = withBranch();
+  git(cwd, 'fetch', '-q', 'origin', 'fix-thing');
+  git(cwd, 'worktree', 'add', '-q', dir, '-b', 'fix-thing', 'origin/fix-thing');
+  if (commit) { git(dir, 'commit', '-q', '--allow-empty', '-m', 'Resolve the conflict'); }
+  mkdirSync(path.join(dir, '.state/pr'), { recursive: true });
+  writeFileSync(path.join(dir, '.state/pr/agent.json'), JSON.stringify(state));
+  const fake = github();
+  return { fake, origin, tick: { github: fake.github, repo, cwd, requests: mod() } };
+};
+
+const queries = (requests: Request[]) => requests.filter(({ url }) => url.endsWith('/graphql')).map(({ body }) => String(body?.query));
+
+test('A working agent turns off the pull request\'s auto-merge (#915)', async () => {
+  const { fake, tick } = agentAt({ state: 'working', tries: 1, pid: process.pid });
+  expect(await tickPullRequest(tick, pr())).toBe('DISABLE_AUTOMERGE');
+  expect(queries(fake.requests)).toEqual([expect.stringContaining('disablePullRequestAutoMerge')]);
+});
+
+test('A working agent keeps auto-merge off and its pull request in the agent machine (#915)', async () => {
+  const { fake, tick } = agentAt({ state: 'working', tries: 1, pid: process.pid });
+  expect(await tickPullRequest(tick, pr({ autoMerge: false }))).toBe('AGENT');
+  expect(queries(fake.requests)).toEqual([]);
+});
+
+test('An agent asked for but not yet marked working counts as working (#915)', async () => {
+  const { tick } = agentAt({ state: 'not-started', tries: 1 });
+  expect(await tickPullRequest(tick, pr())).toBe('DISABLE_AUTOMERGE');
+});
+
+test('A complete agent with commits not yet pushed is still working, and AGENT pushes them (#915)', async () => {
+  const { origin, tick } = agentAt({ state: 'complete', tries: 1 }, true);
+  expect(await tickPullRequest(tick, pr())).toBe('DISABLE_AUTOMERGE');
+  expect(await tickPullRequest(tick, pr({ autoMerge: false }))).toBe('AGENT');
+  expect(git(origin, 'log', '-1', '--format=%s', 'fix-thing')).toBe('Resolve the conflict');
+  expect(await tickPullRequest(tick, pr({ autoMerge: false }))).toBe('SET_TO_AUTOMERGE');
+});
+
+test('A complete agent that commented no longer works, so auto-merge goes back on (#915)', async () => {
+  const { tick } = agentAt({ state: 'complete', tries: 1 });
+  expect(await tickPullRequest(tick, pr({ autoMerge: false, labels: ['complete'] }))).toBe('SET_TO_AUTOMERGE');
+});
+
+test('A complete agent that has not yet commented is still working (#915)', async () => {
+  const { tick } = agentAt({ state: 'complete', tries: 1 });
+  expect(await tickPullRequest(tick, pr({ autoMerge: false }))).toBe('AGENT');
+});
+
 test('A comment newer than tf\'s last comment and push enters the agent machine', async () => {
   const fake = github({
     comments: [comment('tf said this\n\n<!-- tf:agent-comment -->', '2026-12-01T00:00:00Z'), comment('Please rename it', '2026-12-02T00:00:00Z')],
@@ -150,6 +200,36 @@ test('A bot\'s comment after tf\'s push leaves the pull request waiting (#799)',
     pushed: '2026-12-03T00:00:00Z',
   });
   expect(await tickPullRequest({ github: fake.github, repo, cwd: '.' }, pr())).toBe('WAIT');
+});
+
+// #893: a run-ci pull request is judged by its own tests run, so a failed one blocks it until an agent fixes it forward.
+const run = (status: string, conclusion: string | null, updatedAt = '2026-12-02T00:00:00Z') => ({ id: 1, status, conclusion, head_sha: 'abc', updated_at: updatedAt });
+
+test('A run-ci pull request whose newest own tests run on its head failed enters the agent machine', async () => {
+  const fake = github({ runs: [run('completed', 'failure')] });
+  expect(await tickPullRequest({ github: fake.github, repo, cwd: '.' }, pr({ labels: ['run-ci'] }))).toBe('AGENT');
+  const listed = fake.requests.find(({ url }) => url.includes('/actions/workflows/tests.yml/runs'));
+  expect(new URL(String(listed?.url)).searchParams.get('head_sha')).toBe('abc');
+});
+
+test('A run-ci pull request whose newest own tests run timed out enters the agent machine', async () => {
+  const fake = github({ runs: [run('completed', 'timed_out')] });
+  expect(await tickPullRequest({ github: fake.github, repo, cwd: '.' }, pr({ labels: ['run-ci'] }))).toBe('AGENT');
+});
+
+test.each([
+  ['still running', [run('in_progress', null)]],
+  ['passed', [run('completed', 'success')]],
+  ['not started', []],
+])('A run-ci pull request whose newest own tests run is %s waits', async (_, runs) => {
+  const fake = github({ runs });
+  expect(await tickPullRequest({ github: fake.github, repo, cwd: '.' }, pr({ labels: ['run-ci'] }))).toBe('WAIT');
+});
+
+test('A pull request without run-ci waits without reading its tests runs', async () => {
+  const fake = github({ runs: [run('completed', 'failure')] });
+  expect(await tickPullRequest({ github: fake.github, repo, cwd: '.' }, pr())).toBe('WAIT');
+  expect(paths(fake.requests).some(line => line.includes('/actions/'))).toBe(false);
 });
 
 test('With no agent requests from the host, AGENT does nothing', async () => {

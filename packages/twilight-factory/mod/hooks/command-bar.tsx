@@ -17,15 +17,27 @@ interface Command {
 // The keys taken in keys.ts, one line each.
 const COMMANDS: Command[] = [{ key: 'a', label: 'start an agent', shows: row => row.startable }]
 
+// Drawn before the pane has grown its row, the bar overflows the pane, which scrolls and drops the next arrow (#985).
+let grown = false
+
+async function grow($: Render$) {
+  await resize($)
+  if (session.bar && !grown) {
+    grown = true
+    $.ui.invalidate('ui.render')
+  }
+}
+
 // The commands for the issue row `ringed`, if it is one. The pane grows a row while the bar shows.
 export async function ringedCommands($: Render$, shown: Snapshot, ringed: string | undefined) {
   const row = ringed?.startsWith('#') ? { startable: startable(shown.issues, Number(ringed.slice(1)), await $.agent.list()) } : undefined
   const commands = row ? COMMANDS.filter(({ shows }) => shows(row)) : []
   if (commands.length > 0 !== session.bar) {
     session.bar = commands.length > 0
-    $.clock.after(0, () => void resize($).catch(() => undefined))
+    grown = false
+    $.clock.after(0, () => void grow($).catch(() => undefined))
   }
-  return commands
+  return grown ? commands : []
 }
 
 // The pane's bottom row while an issue row holds the ring (#978).

@@ -16,19 +16,20 @@ const holdsFocus = (term: Term, text: string) => () => {
 };
 
 // The pr-pane/epics fixture: epic #120 with sub-issues #121, #122 and #123, then plain issue #90.
-// ctrl+x tab gives the pane the keys on the epic; Right expands it.
+// ctrl+x tab gives the pane the keys on the epic; Enter on its disclosure cell expands it (#980).
 const expanded = async (terminal: Parameters<typeof startClaude>[0]) => {
   const { log } = await proxyRequests();
   const env = { ...proxyEnv('pr-pane/epics', log), GH_TOKEN: 'gho_epics' };
   const term = startClaude(terminal, { mod, env, cols: 160, cwd: gitRepo() });
   await expectTerminal(term.getByText(`Claude Code v${claudeVersion}`)).toBeVisible({ timeout: 15_000 });
-  await expectTerminal(term.getByText(/▸ #120 Nest the pane \(1\/3\)/)).toBeVisible({ timeout: 15_000 });
+  await expectTerminal(term.getByText(/▸ .*#120 Nest the pane \(1\/3\)/)).toBeVisible({ timeout: 15_000 });
   term.write('\x18');
   term.write('\t');
   await vi.waitFor(() => {
     if (!holdsFocus(term, '#120 Nest the pane')()) { throw new Error('#120 does not hold the ring'); }
   });
-  term.write('\x1b[C');
+  term.write('\x1b[D');
+  term.write('\r');
   await expectTerminal(term.getByText('#121 First child task')).toBeVisible();
   return term;
 };

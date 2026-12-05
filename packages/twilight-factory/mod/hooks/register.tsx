@@ -4,14 +4,13 @@ import type { Register } from 'claude-code'
 import { agentEnded, agentRequest, stopIdle } from './agent-requests'
 import { commandBar, ringedCommands } from './command-bar'
 import { diffView } from './diff'
-import { branch } from './epics'
 import { FADE_MS, HOLD_MS, envMs } from './fade'
 import { runJson } from './failure'
 import { failureRowCount, failureRows } from './failure-rows'
 import { cliPath, wanted } from './format'
 import { closedIcons, issueRows, rereadCrashedIssue, resumeFading, rowKeys, trackClosed } from './issue-list'
 import { backKeys, openedIssue } from './issue-view'
-import { agentKey, enterKey, upKey, vimKey } from './keys'
+import { agentKey, arrowKey, enterKey, upKey, vimKey } from './keys'
 import { findHome } from './home'
 import { originRepo, startLoop } from './loop'
 import { followNotices } from './notices'
@@ -20,7 +19,7 @@ import { MENU, MENU_ROWS } from './menu'
 import { about } from './prompts'
 import { closeReview, markReviewed, turnPage } from './review'
 import { isSpare } from './session'
-import { focusRow, menuEscape, statusKeys, statusMenu, statusRow, statusRowMove } from './status-row'
+import { menuEscape, statusKeys, statusMenu, statusRow } from './status-row'
 import type { Fading, Opened, Running, Snapshot } from '../types'
 
 const agents = atom({ plugin: 'tf', key: 'agents' } as const, [] as Running[], { shape: 'agents-1' })
@@ -179,6 +178,8 @@ export const register: Register = on => {
   // still drawn gets the ring back a beat later, as the render runs before the frame is drawn (#718); one gone is
   // followed to its index.
   let drawn: string[] = []
+  // The list's focusable cells, by row, as last drawn.
+  let table: string[][] = []
   // The row to put the ring back on, if any.
   const follow = (keys: string[]) => {
     const at = session.ringed === undefined ? -1 : drawn.indexOf(session.ringed)
@@ -200,23 +201,17 @@ export const register: Register = on => {
     if (row) { session.ringed = row }
     return Boolean(row)
   }
-  // The engine lets only top-level functions take $, so this one returns the row and focusRow focuses it.
-  const statusMove = (key: 'up' | 'down' | 'left' | 'right') => {
-    const target = statusRowMove(drawn, session.ringed, key)
-    moved(target)
-    return target
-  }
   // The pane never passes left or right on: Claude Code takes left to background the session, and the pane goes with it (#947).
   on('ui.key', { component: 'Pane', requestId: PANE, key: 'right' }, async $ => {
-    if (!focusRow($, statusMove('right'))) { await branch($, session.ringed, true) }
+    moved(arrowKey($, drawn, table, session.ringed, 'right'))
     return {}
   })
   on('ui.key', { component: 'Pane', requestId: PANE, key: 'left' }, async $ => {
-    if (!focusRow($, statusMove('left'))) { await branch($, session.ringed, false) }
+    moved(arrowKey($, drawn, table, session.ringed, 'left'))
     return {}
   })
-  on('ui.key', { component: 'Pane', requestId: PANE, key: 'up' }, async ($, e, next) => (!(e.ctrl || e.meta || e.shift) && focusRow($, statusMove('up')) ? {} : next(e)))
-  on('ui.key', { component: 'Pane', requestId: PANE, key: 'down' }, async ($, e, next) => (!(e.ctrl || e.meta || e.shift) && focusRow($, statusMove('down')) ? {} : next(e)))
+  on('ui.key', { component: 'Pane', requestId: PANE, key: 'up' }, async ($, e, next) => (!(e.ctrl || e.meta || e.shift) && moved(arrowKey($, drawn, table, session.ringed, 'up')) ? {} : next(e)))
+  on('ui.key', { component: 'Pane', requestId: PANE, key: 'down' }, async ($, e, next) => (!(e.ctrl || e.meta || e.shift) && moved(arrowKey($, drawn, table, session.ringed, 'down')) ? {} : next(e)))
   on('ui.key', { component: 'Pane', requestId: PANE, key: 'return' }, async ($, e, next) => (!(e.ctrl || e.meta || e.shift) && (await enterKey($, session.ringed)) ? {} : next(e)))
   on('ui.key', { component: 'Pane', requestId: PANE, key: 'a' }, async ($, e, next) => (!(e.ctrl || e.meta) && (await agentKey($, session.ringed)) ? {} : next(e)))
   on('ui.key', { component: 'Pane', requestId: PANE, key: 'j' }, async ($, e, next) => (moved(!(e.ctrl || e.meta) && (await vimKey($, session.ringed, e))) ? {} : next(e)))
@@ -230,26 +225,29 @@ export const register: Register = on => {
     const shownDiff = await read($, diff)
     if (shownDiff.length > 0) {
       drawn = []
+      table = []
       return diffView(ui, shownDiff, await read($, diffPage), () => closeReview($), page => void turnPage($, shownDiff, page), () => void markReviewed($))
     }
     const shown = await read($, snapshot)
     const shownIssue = await read($, opened)
     if (shownIssue.number !== 0) {
       drawn = []
+      table = []
       return openedIssue($, ui, shown, shownIssue)
     }
     const popover = await statusMenu($, ui)
     const commands = await ringedCommands($, shown, e.props.isFocused ? session.ringed : undefined)
     const room = Math.max(1, (e.viewport?.rows ?? 24) - 3 - failureRowCount(shown) - (session.bar ? 1 : 0))
     const [live, faded, open] = [await read($, agents), await read($, fading), await read($, expanded)]
-    const back = follow([...statusKeys(shown), ...rowKeys(shown, faded, open, room), ...(popover ? MENU : [])])
+    table = rowKeys(shown, faded, open, room)
+    const back = follow([...statusKeys(shown), ...table.flat(), ...(popover ? MENU : [])])
     if (back) { $.clock.after(REFOCUS_MS, () => void $.ui.focus({ requestId: PANE, key: back }).catch(() => undefined)) }
     const { Box } = ui
     // The popover takes no room in the column, so a short list still grows to hold it.
     return (
       <Box flexDirection="column" minHeight={popover ? 1 + MENU_ROWS : undefined}>
         {statusRow($, ui, shown, e.props.bodyColumns)}
-        {issueRows($, ui, shown, faded, open, room, live)}
+        {issueRows($, ui, shown, faded, open, room, live, e.props.bodyColumns)}
         {failureRows(ui, shown)}
         {commandBar(ui, commands)}
         {popover}
