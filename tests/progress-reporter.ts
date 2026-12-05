@@ -1,15 +1,43 @@
-export default class ProgressReporter {
-  readonly file: string;
-  constructor(file = 'test-results/progress.json') {
+import { mkdirSync, renameSync, writeFileSync } from 'node:fs';
+import { dirname } from 'node:path';
+import type { Reporter, TestCase, TestModule, TestRunEndReason } from 'vitest/node';
+
+// Writes the shard's progress to a file; .github/scripts/tests-progress.mjs posts it from the runner, since the container has no network (#1025).
+// Not under test-results/: the median job reads every JSON file there as a shard result.
+export default class ProgressReporter implements Reporter {
+  private readonly file: string;
+  private done = 0;
+  private total = 0;
+  private readonly failed: string[] = [];
+
+  constructor(file = 'tests-progress/progress.json') {
     this.file = file;
   }
-  onTestModuleCollected(_module: unknown) {
-    return this.file;
+
+  onTestModuleCollected(module: TestModule) {
+    this.total += [...module.children.allTests()].length;
+    this.write(false, 'interrupted');
   }
-  onTestCaseResult(_testCase: unknown) {
-    return this.file;
+
+  onTestCaseResult(testCase: TestCase) {
+    this.done += 1;
+    if (testCase.result().state === 'failed') { this.failed.push(testCase.fullName); }
+    this.write(false, 'interrupted');
   }
-  onTestRunEnd(_modules: unknown, _errors: unknown, _reason: string) {
-    return this.file;
+
+  onTestRunEnd(_modules: readonly TestModule[], _errors: readonly unknown[], reason: TestRunEndReason) {
+    this.write(true, reason);
+  }
+
+  private write(finished: boolean, reason: TestRunEndReason) {
+    const ok = finished ? reason === 'passed' && this.failed.length === 0 : this.failed.length === 0;
+    const progress = { done: this.done, total: this.total, failed: this.failed, finished, ok };
+    try {
+      mkdirSync(dirname(this.file), { recursive: true });
+      writeFileSync(`${this.file}.tmp`, JSON.stringify(progress));
+      renameSync(`${this.file}.tmp`, this.file);
+    } catch {
+      // Progress is a nicety; a failed write must not touch the run.
+    }
   }
 }
