@@ -10,7 +10,7 @@ import { issueBranch } from './worktree'
 // An agent the orchestrator starts reports the session's folder as its cwd, whatever worktree it works in (#685).
 export const owns =
   (issue: number) =>
-  ({ cwd, description }: AgentInfo) =>
+  ({ cwd, description }: Pick<AgentInfo, 'cwd' | 'description'>) =>
     cwd.endsWith(`/.worktrees/${issueBranch(issue)}`) || new RegExp(`(?:#|\\bissue[- ]?)${issue}(?!\\d)`, 'i').test(description)
 
 const LIVE = new Set(['pending', 'running', 'waiting'])

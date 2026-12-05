@@ -11,7 +11,7 @@ import type { Render$, Ui } from './pane'
 import { cellKeys, hasPullRequest, isEpicRow, openKey, prKey } from './table'
 import type { Fading, Issue, IssueDetail, Opened, Running, Snapshot, Tab } from '../types'
 
-const agents = atom({ plugin: 'tf', key: 'agents' } as const, [] as Running[], { shape: 'agents-1' })
+const agents = atom({ plugin: 'tf', key: 'agents' } as const, [] as Running[], { shape: 'agents-2' })
 const fading = atom({ plugin: 'tf', key: 'fading' } as const, { now: 0, issues: [] } as Fading, { shape: 'fading-1' })
 const opened = atom({ plugin: 'tf', key: 'opened' } as const, { number: 0 } as Opened, { shape: 'opened-1' })
 const snapshot = atom({ plugin: 'tf', key: 'snapshot' } as const, { issues: [] } as Snapshot, { shape: 'snapshot-2' })
@@ -40,23 +40,24 @@ export async function resumeFading($: EngineInterface) {
 }
 
 const AT_WORK = '🤖'
-const WORKING = '🟡'
 const UNCLAIMED = '●'
 
-const spins = (issue: Issue) => issue.state === 'open' && (issue.icon === AT_WORK || issue.icon === WORKING)
-const anySpins = (issues: Issue[]): boolean => issues.some(issue => spins(issue) || anySpins(issue.subIssues ?? []))
+// The dot spins exactly while a live agent owns the issue or its pull request, whatever the row's emoji (#995).
+const spins = (live: Running[]) => (issue: Issue) =>
+  issue.state === 'open' && live.some(agent => [issue.number, ...(issue.pullRequests ?? [])].some(number => owns(number)(agent)))
+const anySpins = (live: Running[], issues: Issue[]): boolean => issues.some(issue => spins(live)(issue) || anySpins(live, issue.subIssues ?? []))
 
 // The clock runs while a dot spins, unless a spec pinned its frame.
 async function spinning($: EngineInterface) {
-  return session.spinFrame === undefined && anySpins((await read($, snapshot)).issues.map(atWork(await read($, agents))))
+  return session.spinFrame === undefined && anySpins(await read($, agents), (await read($, snapshot)).issues)
 }
 
 const unclaimed = (issue: Issue) => issue.state === 'open' && issue.icon?.trim() === UNCLAIMED
 
 // An unclaimed issue shows no emoji and an empty dot; an agent at work spins the dot (#961).
 const emojiOf = (issue: Issue) => (unclaimed(issue) ? '' : rowIcon(issue))
-const dotOf = (issue: Issue, now: number) => {
-  if (spins(issue)) { return spinFrame(now, session.spinFrame) }
+const dotOf = (issue: Issue, now: number, live: Running[]) => {
+  if (spins(live)(issue)) { return spinFrame(now, session.spinFrame) }
   return unclaimed(issue) ? EMPTY : FULL
 }
 
@@ -158,7 +159,7 @@ export function issueRows($: Render$, ui: Ui, shown: Snapshot, faded: Fading, op
   // The emoji and dot sit outside the button, so the focus ring paints only the text.
   const drawn = treeRows(rows, open).slice(0, room)
   session.rows = drawn.map(({ issue }) => `#${issue.number}`)
-  if (drawn.some(({ issue }) => spins(issue)) && session.spinFrame === undefined) { startTicking($) }
+  if (drawn.some(({ issue }) => spins(live)(issue)) && session.spinFrame === undefined) { startTicking($) }
   return drawn.map(({ issue, epic }, index) => {
     const style = { color: color(issue), dimColor: issue.state === 'closed' && !starts.has(issue.number) }
     return (
@@ -170,7 +171,7 @@ export function issueRows($: Render$, ui: Ui, shown: Snapshot, faded: Fading, op
             </Button>
           ) : null}
         </Box>
-        {lead(ui, emojiOf(issue), dotOf(issue, faded.now), style)}
+        {lead(ui, emojiOf(issue), dotOf(issue, faded.now, live), style)}
         {epic === undefined ? null : <Text>{SUB_INDENT}</Text>}
         <Box flexShrink={1} overflow="hidden">
           <Button key={`#${issue.number}`} plain={true} autoFocus={index === 0 || undefined} onPress={pick}>
