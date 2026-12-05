@@ -122,6 +122,8 @@ const tabView = (ui: ElementTable, tab: Tab, detail: IssueDetail, shownIssue: Op
   if (tab === 'diff' && pr) { return diffTab(ui, pr.diff) }
   return (
     <Box flexDirection="column">
+      <Text bold={true}>{`#${detail.number} ${detail.title}`}</Text>
+      <Text dimColor={true}>{byline(detail)}</Text>
       <Markdown text={detail.body || '_No description._'} />
       {commentViews(ui, detail.comments)}
     </Box>
@@ -153,8 +155,6 @@ export const issueView = (ui: ElementTable, shownIssue: Opened, agent: AgentInfo
       ) : null}
       {detail ? (
         <Box flexDirection="column">
-          <Text bold={true}>{`#${detail.number} ${detail.title}`}</Text>
-          <Text dimColor={true}>{byline(detail)}</Text>
           <Box flexDirection="row" gap={2}>
             {tabs(detail, agent).map(({ tab: each, label, hotkey }) => (
               <Button key={`tab-${each}`} plain={true} hotkey={hotkey} onPress={() => pick(each)}>
