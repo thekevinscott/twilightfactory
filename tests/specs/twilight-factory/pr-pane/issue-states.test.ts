@@ -30,15 +30,15 @@ test('An open issue nobody has claimed shows a quiet, dim ●', async ({ termina
 
 test('The ● is padded to emoji width, so titles stay in one column', async ({ terminal }) => {
   const term = await start(terminal);
-  await expectTerminal(term.getByText(/#51\s+🔀\s+Its pull request is open/)).toBeVisible({ timeout: 15_000 });
+  await expectTerminal(term.getByText(/#51\s+🏷️\s+Its pull request is open/)).toBeVisible({ timeout: 15_000 });
   const unclaimed = term.getByText('Nobody has claimed this').cells[0]?.col;
   const pr = term.getByText('Its pull request is open').cells[0]?.col;
   expect(unclaimed).toBe(pr);
 }, 30_000);
 
-test('An open issue whose closing pull request is open shows 🔀', async ({ terminal }) => {
+test('An open issue whose closing pull request is open shows 🏷️', async ({ terminal }) => {
   const term = await start(terminal);
-  await expectTerminal(term.getByText(/#51\s+🔀\s+Its pull request is open/)).toBeVisible({ timeout: 15_000 });
+  await expectTerminal(term.getByText(/#51\s+🏷️\s+Its pull request is open/)).toBeVisible({ timeout: 15_000 });
 }, 30_000);
 
 test('A sub-issue closed as completed shows ✅, and one closed as not planned shows 🚫', async ({ terminal }) => {

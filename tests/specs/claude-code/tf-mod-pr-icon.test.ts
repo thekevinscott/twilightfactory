@@ -7,17 +7,30 @@ import { startClaude } from '../../claude-code.ts';
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 
 type Term = ReturnType<typeof startClaude>;
-interface Cell { isDim: () => number; getFgColor: () => number; getFgColorMode: () => number }
-interface Screen { buffer: { active: { getLine: (row: number) => { getCell: (col: number) => Cell | undefined } | undefined } } }
+interface Cell { getChars: () => string; isDim: () => number; getFgColor: () => number; getFgColorMode: () => number }
+interface Line { length: number; getCell: (col: number) => Cell | undefined }
+interface Screen { buffer: { active: { getLine: (row: number) => Line | undefined } } }
 
-const column = (term: Term, text: string) => term.getByText(text).cells[0]?.col;
+// biome-ignore lint/nursery/noDanglingUnderscore: curtaincall exposes xterm's buffer on its private emulator only.
+const screenLine = (term: Term, row: number) => (term as unknown as { _screen: Screen })._screen.buffer.active.getLine(row);
+
+// curtaincall counts 🏷️'s variation selector as a column of its own, so find the text in xterm's cells instead.
+const cellOf = (term: Term, text: string) => {
+  const [at] = term.getByText(text).cells;
+  const line = at === undefined ? undefined : screenLine(term, at.row);
+  if (at === undefined || line === undefined) { return; }
+  const chars = Array.from({ length: line.length }, (_, col) => {
+    const drawn = line.getCell(col)?.getChars() ?? '';
+    return drawn.length === 1 ? drawn : ' ';
+  }).join('');
+  return { row: at.row, col: chars.indexOf(text) };
+};
 
 // The dot sits two cells left of the row's text. curtaincall's cell style has no dim, so read xterm's cell.
 const dotStyle = (term: Term, text: string) => () => {
-  const [at] = term.getByText(text).cells;
-  // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall exposes xterm's buffer on its private emulator only.
-  const cell = at === undefined ? undefined : (term as unknown as { _screen: Screen })._screen.buffer.active.getLine(at.row)?.getCell(at.col - 2);
-  return cell === undefined ? undefined : { dim: cell.isDim(), mode: cell.getFgColorMode(), fg: cell.getFgColor() };
+  const at = cellOf(term, text);
+  const cell = at === undefined ? undefined : screenLine(term, at.row)?.getCell(at.col - 2);
+  return cell === undefined ? undefined : { chars: cell.getChars(), dim: cell.isDim(), mode: cell.getFgColorMode(), fg: cell.getFgColor() };
 };
 
 // 🏷️ is U+1F3F7 and a variation selector, which terminals draw one cell wide where Claude Code counts two (#697, #1011).
@@ -25,7 +38,7 @@ test('It shows 🏷️ on an issue with an open pull request, its title in the c
   const { log } = await proxyRequests();
   const term = startClaude(terminal, { mod, env: { ...proxyEnv('tf-mod/issue-states', log), GH_TOKEN: 'gho_mod' }, cols: 160, cwd: gitRepo() });
   await expectTerminal(term.getByText(/🏷️? +● #91 Open and in review/)).toBeVisible({ timeout: 15_000 });
-  await expect.poll(() => column(term, '#91 Open and in review')).toBe(column(term, '#90 Open since last week'));
+  await expect.poll(() => cellOf(term, '#91 Open and in review')?.col).toBe(cellOf(term, '#90 Open since last week')?.col);
 }, 60_000);
 
 test('It dims the dot of an issue with an open pull request as it dims an unclaimed one', async ({ terminal }) => {
@@ -34,6 +47,6 @@ test('It dims the dot of an issue with an open pull request as it dims an unclai
   const term = startClaude(terminal, { mod, env, cols: 160, cwd: gitRepo() });
   await expectTerminal(term.getByText(/#91 Open and in review/)).toBeVisible({ timeout: 15_000 });
   await expectTerminal(term.getByText(/◯ #90 Open since last week/)).toBeVisible();
-  const unclaimed = dotStyle(term, '#90 Open since last week')();
-  await expect.poll(dotStyle(term, '#91 Open and in review')).toEqual(unclaimed);
+  const { chars: _empty, ...unclaimed } = dotStyle(term, '#90 Open since last week')() ?? {};
+  await expect.poll(dotStyle(term, '#91 Open and in review')).toEqual({ chars: '●', ...unclaimed });
 }, 60_000);

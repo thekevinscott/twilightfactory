@@ -60,6 +60,9 @@ const dotOf = (issue: Issue, now: number) => {
   return unclaimed(issue) ? EMPTY : FULL
 }
 
+// By state, not glyph, so the dot stays dim when the icon changes (#1011).
+const inReview = (issue: Issue) => issue.state === 'open' && issue.status === 'PR' && !spins(issue)
+
 const FIXED = '✅'
 const NOT_PLANNED = '🚫'
 
@@ -69,12 +72,11 @@ const DOT_COLORS: Record<string, Style> = {
   '❌': { color: 'error' },
   '🚀': { color: 'success' },
   [FIXED]: { color: 'success' },
-  '📝': { dimColor: true },
   [NOT_PLANNED]: { dimColor: true },
 }
 const dotStyle = (issue: Issue, style: Style) => {
   if (style.color) { return style }
-  if (unclaimed(issue)) { return { dimColor: true } }
+  if (unclaimed(issue) || inReview(issue)) { return { dimColor: true } }
   return DOT_COLORS[rowIcon(issue)] ?? style
 }
 

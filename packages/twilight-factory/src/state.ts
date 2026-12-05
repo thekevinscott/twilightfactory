@@ -4,7 +4,7 @@ import { agentIssues, alive } from "./agent-worktree.js";
 import { type Config, loadConfig } from "./config.js";
 import { type MainState, readState } from "./current-state.js";
 import { githubRepo } from "./github-repo.js";
-import { type FixCi, type IssueMarks, noMarks, stateIcon } from "./issue-marks.js";
+import { type FixCi, type IssueMarks, issueState, noMarks, stateIcon } from "./issue-marks.js";
 import { pausedLine } from "./rate-limit.js";
 import { isDue, releaseTag } from "./release.js";
 import { isFull, reviewSize, shortReviewBar, unreviewedLines } from "./review-bar.js";
@@ -137,7 +137,7 @@ export const snapshot = async (cwd: string) => {
     // The open pull requests that close each issue, so the mod offers no agent where tf's pull-request machine starts them (#938).
     const withPullRequests = (listed: gh.IssueStatus): gh.IssueStatus & { pullRequests: number[] } =>
       Object.assign(listed, { pullRequests: closers.get(listed.number) ?? [], ...(listed.subIssues ? { subIssues: listed.subIssues.map(withPullRequests) } : {}) });
-    return { ...shared, issues: issues.map(listed => Object.assign(withPullRequests(listed), { icon: stateIcon(listed, marks), note: note(listed.number) })) };
+    return { ...shared, issues: issues.map(listed => Object.assign(withPullRequests(listed), { icon: stateIcon(listed, marks), status: issueState(listed, marks), note: note(listed.number) })) };
   } catch (error) {
     if (gh.isRateLimit(error)) { return { repo, warning, issues: [], error: pausedLine(error) }; }
     throw error;
