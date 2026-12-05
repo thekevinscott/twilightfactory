@@ -45,6 +45,13 @@ const REFRESH_MS = 60_000
 const AGENTS_MS = 2000
 const REFOCUS_MS = 50
 
+// The popover takes no room in the column, so a short list still grows to hold it. The bar keeps to the pane's last row
+// (#1013): docked, the column fills the pane, as flexGrow alone leaves it the list's height.
+function columnHeight(placement: string, bodyRows: number, popoverRows: number | undefined) {
+  const tall = Math.max(placement === 'dock' ? bodyRows : 0, popoverRows === undefined ? 0 : 1 + popoverRows)
+  return tall > 0 ? tall : undefined
+}
+
 // The review or an opened issue take the pane over until back, as tf's own take its window: a pane opened
 // from a press here would open behind this one.
 // Where an arrow moves the ring: within the settings popover while it is open, else on the status row or the list.
@@ -275,12 +282,8 @@ export const register: Register = on => {
     const back = follow([...statusKeys(shown), ...table.flat(), ...(popover?.keys ?? [])])
     if (back) { $.clock.after(REFOCUS_MS, () => void $.ui.focus({ requestId: PANE, key: back }).catch(() => undefined)) }
     const { Box } = ui
-    // The popover takes no room in the column, so a short list still grows to hold it. The bar keeps to the pane's last row
-    // (#1013): docked, the column fills the pane, as flexGrow alone leaves it the list's height.
-    const docked = e.props.placement === 'dock' ? e.props.scroll.bodyRows : 0
-    const tall = Math.max(docked, popover ? 1 + popover.rows : 0)
     return (
-      <Box flexDirection="column" flexGrow={1} minHeight={tall > 0 ? tall : undefined}>
+      <Box flexDirection="column" flexGrow={1} minHeight={columnHeight(e.props.placement, e.props.scroll.bodyRows, popover?.rows)}>
         {statusRow($, ui, shown, e.props.bodyColumns)}
         {issueRows($, ui, shown, faded, open, room, live, e.props.bodyColumns)}
         {failureRows(ui, shown)}
