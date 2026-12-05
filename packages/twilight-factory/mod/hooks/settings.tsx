@@ -3,7 +3,7 @@ import type { EngineInterface, Register } from 'claude-code'
 
 import { FAILED, runJson, runOk } from './failure'
 import { cliPath } from './format'
-import { PANE, resize, settingsRows } from './pane'
+import { PANE, resize, session, settingsRows } from './pane'
 import type { Ui } from './pane'
 import type { SettingsView } from '../types'
 
@@ -31,17 +31,25 @@ async function load($: EngineInterface) {
   return value
 }
 
+// Claude Code skips the pane's own ui.focus hook for a focus the mod raises off a key, so the ring is recorded here.
+function refocus($: EngineInterface, key: string) {
+  $.clock.after(REFOCUS_MS, () => {
+    session.ringed = key
+    void $.ui.focus({ requestId: PANE, key }).catch(() => undefined)
+  })
+}
+
 export async function openSettings($: EngineInterface) {
   await update($, settings, () => ({ open: true }))
   const values = await load($)
   const [first] = Object.keys(values ?? {})
-  $.clock.after(REFOCUS_MS, () => void $.ui.focus({ requestId: PANE, key: first ? inputKey(first) : 'settings-back' }).catch(() => undefined))
+  refocus($, first ? inputKey(first) : 'settings-back')
 }
 
 async function closeSettings($: EngineInterface) {
   await update($, settings, () => ({ open: false }))
   await resize($)
-  $.clock.after(REFOCUS_MS, () => void $.ui.focus({ requestId: PANE, key: 'settings' }).catch(() => undefined))
+  refocus($, 'settings')
 }
 
 async function save($: EngineInterface, key: string, value: string) {
