@@ -17,6 +17,7 @@ Inputs:
 - the worktree (git)
 - the state file in it
 - whether the agent's process is alive (OS)
+- whether the other machine's agent in the same worktree is working: its state file is `working` and its process is alive (OS)
 - the target's labels (GitHub)
 - changes on the target: new comments and commits, not counting tf's own, and the parameter's "also a change" (GitHub)
 
@@ -24,7 +25,9 @@ Inputs:
 flowchart TD
     E[Enter] --> W{Worktree with<br/>state file exists?}
     W -- no --> CW[CREATE_WORKTREE]
-    W -- yes --> AC{state is complete?}
+    W -- yes --> OA{Other agent working<br/>in the worktree?}
+    OA -- yes --> WT
+    OA -- no --> AC{state is complete?}
     AC -- no --> NS{state is<br/>not-started?}
     NS -- yes --> SA[START_AGENT]
     NS -- no --> AL{Agent process<br/>alive?}
@@ -40,6 +43,8 @@ flowchart TD
     DV -- no --> D[DELIVER]
     DV -- yes --> WT
 ```
+
+Only one agent works in a worktree at a time. The issue and pull-request machines share an issue's worktree, so each waits while the other's agent works, and two agents never mix commits on one branch (#1044).
 
 The machine writes the state file; the agent never does. The agent writes only code and, if it has something to say, `comment.md` next to the state file.
 

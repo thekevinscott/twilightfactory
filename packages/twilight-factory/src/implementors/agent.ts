@@ -5,6 +5,7 @@ import * as gh from "twilight-gh";
 import type { Implementor } from "twilight-state-machine";
 import { agentWorktree, ensureWorktree } from "../agent-worktree.js";
 import { type Launch, processAlive } from "../agent-requests.js";
+import { workingAgent } from "../worktrees.js";
 import { type Action, type GitHub, git, nothing } from "./action.js";
 
 export const COMPLETE_LABEL = "complete";
@@ -106,6 +107,7 @@ export const agentStep = async (target: AgentTarget, { labels, lastChange }: Tar
   const state = agentState({
     stateFile,
     alive: processAlive(stateFile?.pid),
+    otherAgentWorking: (await workingAgent(dir, target.stateFile)) !== undefined,
     labels,
     lastChange,
     hasCommits,

@@ -12,6 +12,8 @@ export interface AgentStateFile {
 export interface AgentInput {
   stateFile: AgentStateFile | undefined;
   alive: boolean;
+  // The other machine's agent in the same worktree is working with a live process.
+  otherAgentWorking: boolean;
   labels: readonly string[];
   lastChange: string | undefined;
   hasCommits: boolean;
@@ -26,6 +28,7 @@ const changedSince = (lastChange: string | undefined, seen: string | undefined) 
 export const agentState = (input: AgentInput): AgentState => {
   const { stateFile } = input;
   if (stateFile === undefined) { return "CREATE_WORKTREE"; }
+  if (input.otherAgentWorking) { return "WAIT"; }
   if (stateFile.state === "not-started") { return "START_AGENT"; }
   if (stateFile.state === "working") { return input.alive ? "WAIT" : "START_AGENT"; }
   if (changedSince(input.lastChange, stateFile.seen)) { return "START_AGENT"; }
