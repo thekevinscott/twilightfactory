@@ -1,7 +1,7 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, UiPressArgument } from 'claude-code'
 
-import { DISCLOSURE_CELLS, EMPTY, FULL, lead } from './columns'
+import { DISCLOSURE_CELLS, EMPTY, FULL, LEAD_CELLS, lead } from './columns'
 import type { Style } from './columns'
 import { TICK_MS, hex, spinFrame } from './fade'
 import { owns, startable } from './issue'
@@ -18,6 +18,8 @@ const opened = atom({ plugin: 'tf', key: 'opened' } as const, { number: 0 } as O
 const snapshot = atom({ plugin: 'tf', key: 'snapshot' } as const, { issues: [] } as Snapshot, { shape: 'snapshot-2' })
 
 const SUB_INDENT = ' '.repeat(2)
+const ISSUE_HEADER = 'Issue'
+const PR_HEADER = 'PR'
 
 let ticking: { cancel: () => void } | undefined
 
@@ -190,7 +192,16 @@ export function issueRows($: Render$, ui: Ui, shown: Snapshot, faded: Fading, op
   if (drawn.some(({ issue }) => spins(live)(issue)) && session.spinFrame === undefined) { startTicking($) }
   // As wide as the widest number shown, so every title ends in one column.
   const prCells = Math.max(0, ...drawn.map(({ issue }) => pullRequestLabel(issue).length))
-  return drawn.map(({ issue, epic }, index) => {
+  // Plain text, never a Button, so neither the ring nor the arrows land on it (#996).
+  const header = (
+    <Box key="header" flexDirection="row" width={columns} height={1} overflow="hidden">
+      <Box width={LEAD_CELLS} flexShrink={0} />
+      <Text dimColor={true}>{ISSUE_HEADER}</Text>
+      <Box flexGrow={1} minWidth={1} />
+      <Text dimColor={true}>{PR_HEADER}</Text>
+    </Box>
+  )
+  const body = drawn.map(({ issue, epic }, index) => {
     const style = { color: color(issue), dimColor: issue.state === 'closed' && !starts.has(issue.number) }
     return (
       <Box key={`#${issue.number}`} flexDirection="row" width={columns} height={1} overflow="hidden">
@@ -216,4 +227,5 @@ export function issueRows($: Render$, ui: Ui, shown: Snapshot, faded: Fading, op
       </Box>
     )
   })
+  return drawn.length > 0 ? [header, ...body] : body
 }
