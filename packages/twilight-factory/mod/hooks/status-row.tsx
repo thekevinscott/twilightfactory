@@ -28,7 +28,7 @@ const statusDot = ({ main }: Snapshot, icon: string) => {
 const dotStyle = ({ main, failure, error }: Snapshot): Style => {
   if (main?.phase === 'question' && (main.fixing?.length ?? 0) > 0) { return { color: 'warning' } }
   if (failure || error || main?.state === 'FILE_ISSUE' || (main?.fixing?.length ?? 0) > 0) { return { color: 'error' } }
-  return main?.state === 'STOP' ? { color: 'success' } : { dimColor: true }
+  return main?.running ? { color: 'success' } : { dimColor: true }
 }
 
 // Status, review and release only, as tf's top row: agents show as a robot on their issue rows.

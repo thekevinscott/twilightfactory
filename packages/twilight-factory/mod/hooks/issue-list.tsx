@@ -75,6 +75,7 @@ const DOT_COLORS: Record<string, Style> = {
 }
 const dotStyle = (issue: Issue, style: Style) => {
   if (style.color) { return style }
+  if (spins(issue)) { return { color: 'suggestion' } }
   if (unclaimed(issue)) { return { dimColor: true } }
   return DOT_COLORS[rowIcon(issue)] ?? style
 }
