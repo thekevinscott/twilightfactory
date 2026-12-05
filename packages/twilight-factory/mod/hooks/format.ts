@@ -63,15 +63,11 @@ export const statusParts = (snapshot: Snapshot) => {
   return { icon, text: text.slice(icon.length).trimStart() }
 }
 
-// An epic's title leads with ▸ while collapsed and ▾ while expanded.
-const marker = (open: boolean) => (open ? '▾' : '▸')
-
 export const rowIcon = ({ state, icon }: Issue) => icon ?? (state === 'closed' ? '✓' : '')
 
-export const row = ({ number, title, progress }: Issue, phase: string | undefined, open = false) => {
-  const tree = progress ? marker(open) : ''
+export const row = ({ number, title, progress }: Issue, phase: string | undefined) => {
   const count = progress ? ` (${progress.done}/${progress.total})` : ''
-  return [tree, `#${number} ${title}${count}`, phase].filter(Boolean).join(' ')
+  return [`#${number} ${title}${count}`, phase].filter(Boolean).join(' ')
 }
 
 export const byline = ({ author, labels }: IssueDetail) => [author, ...(labels.length > 0 ? [labels.join(', ')] : [])].join(' · ')
@@ -97,10 +93,10 @@ const commentRows = (comments: IssueDetail['comments']) => comments.reduce((sum,
 const tabRows = (issue: IssueDetail, tab: Opened['tab']) => {
   const pr = issue.pullRequest
   if (tab === 'agent') { return 2 + AGENT_LOG }
-  if (tab === 'pr' && pr) { return 1 + lines(pr.body || ' ') + commentRows(pr.comments) }
+  if (tab === 'pr' && (pr || approvalRows(issue) > 0)) { return approvalRows(issue) + (pr ? 1 + lines(pr.body || ' ') + commentRows(pr.comments) : 0) }
   if (tab === 'diff' && pr) { return Math.min(pr.diff.length, DIFF_TAB) + 1 }
   if (tab === 'pr' || tab === 'diff') { return 1 }
-  return approvalRows(issue) + lines(issue.body || ' ') + commentRows(issue.comments)
+  return lines(issue.body || ' ') + commentRows(issue.comments)
 }
 
 export const wanted = (snapshot: Snapshot, { number, issue, tab }: Opened) => {

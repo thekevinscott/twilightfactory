@@ -1,21 +1,23 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, UiPressArgument } from 'claude-code'
 
-import { EMPTY, FULL, lead } from './columns'
+import { DISCLOSURE_CELLS, EMPTY, FULL, lead } from './columns'
 import { TICK_MS, hex, spinFrame } from './fade'
 import { owns, startable } from './issue'
 import { runJson } from './failure'
 import { cliPath, row, rowIcon } from './format'
-import { PANE, TITLE, agents as liveAgents, resize, session, treeRows } from './pane'
+import { PANE, TITLE, resize, session, treeRows } from './pane'
 import type { Render$, Ui } from './pane'
-import type { Fading, Issue, IssueDetail, Opened, Running, Snapshot } from '../types'
+import { cellKeys, hasPullRequest, isEpicRow, openKey, prKey } from './table'
+import type { Fading, Issue, IssueDetail, Opened, Running, Snapshot, Tab } from '../types'
 
+const agents = atom({ plugin: 'tf', key: 'agents' } as const, [] as Running[], { shape: 'agents-1' })
 const fading = atom({ plugin: 'tf', key: 'fading' } as const, { now: 0, issues: [] } as Fading, { shape: 'fading-1' })
 const opened = atom({ plugin: 'tf', key: 'opened' } as const, { number: 0 } as Opened, { shape: 'opened-1' })
 const snapshot = atom({ plugin: 'tf', key: 'snapshot' } as const, { issues: [] } as Snapshot, { shape: 'snapshot-2' })
 
-// A sub-issue's number sits past its epic's ▸ and number.
-const SUB_INDENT = ' '.repeat(4)
+const SUB_INDENT = ' '.repeat(2)
+const PR_MARK = '✓'
 
 let ticking: { cancel: () => void } | undefined
 
@@ -46,7 +48,7 @@ const anySpins = (issues: Issue[]): boolean => issues.some(issue => spins(issue)
 
 // The clock runs while a dot spins, unless a spec pinned its frame.
 async function spinning($: EngineInterface) {
-  return session.spinFrame === undefined && anySpins((await read($, snapshot)).issues.map(atWork(await read($, liveAgents))))
+  return session.spinFrame === undefined && anySpins((await read($, snapshot)).issues.map(atWork(await read($, agents))))
 }
 
 const unclaimed = (issue: Issue) => issue.state === 'open' && issue.icon?.trim() === UNCLAIMED
@@ -104,10 +106,11 @@ const listed = (issues: Issue[], faded: Fading) => {
   return [...issues.filter(({ number }) => !fadingNow.has(number)), ...faded.issues.map(({ issue }) => issue)].sort((a, b) => b.number - a.number)
 }
 
+// The focusable cells of each row the list draws, top to bottom.
 export const rowKeys = (shown: Snapshot, faded: Fading, open: number[], room: number) =>
   treeRows(listed(shown.issues, faded), open)
     .slice(0, room)
-    .map(({ issue }) => `#${issue.number}`)
+    .map(({ issue, epic }) => cellKeys(issue, epic))
 
 async function loadIssue($: EngineInterface, number: number) {
   const { value, failure } = await runJson<IssueDetail>($, ['node', cliPath($.plugin.root), 'issue', String(number), '--json'])
@@ -123,23 +126,26 @@ export async function rereadCrashedIssue($: EngineInterface) {
 }
 
 // Drills down into the issue, as tf's own pane does, until Escape.
-export async function openIssue($: EngineInterface, picked: number) {
-  await update($, opened, () => ({ number: picked }))
+export async function openIssue($: EngineInterface, picked: number, tab?: Tab) {
+  await update($, opened, () => (tab ? { number: picked, tab } : { number: picked }))
   // The ring keeps its place in the pane, so it would land wherever the row's index falls in the issue view. It goes on
   // start agent, else on the issue's agent, else on Esc back.
-  const agents = await $.agent.list()
+  const running = await $.agent.list()
   const ringOn = (key: string) => $.ui.focus({ requestId: PANE, key })
-  if (startable((await read($, snapshot)).issues, picked, agents)) { await ringOn('start-agent') }
-  else { await ringOn(agents.some(owns(picked)) ? 'agent' : 'back') }
+  if (startable((await read($, snapshot)).issues, picked, running)) { await ringOn('start-agent') }
+  else { await ringOn(running.some(owns(picked)) ? 'agent' : 'back') }
   await loadIssue($, picked)
 }
 
-// A row is a Button, keyed by its number, so ctrl+x tab, the arrows and a click reach it. Enter, taken in keys.ts,
-// opens it; a click only puts the ring on it (#873). A click leaves the keys with the prompt, which denies the ring
+// A row's cells are Buttons: the issue keyed by its number, an epic's disclosure and the pull request's checkmark
+// by table.ts, so ctrl+x tab, the arrows and a click reach them. Enter, taken in keys.ts, acts on the cell; a click
+// only puts the ring on it (#873). A click leaves the keys with the prompt, which denies the ring
 // any move, so the press takes them for the pane first (#918).
-export function issueRows($: Render$, ui: Ui, shown: Snapshot, faded: Fading, open: number[], room: number, live: Running[]) {
+export function issueRows($: Render$, ui: Ui, shown: Snapshot, faded: Fading, open: number[], room: number, live: Running[], columns: number) {
   const { Box, Button, Text } = ui
+  // A click puts the ring on the row and raises no ui.focus, so Enter would open the row ringed before it (#969).
   const pick = async ({ element }: UiPressArgument) => {
+    session.ringed = element
     await $.ui.open({ id: PANE, title: TITLE, rows: session.paneRows, focus: true }).catch(() => undefined)
     await $.ui.focus({ requestId: PANE, key: element }).catch(() => undefined)
   }
@@ -154,17 +160,34 @@ export function issueRows($: Render$, ui: Ui, shown: Snapshot, faded: Fading, op
   session.rows = drawn.map(({ issue }) => `#${issue.number}`)
   if (drawn.some(({ issue }) => spins(issue)) && session.spinFrame === undefined) { startTicking($) }
   return drawn.map(({ issue, epic }, index) => {
-    const dimColor = issue.state === 'closed' && !starts.has(issue.number)
+    const style = { color: color(issue), dimColor: issue.state === 'closed' && !starts.has(issue.number) }
     return (
-      <Box key={`#${issue.number}`} height={1} overflow="hidden">
-        {lead(ui, emojiOf(issue), dotOf(issue, faded.now), { color: color(issue), dimColor })}
+      <Box key={`#${issue.number}`} flexDirection="row" width={columns} height={1} overflow="hidden">
+        <Box width={DISCLOSURE_CELLS} flexShrink={0}>
+          {isEpicRow(issue, epic) ? (
+            <Button key={openKey(issue.number)} plain={true} onPress={pick}>
+              <Text {...style}>{open.includes(issue.number) ? '▾' : '▸'}</Text>
+            </Button>
+          ) : null}
+        </Box>
+        {lead(ui, emojiOf(issue), dotOf(issue, faded.now), style)}
         {epic === undefined ? null : <Text>{SUB_INDENT}</Text>}
-        <Button key={`#${issue.number}`} plain={true} autoFocus={index === 0 || undefined} onPress={pick}>
-          <Text color={color(issue)} dimColor={dimColor}>
-            {row(issue, shown.main?.fixing?.includes(issue.number) ? shown.phase : undefined, open.includes(issue.number))}
-            {issue.note ? <Text dimColor={true}>{`  ${issue.note}`}</Text> : null}
-          </Text>
-        </Button>
+        <Box flexShrink={1} overflow="hidden">
+          <Button key={`#${issue.number}`} plain={true} autoFocus={index === 0 || undefined} onPress={pick}>
+            <Text {...style}>
+              {row(issue, shown.main?.fixing?.includes(issue.number) ? shown.phase : undefined)}
+              {issue.note ? <Text dimColor={true}>{`  ${issue.note}`}</Text> : null}
+            </Text>
+          </Button>
+        </Box>
+        <Box flexGrow={1} minWidth={1} />
+        {hasPullRequest(issue) ? (
+          <Box flexShrink={0}>
+            <Button key={prKey(issue.number)} plain={true} onPress={pick}>
+              <Text {...style}>{PR_MARK}</Text>
+            </Button>
+          </Box>
+        ) : null}
       </Box>
     )
   })

@@ -10,6 +10,7 @@ export interface FailedJob {
   step: string;
   testsRan: boolean;
   error?: string | undefined;
+  failingTests?: string[];
 }
 
 const STEP_FAILED = new Set(["failure", "timed_out", "cancelled"]);
@@ -33,12 +34,42 @@ const errorLine = (log: string, step: string): string | undefined => {
     ?? section.find(line => line.startsWith(EXIT_CODE))?.replace("##[error]", "");
 };
 
+const FAIL = /^FAIL\s+(?<name>\S+ > .+)$/;
+const MAX_FAILING_TESTS = 10;
+const MAX_MESSAGE_LINES = 6;
+
+const endsMessage = (line: string) => FAIL.test(line) || line.startsWith("⎯") || line.startsWith("##[");
+
+// The lines after a `FAIL` line: its error, up to its `❯ file:line` location.
+const failureMessage = (after: string[]): string[] => {
+  const end = after.findIndex(endsMessage);
+  const section = end < 0 ? after : after.slice(0, end);
+  const location = section.find(line => line.startsWith("❯"));
+  const before = location ? section.slice(0, section.indexOf(location)) : section;
+  const message = before.filter(Boolean).slice(0, MAX_MESSAGE_LINES);
+  return location ? [...message, location] : message;
+};
+
+// Vitest's summary names each failing test as `FAIL file > name`, then its error.
+const failingTests = (log: string): string[] => {
+  const lines = log.split("\n").map(line => line.replace(TIMESTAMP, "").replace(ANSI, "").trim());
+  const found = new Map<string, string>();
+  for (const [index, line] of lines.entries()) {
+    const name = FAIL.exec(line)?.groups?.name;
+    if (name && !found.has(name) && found.size < MAX_FAILING_TESTS) {
+      const message = failureMessage(lines.slice(index + 1));
+      found.set(name, [name, ...message.map(text => `  ${text}`)].join("\n"));
+    }
+  }
+  return Array.from(found.values());
+};
+
 const jobLog = async (github: Octokit, repo: string, jobId: number): Promise<string> => {
   const { data } = await github.rest.actions.downloadJobLogsForWorkflowRun({ ...split(repo), job_id: jobId });
   return String(data);
 };
 
-// Every failed job of a run. Reads a job's log only when its tests never ran, for the line that says why.
+// Every failed job of a run, with the line that says why its tests never ran, or its failing tests.
 export const failedJobs = async (github: Octokit, repo: string, runId: number): Promise<FailedJob[]> => {
   const { data } = await github.rest.actions.listJobsForWorkflowRun({ ...split(repo), run_id: runId, filter: "latest", per_page: 100 });
   const jobs = data.jobs.filter(job => job.conclusion !== null && STEP_FAILED.has(job.conclusion));
@@ -47,9 +78,14 @@ export const failedJobs = async (github: Octokit, repo: string, runId: number): 
     const failedAt = steps.findIndex(({ conclusion }) => conclusion !== null && STEP_FAILED.has(conclusion));
     const failedStep = steps[failedAt]?.name ?? "unknown";
     const failed: FailedJob = { name: job.name, step: failedStep, testsRan: true };
-    if (failedAt < 0 || !skippedTests(steps, failedAt)) { return failed; }
+    const log = await jobLog(github, repo, job.id).catch(() => "");
+    if (failedAt < 0 || !skippedTests(steps, failedAt)) {
+      const tests = failingTests(log);
+      if (tests.length > 0) { failed.failingTests = tests; }
+      return failed;
+    }
     failed.testsRan = false;
-    failed.error = await jobLog(github, repo, job.id).then(log => errorLine(log, failedStep), () => undefined);
+    failed.error = errorLine(log, failedStep);
     return failed;
   }));
 };

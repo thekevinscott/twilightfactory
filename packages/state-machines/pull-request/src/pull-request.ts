@@ -13,6 +13,8 @@ export interface PullRequestInput {
   conflicted: boolean;
   // Since tf's latest push or comment on the PR.
   newComments: boolean;
+  // Labeled run-ci, and its newest own tests.yml run on its head failed after tf's latest push or comment on the PR.
+  ownTestsFailed: boolean;
 }
 
 export type PullRequestInputs = { [K in keyof PullRequestInput]: AsyncIterable<PullRequestInput[K]> };
@@ -21,7 +23,7 @@ export const pullRequestState = (input: PullRequestInput): PullRequestState => {
   if (input.draft) { return input.approved ? "SET_TO_AUTOMERGE" : "WAIT"; }
   if (input.agentWorking) { return input.autoMerge ? "DISABLE_AUTOMERGE" : "AGENT"; }
   if (!input.autoMerge) { return "SET_TO_AUTOMERGE"; }
-  if (input.conflicted || input.newComments) { return "AGENT"; }
+  if (input.conflicted || input.newComments || input.ownTestsFailed) { return "AGENT"; }
   return "WAIT";
 };
 

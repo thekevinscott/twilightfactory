@@ -39,7 +39,7 @@ export type AgentPhase = "fixing" | "question" | "waiting";
 
 // tf's comments on an agent's issues are the count of agents it started there, so a restart keeps it.
 const RESUMED = "<!-- tf:resumed -->";
-const ASKED = "<!-- tf:asked -->";
+export const ASKED = "<!-- tf:asked -->";
 // Only a marker on a line of its own counts, as tf writes it: one quoted in prose or code is not tf's (#515).
 const hasMarker = (body: string, marker: string) => {
   let fenced = false;

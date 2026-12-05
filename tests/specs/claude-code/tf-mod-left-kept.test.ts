@@ -37,18 +37,21 @@ test('Left keeps the pane on an epic, a sub-issue and a plain issue row', async 
   const env = { ...proxyEnv('pr-pane/epics', log), GH_TOKEN: 'gho_epics' };
   const term = startClaude(terminal, { mod, env, cols: 160, cwd: gitRepo() });
   await expectTerminal(term.getByText(`Claude Code v${claudeVersion}`)).toBeVisible({ timeout: 15_000 });
-  await expectTerminal(term.getByText(/▸ #120 Nest the pane/)).toBeVisible({ timeout: 15_000 });
+  await expectTerminal(term.getByText(/▸ .*#120 Nest the pane/)).toBeVisible({ timeout: 15_000 });
   term.write('\x18');
   term.write('\t');
   await expect.poll(holdsFocus(term, '#120 Nest the pane')).toBe(true);
-  await leftKeeps(term, /▸ #120 Nest the pane/);
-  term.write('\x1b[C');
+  await leftKeeps(term, /▸ .*#120 Nest the pane/);
+  // Left moved the ring onto the epic's disclosure cell, where Enter expands it (#980).
+  term.write('\r');
   await expectTerminal(term.getByText('#121 First child task')).toBeVisible();
+  term.write('\x1b[C');
+  await expect.poll(holdsFocus(term, '#120 Nest the pane')).toBe(true);
   term.write('\x1b[B');
   await expect.poll(holdsFocus(term, '#121 First child task')).toBe(true);
   await leftKeeps(term, '#121 First child task');
-  await expect.poll(holdsFocus(term, '#120 Nest the pane')).toBe(true);
-  await leftKeeps(term, /▸ #120 Nest the pane/);
+  term.write('\x1b[B');
+  term.write('\x1b[B');
   term.write('\x1b[B');
   await expect.poll(holdsFocus(term, '#90 A plain issue')).toBe(true);
   await leftKeeps(term, '#90 A plain issue');

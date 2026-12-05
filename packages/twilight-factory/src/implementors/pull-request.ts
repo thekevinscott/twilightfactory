@@ -22,8 +22,7 @@ export interface PullRequestContext {
 }
 
 export const pullRequestImplementor = ({ github, pr, agent }: PullRequestContext): Implementor<PullRequestState, Action> => ({
-  // Does nothing until the GitHub call lands (#913).
-  DISABLE_AUTOMERGE: nothing,
+  DISABLE_AUTOMERGE: async () => { await gh.disableAutoMerge(github, pr); },
   // The machine sends a draft here only once Kevin has approved it (#977).
   SET_TO_AUTOMERGE: async () => {
     if (pr.draft) { await gh.approvePullRequest(github, pr.nodeId); }

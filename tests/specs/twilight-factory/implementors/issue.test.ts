@@ -1,6 +1,8 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, test } from 'vitest';
+import { askedKevin } from '../../../../packages/twilight-factory/src/agent-owner.ts';
+import { agentImplementor } from '../../../../packages/twilight-factory/src/implementors/agent.ts';
 import { issueAgent, issueImplementor } from '../../../../packages/twilight-factory/src/implementors/issue.ts';
 import { checkout, fakeGitHub, git, repo } from './fakes.ts';
 
@@ -183,4 +185,25 @@ test("The issue's DELIVER puts Before and After diagrams of a changed machine in
   expect(input.body).toMatch(/Removed:.*O\[OLD\]/s);
   expect(input.body).toMatch(/Removed:.*C -- no --> O/s);
   expect(input.body).toContain('Fixes #12');
+});
+
+// #987: a fixer that ends with no fix leaves main failing, so its comment hands the red issue to Kevin.
+const commentAs = async (labels: string[]) => {
+  const { cwd, dir } = setup();
+  const github = fakeGitHub();
+  const actions = agentImplementor(issueAgent({ github: github.github, repo, cwd, issue: { number: 12, title: 'main is failing', labels }, launch: async () => undefined }));
+  await actions.CREATE_WORKTREE();
+  writeFileSync(path.join(dir, '.state/agent/comment.md'), "I couldn't find a failure to fix at d6e1750.");
+  await actions.COMMENT();
+  return String(github.requests.find(({ url }) => url.endsWith('/issues/12/comments'))?.body?.body);
+};
+
+test("The issue's COMMENT on a red issue asks Kevin, with the fixer's comment", async () => {
+  const body = await commentAs(['red', 'claim']);
+  expect(body).toContain("I couldn't find a failure to fix at d6e1750.");
+  expect(askedKevin([body])).toBe(true);
+});
+
+test("The issue's COMMENT on an issue that isn't red doesn't ask Kevin", async () => {
+  expect(askedKevin([await commentAs(['claim'])])).toBe(false);
 });

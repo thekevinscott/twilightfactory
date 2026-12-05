@@ -49,9 +49,8 @@ test('Enter on the status row opens its menu with the ring on its first item', a
   }
   await until(ringsStatus(term));
   term.write('\r');
-  await expectTerminal(term.getByText('measured run')).toBeVisible();
+  await expectTerminal(term.getByText('plain run')).toBeVisible();
   await expect.poll(holdsFocus(term, 'plain run')).toBe(true);
-  expect(holdsFocus(term, 'measured run')()).toBe(false);
 });
 
 // Claude Code reports clicks only in fullscreen. The prompt keeps the keys, as it has them when Claude Code starts (#918).
@@ -63,6 +62,6 @@ test('A click on the status row while the prompt has the keys opens its menu wit
   term.write(`\x1b[<0;${col + 1};${row + 1}M`);
   await sleep(150);
   term.write(`\x1b[<0;${col + 1};${row + 1}m`);
-  await expectTerminal(term.getByText('measured run')).toBeVisible();
+  await expectTerminal(term.getByText('plain run')).toBeVisible();
   await expect.poll(holdsFocus(term, 'plain run')).toBe(true);
 });
