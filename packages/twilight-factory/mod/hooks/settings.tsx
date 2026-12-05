@@ -26,24 +26,28 @@ const shownValue = (value: unknown) => (typeof value === 'string' ? value : JSON
 
 async function load($: EngineInterface) {
   const { value, failure } = await runJson<Record<string, unknown>>($, ['node', cliPath($.plugin.root), 'settings', '--json'])
-  await update($, settings, last => ({ open: last.open, ...(value ? { values: value } : { failure }) }))
+  await update($, settings, last => ({ open: last.open, ...(last.ringed ? { ringed: true as const } : {}), ...(value ? { values: value } : { failure }) }))
   await resize($)
   return value
 }
 
 // Claude Code skips the pane's own ui.focus hook for a focus the mod raises off a key, so the ring is recorded here.
-function refocus($: EngineInterface, key: string) {
+function refocus($: EngineInterface, key: string, then?: () => Promise<unknown>) {
   $.clock.after(REFOCUS_MS, () => {
     session.ringed = key
-    void $.ui.focus({ requestId: PANE, key }).catch(() => undefined)
+    void $.ui
+      .focus({ requestId: PANE, key })
+      .then(() => then?.())
+      .catch(() => undefined)
   })
 }
 
+// The values show once the ring is on the first, as keys typed before would go nowhere.
 export async function openSettings($: EngineInterface) {
   await update($, settings, () => ({ open: true }))
   const values = await load($)
   const [first] = Object.keys(values ?? {})
-  refocus($, first ? inputKey(first) : 'settings-back')
+  refocus($, first ? inputKey(first) : 'settings-back', () => update($, settings, last => (last.open ? { ...last, ringed: true as const } : last)))
 }
 
 async function closeSettings($: EngineInterface) {
@@ -101,14 +105,18 @@ export async function settingsPopover($: EngineInterface, { Box, Button, Input, 
       {entries.length === 0
         ? empty
         : entries.map(([key, value], index) => (
-            <Input
-              key={inputKey(key)}
-              label={key}
-              value={shownValue(value)}
-              submitLabel="save"
-              autoFocus={index === 0 ? true : undefined}
-              onSubmit={text => void save($, key, text)}
-            />
+            // Claude Code marks a ringed Input only by its cursor, so its name is drawn here, reversed while ringed.
+            <Box key={`row-${key}`} flexDirection="row">
+              <Text inverse={session.ringed === inputKey(key)}>{key}</Text>
+              <Input
+                key={inputKey(key)}
+                label=""
+                value={view.ringed ? shownValue(value) : ''}
+                submitLabel="save"
+                autoFocus={index === 0 ? true : undefined}
+                onSubmit={text => void save($, key, text)}
+              />
+            </Box>
           ))}
     </Box>
   )

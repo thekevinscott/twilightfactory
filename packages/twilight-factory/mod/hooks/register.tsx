@@ -59,7 +59,14 @@ function columnHeight(placement: string, bodyRows: number, popoverRows: number |
 function arrow($: Parameters<typeof arrowKey>[0], modal: string[], drawn: string[], table: string[][], key: Arrow) {
   if (modal.length === 0) { return arrowKey($, drawn, table, session.ringed, key) }
   const target = settingsMove(modal, session.ringed, key)
-  if (target && target !== session.ringed) { void $.ui.focus({ requestId: PANE, key: target }).catch(() => undefined) }
+  if (target && target !== session.ringed) {
+    session.ringed = target
+    // The popover draws its ringed setting's name reversed, and a focus raised off a key draws nothing anew.
+    void $.ui
+      .focus({ requestId: PANE, key: target })
+      .then(() => $.ui.invalidate('ui.render'))
+      .catch(() => undefined)
+  }
   return target
 }
 
