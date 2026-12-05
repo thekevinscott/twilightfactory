@@ -5,7 +5,7 @@ import * as gh from "twilight-gh";
 import type { Implementor } from "twilight-state-machine";
 import { agentWorktree, ensureWorktree } from "../agent-worktree.js";
 import { type Launch, processAlive } from "../agent-requests.js";
-import { type Action, type GitHub, git, nothing } from "./action.js";
+import { type Action, type GitHub, git, MergeConflict, nothing } from "./action.js";
 
 export const COMPLETE_LABEL = "complete";
 const COMMENT_MARKER = "<!-- tf:agent-comment -->";
@@ -74,7 +74,13 @@ export const agentImplementor = (target: AgentTarget, seen?: string): Implemento
     },
     DELIVER: async () => {
       const { dir, stateFile } = await where();
-      await target.deliver(dir);
+      try {
+        await target.deliver(dir);
+      } catch (error) {
+        if (!(error instanceof MergeConflict)) { throw error; }
+        await writeState(stateFile, { ...(await readState(stateFile)), state: "not-started" });
+        return;
+      }
       if (!target.keepStateFile) { await rm(stateFile, { force: true }); }
     },
   };

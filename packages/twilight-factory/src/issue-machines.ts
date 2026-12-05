@@ -40,6 +40,7 @@ export const issueAgentPrompt = async (github: GitHub, repo: string, issue: numb
     `Work on issue #${issue}: ${data.title} (https://github.com/${repo}/issues/${issue})`,
     "",
     `You are in the issue's worktree, on branch \`${issueBranch(issue)}\`. Commit your work there; tf pushes it and opens the pull request.`,
+    `If \`origin/${issueBranch(issue)}\` exists, run \`git fetch origin\` and merge it in first: \`git merge origin/${issueBranch(issue)}\`. Resolve any conflict so both sides keep their changes.`,
     `If you can't go on without an answer, or there is nothing to change, write what you have to say to \`${path.join(path.dirname(ISSUE_STATE_FILE), "comment.md")}\` and finish without committing. tf posts it on the issue.`,
     "Give your first commit message a body of one or two plain sentences on what changed and why, without restating the title. tf opens the pull request's body with it.",
     "Red/green: your first commit holds only the new or changed spec. Run only that spec, watch it fail on its assertion (not a setup or import error), and end that commit's body with a `Red:` section that names the spec and quotes the failure. Commit the fix after it, and don't run the spec again: the hourly run on main is the green check. For work with no behaviour to test, say why in one line under `Red:` instead.",
