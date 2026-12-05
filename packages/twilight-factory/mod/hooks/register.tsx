@@ -15,10 +15,12 @@ import { findHome } from './home'
 import { originRepo, startLoop } from './loop'
 import { followNotices } from './notices'
 import { PANE, TITLE, refreshAgents, resize, session } from './pane'
+import type { Render$, Ui } from './pane'
 import { MENU, MENU_ROWS } from './menu'
 import { about } from './prompts'
 import { closeReview, markReviewed, turnPage } from './review'
 import { isSpare } from './session'
+import { settingsKeys, settingsOpen, settingsView } from './settings'
 import { menuEscape, statusKeys, statusMenu, statusRow } from './status-row'
 import type { Fading, Opened, Running, Snapshot } from '../types'
 
@@ -42,6 +44,18 @@ const REFRESH_MS = 60_000
 const AGENTS_MS = 2000
 const REFOCUS_MS = 50
 
+// The review, an opened issue or the settings take the pane over until back, as tf's own take its window: a pane opened
+// from a press here would open behind this one.
+async function takeover($: Render$, ui: Ui, shown: Snapshot) {
+  const shownDiff = await read($, diff)
+  if (shownDiff.length > 0) {
+    return diffView(ui, shownDiff, await read($, diffPage), () => closeReview($), page => void turnPage($, shownDiff, page), () => void markReviewed($))
+  }
+  const shownIssue = await read($, opened)
+  if (shownIssue.number !== 0) { return openedIssue($, ui, shown, shownIssue) }
+  return (await settingsOpen($)) ? settingsView($, ui) : undefined
+}
+
 export const register: Register = on => {
   // One refresh at a time: a slow one must not overlap the next tick, or it starts a second agent in a worktree.
   // A change during a refresh folds into one more after it, since that refresh may have read GitHub before it.
@@ -55,6 +69,7 @@ export const register: Register = on => {
   upKey(on)
   backKeys(on)
   menuEscape(on)
+  settingsKeys(on)
 
   on('session.start', async ($, e, next) => {
     if (await isSpare($).catch(() => false)) { return next(e) }
@@ -221,19 +236,12 @@ export const register: Register = on => {
 
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
     const ui = $.ui.resolve(e)
-    // The review takes the pane over until back, as tf's own takes its window: a pane opened from a press here would open behind this one.
-    const shownDiff = await read($, diff)
-    if (shownDiff.length > 0) {
-      drawn = []
-      table = []
-      return diffView(ui, shownDiff, await read($, diffPage), () => closeReview($), page => void turnPage($, shownDiff, page), () => void markReviewed($))
-    }
     const shown = await read($, snapshot)
-    const shownIssue = await read($, opened)
-    if (shownIssue.number !== 0) {
+    const over = await takeover($, ui, shown)
+    if (over) {
       drawn = []
       table = []
-      return openedIssue($, ui, shown, shownIssue)
+      return over
     }
     const popover = await statusMenu($, ui)
     const commands = await ringedCommands($, shown, e.props.isFocused ? session.ringed : undefined)

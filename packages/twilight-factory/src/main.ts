@@ -64,6 +64,25 @@ program
   });
 
 program
+  .command("settings")
+  .description("print this checkout's settings, from .twilightfactory/state.json, changing nothing")
+  .requiredOption("--json", "as JSON")
+  .action(async () => {
+    const { settings } = await import("./settings.js");
+    process.stdout.write(`${JSON.stringify(await settings(process.cwd()))}\n`);
+  });
+
+program
+  .command("set")
+  .description("set one of this checkout's settings in .twilightfactory/state.json")
+  .argument("<key>")
+  .argument("<value>", "read as JSON, else taken as text")
+  .action(async (key: string, value: string) => {
+    const { parseValue, writeSetting } = await import("./settings.js");
+    await writeSetting(process.cwd(), key, parseValue(value));
+  });
+
+program
   .command("mark-reviewed")
   .description("record main as reviewed up to <sha> in reviews/, on a branch of its own, and open a PR with auto-merge on")
   .argument("<sha>", "the last commit the review covered")

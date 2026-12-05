@@ -6,7 +6,7 @@ import { wanted } from './format'
 import { owns } from './issue'
 import { MENU_ROWS } from './menu'
 import { liveAgents } from './running'
-import type { Fading, Issue, Opened, RunMenu, Running, Snapshot } from '../types'
+import type { Fading, Issue, Opened, RunMenu, Running, SettingsView, Snapshot } from '../types'
 
 // The pane's state, shared by the features that draw into it.
 
@@ -34,6 +34,11 @@ export const diffRows = (lines: string[], page: number) =>
 export const fading = atom({ plugin: 'tf', key: 'fading' } as const, { now: 0, issues: [] } as Fading, { shape: 'fading-1' })
 
 export const menu = atom({ plugin: 'tf', key: 'menu' } as const, { open: false } as RunMenu, { shape: 'menu-1' })
+
+export const settings = atom({ plugin: 'tf', key: 'settings' } as const, { open: false } as SettingsView, { shape: 'settings-1' })
+
+// Esc back, then a row per setting, or one saying there are none.
+export const settingsRows = ({ values }: SettingsView) => 1 + Math.max(1, Object.keys(values ?? {}).length)
 
 export const agents = atom({ plugin: 'tf', key: 'agents' } as const, [] as Running[], { shape: 'agents-1' })
 
@@ -86,7 +91,10 @@ async function extraRows($: EngineInterface, number: number) {
 export async function resize($: EngineInterface, review?: string[], page?: number) {
   const shownDiff = review ?? (await read($, diff))
   const shownIssue = await read($, opened)
-  const next = shownDiff.length > 0 ? diffRows(shownDiff, page ?? (await read($, diffPage))) : wanted(await read($, snapshot), shownIssue) + (await extraRows($, shownIssue.number))
+  const shownSettings = await read($, settings)
+  const list = async () => wanted(await read($, snapshot), shownIssue) + (await extraRows($, shownIssue.number))
+  const view = async () => (shownSettings.open && shownIssue.number === 0 ? settingsRows(shownSettings) : await list())
+  const next = shownDiff.length > 0 ? diffRows(shownDiff, page ?? (await read($, diffPage))) : await view()
   if (next === session.paneRows || (await $.ui.panes()).every(pane => pane.id !== PANE)) { return }
   session.paneRows = next
   await $.ui.open({ id: PANE, title: TITLE, rows: session.paneRows })
