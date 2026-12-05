@@ -6,9 +6,13 @@ import { test } from 'curtaincall/vitest';
 import { expect, vi } from 'vitest';
 import { startClaude } from '../../claude-code.ts';
 
-// #1004: a settings button at the status row's right end opens a view of the checkout's .twilightfactory/state.json.
+// #1004: a settings button at the status row's right end opens a popover of the checkout's .twilightfactory/state.json,
+// over the list as the status menu's is (#950).
 
 const COLS = 160;
+
+const LEFT = '\x1b[D';
+const RIGHT = '\x1b[C';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 
@@ -56,8 +60,10 @@ const openSettings = async (term: Term) => {
   }
   await until(ringHolds(term, /^⚙$/));
   term.write('\r');
-  await expectTerminal(term.getByText('Esc back')).toBeVisible({ timeout: 15_000 });
+  await expectTerminal(term.getByText('Esc close')).toBeVisible({ timeout: 15_000 });
 };
+
+const rowOf = (term: Term, text: string) => term.getByText(text).cells[0]?.row;
 
 const start = (terminal: Parameters<typeof startClaude>[0], cwd: string, log: string) =>
   startClaude(terminal, { mod, env: { ...proxyEnv('claude-code/issue-row-robot-long', log), GH_TOKEN: 'gho_mod' }, cols: COLS, cwd });
@@ -68,25 +74,30 @@ test('The status row ends in a settings button, right of release', async ({ term
   await expectTerminal(term.getByText(/tests running \(plain\) +review .* +release +⚙/)).toBeVisible({ timeout: 15_000 });
 }, 60_000);
 
-test('Enter on the settings button opens a view of each setting with its value, and Esc goes back', async ({ terminal }) => {
+test('Enter on the settings button opens a popover of each setting over the list, and Esc in it closes it and rings ⚙', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const term = start(terminal, withSettings({ theme: 'light' }), log);
+  await expectTerminal(term.getByText('#90 Open since last week')).toBeVisible({ timeout: 15_000 });
+  const before = rowOf(term, '#90 Open since last week');
   await openSettings(term);
   await expectTerminal(term.getByText('theme')).toBeVisible({ timeout: 15_000 });
   await expectTerminal(term.getByText('light')).toBeVisible();
+  expect(rowOf(term, '#90 Open since last week')).toBe(before);
+  await until(ringHolds(term, /theme|light/));
   term.write('\x1b');
-  await expectTerminal(term.getByText('Esc back')).notToBeVisible({ timeout: 15_000 });
-  await expectTerminal(term.getByText(/review [▱▰]+/)).toBeVisible();
+  await expectTerminal(term.getByText('Esc close')).notToBeVisible({ timeout: 15_000 });
+  await until(ringHolds(term, /^⚙$/));
 }, 60_000);
 
-test('With no settings yet, the settings view says so', async ({ terminal }) => {
+test('With no settings yet, the settings popover says so', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const term = start(terminal, withSettings(), log);
   await openSettings(term);
   await expectTerminal(term.getByText('No settings yet.')).toBeVisible({ timeout: 15_000 });
 }, 60_000);
 
-test('A value edited in the settings view is written to state.json', async ({ terminal }) => {
+// Left and right move the input's cursor: "drak" is fixed to "dark" in place.
+test('A value edited in the settings popover is written to state.json', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const cwd = withSettings({ theme: 'light' });
   const term = start(terminal, cwd, log);
@@ -94,7 +105,17 @@ test('A value edited in the settings view is written to state.json', async ({ te
   await expectTerminal(term.getByText('light')).toBeVisible({ timeout: 15_000 });
   term.write('\x7f'.repeat('light'.length));
   await settle();
-  term.write('dark');
+  term.write('drak');
+  await settle();
+  term.write(LEFT);
+  await settle();
+  term.write(LEFT);
+  await settle();
+  term.write('\x7f');
+  await settle();
+  term.write(RIGHT);
+  await settle();
+  term.write('r');
   await settle();
   term.write('\r');
   await expect.poll(() => JSON.parse(readFileSync(path.join(cwd, '.twilightfactory/state.json'), 'utf8')), { timeout: 15_000 }).toEqual({ theme: 'dark' });
