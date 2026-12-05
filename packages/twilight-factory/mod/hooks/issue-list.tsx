@@ -8,7 +8,7 @@ import { runJson } from './failure'
 import { cliPath, row, rowIcon } from './format'
 import { PANE, TITLE, resize, session, treeRows } from './pane'
 import type { Render$, Ui } from './pane'
-import { cellKeys, hasPullRequest, isEpicRow, openKey, prKey } from './table'
+import { cellKeys, isEpicRow, openKey, prKey, pullRequestLabel } from './table'
 import type { Fading, Issue, IssueDetail, Opened, Running, Snapshot, Tab } from '../types'
 
 const agents = atom({ plugin: 'tf', key: 'agents' } as const, [] as Running[], { shape: 'agents-1' })
@@ -17,7 +17,6 @@ const opened = atom({ plugin: 'tf', key: 'opened' } as const, { number: 0 } as O
 const snapshot = atom({ plugin: 'tf', key: 'snapshot' } as const, { issues: [] } as Snapshot, { shape: 'snapshot-2' })
 
 const SUB_INDENT = ' '.repeat(2)
-const PR_MARK = '✓'
 
 let ticking: { cancel: () => void } | undefined
 
@@ -137,7 +136,20 @@ export async function openIssue($: EngineInterface, picked: number, tab?: Tab) {
   await loadIssue($, picked)
 }
 
-// A row's cells are Buttons: the issue keyed by its number, an epic's disclosure and the pull request's checkmark
+function prCell({ Box, Button, Text }: Ui, issue: Issue, width: number, style: { color?: string; dimColor: boolean }, pick: (press: UiPressArgument) => Promise<void>) {
+  const label = pullRequestLabel(issue)
+  return (
+    <Box width={width} flexShrink={0}>
+      {label ? (
+        <Button key={prKey(issue.number)} plain={true} onPress={pick}>
+          <Text {...style}>{label}</Text>
+        </Button>
+      ) : null}
+    </Box>
+  )
+}
+
+// A row's cells are Buttons: the issue keyed by its number, an epic's disclosure and the pull request's number
 // by table.ts, so ctrl+x tab, the arrows and a click reach them. Enter, taken in keys.ts, acts on the cell; a click
 // only puts the ring on it (#873). A click leaves the keys with the prompt, which denies the ring
 // any move, so the press takes them for the pane first (#918).
@@ -159,6 +171,8 @@ export function issueRows($: Render$, ui: Ui, shown: Snapshot, faded: Fading, op
   const drawn = treeRows(rows, open).slice(0, room)
   session.rows = drawn.map(({ issue }) => `#${issue.number}`)
   if (drawn.some(({ issue }) => spins(issue)) && session.spinFrame === undefined) { startTicking($) }
+  // As wide as the widest number shown, so every title ends in one column.
+  const prCells = Math.max(0, ...drawn.map(({ issue }) => pullRequestLabel(issue).length))
   return drawn.map(({ issue, epic }, index) => {
     const style = { color: color(issue), dimColor: issue.state === 'closed' && !starts.has(issue.number) }
     return (
@@ -181,13 +195,7 @@ export function issueRows($: Render$, ui: Ui, shown: Snapshot, faded: Fading, op
           </Button>
         </Box>
         <Box flexGrow={1} minWidth={1} />
-        {hasPullRequest(issue) ? (
-          <Box flexShrink={0}>
-            <Button key={prKey(issue.number)} plain={true} onPress={pick}>
-              <Text {...style}>{PR_MARK}</Text>
-            </Button>
-          </Box>
-        ) : null}
+        {prCells > 0 ? prCell(ui, issue, prCells, style, pick) : null}
       </Box>
     )
   })
