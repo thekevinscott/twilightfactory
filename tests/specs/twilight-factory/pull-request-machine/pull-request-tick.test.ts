@@ -36,6 +36,7 @@ const github = ({ mergeable = 'clean', comments = [], pushed = '2026-12-01T00:00
   fakeGitHub(({ url }: Request) => {
     const { pathname } = new URL(url);
     if (pathname.endsWith('/pulls')) { return pulls; }
+    if (pathname.endsWith('/reviews')) { return []; }
     if (pathname.endsWith('/actions/workflows/tests.yml/runs')) { return { total_count: runs.length, workflow_runs: runs }; }
     if (/\/pulls\/\d+$/.test(pathname)) { return { mergeable_state: mergeable }; }
     if (pathname.endsWith('/comments')) { return comments; }
@@ -251,7 +252,7 @@ const listed = (number: number, extra: object) => ({
   ...extra,
 });
 
-test('Each open pull request is ticked, drafts excepted', async () => {
+test('Each open pull request is ticked, and a draft without an approval waits', async () => {
   const fake = github({ pulls: [listed(1, {}), listed(2, { draft: true }), listed(3, { auto_merge: { merge_method: 'merge' } })] });
   await tickPullRequests({ github: fake.github, repo, cwd: '.' }, (_number, error) => { throw error; });
   const enabled = fake.requests.filter(({ url }) => url.endsWith('/graphql')).map(({ body }) => (body?.variables as { pullRequestId: string } | undefined)?.pullRequestId);
