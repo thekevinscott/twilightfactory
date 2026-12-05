@@ -84,6 +84,7 @@ export async function openedIssue($: Render$, ui: Ui, shown: Snapshot, shownIssu
         if (session.cwd && shown.repo) { void startAgent($, session.cwd, shown.repo, number) }
       }
     : undefined
+  const listed = [...shown.issues, ...shown.issues.flatMap(top => top.subIssues ?? [])].find(each => each.number === number)
   const log = agent && tab === 'agent' ? await agentLog($, agent, number) : undefined
-  return issueView(ui, shownIssue, agent, log, { pick: each => pickTab($, each), startHere, back: () => back($), enter, press: approvalPress(set, run, action => refusal($, session.cwd, action), number, detail) }, columns)
+  return issueView(ui, shownIssue, listed?.pullRequests ?? [], agent, log, { pick: each => pickTab($, each), startHere, back: () => back($), enter, press: approvalPress(set, run, action => refusal($, session.cwd, action), number, detail) }, columns)
 }
