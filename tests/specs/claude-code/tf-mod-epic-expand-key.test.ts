@@ -28,13 +28,12 @@ const onEpic = async (terminal: Parameters<typeof startClaude>[0], env: Record<s
   const term = startClaude(terminal, { mod, env: { ...proxyEnv('pr-pane/epics', log), GH_TOKEN: 'gho_epics', ...env }, cols: 160, cwd: gitRepo() });
   await expectTerminal(term.getByText(`Claude Code v${claudeVersion}`)).toBeVisible({ timeout: 15_000 });
   await expectTerminal(term.getByText(/▸ .*#120 Nest the pane \(1\/3\)/)).toBeVisible({ timeout: 15_000 });
-  const seenAt = Date.now();
   term.write('\x18');
   term.write('\t');
   await vi.waitFor(() => {
     if (!holdsFocus(term, '#120 Nest the pane')()) { throw new Error('#120 does not hold the ring'); }
   });
-  return { term, seenAt };
+  return { term };
 };
 
 test('e on an epic\'s row expands and collapses it, and the bar names the key', async ({ terminal }) => {
@@ -79,9 +78,10 @@ test('Enter on an epic\'s row opens the epic', async ({ terminal }) => {
 
 // Claude Code reports clicks only in fullscreen.
 test('A click on the bar\'s e expand expands the epic', async ({ terminal }) => {
-  const { term, seenAt } = await onEpic(terminal, { CLAUDE_CODE_NO_FLICKER: '1' });
+  const { term } = await onEpic(terminal, { CLAUDE_CODE_NO_FLICKER: '1' });
   await expectTerminal(term.getByText('e expand')).toBeVisible();
-  await clickable(seenAt);
+  // The bar's Button mounts only once the epic holds the ring, well after the epic's row first shows.
+  await clickable(Date.now());
   const [{ row, col }] = term.getByText('e expand').cells;
   term.write(`\x1b[<0;${col + 1};${row + 1}M`);
   await sleep(150);

@@ -16,8 +16,23 @@ const STUCK = "🔴 stuck";
 // "question" once tf asked Kevin on the red issue.
 export type FixPhase = "fixing" | "question";
 
-export const label = (state: string, running: Kind | undefined, fixing: number[], phase: FixPhase | undefined): string => {
-  if (state === "STOP" && running) { return `🟢 tests running (${running})`; }
+// A run in progress: when it started, and the last green run's duration in seconds.
+export interface RunTiming {
+  started?: string;
+  typical?: number;
+}
+
+const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
+
+// Elapsed against the last green run's duration, as the mod's status row shows it (#1023).
+const elapsed = ({ started, typical }: RunTiming = {}) => {
+  const seconds = (Date.now() - Date.parse(started ?? "")) / 1000;
+  if (!(seconds >= 0)) { return ""; }
+  return typical && seconds < typical ? ` · ${clock(seconds)} / ~${clock(typical)}` : ` · ${clock(seconds)}`;
+};
+
+export const label = (state: string, running: Kind | undefined, fixing: number[], phase: FixPhase | undefined, timing?: RunTiming): string => {
+  if (state === "STOP" && running) { return `🟢 tests running (${running})${elapsed(timing)}`; }
   if (state === "STOP" && fixing.length > 0) {
     const issues = `#${fixing.join(" #")}`;
     if (phase === "question") { return `${STUCK} · fixer gave up on ${issues} · waiting on Kevin`; }

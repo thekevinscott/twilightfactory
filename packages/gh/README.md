@@ -33,6 +33,7 @@ Every event `on` supports:
 | `main.run` | `workflow_run`, `push`, `issues` | `tests.yml` runs on main | `interval` (60s) | the newest run that tested (cancelled and skipped runs don't), or `null`; a job timeout reads as `timed_out` |
 | `main.measured_run` | the same | the same | `interval` (60s) | the same among runs whose title has `(measured)` |
 | `main.red_run` | the same | the same | `interval` (60s) | the newest failed or timed-out run, or `null` |
+| `main.green_run` | the same | the same | `interval` (60s) | the newest passing run, or `null`; its `startedAt` and `updatedAt` give its duration |
 | `main.head` | the same | `/commits/HEAD` | `interval` (60s) | the sha of `HEAD` |
 | `main.red_issues` | the same | open issues labelled `red` | `interval` (60s) | their numbers |
 | `issues.opened` | the same actions of `issues` | issue list, `since` the newest `updated_at` seen | `interval` (60s) | `{ number, title, body, state, labels, author, url }` |

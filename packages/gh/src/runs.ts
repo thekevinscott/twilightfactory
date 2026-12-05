@@ -48,7 +48,7 @@ export const toRun = (run: ApiRun): Run => ({
   headSha: run.head_sha,
   displayTitle: run.display_title,
   url: run.html_url,
-  startedAt: run.run_started_at ?? run.created_at,
+  startedAt: run.run_started_at ?? undefined,
   updatedAt: run.updated_at,
 });
 

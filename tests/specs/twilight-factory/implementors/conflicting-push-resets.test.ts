@@ -35,15 +35,17 @@ const conflicting = (tries: number) => {
   return { cwd, dir, stateFile };
 };
 
-// Comments posted on the target, read back on the next GET.
+// Comments posted on the target, read back on the next GET, and the labels added to it.
 const commentingGitHub = () => {
   const posted: string[] = [];
+  const labels: string[] = [];
   const { github } = fakeGitHub(({ method, url, body }) => {
+    if (method === 'POST' && url.endsWith('/labels')) { labels.push(...((body?.labels ?? []) as string[])); return []; }
     if (!url.includes('/comments')) { return {}; }
     if (method === 'POST') { posted.push(String(body?.body)); return {}; }
     return posted.map(text => ({ body: text }));
   });
-  return { github, posted };
+  return { github, posted, labels };
 };
 
 const head = (dir: string, ref: string) => git(dir, 'rev-parse', ref).trim();
@@ -60,13 +62,15 @@ test('After three tries on a conflicting push, tf resets the worktree to the rem
 
 test('After six tries on a conflicting push, tf resets the worktree and stops restarting the agent, without asking Kevin', async () => {
   const { cwd, dir, stateFile } = conflicting(6);
-  const { github, posted } = commentingGitHub();
+  const { github, posted, labels } = commentingGitHub();
   const launched: string[] = [];
   const target = pullRequestAgent({ github, repo, cwd, pr, launch: async worktree => { launched.push(worktree); } });
   expect(await agentStep(target, { labels: [], lastChange: undefined })).toBe('DELIVER');
   expect(head(dir, 'HEAD')).toBe(head(dir, 'origin/issue-12'));
   expect(JSON.parse(readFileSync(stateFile, 'utf8'))).toEqual({ state: 'complete', tries: 6 });
-  expect(await agentStep(target, { labels: [], lastChange: undefined })).toBe('WAIT');
+  // The reset leaves no commits to deliver; the complete label is what stops the agent without a comment.
+  expect(labels).toEqual(['complete']);
+  expect(await agentStep(target, { labels, lastChange: undefined })).toBe('WAIT');
   expect(launched).toEqual([]);
   expect(posted).toEqual([]);
 });
