@@ -131,6 +131,7 @@ export * from "./releases.js";
 export * from "./jobs.js";
 export * from "./fix-pull-requests.js";
 export * from "./statuses.js";
+export * from "./progress.js";
 export * from "./agent.js";
 export * from "./epics.js";
 export * from "./issues.js";

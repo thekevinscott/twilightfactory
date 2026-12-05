@@ -16,6 +16,7 @@ export interface MainState {
   typical?: number;
   fixing?: number[];
   lastRun?: number;
+  progress?: gh.TestsProgress;
 }
 
 // Each input is the first event of its type. A failed read rejects, so the status shows the error.
