@@ -2,6 +2,7 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, UiPressArgument } from 'claude-code'
 
 import { DISCLOSURE_CELLS, EMPTY, FULL, LEAD_CELLS, lead } from './columns'
+import type { Style } from './columns'
 import { TICK_MS, hex, spinFrame } from './fade'
 import { owns, startable } from './issue'
 import { runJson } from './failure'
@@ -64,6 +65,21 @@ const dotOf = (issue: Issue, now: number) => {
 
 const FIXED = '✅'
 const NOT_PLANNED = '🚫'
+
+// Theme names, so the dot follows Claude Code's light and dark themes (#992).
+const DOT_COLORS: Record<string, Style> = {
+  '🙋': { color: 'warning' },
+  '❌': { color: 'error' },
+  '🚀': { color: 'success' },
+  [FIXED]: { color: 'success' },
+  '📝': { dimColor: true },
+  [NOT_PLANNED]: { dimColor: true },
+}
+const dotStyle = (issue: Issue, style: Style) => {
+  if (style.color) { return style }
+  if (unclaimed(issue)) { return { dimColor: true } }
+  return DOT_COLORS[rowIcon(issue)] ?? style
+}
 
 const gone = (previous: Issue[], current: Issue[], known: Set<number>) => {
   const still = new Set(current.map(({ number }) => number))
@@ -181,7 +197,7 @@ export function issueRows($: Render$, ui: Ui, shown: Snapshot, faded: Fading, op
             </Button>
           ) : null}
         </Box>
-        {lead(ui, emojiOf(issue), dotOf(issue, faded.now), style)}
+        {lead(ui, emojiOf(issue), dotOf(issue, faded.now), style, dotStyle(issue, style))}
         {epic === undefined ? null : <Text>{SUB_INDENT}</Text>}
         <Box flexShrink={1} overflow="hidden">
           <Button key={`#${issue.number}`} plain={true} autoFocus={index === 0 || undefined} onPress={pick}>
