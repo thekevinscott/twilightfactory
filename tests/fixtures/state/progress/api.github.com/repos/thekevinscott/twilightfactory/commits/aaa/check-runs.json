@@ -1,0 +1,8 @@
+{
+  "total_count": 3,
+  "check_runs": [
+    { "id": 1, "name": "tests progress (1/2)", "status": "in_progress", "output": { "title": "40/120", "summary": "It shows help\nIt lists the issues\n" } },
+    { "id": 2, "name": "tests progress (2/2)", "status": "in_progress", "output": { "title": "15/80", "summary": "It merges by default" } },
+    { "id": 3, "name": "lint", "status": "completed", "output": { "title": "Lint passed", "summary": "All good" } }
+  ]
+}
