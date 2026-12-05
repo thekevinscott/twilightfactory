@@ -1,4 +1,5 @@
 // tf-worker's PreToolUse hook on Bash: tf pushes and talks to GitHub for its agents, so the agent may do neither.
+// It may not rewrite a commit already on origin/<branch> (reset, amend, rebase): tf's push would fail non-fast-forward (#1041).
 // A commit that stages a spec, or adds one earlier in the same command, must say under Red: that the agent watched it fail (#924). The answer is trusted; nothing runs.
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
@@ -31,6 +32,63 @@ const git = (dir, args) => {
   }
 };
 
+const succeeds = (dir, args) => {
+  try {
+    execFileSync("git", ["-C", dir, ...args], { stdio: "ignore" });
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+const commitOf = (dir, name) => git(dir, ["rev-parse", "--verify", "-q", `${name}^{commit}`]).trim();
+
+// The commits after target are rewritten; "" rewrites them all.
+const rewritesPushed = (dir, target) => {
+  const branch = git(dir, ["symbolic-ref", "--short", "-q", "HEAD"]).trim();
+  const remote = branch && commitOf(dir, `refs/remotes/origin/${branch}`);
+  if (!remote) {
+    return;
+  }
+  const shared = git(dir, ["merge-base", "HEAD", remote]).trim();
+  return shared && !(target && succeeds(dir, ["merge-base", "--is-ancestor", shared, target])) ? branch : undefined;
+};
+
+const rewriteTarget = (dir, sub, rest) => {
+  const args = rest.trim().split(/\s+/).filter(Boolean);
+  if (sub === "commit") {
+    return args.includes("--amend") ? commitOf(dir, "HEAD^") : undefined;
+  }
+  if (sub === "reset") {
+    const revs = args.filter(arg => !arg.startsWith("-"));
+    return args.includes("--") || revs.length !== 1 ? undefined : commitOf(dir, revs[0]) || undefined;
+  }
+  if (args.some(arg => /^--(?:abort|quit|continue|skip|edit-todo|show-current-patch)$/.test(arg))) {
+    return;
+  }
+  if (args.includes("--root")) {
+    return "";
+  }
+  const optionValue = /^(?:--onto|-[xsX]|--exec|--strategy|--strategy-option)$/;
+  const upstream = args.find((arg, i) => !(arg.startsWith("-") || optionValue.test(args[i - 1] ?? "")));
+  const base = commitOf(dir, upstream ?? "@{upstream}") || commitOf(dir, "refs/remotes/origin/main");
+  return base ? git(dir, ["merge-base", "HEAD", base]).trim() : undefined;
+};
+
+const rewrite = /(?:^|[\s;&|(`])git(?<options>(?:\s+-[cC]\s+\S+|\s+--?[\w-]+(?:=\S+)?)*)\s+(?<sub>reset|rebase|commit)(?<rest>[^;&|\n)]*)/g;
+
+const rewrittenBranch = () => {
+  for (const { groups } of command.matchAll(rewrite)) {
+    const at = groups.options.match(/\s-C\s+(?<dir>\S+)/);
+    const dir = at ? resolve(cwd, unquote(at.groups.dir)) : cwd;
+    const target = rewriteTarget(dir, groups.sub, groups.rest);
+    const branch = target === undefined ? undefined : rewritesPushed(dir, target);
+    if (branch) {
+      return branch;
+    }
+  }
+};
+
 const stagedSpec = (dir, all, added) => {
   const staged = git(dir, ["diff", "--cached", "--name-only", "--diff-filter=AM"]);
   const tracked = all || added ? git(dir, ["diff", "--name-only", "--diff-filter=M"]) : "";
@@ -56,9 +114,14 @@ const commitMessage = dir => {
 };
 
 const committing = command.match(commit);
+const pushedBranch = rewrittenBranch();
 
 if (gh.test(command) || push.test(command)) {
   deny("tf-worker: no gh and no git push. Commit your work; tf pushes it. To say something, write comment.md next to the state file.");
+} else if (pushedBranch) {
+  deny(
+    `tf-worker: that rewrites a commit already pushed to origin/${pushedBranch}, so tf's push would fail. Leave pushed commits as they are and add a new commit.`,
+  );
 } else if (committing) {
   const at = committing.groups.options.match(/\s-C\s+(?<dir>\S+)/);
   const dir = at ? resolve(cwd, unquote(at.groups.dir)) : cwd;
