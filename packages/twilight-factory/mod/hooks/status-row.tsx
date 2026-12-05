@@ -3,7 +3,7 @@ import type { EngineInterface, Register, UiPressArgument } from 'claude-code'
 
 import { DISCLOSURE_CELLS, EMPTY, FULL, LEAD_CELLS, lead } from './columns'
 import type { Style } from './columns'
-import { cells, clip, statusParts } from './format'
+import { cells, clip, fitTo, progressText, statusParts } from './format'
 import { MENU, menuItems, runChoice } from './menu'
 import { PANE, TITLE, resize, session } from './pane'
 import type { Render$, Ui } from './pane'
@@ -32,6 +32,28 @@ const dotStyle = ({ main, failure, error }: Snapshot): Style => {
   return main?.running ? { color: 'success' } : { dimColor: true }
 }
 
+const SEPARATOR = ' · '
+
+// A running tests run's bar and count after the state, then how many failed and the first failed name, cut to `room`.
+const runProgress = ({ main }: Snapshot, room: number) => {
+  const progress = main?.running ? main.progress : undefined
+  if (!progress) { return }
+  const count = ` ${progressText(progress)}`
+  const [first = ''] = progress.failed
+  if (!first) { return { count, cells: cells(count) } }
+  const failed = `${progress.failed.length} failed`
+  const name = fitTo(` ${first}`, room - cells(count) - cells(SEPARATOR) - cells(failed))
+  return { count, failed, name, cells: cells(count) + cells(SEPARATOR) + cells(failed) + cells(name) }
+}
+
+function progressTexts({ Text }: Ui, { count, failed, name }: NonNullable<ReturnType<typeof runProgress>>) {
+  return [
+    <Text key="count">{count}</Text>,
+    ...(failed ? [<Text key="separator">{SEPARATOR}</Text>, <Text key="failed" color="error">{failed}</Text>] : []),
+    ...(name ? [<Text key="name">{name}</Text>] : []),
+  ]
+}
+
 // Status, review, release and settings only, as tf's top row: agents show as a robot on their issue rows.
 // Four columns: the state left, the review bar centered in the pane, or pushed right of a long state, then release and
 // settings right.
@@ -55,12 +77,15 @@ export function statusRow($: Render$, ui: Ui, shown: Snapshot, columns: number) 
   // while it passes (#991).
   const { icon, text: fullState } = statusParts(shown)
   const dot = statusDot(shown, icon)
+  const reviewMin = review ? GAP + cells(review.bare ?? review.text) : 0
+  const progress = runProgress(shown, columns - LEAD_CELLS - cells(fullState) - reviewMin - GAP - cells(releaseText) - settingsCells)
+  const progressCells = progress?.cells ?? 0
   const rest = (text: string | undefined) => (text === undefined ? 0 : GAP + cells(text)) + GAP + cells(releaseText) + settingsCells
-  const fits = (text: string) => LEAD_CELLS + cells(fullState) + rest(text) <= columns
+  const fits = (text: string) => LEAD_CELLS + cells(fullState) + progressCells + rest(text) <= columns
   const reviewText = review && !fits(review.text) && review.bare ? review.bare : review?.text
   // A state too long even beside the bare bar is cut, so the gaps between the buttons stay.
-  const stateText = clip(fullState, columns - LEAD_CELLS - rest(reviewText))
-  const stateCells = LEAD_CELLS + cells(stateText)
+  const stateText = clip(fullState, columns - LEAD_CELLS - progressCells - rest(reviewText))
+  const stateCells = LEAD_CELLS + cells(stateText) + progressCells
   // Centered right of the blank disclosure column, so it sits midway between the state's icon and release.
   const reviewGap = Math.max(GAP, Math.floor((columns - settingsCells - DISCLOSURE_CELLS - cells(reviewText ?? '')) / 2) - (stateCells - DISCLOSURE_CELLS))
   return (
@@ -71,6 +96,7 @@ export function statusRow($: Render$, ui: Ui, shown: Snapshot, columns: number) 
         <Button key="status" plain={true} onPress={toggleMenu}>
           <Text>{stateText}</Text>
         </Button>
+        {progress ? progressTexts(ui, progress) : null}
       </Box>
       {review ? <Box width={reviewGap} /> : null}
       {review ? (

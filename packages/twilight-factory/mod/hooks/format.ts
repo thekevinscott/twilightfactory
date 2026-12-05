@@ -1,6 +1,6 @@
 import { FAILED } from './failure'
 import { failureRowCount } from './failure-rows'
-import type { Issue, IssueDetail, Main, Opened, Snapshot } from '../types'
+import type { Issue, IssueDetail, Main, Opened, RunProgress, Snapshot } from '../types'
 
 // The text the pane shows for tf's state.
 
@@ -57,6 +57,21 @@ export const status = ({ main, error, failure, warning, behind, readOnly }: Snap
   const state = (failure && `tf ${FAILED[failure]}`) ?? error ?? [main ? label(main) : '⚪ checking', ...(readOnly ? ['read-only: another session is active'] : [])].join(' · ')
   const lag = behind ? [`main is ${behind} commit${behind === 1 ? '' : 's'} behind origin/main`] : []
   return [state, ...[...lag, ...(warning ? [warning] : [])].map(text => `⚠ ${text}`)].join(' · ')
+}
+
+const PROGRESS_CHUNKS = 8
+
+// A running tests run's bar and count, e.g. `▰▰▰▱▱▱▱▱ 412/840`.
+export const progressText = ({ done, total }: RunProgress) => {
+  const filled = total > 0 ? Math.min(PROGRESS_CHUNKS, Math.floor((done * PROGRESS_CHUNKS) / total)) : 0
+  return `${'▰'.repeat(filled)}${'▱'.repeat(PROGRESS_CHUNKS - filled)} ${done}/${total}`
+}
+
+// A text cut to `width` cells, ending in an ellipsis when cut; nothing when no room is left for it.
+export const fitTo = (text: string, width: number) => {
+  if (cells(text) <= width) { return text }
+  if (width < 2) { return '' }
+  return `${cut(text, width - 1, width - 1)[0]}…`
 }
 
 // The status's leading emoji apart from its text, so the row can draw it in a box of its own (#719).
