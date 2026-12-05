@@ -16,7 +16,7 @@ const holdsFocus = (term: Term, text: string) => () => {
 };
 
 // The pr-pane/epics fixture: epic #120 with sub-issues #121, #122 and #123, then plain issue #90.
-// ctrl+x tab gives the pane the keys on the epic; Enter on its disclosure cell expands it (#980).
+// ctrl+x tab gives the pane the keys on the epic; e expands it (#1030).
 const expanded = async (terminal: Parameters<typeof startClaude>[0]) => {
   const { log } = await proxyRequests();
   const env = { ...proxyEnv('pr-pane/epics', log), GH_TOKEN: 'gho_epics' };
@@ -28,8 +28,7 @@ const expanded = async (terminal: Parameters<typeof startClaude>[0]) => {
   await vi.waitFor(() => {
     if (!holdsFocus(term, '#120 Nest the pane')()) { throw new Error('#120 does not hold the ring'); }
   });
-  term.write('\x1b[D');
-  term.write('\r');
+  term.write('e');
   await expectTerminal(term.getByText('#121 First child task')).toBeVisible();
   return term;
 };

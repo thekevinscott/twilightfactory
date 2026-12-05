@@ -2,7 +2,7 @@ import { atom, read } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
 import { startAgent } from './agents'
-import { toggleEpic } from './epics'
+import { epicAt, toggleEpic } from './epics'
 import { startable } from './issue'
 import { openIssue } from './issue-list'
 import { PANE, TITLE, session } from './pane'
@@ -44,16 +44,21 @@ export async function agentKey($: EngineInterface, ringed: string | undefined) {
   return true
 }
 
-// Enter on the list's cell `ringed`: an epic's disclosure opens or closes it, the issue opens it, and the PR's number opens
-// its pull request's tab (#980). Taken here, not left to the cell's onPress: a redraw that lands with the key, as the
+// Enter on the list's cell `ringed`: the issue opens it, and the PR's number opens its pull request's tab (#980). Taken here, not left to the cell's onPress: a redraw that lands with the key, as the
 // one after the ring moves can under load, drops the press (#758). Whether the key was taken.
 export async function enterKey($: EngineInterface, ringed: string | undefined) {
   if (!(ringed && session.rows.includes(rowOf(ringed)))) { return false }
   if ((await read($, opened)).number !== 0 || (await read($, diff)).length > 0 || (await settingsOpen($))) { return false }
-  const number = Number(rowOf(ringed).slice(1))
-  const kind = kindOf(ringed)
-  if (kind === 'open') { void toggleEpic($, number) }
-  else { void openIssue($, number, kind === 'pr' ? 'pr' : undefined) }
+  void openIssue($, Number(rowOf(ringed).slice(1)), kindOf(ringed) === 'pr' ? 'pr' : undefined)
+  return true
+}
+
+// e on an epic's row opens or closes its sub-issues (#1030). Whether the key was taken.
+export async function expandKey($: EngineInterface, ringed: string | undefined) {
+  if ((await read($, opened)).number !== 0 || (await read($, diff)).length > 0 || (await settingsOpen($))) { return false }
+  const epic = epicAt((await read($, snapshot)).issues, ringed)
+  if (epic === undefined) { return false }
+  await toggleEpic($, epic)
   return true
 }
 

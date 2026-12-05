@@ -37,13 +37,11 @@ const onEpic = async (terminal: Parameters<typeof startClaude>[0]) => {
   return term;
 };
 
-// Left onto the epic's disclosure cell, Enter to expand it, and right back onto the epic (#980).
+// e on the epic's row expands it, and the ring stays on the epic (#1030).
 const expanded = async (terminal: Parameters<typeof startClaude>[0]) => {
   const term = await onEpic(terminal);
-  term.write('\x1b[D');
-  term.write('\r');
+  term.write('e');
   await expectTerminal(term.getByText('#121 First child task')).toBeVisible();
-  term.write('\x1b[C');
   return term;
 };
 
@@ -54,7 +52,7 @@ test('An epic in the pane starts collapsed, with its sub-issues hidden', async (
   await expectTerminal(term.getByText('#123')).notToBeVisible();
 });
 
-test('Enter on an epic\'s disclosure cell expands it to show its sub-issues indented under it', async ({ terminal }) => {
+test('e on an epic\'s row expands it to show its sub-issues indented under it', async ({ terminal }) => {
   const term = await expanded(terminal);
   await expectTerminal(term.getByText(/▾ .*#120 Nest the pane/)).toBeVisible();
   await expectTerminal(term.getByText('#122 Second child task')).toBeVisible();
@@ -67,15 +65,13 @@ test('Enter on an epic\'s disclosure cell expands it to show its sub-issues inde
   await expect.poll(holdsFocus(term, '#120 Nest the pane')).toBe(true);
 });
 
-test('Enter on an expanded epic\'s disclosure cell collapses it', async ({ terminal }) => {
+test('e on an expanded epic\'s row collapses it', async ({ terminal }) => {
   const term = await expanded(terminal);
   await expect.poll(holdsFocus(term, '#120 Nest the pane')).toBe(true);
-  term.write('\x1b[D');
-  await expect.poll(holdsFocus(term, '▾')).toBe(true);
-  term.write('\r');
+  term.write('e');
   await expectTerminal(term.getByText('#121')).notToBeVisible();
   await expectTerminal(term.getByText(/▸ .*#120 Nest the pane/)).toBeVisible();
-  expect(holdsFocus(term, '▸')()).toBe(true);
+  expect(holdsFocus(term, '#120 Nest the pane')()).toBe(true);
 });
 
 // A sub-issue has no disclosure cell, and left no longer closes its epic (#980).
@@ -110,7 +106,6 @@ test('The ring stays on its row when a newer issue joins the list above it', asy
   await expect.poll(holdsFocus(term, '#90 A plain issue')).toBe(true);
   term.write('\x1b[A');
   await expect.poll(holdsFocus(term, '#120 Nest the pane')).toBe(true);
-  term.write('\x1b[D');
-  term.write('\r');
+  term.write('e');
   await expectTerminal(term.getByText('#121 First child task')).toBeVisible();
 }, 60_000);

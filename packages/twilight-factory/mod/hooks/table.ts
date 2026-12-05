@@ -1,12 +1,11 @@
 import type { Issue } from '../types'
 
-// The issue list is a table: an epic's disclosure cell, the issue, and its pull request's cell (#980). The issue cell
-// keeps the row's key, `#N`; the others prefix it.
+// The issue list is a table: the issue and its pull request's cell (#980). The issue cell keeps the row's key, `#N`; the
+// PR's prefixes it. An epic's disclosure is drawn, never a cell (#1030).
 
 export type Arrow = 'up' | 'down' | 'left' | 'right'
-type Kind = 'open' | 'issue' | 'pr'
+type Kind = 'issue' | 'pr'
 
-const OPEN = 'open:'
 const PR = 'pr:'
 
 export const hasPullRequest = (issue: Issue) => issue.state === 'open' && (issue.pullRequests?.length ?? 0) > 0
@@ -17,19 +16,14 @@ export const pullRequestLabel = (issue: Issue) => (hasPullRequest(issue) ? `#${i
 // Only a top-level row opens: sub-issues are never expanded in turn.
 export const isEpicRow = (issue: Issue, epic: number | undefined) => epic === undefined && (issue.subIssues?.length ?? 0) > 0
 
-export const openKey = (number: number) => `${OPEN}#${number}`
 export const prKey = (number: number) => `${PR}#${number}`
 
-export const kindOf = (key: string): Kind => {
-  if (key.startsWith(OPEN)) { return 'open' }
-  return key.startsWith(PR) ? 'pr' : 'issue'
-}
+export const kindOf = (key: string): Kind => (key.startsWith(PR) ? 'pr' : 'issue')
 
 // The row a cell sits on, by the issue cell's key.
-export const rowOf = (key: string) => key.replace(/^(?:open|pr):/, '')
+export const rowOf = (key: string) => key.replace(/^pr:/, '')
 
-export const cellKeys = (issue: Issue, epic: number | undefined) => [
-  ...(isEpicRow(issue, epic) ? [openKey(issue.number)] : []),
+export const cellKeys = (issue: Issue) => [
   `#${issue.number}`,
   ...(hasPullRequest(issue) ? [prKey(issue.number)] : []),
 ]
