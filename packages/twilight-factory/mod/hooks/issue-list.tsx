@@ -9,7 +9,7 @@ import { runJson } from './failure'
 import { cliPath, row, rowIcon } from './format'
 import { PANE, TITLE, resize, session, treeRows } from './pane'
 import type { Render$, Ui } from './pane'
-import { cellKeys, isEpicRow, openKey, prKey, pullRequestLabel } from './table'
+import { cellKeys, isEpicRow, prKey, pullRequestLabel } from './table'
 import type { Fading, Issue, IssueDetail, Opened, Running, Snapshot, Tab } from '../types'
 
 const agents = atom({ plugin: 'tf', key: 'agents' } as const, [] as Running[], { shape: 'agents-2' })
@@ -131,7 +131,7 @@ const listed = (issues: Issue[], faded: Fading) => {
 export const rowKeys = (shown: Snapshot, faded: Fading, open: number[], room: number) =>
   treeRows(listed(shown.issues, faded), open)
     .slice(0, room)
-    .map(({ issue, epic }) => cellKeys(issue, epic))
+    .map(({ issue }) => cellKeys(issue))
 
 async function loadIssue($: EngineInterface, number: number) {
   const { value, failure } = await runJson<IssueDetail>($, ['node', cliPath($.plugin.root), 'issue', String(number), '--json'])
@@ -171,8 +171,9 @@ function prCell({ Box, Button, Text }: Ui, issue: Issue, width: number, style: {
   )
 }
 
-// A row's cells are Buttons: the issue keyed by its number, an epic's disclosure and the pull request's number
-// by table.ts, so ctrl+x tab, the arrows and a click reach them. Enter, taken in keys.ts, acts on the cell; a click
+// A row's cells are Buttons: the issue keyed by its number and the pull request's number by table.ts, so ctrl+x tab,
+// the arrows and a click reach them. An epic's disclosure is plain text, toggled by e (#1030). Enter, taken in keys.ts,
+// acts on the cell; a click
 // only puts the ring on it (#873). A click leaves the keys with the prompt, which denies the ring
 // any move, so the press takes them for the pane first (#918).
 export function issueRows($: Render$, ui: Ui, shown: Snapshot, faded: Fading, open: number[], room: number, live: Running[], columns: number) {
@@ -209,11 +210,7 @@ export function issueRows($: Render$, ui: Ui, shown: Snapshot, faded: Fading, op
     return (
       <Box key={`#${issue.number}`} flexDirection="row" width={columns} height={1} overflow="hidden">
         <Box width={DISCLOSURE_CELLS} flexShrink={0}>
-          {isEpicRow(issue, epic) ? (
-            <Button key={openKey(issue.number)} plain={true} onPress={pick}>
-              <Text {...style}>{open.includes(issue.number) ? '▾' : '▸'}</Text>
-            </Button>
-          ) : null}
+          {isEpicRow(issue, epic) ? <Text {...style}>{open.includes(issue.number) ? '▾' : '▸'}</Text> : null}
         </Box>
         {lead(ui, emojiOf(issue), dotOf(issue, faded.now, live), style, dotStyle(issue, style, live))}
         {epic === undefined ? null : <Text>{SUB_INDENT}</Text>}
