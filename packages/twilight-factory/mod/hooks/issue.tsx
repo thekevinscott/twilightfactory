@@ -130,7 +130,8 @@ const tabView = (ui: ElementTable, tab: Tab, detail: IssueDetail, shownIssue: Op
   )
 }
 
-export const issueView = (ui: ElementTable, shownIssue: Opened, agent: AgentInfo | undefined, log: AgentLog | undefined, { startHere, back, enter, press, pick }: Presses) => {
+// The pane's title row takes only a string (`$.ui.open({ title })`), so the tabs share the Esc back row.
+export const issueView = (ui: ElementTable, shownIssue: Opened, agent: AgentInfo | undefined, log: AgentLog | undefined, { startHere, back, enter, press, pick }: Presses, columns: number) => {
   const { Box, Button, Text } = ui
   const { number, issue: detail, failure, tab = 'issue' } = shownIssue
   return (
@@ -140,12 +141,18 @@ export const issueView = (ui: ElementTable, shownIssue: Opened, agent: AgentInfo
         <Button key="back" plain={true} onPress={back}>
           <Text dimColor={true}>{ESC_HINT}</Text>
         </Button>
+        {(detail ? tabs(detail, agent) : []).map(({ tab: each, label, hotkey }) => (
+          <Button key={`tab-${each}`} plain={true} hotkey={hotkey} onPress={() => pick(each)}>
+            <Text bold={each === tab} dimColor={each !== tab}>{label}</Text>
+          </Button>
+        ))}
         {startHere ? (
           <Button key="start-agent" plain={true} hotkey="a" onPress={startHere}>
             {START_AGENT}
           </Button>
         ) : null}
       </Box>
+      <Text dimColor={true}>{'─'.repeat(Math.max(1, columns))}</Text>
       {agent ? (
         <Button key="agent" plain={true} onPress={enter}>
           <Text>{`agent · ${agent.status}`}</Text>
@@ -153,16 +160,7 @@ export const issueView = (ui: ElementTable, shownIssue: Opened, agent: AgentInfo
         </Button>
       ) : null}
       {detail ? (
-        <Box flexDirection="column">
-          <Box flexDirection="row" gap={2}>
-            {tabs(detail, agent).map(({ tab: each, label, hotkey }) => (
-              <Button key={`tab-${each}`} plain={true} hotkey={hotkey} onPress={() => pick(each)}>
-                <Text bold={each === tab} dimColor={each !== tab}>{label}</Text>
-              </Button>
-            ))}
-          </Box>
-          {tabView(ui, tab, detail, shownIssue, log, press)}
-        </Box>
+        tabView(ui, tab, detail, shownIssue, log, press)
       ) : (
         <Text dimColor={!failure} color={failure ? 'error' : undefined}>{failure ? `tf ${FAILED[failure]}` : `#${number} loading…`}</Text>
       )}
