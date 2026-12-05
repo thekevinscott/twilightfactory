@@ -63,6 +63,9 @@ const dotOf = (issue: Issue, now: number, live: Running[]) => {
   return unclaimed(issue) ? EMPTY : FULL
 }
 
+// By state, not glyph, so the dot stays dim when the icon changes (#1011).
+const inReview = (issue: Issue) => issue.state === 'open' && issue.status === 'PR'
+
 const FIXED = '✅'
 const NOT_PLANNED = '🚫'
 
@@ -72,13 +75,12 @@ const DOT_COLORS: Record<string, Style> = {
   '❌': { color: 'error' },
   '🚀': { color: 'success' },
   [FIXED]: { color: 'success' },
-  '📝': { dimColor: true },
   [NOT_PLANNED]: { dimColor: true },
 }
-const dotStyle = (issue: Issue, style: Style) => {
+const dotStyle = (issue: Issue, style: Style, live: Running[]) => {
   if (style.color) { return style }
-  if (spins(issue)) { return { color: 'suggestion' } }
-  if (unclaimed(issue)) { return { dimColor: true } }
+  if (spins(live)(issue)) { return { color: 'suggestion' } }
+  if (unclaimed(issue) || inReview(issue)) { return { dimColor: true } }
   return DOT_COLORS[rowIcon(issue)] ?? style
 }
 
@@ -213,7 +215,7 @@ export function issueRows($: Render$, ui: Ui, shown: Snapshot, faded: Fading, op
             </Button>
           ) : null}
         </Box>
-        {lead(ui, emojiOf(issue), dotOf(issue, faded.now, live), style, dotStyle(issue, style))}
+        {lead(ui, emojiOf(issue), dotOf(issue, faded.now, live), style, dotStyle(issue, style, live))}
         {epic === undefined ? null : <Text>{SUB_INDENT}</Text>}
         <Box flexShrink={1} overflow="hidden">
           <Button key={`#${issue.number}`} plain={true} autoFocus={index === 0 || undefined} onPress={pick}>

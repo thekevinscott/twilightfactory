@@ -8,6 +8,8 @@ export interface Issue {
   state: 'open' | 'closed'
   // The issue machine's icon.
   icon?: string
+  // The issue machine's state, e.g. PR while an open pull request closes it.
+  status?: string
   progress?: { done: number; total: number }
   // tf's newest comment on the issue or on an open pull request that closes it.
   note?: string
