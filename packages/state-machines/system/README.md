@@ -36,7 +36,7 @@ flowchart TD
 ```
 
 Actions:
-- **FILE_ISSUE**: files an issue labeled `red` and `claim` for the failed run. Its body names the failed job, its conclusion and its annotations (timeout, cancel, runner lost), so the agent knows a test failure from an infra failure. The [issue machine](../issue/README.md) starts the agent that fixes it; its PR closes the issue when it merges.
+- **FILE_ISSUE**: files an issue labeled `red` and `claim` for the failed run. Its body names the failed job, its conclusion and its annotations (timeout, cancel, runner lost), so the agent knows a test failure from an infra failure. For a job whose tests ran, it also lists the first ten failing tests from the job's log, each with its assertion message and line, since the agent can't read GitHub. The [issue machine](../issue/README.md) starts the agent that fixes it; its PR closes the issue when it merges.
 
 Decisions (Kevin, 11-24):
 - Prefer derived state always; store only if absolutely necessary. No competing sources of truth.
