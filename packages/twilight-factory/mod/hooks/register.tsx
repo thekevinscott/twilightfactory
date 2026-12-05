@@ -273,12 +273,13 @@ export const register: Register = on => {
     const back = follow([...statusKeys(shown), ...table.flat(), ...(popover?.keys ?? [])])
     if (back) { $.clock.after(REFOCUS_MS, () => void $.ui.focus({ requestId: PANE, key: back }).catch(() => undefined)) }
     const { Box } = ui
-    // The popover takes no room in the column, so a short list still grows to hold it.
+    // The popover takes no room in the column, so a short list still grows to hold it. The bar keeps to the pane's last row (#1013).
     return (
-      <Box flexDirection="column" minHeight={popover ? 1 + popover.rows : undefined}>
+      <Box flexDirection="column" flexGrow={1} minHeight={popover ? 1 + popover.rows : undefined}>
         {statusRow($, ui, shown, e.props.bodyColumns)}
         {issueRows($, ui, shown, faded, open, room, live, e.props.bodyColumns)}
         {failureRows(ui, shown)}
+        <Box flexGrow={1} />
         {commandBar(ui, commands)}
         {popover?.element}
       </Box>
