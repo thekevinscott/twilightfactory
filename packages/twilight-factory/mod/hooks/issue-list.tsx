@@ -136,7 +136,8 @@ export const rowKeys = (shown: Snapshot, faded: Fading, open: number[], room: nu
 async function loadIssue($: EngineInterface, number: number) {
   const { value, failure } = await runJson<IssueDetail>($, ['node', cliPath($.plugin.root), 'issue', String(number), '--json'])
   const loaded: Opened = value ? { number, issue: value } : { number, failure }
-  await update($, opened, last => (last.number === number ? loaded : last))
+  // The tabs draw before the detail loads (#1017), so a tab picked meanwhile stays picked.
+  await update($, opened, last => (last.number === number ? { ...loaded, ...(last.tab ? { tab: last.tab } : {}) } : last))
   await resize($)
 }
 
