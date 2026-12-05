@@ -105,7 +105,7 @@ export interface IssueDetail {
 
 export type Tab = 'issue' | 'pr' | 'diff' | 'agent'
 
-export type Answer = 'approve' | 'reject'
+export type Answer = 'approve'
 
 // The issue Enter opened, number 0 for none: loading while neither `issue` nor `failure` is set.
 // `confirming` is Kevin's answer to the first draft awaiting its second press; `answered` says how it went.

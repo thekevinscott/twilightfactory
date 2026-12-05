@@ -34,7 +34,7 @@ const openApproval = async (terminal: Parameters<typeof startClaude>[0]) => {
   // The approval lives on the PR tab (#967).
   await expectTerminal(term.getByText(/PR #6[12]\b/)).toBeVisible({ timeout: 15_000 });
   term.write('2');
-  await expectTerminal(term.getByText(/Needs you: approve or reject PR #61\b/)).toBeVisible({ timeout: 15_000 });
+  await expectTerminal(term.getByText(/Needs you: approve PR #61\b/)).toBeVisible({ timeout: 15_000 });
   return { term, log };
 };
 
@@ -58,11 +58,12 @@ test('y, then y again, marks the draft ready, which is how Kevin approves it', a
   await expect.poll(() => writes(log, 'POST', 'ReadyForReview').some(({ body }) => body.includes('PR_node61')), { timeout: 15_000 }).toBe(true);
 });
 
-test('n, then n again, closes the draft with a comment that Kevin does not approve it', async ({ terminal }) => {
+test('It offers no reject: n neither asks nor comments on or closes the draft', async ({ terminal }) => {
   const { term, log } = await openApproval(terminal);
+  await expectTerminal(term.getByText('Reject')).notToBeVisible();
   term.write('n');
-  await expectTerminal(term.getByText(/Reject PR #61\?/)).toBeVisible();
   term.write('n');
-  await expect.poll(() => writes(log, 'POST', '/issues/61/comments').some(({ body }) => body.includes('does not approve')), { timeout: 15_000 }).toBe(true);
-  await expect.poll(() => writes(log, 'PATCH', '/pulls/61').some(({ body }) => body.includes('closed')), { timeout: 15_000 }).toBe(true);
+  await expectTerminal(term.getByText(/Reject PR #61\?/)).notToBeVisible();
+  expect(writes(log, 'POST', '/issues/61/comments')).toEqual([]);
+  expect(writes(log, 'PATCH', '/pulls/61')).toEqual([]);
 });

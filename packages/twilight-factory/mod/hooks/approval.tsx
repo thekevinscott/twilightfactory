@@ -20,12 +20,11 @@ const size = ({ files }: Approval) => {
   return `${files.length} ${files.length === 1 ? 'file' : 'files'} · +${plus} −${minus}`
 }
 
-const needsYou = (pr: Approval) => [`Needs you: approve or reject PR #${pr.number}`, approvalFor(pr)].filter(Boolean).join(' · ')
+const needsYou = (pr: Approval) => [`Needs you: approve PR #${pr.number}`, approvalFor(pr)].filter(Boolean).join(' · ')
 
-// y and n ask, as in tf's own drilldown; the same key again answers.
+// y asks, as in tf's own drilldown; y again answers. No reject: Kevin closes an unwanted draft on GitHub (#968).
 const ANSWERS = {
   approve: { key: 'y', ask: 'Approve', effect: 'marks it ready, then auto-merge takes over', doing: 'Approving', done: 'Approved', after: 'it is ready, auto-merge takes over' },
-  reject: { key: 'n', ask: 'Reject', effect: 'closes it with a comment', doing: 'Rejecting', done: 'Rejected', after: 'closed' },
 } as const
 const CANCEL = { key: 'c', label: 'cancel' }
 const ALSO_WAITING = 'Also waiting on you:'
@@ -41,7 +40,7 @@ const approvalButtons = (ui: ElementTable, confirming: Answer | undefined, press
       <Button key="cancel" plain={true} hotkey={CANCEL.key} onPress={press}>{CANCEL.label}</Button>,
     ]
   }
-  return (['approve', 'reject'] as const).map(action => (
+  return (['approve'] as const).map(action => (
     <Button key={action} plain={true} hotkey={ANSWERS[action].key} onPress={press}>{ANSWERS[action].ask}</Button>
   ))
 }
@@ -90,7 +89,7 @@ type Run = (argv: string[]) => Promise<Failure | undefined>
 type Refusal = (action: Answer) => Promise<Failure | undefined>
 
 export const approvalPress = (set: Set, run: Run, refusal: Refusal, number: number, detail: IssueDetail | undefined) => {
-  // Kevin's answer goes through tf, which marks the draft ready or closes it with a comment.
+  // Kevin's answer goes through tf, which marks the draft ready.
   const answer = async (action: Answer, pr: Approval) => {
     const words = ANSWERS[action]
     await set(({ confirming: _, ...last }) => ({ ...last, answered: `${words.doing} PR #${pr.number}…` }))

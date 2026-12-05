@@ -26,10 +26,10 @@ test("Kevin approves a draft from the pull request's tab, not the issue's (#967)
   });
   term.write('\r');
   await expectTerminal(term.getByText('File a flake instead of a red issue when the same code passed elsewhere.')).toBeVisible({ timeout: 15_000 });
-  expect(term.getByText(/Needs you: approve or reject/).cells).toEqual([]);
+  expect(term.getByText(/Needs you: approve/).cells).toEqual([]);
 
   term.write('2');
-  await expectTerminal(term.getByText(/Needs you: approve or reject PR #61\b/)).toBeVisible({ timeout: 15_000 });
+  await expectTerminal(term.getByText(/Needs you: approve PR #61\b/)).toBeVisible({ timeout: 15_000 });
   term.write('y');
   await expectTerminal(term.getByText(/Approve PR #61\?/)).toBeVisible();
 });
