@@ -25,6 +25,8 @@ export interface Main {
   // "question" once tf asked Kevin on a red issue.
   phase?: 'question'
   lastRun?: number
+  // Summed across a running tests run's shards; absent until one reports.
+  progress?: { done: number, total: number, failed: string[] }
 }
 
 export interface Review {

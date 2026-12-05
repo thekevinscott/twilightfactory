@@ -86,6 +86,13 @@ const withFixerPhase = async (github: GitHub, repo: string, main: MainState) => 
   return gaveUp.includes(true) ? { ...main, phase: "question" as const } : main;
 };
 
+// Only a running tests run costs the extra read, and a failed read leaves the state without progress.
+const withProgress = async (github: GitHub, repo: string, run: gh.Run | null, main: MainState): Promise<MainState> => {
+  if (!run || run.status === "completed") { return main; }
+  const progress = await gh.testsProgress(github, repo, run.headSha).catch(() => undefined);
+  return progress ? { ...main, progress } : main;
+};
+
 // tf's pane notes what its loop did as it happens and keeps that in memory. A screen that isn't tf's own reads the
 // same from tf's newest marked comment on the issue or on an open pull request that closes it.
 const latestNote = (notes: gh.TfNote[], shown: number, closers: number[]) =>
@@ -120,7 +127,7 @@ export const snapshot = async (cwd: string) => {
   const config = await loadConfig(cwd);
   const { warning } = config;
   try {
-    const main = readState(github, repo).then(({ run: _run, ...read }) => withFixerPhase(github, repo, read));
+    const main = readState(github, repo).then(async ({ run, ...read }) => withProgress(github, repo, run, await withFixerPhase(github, repo, read)));
     const marked = issueMarks(github, repo, cwd, main.then(({ fixing }) => fixing ?? [], () => []));
     const [state, issues, { marks, closers }, bar, due, notes, behind] = await Promise.all([
       main,
