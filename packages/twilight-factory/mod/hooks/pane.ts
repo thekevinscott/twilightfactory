@@ -35,7 +35,7 @@ export const fading = atom({ plugin: 'tf', key: 'fading' } as const, { now: 0, i
 
 export const menu = atom({ plugin: 'tf', key: 'menu' } as const, { open: false } as RunMenu, { shape: 'menu-1' })
 
-export const agents = atom({ plugin: 'tf', key: 'agents' } as const, [] as Running[], { shape: 'agents-1' })
+export const agents = atom({ plugin: 'tf', key: 'agents' } as const, [] as Running[], { shape: 'agents-2' })
 
 // The epics whose sub-issues the list shows, by number.
 export const expanded = atom({ plugin: 'tf', key: 'expanded' } as const, [] as number[], { shape: 'expanded-1' })
