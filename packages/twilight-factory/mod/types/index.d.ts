@@ -134,6 +134,7 @@ export interface RunMenu {
 export interface Running {
   id: string
   description: string
+  cwd: string
 }
 
 declare module 'claude-code' {
