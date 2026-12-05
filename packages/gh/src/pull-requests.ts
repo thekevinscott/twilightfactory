@@ -48,8 +48,12 @@ export const enableAutoMerge = async (
     if (/already/i.test(message)) { return "already-enabled"; }
     if (!/clean status/i.test(message)) { throw error; }
   }
-  await github.graphql(mergeMutation, variables);
+  await mergePullRequest(github, { nodeId });
   return "merged";
+};
+
+export const mergePullRequest = async (github: Octokit, { nodeId }: Pick<PullRequest, "nodeId">) => {
+  await github.graphql(mergeMutation, { pullRequestId: nodeId, mergeMethod: "MERGE" });
 };
 
 const disableAutoMergeMutation = `
