@@ -25,6 +25,14 @@ export interface Main {
   // "question" once tf asked Kevin on a red issue.
   phase?: 'question'
   lastRun?: number
+  // The running tests run's progress so far.
+  progress?: RunProgress
+}
+
+export interface RunProgress {
+  done: number
+  total: number
+  failed: string[]
 }
 
 export interface Review {
