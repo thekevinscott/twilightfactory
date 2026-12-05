@@ -129,7 +129,8 @@ test('A header row above the issue rows names the issue and PR columns, aligned 
   const first = rowOf(term, '#91 Open and in review') ?? 0;
   const header = line(term, first - 1).map(cell => cell.data).join('');
   const prEnd = line(term, first).map(cell => cell.data).lastIndexOf('#') + '#95'.length - 1;
-  expect(header.indexOf('Issue')).toBe(colOf(term, '#91 Open and in review'));
+  // #90's row, as curtaincall's getByText counts 🏷️'s variation selector on #91's as a column of its own (#1011).
+  expect(header.indexOf('Issue')).toBe(colOf(term, '#90 Open since last week'));
   expect(header.lastIndexOf('PR') + 'PR'.length - 1).toBe(prEnd);
   term.write('\x1b[C');
   await expect.poll(ringOn(term, '#95', first)).toBe(true);

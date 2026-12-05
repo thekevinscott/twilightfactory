@@ -31,6 +31,9 @@ const cut = (text: string, first: number, rest: number) => {
   return pieces
 }
 
+// The text cut to at most `width` cells.
+export const clip = (text: string, width: number) => cut(text, Math.max(0, width), Math.max(1, width))[0] ?? ''
+
 // A diff line wider than the pane, as rows that each repeat its gutter, so paging counts rows and colour holds (#883).
 export const wrapDiff = (diff: string[], columns: number) =>
   diff.flatMap(line => {
