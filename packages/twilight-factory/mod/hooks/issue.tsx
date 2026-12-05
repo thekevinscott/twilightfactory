@@ -48,7 +48,7 @@ export interface AgentLog {
 const prNumber = ({ pullRequest, approvals = [] }: IssueDetail) => pullRequest?.number ?? approvals[0]?.number
 
 // Until the detail loads, the tabs come from what the list knows: the pull requests that close the issue (#1017).
-const tabs = (detail: IssueDetail | undefined, pullRequests: number[], agent: AgentInfo | undefined) => {
+export const tabs = (detail: IssueDetail | undefined, pullRequests: number[], agent: AgentInfo | undefined) => {
   const pr = detail ? prNumber(detail) : pullRequests[0]
   const diff = detail ? detail.pullRequest : pullRequests[0]
   return [
