@@ -89,20 +89,20 @@ export const AGENT_LOG = 40
 
 const commentRows = (comments: IssueDetail['comments']) => comments.reduce((sum, { body }) => sum + 2 + lines(body), 0)
 
-// Back, title, byline and the tabs, then the tab's own rows.
+// Back and the tabs, then the tab's own rows; the Issue tab opens with the title and byline.
 const tabRows = (issue: IssueDetail, tab: Opened['tab']) => {
   const pr = issue.pullRequest
   if (tab === 'agent') { return 2 + AGENT_LOG }
   if (tab === 'pr' && (pr || approvalRows(issue) > 0)) { return approvalRows(issue) + (pr ? 1 + lines(pr.body || ' ') + commentRows(pr.comments) : 0) }
   if (tab === 'diff' && pr) { return Math.min(pr.diff.length, DIFF_TAB) + 1 }
   if (tab === 'pr' || tab === 'diff') { return 1 }
-  return lines(issue.body || ' ') + commentRows(issue.comments)
+  return 2 + lines(issue.body || ' ') + commentRows(issue.comments)
 }
 
 export const wanted = (snapshot: Snapshot, { number, issue, tab }: Opened) => {
   if (number === 0) { return 1 + snapshot.issues.length + failureRowCount(snapshot) }
   if (!issue) { return 2 }
-  return 4 + tabRows(issue, tab)
+  return 2 + tabRows(issue, tab)
 }
 
 export const cliPath = (root: string) => `${root.replace(/\/[^/]+\/?$/, '')}/dist/cli.js`

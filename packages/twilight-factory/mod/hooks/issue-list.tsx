@@ -2,13 +2,14 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, UiPressArgument } from 'claude-code'
 
 import { DISCLOSURE_CELLS, EMPTY, FULL, lead } from './columns'
+import type { Style } from './columns'
 import { TICK_MS, hex, spinFrame } from './fade'
 import { owns, startable } from './issue'
 import { runJson } from './failure'
 import { cliPath, row, rowIcon } from './format'
 import { PANE, TITLE, resize, session, treeRows } from './pane'
 import type { Render$, Ui } from './pane'
-import { cellKeys, hasPullRequest, isEpicRow, openKey, prKey } from './table'
+import { cellKeys, isEpicRow, openKey, prKey, pullRequestLabel } from './table'
 import type { Fading, Issue, IssueDetail, Opened, Running, Snapshot, Tab } from '../types'
 
 const agents = atom({ plugin: 'tf', key: 'agents' } as const, [] as Running[], { shape: 'agents-2' })
@@ -17,7 +18,6 @@ const opened = atom({ plugin: 'tf', key: 'opened' } as const, { number: 0 } as O
 const snapshot = atom({ plugin: 'tf', key: 'snapshot' } as const, { issues: [] } as Snapshot, { shape: 'snapshot-2' })
 
 const SUB_INDENT = ' '.repeat(2)
-const PR_MARK = '✓'
 
 let ticking: { cancel: () => void } | undefined
 
@@ -63,6 +63,21 @@ const dotOf = (issue: Issue, now: number, live: Running[]) => {
 
 const FIXED = '✅'
 const NOT_PLANNED = '🚫'
+
+// Theme names, so the dot follows Claude Code's light and dark themes (#992).
+const DOT_COLORS: Record<string, Style> = {
+  '🙋': { color: 'warning' },
+  '❌': { color: 'error' },
+  '🚀': { color: 'success' },
+  [FIXED]: { color: 'success' },
+  '📝': { dimColor: true },
+  [NOT_PLANNED]: { dimColor: true },
+}
+const dotStyle = (issue: Issue, style: Style) => {
+  if (style.color) { return style }
+  if (unclaimed(issue)) { return { dimColor: true } }
+  return DOT_COLORS[rowIcon(issue)] ?? style
+}
 
 const gone = (previous: Issue[], current: Issue[], known: Set<number>) => {
   const still = new Set(current.map(({ number }) => number))
@@ -138,7 +153,20 @@ export async function openIssue($: EngineInterface, picked: number, tab?: Tab) {
   await loadIssue($, picked)
 }
 
-// A row's cells are Buttons: the issue keyed by its number, an epic's disclosure and the pull request's checkmark
+function prCell({ Box, Button, Text }: Ui, issue: Issue, width: number, style: { color?: string; dimColor: boolean }, pick: (press: UiPressArgument) => Promise<void>) {
+  const label = pullRequestLabel(issue)
+  return (
+    <Box width={width} flexShrink={0}>
+      {label ? (
+        <Button key={prKey(issue.number)} plain={true} onPress={pick}>
+          <Text {...style}>{label}</Text>
+        </Button>
+      ) : null}
+    </Box>
+  )
+}
+
+// A row's cells are Buttons: the issue keyed by its number, an epic's disclosure and the pull request's number
 // by table.ts, so ctrl+x tab, the arrows and a click reach them. Enter, taken in keys.ts, acts on the cell; a click
 // only puts the ring on it (#873). A click leaves the keys with the prompt, which denies the ring
 // any move, so the press takes them for the pane first (#918).
@@ -160,6 +188,8 @@ export function issueRows($: Render$, ui: Ui, shown: Snapshot, faded: Fading, op
   const drawn = treeRows(rows, open).slice(0, room)
   session.rows = drawn.map(({ issue }) => `#${issue.number}`)
   if (drawn.some(({ issue }) => spins(live)(issue)) && session.spinFrame === undefined) { startTicking($) }
+  // As wide as the widest number shown, so every title ends in one column.
+  const prCells = Math.max(0, ...drawn.map(({ issue }) => pullRequestLabel(issue).length))
   return drawn.map(({ issue, epic }, index) => {
     const style = { color: color(issue), dimColor: issue.state === 'closed' && !starts.has(issue.number) }
     return (
@@ -171,7 +201,7 @@ export function issueRows($: Render$, ui: Ui, shown: Snapshot, faded: Fading, op
             </Button>
           ) : null}
         </Box>
-        {lead(ui, emojiOf(issue), dotOf(issue, faded.now, live), style)}
+        {lead(ui, emojiOf(issue), dotOf(issue, faded.now, live), style, dotStyle(issue, style))}
         {epic === undefined ? null : <Text>{SUB_INDENT}</Text>}
         <Box flexShrink={1} overflow="hidden">
           <Button key={`#${issue.number}`} plain={true} autoFocus={index === 0 || undefined} onPress={pick}>
@@ -182,13 +212,7 @@ export function issueRows($: Render$, ui: Ui, shown: Snapshot, faded: Fading, op
           </Button>
         </Box>
         <Box flexGrow={1} minWidth={1} />
-        {hasPullRequest(issue) ? (
-          <Box flexShrink={0}>
-            <Button key={prKey(issue.number)} plain={true} onPress={pick}>
-              <Text {...style}>{PR_MARK}</Text>
-            </Button>
-          </Box>
-        ) : null}
+        {prCells > 0 ? prCell(ui, issue, prCells, style, pick) : null}
       </Box>
     )
   })

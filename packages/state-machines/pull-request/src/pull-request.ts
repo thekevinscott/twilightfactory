@@ -4,6 +4,9 @@ import { machine } from "twilight-state-machine";
 export type PullRequestState = "DISABLE_AUTOMERGE" | "SET_TO_AUTOMERGE" | "AGENT" | "WAIT";
 
 export interface PullRequestInput {
+  draft: boolean;
+  // Kevin's latest review on it is an approval.
+  approved: boolean;
   // From its start until it has delivered or commented; auto-merge stays off meanwhile, so the PR can't merge under it (#913).
   agentWorking: boolean;
   autoMerge: boolean;
@@ -17,6 +20,7 @@ export interface PullRequestInput {
 export type PullRequestInputs = { [K in keyof PullRequestInput]: AsyncIterable<PullRequestInput[K]> };
 
 export const pullRequestState = (input: PullRequestInput): PullRequestState => {
+  if (input.draft) { return input.approved ? "SET_TO_AUTOMERGE" : "WAIT"; }
   if (input.agentWorking) { return input.autoMerge ? "DISABLE_AUTOMERGE" : "AGENT"; }
   if (!input.autoMerge) { return "SET_TO_AUTOMERGE"; }
   if (input.conflicted || input.newComments || input.ownTestsFailed) { return "AGENT"; }
