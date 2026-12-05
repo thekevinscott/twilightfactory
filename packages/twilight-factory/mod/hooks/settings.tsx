@@ -1,13 +1,16 @@
-import { read, update } from 'claude-code'
+import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
 import { FAILED, runJson, runOk } from './failure'
 import { cliPath } from './format'
-import { PANE, resize, settings, settingsRows } from './pane'
+import { PANE, resize, settingsRows } from './pane'
 import type { Ui } from './pane'
+import type { SettingsView } from '../types'
 
 // Settings are kept apart from the status menu's actions (#959): a popover of this checkout's .twilightfactory/state.json,
 // read and written through tf's CLI, one row per key, edited in place (#1004).
+
+const settings = atom({ plugin: 'tf', key: 'settings' } as const, { open: false } as SettingsView, { shape: 'settings-1' })
 
 const REFOCUS_MS = 50
 

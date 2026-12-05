@@ -47,6 +47,15 @@ const REFOCUS_MS = 50
 
 // The review or an opened issue take the pane over until back, as tf's own take its window: a pane opened
 // from a press here would open behind this one.
+// Where an arrow moves the ring: within the settings popover while it is open, else on the status row or the list.
+// Declared here, not in register, as Claude Code follows $ only into a function declared at the top of the file.
+function arrow($: Parameters<typeof arrowKey>[0], modal: string[], drawn: string[], table: string[][], key: Arrow) {
+  if (modal.length === 0) { return arrowKey($, drawn, table, session.ringed, key) }
+  const target = settingsMove(modal, session.ringed, key)
+  if (target && target !== session.ringed) { void $.ui.focus({ requestId: PANE, key: target }).catch(() => undefined) }
+  return target
+}
+
 async function takeover($: Render$, ui: Ui, shown: Snapshot, columns: number) {
   const shownDiff = await read($, diff)
   if (shownDiff.length > 0) {
@@ -205,13 +214,6 @@ export const register: Register = on => {
   let table: string[][] = []
   // The settings popover's keys, as last drawn; empty while it is closed.
   let modal: string[] = []
-  // Where an arrow moves the ring: within the settings popover while it is open, else on the status row or the list.
-  const arrow = ($: Parameters<typeof arrowKey>[0], key: Arrow) => {
-    if (modal.length === 0) { return arrowKey($, drawn, table, session.ringed, key) }
-    const target = settingsMove(modal, session.ringed, key)
-    if (target && target !== session.ringed) { void $.ui.focus({ requestId: PANE, key: target }).catch(() => undefined) }
-    return target
-  }
   // The row to put the ring back on, if any.
   const follow = (keys: string[]) => {
     const at = session.ringed === undefined ? -1 : drawn.indexOf(session.ringed)
@@ -237,16 +239,16 @@ export const register: Register = on => {
   // In a settings input they move its cursor.
   on('ui.key', { component: 'Pane', requestId: PANE, key: 'right' }, async ($, e, next) => {
     if (modal.length > 0 && isSettingInput(session.ringed)) { return next(e) }
-    moved(arrow($, 'right'))
+    moved(arrow($, modal, drawn, table, 'right'))
     return {}
   })
   on('ui.key', { component: 'Pane', requestId: PANE, key: 'left' }, async ($, e, next) => {
     if (modal.length > 0 && isSettingInput(session.ringed)) { return next(e) }
-    moved(arrow($, 'left'))
+    moved(arrow($, modal, drawn, table, 'left'))
     return {}
   })
-  on('ui.key', { component: 'Pane', requestId: PANE, key: 'up' }, async ($, e, next) => (!(e.ctrl || e.meta || e.shift) && (moved(arrow($, 'up')) || modal.length > 0) ? {} : next(e)))
-  on('ui.key', { component: 'Pane', requestId: PANE, key: 'down' }, async ($, e, next) => (!(e.ctrl || e.meta || e.shift) && (moved(arrow($, 'down')) || modal.length > 0) ? {} : next(e)))
+  on('ui.key', { component: 'Pane', requestId: PANE, key: 'up' }, async ($, e, next) => (!(e.ctrl || e.meta || e.shift) && (moved(arrow($, modal, drawn, table, 'up')) || modal.length > 0) ? {} : next(e)))
+  on('ui.key', { component: 'Pane', requestId: PANE, key: 'down' }, async ($, e, next) => (!(e.ctrl || e.meta || e.shift) && (moved(arrow($, modal, drawn, table, 'down')) || modal.length > 0) ? {} : next(e)))
   on('ui.key', { component: 'Pane', requestId: PANE, key: 'return' }, async ($, e, next) => (!(e.ctrl || e.meta || e.shift) && (await enterKey($, session.ringed)) ? {} : next(e)))
   on('ui.key', { component: 'Pane', requestId: PANE, key: 'a' }, async ($, e, next) => (!(e.ctrl || e.meta) && (await agentKey($, session.ringed)) ? {} : next(e)))
   on('ui.key', { component: 'Pane', requestId: PANE, key: 'j' }, async ($, e, next) => (moved(!(e.ctrl || e.meta) && (await vimKey($, session.ringed, e))) ? {} : next(e)))
