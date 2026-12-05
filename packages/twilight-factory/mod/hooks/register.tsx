@@ -275,9 +275,12 @@ export const register: Register = on => {
     const back = follow([...statusKeys(shown), ...table.flat(), ...(popover?.keys ?? [])])
     if (back) { $.clock.after(REFOCUS_MS, () => void $.ui.focus({ requestId: PANE, key: back }).catch(() => undefined)) }
     const { Box } = ui
-    // The popover takes no room in the column, so a short list still grows to hold it. The bar keeps to the pane's last row (#1013).
+    // The popover takes no room in the column, so a short list still grows to hold it. The bar keeps to the pane's last row
+    // (#1013): docked, the column fills the pane, as flexGrow alone leaves it the list's height.
+    const docked = e.props.placement === 'dock' ? e.props.scroll.bodyRows : 0
+    const tall = Math.max(docked, popover ? 1 + popover.rows : 0)
     return (
-      <Box flexDirection="column" flexGrow={1} minHeight={popover ? 1 + popover.rows : undefined}>
+      <Box flexDirection="column" flexGrow={1} minHeight={tall > 0 ? tall : undefined}>
         {statusRow($, ui, shown, e.props.bodyColumns)}
         {issueRows($, ui, shown, faded, open, room, live, e.props.bodyColumns)}
         {failureRows(ui, shown)}
