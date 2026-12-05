@@ -16,6 +16,9 @@ export interface Run {
   headSha: string;
   displayTitle: string;
   url: string;
+  // When its latest attempt started, and when GitHub last touched it: a finished run's end.
+  startedAt?: string;
+  updatedAt?: string;
 }
 
 export const runKind = (run: Pick<Run, "displayTitle">): Kind => (run.displayTitle.includes("(measured)") ? "measured" : "plain");
@@ -33,6 +36,8 @@ export interface ApiRun {
   head_sha: string;
   display_title: string;
   html_url: string;
+  run_started_at?: string | null;
+  updated_at?: string;
 }
 
 export const toRun = (run: ApiRun): Run => ({
@@ -43,6 +48,8 @@ export const toRun = (run: ApiRun): Run => ({
   headSha: run.head_sha,
   displayTitle: run.display_title,
   url: run.html_url,
+  startedAt: run.run_started_at ?? run.created_at,
+  updatedAt: run.updated_at,
 });
 
 // The workflow sets `run-name: Tests (${{ inputs.kind }})`, so the kind shows in the title.
@@ -75,6 +82,14 @@ const settle = async (github: Octokit, repo: string, run: Run): Promise<Run> =>
   run.status === "completed" && run.conclusion === "cancelled" && (await hitTimeout(github, repo, run.id))
     ? { ...run, conclusion: "timed_out" }
     : run;
+
+export const isGreen = (run: Run) => run.status === "completed" && run.conclusion === "success";
+
+// How long a finished run took, in seconds, or null when GitHub did not say.
+export const duration = ({ startedAt, updatedAt }: Run) => {
+  const seconds = (Date.parse(updatedAt ?? "") - Date.parse(startedAt ?? "")) / 1000;
+  return Number.isFinite(seconds) && seconds > 0 ? Math.round(seconds) : null;
+};
 
 export const isRed = (run: Run) => run.status === "completed" && (run.conclusion === "failure" || run.conclusion === "timed_out");
 
