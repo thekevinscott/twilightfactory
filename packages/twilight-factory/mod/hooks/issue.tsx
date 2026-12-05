@@ -143,7 +143,6 @@ export const issueView = (ui: ElementTable, shownIssue: Opened, agent: AgentInfo
             {START_AGENT}
           </Button>
         ) : null}
-        {detail?.closingPullRequest ? <Text>{detail.closingPullRequest}</Text> : null}
       </Box>
       {agent ? (
         <Button key="agent" plain={true} onPress={enter}>
