@@ -1,13 +1,16 @@
-import { read, update } from 'claude-code'
+import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
 import { FAILED, runJson, runOk } from './failure'
 import { cliPath } from './format'
-import { PANE, resize, settings, settingsRows } from './pane'
+import { PANE, resize, session, settingsRows } from './pane'
 import type { Ui } from './pane'
+import type { SettingsView } from '../types'
 
 // Settings are kept apart from the status menu's actions (#959): a popover of this checkout's .twilightfactory/state.json,
 // read and written through tf's CLI, one row per key, edited in place (#1004).
+
+const settings = atom({ plugin: 'tf', key: 'settings' } as const, { open: false } as SettingsView, { shape: 'settings-1' })
 
 const REFOCUS_MS = 50
 
@@ -23,22 +26,34 @@ const shownValue = (value: unknown) => (typeof value === 'string' ? value : JSON
 
 async function load($: EngineInterface) {
   const { value, failure } = await runJson<Record<string, unknown>>($, ['node', cliPath($.plugin.root), 'settings', '--json'])
-  await update($, settings, last => ({ open: last.open, ...(value ? { values: value } : { failure }) }))
+  await update($, settings, last => ({ open: last.open, ...(last.ringed ? { ringed: true as const } : {}), ...(value ? { values: value } : { failure }) }))
   await resize($)
   return value
 }
 
+// Claude Code skips the pane's own ui.focus hook for a focus the mod raises off a key, so the ring is recorded here.
+function refocus($: EngineInterface, key: string, then?: () => Promise<unknown>) {
+  $.clock.after(REFOCUS_MS, () => {
+    session.ringed = key
+    void $.ui
+      .focus({ requestId: PANE, key })
+      .then(() => then?.())
+      .catch(() => undefined)
+  })
+}
+
+// The values show once the ring is on the first, as keys typed before would go nowhere.
 export async function openSettings($: EngineInterface) {
   await update($, settings, () => ({ open: true }))
   const values = await load($)
   const [first] = Object.keys(values ?? {})
-  $.clock.after(REFOCUS_MS, () => void $.ui.focus({ requestId: PANE, key: first ? inputKey(first) : 'settings-back' }).catch(() => undefined))
+  refocus($, first ? inputKey(first) : 'settings-back', () => update($, settings, last => (last.open ? { ...last, ringed: true as const } : last)))
 }
 
 async function closeSettings($: EngineInterface) {
   await update($, settings, () => ({ open: false }))
   await resize($)
-  $.clock.after(REFOCUS_MS, () => void $.ui.focus({ requestId: PANE, key: 'settings' }).catch(() => undefined))
+  refocus($, 'settings')
 }
 
 async function save($: EngineInterface, key: string, value: string) {
@@ -47,7 +62,9 @@ async function save($: EngineInterface, key: string, value: string) {
   await load($)
 }
 
-export const settingsOpen = async ($: EngineInterface) => (await read($, settings)).open
+export async function settingsOpen($: EngineInterface) {
+  return (await read($, settings)).open
+}
 
 // The key goes on unanswered after 50 ms, so closeSettings is not awaited.
 export function settingsKeys(on: Parameters<Register>[0]) {
@@ -88,14 +105,18 @@ export async function settingsPopover($: EngineInterface, { Box, Button, Input, 
       {entries.length === 0
         ? empty
         : entries.map(([key, value], index) => (
-            <Input
-              key={inputKey(key)}
-              label={key}
-              value={shownValue(value)}
-              submitLabel="save"
-              autoFocus={index === 0 ? true : undefined}
-              onSubmit={text => void save($, key, text)}
-            />
+            // Claude Code marks a ringed Input only by its cursor, so its name is drawn here, reversed while ringed.
+            <Box key={`row-${key}`} flexDirection="row">
+              <Text inverse={session.ringed === inputKey(key)}>{key}</Text>
+              <Input
+                key={inputKey(key)}
+                label=""
+                value={view.ringed ? shownValue(value) : ''}
+                submitLabel="save"
+                autoFocus={index === 0 ? true : undefined}
+                onSubmit={text => void save($, key, text)}
+              />
+            </Box>
           ))}
     </Box>
   )

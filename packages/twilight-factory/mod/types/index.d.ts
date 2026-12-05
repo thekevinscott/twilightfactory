@@ -143,6 +143,8 @@ export interface SettingsView {
   open: boolean
   values?: Record<string, unknown>
   failure?: Failure
+  // Set once the ring is on the popover, so its values show only where typing reaches them.
+  ringed?: true
 }
 
 // A subagent of this session that has not ended, as the status row shows it.

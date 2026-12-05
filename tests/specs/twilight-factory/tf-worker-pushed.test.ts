@@ -1,0 +1,80 @@
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { expect, test } from 'vitest';
+
+// #1041: an agent ran `git reset HEAD~1` over a commit tf had already pushed and committed it again, so tf's push
+// failed non-fast-forward. tf-worker's guard refuses to rewrite a commit that is on origin.
+
+const root = fileURLToPath(new URL('../../../', import.meta.url));
+const guard = `${root}.claude/hooks/tf-worker-guard.mjs`;
+
+const git = (cwd: string, ...args: string[]) =>
+  spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'init.defaultBranch=main', ...args], { cwd, encoding: 'utf8' });
+
+const commit = (dir: string, file: string) => {
+  writeFileSync(join(dir, file), `${file}\n`);
+  git(dir, 'add', file);
+  git(dir, 'commit', '-qm', `Add ${file}`);
+};
+
+// A clone on issue-12 whose one commit past main is pushed; `local` adds one that isn't.
+const clone = (local: boolean) => {
+  const base = mkdtempSync(join(tmpdir(), 'tf-worker-pushed-'));
+  const origin = join(base, 'origin.git');
+  const dir = join(base, 'work');
+  git(base, 'init', '-q', '--bare', origin);
+  git(base, 'clone', '-q', origin, dir);
+  commit(dir, 'README.md');
+  git(dir, 'push', '-q', 'origin', 'HEAD:main');
+  git(dir, 'checkout', '-qb', 'issue-12');
+  commit(dir, 'pushed.ts');
+  git(dir, 'push', '-q', 'origin', 'issue-12');
+  if (local) { commit(dir, 'local.ts'); }
+  return dir;
+};
+
+const run = (cwd: string, command: string) =>
+  spawnSync('node', [guard], { cwd, input: JSON.stringify({ tool_name: 'Bash', cwd, tool_input: { command } }), encoding: 'utf8' });
+
+test.each([
+  'git reset HEAD~1',
+  'git reset --soft HEAD~1',
+  'git reset --hard HEAD^',
+  'git reset --mixed origin/main',
+  'git commit --amend --no-edit',
+  'git add -A && git commit --amend -m "Keep a tab picked"',
+  'git rebase origin/main',
+  'git rebase -i HEAD~1',
+])('The guard refuses to rewrite a pushed commit: %s', command => {
+  const { status, stderr } = run(clone(false), command);
+  expect(status).toBe(2);
+  expect(stderr).toContain('already pushed');
+});
+
+test.each(['git reset HEAD~1', 'git reset --soft HEAD~1', 'git commit --amend --no-edit', 'git rebase origin/issue-12'])(
+  'The guard lets %s rewrite a commit that is not pushed yet',
+  command => {
+    expect(run(clone(true), command).status).toBe(0);
+  },
+);
+
+test.each([
+  'git reset',
+  'git reset HEAD pushed.ts',
+  'git reset -- pushed.ts',
+  'git reset --hard',
+  'git reset --hard origin/issue-12',
+  'git rebase --abort',
+  'git commit -m "Fix bar"',
+])('The guard lets %s through on a pushed branch', command => {
+  expect(run(clone(false), command).status).toBe(0);
+});
+
+test('The guard lets an agent rewrite a branch that was never pushed', () => {
+  const dir = clone(false);
+  git(dir, 'checkout', '-qb', 'issue-13');
+  expect(run(dir, 'git reset HEAD~1').status).toBe(0);
+});

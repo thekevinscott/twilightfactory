@@ -75,13 +75,16 @@ export async function refreshAgents($: EngineInterface) {
   if (JSON.stringify(live) !== JSON.stringify(await read($, agents))) { await update($, agents, () => live) }
 }
 
-// Rows the list or the issue view draws beyond what wanted counts: expanded sub-issues, the command bar, the issue's agent, and room
+// Rows the list or the issue view draws beyond what wanted counts: expanded sub-issues, fading rows, the command bar, the issue's agent, and room
 // under the status row for the open menu or settings, which float over the list (#950, #1004).
 async function extraRows($: EngineInterface, number: number) {
   if (number === 0) {
     const shown = await read($, snapshot)
     const subs = treeRows(shown.issues, await read($, expanded)).length - shown.issues.length
-    const extra = subs + (session.bar ? 1 : 0)
+    const faded = (await read($, fading)).issues.filter(({ issue }) => shown.issues.every(({ number: open }) => open !== issue.number)).length
+    // wanted counts the header row only with open issues listed; fading rows draw under it too.
+    const header = shown.issues.length === 0 && faded > 0 ? 1 : 0
+    const extra = subs + faded + header + (session.bar ? 1 : 0)
     const rows = wanted(shown, { number: 0 }) + extra
     const shownSettings = await read($, settings)
     const popover = Math.max((await read($, menu)).open ? MENU_ROWS : 0, shownSettings.open ? settingsRows(shownSettings) : 0)

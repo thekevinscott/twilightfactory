@@ -115,17 +115,37 @@ const command = (mod: string, argv0?: string, parent?: string) => {
 // before. A Button mounts before it shows, so 300 ms after the spec saw it is always past that.
 export const clickable = (seenAt: number) => sleep(Math.max(0, seenAt + 300 - Date.now()));
 
+const KEY_GAP_MS = 100;
+
+// Two writes in a row can reach Claude Code in one read, and then neither key raises the mod's ui.key hooks: Left and
+// Enter on an epic came through only about half the time. Writes sent closer than KEY_GAP_MS apart are held back to it,
+// as a person's keys arrive; a write with none before it still goes at once.
+const spaced = <Term extends { write: (text: string) => void }>(term: Term) => {
+  const write = term.write.bind(term);
+  let free = 0;
+  term.write = (text: string) => {
+    const now = Date.now();
+    const at = Math.max(now, free);
+    free = at + KEY_GAP_MS;
+    if (at === now) { write(text); }
+    else { setTimeout(() => write(text), at - now); }
+  };
+  return term;
+};
+
 // `env` is the proxy session's, so every request Claude Code makes is answered and logged by the test's proxy.
 export const startClaude = (
   terminal: TerminalFactory,
   { mod, env, cols = 120, cwd = mkdtempSync(path.join(tmpdir(), 'tf-claude-cwd-')), argv0, parent }: StartOptions,
 ) =>
-  terminal(['env', '-C', cwd, ...command(mod, argv0, parent)].join(' '), {
-    cols,
-    rows: 40,
-    // A runtime folder of its own, so the mod never asks a real tf loop which session may write.
-    env: { XDG_RUNTIME_DIR: mkdtempSync(path.join(tmpdir(), 'tf-runtime-')), ...env, PATH: `${stubBin()}:${process.env.PATH}`, CLAUDE_CONFIG_DIR: configDir(cwd), ANTHROPIC_API_KEY: API_KEY, ANTHROPIC_BASE_URL: API_URL },
-  });
+  spaced(
+    terminal(['env', '-C', cwd, ...command(mod, argv0, parent)].join(' '), {
+      cols,
+      rows: 40,
+      // A runtime folder of its own, so the mod never asks a real tf loop which session may write.
+      env: { XDG_RUNTIME_DIR: mkdtempSync(path.join(tmpdir(), 'tf-runtime-')), ...env, PATH: `${stubBin()}:${process.env.PATH}`, CLAUDE_CONFIG_DIR: configDir(cwd), ANTHROPIC_API_KEY: API_KEY, ANTHROPIC_BASE_URL: API_URL },
+    }),
+  );
 
 const answered = async (ready: () => boolean, tries = 150): Promise<void> => {
   if (tries === 0 || ready()) { return; }

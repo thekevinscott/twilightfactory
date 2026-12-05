@@ -3,7 +3,7 @@ import type { EngineInterface, Register, UiPressArgument } from 'claude-code'
 
 import { DISCLOSURE_CELLS, EMPTY, FULL, LEAD_CELLS, lead } from './columns'
 import type { Style } from './columns'
-import { cells, fitTo, progressText, statusParts } from './format'
+import { cells, clip, fitTo, progressText, statusParts } from './format'
 import { MENU, menuItems, runChoice } from './menu'
 import { PANE, TITLE, resize, session } from './pane'
 import type { Render$, Ui } from './pane'
@@ -75,13 +75,17 @@ export function statusRow($: Render$, ui: Ui, shown: Snapshot, columns: number) 
   const settingsCells = GAP + cells(SETTINGS_ICON)
   // The icon and dot sit outside the button, as on the issue rows. The dot is full while tests run on main, and blank
   // while it passes (#991).
-  const { icon, text: stateText } = statusParts(shown)
+  const { icon, text: fullState } = statusParts(shown)
   const dot = statusDot(shown, icon)
   const reviewMin = review ? GAP + cells(review.bare ?? review.text) : 0
-  const progress = runProgress(shown, columns - LEAD_CELLS - cells(stateText) - reviewMin - GAP - cells(releaseText) - settingsCells)
-  const stateCells = LEAD_CELLS + cells(stateText) + (progress?.cells ?? 0)
-  const fits = (text: string) => stateCells + GAP + cells(text) + GAP + cells(releaseText) + settingsCells <= columns
+  const progress = runProgress(shown, columns - LEAD_CELLS - cells(fullState) - reviewMin - GAP - cells(releaseText) - settingsCells)
+  const progressCells = progress?.cells ?? 0
+  const rest = (text: string | undefined) => (text === undefined ? 0 : GAP + cells(text)) + GAP + cells(releaseText) + settingsCells
+  const fits = (text: string) => LEAD_CELLS + cells(fullState) + progressCells + rest(text) <= columns
   const reviewText = review && !fits(review.text) && review.bare ? review.bare : review?.text
+  // A state too long even beside the bare bar is cut, so the gaps between the buttons stay.
+  const stateText = clip(fullState, columns - LEAD_CELLS - progressCells - rest(reviewText))
+  const stateCells = LEAD_CELLS + cells(stateText) + progressCells
   // Centered right of the blank disclosure column, so it sits midway between the state's icon and release.
   const reviewGap = Math.max(GAP, Math.floor((columns - settingsCells - DISCLOSURE_CELLS - cells(reviewText ?? '')) / 2) - (stateCells - DISCLOSURE_CELLS))
   return (
