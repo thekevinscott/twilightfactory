@@ -109,3 +109,17 @@ test('An epic\'s row leads with its disclosure cell, and Enter on it opens and c
   await expectTerminal(term.getByText('#121 First child task')).notToBeVisible();
   await expectTerminal(term.getByText('▸')).toBeVisible();
 }, 60_000);
+
+test('A header row above the issue rows names the issue and PR columns, aligned to their cells, and the arrows skip it', async ({ terminal }) => {
+  const term = await startTable(terminal);
+  const first = rowOf(term, '#91 Open and in review') ?? 0;
+  const header = line(term, first - 1).map(cell => cell.data).join('');
+  const checkCol = line(term, first).map(cell => cell.data).lastIndexOf('✓');
+  expect(header.indexOf('Issue')).toBe(colOf(term, '#91 Open and in review'));
+  expect(header.lastIndexOf('PR') + 'PR'.length - 1).toBe(checkCol);
+  term.write('\x1b[C');
+  await expect.poll(ringOn(term, '✓', first)).toBe(true);
+  term.write('\x1b[A');
+  await expect.poll(() => ringed(term)().some(({ row }) => row === first - 2)).toBe(true);
+  expect(ringed(term)().some(({ row }) => row === first - 1)).toBe(false);
+}, 60_000);
