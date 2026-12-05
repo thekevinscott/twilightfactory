@@ -11,6 +11,9 @@ const PR = 'pr:'
 
 export const hasPullRequest = (issue: Issue) => issue.state === 'open' && (issue.pullRequests?.length ?? 0) > 0
 
+// The PR cell names the pull request Enter on it opens (#997).
+export const pullRequestLabel = (issue: Issue) => (hasPullRequest(issue) ? `#${issue.pullRequests?.[0]}` : '')
+
 // Only a top-level row opens: sub-issues are never expanded in turn.
 export const isEpicRow = (issue: Issue, epic: number | undefined) => epic === undefined && (issue.subIssues?.length ?? 0) > 0
 

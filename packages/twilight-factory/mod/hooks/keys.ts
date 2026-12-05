@@ -43,7 +43,7 @@ export async function agentKey($: EngineInterface, ringed: string | undefined) {
   return true
 }
 
-// Enter on the list's cell `ringed`: an epic's disclosure opens or closes it, the issue opens it, and the checkmark opens
+// Enter on the list's cell `ringed`: an epic's disclosure opens or closes it, the issue opens it, and the PR's number opens
 // its pull request's tab (#980). Taken here, not left to the cell's onPress: a redraw that lands with the key, as the
 // one after the ring moves can under load, drops the press (#758). Whether the key was taken.
 export async function enterKey($: EngineInterface, ringed: string | undefined) {
