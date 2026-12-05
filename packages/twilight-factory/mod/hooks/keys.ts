@@ -6,6 +6,7 @@ import { toggleEpic } from './epics'
 import { startable } from './issue'
 import { openIssue } from './issue-list'
 import { PANE, TITLE, session } from './pane'
+import { settingsOpen } from './settings'
 import { statusRowMove } from './status-row'
 import { kindOf, rowOf, tableMove } from './table'
 import type { Arrow } from './table'
@@ -30,7 +31,7 @@ export function upKey(on: Parameters<Register>[0]) {
 
 // a on the list's row `ringed` starts an agent on that issue, as tf's own pane does. Whether the key was taken.
 export async function agentKey($: EngineInterface, ringed: string | undefined) {
-  if ((await read($, opened)).number !== 0 || (await read($, diff)).length > 0) { return false }
+  if ((await read($, opened)).number !== 0 || (await read($, diff)).length > 0 || (await settingsOpen($))) { return false }
   const { repo, issues } = await read($, snapshot)
   const issue = [...issues, ...issues.flatMap(top => top.subIssues ?? [])].find(({ number }) => `#${number}` === rowOf(ringed ?? ''))
   if (!issue) { return false }
@@ -48,7 +49,7 @@ export async function agentKey($: EngineInterface, ringed: string | undefined) {
 // one after the ring moves can under load, drops the press (#758). Whether the key was taken.
 export async function enterKey($: EngineInterface, ringed: string | undefined) {
   if (!(ringed && session.rows.includes(rowOf(ringed)))) { return false }
-  if ((await read($, opened)).number !== 0 || (await read($, diff)).length > 0) { return false }
+  if ((await read($, opened)).number !== 0 || (await read($, diff)).length > 0 || (await settingsOpen($))) { return false }
   const number = Number(rowOf(ringed).slice(1))
   const kind = kindOf(ringed)
   if (kind === 'open') { void toggleEpic($, number) }
@@ -74,7 +75,7 @@ const MOVES: Record<string, (rows: string[], at: number) => string | undefined> 
 // j and k move the list's ring down and up a row, g and G to its first and last. The row it moved to, if the key was taken.
 // Not awaited: the ring is drawn before the focus call resolves, so a key sent on seeing it would read the old row.
 export async function vimKey($: EngineInterface, ringed: string | undefined, { key, shift }: { key: string; shift?: true }) {
-  if ((await read($, opened)).number !== 0 || (await read($, diff)).length > 0) { return }
+  if ((await read($, opened)).number !== 0 || (await read($, diff)).length > 0 || (await settingsOpen($))) { return }
   const target = MOVES[key === 'g' && shift ? 'G' : key]?.(session.rows, session.rows.indexOf(rowOf(ringed ?? '')))
   if (target === undefined || target === ringed) { return }
   void $.ui.focus({ requestId: PANE, key: target }).catch(() => undefined)

@@ -7,7 +7,7 @@ import { DirSQL } from "dirsql";
 export const SETTINGS_DIR = ".twilightfactory";
 export const SETTINGS_FILE = "state.json";
 
-const settings = async (root: string): Promise<Record<string, unknown>> => {
+export const settings = async (root: string): Promise<Record<string, unknown>> => {
   const dir = path.join(root, SETTINGS_DIR);
   if (!existsSync(dir)) { return {}; }
   const db = new DirSQL({
@@ -42,4 +42,13 @@ export const writeSetting = async (root: string, key: string, value: unknown): P
   const all = { ...(await settings(root)), [key]: value };
   await mkdir(path.join(root, SETTINGS_DIR), { recursive: true });
   await writeFile(path.join(root, SETTINGS_DIR, SETTINGS_FILE), `${JSON.stringify(all, null, 2)}\n`);
+};
+
+// What Kevin types in the pane: `80` or `true` keep their type, anything that isn't JSON is text.
+export const parseValue = (text: string): unknown => {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return text;
+  }
 };

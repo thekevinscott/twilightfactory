@@ -6,7 +6,7 @@ import { wanted } from './format'
 import { owns } from './issue'
 import { MENU_ROWS } from './menu'
 import { liveAgents } from './running'
-import type { Fading, Issue, Opened, RunMenu, Running, Snapshot } from '../types'
+import type { Fading, Issue, Opened, RunMenu, Running, SettingsView, Snapshot } from '../types'
 
 // The pane's state, shared by the features that draw into it.
 
@@ -34,6 +34,11 @@ export const diffRows = (lines: string[], page: number) =>
 export const fading = atom({ plugin: 'tf', key: 'fading' } as const, { now: 0, issues: [] } as Fading, { shape: 'fading-1' })
 
 export const menu = atom({ plugin: 'tf', key: 'menu' } as const, { open: false } as RunMenu, { shape: 'menu-1' })
+
+export const settings = atom({ plugin: 'tf', key: 'settings' } as const, { open: false } as SettingsView, { shape: 'settings-1' })
+
+// The settings popover: a border above and below, the Esc hint, then a row per setting, or one saying there are none.
+export const settingsRows = ({ values }: SettingsView) => 3 + Math.max(1, Object.keys(values ?? {}).length)
 
 export const agents = atom({ plugin: 'tf', key: 'agents' } as const, [] as Running[], { shape: 'agents-2' })
 
@@ -71,14 +76,16 @@ export async function refreshAgents($: EngineInterface) {
 }
 
 // Rows the list or the issue view draws beyond what wanted counts: expanded sub-issues, the command bar, the issue's agent, and room
-// under the status row for the open menu, which floats over the list (#950).
+// under the status row for the open menu or settings, which float over the list (#950, #1004).
 async function extraRows($: EngineInterface, number: number) {
   if (number === 0) {
     const shown = await read($, snapshot)
     const subs = treeRows(shown.issues, await read($, expanded)).length - shown.issues.length
     const extra = subs + (session.bar ? 1 : 0)
     const rows = wanted(shown, { number: 0 }) + extra
-    return extra + ((await read($, menu)).open ? Math.max(0, 1 + MENU_ROWS - rows) : 0)
+    const shownSettings = await read($, settings)
+    const popover = Math.max((await read($, menu)).open ? MENU_ROWS : 0, shownSettings.open ? settingsRows(shownSettings) : 0)
+    return extra + (popover > 0 ? Math.max(0, 1 + popover - rows) : 0)
   }
   return (await $.agent.list()).some(owns(number)) ? 1 : 0
 }

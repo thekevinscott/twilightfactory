@@ -128,6 +128,13 @@ export interface RunMenu {
   open: boolean
 }
 
+// The settings view, open over the list: this checkout's .twilightfactory/state.json, or why it couldn't be read.
+export interface SettingsView {
+  open: boolean
+  values?: Record<string, unknown>
+  failure?: Failure
+}
+
 // A subagent of this session that has not ended, as the status row shows it.
 export interface Running {
   id: string
@@ -137,6 +144,6 @@ export interface Running {
 
 declare module 'claude-code' {
   interface PluginState {
-    tf: { snapshot: Shaped<Snapshot>; opened: Shaped<Opened>; diff: Shaped<string[]>; diffPage: Shaped<number>; reviewing: Shaped<string>; fading: Shaped<Fading>; menu: Shaped<RunMenu>; agents: Shaped<Running[]>; expanded: Shaped<number[]> }
+    tf: { snapshot: Shaped<Snapshot>; opened: Shaped<Opened>; diff: Shaped<string[]>; diffPage: Shaped<number>; reviewing: Shaped<string>; fading: Shaped<Fading>; menu: Shaped<RunMenu>; agents: Shaped<Running[]>; expanded: Shaped<number[]>; settings: Shaped<SettingsView> }
   }
 }

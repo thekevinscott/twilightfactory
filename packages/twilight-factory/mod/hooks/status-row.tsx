@@ -11,6 +11,7 @@ import { cut } from './release'
 import { kindOf } from './table'
 import type { Arrow } from './table'
 import { openReview } from './review'
+import { SETTINGS_ICON, openSettings, settingsOpen } from './settings'
 import type { Opened, RunMenu, Snapshot } from '../types'
 
 const menu = atom({ plugin: 'tf', key: 'menu' } as const, { open: false } as RunMenu, { shape: 'menu-1' })
@@ -31,8 +32,9 @@ const dotStyle = ({ main, failure, error }: Snapshot): Style => {
   return main?.running ? { color: 'success' } : { dimColor: true }
 }
 
-// Status, review and release only, as tf's top row: agents show as a robot on their issue rows.
-// Three columns: the state left, the review bar centered in the pane, or pushed right of a long state, and release right.
+// Status, review, release and settings only, as tf's top row: agents show as a robot on their issue rows.
+// Four columns: the state left, the review bar centered in the pane, or pushed right of a long state, then release and
+// settings right.
 export function statusRow($: Render$, ui: Ui, shown: Snapshot, columns: number) {
   const { Box, Button, Text } = ui
   // An open menu takes the keys and rings its first item, as a click on an issue row does (#918, #951).
@@ -46,16 +48,18 @@ export function statusRow($: Render$, ui: Ui, shown: Snapshot, columns: number) 
   const { review, release = { due: false } } = shown
   const pressReview = () => void openReview($, columns, review?.from)
   const pressRelease = () => void cut($, release)
+  const pressSettings = () => void openSettings($)
   const releaseText = release.due ? 'release due' : 'release'
+  const settingsCells = GAP + cells(SETTINGS_ICON)
   // The icon and dot sit outside the button, as on the issue rows. The dot is full while tests run on main, and blank
   // while it passes (#991).
   const { icon, text: stateText } = statusParts(shown)
   const dot = statusDot(shown, icon)
   const stateCells = LEAD_CELLS + cells(stateText)
-  const fits = (text: string) => stateCells + GAP + cells(text) + GAP + cells(releaseText) <= columns
+  const fits = (text: string) => stateCells + GAP + cells(text) + GAP + cells(releaseText) + settingsCells <= columns
   const reviewText = review && !fits(review.text) && review.bare ? review.bare : review?.text
   // Centered right of the blank disclosure column, so it sits midway between the state's icon and release.
-  const reviewGap = Math.max(GAP, Math.floor((columns - DISCLOSURE_CELLS - cells(reviewText ?? '')) / 2) - (stateCells - DISCLOSURE_CELLS))
+  const reviewGap = Math.max(GAP, Math.floor((columns - settingsCells - DISCLOSURE_CELLS - cells(reviewText ?? '')) / 2) - (stateCells - DISCLOSURE_CELLS))
   return (
     <Box flexDirection="row" width={columns}>
       <Box flexDirection="row">
@@ -75,12 +79,16 @@ export function statusRow($: Render$, ui: Ui, shown: Snapshot, columns: number) 
       <Button key="release" plain={true} onPress={pressRelease}>
         <Text bold={release.due} color={release.due ? 'warning' : undefined} dimColor={!release.due}>{releaseText}</Text>
       </Button>
+      <Box width={GAP} flexShrink={0} />
+      <Button key="settings" plain={true} onPress={pressSettings}>
+        <Text dimColor={true}>{SETTINGS_ICON}</Text>
+      </Button>
     </Box>
   )
 }
 
 // The keys of what statusRow draws, in order.
-export const statusKeys = ({ review }: Snapshot) => ['status', ...(review ? ['review'] : []), 'release']
+export const statusKeys = ({ review }: Snapshot) => ['status', ...(review ? ['review'] : []), 'release', 'settings']
 
 const isItem = (row: string) => (MENU as readonly string[]).includes(row)
 
@@ -95,7 +103,7 @@ function popoverMove(items: string[], ringed: string, key: Arrow) {
 // list's first row: the row is one stop for up and down, and left and right walk it (#954). Down lands on the first
 // row's issue cell. The popover draws last, after the list (#950).
 export function statusRowMove(drawn: string[], ringed: string | undefined, key: Arrow, first: string[] = []) {
-  const end = drawn.indexOf('release')
+  const end = drawn.indexOf('settings')
   if (end < 0 || ringed === undefined) { return }
   const items = drawn.filter(isItem)
   if (isItem(ringed)) { return popoverMove(items, ringed, key) }
@@ -133,7 +141,7 @@ async function closeMenu($: EngineInterface) {
 
 // The menu stays open behind an issue or the review, where Escape belongs to them.
 const menuShown = async ($: EngineInterface) =>
-  (await read($, menu)).open && (await read($, opened)).number === 0 && (await read($, diff)).length === 0
+  (await read($, menu)).open && (await read($, opened)).number === 0 && (await read($, diff)).length === 0 && !(await settingsOpen($))
 
 // The key goes on unanswered after 50 ms, so closeMenu is not awaited.
 export function menuEscape(on: Parameters<Register>[0]) {
