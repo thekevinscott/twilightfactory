@@ -67,7 +67,7 @@ async function pickTab($: EngineInterface, tab: Tab) {
 }
 
 // One issue, drilled into from the list, until Escape or Left.
-export async function openedIssue($: Render$, ui: Ui, shown: Snapshot, shownIssue: Opened) {
+export async function openedIssue($: Render$, ui: Ui, shown: Snapshot, shownIssue: Opened, columns: number) {
   const { number, issue: detail, tab } = shownIssue
   const set = (change: (last: Opened) => Opened) => update($, opened, change)
   const run = (argv: string[]) => runOk($, ['node', cliPath($.plugin.root), ...argv])
@@ -85,5 +85,5 @@ export async function openedIssue($: Render$, ui: Ui, shown: Snapshot, shownIssu
       }
     : undefined
   const log = agent && tab === 'agent' ? await agentLog($, agent, number) : undefined
-  return issueView(ui, shownIssue, agent, log, { pick: each => pickTab($, each), startHere, back: () => back($), enter, press: approvalPress(set, run, action => refusal($, session.cwd, action), number, detail) })
+  return issueView(ui, shownIssue, agent, log, { pick: each => pickTab($, each), startHere, back: () => back($), enter, press: approvalPress(set, run, action => refusal($, session.cwd, action), number, detail) }, columns)
 }
