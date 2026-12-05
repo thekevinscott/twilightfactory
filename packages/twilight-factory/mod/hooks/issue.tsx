@@ -47,7 +47,7 @@ export interface AgentLog {
 // The PR tab also carries the drafts waiting on Kevin's approval (#967), so it shows when there are any.
 const prNumber = ({ pullRequest, approvals = [] }: IssueDetail) => pullRequest?.number ?? approvals[0]?.number
 
-const tabs = (detail: IssueDetail, agent: AgentInfo | undefined) => [
+export const tabs = (detail: IssueDetail, agent: AgentInfo | undefined) => [
   { tab: 'issue' as Tab, label: 'Issue', hotkey: '1' },
   ...(prNumber(detail) ? [{ tab: 'pr' as Tab, label: `PR #${prNumber(detail)}`, hotkey: '2' }] : []),
   ...(detail.pullRequest ? [{ tab: 'diff' as Tab, label: 'Diff', hotkey: '3' }] : []),

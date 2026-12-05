@@ -5,10 +5,11 @@ import { startAgent } from './agents'
 import { approvalPress } from './approval'
 import { denied, FAILED, runOk } from './failure'
 import { AGENT_LOG, cliPath } from './format'
-import { type AgentLog, issueView, owns, startable } from './issue'
+import { type AgentLog, issueView, owns, startable, tabs } from './issue'
 import { PANE, resize, session } from './pane'
 import type { Render$, Ui } from './pane'
 import { refusal } from './session'
+import { isSettingInput } from './settings'
 import { issueWorktree } from './worktree'
 import type { Opened, Snapshot, Tab } from '../types'
 
@@ -35,12 +36,27 @@ export function backKeys(on: Parameters<Register>[0]) {
     void back($)
     return {}
   })
-  // Left is back too. Passed on, Claude Code takes it to background the session.
+  // Left and right step through the tabs (#1019); left from the first is back. Passed on, Claude Code takes left to
+  // background the session. In a settings input they move its cursor.
   on('ui.key', { component: 'Pane', requestId: PANE, key: 'left' }, async ($, e, next) => {
-    if ((await read($, opened)).number === 0) { return next(e) }
-    void closeIssue($)
+    if ((await read($, opened)).number === 0 || isSettingInput(session.ringed)) { return next(e) }
+    void stepTab($, -1)
     return {}
   })
+  on('ui.key', { component: 'Pane', requestId: PANE, key: 'right' }, async ($, e, next) => {
+    if ((await read($, opened)).number === 0 || isSettingInput(session.ringed)) { return next(e) }
+    void stepTab($, 1)
+    return {}
+  })
+}
+
+// Right stops on the last tab.
+async function stepTab($: EngineInterface, step: 1 | -1) {
+  const { number, issue: detail, tab = 'issue' } = await read($, opened)
+  const shown = detail ? tabs(detail, (await $.agent.list()).find(owns(number))).map(each => each.tab) : ['issue' as Tab]
+  const next = shown[shown.indexOf(tab) + step]
+  if (next) { return pickTab($, next) }
+  if (step === -1) { return closeIssue($) }
 }
 
 const firstLine = (text: string) => text.trim().split('\n')[0] ?? ''
