@@ -25,7 +25,9 @@ let ticking: { cancel: () => void } | undefined
 
 async function tick($: EngineInterface) {
   const now = await $.clock.now()
+  const before = (await read($, fading)).issues.length
   const { issues } = await update($, fading, last => ({ now, issues: last.issues.filter(({ start }) => now - start < session.hold + session.duration) }))
+  if (issues.length !== before) { await resize($) }
   if (issues.length === 0 && !(await spinning($))) {
     ticking?.cancel()
     ticking = undefined
