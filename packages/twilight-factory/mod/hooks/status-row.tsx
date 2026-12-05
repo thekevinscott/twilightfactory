@@ -29,7 +29,7 @@ const statusDot = ({ main }: Snapshot, icon: string) => {
 const dotStyle = ({ main, failure, error }: Snapshot): Style => {
   if (main?.phase === 'question' && (main.fixing?.length ?? 0) > 0) { return { color: 'warning' } }
   if (failure || error || main?.state === 'FILE_ISSUE' || (main?.fixing?.length ?? 0) > 0) { return { color: 'error' } }
-  return main?.state === 'STOP' ? { color: 'success' } : { dimColor: true }
+  return main?.running ? { color: 'success' } : { dimColor: true }
 }
 
 // Status, review, release and settings only, as tf's top row: agents show as a robot on their issue rows.
@@ -107,9 +107,11 @@ export function statusRowMove(drawn: string[], ringed: string | undefined, key: 
   if (end < 0 || ringed === undefined) { return }
   const items = drawn.filter(isItem)
   if (isItem(ringed)) { return popoverMove(items, ringed, key) }
-  if (key === 'up') { return first.includes(ringed) ? 'status' : undefined }
+  if (key === 'up' && first.includes(ringed)) { return 'status' }
   const at = drawn.slice(0, end + 1).indexOf(ringed)
   if (at < 0) { return }
+  // Taken, so Claude Code's own move doesn't carry the ring on to a PR cell (#1001).
+  if (key === 'up') { return ringed }
   if (key === 'down') { return items[0] ?? first.find(cell => kindOf(cell) === 'issue') }
   if (key === 'left') { return drawn[at - 1] }
   return at < end ? drawn[at + 1] : undefined

@@ -25,7 +25,7 @@ import { isSettingInput, settingsKeys, settingsMove, settingsPopover } from './s
 import { menuEscape, statusKeys, statusMenu, statusRow } from './status-row'
 import type { Fading, Opened, Running, Snapshot } from '../types'
 
-const agents = atom({ plugin: 'tf', key: 'agents' } as const, [] as Running[], { shape: 'agents-1' })
+const agents = atom({ plugin: 'tf', key: 'agents' } as const, [] as Running[], { shape: 'agents-2' })
 const diff = atom({ plugin: 'tf', key: 'diff' } as const, [] as string[], { shape: 'diff-1' })
 const diffPage = atom({ plugin: 'tf', key: 'diffPage' } as const, 0, { shape: 'diff-page-1' })
 const expanded = atom({ plugin: 'tf', key: 'expanded' } as const, [] as number[], { shape: 'expanded-1' })
@@ -267,7 +267,7 @@ export const register: Register = on => {
     const popover = await popovers($, ui, e.props.bodyColumns)
     modal = popover?.modal ?? []
     const commands = await ringedCommands($, shown, e.props.isFocused ? session.ringed : undefined)
-    const room = Math.max(1, (e.viewport?.rows ?? 24) - 3 - failureRowCount(shown) - (session.bar ? 1 : 0))
+    const room = Math.max(1, (e.viewport?.rows ?? 24) - 4 - failureRowCount(shown) - (session.bar ? 1 : 0))
     const [live, faded, open] = [await read($, agents), await read($, fading), await read($, expanded)]
     table = rowKeys(shown, faded, open, room)
     const back = follow([...statusKeys(shown), ...table.flat(), ...(popover?.keys ?? [])])

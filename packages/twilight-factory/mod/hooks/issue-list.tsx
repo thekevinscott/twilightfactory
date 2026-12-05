@@ -1,7 +1,7 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, UiPressArgument } from 'claude-code'
 
-import { DISCLOSURE_CELLS, EMPTY, FULL, lead } from './columns'
+import { DISCLOSURE_CELLS, EMPTY, FULL, LEAD_CELLS, lead } from './columns'
 import type { Style } from './columns'
 import { TICK_MS, hex, spinFrame } from './fade'
 import { owns, startable } from './issue'
@@ -9,16 +9,17 @@ import { runJson } from './failure'
 import { cliPath, row, rowIcon } from './format'
 import { PANE, TITLE, resize, session, treeRows } from './pane'
 import type { Render$, Ui } from './pane'
-import { cellKeys, hasPullRequest, isEpicRow, openKey, prKey } from './table'
+import { cellKeys, isEpicRow, openKey, prKey, pullRequestLabel } from './table'
 import type { Fading, Issue, IssueDetail, Opened, Running, Snapshot, Tab } from '../types'
 
-const agents = atom({ plugin: 'tf', key: 'agents' } as const, [] as Running[], { shape: 'agents-1' })
+const agents = atom({ plugin: 'tf', key: 'agents' } as const, [] as Running[], { shape: 'agents-2' })
 const fading = atom({ plugin: 'tf', key: 'fading' } as const, { now: 0, issues: [] } as Fading, { shape: 'fading-1' })
 const opened = atom({ plugin: 'tf', key: 'opened' } as const, { number: 0 } as Opened, { shape: 'opened-1' })
 const snapshot = atom({ plugin: 'tf', key: 'snapshot' } as const, { issues: [] } as Snapshot, { shape: 'snapshot-2' })
 
 const SUB_INDENT = ' '.repeat(2)
-const PR_MARK = '✓'
+const ISSUE_HEADER = 'Issue'
+const PR_HEADER = 'PR'
 
 let ticking: { cancel: () => void } | undefined
 
@@ -41,23 +42,24 @@ export async function resumeFading($: EngineInterface) {
 }
 
 const AT_WORK = '🤖'
-const WORKING = '🟡'
 const UNCLAIMED = '●'
 
-const spins = (issue: Issue) => issue.state === 'open' && (issue.icon === AT_WORK || issue.icon === WORKING)
-const anySpins = (issues: Issue[]): boolean => issues.some(issue => spins(issue) || anySpins(issue.subIssues ?? []))
+// The dot spins exactly while a live agent owns the issue or its pull request, whatever the row's emoji (#995).
+const spins = (live: Running[]) => (issue: Issue) =>
+  issue.state === 'open' && live.some(agent => [issue.number, ...(issue.pullRequests ?? [])].some(number => owns(number)(agent)))
+const anySpins = (live: Running[], issues: Issue[]): boolean => issues.some(issue => spins(live)(issue) || anySpins(live, issue.subIssues ?? []))
 
 // The clock runs while a dot spins, unless a spec pinned its frame.
 async function spinning($: EngineInterface) {
-  return session.spinFrame === undefined && anySpins((await read($, snapshot)).issues.map(atWork(await read($, agents))))
+  return session.spinFrame === undefined && anySpins(await read($, agents), (await read($, snapshot)).issues)
 }
 
 const unclaimed = (issue: Issue) => issue.state === 'open' && issue.icon?.trim() === UNCLAIMED
 
 // An unclaimed issue shows no emoji and an empty dot; an agent at work spins the dot (#961).
 const emojiOf = (issue: Issue) => (unclaimed(issue) ? '' : rowIcon(issue))
-const dotOf = (issue: Issue, now: number) => {
-  if (spins(issue)) { return spinFrame(now, session.spinFrame) }
+const dotOf = (issue: Issue, now: number, live: Running[]) => {
+  if (spins(live)(issue)) { return spinFrame(now, session.spinFrame) }
   return unclaimed(issue) ? EMPTY : FULL
 }
 
@@ -75,6 +77,7 @@ const DOT_COLORS: Record<string, Style> = {
 }
 const dotStyle = (issue: Issue, style: Style) => {
   if (style.color) { return style }
+  if (spins(issue)) { return { color: 'suggestion' } }
   if (unclaimed(issue)) { return { dimColor: true } }
   return DOT_COLORS[rowIcon(issue)] ?? style
 }
@@ -153,7 +156,20 @@ export async function openIssue($: EngineInterface, picked: number, tab?: Tab) {
   await loadIssue($, picked)
 }
 
-// A row's cells are Buttons: the issue keyed by its number, an epic's disclosure and the pull request's checkmark
+function prCell({ Box, Button, Text }: Ui, issue: Issue, width: number, style: { color?: string; dimColor: boolean }, pick: (press: UiPressArgument) => Promise<void>) {
+  const label = pullRequestLabel(issue)
+  return (
+    <Box width={width} flexShrink={0}>
+      {label ? (
+        <Button key={prKey(issue.number)} plain={true} onPress={pick}>
+          <Text {...style}>{label}</Text>
+        </Button>
+      ) : null}
+    </Box>
+  )
+}
+
+// A row's cells are Buttons: the issue keyed by its number, an epic's disclosure and the pull request's number
 // by table.ts, so ctrl+x tab, the arrows and a click reach them. Enter, taken in keys.ts, acts on the cell; a click
 // only puts the ring on it (#873). A click leaves the keys with the prompt, which denies the ring
 // any move, so the press takes them for the pane first (#918).
@@ -174,8 +190,19 @@ export function issueRows($: Render$, ui: Ui, shown: Snapshot, faded: Fading, op
   // The emoji and dot sit outside the button, so the focus ring paints only the text.
   const drawn = treeRows(rows, open).slice(0, room)
   session.rows = drawn.map(({ issue }) => `#${issue.number}`)
-  if (drawn.some(({ issue }) => spins(issue)) && session.spinFrame === undefined) { startTicking($) }
-  return drawn.map(({ issue, epic }, index) => {
+  if (drawn.some(({ issue }) => spins(live)(issue)) && session.spinFrame === undefined) { startTicking($) }
+  // As wide as the widest number shown, so every title ends in one column.
+  const prCells = Math.max(0, ...drawn.map(({ issue }) => pullRequestLabel(issue).length))
+  // Plain text, never a Button, so neither the ring nor the arrows land on it (#996).
+  const header = (
+    <Box key="header" flexDirection="row" width={columns} height={1} overflow="hidden">
+      <Box width={LEAD_CELLS} flexShrink={0} />
+      <Text dimColor={true}>{ISSUE_HEADER}</Text>
+      <Box flexGrow={1} minWidth={1} />
+      <Text dimColor={true}>{PR_HEADER}</Text>
+    </Box>
+  )
+  const body = drawn.map(({ issue, epic }, index) => {
     const style = { color: color(issue), dimColor: issue.state === 'closed' && !starts.has(issue.number) }
     return (
       <Box key={`#${issue.number}`} flexDirection="row" width={columns} height={1} overflow="hidden">
@@ -186,7 +213,7 @@ export function issueRows($: Render$, ui: Ui, shown: Snapshot, faded: Fading, op
             </Button>
           ) : null}
         </Box>
-        {lead(ui, emojiOf(issue), dotOf(issue, faded.now), style, dotStyle(issue, style))}
+        {lead(ui, emojiOf(issue), dotOf(issue, faded.now, live), style, dotStyle(issue, style))}
         {epic === undefined ? null : <Text>{SUB_INDENT}</Text>}
         <Box flexShrink={1} overflow="hidden">
           <Button key={`#${issue.number}`} plain={true} autoFocus={index === 0 || undefined} onPress={pick}>
@@ -197,14 +224,9 @@ export function issueRows($: Render$, ui: Ui, shown: Snapshot, faded: Fading, op
           </Button>
         </Box>
         <Box flexGrow={1} minWidth={1} />
-        {hasPullRequest(issue) ? (
-          <Box flexShrink={0}>
-            <Button key={prKey(issue.number)} plain={true} onPress={pick}>
-              <Text {...style}>{PR_MARK}</Text>
-            </Button>
-          </Box>
-        ) : null}
+        {prCells > 0 ? prCell(ui, issue, prCells, style, pick) : null}
       </Box>
     )
   })
+  return drawn.length > 0 ? [header, ...body] : body
 }

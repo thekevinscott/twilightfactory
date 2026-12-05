@@ -40,7 +40,7 @@ export const settings = atom({ plugin: 'tf', key: 'settings' } as const, { open:
 // The settings popover: a border above and below, the Esc hint, then a row per setting, or one saying there are none.
 export const settingsRows = ({ values }: SettingsView) => 3 + Math.max(1, Object.keys(values ?? {}).length)
 
-export const agents = atom({ plugin: 'tf', key: 'agents' } as const, [] as Running[], { shape: 'agents-1' })
+export const agents = atom({ plugin: 'tf', key: 'agents' } as const, [] as Running[], { shape: 'agents-2' })
 
 // The epics whose sub-issues the list shows, by number.
 export const expanded = atom({ plugin: 'tf', key: 'expanded' } as const, [] as number[], { shape: 'expanded-1' })

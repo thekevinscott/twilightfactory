@@ -9,10 +9,17 @@ const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', impo
 
 // Claude Code's dark theme, drawn in truecolor.
 const WARNING = 'ffc107';
-const ERROR = 'ff6b80';
 const SUCCESS = '4eba65';
+const SUGGESTION = 'b1b9f9';
 
 type Term = ReturnType<typeof startClaude>;
+
+// The focus ring draws its row in reverse video.
+const holdsFocus = (term: Term, text: string) => () => {
+  const { cells } = term.getByText(text);
+  // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall's one way to read a cell's style.
+  return cells.length > 0 && cells.every(({ row, col }) => term._getCharAt(row, col).reverse);
+};
 
 // The dot sits two cells left of the row's text.
 const dotColor = (term: Term, text: string | RegExp) => () => {
@@ -21,7 +28,7 @@ const dotColor = (term: Term, text: string | RegExp) => () => {
   return cell === undefined ? undefined : term._getCharAt(cell.row, cell.col - 2).fg;
 };
 
-test('It colors the dot of an issue that needs Kevin as a warning, and the status dot of a failing main as an error', async ({ terminal }) => {
+test('It colors the dot of an issue that needs Kevin as a warning, and the status dot of a stuck main waiting on Kevin as a warning', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const env = { ...proxyEnv('tf-mod/needs-kevin', log), GH_TOKEN: 'gho_mod', COLORTERM: 'truecolor' };
   const cwd = gitRepo();
@@ -29,13 +36,26 @@ test('It colors the dot of an issue that needs Kevin as a warning, and the statu
   const term = startClaude(terminal, { mod, env, cols: 160, cwd });
   await expectTerminal(term.getByText(/🙋 +● #90 Open since last week/)).toBeVisible({ timeout: 15_000 });
   await expect.poll(dotColor(term, '#90 Open since last week')).toBe(WARNING);
-  await expect.poll(dotColor(term, /stuck · fixer gave up on #93/)).toBe(ERROR);
+  await expect.poll(dotColor(term, /stuck · fixer gave up on #93/)).toBe(WARNING);
 }, 60_000);
 
-test('It colors the status dot of a passing main as a success', async ({ terminal }) => {
+test('It colors the full status dot while tests run on main as a success', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const env = { ...proxyEnv('pr-pane/recent', log), GH_TOKEN: 'gho_mod', COLORTERM: 'truecolor' };
   const term = startClaude(terminal, { mod, env, cols: 160, cwd: gitRepo() });
   await expectTerminal(term.getByText('tests running (plain)')).toBeVisible({ timeout: 15_000 });
   await expect.poll(dotColor(term, 'tests running (plain)')).toBe(SUCCESS);
+}, 60_000);
+
+test('It colors the spinning dot of an agent at work in the accent blue', async ({ terminal }) => {
+  const { log } = await proxyRequests();
+  const env = { ...proxyEnv('claude-code/issue-view', log), GH_TOKEN: 'gho_mod', TF_SPIN_FRAME: '0', COLORTERM: 'truecolor' };
+  const term = startClaude(terminal, { mod, env, cols: 160, cwd: gitRepo() });
+  await expectTerminal(term.getByText(/#91 Open and in review/)).toBeVisible({ timeout: 15_000 });
+  term.write('\x18');
+  term.write('\t');
+  await expect.poll(holdsFocus(term, '#91 Open and in review')).toBe(true);
+  term.write('a');
+  await expectTerminal(term.getByText(/🤖 +◐ #91 Open and in review/)).toBeVisible({ timeout: 15_000 });
+  await expect.poll(dotColor(term, '#91 Open and in review')).toBe(SUGGESTION);
 }, 60_000);

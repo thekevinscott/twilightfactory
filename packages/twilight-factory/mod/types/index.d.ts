@@ -139,6 +139,7 @@ export interface SettingsView {
 export interface Running {
   id: string
   description: string
+  cwd: string
 }
 
 declare module 'claude-code' {
