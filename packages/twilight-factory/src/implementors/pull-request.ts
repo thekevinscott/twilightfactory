@@ -29,6 +29,7 @@ export const pullRequestImplementor = ({ github, pr, agent }: PullRequestContext
     await gh.enableAutoMerge(github, { ...pr, draft: false });
   },
   AGENT: agent,
+  MERGE: async () => { await gh.mergePullRequest(github, pr); },
   WAIT: nothing,
 });
 
