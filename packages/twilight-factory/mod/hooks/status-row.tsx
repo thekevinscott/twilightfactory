@@ -18,6 +18,11 @@ const opened = atom({ plugin: 'tf', key: 'opened' } as const, { number: 0 } as O
 
 const GAP = 2
 
+const statusDot = ({ main }: Snapshot, icon: string) => {
+  if (main?.running) { return FULL }
+  return icon === '🟢' ? '' : EMPTY
+}
+
 // Status, review and release only, as tf's top row: agents show as a robot on their issue rows.
 // Three columns: the state left, the review bar centered in the pane, or pushed right of a long state, and release right.
 export function statusRow($: Render$, ui: Ui, shown: Snapshot, columns: number) {
@@ -34,8 +39,10 @@ export function statusRow($: Render$, ui: Ui, shown: Snapshot, columns: number) 
   const pressReview = () => void openReview($, columns, review?.from)
   const pressRelease = () => void cut($, release)
   const releaseText = release.due ? 'release due' : 'release'
-  // The icon and dot sit outside the button, as on the issue rows. The dot is full while tests run on main.
+  // The icon and dot sit outside the button, as on the issue rows. The dot is full while tests run on main, and blank
+  // while it passes (#991).
   const { icon, text: stateText } = statusParts(shown)
+  const dot = statusDot(shown, icon)
   const stateCells = LEAD_CELLS + cells(stateText)
   const fits = (text: string) => stateCells + GAP + cells(text) + GAP + cells(releaseText) <= columns
   const reviewText = review && !fits(review.text) && review.bare ? review.bare : review?.text
@@ -45,7 +52,7 @@ export function statusRow($: Render$, ui: Ui, shown: Snapshot, columns: number) 
     <Box flexDirection="row" width={columns}>
       <Box flexDirection="row">
         <Box width={DISCLOSURE_CELLS} flexShrink={0} />
-        {lead(ui, icon, shown.main?.running ? FULL : EMPTY)}
+        {lead(ui, icon, dot)}
         <Button key="status" plain={true} onPress={toggleMenu}>
           <Text>{stateText}</Text>
         </Button>
