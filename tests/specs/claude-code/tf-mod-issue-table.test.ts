@@ -91,6 +91,20 @@ test('Up and down keep the column, and from a PR cell skip rows without one', as
   await expect.poll(ringOn(term, /#90 Open since last week/, plain)).toBe(true);
 }, 60_000);
 
+test('Up past the top row rests on the status row, never on a PR cell', async ({ terminal }) => {
+  const term = await startTable(terminal);
+  const first = rowOf(term, '#91 Open and in review') ?? 0;
+  const onStatusRow = () => ringed(term)().every(cell => cell.row < first && cell.text !== '✓') && ringed(term)().length > 0;
+  term.write('\x1b[A');
+  await expect.poll(onStatusRow).toBe(true);
+  for (let i = 0; i < 3; i += 1) {
+    term.write('\x1b[A');
+  }
+  await new Promise(resolve => { setTimeout(resolve, 1000); });
+  expect(ringed(term)()).toHaveLength(1);
+  expect(onStatusRow()).toBe(true);
+}, 60_000);
+
 test('An epic\'s row leads with its disclosure cell, and Enter on it opens and closes the epic', async ({ terminal }) => {
   const term = await startEpics(terminal);
   expect(colOf(term, '▸')).toBeLessThan(colOf(term, '#120 Nest the pane') ?? 0);
