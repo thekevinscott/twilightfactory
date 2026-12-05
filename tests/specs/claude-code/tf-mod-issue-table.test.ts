@@ -105,21 +105,18 @@ test('Up past the top row rests on the status row, never on a PR cell', async ({
   expect(onStatusRow()).toBe(true);
 }, 60_000);
 
-test('An epic\'s row leads with its disclosure cell, and Enter on it opens and closes the epic', async ({ terminal }) => {
+test('An epic\'s row leads with its disclosure cell, which the ring never lands on, and e opens and closes the epic', async ({ terminal }) => {
   const term = await startEpics(terminal);
   expect(colOf(term, '▸')).toBeLessThan(colOf(term, '#120 Nest the pane') ?? 0);
   term.write('\x1b[D');
-  await expect.poll(ringOn(term, '▸')).toBe(true);
-  term.write('\r');
+  await new Promise(resolve => { setTimeout(resolve, 1000); });
+  expect(ringOn(term, /#120 Nest the pane/)()).toBe(true);
+  expect(ringOn(term, '▸')()).toBe(false);
+  term.write('e');
   await expectTerminal(term.getByText('#121 First child task')).toBeVisible();
-  await expect.poll(ringOn(term, '▾')).toBe(true);
-  term.write('\x1b[C');
+  await expectTerminal(term.getByText('▾')).toBeVisible();
   await expect.poll(ringOn(term, /#120 Nest the pane/)).toBe(true);
-  term.write('\x1b[C');
-  await expectTerminal(term.getByText('#121 First child task')).toBeVisible();
-  term.write('\x1b[D');
-  await expect.poll(ringOn(term, '▾')).toBe(true);
-  term.write('\r');
+  term.write('e');
   await expectTerminal(term.getByText('#121 First child task')).notToBeVisible();
   await expectTerminal(term.getByText('▸')).toBeVisible();
 }, 60_000);
