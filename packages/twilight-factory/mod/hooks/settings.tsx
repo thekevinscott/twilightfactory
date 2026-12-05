@@ -47,7 +47,9 @@ async function save($: EngineInterface, key: string, value: string) {
   await load($)
 }
 
-export const settingsOpen = async ($: EngineInterface) => (await read($, settings)).open
+export async function settingsOpen($: EngineInterface) {
+  return (await read($, settings)).open
+}
 
 // The key goes on unanswered after 50 ms, so closeSettings is not awaited.
 export function settingsKeys(on: Parameters<Register>[0]) {
