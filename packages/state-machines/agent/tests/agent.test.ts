@@ -6,6 +6,7 @@ const seen = "2026-12-01T10:00:00Z";
 const complete: AgentInput = {
   stateFile: { state: "complete", tries: 1, pid: 42, seen },
   alive: false,
+  otherAgentWorking: false,
   labels: [],
   lastChange: seen,
   hasCommits: false,
@@ -23,6 +24,10 @@ test.each<[string, Partial<AgentInput>, AgentState]>([
   ["complete, commits, not delivered", { hasCommits: true }, "DELIVER"],
   ["complete, commits, delivered", { hasCommits: true, delivered: true }, "WAIT"],
   ["complete, no change on the target at all", { lastChange: undefined, hasCommits: true, delivered: true }, "WAIT"],
+  ["not started, another agent working in the worktree", { stateFile: { state: "not-started", tries: 0 }, otherAgentWorking: true }, "WAIT"],
+  ["working, agent dead, another agent working in the worktree", { stateFile: { state: "working", tries: 3, pid: 42, seen }, alive: false, otherAgentWorking: true }, "WAIT"],
+  ["complete, target changed, another agent working in the worktree", { lastChange: "2026-12-01T11:00:00Z", otherAgentWorking: true }, "WAIT"],
+  ["complete, commits not delivered, another agent working in the worktree", { hasCommits: true, otherAgentWorking: true }, "WAIT"],
 ])("The agent machine decides: %s", (_, input, state) => {
   expect(agentState({ ...complete, ...input })).toBe(state);
 });
@@ -42,6 +47,7 @@ test("The agent machine follows its inputs: the agent dying starts it again", as
       await new Promise(resolve => { setTimeout(resolve, 0); });
       yield false;
     })(),
+    otherAgentWorking: from(false),
     labels: from<readonly string[]>([]),
     lastChange: from<string | undefined>(seen),
     hasCommits: from(false),
