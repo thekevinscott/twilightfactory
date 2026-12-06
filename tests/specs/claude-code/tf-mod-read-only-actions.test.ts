@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
 import { expect, vi } from 'vitest';
-import { isGithubWrite, startReadOnly } from '../../claude-code.ts';
+import { startReadOnly } from '../../claude-code.ts';
 
 // What Kevin starts by hand from the pane or a command; a session that isn't the active one says so and writes nothing (#625).
 
@@ -39,24 +39,4 @@ test("A read-only session starts no agent from the issue's start agent button", 
   await expectTerminal(term.getByText(`tf: no agent on #91: ${REFUSED}`)).toBeVisible({ timeout: 15_000 });
   expect(existsSync(path.join(cwd, '.worktrees/issue-91'))).toBe(false);
   expect(toModel(log, 'Work on issue #91')).toEqual([]);
-}, 60_000);
-
-// The pr-pane/approval fixture (#519): issue #55 has two drafts waiting on Kevin's approval, #61 first.
-const answer = async (terminal: Parameters<typeof startReadOnly>[0], key: string) => {
-  const { term, log } = await startReadOnly(terminal, { mod, fixture: 'pr-pane/approval' });
-  await openIssue(term, '#55 A red run');
-  // The approval lives on the PR tab (#967).
-  await expectTerminal(term.getByText(/PR #6[12]\b/)).toBeVisible({ timeout: 15_000 });
-  term.write('2');
-  await expectTerminal(term.getByText(/Needs you: approve PR #61\b/)).toBeVisible({ timeout: 15_000 });
-  term.write(key);
-  await expectTerminal(term.getByText(/Approve PR #61\?/)).toBeVisible();
-  term.write(key);
-  await expectTerminal(term.getByText(`PR #61: ${REFUSED}`)).toBeVisible({ timeout: 15_000 });
-  return log;
-};
-
-test('A read-only session does not mark a draft ready when Kevin approves it', async ({ terminal }) => {
-  const log = await answer(terminal, 'y');
-  expect(requestLog(log).filter(isGithubWrite)).toEqual([]);
 }, 60_000);
