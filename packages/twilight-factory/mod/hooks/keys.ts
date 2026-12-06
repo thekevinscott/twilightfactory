@@ -20,15 +20,16 @@ const diff = atom({ plugin: 'tf', key: 'diff' } as const, [] as string[], { shap
 const opened = atom({ plugin: 'tf', key: 'opened' } as const, { number: 0 } as Opened, { shape: 'opened-1' })
 const snapshot = atom({ plugin: 'tf', key: 'snapshot' } as const, { issues: [] } as Snapshot, { shape: 'snapshot-2' })
 
-// Up from an empty prompt takes the pane, as tf's own does; Escape hands the keys back.
+// Up from an empty prompt takes the pane, as tf's own does, on the newest open issue or, with none, the status (#1081).
+// Escape hands the keys back.
 export function upKey(on: Parameters<Register>[0]) {
   on('ui.key', { component: 'Prompt', key: 'up' }, async ($, e, next) => {
     const [{ text }, { issues }] = await Promise.all([$.prompt.read(), read($, snapshot)])
     const newest = issues.find(issue => issue.state !== 'closed')
-    if (text !== '' || e.ctrl || e.shift || e.meta || !newest) { return next(e) }
+    if (text !== '' || e.ctrl || e.shift || e.meta) { return next(e) }
     const { isPlaced } = await $.ui.open({ id: PANE, title: TITLE, focus: true })
     if (!isPlaced) { return next(e) }
-    void $.ui.focus({ requestId: PANE, key: `#${newest.number}` })
+    void $.ui.focus({ requestId: PANE, key: newest ? `#${newest.number}` : 'status' })
     return {}
   })
 }
