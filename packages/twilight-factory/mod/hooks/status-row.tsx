@@ -179,8 +179,9 @@ async function closeMenu($: EngineInterface) {
 }
 
 // The menu stays open behind an issue or the review, where Escape belongs to them.
-const menuShown = async ($: EngineInterface) =>
-  (await read($, menu)).open && (await read($, opened)).number === 0 && (await read($, diff)).length === 0 && !(await settingsOpen($))
+async function menuShown($: EngineInterface) {
+  return (await read($, menu)).open && (await read($, opened)).number === 0 && (await read($, diff)).length === 0 && !(await settingsOpen($))
+}
 
 // The key goes on unanswered after 50 ms, so closeMenu is not awaited.
 export function menuEscape(on: Parameters<Register>[0]) {

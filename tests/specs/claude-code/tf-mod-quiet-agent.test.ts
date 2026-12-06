@@ -36,7 +36,7 @@ test('It asks a tf-worker subagent whose transcript went quiet whether it is sti
   const readState = () => JSON.parse(readFileSync(stateFile, 'utf8'));
   await next(({ url, body }) => url.includes('/v1/messages') && body.includes('Work on issue #91'));
   await vi.waitFor(() => expect(readState()).toMatchObject({ state: 'working', pid: expect.any(Number) }), { timeout: 20_000 });
-  await expectTerminal(term.getByText('tf: asked the agent on issue #91 whether it is still working')).toBeVisible({ timeout: 20_000 });
+  await expectTerminal(term.getByText('tf: pinged the agent on issue #91')).toBeVisible({ timeout: 20_000 });
   expect(readState().pid).toEqual(expect.any(Number));
   await vi.waitFor(() => {
     const state = readState();
