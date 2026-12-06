@@ -58,7 +58,7 @@ export const requestAgent = (requests: AgentRequests, { kind, number }: AgentTar
   };
 
 // "Agent process alive?": the mod writes its Claude Code session's pid while the subagent the state file names runs
-// there, and drops it once that subagent is gone (mod/hooks/agent-requests.ts).
+// there, and drops it once that subagent ends or its transcript goes quiet (mod/hooks/agent-requests.ts).
 export const processAlive = (pid: number | undefined) => {
   if (pid === undefined) { return false; }
   try {

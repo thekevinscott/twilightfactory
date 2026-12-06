@@ -116,6 +116,15 @@ program
   });
 
 program
+  .command("transcripts")
+  .description("print when each subagent's transcript in a Claude Code project folder was last written, then each new write")
+  .argument("<project>", "the project folder, which holds one folder per session")
+  .action(async (project: string) => {
+    const { followTranscripts } = await import("./transcripts.js");
+    await followTranscripts(project, row => process.stdout.write(`${JSON.stringify(row)}\n`));
+  });
+
+program
   .command("approve <pr>")
   .description("approve a draft waiting on Kevin's approval: mark it ready, then auto-merge takes over")
   .action(async (pr: string) => {
