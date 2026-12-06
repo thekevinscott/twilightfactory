@@ -46,8 +46,9 @@ interface Listening {
 }
 
 export interface EventStreamsOptions {
-  github: Octokit;
-  repo: string;
+  // Asked on each read, so a token that changes (a new sign-in) is picked up.
+  github: Octokit | (() => Promise<Octokit>);
+  repo: string | (() => Promise<string>);
   // The gh CLI.
   gh: string;
   // Ms between reads of the open pull requests, for ones opened since and listeners that ended.
@@ -59,7 +60,13 @@ export interface EventStreamsOptions {
 // returns the active subscription when there is one, so a restart picks up the same subscriptions. Listeners are best
 // effort: the polls catch whatever they miss, so their failures are dropped.
 export const eventStreams = ({ github, repo, gh, interval, deliver }: EventStreamsOptions) => {
-  const [owner = "", name = ""] = repo.split("/");
+  const client = typeof github === "function" ? github : async () => github;
+  const repoName = typeof repo === "string" ? async () => repo : repo;
+  const where = async () => {
+    const full = await repoName();
+    const [owner = "", name = ""] = full.split("/");
+    return { full, owner, repo: name };
+  };
   const run = async (args: string[]) => (await promisify(execFile)(gh, args)).stdout;
   const open = new Map<number, Listening>();
   const refused = new Map<number, number>();
@@ -80,10 +87,12 @@ export const eventStreams = ({ github, repo, gh, interval, deliver }: EventStrea
     if (entry.subscription) { void run(["event", "subscription", "delete", entry.subscription.id]).catch(() => undefined); }
   };
 
-  const pullRequest = async (number: number) =>
-    (await github.request("GET /repos/{owner}/{repo}/pulls/{pull_number}", { owner, repo: name, pull_number: number })).data as StreamedPullRequest;
+  const pullRequest = async (number: number) => {
+    const { owner, repo: name } = await where();
+    return (await (await client()).request("GET /repos/{owner}/{repo}/pulls/{pull_number}", { owner, repo: name, pull_number: number })).data as StreamedPullRequest;
+  };
 
-  const read = async (url: string) => (await github.request({ method: "GET", url })).data as Record<string, unknown>;
+  const read = async (url: string) => (await (await client()).request({ method: "GET", url })).data as Record<string, unknown>;
 
   // A state change says only that something changed: closed, or else reopened (which also covers ready for review and
   // back to draft).
@@ -127,7 +136,7 @@ export const eventStreams = ({ github, repo, gh, interval, deliver }: EventStrea
     JSON.parse(
       await run([
         "event", "subscription", "create",
-        "--resource", `https://github.com/${repo}/pull/${number}`,
+        "--resource", `https://github.com/${(await where()).full}/pull/${number}`,
         "--event", TYPES,
         "--json", "id,expiresAt",
       ]),
@@ -160,7 +169,8 @@ export const eventStreams = ({ github, repo, gh, interval, deliver }: EventStrea
 
   // Listens to each open pull request not listened to yet and closes the listeners of closed ones.
   const refresh = async () => {
-    const { data } = await github.request("GET /repos/{owner}/{repo}/pulls", { owner, repo: name, state: "open", per_page: PER_PAGE });
+    const { owner, repo: name } = await where();
+    const { data } = await (await client()).request("GET /repos/{owner}/{repo}/pulls", { owner, repo: name, state: "open", per_page: PER_PAGE });
     const numbers = new Set(data.map(pull => pull.number));
     for (const number of open.keys()) {
       if (!numbers.has(number)) { close(number); }

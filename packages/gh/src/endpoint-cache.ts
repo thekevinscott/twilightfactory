@@ -1,5 +1,6 @@
 import type { Octokit } from "@octokit/rest";
 import { isRateLimit } from "./client.js";
+import { eventStreams, type Streamed, type StreamedPullRequest } from "./event-streams.js";
 import type { Endpoint } from "./subscriptions.js";
 
 export type Id = string | number;
@@ -16,11 +17,30 @@ export interface CachedEndpoint extends Endpoint {
 
 export type Callback<T = unknown> = (state: Normalized<T>) => void;
 
+const DEFAULT_INTERVAL = 60_000;
+
+// The endpoint `on(event)` reads for each event, named as GitHub's webhooks name them.
+export const presets = {
+  pull_request: { route: "/repos/{owner}/{repo}/pulls", params: { state: "open", per_page: 100 } },
+  issues: { route: "/repos/{owner}/{repo}/issues", params: { state: "open", per_page: 100 } },
+  workflow_run: {
+    route: "/repos/{owner}/{repo}/actions/runs",
+    params: { per_page: 100 },
+    items: (data: unknown) => (data as { workflow_runs: unknown[] }).workflow_runs,
+  },
+} satisfies Record<string, CachedEndpoint>;
+
+export type PresetEvent = keyof typeof presets;
+
 export interface EndpointCacheOptions {
   // Asked on each read, so a token that changes (a new sign-in) is picked up.
   github: () => Promise<Octokit>;
   repo: string | (() => Promise<string>);
   onError?: (error: unknown) => void;
+  // Writes each open pull request's GitHub Event Stream (preview) into the `pull_request` cache while it has a
+  // subscriber, through the gh CLI named by `gh`. See `event-streams.ts`.
+  streams?: boolean;
+  gh?: string;
 }
 
 interface Entry {
@@ -55,7 +75,7 @@ const normalize = (endpoint: CachedEndpoint, data: unknown): Normalized => {
 
 // Polls each subscribed endpoint into a cache of its own, one poll per endpoint however many subscribe. Knows nothing
 // of what the endpoints mean.
-export const endpointCache = ({ github, repo, onError = () => undefined }: EndpointCacheOptions) => {
+export const endpointCache = ({ github, repo, onError = () => undefined, streams = false, gh = "gh" }: EndpointCacheOptions) => {
   const entries = new Map<string, Entry>();
   const repoName = typeof repo === "string" ? async () => repo : repo;
 
@@ -109,56 +129,89 @@ export const endpointCache = ({ github, repo, onError = () => undefined }: Endpo
     return entry?.state ? entry : undefined;
   };
 
+  // A pushed event (a webhook) adds or replaces an item in an endpoint gh has read. Before the first read it is
+  // dropped: that read brings it.
+  const write = (endpoint: Endpoint, item: { id: Id }) => {
+    const entry = known(endpoint);
+    if (!entry?.state) { return; }
+    const id = idOf(item);
+    const { byId, order } = entry.state;
+    set(entry, { byId: { ...byId, [id]: item }, order: id in byId ? order : [...order, id] });
+  };
+
+  const remove = (endpoint: Endpoint, id: Id) => {
+    const entry = known(endpoint);
+    const key = String(id);
+    if (!(entry?.state && key in entry.state.byId)) { return; }
+    const { [key]: _, ...byId } = entry.state.byId;
+    set(entry, { byId, order: entry.state.order.filter(other => other !== key) });
+  };
+
+  // The cache holds open pull requests, so a closed one leaves it.
+  const streamed = ({ payload }: Streamed) => {
+    const pull = payload.pull_request as (StreamedPullRequest & { id: Id }) | undefined;
+    if (!pull) { return; }
+    if (pull.state === "closed") {
+      remove(presets.pull_request, pull.id);
+    } else {
+      write(presets.pull_request, pull);
+    }
+  };
+
+  const listening = streams ? eventStreams({ github, repo, gh, interval: DEFAULT_INTERVAL, deliver: streamed }) : undefined;
+
+  const syncStreams = () => {
+    if (entries.has(keyOf(presets.pull_request))) {
+      listening?.start();
+    } else {
+      listening?.stop();
+    }
+  };
+
+  // The first subscriber waits for gh's first read; a later one gets the cached copy at once. Each hears every change
+  // after. The endpoint is polled at the shortest interval its subscribers ask for. Returns the unsubscribe.
+  const subscribe = <T = unknown>(endpoint: CachedEndpoint, callback: Callback<T>, { interval: every }: { interval: number }) => {
+    const key = keyOf(endpoint);
+    const entry: Entry = entries.get(key) ?? { endpoint, callbacks: new Map() };
+    entries.set(key, entry);
+    const first = entry.callbacks.size === 0;
+    const before = first ? Number.POSITIVE_INFINITY : interval(entry);
+    const listener = callback as Callback;
+    entry.callbacks.set(listener, Math.min(every, entry.callbacks.get(listener) ?? Number.POSITIVE_INFINITY));
+    if (first) {
+      void poll(entry);
+    } else if (every < before && !entry.reading) {
+      clearTimeout(entry.timer);
+      entry.timer = setTimeout(() => void poll(entry), every);
+    }
+    const { state } = entry;
+    if (!first && state) {
+      queueMicrotask(() => {
+        if (entry.callbacks.has(listener)) { listener(state); }
+      });
+    }
+    syncStreams();
+    return () => {
+      entry.callbacks.delete(listener);
+      if (entry.callbacks.size > 0 || !live(entry)) { return; }
+      clearTimeout(entry.timer);
+      entries.delete(key);
+      syncStreams();
+    };
+  };
+
   return {
-    // The first subscriber waits for gh's first read; a later one gets the cached copy at once. Each hears every change
-    // after. The endpoint is polled at the shortest interval its subscribers ask for. Returns the unsubscribe.
-    subscribe: <T = unknown>(endpoint: CachedEndpoint, callback: Callback<T>, { interval: every }: { interval: number }) => {
-      const key = keyOf(endpoint);
-      const entry: Entry = entries.get(key) ?? { endpoint, callbacks: new Map() };
-      entries.set(key, entry);
-      const first = entry.callbacks.size === 0;
-      const before = first ? Number.POSITIVE_INFINITY : interval(entry);
-      const listener = callback as Callback;
-      entry.callbacks.set(listener, Math.min(every, entry.callbacks.get(listener) ?? Number.POSITIVE_INFINITY));
-      if (first) {
-        void poll(entry);
-      } else if (every < before && !entry.reading) {
-        clearTimeout(entry.timer);
-        entry.timer = setTimeout(() => void poll(entry), every);
-      }
-      const { state } = entry;
-      if (!first && state) {
-        queueMicrotask(() => {
-          if (entry.callbacks.has(listener)) { listener(state); }
-        });
-      }
-      return () => {
-        entry.callbacks.delete(listener);
-        if (entry.callbacks.size > 0 || !live(entry)) { return; }
-        clearTimeout(entry.timer);
-        entries.delete(key);
-      };
-    },
+    subscribe,
+
+    // `subscribe` to the event's endpoint, every minute unless `interval` says otherwise.
+    on: <T = unknown>(event: PresetEvent, callback: Callback<T>, { interval: every = DEFAULT_INTERVAL }: { interval?: number } = {}) =>
+      subscribe(presets[event], callback, { interval: every }),
 
     get: <T = unknown>(endpoint: Endpoint) => known(endpoint)?.state as Normalized<T> | undefined,
 
-    // A pushed event (a webhook) adds or replaces an item in an endpoint gh has read. Before the first read it is
-    // dropped: that read brings it.
-    write: (endpoint: Endpoint, item: { id: Id }) => {
-      const entry = known(endpoint);
-      if (!entry?.state) { return; }
-      const id = idOf(item);
-      const { byId, order } = entry.state;
-      set(entry, { byId: { ...byId, [id]: item }, order: id in byId ? order : [...order, id] });
-    },
+    write,
 
-    remove: (endpoint: Endpoint, id: Id) => {
-      const entry = known(endpoint);
-      const key = String(id);
-      if (!(entry?.state && key in entry.state.byId)) { return; }
-      const { [key]: _, ...byId } = entry.state.byId;
-      set(entry, { byId, order: entry.state.order.filter(other => other !== key) });
-    },
+    remove,
 
     // Reads the endpoint now and restarts its poll.
     refresh: async (endpoint: Endpoint) => {
@@ -169,6 +222,7 @@ export const endpointCache = ({ github, repo, onError = () => undefined }: Endpo
     stop: () => {
       for (const entry of entries.values()) { clearTimeout(entry.timer); }
       entries.clear();
+      listening?.stop();
     },
   };
 };
