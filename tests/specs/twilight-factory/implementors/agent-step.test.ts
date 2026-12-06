@@ -99,6 +99,21 @@ test('A complete agent with no commits on a target labeled complete waits', asyn
   expect(github.requests).toEqual([]);
 });
 
+test('Re-claiming an agent that already commented starts it again on a fresh main, and posts nothing (#1164)', async () => {
+  const { step, withState, dir, cwd, github, launched } = setup();
+  await step();
+  withState({ state: 'complete', tries: 1 });
+  writeFileSync(path.join(dir, path.dirname(STATE_FILE), 'comment.md'), 'Blocked on #1156.');
+  expect(await step()).toBe('COMMENT');
+  git(cwd, 'commit', '-q', '--allow-empty', '-m', '#1156 lands');
+  git(cwd, 'push', '-q', 'origin', 'main');
+  const posted = github.requests.length;
+  expect(await step({ labels: [] })).toBe('START_AGENT');
+  expect(github.requests.slice(posted).filter(({ method }) => method === 'POST')).toEqual([]);
+  expect(launched).toEqual([{ dir, seen: undefined }]);
+  expect(git(dir, 'rev-parse', 'HEAD')).toBe(git(cwd, 'rev-parse', 'main'));
+});
+
 test('A complete agent with commits that are not delivered delivers them', async () => {
   const { step, withState, dir, delivered } = setup();
   await step();

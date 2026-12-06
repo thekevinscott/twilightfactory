@@ -20,6 +20,8 @@ test.each<[string, Partial<AgentInput>, AgentState]>([
   ["complete, target changed since seen", { lastChange: "2026-12-01T11:00:00Z", hasCommits: true, delivered: true }, "START_AGENT"],
   ["complete, no commits, labeled complete", { labels: ["bug", "complete"] }, "WAIT"],
   ["complete, no commits, not labeled complete", { labels: ["bug"] }, "COMMENT"],
+  ["complete, commented, complete label removed", { stateFile: { state: "complete", tries: 1, pid: 42, seen, commented: true }, labels: ["bug"] }, "START_AGENT"],
+  ["complete, commented, labeled complete", { stateFile: { state: "complete", tries: 1, pid: 42, seen, commented: true }, labels: ["complete"] }, "WAIT"],
   ["complete, commits, not delivered", { hasCommits: true }, "DELIVER"],
   ["complete, commits, delivered", { hasCommits: true, delivered: true }, "WAIT"],
   ["complete, no change on the target at all", { lastChange: undefined, hasCommits: true, delivered: true }, "WAIT"],
