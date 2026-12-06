@@ -28,11 +28,11 @@ test('Escape while confirming an approve cancels only the confirmation, as in tf
   // The approval lives on the PR tab (#967).
   await expectTerminal(term.getByText(/PR #6[12]\b/)).toBeVisible({ timeout: 15_000 });
   term.write('2');
-  await expectTerminal(term.getByText(/Needs you: approve or reject PR #61\b/)).toBeVisible({ timeout: 15_000 });
+  await expectTerminal(term.getByText(/Needs you: approve PR #61\b/)).toBeVisible({ timeout: 15_000 });
   term.write('y');
   await expectTerminal(term.getByText(/Approve PR #61\?/)).toBeVisible();
   term.write('\x1b');
   await expectTerminal(term.getByText(/Approve PR #61\?/)).notToBeVisible();
-  await expectTerminal(term.getByText(/Needs you: approve or reject PR #61\b/)).toBeVisible();
+  await expectTerminal(term.getByText(/Needs you: approve PR #61\b/)).toBeVisible();
   await expectTerminal(term.getByText('Before: main red, no red issue, file a red issue.')).toBeVisible();
 });
