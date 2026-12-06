@@ -7,6 +7,8 @@ export interface AgentStateFile {
   tries: number;
   pid?: number;
   seen?: string;
+  // Set once its comment.md is posted, so a removed `complete` label restarts the agent instead of posting it again.
+  commented?: boolean;
 }
 
 export interface AgentInput {
@@ -29,7 +31,10 @@ export const agentState = (input: AgentInput): AgentState => {
   if (stateFile.state === "not-started") { return "START_AGENT"; }
   if (stateFile.state === "working") { return input.alive ? "WAIT" : "START_AGENT"; }
   if (changedSince(input.lastChange, stateFile.seen)) { return "START_AGENT"; }
-  if (!input.hasCommits) { return input.labels.includes("complete") ? "WAIT" : "COMMENT"; }
+  if (!input.hasCommits) {
+    if (input.labels.includes("complete")) { return "WAIT"; }
+    return stateFile.commented ? "START_AGENT" : "COMMENT";
+  }
   return input.delivered ? "WAIT" : "DELIVER";
 };
 
