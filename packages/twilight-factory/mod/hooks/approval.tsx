@@ -65,6 +65,7 @@ export const approvalView = (ui: ElementTable, { approvals = [] }: IssueDetail, 
         {`  ${pr.title}  `}
         <Text dimColor={true}>{size(pr)}</Text>
       </Text>
+      <Text dimColor={true}>{pr.url}</Text>
       {pr.files.map(file => (
         <Text key={file.name}>
           {`  ${file.name.padEnd(width)}  `}
