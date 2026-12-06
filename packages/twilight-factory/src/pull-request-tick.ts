@@ -53,8 +53,14 @@ export const comments = async (github: GitHub, repo: string, number: number): Pr
     createdAt: created_at,
   }));
 
-const conflicted = async (github: GitHub, repo: string, number: number) =>
-  (await github.rest.pulls.get({ ...split(repo), pull_number: number })).data.mergeable_state === "dirty";
+// GitHub's auto-merge normally lands a clean PR within seconds; one clean and untouched this long is stuck (#1050).
+export const STUCK_AFTER_MS = 15 * 60_000;
+
+const mergeability = async (github: GitHub, repo: string, number: number) => {
+  const { data } = await github.rest.pulls.get({ ...split(repo), pull_number: number });
+  const idle = data.updated_at !== undefined && Date.now() - Date.parse(data.updated_at) > STUCK_AFTER_MS;
+  return { conflicted: data.mergeable_state === "dirty", stuck: data.mergeable_state === "clean" && idle };
+};
 
 const latest = (times: string[]) => times.toSorted((a, b) => Date.parse(a) - Date.parse(b)).at(-1);
 
@@ -98,13 +104,15 @@ const prAgentWorking = (cwd: string, pr: OpenPullRequest) =>
 
 // Read in the machine's order and only as far as it looks, which spares GitHub's rate limit.
 export const pullRequestInput = async (github: GitHub, repo: string, cwd: string, pr: OpenPullRequest): Promise<PullRequestInput> => {
-  const none = { draft: false, approved: false, autoMerge: pr.autoMerge, conflicted: false, newComments: false, ownTestsFailed: false };
+  const none = { draft: false, approved: false, autoMerge: pr.autoMerge, conflicted: false, newComments: false, ownTestsFailed: false, stuck: false };
   if (pr.draft) { return { ...none, draft: true, approved: await approved(github, repo, pr.number), agentWorking: false, autoMerge: false }; }
   if (await prAgentWorking(cwd, pr)) { return { ...none, agentWorking: true }; }
   if (!pr.autoMerge) { return { ...none, agentWorking: false }; }
-  if (await conflicted(github, repo, pr.number)) { return { ...none, agentWorking: false, conflicted: true }; }
+  const { conflicted, stuck } = await mergeability(github, repo, pr.number);
+  if (conflicted) { return { ...none, agentWorking: false, conflicted: true }; }
   if (await newComments(github, repo, pr)) { return { ...none, agentWorking: false, newComments: true }; }
-  return { ...none, agentWorking: false, ownTestsFailed: await ownTestsFailed(github, repo, pr) };
+  if (await ownTestsFailed(github, repo, pr)) { return { ...none, agentWorking: false, ownTestsFailed: true }; }
+  return { ...none, agentWorking: false, stuck };
 };
 
 const baseLastCommit = async (github: GitHub, repo: string, pr: OpenPullRequest) =>

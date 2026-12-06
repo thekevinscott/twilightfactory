@@ -15,7 +15,7 @@ const setup = () => {
 };
 
 test('It has an action for every state of the pull request machine', () => {
-  expect(Object.keys(setup().actions).toSorted()).toEqual(['AGENT', 'DISABLE_AUTOMERGE', 'SET_TO_AUTOMERGE', 'WAIT']);
+  expect(Object.keys(setup().actions).toSorted()).toEqual(['AGENT', 'DISABLE_AUTOMERGE', 'MERGE', 'SET_TO_AUTOMERGE', 'WAIT']);
 });
 
 test('SET_TO_AUTOMERGE turns on auto-merge', async () => {
@@ -30,6 +30,14 @@ test('DISABLE_AUTOMERGE turns off auto-merge (#915)', async () => {
   await actions.DISABLE_AUTOMERGE();
   expect(github.requests.map(({ body }) => String(body?.query))).toEqual([expect.stringContaining('disablePullRequestAutoMerge')]);
   expect(github.requests[0]?.body?.variables).toMatchObject({ pullRequestId: 'PR_40' });
+  expect(entered()).toBe(0);
+});
+
+test('MERGE merges the pull request (#1050)', async () => {
+  const { github, actions, entered } = setup();
+  await actions.MERGE();
+  expect(github.requests.map(({ body }) => String(body?.query))).toEqual([expect.stringContaining('mergePullRequest')]);
+  expect(github.requests[0]?.body?.variables).toMatchObject({ pullRequestId: 'PR_40', mergeMethod: 'MERGE' });
   expect(entered()).toBe(0);
 });
 
