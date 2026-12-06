@@ -46,6 +46,8 @@ test('Enter on the status row opens its menu with the ring on its first item', a
   for (let step = 0; step < 4 && !ringsStatus(term)(); step += 1) {
     term.write('\x1b[A');
     await sleep(300);
+    term.write('\x1b[D');
+    await sleep(300);
   }
   await until(ringsStatus(term));
   term.write('\r');
