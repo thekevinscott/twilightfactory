@@ -36,24 +36,25 @@ const openPrTab = async (terminal: Parameters<typeof startClaude>[0], cols: numb
   return { term, log };
 };
 
-// Kevin never approves a draft from the pane (#1100): its header is the title line and the URL, nothing else.
-test("The draft's PR tab opens on its title line and URL, with no approve (#1100)", async ({ terminal }) => {
+// Kevin never approves a draft from the pane (#1100): its header is the number and title, then the URL, nothing else.
+test("The draft's PR tab opens on its number and title, then its URL, with no approve (#1100)", async ({ terminal }) => {
   const { term, log } = await openPrTab(terminal, 160);
-  await expectTerminal(term.getByText(TITLE)).toBeVisible();
+  const [first] = term.getByText(`PR #61  ${TITLE}`).cells;
+  const [url] = term.getByText(URL61).cells;
+  expect(url?.row).toBe((first?.row ?? -1) + 1);
   expect(term.getByText(/Needs you/).cells).toEqual([]);
   expect(term.getByText(/Approve/).cells).toEqual([]);
-  expect(term.getByText(/PR #61\b/).cells.length).toBeLessThanOrEqual('PR #61'.length);
   term.write('y');
   term.write('y');
   await expectTerminal(term.getByText(/Approve PR #61\?/)).notToBeVisible();
   expect(requestLog(log).filter(({ method, body }) => method === 'POST' && body.includes('ReadyForReview'))).toEqual([]);
 });
 
-// The size stays on the title's row when the title is too long for the pane (#1098).
-test("The draft's size stays on its title line in a narrow pane (#1100)", async ({ terminal }) => {
+// The size is on the Diff tab (#1101), not the header (#1100).
+test("The draft's header shows no size, so nothing wraps in a narrow pane (#1100)", async ({ terminal }) => {
   const { term } = await openPrTab(terminal, 80);
-  await expectTerminal(term.getByText('1 file · +8 −2')).toBeVisible();
-  const [title] = term.getByText(/State machine:/).cells;
-  const sizeRows = new Set(term.getByText('1 file · +8 −2').cells.map(({ row }) => row));
-  expect([...sizeRows]).toEqual([title?.row]);
+  const [first] = term.getByText(/PR #61 {2}State machine:/).cells;
+  const [url] = term.getByText(URL61).cells;
+  expect(url?.row).toBe((first?.row ?? -1) + 1);
+  expect(term.getByText(/1 file/).cells).toEqual([]);
 });
