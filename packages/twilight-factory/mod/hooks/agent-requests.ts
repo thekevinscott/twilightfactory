@@ -32,7 +32,8 @@ async function live($: EngineInterface, name: string) {
   return (await $.agent.list()).filter(agent => agent.kind === 'local_agent' && agent.description === name && LIVE.has(agent.status))
 }
 
-// The state file names the subagent and this session's pid, which tf reads as "agent process alive?".
+// The state file names the subagent and this session's pid, which tf reads as "agent process alive?". The pid stays
+// only while that subagent runs here (dropGone).
 // The request carries no prompt (#817); with none to fetch, no subagent starts and tf asks again on a later tick.
 async function prompt($: EngineInterface, cwd: string, { kind, number }: Start) {
   const { exitCode, stdout } = await run($, ['node', cliPath($.plugin.root), 'prompt', kind, String(number)], { cwd })
@@ -98,4 +99,25 @@ export async function agentEnded($: EngineInterface, agentId: string, answered: 
   if (state.agent !== agentId) { return }
   const { pid: _pid, ...rest } = state
   await writeState($, stateFile, answered ? { ...state, state: 'complete' } : rest)
+}
+
+// A working state file loses this session's pid once the subagent it names is no longer live here, so "agent process
+// alive?" follows the subagent even when its end never reached agentEnded (#1056). Each file is read before the
+// agents are listed, so a start that writes it in between is listed too.
+export async function dropGone($: EngineInterface, cwd: string) {
+  const pid = Number(await claudePid($))
+  const { stdout } = await run($, ['git', 'worktree', 'list', '--porcelain'], { cwd })
+  const files = stdout.split('\n').filter(line => line.startsWith('worktree ')).flatMap(line => ['agent', 'pr'].map(kind => `${line.slice('worktree '.length)}/.state/${kind}/agent.json`))
+  const ours: { file: string; state: Record<string, unknown> }[] = []
+  for (const file of files) {
+    const state = await readState($, file)
+    if (state.state === 'working' && state.pid === pid) { ours.push({ file, state }) }
+  }
+  if (ours.length === 0) { return }
+  const running = new Set((await $.agent.list()).filter(agent => agent.kind === 'local_agent' && LIVE.has(agent.status)).map(({ id }) => id))
+  for (const { file, state } of ours) {
+    if (typeof state.agent === 'string' && running.has(state.agent)) { continue }
+    const { pid: _pid, ...rest } = state
+    await writeState($, file, rest)
+  }
 }
