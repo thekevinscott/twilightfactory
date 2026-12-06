@@ -41,10 +41,11 @@ const openApproval = async (terminal: Parameters<typeof startClaude>[0]) => {
 const writes = (log: string, method: string, part: string) =>
   requestLog(log).filter(request => request.method === method && (request.url.includes(part) || request.body.includes(part)));
 
-test('It shows the draft an issue waits on Kevin to approve: its summary and files', async ({ terminal }) => {
+// The Diff tab lists the changed files, so the PR tab leaves them out (#1093).
+test('It shows the draft an issue waits on Kevin to approve: its summary, not its files', async ({ terminal }) => {
   const { term } = await openApproval(terminal);
   await expectTerminal(term.getByText('Before: main red, no red issue, file a red issue.')).toBeVisible();
-  await expectTerminal(term.getByText(/packages\/state-machine\/state\.ts\s+\+8 −2/)).toBeVisible();
+  await expectTerminal(term.getByText(/packages\/state-machine\/state\.ts/)).notToBeVisible();
   await expectTerminal(term.getByText(/PR #62\b/)).toBeVisible();
   await expectTerminal(term.getByText(/PR #63\b/)).notToBeVisible();
 });
