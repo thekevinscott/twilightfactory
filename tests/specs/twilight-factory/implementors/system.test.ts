@@ -74,7 +74,7 @@ test('FILE_ISSUE files an issue labeled red and claim that names each failed job
 test('FILE_ISSUE files nothing when an open red issue already names the run (#830)', async () => {
   const github = fakeGitHub(({ method, url }) => {
     if (method === 'GET' && new URL(url).pathname === '/repos/owner/name/issues') {
-      return [{ number: 827, title: 'main is red at abcdef0', body: `tests.yml run 7 on main failed at abcdef0123: ${run.url}` }];
+      return [{ number: 827, labels: [{ name: 'red' }], title: 'main is red at abcdef0', body: `tests.yml run 7 on main failed at abcdef0123: ${run.url}` }];
     }
     if (url.includes('/jobs')) { return { jobs: [] }; }
     return [];
@@ -86,7 +86,7 @@ test('FILE_ISSUE files nothing when an open red issue already names the run (#83
 test('FILE_ISSUE still files when the open red issues name other runs (#830)', async () => {
   const github = fakeGitHub(({ method, url }) => {
     if (method === 'GET' && new URL(url).pathname === '/repos/owner/name/issues') {
-      return [{ number: 800, title: 'main is red at 1234567', body: 'tests.yml run 70 on main failed at 1234567: https://github.com/owner/name/actions/runs/70' }];
+      return [{ number: 800, labels: [{ name: 'red' }], title: 'main is red at 1234567', body: 'tests.yml run 70 on main failed at 1234567: https://github.com/owner/name/actions/runs/70' }];
     }
     if (method === 'POST' && url.endsWith('/issues')) { return { number: 9, html_url: 'https://github.com/owner/name/issues/9' }; }
     if (url.includes('/jobs')) { return { jobs: [] }; }
@@ -99,7 +99,7 @@ test('FILE_ISSUE still files when the open red issues name other runs (#830)', a
 test('FILE_ISSUE files nothing when an open red issue names the run in another format (#890)', async () => {
   const github = fakeGitHub(({ method, url }) => {
     if (method === 'GET' && new URL(url).pathname === '/repos/owner/name/issues') {
-      return [{ number: 884, title: 'Main is red at abcdef0', body: `Failed run: ${run.url}` }];
+      return [{ number: 884, labels: [{ name: 'red' }], title: 'Main is red at abcdef0', body: `Failed run: ${run.url}` }];
     }
     if (url.includes('/jobs')) { return { jobs: [] }; }
     return [];
@@ -115,8 +115,8 @@ test('FILE_ISSUE closes its own issue when another filer opened one for the same
     if (method === 'GET' && pathname === '/repos/owner/name/issues') {
       return filed
         ? [
-            { number: 9, title: 'main is red at abcdef0', body: `tests.yml run 7 on main failed at abcdef0123: ${run.url}` },
-            { number: 8, title: 'main is red at abcdef0', body: `tests.yml run 7 on main failed at abcdef0123: ${run.url}` },
+            { number: 9, labels: [{ name: 'red' }], title: 'main is red at abcdef0', body: `tests.yml run 7 on main failed at abcdef0123: ${run.url}` },
+            { number: 8, labels: [{ name: 'red' }], title: 'main is red at abcdef0', body: `tests.yml run 7 on main failed at abcdef0123: ${run.url}` },
           ]
         : [];
     }
