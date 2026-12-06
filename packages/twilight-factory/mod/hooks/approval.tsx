@@ -45,13 +45,12 @@ const approvalButtons = (ui: ElementTable, confirming: Answer | undefined, press
   ))
 }
 
-// Atop the PR tab (#967): what Kevin must do, the draft to approve with its summary and files, then the others.
+// Atop the PR tab (#967): what Kevin must do, the draft to approve with its summary, then the others. Its files are on the Diff tab (#1093).
 export const approvalView = (ui: ElementTable, { approvals = [] }: IssueDetail, { confirming, answered }: Opened, press: (e: UiPressArgument) => Promise<unknown>) => {
   const { Box, Markdown, Text } = ui
   const said = answered ? <Text dimColor={true}>{answered}</Text> : null
   const [pr, ...others] = approvals
   if (!pr) { return said }
-  const width = Math.max(...pr.files.map(file => file.name.length))
   const body = approvalSummary(pr)
   return (
     <Box flexDirection="column">
@@ -65,13 +64,6 @@ export const approvalView = (ui: ElementTable, { approvals = [] }: IssueDetail, 
         {`  ${pr.title}  `}
         <Text dimColor={true}>{size(pr)}</Text>
       </Text>
-      {pr.files.map(file => (
-        <Text key={file.name}>
-          {`  ${file.name.padEnd(width)}  `}
-          <Text color="diffAdded">{`+${file.additions}`}</Text>
-          <Text color="diffRemoved">{` −${file.deletions}`}</Text>
-        </Text>
-      ))}
       {others.length > 0 ? <Text dimColor={true}>{ALSO_WAITING}</Text> : null}
       {others.map(other => (
         <Text key={`#${other.number}`}>
