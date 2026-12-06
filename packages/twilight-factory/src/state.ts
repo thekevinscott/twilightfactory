@@ -142,12 +142,13 @@ export const snapshot = async (cwd: string) => {
     if ("error" in issues) { return { ...shared, issues: [], issuesError: issues.error }; }
     const note = (shown: number) => latestNote(notes, shown, closers.get(shown) ?? []);
     // The open pull requests that close each issue, so the mod offers no agent where tf's pull-request machine starts them (#938).
-    const row = (listed: gh.IssueStatus): gh.IssueStatus & { pullRequests: number[] } =>
+    const row = (listed: gh.IssueStatus): gh.IssueStatus & { pullRequests: number[]; asking?: true } =>
       Object.assign(listed, {
         pullRequests: closers.get(listed.number) ?? [],
         icon: stateIcon(listed, marks),
         status: issueState(listed, marks),
         note: note(listed.number),
+        ...(listed.state === "open" && (marks.phases.get(listed.number) === "question" || marks.asking.has(listed.number)) ? { asking: true as const } : {}),
         ...(listed.subIssues ? { subIssues: listed.subIssues.map(row) } : {}),
       });
     return { ...shared, issues: issues.map(row) };
