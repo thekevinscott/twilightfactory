@@ -45,3 +45,12 @@ test("tf's loop honors a write from the active session and refuses one from any 
   expect(refused.status).toBe(1);
   expect(refused.stderr).toContain('read-only: session 1 is active');
 });
+
+// The mod's x key asks for `close` (#1062).
+test("tf's loop honors the close write from the active session", async () => {
+  const { tf } = await loop();
+  await expect.poll(() => tf('active', '--json').status, { timeout: 15_000 }).toBe(0);
+  const close = tf('write', 'close', '--session', '1');
+  expect(close.stderr).toBe('');
+  expect(close.status).toBe(0);
+});

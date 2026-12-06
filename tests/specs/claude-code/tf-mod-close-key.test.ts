@@ -1,8 +1,12 @@
+import { type ChildProcess, spawn, spawnSync } from 'node:child_process';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
-import { expect } from 'vitest';
-import { startClaude } from '../../claude-code.ts';
+import { afterEach, expect } from 'vitest';
+import { startClaude, stubBin } from '../../claude-code.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 
@@ -19,6 +23,11 @@ const holdsFocus = (term: ReturnType<typeof startClaude>, text: string) => () =>
 const closes = (log: string, part: string) =>
   requestLog(log).some(({ method, url, body }) => method === 'PATCH' && url.endsWith(part) && body.includes('"closed"'));
 
+const loops: ChildProcess[] = [];
+afterEach(() => {
+  for (const child of loops.splice(0)) { child.kill('SIGKILL'); }
+});
+
 // Pull request #92 closes #91 (#1057).
 test('x on an issue row closes the issue and the pull request that closes it, and the bar names the key', async ({ terminal }) => {
   const { log } = await proxyRequests();
@@ -28,6 +37,26 @@ test('x on an issue row closes the issue and the pull request that closes it, an
   term.write('\t');
   await expect.poll(holdsFocus(term, '#91 Open and in review')).toBe(true);
   await expectTerminal(term.getByText('x close')).toBeVisible();
+  term.write('x');
+  await expect.poll(() => closes(log, '/pulls/92'), { timeout: 15_000 }).toBe(true);
+  await expect.poll(() => closes(log, '/issues/91'), { timeout: 15_000 }).toBe(true);
+}, 60_000);
+
+// With tf's loop answering, x asks it for the close write first (#1062).
+test("x closes the issue and its pull request while tf's loop runs", async ({ terminal }) => {
+  const { log } = await proxyRequests();
+  const cwd = gitRepo();
+  const systemd = path.join(mkdtempSync(path.join(tmpdir(), 'tf-systemd-')), 'argv');
+  writeFileSync(systemd, '');
+  const env = { ...proxyEnv('claude-code/issue-view-open-pr', log), GH_TOKEN: 'gho_mod', TF_SYSTEMD_LOG: systemd, XDG_RUNTIME_DIR: mkdtempSync(path.join(tmpdir(), 'tf-runtime-')) };
+  const loopEnv = { ...process.env, ...env, PATH: `${stubBin()}:${process.env.PATH}` };
+  loops.push(spawn(cli[0], [...cli.slice(1), 'run'], { cwd, env: loopEnv, stdio: 'ignore' }));
+  await expect.poll(() => spawnSync(cli[0], [...cli.slice(1), 'active', '--json'], { cwd, env: loopEnv }).status, { timeout: 15_000 }).toBe(0);
+  const term = startClaude(terminal, { mod, env, cols: 160, cwd });
+  await expectTerminal(term.getByText(/#91 /)).toBeVisible({ timeout: 15_000 });
+  term.write('\x18');
+  term.write('\t');
+  await expect.poll(holdsFocus(term, '#91 Open and in review')).toBe(true);
   term.write('x');
   await expect.poll(() => closes(log, '/pulls/92'), { timeout: 15_000 }).toBe(true);
   await expect.poll(() => closes(log, '/issues/91'), { timeout: 15_000 }).toBe(true);
