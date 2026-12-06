@@ -2,10 +2,13 @@ import { atom, read } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
 import { startAgent } from './agents'
+import { FAILED, runOk } from './failure'
+import { cliPath } from './format'
 import { epicAt, toggleEpic } from './epics'
 import { startable } from './issue'
 import { openIssue } from './issue-list'
 import { PANE, TITLE, session } from './pane'
+import { refusal } from './session'
 import { settingsOpen } from './settings'
 import { statusRowMove } from './status-row'
 import { kindOf, rowOf, tableMove } from './table'
@@ -42,6 +45,28 @@ export async function agentKey($: EngineInterface, ringed: string | undefined) {
     $.ui.toast(`tf: no agent: a pull request closes #${issue.number}`)
   }
   return true
+}
+
+// x on the list's row `ringed` closes that issue and the open pull requests that close it (#1057). Whether the key was taken.
+export async function closeKey($: EngineInterface, ringed: string | undefined) {
+  if ((await read($, opened)).number !== 0 || (await read($, diff)).length > 0 || (await settingsOpen($))) { return false }
+  const { issues } = await read($, snapshot)
+  const issue = [...issues, ...issues.flatMap(top => top.subIssues ?? [])].find(({ number }) => `#${number}` === rowOf(ringed ?? ''))
+  if (!issue) { return false }
+  if (issue.state !== 'open') { return true }
+  void closeIssue($, issue.number, issue.pullRequests ?? [])
+  return true
+}
+
+async function closeIssue($: EngineInterface, number: number, pullRequests: number[]) {
+  const refused = await refusal($, session.cwd, 'close')
+  if (refused) {
+    $.ui.toast(`tf: #${number} not closed: ${FAILED[refused]}`)
+    return
+  }
+  const failure = await runOk($, ['node', cliPath($.plugin.root), 'close', String(number), ...pullRequests.map(String)], { cwd: session.cwd })
+  const prs = pullRequests.map(pr => ` and PR #${pr}`).join('')
+  $.ui.toast(failure ? `tf: couldn't close #${number}: ${FAILED[failure]}` : `tf: closed #${number}${prs}`)
 }
 
 // Enter on the list's cell `ringed`: the issue opens it, and the PR's number opens its pull request's tab (#980). Taken here, not left to the cell's onPress: a redraw that lands with the key, as the

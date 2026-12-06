@@ -132,6 +132,19 @@ program
   });
 
 program
+  .command("close <issue> [pullRequests...]")
+  .description("close an issue and the open pull requests that close it")
+  .action(async (issue: string, pullRequests: string[]) => {
+    const { closeIssue } = await import("./close.js");
+    try {
+      await closeIssue(process.cwd(), Number(issue), pullRequests.map(Number));
+    } catch (error) {
+      process.stderr.write(`tf: couldn't close #${issue}: ${error instanceof Error ? error.message : String(error)}\n`);
+      process.exitCode = 1;
+    }
+  });
+
+program
   .command("status")
   .description("print the state of main, the open issues, the pull requests and the recent runs, changing nothing")
   .action(async () => {
