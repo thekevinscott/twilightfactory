@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import type { Found, PollContext } from "./events.js";
 import { defineWatcher } from "./events.js";
-import type { ClosedPullRequest, ConflictedPullRequest, PullRequest } from "./pull-requests.js";
+import type { CheckedPullRequest, ClosedPullRequest, ConflictedPullRequest, PullRequest, ReviewedPullRequest } from "./pull-requests.js";
 
 // The fields both a webhook payload and a list item carry.
 export interface Item {
@@ -145,3 +145,35 @@ export const conflictWatcher = () => {
     poll: checkOpen,
   });
 };
+
+// A submitted review and a completed check suite. No list read shows either cheaply, so they come only from webhooks
+// and event streams; the pull request machine's own reads catch what they miss.
+export const activityWatcher = () =>
+  defineWatcher({
+    types: ["pull_request.reviewed", "pull_request.checked"],
+    webhook: {
+      event: ["pull_request_review.submitted", "check_suite.completed"],
+      changes: async (webhook, { get }) => {
+        if (webhook.name === "pull_request_review") {
+          const { review, pull_request } = webhook.payload;
+          const reviewed: Found<ReviewedPullRequest> = {
+            type: "pull_request.reviewed",
+            key: `${pull_request.number}:${review.id}`,
+            data: { ...pullRequest(pull_request), review: { id: review.id, state: review.state, author: review.user?.login ?? "" } },
+          };
+          return [reviewed];
+        }
+        const { check_suite } = webhook.payload;
+        const found: Found<CheckedPullRequest>[] = [];
+        for (const { number } of check_suite.pull_requests) {
+          const item = await get<Detail>("GET /repos/{owner}/{repo}/pulls/{pull_number}", { pull_number: number });
+          found.push({
+            type: "pull_request.checked",
+            key: `${number}:${check_suite.id}:${check_suite.updated_at}`,
+            data: { ...pullRequest(item), checkSuite: { id: check_suite.id, conclusion: check_suite.conclusion, headSha: check_suite.head_sha } },
+          });
+        }
+        return found;
+      },
+    },
+  });

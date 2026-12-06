@@ -1,16 +1,18 @@
 import type { Issue, IssueComment, LabeledIssue } from "./issue-watchers.js";
 import type { MainValues } from "./main-watcher.js";
-import type { ClosedPullRequest, ConflictedPullRequest, PullRequest } from "./pull-requests.js";
+import type { CheckedPullRequest, ClosedPullRequest, ConflictedPullRequest, PullRequest, ReviewedPullRequest } from "./pull-requests.js";
 import type { Run } from "./runs.js";
 import type { SubIssueChange } from "./sub-issues.js";
 
 // What each event type carries. A family (`pull_request`) gets every event of its types.
 export interface GHEvents {
-  pull_request: PullRequest | ClosedPullRequest | ConflictedPullRequest;
+  pull_request: PullRequest | ClosedPullRequest | ConflictedPullRequest | ReviewedPullRequest | CheckedPullRequest;
   "pull_request.opened": PullRequest;
   "pull_request.edited": PullRequest;
   "pull_request.closed": ClosedPullRequest;
   "pull_request.conflicted": ConflictedPullRequest;
+  "pull_request.reviewed": ReviewedPullRequest;
+  "pull_request.checked": CheckedPullRequest;
   main: MainValues[keyof MainValues];
   "main.run": MainValues["main.run"];
   "main.measured_run": MainValues["main.measured_run"];

@@ -17,7 +17,7 @@ The workflow must set `run-name: Tests (${{ inputs.kind }})` so measured runs ca
 
 ```ts
 const gh = new GH({ github, repo });
-gh.on("pull_request", event => {});        // any pull request change: opened, edited, closed, conflicted
+gh.on("pull_request", event => {});        // any pull request change: opened, edited, closed, conflicted, reviewed, checked
 gh.on("pull_request.opened", event => {}); // only creations
 // event.type, event.key, event.data, event.via ("poll" | "webhook")
 ```
@@ -30,6 +30,8 @@ Every event `on` supports:
 | `pull_request.edited` | `pull_request.edited` | pull request list, by `updated` | `interval` (60s) | the same |
 | `pull_request.closed` | `pull_request.closed` | pull request list, by `updated` | `interval` (60s) | the same plus `merged` |
 | `pull_request.conflicted` | `push` to the default branch; `pull_request` `closed` (merged), `opened`, `synchronize`, `reopened` | open pull requests, each fetched | `interval` (60s) | the same plus `headSha` |
+| `pull_request.reviewed` | `pull_request_review.submitted` | none | none | the same plus `review: { id, state, author }` |
+| `pull_request.checked` | `check_suite.completed`, the pull request fetched | none | none | the same plus `checkSuite: { id, conclusion, headSha }` |
 | `main.run` | `workflow_run`, `push`, `issues` | `tests.yml` runs on main | `interval` (60s) | the newest run that tested (cancelled and skipped runs don't), or `null`; a job timeout reads as `timed_out` |
 | `main.measured_run` | the same | the same | `interval` (60s) | the same among runs whose title has `(measured)` |
 | `main.red_run` | the same | the same | `interval` (60s) | the newest failed or timed-out run, or `null` |
@@ -78,12 +80,12 @@ Types that share one read go in one definition, as opened, edited and closed do.
 - Queue: webhooks and polls feed one in-process queue ([p-queue](https://github.com/sindresorhus/p-queue), one handler at a time, in arrival order), so a webhook that never arrives is caught by the next poll.
 - Dedupe: an event fires once per `type` + `key`, whether by webhook or poll. The last 10,000 keys are kept in memory (`remember`), so a restart can fire a change again.
 - Webhooks: `receive(delivery)` takes one delivery, its signature checked by [@octokit/webhooks](https://github.com/octokit/webhooks.js) against `secret`. Without `secret`, events come from polls only and `receive` rejects. A webhook that needs more than its payload fetches it; the delivery is acknowledged first.
-- Event streams: with `streams: true`, `GH` keeps a [GitHub Event Streams](https://docs.github.com/integrations/how-tos/using-github-event-streams) (preview) subscription on each open pull request while a `pull_request` type has a listener, and refreshes the set every `interval`. GitHub offers no stream for a whole repository. A state change, a push to the head, or a merge conflict reads the pull request and goes through the `pull_request` webhook path as `closed`, `reopened` or `synchronize`, with `via: "webhook"`, and no secret. Streams need a user token on an account in the preview. A 403 stops streaming for good, and other stream failures are dropped. The polls carry on either way.
+- Event streams: with `streams: true`, `GH` follows each open pull request with the gh CLI (`gh event listen --subscription <id> --follow`, the CLI named by `gh`) while a `pull_request` type has a listener, and refreshes the set every `interval`. GitHub offers no stream for a whole repository. It subscribes with `gh event subscription create` to state changes, head changes, merge conflicts, completed check suites and submitted reviews. Create returns the active subscription when there is one, so nothing is stored and a restart reuses them. A subscription is deleted and made again an hour before its 24 hours run out, and deleted when its pull request closes, to free its place under the account's cap; `stop()` keeps them. A state change, a head change or a conflict reads the pull request and goes through the `pull_request` webhook path as `closed`, `reopened` or `synchronize`; a review goes through `pull_request_review.submitted` and a check suite through `check_suite.completed`, all with `via: "webhook"` and no secret. A pull request gh can't subscribe (not in the preview, or at the cap) is left to the polls and tried again after 15 minutes. A listener that exits is started again on the next refresh. Stream failures are dropped; the polls carry on either way.
 - `idle()` resolves once the polls and webhooks under way are handled. `stop()` stops polling and drains the queue.
 
 ### Pull requests
 
-- Keys: opened `<number>`, closed `<number>:<closed_at>`, edited `<number>:<hash of title, body, base>`, conflicted `<number>:<head sha>`, so one push fires a conflict at most once.
+- Keys: opened `<number>`, closed `<number>:<closed_at>`, edited `<number>:<hash of title, body, base>`, conflicted `<number>:<head sha>`, so one push fires a conflict at most once; reviewed `<number>:<review id>`, checked `<number>:<check suite id>:<updated_at>`.
 - Poll: one read of the pull request list, by `updated`, for opened, edited and closed. Opened comes from `created_at` and closed from `closed_at`, both at or after the last poll (less a minute for clock skew). Edited is a change in title, body or base from the last poll.
 - The first poll fires each open pull request on the list's first page as `pull_request.opened`, so a new listener gets the current list. Dedupe lives in memory, so a restart fires them again. Closes and edits made while nothing was watching are missed.
 

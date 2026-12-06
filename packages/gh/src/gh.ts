@@ -5,7 +5,7 @@ import PQueue from "p-queue";
 import { setTimeout as sleep } from "node:timers/promises";
 import { isRateLimit } from "./client.js";
 import { definitions } from "./definitions.js";
-import { eventStreams, type StreamedPullRequest } from "./event-streams.js";
+import { eventStreams, type Streamed } from "./event-streams.js";
 import type { Found, GitHubEvent, Handler, PollContext, Watcher } from "./events.js";
 import type { GHEvents } from "./gh-events.js";
 
@@ -30,8 +30,10 @@ export interface GHOptions {
   remember?: number;
   onError?: (error: unknown, event?: GitHubEvent) => void;
   // Feeds pull request events from GitHub Event Streams (preview) through the webhook path, with no public endpoint.
-  // Needs a user token on an account in the preview; otherwise the polls carry on alone.
+  // Needs the gh CLI signed in to an account in the preview; otherwise the polls carry on alone.
   streams?: boolean;
+  // The gh CLI that listens to the streams.
+  gh?: string;
 }
 
 interface Watch {
@@ -83,6 +85,7 @@ export class GH {
     // biome-ignore lint/suspicious/noConsole: the default for callers that pass no onError
     onError = error => console.error(error),
     streams = false,
+    gh = "gh",
   }: GHOptions) {
     this.#github = github;
     this.#repo = repo;
@@ -98,7 +101,7 @@ export class GH {
       return { watcher, interval: own.length > 0 ? Math.min(...own) : (watcher.interval ?? interval), failures: 0, since: null, asked: 0 };
     });
     for (const watch of this.#watches) { this.#hook(watch); }
-    this.#streams = streams ? eventStreams({ github, repo, interval, deliver: (action, pull) => this.#streamed(action, pull) }) : undefined;
+    this.#streams = streams ? eventStreams({ github, repo, gh, interval, deliver: streamed => this.#streamed(streamed) }) : undefined;
   }
 
   // Starts watching the family on the first listener, with a poll at once. Returns the unsubscribe.
@@ -236,19 +239,20 @@ export class GH {
     this.#webhooks.on(webhook.event, delivery => this.#feed(watch, delivery));
   }
 
-  // A streamed event goes to each watcher whose webhook takes the `pull_request` action it stands for.
-  #streamed(action: string, pull: StreamedPullRequest) {
-    const name = `pull_request.${action}`;
-    const delivery = { id: `stream-${pull.number}`, name: "pull_request", payload: { action, number: pull.number, pull_request: pull } };
+  // A streamed event goes to each watcher whose webhook takes the delivery it stands for.
+  #streamed({ name, payload }: Streamed) {
+    const delivery = { id: `stream-${name}-${payload.action}`, name, payload };
     for (const watch of this.#watches) {
       const events: string[] = [watch.watcher.webhook?.event ?? []].flat();
-      if (events.some(event => event === "pull_request" || event === name)) { this.#feed(watch, delivery as unknown as EmitterWebhookEvent); }
+      if (events.some(event => event === name || event === `${name}.${payload.action}`)) {
+        this.#feed(watch, delivery as unknown as EmitterWebhookEvent);
+      }
     }
   }
 
   // Streams run while a pull request type that a stream can fire has a listener.
   #syncStreams() {
-    const heard = ["pull_request.opened", "pull_request.closed", "pull_request.conflicted"].some(own => this.#heard(own));
+    const heard = ["pull_request.opened", "pull_request.closed", "pull_request.conflicted", "pull_request.reviewed", "pull_request.checked"].some(own => this.#heard(own));
     if (heard && !this.#stopped) {
       this.#streams?.start();
     } else {
