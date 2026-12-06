@@ -96,6 +96,8 @@ export interface IssuePullRequest {
   body: string
   comments: { author: string; createdAt: string; body: string }[]
   diff: string[]
+  additions: number
+  deletions: number
 }
 
 // What `tf issue <number> --json` prints.
