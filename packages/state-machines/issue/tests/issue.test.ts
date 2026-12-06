@@ -8,6 +8,8 @@ const open: IssueInput = {
   worktree: false,
   agentState: undefined,
   autoPickup: false,
+  epicClaimed: false,
+  waitsOn: 0,
 };
 
 test.each<[string, Partial<IssueInput>, string]>([
@@ -25,6 +27,11 @@ test.each<[string, Partial<IssueInput>, string]>([
   ["open, labeled icebox and claim, auto-pickup on", { labels: ["icebox", "claim"], autoPickup: true }, "AGENT"],
   ["closed, no worktree, auto-pickup on", { issue: "closed", autoPickup: true }, "WAIT"],
   ["an epic with open sub-issues, auto-pickup on", { subIssues: { total: 3, open: 1 }, autoPickup: true }, "WAIT"],
+  ["a sub-issue of an epic labeled claim", { epicClaimed: true }, "AGENT"],
+  ["a sub-issue of an epic labeled claim, waiting on an open sibling", { epicClaimed: true, waitsOn: 1 }, "WAIT"],
+  ["a sub-issue of an epic labeled claim, waiting on an open sibling, auto-pickup on", { epicClaimed: true, waitsOn: 1, autoPickup: true }, "WAIT"],
+  ["a sub-issue labeled claim, waiting on an open sibling", { labels: ["claim"], waitsOn: 1 }, "AGENT"],
+  ["a sub-issue of an epic not labeled claim", { waitsOn: 0 }, "WAIT"],
 ])("It is the state the design reaches: %s", (_, input, state) => {
   expect(issueState({ ...open, ...input })).toBe(state);
 });
@@ -57,6 +64,8 @@ test("The issue machine follows its inputs: closing a claimed issue stops its ag
     worktree: from(true),
     agentState: from<IssueInput["agentState"]>("working"),
     autoPickup: from(false),
+    epicClaimed: from(false),
+    waitsOn: from(0),
   });
   expect(await collect(states)).toEqual(["AGENT", "STOP_AGENT"]);
 });
