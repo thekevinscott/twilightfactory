@@ -16,6 +16,14 @@ export interface ClosedPullRequest extends PullRequest {
   merged: boolean;
 }
 
+export interface ReviewedPullRequest extends PullRequest {
+  review: { id: number; state: string; author: string };
+}
+
+export interface CheckedPullRequest extends PullRequest {
+  checkSuite: { id: number; conclusion: string | null; headSha: string };
+}
+
 const enableAutoMergeMutation = `
 mutation EnableAutoMerge($pullRequestId: ID!, $mergeMethod: PullRequestMergeMethod!) {
   enablePullRequestAutoMerge(input: { pullRequestId: $pullRequestId, mergeMethod: $mergeMethod }) {
