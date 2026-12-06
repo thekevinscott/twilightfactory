@@ -84,8 +84,8 @@ async function extraRows($: EngineInterface, number: number) {
     const shown = await read($, snapshot)
     const subs = treeRows(shown.issues, await read($, expanded)).length - shown.issues.length
     const faded = (await read($, fading)).issues.filter(({ issue }) => shown.issues.every(({ number: open }) => open !== issue.number)).length
-    // wanted counts the header row only with open issues listed; fading rows draw under it too.
-    const header = shown.issues.length === 0 && faded > 0 ? 1 : 0
+    // wanted counts the rule and header rows only with open issues listed; fading rows draw under them too.
+    const header = shown.issues.length === 0 && faded > 0 ? 2 : 0
     const extra = subs + faded + header + (session.bar ? 1 : 0)
     const rows = wanted(shown, { number: 0 }) + extra
     const shownSettings = await read($, settings)

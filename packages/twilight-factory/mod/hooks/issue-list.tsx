@@ -233,5 +233,6 @@ export function issueRows($: Render$, ui: Ui, shown: Snapshot, faded: Fading, op
       </Box>
     )
   })
-  return drawn.length > 0 ? [header, ...body] : body
+  const rule = <Text key="rule" dimColor={true}>{'─'.repeat(Math.max(1, columns))}</Text>
+  return drawn.length > 0 ? [rule, header, ...body] : body
 }
