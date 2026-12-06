@@ -59,7 +59,8 @@ test("gh polls the endpoint on the interval and calls back only on a change", as
   const { github, requests } = fakeGitHub(() => items);
   const seen: gh.Normalized[] = [];
   cacheOf(github).subscribe(endpoint, state => { seen.push(state); }, { interval: 1000 });
-  await vi.advanceTimersByTimeAsync(0);
+  // The client's rate limiter runs on timers too, so a read takes some fake milliseconds.
+  await vi.advanceTimersByTimeAsync(100);
   expect(seen).toHaveLength(1);
   await vi.advanceTimersByTimeAsync(1000);
   expect(requests).toHaveLength(2);
