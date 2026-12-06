@@ -13,28 +13,14 @@ const approvalSummary = ({ body }: Approval) =>
     .join('\n')
     .trim()
 
-const size = ({ files }: Approval) => {
-  const plus = files.reduce((sum, file) => sum + file.additions, 0)
-  const minus = files.reduce((sum, file) => sum + file.deletions, 0)
-  return `${files.length} ${files.length === 1 ? 'file' : 'files'} · +${plus} −${minus}`
-}
-
 const ALSO_WAITING = 'Also waiting on you:'
 
-// The title gives way to the size, so the size never wraps (#1098).
-const titleLine = ({ Box, Text }: ElementTable, pr: Approval, prefix = '') => (
-  <Box key={`#${pr.number}`} flexDirection="row" gap={2}>
-    <Box flexShrink={1}>
-      <Text wrap="truncate-end">{`${prefix}${pr.title}`}</Text>
-    </Box>
-    <Box flexShrink={0}>
-      <Text dimColor={true}>{size(pr)}</Text>
-    </Box>
-  </Box>
+const titleLine = ({ Text }: ElementTable, pr: Approval, indent = '') => (
+  <Text key={`#${pr.number}`} wrap="truncate-end">{`${indent}PR #${pr.number}  ${pr.title}`}</Text>
 )
 
-// Atop the PR tab (#967): the draft's title line and URL, its summary, then the others. Kevin approves on GitHub,
-// never here (#1100). Its files are on the Diff tab (#1093).
+// Atop the PR tab (#967): the draft's number and title, then its URL, its summary, then the others. Kevin approves on GitHub,
+// never here (#1100). Its files and size are on the Diff tab (#1093, #1101).
 export const approvalView = (ui: ElementTable, { approvals = [] }: IssueDetail) => {
   const { Box, Markdown, Text } = ui
   const [pr, ...others] = approvals
@@ -45,7 +31,7 @@ export const approvalView = (ui: ElementTable, { approvals = [] }: IssueDetail) 
       {titleLine(ui, pr)}
       <Text dimColor={true}>{pr.url}</Text>
       {others.length > 0 ? <Text dimColor={true}>{ALSO_WAITING}</Text> : null}
-      {others.map(other => titleLine(ui, other, `  PR #${other.number}  `))}
+      {others.map(other => titleLine(ui, other, '  '))}
       {body ? <Markdown text={body} /> : null}
     </Box>
   )
