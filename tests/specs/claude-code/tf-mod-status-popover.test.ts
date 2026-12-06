@@ -42,8 +42,6 @@ test('The status row menu opens as a popover over the list, and the rows under i
   for (let step = 0; step < 4 && !ringsStatus(term)(); step += 1) {
     term.write('\x1b[A');
     await settle();
-    term.write('\x1b[D');
-    await settle();
   }
   await until(ringsStatus(term));
   const before = rowOf(term, 'last week');

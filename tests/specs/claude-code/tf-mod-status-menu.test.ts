@@ -41,19 +41,13 @@ const walk = async (term: ReturnType<typeof startClaude>, key: string, check: ()
   await until(check);
 };
 
-// ctrl+x tab rings the first issue; Up rings review, Left the status, and Enter on that opens its menu.
+// ctrl+x tab rings the first issue; Up rings the status, and Enter on that opens its menu.
 const openMenu = async (term: ReturnType<typeof startClaude>) => {
   await expectTerminal(term.getByText(/#91 /)).toBeVisible({ timeout: 15_000 });
   term.write('\x18');
   term.write('\t');
   await until(holdsFocus(term, '#91 Open and in review'));
-  for (let step = 0; step < 4 && !ringsStatus(term)(); step += 1) {
-    term.write('\x1b[A');
-    await settle();
-    term.write('\x1b[D');
-    await settle();
-  }
-  await until(ringsStatus(term));
+  await walk(term, '\x1b[A', ringsStatus(term));
   term.write('\r');
   await expectTerminal(term.getByText('plain run')).toBeVisible();
 };

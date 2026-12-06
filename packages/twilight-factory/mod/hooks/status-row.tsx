@@ -75,7 +75,9 @@ export function statusRow($: Render$, ui: Ui, shown: Snapshot, columns: number) 
   const settingsCells = GAP + cells(SETTINGS_ICON)
   // The icon and dot sit outside the button, as on the issue rows. The dot is full while tests run on main, and blank
   // while it passes (#991).
-  const { icon, text: fullState } = statusParts(shown)
+  const { icon, text: stateLabel } = statusParts(shown)
+  // A passing main reads only its icon, which sits outside the button, so the ring would have nothing to draw (#1068).
+  const fullState = stateLabel || 'passing'
   const dot = statusDot(shown, icon)
   const reviewMin = review ? GAP + cells(review.bare ?? review.text) : 0
   const progress = runProgress(shown, columns - LEAD_CELLS - cells(fullState) - reviewMin - GAP - cells(releaseText) - settingsCells)
@@ -129,14 +131,14 @@ function popoverMove(items: string[], ringed: string, key: Arrow) {
 }
 
 // Where an arrow moves the ring on or onto the status row or its popover, if it does, given the keys as drawn and the
-// list's first row: the row is one stop for up and down, and left and right walk it (#954). Up from the list lands on
-// review where it is drawn (#1063); down on the first row's issue cell. The popover draws last, after the list (#950).
+// list's first row: the row is one stop for up and down, and left and right walk it (#954). Down lands on the first
+// row's issue cell. The popover draws last, after the list (#950).
 export function statusRowMove(drawn: string[], ringed: string | undefined, key: Arrow, first: string[] = []) {
   const end = drawn.indexOf('settings')
   if (end < 0 || ringed === undefined) { return }
   const items = drawn.filter(isItem)
   if (isItem(ringed)) { return popoverMove(items, ringed, key) }
-  if (key === 'up' && first.includes(ringed)) { return drawn.includes('review') ? 'review' : 'status' }
+  if (key === 'up' && first.includes(ringed)) { return 'status' }
   const at = drawn.slice(0, end + 1).indexOf(ringed)
   if (at < 0) { return }
   // Taken, so Claude Code's own move doesn't carry the ring on to a PR cell (#1001).
