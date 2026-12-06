@@ -19,18 +19,18 @@ Past findings, to calibrate what counts: #262, #264, #265, #273, #278, and #1097
 
 ## Findings
 
-Each finding becomes one issue on `thekevinscott/twilightfactory`, filed through tf, never with `gh issue create`. One concern per issue. Each one says:
+Each finding becomes one issue on `thekevinscott/twilightfactory`, filed through tf, never with `gh issue create`. Write each one as a markdown file under `.state/issues/` in your worktree, such as `.state/issues/closed-issue-stays-open.md`: the first line is the title, the rest is the body. When you finish, tf files each as an issue labeled `qa` with a link back to your run, and skips one whose title matches an open issue. One concern per file. Each one says:
 
 - what you did, as steps another agent can repeat on the sample repo;
 - what the pane showed, quoted from `capture-pane`;
 - what GitHub or git said at the same time;
 - what you expected instead.
 
-Search open and closed issues first. Comment on an existing one instead of filing a duplicate.
+Search open and closed issues first. Write no file for a finding an existing issue already covers.
 
 ## Rules
 
-- Change only the sample repo. Never push, comment, label or merge on `thekevinscott/twilightfactory` except to file findings.
+- Change only the sample repo. Never push, comment, label, merge or file issues on `thekevinscott/twilightfactory`; tf files your findings.
 - Leave the sample repo in a state the next run can start from: close what you opened unless it is part of a finding.
 - Stop tf and close its tmux window when you finish.
 - File nothing when you find nothing.
