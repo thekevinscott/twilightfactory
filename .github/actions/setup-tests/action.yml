@@ -38,8 +38,17 @@ runs:
         key: build-${{ github.run_id }}
         restore-keys: build-
     # tests/docker/run.sh runs this image instead of building its own.
+    # No lockfile is checked in, so the store key hashes the manifests, taken before `pnpm pkg set` edits the root one.
     - shell: bash
-      run: echo "TF_TEST_IMAGE=tf-tests" >> "$GITHUB_ENV"
+      run: |
+        echo "TF_TEST_IMAGE=tf-tests" >> "$GITHUB_ENV"
+        echo "PNPM_STORE_KEY=pnpm-store-${{ hashFiles('**/package.json', '!**/node_modules/**', 'pnpm-workspace.yaml') }}" >> "$GITHUB_ENV"
+    # The pnpm store, with node-pty already built, from main (#1124). tests.yml saves it.
+    - uses: actions/cache/restore@v4
+      with:
+        path: .cache/pnpm-store
+        key: ${{ env.PNPM_STORE_KEY }}
+        restore-keys: pnpm-store-
     # Install and build inside the test image: node-pty's native module must
     # link against the container's glibc, not the runner's newer one.
     - shell: bash
@@ -47,7 +56,7 @@ runs:
         pnpm_config_frozen_lockfile: "false"
       run: |
         docker run --rm -u "$(id -u):$(id -g)" -v "$PWD:$PWD" -w "$PWD" \
-          -e pnpm_config_frozen_lockfile tf-tests bash -euc '
+          -e pnpm_config_frozen_lockfile -e pnpm_config_store_dir="$PWD/.cache/pnpm-store" tf-tests bash -euc '
             (cd .deps/curtaincall/packages/ts; pnpm install; pnpm run build)
             pnpm pkg set devDependencies.curtaincall=link:./.deps/curtaincall/packages/ts
             just install'
