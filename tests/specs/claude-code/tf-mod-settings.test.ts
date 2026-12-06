@@ -89,11 +89,17 @@ test('Enter on the settings button opens a popover of each setting over the list
   await until(ringHolds(term, /^⚙$/));
 }, 60_000);
 
-test('With no settings yet, the settings popover says so', async ({ terminal }) => {
+// #1084: auto-pickup is listed before it is ever set, as a toggle Enter flips.
+test('With no settings yet, the settings popover shows auto-pickup off, and Enter on it turns it on in state.json', async ({ terminal }) => {
   const { log } = await proxyRequests();
-  const term = start(terminal, withSettings(), log);
+  const cwd = withSettings();
+  const term = start(terminal, cwd, log);
   await openSettings(term);
-  await expectTerminal(term.getByText('No settings yet.')).toBeVisible({ timeout: 15_000 });
+  await expectTerminal(term.getByText(/auto-pickup +off/)).toBeVisible({ timeout: 15_000 });
+  await until(ringHolds(term, /^off$/));
+  term.write('\r');
+  await expect.poll(() => JSON.parse(readFileSync(path.join(cwd, '.twilightfactory/state.json'), 'utf8')), { timeout: 15_000 }).toEqual({ 'auto-pickup': true });
+  await expectTerminal(term.getByText(/auto-pickup +on/)).toBeVisible({ timeout: 15_000 });
 }, 60_000);
 
 // Left and right move the input's cursor: "drak" is fixed to "dark" in place.
