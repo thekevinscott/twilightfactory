@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import * as gh from "twilight-gh";
@@ -70,6 +71,7 @@ const restart = async (dir: string, branch: string) => {
   await git(dir, "push", "-q", "origin", "--delete", branch).catch(() => undefined);
   await git(dir, "update-ref", "-d", `refs/remotes/origin/${branch}`).catch(() => undefined);
   const file = path.join(dir, ISSUE_STATE_FILE);
+  if (!existsSync(file)) { return; }
   const state = JSON.parse(await readFile(file, "utf8")) as object;
   await writeFile(file, `${JSON.stringify({ ...state, state: "not-started" })}\n`);
 };
