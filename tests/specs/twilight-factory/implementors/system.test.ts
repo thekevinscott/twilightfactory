@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { systemImplementor } from '../../../../packages/twilight-factory/src/implementors/system.ts';
-import { fakeGitHub, repo } from './fakes.ts';
+import { fakeGitHub, type Request, repo } from './fakes.ts';
 
 // #779: tf acts on each state of the system machine (packages/state-machines/system/README.md).
 
@@ -50,10 +50,10 @@ test('GO dispatches tests.yml on main and marks the head', async () => {
   expect(posts[0]?.body).toMatchObject({ ref: 'main' });
 });
 
-test('STOP does nothing', async () => {
-  const github = fakeGitHub();
+test('STOP changes nothing when no two red issues name the same run (#1075)', async () => {
+  const github = fakeGitHub(() => []);
   await implementor(github).STOP();
-  expect(github.requests).toEqual([]);
+  expect(github.requests.filter(({ method }) => method !== 'GET')).toEqual([]);
 });
 
 test('FILE_ISSUE files an issue labeled red and claim that names each failed job, its conclusion and its annotations', async () => {
@@ -131,4 +131,47 @@ test('FILE_ISSUE closes its own issue when another filer opened one for the same
   const closed = github.requests.find(({ method, url }) => method === 'PATCH' && new URL(url).pathname === '/repos/owner/name/issues/9');
   expect(closed?.body).toMatchObject({ state: 'closed' });
   expect(github.requests.some(({ method, url }) => method === 'PATCH' && new URL(url).pathname === '/repos/owner/name/issues/8')).toBe(false);
+});
+
+// GitHub's label-filtered issue list lags an issue created seconds ago; the plain list does not (#1075).
+const laggingGitHub = (seeded: { number: number; title: string; body: string }[] = []) => {
+  const issues = seeded.map(issue => ({ ...issue, labels: [{ name: 'red' }], state: 'open', fresh: false }));
+  const list = (labelled: boolean) => {
+    const open = issues.filter(issue => issue.state === 'open');
+    return labelled ? open.filter(issue => !issue.fresh) : open;
+  };
+  const create = (body: Request['body']) => {
+    const number = Math.max(1072, ...issues.map(issue => issue.number)) + 1;
+    issues.push({ number, title: String(body?.title), body: String(body?.body), labels: [{ name: 'red' }, { name: 'claim' }], state: 'open', fresh: true });
+    return { number, html_url: `https://github.com/owner/name/issues/${number}` };
+  };
+  const patch = (number: number, body: Request['body']) => {
+    const issue = issues.find(each => each.number === number);
+    if (issue && body?.state) { issue.state = String(body.state); }
+    return issue ?? {};
+  };
+  const github = fakeGitHub(({ method, url, body }) => {
+    const { pathname, searchParams } = new URL(url);
+    const numbered = pathname.match(/^\/repos\/owner\/name\/issues\/(?<number>\d+)$/)?.groups?.number;
+    if (pathname === '/repos/owner/name/issues') { return method === 'GET' ? list(searchParams.has('labels')) : create(body); }
+    if (method === 'PATCH' && numbered) { return patch(Number(numbered), body); }
+    if (url.includes('/jobs')) { return { jobs: [] }; }
+    return [];
+  });
+  return { ...github, issues };
+};
+
+test('Two FILE_ISSUE passes in a row file one issue while the label-filtered list lags (#1075)', async () => {
+  const github = laggingGitHub();
+  await implementor(github).FILE_ISSUE();
+  await implementor(github).FILE_ISSUE();
+  expect(github.requests.filter(({ method, url }) => method === 'POST' && new URL(url).pathname === '/repos/owner/name/issues')).toHaveLength(1);
+});
+
+test('A STOP pass closes all but the lowest of two open red issues that name the same run (#1075)', async () => {
+  const named = { title: 'main is red at abcdef0', body: `tests.yml run 7 on main failed at abcdef0123: ${run.url}` };
+  const github = laggingGitHub([{ number: 1073, ...named }, { number: 1074, ...named }]);
+  await implementor(github).STOP();
+  expect(github.issues.find(({ number }) => number === 1074)?.state).toBe('closed');
+  expect(github.issues.find(({ number }) => number === 1073)?.state).toBe('open');
 });
