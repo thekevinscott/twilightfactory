@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { cpSync, createWriteStream, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, createWriteStream, globSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -7,13 +7,14 @@ import { test } from 'curtaincall/vitest';
 import { expect, onTestFinished, vi } from 'vitest';
 import { startClaude } from '../../claude-code.ts';
 
-// #1056: "Agent process alive?" means the subagent the state file names, not the Claude Code session. A state file
-// that names this session but a subagent it no longer runs loses its pid, even when no end event reached the mod.
+// #1056, #1060: "Agent process alive?" follows the subagent's own transcript, not the session's list of agents. A
+// working state file loses its pid once the transcript of the subagent it names has been quiet for TF_HUNG_MS, and
+// keeps it while that transcript is fresh, whether or not the session lists the subagent.
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 const root = fileURLToPath(new URL('../../../', import.meta.url));
 
-test("A working state file naming a subagent this session doesn't run loses its pid; the live one keeps it", async ({ terminal }) => {
+test("A working state file loses its pid once its subagent's transcript is quiet past TF_HUNG_MS, and keeps it while the transcript is fresh, listed or not", async ({ terminal }) => {
   const { log, next } = await proxyRequests();
   const cwd = gitRepo();
   cpSync(path.join(root, '.claude/agents'), path.join(cwd, '.claude/agents'), { recursive: true });
@@ -28,7 +29,8 @@ test("A working state file naming a subagent this session doesn't run loses its 
     return { dir, stateFile, readState: () => JSON.parse(readFileSync(stateFile, 'utf8')) };
   };
   const live = worktree(91);
-  const gone = worktree(92);
+  const quiet = worktree(92);
+  const fresh = worktree(93);
   const fifo = path.join(mkdtempSync(path.join(tmpdir(), 'tf-journal-')), 'journal');
   execFileSync('mkfifo', [fifo]);
   const journal = createWriteStream(fifo);
@@ -40,11 +42,26 @@ test("A working state file naming a subagent this session doesn't run loses its 
   await next(({ url, body }) => url.includes('/v1/messages') && body.includes('Work on issue #91'));
   await vi.waitFor(() => expect(live.readState()).toMatchObject({ state: 'working', pid: expect.any(Number) }), { timeout: 20_000 });
   const { pid, agent } = live.readState();
-  writeFileSync(gone.stateFile, JSON.stringify({ state: 'working', tries: 1, pid, agent: 'a-subagent-that-ended' }));
+  // The session keeps its subagents' transcripts beside each other; these two are of subagents it never ran.
+  const transcript = await vi.waitFor(() => {
+    const [found] = globSync(path.join(tmpdir(), `tf-claude-config-*/projects/*/*/subagents/agent-${agent}.jsonl`));
+    if (!found) { throw new Error(`no transcript for ${agent}`); }
+    return found;
+  }, { timeout: 20_000 });
+  writeFileSync(quiet.stateFile, JSON.stringify({ state: 'working', tries: 1, pid, agent: 'aquiet' }));
+  writeFileSync(fresh.stateFile, JSON.stringify({ state: 'working', tries: 1, pid, agent: 'afresh' }));
+  const subagent = (id: string, dir: string, number: number, at: number) => {
+    const subagents = path.dirname(transcript);
+    writeFileSync(path.join(subagents, `agent-${id}.meta.json`), JSON.stringify({ agentType: 'tf-worker', cwd: dir, description: `issue #${number}` }));
+    writeFileSync(path.join(subagents, `agent-${id}.jsonl`), `${JSON.stringify({ type: 'user', agentId: id, timestamp: new Date(at).toISOString() })}\n`);
+  };
+  subagent('aquiet', quiet.dir, 92, Date.now() - 60 * 60_000);
+  subagent('afresh', fresh.dir, 93, Date.now());
   await vi.waitFor(() => {
-    const state = gone.readState();
-    expect(state).toMatchObject({ state: 'working', tries: 1, agent: 'a-subagent-that-ended' });
+    const state = quiet.readState();
+    expect(state).toMatchObject({ state: 'working', tries: 1, agent: 'aquiet' });
     expect(state.pid).toBeUndefined();
   }, { timeout: 20_000 });
+  expect(fresh.readState()).toMatchObject({ state: 'working', tries: 1, pid, agent: 'afresh' });
   expect(live.readState()).toMatchObject({ state: 'working', pid, agent });
 }, 60_000);
