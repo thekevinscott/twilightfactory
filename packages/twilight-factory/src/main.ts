@@ -68,8 +68,8 @@ program
   .description("print this checkout's settings, from .twilightfactory/state.json, changing nothing")
   .requiredOption("--json", "as JSON")
   .action(async () => {
-    const { settings } = await import("./settings.js");
-    process.stdout.write(`${JSON.stringify(await settings(process.cwd()))}\n`);
+    const { listSettings } = await import("./settings.js");
+    process.stdout.write(`${JSON.stringify(await listSettings(process.cwd()))}\n`);
   });
 
 program
