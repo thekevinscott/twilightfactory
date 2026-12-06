@@ -53,8 +53,9 @@ const processIn = async (dir: string): Promise<number | undefined> => (await pro
 const AGENT_STATE_FILES = [".state/pr/agent.json", ".state/agent/agent.json"];
 
 // The agent machine's state file, which the mod keeps while its subagent runs (#906).
-const workingAgent = async (dir: string) => {
+export const workingAgent = async (dir: string, except?: string) => {
   for (const file of AGENT_STATE_FILES) {
+    if (file === except) { continue; }
     const state = await readFile(path.join(dir, file), "utf8").then(text => JSON.parse(text) as { state?: string; pid?: number }, () => undefined);
     if (state?.state === "working" && processAlive(state.pid)) { return file; }
   }
