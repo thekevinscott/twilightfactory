@@ -97,7 +97,13 @@ test("A streamed close runs that pull request's machine, with no poll in between
     ran.push(number);
   });
   events.start();
-  const lists = () => requests.filter(({ url }) => new URL(url).pathname === `/repos/${repo}/pulls`).length;
+  // Reads of every pull request, the list a poll finds a close in. A merged close also reads the open list, to check
+  // the others for conflicts; that is a reaction to the event, not a poll.
+  const lists = () =>
+    requests.filter(({ url }) => {
+      const { pathname, searchParams } = new URL(url);
+      return pathname === `/repos/${repo}/pulls` && searchParams.get('state') === 'all';
+    }).length;
   // The closed pass and GH's first poll each read the list once at the start.
   await vi.waitFor(() => {
     expect(calls()).toContain(listening);
