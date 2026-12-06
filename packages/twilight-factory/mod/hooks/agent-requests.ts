@@ -53,9 +53,13 @@ async function start($: EngineInterface, cwd: string, request: Start) {
   const [running] = await live($, name)
   const agentId = running?.id ?? (await spawn($, cwd, request, name))
   if (!agentId) { return }
+  await markWorking($, stateFile, agentId, seen)
+  void watch($, agentId)
+}
+
+export async function markWorking($: EngineInterface, stateFile: string, agentId: string, seen?: string) {
   const state = await readState($, stateFile)
   await writeState($, stateFile, { ...state, state: 'working', pid: Number(await claudePid($)), agent: agentId, ...(seen === undefined ? {} : { seen }) })
-  void watch($, agentId)
 }
 
 async function stop($: EngineInterface, name: string) {
