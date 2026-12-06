@@ -2,16 +2,17 @@ import type { EngineInterface } from 'claude-code'
 
 import { clearBusy, markBusy } from './busy'
 import { run } from './home'
-import { denied, exited, FAILED, thrown } from './failure'
+import { denied, exited, FAILED, runOk, thrown } from './failure'
+import { cliPath } from './format'
 import { owns } from './issue'
-import { agentTask } from './prompts'
 import { refusal } from './session'
 import { issueBranch, issueWorktree } from './worktree'
 
-// The issue agents the mod starts as subagents of this session.
+// The issue agents the mod starts as subagents of this session. Each gets tf's own task and the claim label, so tf adopts
+// it and delivers its commits: the agent never reaches GitHub itself (#1131).
 
 // A worktree left by an earlier start with no agent in it gets the new agent (#941).
-async function spawnAgent($: EngineInterface, cwd: string, repo: string, issue: number) {
+async function spawnAgent($: EngineInterface, cwd: string, issue: number) {
   if ((await $.agent.list()).some(owns(issue))) {
     $.ui.toast(`tf: agent already on #${issue}`)
     return
@@ -27,12 +28,24 @@ async function spawnAgent($: EngineInterface, cwd: string, repo: string, issue: 
       return
     }
   }
+  const cli = cliPath($.plugin.root)
+  const argv = ['node', cli, 'prompt', 'issue', String(issue)]
+  const task = await run($, argv, { cwd: top })
+  if (task.exitCode !== 0 || !task.stdout) {
+    $.ui.toast(`tf: no agent on #${issue}: ${FAILED[exited($, argv, task)]}`)
+    return
+  }
   const description = `issue #${issue}`
-  const { deny } = await $.agent.spawn({ prompt: agentTask(repo, issue), description, cwd: dir })
-  $.ui.toast(deny ? `tf: no agent on #${issue}: ${FAILED[denied($, description, deny)]}` : `tf: agent on #${issue}`)
+  const { deny } = await $.agent.spawn({ prompt: task.stdout, description, cwd: dir })
+  if (deny) {
+    $.ui.toast(`tf: no agent on #${issue}: ${FAILED[denied($, description, deny)]}`)
+    return
+  }
+  const unclaimed = await runOk($, ['node', cli, 'claim', String(issue)], { cwd: top })
+  $.ui.toast(unclaimed ? `tf: agent on #${issue}, but couldn't claim it: ${FAILED[unclaimed]}` : `tf: agent on #${issue}`)
 }
 
-export async function startAgent($: EngineInterface, cwd: string, repo: string, issue: number) {
+export async function startAgent($: EngineInterface, cwd: string, issue: number) {
   markBusy($, `#${issue}`)
   try {
     const refused = await refusal($, cwd, 'agent')
@@ -40,7 +53,7 @@ export async function startAgent($: EngineInterface, cwd: string, repo: string, 
       $.ui.toast(`tf: no agent on #${issue}: ${FAILED[refused]}`)
       return
     }
-    await spawnAgent($, cwd, repo, issue).catch((error: unknown) => $.ui.toast(`tf: no agent on #${issue}: git ${FAILED[thrown($, ['git'], error)]}`))
+    await spawnAgent($, cwd, issue).catch((error: unknown) => $.ui.toast(`tf: no agent on #${issue}: git ${FAILED[thrown($, ['git'], error)]}`))
   } finally {
     clearBusy($, `#${issue}`)
   }
