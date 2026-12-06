@@ -16,6 +16,8 @@ const TYPES = [STATE, HEAD, CONFLICT, CHECK_SUITE, REVIEW].join(",");
 
 // Subscriptions expire after 24 hours; a new one is made this long before.
 const RENEW = 60 * 60_000;
+// setTimeout fires at once past this, which would renew a far-off subscription in a loop.
+const MAX_TIMEOUT = 2 ** 31 - 1;
 // A pull request gh could not subscribe (the account is not in the preview, or is at its cap) waits this long to try
 // again, so a refusal costs one call per pull request now and then, not one per refresh.
 const RETRY = 15 * 60_000;
@@ -117,7 +119,8 @@ export const eventStreams = ({ github, repo, gh, interval, deliver }: EventStrea
     child.on("exit", () => {
       if (!entry.ended) { end(number, entry); }
     });
-    entry.timer = setTimeout(() => void renew(number, entry), Math.max(0, Date.parse(subscription.expiresAt) - RENEW - Date.now()));
+    const wait = Math.min(MAX_TIMEOUT, Math.max(0, Date.parse(subscription.expiresAt) - RENEW - Date.now()));
+    entry.timer = setTimeout(() => void renew(number, entry), wait);
   };
 
   const subscribe = async (number: number) =>
