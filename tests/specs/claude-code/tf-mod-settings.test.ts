@@ -46,14 +46,14 @@ const withSettings = (settings?: Record<string, unknown>) => {
   return cwd;
 };
 
-// Up from the first issue to the status, then right past review and release to the settings button.
+// Up from the first issue to review, then right past release to the settings button.
 const openSettings = async (term: Term) => {
   await expectTerminal(term.getByText(/review [▱▰]+/)).toBeVisible({ timeout: 15_000 });
   term.write('\x18');
   term.write('\t');
   await until(ringHolds(term, /#91 /));
   term.write('\x1b[A');
-  await until(ringHolds(term, /tests running \(plain\)$/));
+  await until(ringHolds(term, /^review /));
   for (let step = 0; step < 4 && !ringHolds(term, /^⚙$/)(); step += 1) {
     term.write('\x1b[C');
     await settle();

@@ -15,7 +15,7 @@ const ringed = (term: ReturnType<typeof startClaude>) => () =>
     Array.from({ length: COLS }, (__, col) => term._getCharAt(row, col)).filter(cell => cell.reverse).map(cell => cell.data).join(''),
   );
 
-test('Up from the first issue rings the status, and left and right walk the status row', async ({ terminal }) => {
+test('Up from the first issue rings the review button, and left and right walk the status row', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const term = startClaude(terminal, { mod, env: { ...proxyEnv('claude-code/issue-row-robot-long', log), GH_TOKEN: 'gho_mod' }, cols: COLS, cwd: gitRepo() });
   await expectTerminal(term.getByText(/review [▱▰]+/)).toBeVisible({ timeout: 15_000 });
@@ -23,6 +23,8 @@ test('Up from the first issue rings the status, and left and right walk the stat
   term.write('\t');
   await expect.poll(ringed(term)).toContainEqual(expect.stringMatching(/#91 /));
   term.write('\x1b[A');
+  await expect.poll(ringed(term)).toContainEqual(expect.stringMatching(/^review /));
+  term.write('\x1b[D');
   await expect.poll(ringed(term)).toContainEqual(expect.stringMatching(/tests running \(plain\)$/));
   term.write('\x1b[C');
   await expect.poll(ringed(term)).toContainEqual(expect.stringMatching(/^review /));
@@ -30,6 +32,4 @@ test('Up from the first issue rings the status, and left and right walk the stat
   await expect.poll(ringed(term)).toContainEqual(expect.stringMatching(/^release/));
   term.write('\x1b[D');
   await expect.poll(ringed(term)).toContainEqual(expect.stringMatching(/^review /));
-  term.write('\x1b[D');
-  await expect.poll(ringed(term)).toContainEqual(expect.stringMatching(/tests running \(plain\)$/));
 }, 60_000);

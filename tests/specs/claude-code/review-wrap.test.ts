@@ -30,8 +30,6 @@ test('A diff line wider than the pane wraps under its + gutter instead of being 
   term.write('\t');
   await expect.poll(ringed(term)).toContainEqual(expect.stringMatching(/#91 /));
   term.write('\x1b[A');
-  await expect.poll(ringed(term)).toContainEqual(expect.stringMatching(/tests running \(plain\)$/));
-  term.write('\x1b[C');
   await expect.poll(ringed(term)).toContainEqual(expect.stringMatching(/^review/));
   term.write('\r');
   await expectTerminal(term.getByText('diff --git a/long.txt b/long.txt')).toBeVisible({ timeout: 15_000 });

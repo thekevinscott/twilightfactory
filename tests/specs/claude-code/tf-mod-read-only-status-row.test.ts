@@ -47,7 +47,7 @@ test('A read-only session cuts no release when Kevin confirms one', async ({ ter
   term.write('\t');
   await expect.poll(ringed(term)).toContainEqual(expect.stringMatching(/#91 /));
   term.write('\x1b[A');
-  await until(ringHolds(term, /tests running \(plain\)/));
+  await until(ringHolds(term, /^review/));
   await walk(term, '\x1b[C', ringHolds(term, /^release due$/));
   term.write('\r');
   await expectTerminal(term.getByText(/Release bbbbbbb as v\d{4}\.\d{2}\.\d{2}-bbbbbbb\?/)).toBeVisible();
@@ -67,12 +67,14 @@ test('A read-only session cuts no release when Kevin confirms one', async ({ ter
   expect(requestLog(log).filter(isGithubWrite)).toEqual([]);
 }, 60_000);
 
-// ctrl+x tab rings the first issue; Up rings the status, and Enter on that opens its menu.
+// ctrl+x tab rings the first issue; Up rings review, Left the status, and Enter on that opens its menu.
 const pickInMenu = async (term: Term, items: RegExp[]) => {
   term.write('\x18');
   term.write('\t');
   await until(ringHolds(term, /#91 /));
-  await walk(term, '\x1b[A', ringHolds(term, /tests running \(plain\)/));
+  term.write('\x1b[A');
+  await until(ringHolds(term, /^review/));
+  await walk(term, '\x1b[D', ringHolds(term, /tests running \(plain\)/));
   term.write('\r');
   await expectTerminal(term.getByText('plain run')).toBeVisible();
   for (const item of items) {

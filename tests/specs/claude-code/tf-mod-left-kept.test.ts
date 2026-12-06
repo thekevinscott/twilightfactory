@@ -81,8 +81,6 @@ test('Left in the review diff keeps the diff shown', async ({ terminal }) => {
   term.write('\t');
   await expect.poll(ringed(term)).toContainEqual(expect.stringMatching(/#91 /));
   term.write('\x1b[A');
-  await expect.poll(ringed(term)).toContainEqual(expect.stringMatching(/tests running \(plain\)$/));
-  term.write('\x1b[C');
   await expect.poll(ringed(term)).toContainEqual(expect.stringMatching(/^review /));
   term.write('\r');
   await expectTerminal(term.getByText('diff --git a/reviews/')).toBeVisible({ timeout: 15_000 });
