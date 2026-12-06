@@ -89,13 +89,13 @@ const statusRow = /\srelease(?: due)?\s*$/;
 const checking = new RegExp(label('…', undefined, []).split(' ').join('\\s+'));
 
 // A repo of the test's own, since tf makes worktrees for its agents in the repo it runs in.
-// origin names the real repo, as tf reads it, but https is off, so a pull fails at once instead of fetching.
-const gitRepo = () => {
+// origin names the repo the fixture answers for, as tf reads it, but https is off, so a pull fails at once instead of fetching.
+const gitRepo = (repo = 'thekevinscott/twilightfactory') => {
   const dir = mkdtempSync(path.join(tmpdir(), 'tf-repo-'));
   const git = (...args: string[]) => execFileSync('git', ['-c', 'user.name=tf', '-c', 'user.email=tf@example.com', ...args], { cwd: dir, stdio: 'ignore' });
   git('init', '-q', '-b', 'main');
   git('config', 'protocol.https.allow', 'never');
-  git('remote', 'add', 'origin', 'https://github.com/thekevinscott/twilightfactory.git');
+  git('remote', 'add', 'origin', `https://github.com/${repo}.git`);
   git('commit', '-q', '--allow-empty', '-m', 'init');
   git('update-ref', 'refs/remotes/origin/main', 'HEAD');
   return dir;

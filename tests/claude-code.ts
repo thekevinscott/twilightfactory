@@ -56,7 +56,7 @@ export const stubBin = () => {
   // The mod follows the loop's journal. This one prints $TF_JOURNAL, when set, for the repository's unit, then
   // waits, as `journalctl -f` does.
   const journal = path.join(dir, 'journalctl');
-  writeFileSync(journal, '#!/bin/sh\ncase "$*" in *tf-run-thekevinscott-twilightfactory*) [ -n "$TF_JOURNAL" ] && cat "$TF_JOURNAL";; esac\nexec sleep 60\n');
+  writeFileSync(journal, '#!/bin/sh\ncase "$*" in *tf-run-*) [ -n "$TF_JOURNAL" ] && cat "$TF_JOURNAL";; esac\nexec sleep 60\n');
   chmodSync(journal, 0o755);
   return dir;
 };
@@ -82,7 +82,7 @@ export const loopJournal = () => {
 };
 
 // Each clock tick of the mod asks systemd for tf's loop, so with $TF_SYSTEMD_LOG set this counts the ticks.
-export const clockTicks = (log: string) => systemdCalls(log).filter(call => call.includes('--unit=tf-run-thekevinscott-twilightfactory')).length;
+export const clockTicks = (log: string) => systemdCalls(log).filter(call => call.some(arg => arg.startsWith('--unit=tf-run-'))).length;
 
 // Every call the stub systemd-run logged, each as its argument list.
 export const systemdCalls = (log: string): string[][] =>
