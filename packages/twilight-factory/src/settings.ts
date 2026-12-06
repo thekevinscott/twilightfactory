@@ -33,6 +33,14 @@ export const settings = async (root: string): Promise<Record<string, unknown>> =
   }
 };
 
+// Listed before they are ever set, so the settings popover can show them (#1084). Stored ones come first.
+export const DEFAULTS: Record<string, unknown> = { "auto-pickup": false };
+
+export const listSettings = async (root: string): Promise<Record<string, unknown>> => {
+  const stored = await settings(root);
+  return { ...stored, ...Object.fromEntries(Object.entries(DEFAULTS).filter(([key]) => !(key in stored))) };
+};
+
 export const readSetting = async <T>(root: string, key: string, fallback: T): Promise<T> => {
   const all = await settings(root);
   return key in all ? (all[key] as T) : fallback;

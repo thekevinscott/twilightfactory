@@ -49,7 +49,7 @@ const openMenu = async (term: ReturnType<typeof startClaude>) => {
   await until(holdsFocus(term, '#91 Open and in review'));
   await walk(term, '\x1b[A', ringsStatus(term));
   term.write('\r');
-  await expectTerminal(term.getByText('plain run')).toBeVisible();
+  await expectTerminal(term.getByText('trigger plain run')).toBeVisible();
 };
 
 // The menu sits under the status row and its buttons.
@@ -64,7 +64,7 @@ test('The status row opens a menu, and picking a run dispatches tests.yml on mai
   const { log, next } = await proxyRequests();
   const term = startClaude(terminal, { mod, env: { ...proxyEnv('pr-pane/status-menu', log), GH_TOKEN: 'gho_mod' }, cols: 160, cwd: gitRepo() });
   await openMenu(term);
-  await pickInMenu(term, ['plain run']);
+  await pickInMenu(term, ['trigger plain run']);
   const dispatch = await next(isDispatch);
   expect(JSON.parse(dispatch.body)).toEqual({ ref: 'main', inputs: { kind: 'plain' } });
   await expectTerminal(term.getByText('tf: started a plain run on main')).toBeVisible({ timeout: 15_000 });

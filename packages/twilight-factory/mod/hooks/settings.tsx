@@ -22,6 +22,9 @@ const ESC_HINT = 'Esc close'
 
 const inputKey = (key: string) => `setting-${key}`
 
+// A true-or-false setting is a toggle (#1084). Not `setting-` on, as left and right have no text to move through in it.
+const ringKey = (key: string, value: unknown) => (typeof value === 'boolean' ? `settings-toggle-${key}` : inputKey(key))
+
 const shownValue = (value: unknown) => (typeof value === 'string' ? value : JSON.stringify(value))
 
 async function load($: EngineInterface) {
@@ -46,8 +49,8 @@ function refocus($: EngineInterface, key: string, then?: () => Promise<unknown>)
 export async function openSettings($: EngineInterface) {
   await update($, settings, () => ({ open: true }))
   const values = await load($)
-  const [first] = Object.keys(values ?? {})
-  refocus($, first ? inputKey(first) : 'settings-back', () => update($, settings, last => (last.open ? { ...last, ringed: true as const } : last)))
+  const [first] = Object.entries(values ?? {})
+  refocus($, first ? ringKey(...first) : 'settings-back', () => update($, settings, last => (last.open ? { ...last, ringed: true as const } : last)))
 }
 
 async function closeSettings($: EngineInterface) {
@@ -104,21 +107,30 @@ export async function settingsPopover($: EngineInterface, { Box, Button, Input, 
       </Button>
       {entries.length === 0
         ? empty
-        : entries.map(([key, value], index) => (
-            // Claude Code marks a ringed Input only by its cursor, so its name is drawn here, reversed while ringed.
-            <Box key={`row-${key}`} flexDirection="row">
-              <Text inverse={session.ringed === inputKey(key)}>{key}</Text>
-              <Input
-                key={inputKey(key)}
-                label=""
-                value={view.ringed ? shownValue(value) : ''}
-                submitLabel="save"
-                autoFocus={index === 0 ? true : undefined}
-                onSubmit={text => void save($, key, text)}
-              />
-            </Box>
-          ))}
+        : entries.map(([key, value], index) =>
+            typeof value === 'boolean' ? (
+              <Box key={`row-${key}`} flexDirection="row">
+                <Text>{`${key} `}</Text>
+                <Button key={ringKey(key, value)} plain={true} onPress={() => void save($, key, String(!value))}>
+                  <Text>{value ? 'on' : 'off'}</Text>
+                </Button>
+              </Box>
+            ) : (
+              // Claude Code marks a ringed Input only by its cursor, so its name is drawn here, reversed while ringed.
+              <Box key={`row-${key}`} flexDirection="row">
+                <Text inverse={session.ringed === inputKey(key)}>{key}</Text>
+                <Input
+                  key={inputKey(key)}
+                  label=""
+                  value={view.ringed ? shownValue(value) : ''}
+                  submitLabel="save"
+                  autoFocus={index === 0 ? true : undefined}
+                  onSubmit={text => void save($, key, text)}
+                />
+              </Box>
+            ),
+          )}
     </Box>
   )
-  return { element, keys: ['settings-back', ...entries.map(([key]) => inputKey(key))], rows: settingsRows(view) }
+  return { element, keys: ['settings-back', ...entries.map(([key, value]) => ringKey(key, value))], rows: settingsRows(view) }
 }
