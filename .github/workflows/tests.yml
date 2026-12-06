@@ -65,6 +65,12 @@ jobs:
             packages/state-machines/*/dist
             packages/state-machines/*/.wireit
           key: build-${{ github.run_id }}-${{ github.run_attempt }}
+      # The pnpm store, keyed on the manifests, so it saves only when they change (#1124).
+      - if: always() && github.ref == 'refs/heads/main' && matrix.shard == 1
+        uses: actions/cache/save@v4
+        with:
+          path: .cache/pnpm-store
+          key: ${{ env.PNPM_STORE_KEY }}
       # For the median job, whether the shard passed or not.
       - if: always()
         uses: actions/upload-artifact@v4
