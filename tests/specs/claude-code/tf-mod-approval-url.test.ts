@@ -26,6 +26,5 @@ test("The PR tab shows the URL of a draft waiting on Kevin's approval (#1092)", 
   });
   term.write('\r');
   term.write('2');
-  await expectTerminal(term.getByText(/Needs you: approve PR #61\b/)).toBeVisible({ timeout: 15_000 });
-  await expectTerminal(term.getByText('https://github.com/thekevinscott/twilightfactory/pull/61')).toBeVisible();
+  await expectTerminal(term.getByText('https://github.com/thekevinscott/twilightfactory/pull/61')).toBeVisible({ timeout: 15_000 });
 });

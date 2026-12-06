@@ -1,107 +1,38 @@
-import type { ElementTable, UiPressArgument } from 'claude-code'
+import type { ElementTable } from 'claude-code'
 
-import type { Answer, Approval, Failure, IssueDetail, Opened } from '../types'
-import { FAILED } from './failure'
+import type { Approval, IssueDetail } from '../types'
 
 // The draft's body opens with "Needs Kevin's approval: <what for>."; the rest is its summary, less the line linking
 // the issue already open, so the pane's few rows go to the before/after.
-const approvalLines = ({ body }: Approval) => body.trimStart().split('\n')
-const approvalFor = (pr: Approval) => (approvalLines(pr)[0] ?? '').replace(/^[^:]*:?\s*/, '').replace(/\.$/, '')
-const approvalSummary = (pr: Approval) =>
-  approvalLines(pr)
+const approvalSummary = ({ body }: Approval) =>
+  body
+    .trimStart()
+    .split('\n')
     .slice(1)
     .filter(line => !/^(?:Fixes|Refs|Closes) #\d+\s*$/i.test(line))
     .join('\n')
     .trim()
 
-const size = ({ files }: Approval) => {
-  const plus = files.reduce((sum, file) => sum + file.additions, 0)
-  const minus = files.reduce((sum, file) => sum + file.deletions, 0)
-  return `${files.length} ${files.length === 1 ? 'file' : 'files'} · +${plus} −${minus}`
-}
-
-const needsYou = (pr: Approval) => [`Needs you: approve PR #${pr.number}`, approvalFor(pr)].filter(Boolean).join(' · ')
-
-// y asks, as in tf's own drilldown; y again answers. No reject: Kevin closes an unwanted draft on GitHub (#968).
-const ANSWERS = {
-  approve: { key: 'y', ask: 'Approve', effect: 'marks it ready, then auto-merge takes over', doing: 'Approving', done: 'Approved', after: 'it is ready, auto-merge takes over' },
-} as const
-const CANCEL = { key: 'c', label: 'cancel' }
 const ALSO_WAITING = 'Also waiting on you:'
 
-const asking = (action: Answer, pr: Approval) => `${ANSWERS[action].ask} PR #${pr.number}? ${ANSWERS[action].effect}. ${ANSWERS[action].key} again confirms.`
+const titleLine = ({ Text }: ElementTable, pr: Approval, indent = '') => (
+  <Text key={`#${pr.number}`} wrap="truncate-end">{`${indent}PR #${pr.number}  ${pr.title}`}</Text>
+)
 
-// The buttons' keys are the answers, so one handler serves them all.
-const approvalButtons = (ui: ElementTable, confirming: Answer | undefined, press: (e: UiPressArgument) => Promise<unknown>) => {
-  const { Button } = ui
-  if (confirming) {
-    return [
-      <Button key={`confirm-${confirming}`} plain={true} hotkey={ANSWERS[confirming].key} onPress={press}>{ANSWERS[confirming].ask}</Button>,
-      <Button key="cancel" plain={true} hotkey={CANCEL.key} onPress={press}>{CANCEL.label}</Button>,
-    ]
-  }
-  return (['approve'] as const).map(action => (
-    <Button key={action} plain={true} hotkey={ANSWERS[action].key} onPress={press}>{ANSWERS[action].ask}</Button>
-  ))
-}
-
-// Atop the PR tab (#967): what Kevin must do, the draft to approve with its summary, then the others. Its files are on the Diff tab (#1093).
-export const approvalView = (ui: ElementTable, { approvals = [] }: IssueDetail, { confirming, answered }: Opened, press: (e: UiPressArgument) => Promise<unknown>) => {
+// Atop the PR tab (#967): the draft's number and title, then its URL, its summary, then the others. Kevin approves on GitHub,
+// never here (#1100). Its files and size are on the Diff tab (#1093, #1101).
+export const approvalView = (ui: ElementTable, { approvals = [] }: IssueDetail) => {
   const { Box, Markdown, Text } = ui
-  const said = answered ? <Text dimColor={true}>{answered}</Text> : null
   const [pr, ...others] = approvals
-  if (!pr) { return said }
+  if (!pr) { return null }
   const body = approvalSummary(pr)
   return (
     <Box flexDirection="column">
-      {said}
-      <Box flexDirection="row" gap={2}>
-        <Text color="warning">{confirming ? asking(confirming, pr) : needsYou(pr)}</Text>
-        {approvalButtons(ui, confirming, press)}
-      </Box>
-      <Text>
-        <Text bold={true}>{`PR #${pr.number}`}</Text>
-        {`  ${pr.title}  `}
-        <Text dimColor={true}>{size(pr)}</Text>
-      </Text>
+      {titleLine(ui, pr)}
       <Text dimColor={true}>{pr.url}</Text>
       {others.length > 0 ? <Text dimColor={true}>{ALSO_WAITING}</Text> : null}
-      {others.map(other => (
-        <Text key={`#${other.number}`}>
-          {`  PR #${other.number}  ${other.title}  `}
-          <Text dimColor={true}>{size(other)}</Text>
-        </Text>
-      ))}
+      {others.map(other => titleLine(ui, other, '  '))}
       {body ? <Markdown text={body} /> : null}
     </Box>
   )
-}
-
-type Set = (change: (last: Opened) => Opened) => Promise<unknown>
-type Run = (argv: string[]) => Promise<Failure | undefined>
-type Refusal = (action: Answer) => Promise<Failure | undefined>
-
-export const approvalPress = (set: Set, run: Run, refusal: Refusal, number: number, detail: IssueDetail | undefined) => {
-  // Kevin's answer goes through tf, which marks the draft ready.
-  const answer = async (action: Answer, pr: Approval) => {
-    const words = ANSWERS[action]
-    await set(({ confirming: _, ...last }) => ({ ...last, answered: `${words.doing} PR #${pr.number}…` }))
-    const refused = await refusal(action)
-    if (refused) { return set(last => (last.number === number ? { ...last, answered: `PR #${pr.number}: ${FAILED[refused]}` } : last)) }
-    const failure = await run([action, String(pr.number)])
-    await set(last => {
-      if (last.number !== number || !last.issue) { return last }
-      if (failure) { return { ...last, answered: `PR #${pr.number}: ${FAILED[failure]}` } }
-      const approvals = (last.issue.approvals ?? []).filter(other => other.number !== pr.number)
-      return { ...last, issue: { ...last.issue, approvals }, answered: `${words.done} PR #${pr.number}: ${words.after}` }
-    })
-  }
-  const press = async ({ element }: UiPressArgument) => {
-    const [pr] = detail?.approvals ?? []
-    if (!pr) { return }
-    if (element === 'cancel') { return set(({ confirming: _, ...last }) => last) }
-    if (element.startsWith('confirm-')) { return answer(element.slice('confirm-'.length) as Answer, pr) }
-    return set(last => ({ ...last, confirming: element as Answer, answered: undefined }))
-  }
-  return press
 }

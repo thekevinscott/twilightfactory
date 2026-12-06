@@ -34,7 +34,7 @@ const openApproval = async (terminal: Parameters<typeof startClaude>[0]) => {
   // The approval lives on the PR tab (#967).
   await expectTerminal(term.getByText(/PR #6[12]\b/)).toBeVisible({ timeout: 15_000 });
   term.write('2');
-  await expectTerminal(term.getByText(/Needs you: approve PR #61\b/)).toBeVisible({ timeout: 15_000 });
+  await expectTerminal(term.getByText('https://github.com/thekevinscott/twilightfactory/pull/61')).toBeVisible({ timeout: 15_000 });
   return { term, log };
 };
 
@@ -50,21 +50,14 @@ test('It shows the draft an issue waits on Kevin to approve: its summary, not it
   await expectTerminal(term.getByText(/PR #63\b/)).notToBeVisible();
 });
 
-test('y, then y again, marks the draft ready, which is how Kevin approves it', async ({ terminal }) => {
+// Kevin never answers a draft from the pane (#1100).
+test('It offers no approve or reject: y and n neither ask nor write to the draft', async ({ terminal }) => {
   const { term, log } = await openApproval(terminal);
-  term.write('y');
-  await expectTerminal(term.getByText(/Approve PR #61\?/)).toBeVisible();
-  expect(writes(log, 'POST', 'ReadyForReview')).toEqual([]);
-  term.write('y');
-  await expect.poll(() => writes(log, 'POST', 'ReadyForReview').some(({ body }) => body.includes('PR_node61')), { timeout: 15_000 }).toBe(true);
-});
-
-test('It offers no reject: n neither asks nor comments on or closes the draft', async ({ terminal }) => {
-  const { term, log } = await openApproval(terminal);
+  await expectTerminal(term.getByText('Approve')).notToBeVisible();
   await expectTerminal(term.getByText('Reject')).notToBeVisible();
-  term.write('n');
-  term.write('n');
-  await expectTerminal(term.getByText(/Reject PR #61\?/)).notToBeVisible();
+  for (const key of ['y', 'y', 'n', 'n']) { term.write(key); }
+  await expectTerminal(term.getByText(/(?:Approve|Reject) PR #61\?/)).notToBeVisible();
+  expect(writes(log, 'POST', 'ReadyForReview')).toEqual([]);
   expect(writes(log, 'POST', '/issues/61/comments')).toEqual([]);
   expect(writes(log, 'PATCH', '/pulls/61')).toEqual([]);
 });
