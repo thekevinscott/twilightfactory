@@ -47,8 +47,12 @@ export interface IssueAgentContext {
   launch: AgentTarget["launch"];
 }
 
-const openPullRequest = async ({ github, repo, issue }: IssueAgentContext, branch: string) =>
-  (await gh.issuePullRequests(github, repo, issue.number)).some(pr => !pr.merged && pr.branch === branch);
+const branchPullRequests = async ({ github, repo, issue }: IssueAgentContext, branch: string) =>
+  (await gh.issuePullRequests(github, repo, issue.number, { closed: true })).filter(pr => pr.branch === branch);
+
+const isOpen = (pr: gh.IssuePullRequest) => !(pr.merged || pr.closed);
+// Kevin closing the branch's PR unmerged rejects the change: tf never opens another from that branch (#1103).
+const isRejected = (pr: gh.IssuePullRequest) => pr.closed && !pr.merged;
 
 const APPROVAL_PREFIX = "Needs Kevin's approval:";
 
@@ -66,7 +70,9 @@ const firstCommitBody = async (dir: string) => {
 // CREATE_PR, or PUSH once the PR exists. The PR's body names the issue, so the issue closes when it merges.
 const deliver = (context: IssueAgentContext, branch: string) => async (dir: string) => {
   const { github, repo, issue } = context;
-  const open = await openPullRequest(context, branch);
+  const pulls = await branchPullRequests(context, branch);
+  if (pulls.some(isRejected)) { return; }
+  const open = pulls.some(isOpen);
   await push(dir, branch);
   if (open) { return; }
   const subjects = (await firstCommitBody(dir)) || (await git(dir, "log", "--format=%s", "origin/main..HEAD"));
@@ -95,7 +101,10 @@ export const issueAgent = (context: IssueAgentContext): AgentTarget => {
     stateFile: ISSUE_STATE_FILE,
     launch: context.launch,
     deliver: deliver(context, branch),
-    delivered: async dir => (await pushed(dir, branch)) && (await openPullRequest(context, branch)),
+    delivered: async dir => {
+      const pulls = await branchPullRequests(context, branch);
+      return pulls.some(isRejected) || ((await pushed(dir, branch)) && pulls.some(isOpen));
+    },
     keepStateFile: true,
     ...(context.issue.labels.includes(gh.RED_LABEL) ? { commentFooter: NO_FIX } : {}),
   };
