@@ -134,7 +134,7 @@ async function ask($: EngineInterface, agentId: string, description: string, las
   if (asked.has(key)) { return }
   asked.add(key)
   const { isDelivered } = await $.session.send({ to: { agentId }, text: 'tf has heard nothing from you for a while. Reply with one line on what you are doing, then carry on. With no reply, tf stops you and starts the agent again.' })
-  if (isDelivered) { $.ui.toast(`tf: asked the agent on ${description} whether it is still working`) }
+  if (isDelivered) { $.ui.toast(`tf: pinged the agent on ${description}`) }
 }
 
 // `running` names a subagent still live here, which is stopped first.
