@@ -37,7 +37,8 @@ const pullRequest = {
 };
 
 // A stand-in for the gh CLI. `event subscription create` answers sub_<n> for its nth call, expiring at the time in
-// expiry-<n> or a day out, and fails while `refuse` exists. `event listen` prints each line written to events.
+// expiry-<n> or a day out, and fails while `refuse` exists. `event listen` prints each line written to events. Where tail
+// can't use inotify it polls once a second, as long as vi.waitFor waits, so it polls faster.
 const fakeGh = `#!/usr/bin/env bash
 dir=$(dirname "$0")
 echo "$*" >> "$dir/calls"
@@ -51,7 +52,7 @@ case "$1 $2 $3" in
   "event subscription delete") ;;
   "event listen "*)
     echo "Listening" >&2
-    exec tail -n +1 -f "$dir/events" ;;
+    exec tail -n +1 -s 0.05 -f "$dir/events" ;;
 esac
 `;
 
