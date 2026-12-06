@@ -132,6 +132,6 @@ test('A header row above the issue rows names the issue and PR columns, aligned 
   term.write('\x1b[C');
   await expect.poll(ringOn(term, '#95', first)).toBe(true);
   term.write('\x1b[A');
-  await expect.poll(() => ringed(term)().some(({ row }) => row === first - 2)).toBe(true);
+  await expect.poll(() => ringed(term)().some(({ row }) => row === first - 3)).toBe(true);
   expect(ringed(term)().some(({ row }) => row === first - 1)).toBe(false);
 }, 60_000);
