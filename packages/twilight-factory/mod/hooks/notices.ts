@@ -4,7 +4,7 @@ import { spawn } from './home'
 
 const unitOf = (repo: string) => `tf-run-${repo.replaceAll(/[^A-Za-z0-9]+/g, '-')}`
 
-const eachLine = async (chunks: AsyncIterable<{ stream: string; text: string }>, onLine: (line: string) => void) => {
+export const eachLine = async (chunks: AsyncIterable<{ stream: string; text: string }>, onLine: (line: string) => void) => {
   let partial = ''
   for await (const { stream, text } of chunks) {
     if (stream !== 'stdout') { continue }

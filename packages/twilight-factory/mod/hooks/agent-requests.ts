@@ -1,8 +1,9 @@
 import type { EngineInterface } from 'claude-code'
 
-import { run } from './home'
+import { run, spawn as spawnProcess } from './home'
 import { denied, FAILED } from './failure'
 import { cliPath } from './format'
+import { eachLine } from './notices'
 import { claudePid, refusal } from './session'
 
 // tf's START_AGENT and STOP_AGENT, printed by `tf run` (src/agent-requests.ts, #805).
@@ -32,8 +33,8 @@ async function live($: EngineInterface, name: string) {
   return (await $.agent.list()).filter(agent => agent.kind === 'local_agent' && agent.description === name && LIVE.has(agent.status))
 }
 
-// The state file names the subagent and this session's pid, which tf reads as "agent process alive?". The pid stays
-// only while that subagent runs here (dropGone).
+// The state file names the subagent and this session's pid, which tf reads as "agent process alive?". The pid goes
+// when the subagent ends, or once its transcript has been quiet for TF_HUNG_MS (watch).
 // The request carries no prompt (#817); with none to fetch, no subagent starts and tf asks again on a later tick.
 async function prompt($: EngineInterface, cwd: string, { kind, number }: Start) {
   const { exitCode, stdout } = await run($, ['node', cliPath($.plugin.root), 'prompt', kind, String(number)], { cwd })
@@ -54,6 +55,7 @@ async function start($: EngineInterface, cwd: string, request: Start) {
   if (!agentId) { return }
   const state = await readState($, stateFile)
   await writeState($, stateFile, { ...state, state: 'working', pid: Number(await claudePid($)), agent: agentId, ...(seen === undefined ? {} : { seen }) })
+  void watch($, agentId)
 }
 
 async function stop($: EngineInterface, name: string) {
@@ -66,19 +68,81 @@ async function stop($: EngineInterface, name: string) {
 const TF_AGENT = /^(?:issue|pr) #\d+$/
 const HUNG_MS = 20 * 60_000
 
-// A subagent with no model request for this long is taken for dead or stuck, as tf takes an agent whose worktree
-// changed nothing (TF_HUNG_MS, src/agent-worktree.ts). Stopping it leaves its state file working with no pid, so the
-// agent machine starts it again (#609).
-export async function stopIdle($: EngineInterface) {
-  const hungMs = Number(await $.env.get('TF_HUNG_MS')) || HUNG_MS
-  const now = await $.clock.now()
-  const agents = await $.agent.list()
-  for (const { id, kind, description, status, startTime, lastRequest } of agents) {
-    if (!(kind === 'local_agent' && TF_AGENT.test(description) && LIVE.has(status))) { continue }
-    if (now - (lastRequest?.at ?? startTime) < hungMs) { continue }
-    const { deny } = await $.tool.call({ tool: 'TaskStop', task_id: id })
-    $.ui.toast(deny ? `tf: couldn't stop the idle agent on ${description}: ${FAILED[denied($, description, deny)]}` : `tf: stopped the agent on ${description}: idle for ${Math.round(hungMs / 60_000)} min`)
+// What `tf transcripts` last printed for each subagent: when its transcript was last written, and where it works.
+interface Heard { agent: string; at: number; cwd: string | null; description: string | null }
+const heard = new Map<string, Heard>()
+const watched = new Set<string>()
+const asked = new Set<string>()
+
+// Liveness is the subagent's own transcript, which Claude Code writes on every request, answer and tool result. One
+// quiet for 3/4 of TF_HUNG_MS (15 of 20 minutes) is asked whether it is still working; one still quiet at TF_HUNG_MS
+// is stopped, and its state file loses its pid, so the agent machine starts it again (#609, #1060). A foreground Bash
+// call is capped at 10 minutes and a message is read only once the call returns, so a working agent has answered
+// well before either mark.
+export async function followTranscripts($: EngineInterface) {
+  const project = (await $.session.info()).transcriptPath.replace(/\/[^/]+$/, '')
+  await run($, ['mkdir', '-p', project])
+  const follower = spawnProcess($, { argv: ['node', cliPath($.plugin.root), 'transcripts', project] })
+  await eachLine(follower, line => {
+    const row = parse<Heard>(line)
+    if (!(row?.description && TF_AGENT.test(row.description))) { return }
+    heard.set(row.agent, row)
+    void watch($, row.agent)
+  })
+}
+
+const hungMsOf = async ($: EngineInterface) => Number(await $.env.get('TF_HUNG_MS')) || HUNG_MS
+
+// How long to sleep before looking again, after asking a quiet subagent; undefined once it is silent.
+async function step($: EngineInterface, agentId: string, hungMs: number) {
+  const agent = (await $.agent.list()).find(({ id }) => id === agentId)
+  const last = Math.max(heard.get(agentId)?.at ?? 0, agent?.lastRequest?.at ?? 0, agent?.startTime ?? 0)
+  const quiet = (await $.clock.now()) - last
+  const askMs = Math.round((hungMs * 3) / 4)
+  if (quiet < askMs) { return askMs - quiet }
+  const running = agent?.kind === 'local_agent' && LIVE.has(agent.status)
+  if (quiet >= hungMs) {
+    await silent($, agentId, running ? agent.description : undefined, hungMs)
+    return
   }
+  if (running) { await ask($, agentId, agent.description, last) }
+  return hungMs - quiet
+}
+
+// One timer per subagent, woken only at the marks, never on a schedule.
+async function watch($: EngineInterface, agentId: string) {
+  if (watched.has(agentId)) { return }
+  watched.add(agentId)
+  try {
+    const hungMs = await hungMsOf($)
+    let wait = await step($, agentId, hungMs)
+    while (wait !== undefined) {
+      await $.clock.sleep(wait)
+      wait = await step($, agentId, hungMs)
+    }
+  } finally {
+    watched.delete(agentId)
+  }
+}
+
+// Only a live subagent: a message to one that ended would resume it.
+async function ask($: EngineInterface, agentId: string, description: string, last: number) {
+  const key = `${agentId}@${last}`
+  if (asked.has(key)) { return }
+  asked.add(key)
+  const { isDelivered } = await $.session.send({ to: { agentId }, text: 'tf has heard nothing from you for a while. Reply with one line on what you are doing, then carry on. With no reply, tf stops you and starts the agent again.' })
+  if (isDelivered) { $.ui.toast(`tf: asked the agent on ${description} whether it is still working`) }
+}
+
+// `running` names a subagent still live here, which is stopped first.
+async function silent($: EngineInterface, agentId: string, running: string | undefined, hungMs: number) {
+  const known = heard.get(agentId)
+  if (running !== undefined) {
+    const { deny } = await $.tool.call({ tool: 'TaskStop', task_id: agentId })
+    $.ui.toast(deny ? `tf: couldn't stop the idle agent on ${running}: ${FAILED[denied($, running, deny)]}` : `tf: stopped the agent on ${running}: idle for ${Math.round(hungMs / 60_000)} min`)
+  }
+  // Another session's subagent may share this project's transcripts; its state file holds that session's pid.
+  if (known?.cwd && known.description) { await dropPid($, agentId, known.cwd, known.description, false, Number(await claudePid($))) }
 }
 
 // Carries out an `agent:` line from tf's journal; any other line is not one.
@@ -90,34 +154,20 @@ export function agentRequest($: EngineInterface, cwd: string, line: string) {
 }
 
 // When a tf-worker ends, its state file says complete if it answered. Otherwise it stays working with no pid, so tf
-// starts it again. A file that names another subagent belongs to a later start and is left alone.
+// starts it again. A subagent the engine no longer lists is found by its transcript.
 export async function agentEnded($: EngineInterface, agentId: string, answered: boolean) {
-  const agent = (await $.agent.list()).find(({ id }) => id === agentId)
-  if (!(agent && TF_AGENT.test(agent.description))) { return }
-  const stateFile = `${agent.cwd}/.state/${agent.description.startsWith('pr ') ? 'pr' : 'agent'}/agent.json`
-  const state = await readState($, stateFile)
-  if (state.agent !== agentId) { return }
-  const { pid: _pid, ...rest } = state
-  await writeState($, stateFile, answered ? { ...state, state: 'complete' } : rest)
+  const agent = (await $.agent.list()).find(({ id }) => id === agentId) ?? heard.get(agentId)
+  if (!(agent?.cwd && agent.description && TF_AGENT.test(agent.description))) { return }
+  await dropPid($, agentId, agent.cwd, agent.description, answered)
 }
 
-// A working state file loses this session's pid once the subagent it names is no longer live here, so "agent process
-// alive?" follows the subagent even when its end never reached agentEnded (#1056). Each file is read before the
-// agents are listed, so a start that writes it in between is listed too.
-export async function dropGone($: EngineInterface, cwd: string) {
-  const pid = Number(await claudePid($))
-  const { stdout } = await run($, ['git', 'worktree', 'list', '--porcelain'], { cwd })
-  const files = stdout.split('\n').filter(line => line.startsWith('worktree ')).flatMap(line => ['agent', 'pr'].map(kind => `${line.slice('worktree '.length)}/.state/${kind}/agent.json`))
-  const ours: { file: string; state: Record<string, unknown> }[] = []
-  for (const file of files) {
-    const state = await readState($, file)
-    if (state.state === 'working' && state.pid === pid) { ours.push({ file, state }) }
-  }
-  if (ours.length === 0) { return }
-  const running = new Set((await $.agent.list()).filter(agent => agent.kind === 'local_agent' && LIVE.has(agent.status)).map(({ id }) => id))
-  for (const { file, state } of ours) {
-    if (typeof state.agent === 'string' && running.has(state.agent)) { continue }
-    const { pid: _pid, ...rest } = state
-    await writeState($, file, rest)
-  }
+// A file that names another subagent belongs to a later start and is left alone; given `pid`, so is one that isn't
+// working under it.
+async function dropPid($: EngineInterface, agentId: string, cwd: string, description: string, answered: boolean, pid?: number) {
+  const stateFile = `${cwd}/.state/${description.startsWith('pr ') ? 'pr' : 'agent'}/agent.json`
+  const state = await readState($, stateFile)
+  if (state.agent !== agentId) { return }
+  if (pid !== undefined && !(state.state === 'working' && state.pid === pid)) { return }
+  const { pid: _pid, ...rest } = state
+  await writeState($, stateFile, answered ? { ...state, state: 'complete' } : rest)
 }
