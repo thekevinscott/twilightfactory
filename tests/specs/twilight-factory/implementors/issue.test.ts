@@ -111,6 +111,28 @@ test("The issue's DELIVER only pushes once its PR exists", async () => {
   expect(graphql(github.requests)).toEqual(['IssuePullRequests']);
 });
 
+// #1103: Kevin closing the PR unmerged rejects the change, so tf never opens another PR from that branch.
+const closedUnmerged = { number: 40, headRefName: 'issue-12', headRefOid: 'x', merged: false, closed: true, isDraft: true };
+
+test("The issue's DELIVER opens no new PR once the branch's PR closed unmerged", async () => {
+  const { cwd, dir } = setup();
+  commitIn(cwd, dir);
+  const github = delivering([closedUnmerged]);
+  const target = issueAgent({ github: github.github, repo, cwd, issue: { number: 12, title: 't', labels: ['claim'] }, launch: async () => undefined });
+  await target.deliver(dir);
+  expect(graphql(github.requests)).toEqual(['IssuePullRequests']);
+});
+
+test("The issue's agent counts as delivered once the branch's PR closed unmerged", async () => {
+  const { cwd, dir } = setup();
+  commitIn(cwd, dir);
+  git(dir, 'push', '-q', 'origin', 'issue-12');
+  git(dir, 'fetch', '-q', 'origin');
+  const github = delivering([closedUnmerged]);
+  const target = issueAgent({ github: github.github, repo, cwd, issue: { number: 12, title: 't', labels: ['claim'] }, launch: async () => undefined });
+  expect(await target.delivered(dir)).toBe(true);
+});
+
 test("The issue's DELIVER opens a draft without auto-merge when a commit says it needs Kevin's approval", async () => {
   const { cwd, dir } = setup();
   git(cwd, 'worktree', 'add', '-q', dir, '-b', 'issue-12');
