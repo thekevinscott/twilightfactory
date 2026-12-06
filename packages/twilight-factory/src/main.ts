@@ -153,6 +153,9 @@ program
     }
   });
 
+program.command("claim <issue>").description("add claim to an issue, so tf starts its agents")
+  .action(async (issue: string) => (await import("./claim.js")).claimIssue(process.cwd(), Number(issue)));
+
 program
   .command("status")
   .description("print the state of main, the open issues, the pull requests and the recent runs, changing nothing")
