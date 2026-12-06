@@ -2,11 +2,13 @@ import { epicAt, isExpanded, toggleEpic } from './epics'
 import { startable } from './issue'
 import { PANE, TITLE, resize, session } from './pane'
 import type { Render$, Ui } from './pane'
+import { rowOf } from './table'
 import type { Snapshot } from '../types'
 
 // What the ringed issue row offers its keys.
 interface BarRow {
   startable: boolean
+  closable: boolean
   // The epic on the row, and whether it is open.
   epic: number | undefined
   open: boolean
@@ -31,6 +33,7 @@ async function expandFromBar($: Render$, row: BarRow) {
 // The keys taken in keys.ts, one line each.
 const COMMANDS: Command[] = [
   { key: 'a', label: () => 'start an agent', shows: row => row.startable },
+  { key: 'x', label: () => 'close', shows: row => row.closable },
   { key: 'e', label: row => (row.open ? 'collapse' : 'expand'), shows: row => row.epic !== undefined, clickable: true },
 ]
 
@@ -48,7 +51,9 @@ async function grow($: Render$) {
 async function barRow($: Render$, shown: Snapshot, ringed: string | undefined): Promise<BarRow | undefined> {
   if (!ringed?.startsWith('#')) { return }
   const epic = epicAt(shown.issues, ringed)
+  const issue = [...shown.issues, ...shown.issues.flatMap(top => top.subIssues ?? [])].find(({ number }) => `#${number}` === rowOf(ringed))
   return {
+    closable: issue?.state === 'open',
     startable: startable(shown.issues, Number(ringed.slice(1)), await $.agent.list()),
     epic,
     open: epic !== undefined && (await isExpanded($, epic)),
