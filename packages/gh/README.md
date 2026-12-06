@@ -110,3 +110,17 @@ Shaped like the webhooks of the same name, so a consumer never knows they come f
 - Each `main.*` event is a current value, not a change. It fires on the first read after its type gains a listener, then whenever the value differs from the one before. Read the first event to get the value now; `stream(gh, type)` gives the events as an async iterable for a machine input.
 - A poll reads only the types something listens to (`PollContext.listens`), so a caller that needs `main.head` alone reads only `/commits/HEAD`.
 - Webhooks: `workflow_run`, `push` and `issues` read every listened type again.
+
+## Endpoint cache
+
+`endpointCache({ github, repo })` polls any GET endpoint into a cache it owns, normalized as `{ byId, order }` by each item's `id`. It knows nothing of what the endpoints mean.
+
+```ts
+const cache = endpointCache({ github: async () => client, repo });
+const unsubscribe = cache.subscribe(endpoint, state => {}, { interval: 60_000 });
+cache.write(endpoint, item); // a pushed event adds or replaces an item
+cache.remove(endpoint, id);
+cache.get(endpoint);         // the cached copy, or undefined before the first read
+```
+
+The first subscriber hears the endpoint once it is fetched; a later one gets the cached copy at once. Callbacks fire on changes only. The endpoint is polled at the shortest interval its subscribers ask for, and no longer once the last one leaves. An answer that wraps its list takes `items` on the endpoint, e.g. `items: data => data.workflow_runs`. Writes before the first read are dropped: that read brings them.
