@@ -28,6 +28,7 @@
         "./packages/state-machines/issue:build",
         "./packages/state-machines/pull-request:build",
         "./packages/state-machines/system:build",
+        "./packages/state-machines/scheduled:build",
         "./packages/gh:build",
         "./packages/twilight-factory:build"
       ]
@@ -40,6 +41,7 @@
         "./packages/state-machines/issue:typecheck",
         "./packages/state-machines/pull-request:typecheck",
         "./packages/state-machines/system:typecheck",
+        "./packages/state-machines/scheduled:typecheck",
         "./packages/gh:typecheck",
         "./packages/twilight-factory:typecheck"
       ]

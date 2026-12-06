@@ -97,7 +97,8 @@ tf runs a set of state machines. On each tick a machine reads its inputs (GitHub
 - [system](packages/state-machines/system/README.md): CI on `main`; files an issue when a run fails.
 - [issue](packages/state-machines/issue/README.md): one issue, from `claim` to PR or comment.
 - [pull-request](packages/state-machines/pull-request/README.md): one PR: auto-merge, conflicts, new comments.
-- [agent](packages/state-machines/agent/README.md): one agent in a worktree; issue and pull-request enter it.
+- [agent](packages/state-machines/agent/README.md): one agent in a worktree; issue, pull-request and scheduled enter it.
+- [scheduled](packages/state-machines/scheduled/README.md): one agent in `agents/<name>/`, started on its cron.
 
 These move to the READMEs of the packages under `packages/state-machines/` (#770).
 

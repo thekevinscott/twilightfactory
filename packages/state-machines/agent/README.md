@@ -1,17 +1,18 @@
 # Agent
 
-Runs one agent in a worktree until it has delivered. [issue](../issue/README.md) and [pull-request](../pull-request/README.md) enter it with their own parameters.
+Runs one agent in a worktree until it has delivered. [issue](../issue/README.md), [pull-request](../pull-request/README.md) and [scheduled](../scheduled/README.md) enter it with their own parameters.
 
 Parameters:
 
-| | Issue | Pull request |
-| --- | --- | --- |
-| state file | `.state/agent/agent.json` | `.state/pr/agent.json` |
-| target | the issue | the PR |
-| delivered? | PR created, branch pushed? | Pushed? |
-| DELIVER | CREATE_PR, or PUSH once the PR exists | PUSH |
-| after DELIVER | keep the state file | delete the state file |
-| also a change | — | a new commit on the PR's base while the PR conflicts |
+| | Issue | Pull request | Scheduled |
+| --- | --- | --- | --- |
+| state file | `.state/agent/agent.json` | `.state/pr/agent.json` | `.state/scheduled/agent.json` |
+| target | the issue | the PR | none: no labels, no changes |
+| delivered? | PR created, branch pushed? | Pushed? | PR created, branch pushed? |
+| DELIVER | CREATE_PR, or PUSH once the PR exists | PUSH | CREATE_PR from `agent-<name>` |
+| after DELIVER | keep the state file | delete the state file | keep the state file |
+| also a change | — | a new commit on the PR's base while the PR conflicts | — |
+| COMMENT | posts on the target, labels it `complete` | the same | files an issue with `comment.md`'s text, naming the run's `due`; "labeled complete?" reads "that issue exists, or no `comment.md`?" |
 
 Inputs:
 - the worktree (git)
