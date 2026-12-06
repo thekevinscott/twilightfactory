@@ -68,6 +68,8 @@ export const session = {
   ringed: undefined as string | undefined,
   // Whether the list draws the command bar under its rows.
   bar: false,
+  // The rows and controls whose action is under way, by key (busy.ts).
+  busy: new Set<string>(),
 }
 
 export async function refreshAgents($: EngineInterface) {

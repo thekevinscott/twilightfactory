@@ -53,15 +53,17 @@ const anySpins = (live: Running[], issues: Issue[]): boolean => issues.some(issu
 
 // The clock runs while a dot spins, unless a spec pinned its frame.
 async function spinning($: EngineInterface) {
-  return session.spinFrame === undefined && anySpins(await read($, agents), (await read($, snapshot)).issues)
+  return session.spinFrame === undefined && (session.busy.size > 0 || anySpins(await read($, agents), (await read($, snapshot)).issues))
 }
 
 const unclaimed = (issue: Issue) => issue.state === 'open' && issue.icon?.trim() === UNCLAIMED
 
 // An unclaimed issue shows no emoji and an empty dot; an agent at work spins the dot (#961).
 const emojiOf = (issue: Issue) => (unclaimed(issue) ? '' : rowIcon(issue))
+// A row whose x or a is under way spins its dot yellow until the action's toast (#1070).
+const busy = (issue: Issue) => session.busy.has(`#${issue.number}`)
 const dotOf = (issue: Issue, now: number, live: Running[]) => {
-  if (spins(live)(issue)) { return spinFrame(now, session.spinFrame) }
+  if (busy(issue) || spins(live)(issue)) { return spinFrame(now, session.spinFrame) }
   return unclaimed(issue) ? EMPTY : FULL
 }
 
@@ -80,6 +82,7 @@ const DOT_COLORS: Record<string, Style> = {
   [NOT_PLANNED]: { dimColor: true },
 }
 const dotStyle = (issue: Issue, style: Style, live: Running[]) => {
+  if (busy(issue)) { return { color: 'warning' } }
   if (style.color) { return style }
   if (spins(live)(issue)) { return { color: 'suggestion' } }
   if (unclaimed(issue) || inReview(issue)) { return { dimColor: true } }
@@ -196,7 +199,7 @@ export function issueRows($: Render$, ui: Ui, shown: Snapshot, faded: Fading, op
   // The emoji and dot sit outside the button, so the focus ring paints only the text.
   const drawn = treeRows(rows, open).slice(0, room)
   session.rows = drawn.map(({ issue }) => `#${issue.number}`)
-  if (drawn.some(({ issue }) => spins(live)(issue)) && session.spinFrame === undefined) { startTicking($) }
+  if ((session.busy.size > 0 || drawn.some(({ issue }) => spins(live)(issue))) && session.spinFrame === undefined) { startTicking($) }
   // As wide as the widest number shown, so every title ends in one column.
   const prCells = Math.max(0, ...drawn.map(({ issue }) => pullRequestLabel(issue).length))
   // Plain text, never a Button, so neither the ring nor the arrows land on it (#996).

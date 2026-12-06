@@ -1,5 +1,6 @@
 import type { ElementTable, EngineInterface, UiPressArgument } from 'claude-code'
 
+import { clearBusy, markBusy } from './busy'
 import { FAILED, runOk } from './failure'
 import { cliPath } from './format'
 import { refusal } from './session'
@@ -28,12 +29,17 @@ export const menuItems = ({ Box, Button, Text }: ElementTable, choose: (e: UiPre
 export async function runChoice($: EngineInterface, cwd: string | undefined, key: string) {
   const args = ['dispatch', key]
   const [done, undone] = [`started a ${key} run on main`, `start a ${key} run`]
-  const refused = await refusal($, cwd, 'dispatch')
-  if (refused) {
-    $.ui.toast(`tf: couldn't ${undone}: ${FAILED[refused]}`)
-    return false
+  markBusy($, 'status')
+  try {
+    const refused = await refusal($, cwd, 'dispatch')
+    if (refused) {
+      $.ui.toast(`tf: couldn't ${undone}: ${FAILED[refused]}`)
+      return false
+    }
+    const failure = await runOk($, ['node', cliPath($.plugin.root), ...args], { cwd })
+    $.ui.toast(failure ? `tf: couldn't ${undone}: ${FAILED[failure]}` : `tf: ${done}`)
+    return !failure
+  } finally {
+    clearBusy($, 'status')
   }
-  const failure = await runOk($, ['node', cliPath($.plugin.root), ...args], { cwd })
-  $.ui.toast(failure ? `tf: couldn't ${undone}: ${FAILED[failure]}` : `tf: ${done}`)
-  return !failure
 }
