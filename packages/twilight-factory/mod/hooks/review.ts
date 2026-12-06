@@ -1,6 +1,7 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface } from 'claude-code'
 
+import { clearBusy, markBusy } from './busy'
 import { FAILED, runOk } from './failure'
 import { cliPath, wrapDiff } from './format'
 import { run } from './home'
@@ -48,17 +49,22 @@ export async function markReviewed($: EngineInterface) {
   const short = sha.slice(0, 7)
   const answer = await $.ui.ask(`Comments typed under Other go in the record. Mark main as of ${short} reviewed?`, [MARK, CANCEL]).catch(() => CANCEL)
   if (answer === CANCEL) { return }
-  const refused = await refusal($, session.cwd, 'review')
-  if (refused) {
-    $.ui.toast(`tf: not marked reviewed: ${FAILED[refused]}`)
-    return
+  markBusy($, 'mark')
+  try {
+    const refused = await refusal($, session.cwd, 'review')
+    if (refused) {
+      $.ui.toast(`tf: not marked reviewed: ${FAILED[refused]}`)
+      return
+    }
+    const comments = answer === MARK ? '' : answer
+    const failure = await runOk($, ['node', cliPath($.plugin.root), 'mark-reviewed', sha, '--comments', comments], { cwd: session.cwd })
+    if (failure) {
+      $.ui.toast(`tf: couldn't mark ${short} reviewed: ${FAILED[failure]}`)
+      return
+    }
+    $.ui.toast(`tf: marked ${short} reviewed; its PR merges on its own`)
+    closeReview($)
+  } finally {
+    clearBusy($, 'mark')
   }
-  const comments = answer === MARK ? '' : answer
-  const failure = await runOk($, ['node', cliPath($.plugin.root), 'mark-reviewed', sha, '--comments', comments], { cwd: session.cwd })
-  if (failure) {
-    $.ui.toast(`tf: couldn't mark ${short} reviewed: ${FAILED[failure]}`)
-    return
-  }
-  $.ui.toast(`tf: marked ${short} reviewed; its PR merges on its own`)
-  closeReview($)
 }

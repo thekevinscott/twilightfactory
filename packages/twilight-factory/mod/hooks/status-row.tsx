@@ -3,6 +3,7 @@ import type { EngineInterface, Register, UiPressArgument } from 'claude-code'
 
 import { DISCLOSURE_CELLS, EMPTY, FULL, LEAD_CELLS, lead } from './columns'
 import type { Style } from './columns'
+import { spinFrame } from './fade'
 import { cells, clip, fitTo, progressText, statusParts } from './format'
 import { MENU, menuItems, runChoice } from './menu'
 import { PANE, TITLE, resize, session } from './pane'
@@ -12,7 +13,7 @@ import { kindOf } from './table'
 import type { Arrow } from './table'
 import { openReview } from './review'
 import { SETTINGS_ICON, openSettings, settingsOpen } from './settings'
-import type { Opened, RunMenu, Snapshot } from '../types'
+import type { Opened, Release, RunMenu, Snapshot } from '../types'
 
 const menu = atom({ plugin: 'tf', key: 'menu' } as const, { open: false } as RunMenu, { shape: 'menu-1' })
 const diff = atom({ plugin: 'tf', key: 'diff' } as const, [] as string[], { shape: 'diff-1' })
@@ -20,16 +21,23 @@ const opened = atom({ plugin: 'tf', key: 'opened' } as const, { number: 0 } as O
 
 const GAP = 2
 
-const statusDot = ({ main }: Snapshot, icon: string) => {
+const statusDot = ({ main }: Snapshot, icon: string, now: number) => {
+  if (session.busy.has('status')) { return spinFrame(now, session.spinFrame) }
   if (main?.running) { return FULL }
   return icon === '🟢' ? '' : EMPTY
 }
 
 // Theme names, so the dot follows Claude Code's light and dark themes (#992).
 const dotStyle = ({ main, failure, error }: Snapshot): Style => {
+  if (session.busy.has('status')) { return { color: 'warning' } }
   if (main?.phase === 'question' && (main.fixing?.length ?? 0) > 0) { return { color: 'warning' } }
   if (failure || error || main?.state === 'FILE_ISSUE' || (main?.fixing?.length ?? 0) > 0) { return { color: 'error' } }
   return main?.running ? { color: 'success' } : { dimColor: true }
+}
+
+const releaseLabel = ({ due }: Release) => {
+  if (session.busy.has('release')) { return { text: 'releasing…', style: { color: 'warning' } } }
+  return due ? { text: 'release due', style: { bold: true, color: 'warning' } } : { text: 'release', style: { dimColor: true } }
 }
 
 const SEPARATOR = ' · '
@@ -57,7 +65,7 @@ function progressTexts({ Text }: Ui, { count, failed, name }: NonNullable<Return
 // Status, review, release and settings only, as tf's top row: agents show as a robot on their issue rows.
 // Four columns: the state left, the review bar centered in the pane, or pushed right of a long state, then release and
 // settings right.
-export function statusRow($: Render$, ui: Ui, shown: Snapshot, columns: number) {
+export function statusRow($: Render$, ui: Ui, shown: Snapshot, columns: number, now: number) {
   const { Box, Button, Text } = ui
   // An open menu takes the keys and rings its first item, as a click on an issue row does (#918, #951).
   const toggleMenu = async () => {
@@ -71,12 +79,12 @@ export function statusRow($: Render$, ui: Ui, shown: Snapshot, columns: number) 
   const pressReview = () => void openReview($, columns, review?.from)
   const pressRelease = () => void cut($, release)
   const pressSettings = () => void openSettings($)
-  const releaseText = release.due ? 'release due' : 'release'
+  const { text: releaseText, style: releaseStyle } = releaseLabel(release)
   const settingsCells = GAP + cells(SETTINGS_ICON)
   // The icon and dot sit outside the button, as on the issue rows. The dot is full while tests run on main, and blank
   // while it passes (#991).
   const { icon, text: fullState } = statusParts(shown)
-  const dot = statusDot(shown, icon)
+  const dot = statusDot(shown, icon, now)
   const reviewMin = review ? GAP + cells(review.bare ?? review.text) : 0
   const progress = runProgress(shown, columns - LEAD_CELLS - cells(fullState) - reviewMin - GAP - cells(releaseText) - settingsCells)
   const progressCells = progress?.cells ?? 0
@@ -106,7 +114,7 @@ export function statusRow($: Render$, ui: Ui, shown: Snapshot, columns: number) 
       ) : null}
       <Box flexGrow={1} minWidth={GAP} />
       <Button key="release" plain={true} onPress={pressRelease}>
-        <Text bold={release.due} color={release.due ? 'warning' : undefined} dimColor={!release.due}>{releaseText}</Text>
+        <Text {...releaseStyle}>{releaseText}</Text>
       </Button>
       <Box width={GAP} flexShrink={0} />
       <Button key="settings" plain={true} onPress={pressSettings}>

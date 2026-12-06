@@ -1,11 +1,14 @@
 import type { ElementTable } from 'claude-code'
 
 import { BACK, diffColor } from './format'
-import { DIFF_PAGE } from './pane'
+import { DIFF_PAGE, session } from './pane'
 
 const stay = () => undefined
 
+const markLabel = (Text: ElementTable['Text']) => (session.busy.has('mark') ? <Text color="warning">{MARKING}</Text> : MARK)
+
 const MARK = 'mark reviewed'
+const MARKING = 'marking reviewed…'
 
 export const diffView = ({ Box, Button, Text }: ElementTable, lines: string[], page: number, back: () => void, turn: (page: number) => void, mark: () => void) => {
   const start = page * DIFF_PAGE
@@ -14,7 +17,9 @@ export const diffView = ({ Box, Button, Text }: ElementTable, lines: string[], p
     <Box flexDirection="column">
       {/* Drawn reversed, so mark reviewed sits right of back but Tab goes from back to the first file. */}
       <Box flexDirection="row-reverse" justifyContent="flex-end" gap={4}>
-        <Button key="mark" plain={true} hotkey="m" onPress={mark}>{MARK}</Button>
+        <Button key="mark" plain={true} hotkey="m" onPress={mark}>
+          {markLabel(Text)}
+        </Button>
         <Button key="back" plain={true} autoFocus={true} onPress={back}>
           <Text dimColor={true}>{BACK}</Text>
         </Button>

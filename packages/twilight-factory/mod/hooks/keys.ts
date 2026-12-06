@@ -2,6 +2,7 @@ import { atom, read } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
 import { startAgent } from './agents'
+import { clearBusy, markBusy } from './busy'
 import { FAILED, runOk } from './failure'
 import { cliPath } from './format'
 import { epicAt, toggleEpic } from './epics'
@@ -59,14 +60,19 @@ export async function closeKey($: EngineInterface, ringed: string | undefined) {
 }
 
 async function closeIssue($: EngineInterface, number: number, pullRequests: number[]) {
-  const refused = await refusal($, session.cwd, 'close')
-  if (refused) {
-    $.ui.toast(`tf: #${number} not closed: ${FAILED[refused]}`)
-    return
+  markBusy($, `#${number}`)
+  try {
+    const refused = await refusal($, session.cwd, 'close')
+    if (refused) {
+      $.ui.toast(`tf: #${number} not closed: ${FAILED[refused]}`)
+      return
+    }
+    const failure = await runOk($, ['node', cliPath($.plugin.root), 'close', String(number), ...pullRequests.map(String)], { cwd: session.cwd })
+    const prs = pullRequests.map(pr => ` and PR #${pr}`).join('')
+    $.ui.toast(failure ? `tf: couldn't close #${number}: ${FAILED[failure]}` : `tf: closed #${number}${prs}`)
+  } finally {
+    clearBusy($, `#${number}`)
   }
-  const failure = await runOk($, ['node', cliPath($.plugin.root), 'close', String(number), ...pullRequests.map(String)], { cwd: session.cwd })
-  const prs = pullRequests.map(pr => ` and PR #${pr}`).join('')
-  $.ui.toast(failure ? `tf: couldn't close #${number}: ${FAILED[failure]}` : `tf: closed #${number}${prs}`)
 }
 
 // Enter on the list's cell `ringed`: the issue opens it, and the PR's number opens its pull request's tab (#980). Taken here, not left to the cell's onPress: a redraw that lands with the key, as the

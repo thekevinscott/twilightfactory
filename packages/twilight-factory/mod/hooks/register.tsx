@@ -293,7 +293,7 @@ export const register: Register = on => {
     const { Box } = ui
     return (
       <Box flexDirection="column" flexGrow={1} minHeight={columnHeight(e.props.placement, e.props.scroll.bodyRows, popover?.rows)}>
-        {statusRow($, ui, shown, e.props.bodyColumns)}
+        {statusRow($, ui, shown, e.props.bodyColumns, faded.now)}
         {issueRows($, ui, shown, faded, open, room, live, e.props.bodyColumns)}
         {failureRows(ui, shown)}
         <Box flexGrow={1} />

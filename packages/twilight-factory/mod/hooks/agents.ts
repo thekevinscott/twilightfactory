@@ -1,5 +1,6 @@
 import type { EngineInterface } from 'claude-code'
 
+import { clearBusy, markBusy } from './busy'
 import { run } from './home'
 import { denied, exited, FAILED, thrown } from './failure'
 import { owns } from './issue'
@@ -32,10 +33,15 @@ async function spawnAgent($: EngineInterface, cwd: string, repo: string, issue: 
 }
 
 export async function startAgent($: EngineInterface, cwd: string, repo: string, issue: number) {
-  const refused = await refusal($, cwd, 'agent')
-  if (refused) {
-    $.ui.toast(`tf: no agent on #${issue}: ${FAILED[refused]}`)
-    return
+  markBusy($, `#${issue}`)
+  try {
+    const refused = await refusal($, cwd, 'agent')
+    if (refused) {
+      $.ui.toast(`tf: no agent on #${issue}: ${FAILED[refused]}`)
+      return
+    }
+    await spawnAgent($, cwd, repo, issue).catch((error: unknown) => $.ui.toast(`tf: no agent on #${issue}: git ${FAILED[thrown($, ['git'], error)]}`))
+  } finally {
+    clearBusy($, `#${issue}`)
   }
-  await spawnAgent($, cwd, repo, issue).catch((error: unknown) => $.ui.toast(`tf: no agent on #${issue}: git ${FAILED[thrown($, ['git'], error)]}`))
 }
