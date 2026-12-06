@@ -1,4 +1,4 @@
-import type { IssueStatus } from "twilight-gh";
+import type { IssueStatus } from "./pane-issues.js";
 
 // One icon per state, so each reads on sight (#439). Most rows are unclaimed, so theirs is a quiet filled circle,
 // drawn dim and padded to the two cells an emoji takes so titles stay in one column (#499).

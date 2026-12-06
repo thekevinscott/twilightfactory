@@ -1,4 +1,4 @@
-import type { IssueStatus } from "twilight-gh";
+import type { IssueStatus } from "./pane-issues.js";
 
 const MERGED = [0xa3, 0x71, 0xf7];
 // The terminal's background is unknown; this gray reads as gone on a dark one.

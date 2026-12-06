@@ -9,13 +9,14 @@ import {
   type TuiMouseEvent,
   truncateToWidth,
 } from "@earendil-works/pi-tui";
-import type { IssueStatus, Kind } from "twilight-gh";
+import type { Kind } from "twilight-gh";
 import { noMarks } from "./issue-marks.js";
 import { addNotice, issueRows, type Notice, shownRows, treeRows } from "./issue-rows.js";
 import type { IssueView } from "./issue-view.js";
 import { mergedFade } from "./merged-fade.js";
 import { fitPane, focusedComponent } from "./pane-layout.js";
 import { type FixPhase, label, loud, type ReviewBar, type RunTiming, rule, statusRow } from "./status-row.js";
+import type { IssueStatus } from "./pane-issues.js";
 
 export type Selection = number | "status" | "agent" | "review" | "release";
 

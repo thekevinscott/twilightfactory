@@ -3,7 +3,9 @@ import { mkdirSync, readFileSync, rmSync } from "node:fs";
 import { createServer, request } from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
 import { promisify } from "node:util";
+import { githubRepo } from "./github-repo.js";
 
 // One Claude Code session per repository writes: the oldest whose tf-session unit runs. tf's loop answers
 // for it over HTTP on a Unix socket, and derives it from systemd on every call, so a restart changes nothing.
@@ -40,17 +42,30 @@ export const activeSession = async (repo: string): Promise<string | undefined> =
   return sessions.sort((a, b) => a.started - b.started)[0]?.pid;
 };
 
-export const serveActiveSession = (repo: string) => {
+// What the loop reads with its own client, so `tf state` and `tf status` cost no reads of their own (#1158).
+export interface LoopReads {
+  state: () => Promise<object>;
+  status: () => Promise<string[]>;
+}
+
+const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
+
+export const serveActiveSession = (repo: string, reads?: LoopReads) => {
   const file = socketPath(repo);
   mkdirSync(path.dirname(file), { recursive: true });
   // systemd keeps the loop single, so a socket already there is left by a loop that died.
   rmSync(file, { force: true });
+  const readsAt = new Map<string, () => Promise<object>>(reads ? [["/state", reads.state], ["/status", async () => ({ lines: await reads.status() })]] : []);
   const server = createServer(async (req, res) => {
     const reply = (status: number, body: object) => {
       res.writeHead(status, { "content-type": "application/json" });
       res.end(JSON.stringify(body));
     };
     const url = new URL(req.url ?? "/", "http://tf");
+    // A failed read answers 500, and the command reads GitHub itself.
+    const read = (from: () => Promise<object>) => from().then(body => reply(200, body), (error: unknown) => reply(500, { error: message(error) }));
+    const answer = req.method === "GET" ? readsAt.get(url.pathname) : undefined;
+    if (answer) { return read(answer); }
     const active = (await activeSession(repo).catch(() => undefined)) ?? null;
     if (req.method === "GET" && url.pathname === "/active") { return reply(200, { session: active }); }
     const action = /^\/write\/(?<action>[a-z-]+)$/.exec(url.pathname)?.groups?.action;
@@ -71,3 +86,13 @@ export const askLoop = (repo: string, method: "GET" | "POST", pathname: string) 
     req.on("error", reject);
     req.end();
   });
+
+// A busy loop leaves time for the command's own read within the mod's 30s (#836).
+const LOOP_WAIT_MS = 10_000;
+
+// The loop's answer to a read, or nothing when no loop runs, its read failed or it was slow, so the command reads GitHub itself.
+export const fromLoop = async (cwd: string, pathname: "/state" | "/status") => {
+  const asked = askLoop(await githubRepo(cwd), "GET", pathname).catch(() => undefined);
+  const answer = await Promise.race([asked, sleep(LOOP_WAIT_MS, undefined, { ref: false })]);
+  return answer?.status === 200 ? answer.body : undefined;
+};

@@ -33,6 +33,8 @@ export interface Watches {
   // ms between polls of the endpoints the passes read, and of GH's conflict event.
   watch: number;
   poll: number;
+  // The loop's one client; without it the events sign in for their own.
+  github?: GitHub;
 }
 
 // Each pass reruns when an input it reads changes, and once at start to catch what changed while tf was down.
@@ -43,11 +45,11 @@ export const pullRequestEvents = async (
   onError: (error: unknown) => void,
   conflicts: ConflictReactions | undefined,
   closed: ClosedReactions,
-  { hub, watch, poll }: Watches,
+  { hub, watch, poll, github: shared }: Watches,
   // Runs the machine of the pull request an event names at once; with no number, every open one's.
   onPullRequest: (number?: number) => void,
 ) => {
-  const github = gh.client(await githubToken(onVerification));
+  const github = shared ?? gh.client(await githubToken(onVerification));
   const repo = await githubRepo(cwd);
   const run = (pass: () => Promise<void>) => () => void pass().catch(onError);
   const closedPass = run(closedPullRequests(cwd, github, repo, closed));

@@ -1,4 +1,5 @@
 import * as gh from "twilight-gh";
+import { fromLoop } from "./active-session.js";
 import { askedKevin } from "./agent-owner.js";
 import { agentIssues, alive } from "./agent-worktree.js";
 import { type Config, loadConfig } from "./config.js";
@@ -11,6 +12,7 @@ import { isFull, reviewSize, shortReviewBar, unreviewedLines } from "./review-ba
 import { lastReviewedCommit } from "./reviews.js";
 import { appConfigFile, githubToken } from "./token.js";
 import { behindOrigin } from "./worktrees.js";
+import { type IssueStatus, paneIssues, type TfNote, tfNotes } from "./pane-issues.js";
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
@@ -30,6 +32,9 @@ export const signedIn = async (cwd: string) => ({
 });
 
 type GitHub = ReturnType<typeof gh.client>;
+
+// tf's loop passes its own client, so a read it answers costs no second client (#1158).
+export interface SignedIn { github: GitHub; repo: string }
 
 const fixCi = (run: gh.Run | null): FixCi | undefined => {
   if (!run) { return undefined; }
@@ -95,7 +100,7 @@ const withProgress = async (github: GitHub, repo: string, run: gh.Run | null, ma
 
 // tf's pane notes what its loop did as it happens and keeps that in memory. A screen that isn't tf's own reads the
 // same from tf's newest marked comment on the issue or on an open pull request that closes it.
-const latestNote = (notes: gh.TfNote[], shown: number, closers: number[]) =>
+const latestNote = (notes: TfNote[], shown: number, closers: number[]) =>
   notes
     .filter(({ number }) => number === shown || closers.includes(number))
     .sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
@@ -122,8 +127,8 @@ const release = async (github: GitHub, repo: string) => {
 
 // What tf derives on a refresh, read once and changed by nothing: for a screen that isn't tf's own.
 // A rate limit shows as tf's own pause line in place of main's state.
-export const snapshot = async (cwd: string) => {
-  const { github, repo } = await signedIn(cwd);
+export const snapshot = async (cwd: string, signed?: SignedIn) => {
+  const { github, repo } = signed ?? await signedIn(cwd);
   const config = await loadConfig(cwd);
   const { warning } = config;
   try {
@@ -131,18 +136,18 @@ export const snapshot = async (cwd: string) => {
     const marked = issueMarks(github, repo, cwd, main.then(({ fixing }) => fixing ?? [], () => []));
     const [state, issues, { marks, closers }, bar, due, notes, behind] = await Promise.all([
       main,
-      gh.paneIssues(github, repo).catch((error: unknown) => ({ error: message(error) })),
+      paneIssues(github, repo).catch((error: unknown) => ({ error: message(error) })),
       marked,
       review(cwd, config),
       release(github, repo),
-      gh.tfNotes(github, repo).catch(() => []),
+      tfNotes(github, repo).catch(() => []),
       behindOrigin(cwd),
     ]);
     const shared = { repo, main: state, warning, behind, review: bar, release: due };
     if ("error" in issues) { return { ...shared, issues: [], issuesError: issues.error }; }
     const note = (shown: number) => latestNote(notes, shown, closers.get(shown) ?? []);
     // The open pull requests that close each issue, so the mod offers no agent where tf's pull-request machine starts them (#938).
-    const row = (listed: gh.IssueStatus): gh.IssueStatus & { pullRequests: number[]; asking?: true } =>
+    const row = (listed: IssueStatus): IssueStatus & { pullRequests: number[]; asking?: true } =>
       Object.assign(listed, {
         pullRequests: closers.get(listed.number) ?? [],
         icon: stateIcon(listed, marks),
@@ -189,8 +194,8 @@ export const cutRelease = async (cwd: string, sha: string) => {
 export const section = (title: string, lines: string[]) => (lines.length > 0 ? [`${title}:`, ...lines.map(line => `  ${line}`)] : [`${title}: none`]);
 
 // Everything at once for a status question, as lines for a chat to read.
-export const report = async (cwd: string) => {
-  const { github, repo } = await signedIn(cwd);
+export const report = async (cwd: string, signed?: SignedIn) => {
+  const { github, repo } = signed ?? await signedIn(cwd);
   const [main, issues, pullRequests, runs] = await Promise.all([
     readState(github, repo),
     gh.openIssues(github, repo),
@@ -206,3 +211,8 @@ export const report = async (cwd: string) => {
     ...section(`${gh.WORKFLOW} runs on main`, runs.map(gh.runLine)),
   ];
 };
+
+// `tf state` and `tf status` ask tf's loop, which reads with its one client; with no loop they read GitHub themselves (#1158).
+export const loopSnapshot = async (cwd: string) => (await fromLoop(cwd, "/state")) ?? snapshot(cwd);
+
+export const loopReport = async (cwd: string) => ((await fromLoop(cwd, "/status"))?.lines as string[] | undefined) ?? report(cwd);
