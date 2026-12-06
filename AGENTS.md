@@ -12,7 +12,7 @@ Every feature and fix starts with a failing test.
 2. Run only that test and watch it fail on its assertion, not on a setup or import error.
 3. Commit only the new or changed spec. That first commit's body ends with a `Red:` section: the spec's name and its quoted failure. tf opens the PR body with the first commit's body, so the failure lands there.
 4. Write the code and commit it after. Don't run the spec again: the hourly run on `main` is the green check.
-5. Run lint and typecheck, open the PR ready with auto-merge on, and move on. CI runs the full suite on `main`.
+5. Run lint and typecheck, commit, and move on. tf pushes your commits and opens the PR ready with auto-merge on. CI runs the full suite on `main`.
 
 Work with no behaviour to test, such as docs or a refactor covered by existing specs, says so in one line under `Red:` instead. This is soft: nothing blocks a PR without it.
 
@@ -46,13 +46,12 @@ The repo requires one check, "Main is green", on purpose. It fails every pull re
 
 Open every PR body with one or two plain sentences on what the PR does and why, before the `Fixes #N` line. tf's review view shows that summary.
 
-Agents merge their own PRs, and don't wait on CI to do it. Write the spec and the fix, run lint and typecheck, open the PR ready with auto-merge on, and move on to the next task. The hourly run on `main` tests the change. If it fails, tf's fixer fixes forward.
+Agents don't wait on CI, and they don't touch GitHub: tf's mod refuses them `gh` and `git push`. Write the spec and the fix, run lint and typecheck, and commit. tf pushes your commits, opens the PR ready with auto-merge on, and it merges right away. The hourly run on `main` tests the change. If it fails, tf's fixer fixes forward.
 
-- Open a finished PR ready, with auto-merge on: `gh pr merge <number> --auto --merge`. It merges right away.
-- While `tf` runs, it turns on auto-merge (merge commit) on every refresh for each open pull request that lacks it, so this usually happens without you. It skips drafts.
-- Avoid turning auto-merge off (`gh pr merge --disable-auto`). tf itself turns it off while an agent works on the pull request, and back on once the agent is done (#913).
-- Don't push work that isn't ready. If you have to push it early, open the PR as a draft (`gh pr create --draft`) and turn on auto-merge only after `gh pr ready`.
-- `pr-tests.yml` is an optional check. Never wait on it before opening or merging. To run it, dispatch it on your branch: `gh workflow run pr-tests.yml --ref <branch>`. It runs only the specs your diff against main touches (`.github/scripts/pr-tests.mjs` prints why), the full suite in four shards when the diff touches shared files, and only lint for docs. Specs and shards run twice, in parallel jobs. It also runs each spec file you added or changed three more times, so a timing flake fails here instead of on main. Each step is capped at 5 minutes; over that, the run aborts. Use it instead of `tests.yml`, which always runs the full suite. Never use `--ref main` for either: only `tf` dispatches runs on main, because those runs belong to its state machine.
+- While `tf` runs, it turns on auto-merge (merge commit) on every refresh for each open pull request that lacks it. It skips drafts.
+- tf turns auto-merge off while an agent works on a pull request, and back on once the agent is done (#913).
+- Don't commit work that isn't ready: tf pushes what you have committed when you finish.
+- `pr-tests.yml` is an optional check that only Kevin dispatches. It runs only the specs a branch's diff against main touches (`.github/scripts/pr-tests.mjs` prints why), the full suite in four shards when the diff touches shared files, and only lint for docs. Specs and shards run twice, in parallel jobs, and each spec file added or changed runs three more times, so a timing flake fails there instead of on main. Each step is capped at 5 minutes. Never dispatch a run on `main`: only `tf` does, because those runs belong to its state machine.
 
 ## Red main
 
@@ -101,19 +100,19 @@ tf runs a set of state machines. On each tick a machine reads its inputs (GitHub
 
 These move to the READMEs of the packages under `packages/state-machines/` (#770).
 
-No new state machine, and no change to a machine's mermaid diagram, without Kevin's explicit say-so. Don't ask first: build the change and open the PR, and Kevin approves it there.
+No new state machine, and no change to a machine's mermaid diagram, without Kevin's explicit say-so. Don't ask first: build the change and commit it, and Kevin approves it on the PR.
 
-- Open it as a draft (`gh pr create --draft`), so tf leaves auto-merge off. Don't turn auto-merge on yourself.
+- Put a line in a commit message that starts `Needs Kevin's approval: changes the state machine`. tf then opens the PR as a draft and leaves auto-merge off.
 - Keep it as small as possible: only the change Kevin has to approve, e.g. the machine's diff, its unit test and its doc. He must be able to read the whole diff and know what he's approving.
 - Land everything else in separate ordinary PRs that merge on their own: GitHub fetchers, fixtures, prompts, display. They can land first, unwired, or after the approval.
-- Start the body with `Needs Kevin's approval: changes the state machine`. Then one short paragraph on what Kevin will see tf do differently. Write it from what he sees: no state names or machine inputs, and say it once. Then two mermaid diagrams of the machine, headed After and Before, in that order. In After, color what changes yellow: `classDef changed fill:#fde047,stroke:#a16207,color:#000` on new or changed states, and `linkStyle <n> stroke:#eab308,stroke-width:3px` on new or changed transitions. Name a removed state or transition under the diagrams. Then the usual summary and `Fixes #N`.
+- tf opens the PR body with your first commit's body. Start it with one short paragraph on what Kevin will see tf do differently. Write it from what he sees: no state names or machine inputs, and say it once. Then two mermaid diagrams of the machine, headed After and Before, in that order. In After, color what changes yellow: `classDef changed fill:#fde047,stroke:#a16207,color:#000` on new or changed states, and `linkStyle <n> stroke:#eab308,stroke-width:3px` on new or changed transitions. Name a removed state or transition under the diagrams. Then the usual summary and `Fixes #N`.
 - Good: "tf starts an agent on every open issue by itself when auto-pickup is on, except ones labeled `icebox`. With auto-pickup off, you still add `claim` to start one."
 - Bad: "The issue machine gains one input, the auto-pickup setting. An open, non-epic issue without claim used to WAIT; now it goes to AGENT when auto-pickup is on." It names states and inputs, and a second paragraph that says it again makes it worse.
 - Kevin approves by marking it ready or approving the review. Then auto-merge takes over.
 
 ## No stored state
 
-tf stores no state. Everything is derived on each refresh from what already exists: GitHub (runs, PRs, issues, labels, comments, commit statuses), git (worktrees, branches, commits) and the OS (running processes). No in-memory record that decides what tf does, no JSON file, no database. A restart must change nothing. Screen-only state (selection, scroll, pane height) is the one exception. The `.state/` files in [agent](packages/state-machines/agent/README.md) are approved. Any other stored state needs Kevin's explicit approval, given the same way as for the state machine: a small draft PR with `Needs Kevin's approval: adds stored state` and a plain before/after at the top of the body, and ask nothing up front.
+tf stores no state. Everything is derived on each refresh from what already exists: GitHub (runs, PRs, issues, labels, comments, commit statuses), git (worktrees, branches, commits) and the OS (running processes). No in-memory record that decides what tf does, no JSON file, no database. A restart must change nothing. Screen-only state (selection, scroll, pane height) is the one exception. The `.state/` files in [agent](packages/state-machines/agent/README.md) are approved. Any other stored state needs Kevin's explicit approval, given the same way as for the state machine: a commit with a `Needs Kevin's approval: adds stored state` line, so tf opens a small draft PR, with a plain before/after at the top of its body, and ask nothing up front.
 
 ## Answer your own questions
 

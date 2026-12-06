@@ -94,7 +94,7 @@ export async function openedIssue($: Render$, ui: Ui, shown: Snapshot, shownIssu
   }
   const startHere = startable(shown.issues, number, agents)
     ? () => {
-        if (session.cwd && shown.repo) { void startAgent($, session.cwd, shown.repo, number) }
+        if (session.cwd && shown.repo) { void startAgent($, session.cwd, number) }
       }
     : undefined
   const listed = listedIssue(shown, number)

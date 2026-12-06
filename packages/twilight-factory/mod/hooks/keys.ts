@@ -47,7 +47,7 @@ export async function agentKey($: EngineInterface, ringed: string | undefined) {
   }
   // Taken even when no agent starts, or the a goes on to the prompt (#938).
   if (repo && session.cwd && startable(issues, issue.number, await $.agent.list())) {
-    void startAgent($, session.cwd, repo, issue.number)
+    void startAgent($, session.cwd, issue.number)
   } else if ((issue.pullRequests ?? []).length > 0) {
     $.ui.toast(`tf: no agent: a pull request closes #${issue.number}`)
   }

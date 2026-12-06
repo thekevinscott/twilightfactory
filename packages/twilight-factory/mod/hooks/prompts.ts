@@ -1,6 +1,4 @@
-import { issueBranch } from './worktree'
-
-// The prompts the mod gives the model: the session's context and the subagents' tasks.
+// The prompt the mod gives the model: the session's context.
 
 export const about = (repo: string | undefined) =>
   [
@@ -25,15 +23,4 @@ export const about = (repo: string | undefined) =>
     'Keep replies short.',
     '- Say one thing at a time, and only what Kevin needs to act on.',
     "- No status he didn't ask for. No lists of options unless he asks for them.",
-  ].join('\n')
-
-export const agentTask = (repo: string, issue: number) =>
-  [
-    `Work on issue #${issue}: https://github.com/${repo}/issues/${issue}`,
-    '',
-    'You work this one issue through to a pull request that fixes it.',
-    `1. Read the issue and its comments with \`gh issue view ${issue} --comments\`. Follow the repository's AGENTS.md.`,
-    `2. You start in your own worktree, on branch \`${issueBranch(issue)}\` from origin/main. Work there. Never switch branches in the main checkout.`,
-    `3. Push, open a PR whose body says \`Fixes #${issue}\`, then turn on auto-merge with \`gh pr merge --auto --merge\`.`,
-    '4. Stop there. tf watches the PR.',
   ].join('\n')

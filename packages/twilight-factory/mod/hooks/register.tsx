@@ -23,6 +23,7 @@ import { isSpare } from './session'
 import type { Arrow } from './table'
 import { isSettingInput, settingsKeys, settingsMove, settingsPopover } from './settings'
 import { menuEscape, statusKeys, statusMenu, statusRow } from './status-row'
+import { workerGuard } from './worker-guard'
 import type { Fading, Opened, Running, Snapshot } from '../types'
 
 const agents = atom({ plugin: 'tf', key: 'agents' } as const, [] as Running[], { shape: 'agents-2' })
@@ -101,6 +102,7 @@ export const register: Register = on => {
   backKeys(on)
   menuEscape(on)
   settingsKeys(on)
+  workerGuard(on)
 
   on('session.start', async ($, e, next) => {
     if (await isSpare($).catch(() => false)) { return next(e) }
