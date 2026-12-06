@@ -4,6 +4,7 @@ Inputs:
 - the issue and, if it is an epic, its sub-issues (GitHub)
 - its local worktree, `.worktrees/issue-<N>` (git)
 - `.state/agent/agent.json` in the worktree
+- the `auto-pickup` setting in `.twilightfactory/state.json`
 
 ```mermaid
 flowchart TD
@@ -18,9 +19,13 @@ flowchart TD
     SI -- yes --> WT
     SI -- no --> CL[CLOSE]
     EP -- no --> IB{Labeled claim?}
-    IB -- no --> WT
+    IB -- no --> AP{auto-pickup on and<br/>not labeled icebox?}
+    AP -- no --> WT
+    AP -- yes --> AG
     IB -- yes --> AG[[agent.md: issue]]
 ```
+
+With `auto-pickup` on, every open issue counts as claimed except one labeled `icebox`. Off, which is the default, only `claim` starts an agent.
 
 Actions:
 - **CLOSE**: closes the epic.

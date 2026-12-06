@@ -10,17 +10,20 @@ export interface IssueInput {
   worktree: boolean;
   // `state` from `.state/agent/agent.json` in the worktree, if it exists.
   agentState: string | undefined;
+  // The `auto-pickup` setting: every open issue but an `icebox` one counts as claimed.
+  autoPickup: boolean;
 }
 
 export type IssueInputs = { [K in keyof IssueInput]: AsyncIterable<IssueInput[K]> };
 
-export const issueState = ({ issue, labels, subIssues, worktree, agentState }: IssueInput): IssueState => {
+export const issueState = ({ issue, labels, subIssues, worktree, agentState, autoPickup }: IssueInput): IssueState => {
   if (issue === "closed") {
     if (!worktree) { return "WAIT"; }
     return agentState === "working" ? "STOP_AGENT" : "CLEANUP";
   }
   if (subIssues.total > 0) { return subIssues.open > 0 ? "WAIT" : "CLOSE"; }
-  return labels.includes("claim") ? "AGENT" : "WAIT";
+  if (labels.includes("claim")) { return "AGENT"; }
+  return autoPickup && !labels.includes("icebox") ? "AGENT" : "WAIT";
 };
 
 export const issueMachine = (inputs: IssueInputs): AsyncGenerator<IssueState, void, undefined> => machine(inputs, issueState);

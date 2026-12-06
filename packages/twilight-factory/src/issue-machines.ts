@@ -11,6 +11,7 @@ import { entity } from "./entity.js";
 import { type GitHub, nothing } from "./implementors/action.js";
 import { agentStep, COMPLETE_LABEL, targetLastChange } from "./implementors/agent.js";
 import { ISSUE_STATE_FILE, issueAgent, issueImplementor } from "./implementors/issue.js";
+import { readSetting } from "./settings.js";
 
 export interface IssueMachinesOptions {
   events: Pick<gh.GH, "on">;
@@ -111,6 +112,9 @@ const agentStateOf = (file: string) =>
 // reaches.
 export const issueMachines = ({ events, github, repo, cwd, launch, stop: stopAgent = () => undefined, onError }: IssueMachinesOptions) => {
   const tracked = new Map<number, Tracked>();
+  // Read once per tick, shared by every issue.
+  const readAutoPickup = () => readSetting(cwd, "auto-pickup", false).then(on => on === true, () => false);
+  let autoPickup = readAutoPickup();
 
   const agent = (number: number, entry: Tracked) => async () => {
     if (entry.issue === undefined) { return; }
@@ -133,6 +137,7 @@ export const issueMachines = ({ events, github, repo, cwd, launch, stop: stopAge
     const dir = await agentWorktree(cwd, issueBranch(number));
     entry.inputs.worktree.push(existsSync(dir));
     entry.inputs.agentState.push(await agentStateOf(path.join(dir, ISSUE_STATE_FILE)));
+    entry.inputs.autoPickup.push(await autoPickup);
     // Lets the machine take the pushes before the state is read.
     await settle();
     if (entry.state === undefined) { return; }
@@ -155,7 +160,7 @@ export const issueMachines = ({ events, github, repo, cwd, launch, stop: stopAge
   const track = (number: number) => {
     const known = tracked.get(number);
     if (known) { return known; }
-    const inputs: Channels = { issue: channel(), labels: channel(), subIssues: channel(), worktree: channel(), agentState: channel() };
+    const inputs: Channels = { issue: channel(), labels: channel(), subIssues: channel(), worktree: channel(), agentState: channel(), autoPickup: channel() };
     const entry: Tracked = { inputs, state: undefined, issue: undefined, comments: [], commentsRead: false, run: async () => undefined };
     entry.run = entity(() => step(number, entry));
     // Only an epic's sub-issues fire events.
@@ -167,6 +172,7 @@ export const issueMachines = ({ events, github, repo, cwd, launch, stop: stopAge
       subIssues: inputs.subIssues.values,
       worktree: inputs.worktree.values,
       agentState: inputs.agentState.values,
+      autoPickup: inputs.autoPickup.values,
     };
     void (async () => {
       for await (const state of issueMachine(values)) {
@@ -195,7 +201,10 @@ export const issueMachines = ({ events, github, repo, cwd, launch, stop: stopAge
   ];
 
   return {
-    tick: () => Promise.all([...tracked.values()].map(entry => entry.run().catch(onError))).then(() => undefined),
+    tick: () => {
+      autoPickup = readAutoPickup();
+      return Promise.all([...tracked.values()].map(entry => entry.run().catch(onError))).then(() => undefined);
+    },
     stop: () => {
       for (const stop of stops) { stop(); }
       for (const { inputs } of tracked.values()) {
