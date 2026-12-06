@@ -1,18 +1,28 @@
+import { appendFileSync, chmodSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import * as gh from 'twilight-gh';
 import { expect, test, vi } from 'vitest';
 
 const repo = 'thekevinscott/twilightfactory';
 const api = `https://api.github.com/repos/${repo}`;
-const eventsUrl = 'https://api.github.com/event-subscriptions/sub_1/events';
 const listUrl = `${api}/pulls?state=all&sort=updated&direction=desc&per_page=100&page=1`;
+const resource = `https://github.com/${repo}/pull/7`;
 const closedAt = '2026-12-04T12:00:00Z';
+const types = [
+  'com.github.pull_request.state.changed.v1',
+  'com.github.pull_request.head.changed.v1',
+  'com.github.pull_request.merge_conflict.v1',
+  'com.github.pull_request.check_suite.status.changed.v1',
+  'com.github.pull_request.review.submitted.v1',
+].join(',');
 
 const pullRequest = {
   number: 7,
   node_id: 'PR_node7',
   title: 'Streamed',
   body: null,
-  html_url: `https://github.com/${repo}/pull/7`,
+  html_url: resource,
   draft: false,
   user: { login: 'thekevinbot' },
   head: { ref: 'branch-7', sha: 'sha7' },
@@ -26,31 +36,41 @@ const pullRequest = {
   mergeable_state: 'clean',
 };
 
+// A stand-in for the gh CLI. `event subscription create` answers sub_<n> for its nth call, expiring at the time in
+// expiry-<n> or a day out, and fails while `refuse` exists. `event listen` prints each line written to events.
+const fakeGh = `#!/usr/bin/env bash
+dir=$(dirname "$0")
+echo "$*" >> "$dir/calls"
+case "$1 $2 $3" in
+  "event subscription create")
+    [ -e "$dir/refuse" ] && { echo "event subscriptions are not enabled for this account" >&2; exit 1; }
+    n=$(( $(cat "$dir/created" 2>/dev/null || echo 0) + 1 ))
+    echo "$n" > "$dir/created"
+    expires=$(cat "$dir/expiry-$n" 2>/dev/null || date -u -d '+1 day' +%Y-%m-%dT%H:%M:%SZ)
+    echo "{\\"id\\":\\"sub_$n\\",\\"expiresAt\\":\\"$expires\\"}" ;;
+  "event subscription delete") ;;
+  "event listen "*)
+    echo "Listening" >&2
+    exec tail -n +1 -f "$dir/events" ;;
+esac
+`;
+
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 
-// Pull request 7 is open; its event stream sends what `send` is given. `subscribe` answers the subscription request.
-const setup = ({ subscribe = 201 } = {}) => {
+// Pull request 7 is open, and reads closed once `closed` is set.
+const setup = ({ refuse = false, expiry = [] as string[] } = {}) => {
+  const dir = mkdtempSync(join(tmpdir(), 'tf-gh-events-'));
+  const bin = join(dir, 'gh');
+  writeFileSync(bin, fakeGh);
+  chmodSync(bin, 0o755);
+  writeFileSync(join(dir, 'events'), '');
+  if (refuse) { writeFileSync(join(dir, 'refuse'), ''); }
+  for (const [index, time] of expiry.entries()) { writeFileSync(join(dir, `expiry-${index + 1}`), time); }
   const requests: { method: string; url: string }[] = [];
-  const encoder = new TextEncoder();
-  let push: (text: string) => void = () => undefined;
-  const stream = () => {
-    const body = new ReadableStream<Uint8Array>({
-      start: controller => {
-        push = text => controller.enqueue(encoder.encode(text));
-      },
-    });
-    return new Response(body, { status: 200, headers: { 'content-type': 'text/event-stream' } });
-  };
-  const subscription = () =>
-    subscribe === 201
-      ? json({ id: 'sub_1', events_url: eventsUrl, resource_url: pullRequest.html_url }, 201)
-      : json({ message: 'Event subscriptions are not enabled for this account' }, subscribe);
   const fetch = async (url: string, init: RequestInit) => {
     const method = init.method ?? 'GET';
     requests.push({ method, url });
     const { pathname, searchParams } = new URL(url);
-    if (method === 'POST' && pathname === '/event-subscriptions') { return subscription(); }
-    if (url === eventsUrl) { return stream(); }
     if (pathname === `/repos/${repo}/pulls/7`) {
       return json({ ...pullRequest, state: 'closed', closed_at: closedAt, merged_at: closedAt, merged: true });
     }
@@ -63,22 +83,33 @@ const setup = ({ subscribe = 201 } = {}) => {
     repo,
     interval: 60_000,
     streams: true,
+    gh: bin,
     onError: error => void errors.push(error),
   });
   const seen: gh.GitHubEvent[] = [];
   hub.on('pull_request.closed', event => void seen.push(event));
-  const send = (type: string) => {
-    const event = { specversion: '1.0', id: 'evt_1', type, source: pullRequest.html_url, data: { api_url: `${api}/pulls/7` } };
-    push(`id: evt_1\nevent: ${type}\ndata: ${JSON.stringify(event)}\n\n`);
+  const calls = () => {
+    try {
+      return readFileSync(join(dir, 'calls'), 'utf8').trim().split('\n');
+    } catch {
+      return [];
+    }
   };
-  return { hub, seen, errors, requests, send };
+  const send = (type: string) => {
+    const event = { specversion: '1.0', id: 'evt_1', type, source: resource, data: { api_url: `${api}/pulls/7` } };
+    appendFileSync(join(dir, 'events'), `${JSON.stringify(event)}\n`);
+  };
+  return { hub, seen, errors, requests, calls, send };
 };
 
-test('It fires pull_request.closed from a streamed state change, with no poll in between', async () => {
-  const { hub, seen, requests, send } = setup();
-  // GH polls once at the start (#949), so only a poll after the stream connected would count.
-  await vi.waitFor(() => expect(requests.map(({ url }) => url)).toEqual(expect.arrayContaining([eventsUrl, listUrl])));
-  const connected = requests.length;
+const create = `event subscription create --resource ${resource} --event ${types} --json id,expiresAt`;
+
+test('It follows a pull request with gh event listen and fires pull_request.closed from its state change, with no poll in between', async () => {
+  const { hub, seen, requests, calls, send } = setup();
+  // GH polls once at the start (#949), so only a poll after gh started listening would count.
+  await vi.waitFor(() => expect(calls()).toEqual([create, 'event listen --subscription sub_1 --follow']));
+  await vi.waitFor(() => expect(requests.map(({ url }) => url)).toContain(listUrl));
+  const listening = requests.length;
   send('com.github.pull_request.state.changed.v1');
   await vi.waitFor(() => expect(seen).toHaveLength(1));
   await hub.stop();
@@ -91,7 +122,7 @@ test('It fires pull_request.closed from a streamed state change, with no poll in
         number: 7,
         nodeId: 'PR_node7',
         title: 'Streamed',
-        url: pullRequest.html_url,
+        url: resource,
         draft: false,
         author: 'thekevinbot',
         head: 'branch-7',
@@ -100,13 +131,32 @@ test('It fires pull_request.closed from a streamed state change, with no poll in
       },
     },
   ]);
-  expect(requests.slice(connected).map(({ url }) => url)).not.toContain(listUrl);
+  expect(requests.slice(listening).map(({ url }) => url)).not.toContain(listUrl);
 });
 
-test('It falls back to polling alone, with no error, when GitHub refuses the subscription', async () => {
-  const { hub, errors, requests } = setup({ subscribe: 403 });
-  await vi.waitFor(() => expect(requests.map(({ method, url }) => `${method} ${url}`)).toContain('POST https://api.github.com/event-subscriptions'));
+test('It stops listening and deletes the subscription once the pull request closes', async () => {
+  const { hub, seen, calls, send } = setup();
+  await vi.waitFor(() => expect(calls()).toContain('event listen --subscription sub_1 --follow'));
+  send('com.github.pull_request.state.changed.v1');
+  await vi.waitFor(() => expect(calls()).toContain('event subscription delete sub_1'));
+  await hub.stop();
+  expect(seen).toHaveLength(1);
+});
+
+test('It renews a subscription before it expires and listens to the new one', async () => {
+  const soon = new Date(Date.now() + 60_000).toISOString().replace(/\.\d+Z$/, 'Z');
+  const { hub, calls } = setup({ expiry: [soon] });
+  await vi.waitFor(() => expect(calls()).toContain('event listen --subscription sub_2 --follow'));
+  await hub.stop();
+  expect(calls().filter(call => call === create)).toHaveLength(2);
+  expect(calls()).toContain('event subscription delete sub_1');
+});
+
+test('It falls back to polling alone, with no error, when gh cannot subscribe to the pull request', async () => {
+  const { hub, errors, calls, requests } = setup({ refuse: true });
+  await vi.waitFor(() => expect(calls()).toEqual([create]));
+  await vi.waitFor(() => expect(requests.map(({ url }) => url)).toContain(listUrl));
   await hub.stop();
   expect(errors).toEqual([]);
-  expect(requests.map(({ url }) => url)).not.toContain(eventsUrl);
+  expect(calls()).toEqual([create]);
 });
