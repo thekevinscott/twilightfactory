@@ -150,10 +150,16 @@ export const openRedIssues = async (github: Octokit, repo: string): Promise<numb
   return data.filter(issue => !issue.pull_request).map(issue => issue.number);
 };
 
+type ApiIssue = Awaited<ReturnType<Octokit["rest"]["issues"]["listForRepo"]>>["data"][number];
+const labelled = (issue: ApiIssue, label: string) => issue.labels.some(each => (typeof each === "string" ? each : each.name) === label);
+
 // With their bodies, so tf can tell whether one already names a failed run (#830).
+// Unfiltered: the label-filtered list lags an issue created seconds ago (#1075).
 export const openRedIssueBodies = async (github: Octokit, repo: string): Promise<{ number: number; title: string; body: string }[]> => {
-  const { data } = await github.rest.issues.listForRepo({ ...split(repo), labels: RED_LABEL, state: "open", per_page: 100 });
-  return data.filter(issue => !issue.pull_request).map(issue => ({ number: issue.number, title: issue.title, body: issue.body ?? "" }));
+  const open = await github.paginate(github.rest.issues.listForRepo, { ...split(repo), state: "open", sort: "created", direction: "desc", per_page: 100 });
+  return open
+    .filter(issue => !issue.pull_request && labelled(issue, RED_LABEL))
+    .map(issue => ({ number: issue.number, title: issue.title, body: issue.body ?? "" }));
 };
 
 export const headSha = async (github: Octokit, repo: string): Promise<string> =>

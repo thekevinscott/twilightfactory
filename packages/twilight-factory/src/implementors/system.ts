@@ -2,7 +2,7 @@ import type { Implementor } from "twilight-state-machine";
 import * as gh from "twilight-gh";
 import type { SystemState } from "twilight-system-machine";
 import { failedJobsSection } from "../failed-jobs.js";
-import { type Action, type GitHub, nothing } from "./action.js";
+import type { Action, GitHub } from "./action.js";
 
 export interface SystemContext {
   github: GitHub;
@@ -21,24 +21,42 @@ const namesRun = (run: gh.Run) => (issue: { title: string; body: string }) => {
   return new RegExp(`/actions/runs/${run.id}(?!\\d)`).test(text) || text.includes(run.headSha.slice(0, 7).toLowerCase());
 };
 
+// Two filers, or two passes over a lagging list, can each file (#890, #1075). The lowest number stays open; the others close.
+const closeDuplicates = async (github: GitHub, repo: string, named: number[]) => {
+  const first = Math.min(...named);
+  for (const number of named) {
+    if (number !== first) { await gh.closeDuplicateIssue(github, repo, number, first); }
+  }
+};
+
+const issuesNaming = async (github: GitHub, repo: string, run: gh.Run) =>
+  (await gh.openRedIssueBodies(github, repo)).filter(namesRun(run)).map(issue => issue.number);
+
 const fileRedIssue = async ({ github, repo, lastRun: run }: SystemContext) => {
   if (!run) { return; }
   const failedJobs = await failedJobsSection(github, repo, run.id);
   // Read last, right before filing: the machine's own read of the red issues can predate an issue filed for this run (#830).
-  if ((await gh.openRedIssueBodies(github, repo)).some(namesRun(run))) { return; }
+  const named = await issuesNaming(github, repo, run);
+  if (named.length > 0) {
+    await closeDuplicates(github, repo, named);
+    return;
+  }
   const body = [
     `${runLine(run)} at ${run.headSha}: ${run.url}`,
     `Conclusion: ${run.conclusion}`,
     ...failedJobs,
   ].join("\n\n");
   const { number } = await gh.createIssue(github, repo, { title: `main is red at ${run.headSha.slice(0, 7)}`, body, labels: [gh.RED_LABEL, "claim"] });
-  // Two filers can each read no issue and both file (#890). The lowest number stays open; the others close.
-  const first = Math.min(number, ...(await gh.openRedIssueBodies(github, repo)).filter(namesRun(run)).map(issue => issue.number));
-  if (first < number) { await gh.closeDuplicateIssue(github, repo, number, first); }
+  await closeDuplicates(github, repo, [...new Set([number, ...(await issuesNaming(github, repo, run))])]);
+};
+
+const dedupeRedIssues = async ({ github, repo, lastRun: run }: SystemContext) => {
+  if (!(run && gh.isRed(run))) { return; }
+  await closeDuplicates(github, repo, await issuesNaming(github, repo, run));
 };
 
 export const systemImplementor = (context: SystemContext): Implementor<SystemState, Action> => ({
   GO: () => gh.dispatchOnce(context.github, context.dispatcher, context.repo, context.head, "plain"),
-  STOP: nothing,
+  STOP: () => dedupeRedIssues(context),
   FILE_ISSUE: () => fileRedIssue(context),
 });
