@@ -56,7 +56,7 @@ test('e on an epic\'s row expands it to show its sub-issues indented under it', 
   const term = await expanded(terminal);
   await expectTerminal(term.getByText(/▾ .*#120 Nest the pane/)).toBeVisible();
   await expectTerminal(term.getByText('#122 Second child task')).toBeVisible();
-  await expectTerminal(term.getByText(/✓ +● +#123 Finished child task/)).toBeVisible();
+  await expectTerminal(term.getByText(/✅ +● +#123 Finished child task/)).toBeVisible();
   await expectTerminal(term.getByText('#90 A plain issue')).toBeVisible();
   const [epic] = term.getByText('#120').cells;
   const [child] = term.getByText('#121').cells;

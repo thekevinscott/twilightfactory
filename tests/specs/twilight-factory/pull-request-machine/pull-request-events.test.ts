@@ -1,3 +1,6 @@
+import { appendFileSync, chmodSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { afterEach, expect, test, vi } from 'vitest';
 import type * as gh from 'twilight-gh';
 import { pullRequestEvents } from '../../../../packages/twilight-factory/src/pull-request-events.ts';
@@ -7,7 +10,7 @@ import { checkout, git } from '../implementors/fakes.ts';
 
 const repo = 'owner/name';
 const api = `https://api.github.com/repos/${repo}`;
-const eventsUrl = 'https://api.github.com/event-subscriptions/sub_1/events';
+const listening = 'event listen --subscription sub_1 --follow';
 const closedAt = '2026-12-04T12:00:00Z';
 
 const pullRequest = {
@@ -38,32 +41,40 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-// Pull request 7 is open on a checkout of owner/name; its event stream sends what `send` is given.
+// A stand-in for the gh CLI on PATH: it subscribes as sub_1, and `event listen` prints each line written to events.
+const fakeGh = `#!/usr/bin/env bash
+dir=$(dirname "$0")
+echo "$*" >> "$dir/calls"
+case "$1 $2 $3" in
+  "event subscription create") echo '{"id":"sub_1","expiresAt":"2099-01-01T00:00:00Z"}' ;;
+  "event listen "*) exec tail -n +1 -s 0.05 -f "$dir/events" ;;
+esac
+`;
+
+// Pull request 7 is open on a checkout of owner/name; gh's listener prints what `send` is given.
 const setup = () => {
   const { cwd } = checkout();
   git(cwd, 'remote', 'set-url', 'origin', `git@github.com:${repo}.git`);
   // The closed pass pulls main; it fails at once instead of reaching GitHub.
   vi.stubEnv('GIT_SSH_COMMAND', 'false');
   vi.stubEnv('GH_TOKEN', 'gho_stream');
-  const requests: { method: string; url: string }[] = [];
-  const encoder = new TextEncoder();
-  let push: (text: string) => void = () => undefined;
-  const stream = () => {
-    const body = new ReadableStream<Uint8Array>({
-      start: controller => {
-        push = text => controller.enqueue(encoder.encode(text));
-      },
-    });
-    return new Response(body, { status: 200, headers: { 'content-type': 'text/event-stream' } });
+  const bin = mkdtempSync(join(tmpdir(), 'tf-pr-events-'));
+  writeFileSync(join(bin, 'gh'), fakeGh);
+  chmodSync(join(bin, 'gh'), 0o755);
+  writeFileSync(join(bin, 'events'), '');
+  vi.stubEnv('PATH', `${bin}:${process.env.PATH}`);
+  const calls = () => {
+    try {
+      return readFileSync(join(bin, 'calls'), 'utf8').trim().split('\n');
+    } catch {
+      return [];
+    }
   };
+  const requests: { method: string; url: string }[] = [];
   vi.stubGlobal('fetch', async (url: string, init: RequestInit = {}) => {
     const method = init.method ?? 'GET';
     requests.push({ method, url });
     const { pathname, searchParams } = new URL(url);
-    if (method === 'POST' && pathname === '/event-subscriptions') {
-      return json({ id: 'sub_1', events_url: eventsUrl, resource_url: pullRequest.html_url }, 201);
-    }
-    if (url === eventsUrl) { return stream(); }
     if (pathname === `/repos/${repo}/pulls/7`) {
       return json({ ...pullRequest, state: 'closed', closed_at: closedAt, merged_at: closedAt, merged: true });
     }
@@ -73,13 +84,13 @@ const setup = () => {
   });
   const send = (type: string) => {
     const event = { specversion: '1.0', id: 'evt_1', type, source: pullRequest.html_url, data: { api_url: `${api}/pulls/7` } };
-    push(`id: evt_1\nevent: ${type}\ndata: ${JSON.stringify(event)}\n\n`);
+    appendFileSync(join(bin, 'events'), `${JSON.stringify(event)}\n`);
   };
-  return { cwd, requests, send };
+  return { cwd, requests, calls, send };
 };
 
 test("A streamed close runs that pull request's machine, with no poll in between", async () => {
-  const { cwd, requests, send } = setup();
+  const { cwd, requests, calls, send } = setup();
   const ran: unknown[] = [];
   const closed = { onNotice: () => undefined, onBuilt: () => undefined };
   const events = await pullRequestEvents(cwd, () => undefined, () => undefined, undefined, closed, { hub: noHub, watch: 60_000, poll: 60_000 }, number => {
@@ -89,7 +100,7 @@ test("A streamed close runs that pull request's machine, with no poll in between
   const lists = () => requests.filter(({ url }) => new URL(url).pathname === `/repos/${repo}/pulls`).length;
   // The closed pass and GH's first poll each read the list once at the start.
   await vi.waitFor(() => {
-    expect(requests.map(({ url }) => url)).toContain(eventsUrl);
+    expect(calls()).toContain(listening);
     expect(lists()).toBeGreaterThanOrEqual(2);
   });
   const connected = lists();
