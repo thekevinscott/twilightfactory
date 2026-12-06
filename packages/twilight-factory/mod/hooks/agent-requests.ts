@@ -91,6 +91,7 @@ export async function followTranscripts($: EngineInterface) {
   })
 }
 
+// A declaration, not an arrow: the mod's loader follows $ past a call only into a function declaration.
 async function hungMsOf($: EngineInterface) {
   return Number(await $.env.get('TF_HUNG_MS')) || HUNG_MS
 }
