@@ -83,6 +83,7 @@ export interface Snapshot {
 export interface Approval {
   number: number
   title: string
+  url: string
   body: string
   files: { name: string; additions: number; deletions: number }[]
 }
