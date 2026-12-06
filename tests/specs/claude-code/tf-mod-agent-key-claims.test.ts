@@ -16,9 +16,8 @@ const holdsFocus = (term: ReturnType<typeof startClaude>, text: string) => () =>
 const claims = (log: string, issue: number) =>
   requestLog(log).some(({ method, url, body }) => method === 'POST' && url.endsWith(`/issues/${issue}/labels`) && body.includes('"claim"'));
 
-// #1131: an agent the mod started itself ran as a general-purpose subagent, outside the tf-worker's guard, and used gh.
-// a now adds claim, so tf starts the issue's tf-worker as for any claimed issue.
-test("a on an issue's row adds claim instead of starting an agent itself", async ({ terminal }) => {
+// #1131: the agent a started was told to push and open its own PR. a now also claims the issue, so tf delivers its work.
+test("a on an issue's row claims the issue for the agent it starts", async ({ terminal }) => {
   const { log } = await proxyRequests();
   const env = { ...proxyEnv('claude-code/issue-view', log), GH_TOKEN: 'gho_mod', CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1' };
   const term = startClaude(terminal, { mod, env, cols: 160, cwd: gitRepo() });
