@@ -14,6 +14,8 @@ export interface BranchPullRequest {
   comments: { author: string; createdAt: string; body: string }[];
   // Each file's header and patch, as `git diff` prints them; GitHub leaves out a binary or very large file's patch.
   diff: string[];
+  additions: number;
+  deletions: number;
 }
 
 export const issuePullRequest = async (github: Octokit, repo: string, issue: number): Promise<BranchPullRequest | undefined> => {
@@ -31,5 +33,7 @@ export const issuePullRequest = async (github: Octokit, repo: string, issue: num
     body: pr.body ?? "",
     comments: comments.map(comment => ({ author: comment.user?.login ?? "", createdAt: comment.created_at, body: comment.body ?? "" })),
     diff: files.flatMap(({ filename, patch }) => [`diff --git a/${filename} b/${filename}`].concat((patch ?? "Binary or too large to show").split("\n"))),
+    additions: files.reduce((sum, file) => sum + file.additions, 0),
+    deletions: files.reduce((sum, file) => sum + file.deletions, 0),
   };
 };

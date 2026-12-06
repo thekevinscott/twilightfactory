@@ -52,10 +52,11 @@ const prNumber = ({ pullRequest, approvals = [] }: IssueDetail) => pullRequest?.
 export const tabs = (detail: IssueDetail | undefined, pullRequests: number[], agent: AgentInfo | undefined) => {
   const pr = detail ? prNumber(detail) : pullRequests[0]
   const diff = detail ? detail.pullRequest : pullRequests[0]
+  const size = detail?.pullRequest ? ` +${detail.pullRequest.additions} −${detail.pullRequest.deletions}` : ''
   return [
     { tab: 'issue' as Tab, label: 'Issue', hotkey: '1' },
     ...(pr ? [{ tab: 'pr' as Tab, label: `PR #${pr}`, hotkey: '2' }] : []),
-    ...(diff ? [{ tab: 'diff' as Tab, label: 'Diff', hotkey: '3' }] : []),
+    ...(diff ? [{ tab: 'diff' as Tab, label: `Diff${size}`, hotkey: '3' }] : []),
     ...(agent ? [{ tab: 'agent' as Tab, label: 'Agent log', hotkey: '4' }] : []),
   ]
 }
