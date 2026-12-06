@@ -124,3 +124,7 @@ cache.get(endpoint);         // the cached copy, or undefined before the first r
 ```
 
 The first subscriber hears the endpoint once it is fetched; a later one gets the cached copy at once. Callbacks fire on changes only. The endpoint is polled at the shortest interval its subscribers ask for, and no longer once the last one leaves. An answer that wraps its list takes `items` on the endpoint, e.g. `items: data => data.workflow_runs`. Writes before the first read are dropped: that read brings them.
+
+`on(event, callback, { interval })` is `subscribe` with the endpoint in `presets` and an interval of a minute filled in: `pull_request` reads the open pull requests, `issues` the open issues, `workflow_run` the repository's runs. It shares the poll of a `subscribe` to the same endpoint.
+
+With `streams: true` (and `gh`, the CLI), the cache follows each open pull request's event stream while the `pull_request` endpoint has a subscriber, as `GH` does above. Each streamed change reads the pull request and writes it into that cache, or removes it once closed, so subscribers hear it without a poll.
