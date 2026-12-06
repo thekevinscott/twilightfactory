@@ -12,6 +12,7 @@ import { isFull, reviewSize, shortReviewBar, unreviewedLines } from "./review-ba
 import { lastReviewedCommit } from "./reviews.js";
 import { appConfigFile, githubToken } from "./token.js";
 import { behindOrigin } from "./worktrees.js";
+import { type IssueStatus, paneIssues, type TfNote, tfNotes } from "./pane-issues.js";
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
@@ -99,7 +100,7 @@ const withProgress = async (github: GitHub, repo: string, run: gh.Run | null, ma
 
 // tf's pane notes what its loop did as it happens and keeps that in memory. A screen that isn't tf's own reads the
 // same from tf's newest marked comment on the issue or on an open pull request that closes it.
-const latestNote = (notes: gh.TfNote[], shown: number, closers: number[]) =>
+const latestNote = (notes: TfNote[], shown: number, closers: number[]) =>
   notes
     .filter(({ number }) => number === shown || closers.includes(number))
     .sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
@@ -135,18 +136,18 @@ export const snapshot = async (cwd: string, signed?: SignedIn) => {
     const marked = issueMarks(github, repo, cwd, main.then(({ fixing }) => fixing ?? [], () => []));
     const [state, issues, { marks, closers }, bar, due, notes, behind] = await Promise.all([
       main,
-      gh.paneIssues(github, repo).catch((error: unknown) => ({ error: message(error) })),
+      paneIssues(github, repo).catch((error: unknown) => ({ error: message(error) })),
       marked,
       review(cwd, config),
       release(github, repo),
-      gh.tfNotes(github, repo).catch(() => []),
+      tfNotes(github, repo).catch(() => []),
       behindOrigin(cwd),
     ]);
     const shared = { repo, main: state, warning, behind, review: bar, release: due };
     if ("error" in issues) { return { ...shared, issues: [], issuesError: issues.error }; }
     const note = (shown: number) => latestNote(notes, shown, closers.get(shown) ?? []);
     // The open pull requests that close each issue, so the mod offers no agent where tf's pull-request machine starts them (#938).
-    const row = (listed: gh.IssueStatus): gh.IssueStatus & { pullRequests: number[] } =>
+    const row = (listed: IssueStatus): IssueStatus & { pullRequests: number[] } =>
       Object.assign(listed, {
         pullRequests: closers.get(listed.number) ?? [],
         icon: stateIcon(listed, marks),

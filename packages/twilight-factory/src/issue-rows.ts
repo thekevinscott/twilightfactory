@@ -1,8 +1,8 @@
 import type { Theme } from "@earendil-works/pi-coding-agent";
 import { truncateToWidth } from "@earendil-works/pi-tui";
-import type { IssueStatus } from "twilight-gh";
 import { type IssueMarks, issueState, STATE_ICONS } from "./issue-marks.js";
 import { fadeColor } from "./merged-fade.js";
+import type { IssueStatus } from "./pane-issues.js";
 
 const SUB_INDENT = "   ";
 

@@ -11,6 +11,7 @@ import { tickPullRequestNumber, tickPullRequests } from "./pull-request-tick.js"
 import { pausedLine, unlessRateLimit } from "./rate-limit.js";
 import { isFull, reviewBar, reviewSize, unreviewedLines } from "./review-bar.js";
 import { githubToken, NoClientIdError, type Verification } from "./token.js";
+import { type IssueStatus, paneIssues } from "./pane-issues.js";
 
 // tf's loop with no screen of its own: the machines, what reruns them and the pull request passes.
 // A host draws what it reports. Pi's is extension.ts; `tf run` prints it (run.ts).
@@ -20,7 +21,7 @@ export interface Screen {
   signIn: (verification: Verification | undefined) => void;
   state: (text: string, running?: gh.Kind, fixing?: number[], lastRun?: number, timing?: { started?: string; typical?: number }) => void;
   warn: (warning: string | undefined) => void;
-  issues: (issues: gh.IssueStatus[]) => void;
+  issues: (issues: IssueStatus[]) => void;
   fail: (message: string) => void;
   review: (bar: { text: string; full: boolean }) => void;
   notify: (text: string) => void;
@@ -174,7 +175,7 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
   const machines = {
     main: entity(runMain),
     pane: entity(whenSignedIn((token, repo) =>
-      gh.paneIssues(clientFor(token), repo).then(screen.issues, unlessRateLimit(error => screen.fail(message(error)))))),
+      paneIssues(clientFor(token), repo).then(screen.issues, unlessRateLimit(error => screen.fail(message(error)))))),
     // The pull request machine, once per open pull request (#782).
     pullRequests: () => pullRequest(),
     agents: entity(whenSignedIn((token, repo) => agents.tend(token, repo))),
