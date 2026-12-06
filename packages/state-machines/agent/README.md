@@ -12,7 +12,7 @@ Parameters:
 | DELIVER | CREATE_PR, or PUSH once the PR exists | PUSH | CREATE_PR from `agent-<name>` |
 | after DELIVER | keep the state file | delete the state file | keep the state file |
 | also a change | — | a new commit on the PR's base while the PR conflicts | — |
-| COMMENT | posts on the target, labels it `complete` | the same | files an issue with `comment.md`'s text, naming the run's `due`; "labeled complete?" reads "that issue exists, or no `comment.md`?" |
+| COMMENT | posts on the target, labels it `complete` | the same | files each `.state/issues/*.md` with `fileReportedIssues` (#1120), under `agent.json`'s `label` and linking the run; "labeled complete?" reads "nothing left in `.state/issues/`?" |
 
 Inputs:
 - the worktree (git)
