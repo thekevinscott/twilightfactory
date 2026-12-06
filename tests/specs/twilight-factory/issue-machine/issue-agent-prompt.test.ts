@@ -26,3 +26,11 @@ test("The issue agent's task asks for a commit body that says what changed and w
   const { github } = fakeGitHub(({ url }) => (new URL(url).pathname.endsWith('/comments') ? [] : { title: 't', body: 'b' }));
   expect(await issueAgentPrompt(github, repo, 12)).toContain('commit message a body of one or two plain sentences on what changed and why');
 });
+
+// #1099: Kevin approves a behaviour, so an approval PR's body says what he'll see tf do, not the machine's states.
+test("The issue agent's task asks an approval change's commit body for what Kevin will see tf do differently", async () => {
+  const { github } = fakeGitHub(({ url }) => (new URL(url).pathname.endsWith('/comments') ? [] : { title: 't', body: 'b' }));
+  const prompt = await issueAgentPrompt(github, repo, 12);
+  expect(prompt).toContain('what Kevin will see tf do differently');
+  expect(prompt).toContain('no state names');
+});
