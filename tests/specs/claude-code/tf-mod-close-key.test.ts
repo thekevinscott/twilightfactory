@@ -1,0 +1,34 @@
+import { fileURLToPath } from 'node:url';
+import { expect as expectTerminal } from 'curtaincall';
+import { test } from 'curtaincall/vitest';
+import { expect } from 'vitest';
+import { startClaude } from '../../claude-code.ts';
+
+const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
+
+// The focus ring draws its row in reverse video. Read cell by cell, as getByText's columns run one right on #91's row (#1011).
+const ringedText = (term: ReturnType<typeof startClaude>, row: number) =>
+  // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall's one way to read a cell's style.
+  Array.from({ length: 160 }, (_, col) => term._getCharAt(row, col))
+    .filter(cell => cell.reverse)
+    .map(cell => cell.data)
+    .join('')
+    .trim();
+const holdsFocus = (term: ReturnType<typeof startClaude>, text: string) => () => Array.from({ length: 40 }, (_, row) => ringedText(term, row)).includes(text);
+
+const closes = (log: string, part: string) =>
+  requestLog(log).some(({ method, url, body }) => method === 'PATCH' && url.endsWith(part) && body.includes('"closed"'));
+
+// Pull request #92 closes #91 (#1057).
+test('x on an issue row closes the issue and the pull request that closes it, and the bar names the key', async ({ terminal }) => {
+  const { log } = await proxyRequests();
+  const term = startClaude(terminal, { mod, env: { ...proxyEnv('claude-code/issue-view-open-pr', log), GH_TOKEN: 'gho_mod' }, cols: 160, cwd: gitRepo() });
+  await expectTerminal(term.getByText(/#91 /)).toBeVisible({ timeout: 15_000 });
+  term.write('\x18');
+  term.write('\t');
+  await expect.poll(holdsFocus(term, '#91 Open and in review')).toBe(true);
+  await expectTerminal(term.getByText('x close')).toBeVisible();
+  term.write('x');
+  await expect.poll(() => closes(log, '/pulls/92'), { timeout: 15_000 }).toBe(true);
+  await expect.poll(() => closes(log, '/issues/91'), { timeout: 15_000 }).toBe(true);
+}, 60_000);
