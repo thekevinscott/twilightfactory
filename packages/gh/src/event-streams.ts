@@ -61,12 +61,14 @@ export interface EventStreamsOptions {
 }
 
 // A stream per open pull request, kept by `refresh`. Streams are best effort: the polls catch whatever they miss, so
-// their failures are dropped, and a 403 (the account is not in the preview, or the token is an app's) ends streaming.
+// their failures are dropped. A 403 or 404 (the account is not in the preview, or the token is an app's) ends
+// streaming; another refusal ends it for that pull request, as asking again each refresh costs rate limit (#1139).
 export const eventStreams = ({ github, repo, interval, deliver }: EventStreamsOptions) => {
   const [owner = "", name = ""] = repo.split("/");
   const open = new Map<number, AbortController>();
   // Pull requests whose stream is connected, so events for them arrive without a poll.
   const flowing = new Set<number>();
+  const refusedPulls = new Set<number>();
   let refused = false;
   let timer: NodeJS.Timeout | undefined;
 
@@ -103,9 +105,13 @@ export const eventStreams = ({ github, repo, interval, deliver }: EventStreamsOp
     open.set(number, controller);
     void listen(number, controller.signal)
       .catch((error: unknown) => {
-        if (status(error) !== 403) { return; }
-        refused = true;
-        stopAll();
+        const code = status(error) ?? 0;
+        if (code === 403 || code === 404) {
+          refused = true;
+          stopAll();
+        } else if (code >= 400 && code < 500) {
+          refusedPulls.add(number);
+        }
       })
       .finally(() => {
         if (open.get(number) === controller) {
@@ -126,7 +132,7 @@ export const eventStreams = ({ github, repo, interval, deliver }: EventStreamsOp
       flowing.delete(number);
     }
     for (const number of numbers) {
-      if (!(refused || open.has(number))) { start(number); }
+      if (!(refused || open.has(number) || refusedPulls.has(number))) { start(number); }
     }
   };
 

@@ -100,3 +100,16 @@ export const openMergeability = async (github: Octokit, repo: string): Promise<M
   }
   return result;
 };
+
+const conflictsQuery = `
+query Conflicts($owner: String!, $repo: String!) {
+  repository(owner: $owner, name: $repo) { pullRequests(states: OPEN, first: 100) { nodes { number mergeable } } }
+}`;
+
+// The open pull requests that conflict with their base, in one query. A REST read per pull request costs rate limit
+// each time: its answer embeds the repository, which every push to any branch changes, so its ETag never holds (#1139).
+export const conflictingPullRequests = async (github: Octokit, repo: string): Promise<Set<number>> => {
+  const [owner = "", name = ""] = repo.split("/");
+  const result = await github.graphql<{ repository?: { pullRequests: { nodes: { number: number; mergeable: string }[] } } } | undefined>(conflictsQuery, { owner, repo: name });
+  return new Set((result?.repository?.pullRequests.nodes ?? []).filter(({ mergeable }) => mergeable === "CONFLICTING").map(({ number }) => number));
+};

@@ -10,16 +10,23 @@ import { githubToken } from "./token.js";
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
-const HOUR = 60 * 60 * 1000;
+const MINUTE = 60 * 1000;
+const HOUR = 60 * MINUTE;
 
 // The token's rate limit is shared with every agent, so the journal shows what tf's own share goes to (#1114).
-const logCalls = (onError: (error: unknown) => void) =>
-  setInterval(() => {
+// Also on exit: the loop restarts on every merge, so in a busy hour the hourly line never came (#1139).
+const callLog = (onError: (error: unknown) => void) => {
+  let since = Date.now();
+  const print = () =>
     githubToken(() => undefined).then(token => {
       const { pr, issue, run, graphql, other } = gh.takeCalls(token);
-      process.stdout.write(`github calls: last hour: pr ${pr}, issue ${issue}, run ${run}, graphql ${graphql}, other ${other}\n`);
+      const minutes = Math.round((Date.now() - since) / MINUTE);
+      since = Date.now();
+      process.stdout.write(`github calls: last ${minutes} min: pr ${pr}, issue ${issue}, run ${run}, graphql ${graphql}, other ${other}\n`);
     }, onError);
-  }, HOUR).unref();
+  setInterval(print, HOUR).unref();
+  return print;
+};
 
 // tf's loop with no screen: it prints what a screen would show, each line once until it changes.
 // The Claude Code mod runs the issue agents from the `agent:` lines START_AGENT and STOP_AGENT print (#805).
@@ -58,13 +65,18 @@ export const run = (cwd: string) => {
     },
   });
   githubRepo(cwd).then(serveActiveSession, onError);
-  logCalls(onError);
+  const printCalls = callLog(onError);
   void core.show();
   // No Pi here to reload into, so the loop exits on new code and whoever started it starts it again: the mod does each refresh.
+  let exiting = false;
   watchCode(() => {
-    process.stdout.write("tf: exiting: its code changed\n");
-    // biome-ignore lint/nursery/noProcessExit: the loop's timers never end, and exiting is how it restarts on new code.
-    process.exit(0);
+    if (exiting) { return; }
+    exiting = true;
+    void printCalls().finally(() => {
+      process.stdout.write("tf: exiting: its code changed\n");
+      // biome-ignore lint/nursery/noProcessExit: the loop's timers never end, and exiting is how it restarts on new code.
+      process.exit(0);
+    });
   });
   void core.start({ closed: { onNotice: text => process.stdout.write(`notice: ${text}\n`), onBuilt: () => undefined }, onError });
 };
