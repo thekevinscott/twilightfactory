@@ -1,7 +1,7 @@
 import { atom, read, update } from 'claude-code'
 import type { Register } from 'claude-code'
 
-import { agentEnded, agentRequest, stopIdle } from './agent-requests'
+import { agentEnded, agentRequest, dropGone, stopIdle } from './agent-requests'
 import { commandBar, ringedCommands } from './command-bar'
 import { diffView } from './diff'
 import { FADE_MS, HOLD_MS, envMs } from './fade'
@@ -177,6 +177,7 @@ export const register: Register = on => {
     $.clock.every(envMs(await $.env.get('TF_REFRESH_MS'), REFRESH_MS) || REFRESH_MS, () => void refresh('tick'))
     $.clock.every(AGENTS_MS, () => void refreshAgents($).catch(() => undefined))
     $.clock.every(AGENTS_MS, () => void stopIdle($).catch(() => undefined))
+    $.clock.every(AGENTS_MS, () => void dropGone($, home).catch(() => undefined))
     await resumeFading($)
     return next(e)
   })
