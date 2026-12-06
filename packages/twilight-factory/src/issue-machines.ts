@@ -36,7 +36,21 @@ export const issueAgentPrompt = async (github: GitHub, repo: string, issue: numb
     github.rest.issues.get({ ...split(repo), issue_number: issue }),
     github.rest.issues.listComments({ ...split(repo), issue_number: issue, per_page: 100 }),
   ]);
-  const thread = comments.map(({ body, created_at }) => [`--- ${created_at}`, body ?? ""].join("\n")).join("\n\n") || "(none)";
+  const thread = (list: typeof comments) => list.map(({ body, created_at }) => [`--- ${created_at}`, body ?? ""].join("\n")).join("\n\n") || "(none)";
+  // A fresh attempt after Kevin closed a PR unmerged starts from what he said there (#1115).
+  const closed = await gh.issuePullRequests(github, repo, issue, { closed: true }).then(pulls => pulls.filter(pr => pr.closed && !pr.merged), () => []);
+  const rejected = await Promise.all(
+    closed.map(async pr => {
+      const { data: prComments } = await github.rest.issues.listComments({ ...split(repo), issue_number: pr.number, per_page: 100 });
+      return [`--- ${pr.url}`, "", "Its comments, oldest first:", "", thread(prComments)].join("\n");
+    }),
+  );
+  const rejections = rejected.length === 0 ? [] : [
+    "",
+    "These pull requests for the issue were closed without merging. Their commits are not on your branch and must not come back; take what was said on them into account:",
+    "",
+    ...rejected,
+  ];
   return [
     `Work on issue #${issue}: ${data.title} (https://github.com/${repo}/issues/${issue})`,
     "",
@@ -53,7 +67,8 @@ export const issueAgentPrompt = async (github: GitHub, repo: string, issue: numb
     "",
     "Its comments, oldest first:",
     "",
-    thread,
+    thread(comments),
+    ...rejections,
   ].join("\n");
 };
 
