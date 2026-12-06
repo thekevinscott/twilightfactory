@@ -34,12 +34,17 @@ export function upKey(on: Parameters<Register>[0]) {
   })
 }
 
-// a on the list's row `ringed` starts an agent on that issue, as tf's own pane does. Whether the key was taken.
+// a on the list's row `ringed` starts an agent on that issue, as tf's own pane does, or on an epic adds claim, so tf
+// runs its sub-issues (#1134). Whether the key was taken.
 export async function agentKey($: EngineInterface, ringed: string | undefined) {
   if ((await read($, opened)).number !== 0 || (await read($, diff)).length > 0 || (await settingsOpen($))) { return false }
   const { repo, issues } = await read($, snapshot)
   const issue = [...issues, ...issues.flatMap(top => top.subIssues ?? [])].find(({ number }) => `#${number}` === rowOf(ringed ?? ''))
   if (!issue) { return false }
+  if (issue.state === 'open' && (issue.subIssues ?? []).length > 0) {
+    void claimIssue($, issue.number)
+    return true
+  }
   // Taken even when no agent starts, or the a goes on to the prompt (#938).
   if (repo && session.cwd && startable(issues, issue.number, await $.agent.list())) {
     void startAgent($, session.cwd, repo, issue.number)
@@ -58,6 +63,21 @@ export async function closeKey($: EngineInterface, ringed: string | undefined) {
   if (issue.state !== 'open') { return true }
   void closeIssue($, issue.number, issue.pullRequests ?? [])
   return true
+}
+
+async function claimIssue($: EngineInterface, number: number) {
+  markBusy($, `#${number}`)
+  try {
+    const refused = await refusal($, session.cwd, 'claim')
+    if (refused) {
+      $.ui.toast(`tf: #${number} not claimed: ${FAILED[refused]}`)
+      return
+    }
+    const failure = await runOk($, ['node', cliPath($.plugin.root), 'claim', String(number)], { cwd: session.cwd })
+    $.ui.toast(failure ? `tf: couldn't claim #${number}: ${FAILED[failure]}` : `tf: claimed #${number}`)
+  } finally {
+    clearBusy($, `#${number}`)
+  }
 }
 
 async function closeIssue($: EngineInterface, number: number, pullRequests: number[]) {

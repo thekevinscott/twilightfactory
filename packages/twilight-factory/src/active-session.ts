@@ -9,7 +9,7 @@ import { promisify } from "node:util";
 // for it over HTTP on a Unix socket, and derives it from systemd on every call, so a restart changes nothing.
 
 // Calls the mod makes before it changes anything.
-const WRITES = new Set(["agent", "release", "approve", "reject", "dispatch", "review", "close"]);
+const WRITES = new Set(["agent", "release", "approve", "reject", "dispatch", "review", "close", "claim"]);
 
 const unitName = (repo: string) => repo.replaceAll(/[^A-Za-z0-9]+/g, "-");
 
