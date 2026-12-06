@@ -1,0 +1,7 @@
+[
+  { "name": "claim", "color": "0e8a16", "description": "tf starts an agent on this issue" },
+  { "name": "red", "color": "d73a4a", "description": "tf's fixer: a tests run on main failed" },
+  { "name": "run-ci", "color": "1d76db", "description": "Main is green judges this pull request by its own tests run" },
+  { "name": "icebox", "color": "c5def5", "description": "tf leaves this issue alone, even with auto-pickup on" },
+  { "name": "complete", "color": "5319e7", "description": "tf's agent finished with a comment and no commits" }
+]
