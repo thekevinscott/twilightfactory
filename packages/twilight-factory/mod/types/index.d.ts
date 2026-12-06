@@ -101,6 +101,7 @@ export interface IssuePullRequest {
 export interface IssueDetail {
   number: number
   title: string
+  url: string
   author: string
   labels: string[]
   // GitHub's: `completed`, `not_planned`, ...

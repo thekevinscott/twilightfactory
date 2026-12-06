@@ -117,14 +117,14 @@ export const AGENT_LOG = 40
 
 const commentRows = (comments: IssueDetail['comments']) => comments.reduce((sum, { body }) => sum + 2 + lines(body), 0)
 
-// Back and the tabs on one row and the rule under it, then the tab's own rows; the Issue tab opens with the title and byline.
+// Back and the tabs on one row and the rule under it, then the tab's own rows; the Issue tab opens with the title, byline and URL.
 const tabRows = (issue: IssueDetail, tab: Opened['tab']) => {
   const pr = issue.pullRequest
   if (tab === 'agent') { return 2 + AGENT_LOG }
   if (tab === 'pr' && (pr || approvalRows(issue) > 0)) { return approvalRows(issue) + (pr ? 1 + lines(pr.body || ' ') + commentRows(pr.comments) : 0) }
   if (tab === 'diff' && pr) { return Math.min(pr.diff.length, DIFF_TAB) + 1 }
   if (tab === 'pr' || tab === 'diff') { return 1 }
-  return 2 + lines(issue.body || ' ') + commentRows(issue.comments)
+  return 3 + lines(issue.body || ' ') + commentRows(issue.comments)
 }
 
 export const wanted = (snapshot: Snapshot, { number, issue, tab }: Opened) => {
