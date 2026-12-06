@@ -91,7 +91,9 @@ export async function followTranscripts($: EngineInterface) {
   })
 }
 
-const hungMsOf = async ($: EngineInterface) => Number(await $.env.get('TF_HUNG_MS')) || HUNG_MS
+async function hungMsOf($: EngineInterface) {
+  return Number(await $.env.get('TF_HUNG_MS')) || HUNG_MS
+}
 
 // How long to sleep before looking again, after asking a quiet subagent; undefined once it is silent.
 async function step($: EngineInterface, agentId: string, hungMs: number) {
