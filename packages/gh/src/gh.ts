@@ -187,7 +187,8 @@ export class GH {
         return response.data as T;
       });
     };
-    return { github: this.#github, repo: this.#repo, since: watch.since, get, settle, listens: own => this.#heard(own) };
+    const streamed = (pullRequest: number) => this.#streams?.flowing(pullRequest) ?? false;
+    return { github: this.#github, repo: this.#repo, since: watch.since, get, settle, listens: own => this.#heard(own), streamed };
   }
 
   // The interval after a success; after failures, the interval doubled per failure up to `maxBackoff`; after a rate

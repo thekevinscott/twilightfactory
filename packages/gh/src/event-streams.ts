@@ -183,5 +183,7 @@ export const eventStreams = ({ github, repo, gh, interval, deliver }: EventStrea
     },
     // Stops listening and keeps the subscriptions, so the next start reuses them.
     stop: stopAll,
+    // A pull request whose listener is running, so its events arrive without a poll.
+    flowing: (number: number) => open.get(number)?.child !== undefined,
   };
 };

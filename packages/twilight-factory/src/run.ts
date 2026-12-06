@@ -6,8 +6,20 @@ import { serveActiveSession } from "./active-session.js";
 import { journalRequests } from "./agent-requests.js";
 import { tfCore } from "./core.js";
 import { githubRepo } from "./github-repo.js";
+import { githubToken } from "./token.js";
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
+
+const HOUR = 60 * 60 * 1000;
+
+// The token's rate limit is shared with every agent, so the journal shows what tf's own share goes to (#1114).
+const logCalls = (onError: (error: unknown) => void) =>
+  setInterval(() => {
+    githubToken(() => undefined).then(token => {
+      const { pr, issue, run, graphql, other } = gh.takeCalls(token);
+      process.stdout.write(`github calls: last hour: pr ${pr}, issue ${issue}, run ${run}, graphql ${graphql}, other ${other}\n`);
+    }, onError);
+  }, HOUR).unref();
 
 // tf's loop with no screen: it prints what a screen would show, each line once until it changes.
 // The Claude Code mod runs the issue agents from the `agent:` lines START_AGENT and STOP_AGENT print (#805).
@@ -46,6 +58,7 @@ export const run = (cwd: string) => {
     },
   });
   githubRepo(cwd).then(serveActiveSession, onError);
+  logCalls(onError);
   void core.show();
   // No Pi here to reload into, so the loop exits on new code and whoever started it starts it again: the mod does each refresh.
   watchCode(() => {

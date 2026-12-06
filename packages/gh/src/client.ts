@@ -91,6 +91,48 @@ interface Endpoint {
   headers: Record<string, unknown>;
 }
 
+// Calls per kind since the last take, so tf can log what its share of the token's rate limit goes to (#1114).
+export interface Calls { pr: number; issue: number; run: number; graphql: number; other: number }
+
+const noCalls = (): Calls => ({ pr: 0, issue: 0, run: 0, graphql: 0, other: 0 });
+
+const calls = new Map<string, Calls>();
+
+const callKind = (url: string): keyof Calls => {
+  const path = new URL(url, "https://api.github.com").pathname;
+  if (path === "/graphql") { return "graphql"; }
+  const [, , , , resource] = path.split("/");
+  if (path.startsWith("/repos/") && resource === "pulls") { return "pr"; }
+  if (path.startsWith("/repos/") && resource === "issues") { return "issue"; }
+  if (path.startsWith("/repos/") && resource === "actions") { return "run"; }
+  return "other";
+};
+
+const count = (pool: string, url: string) => {
+  const counts = calls.get(pool) ?? noCalls();
+  counts[callKind(url)] += 1;
+  calls.set(pool, counts);
+};
+
+// A 304 and a call that never got an answer cost no rate limit.
+const counted = async (pool: string, url: string, sent: Response | Promise<Response>) => {
+  try {
+    const answer = await sent;
+    count(pool, url);
+    return answer;
+  } catch (error) {
+    const { status } = error as { status?: number };
+    if (status !== undefined && status !== 304) { count(pool, url); }
+    throw error;
+  }
+};
+
+export const takePoolCalls = (pool: string): Calls => {
+  const counts = calls.get(pool) ?? noCalls();
+  calls.delete(pool);
+  return counts;
+};
+
 const conditional = async (pool: string, { method, url, headers }: Endpoint, send: (etag?: string) => Response | Promise<Response>) => {
   if (method !== "GET" || headers["if-none-match"] !== undefined) { return send(); }
   const key = `${url} ${String(headers.accept)}`;
@@ -189,7 +231,7 @@ export const pooled = (pool: string, options: Options = {}, { paced = true, time
         // to `request`, so the ETag goes on the object itself.
         return conditional(pool, endpoint, etag => {
           if (etag) { requestOptions.headers = { ...requestOptions.headers, "if-none-match": etag }; }
-          return request(requestOptions);
+          return counted(pool, endpoint.url, request(requestOptions));
         });
       }));
       if (paced) { pace(pool, response.headers); }
@@ -206,6 +248,8 @@ export const pooled = (pool: string, options: Options = {}, { paced = true, time
 };
 
 const tokenPool = (token: string) => `token:${createHash("sha256").update(token).digest("hex").slice(0, 16)}`;
+
+export const takeCalls = (token: string): Calls => takePoolCalls(tokenPool(token));
 
 export const client = (token: string, options: Options = {}, pacing: Pacing = {}): Octokit =>
   pooled(tokenPool(token), { auth: token, ...options }, pacing);

@@ -29,6 +29,8 @@ export interface PollContext {
   settle: <T>(read: () => Promise<T>, settled: (value: T) => boolean) => Promise<T>;
   // Whether something listens to the event type, so a watcher can skip reads nobody needs.
   listens: (type: string) => boolean;
+  // Whether the pull request's event stream is connected, so its events arrive without a poll.
+  streamed: (pullRequest: number) => boolean;
 }
 
 // How `GH` watches one or more event types that share a read: the webhook that carries them, how to read its

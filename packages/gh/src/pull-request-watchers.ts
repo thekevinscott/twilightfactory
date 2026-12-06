@@ -28,6 +28,7 @@ export interface Detail extends Item {
 export const PER_PAGE = 100;
 // Slack for clock skew between this machine and GitHub, which stamps whole seconds. Dedupe absorbs the overlap.
 const SKEW = 60_000;
+const CATCH_UP = 10 * 60_000;
 
 export const pullRequest = (item: Item): PullRequest => ({
   number: item.number,
@@ -109,7 +110,9 @@ export const pullRequestWatcher = () => {
 // No event says a pull request became conflicted: a push to the default branch or a merge can conflict any open one,
 // a push to a pull request that one. Mergeability reads `unknown` until GitHub computes it, so it is read until settled.
 export const conflictWatcher = () => {
+  const lastRead = new Map<number, number>();
   const check = async ({ get, settle }: PollContext, number: number): Promise<Found<ConflictedPullRequest>[]> => {
+    lastRead.set(number, Date.now());
     const item = await settle(
       () => get<Detail>("GET /repos/{owner}/{repo}/pulls/{pull_number}", { pull_number: number }),
       read => read.mergeable_state !== "unknown",
@@ -118,11 +121,19 @@ export const conflictWatcher = () => {
     return [{ type: "pull_request.conflicted", key: `${number}:${item.head.sha}`, data: { ...pullRequest(item), headSha: item.head.sha } }];
   };
 
-  const checkOpen = async (context: PollContext) => {
+  // A poll reads a streamed pull request only to catch what its stream missed: once, then every CATCH_UP.
+  const due = (context: PollContext, number: number, polling: boolean) =>
+    !(polling && context.streamed(number)) || Date.now() - (lastRead.get(number) ?? 0) >= CATCH_UP;
+
+  const checkOpen = async (context: PollContext, polling = false) => {
     const open = await context.get<Item[]>("GET /repos/{owner}/{repo}/pulls", { state: "open", per_page: PER_PAGE });
     const found: Found<ConflictedPullRequest>[] = [];
     for (const { number, draft } of open) {
-      if (!draft) { found.push(...(await check(context, number))); }
+      if (!draft && due(context, number, polling)) { found.push(...(await check(context, number))); }
+    }
+    const numbers = new Set(open.map(({ number }) => number));
+    for (const number of lastRead.keys()) {
+      if (!numbers.has(number)) { lastRead.delete(number); }
     }
     return found;
   };
@@ -142,7 +153,7 @@ export const conflictWatcher = () => {
         return check(context, pull_request.number);
       },
     },
-    poll: checkOpen,
+    poll: context => checkOpen(context, true),
   });
 };
 
