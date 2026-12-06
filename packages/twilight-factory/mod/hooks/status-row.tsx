@@ -151,7 +151,8 @@ export function statusRowMove(drawn: string[], ringed: string | undefined, key: 
   if (at < 0) { return }
   // Taken, so Claude Code's own move doesn't carry the ring on to a PR cell (#1001).
   if (key === 'up') { return ringed }
-  if (key === 'down') { return items[0] ?? first.find(cell => kindOf(cell) === 'issue') }
+  // With no list below, taken too, or Claude Code's own move walks the row (#1081).
+  if (key === 'down') { return items[0] ?? first.find(cell => kindOf(cell) === 'issue') ?? ringed }
   if (key === 'left') { return drawn[at - 1] }
   return at < end ? drawn[at + 1] : undefined
 }
