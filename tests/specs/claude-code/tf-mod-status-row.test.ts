@@ -56,11 +56,13 @@ test('It shows the review bar and the release button on the status row, beside t
 
 test('Enter on the review bar opens the diff on main since the last review', async ({ terminal }) => {
   const { term } = await start(terminal);
-  // ctrl+x tab gives the pane the keys and rings the first issue; Up rings the review bar.
+  // ctrl+x tab gives the pane the keys and rings the first issue; Up rings the status, and right walks the row.
   term.write('\x18');
   term.write('\t');
   await expect.poll(ringed(term)).toContainEqual(expect.stringMatching(/#91 /));
   term.write('\x1b[A');
+  await expect.poll(ringed(term)).toContainEqual(expect.stringMatching(/tests running \(plain\)$/));
+  term.write('\x1b[C');
   await expect.poll(ringed(term)).toContainEqual(expect.stringMatching(/^review [▱▰]+ 1\/\d+$/));
   term.write('\r');
   await expectTerminal(term.getByText('+a line nobody has reviewed')).toBeVisible({ timeout: 15_000 });
@@ -76,7 +78,8 @@ test('Enter on the release button asks first, and confirming cuts a GitHub Relea
   term.write('\t');
   await expect.poll(ringed(term)).toContainEqual(expect.stringMatching(/#91 /));
   term.write('\x1b[A');
-  await expect.poll(ringed(term)).toContainEqual(expect.stringMatching(/^review /));
+  await expect.poll(ringed(term)).toContainEqual(expect.stringMatching(/tests running \(plain\)$/));
+  term.write('\x1b[C');
   term.write('\x1b[C');
   await expect.poll(ringed(term)).toContain('release due');
   term.write('\r');
