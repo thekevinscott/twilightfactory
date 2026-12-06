@@ -14,7 +14,7 @@ import { settingsOpen } from './settings'
 import { statusRowMove } from './status-row'
 import { kindOf, rowOf, tableMove } from './table'
 import type { Arrow } from './table'
-import type { Opened, Snapshot } from '../types'
+import type { Issue, Opened, Snapshot } from '../types'
 
 const diff = atom({ plugin: 'tf', key: 'diff' } as const, [] as string[], { shape: 'diff-1' })
 const opened = atom({ plugin: 'tf', key: 'opened' } as const, { number: 0 } as Opened, { shape: 'opened-1' })
@@ -32,6 +32,14 @@ export function upKey(on: Parameters<Register>[0]) {
     void $.ui.focus({ requestId: PANE, key: newest ? `#${newest.number}` : 'status' })
     return {}
   })
+}
+
+// The keys that act on the list's ringed row: each says whether it took the key, or it goes on to the prompt.
+export function rowActionKeys(on: Parameters<Register>[0]) {
+  const keys = { a: agentKey, x: closeKey, d: discussKey, e: expandKey }
+  for (const [key, take] of Object.entries(keys)) {
+    on('ui.key', { component: 'Pane', requestId: PANE, key }, async ($, e, next) => (!(e.ctrl || e.meta) && (await take($, session.ringed)) ? {} : next(e)))
+  }
 }
 
 // a on the list's row `ringed` starts an agent on that issue, as tf's own pane does, or on an epic adds claim, so tf
@@ -63,6 +71,33 @@ export async function closeKey($: EngineInterface, ringed: string | undefined) {
   if (issue.state !== 'open') { return true }
   void closeIssue($, issue.number, issue.pullRequests ?? [])
   return true
+}
+
+// d on a row where tf asked Kevin sends the session he talks to a prompt to explain the question (#1167). The main
+// thread already renders markdown and links and keeps the history, so the pane draws no chat. Whether the key was taken.
+export async function discussKey($: EngineInterface, ringed: string | undefined) {
+  if ((await read($, opened)).number !== 0 || (await read($, diff)).length > 0 || (await settingsOpen($))) { return false }
+  const { repo, issues } = await read($, snapshot)
+  const issue = [...issues, ...issues.flatMap(top => top.subIssues ?? [])].find(({ number }) => `#${number}` === rowOf(ringed ?? ''))
+  if (!issue) { return false }
+  if (!issue.asking) { return true }
+  void $.prompt.submit({ text: discussPrompt(repo, issue), consent: `Pressed d on #${issue.number}` }).catch(() => undefined)
+  return true
+}
+
+export const discussPrompt = (repo: string | undefined, { number, title, url, pullRequests = [] }: Issue) => {
+  const base = repo ? `https://github.com/${repo}` : undefined
+  const issueUrl = url ?? (base ? `${base}/issues/${number}` : `#${number}`)
+  const prs = pullRequests.map(pr => (base ? `${base}/pull/${pr}` : `#${pr}`))
+  return [
+    `Kevin pressed d to discuss the question tf is asking him on #${number} "${title}": ${issueUrl}`,
+    ...(prs.length > 0 ? [`Pull requests that close it: ${prs.join(' ')}`] : []),
+    '',
+    'Read the issue, its comments (tf\'s question is the comment marked <!-- tf:asked -->), the pull request description and the code involved.',
+    'Then explain to Kevin what is being asked and why, in a few short sentences.',
+    'Link every claim: the issue comment, the pull request description, the failing run, and the exact lines of code as GitHub permalinks with #L line anchors.',
+    "Don't act on the question yourself. Kevin answers it here.",
+  ].join('\n')
 }
 
 async function claimIssue($: EngineInterface, number: number) {

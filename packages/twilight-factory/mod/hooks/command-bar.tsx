@@ -9,6 +9,7 @@ import type { Snapshot } from '../types'
 interface BarRow {
   startable: boolean
   closable: boolean
+  asking: boolean
   // The epic on the row, and whether it is open.
   epic: number | undefined
   open: boolean
@@ -34,6 +35,7 @@ async function expandFromBar($: Render$, row: BarRow) {
 const COMMANDS: Command[] = [
   { key: 'a', label: () => 'start an agent', shows: row => row.startable },
   { key: 'x', label: () => 'close', shows: row => row.closable },
+  { key: 'd', label: () => 'discuss', shows: row => row.asking },
   { key: 'e', label: row => (row.open ? 'collapse' : 'expand'), shows: row => row.epic !== undefined, clickable: true },
 ]
 
@@ -54,6 +56,7 @@ async function barRow($: Render$, shown: Snapshot, ringed: string | undefined): 
   const issue = [...shown.issues, ...shown.issues.flatMap(top => top.subIssues ?? [])].find(({ number }) => `#${number}` === rowOf(ringed))
   return {
     closable: issue?.state === 'open',
+    asking: issue?.asking === true,
     startable: startable(shown.issues, Number(ringed.slice(1)), await $.agent.list()),
     epic,
     open: epic !== undefined && (await isExpanded($, epic)),

@@ -1,5 +1,6 @@
 import type { EngineInterface } from 'claude-code'
 
+import { markWorking } from './agent-requests'
 import { clearBusy, markBusy } from './busy'
 import { run } from './home'
 import { denied, exited, FAILED, runOk, thrown } from './failure'
@@ -36,11 +37,14 @@ async function spawnAgent($: EngineInterface, cwd: string, issue: number) {
     return
   }
   const description = `issue #${issue}`
-  const { deny } = await $.agent.spawn({ prompt: task.stdout, description, cwd: dir })
+  const { deny, agentId } = await $.agent.spawn({ prompt: task.stdout, description, cwd: dir })
   if (deny) {
     $.ui.toast(`tf: no agent on #${issue}: ${FAILED[denied($, description, deny)]}`)
     return
   }
+  // A state file left complete by an earlier agent would have tf deliver this one's first commit as finished (#1169).
+  const stateFile = `${dir}/.state/agent/agent.json`
+  if (agentId && (await $.fs.exists(stateFile))) { await markWorking($, stateFile, agentId) }
   const unclaimed = await runOk($, ['node', cli, 'claim', String(issue)], { cwd: top })
   $.ui.toast(unclaimed ? `tf: agent on #${issue}, but couldn't claim it: ${FAILED[unclaimed]}` : `tf: agent on #${issue}`)
 }
