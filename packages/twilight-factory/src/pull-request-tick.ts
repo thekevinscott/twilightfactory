@@ -31,19 +31,23 @@ const split = (repo: string) => {
   return { owner, repo: name };
 };
 
+type PullItem = Awaited<ReturnType<GitHub["rest"]["pulls"]["list"]>>["data"][number];
+
+const openPullRequest = (item: PullItem): OpenPullRequest => ({
+  number: item.number,
+  nodeId: item.node_id,
+  draft: item.draft ?? false,
+  head: item.head.ref,
+  base: item.base.ref,
+  headSha: item.head.sha,
+  url: item.html_url,
+  autoMerge: item.auto_merge !== null,
+  labels: item.labels.map(({ name }) => name),
+});
+
 export const openPullRequests = async (github: GitHub, repo: string): Promise<OpenPullRequest[]> => {
   const { data } = await github.rest.pulls.list({ ...split(repo), state: "open", per_page: 100 });
-  return data.map(item => ({
-    number: item.number,
-    nodeId: item.node_id,
-    draft: item.draft ?? false,
-    head: item.head.ref,
-    base: item.base.ref,
-    headSha: item.head.sha,
-    url: item.html_url,
-    autoMerge: item.auto_merge !== null,
-    labels: item.labels.map(({ name }) => name),
-  }));
+  return data.map(openPullRequest);
 };
 
 // A bot that comments after each push would otherwise restart the agent after every delivery (#799).
@@ -129,6 +133,13 @@ export const tickPullRequest = async (tick: PullRequestTick, pr: OpenPullRequest
   const state = pullRequestState(input);
   await pullRequestImplementor({ github, repo, pr, agent: agentOf(tick, pr, input.conflicted) })[state]();
   return state;
+};
+
+// An event says only that the pull request changed, so it is read fresh. A closed one has no machine to run.
+export const tickPullRequestNumber = async (tick: PullRequestTick, number: number) => {
+  const { data } = await tick.github.rest.pulls.get({ ...split(tick.repo), pull_number: number });
+  if (data.state !== "open") { return; }
+  return tickPullRequest(tick, openPullRequest(data as PullItem));
 };
 
 export const tickPullRequests = async (tick: PullRequestTick, onError: (number: number, error: unknown) => void) => {

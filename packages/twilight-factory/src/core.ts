@@ -7,7 +7,7 @@ import { entity, listen } from "./entity.js";
 import { githubRepo } from "./github-repo.js";
 import { issueMachines } from "./issue-machines.js";
 import { type ClosedReactions, pullRequestEvents } from "./pull-request-events.js";
-import { tickPullRequests } from "./pull-request-tick.js";
+import { tickPullRequestNumber, tickPullRequests } from "./pull-request-tick.js";
 import { pausedLine, unlessRateLimit } from "./rate-limit.js";
 import { isFull, reviewBar, reviewSize, unreviewedLines } from "./review-bar.js";
 import { githubToken, NoClientIdError, type Verification } from "./token.js";
@@ -137,15 +137,40 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
     }
   };
 
+  // Pull requests whose events asked for their machine alone (#1112), and whether every open one's is due.
+  const eventPullRequests = new Set<number>();
+  let everyPullRequest = false;
+  const runPullRequests = entity(whenSignedIn(async (token, repo) => {
+    const tick = { github: gh.client(token), repo, cwd, requests: agentRequests };
+    const every = everyPullRequest;
+    const numbers = [...eventPullRequests];
+    everyPullRequest = false;
+    eventPullRequests.clear();
+    if (every) {
+      await tickPullRequests(tick, pullRequestFailed).catch(unlessRateLimit(error => screen.notify(`tf: pull requests: ${message(error)}`)));
+      return;
+    }
+    for (const number of numbers) {
+      await tickPullRequestNumber(tick, number).catch((error: unknown) => pullRequestFailed(number, error));
+    }
+  }));
+  // One run at a time, so an event's run never overlaps the tick over every open pull request.
+  const pullRequest = (number?: number) => {
+    if (number === undefined) {
+      everyPullRequest = true;
+    } else {
+      eventPullRequests.add(number);
+    }
+    return runPullRequests();
+  };
+
   // One entity per machine; each reruns alone when one of its inputs changes (#448).
   const machines = {
     main: entity(runMain),
     pane: entity(whenSignedIn((token, repo) =>
       gh.paneIssues(gh.client(token), repo).then(screen.issues, unlessRateLimit(error => screen.fail(message(error)))))),
     // The pull request machine, once per open pull request (#782).
-    pullRequests: entity(whenSignedIn((token, repo) =>
-      tickPullRequests({ github: gh.client(token), repo, cwd, requests: agentRequests }, pullRequestFailed)
-        .catch(unlessRateLimit(error => screen.notify(`tf: pull requests: ${message(error)}`))))),
+    pullRequests: () => pullRequest(),
     agents: entity(whenSignedIn((token, repo) => agents.tend(token, repo))),
     // Reads only git, so it shows while signed out.
     review: entity(showReview),
@@ -180,7 +205,7 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
           stopIssues?.();
           stopIssues = undefined;
         };
-        return pullRequestEvents(cwd, signIn, onError, conflicts, closed, { hub, watch: every, poll }, () => void pullRequests());
+        return pullRequestEvents(cwd, signIn, onError, conflicts, closed, { hub, watch: every, poll }, number => void pullRequest(number));
       })
       .then(source => {
         if (source === undefined || stopListening === undefined) { return; }

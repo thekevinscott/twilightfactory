@@ -44,8 +44,8 @@ export const pullRequestEvents = async (
   conflicts: ConflictReactions | undefined,
   closed: ClosedReactions,
   { hub, watch, poll }: Watches,
-  // Reruns the pull request machine.
-  onPullRequest: () => void,
+  // Runs the machine of the pull request an event names at once; with no number, every open one's.
+  onPullRequest: (number?: number) => void,
 ) => {
   const github = gh.client(await githubToken(onVerification));
   const repo = await githubRepo(cwd);
@@ -57,7 +57,10 @@ export const pullRequestEvents = async (
   return {
     start: () => {
       closedPass();
-      stops.push(events.on("pull_request", onPullRequest), events.on("issue_comment.created", onPullRequest));
+      stops.push(
+        events.on("pull_request", ({ data }) => onPullRequest(data.number)),
+        events.on("issue_comment.created", () => onPullRequest()),
+      );
       stops.push(listen(hub, { endpoints: [gh.recentPullsEndpoint, gh.headEndpoint], watch }, closedPass));
       if (conflictsPass) {
         conflictsPass();
