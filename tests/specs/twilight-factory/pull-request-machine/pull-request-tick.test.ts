@@ -255,7 +255,7 @@ const listed = (number: number, extra: object) => ({
 test('Each open pull request is ticked, and a draft without an approval waits', async () => {
   const fake = github({ pulls: [listed(1, {}), listed(2, { draft: true }), listed(3, { auto_merge: { merge_method: 'merge' } })] });
   await tickPullRequests({ github: fake.github, repo, cwd: '.' }, (_number, error) => { throw error; });
-  const enabled = fake.requests.filter(({ url }) => url.endsWith('/graphql')).map(({ body }) => (body?.variables as { pullRequestId: string } | undefined)?.pullRequestId);
+  const enabled = fake.requests.filter(({ body }) => String(body?.query).includes('enablePullRequestAutoMerge')).map(({ body }) => (body?.variables as { pullRequestId: string } | undefined)?.pullRequestId);
   expect(enabled).toEqual(['PR_1']);
 });
 

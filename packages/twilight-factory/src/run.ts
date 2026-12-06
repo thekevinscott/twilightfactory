@@ -4,6 +4,7 @@ import { agentIssues } from "./agent-worktree.js";
 import { watchCode } from "./code-version.js";
 import { serveActiveSession } from "./active-session.js";
 import { journalRequests } from "./agent-requests.js";
+import { timing } from "./config.js";
 import { tfCore } from "./core.js";
 import { githubRepo } from "./github-repo.js";
 import { PAUSED } from "./rate-limit.js";
@@ -21,6 +22,34 @@ const logCalls = (when: string, onError: (error: unknown) => void) =>
     process.stdout.write(`github calls: ${when}: pr ${pr}, issue ${issue}, run ${run}, graphql ${graphql}, other ${other}\n`);
   }, onError);
 
+// Each `changed:` line makes the mod read all of GitHub again in a new process, with no ETags to make it free. So a
+// burst of changes prints one line at once and one when the burst ends, a dozen watches apart at most (#1139).
+const FOLD_WATCHES = 12;
+
+const folded = (cwd: string, write: () => void) => {
+  let every = 0;
+  timing(cwd).then(({ watch }) => { every = watch * FOLD_WATCHES; }, () => undefined);
+  let waiting: NodeJS.Timeout | undefined;
+  let pending = false;
+  const fire = () => {
+    write();
+    waiting = setTimeout(() => {
+      waiting = undefined;
+      if (pending) {
+        pending = false;
+        fire();
+      }
+    }, every);
+  };
+  return () => {
+    if (waiting) {
+      pending = true;
+      return;
+    }
+    fire();
+  };
+};
+
 // tf's loop with no screen: it prints what a screen would show, each line once until it changes.
 // The Claude Code mod runs the issue agents from the `agent:` lines START_AGENT and STOP_AGENT print (#805).
 export const run = (cwd: string) => {
@@ -31,6 +60,7 @@ export const run = (cwd: string) => {
     last.set(kind, text ?? "");
     if (text !== undefined) { process.stdout.write(`${kind}: ${text}\n`); }
   };
+  const changedIssues = folded(cwd, () => process.stdout.write("changed: issues\n"));
   const core = tfCore({
     cwd,
     agentRequests: journalRequests(line => process.stdout.write(line)),
@@ -44,7 +74,7 @@ export const run = (cwd: string) => {
       // The pane machine reruns only when GitHub's open issue list changes; the Claude Code mod refreshes on this line (#670).
       issues: issues => {
         print("issues", `${issues.length} open`);
-        process.stdout.write("changed: issues\n");
+        changedIssues();
       },
       fail: text => print("issues", text),
       review: ({ text }) => print("review", text),

@@ -57,8 +57,15 @@ export const pullRequestEvents = async (
   return {
     start: () => {
       closedPass();
+      const machine = ({ data }: { data: { number: number } }) => onPullRequest(data.number);
+      // Not `pull_request.conflicted`: its poll reads each open pull request, which costs rate limit on every push to
+      // the repo (#1139). The machine reads every pull request's conflicts in one query on each tick instead.
       stops.push(
-        events.on("pull_request", ({ data }) => onPullRequest(data.number)),
+        events.on("pull_request.opened", machine),
+        events.on("pull_request.edited", machine),
+        events.on("pull_request.closed", machine),
+        events.on("pull_request.reviewed", machine),
+        events.on("pull_request.checked", machine),
         events.on("issue_comment.created", () => onPullRequest()),
       );
       stops.push(listen(hub, { endpoints: [gh.recentPullsEndpoint, gh.headEndpoint], watch }, closedPass));

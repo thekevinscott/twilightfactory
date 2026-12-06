@@ -1,5 +1,5 @@
 import * as gh from "twilight-gh";
-import { type PullRequestInput, pullRequestState } from "twilight-pull-request-machine";
+import { type PullRequestInput, type PullRequestState, pullRequestState } from "twilight-pull-request-machine";
 import { type AgentRequests, requestAgent } from "./agent-requests.js";
 import { type Action, type GitHub, nothing, pushed } from "./implementors/action.js";
 import { agentStep, agentWorking, targetLastChange } from "./implementors/agent.js";
@@ -100,13 +100,21 @@ export const ownTestsFailed = async (github: GitHub, repo: string, pr: OpenPullR
 const prAgentWorking = (cwd: string, pr: OpenPullRequest) =>
   agentWorking({ cwd, branch: pr.head, from: pr.head, stateFile: PULL_REQUEST_STATE_FILE, delivered: dir => pushed(dir, pr.head) }, pr.labels);
 
+type Conflicted = () => Promise<boolean>;
+
 // Read in the machine's order and only as far as it looks, which spares GitHub's rate limit.
-export const pullRequestInput = async (github: GitHub, repo: string, cwd: string, pr: OpenPullRequest): Promise<PullRequestInput> => {
+export const pullRequestInput = async (
+  github: GitHub,
+  repo: string,
+  cwd: string,
+  pr: OpenPullRequest,
+  isConflicted: Conflicted = () => conflicted(github, repo, pr.number),
+): Promise<PullRequestInput> => {
   const none = { draft: false, approved: false, autoMerge: pr.autoMerge, conflicted: false, newComments: false, ownTestsFailed: false };
   if (pr.draft) { return { ...none, draft: true, approved: await approved(github, repo, pr.number), agentWorking: false, autoMerge: false }; }
   if (await prAgentWorking(cwd, pr)) { return { ...none, agentWorking: true }; }
   if (!pr.autoMerge) { return { ...none, agentWorking: false }; }
-  if (await conflicted(github, repo, pr.number)) { return { ...none, agentWorking: false, conflicted: true }; }
+  if (await isConflicted()) { return { ...none, agentWorking: false, conflicted: true }; }
   if (await newComments(github, repo, pr)) { return { ...none, agentWorking: false, newComments: true }; }
   return { ...none, agentWorking: false, ownTestsFailed: await ownTestsFailed(github, repo, pr) };
 };
@@ -127,9 +135,9 @@ const agentOf = ({ github, repo, cwd, requests }: PullRequestTick, pr: OpenPullR
   };
 };
 
-export const tickPullRequest = async (tick: PullRequestTick, pr: OpenPullRequest) => {
+export const tickPullRequest = async (tick: PullRequestTick, pr: OpenPullRequest, isConflicted?: Conflicted) => {
   const { github, repo, cwd } = tick;
-  const input = await pullRequestInput(github, repo, cwd, pr);
+  const input = await pullRequestInput(github, repo, cwd, pr, isConflicted);
   const state = pullRequestState(input);
   await pullRequestImplementor({ github, repo, pr, agent: agentOf(tick, pr, input.conflicted) })[state]();
   return state;
@@ -139,15 +147,33 @@ export const tickPullRequest = async (tick: PullRequestTick, pr: OpenPullRequest
 export const tickPullRequestNumber = async (tick: PullRequestTick, number: number) => {
   const { data } = await tick.github.rest.pulls.get({ ...split(tick.repo), pull_number: number });
   if (data.state !== "open") { return; }
-  return tickPullRequest(tick, openPullRequest(data as PullItem));
+  return tickPullRequest(tick, openPullRequest(data as PullItem), async () => data.mergeable_state === "dirty");
 };
 
+const once = <T>(read: () => Promise<T>) => {
+  let started: Promise<T> | undefined;
+  return () => {
+    started ??= read();
+    return started;
+  };
+};
+
+// The conflicts of every open pull request come from one query, asked only once a machine looks at them.
 export const tickPullRequests = async (tick: PullRequestTick, onError: (number: number, error: unknown) => void) => {
   const open = await openPullRequests(tick.github, tick.repo);
+  const conflicts = once(() => gh.conflictingPullRequests(tick.github, tick.repo));
+  const conflicting = (number: number) => async () => (await conflicts()).has(number);
+  const states: [number, PullRequestState][] = [];
   for (const pr of open) {
-    await tickPullRequest(tick, pr).catch((error: unknown) => {
-      if (gh.isRateLimit(error)) { throw error; }
-      onError(pr.number, error);
-    });
+    await tickPullRequest(tick, pr, conflicting(pr.number)).then(
+      state => {
+        states.push([pr.number, state]);
+      },
+      (error: unknown) => {
+        if (gh.isRateLimit(error)) { throw error; }
+        onError(pr.number, error);
+      },
+    );
   }
+  return states;
 };

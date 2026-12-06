@@ -61,19 +61,21 @@ export interface PullRequestDetail {
   closes: number[];
   headSha: string;
   labels: string[];
+  conflicted: boolean;
 }
 
 // One query for every pull request, aliased by number, rather than a round trip each.
 export const pullRequestDetails = async (github: Octokit, repo: string, numbers: number[]): Promise<PullRequestDetail[]> => {
   if (numbers.length === 0) { return []; }
   const fields = numbers.map(
-    number => `pr${number}: pullRequest(number: ${number}) { number title body headRefOid labels(first: 20) { nodes { name } } closingIssuesReferences(first: 50) { nodes { number } } }`,
+    number => `pr${number}: pullRequest(number: ${number}) { number title body headRefOid mergeable labels(first: 20) { nodes { name } } closingIssuesReferences(first: 50) { nodes { number } } }`,
   );
   type Node = {
     number: number;
     title: string;
     body: string;
     headRefOid?: string;
+    mergeable?: string;
     labels?: { nodes: { name: string }[] };
     closingIssuesReferences: { nodes: { number: number }[] };
   } | null;
@@ -90,6 +92,7 @@ export const pullRequestDetails = async (github: Octokit, repo: string, numbers:
       closes: node.closingIssuesReferences.nodes.map(issue => issue.number),
       headSha: node.headRefOid ?? "",
       labels: node.labels?.nodes.map(({ name }) => name) ?? [],
+      conflicted: node.mergeable === "CONFLICTING",
     }));
 };
 

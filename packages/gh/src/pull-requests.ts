@@ -108,3 +108,24 @@ export const openMergeability = async (github: Octokit, repo: string): Promise<M
   }
   return result;
 };
+
+// The open pull requests and drafts, from the list alone: a pull request's own REST read embeds the repository, which
+// every push changes, so it costs rate limit each time (#1139).
+export const openPullRequestNumbers = async (github: Octokit, repo: string): Promise<{ open: number[]; drafts: number[] }> => {
+  const [owner = "", name = ""] = repo.split("/");
+  const { data } = await github.rest.pulls.list({ owner, repo: name, state: "open", per_page: PER_PAGE });
+  return { open: data.filter(({ draft }) => !draft).map(({ number }) => number), drafts: data.filter(({ draft }) => draft).map(({ number }) => number) };
+};
+
+const conflictsQuery = `
+query Conflicts($owner: String!, $repo: String!) {
+  repository(owner: $owner, name: $repo) { pullRequests(states: OPEN, first: 100) { nodes { number mergeable } } }
+}`;
+
+// The open pull requests that conflict with their base, in one query. A REST read per pull request costs rate limit
+// each time: its answer embeds the repository, which every push to any branch changes, so its ETag never holds (#1139).
+export const conflictingPullRequests = async (github: Octokit, repo: string): Promise<Set<number>> => {
+  const [owner = "", name = ""] = repo.split("/");
+  const result = await github.graphql<{ repository?: { pullRequests: { nodes: { number: number; mergeable: string }[] } } } | undefined>(conflictsQuery, { owner, repo: name });
+  return new Set((result?.repository?.pullRequests.nodes ?? []).filter(({ mergeable }) => mergeable === "CONFLICTING").map(({ number }) => number));
+};
