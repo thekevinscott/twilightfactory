@@ -23,6 +23,7 @@ const namesRun = (run: gh.Run) => (issue: { title: string; body: string }) => {
 
 // Two filers, or two passes over a lagging list, can each file (#890, #1075). The lowest number stays open; the others close.
 const closeDuplicates = async (github: GitHub, repo: string, named: number[]) => {
+  if (named.length < 2) { return; }
   const first = Math.min(...named);
   for (const number of named) {
     if (number !== first) { await gh.closeDuplicateIssue(github, repo, number, first); }
