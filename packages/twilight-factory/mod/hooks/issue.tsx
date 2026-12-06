@@ -129,6 +129,7 @@ const tabView = (ui: ElementTable, tab: Tab, detail: IssueDetail, shownIssue: Op
     <Box flexDirection="column">
       <Text bold={true}>{`#${detail.number} ${detail.title}`}</Text>
       <Text dimColor={true}>{byline(detail)}</Text>
+      <Text dimColor={true}>{detail.url}</Text>
       <Markdown text={detail.body || '_No description._'} />
       {commentViews(ui, detail.comments)}
     </Box>

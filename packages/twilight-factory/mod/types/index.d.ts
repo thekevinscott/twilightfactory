@@ -83,6 +83,7 @@ export interface Snapshot {
 export interface Approval {
   number: number
   title: string
+  url: string
   body: string
   files: { name: string; additions: number; deletions: number }[]
 }
@@ -101,6 +102,7 @@ export interface IssuePullRequest {
 export interface IssueDetail {
   number: number
   title: string
+  url: string
   author: string
   labels: string[]
   // GitHub's: `completed`, `not_planned`, ...

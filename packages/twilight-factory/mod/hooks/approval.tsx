@@ -64,6 +64,7 @@ export const approvalView = (ui: ElementTable, { approvals = [] }: IssueDetail, 
         {`  ${pr.title}  `}
         <Text dimColor={true}>{size(pr)}</Text>
       </Text>
+      <Text dimColor={true}>{pr.url}</Text>
       {others.length > 0 ? <Text dimColor={true}>{ALSO_WAITING}</Text> : null}
       {others.map(other => (
         <Text key={`#${other.number}`}>
