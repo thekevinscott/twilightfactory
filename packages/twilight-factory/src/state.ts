@@ -54,16 +54,16 @@ const issueMarks = async (github: GitHub, repo: string, cwd: string, red: Promis
   const marks: IssueMarks = noMarks();
   const closers = new Map<number, number[]>();
   const [merge, agents] = await Promise.all([
-    gh.openMergeability(github, repo).catch((): gh.Mergeability => ({ conflicted: [], unknown: [], open: [], drafts: [] })),
+    gh.openPullRequestNumbers(github, repo).catch(() => ({ open: [] as number[], drafts: [] as number[] })),
     agentIssues(cwd).catch(() => []),
   ]);
-  const conflicting = merge.conflicted.map(pr => pr.number);
-  const details = await gh.pullRequestDetails(github, repo, [...new Set([...merge.open, ...merge.drafts])]).catch(() => []);
+  const details = await gh.pullRequestDetails(github, repo, [...merge.open, ...merge.drafts]).catch(() => []);
   for (const pr of details) {
     for (const issue of pr.closes) {
       marks.inReview.add(issue);
       closers.set(issue, [...(closers.get(issue) ?? []), pr.number]);
-      if (conflicting.includes(pr.number)) { marks.conflicted.add(issue); }
+      // A draft's conflicts are never shown.
+      if (pr.conflicted && merge.open.includes(pr.number)) { marks.conflicted.add(issue); }
       if (merge.drafts.includes(pr.number) && pr.body.trimStart().startsWith(gh.NEEDS_APPROVAL)) { marks.awaiting.add(issue); }
     }
   }
