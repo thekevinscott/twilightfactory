@@ -127,6 +127,7 @@ const agentStateOf = (file: string) =>
 // reaches.
 export const issueMachines = ({ events, github, repo, cwd, launch, stop: stopAgent = () => undefined, onError }: IssueMachinesOptions) => {
   const tracked = new Map<number, Tracked>();
+  const epicOf = new Map<number, number>();
   // Read once per tick, shared by every issue.
   const readAutoPickup = () => readSetting(cwd, "auto-pickup", false).then(on => on === true, () => false);
   let autoPickup = readAutoPickup();
@@ -207,7 +208,12 @@ export const issueMachines = ({ events, github, repo, cwd, launch, stop: stopAge
       entry.inputs.issue.push(data.state);
       entry.inputs.labels.push(data.labels);
     }),
-    events.on("sub_issues", ({ data }) => {
+    events.on("sub_issues", ({ type, data }) => {
+      if (type !== "sub_issues.sub_issue_removed") {
+        epicOf.set(data.sub, data.parent);
+      } else if (epicOf.get(data.sub) === data.parent) {
+        epicOf.delete(data.sub);
+      }
       track(data.parent).inputs.subIssues.push(data.subIssues);
     }),
     events.on("issue_comment.created", ({ data }) => {
@@ -216,6 +222,12 @@ export const issueMachines = ({ events, github, repo, cwd, launch, stop: stopAge
   ];
 
   return {
+    // Its parent epic is open and labeled claim. #1130 feeds it to the issue machine.
+    epicClaimed: (number: number) => {
+      const parent = epicOf.get(number);
+      const epic = parent === undefined ? undefined : tracked.get(parent)?.issue;
+      return epic?.state === "open" && epic.labels.includes("claim");
+    },
     tick: () => {
       autoPickup = readAutoPickup();
       return Promise.all([...tracked.values()].map(entry => entry.run().catch(onError))).then(() => undefined);
@@ -226,6 +238,7 @@ export const issueMachines = ({ events, github, repo, cwd, launch, stop: stopAge
         for (const input of Object.values(inputs)) { input.end(); }
       }
       tracked.clear();
+      epicOf.clear();
     },
   };
 };

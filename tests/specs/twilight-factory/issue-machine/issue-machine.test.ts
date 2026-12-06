@@ -154,3 +154,23 @@ test("A closed issue's worktree is removed", async () => {
   expect(existsSync(dir(14))).toBe(false);
   machines.stop();
 });
+
+// #1132: a sub-issue's epic is claimed when it is open and labeled claim; #1130 feeds it to the issue machine.
+test("A sub-issue's epic counts as claimed while it is open and labeled claim", async () => {
+  const { source, machines } = setup();
+  source.emit('issues.opened', issue(150));
+  source.emit('sub_issues.sub_issue_added', { parent: 150, sub: 151, subIssues: { total: 1, open: 1 } });
+  source.emit('issues.opened', issue(151));
+  source.emit('issues.opened', issue(160, ['claim']));
+  expect(machines.epicClaimed(151)).toBe(false);
+  expect(machines.epicClaimed(160)).toBe(false);
+  source.emit('issues.labeled', { ...issue(150, ['claim']), label: 'claim' });
+  expect(machines.epicClaimed(151)).toBe(true);
+  source.emit('issues.closed', issue(150, ['claim'], 'closed'));
+  expect(machines.epicClaimed(151)).toBe(false);
+  source.emit('issues.reopened', issue(150, ['claim']));
+  expect(machines.epicClaimed(151)).toBe(true);
+  source.emit('sub_issues.sub_issue_removed', { parent: 150, sub: 151, subIssues: { total: 0, open: 0 } });
+  expect(machines.epicClaimed(151)).toBe(false);
+  machines.stop();
+});
