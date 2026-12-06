@@ -12,17 +12,22 @@ export interface IssueInput {
   agentState: string | undefined;
   // The `auto-pickup` setting: every open issue but an `icebox` one counts as claimed.
   autoPickup: boolean;
+  // Its epic is labeled `claim`: its open sub-issues start, each once the siblings it waits on have closed.
+  epicClaimed: boolean;
+  // Open siblings it depends on: GitHub's blocked-by relation, or its body naming them.
+  waitsOn: number;
 }
 
 export type IssueInputs = { [K in keyof IssueInput]: AsyncIterable<IssueInput[K]> };
 
-export const issueState = ({ issue, labels, subIssues, worktree, agentState, autoPickup }: IssueInput): IssueState => {
+export const issueState = ({ issue, labels, subIssues, worktree, agentState, autoPickup, epicClaimed, waitsOn }: IssueInput): IssueState => {
   if (issue === "closed") {
     if (!worktree) { return "WAIT"; }
     return agentState === "working" ? "STOP_AGENT" : "CLEANUP";
   }
   if (subIssues.total > 0) { return subIssues.open > 0 ? "WAIT" : "CLOSE"; }
   if (labels.includes("claim")) { return "AGENT"; }
+  if (epicClaimed) { return waitsOn > 0 ? "WAIT" : "AGENT"; }
   return autoPickup && !labels.includes("icebox") ? "AGENT" : "WAIT";
 };
 

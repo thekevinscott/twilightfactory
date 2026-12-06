@@ -175,11 +175,14 @@ export const issueMachines = ({ events, github, repo, cwd, launch, stop: stopAge
   const track = (number: number) => {
     const known = tracked.get(number);
     if (known) { return known; }
-    const inputs: Channels = { issue: channel(), labels: channel(), subIssues: channel(), worktree: channel(), agentState: channel(), autoPickup: channel() };
+    const inputs: Channels = { issue: channel(), labels: channel(), subIssues: channel(), worktree: channel(), agentState: channel(), autoPickup: channel(), epicClaimed: channel(), waitsOn: channel() };
     const entry: Tracked = { inputs, state: undefined, issue: undefined, comments: [], commentsRead: false, run: async () => undefined };
     entry.run = entity(() => step(number, entry));
     // Only an epic's sub-issues fire events.
     inputs.subIssues.push({ total: 0, open: 0 });
+    // Not yet read from GitHub: no sub-issue starts from its epic's claim.
+    inputs.epicClaimed.push(false);
+    inputs.waitsOn.push(0);
     tracked.set(number, entry);
     const values: IssueInputs = {
       issue: inputs.issue.values,
@@ -188,6 +191,8 @@ export const issueMachines = ({ events, github, repo, cwd, launch, stop: stopAge
       worktree: inputs.worktree.values,
       agentState: inputs.agentState.values,
       autoPickup: inputs.autoPickup.values,
+      epicClaimed: inputs.epicClaimed.values,
+      waitsOn: inputs.waitsOn.values,
     };
     void (async () => {
       for await (const state of issueMachine(values)) {
