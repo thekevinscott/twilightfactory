@@ -1,4 +1,4 @@
-import type { AgentInfo, ElementTable, UiPressArgument } from 'claude-code'
+import type { AgentInfo, ElementTable } from 'claude-code'
 
 import type { Issue, IssueDetail, Opened, Tab } from '../types'
 import { approvalView } from './approval'
@@ -35,7 +35,6 @@ interface Presses {
   startHere?: () => unknown
   back: () => unknown
   enter: () => unknown
-  press: (e: UiPressArgument) => Promise<unknown>
   pick: (tab: Tab) => unknown
 }
 
@@ -102,12 +101,12 @@ const diffTab = ({ Box, Text }: ElementTable, diff: string[]) => {
 }
 
 // The drafts waiting on Kevin's approval, then the pull request on the issue's branch.
-const prTab = (ui: ElementTable, detail: IssueDetail, shownIssue: Opened, press: Presses['press']) => {
+const prTab = (ui: ElementTable, detail: IssueDetail) => {
   const { Box, Markdown, Text } = ui
   const pr = detail.pullRequest
   return (
     <Box flexDirection="column">
-      {approvalView(ui, detail, shownIssue, press)}
+      {approvalView(ui, detail)}
       {pr ? (
         <Box flexDirection="column">
           <Text dimColor={true}>{pr.url}</Text>
@@ -119,10 +118,10 @@ const prTab = (ui: ElementTable, detail: IssueDetail, shownIssue: Opened, press:
   )
 }
 
-const tabView = (ui: ElementTable, tab: Tab, detail: IssueDetail, shownIssue: Opened, press: Presses['press']) => {
+const tabView = (ui: ElementTable, tab: Tab, detail: IssueDetail) => {
   const { Box, Markdown, Text } = ui
   const pr = detail.pullRequest
-  if (tab === 'pr' && prNumber(detail)) { return prTab(ui, detail, shownIssue, press) }
+  if (tab === 'pr' && prNumber(detail)) { return prTab(ui, detail) }
   if ((tab === 'pr' || tab === 'diff') && !pr) { return <Text dimColor={true}>{NO_PR}</Text> }
   if (tab === 'diff' && pr) { return diffTab(ui, pr.diff) }
   return (
@@ -137,16 +136,16 @@ const tabView = (ui: ElementTable, tab: Tab, detail: IssueDetail, shownIssue: Op
 }
 
 // The agent's log needs no detail; every other tab shows the loading line until it arrives.
-const content = (ui: ElementTable, shownIssue: Opened, log: AgentLog | undefined, press: Presses['press']) => {
+const content = (ui: ElementTable, shownIssue: Opened, log: AgentLog | undefined) => {
   const { number, issue: detail, failure, tab = 'issue' } = shownIssue
   if (tab === 'agent') { return agentTab(ui, log) }
-  if (detail) { return tabView(ui, tab, detail, shownIssue, press) }
+  if (detail) { return tabView(ui, tab, detail) }
   const { Text } = ui
   return <Text dimColor={!failure} color={failure ? 'error' : undefined}>{failure ? `tf ${FAILED[failure]}` : `#${number} loading…`}</Text>
 }
 
 // The pane's title row takes only a string (`$.ui.open({ title })`), so the tabs share the Esc back row.
-export const issueView = (ui: ElementTable, shownIssue: Opened, pullRequests: number[], agent: AgentInfo | undefined, log: AgentLog | undefined, { startHere, back, enter, press, pick }: Presses, columns: number) => {
+export const issueView = (ui: ElementTable, shownIssue: Opened, pullRequests: number[], agent: AgentInfo | undefined, log: AgentLog | undefined, { startHere, back, enter, pick }: Presses, columns: number) => {
   const { Box, Button, Text } = ui
   const { issue: detail, tab = 'issue' } = shownIssue
   return (
@@ -174,7 +173,7 @@ export const issueView = (ui: ElementTable, shownIssue: Opened, pullRequests: nu
           <Text dimColor={true}>{AGENT_HINT}</Text>
         </Button>
       ) : null}
-      {content(ui, shownIssue, log, press)}
+      {content(ui, shownIssue, log)}
     </Box>
   )
 }

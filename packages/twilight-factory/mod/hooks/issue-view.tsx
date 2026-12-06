@@ -2,13 +2,11 @@ import { atom, read, update } from 'claude-code'
 import type { AgentInfo, EngineInterface, Register } from 'claude-code'
 
 import { startAgent } from './agents'
-import { approvalPress } from './approval'
-import { denied, FAILED, runOk } from './failure'
-import { AGENT_LOG, cliPath } from './format'
+import { denied, FAILED } from './failure'
+import { AGENT_LOG } from './format'
 import { type AgentLog, issueView, owns, startable, tabs } from './issue'
 import { PANE, resize, session } from './pane'
 import type { Render$, Ui } from './pane'
-import { refusal } from './session'
 import { isSettingInput } from './settings'
 import { issueWorktree } from './worktree'
 import type { Opened, Snapshot, Tab } from '../types'
@@ -24,12 +22,8 @@ async function closeIssue($: EngineInterface) {
   await resize($)
 }
 
-// Escape, or a click on its hint, cancels a confirmation, else leaves the issue view, as in tf's own.
+// Escape, or a click on its hint, leaves the issue view, as in tf's own.
 async function back($: EngineInterface) {
-  if ((await read($, opened)).confirming) {
-    await update($, opened, ({ confirming: _, ...rest }) => rest)
-    return
-  }
   await closeIssue($)
 }
 
@@ -89,9 +83,7 @@ async function pickTab($: EngineInterface, tab: Tab) {
 
 // One issue, drilled into from the list, until Escape or Left.
 export async function openedIssue($: Render$, ui: Ui, shown: Snapshot, shownIssue: Opened, columns: number) {
-  const { number, issue: detail, tab } = shownIssue
-  const set = (change: (last: Opened) => Opened) => update($, opened, change)
-  const run = (argv: string[]) => runOk($, ['node', cliPath($.plugin.root), ...argv])
+  const { number, tab } = shownIssue
   const agents = await $.agent.list()
   const agent = agents.find(owns(number))
   // Enter goes into the agent's session, as in tf's own issue view.
@@ -107,5 +99,5 @@ export async function openedIssue($: Render$, ui: Ui, shown: Snapshot, shownIssu
     : undefined
   const listed = listedIssue(shown, number)
   const log = agent && tab === 'agent' ? await agentLog($, agent, number) : undefined
-  return issueView(ui, shownIssue, listed?.pullRequests ?? [], agent, log, { pick: each => pickTab($, each), startHere, back: () => back($), enter, press: approvalPress(set, run, action => refusal($, session.cwd, action), number, detail) }, columns)
+  return issueView(ui, shownIssue, listed?.pullRequests ?? [], agent, log, { pick: each => pickTab($, each), startHere, back: () => back($), enter }, columns)
 }
