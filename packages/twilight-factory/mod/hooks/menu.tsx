@@ -11,7 +11,7 @@ export const MENU = ['plain'] as const
 // Drawn as a popover with a border: a row above and below its items.
 export const MENU_ROWS = MENU.length + 2
 
-const label = (key: string) => ` ${key} run`
+const label = (key: string) => ` trigger ${key} run`
 const width = Math.max(...MENU.map(key => label(key).length)) + 1
 
 // Each label is padded to the popover's width, so it paints over the row beneath.
