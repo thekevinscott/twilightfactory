@@ -142,9 +142,15 @@ export const snapshot = async (cwd: string) => {
     if ("error" in issues) { return { ...shared, issues: [], issuesError: issues.error }; }
     const note = (shown: number) => latestNote(notes, shown, closers.get(shown) ?? []);
     // The open pull requests that close each issue, so the mod offers no agent where tf's pull-request machine starts them (#938).
-    const withPullRequests = (listed: gh.IssueStatus): gh.IssueStatus & { pullRequests: number[] } =>
-      Object.assign(listed, { pullRequests: closers.get(listed.number) ?? [], ...(listed.subIssues ? { subIssues: listed.subIssues.map(withPullRequests) } : {}) });
-    return { ...shared, issues: issues.map(listed => Object.assign(withPullRequests(listed), { icon: stateIcon(listed, marks), status: issueState(listed, marks), note: note(listed.number) })) };
+    const row = (listed: gh.IssueStatus): gh.IssueStatus & { pullRequests: number[] } =>
+      Object.assign(listed, {
+        pullRequests: closers.get(listed.number) ?? [],
+        icon: stateIcon(listed, marks),
+        status: issueState(listed, marks),
+        note: note(listed.number),
+        ...(listed.subIssues ? { subIssues: listed.subIssues.map(row) } : {}),
+      });
+    return { ...shared, issues: issues.map(row) };
   } catch (error) {
     if (gh.isRateLimit(error)) { return { repo, warning, issues: [], error: pausedLine(error) }; }
     throw error;
