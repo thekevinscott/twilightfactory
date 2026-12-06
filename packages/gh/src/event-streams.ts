@@ -65,6 +65,8 @@ export interface EventStreamsOptions {
 export const eventStreams = ({ github, repo, interval, deliver }: EventStreamsOptions) => {
   const [owner = "", name = ""] = repo.split("/");
   const open = new Map<number, AbortController>();
+  // Pull requests whose stream is connected, so events for them arrive without a poll.
+  const flowing = new Set<number>();
   let refused = false;
   let timer: NodeJS.Timeout | undefined;
 
@@ -73,6 +75,7 @@ export const eventStreams = ({ github, repo, interval, deliver }: EventStreamsOp
     timer = undefined;
     for (const controller of open.values()) { controller.abort(); }
     open.clear();
+    flowing.clear();
   };
 
   const listen = async (number: number, signal: AbortSignal) => {
@@ -86,6 +89,7 @@ export const eventStreams = ({ github, repo, interval, deliver }: EventStreamsOp
       headers: { accept: "text/event-stream" },
       request: { parseSuccessResponseBody: false, signal },
     });
+    flowing.add(number);
     for await (const { event, data } of messages(body as ReadableStream<Uint8Array>)) {
       if (event === "github.stream.end") { return; }
       const { type, data: payload } = JSON.parse(data) as { type: string; data: { api_url: string } };
@@ -104,7 +108,10 @@ export const eventStreams = ({ github, repo, interval, deliver }: EventStreamsOp
         stopAll();
       })
       .finally(() => {
-        if (open.get(number) === controller) { open.delete(number); }
+        if (open.get(number) === controller) {
+          open.delete(number);
+          flowing.delete(number);
+        }
       });
   };
 
@@ -116,6 +123,7 @@ export const eventStreams = ({ github, repo, interval, deliver }: EventStreamsOp
       if (numbers.has(number)) { continue; }
       controller.abort();
       open.delete(number);
+      flowing.delete(number);
     }
     for (const number of numbers) {
       if (!(refused || open.has(number))) { start(number); }
@@ -136,5 +144,6 @@ export const eventStreams = ({ github, repo, interval, deliver }: EventStreamsOp
       if (timer === undefined && !refused) { schedule(0); }
     },
     stop: stopAll,
+    flowing: (number: number) => flowing.has(number),
   };
 };
