@@ -111,26 +111,60 @@ test("The issue's DELIVER only pushes once its PR exists", async () => {
   expect(graphql(github.requests)).toEqual(['IssuePullRequests']);
 });
 
-// #1103: Kevin closing the PR unmerged rejects the change, so tf never opens another PR from that branch.
-const closedUnmerged = { number: 40, headRefName: 'issue-12', headRefOid: 'x', merged: false, closed: true, isDraft: true };
+// #1103: Kevin closing the PR unmerged rejects the change, so tf never opens another PR from those commits.
+const closedUnmerged = (headRefOid: string) => ({ number: 40, headRefName: 'issue-12', headRefOid, merged: false, closed: true, isDraft: true });
 
 test("The issue's DELIVER opens no new PR once the branch's PR closed unmerged", async () => {
   const { cwd, dir } = setup();
   commitIn(cwd, dir);
-  const github = delivering([closedUnmerged]);
+  const github = delivering([closedUnmerged(git(dir, 'rev-parse', 'HEAD'))]);
   const target = issueAgent({ github: github.github, repo, cwd, issue: { number: 12, title: 't', labels: ['claim'] }, launch: async () => undefined });
   await target.deliver(dir);
   expect(graphql(github.requests)).toEqual(['IssuePullRequests']);
 });
 
-test("The issue's agent counts as delivered once the branch's PR closed unmerged", async () => {
-  const { cwd, dir } = setup();
+// #1115: with the issue still open, a PR closed unmerged gets a fresh attempt from origin/main, not a stuck issue.
+const rejectedAndPushed = (cwd: string, dir: string) => {
   commitIn(cwd, dir);
   git(dir, 'push', '-q', 'origin', 'issue-12');
   git(dir, 'fetch', '-q', 'origin');
-  const github = delivering([closedUnmerged]);
+  const stateFile = path.join(dir, '.state/agent/agent.json');
+  mkdirSync(path.dirname(stateFile), { recursive: true });
+  writeFileSync(stateFile, JSON.stringify({ state: 'complete', tries: 1 }));
+  return { rejected: git(dir, 'rev-parse', 'HEAD'), stateFile };
+};
+
+test("The issue's agent is not delivered while its branch holds the commits of a PR closed unmerged", async () => {
+  const { cwd, dir } = setup();
+  const { rejected } = rejectedAndPushed(cwd, dir);
+  const github = delivering([closedUnmerged(rejected)]);
   const target = issueAgent({ github: github.github, repo, cwd, issue: { number: 12, title: 't', labels: ['claim'] }, launch: async () => undefined });
-  expect(await target.delivered(dir)).toBe(true);
+  expect(await target.delivered(dir)).toBe(false);
+});
+
+test("The issue's DELIVER resets a branch whose PR closed unmerged to origin/main and restarts the agent", async () => {
+  const { cwd, origin, dir } = setup();
+  const { rejected, stateFile } = rejectedAndPushed(cwd, dir);
+  const github = delivering([closedUnmerged(rejected)]);
+  const target = issueAgent({ github: github.github, repo, cwd, issue: { number: 12, title: 't', labels: ['claim'] }, launch: async () => undefined });
+  await target.deliver(dir);
+  expect(git(dir, 'rev-parse', 'HEAD')).toBe(git(dir, 'rev-parse', 'origin/main'));
+  expect(git(origin, 'branch', '--list', 'issue-12')).toBe('');
+  expect(JSON.parse(readFileSync(stateFile, 'utf8'))).toMatchObject({ state: 'not-started', tries: 1 });
+  expect(graphql(github.requests)).toEqual(['IssuePullRequests']);
+});
+
+test("The issue's DELIVER opens a new PR from new commits after a PR closed unmerged", async () => {
+  const { cwd, origin, dir } = setup();
+  const { rejected } = rejectedAndPushed(cwd, dir);
+  git(dir, 'reset', '-q', '--hard', 'origin/main');
+  git(dir, 'push', '-q', 'origin', '--delete', 'issue-12');
+  git(dir, 'commit', '-q', '--allow-empty', '-m', 'Fix the thing another way');
+  const github = delivering([closedUnmerged(rejected)]);
+  const target = issueAgent({ github: github.github, repo, cwd, issue: { number: 12, title: 't', labels: ['claim'] }, launch: async () => undefined });
+  await target.deliver(dir);
+  expect(graphql(github.requests)).toEqual(['IssuePullRequests', 'RepositoryId', 'PullRequestCreate', 'EnableAutoMerge']);
+  expect(git(origin, 'log', '-1', '--format=%s', 'issue-12')).toBe('Fix the thing another way');
 });
 
 test("The issue's DELIVER opens a draft without auto-merge when a commit says it needs Kevin's approval", async () => {

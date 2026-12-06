@@ -51,8 +51,28 @@ const branchPullRequests = async ({ github, repo, issue }: IssueAgentContext, br
   (await gh.issuePullRequests(github, repo, issue.number, { closed: true })).filter(pr => pr.branch === branch);
 
 const isOpen = (pr: gh.IssuePullRequest) => !(pr.merged || pr.closed);
-// Kevin closing the branch's PR unmerged rejects the change: tf never opens another from that branch (#1103).
-const isRejected = (pr: gh.IssuePullRequest) => pr.closed && !pr.merged;
+
+const holds = (dir: string, sha: string) => git(dir, "merge-base", "--is-ancestor", sha, "HEAD").then(() => true, () => false);
+
+// Kevin closing the branch's PR unmerged rejects its commits: tf never pushes them into another PR (#1103). A branch
+// reset since then holds none of them, so a PR closed before that is history.
+const rejected = async (dir: string, pulls: gh.IssuePullRequest[]) => {
+  for (const pr of pulls) {
+    if (pr.closed && !pr.merged && (await holds(dir, pr.headSha))) { return true; }
+  }
+  return false;
+};
+
+// With the issue still open, the rejection asks for a fresh attempt from main (#1115). The remote branch goes too, so
+// the new agent's push merges none of it back; GitHub can still restore it from the closed PR.
+const restart = async (dir: string, branch: string) => {
+  await git(dir, "reset", "-q", "--hard", "origin/main");
+  await git(dir, "push", "-q", "origin", "--delete", branch).catch(() => undefined);
+  await git(dir, "update-ref", "-d", `refs/remotes/origin/${branch}`).catch(() => undefined);
+  const file = path.join(dir, ISSUE_STATE_FILE);
+  const state = JSON.parse(await readFile(file, "utf8")) as object;
+  await writeFile(file, `${JSON.stringify({ ...state, state: "not-started" })}\n`);
+};
 
 const APPROVAL_PREFIX = "Needs Kevin's approval:";
 
@@ -71,7 +91,10 @@ const firstCommitBody = async (dir: string) => {
 const deliver = (context: IssueAgentContext, branch: string) => async (dir: string) => {
   const { github, repo, issue } = context;
   const pulls = await branchPullRequests(context, branch);
-  if (pulls.some(isRejected)) { return; }
+  if (await rejected(dir, pulls)) {
+    await restart(dir, branch);
+    return;
+  }
   const open = pulls.some(isOpen);
   await push(dir, branch);
   if (open) { return; }
@@ -103,7 +126,7 @@ export const issueAgent = (context: IssueAgentContext): AgentTarget => {
     deliver: deliver(context, branch),
     delivered: async dir => {
       const pulls = await branchPullRequests(context, branch);
-      return pulls.some(isRejected) || ((await pushed(dir, branch)) && pulls.some(isOpen));
+      return !(await rejected(dir, pulls)) && (await pushed(dir, branch)) && pulls.some(isOpen);
     },
     keepStateFile: true,
     ...(context.issue.labels.includes(gh.RED_LABEL) ? { commentFooter: NO_FIX } : {}),
