@@ -5,6 +5,7 @@ export type Failure = 'crashed' | 'timed-out' | 'refused' | 'denied'
 export interface Issue {
   number: number
   title: string
+  url?: string
   state: 'open' | 'closed'
   // The issue machine's icon.
   icon?: string
@@ -15,6 +16,8 @@ export interface Issue {
   note?: string
   // The open pull requests that close it.
   pullRequests?: number[]
+  // tf asked Kevin on it: the fixer gave up, or an agent ran out of tries.
+  asking?: true
   subIssues?: Issue[]
 }
 
