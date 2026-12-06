@@ -1,4 +1,5 @@
 import * as gh from "twilight-gh";
+import { fromLoop } from "./active-session.js";
 import { askedKevin } from "./agent-owner.js";
 import { agentIssues, alive } from "./agent-worktree.js";
 import { type Config, loadConfig } from "./config.js";
@@ -30,6 +31,9 @@ export const signedIn = async (cwd: string) => ({
 });
 
 type GitHub = ReturnType<typeof gh.client>;
+
+// tf's loop passes its own client, so a read it answers costs no second client (#1158).
+export interface SignedIn { github: GitHub; repo: string }
 
 const fixCi = (run: gh.Run | null): FixCi | undefined => {
   if (!run) { return undefined; }
@@ -122,8 +126,8 @@ const release = async (github: GitHub, repo: string) => {
 
 // What tf derives on a refresh, read once and changed by nothing: for a screen that isn't tf's own.
 // A rate limit shows as tf's own pause line in place of main's state.
-export const snapshot = async (cwd: string) => {
-  const { github, repo } = await signedIn(cwd);
+export const snapshot = async (cwd: string, signed?: SignedIn) => {
+  const { github, repo } = signed ?? await signedIn(cwd);
   const config = await loadConfig(cwd);
   const { warning } = config;
   try {
@@ -188,8 +192,8 @@ export const cutRelease = async (cwd: string, sha: string) => {
 export const section = (title: string, lines: string[]) => (lines.length > 0 ? [`${title}:`, ...lines.map(line => `  ${line}`)] : [`${title}: none`]);
 
 // Everything at once for a status question, as lines for a chat to read.
-export const report = async (cwd: string) => {
-  const { github, repo } = await signedIn(cwd);
+export const report = async (cwd: string, signed?: SignedIn) => {
+  const { github, repo } = signed ?? await signedIn(cwd);
   const [main, issues, pullRequests, runs] = await Promise.all([
     readState(github, repo),
     gh.openIssues(github, repo),
@@ -205,3 +209,8 @@ export const report = async (cwd: string) => {
     ...section(`${gh.WORKFLOW} runs on main`, runs.map(gh.runLine)),
   ];
 };
+
+// `tf state` and `tf status` ask tf's loop, which reads with its one client; with no loop they read GitHub themselves (#1158).
+export const loopSnapshot = async (cwd: string) => (await fromLoop(cwd, "/state")) ?? snapshot(cwd);
+
+export const loopReport = async (cwd: string) => ((await fromLoop(cwd, "/status"))?.lines as string[] | undefined) ?? report(cwd);

@@ -8,6 +8,7 @@ import { timing } from "./config.js";
 import { tfCore } from "./core.js";
 import { githubRepo } from "./github-repo.js";
 import { PAUSED } from "./rate-limit.js";
+import { report, snapshot } from "./state.js";
 import { githubToken } from "./token.js";
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
@@ -90,7 +91,8 @@ export const run = (cwd: string) => {
       },
     },
   });
-  githubRepo(cwd).then(serveActiveSession, onError);
+  const reads = { state: async () => snapshot(cwd, await core.gitHub()), status: async () => report(cwd, await core.gitHub()) };
+  githubRepo(cwd).then(repo => serveActiveSession(repo, reads), onError);
   setInterval(() => void logCalls("last hour", onError), HOUR).unref();
   void core.show();
   // No Pi here to reload into, so the loop exits on new code and whoever started it starts it again: the mod does each refresh.

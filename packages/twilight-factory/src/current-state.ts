@@ -63,8 +63,7 @@ export const readState = async (github: GitHub, repo: string): Promise<MainState
   return { ...shown, run };
 };
 
-export const currentState = async (token: string, repo: string): Promise<MainState & { run: gh.Run | null }> => {
-  const github = gh.client(token);
+export const currentState = async (token: string, repo: string, github: GitHub = gh.client(token)): Promise<MainState & { run: gh.Run | null }> => {
   // Read on every refresh so a broken app config shows in the status rather than falling back to the user.
   const app = await gh.readAppConfig(appConfigFile());
   const { state, run, fixing, shown, head } = await decide(github, repo);

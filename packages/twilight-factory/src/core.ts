@@ -55,7 +55,13 @@ const message = (error: unknown) => (error instanceof Error ? error.message : St
 
 export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, afterState, agentRequests }: Host) => {
   const signIn = (verification: Verification) => screen.signIn(verification);
-  const github = async () => gh.client(await githubToken(() => undefined));
+  // The loop's one client: every machine, the event sources and the loop's socket read through it (#1158).
+  let shared: { token: string; github: ReturnType<typeof gh.client> } | undefined;
+  const clientFor = (token: string) => {
+    if (shared?.token !== token) { shared = { token, github: gh.client(token) }; }
+    return shared.github;
+  };
+  const github = async () => clientFor(await githubToken(() => undefined));
 
   const signedIn = async () => {
     const token = await githubToken(signIn);
@@ -78,7 +84,7 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
     // After the state, so the release check never holds it up.
     // A broken config holds tf back, as a broken app config does, rather than running on guessed settings.
     await config()
-      .then(loaded => currentState(token, repo).finally(() => screen.warn(loaded.warning)))
+      .then(loaded => currentState(token, repo, clientFor(token)).finally(() => screen.warn(loaded.warning)))
       .then(
         ({ state: next, running, fixing, lastRun, started, typical }) => screen.state(next, running, fixing, lastRun, { started, typical }),
         (error: unknown) => screen.state(gh.isRateLimit(error) ? pausedLine(error) : `error: ${message(error)}`),
@@ -99,7 +105,7 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
     if (!found || stopped || !agentRequests) { return; }
     const { token, repo } = found;
     const failed = unlessRateLimit(error => screen.notify(`tf: issues: ${message(error)}`));
-    const client = gh.client(token);
+    const client = clientFor(token);
     const events = new gh.GH({ github: client, repo, interval: every, onError: failed });
     const issues = issueMachines({
       events,
@@ -141,7 +147,7 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
   const eventPullRequests = new Set<number>();
   let everyPullRequest = false;
   const runPullRequests = entity(whenSignedIn(async (token, repo) => {
-    const tick = { github: gh.client(token), repo, cwd, requests: agentRequests };
+    const tick = { github: clientFor(token), repo, cwd, requests: agentRequests };
     const every = everyPullRequest;
     const numbers = [...eventPullRequests];
     everyPullRequest = false;
@@ -168,7 +174,7 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
   const machines = {
     main: entity(runMain),
     pane: entity(whenSignedIn((token, repo) =>
-      gh.paneIssues(gh.client(token), repo).then(screen.issues, unlessRateLimit(error => screen.fail(message(error)))))),
+      gh.paneIssues(clientFor(token), repo).then(screen.issues, unlessRateLimit(error => screen.fail(message(error)))))),
     // The pull request machine, once per open pull request (#782).
     pullRequests: () => pullRequest(),
     agents: entity(whenSignedIn((token, repo) => agents.tend(token, repo))),
@@ -205,7 +211,8 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
           stopIssues?.();
           stopIssues = undefined;
         };
-        return pullRequestEvents(cwd, signIn, onError, conflicts, closed, { hub, watch: every, poll }, number => void pullRequest(number));
+        return githubToken(signIn).then(token =>
+          pullRequestEvents(cwd, signIn, onError, conflicts, closed, { hub, watch: every, poll, github: clientFor(token) }, number => void pullRequest(number)));
       })
       .then(source => {
         if (source === undefined || stopListening === undefined) { return; }
@@ -219,6 +226,11 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
 
   return {
     machines,
+    // For the loop's socket, so a command asks the loop rather than GitHub.
+    gitHub: async () => {
+      const { token, repo } = await signedIn();
+      return { github: clientFor(token), repo };
+    },
     // A restart reruns every machine once.
     show: () => Promise.all(Object.values(machines).map(rerun => rerun())),
     start,

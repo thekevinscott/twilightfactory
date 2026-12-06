@@ -36,8 +36,8 @@ program
   .description("print the state tf derives for this repository, changing nothing")
   .requiredOption("--json", "as JSON")
   .action(async () => {
-    const { snapshot } = await import("./state.js");
-    process.stdout.write(`${JSON.stringify(await snapshot(process.cwd()), null, 2)}\n`);
+    const { loopSnapshot } = await import("./state.js");
+    process.stdout.write(`${JSON.stringify(await loopSnapshot(process.cwd()), null, 2)}\n`);
   });
 
 program
@@ -160,8 +160,8 @@ program
   .command("status")
   .description("print the state of main, the open issues, the pull requests and the recent runs, changing nothing")
   .action(async () => {
-    const { report } = await import("./state.js");
-    process.stdout.write(`${(await report(process.cwd())).join("\n")}\n`);
+    const { loopReport } = await import("./state.js");
+    process.stdout.write(`${(await loopReport(process.cwd())).join("\n")}\n`);
   });
 
 program
