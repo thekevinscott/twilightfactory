@@ -1,5 +1,6 @@
 import type { Issue, IssueComment, LabeledIssue } from "./issue-watchers.js";
 import type { MainValues } from "./main-watcher.js";
+import type { PullRequestCheck, PullRequestHead, PullRequestRun } from "./pull-request-head-watchers.js";
 import type { CheckedPullRequest, ClosedPullRequest, ConflictedPullRequest, PullRequest, ReviewedPullRequest } from "./pull-requests.js";
 import type { Run } from "./runs.js";
 import type { SubIssueChange } from "./sub-issues.js";
@@ -38,4 +39,12 @@ export interface GHEvents {
   "workflow_run.requested": Run;
   "workflow_run.in_progress": Run;
   "workflow_run.completed": Run;
+  pull_request_head: PullRequestHead;
+  "pull_request_head.pushed": PullRequestHead;
+  pull_request_run: PullRequestRun;
+  "pull_request_run.requested": PullRequestRun;
+  "pull_request_run.in_progress": PullRequestRun;
+  "pull_request_run.completed": PullRequestRun;
+  pull_request_check: PullRequestCheck;
+  "pull_request_check.completed": PullRequestCheck;
 }

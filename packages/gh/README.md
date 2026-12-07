@@ -6,6 +6,7 @@ The GitHub calls twilightfactory needs, one function each, on Octokit. Every fun
 |---|---|
 | `startRun(github, repo, kind)` | dispatch `tests.yml` on main with `kind=plain\|measured` |
 | `fileIssue(github, repo, run)` | create an issue labelled `red` |
+| `issueThread(github, repo, issue)`, `pullRequestThread(github, repo, number)` | read what an agent's task carries: the target, its comments, an issue's pull requests closed unmerged and a run-ci pull request's failed run. `tf prompt` runs in a process of its own that holds no events |
 | `recentRuns(github, repo, count)` | the last `count` `tests.yml` runs on main |
 | `runJobs(github, repo, runId)` | a run's jobs, latest attempt, with start and end times |
 | `jobLog(github, repo, jobId)` | a job's log, as text |
@@ -58,6 +59,11 @@ Every event `on` supports:
 | `workflow_run.requested` | `workflow_run` on `tests.yml`, `main` | `tests.yml` runs on main | `interval` (60s) | `Run` |
 | `workflow_run.in_progress` | `workflow_run` on `tests.yml`, `main` | `tests.yml` runs on main | `interval` (60s) | `Run` |
 | `workflow_run.completed` | `workflow_run` on `tests.yml`, `main` | `tests.yml` runs on main | `interval` (60s) | `Run` |
+| `pull_request_head.pushed` | `push` to the default branch; `pull_request` `opened`, `synchronize`, `reopened`, `edited` | open pull requests; each new head or base commit read once | `interval` (60s) | `{ number, headSha, committedAt, base, baseSha, baseCommittedAt }` |
+| `pull_request_run.requested` | `workflow_run` on `tests.yml`, matched to open pull requests by head sha | `tests.yml` runs on any branch, the newest on each open pull request's head | `interval` (60s) | `{ number, run: Run }` |
+| `pull_request_run.in_progress` | the same | the same | `interval` (60s) | the same |
+| `pull_request_run.completed` | the same | the same | `interval` (60s) | the same |
+| `pull_request_check.completed` | `check_run.completed`, matched to open pull requests by head sha | check runs on the head of each open pull request labeled `run-ci` | `interval` (60s) | `{ number, headSha, check: { id, name, conclusion, completedAt } }` |
 
 A listener on a family (`pull_request`) hears every type under it. `on` returns the unsubscribe; a family nobody listens to is not polled, and its webhooks are ignored.
 

@@ -54,8 +54,8 @@ program
   .description("print one issue with its body and comments, changing nothing")
   .requiredOption("--json", "as JSON")
   .action(async (number: string) => {
-    const { issue } = await import("./state.js");
-    process.stdout.write(`${JSON.stringify(await issue(process.cwd(), Number(number)), null, 2)}\n`);
+    const { loopIssue } = await import("./state.js");
+    process.stdout.write(`${JSON.stringify(await loopIssue(process.cwd(), Number(number)), null, 2)}\n`);
   });
 
 program

@@ -14,16 +14,25 @@ async function stopIfStale($: EngineInterface, cli: string, unit: string) {
 }
 
 // systemd-run's properties reach only a unit it makes. A session's unit keeps the loop's unit loaded, so the loop starts
-// again as its unit was first made (#1313). A runtime drop-in gives every unit of that name the same settings.
-async function restartOnNewCode($: EngineInterface, unit: string) {
+// again as its unit was first made (#1313). Runtime drop-ins give every unit of that name the same settings, the SSH
+// command included, so systemd's own restart on new code keeps the key (#1404).
+async function dropIns($: EngineInterface, unit: string, ssh: string | undefined) {
   const runtime = await $.env.get('XDG_RUNTIME_DIR')
   if (!runtime) { return }
   const dir = `${runtime}/systemd/user/${unit}.d`
-  const settings = ['[Service]', 'Restart=on-success', 'RestartSec=1', ''].join('\n')
-  if ((await $.fs.read(`${dir}/restart.conf`).catch(() => '')) === settings) { return }
-  await run($, ['mkdir', '-p', dir])
-  await $.fs.write(`${dir}/restart.conf`, settings)
-  await run($, ['systemctl', '--user', 'daemon-reload'])
+  const files: [string, string][] = [['restart.conf', ['[Service]', 'Restart=on-success', 'RestartSec=1', ''].join('\n')]]
+  if (ssh) {
+    const quoted = `GIT_SSH_COMMAND=${ssh}`.replaceAll('\\', '\\\\').replaceAll('"', '\\"').replaceAll('%', '%%')
+    files.push(['ssh.conf', ['[Service]', `Environment="${quoted}"`, ''].join('\n')])
+  }
+  let changed = false
+  for (const [file, settings] of files) {
+    if ((await $.fs.read(`${dir}/${file}`).catch(() => '')) === settings) { continue }
+    await run($, ['mkdir', '-p', dir])
+    await $.fs.write(`${dir}/${file}`, settings)
+    changed = true
+  }
+  if (changed) { await run($, ['systemctl', '--user', 'daemon-reload']) }
 }
 
 // systemd refuses a second unit of the same name, so every session asks and one loop runs per repository.
@@ -40,7 +49,7 @@ async function daemon($: EngineInterface, cli: string, repo: string, checkout: s
   const setenv = [...((await $.env.get('GH_TOKEN')) ? ['--setenv=GH_TOKEN'] : []), ...(ssh ? ['--setenv=GIT_SSH_COMMAND'] : [])]
   if (ssh) { await run($, ['systemctl', '--user', 'set-environment', `GIT_SSH_COMMAND=${ssh}`]) }
   // The loop exits 0 only on new code (#597); systemd starts it again in a second rather than at the next refresh (#1278).
-  await restartOnNewCode($, `tf-run-${name}.service`)
+  await dropIns($, `tf-run-${name}.service`, ssh)
   const restart = ['--property=Restart=on-success', '--property=RestartSec=1']
   const started = await run($, ['systemd-run', '--user', '--collect', `--unit=tf-run-${name}`, '--property=StopWhenUnneeded=yes', ...restart, `--working-directory=${checkout}`, ...setenv, 'node', cli, 'run'])
   // A loop that exited stays loaded while a session's unit wants it, and systemd-run refuses a loaded name (#698).

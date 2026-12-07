@@ -1,6 +1,6 @@
 import type { Octokit } from "@octokit/rest";
 import { openPullRequests } from "./open-pull-requests.js";
-import { type Kind, RED_LABEL, type Run, WORKFLOW } from "./runs.js";
+import { type Kind, RED_LABEL, RUN_CI_LABEL, type Run, WORKFLOW } from "./runs.js";
 
 const split = (repo: string) => {
   const [owner = "", name = ""] = repo.split("/");
@@ -13,6 +13,14 @@ export const commentOnIssue = async (github: Octokit, repo: string, number: numb
 
 export const issueComments = async (github: Octokit, repo: string, number: number): Promise<string[]> =>
   (await github.rest.issues.listComments({ ...split(repo), issue_number: number, per_page: 100 })).data.map(({ body }) => body ?? "");
+
+// The same read as `issueComments`, so a held client answers it from that one.
+export const authoredIssueComments = async (github: Octokit, repo: string, number: number): Promise<{ author: string; createdAt: string; body: string }[]> =>
+  (await github.rest.issues.listComments({ ...split(repo), issue_number: number, per_page: 100 })).data.map(comment => ({
+    author: comment.user?.login ?? "",
+    createdAt: comment.created_at,
+    body: comment.body ?? "",
+  }));
 
 export const datedIssueComments = async (github: Octokit, repo: string, number: number): Promise<{ body: string; createdAt: string }[]> =>
   (await github.paginate(github.rest.issues.listComments, { ...split(repo), issue_number: number, per_page: 100 })).map(comment => ({
@@ -34,8 +42,6 @@ export const closingIssues = async (github: Octokit, repo: string, number: numbe
   return result.repository.pullRequest?.closingIssuesReferences.nodes.map(issue => issue.number) ?? [];
 };
 
-// "Main is green" judges a pull request with this label by its own tests.yml run rather than main's.
-export const RUN_CI_LABEL = "run-ci";
 
 // A pull request that closes an open red issue fixes main, so it opts into its own run.
 // Reconciled on every refresh rather than on open, so a fix opened while tf was down still gets the label.
@@ -166,6 +172,7 @@ export {
   openRedIssues,
   PR_WORKFLOW,
   RED_LABEL,
+  RUN_CI_LABEL,
   type Run,
   recentRuns,
   runKind,
@@ -192,8 +199,11 @@ export * from "./fix.js";
 export * from "./flake.js";
 export * from "./mark-ready.js";
 export * from "./issue-pull-request.js";
+export * from "./issue-pull-request-map.js";
 export * from "./endpoint-cache.js";
 export * from "./subscriptions.js";
 export * from "./waits-on.js";
+export * from "./agent-prompts.js";
 export type { Issue, IssueComment, LabeledIssue } from "./issue-watchers.js";
+export type { PullRequestCheck, PullRequestHead, PullRequestRun } from "./pull-request-head-watchers.js";
 export type { SubIssueChange } from "./sub-issues.js";

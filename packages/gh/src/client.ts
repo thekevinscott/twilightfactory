@@ -3,6 +3,7 @@ import { throttling } from "@octokit/plugin-throttling";
 import Bottleneck from "bottleneck";
 import { LRUCache } from "lru-cache";
 import { Octokit } from "@octokit/rest";
+import { holder } from "./held.js";
 import { isWrite, PATH_HEADER, pathOf, type Sent } from "./request-path.js";
 
 type Options = ConstructorParameters<typeof Octokit>[0];
@@ -215,13 +216,15 @@ const line = (key: string) => {
 };
 
 // <FLAG:3> The loop's queries keep the one a second they had, which caps its GraphQL volume until #1377 cuts it.
-// A read someone waits on (`paced: false`) skips that line.
-const lineOf = (pool: string, paced: boolean, sent: Sent) => {
+// A read someone waits on (`paced: false`) skips that line. A background client's queries keep a line of their own,
+// so the loop's sweep over every worktree doesn't hold up an agent's PR by half a minute (#1324).
+const lineOf = (pool: string, paced: boolean, background: boolean, sent: Sent) => {
   if (isWrite(sent)) { return line(`${pool} writes`); }
-  return sent.url === "/graphql" && paced ? line(`${pool} queries`) : undefined;
+  if (sent.url !== "/graphql" || !paced) { return; }
+  return line(background ? `${pool} background queries` : `${pool} queries`);
 };
 
-interface Pacing { paced?: boolean; timeout?: number; budget?: number }
+interface Pacing { paced?: boolean; timeout?: number; budget?: number; background?: boolean; held?: boolean }
 
 // The throttling plugin spaces writes and retries secondary limits, but on a primary limit it only retries the call
 // that hit it; new calls would still go out. So the pool refuses them itself until the reset.
@@ -229,7 +232,8 @@ interface Pacing { paced?: boolean; timeout?: number; budget?: number }
 // neither waits behind the pool's paced calls nor joins one in flight, as the loop answers `tf state` too (#1159).
 // `timeout` bounds each try of a request, for a read whose caller gives up after a while (#836), and `budget` all the
 // client's requests together, counted from its creation. Such a client fails a secondary limit rather than wait to retry (#838).
-export const pooled = (pool: string, options: Options = {}, { paced = true, timeout, budget }: Pacing = {}): Octokit => {
+// A `held` client sends nothing: it answers a read with the pool's last answer to it, and rejects the rest.
+export const pooled = (pool: string, options: Options = {}, { paced = true, timeout, budget, background = false, held = false }: Pacing = {}): Octokit => {
   const fetch = options.request?.fetch as Fetch | undefined;
   const spent = budget === undefined ? undefined : AbortSignal.timeout(budget);
   const octokit = new Throttled({
@@ -247,8 +251,10 @@ export const pooled = (pool: string, options: Options = {}, { paced = true, time
   octokit.hook.wrap("request", async (request, requestOptions) => {
     requestOptions.headers = { "x-github-api-version": API_VERSION, [PATH_HEADER]: pathOf(requestOptions), ...requestOptions.headers };
     checkPaused(pool);
+    const hold = holder(pool, requestOptions, octokit.request.endpoint(requestOptions));
+    if (held) { return hold.answer(); }
     try {
-      const spaced = lineOf(pool, paced, requestOptions);
+      const spaced = lineOf(pool, paced, background, requestOptions);
       const sendNow = async () => {
         checkPaused(pool);
         const endpoint = octokit.request.endpoint(requestOptions);
@@ -263,6 +269,7 @@ export const pooled = (pool: string, options: Options = {}, { paced = true, time
       const endpoint = octokit.request.endpoint(requestOptions);
       const response = paced ? await coalesced(pool, endpoint, () => limiter(pool).schedule(send)) : await coalesced(`${pool} unpaced`, endpoint, send);
       if (paced) { pace(pool, response.headers); }
+      hold.keep(response);
       return response;
     } catch (error) {
       if (paced) { pace(pool, (error as { response?: { headers?: Headers } }).response?.headers); }
