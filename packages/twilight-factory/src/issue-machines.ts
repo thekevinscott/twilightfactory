@@ -142,7 +142,10 @@ export const issueMachines = ({ events, github, repo, cwd, launch, stop: stopAge
     }
     const { title, labels } = entry.issue;
     const target = issueAgent({ github, repo, cwd, issue: { number, title, labels }, launch: launch(number) });
-    const state = await agentStep(target, { labels, lastChange: targetLastChange(entry.comments) });
+    const input = { labels, lastChange: targetLastChange(entry.comments) };
+    // The issue's state stays AGENT, so nothing but the minute's tick would step it again to start the agent (#1333).
+    let state = await agentStep(target, input);
+    if (state === "CREATE_WORKTREE") { state = await agentStep(target, input); }
     // tf's own label change, until GitHub's next poll reports it; without it the next tick would comment again. Applied
     // to the labels as they are now, so a claim removed during the action stays removed (#1311).
     const now = entry.issue?.labels.filter(label => label !== COMPLETE_LABEL) ?? [];
