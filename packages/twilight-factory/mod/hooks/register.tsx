@@ -7,7 +7,7 @@ import { diffView } from './diff'
 import { FADE_MS, HOLD_MS, envMs } from './fade'
 import { runJson } from './failure'
 import { failureRowCount, failureRows } from './failure-rows'
-import { cliPath, wanted } from './format'
+import { STALE_MS, cliPath, snapshotAge, wanted } from './format'
 import { closedIcons, issueRows, rereadCrashedIssue, resumeFading, rowKeys, trackClosed } from './issue-list'
 import { backKeys, openedIssue } from './issue-view'
 import { arrowKey, enterKey, rowActionKeys, upKey, vimKey } from './keys'
@@ -38,7 +38,7 @@ const snapshot = atom({ plugin: 'tf', key: 'snapshot' } as const, { issues: [] }
 // A read that failed to list the issues closed none of them.
 const readIssues = (value: Snapshot | undefined) => (value && !(value.error || value.issuesError) ? value.issues : undefined)
 
-// The mod draws what `tf state --json` reads; Kevin's approvals of drafts go through `tf approve`. tf's loop is `tf run`, which the mod starts when none runs.
+// The mod draws what `tf state --json` reads. tf's loop is `tf run`, which the mod starts when none runs.
 // The agents run here, as subagents of this session: tf's process starts none.
 // The status row's menu starts a tests run on main, as tf's own does.
 // tf's issue and pull request machines start and stop their agents here, as tf-worker subagents (#805).
@@ -150,11 +150,11 @@ export const register: Register = on => {
       if (listed && icons) { await trackClosed($, previous, listed, icons) }
       await resize($)
     }
-    // A tick reads GitHub only to retry a read that failed; GitHub's changes come from tf's loop (#749).
+    // A tick reads GitHub only to retry a failed read or one half way to stale (#1238); changes come from the loop (#749).
     const refreshOnce = async (github: boolean) => {
       await loop().catch(() => undefined)
-      const { failure, error } = await read($, snapshot)
-      if (github || failure || error) { await readGithub() }
+      const shown = await read($, snapshot)
+      if (github || shown.failure || shown.error || snapshotAge(shown) >= STALE_MS / 2) { await readGithub() }
       const after = await read($, snapshot)
       if (!(after.failure || after.error)) { await rereadCrashedIssue($).catch(() => undefined) }
     }

@@ -59,6 +59,8 @@ export interface Release {
 
 export interface Snapshot {
   repo?: string
+  // When tf's loop built this snapshot; a read may answer with an earlier one (#1238).
+  builtAt?: string
   main?: Main
   review?: Review
   release?: Release
@@ -80,15 +82,6 @@ export interface Snapshot {
   warning?: string
   // Commits main lacks from origin/main, set once tf should have pulled them.
   behind?: number
-}
-
-// A draft waiting on Kevin's approval for the issue (#519).
-export interface Approval {
-  number: number
-  title: string
-  url: string
-  body: string
-  files: { name: string; additions: number; deletions: number }[]
 }
 
 // The open pull request on the issue's branch.
@@ -114,8 +107,6 @@ export interface IssueDetail {
   stateReason?: string
   body: string
   comments: { author: string; createdAt: string; body: string }[]
-  // Smallest first: the first is the one to approve.
-  approvals?: Approval[]
   pullRequest?: IssuePullRequest
   // The URL of the newest open or merged pull request that closes the issue.
   closingPullRequest?: string

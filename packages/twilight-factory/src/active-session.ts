@@ -11,7 +11,7 @@ import { githubRepo } from "./github-repo.js";
 // for it over HTTP on a Unix socket, and derives it from systemd on every call, so a restart changes nothing.
 
 // Calls the mod makes before it changes anything.
-const WRITES = new Set(["agent", "release", "approve", "reject", "dispatch", "review", "close", "claim"]);
+const WRITES = new Set(["agent", "release", "dispatch", "review", "close", "claim"]);
 
 const unitName = (repo: string) => repo.replaceAll(/[^A-Za-z0-9]+/g, "-");
 
@@ -67,12 +67,13 @@ const latest = (build: () => Promise<object>, buildMs: number) => {
       throw new DeadlinePassed(`the state build passed its ${buildMs}ms deadline`);
     });
   const rebuild = () => {
+    // builtAt lets the pane tell an earlier snapshot from a fresh one (#1238).
     building ??= Promise.race([build(), deadline()])
       .then(
         value => {
-          last = value;
+          last = { ...value, builtAt: new Date().toISOString() };
           missed = undefined;
-          return value;
+          return last;
         },
         (error: unknown) => {
           if (error instanceof DeadlinePassed) { missed = error; }

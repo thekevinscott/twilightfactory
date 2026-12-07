@@ -130,23 +130,6 @@ test('When the agent\'s PR goes red, tf starts a new agent with that run', async
   expect(message).toContain('#95');
 }, 60_000);
 
-// No PR closes #91, but open draft #96 says `Refs #91` and starts with "Needs Kevin's approval" (#518).
-test('When the agent\'s draft PR waits on Kevin\'s approval, tf hands the issue to Kevin and starts no new agent', async ({ terminal }) => {
-  const requests = await proxyRequests();
-  const term = await selectNewest(terminal, 'issue-agent/awaiting-approval', requests.log, 'gho_issue_agent_awaiting');
-  term.write('a');
-  await requests.next(isAgent);
-  await expectTerminal(term.getByText(/#91\s+🙋/)).toBeVisible({ timeout: 20_000 });
-  const isFixLookup = ({ body }: { body: string }) => body.includes('FixPullRequests');
-  const lookups = requestLog(requests.log).filter(isFixLookup).length;
-  await vi.waitFor(() => {
-    if (requestLog(requests.log).filter(isFixLookup).length < lookups + 5) { throw new Error('too few refreshes'); }
-  }, { timeout: 10_000 });
-  expect(sessionStarts(requests.log)).toHaveLength(1);
-  const isComment = ({ method, url }: { method: string; url: string }) => method === 'POST' && url.endsWith('/issues/91/comments');
-  expect(requestLog(requests.log).filter(isComment)).toHaveLength(0);
-}, 60_000);
-
 const isAsk = ({ method, url, body }: { method: string; url: string; body: string }) =>
   method === 'POST' && url.endsWith('/issues/91/comments') && body.includes('<!-- tf:asked -->');
 
