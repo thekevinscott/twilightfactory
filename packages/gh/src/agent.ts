@@ -75,6 +75,10 @@ export const createPullRequest = async (github: Octokit, repo: string, pr: NewPu
   return created.pullRequest.url;
 };
 
+export const updatePullRequestBody = async (github: Octokit, repo: string, number: number, body: string) => {
+  await github.rest.pulls.update({ ...split(repo), pull_number: number, body });
+};
+
 export const autoMerge = async (github: Octokit, repo: string, number: number) => {
   const { data } = await github.rest.pulls.get({ ...split(repo), pull_number: number });
   return enableAutoMerge(github, { nodeId: data.node_id, draft: data.draft ?? false });
