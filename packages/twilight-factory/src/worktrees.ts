@@ -161,13 +161,20 @@ const buildFailure = (error: unknown) => {
   return [...lines(stderr), ...lines(stdout)].find(line => /\berror\b/i.test(line)) ?? lines(stderr).at(-1) ?? lines(stdout).at(-1) ?? failure(error);
 };
 
+let building = false;
+// True while after_pull runs: its build changes tf's code a package at a time (#1174).
+export const afterPullRunning = () => building;
+
 const afterPull = async (cwd: string): Promise<{ line: string; built: boolean } | undefined> => {
   const command = (await loadConfig(cwd).catch(() => undefined))?.after_pull;
   if (!command) { return undefined; }
+  building = true;
   try {
     await promisify(execFile)("sh", ["-c", command], { cwd: await git(cwd, "rev-parse", "--show-toplevel") });
   } catch (error) {
     return { line: `after_pull failed: ${buildFailure(error)}`, built: false };
+  } finally {
+    building = false;
   }
   return { line: `ran after_pull: ${command}`, built: true };
 };

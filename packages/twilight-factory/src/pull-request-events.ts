@@ -20,9 +20,15 @@ const closedPullRequests = (cwd: string, github: GitHub, repo: string, { onNotic
   return entity(async () => {
     const recent = await recentPullRequests(github, repo);
     const pulled = await pullMain(cwd);
+    const notify = (fresh: string[]) => {
+      for (const line of fresh) {
+        if (!shown.has(line)) { onNotice(line); }
+      }
+    };
+    // Shown before the sweep: tf may exit on its new code as soon as after_pull ends (#1174).
+    notify(pulled.lines);
     const lines = [...pulled.lines, ...(await sweepWorktrees(cwd, closedBranches(recent)))];
-    const fresh = lines.filter(text => !shown.has(text));
-    for (const line of fresh) { onNotice(line); }
+    notify(lines.slice(pulled.lines.length));
     shown = new Set(lines);
     if (pulled.built) { onBuilt(); }
   });

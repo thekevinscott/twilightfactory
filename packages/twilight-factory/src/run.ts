@@ -10,6 +10,7 @@ import { githubRepo } from "./github-repo.js";
 import { PAUSED } from "./rate-limit.js";
 import { report, snapshot } from "./state.js";
 import { githubToken } from "./token.js";
+import { afterPullRunning } from "./worktrees.js";
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
@@ -97,8 +98,9 @@ export const run = (cwd: string) => {
   void core.show();
   // No Pi here to reload into, so the loop exits on new code and whoever started it starts it again: the mod does each refresh.
   let exiting = false;
+  // Exiting mid-build would kill after_pull with the loop and leave a half-built dist to start on (#1174).
   watchCode(async () => {
-    if (exiting) { return; }
+    if (exiting || afterPullRunning()) { return; }
     exiting = true;
     process.stdout.write("tf: exiting: its code changed\n");
     await logCalls("at exit", onError);

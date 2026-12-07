@@ -164,8 +164,8 @@ interface ReadOnlyOptions {
 }
 
 // tf's mod in a Claude Code session that isn't the active one: tf's loop answers that pid 1, an older session in
-// the repository, writes. The loop reads GitHub from its own proxy session, so `log` holds only the mod's requests,
-// and `loopLog(log)` the loop's.
+// the repository, writes. The loop reads the fixture from its own proxy session, so `log` holds only the mod's requests,
+// and `loopLog(log)` the loop's. `systemd` logs each refresh's start of the loop (clockTicks).
 export const startReadOnly = async (terminal: TerminalFactory, { mod, fixture, cwd = gitRepo(), env = {} }: ReadOnlyOptions) => {
   const systemd = path.join(mkdtempSync(path.join(tmpdir(), 'tf-systemd-')), 'argv');
   writeFileSync(systemd, '--user\n--unit=tf-session-thekevinscott-twilightfactory-1\n\n');
@@ -173,7 +173,7 @@ export const startReadOnly = async (terminal: TerminalFactory, { mod, fixture, c
   const requests = await proxyRequests();
   const term = startClaude(terminal, { mod, env: { ...proxyEnv(fixture, requests.log), GH_TOKEN: 'gho_mod', ...shared, ...env }, cols: 160, cwd });
   await expectTerminal(term.getByText('read-only: another session is active')).toBeVisible({ timeout: 20_000 });
-  return { term, cwd, ...requests };
+  return { term, cwd, systemd, ...requests };
 };
 
 interface Request {
