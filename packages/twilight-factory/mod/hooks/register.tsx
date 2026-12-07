@@ -7,7 +7,7 @@ import { diffView } from './diff'
 import { FADE_MS, HOLD_MS, envMs } from './fade'
 import { runJson } from './failure'
 import { failureRowCount, failureRows } from './failure-rows'
-import { STALE_MS, cliPath, snapshotAge, wanted } from './format'
+import { STALE_MS, cliPath, restarting, snapshotAge, wanted } from './format'
 import { closedIcons, issueRows, rereadCrashedIssue, resumeFading, rowKeys, trackClosed } from './issue-list'
 import { backKeys, openedIssue } from './issue-view'
 import { arrowKey, enterKey, rowActionKeys, upKey, vimKey } from './keys'
@@ -104,18 +104,13 @@ export const register: Register = on => {
     const journal = (repo: string) => {
       if (journaling) { return }
       journaling = true
-      const onOutput = async (noticeDetail: string | undefined) => {
-        try {
-          await update($, snapshot, last => ({ ...last, noticeDetail }))
-          await resize($)
-        } catch {
-          // The next notice or read draws it.
-        }
-      }
+      // The next notice or read draws what a failed update missed.
+      const mark = (change: Partial<Snapshot>) => void update($, snapshot, last => ({ ...last, ...change })).then(() => resize($)).catch(() => undefined)
       void followNotices($, repo, {
         onChange: () => void refresh('github'),
+        onRestart: () => mark({ restarting: Date.now() }),
         onLine: line => void agentRequest($, home, line),
-        onOutput: output => void onOutput(output),
+        onOutput: noticeDetail => mark({ noticeDetail }),
       }).catch(() => undefined)
     }
     session.hold = envMs(await $.env.get('TF_FADE_HOLD_MS'), HOLD_MS)
@@ -136,8 +131,9 @@ export const register: Register = on => {
       const { issues: previous } = await read($, snapshot)
       const listed = readIssues(value)
       const icons = listed && (await closedIcons($, previous, listed))
-      // A failed read keeps the issues last shown.
-      await update($, snapshot, last => (value ? { ...value, readOnly: last.readOnly, noticeDetail: last.noticeDetail } : { ...last, failure, failureDetail: detail }))
+      // A failed read keeps the issues last shown, and while the loop restarts on new code it shows no failure (#1278).
+      const failed = (last: Snapshot) => (restarting(last) ? last : { ...last, failure, failureDetail: detail })
+      await update($, snapshot, last => (value ? { ...value, readOnly: last.readOnly, noticeDetail: last.noticeDetail } : failed(last)))
       if (listed && icons) { await trackClosed($, previous, listed, icons) }
       await resize($)
     }
@@ -145,7 +141,7 @@ export const register: Register = on => {
     const refreshOnce = async (github: boolean) => {
       await loop().catch(() => undefined)
       const shown = await read($, snapshot)
-      if (github || shown.failure || shown.error || snapshotAge(shown) >= STALE_MS / 2) { await readGithub() }
+      if (github || shown.failure || shown.error || shown.restarting !== undefined || snapshotAge(shown) >= STALE_MS / 2) { await readGithub() }
       const after = await read($, snapshot)
       if (!(after.failure || after.error)) { await rereadCrashedIssue($).catch(() => undefined) }
     }

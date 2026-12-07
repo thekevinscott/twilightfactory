@@ -72,9 +72,15 @@ const age = (ms: number) => (ms < 3_600_000 ? `${Math.floor(ms / 60_000)}m` : `$
 // NaN for a snapshot with no build time.
 export const snapshotAge = ({ builtAt }: Snapshot) => Date.now() - Date.parse(builtAt ?? '')
 
+// A loop that exited on new code is back in seconds; past this its reads fail as any other (#1278).
+export const RESTART_MS = 60_000
+
+export const restarting = ({ restarting: since }: Snapshot) => since !== undefined && Date.now() - since < RESTART_MS
+
 export const status = (snapshot: Snapshot) => {
   const { main, error, failure, warning, behind, readOnly } = snapshot
-  const state = (failure && `tf ${FAILED[failure]}`) ?? error ?? [main ? label(main) : '⚪ checking', ...(readOnly ? ['read-only: another session is active'] : [])].join(' · ')
+  const loop = [...(restarting(snapshot) ? ['tf restarting: its code changed'] : []), ...(readOnly ? ['read-only: another session is active'] : [])]
+  const state = (failure && `tf ${FAILED[failure]}`) ?? error ?? [main ? label(main) : '⚪ checking', ...loop].join(' · ')
   const stale = snapshotAge(snapshot)
   const old = stale >= STALE_MS ? [`stale: ${age(stale)} old`] : []
   const lag = behind ? [`main is ${behind} commit${behind === 1 ? '' : 's'} behind origin/main`] : []
