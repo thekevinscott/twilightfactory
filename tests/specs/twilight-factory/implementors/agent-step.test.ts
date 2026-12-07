@@ -99,7 +99,7 @@ test('A complete agent with no commits on a target labeled complete waits', asyn
   expect(github.requests).toEqual([]);
 });
 
-test('Re-claiming an agent that already commented starts it again on a fresh main, and posts nothing (#1164)', async () => {
+test('A restarted agent with no commits of its own starts from the latest main, and posts nothing (#1164)', async () => {
   const { step, withState, dir, cwd, github, launched } = setup();
   await step();
   withState({ state: 'complete', tries: 1 });
@@ -108,10 +108,22 @@ test('Re-claiming an agent that already commented starts it again on a fresh mai
   git(cwd, 'commit', '-q', '--allow-empty', '-m', '#1156 lands');
   git(cwd, 'push', '-q', 'origin', 'main');
   const posted = github.requests.length;
-  expect(await step({ labels: [] })).toBe('START_AGENT');
+  expect(await step({ labels: ['complete'], lastChange: '2026-12-07T00:00:00Z' })).toBe('START_AGENT');
   expect(github.requests.slice(posted).filter(({ method }) => method === 'POST')).toEqual([]);
-  expect(launched).toEqual([{ dir, seen: undefined }]);
+  expect(launched).toEqual([{ dir, seen: '2026-12-07T00:00:00Z' }]);
   expect(git(dir, 'rev-parse', 'HEAD')).toBe(git(cwd, 'rev-parse', 'main'));
+});
+
+test('A restarted agent with commits of its own keeps its base', async () => {
+  const { step, withState, dir, cwd } = setup();
+  await step();
+  withState({ state: 'working', tries: 1, pid: DEAD_PID });
+  commit(dir);
+  const own = git(dir, 'rev-parse', 'HEAD');
+  git(cwd, 'commit', '-q', '--allow-empty', '-m', 'main moves');
+  git(cwd, 'push', '-q', 'origin', 'main');
+  expect(await step()).toBe('START_AGENT');
+  expect(git(dir, 'rev-parse', 'HEAD')).toBe(own);
 });
 
 test('A complete agent with commits that are not delivered delivers them', async () => {
