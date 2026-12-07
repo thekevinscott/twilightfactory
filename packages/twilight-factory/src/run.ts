@@ -66,6 +66,7 @@ export const run = (cwd: string) => {
   const core = tfCore({
     cwd,
     agentRequests: journalRequests(line => process.stdout.write(line)),
+    readState: signedIn => snapshot(cwd, signedIn),
     screen: {
       signIn: verification => print("sign in", verification && `enter ${verification.userCode} at ${verification.verificationUri}`),
       state: (text, running) => {
@@ -92,7 +93,7 @@ export const run = (cwd: string) => {
       },
     },
   });
-  const reads = { state: async () => snapshot(cwd, await core.gitHub()), status: async () => report(cwd, await core.gitHub()) };
+  const reads = { state: async () => snapshot(cwd, await core.heldGitHub()), status: async () => report(cwd, await core.gitHub()) };
   githubRepo(cwd).then(repo => serveActiveSession(repo, reads), onError);
   setInterval(() => void logCalls("last hour", onError), HOUR).unref();
   void core.show();
