@@ -128,9 +128,10 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
 
   // One issue machine per issue, from GitHub's events (#781). The timer stands for worktrees and agents' processes.
   let stopIssues: (() => void) | undefined;
-  const runIssues = async (every: number, refresh: number) => {
+  const runIssues = async (every: number, refresh: number): Promise<void> => {
     const found = await signedIn().catch(() => undefined);
-    if (!found || stopped || !agentRequests) { return; }
+    if (stopped || !agentRequests) { return; }
+    if (!found) { const retry = setTimeout(() => void runIssues(every, refresh), refresh); stopIssues = () => clearTimeout(retry); return; }
     const { token, repo } = found;
     const failed = unlessRateLimit(error => screen.notify(`tf: issues: ${message(error)}`));
     const client = clientFor(token);
@@ -256,7 +257,6 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
           for (const stop of stops) { stop(); }
           hub.stop();
           stopIssues?.();
-          stopIssues = undefined;
         };
         return githubToken(signIn).then(token =>
           pullRequestEvents(cwd, signIn, onError, conflicts, closed, { hub, watch: every, poll, github: clientFor(token) }, number => void pullRequest(number), comment => addComment(pullRequestComments, comment), facts));
