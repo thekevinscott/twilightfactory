@@ -1,5 +1,0 @@
-{
-  "name": "example",
-  "cron": "0 9 * * 1",
-  "label": "example"
-}
