@@ -88,7 +88,7 @@ export const run = (cwd: string) => {
           onError(error);
           return [];
         });
-        await closeSuperseded(gh.client(token), repo, found.map(({ issue }) => issue)).catch(onError);
+        await closeSuperseded(gh.client(token, {}, { background: true }), repo, found.map(({ issue }) => issue)).catch(onError);
       },
     },
   });
