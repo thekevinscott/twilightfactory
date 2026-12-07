@@ -63,6 +63,11 @@ export const agentImplementor = (target: AgentTarget, seen?: string): Implemento
       const { dir, stateFile, comment } = await where();
       await gh.removeLabel(github, repo, number, COMPLETE_LABEL);
       await rm(comment, { force: true });
+      // An agent with nothing committed has nothing to lose by catching up, so one claimed again long after starts
+      // from today's base (#1164).
+      await git(dir, "fetch", "-q", "origin", target.from).catch(() => undefined);
+      const ahead = await git(dir, "rev-list", "--count", `origin/${target.from}..HEAD`).catch(() => "unknown");
+      if (ahead === "0") { await git(dir, "merge", "-q", "--ff-only", `origin/${target.from}`).catch(() => undefined); }
       const state = await readState(stateFile);
       await writeState(stateFile, { ...state, tries: (state.tries ?? 0) + 1 });
       await target.launch(dir, stateFile, seen);
