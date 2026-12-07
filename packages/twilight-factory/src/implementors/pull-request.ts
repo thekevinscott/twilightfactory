@@ -54,9 +54,10 @@ export const pullRequestAgent = ({ github, repo, cwd, pr, launch }: PullRequestA
   stateFile: PULL_REQUEST_STATE_FILE,
   launch,
   deliver: async dir => {
-    await push(dir, pr.head);
     const issue = ISSUE_BRANCH.exec(pr.head)?.groups?.issue;
-    if (issue) { await gh.updatePullRequestBody(github, repo, pr.number, (await pullRequestBody(dir, Number(issue))).body); }
+    const body = issue ? (await pullRequestBody(dir, Number(issue))).body : undefined;
+    await push(dir, pr.head);
+    if (body !== undefined) { await gh.updatePullRequestBody(github, repo, pr.number, body); }
   },
   delivered: dir => pushed(dir, pr.head),
   keepStateFile: false,

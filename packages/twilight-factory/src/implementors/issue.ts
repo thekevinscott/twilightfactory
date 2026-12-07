@@ -86,8 +86,8 @@ const deliver = (context: IssueAgentContext, branch: string) => async (dir: stri
     return;
   }
   const open = pulls.find(isOpen);
-  await push(dir, branch);
   const { body, approval } = await pullRequestBody(dir, issue.number);
+  await push(dir, branch);
   if (open) {
     await gh.updatePullRequestBody(github, repo, open.number, body);
     return;
