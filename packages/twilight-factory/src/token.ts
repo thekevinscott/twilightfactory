@@ -3,13 +3,9 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
-// biome-ignore lint/style/noRestrictedImports: sign-in, before packages/gh has a token to call with. <FLAG:3> Not moved into packages/gh.
-import { createOAuthDeviceAuth } from "@octokit/auth-oauth-device";
+import { deviceSignIn, type Verification } from "twilight-gh";
 
-export interface Verification {
-  userCode: string;
-  verificationUri: string;
-}
+export type { Verification } from "twilight-gh";
 
 const configDir = () => path.join(process.env.XDG_CONFIG_HOME || path.join(homedir(), ".config"), "twilightfactory");
 
@@ -35,14 +31,7 @@ const fromFile = async (): Promise<string | undefined> => {
 };
 
 const signIn = async (clientId: string, onVerification: (verification: Verification) => void): Promise<string> => {
-  const auth = createOAuthDeviceAuth({
-    clientType: "oauth-app",
-    clientId,
-    scopes: ["repo"],
-    onVerification: ({ user_code, verification_uri }) =>
-      onVerification({ userCode: user_code, verificationUri: verification_uri }),
-  });
-  const { token } = await auth({ type: "oauth" });
+  const token = await deviceSignIn(clientId, onVerification);
   await mkdir(path.dirname(tokenFile()), { recursive: true, mode: 0o700 });
   await writeFile(tokenFile(), `${token}\n`, { mode: 0o600 });
   return token;

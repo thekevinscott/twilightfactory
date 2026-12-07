@@ -18,7 +18,6 @@
   "dependencies": {
     "@earendil-works/pi-coding-agent": "1.7.0",
     "@earendil-works/pi-tui": "1.7.0",
-    "@octokit/auth-oauth-device": "^8.0.5",
     "commander": "^15.1.0",
     "dirsql": "^0.4.183",
     "pi-claude-bridge": "0.13.1",
