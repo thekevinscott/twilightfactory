@@ -56,13 +56,19 @@ const message = (error: unknown) => (error instanceof Error ? error.message : St
 
 export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, afterState, agentRequests }: Host) => {
   const signIn = (verification: Verification) => screen.signIn(verification);
-  // The loop's one client: every machine, the event sources and the loop's socket read through it (#1158).
+  // The loop's one client: every machine and the event sources read through it (#1158).
   let shared: { token: string; github: ReturnType<typeof gh.client> } | undefined;
   const clientFor = (token: string) => {
     if (shared?.token !== token) { shared = { token, github: gh.client(token) }; }
     return shared.github;
   };
   const github = async () => clientFor(await githubToken(() => undefined));
+  // A command waits on the socket's answer, so its reads skip the pacing of the client's pool (#724).
+  let socket: typeof shared;
+  const socketClient = (token: string) => {
+    if (socket?.token !== token) { socket = { token, github: gh.client(token, {}, { paced: false }) }; }
+    return socket.github;
+  };
 
   const signedIn = async () => {
     const token = await githubToken(signIn);
@@ -230,7 +236,7 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
     // For the loop's socket, so a command asks the loop rather than GitHub.
     gitHub: async () => {
       const { token, repo } = await signedIn();
-      return { github: clientFor(token), repo };
+      return { github: socketClient(token), repo };
     },
     // A restart reruns every machine once.
     show: () => Promise.all(Object.values(machines).map(rerun => rerun())),
