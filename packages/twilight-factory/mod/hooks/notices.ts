@@ -44,15 +44,18 @@ interface Listeners {
   onLine?: (line: string) => void
   // A notice's process output, or undefined once main pulls again.
   onOutput?: (output: string | undefined) => void
+  // The loop is exiting on new code, and systemd starts it again (run.ts, #1278).
+  onRestart?: () => void
 }
 
 // tf run writes its notices to its unit's journal. Following from now on shows each once, as they come, with
 // nothing kept.
-export async function followNotices($: EngineInterface, repo: string, { onChange, onLine, onOutput }: Listeners) {
+export async function followNotices($: EngineInterface, repo: string, { onChange, onLine, onOutput, onRestart }: Listeners) {
   const journal = spawn($, { argv: ['journalctl', '--user', `--unit=${unitOf(repo)}`, '--follow', '--lines=0', '--output=cat'] })
   await eachLine(journal, line => {
     onLine?.(line)
     if (changed(line)) { onChange() }
+    if (line === 'tf: exiting: its code changed') { onRestart?.() }
     const text = noticeText(line)
     if (!text) { return }
     const notice = chatNotice(text)

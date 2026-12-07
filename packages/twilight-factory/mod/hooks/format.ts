@@ -52,7 +52,11 @@ const runProgress = ({ started, typical }: Main) => {
   return typical && elapsed < typical ? ` · ${clock(elapsed)} / ~${clock(typical)}` : ` · ${clock(elapsed)}`
 }
 
+const TONES = { green: '🟢', blue: '🔵', orange: '🟠', red: '🔴' }
+
+// A loop running code older than the mod's sends no label (#658).
 const label = (main: Main) => {
+  if (main.label !== undefined) { return [main.tone ? TONES[main.tone] : '', `${main.label}${main.running ? runProgress(main) : ''}`].filter(Boolean).join(' ') }
   const { state, running, fixing = [], phase } = main
   if (state === 'STOP' && running) { return `🟢 tests running (${running})${runProgress(main)}` }
   if (state === 'STOP' && fixing.length > 0 && phase === 'question') { return `🔴 stuck · fixer gave up on #${fixing.join(' #')} · waiting on Kevin` }
@@ -72,13 +76,20 @@ const age = (ms: number) => (ms < 3_600_000 ? `${Math.floor(ms / 60_000)}m` : `$
 // NaN for a snapshot with no build time.
 export const snapshotAge = ({ builtAt }: Snapshot) => Date.now() - Date.parse(builtAt ?? '')
 
+// A loop that exited on new code is back in seconds; past this its reads fail as any other (#1278).
+export const RESTART_MS = 60_000
+
+export const restarting = ({ restarting: since }: Snapshot) => since !== undefined && Date.now() - since < RESTART_MS
+
 export const status = (snapshot: Snapshot) => {
   const { main, error, failure, warning, behind, readOnly } = snapshot
-  const state = (failure && `tf ${FAILED[failure]}`) ?? error ?? [main ? label(main) : '⚪ checking', ...(readOnly ? ['read-only: another session is active'] : [])].join(' · ')
+  const loop = [...(restarting(snapshot) ? ['tf restarting: its code changed'] : []), ...(readOnly ? ['read-only: another session is active'] : [])]
+  const state = (failure && `tf ${FAILED[failure]}`) ?? error ?? [main ? label(main) : '⚪ checking', ...loop].join(' · ')
   const stale = snapshotAge(snapshot)
   const old = stale >= STALE_MS ? [`stale: ${age(stale)} old`] : []
   const lag = behind ? [`main is ${behind} commit${behind === 1 ? '' : 's'} behind origin/main`] : []
-  return [state, ...[...old, ...lag, ...(warning ? [warning] : [])].map(text => `⚠ ${text}`)].join(' · ')
+  const notes = snapshot.warnings?.map(({ text }) => text) ?? [...lag, ...(warning ? [warning] : [])]
+  return [state, ...[...old, ...notes].map(text => `⚠ ${text}`)].join(' · ')
 }
 
 const PROGRESS_CHUNKS = 8

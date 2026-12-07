@@ -42,7 +42,7 @@ test("tf state answers from the loop's gh without reading GitHub itself", async 
   const { tf, commandLog } = await loop('pr-pane/recent');
   const state = async () => JSON.parse((await tf('state', '--json')) ?? 'null');
   await expect.poll(async () => (await state())?.issues?.map((issue: { number: number }) => issue.number), { timeout: 15_000 }).toEqual([91, 90]);
-  expect((await state()).main).toEqual({ state: 'STOP', running: 'plain' });
+  expect((await state()).main).toEqual({ state: 'STOP', running: 'plain', label: 'tests running (plain)', tone: 'green' });
   expect(requestLog(commandLog)).toEqual([]);
 }, 30_000);
 

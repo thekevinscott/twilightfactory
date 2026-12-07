@@ -33,7 +33,13 @@ export interface Main {
   lastRun?: number
   // The running tests run's progress so far.
   progress?: RunProgress
+  // The state as the status row reads it, and its colour, from tf's API (#1275).
+  label?: string
+  tone?: 'green' | 'blue' | 'orange' | 'red'
 }
+
+// A warning the status row shows, with the detail behind its text.
+export type Warning = { kind: 'behind'; commits: number; text: string } | { kind: 'config'; text: string }
 
 export interface RunProgress {
   done: number
@@ -75,11 +81,14 @@ export interface Snapshot {
   failureDetail?: string
   // The output line the latest pull notice carried, kept across reads until main pulls again (#849).
   noticeDetail?: string
+  // When tf's loop said it was exiting on new code; set until a read answers again (#1278).
+  restarting?: number
   // tf's loop lets another Claude Code session in the repository write.
   readOnly?: boolean
   // The red fixer's phase, shown on the red issues' rows.
   phase?: string
   warning?: string
+  warnings?: Warning[]
   // Commits main lacks from origin/main, set once tf should have pulled them.
   behind?: number
 }

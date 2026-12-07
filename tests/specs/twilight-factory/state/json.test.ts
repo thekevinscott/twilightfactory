@@ -12,7 +12,7 @@ const state = async (fixture: string, log?: string) => {
 test('It prints the main state and the open issues as JSON', async () => {
   const { repo, main, issues } = await state('pr-pane/recent');
   expect(repo).toBe('thekevinscott/twilightfactory');
-  expect(main).toEqual({ state: 'STOP', running: 'plain' });
+  expect(main).toEqual({ state: 'STOP', running: 'plain', label: 'tests running (plain)', tone: 'green' });
   expect(issues.map(issue => issue.number)).toEqual([91, 90]);
 });
 

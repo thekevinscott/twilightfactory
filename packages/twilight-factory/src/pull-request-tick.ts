@@ -34,6 +34,14 @@ const split = (repo: string) => {
   return { owner, repo: name };
 };
 
+const once = <T>(read: () => Promise<T>) => {
+  let started: Promise<T> | undefined;
+  return () => {
+    started ??= read();
+    return started;
+  };
+};
+
 type PullItem = Awaited<ReturnType<GitHub["rest"]["pulls"]["list"]>>["data"][number];
 
 const openPullRequest = (item: PullItem): OpenPullRequest => ({
@@ -60,8 +68,8 @@ export const comments = async (github: GitHub, repo: string, number: number): Pr
     createdAt: created_at,
   }));
 
-const conflicted = async (github: GitHub, repo: string, number: number) =>
-  (await github.rest.pulls.get({ ...split(repo), pull_number: number })).data.mergeable_state === "dirty";
+const mergeableState = async (github: GitHub, repo: string, number: number) =>
+  (await github.rest.pulls.get({ ...split(repo), pull_number: number })).data.mergeable_state;
 
 const latest = (times: string[]) => times.toSorted((a, b) => Date.parse(a) - Date.parse(b)).at(-1);
 
@@ -108,6 +116,11 @@ const prAgentWorking = (cwd: string, pr: OpenPullRequest) =>
   agentWorking({ cwd, branch: pr.head, from: pr.head, stateFile: PULL_REQUEST_STATE_FILE, delivered: dir => pushed(dir, pr.head) }, pr.labels);
 
 type Conflicted = () => Promise<boolean>;
+type Stuck = () => Promise<boolean>;
+
+// Only a pull request GitHub blocks costs the details query, which says whether its required checks pass and since when.
+const stuck = async (github: GitHub, repo: string, number: number, blocked: boolean) =>
+  blocked && (await gh.pullRequestDetails(github, repo, [number])).some(detail => gh.isStuck(detail));
 
 // Read in the machine's order and only as far as it looks, which spares GitHub's rate limit.
 export const pullRequestInput = async (
@@ -115,15 +128,20 @@ export const pullRequestInput = async (
   repo: string,
   cwd: string,
   pr: OpenPullRequest,
-  isConflicted: Conflicted = () => conflicted(github, repo, pr.number),
+  isConflicted?: Conflicted,
+  isStuck?: Stuck,
 ): Promise<PullRequestInput> => {
+  const state = once(() => mergeableState(github, repo, pr.number));
+  const conflicted = isConflicted ?? (async () => (await state()) === "dirty");
+  const blocked = isStuck ?? (async () => stuck(github, repo, pr.number, (await state()) === "blocked"));
   // A draft counts as auto-merge off, so SET_TO_AUTOMERGE marks it ready (#1233).
   const autoMerge = pr.autoMerge && !pr.draft;
-  const none = { autoMerge, conflicted: false, newComments: false, ownTestsFailed: false };
+  const none = { autoMerge, conflicted: false, newComments: false, ownTestsFailed: false, stuck: false };
   if (await prAgentWorking(cwd, pr)) { return { ...none, agentWorking: true }; }
-  if (await isConflicted()) { return { ...none, agentWorking: false, conflicted: true }; }
+  if (await conflicted()) { return { ...none, agentWorking: false, conflicted: true }; }
   if (await newComments(github, repo, pr)) { return { ...none, agentWorking: false, newComments: true }; }
-  return { ...none, agentWorking: false, ownTestsFailed: await ownTestsFailed(github, repo, pr) };
+  if (await ownTestsFailed(github, repo, pr)) { return { ...none, agentWorking: false, ownTestsFailed: true }; }
+  return { ...none, agentWorking: false, stuck: autoMerge && (await blocked()) };
 };
 
 const baseLastCommit = async (github: GitHub, repo: string, pr: OpenPullRequest) =>
@@ -172,9 +190,9 @@ export const stopAgentEndWatches = () => {
   endWatches.clear();
 };
 
-export const tickPullRequest = async (tick: PullRequestTick, pr: OpenPullRequest, isConflicted?: Conflicted) => {
+export const tickPullRequest = async (tick: PullRequestTick, pr: OpenPullRequest, isConflicted?: Conflicted, isStuck?: Stuck) => {
   const { github, repo, cwd } = tick;
-  const input = await pullRequestInput(github, repo, cwd, pr, isConflicted);
+  const input = await pullRequestInput(github, repo, cwd, pr, isConflicted, isStuck);
   const state = pullRequestState(input);
   await pullRequestImplementor({ github, repo, pr, agent: agentOf(tick, pr, input.conflicted) })[state]();
   await watchEnd(tick, pr);
@@ -185,27 +203,28 @@ export const tickPullRequest = async (tick: PullRequestTick, pr: OpenPullRequest
 export const tickPullRequestNumber = async (tick: PullRequestTick, number: number) => {
   const { data } = await tick.github.rest.pulls.get({ ...split(tick.repo), pull_number: number });
   if (data.state !== "open") { return; }
-  return tickPullRequest(tick, openPullRequest(data as PullItem), async () => data.mergeable_state === "dirty");
+  return tickPullRequest(
+    tick,
+    openPullRequest(data as PullItem),
+    async () => data.mergeable_state === "dirty",
+    () => stuck(tick.github, tick.repo, number, data.mergeable_state === "blocked"),
+  );
 };
 
-const once = <T>(read: () => Promise<T>) => {
-  let started: Promise<T> | undefined;
-  return () => {
-    started ??= read();
-    return started;
-  };
-};
-
-// The conflicts of every open pull request come from one query, asked only once a machine looks at them.
+// Which open pull requests conflict and which GitHub blocks come from one query, asked only once a machine looks at them.
+// Only the blocked ones cost the details query.
 export const tickPullRequests = async (tick: PullRequestTick, onError: (number: number, error: unknown) => void) => {
   const open = await openPullRequests(tick.github, tick.repo);
-  const conflicts = once(() => gh.conflictingPullRequests(tick.github, tick.repo));
-  const conflicting = (number: number) => async () => (await conflicts()).has(number);
-  const states: [number, PullRequestState][] = [];
+  const states = once(() => gh.mergeStates(tick.github, tick.repo));
+  const conflicting = (number: number) => async () => (await states()).conflicting.has(number);
+  const details = once(async () => gh.pullRequestDetails(tick.github, tick.repo, [...(await states()).blocked]));
+  const stuckOne = (number: number) => async () =>
+    (await states()).blocked.has(number) && (await details()).some(detail => detail.number === number && gh.isStuck(detail));
+  const ticked: [number, PullRequestState][] = [];
   for (const pr of open) {
-    await tickPullRequest(tick, pr, conflicting(pr.number)).then(
+    await tickPullRequest(tick, pr, conflicting(pr.number), stuckOne(pr.number)).then(
       state => {
-        states.push([pr.number, state]);
+        ticked.push([pr.number, state]);
       },
       (error: unknown) => {
         if (gh.isRateLimit(error)) { throw error; }
@@ -213,5 +232,5 @@ export const tickPullRequests = async (tick: PullRequestTick, onError: (number: 
       },
     );
   }
-  return states;
+  return ticked;
 };

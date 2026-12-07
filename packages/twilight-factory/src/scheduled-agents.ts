@@ -20,7 +20,6 @@ export const SCHEDULED_STATE_FILE = ".state/scheduled/agent.json";
 
 const readJson = <T>(file: string) => readFile(file, "utf8").then(text => JSON.parse(text) as T, () => undefined);
 
-// A sample, such as agents/example/, says `"disabled": true` in its agent.json.
 export const scheduledAgents = async (cwd: string): Promise<ScheduledAgent[]> => {
   const rows = await database(cwd).query("SELECT name, cron, label FROM scheduled WHERE disabled = 0 ORDER BY name");
   return rows.map(row => ({ name: String(row.name), cron: String(row.cron), label: String(row.label) }));

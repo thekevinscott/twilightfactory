@@ -7,8 +7,6 @@ An agent is a folder:
 - `agents/<name>/system.md`: the agent's brief.
 - `agents/<name>/agent.json`: its config. `name` is the folder's name. `cron` is a five-field cron expression, read in UTC. `label` goes on the issues it files. `"disabled": true` keeps tf from scheduling it.
 
-`agents/example/` is a sample, so it is disabled.
-
 `tf run` runs this machine on every tick, once per agent (`src/scheduled-agents.ts`, #1125).
 
 Each agent works in `.worktrees/agent-<name>` on branch `agent-<name>`, with its state file at `.state/scheduled/agent.json`. The worktree stays between runs, so the state file is how tf knows when the agent last ran. Nothing else is stored.
