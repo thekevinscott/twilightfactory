@@ -37,7 +37,7 @@ async function spawnAgent($: EngineInterface, cwd: string, issue: number) {
     return
   }
   const description = `issue #${issue}`
-  const { deny, agentId } = await $.agent.spawn({ prompt: task.stdout, description, cwd: dir })
+  const { deny, agentId } = await $.agent.spawn({ prompt: task.stdout, description, subagentType: 'tf-worker', cwd: dir })
   if (deny) {
     $.ui.toast(`tf: no agent on #${issue}: ${FAILED[denied($, description, deny)]}`)
     return
