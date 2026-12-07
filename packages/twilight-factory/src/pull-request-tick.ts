@@ -80,15 +80,6 @@ const newComments = async (github: GitHub, repo: string, pr: OpenPullRequest) =>
   return pushedAt === undefined || Date.parse(others) > Date.parse(pushedAt);
 };
 
-const DECISIVE = new Set(["APPROVED", "CHANGES_REQUESTED", "DISMISSED"]);
-
-// Only people review; a bot's approval is not Kevin's.
-const approved = async (github: GitHub, repo: string, number: number) => {
-  const { data } = await github.rest.pulls.listReviews({ ...split(repo), pull_number: number, per_page: 100 });
-  const decisive = data.filter(({ state, user }) => user?.type !== "Bot" && DECISIVE.has(state));
-  return decisive.toSorted((a, b) => Date.parse(a.submitted_at ?? "") - Date.parse(b.submitted_at ?? "")).at(-1)?.state === "APPROVED";
-};
-
 const GATE = "Main is green";
 
 // The gate passes a run that fails only what main fails (#1048); an agent on that run would race its merge (#1200).
@@ -126,11 +117,11 @@ export const pullRequestInput = async (
   pr: OpenPullRequest,
   isConflicted: Conflicted = () => conflicted(github, repo, pr.number),
 ): Promise<PullRequestInput> => {
-  // A draft has auto-merge off, so past its approval it reads the rest as a ready pull request does (#1182).
-  const none = { draft: pr.draft, approved: false, autoMerge: pr.autoMerge && !pr.draft, conflicted: false, newComments: false, ownTestsFailed: false };
-  if (pr.draft && (await approved(github, repo, pr.number))) { return { ...none, approved: true, agentWorking: false }; }
+  // A draft counts as auto-merge off, so SET_TO_AUTOMERGE marks it ready (#1233).
+  const autoMerge = pr.autoMerge && !pr.draft;
+  const none = { autoMerge, conflicted: false, newComments: false, ownTestsFailed: false };
   if (await prAgentWorking(cwd, pr)) { return { ...none, agentWorking: true }; }
-  if (!(pr.autoMerge || pr.draft)) { return { ...none, agentWorking: false }; }
+  if (!autoMerge) { return { ...none, agentWorking: false }; }
   if (await isConflicted()) { return { ...none, agentWorking: false, conflicted: true }; }
   if (await newComments(github, repo, pr)) { return { ...none, agentWorking: false, newComments: true }; }
   return { ...none, agentWorking: false, ownTestsFailed: await ownTestsFailed(github, repo, pr) };

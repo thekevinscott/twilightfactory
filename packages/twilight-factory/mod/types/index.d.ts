@@ -82,15 +82,6 @@ export interface Snapshot {
   behind?: number
 }
 
-// A draft waiting on Kevin's approval for the issue (#519).
-export interface Approval {
-  number: number
-  title: string
-  url: string
-  body: string
-  files: { name: string; additions: number; deletions: number }[]
-}
-
 // The open pull request on the issue's branch.
 export interface IssuePullRequest {
   number: number
@@ -114,8 +105,6 @@ export interface IssueDetail {
   stateReason?: string
   body: string
   comments: { author: string; createdAt: string; body: string }[]
-  // Smallest first: the first is the one to approve.
-  approvals?: Approval[]
   pullRequest?: IssuePullRequest
   // The URL of the newest open or merged pull request that closes the issue.
   closingPullRequest?: string

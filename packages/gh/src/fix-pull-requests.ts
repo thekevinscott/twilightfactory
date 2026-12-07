@@ -1,5 +1,4 @@
 import type { Octokit } from "@octokit/rest";
-import { NEEDS_APPROVAL } from "./approvals.js";
 
 const split = (repo: string) => {
   const [owner = "", name = ""] = repo.split("/");
@@ -17,8 +16,7 @@ const fixPullRequestsQuery = `query FixPullRequests($owner: String!, $repo: Stri
   repository(owner: $owner, name: $repo) {
     issue(number: $number) {
       labels(first: 50) { nodes { name } }
-      closedByPullRequestsReferences(first: 50, includeClosedPrs: true) { nodes { number headRefName headRefOid merged closed isDraft body } }
-      timelineItems(itemTypes: [CROSS_REFERENCED_EVENT], last: 100) { nodes { ... on CrossReferencedEvent { source { ... on PullRequest { number isDraft state body } } } } }
+      closedByPullRequestsReferences(first: 50, includeClosedPrs: true) { nodes { number headRefName headRefOid merged closed } }
     }
   }
 }`;
@@ -29,18 +27,11 @@ interface FixNode {
   headRefOid: string;
   merged: boolean;
   closed: boolean;
-  isDraft?: boolean;
-  body?: string;
-}
-
-interface MentionNode {
-  source?: { number?: number; isDraft?: boolean; state?: string; body?: string };
 }
 
 type FixIssue = {
   labels?: { nodes: { name: string }[] };
   closedByPullRequestsReferences: { nodes: FixNode[] };
-  timelineItems?: { nodes: MentionNode[] };
 } | null;
 
 const fixIssues = async (github: Octokit, repo: string, issues: number[]): Promise<FixIssue[]> => {
@@ -101,18 +92,4 @@ export const issuePullRequests = async (github: Octokit, repo: string, issue: nu
 export const closePullRequest = async (github: Octokit, repo: string, number: number, body: string): Promise<void> => {
   await github.rest.issues.createComment({ ...split(repo), issue_number: number, body });
   await github.rest.pulls.update({ ...split(repo), pull_number: number, state: "closed" });
-};
-
-interface Candidate { number?: number; open: boolean; isDraft?: boolean; body?: string }
-
-const waitsOnKevin = (pr: Candidate) => pr.open && pr.isDraft === true && (pr.body ?? "").trimStart().startsWith(NEEDS_APPROVAL);
-
-// An open draft that waits on Kevin's approval and closes or mentions one of the issues (`Fixes #N` or `Refs #N`), or null (#518).
-export const awaitingApproval = async (github: Octokit, repo: string, issues: number[]): Promise<number | null> => {
-  const found = await fixIssues(github, repo, issues);
-  const closing: Candidate[] = closingNodes(found).map(node => ({ number: node.number, open: !node.closed, isDraft: node.isDraft, body: node.body }));
-  const mentions: Candidate[] = found
-    .flatMap(issue => issue?.timelineItems?.nodes ?? [])
-    .map(({ source }) => ({ number: source?.number, open: source?.state === "OPEN", isDraft: source?.isDraft, body: source?.body }));
-  return closing.concat(mentions).find(waitsOnKevin)?.number ?? null;
 };

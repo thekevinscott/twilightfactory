@@ -65,12 +65,11 @@ export interface NewPullRequest {
   base: string;
   title: string;
   body: string;
-  draft?: boolean;
 }
 
 export const createPullRequest = async (github: Octokit, repo: string, pr: NewPullRequest): Promise<string> => {
   const { repository } = await github.graphql<{ repository: { id: string } }>(repositoryIdQuery, split(repo));
-  const input = { repositoryId: repository.id, headRefName: pr.head, baseRefName: pr.base, title: pr.title, body: pr.body, draft: pr.draft ?? false };
+  const input = { repositoryId: repository.id, headRefName: pr.head, baseRefName: pr.base, title: pr.title, body: pr.body, draft: false };
   const { createPullRequest: created } = await github.graphql<{ createPullRequest: { pullRequest: { url: string } } }>(createMutation, { input });
   return created.pullRequest.url;
 };

@@ -143,7 +143,6 @@ export default function agentTools(pi: ExtensionAPI) {
       base: Type.Optional(Type.String({ description: "Defaults to main" })),
       title: Type.String(),
       body: Type.String(),
-      draft: Type.Optional(Type.Boolean()),
     }),
     execute: async (_id, params, _signal, _onUpdate, ctx) => {
       const { github, repo } = await target(ctx.cwd);

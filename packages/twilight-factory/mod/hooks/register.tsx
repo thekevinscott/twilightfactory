@@ -38,7 +38,7 @@ const snapshot = atom({ plugin: 'tf', key: 'snapshot' } as const, { issues: [] }
 // A read that failed to list the issues closed none of them.
 const readIssues = (value: Snapshot | undefined) => (value && !(value.error || value.issuesError) ? value.issues : undefined)
 
-// The mod draws what `tf state --json` reads; Kevin's approvals of drafts go through `tf approve`. tf's loop is `tf run`, which the mod starts when none runs.
+// The mod draws what `tf state --json` reads. tf's loop is `tf run`, which the mod starts when none runs.
 // The agents run here, as subagents of this session: tf's process starts none.
 // The status row's menu starts a tests run on main, as tf's own does.
 // tf's issue and pull request machines start and stop their agents here, as tf-worker subagents (#805).

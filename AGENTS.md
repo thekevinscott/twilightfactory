@@ -48,7 +48,7 @@ Open every PR body with one or two plain sentences on what the PR does and why, 
 
 Agents don't wait on CI, and they don't touch GitHub: tf's mod refuses them `gh` and `git push`. Write the spec and the fix, run lint and typecheck, and commit. tf pushes your commits, opens the PR ready with auto-merge on, and it merges right away. The hourly run on `main` tests the change. If it fails, tf's fixer fixes forward.
 
-- While `tf` runs, it turns on auto-merge (merge commit) on every refresh for each open pull request that lacks it. It skips drafts.
+- While `tf` runs, it turns on auto-merge (merge commit) on every refresh for each open pull request that lacks it. A draft goes ready first (#1233).
 - tf turns auto-merge off while an agent works on a pull request, and back on once the agent is done (#913).
 - Don't commit work that isn't ready: tf pushes what you have committed when you finish.
 - `pr-tests.yml` is an optional check that only Kevin dispatches. It runs only the specs a branch's diff against main touches (`.github/scripts/pr-tests.mjs` prints why), the full suite in four shards when the diff touches shared files, and only lint for docs. Specs and shards run twice, in parallel jobs, and each spec file added or changed runs three more times, so a timing flake fails there instead of on main. Each step is capped at 5 minutes. Never dispatch a run on `main`: only `tf` does, because those runs belong to its state machine.

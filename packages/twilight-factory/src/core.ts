@@ -50,7 +50,7 @@ export interface Reactions {
   onError: (error: unknown) => void;
 }
 
-// The rip cord: what a full review bar does is undecided (#178). Stopping merges or runs changes the state machine, which needs Kevin's approval.
+// The rip cord: what a full review bar does is undecided (#178).
 const pullRipCord = (_lines: number) => undefined;
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));

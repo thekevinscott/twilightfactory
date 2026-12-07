@@ -127,17 +127,6 @@ program
     await followTranscripts(project, row => process.stdout.write(`${JSON.stringify(row)}\n`));
   });
 
-program.command("approve <pr>").description("approve a draft waiting on Kevin's approval: mark it ready, then auto-merge takes over")
-  .action(async (pr: string) => (await import("./answer.js")).approve(process.cwd(), Number(pr)));
-
-program
-  .command("reject <pr>")
-  .description("reject a draft waiting on Kevin's approval: close it with a comment")
-  .action(async (pr: string) => {
-    const { reject } = await import("./answer.js");
-    await reject(process.cwd(), Number(pr));
-  });
-
 program
   .command("close <issue> [pullRequests...]")
   .description("close an issue and the open pull requests that close it")

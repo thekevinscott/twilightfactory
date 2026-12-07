@@ -253,11 +253,12 @@ const listed = (number: number, extra: object) => ({
   ...extra,
 });
 
-test('Each open pull request is ticked, and a draft without an approval waits', async () => {
+// #1233: a draft goes ready with auto-merge on, approved or not.
+test('Each open pull request is ticked, and a draft is set to auto-merge', async () => {
   const fake = github({ pulls: [listed(1, {}), listed(2, { draft: true }), listed(3, { auto_merge: { merge_method: 'merge' } })] });
   await tickPullRequests({ github: fake.github, repo, cwd: '.' }, (_number, error) => { throw error; });
   const enabled = fake.requests.filter(({ body }) => String(body?.query).includes('enablePullRequestAutoMerge')).map(({ body }) => (body?.variables as { pullRequestId: string } | undefined)?.pullRequestId);
-  expect(enabled).toEqual(['PR_1']);
+  expect(enabled).toEqual(['PR_1', 'PR_2']);
 });
 
 test("The agent's prompt names the PR's branches and carries its comments", () => {
