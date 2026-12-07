@@ -5,7 +5,7 @@ import { clearBusy, markBusy } from './busy'
 import { run } from './home'
 import { denied, exited, FAILED, runOk, thrown } from './failure'
 import { cliPath } from './format'
-import { owns } from './issue'
+import { workingOn } from './issue'
 import { refusal } from './session'
 import { issueBranch, issueWorktree } from './worktree'
 
@@ -20,7 +20,7 @@ async function undelivered($: EngineInterface, dir: string) {
 
 // A worktree left by an earlier start with no agent in it gets the new agent (#941).
 async function spawnAgent($: EngineInterface, cwd: string, issue: number) {
-  if ((await $.agent.list()).some(owns(issue))) {
+  if ((await $.agent.list()).some(workingOn(issue))) {
     $.ui.toast(`tf: agent already on #${issue}`)
     return
   }
