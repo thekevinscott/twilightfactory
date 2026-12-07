@@ -32,7 +32,7 @@ const github = () =>
 test('Ticking every open pull request reads their conflicts in one query, not one read each', async () => {
   const fake = github();
   const states = await tickPullRequests({ github: fake.github, repo, cwd: '.' }, (_number, error) => { throw error; });
-  expect(states).toEqual([[1, 'WAIT'], [2, 'AGENT'], [3, 'WAIT']]);
+  expect(states).toEqual([[1, 'WAIT'], [2, 'DISABLE_AUTOMERGE'], [3, 'WAIT']]);
   expect(fake.requests.filter(({ url }) => /\/pulls\/\d+$/.test(new URL(url).pathname))).toEqual([]);
-  expect(fake.requests.filter(({ url }) => url.endsWith('/graphql'))).toHaveLength(1);
+  expect(fake.requests.filter(({ url, body }) => url.endsWith('/graphql') && !String(body?.query).includes('AutoMerge'))).toHaveLength(1);
 });

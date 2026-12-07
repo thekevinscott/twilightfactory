@@ -65,12 +65,12 @@ const mod = (started: AgentRequest[] = []): AgentRequests => ({
   stop: () => undefined,
 });
 
-test('A pull request without auto-merge gets it, and nothing else is read', async () => {
+test('A pull request without auto-merge gets it once nothing calls for an agent (#1198)', async () => {
   const fake = github();
   const state = await tickPullRequest({ github: fake.github, repo, cwd: '.' }, pr({ autoMerge: false }));
   expect(state).toBe('SET_TO_AUTOMERGE');
-  expect(paths(fake.requests)).toEqual(['POST /graphql']);
-  expect(String(fake.requests[0]?.body?.query)).toContain('enablePullRequestAutoMerge');
+  expect(paths(fake.requests).at(-1)).toBe('POST /graphql');
+  expect(String(fake.requests.at(-1)?.body?.query)).toContain('enablePullRequestAutoMerge');
 });
 
 test('A conflicted pull request enters the agent machine, which makes its worktree and then starts its agent', async () => {
@@ -78,11 +78,11 @@ test('A conflicted pull request enters the agent machine, which makes its worktr
   const fake = github({ mergeable: 'dirty' });
   const started: AgentRequest[] = [];
   const tick = { github: fake.github, repo, cwd, requests: mod(started) };
-  expect(await tickPullRequest(tick, pr())).toBe('AGENT');
+  expect(await tickPullRequest(tick, pr({ autoMerge: false }))).toBe('AGENT');
   expect(readState(dir)).toEqual({ state: 'not-started', tries: 0 });
   expect(git(dir, 'branch', '--show-current')).toBe('fix-thing');
   expect(started).toEqual([]);
-  await tickPullRequest(tick, pr());
+  await tickPullRequest(tick, pr({ autoMerge: false }));
   expect(started.map(request => [request.kind, request.number, request.dir])).toEqual([['pr', 40, dir]]);
   expect(readState(dir)).toMatchObject({ tries: 1, state: expect.stringMatching(/^(?:working|complete)$/) });
 });
@@ -91,8 +91,8 @@ test("The PR's agent pushes its commits once it is complete", async () => {
   const { cwd, origin, dir } = withBranch();
   const fake = github({ mergeable: 'dirty' });
   const tick = { github: fake.github, repo, cwd, requests: mod() };
-  await tickPullRequest(tick, pr());
-  await tickPullRequest(tick, pr());
+  await tickPullRequest(tick, pr({ autoMerge: false }));
+  await tickPullRequest(tick, pr({ autoMerge: false }));
   git(dir, 'commit', '-q', '--allow-empty', '-m', 'Resolve the conflict');
   const stateFile = path.join(dir, '.state/pr/agent.json');
   writeFileSync(stateFile, JSON.stringify({ ...readState(dir), state: 'complete' }));
@@ -108,7 +108,7 @@ const finishedAgent = (based: string) => {
   const started: AgentRequest[] = [];
   const tick = { github: fake.github, repo, cwd, requests: mod(started) };
   return { tick, started, finish: async () => {
-    await tickPullRequest(tick, pr({ labels: ['complete'] }));
+    await tickPullRequest(tick, pr({ autoMerge: false, labels: ['complete'] }));
     writeFileSync(path.join(dir, '.state/pr/agent.json'), JSON.stringify({ state: 'complete', tries: 1, seen: '2026-12-02T00:00:00Z' }));
   } };
 };
@@ -116,14 +116,14 @@ const finishedAgent = (based: string) => {
 test('A conflicted pull request whose agent finished gets another once main has moved since', async () => {
   const { tick, started, finish } = finishedAgent('2026-12-03T00:00:00Z');
   await finish();
-  await tickPullRequest(tick, pr({ labels: ['complete'] }));
+  await tickPullRequest(tick, pr({ autoMerge: false, labels: ['complete'] }));
   expect(started.map(request => [request.kind, request.number])).toEqual([['pr', 40]]);
 });
 
 test('A conflicted pull request whose agent finished waits while main has not moved since', async () => {
   const { tick, started, finish } = finishedAgent('2026-12-01T00:00:00Z');
   await finish();
-  await tickPullRequest(tick, pr({ labels: ['complete'] }));
+  await tickPullRequest(tick, pr({ autoMerge: false, labels: ['complete'] }));
   expect(started).toEqual([]);
 });
 
@@ -181,7 +181,7 @@ test('A comment newer than tf\'s last comment and push enters the agent machine'
     comments: [comment('tf said this\n\n<!-- tf:agent-comment -->', '2026-12-01T00:00:00Z'), comment('Please rename it', '2026-12-02T00:00:00Z')],
     pushed: '2026-12-01T12:00:00Z',
   });
-  expect(await tickPullRequest({ github: fake.github, repo, cwd: '.' }, pr())).toBe('AGENT');
+  expect(await tickPullRequest({ github: fake.github, repo, cwd: '.' }, pr({ autoMerge: false }))).toBe('AGENT');
 });
 
 test('A comment that tf answered with a push leaves the pull request waiting', async () => {
@@ -208,14 +208,14 @@ const run = (status: string, conclusion: string | null, updatedAt = '2026-12-02T
 
 test('A run-ci pull request whose newest own tests run on its head failed enters the agent machine', async () => {
   const fake = github({ runs: [run('completed', 'failure')] });
-  expect(await tickPullRequest({ github: fake.github, repo, cwd: '.' }, pr({ labels: ['run-ci'] }))).toBe('AGENT');
+  expect(await tickPullRequest({ github: fake.github, repo, cwd: '.' }, pr({ autoMerge: false, labels: ['run-ci'] }))).toBe('AGENT');
   const listed = fake.requests.find(({ url }) => url.includes('/actions/workflows/tests.yml/runs'));
   expect(new URL(String(listed?.url)).searchParams.get('head_sha')).toBe('abc');
 });
 
 test('A run-ci pull request whose newest own tests run timed out enters the agent machine', async () => {
   const fake = github({ runs: [run('completed', 'timed_out')] });
-  expect(await tickPullRequest({ github: fake.github, repo, cwd: '.' }, pr({ labels: ['run-ci'] }))).toBe('AGENT');
+  expect(await tickPullRequest({ github: fake.github, repo, cwd: '.' }, pr({ autoMerge: false, labels: ['run-ci'] }))).toBe('AGENT');
 });
 
 test.each([
@@ -236,7 +236,7 @@ test('A pull request without run-ci waits without reading its tests runs', async
 test('With no agent requests from the host, AGENT does nothing', async () => {
   const { cwd, dir } = withBranch();
   const fake = github({ mergeable: 'dirty' });
-  expect(await tickPullRequest({ github: fake.github, repo, cwd }, pr())).toBe('AGENT');
+  expect(await tickPullRequest({ github: fake.github, repo, cwd }, pr({ autoMerge: false }))).toBe('AGENT');
   expect(() => readState(dir)).toThrow();
 });
 
