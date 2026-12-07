@@ -7,10 +7,12 @@ export interface Issue {
   title: string
   url?: string
   state: 'open' | 'closed'
-  // The issue machine's icon.
+  // The issue machine's icon, from a loop older than the mod; the row draws `status` (#1281).
   icon?: string
   // The issue machine's state, e.g. PR while an open pull request closes it.
   status?: string
+  // Set by the mod while one of this session's agents works on the issue.
+  atWork?: true
   progress?: { done: number; total: number }
   // tf's newest comment on the issue or on an open pull request that closes it.
   note?: string
@@ -39,7 +41,11 @@ export interface Main {
 }
 
 // A warning the status row shows, with the detail behind its text.
-export type Warning = { kind: 'behind'; commits: number; text: string } | { kind: 'config'; text: string }
+export type Warning =
+  | { kind: 'read-only'; session: string; text: string }
+  | { kind: 'stale'; ms: number; text: string }
+  | { kind: 'behind'; commits: number; text: string }
+  | { kind: 'config'; text: string }
 
 export interface RunProgress {
   done: number
@@ -83,8 +89,6 @@ export interface Snapshot {
   noticeDetail?: string
   // When tf's loop said it was exiting on new code; set until a read answers again (#1278).
   restarting?: number
-  // tf's loop lets another Claude Code session in the repository write.
-  readOnly?: boolean
   // The red fixer's phase, shown on the red issues' rows.
   phase?: string
   warning?: string

@@ -43,9 +43,10 @@ program
   .command("state")
   .description("print the state tf derives for this repository, changing nothing")
   .requiredOption("--json", "as JSON")
-  .action(async () => {
+  .option("--session <pid>", "the Claude Code process asking, so the answer says whether it may write")
+  .action(async ({ session }: { session?: string }) => {
     const { loopSnapshot } = await import("./state.js");
-    process.stdout.write(`${JSON.stringify(await loopSnapshot(process.cwd()), null, 2)}\n`);
+    process.stdout.write(`${JSON.stringify(await loopSnapshot(process.cwd(), session), null, 2)}\n`);
   });
 
 program

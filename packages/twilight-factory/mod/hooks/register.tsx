@@ -8,7 +8,7 @@ import { FADE_MS, HOLD_MS, envMs } from './fade'
 import { runJson } from './failure'
 import { failureRowCount, failureRows } from './failure-rows'
 import { STALE_MS, cliPath, restarting, snapshotAge, wanted } from './format'
-import { closedIcons, issueRows, rereadCrashedIssue, resumeFading, rowKeys, trackClosed } from './issue-list'
+import { closedStatuses, issueRows, rereadCrashedIssue, resumeFading, rowKeys, trackClosed } from './issue-list'
 import { backKeys, openedIssue } from './issue-view'
 import { arrowKey, enterKey, rowActionKeys, upKey, vimKey } from './keys'
 import { findHome } from './home'
@@ -117,24 +117,27 @@ export const register: Register = on => {
     session.duration = Number(await $.env.get('TF_FADE_MS')) || FADE_MS
     const pinned = envMs(await $.env.get('TF_SPIN_FRAME'), -1)
     session.spinFrame = pinned < 0 ? undefined : pinned
+    // This session's Claude Code process, once the loop is started.
+    let claude: string | undefined
     const loop = async () => {
       const repo = await originRepo($, home).catch(() => undefined)
       if (!repo) { return }
       // From origin, not a state read, so a `tf state` that hangs can't keep agents from starting (#1218).
       journal(repo)
-      const { readOnly } = await startLoop($, cli, home, repo)
-      if (readOnly !== undefined) { await update($, snapshot, last => ({ ...last, readOnly })) }
+      claude = (await startLoop($, cli, home, repo)) ?? claude
     }
     const timeoutMs = envMs(await $.env.get('TF_STATE_TIMEOUT_MS'), 0)
     const readGithub = async () => {
-      const { value, failure, detail } = await runJson<Snapshot>($, ['node', cli, 'state', '--json'], timeoutMs ? { timeoutMs } : undefined)
+      // Named, so the answer says whether this session may write (#1281).
+      const asking = claude ? ['--session', claude] : []
+      const { value, failure, detail } = await runJson<Snapshot>($, ['node', cli, 'state', '--json', ...asking], timeoutMs ? { timeoutMs } : undefined)
       const { issues: previous } = await read($, snapshot)
       const listed = readIssues(value)
-      const icons = listed && (await closedIcons($, previous, listed))
+      const statuses = listed && (await closedStatuses($, previous, listed))
       // A failed read keeps the issues last shown, and while the loop restarts on new code it shows no failure (#1278).
       const failed = (last: Snapshot) => (restarting(last) ? last : { ...last, failure, failureDetail: detail })
-      await update($, snapshot, last => (value ? { ...value, readOnly: last.readOnly, noticeDetail: last.noticeDetail } : failed(last)))
-      if (listed && icons) { await trackClosed($, previous, listed, icons) }
+      await update($, snapshot, last => (value ? { ...value, noticeDetail: last.noticeDetail } : failed(last)))
+      if (listed && statuses) { await trackClosed($, previous, listed, statuses) }
       await resize($)
     }
     // A tick reads GitHub only to retry a failed read or one half way to stale (#1238); changes come from the loop (#749).

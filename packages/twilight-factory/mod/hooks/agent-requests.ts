@@ -46,7 +46,11 @@ async function spawn($: EngineInterface, cwd: string, request: Start, name: stri
   const task = await prompt($, cwd, request)
   if (task === undefined) { return }
   const { deny, agentId } = await $.agent.spawn({ prompt: task, description: name, subagentType: 'tf-worker', cwd: request.dir })
-  if (deny) { await markRefused($, request.stateFile, spawnDenied($, name, deny), deny) }
+  if (deny) {
+    const kind = spawnDenied($, name, deny)
+    $.ui.toast(`tf: no agent on #${request.number}: ${FAILED[kind]}`)
+    await markRefused($, request.stateFile, kind, deny)
+  }
   return agentId
 }
 
