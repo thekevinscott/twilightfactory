@@ -74,6 +74,11 @@ export const createPullRequest = async (github: Octokit, repo: string, pr: NewPu
   return created.pullRequest.url;
 };
 
+export const openPullRequest = async (github: Octokit, repo: string, pr: NewPullRequest): Promise<{ url: string; nodeId: string }> => {
+  const { data } = await github.rest.pulls.create({ ...split(repo), ...pr });
+  return { url: data.html_url, nodeId: data.node_id };
+};
+
 export const updatePullRequestBody = async (github: Octokit, repo: string, number: number, body: string) => {
   await github.rest.pulls.update({ ...split(repo), pull_number: number, body });
 };

@@ -101,9 +101,17 @@ review_chunk_size = 1000         # unreviewed lines that fill the review bar
 after_pull = "pnpm --dir packages/twilight-factory run build"  # run at the repo root after tf fast-forwards main
 worktree_setup = "just install"  # run in each agent worktree tf creates, before the agent starts
 tests_due = '"$TF_TESTS_DUE" 60m'  # decides when tests on main are due
+
+[review.server]                  # passed through to Vite's server options for the review site
+host = "myhost"                  # binds this host and shows http://myhost:<port>/ (default 127.0.0.1)
 ```
 
 The defaults are the values above, except `after_pull` and `worktree_setup`, which have none.
+
+`.twilightfactory.local.toml`, next to it, is read over it key by key and is
+gitignored. Values that belong to one machine, like the review server's
+`host`, go there. `[review.server]` keeps the port derived from the checkout
+unless it sets `port`.
 
 `tests_due` runs at the repo root on each tick. It reads JSON on stdin,
 `{ "inProgress", "lastRun": { "startedAt", "endedAt", "conclusion" }, "newCommits" }`,

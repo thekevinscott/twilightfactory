@@ -26,26 +26,12 @@ export interface IssueMachinesOptions {
   onError: (error: unknown) => void;
 }
 
-const split = (repo: string) => {
-  const [owner = "", name = ""] = repo.split("/");
-  return { owner, repo: name };
-};
-
 // The tf-worker agent has no GitHub access (.claude/agents/tf-worker.md), so its task carries the issue and its comments.
 export const issueAgentPrompt = async (github: GitHub, repo: string, issue: number) => {
-  const [{ data }, { data: comments }] = await Promise.all([
-    github.rest.issues.get({ ...split(repo), issue_number: issue }),
-    github.rest.issues.listComments({ ...split(repo), issue_number: issue, per_page: 100 }),
-  ]);
-  const thread = (list: typeof comments) => list.map(({ body, created_at }) => [`--- ${created_at}`, body ?? ""].join("\n")).join("\n\n") || "(none)";
+  const data = await gh.issueThread(github, repo, issue);
+  const thread = (list: gh.ThreadComment[]) => list.map(({ body, createdAt }) => [`--- ${createdAt}`, body].join("\n")).join("\n\n") || "(none)";
   // A fresh attempt after Kevin closed a PR unmerged starts from what he said there (#1115).
-  const closed = await gh.issuePullRequests(github, repo, issue, { closed: true }).then(pulls => pulls.filter(pr => pr.closed && !pr.merged), () => []);
-  const rejected = await Promise.all(
-    closed.map(async pr => {
-      const { data: prComments } = await github.rest.issues.listComments({ ...split(repo), issue_number: pr.number, per_page: 100 });
-      return [`--- ${pr.url}`, "", "Its comments, oldest first:", "", thread(prComments)].join("\n");
-    }),
-  );
+  const rejected = data.rejected.map(pr => [`--- ${pr.url}`, "", "Its comments, oldest first:", "", thread(pr.comments)].join("\n"));
   const rejections = rejected.length === 0 ? [] : [
     "",
     "These pull requests for the issue were closed without merging. Their commits are not on your branch and must not come back; take what was said on them into account:",
@@ -65,11 +51,11 @@ export const issueAgentPrompt = async (github: GitHub, repo: string, issue: numb
     "",
     "The issue:",
     "",
-    data.body ?? "",
+    data.body,
     "",
     "Its comments, oldest first:",
     "",
-    thread(comments),
+    thread(data.comments),
     ...rejections,
   ].join("\n");
 };
@@ -141,16 +127,11 @@ export const issueMachines = ({ events, github, repo, cwd, launch, stop: stopAge
       entry.commentsRead = true;
     }
     const { title, labels } = entry.issue;
-    // Closed on GitHub but not yet by its event: the machine takes it now, and stops and cleans up instead (#1339).
-    const open = async () => {
-      const { data } = await github.rest.issues.get({ ...split(repo), issue_number: number });
-      if (data.state !== "closed") { return true; }
-      if (entry.issue) { entry.issue = { ...entry.issue, state: "closed" }; }
-      entry.inputs.issue.push("closed");
-      return false;
-    };
-    const target = issueAgent({ github, repo, cwd, issue: { number, title, labels }, launch: launch(number), open });
-    const state = await agentStep(target, { labels, lastChange: targetLastChange(entry.comments) });
+    const target = issueAgent({ github, repo, cwd, issue: { number, title, labels }, launch: launch(number) });
+    const input = { labels, lastChange: targetLastChange(entry.comments) };
+    // The issue's state stays AGENT, so nothing but the minute's tick would step it again to start the agent (#1333).
+    let state = await agentStep(target, input);
+    if (state === "CREATE_WORKTREE") { state = await agentStep(target, input); }
     // tf's own label change, until GitHub's next poll reports it; without it the next tick would comment again. Applied
     // to the labels as they are now, so a claim removed during the action stays removed (#1311).
     const now = entry.issue?.labels.filter(label => label !== COMPLETE_LABEL) ?? [];

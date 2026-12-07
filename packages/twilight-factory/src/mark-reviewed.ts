@@ -34,15 +34,12 @@ export const markReviewed = async (cwd: string, sha: string, comments: string, n
   const branch = `review-${name}`;
   pushRecord(cwd, commit, `${REVIEWS_DIR}/${name}.md`, branch, comments);
   const { github, repo } = await signedIn(cwd);
-  const [owner = "", repoName = ""] = repo.split("/");
-  const { data } = await github.rest.pulls.create({
-    owner,
-    repo: repoName,
+  const { url, nodeId } = await gh.openPullRequest(github, repo, {
     head: branch,
     base: "main",
     title: `Mark main as of ${short} reviewed`,
     body: [`Records Kevin's review of main up to ${short}, so the review bar counts from there.`, comments.trim()].filter(Boolean).join("\n\n"),
   });
-  await gh.enableAutoMerge(github, { nodeId: data.node_id, draft: false });
-  return data.html_url;
+  await gh.enableAutoMerge(github, { nodeId, draft: false });
+  return url;
 };

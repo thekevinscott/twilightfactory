@@ -1,5 +1,6 @@
 {
   "name": "tests-speed",
   "cron": "0 4 * * *",
-  "label": "speed"
+  "label": "speed",
+  "runs": 5
 }

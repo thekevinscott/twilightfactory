@@ -60,14 +60,18 @@ const commitIn = (cwd: string, dir: string) => {
   git(dir, 'commit', '-q', '--allow-empty', '-m', 'Fix the thing');
 };
 
+// #1377: the branch's pull requests come from a REST read, which a 304 makes free.
+const restPulls = (pulls: unknown[]) => (pulls as { number: number; headRefName: string; headRefOid: string; merged: boolean; closed: boolean; isDraft: boolean }[])
+  .map(pr => ({ number: pr.number, head: { ref: pr.headRefName, sha: pr.headRefOid }, merged_at: pr.merged ? 'then' : null, state: pr.closed ? 'closed' : 'open', draft: pr.isDraft, html_url: '' }));
+
 const delivering = (pulls: unknown[]) => fakeGitHub(({ url, body }) => {
   if (url.endsWith('/graphql')) {
     const query = String(body?.query);
-    if (query.includes('IssuePullRequests')) { return { data: { repository: { issue: { closedByPullRequestsReferences: { nodes: pulls } } } } }; }
     if (query.includes('RepositoryId')) { return { data: { repository: { id: 'R_1' } } }; }
     if (query.includes('PullRequestCreate')) { return { data: { createPullRequest: { pullRequest: { url: 'https://github.com/owner/name/pull/40' } } } }; }
     return { data: {} };
   }
+  if (new URL(url).pathname.endsWith('/pulls')) { return restPulls(pulls); }
   if (url.endsWith('/pulls/40')) { return { node_id: 'PR_40', draft: false }; }
   return {};
 });
@@ -82,7 +86,7 @@ test("The issue's DELIVER pushes the branch and opens a PR that fixes the issue,
   const target = issueAgent({ github: github.github, repo, cwd, issue: { number: 12, title: 'The thing is broken', labels: ['claim'] }, launch: async () => undefined });
   await target.deliver(dir);
   expect(git(origin, 'log', '-1', '--format=%s', 'issue-12')).toBe('Fix the thing');
-  expect(graphql(github.requests)).toEqual(['IssuePullRequests', 'RepositoryId', 'PullRequestCreate', 'EnableAutoMerge']);
+  expect(graphql(github.requests)).toEqual(['RepositoryId', 'PullRequestCreate', 'EnableAutoMerge']);
   const created = github.requests.find(({ body }) => String(body?.query).includes('PullRequestCreate'));
   const { input } = (created?.body?.variables ?? {}) as { input: { headRefName: string; baseRefName: string; title: string; body: string } };
   expect(input).toMatchObject({ headRefName: 'issue-12', baseRefName: 'main', title: 'The thing is broken' });
@@ -108,7 +112,7 @@ test("The issue's DELIVER only pushes once its PR exists", async () => {
   const target = issueAgent({ github: github.github, repo, cwd, issue: { number: 12, title: 't', labels: ['claim'] }, launch: async () => undefined });
   await target.deliver(dir);
   expect(git(origin, 'log', '-1', '--format=%s', 'issue-12')).toBe('Fix the thing');
-  expect(graphql(github.requests)).toEqual(['IssuePullRequests']);
+  expect(graphql(github.requests)).toEqual([]);
 });
 
 // #1188: an agent that reworks the PR rewrites the body from the branch, so Kevin reviews the current summary.
@@ -146,7 +150,7 @@ test("The issue's DELIVER opens no new PR once the branch's PR closed unmerged",
   const github = delivering([closedUnmerged(git(dir, 'rev-parse', 'HEAD'))]);
   const target = issueAgent({ github: github.github, repo, cwd, issue: { number: 12, title: 't', labels: ['claim'] }, launch: async () => undefined });
   await target.deliver(dir);
-  expect(graphql(github.requests)).toEqual(['IssuePullRequests']);
+  expect(graphql(github.requests)).toEqual([]);
 });
 
 // #1115: with the issue still open, a PR closed unmerged gets a fresh attempt from origin/main, not a stuck issue.
@@ -177,7 +181,7 @@ test("The issue's DELIVER resets a branch whose PR closed unmerged to origin/mai
   expect(git(dir, 'rev-parse', 'HEAD')).toBe(git(dir, 'rev-parse', 'origin/main'));
   expect(git(origin, 'branch', '--list', 'issue-12')).toBe('');
   expect(JSON.parse(readFileSync(stateFile, 'utf8'))).toMatchObject({ state: 'not-started', tries: 1 });
-  expect(graphql(github.requests)).toEqual(['IssuePullRequests']);
+  expect(graphql(github.requests)).toEqual([]);
 });
 
 test("The issue's DELIVER opens a new PR from new commits after a PR closed unmerged", async () => {
@@ -189,7 +193,7 @@ test("The issue's DELIVER opens a new PR from new commits after a PR closed unme
   const github = delivering([closedUnmerged(rejected)]);
   const target = issueAgent({ github: github.github, repo, cwd, issue: { number: 12, title: 't', labels: ['claim'] }, launch: async () => undefined });
   await target.deliver(dir);
-  expect(graphql(github.requests)).toEqual(['IssuePullRequests', 'RepositoryId', 'PullRequestCreate', 'EnableAutoMerge']);
+  expect(graphql(github.requests)).toEqual(['RepositoryId', 'PullRequestCreate', 'EnableAutoMerge']);
   expect(git(origin, 'log', '-1', '--format=%s', 'issue-12')).toBe('Fix the thing another way');
 });
 
@@ -202,7 +206,7 @@ test("The issue's DELIVER opens a ready PR with auto-merge even when a commit sa
   const github = delivering([]);
   const target = issueAgent({ github: github.github, repo, cwd, issue: { number: 12, title: 't', labels: ['claim'] }, launch: async () => undefined });
   await target.deliver(dir);
-  expect(graphql(github.requests)).toEqual(['IssuePullRequests', 'RepositoryId', 'PullRequestCreate', 'EnableAutoMerge']);
+  expect(graphql(github.requests)).toEqual(['RepositoryId', 'PullRequestCreate', 'EnableAutoMerge']);
   const created = github.requests.find(({ body }) => String(body?.query).includes('PullRequestCreate'));
   const { input } = (created?.body?.variables ?? {}) as { input: { body: string; draft: boolean } };
   expect(input.draft).toBe(false);
