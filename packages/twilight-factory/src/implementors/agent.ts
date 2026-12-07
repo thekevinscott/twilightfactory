@@ -63,21 +63,22 @@ export const agentImplementor = (target: AgentTarget, seen?: string): Implemento
       const { dir, stateFile, comment } = await where();
       await gh.removeLabel(github, repo, number, COMPLETE_LABEL);
       await rm(comment, { force: true });
-      // A worktree left behind catches up, so a restart long after the last run starts from today's base (#1164).
+      // An agent with nothing committed has nothing to lose by catching up, so one claimed again long after starts
+      // from today's base (#1164).
       await git(dir, "fetch", "-q", "origin", target.from).catch(() => undefined);
-      await git(dir, "merge", "-q", "--ff-only", `origin/${target.from}`).catch(() => undefined);
-      const { commented: _, ...state } = await readState(stateFile);
+      const ahead = await git(dir, "rev-list", "--count", `origin/${target.from}..HEAD`).catch(() => "unknown");
+      if (ahead === "0") { await git(dir, "merge", "-q", "--ff-only", `origin/${target.from}`).catch(() => undefined); }
+      const state = await readState(stateFile);
       await writeState(stateFile, { ...state, tries: (state.tries ?? 0) + 1 });
       await target.launch(dir, stateFile, seen);
     },
     WAIT: nothing,
     // Labeled complete even with no comment.md, or the machine would post again on every tick.
     COMMENT: async () => {
-      const { comment, stateFile } = await where();
+      const { comment } = await where();
       const body = await readFile(comment, "utf8").catch(() => "The agent finished with no commits and nothing to say.");
       await gh.commentOnIssue(github, repo, number, [body.trim(), target.commentFooter, COMMENT_MARKER].filter(Boolean).join("\n\n"));
       await gh.addLabel(github, repo, number, COMPLETE_LABEL);
-      await writeState(stateFile, { ...(await readState(stateFile)), commented: true });
     },
     DELIVER: async () => {
       const { dir, stateFile } = await where();
