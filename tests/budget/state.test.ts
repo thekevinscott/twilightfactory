@@ -9,20 +9,22 @@ const STATE_MS = 1000;
 
 const READS = 5;
 
-const read = async () => {
-  const env = { ...process.env, ...proxyEnv('state/fix-passed'), GH_TOKEN: 'gho_budget' };
+// `tf state` asks tf's loop, which reads GitHub for it (#1159).
+const read = async (cwd: string, env: NodeJS.ProcessEnv) => {
   const started = performance.now();
-  const { stdout } = await promisify(execFile)(cli[0], [...cli.slice(1), 'state', '--json'], { cwd: gitRepo(), env, encoding: 'utf8' });
+  const { stdout } = await promisify(execFile)(cli[0], [...cli.slice(1), 'state', '--json'], { cwd, env, encoding: 'utf8' });
   return { elapsed: Math.round(performance.now() - started), state: JSON.parse(stdout).main.state as string };
 };
 
 const median = (values: number[]) => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)] as number;
 
 test(`tf state --json reads main's state within ${STATE_MS}ms`, { timeout: 60_000 }, async () => {
-  const { elapsed: warmUp } = await read();
+  const cwd = gitRepo();
+  const env = startLoop(cwd, { ...process.env, ...proxyEnv('state/fix-passed'), GH_TOKEN: 'gho_budget' });
+  const { elapsed: warmUp } = await read(cwd, env);
   const reads: number[] = [];
   while (reads.length < READS) {
-    const { elapsed, state } = await read();
+    const { elapsed, state } = await read(cwd, env);
     expect(state).toBe('STOP');
     reads.push(elapsed);
   }

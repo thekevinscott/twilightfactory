@@ -148,8 +148,10 @@ export const startClaude = (
   { mod, env, cols = 120, cwd = mkdtempSync(path.join(tmpdir(), 'tf-claude-cwd-')), argv0, parent }: StartOptions,
 ) => {
   withWorker(cwd);
-  // A runtime folder of its own, so the mod never asks a real tf loop.
-  const shared = startLoop(cwd, { ...env, PATH: `${stubBin()}:${process.env.PATH}` });
+  // A runtime folder of its own, so the mod never asks a real tf loop. The stub systemd logs the session's unit, so
+  // the loop lets the mod write as the one session in the repository.
+  const systemd = env.TF_SYSTEMD_LOG ?? path.join(mkdtempSync(path.join(tmpdir(), 'tf-systemd-')), 'argv');
+  const shared = startLoop(cwd, { TF_SYSTEMD_LOG: systemd, ...env, PATH: `${stubBin()}:${process.env.PATH}` });
   return spaced(
     terminal(['env', '-C', cwd, ...command(mod, argv0, parent)].join(' '), {
       cols,

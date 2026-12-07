@@ -203,7 +203,8 @@ interface Pacing { paced?: boolean; timeout?: number; budget?: number }
 
 // The throttling plugin spaces writes and retries secondary limits, but on a primary limit it only retries the call
 // that hit it; new calls would still go out. So the pool refuses them itself until the reset.
-// A one-shot read (`tf state`) isn't paced: its caller waits on it, and a paced read outlasts the wait (#724).
+// A one-shot read (`tf state`) isn't paced: its caller waits on it, and a paced read outlasts the wait (#724). It
+// neither waits behind the pool's paced calls nor joins one in flight, as the loop answers `tf state` too (#1159).
 // `timeout` bounds each try of a request, for a read whose caller gives up after a while (#836), and `budget` all the
 // client's requests together, counted from its creation. Such a client fails a secondary limit rather than wait to retry (#838).
 export const pooled = (pool: string, options: Options = {}, { paced = true, timeout, budget }: Pacing = {}): Octokit => {
@@ -224,7 +225,7 @@ export const pooled = (pool: string, options: Options = {}, { paced = true, time
     requestOptions.headers = { "x-github-api-version": API_VERSION, ...requestOptions.headers };
     checkPaused(pool);
     try {
-      const response = await coalesced(pool, octokit.request.endpoint(requestOptions), () => limiter(pool).schedule(async () => {
+      const send = async () => {
         checkPaused(pool);
         const endpoint = octokit.request.endpoint(requestOptions);
         // The hooks inside this one (throttling, auth) are bound to this same options object and ignore what is passed
@@ -233,7 +234,9 @@ export const pooled = (pool: string, options: Options = {}, { paced = true, time
           if (etag) { requestOptions.headers = { ...requestOptions.headers, "if-none-match": etag }; }
           return counted(pool, endpoint.url, request(requestOptions));
         });
-      }));
+      };
+      const endpoint = octokit.request.endpoint(requestOptions);
+      const response = paced ? await coalesced(pool, endpoint, () => limiter(pool).schedule(send)) : await coalesced(`${pool} unpaced`, endpoint, send);
       if (paced) { pace(pool, response.headers); }
       return response;
     } catch (error) {
