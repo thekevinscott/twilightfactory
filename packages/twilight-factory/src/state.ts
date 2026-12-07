@@ -3,7 +3,7 @@ import { fromLoop } from "./active-session.js";
 import { askedKevin } from "./agent-owner.js";
 import { processAlive } from "./agent-requests.js";
 import { type AgentRow, agentTable } from "./agent-table.js";
-import { agentIssues, branchIssue } from "./agent-worktree.js";
+import { agentIssues, branchIssue, commitsAhead } from "./agent-worktree.js";
 import { type Config, loadConfig } from "./config.js";
 import { type MainState, readState } from "./current-state.js";
 import { mainLabel, warnings } from "./main-label.js";
@@ -102,10 +102,11 @@ const issueMarks = async (github: GitHub, repo: string, cwd: string, red: Promis
   }
   await Promise.all([
     fixRuns(github, repo, marks, details),
-    ...worktrees.map(async ({ issue: number }) => {
+    ...worktrees.map(async ({ issue: number, dir }) => {
       const row = agents.get(number);
       // The mod keeps the pid only while the subagent runs (#906).
       if (row?.state === "working" && processAlive(row.pid ?? undefined)) { marks.working.add(number); }
+      else if (row?.state === "complete" && !marks.inReview.has(number) && (await commitsAhead(dir)) > 0) { marks.delivering.add(number); }
       else if (await asked(github, repo, number)) { marks.asking.add(number); }
     }),
   ]);

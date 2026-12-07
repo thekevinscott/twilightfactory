@@ -43,6 +43,10 @@ export const agentIssues = async (cwd: string) => {
   return found;
 };
 
+// Commits on the worktree's branch that origin/<from> lacks; none when git can't tell.
+export const commitsAhead = (dir: string, from = "main") =>
+  git(dir, "rev-list", "--count", `origin/${from}..HEAD`).then(Number, () => 0);
+
 const branchExists = (cwd: string, branch: string) =>
   git(cwd, "rev-parse", "--verify", "-q", `refs/heads/${branch}`).then(() => true, () => false);
 
