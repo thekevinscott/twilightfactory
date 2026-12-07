@@ -1,4 +1,4 @@
-import type { EngineInterface, Register } from 'claude-code'
+import type { AgentReportInput, AgentReportResult, EngineInterface, Register } from 'claude-code'
 
 // tf delivers its agents' work, so they may neither run gh nor push. Matched by name as well as type: an agent the
 // model starts for an issue is general-purpose, and tf-worker's own hook never runs on it (#1131).
@@ -26,10 +26,10 @@ export function workerGuard(on: Parameters<Register>[0]) {
     if (agent.description === QA_AGENT && onSampleRepo(command)) { return next(e) }
     return GH.test(command) || PUSH.test(command) ? { decision: 'deny', reason: REASON } : next(e)
   })
+}
 
-  on('agent.report', async ($, e, next) => {
-    const reported = await next(e)
-    if (reported.consumed !== undefined || e.parentAgentId || !(await tfAgent($, e.agentId))) { return reported }
-    return { ...reported, text: `${reported.text}\n\n${PREMISE}` }
-  })
+// Claude Code refuses a second agent.report hook without a matcher (#1260), so register.tsx's one hook calls this.
+export async function withPremise($: EngineInterface, e: AgentReportInput, reported: AgentReportResult) {
+  if (reported.consumed !== undefined || e.parentAgentId || !(await tfAgent($, e.agentId))) { return reported }
+  return { ...reported, text: `${reported.text}\n\n${PREMISE}` }
 }

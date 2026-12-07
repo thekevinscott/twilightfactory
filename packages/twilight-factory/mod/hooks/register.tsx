@@ -23,7 +23,7 @@ import { isSpare } from './session'
 import type { Arrow } from './table'
 import { isSettingInput, settingsMove } from './settings'
 import { statusKeys, statusRow } from './status-row'
-import { workerGuard } from './worker-guard'
+import { withPremise, workerGuard } from './worker-guard'
 import type { Fading, Opened, Running, Snapshot } from '../types'
 
 const agents = atom({ plugin: 'tf', key: 'agents' } as const, [] as Running[], { shape: 'agents-2' })
@@ -210,7 +210,7 @@ export const register: Register = on => {
   })
 
   on('agent.report', async ($, e, next) => {
-    const reported = await next(e)
+    const reported = await withPremise($, e, await next(e))
     $.ui.invalidate('ui.render')
     return reported
   })
