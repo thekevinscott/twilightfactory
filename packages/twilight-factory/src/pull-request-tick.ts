@@ -62,11 +62,7 @@ export const openPullRequests = async (github: GitHub, repo: string): Promise<Op
 };
 
 // A bot that comments after each push would otherwise restart the agent after every delivery (#799).
-export const comments = async (github: GitHub, repo: string, number: number): Promise<Comment[]> =>
-  (await github.rest.issues.listComments({ ...split(repo), issue_number: number, per_page: 100 })).data.filter(({ user }) => user?.type !== "Bot").map(({ body, created_at }) => ({
-    body: body ?? "",
-    createdAt: created_at,
-  }));
+export const comments = (github: GitHub, repo: string, number: number): Promise<Comment[]> => gh.humanComments(github, repo, number);
 
 const mergeableState = async (github: GitHub, repo: string, number: number) =>
   (await github.rest.pulls.get({ ...split(repo), pull_number: number })).data.mergeable_state;

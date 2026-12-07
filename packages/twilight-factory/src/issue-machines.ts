@@ -33,19 +33,10 @@ const split = (repo: string) => {
 
 // The tf-worker agent has no GitHub access (.claude/agents/tf-worker.md), so its task carries the issue and its comments.
 export const issueAgentPrompt = async (github: GitHub, repo: string, issue: number) => {
-  const [{ data }, { data: comments }] = await Promise.all([
-    github.rest.issues.get({ ...split(repo), issue_number: issue }),
-    github.rest.issues.listComments({ ...split(repo), issue_number: issue, per_page: 100 }),
-  ]);
-  const thread = (list: typeof comments) => list.map(({ body, created_at }) => [`--- ${created_at}`, body ?? ""].join("\n")).join("\n\n") || "(none)";
+  const data = await gh.issueThread(github, repo, issue);
+  const thread = (list: gh.ThreadComment[]) => list.map(({ body, createdAt }) => [`--- ${createdAt}`, body].join("\n")).join("\n\n") || "(none)";
   // A fresh attempt after Kevin closed a PR unmerged starts from what he said there (#1115).
-  const closed = await gh.issuePullRequests(github, repo, issue, { closed: true }).then(pulls => pulls.filter(pr => pr.closed && !pr.merged), () => []);
-  const rejected = await Promise.all(
-    closed.map(async pr => {
-      const { data: prComments } = await github.rest.issues.listComments({ ...split(repo), issue_number: pr.number, per_page: 100 });
-      return [`--- ${pr.url}`, "", "Its comments, oldest first:", "", thread(prComments)].join("\n");
-    }),
-  );
+  const rejected = data.rejected.map(pr => [`--- ${pr.url}`, "", "Its comments, oldest first:", "", thread(pr.comments)].join("\n"));
   const rejections = rejected.length === 0 ? [] : [
     "",
     "These pull requests for the issue were closed without merging. Their commits are not on your branch and must not come back; take what was said on them into account:",
@@ -65,11 +56,11 @@ export const issueAgentPrompt = async (github: GitHub, repo: string, issue: numb
     "",
     "The issue:",
     "",
-    data.body ?? "",
+    data.body,
     "",
     "Its comments, oldest first:",
     "",
-    thread(comments),
+    thread(data.comments),
     ...rejections,
   ].join("\n");
 };
