@@ -45,3 +45,12 @@ export const changeMachine = (dir: string) => {
   writeFileSync(file, 'export const state = "REVIEW";\n');
   git(dir, 'add', '.');
 };
+
+// #1436: a branch with no diff from main fixes nothing, so a commit that should open a fix PR changes a file.
+let changes = 0;
+export const commitChange = (dir: string, ...message: string[]) => {
+  changes += 1;
+  writeFileSync(path.join(dir, `change-${changes}.txt`), `${changes}\n`);
+  git(dir, 'add', '.');
+  git(dir, 'commit', '-q', ...message);
+};

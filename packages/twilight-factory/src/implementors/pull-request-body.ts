@@ -26,8 +26,12 @@ const bodies = async (dir: string, ...range: string[]) =>
 const latestSummary = async (dir: string) =>
   (await bodies(dir, "--reverse", "HEAD", "--not", "--remotes=origin"))[0] ?? (await bodies(dir, "origin/main..HEAD"))[0];
 
+// A branch with no diff from main fixes nothing, so its PR must not close the issue when it merges (#1436).
+const changesMain = (dir: string) => git(dir, "diff", "--quiet", "origin/main...HEAD").then(() => false, () => true);
+
 // The body of the issue's PR, built from its branch each time tf pushes it.
 export const pullRequestBody = async (dir: string, issue: number) => {
   const subjects = (await latestSummary(dir)) || (await git(dir, "log", "--format=%s", "origin/main..HEAD"));
-  return [subjects, await machineDiagrams(dir), `Fixes #${issue}`].filter(Boolean).join("\n\n");
+  const link = (await changesMain(dir)) ? `Fixes #${issue}` : `This branch has no changes from main, so it leaves #${issue} open.\n\nRefs #${issue}`;
+  return [subjects, await machineDiagrams(dir), link].filter(Boolean).join("\n\n");
 };
