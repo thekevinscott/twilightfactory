@@ -44,15 +44,16 @@ const decide = async (github: GitHub, repo: string) => {
     // a failed run with new commits asks whether the latest fix passed.
     const inProgress = run !== null && run.status !== "completed";
     const red = run !== null && !inProgress && run.conclusion !== "success";
-    // A green run from the last hour stops whatever head is.
-    const recentGreen = run !== null && !inProgress && !red && Date.now() - Date.parse(run.createdAt) < HOUR;
+    // Due once the last run is over an hour old (#1300); #1299's config will supply it.
+    const testsDue = run === null || Date.now() - Date.parse(run.createdAt) >= HOUR;
+    // A green run when tests aren't due stops whatever head is.
     const [head, fixing, green] = await Promise.all([
-      inProgress || recentGreen ? "" : first("main.head"),
+      inProgress || !(red || testsDue) ? "" : first("main.head"),
       red ? first("main.red_issues") : [],
       inProgress ? greenRun : null,
     ]);
     const fixPassed = red && head !== run.headSha ? await gh.fixPassed(github, repo, head) : false;
-    const state = systemState({ lastRun: run, head, redIssueOpen: fixing.length > 0, fixPassed, now: Date.now() });
+    const state = systemState({ lastRun: run, head, redIssueOpen: fixing.length > 0, fixPassed, testsDue });
     const shown: MainState =
       run && inProgress ? { state, running: gh.runKind(run), started: run.startedAt, typical: (green && gh.duration(green)) ?? undefined } : { state, fixing, lastRun: run?.id };
     return { state, run, fixing, shown, head };
