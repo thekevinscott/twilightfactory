@@ -34,15 +34,6 @@ const cut = (text: string, first: number, rest: number) => {
 // The text cut to at most `width` cells.
 export const clip = (text: string, width: number) => cut(text, Math.max(0, width), Math.max(1, width))[0] ?? ''
 
-// A diff line wider than the pane, as rows that each repeat its gutter, so paging counts rows and colour holds (#883).
-export const wrapDiff = (diff: string[], columns: number) =>
-  diff.flatMap(line => {
-    if (cells(line) <= columns) { return [line] }
-    const gutter = diffColor(line) || line.startsWith(' ') ? line.slice(0, 1) : ''
-    const [head = '', ...tail] = cut(line, columns, Math.max(1, columns - gutter.length))
-    return [head, ...tail.map(piece => gutter + piece)]
-  })
-
 const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`
 
 // Elapsed against the last green run's duration; job counts sit still and then jump, as the shards finish together (#1023).
