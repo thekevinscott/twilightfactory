@@ -25,10 +25,12 @@ test('poll_ms sets how often tf polls pull requests', async ({ terminal }) => {
 test('refresh_ms sets how often tf refreshes its status', async ({ terminal }) => {
   const requests = await proxyRequests();
   await startTf(terminal, { fixture: 'state/tests-due', log: requests.log, cwd: repoWith('refresh_ms = 200\n'), env: { GH_TOKEN: 'gho_footer' } });
-  let heads = 0;
-  await requests.next(({ url }) => {
-    if (url.endsWith('/commits/HEAD')) { heads += 1; }
-    return heads === 2;
+  // Main's inputs come from a GH polled at the watch interval (#1390), so a refresh shows as the GO tick's reads of the
+  // head's statuses, two per tick.
+  let marks = 0;
+  await requests.next(({ method, url }) => {
+    if (method === 'GET' && url.includes('/commits/bbb/statuses')) { marks += 1; }
+    return marks === 10;
   });
 });
 

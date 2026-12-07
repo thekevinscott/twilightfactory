@@ -35,9 +35,10 @@ export const confirmRelease = async (
 export const releaseCheck = (report: (due: boolean) => void) => {
   let candidate: ReleaseCandidate | null | Error | undefined;
   return {
-    check: async (token: string, repo: string) => {
+    // The loop's own client, not a new one per tick (#1390).
+    check: async (github: ReturnType<typeof gh.client>, repo: string) => {
       try {
-        candidate = await gh.releaseCandidate(gh.client(token), repo);
+        candidate = await gh.releaseCandidate(github, repo);
       } catch (error) {
         candidate = error instanceof Error ? error : new Error(String(error));
       }

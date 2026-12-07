@@ -1,0 +1,28 @@
+import { type ChildProcess, spawn } from 'node:child_process';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { afterEach, expect, test } from 'vitest';
+
+const started: ChildProcess[] = [];
+afterEach(() => {
+  for (const child of started.splice(0)) { child.kill('SIGKILL'); }
+});
+
+const HOUR_MS = String(60 * 60 * 1000);
+
+// #1390: the main machine kept no GH between ticks, so every tick listed main's runs again. One long-lived GH watches
+// them, polled at the watch interval, and each tick reads what it last heard.
+test("tf run's main machine lists main's runs once across many ticks", async () => {
+  const { log } = await proxyRequests();
+  const env = { ...process.env, ...proxyEnv('pr-pane/recent', log), GH_TOKEN: 'gho_main_one_gh', TF_REFRESH_MS: '200', TF_WATCH_MS: HOUR_MS, TF_POLL_MS: HOUR_MS };
+  const child = spawn(cli[0], [...cli.slice(1), 'run'], { cwd: gitRepo(), env, stdio: ['ignore', 'pipe', 'pipe'] });
+  started.push(child);
+  let output = '';
+  child.stdout.on('data', (chunk: Buffer) => { output += chunk.toString(); });
+  await expect.poll(() => output, { timeout: 15_000 }).toMatch(/^main: /m);
+  await sleep(3000);
+  const listings = requestLog(log).filter(({ url }) => {
+    const parsed = new URL(url);
+    return parsed.pathname.endsWith('/actions/workflows/tests.yml/runs') && parsed.searchParams.get('branch') === 'main';
+  });
+  expect(listings).toHaveLength(1);
+}, 30_000);

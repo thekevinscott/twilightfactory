@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { isRateLimit } from "./client.js";
 import type { Found, PollContext } from "./events.js";
 import { defineWatcher } from "./events.js";
 import type { CheckedPullRequest, ClosedPullRequest, ConflictedPullRequest, PullRequest, ReviewedPullRequest } from "./pull-requests.js";
@@ -25,10 +26,11 @@ export interface Detail extends Item {
   mergeable_state: string;
 }
 
+type ListItem = Item & { head: { ref: string; sha: string } };
+
 export const PER_PAGE = 100;
 // Slack for clock skew between this machine and GitHub, which stamps whole seconds. Dedupe absorbs the overlap.
 const SKEW = 60_000;
-const CATCH_UP = 10 * 60_000;
 
 export const pullRequest = (item: Item): PullRequest => ({
   number: item.number,
@@ -105,36 +107,60 @@ export const pullRequestWatcher = () => {
   });
 };
 
-// The list endpoint and webhook payloads omit mergeability, so each candidate is fetched; ETags make unchanged ones free.
+// The list endpoint and webhook payloads omit mergeability, so a candidate is fetched, and that read always costs (#1139).
 // Keyed by head, so a pull request fires once per push and an agent working on it is not started again.
-// No event says a pull request became conflicted: a push to the default branch or a merge can conflict any open one,
-// a push to a pull request that one. Mergeability reads `unknown` until GitHub computes it, so it is read until settled.
+// Mergeability changes only when the head or the base branch moves, so a poll reads a pull request only when either
+// moved since its last settled read. Mergeability reads `unknown` until GitHub computes it, so it is read until settled.
 export const conflictWatcher = () => {
-  const lastRead = new Map<number, number>();
-  const check = async ({ get, settle }: PollContext, number: number): Promise<Found<ConflictedPullRequest>[]> => {
-    lastRead.set(number, Date.now());
+  // Each pull request's head and base tip at its last settled read.
+  const settled = new Map<number, string>();
+  const check = async ({ get, settle }: PollContext, number: number, at?: string): Promise<Found<ConflictedPullRequest>[]> => {
     const item = await settle(
       () => get<Detail>("GET /repos/{owner}/{repo}/pulls/{pull_number}", { pull_number: number }),
       read => read.mergeable_state !== "unknown",
     );
+    if (at !== undefined && item.mergeable_state !== "unknown") { settled.set(number, at); }
     if (item.draft || item.mergeable_state !== "dirty") { return []; }
     return [{ type: "pull_request.conflicted", key: `${number}:${item.head.sha}`, data: { ...pullRequest(item), headSha: item.head.sha } }];
   };
 
-  // A poll reads a streamed pull request only to catch what its stream missed: once, then every CATCH_UP.
-  const due = (context: PollContext, number: number, polling: boolean) =>
-    !(polling && context.streamed(number)) || Date.now() - (lastRead.get(number) ?? 0) >= CATCH_UP;
+  // A base whose tip can't be read leaves its pull requests due on every poll, as before (#1394). A rate limit is
+  // still an error. <FLAG:3> a fixture without the ref falls back to reading each pull request.
+  const tip = async ({ get }: PollContext, branch: string): Promise<string | undefined> => {
+    try {
+      return (await get<{ object: { sha: string } }>("GET /repos/{owner}/{repo}/git/ref/heads/{branch}", { branch })).object.sha;
+    } catch (error) {
+      if (isRateLimit(error)) { throw error; }
+      return undefined;
+    }
+  };
 
-  const checkOpen = async (context: PollContext, polling = false) => {
-    const open = await context.get<Item[]>("GET /repos/{owner}/{repo}/pulls", { state: "open", per_page: PER_PAGE });
-    const found: Found<ConflictedPullRequest>[] = [];
-    for (const { number, draft } of open) {
-      if (!draft && due(context, number, polling)) { found.push(...(await check(context, number))); }
-    }
+  // Each pull request's head and base tip, or undefined when its base tip can't be read.
+  const positions = async (context: PollContext, open: ListItem[]) => {
+    const refs = [...new Set(open.map(item => item.base.ref))];
+    const tips = new Map<string, string | undefined>();
+    for (const ref of refs) { tips.set(ref, await tip(context, ref)); }
+    return open.map(item => {
+      const baseSha = tips.get(item.base.ref);
+      return { number: item.number, at: baseSha === undefined ? undefined : `${item.head.sha}:${baseSha}` };
+    });
+  };
+
+  const forget = (open: ListItem[]) => {
     const numbers = new Set(open.map(({ number }) => number));
-    for (const number of lastRead.keys()) {
-      if (!numbers.has(number)) { lastRead.delete(number); }
+    for (const number of settled.keys()) {
+      if (!numbers.has(number)) { settled.delete(number); }
     }
+  };
+
+  const checkOpen = async (context: PollContext) => {
+    if (context.since === null) { settled.clear(); }
+    const listed = await context.get<ListItem[]>("GET /repos/{owner}/{repo}/pulls", { state: "open", per_page: PER_PAGE });
+    const open = listed.filter(({ draft }) => !draft);
+    const found: Found<ConflictedPullRequest>[] = [];
+    const moved = (await positions(context, open)).filter(({ number, at }) => at === undefined || settled.get(number) !== at);
+    for (const { number, at } of moved) { found.push(...(await check(context, number, at))); }
+    forget(open);
     return found;
   };
 
@@ -153,7 +179,7 @@ export const conflictWatcher = () => {
         return check(context, pull_request.number);
       },
     },
-    poll: context => checkOpen(context, true),
+    poll: checkOpen,
   });
 };
 
