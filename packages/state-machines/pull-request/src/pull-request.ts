@@ -20,15 +20,15 @@ export interface PullRequestInput {
 export type PullRequestInputs = { [K in keyof PullRequestInput]: AsyncIterable<PullRequestInput[K]> };
 
 export const pullRequestState = (input: PullRequestInput): PullRequestState => {
+  const needsAgent = input.agentWorking || input.conflicted || input.newComments || input.ownTestsFailed;
   if (input.draft) {
     if (input.approved) { return "SET_TO_AUTOMERGE"; }
     // A draft has auto-merge off, so its agent needs no DISABLE_AUTOMERGE first.
-    return input.agentWorking || input.conflicted || input.newComments || input.ownTestsFailed ? "AGENT" : "WAIT";
+    return needsAgent ? "AGENT" : "WAIT";
   }
-  if (input.agentWorking) { return input.autoMerge ? "DISABLE_AUTOMERGE" : "AGENT"; }
-  if (!input.autoMerge) { return "SET_TO_AUTOMERGE"; }
-  if (input.conflicted || input.newComments || input.ownTestsFailed) { return "AGENT"; }
-  return "WAIT";
+  // Auto-merge goes off before the agent starts, or the PR can merge under it (#1198).
+  if (needsAgent) { return input.autoMerge ? "DISABLE_AUTOMERGE" : "AGENT"; }
+  return input.autoMerge ? "WAIT" : "SET_TO_AUTOMERGE";
 };
 
 export const pullRequestMachine = (inputs: PullRequestInputs): AsyncGenerator<PullRequestState, void, undefined> =>

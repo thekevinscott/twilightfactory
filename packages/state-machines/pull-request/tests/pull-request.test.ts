@@ -5,10 +5,12 @@ const quiet: PullRequestInput = { draft: false, approved: false, agentWorking: f
 
 test.each<[string, Partial<PullRequestInput>, string]>([
   ["auto-merge is off", { autoMerge: false }, "SET_TO_AUTOMERGE"],
-  ["auto-merge is off, even with a conflict and new comments", { autoMerge: false, conflicted: true, newComments: true }, "SET_TO_AUTOMERGE"],
-  ["it has merge conflicts", { conflicted: true }, "AGENT"],
-  ["it has new comments since tf last acted on it", { newComments: true }, "AGENT"],
-  ["it is labeled run-ci and its newest own tests run on its head failed", { ownTestsFailed: true }, "AGENT"],
+  ["it has merge conflicts and auto-merge is on", { conflicted: true }, "DISABLE_AUTOMERGE"],
+  ["it has new comments since tf last acted on it and auto-merge is on", { newComments: true }, "DISABLE_AUTOMERGE"],
+  ["it is labeled run-ci, its newest own tests run on its head failed, and auto-merge is on", { ownTestsFailed: true }, "DISABLE_AUTOMERGE"],
+  ["it has merge conflicts and auto-merge is off", { autoMerge: false, conflicted: true }, "AGENT"],
+  ["it has new comments since tf last acted on it and auto-merge is off", { autoMerge: false, newComments: true }, "AGENT"],
+  ["it is labeled run-ci, its newest own tests run on its head failed, and auto-merge is off", { autoMerge: false, ownTestsFailed: true }, "AGENT"],
   ["auto-merge is on, no conflict, no new comments, no failed own tests run", {}, "WAIT"],
   ["an agent is working and auto-merge is on", { agentWorking: true }, "DISABLE_AUTOMERGE"],
   ["an agent is working and auto-merge is on, even with a conflict and new comments", { agentWorking: true, conflicted: true, newComments: true }, "DISABLE_AUTOMERGE"],
@@ -36,9 +38,9 @@ const collect = async <T>(states: AsyncIterable<T>) => {
   return seen;
 };
 
-test("The pull request machine follows its inputs: a new comment enters the agent machine", async () => {
-  const machine = pullRequestMachine({ draft: from(false), approved: from(false), agentWorking: from(false), autoMerge: from(true), conflicted: from(false), newComments: from(false, true), ownTestsFailed: from(false) });
-  expect(await collect(machine)).toEqual(["WAIT", "AGENT"]);
+test("The pull request machine follows its inputs: a new comment turns auto-merge off, then enters the agent machine (#1198)", async () => {
+  const machine = pullRequestMachine({ draft: from(false), approved: from(false), agentWorking: from(false), conflicted: from(false), ownTestsFailed: from(false), newComments: from(false, true), autoMerge: from(true, true, false) });
+  expect(await collect(machine)).toEqual(["WAIT", "DISABLE_AUTOMERGE", "AGENT"]);
 });
 
 test("The pull request machine follows its inputs: auto-merge goes off while an agent works and back on after", async () => {
