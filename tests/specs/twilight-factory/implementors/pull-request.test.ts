@@ -58,5 +58,32 @@ test("The PR's agent works on the PR's branch and its DELIVER pushes it", async 
   git(dir, 'commit', '-q', '--allow-empty', '-m', 'Resolve the conflict');
   await target.deliver(dir);
   expect(git(origin, 'log', '-1', '--format=%s', 'issue-12')).toBe('Resolve the conflict');
+});
+
+// #1188: the PR's body follows the branch, so a reworked PR shows its current summary and diagrams.
+test("The PR's DELIVER rewrites the body of an issue's PR from its branch", async () => {
+  const { cwd } = checkout();
+  const dir = path.join(cwd, '.worktrees', 'issue-12');
+  git(cwd, 'worktree', 'add', '-q', dir, '-b', 'issue-12');
+  git(dir, 'commit', '-q', '--allow-empty', '-m', 'Fix the thing', '-m', 'The thing now returns early on empty input.');
+  git(dir, 'push', '-q', 'origin', 'issue-12');
+  git(dir, 'commit', '-q', '--allow-empty', '-m', 'Act on review', '-m', 'A later body.');
+  const github = fakeGitHub();
+  const target = pullRequestAgent({ github: github.github, repo, cwd, pr, launch: async () => undefined });
+  await target.deliver(dir);
+  const updated = github.requests.filter(({ method }) => method !== 'GET');
+  expect(updated.map(({ method, url }) => `${method} ${new URL(url).pathname}`)).toEqual(['PATCH /repos/owner/name/pulls/40']);
+  expect(updated[0]?.body?.body).toBe('The thing now returns early on empty input.\n\nFixes #12');
+});
+
+test("The PR's DELIVER leaves the body of a PR from another branch alone", async () => {
+  const { cwd, origin } = checkout();
+  const dir = path.join(cwd, '.worktrees', 'kevin-tweak');
+  git(cwd, 'worktree', 'add', '-q', dir, '-b', 'kevin-tweak');
+  git(dir, 'commit', '-q', '--allow-empty', '-m', 'Tweak');
+  const github = fakeGitHub();
+  const target = pullRequestAgent({ github: github.github, repo, cwd, pr: { ...pr, head: 'kevin-tweak' }, launch: async () => undefined });
+  await target.deliver(dir);
+  expect(git(origin, 'log', '-1', '--format=%s', 'kevin-tweak')).toBe('Tweak');
   expect(github.requests).toEqual([]);
 });

@@ -111,6 +111,18 @@ test("The issue's DELIVER only pushes once its PR exists", async () => {
   expect(graphql(github.requests)).toEqual(['IssuePullRequests']);
 });
 
+// #1188: an agent that reworks the PR rewrites the body from the branch, so Kevin reviews the current summary.
+test("The issue's DELIVER rewrites the open PR's body from the branch", async () => {
+  const { cwd, dir } = setup();
+  git(cwd, 'worktree', 'add', '-q', dir, '-b', 'issue-12');
+  git(dir, 'commit', '-q', '--allow-empty', '-m', 'Fix the thing', '-m', 'The thing now returns early on empty input.');
+  const github = delivering([{ number: 40, headRefName: 'issue-12', headRefOid: 'x', merged: false, closed: false, isDraft: false }]);
+  const target = issueAgent({ github: github.github, repo, cwd, issue: { number: 12, title: 't', labels: ['claim'] }, launch: async () => undefined });
+  await target.deliver(dir);
+  const updated = github.requests.find(({ method, url }) => method === 'PATCH' && url.endsWith('/pulls/40'));
+  expect(updated?.body?.body).toBe('The thing now returns early on empty input.\n\nFixes #12');
+});
+
 // #1103: Kevin closing the PR unmerged rejects the change, so tf never opens another PR from those commits.
 const closedUnmerged = (headRefOid: string) => ({ number: 40, headRefName: 'issue-12', headRefOid, merged: false, closed: true, isDraft: true });
 
