@@ -1,16 +1,21 @@
+import { execFile } from "node:child_process";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { promisify } from "node:util";
 import { type AgentState, type AgentStateFile, agentState } from "twilight-agent-machine";
 import * as gh from "twilight-gh";
 import type { Implementor } from "twilight-state-machine";
 import { agentWorktree, ensureWorktree } from "../agent-worktree.js";
+import { loadConfig } from "../config.js";
 import { type Launch, processAlive } from "../agent-requests.js";
 import { type Action, type GitHub, git, MergeConflict, nothing } from "./action.js";
+import { PushRefused } from "./push-refused.js";
 
 export const COMPLETE_LABEL = "complete";
 const COMMENT_MARKER = "<!-- tf:agent-comment -->";
-// Starts, counting the first, after which a push that still conflicts drops the agent's commits for the remote branch
-// and restarts it to redo them on top; after twice as many tf stops restarting it. Never asks Kevin (#1042).
+// Starts, counting the first, after which a push that still conflicts or is refused drops the agent's commits for the
+// remote branch and restarts it to redo them on top; after twice as many tf stops restarting it. Never asks Kevin
+// (#1042, #1271).
 export const MAX_CONFLICT_TRIES = 3;
 
 // The parameters the issue, pull request and scheduled machines enter the agent machine with (agent/README.md).
@@ -36,12 +41,22 @@ export interface AgentTarget {
   comment?: (dir: string) => Promise<void>;
 }
 
+// A setup that fails still starts the agent, which can install by hand.
+const setUpWorktree = async (cwd: string, dir: string) => {
+  const command = (await loadConfig(cwd).catch(() => undefined))?.worktree_setup;
+  if (command) { await promisify(execFile)("sh", ["-c", command], { cwd: dir, maxBuffer: 64 * 1024 * 1024 }).catch(() => undefined); }
+};
+
 const readState = async (file: string) => JSON.parse(await readFile(file, "utf8")) as Record<string, unknown> & { tries?: number };
 
 const writeState = async (file: string, state: object) => {
   await mkdir(path.dirname(file), { recursive: true });
   await writeFile(file, `${JSON.stringify(state)}\n`);
 };
+
+// A branch never pushed, as when its first push is refused, has no origin/<branch> to go back to.
+const resetTo = async (dir: string, { branch, from }: AgentTarget) =>
+  (await git(dir, "rev-parse", "-q", "--verify", `refs/remotes/origin/${branch}`).catch(() => undefined)) ? `origin/${branch}` : `origin/${from}`;
 
 // `seen` is the time of the target's latest change, which the mod records for the next "Target changed?".
 export const agentImplementor = (target: AgentTarget, seen?: string): Implementor<AgentState, Action> => {
@@ -54,6 +69,15 @@ export const agentImplementor = (target: AgentTarget, seen?: string): Implemento
   const markComplete = async () => {
     if (number !== undefined) { await gh.addLabel(github, repo, number, COMPLETE_LABEL); }
   };
+  const retry = async (dir: string, stateFile: string, error: MergeConflict | PushRefused) => {
+    const { refused: _, ...state } = await readState(stateFile);
+    const tries = state.tries ?? 0;
+    if (tries >= MAX_CONFLICT_TRIES) { await git(dir, "reset", "-q", "--hard", await resetTo(dir, target)); }
+    const reason = error instanceof PushRefused ? { refused: error.message } : {};
+    if (tries < 2 * MAX_CONFLICT_TRIES) { await writeState(stateFile, { ...state, ...reason, state: "not-started" }); }
+    // The reset left nothing to deliver, so without the label the next tick would COMMENT.
+    else { await markComplete(); }
+  };
   return {
     CREATE_WORKTREE: async () => {
       const { dir, stateFile } = await where();
@@ -61,6 +85,7 @@ export const agentImplementor = (target: AgentTarget, seen?: string): Implemento
       // Ignored from inside, so tf needs no entry in each repo's .gitignore.
       await mkdir(path.join(dir, ".state"), { recursive: true });
       await writeFile(path.join(dir, ".state", ".gitignore"), "*\n");
+      await setUpWorktree(target.cwd, dir);
       await writeState(stateFile, { state: "not-started", tries: 0 });
     },
     // Counted before the launch, so the mod's own writes come after it.
@@ -94,16 +119,17 @@ export const agentImplementor = (target: AgentTarget, seen?: string): Implemento
       try {
         await target.deliver(dir);
       } catch (error) {
-        if (!(error instanceof MergeConflict)) { throw error; }
-        const state = await readState(stateFile);
-        const tries = state.tries ?? 0;
-        if (tries >= MAX_CONFLICT_TRIES) { await git(dir, "reset", "-q", "--hard", `origin/${target.branch}`); }
-        if (tries < 2 * MAX_CONFLICT_TRIES) { await writeState(stateFile, { ...state, state: "not-started" }); }
-        // The reset left nothing to deliver, so without the label the next tick would COMMENT.
-        else { await markComplete(); }
+        if (!(error instanceof MergeConflict || error instanceof PushRefused)) { throw error; }
+        await retry(dir, stateFile, error);
         return;
       }
-      if (!target.keepStateFile) { await rm(stateFile, { force: true }); }
+      if (!target.keepStateFile) { await rm(stateFile, { force: true }); return; }
+      // Read by the next prompt, so a delivered push leaves no stale reason.
+      const state = await readState(stateFile).catch(() => undefined);
+      if (state?.refused !== undefined) {
+        const { refused: _, ...rest } = state;
+        await writeState(stateFile, rest);
+      }
     },
   };
 };

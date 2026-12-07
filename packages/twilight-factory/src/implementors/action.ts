@@ -1,6 +1,7 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import type * as gh from "twilight-gh";
+import { PushRefused } from "./push-refused.js";
 
 export type Action = () => Promise<void>;
 
@@ -14,6 +15,13 @@ export const git = async (cwd: string, ...args: string[]) =>
 // The merge of the remote branch conflicted and was aborted; the agent restarts to resolve it (#1040).
 export class MergeConflict extends Error {}
 
+// Git prints this whenever the push reached a decision; a push that never got there, such as offline, keeps throwing
+// so it doesn't use up the agent's tries.
+const REFUSED = "failed to push some refs";
+
+const refused = (error: unknown) =>
+  String(error).includes(REFUSED) ? new PushRefused(String((error as { stderr?: unknown }).stderr ?? error).trim(), { cause: error }) : error;
+
 const pushHead = (dir: string, branch: string) => git(dir, "push", "-q", "origin", `HEAD:refs/heads/${branch}`);
 
 // Agents have no GitHub access, so tf pushes what they committed. A branch that moved under the agent, or a commit it
@@ -22,7 +30,7 @@ export const push = async (dir: string, branch: string) => {
   try {
     return await pushHead(dir, branch);
   } catch (error) {
-    if (!String(error).includes("[rejected]")) { throw error; }
+    if (!String(error).includes("[rejected]")) { throw refused(error); }
   }
   await git(dir, "fetch", "-q", "origin", `+refs/heads/${branch}:refs/remotes/origin/${branch}`);
   try {
@@ -31,7 +39,7 @@ export const push = async (dir: string, branch: string) => {
     await git(dir, "merge", "--abort").catch(() => undefined);
     throw new MergeConflict(`merging origin/${branch} conflicts`, { cause: error });
   }
-  return pushHead(dir, branch);
+  return pushHead(dir, branch).catch(error => { throw refused(error); });
 };
 
 export const pushed = async (dir: string, branch: string) => {

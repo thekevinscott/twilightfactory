@@ -99,9 +99,10 @@ refresh_ms = 60000               # how often tf reruns main, the issue agents an
 watch_ms = 5000                  # how often tf polls each GitHub input of its machines
 review_chunk_size = 1000         # unreviewed lines that fill the review bar
 after_pull = "pnpm --dir packages/twilight-factory run build"  # run at the repo root after tf fast-forwards main
+worktree_setup = "just install"  # run in each agent worktree tf creates, before the agent starts
 ```
 
-The defaults are the values above, except `after_pull`, which has none.
+The defaults are the values above, except `after_pull` and `worktree_setup`, which have none.
 
 `poll_ms`, `refresh_ms` and `watch_ms` are read when tf starts. The other keys
 are read again each time they are used. `TF_POLL_MS`, `TF_REFRESH_MS`,
