@@ -167,10 +167,19 @@ test("The issue's DELIVER opens a new PR from new commits after a PR closed unme
   expect(git(origin, 'log', '-1', '--format=%s', 'issue-12')).toBe('Fix the thing another way');
 });
 
+// #1189: a draft follows the branch's diff, so the approval line comes with a real machine change.
+const changeMachine = (dir: string) => {
+  const file = path.join(dir, 'packages/state-machines/agent/src/agent.ts');
+  mkdirSync(path.dirname(file), { recursive: true });
+  writeFileSync(file, 'export const state = "REVIEW";\n');
+  git(dir, 'add', '.');
+};
+
 test("The issue's DELIVER opens a draft without auto-merge when a commit says it needs Kevin's approval", async () => {
   const { cwd, dir } = setup();
   git(cwd, 'worktree', 'add', '-q', dir, '-b', 'issue-12');
-  git(dir, 'commit', '-q', '--allow-empty', '-m', 'Add a state to the agent machine', '-m', "Needs Kevin's approval: changes the state machine");
+  changeMachine(dir);
+  git(dir, 'commit', '-q', '-m', 'Add a state to the agent machine', '-m', "Needs Kevin's approval: changes the state machine");
   const github = delivering([]);
   const target = issueAgent({ github: github.github, repo, cwd, issue: { number: 12, title: 't', labels: ['claim'] }, launch: async () => undefined });
   await target.deliver(dir);
@@ -200,7 +209,8 @@ test("The issue's DELIVER opens the PR body with the first commit's body", async
 test("The issue's DELIVER puts the first commit's body after the approval line, without repeating it", async () => {
   const { cwd, dir } = setup();
   git(cwd, 'worktree', 'add', '-q', dir, '-b', 'issue-12');
-  git(dir, 'commit', '-q', '--allow-empty', '-m', 'Add a state', '-m', 'Agents wait on review now.', '-m', "Needs Kevin's approval: changes the state machine");
+  changeMachine(dir);
+  git(dir, 'commit', '-q', '-m', 'Add a state', '-m', 'Agents wait on review now.', '-m', "Needs Kevin's approval: changes the state machine");
   const github = delivering([]);
   const target = issueAgent({ github: github.github, repo, cwd, issue: { number: 12, title: 't', labels: ['claim'] }, launch: async () => undefined });
   await target.deliver(dir);
