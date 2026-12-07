@@ -35,11 +35,12 @@ export function upKey(on: Parameters<Register>[0]) {
 }
 
 // The keys that act on the list's ringed row: each says whether it took the key, or it goes on to the prompt.
+// One call each: Claude Code's loader refuses $ passed to a function it can't trace to the file's top level (#1173).
 export function rowActionKeys(on: Parameters<Register>[0]) {
-  const keys = { a: agentKey, x: closeKey, d: discussKey, e: expandKey }
-  for (const [key, take] of Object.entries(keys)) {
-    on('ui.key', { component: 'Pane', requestId: PANE, key }, async ($, e, next) => (!(e.ctrl || e.meta) && (await take($, session.ringed)) ? {} : next(e)))
-  }
+  on('ui.key', { component: 'Pane', requestId: PANE, key: 'a' }, async ($, e, next) => (!(e.ctrl || e.meta) && (await agentKey($, session.ringed)) ? {} : next(e)))
+  on('ui.key', { component: 'Pane', requestId: PANE, key: 'x' }, async ($, e, next) => (!(e.ctrl || e.meta) && (await closeKey($, session.ringed)) ? {} : next(e)))
+  on('ui.key', { component: 'Pane', requestId: PANE, key: 'd' }, async ($, e, next) => (!(e.ctrl || e.meta) && (await discussKey($, session.ringed)) ? {} : next(e)))
+  on('ui.key', { component: 'Pane', requestId: PANE, key: 'e' }, async ($, e, next) => (!(e.ctrl || e.meta) && (await expandKey($, session.ringed)) ? {} : next(e)))
 }
 
 // a on the list's row `ringed` starts an agent on that issue, as tf's own pane does, or on an epic adds claim, so tf
