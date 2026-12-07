@@ -7,7 +7,7 @@ const ago = (ms: number) => new Date(now - ms).toISOString();
 
 const green: Run = { status: "completed", conclusion: "success", createdAt: ago(2 * HOUR), headSha: "a" };
 
-const base: SystemInput = { lastRun: green, head: "b", redIssueOpen: false, fixPassed: false, now };
+const base: SystemInput = { lastRun: green, head: "b", redIssueOpen: false, fixPassed: false, testsDue: true, now };
 
 test.each<[string, Partial<SystemInput>, string]>([
   ["no run yet", { lastRun: null }, "GO"],
@@ -22,9 +22,11 @@ test.each<[string, Partial<SystemInput>, string]>([
   ["a fresh failed run with new commits tests them", { lastRun: { ...green, conclusion: "failure", createdAt: ago(1) } }, "GO"],
   ["a failed run whose new head is the latest fix's green code counts as green", { lastRun: { ...green, conclusion: "failure" }, fixPassed: true }, "STOP"],
   ["a failed run with no new commits files its issue even if the fix passed", { lastRun: { ...green, conclusion: "failure" }, head: "a", fixPassed: true }, "FILE_ISSUE"],
-  ["the last green run is under an hour old", { lastRun: { ...green, createdAt: ago(HOUR - 1) } }, "STOP"],
-  ["the last green run is an hour old with no new commits", { lastRun: { ...green, createdAt: ago(HOUR) }, head: "a" }, "STOP"],
-  ["the last green run is an hour old with new commits", { lastRun: { ...green, createdAt: ago(HOUR) } }, "GO"],
+  ["a green run when tests are not due", { testsDue: false }, "STOP"],
+  ["a green run when tests are due with no new commits", { head: "a" }, "STOP"],
+  ["a green run when tests are due with new commits", {}, "GO"],
+  ["tests due with a last run 10 minutes old", { lastRun: { ...green, createdAt: ago(10 * 60 * 1000) } }, "GO"],
+  ["a failed run with new commits tests them when tests are not due", { lastRun: { ...green, conclusion: "failure" }, testsDue: false }, "GO"],
 ])("It follows the design: %s", (_, input, state) => {
   expect(systemState({ ...base, ...input })).toBe(state);
 });
@@ -48,7 +50,7 @@ test("It is a machine over async inputs", async () => {
     head: once("b"),
     redIssueOpen: once(false),
     fixPassed: once(false),
-    now: once(now),
+    testsDue: once(true),
   });
   for await (const state of states) { seen.push(state); }
   expect(seen).toEqual(["GO", "FILE_ISSUE"]);
