@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import { issueMachines } from '../../../../packages/twilight-factory/src/issue-machines.ts';
 import { checkout, fakeGitHub, git, type Request, repo } from '../implementors/fakes.ts';
 
@@ -172,5 +172,26 @@ test("A sub-issue's epic counts as claimed while it is open and labeled claim", 
   expect(machines.epicClaimed(151)).toBe(true);
   source.emit('sub_issues.sub_issue_removed', { parent: 150, sub: 151, subIssues: { total: 0, open: 0 } });
   expect(machines.epicClaimed(151)).toBe(false);
+  machines.stop();
+});
+
+// #1186: an agent that ends with commits is delivered when its state file says so, not on the next loop tick.
+test("An agent that finishes with commits gets its PR without waiting for the next tick", async () => {
+  const { source, machines, github, dir } = setup(({ url, body }) => {
+    if (!url.endsWith('/graphql')) { return {}; }
+    const query = String(body?.query);
+    if (query.includes('IssuePullRequests')) { return { data: { repository: { issue: { closedByPullRequestsReferences: { nodes: [] } } } } }; }
+    if (query.includes('RepositoryId')) { return { data: { repository: { id: 'R_1' } } }; }
+    if (query.includes('PullRequestCreate')) { return { data: { createPullRequest: { pullRequest: { url: 'https://github.com/owner/name/pull/40' } } } }; }
+    return { data: {} };
+  });
+  source.emit('issues.opened', issue(12, ['claim']));
+  await machines.tick();
+  const stateFile = path.join(dir(12), '.state/agent/agent.json');
+  expect(JSON.parse(readFileSync(stateFile, 'utf8'))).toMatchObject({ state: 'working' });
+  git(dir(12), 'commit', '-q', '--allow-empty', '-m', 'Fix the thing');
+  writeFileSync(stateFile, JSON.stringify({ ...JSON.parse(readFileSync(stateFile, 'utf8')), state: 'complete' }));
+  const created = () => github.requests.some(({ body }) => String(body?.query).includes('PullRequestCreate'));
+  await vi.waitFor(() => expect(created()).toBe(true), { timeout: 5000, interval: 50 });
   machines.stop();
 });
