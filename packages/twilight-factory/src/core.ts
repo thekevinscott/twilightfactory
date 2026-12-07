@@ -7,7 +7,7 @@ import { entity, listen } from "./entity.js";
 import { githubRepo } from "./github-repo.js";
 import { issueMachines } from "./issue-machines.js";
 import { type ClosedReactions, pullRequestEvents } from "./pull-request-events.js";
-import { tickPullRequestNumber, tickPullRequests } from "./pull-request-tick.js";
+import { stopAgentEndWatches, tickPullRequestNumber, tickPullRequests } from "./pull-request-tick.js";
 import { pausedLine, unlessRateLimit } from "./rate-limit.js";
 import { isFull, reviewBar, reviewSize, unreviewedLines } from "./review-bar.js";
 import { githubToken, NoClientIdError, type Verification } from "./token.js";
@@ -148,7 +148,7 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
   const eventPullRequests = new Set<number>();
   let everyPullRequest = false;
   const runPullRequests = entity(whenSignedIn(async (token, repo) => {
-    const tick = { github: clientFor(token), repo, cwd, requests: agentRequests };
+    const tick = { github: clientFor(token), repo, cwd, requests: agentRequests, onAgentEnd: (number: number) => void pullRequest(number) };
     const every = everyPullRequest;
     const numbers = [...eventPullRequests];
     everyPullRequest = false;
@@ -241,6 +241,7 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
       stopListening = undefined;
       events?.stop();
       events = undefined;
+      stopAgentEndWatches();
     },
   };
 };
