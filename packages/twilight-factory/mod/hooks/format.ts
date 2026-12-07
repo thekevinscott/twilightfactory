@@ -63,10 +63,22 @@ const label = (main: Main) => {
   return state
 }
 
-export const status = ({ main, error, failure, warning, behind, readOnly }: Snapshot) => {
+// tf's loop builds a snapshot each read, in seconds, and answers with its last one while a build is slow (#1231).
+// One older than this means the loop is stuck (#1238).
+export const STALE_MS = 3 * 60_000
+
+const age = (ms: number) => (ms < 3_600_000 ? `${Math.floor(ms / 60_000)}m` : `${Math.floor(ms / 3_600_000)}h`)
+
+// NaN for a snapshot with no build time.
+export const snapshotAge = ({ builtAt }: Snapshot) => Date.now() - Date.parse(builtAt ?? '')
+
+export const status = (snapshot: Snapshot) => {
+  const { main, error, failure, warning, behind, readOnly } = snapshot
   const state = (failure && `tf ${FAILED[failure]}`) ?? error ?? [main ? label(main) : '⚪ checking', ...(readOnly ? ['read-only: another session is active'] : [])].join(' · ')
+  const stale = snapshotAge(snapshot)
+  const old = stale >= STALE_MS ? [`stale: ${age(stale)} old`] : []
   const lag = behind ? [`main is ${behind} commit${behind === 1 ? '' : 's'} behind origin/main`] : []
-  return [state, ...[...lag, ...(warning ? [warning] : [])].map(text => `⚠ ${text}`)].join(' · ')
+  return [state, ...[...old, ...lag, ...(warning ? [warning] : [])].map(text => `⚠ ${text}`)].join(' · ')
 }
 
 const PROGRESS_CHUNKS = 8

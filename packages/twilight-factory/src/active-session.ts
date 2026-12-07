@@ -58,10 +58,11 @@ const latest = (build: () => Promise<object>) => {
   let last: object | undefined;
   let building: Promise<object> | undefined;
   const rebuild = () => {
+    // builtAt lets the pane tell an earlier snapshot from a fresh one (#1238).
     building ??= build()
       .then(value => {
-        last = value;
-        return value;
+        last = { ...value, builtAt: new Date().toISOString() };
+        return last;
       })
       .finally(() => {
         building = undefined;

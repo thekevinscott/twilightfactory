@@ -59,6 +59,8 @@ export interface Release {
 
 export interface Snapshot {
   repo?: string
+  // When tf's loop built this snapshot; a read may answer with an earlier one (#1238).
+  builtAt?: string
   main?: Main
   review?: Review
   release?: Release
