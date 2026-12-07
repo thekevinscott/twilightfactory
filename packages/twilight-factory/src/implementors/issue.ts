@@ -76,10 +76,10 @@ const restart = async (dir: string, branch: string) => {
   await writeFile(file, `${JSON.stringify({ ...state, state: "not-started" })}\n`);
 };
 
-// A draft waiting on Kevin whose rework dropped what needed him goes ready with auto-merge, like any other PR. Runs
-// before the body update, which would drop the approval line it checks for.
-const readyWhenApprovalDropped = async ({ github, repo }: IssueAgentContext, pr: gh.IssuePullRequest, approval: string | undefined) => {
-  if (!pr.draft || approval) { return; }
+// No PR waits on Kevin (#1207): a draft still waiting on his approval from before goes ready with auto-merge on its
+// next push. Runs before the body update, which drops the approval line it checks for.
+const readyWhenWaiting = async ({ github, repo }: IssueAgentContext, pr: gh.IssuePullRequest) => {
+  if (!pr.draft) { return; }
   const [owner = "", name = ""] = repo.split("/");
   const { data } = await github.rest.pulls.get({ owner, repo: name, pull_number: pr.number });
   if (!(data.draft && (data.body ?? "").trimStart().startsWith(gh.NEEDS_APPROVAL))) { return; }
@@ -97,16 +97,16 @@ const deliver = (context: IssueAgentContext, branch: string) => async (dir: stri
     return;
   }
   const open = pulls.find(isOpen);
-  const { body, approval } = await pullRequestBody(dir, issue.number);
+  const body = await pullRequestBody(dir, issue.number);
   await push(dir, branch);
   if (open) {
-    await readyWhenApprovalDropped(context, open, approval);
+    await readyWhenWaiting(context, open);
     await gh.updatePullRequestBody(github, repo, open.number, body);
     return;
   }
-  const url = await gh.createPullRequest(github, repo, { head: branch, base: "main", title: issue.title, body, draft: Boolean(approval) });
+  const url = await gh.createPullRequest(github, repo, { head: branch, base: "main", title: issue.title, body, draft: false });
   const number = Number(url.split("/").at(-1));
-  if (!approval) { await gh.autoMerge(github, repo, number); }
+  await gh.autoMerge(github, repo, number);
   if (issue.labels.includes(gh.RED_LABEL)) { await gh.addLabel(github, repo, number, gh.RUN_CI_LABEL); }
 };
 

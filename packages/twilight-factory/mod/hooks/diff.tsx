@@ -10,13 +10,14 @@ const markLabel = (Text: ElementTable['Text']) => (session.busy.has('mark') ? <T
 const MARK = 'mark reviewed'
 const MARKING = 'marking reviewed…'
 
-export const diffView = ({ Box, Button, Text }: ElementTable, lines: string[], page: number, back: () => void, turn: (page: number) => void, mark: () => void) => {
+export const diffView = ({ Box, Button, Text }: ElementTable, lines: string[], page: number, back: () => void, turn: (page: number) => void, mark: () => void, url: string) => {
   const start = page * DIFF_PAGE
   const end = Math.min(lines.length, start + DIFF_PAGE)
   return (
     <Box flexDirection="column">
-      {/* Drawn reversed, so mark reviewed sits right of back but Tab goes from back to the first file. */}
+      {/* Drawn reversed, so mark reviewed sits right of back, the site's URL right of both, and Tab goes from back to the first file. */}
       <Box flexDirection="row-reverse" justifyContent="flex-end" gap={4}>
+        {url ? <Text dimColor={true}>{url}</Text> : null}
         <Button key="mark" plain={true} hotkey="m" onPress={mark}>
           {markLabel(Text)}
         </Button>

@@ -4,7 +4,8 @@ import { expect, test } from 'vitest';
 import { issueAgent } from '../../../../packages/twilight-factory/src/implementors/issue.ts';
 import { checkout, fakeGitHub, git, repo } from './fakes.ts';
 
-// #1189: whether a PR needs Kevin's approval follows its diff against main, not old commit messages.
+// #1189: whether a PR needs Kevin's approval followed its diff against main. #1207: no PR waits on him, so every one
+// opens ready with auto-merge, and a draft left waiting from before goes ready on its next push.
 
 const MACHINE = 'packages/state-machines/issue/src/issue.ts';
 const STATE_MACHINE = "Needs Kevin's approval: changes the state machine";
@@ -65,22 +66,23 @@ test("The issue's DELIVER opens a ready PR with auto-merge when a reworked branc
   expect(graphql(github.requests)).toEqual(['IssuePullRequests', 'RepositoryId', 'PullRequestCreate', 'EnableAutoMerge']);
 });
 
-test("The issue's DELIVER opens a draft when the branch still changes the machine", async () => {
+test("The issue's DELIVER opens a ready PR with auto-merge when the branch changes the machine", async () => {
   const { cwd, dir } = setup();
   change(dir, MACHINE, 'export const state = "GO";\n', 'Go on an open issue', STATE_MACHINE);
   const github = delivering([]);
   const input = await deliver(dir, cwd, github);
-  expect(input?.draft).toBe(true);
-  expect(graphql(github.requests)).toEqual(['IssuePullRequests', 'RepositoryId', 'PullRequestCreate']);
+  expect(input?.draft).toBe(false);
+  expect(graphql(github.requests)).toEqual(['IssuePullRequests', 'RepositoryId', 'PullRequestCreate', 'EnableAutoMerge']);
 });
 
-test("The issue's DELIVER opens a draft when the branch still writes new stored state", async () => {
+test("The issue's DELIVER opens a ready PR with auto-merge when the branch writes new stored state", async () => {
   const { cwd, dir } = setup();
   change(dir, 'packages/twilight-factory/src/flag.ts', 'await writeFile(file, JSON.stringify({ commented: true }));\n', 'Store a flag', STORED_STATE);
   const github = delivering([]);
   const input = await deliver(dir, cwd, github);
-  expect(input?.draft).toBe(true);
-  expect(input?.body.split('\n')[0]).toBe(STORED_STATE);
+  expect(input?.draft).toBe(false);
+  expect(input?.body.startsWith("Needs Kevin's approval")).toBe(false);
+  expect(graphql(github.requests)).toEqual(['IssuePullRequests', 'RepositoryId', 'PullRequestCreate', 'EnableAutoMerge']);
 });
 
 test("The issue's DELIVER marks a draft ready with auto-merge once a rework drops what needed approval", async () => {
@@ -92,10 +94,10 @@ test("The issue's DELIVER marks a draft ready with auto-merge once a rework drop
   expect(graphql(github.requests)).toEqual(['IssuePullRequests', 'MarkPullRequestReady', 'EnableAutoMerge']);
 });
 
-test("The issue's DELIVER leaves a draft alone while the branch still changes the machine", async () => {
+test("The issue's DELIVER marks a draft waiting on approval ready with auto-merge while the branch still changes the machine", async () => {
   const { cwd, dir } = setup();
   change(dir, MACHINE, 'export const state = "GO";\n', 'Go on an open issue', STATE_MACHINE);
   const github = delivering([openDraft], true);
   await deliver(dir, cwd, github);
-  expect(graphql(github.requests)).toEqual(['IssuePullRequests']);
+  expect(graphql(github.requests)).toEqual(['IssuePullRequests', 'MarkPullRequestReady', 'EnableAutoMerge']);
 });
