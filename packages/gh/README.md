@@ -13,7 +13,7 @@ The GitHub calls twilightfactory needs, one function each, on Octokit. Every fun
 
 What main's machine reads comes from `GH` events (`main.*`, below). To confirm a fix, take the kind of `main.red_run` with `runKind` and call `startRun`.
 
-Every request a `client` sends carries `x-tf-path`: `write` for a REST write or a GraphQL mutation, `event` for one sent inside `asEvent` (the polls and webhook follow-ups of `GH`, `subscriptions`, `endpointCache` and the event streams), and `read` otherwise. Listeners those call run in `outsideEvent`, so their own requests are reads. tf's test proxy fails a spec on a GitHub request without it, or on a `read` not listed in `tests/request-paths.ts` (#1396).
+Every request a `client` sends carries `x-tf-path`: `write` for a REST write or a GraphQL mutation, `event` for one sent inside `asEvent` (the polls and webhook follow-ups of `GH`, `subscriptions`, `endpointCache` and the event streams), and `read` otherwise. Listeners those call run in `outsideEvent`, so their own requests are reads. tf's test proxy fails a spec on a GitHub request without it, or on a `read` not listed in `tests/request-paths.ts`, which holds the plain reads the audit found (#1387-#1394) and ends empty. The gh CLI can't set the header, so the proxy takes its requests (event-streams' `event` commands) as `event` (#1396).
 
 The workflow must set `run-name: Tests (${{ inputs.kind }})` so measured runs can be told apart.
 
