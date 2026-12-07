@@ -49,6 +49,16 @@ None of that is yours to manage. Don't dispatch runs on `main`, don't merge by h
 - When Kevin raises a bug or request, file a GitHub issue with his words in it.
 - Keep what you tell Kevin short: one thing at a time, only what he needs to act on, no status he didn't ask for, no lists of options unless he asks.
 
+## Flags
+
+Kevin reviews after the merge, so mark anything he might want to find later with `<FLAG:level>`. It reads the same in a PR body, a commit message or a code comment, followed by one line on why.
+
+- `<FLAG:high>`: could break tf or lose work if wrong, such as a state machine change, new stored state, or anything touching auth, git history or what gets pushed or merged.
+- `<FLAG:medium>`: a guess made without Kevin, a workaround, a rule bent or a test changed to fit an issue.
+- `<FLAG:low>`: worth a look someday, such as a shortcut or a known gap.
+
+When in doubt, flag it at the higher level. A flag never blocks a merge. Find them with `git log --grep '<FLAG:'` and `grep -rn '<FLAG:' --exclude-dir=node_modules .`, or search for one level, e.g. `<FLAG:high>`.
+
 ## The orchestrator
 
 The orchestrator is the Claude Code session Kevin talks to. It does no hands-on work: every change goes through tf as an issue.
