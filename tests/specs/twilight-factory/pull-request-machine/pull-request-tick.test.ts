@@ -41,7 +41,8 @@ const github = ({ mergeable = 'clean', comments = [], pushed = '2026-12-01T00:00
     if (/\/pulls\/\d+$/.test(pathname)) { return { mergeable_state: mergeable }; }
     if (pathname.endsWith('/comments')) { return comments; }
     if (pathname.endsWith('/commits/main')) { return { commit: { committer: { date: based } } }; }
-    if (pathname.includes('/commits/')) { return { commit: { committer: { date: pushed } } }; }
+    // The head's commit, and its check runs: "Main is green" failed on it after any run here finished (#1200).
+    if (pathname.includes('/commits/')) { return { commit: { committer: { date: pushed } }, check_runs: [{ name: 'Main is green', status: 'completed', conclusion: 'failure', completed_at: '2026-12-31T00:00:00Z' }] }; }
     return {};
   });
 
