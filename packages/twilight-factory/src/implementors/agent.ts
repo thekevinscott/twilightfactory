@@ -32,6 +32,8 @@ export interface AgentTarget {
   stateFile: string;
   // Asks the Claude Code mod for the agent, which keeps the state file (requestAgent).
   launch: Launch;
+  // Read fresh before a start: a target's close event can lag minutes behind GitHub (#1339).
+  open?: () => Promise<boolean>;
   deliver: (dir: string) => Promise<void>;
   delivered: (dir: string) => Promise<boolean>;
   keepStateFile: boolean;
@@ -90,6 +92,7 @@ export const agentImplementor = (target: AgentTarget, seen?: string): Implemento
     },
     // Counted before the launch, so the mod's own writes come after it.
     START_AGENT: async () => {
+      if (target.open && !(await target.open())) { return; }
       const { dir, stateFile, comment } = await where();
       if (number !== undefined) { await gh.removeLabel(github, repo, number, COMPLETE_LABEL); }
       await rm(comment, { force: true });
