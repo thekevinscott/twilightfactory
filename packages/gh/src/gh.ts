@@ -4,6 +4,7 @@ import { LRUCache } from "lru-cache";
 import PQueue from "p-queue";
 import { setTimeout as sleep } from "node:timers/promises";
 import { isRateLimit } from "./client.js";
+import { asEvent, outsideEvent } from "./request-path.js";
 import { definitions } from "./definitions.js";
 import { eventStreams, type Streamed } from "./event-streams.js";
 import type { Found, GitHubEvent, Handler, PollContext, Watcher } from "./events.js";
@@ -208,7 +209,7 @@ export class GH {
         const handlers = listenersOf(event.type).flatMap(type => this.#handlers.get(type) ?? []);
         for (const handler of handlers) {
           try {
-            await handler(event);
+            await outsideEvent(() => handler(event));
           } catch (error) {
             this.#onError(error, event);
           }
@@ -221,7 +222,7 @@ export class GH {
   #feed(watch: Watch, delivery: EmitterWebhookEvent) {
     const { webhook } = watch.watcher;
     if (!webhook || this.#stopped || !this.#listened(watch)) { return; }
-    const result = webhook.changes(delivery, this.#context(watch, "webhook"));
+    const result = asEvent(() => webhook.changes(delivery, this.#context(watch, "webhook")));
     if (Array.isArray(result)) {
       this.#enqueue("webhook", result);
       return;
@@ -271,7 +272,7 @@ export class GH {
       watch.polling = (async () => {
         const started = new Date();
         try {
-          this.#enqueue("poll", await poll(this.#context(watch, "poll")));
+          this.#enqueue("poll", await asEvent(() => poll(this.#context(watch, "poll"))));
           watch.since = started;
           watch.failures = 0;
         } catch (error) {
