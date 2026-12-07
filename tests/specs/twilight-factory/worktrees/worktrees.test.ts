@@ -1,5 +1,5 @@
 import { execFileSync, spawn } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect } from 'vitest';
@@ -48,6 +48,20 @@ test('It removes the worktree and branch of a merged pull request', async ({ ter
   const repo = repoWith('merged');
   await waitForStatus(await startIn(terminal, repo), '#44 merged: removed .worktrees/merged and branch merged');
   expect(existsSync(path.join(repo, '.worktrees/merged'))).toBe(false);
+  expect(hasBranch(repo, 'merged')).toBe(false);
+});
+
+// A removal cut short leaves the directory without its `.git`, which `git worktree remove` refuses (#1422).
+test('It removes what is left of a merged worktree that lost its .git', async ({ terminal }) => {
+  const repo = repoWith('merged');
+  writeFileSync(path.join(repo, '.gitignore'), '.worktrees/\n');
+  git(repo, 'add', '.gitignore');
+  git(repo, 'commit', '-q', '-m', 'ignore worktrees');
+  rmSync(path.join(repo, '.worktrees/merged/.git'));
+  writeFileSync(path.join(repo, '.worktrees/merged/leftover.txt'), 'left\n');
+  await waitForStatus(await startIn(terminal, repo), '#44 merged: removed .worktrees/merged and branch merged');
+  expect(existsSync(path.join(repo, '.worktrees/merged'))).toBe(false);
+  expect(git(repo, 'worktree', 'list')).not.toContain('merged');
   expect(hasBranch(repo, 'merged')).toBe(false);
 });
 
