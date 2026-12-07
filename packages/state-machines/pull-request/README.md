@@ -10,8 +10,9 @@ Inputs:
 ```mermaid
 flowchart TD
     T[Tick] --> D{Draft?}
-    D -- approved --> SAM
-    D -- not approved --> DW{Agent working, merge conflicts,<br/>new comments or a failed<br/>own tests run since tf last acted?}
+    D -- yes --> AP{Approved?}
+    AP -- approved --> SAM
+    AP -- not approved --> DW{Agent working, merge conflicts,<br/>new comments or a failed<br/>own tests run since tf last acted?}
     DW -- yes --> AG
     DW -- no --> WT
     D -- no --> AW{Agent working?}
