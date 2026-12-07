@@ -27,7 +27,7 @@ const events = () => {
 const issue = (number: number, labels: string[] = [], state = 'open') =>
   ({ number, title: `Issue ${number}`, body: '', state, labels, author: 'kevin', url: `https://github.com/${repo}/issues/${number}` });
 
-const setup = (answer?: (request: Request) => unknown) => {
+const setup = (answer?: (request: Request) => unknown, onLaunch?: () => void) => {
   const { cwd } = checkout();
   const github = fakeGitHub(answer);
   const source = events();
@@ -41,6 +41,7 @@ const setup = (answer?: (request: Request) => unknown) => {
     // As requestAgent does once the mod answers: resolves when the state file says working.
     launch: () => async (worktree, stateFile, seen) => {
       launched.push(path.relative(worktree, stateFile));
+      onLaunch?.();
       const state = JSON.parse(readFileSync(stateFile, 'utf8'));
       writeFileSync(stateFile, JSON.stringify({ ...state, state: 'working', pid: process.pid, seen }));
     },
@@ -194,5 +195,27 @@ test("An agent that finishes with commits gets its PR without waiting for the ne
   const created = () => github.requests.some(({ body }) => String(body?.query).includes('PullRequestCreate'));
   // No tick runs here, so the wait only covers the four GraphQL calls the throttle spaces a second apart.
   await vi.waitFor(() => expect(created()).toBe(true), { timeout: 10_000, interval: 50 });
+  machines.stop();
+});
+
+// #1311: icebox, or no claim, keeps a stopped agent stopped; a new comment restarts only an agent the issue would run.
+// Here claim goes while the agent starts, so tf's own label change after the start must not bring claim back.
+test('A new comment does not restart the agent on an issue that lost claim while its agent started', async () => {
+  let unclaim: () => void = () => undefined;
+  const { source, machines, launched, dir } = setup(undefined, () => unclaim());
+  unclaim = () => {
+    source.emit('issues.unlabeled', { ...issue(12), label: 'claim' });
+    source.emit('issues.labeled', { ...issue(12, ['icebox']), label: 'icebox' });
+  };
+  source.emit('issues.opened', issue(12, ['claim']));
+  await machines.tick();
+  expect(launched).toEqual(['.state/agent/agent.json']);
+  unclaim = () => undefined;
+  const stateFile = path.join(dir(12), '.state/agent/agent.json');
+  writeFileSync(stateFile, JSON.stringify({ ...JSON.parse(readFileSync(stateFile, 'utf8')), state: 'complete' }));
+  source.emit('issue_comment.created', { issue: 12, id: 3, body: 'Later thoughts.', author: 'kevin', url: '', createdAt: '2099-01-01T00:00:00Z' });
+  await machines.tick();
+  await machines.tick();
+  expect(launched).toEqual(['.state/agent/agent.json']);
   machines.stop();
 });
