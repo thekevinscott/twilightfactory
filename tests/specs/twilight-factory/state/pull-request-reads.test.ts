@@ -6,8 +6,9 @@ import { expect, test } from 'vitest';
 // Three open pull requests (#92, #94, #96) must not cost a REST read each for their conflicts.
 test('tf state reads no open pull request one by one', async () => {
   const { log } = await proxyRequests();
-  const env = { ...process.env, ...proxyEnv('state/fix-ci', log), GH_TOKEN: 'gho_state_reads' };
-  await promisify(execFile)(cli[0], [...cli.slice(1), 'state', '--json'], { cwd: gitRepo(), env, encoding: 'utf8' });
+  const cwd = gitRepo();
+  const env = startLoop(cwd, { ...process.env, ...proxyEnv('state/fix-ci', log), GH_TOKEN: 'gho_state_reads' });
+  await promisify(execFile)(cli[0], [...cli.slice(1), 'state', '--json'], { cwd, env, encoding: 'utf8' });
   const single = requestLog(log).filter(({ url }) => /\/pulls\/\d+$/.test(new URL(url).pathname));
   expect(single.map(({ url }) => url)).toEqual([]);
 });

@@ -9,7 +9,7 @@ import { clockTicks, loopJournal, startClaude } from '../../claude-code.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 
-const githubReads = (log: string) => requestLog(log).filter(({ url }) => url.includes('api.github.com')).length;
+const githubReads = (log: string) => requestLog(loopLog(log)).filter(({ url }) => url.includes('api.github.com')).length;
 
 // The clock still restarts tf's loop, but GitHub is read only when the loop's journal says it changed (#749).
 test("The mod's clock reads nothing from GitHub; a changed line in the loop's journal refreshes the pane", async ({ terminal }) => {

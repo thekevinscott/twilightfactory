@@ -1,4 +1,4 @@
-import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import { chmodSync, cpSync, createWriteStream, existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
@@ -141,18 +141,20 @@ const withWorker = (cwd: string) => {
   for (const dir of ['.claude/agents', '.claude/hooks']) { cpSync(path.join(repoRoot, dir), path.join(cwd, dir), { recursive: true }); }
 };
 
-// `env` is the proxy session's, so every request Claude Code makes is answered and logged by the test's proxy.
+// `env` is the proxy session's, so every request Claude Code makes is answered and logged by the test's proxy. In a
+// repository, a loop of the spec's own answers the mod's `tf state` (#1159).
 export const startClaude = (
   terminal: TerminalFactory,
   { mod, env, cols = 120, cwd = mkdtempSync(path.join(tmpdir(), 'tf-claude-cwd-')), argv0, parent }: StartOptions,
 ) => {
   withWorker(cwd);
+  // A runtime folder of its own, so the mod never asks a real tf loop.
+  const shared = startLoop(cwd, { ...env, PATH: `${stubBin()}:${process.env.PATH}` });
   return spaced(
     terminal(['env', '-C', cwd, ...command(mod, argv0, parent)].join(' '), {
       cols,
       rows: 40,
-      // A runtime folder of its own, so the mod never asks a real tf loop which session may write.
-      env: { XDG_RUNTIME_DIR: mkdtempSync(path.join(tmpdir(), 'tf-runtime-')), ...env, PATH: `${stubBin()}:${process.env.PATH}`, CLAUDE_CONFIG_DIR: configDir(cwd), ANTHROPIC_API_KEY: API_KEY, ANTHROPIC_BASE_URL: API_URL },
+      env: { ...shared, CLAUDE_CONFIG_DIR: configDir(cwd), ANTHROPIC_API_KEY: API_KEY, ANTHROPIC_BASE_URL: API_URL },
     }),
   );
 };
@@ -171,19 +173,12 @@ interface ReadOnlyOptions {
 }
 
 // tf's mod in a Claude Code session that isn't the active one: tf's loop answers that pid 1, an older session in
-// the repository, writes. `tf state` asks the loop, so the loop reads the fixture (#1158), from its own proxy session,
-// so `log` holds only the mod's requests. `systemd` logs each refresh's start of the loop (clockTicks).
+// the repository, writes. The loop reads the fixture from its own proxy session, so `log` holds only the mod's requests,
+// and `loopLog(log)` the loop's. `systemd` logs each refresh's start of the loop (clockTicks).
 export const startReadOnly = async (terminal: TerminalFactory, { mod, fixture, cwd = gitRepo(), env = {} }: ReadOnlyOptions) => {
   const systemd = path.join(mkdtempSync(path.join(tmpdir(), 'tf-systemd-')), 'argv');
   writeFileSync(systemd, '--user\n--unit=tf-session-thekevinscott-twilightfactory-1\n\n');
   const shared = { TF_SYSTEMD_LOG: systemd, XDG_RUNTIME_DIR: mkdtempSync(path.join(tmpdir(), 'tf-runtime-')) };
-  const loopEnv = { ...process.env, ...proxyEnv(fixture, (await proxyRequests()).log), GH_TOKEN: 'gho_run', ...shared, PATH: `${stubBin()}:${process.env.PATH}` };
-  const loopCwd = gitRepo();
-  const loop = spawn(cli[0], [...cli.slice(1), 'run'], { cwd: loopCwd, env: loopEnv, stdio: 'ignore' });
-  onTestFinished(() => {
-    loop.kill('SIGKILL');
-  });
-  await answered(() => spawnSync(cli[0], [...cli.slice(1), 'active', '--json'], { cwd: loopCwd, env: loopEnv }).status === 0);
   const requests = await proxyRequests();
   const term = startClaude(terminal, { mod, env: { ...proxyEnv(fixture, requests.log), GH_TOKEN: 'gho_mod', ...shared, ...env }, cols: 160, cwd });
   await expectTerminal(term.getByText('read-only: another session is active')).toBeVisible({ timeout: 20_000 });

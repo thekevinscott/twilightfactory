@@ -3,8 +3,9 @@ import { promisify } from 'node:util';
 import { expect, test } from 'vitest';
 
 const state = async (fixture: string, log?: string) => {
-  const env = { ...process.env, ...proxyEnv(fixture, log), GH_TOKEN: 'gho_state' };
-  const { stdout } = await promisify(execFile)(cli[0], [...cli.slice(1), 'state', '--json'], { cwd: gitRepo(), env, encoding: 'utf8' });
+  const cwd = gitRepo();
+  const env = startLoop(cwd, { ...process.env, ...proxyEnv(fixture, log), GH_TOKEN: 'gho_state' });
+  const { stdout } = await promisify(execFile)(cli[0], [...cli.slice(1), 'state', '--json'], { cwd, env, encoding: 'utf8' });
   return JSON.parse(stdout);
 };
 

@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readdirSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal, Terminal } from 'curtaincall';
 import type { TerminalFactory } from 'curtaincall/vitest';
 import { launch, type Mode, type Proxy as TestProxy, startProxy } from 'test-proxy';
-import { afterAll, expect } from 'vitest';
+import { afterAll, expect, onTestFinished } from 'vitest';
 import { label } from '../packages/twilight-factory/src/status-row.ts';
 
 interface StartOptions {
@@ -49,7 +49,7 @@ const cli = ['node', fileURLToPath(new URL('../packages/twilight-factory/dist/cl
 // A file counts when it, or a file it imports by relative path, names a helper below.
 const usesProxy = (file: string, depth = 1): boolean => {
   const source = readFileSync(file, 'utf8');
-  if (/\b(?:startTf|proxyEnv|proxySession|requestLog|proxyRequests)\b/.test(source)) { return true; }
+  if (/\b(?:startTf|proxyEnv|proxySession|requestLog|proxyRequests|startLoop|loopLog)\b/.test(source)) { return true; }
   if (depth === 0) { return false; }
   const imports = [...source.matchAll(/from '(?<spec>\.{1,2}\/[^']+)'/g)].map(match => path.resolve(path.dirname(file), (match.groups?.spec ?? '').replace(/\.js$/, '.ts')));
   return imports.some(imported => usesProxy(imported, depth - 1));
@@ -71,7 +71,20 @@ afterAll(() => (proxy === noProxy ? undefined : proxy.stop()));
 // An absolute path is a fixture folder the test built itself.
 const fixtures = (fixture: string) => (path.isAbsolute(fixture) ? fixture : fileURLToPath(new URL(`./fixtures/${fixture}`, import.meta.url)));
 
-const proxyEnv = (fixture: string, log?: string) => proxy.session(fixtures(fixture), log).env;
+// Each proxy env's session and fixture, so a loop started on that env answers from the same fixture (#1159).
+const sessions = new Map<string, { id: string; fixture: string }>();
+// The spec's session id to its loop's, and the runtime folders a loop already serves.
+const loops = new Map<string, string>();
+const served = new Set<string>();
+
+const proxyEnv = (fixture: string, log?: string) => {
+  const dir = fixtures(fixture);
+  const { id, env } = proxy.session(dir, log);
+  sessions.set(env.HTTPS_PROXY ?? '', { id, fixture: dir });
+  const loop = loops.get(id);
+  if (loop !== undefined) { proxy.session(dir, loop); }
+  return env;
+};
 
 // For code that runs in the test's own process: pass `session.fetch` to it, read `session.requests`.
 const proxySession = (fixture: string) => proxy.session(fixtures(fixture));
@@ -138,13 +151,42 @@ const startTf = async (terminal: TerminalFactory, { fixture, log, env = {}, cols
 
 const requestLog = (log: string) => proxy.session(undefined, log).requests;
 
+const HOUR_MS = String(60 * 60 * 1000);
+
+// Only tf's loop reads GitHub, so `tf state` and `tf status` need one to ask (#1159). This is `tf run` in `cwd` on the
+// fixture of `env`'s proxy session, logging in a session of its own: the spec's log keeps only what the commands send,
+// and `loopLog` names the loop's. Its machines watch hourly, so they run once. Returns `env` with the runtime folder
+// the commands find the loop's socket in, once the socket listens. Outside a repository there is no loop to start.
+const startLoop = <Env extends Record<string, string | undefined>>(cwd: string, env: Env) => {
+  // Never the machine's own, where a real loop may listen.
+  const own = env.XDG_RUNTIME_DIR === process.env.XDG_RUNTIME_DIR ? undefined : env.XDG_RUNTIME_DIR;
+  const runtime = own ?? mkdtempSync(path.join(tmpdir(), 'tf-runtime-'));
+  const spec = sessions.get(env.HTTPS_PROXY ?? '');
+  const shared = { ...env, XDG_RUNTIME_DIR: runtime };
+  if (spec === undefined || served.has(runtime) || !existsSync(path.join(cwd, '.git'))) { return shared; }
+  served.add(runtime);
+  const session = proxy.session(spec.fixture);
+  if (!loops.has(spec.id)) { loops.set(spec.id, session.id); }
+  const loopEnv = { ...process.env, ...shared, ...session.env, TF_WATCH_MS: HOUR_MS, TF_REFRESH_MS: HOUR_MS, TF_POLL_MS: HOUR_MS };
+  const loop = spawn(cli[0], [...cli.slice(1), 'run'], { cwd, env: loopEnv, stdio: 'ignore' });
+  onTestFinished(() => {
+    loop.kill('SIGKILL');
+  });
+  // Synchronous, so a sync caller can wait too. The socket needs only git, not the proxy this blocks.
+  const wait = 'for _ in $(seq 150); do ls "$1"/*.sock >/dev/null 2>&1 && exit 0; sleep 0.1; done; exit 1';
+  spawnSync('sh', ['-c', wait, 'sh', path.join(runtime, 'twilightfactory')]);
+  return shared;
+};
+
+const loopLog = (log: string) => loops.get(log) ?? log;
+
 // Pass `log` to startTf; `next` resolves on the first matching request as it arrives.
 const proxyRequests = async () => {
   const session = proxy.session();
   return { log: session.id, next: session.next };
 };
 
-const helpers = { cli, gitRepo, proxyEnv, proxySession, startTf, waitForStatus, requestLog, proxyRequests };
+const helpers = { cli, gitRepo, proxyEnv, proxySession, startTf, waitForStatus, requestLog, proxyRequests, startLoop, loopLog };
 Object.assign(globalThis, helpers);
 
 declare global {
@@ -156,4 +198,6 @@ declare global {
   var waitForStatus: typeof helpers.waitForStatus;
   var requestLog: typeof helpers.requestLog;
   var proxyRequests: typeof helpers.proxyRequests;
+  var startLoop: typeof helpers.startLoop;
+  var loopLog: typeof helpers.loopLog;
 }
