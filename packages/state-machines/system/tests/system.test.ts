@@ -7,7 +7,7 @@ const ago = (ms: number) => new Date(now - ms).toISOString();
 
 const green: Run = { status: "completed", conclusion: "success", createdAt: ago(2 * HOUR), headSha: "a" };
 
-const base: SystemInput = { lastRun: green, head: "b", redIssueOpen: false, fixPassed: false, testsDue: true, now };
+const base: SystemInput = { lastRun: green, head: "b", redIssueOpen: false, fixPassed: false, testsDue: true };
 
 test.each<[string, Partial<SystemInput>, string]>([
   ["no run yet", { lastRun: null }, "GO"],
