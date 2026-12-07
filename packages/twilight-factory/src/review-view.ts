@@ -61,20 +61,6 @@ const wrap = (diff: string[], width: number) =>
     return [head, ...tail.map(piece => gutter + piece)];
   });
 
-// One file's diff from GitHub's patch, with the git headers the view colours as it does main's diff.
-export interface FilePatch {
-  name: string;
-  patch?: string;
-}
-
-const patchLines = (files: FilePatch[]): string[] =>
-  files.flatMap(({ name, patch }) => [
-    `diff --git a/${name} b/${name}`,
-    `--- a/${name}`,
-    `+++ b/${name}`,
-    ...(patch === undefined ? ["(no patch: binary or too large)"] : patch.replaceAll("\t", "    ").split("\n")),
-  ]);
-
 const showDiff = (ctx: ExtensionContext, load: () => Promise<Range>, subtitle: (range: Range | undefined) => string): Promise<void> =>
   ctx.ui.custom<void>(
     (tui, theme, keybindings, done) => {
@@ -166,7 +152,3 @@ export const openReview = (ctx: ExtensionContext): Promise<void> =>
   showDiff(ctx, () => loadRange(ctx.cwd), range =>
     range?.kind === "diff" ? `  ${short(range.from)}..${short(range.to)}` : "",
   );
-
-// A pull request's diff in the same view, for the drilldown of an issue waiting on Kevin (#519).
-export const openPullRequestDiff = (ctx: ExtensionContext, number: number, files: FilePatch[]): Promise<void> =>
-  showDiff(ctx, async () => ({ kind: "diff", from: "", to: "", lines: patchLines(files) }), () => `  PR #${number}`);
