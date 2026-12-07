@@ -63,6 +63,7 @@ const setup = () => {
     const detail = pathname.match(/\/pulls\/(?<number>\d+)$/)?.groups?.number;
     if (detail) { return json(pullRequest(Number(detail))); }
     if (pathname === `/repos/${repo}/pulls`) { return json([pullRequest(7), pullRequest(8)]); }
+    if (pathname === `/repos/${repo}/git/ref/heads/main`) { return json({ ref: 'refs/heads/main', object: { sha: 'main1', type: 'commit' } }); }
     return json({ message: 'Not Found' }, 404);
   };
   const hub = new gh.GH({
@@ -75,17 +76,18 @@ const setup = () => {
   });
   hub.on('pull_request.conflicted', () => undefined);
   const reads = (number: number) => requests.filter(url => url === `${api}/pulls/${number}`).length;
-  return { hub, calls, reads };
+  const lists = () => requests.filter(url => url.startsWith(`${api}/pulls?`)).length;
+  return { hub, calls, reads, lists };
 };
 
-test('It stops polling a pull request whose events stream in, and keeps polling one without a stream', async () => {
-  const { hub, calls, reads } = setup();
+// Refs #1394: a poll reads a pull request only when its head or base moved, so a stream no longer changes what it reads.
+test('It reads neither a streamed pull request nor one without a stream again while nothing moves', async () => {
+  const { hub, calls, reads, lists } = setup();
   await vi.waitFor(() => expect(calls()).toContain(listen));
-  const settled = reads(8) + 1;
-  await vi.waitFor(() => expect(reads(8)).toBeGreaterThanOrEqual(settled));
   const before = { 7: reads(7), 8: reads(8) };
-  await vi.waitFor(() => expect(reads(8)).toBeGreaterThanOrEqual(before[8] + 3));
+  const polled = lists() + 3;
+  await vi.waitFor(() => expect(lists()).toBeGreaterThanOrEqual(polled));
   await hub.stop();
-  expect(before[7]).toBeGreaterThanOrEqual(1);
-  expect(reads(7)).toBe(before[7]);
+  expect(before).toEqual({ 7: 1, 8: 1 });
+  expect({ 7: reads(7), 8: reads(8) }).toEqual(before);
 });

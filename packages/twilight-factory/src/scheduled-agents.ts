@@ -1,4 +1,4 @@
-import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import * as gh from "twilight-gh";
 import { latestFire, nextFire, type ScheduledState, type ScheduledStateFile, scheduledState } from "twilight-scheduled-machine";
@@ -14,15 +14,23 @@ export interface ScheduledAgent {
   name: string;
   cron: string;
   label: string;
+  // How many of main's tests runs tf fetches into the worktree for the agent, which has no gh (#1395).
+  runs?: number | undefined;
 }
 
 export const SCHEDULED_STATE_FILE = ".state/scheduled/agent.json";
+export const RUNS_DIR = ".state/runs";
 
 const readJson = <T>(file: string) => readFile(file, "utf8").then(text => JSON.parse(text) as T, () => undefined);
 
 export const scheduledAgents = async (cwd: string): Promise<ScheduledAgent[]> => {
-  const rows = await database(cwd).query("SELECT name, cron, label FROM scheduled WHERE disabled = 0 ORDER BY name");
-  return rows.map(row => ({ name: String(row.name), cron: String(row.cron), label: String(row.label) }));
+  const rows = await database(cwd).query("SELECT name, cron, label, runs FROM scheduled WHERE disabled = 0 ORDER BY name");
+  return rows.map(row => ({
+    name: String(row.name),
+    cron: String(row.cron),
+    label: String(row.label),
+    runs: typeof row.runs === "number" ? row.runs : undefined,
+  }));
 };
 
 // The tf-worker agent has no GitHub access, so it reports through its commits and .state/issues/.
@@ -83,13 +91,32 @@ const running = async (context: ScheduledContext, dir: string, branch: string, s
   return pulls.length === 0 || pulls.some(pr => pr.state === "open");
 };
 
-const newRun = async ({ cwd }: ScheduledContext, dir: string, branch: string, due: string) => {
+// runs.json lists the runs, newest first; <id>/jobs.json each run's jobs, and <id>/<job id>.log each job's log.
+const fetchRuns = async ({ github, repo }: ScheduledContext, dir: string, count: number) => {
+  const root = path.join(dir, RUNS_DIR);
+  await rm(root, { recursive: true, force: true });
+  const runs = await gh.recentRuns(github, repo, count);
+  for (const run of runs) {
+    const jobs = await gh.runJobs(github, repo, run.id);
+    await mkdir(path.join(root, String(run.id)), { recursive: true });
+    await writeFile(path.join(root, String(run.id), "jobs.json"), `${JSON.stringify(jobs, null, 2)}\n`);
+    for (const job of jobs) {
+      await writeFile(path.join(root, String(run.id), `${job.id}.log`), await gh.jobLog(github, repo, job.id).catch(() => ""));
+    }
+  }
+  await writeFile(path.join(root, "runs.json"), `${JSON.stringify(runs, null, 2)}\n`);
+};
+
+const newRun = async (context: ScheduledContext, agent: ScheduledAgent, dir: string, branch: string, due: string) => {
+  const { cwd } = context;
   await git(cwd, "fetch", "-q", "origin", "main").catch(() => undefined);
   await ensureWorktree(cwd, dir, branch, "main");
   await git(dir, "checkout", "-q", "-f", "-B", branch, "origin/main");
   await git(dir, "clean", "-q", "-fd");
   await mkdir(path.join(dir, path.dirname(SCHEDULED_STATE_FILE)), { recursive: true });
   await writeFile(path.join(dir, ".state", ".gitignore"), "*\n");
+  // Before the state file, so a failed fetch leaves it as it was and the next tick tries the new run again.
+  if (agent.runs) { await fetchRuns(context, dir, agent.runs); }
   await writeFile(path.join(dir, SCHEDULED_STATE_FILE), `${JSON.stringify({ state: "not-started", tries: 0, due })}\n`);
 };
 
@@ -135,7 +162,7 @@ export const scheduledStep = async (context: ScheduledContext, agent: ScheduledA
   const dir = await agentWorktree(context.cwd, branch);
   const stateFile = await readJson<ScheduledStateFile>(path.join(dir, SCHEDULED_STATE_FILE));
   const state = scheduledState({ cron: agent.cron, running: await running(context, dir, branch, stateFile), due: stateFile?.due, now });
-  if (state === "NEW_RUN") { await newRun(context, dir, branch, latestFire(agent.cron, now)); }
+  if (state === "NEW_RUN") { await newRun(context, agent, dir, branch, latestFire(agent.cron, now)); }
   if (state !== "AGENT") { return state; }
   const target = scheduledTarget(context, agent, stateFile?.due);
   // With no target to label, "labeled complete?" reads "nothing left to file".
