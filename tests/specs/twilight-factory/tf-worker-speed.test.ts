@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from 'vitest';
 
-// #1310: the speed agent reads the timings of tests runs on main. Its guard lets read-only `gh run` through, one at a
+// #1310: the speed-of-tests agent reads the timings of tests runs on main. Its guard lets read-only `gh run` through, one at a
 // time; every other gh, and every other worker, stays refused.
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));
@@ -24,8 +24,8 @@ test.each([
   'gh run list --workflow tests.yml --branch main --limit 5 --json databaseId,conclusion',
   'gh run view 123 --json jobs',
   'gh run download 123 --pattern test-results-* --dir /tmp/speed/123',
-])('The speed agent may run %s', command => {
-  expect(run(worktree('agent-speed'), command).status).toBe(0);
+])('The speed-of-tests agent may run %s', command => {
+  expect(run(worktree('agent-speed-of-tests'), command).status).toBe(0);
 });
 
 test.each([
@@ -37,9 +37,9 @@ test.each([
   'gh run list; gh issue create --title x',
   'gh run view 123 && gh run rerun 123',
   'gh run list | sh',
-  'git push origin agent-speed',
-])('The speed agent may not run %s', command => {
-  const { status, stderr } = run(worktree('agent-speed'), command);
+  'git push origin agent-speed-of-tests',
+])('The speed-of-tests agent may not run %s', command => {
+  const { status, stderr } = run(worktree('agent-speed-of-tests'), command);
   expect(status).toBe(2);
   expect(stderr).toContain('comment.md');
 });
