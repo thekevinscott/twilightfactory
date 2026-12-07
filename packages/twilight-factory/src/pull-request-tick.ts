@@ -1,6 +1,10 @@
+import { existsSync } from "node:fs";
+import path from "node:path";
 import * as gh from "twilight-gh";
 import { type PullRequestInput, type PullRequestState, pullRequestState } from "twilight-pull-request-machine";
+import { watchAgentEnds } from "./agent-ends.js";
 import { type AgentRequests, requestAgent } from "./agent-requests.js";
+import { agentWorktree } from "./agent-worktree.js";
 import { type Action, type GitHub, nothing, pushed } from "./implementors/action.js";
 import { agentStep, agentWorking, targetLastChange } from "./implementors/agent.js";
 import { PULL_REQUEST_STATE_FILE, type PullRequestRef, pullRequestImplementor, pullRequestAgent } from "./implementors/pull-request.js";
@@ -24,6 +28,8 @@ export interface PullRequestTick {
   cwd: string;
   // Without them, AGENT does nothing.
   requests?: AgentRequests;
+  // Runs the pull request's machine again once its agent's state file says complete, so delivery skips the wait (#1186).
+  onAgentEnd?: (number: number) => void;
 }
 
 const split = (repo: string) => {
@@ -86,6 +92,18 @@ const approved = async (github: GitHub, repo: string, number: number) => {
   return decisive.toSorted((a, b) => Date.parse(a.submitted_at ?? "") - Date.parse(b.submitted_at ?? "")).at(-1)?.state === "APPROVED";
 };
 
+const GATE = "Main is green";
+
+// The gate passes a run that fails only what main fails (#1048); an agent on that run would race its merge (#1200).
+const gateHolds = async (github: GitHub, repo: string, pr: OpenPullRequest, runEnded: string) => {
+  const { data } = await github.rest.checks.listForRef({ ...split(repo), ref: pr.headSha, check_name: GATE, per_page: 100 });
+  const verdict = data.check_runs
+    .filter(({ name, completed_at }) => name === GATE && completed_at !== null)
+    .toSorted((a, b) => Date.parse(a.completed_at ?? "") - Date.parse(b.completed_at ?? ""))
+    .at(-1);
+  return verdict?.conclusion === "failure" && Date.parse(verdict.completed_at ?? "") > Date.parse(runEnded);
+};
+
 // Same rule as main: only a failure or a job timeout counts, and a run still going does not. It must also have finished
 // after tf last acted, the rule newComments uses, or an agent that gave up with a comment restarts on the same run (#974).
 export const ownTestsFailed = async (github: GitHub, repo: string, pr: OpenPullRequest) => {
@@ -94,7 +112,8 @@ export const ownTestsFailed = async (github: GitHub, repo: string, pr: OpenPullR
   const [run] = data.workflow_runs;
   if (run?.status !== "completed" || (run.conclusion !== "failure" && run.conclusion !== "timed_out")) { return false; }
   const acted = latest([tfCommented(await comments(github, repo, pr.number)), await headPushed(github, repo, pr)].filter(at => at !== undefined));
-  return acted === undefined || Date.parse(run.updated_at) > Date.parse(acted);
+  if (acted !== undefined && Date.parse(run.updated_at) <= Date.parse(acted)) { return false; }
+  return gateHolds(github, repo, pr, run.updated_at);
 };
 
 const prAgentWorking = (cwd: string, pr: OpenPullRequest) =>
@@ -135,11 +154,41 @@ const agentOf = ({ github, repo, cwd, requests }: PullRequestTick, pr: OpenPullR
   };
 };
 
+// One per agent state file that exists, so each tick doesn't start another.
+const endWatches = new Map<string, Promise<() => void>>();
+
+const unwatch = async (file: string) => {
+  const stop = endWatches.get(file);
+  endWatches.delete(file);
+  (await stop?.catch(() => undefined))?.();
+};
+
+const watchEnd = async ({ cwd, onAgentEnd }: PullRequestTick, pr: OpenPullRequest) => {
+  if (!onAgentEnd) { return; }
+  const file = path.join(await agentWorktree(cwd, pr.head), PULL_REQUEST_STATE_FILE);
+  if (!existsSync(file)) {
+    await unwatch(file);
+    return;
+  }
+  if (endWatches.has(file)) { return; }
+  const watching = watchAgentEnds(file, () => onAgentEnd(pr.number));
+  endWatches.set(file, watching);
+  await watching.catch((error: unknown) => {
+    endWatches.delete(file);
+    throw error;
+  });
+};
+
+export const stopAgentEndWatches = () => {
+  for (const file of endWatches.keys()) { void unwatch(file); }
+};
+
 export const tickPullRequest = async (tick: PullRequestTick, pr: OpenPullRequest, isConflicted?: Conflicted) => {
   const { github, repo, cwd } = tick;
   const input = await pullRequestInput(github, repo, cwd, pr, isConflicted);
   const state = pullRequestState(input);
   await pullRequestImplementor({ github, repo, pr, agent: agentOf(tick, pr, input.conflicted) })[state]();
+  await watchEnd(tick, pr);
   return state;
 };
 

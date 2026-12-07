@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import * as gh from 'twilight-gh';
@@ -36,4 +36,12 @@ export const checkout = () => {
   git(cwd, 'remote', 'add', 'origin', origin);
   git(cwd, 'push', '-q', 'origin', 'main');
   return { cwd, origin };
+};
+
+// #1189: a draft follows the branch's diff, so the approval line comes with a real machine change.
+export const changeMachine = (dir: string) => {
+  const file = path.join(dir, 'packages/state-machines/agent/src/agent.ts');
+  mkdirSync(path.dirname(file), { recursive: true });
+  writeFileSync(file, 'export const state = "REVIEW";\n');
+  git(dir, 'add', '.');
 };

@@ -4,7 +4,7 @@ import { expect, test } from 'vitest';
 import { askedKevin } from '../../../../packages/twilight-factory/src/agent-owner.ts';
 import { agentImplementor } from '../../../../packages/twilight-factory/src/implementors/agent.ts';
 import { issueAgent, issueImplementor } from '../../../../packages/twilight-factory/src/implementors/issue.ts';
-import { checkout, fakeGitHub, git, repo } from './fakes.ts';
+import { changeMachine, checkout, fakeGitHub, git, repo } from './fakes.ts';
 
 // #779: tf acts on each state of the issue machine (packages/state-machines/issue/README.md).
 
@@ -111,6 +111,32 @@ test("The issue's DELIVER only pushes once its PR exists", async () => {
   expect(graphql(github.requests)).toEqual(['IssuePullRequests']);
 });
 
+// #1188: an agent that reworks the PR rewrites the body from the branch, so Kevin reviews the current summary.
+test("The issue's DELIVER rewrites the open PR's body from the branch", async () => {
+  const { cwd, dir } = setup();
+  git(cwd, 'worktree', 'add', '-q', dir, '-b', 'issue-12');
+  git(dir, 'commit', '-q', '--allow-empty', '-m', 'Fix the thing', '-m', 'The thing now returns early on empty input.');
+  const github = delivering([{ number: 40, headRefName: 'issue-12', headRefOid: 'x', merged: false, closed: false, isDraft: false }]);
+  const target = issueAgent({ github: github.github, repo, cwd, issue: { number: 12, title: 't', labels: ['claim'] }, launch: async () => undefined });
+  await target.deliver(dir);
+  const updated = github.requests.find(({ method, url }) => method === 'PATCH' && url.endsWith('/pulls/40'));
+  expect(updated?.body?.body).toBe('The thing now returns early on empty input.\n\nFixes #12');
+});
+
+// #1188: the summary follows the agent's latest work, not the commit that opened the PR.
+test("The issue's DELIVER takes the open PR's summary from the commits it pushes now", async () => {
+  const { cwd, dir } = setup();
+  git(cwd, 'worktree', 'add', '-q', dir, '-b', 'issue-12');
+  git(dir, 'commit', '-q', '--allow-empty', '-m', 'Fix the thing', '-m', 'The thing now returns early on empty input.');
+  git(dir, 'push', '-q', 'origin', 'issue-12');
+  git(dir, 'commit', '-q', '--allow-empty', '-m', 'Rework the thing', '-m', 'The thing now throws on empty input.');
+  const github = delivering([{ number: 40, headRefName: 'issue-12', headRefOid: 'x', merged: false, closed: false, isDraft: false }]);
+  const target = issueAgent({ github: github.github, repo, cwd, issue: { number: 12, title: 't', labels: ['claim'] }, launch: async () => undefined });
+  await target.deliver(dir);
+  const updated = github.requests.find(({ method, url }) => method === 'PATCH' && url.endsWith('/pulls/40'));
+  expect(updated?.body?.body).toBe('The thing now throws on empty input.\n\nFixes #12');
+});
+
 // #1103: Kevin closing the PR unmerged rejects the change, so tf never opens another PR from those commits.
 const closedUnmerged = (headRefOid: string) => ({ number: 40, headRefName: 'issue-12', headRefOid, merged: false, closed: true, isDraft: true });
 
@@ -166,14 +192,6 @@ test("The issue's DELIVER opens a new PR from new commits after a PR closed unme
   expect(graphql(github.requests)).toEqual(['IssuePullRequests', 'RepositoryId', 'PullRequestCreate', 'EnableAutoMerge']);
   expect(git(origin, 'log', '-1', '--format=%s', 'issue-12')).toBe('Fix the thing another way');
 });
-
-// #1189: a draft follows the branch's diff, so the approval line comes with a real machine change.
-const changeMachine = (dir: string) => {
-  const file = path.join(dir, 'packages/state-machines/agent/src/agent.ts');
-  mkdirSync(path.dirname(file), { recursive: true });
-  writeFileSync(file, 'export const state = "REVIEW";\n');
-  git(dir, 'add', '.');
-};
 
 test("The issue's DELIVER opens a draft without auto-merge when a commit says it needs Kevin's approval", async () => {
   const { cwd, dir } = setup();

@@ -1,8 +1,9 @@
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
-import { chmodSync, createWriteStream, existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, createWriteStream, existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { expect as expectTerminal } from 'curtaincall';
 import type { TerminalFactory } from 'curtaincall/vitest';
@@ -133,12 +134,20 @@ const spaced = <Term extends { write: (text: string) => void }>(term: Term) => {
   return term;
 };
 
+const repoRoot = fileURLToPath(new URL('../', import.meta.url));
+
+// The mod starts its agents as tf-workers (#1187), so the session's folder has the agent type, as tf's own checkout does.
+const withWorker = (cwd: string) => {
+  for (const dir of ['.claude/agents', '.claude/hooks']) { cpSync(path.join(repoRoot, dir), path.join(cwd, dir), { recursive: true }); }
+};
+
 // `env` is the proxy session's, so every request Claude Code makes is answered and logged by the test's proxy.
 export const startClaude = (
   terminal: TerminalFactory,
   { mod, env, cols = 120, cwd = mkdtempSync(path.join(tmpdir(), 'tf-claude-cwd-')), argv0, parent }: StartOptions,
-) =>
-  spaced(
+) => {
+  withWorker(cwd);
+  return spaced(
     terminal(['env', '-C', cwd, ...command(mod, argv0, parent)].join(' '), {
       cols,
       rows: 40,
@@ -146,6 +155,7 @@ export const startClaude = (
       env: { XDG_RUNTIME_DIR: mkdtempSync(path.join(tmpdir(), 'tf-runtime-')), ...env, PATH: `${stubBin()}:${process.env.PATH}`, CLAUDE_CONFIG_DIR: configDir(cwd), ANTHROPIC_API_KEY: API_KEY, ANTHROPIC_BASE_URL: API_URL },
     }),
   );
+};
 
 const answered = async (ready: () => boolean, tries = 150): Promise<void> => {
   if (tries === 0 || ready()) { return; }
@@ -161,12 +171,13 @@ interface ReadOnlyOptions {
 }
 
 // tf's mod in a Claude Code session that isn't the active one: tf's loop answers that pid 1, an older session in
-// the repository, writes. The loop reads GitHub from its own proxy session, so `log` holds only the mod's requests.
+// the repository, writes. `tf state` asks the loop, so the loop reads the fixture (#1158), from its own proxy session,
+// so `log` holds only the mod's requests. `systemd` logs each refresh's start of the loop (clockTicks).
 export const startReadOnly = async (terminal: TerminalFactory, { mod, fixture, cwd = gitRepo(), env = {} }: ReadOnlyOptions) => {
   const systemd = path.join(mkdtempSync(path.join(tmpdir(), 'tf-systemd-')), 'argv');
   writeFileSync(systemd, '--user\n--unit=tf-session-thekevinscott-twilightfactory-1\n\n');
   const shared = { TF_SYSTEMD_LOG: systemd, XDG_RUNTIME_DIR: mkdtempSync(path.join(tmpdir(), 'tf-runtime-')) };
-  const loopEnv = { ...process.env, ...proxyEnv('pr-pane/recent', (await proxyRequests()).log), GH_TOKEN: 'gho_run', ...shared, PATH: `${stubBin()}:${process.env.PATH}` };
+  const loopEnv = { ...process.env, ...proxyEnv(fixture, (await proxyRequests()).log), GH_TOKEN: 'gho_run', ...shared, PATH: `${stubBin()}:${process.env.PATH}` };
   const loopCwd = gitRepo();
   const loop = spawn(cli[0], [...cli.slice(1), 'run'], { cwd: loopCwd, env: loopEnv, stdio: 'ignore' });
   onTestFinished(() => {
@@ -176,7 +187,7 @@ export const startReadOnly = async (terminal: TerminalFactory, { mod, fixture, c
   const requests = await proxyRequests();
   const term = startClaude(terminal, { mod, env: { ...proxyEnv(fixture, requests.log), GH_TOKEN: 'gho_mod', ...shared, ...env }, cols: 160, cwd });
   await expectTerminal(term.getByText('read-only: another session is active')).toBeVisible({ timeout: 20_000 });
-  return { term, cwd, ...requests };
+  return { term, cwd, systemd, ...requests };
 };
 
 interface Request {

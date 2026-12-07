@@ -3,6 +3,7 @@ import type { PullRequestState } from "twilight-pull-request-machine";
 import type { Implementor } from "twilight-state-machine";
 import { type Action, type GitHub, nothing, push, pushed } from "./action.js";
 import type { AgentTarget } from "./agent.js";
+import { pullRequestBody } from "./pull-request-body.js";
 
 export const PULL_REQUEST_STATE_FILE = ".state/pr/agent.json";
 
@@ -40,6 +41,9 @@ export interface PullRequestAgentContext {
   launch: AgentTarget["launch"];
 }
 
+// Only an issue's PR has a body tf wrote, so only that one follows its branch (#1188).
+const ISSUE_BRANCH = /^issue-(?<issue>\d+)$/;
+
 export const pullRequestAgent = ({ github, repo, cwd, pr, launch }: PullRequestAgentContext): AgentTarget => ({
   github,
   repo,
@@ -49,7 +53,12 @@ export const pullRequestAgent = ({ github, repo, cwd, pr, launch }: PullRequestA
   from: pr.head,
   stateFile: PULL_REQUEST_STATE_FILE,
   launch,
-  deliver: async dir => { await push(dir, pr.head); },
+  deliver: async dir => {
+    const issue = ISSUE_BRANCH.exec(pr.head)?.groups?.issue;
+    const body = issue ? (await pullRequestBody(dir, Number(issue))).body : undefined;
+    await push(dir, pr.head);
+    if (body !== undefined) { await gh.updatePullRequestBody(github, repo, pr.number, body); }
+  },
   delivered: dir => pushed(dir, pr.head),
   keepStateFile: false,
 });

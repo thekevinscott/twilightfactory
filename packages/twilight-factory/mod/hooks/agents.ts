@@ -12,6 +12,12 @@ import { issueBranch, issueWorktree } from './worktree'
 // The issue agents the mod starts as subagents of this session. Each gets tf's own task and the claim label, so tf adopts
 // it and delivers its commits: the agent never reaches GitHub itself (#1131).
 
+// A new agent there would mark the state file working and hold back what tf is about to deliver (#1184).
+async function undelivered($: EngineInterface, dir: string) {
+  const { exitCode, stdout } = await run($, ['git', 'rev-list', '--count', 'HEAD', '--not', '--remotes=origin'], { cwd: dir })
+  return exitCode === 0 && Number(stdout.trim()) > 0
+}
+
 // A worktree left by an earlier start with no agent in it gets the new agent (#941).
 async function spawnAgent($: EngineInterface, cwd: string, issue: number) {
   if ((await $.agent.list()).some(owns(issue))) {
@@ -28,6 +34,9 @@ async function spawnAgent($: EngineInterface, cwd: string, issue: number) {
       $.ui.toast(`tf: no agent on #${issue}: git ${FAILED[exited($, argv, added)]}`)
       return
     }
+  } else if (await undelivered($, dir)) {
+    $.ui.toast(`tf: no agent on #${issue}: unpushed commits`)
+    return
   }
   const cli = cliPath($.plugin.root)
   const argv = ['node', cli, 'prompt', 'issue', String(issue)]
@@ -37,7 +46,7 @@ async function spawnAgent($: EngineInterface, cwd: string, issue: number) {
     return
   }
   const description = `issue #${issue}`
-  const { deny, agentId } = await $.agent.spawn({ prompt: task.stdout, description, cwd: dir })
+  const { deny, agentId } = await $.agent.spawn({ prompt: task.stdout, description, subagentType: 'tf-worker', cwd: dir })
   if (deny) {
     $.ui.toast(`tf: no agent on #${issue}: ${FAILED[denied($, description, deny)]}`)
     return
