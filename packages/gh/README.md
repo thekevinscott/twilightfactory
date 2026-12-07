@@ -45,7 +45,7 @@ Every event `on` supports:
 | `issues.reopened` | the same actions of `issues` | issue list, `since` the newest `updated_at` seen | `interval` (60s) | `{ number, title, body, state, labels, author, url }` |
 | `issues.labeled` | the same actions of `issues` | the same | `interval` (60s) | the same plus `label` |
 | `issues.unlabeled` | the same actions of `issues` | the same | `interval` (60s) | the same plus `label` |
-| `issue_comment.created` | `issue_comment.created` | the same list; comments by GraphQL for entries whose count rose | `interval` (60s) | `{ issue, id, body, author, url, createdAt }` |
+| `issue_comment.created` | `issue_comment.created` | the same list; comments by GraphQL for entries whose count rose | `interval` (60s) | `{ issue, id, body, author, url, createdAt, bot }` |
 | `sub_issues.sub_issue_added` | the same actions of `sub_issues` | the same list; sub-issues by GraphQL, in the comments' query, for issues whose `updated_at` moved and the epics they were under | `interval` (60s) | `{ parent, sub, subIssues: { total, open } }`, the epic's counts after the change |
 | `sub_issues.sub_issue_removed` | the same actions of `sub_issues` | the same list; sub-issues by GraphQL, in the comments' query, for issues whose `updated_at` moved and the epics they were under | `interval` (60s) | `{ parent, sub, subIssues: { total, open } }`, the epic's counts after the change |
 | `sub_issues.sub_issue_closed` | none: the poll fires them when a sub-issue's state changes | the same | `interval` (60s) | the same |
