@@ -148,7 +148,6 @@ export interface ScheduledAgent {
   name: string
   cron: string
   next?: string
-  due?: string
 }
 
 // The robot button's list of scheduled agents, open over the list, or why it couldn't be read (#1239).

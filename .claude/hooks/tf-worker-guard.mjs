@@ -9,7 +9,8 @@ const { tool_input: input, cwd: hookCwd } = JSON.parse(readFileSync(0, "utf8"));
 const command = String(input?.command ?? "");
 const cwd = hookCwd ?? process.cwd();
 
-const gh = /(?:^|[\s;&|(`])gh(?:\s|$)/;
+// Only where gh runs: a commit message or file content may mention it (#1256).
+const gh = /(?:^|[;&|\n]|\$\()\s*(?:\w+=\S*\s+)*gh(?:\s|$)/;
 const push = /(?:^|[\s;&|(`])git(?:\s+-[cC]\s+\S+|\s+--?[\w-]+(?:=\S+)?)*\s+push(?:\s|$)/;
 const commit = /(?:^|[\s;&|(`])git(?<options>(?:\s+-[cC]\s+\S+|\s+--?[\w-]+(?:=\S+)?)*)\s+commit(?:\s|$)/;
 const heredoc = /<<-?\s*(?<quote>["']?)(?<tag>\w+)\k<quote>[^\n]*\n(?<body>[\s\S]*?)\n\s*\k<tag>\s*(?:\n|$)/g;
