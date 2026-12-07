@@ -134,6 +134,8 @@ export const register: Register = on => {
     const loop = async () => {
       const repo = await originRepo($, home).catch(() => undefined)
       if (!repo) { return }
+      // From origin, not a state read, so a `tf state` that hangs can't keep agents from starting (#1218).
+      journal(repo)
       const { readOnly } = await startLoop($, cli, home, repo)
       if (readOnly !== undefined) { await update($, snapshot, last => ({ ...last, readOnly })) }
     }
@@ -147,7 +149,6 @@ export const register: Register = on => {
       await update($, snapshot, last => (value ? { ...value, readOnly: last.readOnly, noticeDetail: last.noticeDetail } : { ...last, failure, failureDetail: detail }))
       if (listed && icons) { await trackClosed($, previous, listed, icons) }
       await resize($)
-      if (value?.repo) { journal(value.repo) }
     }
     // A tick reads GitHub only to retry a read that failed; GitHub's changes come from tf's loop (#749).
     const refreshOnce = async (github: boolean) => {
