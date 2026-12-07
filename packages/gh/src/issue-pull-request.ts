@@ -1,5 +1,7 @@
-// The open pull request on an issue's branch, as the issue view's PR and Diff tabs draw it (#939).
+// The open pull request that closes an issue, or failing that one on its branch, as the issue view's PR and Diff tabs draw it
+// (#939). The closing reference is what the issue's row shows, so the view matches it whatever the branch (#1327).
 import type { Octokit } from "@octokit/rest";
+import { issuePullRequests } from "./fix-pull-requests.js";
 
 const split = (repo: string) => {
   const [owner = "", name = ""] = repo.split("/");
@@ -19,8 +21,12 @@ export interface BranchPullRequest {
 }
 
 export const issuePullRequest = async (github: Octokit, repo: string, issue: number): Promise<BranchPullRequest | undefined> => {
-  const { data } = await github.rest.pulls.list({ ...split(repo), state: "open", per_page: 100 });
-  const pr = data.find(({ head }) => head.ref === `issue-${issue}`);
+  const [{ data }, closing] = await Promise.all([
+    github.rest.pulls.list({ ...split(repo), state: "open", per_page: 100 }),
+    issuePullRequests(github, repo, issue).catch(() => []),
+  ]);
+  const closer = closing.find(({ merged }) => !merged);
+  const pr = data.find(({ number }) => number === closer?.number) ?? data.find(({ head }) => head.ref === `issue-${issue}`);
   if (!pr) { return undefined; }
   const [{ data: comments }, { data: files }] = await Promise.all([
     github.rest.issues.listComments({ ...split(repo), issue_number: pr.number, per_page: 100 }),
