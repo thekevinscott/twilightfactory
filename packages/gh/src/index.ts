@@ -202,6 +202,7 @@ export * from "./issue-pull-request.js";
 export * from "./issue-pull-request-map.js";
 export * from "./endpoint-cache.js";
 export * from "./subscriptions.js";
+export * from "./sign-in.js";
 export * from "./waits-on.js";
 export * from "./agent-prompts.js";
 export type { Issue, IssueComment, LabeledIssue } from "./issue-watchers.js";
