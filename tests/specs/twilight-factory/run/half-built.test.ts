@@ -28,3 +28,20 @@ test('tf run that fails to load its code runs after_pull before it exits', async
   expect(code).not.toBe(0);
   expect(existsSync(path.join(repo, 'rebuilt'))).toBe(true);
 }, 30_000);
+
+// A namespace import loads even when the member is missing, so the crash comes on the loop's first tick instead (#1174).
+test('tf run that crashes on its first tick runs after_pull before it exits', async () => {
+  const copy = tfCopy();
+  writeFileSync(
+    path.join(copy, 'dist/run.js'),
+    'import * as gh from "twilight-gh";\nexport const run = () => {\n  setInterval(() => undefined, 1000);\n  void (async () => { await Promise.resolve(); gh.notBuiltYet(); })();\n};\n',
+  );
+  const repo = gitRepo();
+  writeFileSync(path.join(repo, '.twilightfactory.toml'), 'after_pull = "touch rebuilt"\n');
+  const child = spawn('node', [path.join(copy, 'dist/cli.js'), 'run'], { cwd: repo, env: { ...process.env, GH_TOKEN: 'gho_run' }, stdio: 'ignore' });
+  const code = await new Promise<number | null>(resolve => {
+    child.on('exit', resolve);
+  });
+  expect(code).not.toBe(0);
+  expect(existsSync(path.join(repo, 'rebuilt'))).toBe(true);
+}, 30_000);
