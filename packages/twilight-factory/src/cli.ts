@@ -9,19 +9,35 @@ import path from "node:path";
 enableCompileCache(path.join(process.env.XDG_CACHE_HOME || path.join(homedir(), ".cache"), "twilightfactory", "compile-cache"));
 
 // An after_pull that failed partway leaves tf's packages half rebuilt, and the loop would crash on every start
-// before it could pull or build again (#1176). So a loop whose code fails to load rebuilds before it exits.
+// before it could pull or build again (#1176). So a loop that crashes, loading its code or on a tick, rebuilds first.
 const rebuild = async () => {
   const command = (await import("./config.js").then(({ loadConfig }) => loadConfig(process.cwd())).catch(() => undefined))?.after_pull;
   if (!command) { return; }
-  process.stderr.write(`tf: its code failed to load; running after_pull: ${command}\n`);
+  process.stderr.write(`tf: crashed; running after_pull: ${command}\n`);
   const root = execFileSync("git", ["rev-parse", "--show-toplevel"], { encoding: "utf8" }).trim();
   // The mod reads the loop's stdout for its lines, so the build's output goes to stderr.
   spawnSync("sh", ["-c", command], { cwd: root, stdio: ["ignore", 2, 2] });
 };
 
+const loop = process.argv[2] === "run";
+let crashed = false;
+const crash = async (error: unknown) => {
+  if (crashed) { return; }
+  crashed = true;
+  process.stderr.write(`${error instanceof Error ? error.stack : String(error)}\n`);
+  await rebuild().catch(() => undefined);
+  // biome-ignore lint/nursery/noProcessExit: the loop's timers never end, and a crashed loop must still exit.
+  process.exit(1);
+};
+
+if (loop) {
+  process.on("uncaughtException", error => void crash(error));
+  process.on("unhandledRejection", error => void crash(error));
+}
+
 try {
   await import("./main.js");
 } catch (error) {
-  if (process.argv[2] === "run") { await rebuild().catch(() => undefined); }
-  throw error;
+  if (!loop) { throw error; }
+  await crash(error);
 }
