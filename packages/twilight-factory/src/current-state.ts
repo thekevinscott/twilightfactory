@@ -17,6 +17,8 @@ export interface MainState {
   lastRun?: number;
   progress?: gh.TestsProgress;
   testsDueFailure?: TestsDueFailure;
+  // GitHub refused tf's last dispatch of tests on main's head (#1343).
+  dispatchFailed?: true;
 }
 
 // The tests_due command decides on every tick (#1301).
@@ -27,6 +29,12 @@ const askDue = async (github: GitHub, repo: string, cwd: string, run: gh.Run, he
   const newCommits = await gh.commitsSince(github, repo, run.headSha, head).catch(() => 1);
   const lastRun = { startedAt: run.startedAt ?? run.createdAt, endedAt: run.updatedAt ?? null, conclusion: run.conclusion ?? null };
   return runTestsDue(cwd, { inProgress: false, lastRun, newCommits });
+};
+
+// What the row flags beside the state: a failed tests_due command, and a dispatch GitHub refused (#1343).
+const warningsFor = async (github: GitHub, repo: string, state: string, head: string, failure?: TestsDueFailure) => {
+  const refused = state === "GO" && head !== "" && (await gh.testsDispatchFailed(github, repo, head));
+  return { ...(failure ? { testsDueFailure: failure } : {}), ...(refused ? { dispatchFailed: true as const } : {}) };
 };
 
 // Each input is the first event of its type. A failed read rejects, so the status shows the error.
@@ -64,11 +72,11 @@ const decide = async (github: GitHub, repo: string, cwd: string) => {
     const testsDue = asked.due;
     const fixPassed = red && head !== run.headSha ? await gh.fixPassed(github, repo, head) : false;
     const state = systemState({ lastRun: run, head, redIssueOpen: fixing.length > 0, fixPassed, testsDue });
-    const dueFailure = asked.failure ? { testsDueFailure: asked.failure } : {};
+    const flags = await warningsFor(github, repo, state, head, asked.failure);
     const shown: MainState =
       run && inProgress
-        ? { state, running: gh.runKind(run), started: run.startedAt, typical: (green && gh.duration(green)) ?? undefined, ...dueFailure }
-        : { state, fixing, lastRun: run?.id, ...dueFailure };
+        ? { state, running: gh.runKind(run), started: run.startedAt, typical: (green && gh.duration(green)) ?? undefined, ...flags }
+        : { state, fixing, lastRun: run?.id, ...flags };
     return { state, run, fixing, shown, head };
   } finally {
     await source.stop();
