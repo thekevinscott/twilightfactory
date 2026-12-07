@@ -1,10 +1,8 @@
-import { copyFile, mkdir } from "node:fs/promises";
+import { mkdir } from "node:fs/promises";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
-import { DirSQL, type RowEvent } from "dirsql";
+import type { RowEvent } from "dirsql";
 import { worktreesDir } from "./agent-worktree.js";
-
-const CONFIG = fileURLToPath(new URL("../agents.dirsql.toml", import.meta.url));
+import { database } from "./dirsql.js";
 
 export interface AgentRow {
   // The worktree's directory name under .worktrees/, which is its branch.
@@ -21,14 +19,13 @@ const completed = ({ action, row }: RowEvent) => (action === "insert" || action 
 const open = async (cwd: string) => {
   const dir = await worktreesDir(cwd);
   await mkdir(dir, { recursive: true });
-  const config = path.join(dir, ".dirsql.toml");
-  await copyFile(CONFIG, config);
-  // `.worktrees/` and `.state/` are gitignored.
-  const db = new DirSQL({ root: dir, config, noIgnore: true });
+  // The checkout's one instance, shared with settings and reviews (#1214).
+  const db = database(path.dirname(dir));
   await db.ready;
   const ends = new Set<Ended>();
+  const events = db.watch();
   void (async () => {
-    for await (const event of db.watch()) {
+    for await (const event of events) {
       if (!completed(event)) { continue; }
       for (const ended of ends) { ended(event.row as unknown as AgentRow); }
     }
@@ -40,14 +37,15 @@ const open = async (cwd: string) => {
       ends.add(ended);
       return () => void ends.delete(ended);
     },
-    close: () => db.close(),
+    // Stops the watch; the instance stays open for the life of the process.
+    close: () => void events.return(undefined),
   };
 };
 
 export type AgentTable = Awaited<ReturnType<typeof open>>;
 
-// The loop's one DirSQL over every agent's state file, watched once: a watch per file held one of libuv's four
-// threads each, and a few of them starved every file read (#1209).
+// The loop's one watch over every agent's state file: a watch per file held one of libuv's four threads each, and a
+// few of them starved every file read (#1209).
 const tables = new Map<string, Promise<AgentTable>>();
 
 export const agentTable = (cwd: string) => {

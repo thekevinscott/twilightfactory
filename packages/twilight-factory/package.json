@@ -44,7 +44,7 @@
   "repository": "https://github.com/thekevinscott/twilightfactory",
   "files": [
     ".claude-plugin/",
-    "agents.dirsql.toml",
+    ".dirsql.toml",
     "dist/",
     "docs/",
     "mod/",
