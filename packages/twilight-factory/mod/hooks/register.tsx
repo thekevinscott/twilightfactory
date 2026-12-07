@@ -19,7 +19,7 @@ import type { Render$, Ui } from './pane'
 import { popoverKeys, popovers } from './popovers'
 import { about } from './prompts'
 import { closeReview, markReviewed, turnPage } from './review'
-import { isSpare } from './session'
+import { isSpare, offInBackground } from './session'
 import type { Arrow } from './table'
 import { isSettingInput, settingsMove } from './settings'
 import { statusKeys, statusRow } from './status-row'
@@ -44,7 +44,7 @@ const readIssues = (value: Snapshot | undefined) => (value && !(value.error || v
 // tf's issue and pull request machines start and stop their agents here, as tf-worker subagents (#805).
 
 const REFRESH_MS = 60_000
-const AGENTS_MS = 2000
+const AGENTS_MS = 500
 // A loop back from a restart may miss its first read while it builds its first snapshot (#1309).
 const RETRY_MS = 5000
 const REFOCUS_MS = 50
@@ -99,7 +99,7 @@ export const register: Register = on => {
   workerGuard(on)
 
   on('session.start', async ($, e, next) => {
-    if (await isSpare($).catch(() => false)) { return next(e) }
+    if (await isSpare($).catch(() => false)) { return offInBackground($, () => next(e)) }
     const home = await findHome($, e.cwd)
     session.cwd = home
     const cli = cliPath($.plugin.root)

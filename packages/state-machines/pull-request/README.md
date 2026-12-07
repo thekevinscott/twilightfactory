@@ -38,7 +38,7 @@ A `run-ci` PR is judged by its own `tests.yml` run on its head, so a failed one 
 A pull request is stuck when it isn't a draft, has auto-merge on and its required checks passing, and GitHub still reports it `BLOCKED` 10 minutes after the latest of auto-merge going on, its head commit and its last required check. Some repo rule blocks it: a ruleset, signed commits, a review. tf doesn't need to know which. STUCK does nothing on GitHub; the pane labels the pull request `stuck` (#1274).
 
 Actions:
-- **SET_TO_AUTOMERGE**: marks a draft ready, then turns on the PR's auto-merge.
+- **SET_TO_AUTOMERGE**: marks a draft ready, then turns on the PR's auto-merge. GitHub refuses auto-merge on a PR that can already merge (`CLEAN`, or `UNSTABLE` with optional checks failing), so that one is merged with a merge commit instead (#1375).
 - **DISABLE_AUTOMERGE**: turns off the PR's auto-merge.
 - **PUSH** (the agent's DELIVER): pushes the agent's commits to the PR's branch.
 - The agent's COMMENT goes on the PR.

@@ -199,11 +199,32 @@ const timed = (fetch: Fetch, ms: number, spent?: AbortSignal): Fetch => async (i
   });
 };
 
-interface Pacing { paced?: boolean; timeout?: number; budget?: number; background?: boolean }
+// The throttling plugin spaces GraphQL queries a second apart in its writes' line, so every write and every read
+// waited behind all the queries the loop had queued: minutes, at the loop's volume (#1378). tf keeps its own lines.
+// Writes, mutations included, still go one at a time a second apart, as GitHub asks.
+const unlimited = new Bottleneck.Group();
+const lines = new Map<string, Bottleneck>();
 
-// The throttle sends GraphQL calls one at a time, a second apart. A background client's calls wait in a queue of their own,
+const line = (key: string) => {
+  const existing = lines.get(key);
+  if (existing) { return existing; }
+  const created = new Bottleneck({ maxConcurrent: 1, minTime: 1000 });
+  lines.set(key, created);
+  return created;
+};
+
+// <FLAG:3> The loop's queries keep the one a second they had, which caps its GraphQL volume until #1377 cuts it.
+// A read someone waits on (`paced: false`) skips that line. A background client's queries keep a line of their own,
 // so the loop's sweep over every worktree doesn't hold up an agent's PR by half a minute (#1324).
-const backgroundWrites = new Bottleneck.Group({ maxConcurrent: 1, minTime: 1000 });
+const lineOf = (pool: string, paced: boolean, background: boolean, { method, url, query }: { method?: string; url?: string; query?: unknown }) => {
+  if (url === "/graphql") {
+    if (typeof query === "string" && /^\s*mutation\b/.test(query)) { return line(`${pool} writes`); }
+    return paced ? line(background ? `${pool} background queries` : `${pool} queries`) : undefined;
+  }
+  return method === "GET" || method === "HEAD" ? undefined : line(`${pool} writes`);
+};
+
+interface Pacing { paced?: boolean; timeout?: number; budget?: number; background?: boolean }
 
 // The throttling plugin spaces writes and retries secondary limits, but on a primary limit it only retries the call
 // that hit it; new calls would still go out. So the pool refuses them itself until the reset.
@@ -211,7 +232,7 @@ const backgroundWrites = new Bottleneck.Group({ maxConcurrent: 1, minTime: 1000 
 // neither waits behind the pool's paced calls nor joins one in flight, as the loop answers `tf state` too (#1159).
 // `timeout` bounds each try of a request, for a read whose caller gives up after a while (#836), and `budget` all the
 // client's requests together, counted from its creation. Such a client fails a secondary limit rather than wait to retry (#838).
-export const pooled = (pool: string, options: Options = {}, { paced = true, timeout, budget, background }: Pacing = {}): Octokit => {
+export const pooled = (pool: string, options: Options = {}, { paced = true, timeout, budget, background = false }: Pacing = {}): Octokit => {
   const fetch = options.request?.fetch as Fetch | undefined;
   const spent = budget === undefined ? undefined : AbortSignal.timeout(budget);
   const octokit = new Throttled({
@@ -221,7 +242,7 @@ export const pooled = (pool: string, options: Options = {}, { paced = true, time
     request: { log: silent, ...options.request, ...(timeout === undefined ? {} : { fetch: timed(fetch ?? globalThis.fetch, timeout, spent) }) },
     throttle: {
       id: pool,
-      ...(background ? { write: backgroundWrites } : {}),
+      write: unlimited,
       onRateLimit: () => false,
       onSecondaryRateLimit: (_retryAfter, _options, _octokit, retryCount) => timeout === undefined && retryCount === 0,
     },
@@ -230,7 +251,8 @@ export const pooled = (pool: string, options: Options = {}, { paced = true, time
     requestOptions.headers = { "x-github-api-version": API_VERSION, ...requestOptions.headers };
     checkPaused(pool);
     try {
-      const send = async () => {
+      const spaced = lineOf(pool, paced, background, requestOptions);
+      const sendNow = async () => {
         checkPaused(pool);
         const endpoint = octokit.request.endpoint(requestOptions);
         // The hooks inside this one (throttling, auth) are bound to this same options object and ignore what is passed
@@ -240,6 +262,7 @@ export const pooled = (pool: string, options: Options = {}, { paced = true, time
           return counted(pool, endpoint.url, request(requestOptions));
         });
       };
+      const send = () => (spaced ? spaced.schedule(sendNow) : sendNow());
       const endpoint = octokit.request.endpoint(requestOptions);
       const response = paced ? await coalesced(pool, endpoint, () => limiter(pool).schedule(send)) : await coalesced(`${pool} unpaced`, endpoint, send);
       if (paced) { pace(pool, response.headers); }

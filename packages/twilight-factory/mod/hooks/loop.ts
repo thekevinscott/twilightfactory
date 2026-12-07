@@ -30,19 +30,19 @@ async function restartOnNewCode($: EngineInterface, unit: string) {
 // Each session also runs a unit that lives as long as its Claude Code process and wants the loop; the loop
 // stops once no unit wants it, so it outlives every session but the last.
 async function daemon($: EngineInterface, cli: string, repo: string, checkout: string) {
-  const token = (await $.env.get('GH_TOKEN')) ? ['--setenv=GH_TOKEN'] : []
   const name = repo.replaceAll(/[^A-Za-z0-9]+/g, '-')
   const claude = (await run($, ['sh', '-c', 'echo $PPID'])).stdout.trim()
   await run($, ['systemd-run', '--user', '--collect', `--unit=tf-session-${name}-${claude}`, `--property=Wants=tf-run-${name}.service`, 'tail', `--pid=${claude}`, '-f', '/dev/null'])
   await stopIfStale($, cli, `tf-run-${name}.service`)
-  // The loop pulls main over SSH (#689). A loaded unit keeps the environment it was made with, so the key goes
-  // through the user manager for this one start, which reaches the loop on either path below.
+  // The loop pulls main over SSH (#689). The unit carries the key so systemd's restarts on new code keep it (#1328).
+  // A loaded unit keeps the environment it was made with, so the key also goes through the user manager for this start.
   const ssh = await $.env.get('GIT_SSH_COMMAND')
+  const setenv = [...((await $.env.get('GH_TOKEN')) ? ['--setenv=GH_TOKEN'] : []), ...(ssh ? ['--setenv=GIT_SSH_COMMAND'] : [])]
   if (ssh) { await run($, ['systemctl', '--user', 'set-environment', `GIT_SSH_COMMAND=${ssh}`]) }
   // The loop exits 0 only on new code (#597); systemd starts it again in a second rather than at the next refresh (#1278).
   await restartOnNewCode($, `tf-run-${name}.service`)
   const restart = ['--property=Restart=on-success', '--property=RestartSec=1']
-  const started = await run($, ['systemd-run', '--user', '--collect', `--unit=tf-run-${name}`, '--property=StopWhenUnneeded=yes', ...restart, `--working-directory=${checkout}`, ...token, 'node', cli, 'run'])
+  const started = await run($, ['systemd-run', '--user', '--collect', `--unit=tf-run-${name}`, '--property=StopWhenUnneeded=yes', ...restart, `--working-directory=${checkout}`, ...setenv, 'node', cli, 'run'])
   // A loop that exited stays loaded while a session's unit wants it, and systemd-run refuses a loaded name (#698).
   if (started.exitCode !== 0) { await run($, ['systemctl', '--user', 'start', `tf-run-${name}.service`]) }
   if (ssh) { await run($, ['systemctl', '--user', 'unset-environment', 'GIT_SSH_COMMAND']) }

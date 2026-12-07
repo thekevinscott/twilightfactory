@@ -150,10 +150,19 @@ test('After three new agents without a green PR, tf comments on the issue and st
 }, 90_000);
 
 // #514: the issue list shows an issue whose agents ran out of tries as needing Kevin.
+// #91's comments already hold tf's ask, so tf finds its worktree and starts no agent.
 test('Once tf asks Kevin about an issue whose agents got no green PR, its row shows 🙋', async ({ terminal }) => {
   const requests = await proxyRequests();
-  const term = await selectNewest(terminal, 'issue-agent/no-pr', requests.log, 'gho_issue_agent_cap_row');
-  term.write('a');
-  await requests.next(isAsk);
+  const cwd = gitRepo();
+  execFileSync('git', ['worktree', 'add', '-q', '.worktrees/issue-91', '-b', 'issue-91', 'origin/main'], { cwd });
+  const { term } = await startTf(terminal, {
+    fixture: 'issue-agent/asked',
+    log: requests.log,
+    cwd,
+    env: { GH_TOKEN: 'gho_issue_agent_cap_row', PI_CODING_AGENT_DIR: agentDir(), TF_REFRESH_MS: '200' },
+    cols: 120,
+    rows: 40,
+  });
   await expectTerminal(term.getByText(/#91\s+🙋/)).toBeVisible({ timeout: 15_000 });
-}, 90_000);
+  expect(agentTurns(requests.log)).toHaveLength(0);
+}, 45_000);
