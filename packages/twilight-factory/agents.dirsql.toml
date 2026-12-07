@@ -1,0 +1,14 @@
+# The agents' state files as SQL: one row per state file, `agent` for an issue's agent and `pr` for a pull request's.
+# tf's loop copies this to `<repo>/.worktrees/.dirsql.toml` and holds one DirSQL over it, since a glob anchors at its
+# config's directory and each repository keeps its own worktrees.
+
+# Only `.state/` in each worktree; the rest of a checkout is thousands of files no table reads.
+[dirsql]
+ignore = ["*/[!.]*/**", "*/.[!s]*/**"]
+
+[[table]]
+name    = "agents"
+ddl     = "CREATE TABLE agents (worktree TEXT, kind TEXT, state TEXT, pid INTEGER, PRIMARY KEY (worktree, kind))"
+glob    = "*/.state/*/agent.json"
+# A file caught mid-write gives no row; the write's end is another event.
+on-file = '''node -e 'const fs = require("node:fs"); const path = require("node:path"); for (const file of process.argv.slice(1)) { let read; try { read = JSON.parse(fs.readFileSync(file, "utf8")); } catch { continue; } const dir = path.dirname(file); console.log(JSON.stringify({ worktree: path.basename(path.dirname(path.dirname(dir))), kind: path.basename(dir) === "pr" ? "pr" : "agent", state: typeof read.state === "string" ? read.state : null, pid: typeof read.pid === "number" ? read.pid : null })); }' '''
