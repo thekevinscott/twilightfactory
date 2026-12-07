@@ -86,6 +86,18 @@ const approved = async (github: GitHub, repo: string, number: number) => {
   return decisive.toSorted((a, b) => Date.parse(a.submitted_at ?? "") - Date.parse(b.submitted_at ?? "")).at(-1)?.state === "APPROVED";
 };
 
+const GATE = "Main is green";
+
+// The gate passes a run that fails only what main fails (#1048); an agent on that run would race its merge (#1200).
+const gateHolds = async (github: GitHub, repo: string, pr: OpenPullRequest, runEnded: string) => {
+  const { data } = await github.rest.checks.listForRef({ ...split(repo), ref: pr.headSha, check_name: GATE, per_page: 100 });
+  const verdict = data.check_runs
+    .filter(({ name, completed_at }) => name === GATE && completed_at !== null)
+    .toSorted((a, b) => Date.parse(a.completed_at ?? "") - Date.parse(b.completed_at ?? ""))
+    .at(-1);
+  return verdict?.conclusion === "failure" && Date.parse(verdict.completed_at ?? "") > Date.parse(runEnded);
+};
+
 // Same rule as main: only a failure or a job timeout counts, and a run still going does not. It must also have finished
 // after tf last acted, the rule newComments uses, or an agent that gave up with a comment restarts on the same run (#974).
 export const ownTestsFailed = async (github: GitHub, repo: string, pr: OpenPullRequest) => {
@@ -94,7 +106,8 @@ export const ownTestsFailed = async (github: GitHub, repo: string, pr: OpenPullR
   const [run] = data.workflow_runs;
   if (run?.status !== "completed" || (run.conclusion !== "failure" && run.conclusion !== "timed_out")) { return false; }
   const acted = latest([tfCommented(await comments(github, repo, pr.number)), await headPushed(github, repo, pr)].filter(at => at !== undefined));
-  return acted === undefined || Date.parse(run.updated_at) > Date.parse(acted);
+  if (acted !== undefined && Date.parse(run.updated_at) <= Date.parse(acted)) { return false; }
+  return gateHolds(github, repo, pr, run.updated_at);
 };
 
 const prAgentWorking = (cwd: string, pr: OpenPullRequest) =>
