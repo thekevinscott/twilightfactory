@@ -1,7 +1,7 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface } from 'claude-code'
 
-import { resize } from './pane'
+import { PANE, resize } from './pane'
 import type { Issue } from '../types'
 
 const expanded = atom({ plugin: 'tf', key: 'expanded' } as const, [] as number[], { shape: 'expanded-1' })
@@ -18,4 +18,6 @@ export async function isExpanded($: EngineInterface, epic: number) {
 export async function toggleEpic($: EngineInterface, epic: number) {
   await update($, expanded, all => (all.includes(epic) ? all.filter(n => n !== epic) : [...all, epic]))
   await resize($)
+  // The pane's new height redraws it, which can leave the ring off the epic under load.
+  await $.ui.focus({ requestId: PANE, key: `#${epic}` }).catch(() => undefined)
 }
