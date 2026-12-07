@@ -22,6 +22,11 @@ export const agentWorktree = async (cwd: string, branch: string) => path.join(aw
 // agent and pull request by it (#701).
 export const issueBranch = (issue: number) => `issue-${issue}`;
 
+// A scheduled agent in agents/<name>/ works on agent-<name> (#1125).
+export const SCHEDULED_BRANCH_PREFIX = "agent-";
+
+export const scheduledBranch = (name: string) => `${SCHEDULED_BRANCH_PREFIX}${name}`;
+
 const BRANCH = /^issue-(?<issue>\d+)$/;
 
 // The issue an issue-<N> branch is for.

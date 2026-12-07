@@ -2,7 +2,7 @@ import type { Register } from 'claude-code'
 
 // tf delivers its agents' work, so they may neither run gh nor push. Matched by name as well as type: an agent the
 // model starts for an issue is general-purpose, and tf-worker's own hook never runs on it (#1131).
-const TF_AGENT = /^(?:issue|pr) #\d+$/
+const TF_AGENT = /^(?:(?:issue|pr) #\d+|agent [\w.-]+)$/
 const GH = /(?:^|[\s;&|(`])gh(?:\s|$)/
 const PUSH = /(?:^|[\s;&|(`])git(?:\s+-[cC]\s+\S+|\s+--?[\w-]+(?:=\S+)?)*\s+push(?:\s|$)/
 const REASON = 'tf-worker: no gh and no git push. Commit your work; tf pushes it. To say something, write comment.md next to the state file.'

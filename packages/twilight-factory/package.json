@@ -34,6 +34,7 @@
     "twilight-agent-machine": "link:../state-machines/agent",
     "twilight-issue-machine": "link:../state-machines/issue",
     "twilight-pull-request-machine": "link:../state-machines/pull-request",
+    "twilight-scheduled-machine": "link:../state-machines/scheduled",
     "twilight-system-machine": "link:../state-machines/system"
   },
   "devDependencies": {
@@ -60,6 +61,7 @@
         "../state-machines/agent:build",
         "../state-machines/issue:build",
         "../state-machines/pull-request:build",
+        "../state-machines/scheduled:build",
         "../state-machines/system:build"
       ],
       "files": [
@@ -81,6 +83,7 @@
         "../state-machines/agent:build",
         "../state-machines/issue:build",
         "../state-machines/pull-request:build",
+        "../state-machines/scheduled:build",
         "../state-machines/system:build"
       ],
       "files": [

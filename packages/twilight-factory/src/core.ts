@@ -11,6 +11,7 @@ import { type ClosedReactions, pullRequestEvents } from "./pull-request-events.j
 import { stopAgentEndWatches, tickPullRequestNumber, tickPullRequests } from "./pull-request-tick.js";
 import { pausedLine, unlessRateLimit } from "./rate-limit.js";
 import { isFull, reviewBar, reviewSize, unreviewedLines } from "./review-bar.js";
+import { tickScheduledAgents } from "./scheduled-agents.js";
 import { githubToken, NoClientIdError, type Verification } from "./token.js";
 import { type IssueStatus, paneIssues } from "./pane-issues.js";
 
@@ -186,6 +187,12 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
     // The pull request machine, once per open pull request (#782).
     pullRequests: () => pullRequest(),
     agents: entity(whenSignedIn((token, repo) => agents.tend(token, repo))),
+    // The scheduled machine, once per agent in agents/ (#1125).
+    scheduled: entity(whenSignedIn(async (token, repo) => {
+      if (!agentRequests) { return; }
+      const launch = (name: string) => requestAgent(agentRequests, { kind: "agent", name });
+      await tickScheduledAgents({ github: clientFor(token), repo, cwd, launch }, unlessRateLimit(error => screen.notify(`tf: scheduled agents: ${message(error)}`)));
+    })),
     // Reads only git, so it shows while signed out.
     review: entity(showReview),
   };
@@ -200,7 +207,7 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
         // Stopped while the config loaded.
         if (stopped) { return; }
         const hub = gh.subscriptions({ github, repo: () => githubRepo(cwd) });
-        const { main, pane: issues, pullRequests, agents: tendAgents, review } = machines;
+        const { main, pane: issues, pullRequests, agents: tendAgents, scheduled, review } = machines;
         const stops = [
           // `refresh` stands for the clock.
           listen(hub, { endpoints: [gh.mainRunsEndpoint, gh.headEndpoint, gh.redIssuesEndpoint], watch: every, timer: refresh }, () => void main()),
@@ -210,6 +217,8 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
           listen(hub, { endpoints: [gh.openPullsEndpoint], watch: every, timer: refresh }, () => void pullRequests()),
           // Agents are processes in worktrees; the review bar reads git. No listener reaches either, so a timer does.
           listen(hub, { watch: every, timer: refresh }, () => void tendAgents()),
+          // A cron and the agents' state files: the clock stands for both.
+          listen(hub, { watch: every, timer: refresh }, () => void scheduled()),
           listen(hub, { watch: every, timer: refresh }, () => void review()),
         ];
         void runIssues(every, refresh);

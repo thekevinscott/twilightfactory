@@ -4,6 +4,7 @@ import { failedJobsSection } from "./failed-jobs.js";
 import type { GitHub } from "./implementors/action.js";
 import { issueAgentPrompt } from "./issue-machines.js";
 import { pullRequestAgentPrompt } from "./pull-request-agent.js";
+import { scheduledAgentPrompt } from "./scheduled-agents.js";
 import { comments } from "./pull-request-tick.js";
 
 const split = (repo: string) => {
@@ -27,5 +28,8 @@ const pullRequestPrompt = async (github: GitHub, repo: string, number: number) =
 };
 
 // The task of the subagent a start request asks for (agent-requests.ts).
-export const agentPrompt = (github: GitHub, repo: string, kind: AgentKind, number: number) =>
-  kind === "issue" ? issueAgentPrompt(github, repo, number) : pullRequestPrompt(github, repo, number);
+// A scheduled agent's comes from its folder in agents/, read from the checkout tf runs in.
+export const agentPrompt = (github: GitHub, repo: string, kind: AgentKind | "agent", target: number | string) => {
+  if (kind === "agent") { return scheduledAgentPrompt(process.cwd(), String(target)); }
+  return kind === "issue" ? issueAgentPrompt(github, repo, Number(target)) : pullRequestPrompt(github, repo, Number(target));
+};

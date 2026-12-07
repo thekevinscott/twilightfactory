@@ -1,0 +1,163 @@
+import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
+import path from "node:path";
+import * as gh from "twilight-gh";
+import { latestFire, type ScheduledState, type ScheduledStateFile, scheduledState } from "twilight-scheduled-machine";
+import type { Launch } from "./agent-requests.js";
+import { agentWorktree, ensureWorktree, scheduledBranch } from "./agent-worktree.js";
+import { type GitHub, git, pushed } from "./implementors/action.js";
+import { type AgentTarget, agentStep, COMPLETE_LABEL } from "./implementors/agent.js";
+import { fileReportedIssues, REPORTED_ISSUES_DIR } from "./reported-issues.js";
+
+// An agent in agents/<name>/ that tf starts on its cron (packages/state-machines/scheduled/README.md).
+export interface ScheduledAgent {
+  name: string;
+  cron: string;
+  label: string;
+}
+
+export const SCHEDULED_STATE_FILE = ".state/scheduled/agent.json";
+
+interface AgentConfig {
+  cron?: string;
+  label?: string;
+  disabled?: boolean;
+}
+
+const readJson = <T>(file: string) => readFile(file, "utf8").then(text => JSON.parse(text) as T, () => undefined);
+
+// A sample, such as agents/example/, says `"disabled": true` in its agent.json.
+export const scheduledAgents = async (cwd: string): Promise<ScheduledAgent[]> => {
+  const root = path.join(cwd, "agents");
+  const names = (await readdir(root).catch(() => [] as string[])).toSorted();
+  const found: ScheduledAgent[] = [];
+  for (const name of names) {
+    const config = await readJson<AgentConfig>(path.join(root, name, "agent.json"));
+    if (config?.cron && !config.disabled) { found.push({ name, cron: config.cron, label: config.label ?? name }); }
+  }
+  return found;
+};
+
+// The tf-worker agent has no GitHub access, so it reports through its commits and .state/issues/.
+export const scheduledAgentPrompt = async (cwd: string, name: string) => {
+  const config = await readJson<AgentConfig>(path.join(cwd, "agents", name, "agent.json"));
+  const brief = await readFile(path.join(cwd, "agents", name, "system.md"), "utf8");
+  return [
+    `You are the scheduled agent \`${name}\`. tf starts you on the cron in \`agents/${name}/agent.json\`.`,
+    "",
+    `You are in your own worktree, on branch \`${scheduledBranch(name)}\`, fresh from main. Commit what you change there; tf pushes it and opens a pull request with auto-merge on.`,
+    `To report something you can't fix, write one markdown file per finding under \`${REPORTED_ISSUES_DIR}/\` in this worktree: the title on its first line, the body after. Once you finish, tf files each as an issue labeled \`${config?.label ?? name}\`. Never call GitHub yourself.`,
+    "When all is well, commit nothing and write nothing.",
+    "",
+    `Your brief, from \`agents/${name}/system.md\`:`,
+    "",
+    brief.trim(),
+  ].join("\n");
+};
+
+export interface ScheduledContext {
+  github: GitHub;
+  repo: string;
+  cwd: string;
+  // Starts the agent's run: requestAgent with `agent <name>`.
+  launch: (name: string) => Launch;
+}
+
+interface BranchPull {
+  number: number;
+  state: string;
+  head: { sha: string };
+}
+
+const branchPulls = async (github: GitHub, repo: string, branch: string) => {
+  const [owner = "", name = ""] = repo.split("/");
+  const { data } = await github.rest.pulls.list({ owner, repo: name, head: `${owner}:${branch}`, state: "all", per_page: 100 });
+  return data as BranchPull[];
+};
+
+const reportsLeft = async (dir: string) =>
+  (await readdir(path.join(dir, REPORTED_ISSUES_DIR)).catch(() => [] as string[])).some(name => name.endsWith(".md"));
+
+const ahead = (dir: string) => git(dir, "rev-list", "--count", "origin/main..HEAD").then(Number, () => 0);
+
+// The pull requests from this run's commits.
+const runPulls = async ({ github, repo }: ScheduledContext, dir: string, branch: string) => {
+  const head = await git(dir, "rev-parse", "HEAD");
+  return (await branchPulls(github, repo, branch)).filter(pr => pr.head.sha === head);
+};
+
+// A run is going until it is complete, its commits' pull request has merged or closed, and its reports are filed.
+const running = async (context: ScheduledContext, dir: string, branch: string, state: ScheduledStateFile | undefined) => {
+  if (state === undefined) { return false; }
+  if (state.state !== "complete" || (await reportsLeft(dir))) { return true; }
+  if ((await ahead(dir)) === 0) { return false; }
+  const pulls = await runPulls(context, dir, branch);
+  return pulls.length === 0 || pulls.some(pr => pr.state === "open");
+};
+
+const newRun = async ({ cwd }: ScheduledContext, dir: string, branch: string, due: string) => {
+  await git(cwd, "fetch", "-q", "origin", "main").catch(() => undefined);
+  await ensureWorktree(cwd, dir, branch, "main");
+  await git(dir, "checkout", "-q", "-f", "-B", branch, "origin/main");
+  await git(dir, "clean", "-q", "-fd");
+  await mkdir(path.join(dir, path.dirname(SCHEDULED_STATE_FILE)), { recursive: true });
+  await writeFile(path.join(dir, ".state", ".gitignore"), "*\n");
+  await writeFile(path.join(dir, SCHEDULED_STATE_FILE), `${JSON.stringify({ state: "not-started", tries: 0, due })}\n`);
+};
+
+const reportedRun = (agent: ScheduledAgent, due: string | undefined) => `the scheduled agent \`${agent.name}\`, on its run due ${due ?? "now"}`;
+
+// Each run starts from main, so the branch holds only this run's commits and a force push drops the last run's.
+// <FLAG:2> --force: agent-<name> is tf's alone, and a new run starts only once the last run's pull request has closed.
+const deliver = (context: ScheduledContext, agent: ScheduledAgent, branch: string, due: string | undefined) => async (dir: string) => {
+  const { github, repo } = context;
+  await git(dir, "push", "-q", "--force", "origin", `HEAD:refs/heads/${branch}`);
+  const open = (await branchPulls(github, repo, branch)).some(pr => pr.state === "open");
+  if (!open) {
+    const [first = "HEAD"] = (await git(dir, "rev-list", "--reverse", "origin/main..HEAD")).split("\n");
+    const title = (await git(dir, "log", "-1", "--format=%s", first)) || branch;
+    const body = await git(dir, "log", "-1", "--format=%b", first);
+    const footer = `From ${reportedRun(agent, due)} (agents/${agent.name}/).`;
+    const url = await gh.createPullRequest(github, repo, { head: branch, base: "main", title, body: [body.trim(), footer].filter(Boolean).join("\n\n"), draft: false });
+    await gh.autoMerge(github, repo, Number(url.split("/").at(-1)));
+  }
+};
+
+export const scheduledTarget = (context: ScheduledContext, agent: ScheduledAgent, due: string | undefined): AgentTarget => {
+  const branch = scheduledBranch(agent.name);
+  return {
+    github: context.github,
+    repo: context.repo,
+    cwd: context.cwd,
+    number: undefined,
+    branch,
+    from: "main",
+    stateFile: SCHEDULED_STATE_FILE,
+    launch: context.launch(agent.name),
+    deliver: deliver(context, agent, branch, due),
+    delivered: async dir => (await pushed(dir, branch)) && (await runPulls(context, dir, branch)).length > 0,
+    keepStateFile: true,
+    comment: dir => fileReportedIssues(context.github, context.repo, dir, { label: agent.label, run: reportedRun(agent, due) }),
+  };
+};
+
+// One tick of the scheduled machine for one agent, then its action. Resolves with the state it acted on.
+export const scheduledStep = async (context: ScheduledContext, agent: ScheduledAgent, now: number): Promise<ScheduledState> => {
+  const branch = scheduledBranch(agent.name);
+  const dir = await agentWorktree(context.cwd, branch);
+  const stateFile = await readJson<ScheduledStateFile>(path.join(dir, SCHEDULED_STATE_FILE));
+  const state = scheduledState({ cron: agent.cron, running: await running(context, dir, branch, stateFile), due: stateFile?.due, now });
+  if (state === "NEW_RUN") { await newRun(context, dir, branch, latestFire(agent.cron, now)); }
+  if (state !== "AGENT") { return state; }
+  const target = scheduledTarget(context, agent, stateFile?.due);
+  // With no target to label, "labeled complete?" reads "nothing left to file".
+  await agentStep(target, { labels: (await reportsLeft(dir)) ? [] : [COMPLETE_LABEL], lastChange: undefined });
+  // The agent machine comments only for a run with no commits, so a run with both files its reports here.
+  if (stateFile?.state === "complete" && (await ahead(dir)) > 0) { await target.comment?.(dir); }
+  return state;
+};
+
+// Every agent in agents/, each on its own; one that fails leaves the others to run.
+export const tickScheduledAgents = async (context: ScheduledContext, onError: (error: unknown) => void) => {
+  const agents = await scheduledAgents(context.cwd);
+  await Promise.all(agents.map(agent => scheduledStep(context, agent, Date.now()).catch(onError)));
+};

@@ -4,7 +4,7 @@ import path from "node:path";
 import { promisify } from "node:util";
 import type { client } from "twilight-gh";
 import { processAlive } from "./agent-requests.js";
-import { hungMs, idle } from "./agent-worktree.js";
+import { hungMs, idle, SCHEDULED_BRANCH_PREFIX } from "./agent-worktree.js";
 import { loadConfig } from "./config.js";
 
 const git = async (cwd: string, ...args: string[]) =>
@@ -147,7 +147,8 @@ export const sweepWorktrees = (cwd: string, closed: Map<string, ClosedPullReques
     const lines: string[] = [];
     for (const worktree of rest) {
       const { branch } = worktree;
-      if (!(branch && inside(root, worktree.path))) { continue; }
+      // A scheduled agent's worktree holds the state file that dates its last run, so it stays between runs.
+      if (!(branch && inside(root, worktree.path)) || branch.startsWith(SCHEDULED_BRANCH_PREFIX)) { continue; }
       const why = await done(main!.path, branch, closed.get(branch));
       if (why) { lines.push(`${why.label}: ${await remove(main!.path, { ...worktree, branch }, why.merged)}`); }
     }
