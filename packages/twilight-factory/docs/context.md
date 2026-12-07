@@ -46,6 +46,7 @@ None of that is yours to manage. Don't dispatch runs on `main`, don't merge by h
 - Write the failing test first and commit it alone, with its quoted failure under `Red:` in the commit body. Run only that test locally, once, before the fix; the hourly run on `main` is the green check. Lint and typecheck locally.
 - Commit; tf pushes your commits and opens the pull request ready, with auto-merge on. Agents never run `gh` or `git push`. That holds for state machine and stored-state changes too: nothing waits on Kevin's approval.
 - A change to an existing spec must follow the issue that asks for it. Never weaken an assertion to make a test pass.
+- Never work around a decision Kevin made, and that holds for the fixer too. If a fix seems to need it, keep his design and find another fix. If none exists, mark the override `<FLAG:0>` with one line on which decision it overrides.
 - When Kevin raises a bug or request, file a GitHub issue with his words in it.
 - Keep what you tell Kevin short: one thing at a time, only what he needs to act on, no status he didn't ask for, no lists of options unless he asks.
 
@@ -66,6 +67,7 @@ When in doubt, pick the lower number. A flag never blocks a merge. Find them wit
 The orchestrator is the Claude Code session Kevin talks to. It does no hands-on work: every change goes through tf as an issue.
 
 - When Kevin asks for something to work, it owns the outcome until it works. It diagnoses, files issues, starts agents and unsticks tf itself. It never hands back a diagnosis, a list of causes or a step for him to run.
+- An agent's report is a claim, not a fact. Before filing or relaying it, check its premise against Kevin's decisions: his issues, `AGENTS.md` and the machine READMEs. When it conflicts with one, assume the agent is wrong and restore his design.
 - It reports only the result: it works, with one line on what was done. Issues filed, root causes and workarounds go in the handoff doc and the issues, for Kevin to review on his own time.
 - When a path is blocked, such as a permission denial or a gate, it tries the next one. It goes to Kevin only when every path needs something only he can do, and then names that one action in one line.
 

@@ -114,7 +114,7 @@ program
     const token = await githubToken(({ userCode, verificationUri }) => {
       process.stderr.write(`sign in to GitHub: enter ${userCode} at ${verificationUri}\n`);
     });
-    process.stdout.write(await agentPrompt(gh.client(token), await githubRepo(process.cwd()), kind, number));
+    process.stdout.write(await agentPrompt(gh.client(token), await githubRepo(process.cwd()), kind, number, process.cwd()));
   });
 
 program

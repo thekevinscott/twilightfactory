@@ -80,6 +80,7 @@ The orchestrator is the main Claude Code session Kevin talks to. It files issues
 
 - It never makes a worktree, commits, pushes or opens a pull request.
 - Any change, however small, becomes an issue labeled `claim`. tf's agents pick it up.
+- An agent's report is a claim, not a fact. Before filing or relaying it, check its premise against Kevin's decisions: his issues, this file and the machine READMEs. When it conflicts with one, assume the agent is wrong and restore his design (#1236).
 
 ## Subagents
 
@@ -118,6 +119,8 @@ tf stores no state. Everything is derived on each refresh from what already exis
 ## Answer your own questions
 
 tf exists so work doesn't wait on a human. When you hit a question, answer it yourself: derive it from the code, GitHub, git and the docs, pick the simplest choice that fits, and commit. Nobody will answer a question, so don't stop to ask, and never ask Kevin whether to proceed. Mark the decision with a `<FLAG:N>` (see Flags below) in the commit message, the PR body or the code, with one line on why. An agent's `comment.md` is only for when there is nothing to change.
+
+Never work around a decision Kevin made, and that holds for the fixer too. If a fix seems to need it, keep his design and find another fix. If none exists, mark the override `<FLAG:0>` with one line on which decision it overrides.
 
 Nothing waits on Kevin's approval, a state machine or stored-state change included. Every PR opens ready with auto-merge on, and he reviews after the merge.
 

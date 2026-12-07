@@ -2,3 +2,5 @@
 # Install first: a pull can add a package with no node_modules yet, and its build fails without them (#812).
 # No wireit cache: a cache hit deletes dist/ before it restores it, and tf runs from it meanwhile (#734).
 after_pull = "just install && WIREIT_CACHE=none pnpm --dir packages/twilight-factory run build"
+# Agents commit through the Biome hook, which needs node_modules in their own worktree (#1265).
+worktree_setup = "just install"
