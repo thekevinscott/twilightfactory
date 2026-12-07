@@ -1,0 +1,3 @@
+[
+  { "filename": "math.js", "patch": "@@ -1 +1,2 @@\n+export const subtract = (a, b) => a - b;", "additions": 1, "deletions": 0 }
+]

@@ -141,7 +141,15 @@ export const issueMachines = ({ events, github, repo, cwd, launch, stop: stopAge
       entry.commentsRead = true;
     }
     const { title, labels } = entry.issue;
-    const target = issueAgent({ github, repo, cwd, issue: { number, title, labels }, launch: launch(number) });
+    // Closed on GitHub but not yet by its event: the machine takes it now, and stops and cleans up instead (#1339).
+    const open = async () => {
+      const { data } = await github.rest.issues.get({ ...split(repo), issue_number: number });
+      if (data.state !== "closed") { return true; }
+      if (entry.issue) { entry.issue = { ...entry.issue, state: "closed" }; }
+      entry.inputs.issue.push("closed");
+      return false;
+    };
+    const target = issueAgent({ github, repo, cwd, issue: { number, title, labels }, launch: launch(number), open });
     const state = await agentStep(target, { labels, lastChange: targetLastChange(entry.comments) });
     // tf's own label change, until GitHub's next poll reports it; without it the next tick would comment again. Applied
     // to the labels as they are now, so a claim removed during the action stays removed (#1311).

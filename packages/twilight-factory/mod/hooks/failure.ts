@@ -45,10 +45,12 @@ export function denied($: Logs, what: string, deny: string): Failure {
   return logged($, 'denied', `${what}: ${deny}`)
 }
 
-// Claude Code names a missing agent type in its own words; any other refusal of a spawn carries a hook's or a rule's
-// reason, which the pane never draws (#1285).
+// Claude Code names a missing agent type in its own words, which changed by v2.1.337 (#1329); any other refusal of a
+// spawn carries a hook's or a rule's reason, which the pane never draws (#1285).
+const NO_AGENT_TYPE = /names no agent this call can dispatch|Agent type '[^']*' not found/
+
 export function spawnDenied($: Logs, what: string, deny: string): Failure {
-  return logged($, /names no agent this call can dispatch/.test(deny) ? 'no-agent-type' : 'hook-refused', `${what}: ${deny}`)
+  return logged($, NO_AGENT_TYPE.test(deny) ? 'no-agent-type' : 'hook-refused', `${what}: ${deny}`)
 }
 
 const oneLine = (text: string) => text.replace(/\p{Cc}+/gu, ' ').trim()

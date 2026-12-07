@@ -104,6 +104,8 @@ interface StartOptions {
   argv0?: string;
   // The name of the process Claude Code runs under, as a background job runs under `claude bg-pty-host`.
   parent?: string;
+  // false leaves out the tf-worker agent type, as in a repository that never set it up.
+  worker?: boolean;
 }
 
 const command = (mod: string, argv0?: string, parent?: string) => {
@@ -145,9 +147,9 @@ const withWorker = (cwd: string) => {
 // repository, a loop of the spec's own answers the mod's `tf state` (#1159).
 export const startClaude = (
   terminal: TerminalFactory,
-  { mod, env, cols = 120, cwd = mkdtempSync(path.join(tmpdir(), 'tf-claude-cwd-')), argv0, parent }: StartOptions,
+  { mod, env, cols = 120, cwd = mkdtempSync(path.join(tmpdir(), 'tf-claude-cwd-')), argv0, parent, worker = true }: StartOptions,
 ) => {
-  withWorker(cwd);
+  if (worker) { withWorker(cwd); }
   // A runtime folder of its own, so the mod never asks a real tf loop. The stub systemd logs the session's unit, so
   // the loop lets the mod write as the one session in the repository.
   const systemd = env.TF_SYSTEMD_LOG ?? path.join(mkdtempSync(path.join(tmpdir(), 'tf-systemd-')), 'argv');
