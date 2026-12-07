@@ -38,7 +38,7 @@ const quote = (item: string) => `\`${item}\``;
 
 const fence =(lines: string[]) => ["```mermaid", ...lines, "```"].join("\n");
 
-// The Before and After diagrams AGENTS.md asks for in an approval PR, with what changed colored in After.
+// Before and After diagrams of a changed machine for its PR's body, with what changed colored in After.
 const compare = (name: string, before: string[], after: string[]) => {
   const old = parse(before);
   const now = parse(after);

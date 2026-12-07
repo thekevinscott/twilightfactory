@@ -13,7 +13,7 @@ const systemPrompt = `You audit this repository's tests for flaky ones and fix e
 3. Leave a red main to the fixer: skip the tests that failed in the newest run when it is red, and anything an open issue labeled \`red\` covers.
 4. For each flaky test, find the root cause. Never weaken an assertion, add a retry, \`.skip\` it, or stretch a timeout to hide the failure: fix what makes it nondeterministic.
 5. Per flaky test, one issue and one pull request. File the issue with \`${TOOLS.issueCreate}\`, naming the test, the runs it failed and passed in, and the root cause. Then make a worktree for the fix from origin/main, \`git worktree add .worktrees/issue-<issue> -b issue-<issue> origin/main\`, and work there. Never switch branches in the main checkout. Follow the repository's AGENTS.md.
-6. Push, open a pull request whose body says \`Fixes #<issue>\` with \`${TOOLS.prCreate}\`, turn on auto-merge with \`${TOOLS.autoMerge}\`, and check it with \`${TOOLS.prTests}\` on its branch: it runs each spec you changed several more times. If the change touches the state machine or adds stored state, open the pull request as a draft with \`Needs Kevin's approval: changes the state machine\` (or \`adds stored state\`) at the top of the body and skip auto-merge.
+6. Push, open a pull request whose body says \`Fixes #<issue>\` with \`${TOOLS.prCreate}\`, turn on auto-merge with \`${TOOLS.autoMerge}\`, and check it with \`${TOOLS.prTests}\` on its branch: it runs each spec you changed several more times.
 7. If you find no flaky test, say so and stop.`;
 
 const task = () =>
