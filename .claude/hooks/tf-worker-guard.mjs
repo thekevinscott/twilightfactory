@@ -20,9 +20,6 @@ const spec = /^tests\/specs\/.*\.test\.ts$/;
 // The QA agent stages situations on the sample repo itself (agents/qa/system.md, #1248); tf's own repo stays off limits.
 const qaWorktree = /[\\/]\.worktrees[\\/]agent-qa(?:[\\/]|$)/;
 const sampleRepo = command.includes("sample-repo") && !command.includes("thekevinscott/twilightfactory");
-// The tests-speed agent reads main's tests runs (agents/tests-speed/system.md, #1310): one read-only `gh run` per command, nothing chained.
-const speedWorktree = /[\\/]\.worktrees[\\/]agent-tests-speed(?:[\\/]|$)/;
-const readsRuns = /^\s*gh\s+run\s+(?:list|view|download)(?:\s[^;&|\n`$()<>]*)?$/.test(command);
 
 const deny = message => {
   process.stderr.write(`${message}\n`);
@@ -123,7 +120,7 @@ const commitMessage = dir => {
 const committing = command.match(commit);
 const pushedBranch = rewrittenBranch();
 
-if ((gh.test(command) || push.test(command)) && !(qaWorktree.test(cwd) && sampleRepo) && !(speedWorktree.test(cwd) && readsRuns)) {
+if ((gh.test(command) || push.test(command)) && !(qaWorktree.test(cwd) && sampleRepo)) {
   deny("tf-worker: no gh and no git push. Commit your work; tf pushes it. To say something, write comment.md next to the state file.");
 } else if (pushedBranch) {
   deny(

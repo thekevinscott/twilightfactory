@@ -1,14 +1,14 @@
 import * as gh from "twilight-gh";
 import { type Config, loadConfig, timing } from "./config.js";
 import type { ConflictReactions } from "./conflicts.js";
-import { currentState } from "./current-state.js";
+import { currentState, type MainInputs, mainInputs } from "./current-state.js";
 import { type AgentRequests, requestAgent } from "./agent-requests.js";
 import { closeAgentTable } from "./agent-table.js";
 import { entity, listen } from "./entity.js";
 import { githubRepo } from "./github-repo.js";
 import { issueMachines } from "./issue-machines.js";
 import { type ClosedReactions, pullRequestEvents } from "./pull-request-events.js";
-import { stopAgentEndWatches, tickPullRequestNumber, tickPullRequests } from "./pull-request-tick.js";
+import { addComment, type Comment, stopAgentEndWatches, tickPullRequestNumber, tickPullRequests } from "./pull-request-tick.js";
 import { pausedLine, unlessRateLimit } from "./rate-limit.js";
 import { isFull, reviewBar, reviewSize, unreviewedLines } from "./review-bar.js";
 import { tickScheduledAgents } from "./scheduled-agents.js";
@@ -39,7 +39,7 @@ export interface Host {
   config?: () => Promise<Config>;
   screen: Screen;
   agents: Agents;
-  afterState?: (token: string, repo: string) => Promise<unknown>;
+  afterState?: (github: ReturnType<typeof gh.client>, repo: string) => Promise<unknown>;
   // START_AGENT and STOP_AGENT, which the Claude Code mod carries out (#805). Without them no issue or pull request machine starts agents.
   agentRequests?: AgentRequests;
 }
@@ -79,6 +79,18 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
     return { token, repo };
   };
 
+  // The main machine's one GH, which reruns it on each change (#1390). A new sign-in or repo gets a new one.
+  let mainSource: MainInputs | undefined;
+  const inputsFor = async (token: string, repo: string) => {
+    const client = clientFor(token);
+    if (mainSource?.github === client && mainSource.repo === repo) { return mainSource; }
+    void mainSource?.stop();
+    const { watch } = await timing(cwd);
+    if (stopped) { throw new Error("tf stopped"); }
+    mainSource = mainInputs(client, repo, watch, () => void machines.main());
+    return mainSource;
+  };
+
   // The system machine, plus what hangs off its state: the red issues' fixes it labels, the release check.
   const runMain = async () => {
     let token: string;
@@ -93,12 +105,12 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
     // After the state, so the release check never holds it up.
     // A broken config holds tf back, as a broken app config does, rather than running on guessed settings.
     await config()
-      .then(loaded => currentState(token, repo, cwd, clientFor(token)).finally(() => screen.warn(loaded.warning)))
+      .then(async loaded => currentState(token, await inputsFor(token, repo), cwd).finally(() => screen.warn(loaded.warning)))
       .then(
         ({ state: next, running, fixing, lastRun, started, typical }) => screen.state(next, running, fixing, lastRun, { started, typical }),
         (error: unknown) => screen.state(gh.isRateLimit(error) ? pausedLine(error) : `error: ${message(error)}`),
       )
-      .then(() => afterState?.(token, repo));
+      .then(() => afterState?.(clientFor(token), repo));
   };
 
   // The other machines leave a failed sign-in to main, so the status shows it once.
@@ -155,8 +167,10 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
   // Pull requests whose events asked for their machine alone (#1112), and whether every open one's is due.
   const eventPullRequests = new Set<number>();
   let everyPullRequest = false;
+  // Each open pull request's comments, from one read and then gh's events.
+  const pullRequestComments = new Map<number, Comment[]>();
   const runPullRequests = entity(whenSignedIn(async (token, repo) => {
-    const tick = { github: clientFor(token), repo, cwd, requests: agentRequests, onAgentEnd: (number: number) => void pullRequest(number) };
+    const tick = { github: clientFor(token), repo, cwd, requests: agentRequests, onAgentEnd: (number: number) => void pullRequest(number), comments: pullRequestComments };
     const every = everyPullRequest;
     const numbers = [...eventPullRequests];
     everyPullRequest = false;
@@ -209,8 +223,8 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
         const hub = gh.subscriptions({ github, repo: () => githubRepo(cwd) });
         const { main, pane: issues, pullRequests, agents: tendAgents, scheduled, review } = machines;
         const stops = [
-          // `refresh` stands for the clock.
-          listen(hub, { endpoints: [gh.mainRunsEndpoint, gh.headEndpoint, gh.redIssuesEndpoint], watch: every, timer: refresh }, () => void main()),
+          // Main's own GH reruns it when its runs, head or red issues change; `refresh` stands for the clock.
+          listen(hub, { watch: every, timer: refresh }, () => void main()),
           // The open issue list holds open PRs too, so a new or updated issue or PR shows within seconds (#441).
           listen(hub, { endpoints: [gh.openIssuesEndpoint], watch: every }, () => void issues()),
           // The timer stands for the pull request agents' processes and worktrees.
@@ -230,7 +244,7 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
           stopIssues = undefined;
         };
         return githubToken(signIn).then(token =>
-          pullRequestEvents(cwd, signIn, onError, conflicts, closed, { hub, watch: every, poll, github: clientFor(token) }, number => void pullRequest(number)));
+          pullRequestEvents(cwd, signIn, onError, conflicts, closed, { hub, watch: every, poll, github: clientFor(token) }, number => void pullRequest(number), comment => addComment(pullRequestComments, comment)));
       })
       .then(source => {
         if (source === undefined || stopListening === undefined) { return; }
@@ -258,6 +272,8 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
       stopListening = undefined;
       events?.stop();
       events = undefined;
+      void mainSource?.stop();
+      mainSource = undefined;
       closeAgentTable(cwd);
     },
   };

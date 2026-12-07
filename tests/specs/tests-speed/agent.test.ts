@@ -24,4 +24,11 @@ describe('The tests-speed agent', () => {
     expect(brief).toContain("Let's aim to get tests' median to under 1s.");
     expect(brief).toContain('.state/issues/');
   });
+
+  // #1395: tf fetches the runs into the worktree; agents never run the gh CLI.
+  test('reads the runs tf put in its worktree, not the gh CLI', () => {
+    const brief = read('system.md');
+    expect(brief).toContain('.state/runs/');
+    expect(brief).not.toMatch(/`gh /);
+  });
 });

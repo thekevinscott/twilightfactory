@@ -179,7 +179,8 @@ test("A sub-issue's epic counts as claimed while it is open and labeled claim", 
 // #1186: an agent that ends with commits is delivered when its state file says so, not on the next loop tick.
 test("An agent that finishes with commits gets its PR without waiting for the next tick", async () => {
   const { source, machines, github, dir } = setup(({ url, body }) => {
-    if (!url.endsWith('/graphql')) { return {}; }
+    // #1377: the branch's pull requests come from a REST read.
+    if (!url.endsWith('/graphql')) { return new URL(url).pathname.endsWith('/pulls') ? [] : {}; }
     const query = String(body?.query);
     if (query.includes('IssuePullRequests')) { return { data: { repository: { issue: { closedByPullRequestsReferences: { nodes: [] } } } } }; }
     if (query.includes('RepositoryId')) { return { data: { repository: { id: 'R_1' } } }; }
@@ -220,15 +221,18 @@ test('A new comment does not restart the agent on an issue that lost claim while
   machines.stop();
 });
 
-// #1339: the close event can lag minutes behind GitHub, so a closed issue still looks open and claimed to its machine.
-test('An issue GitHub says is closed gets no agent, even before its close event arrives', async () => {
-  const { source, machines, launched, dir } = setup(({ method, url }) =>
-    method === 'GET' && new URL(url).pathname === '/repos/owner/name/issues/12' ? { ...issue(12, ['claim'], 'closed') } : undefined);
+// #1339 kept, #1388: an issue's state comes only from its gh events, never a direct read; its close event stops the
+// agent and cleans up.
+test("An issue's agent starts without a direct read of the issue, and its close event stops it and cleans up", async () => {
+  const { source, machines, launched, dir, github } = setup();
   source.emit('issues.opened', issue(12, ['claim']));
   await machines.tick();
+  expect(launched).toEqual(['.state/agent/agent.json']);
+  expect(github.requests.filter(({ method, url }) => method === 'GET' && new URL(url).pathname === '/repos/owner/name/issues/12')).toEqual([]);
+  source.emit('issues.closed', issue(12, ['claim'], 'closed'));
   await machines.tick();
   await machines.tick();
-  expect(launched).toEqual([]);
+  expect(launched).toEqual(['.state/agent/agent.json']);
   expect(existsSync(dir(12))).toBe(false);
   machines.stop();
 });
