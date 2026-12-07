@@ -37,3 +37,8 @@ test("The gh CLI's event commands pass as gh's event path", () => {
   expect(offPath({ method: 'POST', url: `${api}/event_subscriptions`, authorization: null, body: '{}' }, cli)).toBeUndefined();
   expect(offPath(get(`${api}/event_subscriptions/sub_1/events`), cli)).toBeUndefined();
 });
+
+// #1431: GitHub takes a workflow's id or its file name, and tf reads tests.yml's runs by file name.
+test('A plain read of a workflow by file name matches the listed runs route', () => {
+  expect(offPath(get(`${api}/repos/o/r/actions/workflows/tests.yml/runs`), { 'x-tf-path': 'read' })).toBeUndefined();
+});
