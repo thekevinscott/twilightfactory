@@ -24,7 +24,8 @@ export const pullRequestAgentPrompt = (
 2. Act on the comments below that ask for a change to the code.${failedRunStep(failedRun)}
 3. Lint and typecheck if the repository has them. Do not run the test suite; CI runs it.
 4. Commit your work. Do not push: tf pushes your commits.
-5. If you have something to tell the reviewers, such as a conflict you could not resolve with confidence (then \`git merge --abort\`) or an answer to a question, write it to \`${commentDir}/comment.md\`. tf posts it on the pull request.${failedRunSection(failedRun)}
+5. Nobody will answer a question. When you hit one, such as a conflict with no clear resolution, decide yourself: pick the simplest choice that fits, and commit. Mark the decision with a \`<FLAG:N>\` marker from AGENTS.md (0 most important to 4 least) in the commit message or the code, with one line on why.
+6. Write to \`${commentDir}/comment.md\` only when there is nothing to change, such as a reply to a comment that asks a question. tf posts it on the pull request.${failedRunSection(failedRun)}
 
 Comments on the pull request, oldest first:
 

@@ -117,7 +117,7 @@ tf stores no state. Everything is derived on each refresh from what already exis
 
 ## Answer your own questions
 
-tf exists so work doesn't wait on a human. When you hit a question, answer it yourself: derive it from the code, GitHub, git and the docs, pick the simplest choice that fits, and say what you chose in the PR body. Don't stop to ask, and never ask Kevin whether to proceed.
+tf exists so work doesn't wait on a human. When you hit a question, answer it yourself: derive it from the code, GitHub, git and the docs, pick the simplest choice that fits, and commit. Nobody will answer a question, so don't stop to ask, and never ask Kevin whether to proceed. Mark the decision with a `<FLAG:N>` (see Flags below) in the commit message, the PR body or the code, with one line on why. An agent's `comment.md` is only for when there is nothing to change.
 
 Nothing waits on Kevin's approval, a state machine or stored-state change included. Every PR opens ready with auto-merge on, and he reviews after the merge.
 
