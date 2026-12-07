@@ -108,11 +108,20 @@ test('Enter on the robot button lists each scheduled agent with its next run, an
   await until(ringHolds(term, ROBOT_RING));
 }, 60_000);
 
-// qa ran before: its worktree keeps the state file of a finished run, due at the fire it answered.
+// The last fire of `0 H * * *` at or before now, in UTC.
+const lastDaily = (hour: number) => {
+  const now = new Date();
+  const last = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), hour, 0));
+  if (last.getTime() > now.getTime()) { last.setUTCDate(last.getUTCDate() - 1); }
+  return last.toISOString();
+};
+
+// qa ran before: its worktree keeps the state file of a finished run, due at the fire it answered. That is its latest
+// fire, so tf's loop, which ticks scheduled agents (#1251), doesn't start a run of its own.
 const ranBefore = (cwd: string) => {
   const file = path.join(cwd, '.worktrees', 'agent-qa', '.state', 'scheduled', 'agent.json');
   mkdirSync(path.dirname(file), { recursive: true });
-  writeFileSync(file, `${JSON.stringify({ state: 'complete', tries: 0, due: '2026-01-01T03:00:00.000Z' })}\n`);
+  writeFileSync(file, `${JSON.stringify({ state: 'complete', tries: 0, due: lastDaily(3) })}\n`);
   return file;
 };
 
