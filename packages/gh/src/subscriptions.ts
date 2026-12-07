@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import type { Octokit } from "@octokit/rest";
+import { asEvent, outsideEvent } from "./request-path.js";
 
 // A GET a machine reads as input. The params must be the ones the machine's own read sends, in the same order, so the
 // poll and the read share one URL and so one ETag.
@@ -56,12 +57,13 @@ export const subscriptions = ({ github, repo, onError = () => undefined }: Subsc
     entry.reading ??= (async () => {
       try {
         const [owner = "", name = ""] = (await repoName()).split("/");
-        const response = await (await github()).request(`GET ${entry.endpoint.route}`, { owner, repo: name, ...entry.endpoint.params });
+        const client = await github();
+        const response = await asEvent(() => client.request(`GET ${entry.endpoint.route}`, { owner, repo: name, ...entry.endpoint.params }));
         const next = fingerprint(response.headers, response.data);
         if (next === entry.seen) { return; }
         entry.seen = next;
         // biome-ignore lint/nursery/noUselessSpread: a listener may unsubscribe while the loop runs
-        for (const listener of [...entry.listeners.keys()]) { listener(); }
+        for (const listener of [...entry.listeners.keys()]) { outsideEvent(listener); }
       } catch (error) {
         entry.seen = undefined;
         onError(error);

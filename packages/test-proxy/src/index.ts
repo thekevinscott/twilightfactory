@@ -29,8 +29,13 @@ export interface Proxy {
   caFile: string;
   /** `fixture` is a folder of `<host>/<path>.json` files; an existing `id` returns that session with the fixture set. */
   session: (fixture?: string, id?: string) => Session;
+  /** What `refuse` named since the last call, as `<reason>: <method> <url>`. */
+  refused: () => string[];
   stop: () => Promise<void>;
 }
+
+/** A reason to fail the spec that sent `request`, or undefined to let it pass. The request is answered either way. */
+export type Refuse = (request: Request, headers: Record<string, string | string[] | undefined>) => string | undefined;
 
 /**
  * replay answers from the session's fixture folder and never touches the network.
@@ -121,7 +126,9 @@ export const findFixture = (
 
 const TAG = "socket-metadata:";
 
-export const startProxy = async ({ mode = "replay", recordings }: { mode?: Mode; recordings?: string } = {}): Promise<Proxy> => {
+export const startProxy = async (
+  { mode = "replay", recordings, refuse }: { mode?: Mode; recordings?: string; refuse?: Refuse } = {},
+): Promise<Proxy> => {
   const ca = await generateCACertificate({ subject: { commonName: "test-proxy CA" } });
   const caFile = path.join(mkdtempSync(path.join(tmpdir(), "test-proxy-ca-")), "ca.pem");
   writeFileSync(caFile, ca.cert);
@@ -150,13 +157,17 @@ export const startProxy = async ({ mode = "replay", recordings }: { mode?: Mode;
   };
   await server.on("response", answer);
   await server.on("abort", answer);
+  let refusals: string[] = [];
+  const refused = () => {
+    const taken = refusals;
+    refusals = [];
+    return taken;
+  };
   const sessionOf = (req: CompletedRequest) => {
     const tag = req.tags.find((t) => t.startsWith(TAG));
     return tag ? sessions.get(tag.slice(TAG.length)) : undefined;
   };
   const record = async (req: CompletedRequest) => {
-    const session = sessionOf(req);
-    if (!session) { return; }
     const { authorization, "if-none-match": ifNoneMatch } = req.headers;
     const request: Request = {
       method: req.method,
@@ -165,6 +176,10 @@ export const startProxy = async ({ mode = "replay", recordings }: { mode?: Mode;
       ifNoneMatch: typeof ifNoneMatch === "string" ? ifNoneMatch : undefined,
       body: (await req.body.getText()) ?? "",
     };
+    const reason = refuse?.(request, req.headers);
+    if (reason !== undefined) { refusals.push(`${reason}: ${request.method} ${request.url}`); }
+    const session = sessionOf(req);
+    if (!session) { return; }
     session.requests.push(request);
     unanswered.set(req.id, { session, request });
     return { session, request };
@@ -240,7 +255,7 @@ export const startProxy = async ({ mode = "replay", recordings }: { mode?: Mode;
     await Promise.all(agents.map((agent) => agent.close()));
     await server.stop();
   };
-  return { url, caFile, session, stop };
+  return { url, caFile, session, refused, stop };
 };
 
 /** Runs `command` through a terminal factory (e.g. curtaincall's) with the session's proxy env. */

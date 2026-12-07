@@ -4,6 +4,7 @@ import Bottleneck from "bottleneck";
 import { LRUCache } from "lru-cache";
 import { Octokit } from "@octokit/rest";
 import { holder } from "./held.js";
+import { isWrite, PATH_HEADER, pathOf, type Sent } from "./request-path.js";
 
 type Options = ConstructorParameters<typeof Octokit>[0];
 
@@ -217,12 +218,10 @@ const line = (key: string) => {
 // <FLAG:3> The loop's queries keep the one a second they had, which caps its GraphQL volume until #1377 cuts it.
 // A read someone waits on (`paced: false`) skips that line. A background client's queries keep a line of their own,
 // so the loop's sweep over every worktree doesn't hold up an agent's PR by half a minute (#1324).
-const lineOf = (pool: string, paced: boolean, background: boolean, { method, url, query }: { method?: string; url?: string; query?: unknown }) => {
-  if (url === "/graphql") {
-    if (typeof query === "string" && /^\s*mutation\b/.test(query)) { return line(`${pool} writes`); }
-    return paced ? line(background ? `${pool} background queries` : `${pool} queries`) : undefined;
-  }
-  return method === "GET" || method === "HEAD" ? undefined : line(`${pool} writes`);
+const lineOf = (pool: string, paced: boolean, background: boolean, sent: Sent) => {
+  if (isWrite(sent)) { return line(`${pool} writes`); }
+  if (sent.url !== "/graphql" || !paced) { return; }
+  return line(background ? `${pool} background queries` : `${pool} queries`);
 };
 
 interface Pacing { paced?: boolean; timeout?: number; budget?: number; background?: boolean; held?: boolean }
@@ -250,7 +249,7 @@ export const pooled = (pool: string, options: Options = {}, { paced = true, time
     },
   });
   octokit.hook.wrap("request", async (request, requestOptions) => {
-    requestOptions.headers = { "x-github-api-version": API_VERSION, ...requestOptions.headers };
+    requestOptions.headers = { "x-github-api-version": API_VERSION, [PATH_HEADER]: pathOf(requestOptions), ...requestOptions.headers };
     checkPaused(pool);
     const hold = holder(pool, requestOptions, octokit.request.endpoint(requestOptions));
     if (held) { return hold.answer(); }

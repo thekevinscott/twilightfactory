@@ -2,6 +2,7 @@ import { type ChildProcess, execFile, spawn } from "node:child_process";
 import { createInterface } from "node:readline";
 import { promisify } from "node:util";
 import type { Octokit } from "@octokit/rest";
+import { asEvent } from "./request-path.js";
 import type { Detail } from "./pull-request-watchers.js";
 import { PER_PAGE } from "./pull-request-watchers.js";
 
@@ -89,10 +90,14 @@ export const eventStreams = ({ github, repo, gh, interval, deliver }: EventStrea
 
   const pullRequest = async (number: number) => {
     const { owner, repo: name } = await where();
-    return (await (await client()).request("GET /repos/{owner}/{repo}/pulls/{pull_number}", { owner, repo: name, pull_number: number })).data as StreamedPullRequest;
+    const octokit = await client();
+    return (await asEvent(() => octokit.request("GET /repos/{owner}/{repo}/pulls/{pull_number}", { owner, repo: name, pull_number: number }))).data as StreamedPullRequest;
   };
 
-  const read = async (url: string) => (await (await client()).request({ method: "GET", url })).data as Record<string, unknown>;
+  const read = async (url: string) => {
+    const octokit = await client();
+    return (await asEvent(() => octokit.request({ method: "GET", url }))).data as Record<string, unknown>;
+  };
 
   // A state change says only that something changed: closed, or else reopened (which also covers ready for review and
   // back to draft).
@@ -170,7 +175,8 @@ export const eventStreams = ({ github, repo, gh, interval, deliver }: EventStrea
   // Listens to each open pull request not listened to yet and closes the listeners of closed ones.
   const refresh = async () => {
     const { owner, repo: name } = await where();
-    const { data } = await (await client()).request("GET /repos/{owner}/{repo}/pulls", { owner, repo: name, state: "open", per_page: PER_PAGE });
+    const octokit = await client();
+    const { data } = await asEvent(() => octokit.request("GET /repos/{owner}/{repo}/pulls", { owner, repo: name, state: "open", per_page: PER_PAGE }));
     const numbers = new Set(data.map(pull => pull.number));
     for (const number of open.keys()) {
       if (!numbers.has(number)) { close(number); }
