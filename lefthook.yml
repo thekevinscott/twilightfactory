@@ -8,4 +8,6 @@ pre-push:
   commands:
     signed-commits:
       use_stdin: true
-      run: bash .lefthook/signed-commits.sh
+      # Main's copy, so a branch's edit to the script can't loosen its own push (#1272).
+      # <FLAG:3> Falls back to the branch's copy while origin/main has none; lefthook.yml itself is still read from the branch.
+      run: bash -c "$(git show origin/main:.lefthook/signed-commits.sh 2>/dev/null || cat .lefthook/signed-commits.sh)"
