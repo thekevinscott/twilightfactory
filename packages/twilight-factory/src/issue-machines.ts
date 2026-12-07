@@ -143,8 +143,10 @@ export const issueMachines = ({ events, github, repo, cwd, launch, stop: stopAge
     const { title, labels } = entry.issue;
     const target = issueAgent({ github, repo, cwd, issue: { number, title, labels }, launch: launch(number) });
     const state = await agentStep(target, { labels, lastChange: targetLastChange(entry.comments) });
-    // tf's own label change, until GitHub's next poll reports it; without it the next tick would comment again.
-    const own = { COMMENT: [...labels, COMPLETE_LABEL], START_AGENT: labels.filter(label => label !== COMPLETE_LABEL) }[state as string];
+    // tf's own label change, until GitHub's next poll reports it; without it the next tick would comment again. Applied
+    // to the labels as they are now, so a claim removed during the action stays removed (#1311).
+    const now = entry.issue?.labels.filter(label => label !== COMPLETE_LABEL) ?? [];
+    const own = { COMMENT: [...now, COMPLETE_LABEL], START_AGENT: now }[state as string];
     if (own && entry.issue) {
       entry.issue = { ...entry.issue, labels: own };
       entry.inputs.labels.push(own);
