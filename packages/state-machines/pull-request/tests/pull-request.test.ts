@@ -14,7 +14,11 @@ test.each<[string, Partial<PullRequestInput>, string]>([
   ["an agent is working and auto-merge is on, even with a conflict and new comments", { agentWorking: true, conflicted: true, newComments: true }, "DISABLE_AUTOMERGE"],
   ["an agent is working and auto-merge is off", { agentWorking: true, autoMerge: false }, "AGENT"],
   ["it is a draft Kevin has approved", { draft: true, approved: true, autoMerge: false }, "SET_TO_AUTOMERGE"],
-  ["it is a draft Kevin has not approved", { draft: true, autoMerge: false, conflicted: true, newComments: true }, "WAIT"],
+  ["it is a draft Kevin has not approved", { draft: true, autoMerge: false }, "WAIT"],
+  ["it is a draft Kevin has not approved, with new comments", { draft: true, autoMerge: false, newComments: true }, "AGENT"],
+  ["it is a draft Kevin has not approved, with merge conflicts", { draft: true, autoMerge: false, conflicted: true }, "AGENT"],
+  ["it is a draft Kevin has not approved, and its own tests run failed", { draft: true, autoMerge: false, ownTestsFailed: true }, "AGENT"],
+  ["it is a draft Kevin has not approved, and an agent is working", { draft: true, autoMerge: false, agentWorking: true }, "AGENT"],
 ])("The pull request machine: %s", (_, input, state) => {
   expect(pullRequestState({ ...quiet, ...input })).toBe(state);
 });

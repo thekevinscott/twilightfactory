@@ -23,6 +23,7 @@ const github = (reviews: object[]) =>
   fakeGitHub(({ url }: Request) => {
     const { pathname } = new URL(url);
     if (pathname.endsWith('/reviews')) { return reviews; }
+    if (pathname.endsWith('/comments')) { return []; }
     if (pathname.endsWith('/pulls')) {
       return [{ number: 41, node_id: 'PR_41', head: { ref: 'issue-977', sha: 'abc' }, base: { ref: 'main' }, html_url: 'u', draft: true, auto_merge: null, labels: [] }];
     }

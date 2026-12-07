@@ -10,8 +10,11 @@ Inputs:
 ```mermaid
 flowchart TD
     T[Tick] --> D{Draft?}
-    D -- approved --> SAM
-    D -- not approved --> WT
+    D -- yes --> AP{Approved?}
+    AP -- approved --> SAM
+    AP -- not approved --> DW{Agent working, merge conflicts,<br/>new comments or a failed<br/>own tests run since tf last acted?}
+    DW -- yes --> AG
+    DW -- no --> WT
     D -- no --> AW{Agent working?}
     AW -- yes --> AWM{Set to auto-merge?}
     AWM -- yes --> DAM[DISABLE_AUTOMERGE]
@@ -27,7 +30,7 @@ flowchart TD
     RF -- no --> WT[WAIT]
 ```
 
-A draft waits on Kevin. Once he approves its review, SET_TO_AUTOMERGE marks it ready and turns auto-merge on (#977). A review counts when it approves, requests changes or is dismissed; the latest such review by a person decides.
+A draft waits on Kevin, but his comments on it start its agent, as do merge conflicts and a failed own tests run (#1182). Once he approves its review, SET_TO_AUTOMERGE marks it ready and turns auto-merge on (#977). A review counts when it approves, requests changes or is dismissed; the latest such review by a person decides.
 
 "tf last acted" is the latest push or comment tf made on the PR.
 

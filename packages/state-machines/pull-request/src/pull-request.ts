@@ -20,7 +20,11 @@ export interface PullRequestInput {
 export type PullRequestInputs = { [K in keyof PullRequestInput]: AsyncIterable<PullRequestInput[K]> };
 
 export const pullRequestState = (input: PullRequestInput): PullRequestState => {
-  if (input.draft) { return input.approved ? "SET_TO_AUTOMERGE" : "WAIT"; }
+  if (input.draft) {
+    if (input.approved) { return "SET_TO_AUTOMERGE"; }
+    // A draft has auto-merge off, so its agent needs no DISABLE_AUTOMERGE first.
+    return input.agentWorking || input.conflicted || input.newComments || input.ownTestsFailed ? "AGENT" : "WAIT";
+  }
   if (input.agentWorking) { return input.autoMerge ? "DISABLE_AUTOMERGE" : "AGENT"; }
   if (!input.autoMerge) { return "SET_TO_AUTOMERGE"; }
   if (input.conflicted || input.newComments || input.ownTestsFailed) { return "AGENT"; }
