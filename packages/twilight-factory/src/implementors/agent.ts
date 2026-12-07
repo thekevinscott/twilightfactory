@@ -1,9 +1,12 @@
+import { execFile } from "node:child_process";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { promisify } from "node:util";
 import { type AgentState, type AgentStateFile, agentState } from "twilight-agent-machine";
 import * as gh from "twilight-gh";
 import type { Implementor } from "twilight-state-machine";
 import { agentWorktree, ensureWorktree } from "../agent-worktree.js";
+import { loadConfig } from "../config.js";
 import { type Launch, processAlive } from "../agent-requests.js";
 import { type Action, type GitHub, git, MergeConflict, nothing } from "./action.js";
 
@@ -34,6 +37,12 @@ export interface AgentTarget {
   commentFooter?: string;
 }
 
+// A setup that fails still starts the agent, which can install by hand.
+const setUpWorktree = async (cwd: string, dir: string) => {
+  const command = (await loadConfig(cwd).catch(() => undefined))?.worktree_setup;
+  if (command) { await promisify(execFile)("sh", ["-c", command], { cwd: dir, maxBuffer: 64 * 1024 * 1024 }).catch(() => undefined); }
+};
+
 const readState = async (file: string) => JSON.parse(await readFile(file, "utf8")) as Record<string, unknown> & { tries?: number };
 
 const writeState = async (file: string, state: object) => {
@@ -56,6 +65,7 @@ export const agentImplementor = (target: AgentTarget, seen?: string): Implemento
       // Ignored from inside, so tf needs no entry in each repo's .gitignore.
       await mkdir(path.join(dir, ".state"), { recursive: true });
       await writeFile(path.join(dir, ".state", ".gitignore"), "*\n");
+      await setUpWorktree(target.cwd, dir);
       await writeState(stateFile, { state: "not-started", tries: 0 });
     },
     // Counted before the launch, so the mod's own writes come after it.

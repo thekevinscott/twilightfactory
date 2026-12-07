@@ -16,6 +16,8 @@ const schema = (zod: typeof z) =>
     review_chunk_size: zod.number().int().positive().default(1000),
     // A shell command run at the repo root each time tf fast-forwards main, e.g. to rebuild tf itself.
     after_pull: zod.string().optional(),
+    // A shell command run in each agent worktree tf creates, before the agent starts, e.g. to install dependencies (#1265).
+    worktree_setup: zod.string().optional(),
   });
 
 export type Config = z.infer<ReturnType<typeof schema>> & { warning?: string };
