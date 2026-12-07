@@ -7,7 +7,7 @@ Inputs:
 - `main`'s head commit, against the last run's (GitHub)
 - open issues labeled `red` (GitHub)
 - whether `main`'s head has the latest fix's code and that fix's own run passed (GitHub)
-- whether tests are due (tf: the last run is over an hour old, until #1299's config supplies it)
+- whether tests are due (tf: the `tests_due` command in `.twilightfactory.toml`, by default the last run is over an hour old, #1301)
 
 ## v2
 
@@ -67,4 +67,4 @@ systemMachine({ lastRun, head, redIssueOpen, fixPassed, testsDue }); // the same
 - `head`: `main`'s head commit.
 - `redIssueOpen`: whether an issue labeled `red` is open.
 - `fixPassed`: whether `main`'s head has the same tree as the most recently merged `run-ci` PR's head, and that PR's newest `tests.yml` run succeeded (`gh.fixPassed`).
-- `testsDue`: whether a green run is old enough to test `main` again. tf sets it when the last run is over an hour old.
+- `testsDue`: whether a green run is old enough to test `main` again. tf sets it from the `tests_due` command in `.twilightfactory.toml`, which by default says so once the last run is over an hour old (#1301).
