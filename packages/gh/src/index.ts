@@ -194,5 +194,6 @@ export * from "./issue-pull-request.js";
 export * from "./endpoint-cache.js";
 export * from "./subscriptions.js";
 export * from "./waits-on.js";
+export * from "./agent-prompts.js";
 export type { Issue, IssueComment, LabeledIssue } from "./issue-watchers.js";
 export type { SubIssueChange } from "./sub-issues.js";
