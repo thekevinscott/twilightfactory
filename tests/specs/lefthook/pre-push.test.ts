@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -61,4 +61,21 @@ test('The pre-push hook passes a branch delete', () => {
   const { work, head } = repo();
   const result = prePush(work, `(delete) ${zero} refs/heads/main ${head}\n`);
   expect(result.status).toBe(0);
+});
+
+// A branch that edits the check can't loosen it for its own push: the hook runs main's copy (#1270).
+test("The pre-push hook runs origin/main's copy of the check, with the pushed refs on stdin", () => {
+  const { work } = repo();
+  git(work, 'checkout', '-q', '-b', 'scratch');
+  mkdirSync(join(work, '.lefthook'));
+  writeFileSync(join(work, '.lefthook/signed-commits.sh'), 'cat >&2\necho from-main >&2\nexit 3\n');
+  git(work, 'add', '.lefthook');
+  git(work, 'commit', '-m', 'main check');
+  git(work, 'push', '--no-verify', 'origin', 'HEAD:main');
+  git(work, 'fetch', 'origin');
+  const line = `refs/heads/issue ${zero} refs/heads/issue ${zero}\n`;
+  const result = prePush(work, line);
+  expect(result.status).toBe(3);
+  expect(result.stderr).toContain('from-main');
+  expect(result.stderr).toContain(line.trim());
 });
