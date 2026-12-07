@@ -4,8 +4,9 @@ import type { EngineInterface } from 'claude-code'
 import { clearBusy, markBusy } from './busy'
 import { FAILED, runOk } from './failure'
 import { cliPath, wrapDiff } from './format'
-import { run } from './home'
-import { PANE, resize, session } from './pane'
+import { run, spawn } from './home'
+import { eachLine } from './notices'
+import { PANE, resize, reviewUrl, session } from './pane'
 import type { Render$ } from './pane'
 import { refusal } from './session'
 
@@ -17,8 +18,18 @@ const reviewing = atom({ plugin: 'tf', key: 'reviewing' } as const, '', { shape:
 const MARK = 'Mark reviewed'
 const CANCEL = 'Cancel'
 
+// The server lives while this loop reads it, so until the mod unloads. A server this checkout already runs answers
+// at once, and the call that found it ends.
+function serveReview($: EngineInterface) {
+  const server = spawn($, { argv: ['node', cliPath($.plugin.root), 'review-server'], cwd: session.cwd })
+  void eachLine(server, line => {
+    if (line.startsWith('http://')) { void update($, reviewUrl, () => line) }
+  }).catch(() => undefined)
+}
+
 // The review view: the diff since the last review, which takes the pane over until back.
 export async function openReview($: Render$, columns: number, from?: string) {
+  serveReview($)
   const to = (await run($, ['git', 'rev-parse', 'refs/remotes/origin/main'])).stdout.trim()
   const raw = from
     ? await run($, ['git', 'diff', '--no-color', `${from}..${to}`]).then(

@@ -14,7 +14,7 @@ import { arrowKey, enterKey, rowActionKeys, upKey, vimKey } from './keys'
 import { findHome } from './home'
 import { originRepo, startLoop } from './loop'
 import { followNotices } from './notices'
-import { PANE, TITLE, refreshAgents, resize, session } from './pane'
+import { PANE, TITLE, refreshAgents, resize, reviewUrl, session } from './pane'
 import type { Render$, Ui } from './pane'
 import { MENU, MENU_ROWS } from './menu'
 import { about } from './prompts'
@@ -74,7 +74,7 @@ function arrow($: Parameters<typeof arrowKey>[0], modal: string[], drawn: string
 async function takeover($: Render$, ui: Ui, shown: Snapshot, columns: number) {
   const shownDiff = await read($, diff)
   if (shownDiff.length > 0) {
-    return diffView(ui, shownDiff, await read($, diffPage), () => closeReview($), page => void turnPage($, shownDiff, page), () => void markReviewed($))
+    return diffView(ui, shownDiff, await read($, diffPage), () => closeReview($), page => void turnPage($, shownDiff, page), () => void markReviewed($), await read($, reviewUrl))
   }
   const shownIssue = await read($, opened)
   return shownIssue.number === 0 ? undefined : openedIssue($, ui, shown, shownIssue, columns)

@@ -28,6 +28,7 @@
     "twilight-state-machine": "link:../state-machines/state-machine",
     "typebox": "1.3.27",
     "undici": "^8.13.0",
+    "vite": "^8.4.1",
     "yaml": "^2.9.1",
     "zod": "^4.6.7",
     "twilight-agent-machine": "link:../state-machines/agent",
@@ -45,7 +46,8 @@
     ".claude-plugin/",
     "dist/",
     "docs/",
-    "mod/"
+    "mod/",
+    "review-site/"
   ],
   "wireit": {
     "build": {
