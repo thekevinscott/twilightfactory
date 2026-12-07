@@ -18,3 +18,5 @@ tests/docker/recordings/
 test-results/
 # Per-checkout tf settings (#959).
 .twilightfactory/
+# Values of one machine, such as the review server host, over .twilightfactory.toml (#1401).
+.twilightfactory.local.toml
