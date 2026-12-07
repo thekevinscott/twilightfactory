@@ -97,6 +97,9 @@ program
     }
   });
 
+program.command("review-server").description("print the URL of this checkout's review site, starting its Vite server unless one runs")
+  .action(async () => (await import("./review-server.js")).reviewServer(process.cwd()));
+
 program
   .command("prompt")
   .description("print the task of the agent a start request asks for, changing nothing")
@@ -124,13 +127,8 @@ program
     await followTranscripts(project, row => process.stdout.write(`${JSON.stringify(row)}\n`));
   });
 
-program
-  .command("approve <pr>")
-  .description("approve a draft waiting on Kevin's approval: mark it ready, then auto-merge takes over")
-  .action(async (pr: string) => {
-    const { approve } = await import("./answer.js");
-    await approve(process.cwd(), Number(pr));
-  });
+program.command("approve <pr>").description("approve a draft waiting on Kevin's approval: mark it ready, then auto-merge takes over")
+  .action(async (pr: string) => (await import("./answer.js")).approve(process.cwd(), Number(pr)));
 
 program
   .command("reject <pr>")

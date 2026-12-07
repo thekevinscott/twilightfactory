@@ -25,6 +25,9 @@ export const diff = atom({ plugin: 'tf', key: 'diff' } as const, [] as string[],
 // The review draws its diff a page at a time: a line is up to four nodes, and the host refuses a tree over 20000 (#870).
 export const DIFF_PAGE = 2000
 
+// The review site's URL, once its server answers (#1208).
+export const reviewUrl = atom({ plugin: 'tf', key: 'reviewUrl' } as const, '', { shape: 'review-url-1' })
+
 export const diffPage = atom({ plugin: 'tf', key: 'diffPage' } as const, 0, { shape: 'diff-page-1' })
 
 // The rows a page of the diff draws: back, a row to the page before or after where there is one, and the page's lines.
