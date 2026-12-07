@@ -60,6 +60,7 @@ export const issueAgentPrompt = async (github: GitHub, repo: string, issue: numb
     "Nobody will answer a question. When you hit one, decide yourself: pick the simplest choice that fits, and commit. Mark the decision with a `<FLAG:N>` marker from AGENTS.md (0 most important to 4 least) in the commit message or the code, with one line on why.",
     `Write to \`${path.join(path.dirname(ISSUE_STATE_FILE), "comment.md")}\` only when there is nothing to change, and finish without committing. tf posts it on the issue.`,
     "Give your first commit message a body of one or two plain sentences on what changed and why, without restating the title. tf opens the pull request's body with it.",
+    "Decisions: before you finish, check your change against Kevin's decisions: the issue, the AGENTS.md rules and the machine READMEs. Your hand-back and your first commit's body, before `Red:`, each need a `Decisions:` section that names every decision the change touches and says whether it keeps or overrides it. An override needs `<FLAG:0>` with one line on why. When it touches none, write `None`.",
     "Red/green: your first commit holds only the new or changed spec. Run only that spec, watch it fail on its assertion (not a setup or import error), and end that commit's body with a `Red:` section that names the spec and quotes the failure. Commit the fix after it, and don't run the spec again: the hourly run on main is the green check. For work with no behaviour to test, say why in one line under `Red:` instead.",
     "",
     "The issue:",
