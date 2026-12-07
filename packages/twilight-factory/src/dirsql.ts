@@ -23,7 +23,7 @@ const linkSchema = (root: string) => {
 };
 
 // Where the schema's globs start.
-const ANCHORS = [".worktrees", "reviews"];
+const ANCHORS = [".worktrees", "reviews", "agents"];
 
 const open = new Map<string, DirSQL>();
 

@@ -143,6 +143,21 @@ export interface SettingsView {
   ringed?: true
 }
 
+// One agent in agents/<name>/, as `tf agents --json` lists it: its cron's next fire, and the latest one a run now answers.
+export interface ScheduledAgent {
+  name: string
+  cron: string
+  next?: string
+  due?: string
+}
+
+// The robot button's list of scheduled agents, open over the list, or why it couldn't be read (#1239).
+export interface ScheduledView {
+  open: boolean
+  agents?: ScheduledAgent[]
+  failure?: Failure
+}
+
 // A subagent of this session that has not ended, as the status row shows it.
 export interface Running {
   id: string
@@ -152,6 +167,6 @@ export interface Running {
 
 declare module 'claude-code' {
   interface PluginState {
-    tf: { snapshot: Shaped<Snapshot>; opened: Shaped<Opened>; diff: Shaped<string[]>; diffPage: Shaped<number>; reviewing: Shaped<string>; reviewUrl: Shaped<string>; fading: Shaped<Fading>; menu: Shaped<RunMenu>; agents: Shaped<Running[]>; expanded: Shaped<number[]>; settings: Shaped<SettingsView> }
+    tf: { snapshot: Shaped<Snapshot>; opened: Shaped<Opened>; diff: Shaped<string[]>; diffPage: Shaped<number>; reviewing: Shaped<string>; reviewUrl: Shaped<string>; fading: Shaped<Fading>; menu: Shaped<RunMenu>; agents: Shaped<Running[]>; expanded: Shaped<number[]>; settings: Shaped<SettingsView>; scheduled: Shaped<ScheduledView> }
   }
 }

@@ -10,6 +10,7 @@ import { startable } from './issue'
 import { openIssue } from './issue-list'
 import { PANE, TITLE, session } from './pane'
 import { refusal } from './session'
+import { scheduledOpen } from './scheduled'
 import { settingsOpen } from './settings'
 import { statusRowMove } from './status-row'
 import { kindOf, rowOf, tableMove } from './table'
@@ -19,6 +20,11 @@ import type { Issue, Opened, Snapshot } from '../types'
 const diff = atom({ plugin: 'tf', key: 'diff' } as const, [] as string[], { shape: 'diff-1' })
 const opened = atom({ plugin: 'tf', key: 'opened' } as const, { number: 0 } as Opened, { shape: 'opened-1' })
 const snapshot = atom({ plugin: 'tf', key: 'snapshot' } as const, { issues: [] } as Snapshot, { shape: 'snapshot-2' })
+
+// The settings and the scheduled agents take the list's keys while open.
+async function popoverOpen($: EngineInterface) {
+  return (await settingsOpen($)) || (await scheduledOpen($))
+}
 
 // Up from an empty prompt takes the pane, as tf's own does, on the newest open issue or, with none, the status (#1082);
 // Escape hands the keys back.
@@ -46,7 +52,7 @@ export function rowActionKeys(on: Parameters<Register>[0]) {
 // a on the list's row `ringed` starts an agent on that issue, as tf's own pane does, or on an epic adds claim, so tf
 // runs its sub-issues (#1134). Whether the key was taken.
 export async function agentKey($: EngineInterface, ringed: string | undefined) {
-  if ((await read($, opened)).number !== 0 || (await read($, diff)).length > 0 || (await settingsOpen($))) { return false }
+  if ((await read($, opened)).number !== 0 || (await read($, diff)).length > 0 || (await popoverOpen($))) { return false }
   const { repo, issues } = await read($, snapshot)
   const issue = [...issues, ...issues.flatMap(top => top.subIssues ?? [])].find(({ number }) => `#${number}` === rowOf(ringed ?? ''))
   if (!issue) { return false }
@@ -65,7 +71,7 @@ export async function agentKey($: EngineInterface, ringed: string | undefined) {
 
 // x on the list's row `ringed` closes that issue and the open pull requests that close it (#1057). Whether the key was taken.
 export async function closeKey($: EngineInterface, ringed: string | undefined) {
-  if ((await read($, opened)).number !== 0 || (await read($, diff)).length > 0 || (await settingsOpen($))) { return false }
+  if ((await read($, opened)).number !== 0 || (await read($, diff)).length > 0 || (await popoverOpen($))) { return false }
   const { issues } = await read($, snapshot)
   const issue = [...issues, ...issues.flatMap(top => top.subIssues ?? [])].find(({ number }) => `#${number}` === rowOf(ringed ?? ''))
   if (!issue) { return false }
@@ -77,7 +83,7 @@ export async function closeKey($: EngineInterface, ringed: string | undefined) {
 // d on a row where tf asked Kevin sends the session he talks to a prompt to explain the question (#1167). The main
 // thread already renders markdown and links and keeps the history, so the pane draws no chat. Whether the key was taken.
 export async function discussKey($: EngineInterface, ringed: string | undefined) {
-  if ((await read($, opened)).number !== 0 || (await read($, diff)).length > 0 || (await settingsOpen($))) { return false }
+  if ((await read($, opened)).number !== 0 || (await read($, diff)).length > 0 || (await popoverOpen($))) { return false }
   const { repo, issues } = await read($, snapshot)
   const issue = [...issues, ...issues.flatMap(top => top.subIssues ?? [])].find(({ number }) => `#${number}` === rowOf(ringed ?? ''))
   if (!issue) { return false }
@@ -136,14 +142,14 @@ async function closeIssue($: EngineInterface, number: number, pullRequests: numb
 // one after the ring moves can under load, drops the press (#758). Whether the key was taken.
 export async function enterKey($: EngineInterface, ringed: string | undefined) {
   if (!(ringed && session.rows.includes(rowOf(ringed)))) { return false }
-  if ((await read($, opened)).number !== 0 || (await read($, diff)).length > 0 || (await settingsOpen($))) { return false }
+  if ((await read($, opened)).number !== 0 || (await read($, diff)).length > 0 || (await popoverOpen($))) { return false }
   void openIssue($, Number(rowOf(ringed).slice(1)), kindOf(ringed) === 'pr' ? 'pr' : undefined)
   return true
 }
 
 // e on an epic's row opens or closes its sub-issues (#1030). Whether the key was taken.
 export async function expandKey($: EngineInterface, ringed: string | undefined) {
-  if ((await read($, opened)).number !== 0 || (await read($, diff)).length > 0 || (await settingsOpen($))) { return false }
+  if ((await read($, opened)).number !== 0 || (await read($, diff)).length > 0 || (await popoverOpen($))) { return false }
   const epic = epicAt((await read($, snapshot)).issues, ringed)
   // Taken on any other row too, or it would land in the prompt and pull the ring off the list.
   if (epic === undefined) { return Boolean(ringed && session.rows.includes(rowOf(ringed))) }
@@ -169,7 +175,7 @@ const MOVES: Record<string, (rows: string[], at: number) => string | undefined> 
 // j and k move the list's ring down and up a row, g and G to its first and last. The row it moved to, if the key was taken.
 // Not awaited: the ring is drawn before the focus call resolves, so a key sent on seeing it would read the old row.
 export async function vimKey($: EngineInterface, ringed: string | undefined, { key, shift }: { key: string; shift?: true }) {
-  if ((await read($, opened)).number !== 0 || (await read($, diff)).length > 0 || (await settingsOpen($))) { return }
+  if ((await read($, opened)).number !== 0 || (await read($, diff)).length > 0 || (await popoverOpen($))) { return }
   const target = MOVES[key === 'g' && shift ? 'G' : key]?.(session.rows, session.rows.indexOf(rowOf(ringed ?? '')))
   if (target === undefined || target === ringed) { return }
   void $.ui.focus({ requestId: PANE, key: target }).catch(() => undefined)

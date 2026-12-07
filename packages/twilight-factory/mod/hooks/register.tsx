@@ -16,13 +16,13 @@ import { originRepo, startLoop } from './loop'
 import { followNotices } from './notices'
 import { PANE, TITLE, refreshAgents, resize, session } from './pane'
 import type { Render$, Ui } from './pane'
-import { MENU, MENU_ROWS } from './menu'
+import { popoverKeys, popovers } from './popovers'
 import { about } from './prompts'
 import { closeReview, markReviewed, turnPage } from './review'
 import { isSpare } from './session'
 import type { Arrow } from './table'
-import { isSettingInput, settingsKeys, settingsMove, settingsPopover } from './settings'
-import { menuEscape, statusKeys, statusMenu, statusRow } from './status-row'
+import { isSettingInput, settingsMove } from './settings'
+import { statusKeys, statusRow } from './status-row'
 import { workerGuard } from './worker-guard'
 import type { Fading, Opened, Running, Snapshot } from '../types'
 
@@ -56,7 +56,7 @@ function columnHeight(placement: string, bodyRows: number, popoverRows: number |
 
 // The review or an opened issue take the pane over until back, as tf's own take its window: a pane opened
 // from a press here would open behind this one.
-// Where an arrow moves the ring: within the settings popover while it is open, else on the status row or the list.
+// Where an arrow moves the ring: within the settings or scheduled agents' popover while it is open, else on the status row or the list.
 // Declared here, not in register, as Claude Code follows $ only into a function declared at the top of the file.
 function arrow($: Parameters<typeof arrowKey>[0], modal: string[], drawn: string[], table: string[][], key: Arrow) {
   if (modal.length === 0) { return arrowKey($, drawn, table, session.ringed, key) }
@@ -81,14 +81,6 @@ async function takeover($: Render$, ui: Ui, shown: Snapshot, columns: number) {
   return shownIssue.number === 0 ? undefined : openedIssue($, ui, shown, shownIssue, columns)
 }
 
-// The status menu or the settings, drawn last over the list, with their keys in order and the rows they cover.
-async function popovers($: Render$, ui: Ui, columns: number) {
-  const menu = await statusMenu($, ui)
-  if (menu) { return { element: menu, keys: [...MENU], rows: MENU_ROWS, modal: [] as string[] } }
-  const shown = await settingsPopover($, ui, columns)
-  return shown && { ...shown, modal: shown.keys }
-}
-
 export const register: Register = on => {
   // One refresh at a time: a slow one must not overlap the next tick, or it starts a second agent in a worktree.
   // A change during a refresh folds into one more after it, since that refresh may have read GitHub before it.
@@ -101,8 +93,7 @@ export const register: Register = on => {
 
   upKey(on)
   backKeys(on)
-  menuEscape(on)
-  settingsKeys(on)
+  popoverKeys(on)
   workerGuard(on)
 
   on('session.start', async ($, e, next) => {
@@ -230,7 +221,7 @@ export const register: Register = on => {
   let drawn: string[] = []
   // The list's focusable cells, by row, as last drawn.
   let table: string[][] = []
-  // The settings popover's keys, as last drawn; empty while it is closed.
+  // The open popover's keys, as last drawn; empty while it is closed.
   let modal: string[] = []
   // The row to put the ring back on, if any.
   const follow = (keys: string[]) => {

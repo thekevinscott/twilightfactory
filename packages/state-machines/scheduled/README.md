@@ -42,7 +42,7 @@ Decisions:
 
 ## API
 
-`scheduledState(input)` is the decision above, as a pure function from a `ScheduledInput` to a `ScheduledState`. `scheduledMachine(inputs)` runs it on the generic machine ([twilight-state-machine](../state-machine/README.md)). `latestFire(cron, now)` is the cron's latest fire at or before `now`, as an ISO string: NEW_RUN writes it to `due`. Cron expressions are parsed with [cron-parser](https://www.npmjs.com/package/cron-parser).
+`scheduledState(input)` is the decision above, as a pure function from a `ScheduledInput` to a `ScheduledState`. `scheduledMachine(inputs)` runs it on the generic machine ([twilight-state-machine](../state-machine/README.md)). `latestFire(cron, now)` is the cron's latest fire at or before `now`, as an ISO string: NEW_RUN writes it to `due`. `nextFire(cron, now)` is its first fire after `now`, which the pane's robot button lists (#1239). Cron expressions are parsed with [cron-parser](https://www.npmjs.com/package/cron-parser).
 
 - `cron`: `agent.json`'s `cron`.
 - `running`: whether a run is going, as above.

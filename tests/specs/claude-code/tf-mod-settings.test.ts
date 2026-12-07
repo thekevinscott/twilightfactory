@@ -68,10 +68,10 @@ const rowOf = (term: Term, text: string) => term.getByText(text).cells[0]?.row;
 const start = (terminal: Parameters<typeof startClaude>[0], cwd: string, log: string) =>
   startClaude(terminal, { mod, env: { ...proxyEnv('claude-code/issue-row-robot-long', log), GH_TOKEN: 'gho_mod' }, cols: COLS, cwd });
 
-test('The status row ends in a settings button, right of release', async ({ terminal }) => {
+test('The status row ends in a settings button, right of release and the robot button (#1239)', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const term = start(terminal, withSettings(), log);
-  await expectTerminal(term.getByText(/tests running \(plain\) +review .* +release +⚙/)).toBeVisible({ timeout: 15_000 });
+  await expectTerminal(term.getByText(/tests running \(plain\) +review .* +release +🤖 +⚙/)).toBeVisible({ timeout: 15_000 });
 }, 60_000);
 
 test('Enter on the settings button opens a popover of each setting over the list, and Esc in it closes it and rings ⚙', async ({ terminal }) => {
