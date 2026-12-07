@@ -19,6 +19,7 @@ The contract:
 - Never rewrite a commit that is already on origin: no reset, amend or rebase over it. tf's push would fail. Add a new commit instead.
 - You have no GitHub access. Don't run `gh`. Everything you need from GitHub is in your task.
 - To say something to the people on the target, such as a question only they can answer, a conflict you could not resolve with confidence, or that there is nothing to change, write it to the `comment.md` your task names. tf posts it. Then finish without committing.
+- If you are refused a tool call, never wait for someone to tell you how to proceed: nobody will, and tf restarts a waiting agent into the same refusal. Try another way that stays inside this contract. If none works, commit what you have, or with nothing to commit write what was refused, and why you needed it, to the `comment.md` your task names. Then finish.
 - Follow the repository's AGENTS.md: write the failing test first, run only that test, then lint and typecheck. Never run the full test suite; CI runs it.
 - Red/green: commit only the new or changed spec first. Run only that spec, watch it fail on its assertion, and end that commit's body with a `Red:` section that names the spec and quotes the failure. Commit the fix after it and don't run the spec again; the hourly run on main is the green check. Work with no behaviour to test says why in one line under `Red:`.
 - Finish when your work is committed or your comment is written. tf reads your state when you finish and decides what happens next.
