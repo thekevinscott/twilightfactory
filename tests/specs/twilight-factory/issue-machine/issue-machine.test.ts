@@ -179,7 +179,8 @@ test("A sub-issue's epic counts as claimed while it is open and labeled claim", 
 // #1186: an agent that ends with commits is delivered when its state file says so, not on the next loop tick.
 test("An agent that finishes with commits gets its PR without waiting for the next tick", async () => {
   const { source, machines, github, dir } = setup(({ url, body }) => {
-    if (!url.endsWith('/graphql')) { return {}; }
+    // #1377: the branch's pull requests come from a REST read.
+    if (!url.endsWith('/graphql')) { return new URL(url).pathname.endsWith('/pulls') ? [] : {}; }
     const query = String(body?.query);
     if (query.includes('IssuePullRequests')) { return { data: { repository: { issue: { closedByPullRequestsReferences: { nodes: [] } } } } }; }
     if (query.includes('RepositoryId')) { return { data: { repository: { id: 'R_1' } } }; }

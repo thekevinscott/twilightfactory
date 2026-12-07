@@ -10,13 +10,11 @@ test('It labels run-ci a pull request that closes the open red issue', async ({ 
   expect(JSON.parse(label.body as string)).toEqual({ labels: ['run-ci'] });
 });
 
-// #42 opens beside #41 and closes no issue; GitHub answers each pull request's closing issues by its number.
+// #42 opens beside #41 and closes no issue; GitHub answers every open pull request's closing issues in one query (#1377).
 test('It does not label run-ci a pull request that closes no red issue', async ({ terminal }) => {
   const requests = await proxyRequests();
   await startTf(terminal, { fixture: 'red-fixer/fix-pr-and-other', log: requests.log, env: { GH_TOKEN: 'gho_fix_pr', TF_POLL_MS: '50' } });
-  const isClosing = (number: number) => ({ url, body }: { url: string; body: string }) =>
-    url.endsWith('/graphql') && body.includes('ClosingIssues') && JSON.parse(body).variables.number === number;
-  await requests.next(isClosing(42));
+  await requests.next(({ url, body }) => url.endsWith('/graphql') && body.includes('OpenPullRequestCloses'));
   await requests.next(({ method, url }) => method === 'POST' && url.includes('/issues/41/labels'));
   const seen = requestLog(requests.log).length;
   await vi.waitFor(() => {

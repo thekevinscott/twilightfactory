@@ -30,14 +30,18 @@ const change = (dir: string, file: string, text: string, ...message: string[]) =
   git(dir, 'commit', '-q', ...message.flatMap(line => ['-m', line]));
 };
 
+// #1377: the branch's pull requests come from a REST read, which a 304 makes free.
+const restPulls = (pulls: unknown[]) => (pulls as { number: number; headRefName: string; headRefOid: string; merged: boolean; closed: boolean; isDraft: boolean }[])
+  .map(pr => ({ number: pr.number, head: { ref: pr.headRefName, sha: pr.headRefOid }, merged_at: pr.merged ? 'then' : null, state: pr.closed ? 'closed' : 'open', draft: pr.isDraft, html_url: '' }));
+
 const delivering = (pulls: unknown[]) => fakeGitHub(({ url, body }) => {
   if (url.endsWith('/graphql')) {
     const query = String(body?.query);
-    if (query.includes('IssuePullRequests')) { return { data: { repository: { issue: { closedByPullRequestsReferences: { nodes: pulls } } } } }; }
     if (query.includes('RepositoryId')) { return { data: { repository: { id: 'R_1' } } }; }
     if (query.includes('PullRequestCreate')) { return { data: { createPullRequest: { pullRequest: { url: 'https://github.com/owner/name/pull/40' } } } }; }
     return { data: {} };
   }
+  if (new URL(url).pathname.endsWith('/pulls')) { return restPulls(pulls); }
   if (url.endsWith('/pulls/40')) { return { node_id: 'PR_40', draft: false, body: `${STATE_MACHINE}\n\nFixes #12` }; }
   return {};
 });
@@ -61,7 +65,7 @@ test("The issue's DELIVER opens a ready PR with auto-merge when a reworked branc
   const input = await deliver(dir, cwd, github);
   expect(input?.draft).toBe(false);
   expect(input?.body.startsWith("Needs Kevin's approval")).toBe(false);
-  expect(graphql(github.requests)).toEqual(['IssuePullRequests', 'RepositoryId', 'PullRequestCreate', 'EnableAutoMerge']);
+  expect(graphql(github.requests)).toEqual(['RepositoryId', 'PullRequestCreate', 'EnableAutoMerge']);
 });
 
 test("The issue's DELIVER opens a ready PR with auto-merge when the branch changes the machine", async () => {
@@ -70,7 +74,7 @@ test("The issue's DELIVER opens a ready PR with auto-merge when the branch chang
   const github = delivering([]);
   const input = await deliver(dir, cwd, github);
   expect(input?.draft).toBe(false);
-  expect(graphql(github.requests)).toEqual(['IssuePullRequests', 'RepositoryId', 'PullRequestCreate', 'EnableAutoMerge']);
+  expect(graphql(github.requests)).toEqual(['RepositoryId', 'PullRequestCreate', 'EnableAutoMerge']);
 });
 
 test("The issue's DELIVER opens a ready PR with auto-merge when the branch writes new stored state", async () => {
@@ -80,5 +84,5 @@ test("The issue's DELIVER opens a ready PR with auto-merge when the branch write
   const input = await deliver(dir, cwd, github);
   expect(input?.draft).toBe(false);
   expect(input?.body.startsWith("Needs Kevin's approval")).toBe(false);
-  expect(graphql(github.requests)).toEqual(['IssuePullRequests', 'RepositoryId', 'PullRequestCreate', 'EnableAutoMerge']);
+  expect(graphql(github.requests)).toEqual(['RepositoryId', 'PullRequestCreate', 'EnableAutoMerge']);
 });

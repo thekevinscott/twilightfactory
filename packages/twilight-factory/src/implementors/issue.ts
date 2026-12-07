@@ -48,8 +48,7 @@ export interface IssueAgentContext {
   launch: AgentTarget["launch"];
 }
 
-const branchPullRequests = async ({ github, repo, issue }: IssueAgentContext, branch: string) =>
-  (await gh.issuePullRequests(github, repo, issue.number, { closed: true })).filter(pr => pr.branch === branch);
+const branchPullRequests = ({ github, repo }: IssueAgentContext, branch: string) => gh.branchPullRequests(github, repo, branch);
 
 const isOpen = (pr: gh.IssuePullRequest) => !(pr.merged || pr.closed);
 
