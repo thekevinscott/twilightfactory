@@ -88,7 +88,7 @@ export const run = (cwd: string) => {
           onError(error);
           return [];
         });
-        await Promise.all(found.map(({ issue }) => closeSuperseded(gh.client(token), repo, issue).catch(onError)));
+        await Promise.all(found.map(({ issue }) => closeSuperseded(gh.client(token, {}, { background: true }), repo, issue).catch(onError)));
       },
     },
   });
