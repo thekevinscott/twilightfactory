@@ -236,3 +236,23 @@ test("An issue's agent starts without a direct read of the issue, and its close 
   expect(existsSync(dir(12))).toBe(false);
   machines.stop();
 });
+
+// #1382: once the agent's PR merges, its commits are on origin/main while the issue's close event can still lag. The
+// agent delivered, so tf posts nothing and labels nothing.
+test("A delivered agent whose PR merged posts nothing before the issue's close event arrives", async () => {
+  const { cwd, source, machines, writes, dir, launched } = setup();
+  git(cwd, 'worktree', 'add', '-q', dir(12), '-b', 'issue-12', 'origin/main');
+  git(dir(12), 'commit', '-q', '--allow-empty', '-m', 'Fix main');
+  git(dir(12), 'push', '-q', 'origin', 'issue-12');
+  git(cwd, 'merge', '-q', '--no-ff', '-m', 'Merge pull request #40', 'origin/issue-12');
+  git(cwd, 'push', '-q', 'origin', 'main');
+  git(cwd, 'fetch', '-q', 'origin');
+  const stateFile = path.join(dir(12), '.state/agent/agent.json');
+  mkdirSync(path.dirname(stateFile), { recursive: true });
+  writeFileSync(stateFile, JSON.stringify({ state: 'complete', tries: 1, seen: '2026-12-01T00:00:00Z' }));
+  source.emit('issues.opened', issue(12, ['claim', 'red']));
+  await machines.tick();
+  expect(writes()).toEqual([]);
+  expect(launched).toEqual([]);
+  machines.stop();
+});
