@@ -22,10 +22,11 @@ export interface MainState {
 // The tests_due command decides on every tick (#1301).
 // <FLAG:3> A failed compare counts the moved head as one commit, so fixtures without one keep today's behaviour.
 const askDue = async (github: GitHub, repo: string, cwd: string, run: gh.Run, head: string) => {
-  const inProgress = run.status !== "completed";
+  // <FLAG:3> A run in progress STOPs before the machine asks whether tests are due, so neither head nor tests_due is read.
+  if (run.status !== "completed") { return { due: false }; }
   const newCommits = await gh.commitsSince(github, repo, run.headSha, head).catch(() => 1);
-  const lastRun = { startedAt: run.startedAt ?? run.createdAt, endedAt: inProgress ? null : (run.updatedAt ?? null), conclusion: run.conclusion ?? null };
-  return runTestsDue(cwd, { inProgress, lastRun, newCommits });
+  const lastRun = { startedAt: run.startedAt ?? run.createdAt, endedAt: run.updatedAt ?? null, conclusion: run.conclusion ?? null };
+  return runTestsDue(cwd, { inProgress: false, lastRun, newCommits });
 };
 
 // Each input is the first event of its type. A failed read rejects, so the status shows the error.
@@ -49,12 +50,12 @@ const decide = async (github: GitHub, repo: string, cwd: string) => {
     const greenRun = first("main.green_run");
     greenRun.catch(() => undefined);
     const run = await first("main.run");
-    // Only what the machine reaches: only a failed run asks about the red issue, and only a failed run with new commits
-    // asks whether the latest fix passed.
+    // Only what the machine reaches: a run in progress decides alone, only a failed run asks about the red issue, and only
+    // a failed run with new commits asks whether the latest fix passed.
     const inProgress = run !== null && run.status !== "completed";
     const red = run !== null && !inProgress && run.conclusion !== "success";
     const [head, fixing, green] = await Promise.all([
-      run === null ? "" : first("main.head"),
+      inProgress ? "" : first("main.head"),
       red ? first("main.red_issues") : [],
       inProgress ? greenRun : null,
     ]);
