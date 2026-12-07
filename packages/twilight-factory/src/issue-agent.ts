@@ -53,7 +53,7 @@ export const issueAgents = (startAgent: StartAgent, onAnyChange: () => void) => 
     onChange();
   });
   const tendIssue = async (github: GitHub, repo: string, issue: number, dir: string) => {
-    await closeSuperseded(github, repo, issue);
+    await closeSuperseded(github, repo, [issue]);
     if (await owner.atWork(dir)) {
       show(issue, dir, "fixing");
       return;

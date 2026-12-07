@@ -25,7 +25,7 @@ test('A fresh tf does not dispatch tests on a head that already carries a recent
   await startTf(terminal, {
     fixture: 'run/dispatched-recently',
     log: requests.log,
-    env: { GH_TOKEN: 'gho_marked', TF_REFRESH_MS: '200' },
+    env: { GH_TOKEN: 'gho_marked', TF_REFRESH_MS: '200', TF_WATCH_MS: '200' },
   });
   await refreshes(requests.log, 5);
   expect(requestLog(requests.log).filter(isDispatch)).toEqual([]);

@@ -53,19 +53,19 @@ const ZERO = 'tests_due = \'"$TF_TESTS_DUE" 0m\'\n';
 
 test('With no tests_due set, a run 30 minutes old is not due', async ({ terminal }) => {
   const requests = await proxyRequests();
-  await startTf(terminal, { fixture: fixtureWith(30), log: requests.log, env: { GH_TOKEN: 'gho_due_30', TF_REFRESH_MS: '200' } });
+  await startTf(terminal, { fixture: fixtureWith(30), log: requests.log, env: { GH_TOKEN: 'gho_due_30', TF_REFRESH_MS: '200', TF_WATCH_MS: '200' } });
   expect(await dispatchesOver(requests.log, 5)).toEqual([]);
 }, 30_000);
 
 test('With no tests_due set, a run 61 minutes old is due', async ({ terminal }) => {
   const requests = await proxyRequests();
-  await startTf(terminal, { fixture: fixtureWith(61), log: requests.log, env: { GH_TOKEN: 'gho_due_61', TF_REFRESH_MS: '200' } });
+  await startTf(terminal, { fixture: fixtureWith(61), log: requests.log, env: { GH_TOKEN: 'gho_due_61', TF_REFRESH_MS: '200', TF_WATCH_MS: '200' } });
   expect(await dispatchesOver(requests.log, 2)).not.toEqual([]);
 });
 
 test('With the tests_due script at 0m, new commits are due a minute after the last run', async ({ terminal }) => {
   const requests = await proxyRequests();
-  await startTf(terminal, { fixture: fixtureWith(1), log: requests.log, cwd: repoWith(ZERO), env: { GH_TOKEN: 'gho_due_zero', TF_REFRESH_MS: '200' } });
+  await startTf(terminal, { fixture: fixtureWith(1), log: requests.log, cwd: repoWith(ZERO), env: { GH_TOKEN: 'gho_due_zero', TF_REFRESH_MS: '200', TF_WATCH_MS: '200' } });
   expect(await dispatchesOver(requests.log, 2)).not.toEqual([]);
 });
 
@@ -75,7 +75,7 @@ test('With the tests_due script at 0m, nothing is due while a run is in progress
     fixture: fixtureWith(1, 'in_progress'),
     log: requests.log,
     cwd: repoWith(ZERO),
-    env: { GH_TOKEN: 'gho_due_running', TF_REFRESH_MS: '200' },
+    env: { GH_TOKEN: 'gho_due_running', TF_REFRESH_MS: '200', TF_WATCH_MS: '200' },
   });
   expect(await dispatchesOver(requests.log, 5)).toEqual([]);
 }, 30_000);

@@ -215,16 +215,17 @@ const line = (key: string) => {
 };
 
 // <FLAG:3> The loop's queries keep the one a second they had, which caps its GraphQL volume until #1377 cuts it.
-// A read someone waits on (`paced: false`) skips that line.
-const lineOf = (pool: string, paced: boolean, { method, url, query }: { method?: string; url?: string; query?: unknown }) => {
+// A read someone waits on (`paced: false`) skips that line. A background client's queries keep a line of their own,
+// so the loop's sweep over every worktree doesn't hold up an agent's PR by half a minute (#1324).
+const lineOf = (pool: string, paced: boolean, background: boolean, { method, url, query }: { method?: string; url?: string; query?: unknown }) => {
   if (url === "/graphql") {
     if (typeof query === "string" && /^\s*mutation\b/.test(query)) { return line(`${pool} writes`); }
-    return paced ? line(`${pool} queries`) : undefined;
+    return paced ? line(background ? `${pool} background queries` : `${pool} queries`) : undefined;
   }
   return method === "GET" || method === "HEAD" ? undefined : line(`${pool} writes`);
 };
 
-interface Pacing { paced?: boolean; timeout?: number; budget?: number; held?: boolean }
+interface Pacing { paced?: boolean; timeout?: number; budget?: number; background?: boolean; held?: boolean }
 
 // The throttling plugin spaces writes and retries secondary limits, but on a primary limit it only retries the call
 // that hit it; new calls would still go out. So the pool refuses them itself until the reset.
@@ -233,7 +234,7 @@ interface Pacing { paced?: boolean; timeout?: number; budget?: number; held?: bo
 // `timeout` bounds each try of a request, for a read whose caller gives up after a while (#836), and `budget` all the
 // client's requests together, counted from its creation. Such a client fails a secondary limit rather than wait to retry (#838).
 // A `held` client sends nothing: it answers a read with the pool's last answer to it, and rejects the rest.
-export const pooled = (pool: string, options: Options = {}, { paced = true, timeout, budget, held = false }: Pacing = {}): Octokit => {
+export const pooled = (pool: string, options: Options = {}, { paced = true, timeout, budget, background = false, held = false }: Pacing = {}): Octokit => {
   const fetch = options.request?.fetch as Fetch | undefined;
   const spent = budget === undefined ? undefined : AbortSignal.timeout(budget);
   const octokit = new Throttled({
@@ -254,7 +255,7 @@ export const pooled = (pool: string, options: Options = {}, { paced = true, time
     const hold = holder(pool, requestOptions, octokit.request.endpoint(requestOptions));
     if (held) { return hold.answer(); }
     try {
-      const spaced = lineOf(pool, paced, requestOptions);
+      const spaced = lineOf(pool, paced, background, requestOptions);
       const sendNow = async () => {
         checkPaused(pool);
         const endpoint = octokit.request.endpoint(requestOptions);
