@@ -46,6 +46,7 @@ export type Warning =
   | { kind: 'stale'; ms: number; text: string }
   | { kind: 'behind'; commits: number; text: string }
   | { kind: 'config'; text: string }
+  | { kind: 'tests-due'; exitCode: number | null; output: string; text: string }
 
 export interface RunProgress {
   done: number

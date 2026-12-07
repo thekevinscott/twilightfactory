@@ -172,7 +172,8 @@ export const snapshot = async (cwd: string, { github, repo }: SignedIn) => {
       tfNotes(github, repo).catch(() => []),
       behindOrigin(cwd),
     ]);
-    const shared = { repo, main: { ...state, ...mainLabel(state) }, warning, behind, warnings: warnings(behind, warning), review: bar, release: due };
+    const { testsDueFailure, ...mainState } = state;
+    const shared = { repo, main: { ...mainState, ...mainLabel(mainState) }, warning, behind, warnings: warnings(behind, warning, testsDueFailure), review: bar, release: due };
     if ("error" in issues) { return { ...shared, issues: [], issuesError: issues.error }; }
     const note = (shown: number) => latestNote(notes, shown, closers.get(shown) ?? []);
     // The open pull requests that close each issue, so the mod offers no agent where tf's pull-request machine starts them (#938).

@@ -1,7 +1,7 @@
 import * as gh from "twilight-gh";
 import { systemState } from "twilight-system-machine";
 import { systemImplementor } from "./implementors/system.js";
-import { testsDue as runTestsDue } from "./tests-due.js";
+import { type TestsDueFailure, testsDue as runTestsDue } from "./tests-due.js";
 import { appConfigFile } from "./token.js";
 
 // One tick of the system machine: reads its inputs from GH's main events, decides, and runs the implementor's action (packages/state-machines/system/README.md).
@@ -16,6 +16,7 @@ export interface MainState {
   fixing?: number[];
   lastRun?: number;
   progress?: gh.TestsProgress;
+  testsDueFailure?: TestsDueFailure;
 }
 
 // The tests_due command decides on every tick (#1301).
@@ -58,11 +59,15 @@ const decide = async (github: GitHub, repo: string, cwd: string) => {
       inProgress ? greenRun : null,
     ]);
     // With no run to measure from, the machine goes anyway (#1301).
-    const testsDue = run === null || (await askDue(github, repo, cwd, run, head));
+    const asked = run === null ? { due: true } : await askDue(github, repo, cwd, run, head);
+    const testsDue = asked.due;
     const fixPassed = red && head !== run.headSha ? await gh.fixPassed(github, repo, head) : false;
     const state = systemState({ lastRun: run, head, redIssueOpen: fixing.length > 0, fixPassed, testsDue });
+    const dueFailure = asked.failure ? { testsDueFailure: asked.failure } : {};
     const shown: MainState =
-      run && inProgress ? { state, running: gh.runKind(run), started: run.startedAt, typical: (green && gh.duration(green)) ?? undefined } : { state, fixing, lastRun: run?.id };
+      run && inProgress
+        ? { state, running: gh.runKind(run), started: run.startedAt, typical: (green && gh.duration(green)) ?? undefined, ...dueFailure }
+        : { state, fixing, lastRun: run?.id, ...dueFailure };
     return { state, run, fixing, shown, head };
   } finally {
     await source.stop();
