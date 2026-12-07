@@ -111,9 +111,9 @@ program.command("review-server").description("print the URL of this checkout's r
 program
   .command("prompt")
   .description("print the task of the agent a start request asks for, changing nothing")
-  .addArgument(new Argument("<kind>").choices(["issue", "pr"]))
-  .argument("<number>")
-  .action(async (kind: "issue" | "pr", number: string) => {
+  .addArgument(new Argument("<kind>").choices(["issue", "pr", "agent"]))
+  .argument("<target>", "the issue or pull request's number, or a scheduled agent's folder in agents/")
+  .action(async (kind: "issue" | "pr" | "agent", number: string) => {
     const [gh, { agentPrompt }, { githubRepo }, { githubToken }] = await Promise.all([
       import("twilight-gh"),
       import("./agent-prompt.js"),
@@ -123,7 +123,7 @@ program
     const token = await githubToken(({ userCode, verificationUri }) => {
       process.stderr.write(`sign in to GitHub: enter ${userCode} at ${verificationUri}\n`);
     });
-    process.stdout.write(await agentPrompt(gh.client(token), await githubRepo(process.cwd()), kind, Number(number), process.cwd()));
+    process.stdout.write(await agentPrompt(gh.client(token), await githubRepo(process.cwd()), kind, number, process.cwd()));
   });
 
 program

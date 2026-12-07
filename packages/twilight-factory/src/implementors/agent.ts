@@ -18,13 +18,13 @@ const COMMENT_MARKER = "<!-- tf:agent-comment -->";
 // (#1042, #1271).
 export const MAX_CONFLICT_TRIES = 3;
 
-// The parameters the issue and pull request machines enter the agent machine with (agent/README.md).
+// The parameters the issue, pull request and scheduled machines enter the agent machine with (agent/README.md).
 export interface AgentTarget {
   github: GitHub;
   repo: string;
   cwd: string;
-  // The issue or pull request the agent works for.
-  number: number;
+  // The issue or pull request the agent works for; none for a scheduled agent.
+  number: number | undefined;
   // The worktree is .worktrees/<branch>; a new branch starts from origin/<from>.
   branch: string;
   from: string;
@@ -37,6 +37,8 @@ export interface AgentTarget {
   keepStateFile: boolean;
   // Added to a COMMENT, for a target that an agent ending with no commits leaves to Kevin.
   commentFooter?: string;
+  // COMMENT for a target with nothing to post on: a scheduled agent files the issues it reported instead.
+  comment?: (dir: string) => Promise<void>;
 }
 
 // A setup that fails still starts the agent, which can install by hand.
@@ -64,6 +66,9 @@ export const agentImplementor = (target: AgentTarget, seen?: string): Implemento
     const stateFile = path.join(dir, target.stateFile);
     return { dir, stateFile, comment: path.join(path.dirname(stateFile), "comment.md") };
   };
+  const markComplete = async () => {
+    if (number !== undefined) { await gh.addLabel(github, repo, number, COMPLETE_LABEL); }
+  };
   const retry = async (dir: string, stateFile: string, error: MergeConflict | PushRefused) => {
     const { refused: _, ...state } = await readState(stateFile);
     const tries = state.tries ?? 0;
@@ -71,7 +76,7 @@ export const agentImplementor = (target: AgentTarget, seen?: string): Implemento
     const reason = error instanceof PushRefused ? { refused: error.message } : {};
     if (tries < 2 * MAX_CONFLICT_TRIES) { await writeState(stateFile, { ...state, ...reason, state: "not-started" }); }
     // The reset left nothing to deliver, so without the label the next tick would COMMENT.
-    else { await gh.addLabel(github, repo, number, COMPLETE_LABEL); }
+    else { await markComplete(); }
   };
   return {
     CREATE_WORKTREE: async () => {
@@ -86,7 +91,7 @@ export const agentImplementor = (target: AgentTarget, seen?: string): Implemento
     // Counted before the launch, so the mod's own writes come after it.
     START_AGENT: async () => {
       const { dir, stateFile, comment } = await where();
-      await gh.removeLabel(github, repo, number, COMPLETE_LABEL);
+      if (number !== undefined) { await gh.removeLabel(github, repo, number, COMPLETE_LABEL); }
       await rm(comment, { force: true });
       // An agent with nothing committed has nothing to lose by catching up, so one claimed again long after starts
       // from today's base (#1164).
@@ -100,10 +105,14 @@ export const agentImplementor = (target: AgentTarget, seen?: string): Implemento
     WAIT: nothing,
     // Labeled complete even with no comment.md, or the machine would post again on every tick.
     COMMENT: async () => {
-      const { comment } = await where();
+      const { dir, comment } = await where();
+      if (target.comment || number === undefined) {
+        await target.comment?.(dir);
+        return;
+      }
       const body = await readFile(comment, "utf8").catch(() => "The agent finished with no commits and nothing to say.");
       await gh.commentOnIssue(github, repo, number, [body.trim(), target.commentFooter, COMMENT_MARKER].filter(Boolean).join("\n\n"));
-      await gh.addLabel(github, repo, number, COMPLETE_LABEL);
+      await markComplete();
     },
     DELIVER: async () => {
       const { dir, stateFile } = await where();

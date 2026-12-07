@@ -2,7 +2,7 @@ import type { AgentReportInput, AgentReportResult, EngineInterface, Register } f
 
 // tf delivers its agents' work, so they may neither run gh nor push. Matched by name as well as type: an agent the
 // model starts for an issue is general-purpose, and tf-worker's own hook never runs on it (#1131).
-const TF_AGENT = /^(?:issue|pr) #\d+$/
+const TF_AGENT = /^(?:(?:issue|pr) #\d+|agent [\w.-]+)$/
 // Only where gh runs: a commit message or file content may mention it (#1256).
 const GH = /(?:^|[;&|\n]|\$\()\s*(?:\w+=\S*\s+)*gh(?:\s|$)/
 const PUSH = /(?:^|[\s;&|(`])git(?:\s+-[cC]\s+\S+|\s+--?[\w-]+(?:=\S+)?)*\s+push(?:\s|$)/

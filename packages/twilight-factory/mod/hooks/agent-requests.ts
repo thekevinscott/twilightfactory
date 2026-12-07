@@ -7,8 +7,11 @@ import { cliPath } from './format'
 import { eachLine } from './notices'
 import { claudePid, refusal } from './session'
 
-// tf's START_AGENT and STOP_AGENT, printed by `tf run` (src/agent-requests.ts, #805).
-interface Start { kind: 'issue' | 'pr'; number: number; dir: string; stateFile: string; seen?: string }
+// tf's START_AGENT and STOP_AGENT, printed by `tf run` (src/agent-requests.ts, #805). A scheduled agent has a name (#1125).
+type Start = ({ kind: 'issue' | 'pr'; number: number } | { kind: 'agent'; name: string }) & { dir: string; stateFile: string; seen?: string }
+
+const targetOf = (request: Start) => (request.kind === 'agent' ? request.name : String(request.number))
+const nameOf = (request: Start) => (request.kind === 'agent' ? `agent ${request.name}` : `${request.kind} #${request.number}`)
 
 const START = /^agent: start (?<json>\{.*\})$/
 const STOP = /^agent: stop (?<json>\{.*\})$/
@@ -37,8 +40,8 @@ async function live($: EngineInterface, name: string) {
 // The state file names the subagent and this session's pid, which tf reads as "agent process alive?". The pid goes
 // when the subagent ends, or once its transcript has been quiet for TF_HUNG_MS (watch).
 // The request carries no prompt (#817); with none to fetch, no subagent starts and tf asks again on a later tick.
-async function prompt($: EngineInterface, cwd: string, { kind, number }: Start) {
-  const { exitCode, stdout } = await run($, ['node', cliPath($.plugin.root), 'prompt', kind, String(number)], { cwd })
+async function prompt($: EngineInterface, cwd: string, request: Start) {
+  const { exitCode, stdout } = await run($, ['node', cliPath($.plugin.root), 'prompt', request.kind, targetOf(request)], { cwd })
   return exitCode === 0 && stdout ? stdout : undefined
 }
 
@@ -55,8 +58,8 @@ async function spawn($: EngineInterface, cwd: string, request: Start, name: stri
 }
 
 async function start($: EngineInterface, cwd: string, request: Start) {
-  const { kind, number, stateFile, seen } = request
-  const name = `${kind} #${number}`
+  const { stateFile, seen } = request
+  const name = nameOf(request)
   if (await refusal($, cwd, 'agent')) { return }
   const [running] = await live($, name)
   const agentId = running?.id ?? (await spawn($, cwd, request, name))
@@ -86,7 +89,9 @@ async function stop($: EngineInterface, name: string) {
   }
 }
 
-const TF_AGENT = /^(?:issue|pr) #\d+$/
+const TF_AGENT = /^(?:(?:issue|pr) #\d+|agent [\w.-]+)$/
+// Each kind's state file, by the first word of its subagent's name.
+const STATE_FOLDER: Record<string, string> = { issue: 'agent', pr: 'pr', agent: 'scheduled' }
 const HUNG_MS = 20 * 60_000
 
 // What `tf transcripts` last printed for each subagent: when its transcript was last written, and where it works.
@@ -188,7 +193,7 @@ export async function agentEnded($: EngineInterface, agentId: string, answered: 
 // A file that names another subagent belongs to a later start and is left alone; given `pid`, so is one that isn't
 // working under it.
 async function dropPid($: EngineInterface, agentId: string, cwd: string, description: string, answered: boolean, pid?: number) {
-  const stateFile = `${cwd}/.state/${description.startsWith('pr ') ? 'pr' : 'agent'}/agent.json`
+  const stateFile = `${cwd}/.state/${STATE_FOLDER[description.split(' ')[0] ?? ''] ?? 'agent'}/agent.json`
   const state = await readState($, stateFile)
   if (state.agent !== agentId) { return }
   if (pid !== undefined && !(state.state === 'working' && state.pid === pid)) { return }

@@ -9,6 +9,7 @@ import { ISSUE_STATE_FILE } from "./implementors/issue.js";
 import { PULL_REQUEST_STATE_FILE } from "./implementors/pull-request.js";
 import { issueAgentPrompt } from "./issue-machines.js";
 import { pullRequestAgentPrompt } from "./pull-request-agent.js";
+import { scheduledAgentPrompt } from "./scheduled-agents.js";
 import { comments } from "./pull-request-tick.js";
 
 const split = (repo: string) => {
@@ -39,8 +40,10 @@ const refusedSection = async (cwd: string, branch: string, stateFile: string) =>
 };
 
 // The task of the subagent a start request asks for (agent-requests.ts). With `cwd`, the checkout, it also carries why
-// tf's last push was refused.
-export const agentPrompt = async (github: GitHub, repo: string, kind: AgentKind, number: number, cwd?: string) => {
+// tf's last push was refused. A scheduled agent's comes from its folder in agents/, read from the checkout tf runs in.
+export const agentPrompt = async (github: GitHub, repo: string, kind: AgentKind | "agent", target: number | string, cwd?: string) => {
+  if (kind === "agent") { return scheduledAgentPrompt(process.cwd(), String(target)); }
+  const number = Number(target);
   const { prompt, head } = kind === "issue"
     ? { prompt: await issueAgentPrompt(github, repo, number), head: issueBranch(number) }
     : await pullRequestPrompt(github, repo, number);
