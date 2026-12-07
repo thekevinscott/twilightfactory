@@ -100,9 +100,18 @@ watch_ms = 5000                  # how often tf polls each GitHub input of its m
 review_chunk_size = 1000         # unreviewed lines that fill the review bar
 after_pull = "pnpm --dir packages/twilight-factory run build"  # run at the repo root after tf fast-forwards main
 worktree_setup = "just install"  # run in each agent worktree tf creates, before the agent starts
+tests_due = '"$TF_TESTS_DUE" 60m'  # decides when tests on main are due
 ```
 
 The defaults are the values above, except `after_pull` and `worktree_setup`, which have none.
+
+`tests_due` runs at the repo root on each tick. It reads JSON on stdin,
+`{ "inProgress", "lastRun": { "startedAt", "endedAt", "conclusion" }, "newCommits" }`,
+and prints `true` when tests on main are due. A command that fails or prints
+anything else counts as not due. `$TF_TESTS_DUE` is the script tf ships
+(`scripts/tests-due.mjs`): due when no run is in progress, main has new
+commits, and the last run started at least the given time ago. At `0m`
+every merge gets a run, but never two at once.
 
 `poll_ms`, `refresh_ms` and `watch_ms` are read when tf starts. The other keys
 are read again each time they are used. `TF_POLL_MS`, `TF_REFRESH_MS`,

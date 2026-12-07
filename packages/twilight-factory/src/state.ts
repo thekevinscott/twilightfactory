@@ -161,7 +161,7 @@ export const snapshot = async (cwd: string, { github, repo }: SignedIn) => {
   const config = await loadConfig(cwd);
   const { warning } = config;
   try {
-    const main = readState(github, repo).then(async ({ run, ...read }) => withProgress(github, repo, run, await withFixerPhase(github, repo, read)));
+    const main = readState(github, repo, cwd).then(async ({ run, ...read }) => withProgress(github, repo, run, await withFixerPhase(github, repo, read)));
     const marked = issueMarks(github, repo, cwd, main.then(({ fixing }) => fixing ?? [], () => []));
     const [state, issues, { marks, closers, refusals }, bar, due, notes, behind] = await Promise.all([
       main,
@@ -223,9 +223,9 @@ export const cutRelease = async (cwd: string, sha: string) => {
 export const section = (title: string, lines: string[]) => (lines.length > 0 ? [`${title}:`, ...lines.map(line => `  ${line}`)] : [`${title}: none`]);
 
 // Everything at once for a status question, as lines for a chat to read.
-export const report = async ({ github, repo }: SignedIn) => {
+export const report = async (cwd: string, { github, repo }: SignedIn) => {
   const [main, issues, pullRequests, runs] = await Promise.all([
-    readState(github, repo),
+    readState(github, repo, cwd),
     gh.openIssues(github, repo),
     gh.pullRequestSummaries(github, repo),
     gh.recentRuns(github, repo),

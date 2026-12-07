@@ -27,3 +27,7 @@ export const fixPassed = async (github: Octokit, repo: string, head: string): Pr
   const [run] = runs.data.workflow_runs;
   return run?.status === "completed" && run.conclusion === "success";
 };
+
+// How many commits `head` is past `base`, the last run's head.
+export const commitsSince = async (github: Octokit, repo: string, base: string, head: string): Promise<number> =>
+  base === head ? 0 : (await github.rest.repos.compareCommitsWithBasehead({ ...split(repo), basehead: `${base}...${head}` })).data.ahead_by;
