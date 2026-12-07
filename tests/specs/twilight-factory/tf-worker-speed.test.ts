@@ -5,8 +5,8 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from 'vitest';
 
-// #1310: the speed agent reads the timings of tests runs on main. Its guard lets read-only `gh run` through, one at a
-// time; every other gh, and every other worker, stays refused.
+// #1395: agents get GitHub data from tf, never the gh CLI. tf puts main's tests runs in the speed agent's worktree, so
+// its guard refuses every gh, read-only `gh run` included (#1310 let those through).
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));
 const guard = `${root}.claude/hooks/tf-worker-guard.mjs`;
@@ -24,11 +24,6 @@ test.each([
   'gh run list --workflow tests.yml --branch main --limit 5 --json databaseId,conclusion',
   'gh run view 123 --json jobs',
   'gh run download 123 --pattern test-results-* --dir /tmp/speed/123',
-])('The tests-speed agent may run %s', command => {
-  expect(run(worktree('agent-tests-speed'), command).status).toBe(0);
-});
-
-test.each([
   'gh run rerun 123',
   'gh run cancel 123',
   'gh run watch 123',

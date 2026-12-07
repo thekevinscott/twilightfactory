@@ -6,7 +6,7 @@ import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { promisify } from "node:util";
 import { githubRepo } from "./github-repo.js";
-import { answerWarnings } from "./main-label.js";
+import { answerWarnings, type Warning } from "./main-label.js";
 
 // One Claude Code session per repository writes: the oldest whose tf-session unit runs. tf's loop answers
 // for it over HTTP on a Unix socket, and derives it from systemd on every call, so a restart changes nothing.
@@ -51,16 +51,15 @@ export interface LoopReads {
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
-// A snapshot reads GitHub and took up to 13s, past the mod's wait (#1231). A read waits this long for a fresh one,
-// then takes the last one built; the build in flight still finishes, for the next read.
-const FRESH_MS = 5000;
+// A build reads GitHub, whose queue can hold it past the mod's wait (#1231, #1352). A read answers at once with the
+// last one built and starts the next; only the first read waits for one.
 // A build that never finishes would be joined by every read forever (#1237). Past this it is dropped and reported.
 const BUILD_MS = 30_000;
 
 class DeadlinePassed extends Error {}
 
 const latest = (build: () => Promise<object>, buildMs: number) => {
-  let last: object | undefined;
+  let last: { builtAt: string; warnings?: object[] } | undefined;
   let missed: DeadlinePassed | undefined;
   let building: Promise<object> | undefined;
   const deadline = () =>
@@ -90,16 +89,10 @@ const latest = (build: () => Promise<object>, buildMs: number) => {
     const fresh = rebuild();
     const shown = last;
     if (!shown) { return fresh; }
-    const stale = missed;
-    const late = sleep(FRESH_MS, undefined, { ref: false }).then(() => {
-      if (stale) { throw stale; }
-      return shown;
-    });
-    const settled = fresh.catch((error: unknown) => {
-      if (error instanceof DeadlinePassed) { throw error; }
-      return shown;
-    });
-    return Promise.race([settled, late]);
+    fresh.catch(() => undefined);
+    if (!missed) { return Promise.resolve(shown); }
+    const late: Warning = { kind: "deadline", text: "GitHub is slow: the last read passed its deadline" };
+    return Promise.resolve({ ...shown, warnings: [late, ...(shown.warnings ?? [])] });
   };
 };
 
@@ -118,8 +111,9 @@ export const serveActiveSession = (repo: string, reads?: LoopReads, { buildMs = 
   // systemd keeps the loop single, so a socket already there is left by a loop that died.
   rmSync(file, { force: true });
   const state = reads && latest(reads.state, buildMs);
+  const lines = reads && latest(async () => ({ lines: await reads.status() }), buildMs);
   const readsAt = new Map<string, (url: URL) => Promise<object>>(
-    reads && state ? [["/state", url => withAnswerWarnings(repo, state, url.searchParams.get("session") ?? undefined)], ["/status", async () => ({ lines: await reads.status() })]] : [],
+    state && lines ? [["/state", url => withAnswerWarnings(repo, state, url.searchParams.get("session") ?? undefined)], ["/status", lines]] : [],
   );
   const server = createServer(async (req, res) => {
     const reply = (status: number, body: object) => {
@@ -155,9 +149,15 @@ export const askLoop = (repo: string, method: "GET" | "POST", pathname: string) 
 // The mod gives up on a read after 30s (#836).
 const LOOP_WAIT_MS = 10_000;
 
-// The loop's answer to a read, or nothing when no loop runs, its read failed or it was slow.
+const NO_LOOP = "tf's loop did not answer: start it with `tf run`";
+// A loop that is up has no answer only before its first read of GitHub ends (#1352).
+const NOT_READ_YET = "tf's loop is running but has not read GitHub yet";
+
+// The loop's answer to a read. It throws when no loop runs, or when the loop has nothing to answer with yet.
 export const fromLoop = async (cwd: string, pathname: "/state" | "/status" | `/state?${string}`) => {
-  const asked = askLoop(await githubRepo(cwd), "GET", pathname).catch(() => undefined);
-  const answer = await Promise.race([asked, sleep(LOOP_WAIT_MS, undefined, { ref: false })]);
-  return answer?.status === 200 ? answer.body : undefined;
+  const asked = askLoop(await githubRepo(cwd), "GET", pathname).catch(() => "down" as const);
+  const answer = await Promise.race([asked, sleep(LOOP_WAIT_MS, "slow" as const, { ref: false })]);
+  if (answer === "down") { throw new Error(NO_LOOP); }
+  if (answer === "slow" || answer.status !== 200) { throw new Error(NOT_READ_YET); }
+  return answer.body;
 };
