@@ -38,6 +38,9 @@ test('The agent type runs the guard on Bash and keeps to the coding tools', () =
   expect(brief).toMatch(/never push/i);
 });
 
-test("The brief says how to mark a change that needs Kevin's approval", () => {
-  expect(readFileSync(`${root}.claude/agents/tf-worker.md`, 'utf8')).toContain("Needs Kevin's approval:");
+// #1207: no pull request waits on Kevin, so the brief never asks for an approval line or a draft.
+test("The brief never asks the agent to wait on Kevin's approval", () => {
+  const brief = readFileSync(`${root}.claude/agents/tf-worker.md`, 'utf8');
+  expect(brief).not.toContain("Needs Kevin's approval");
+  expect(brief).not.toMatch(/draft/i);
 });
