@@ -3,7 +3,7 @@ import { fromLoop } from "./active-session.js";
 import { askedKevin } from "./agent-owner.js";
 import { processAlive } from "./agent-requests.js";
 import { agentTable } from "./agent-table.js";
-import { branchIssue } from "./agent-worktree.js";
+import { agentIssues, branchIssue } from "./agent-worktree.js";
 import { type Config, loadConfig } from "./config.js";
 import { type MainState, readState } from "./current-state.js";
 import { githubRepo } from "./github-repo.js";
@@ -60,10 +60,13 @@ const asked = (github: GitHub, repo: string, number: number) => gh.issueComments
 const issueMarks = async (github: GitHub, repo: string, cwd: string, red: Promise<number[]>) => {
   const marks: IssueMarks = noMarks();
   const closers = new Map<number, number[]>();
-  const [merge, agents] = await Promise.all([
+  const [merge, stateFiles, worktrees] = await Promise.all([
     gh.openPullRequestNumbers(github, repo).catch(() => ({ open: [] as number[], drafts: [] as number[] })),
     agentTable(cwd).then(({ rows }) => rows()).catch(() => []),
+    agentIssues(cwd).catch(() => []),
   ]);
+  // A worktree whose agent never wrote a state file still has an issue tf may have asked about.
+  const agents = new Map(stateFiles.filter(({ kind }) => kind === "agent").map(row => [branchIssue(row.worktree), row]));
   const details = await gh.pullRequestDetails(github, repo, [...merge.open, ...merge.drafts]).catch(() => []);
   for (const pr of details) {
     for (const issue of pr.closes) {
@@ -76,11 +79,10 @@ const issueMarks = async (github: GitHub, repo: string, cwd: string, red: Promis
   }
   await Promise.all([
     fixRuns(github, repo, marks, details),
-    ...agents.filter(({ kind }) => kind === "agent").map(async ({ worktree, state, pid }) => {
-      const number = branchIssue(worktree);
-      if (!number) { return; }
+    ...worktrees.map(async ({ issue: number }) => {
+      const row = agents.get(number);
       // The mod keeps the pid only while the subagent runs (#906).
-      if (state === "working" && processAlive(pid ?? undefined)) { marks.working.add(number); }
+      if (row?.state === "working" && processAlive(row.pid ?? undefined)) { marks.working.add(number); }
       else if (await asked(github, repo, number)) { marks.asking.add(number); }
     }),
   ]);
