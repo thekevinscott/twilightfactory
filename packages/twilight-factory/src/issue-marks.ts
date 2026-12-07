@@ -21,6 +21,8 @@ export interface IssueMarks {
   working: Set<number>;
   // Issues whose open pull request conflicts.
   conflicted: Set<number>;
+  // Issues whose open pull request GitHub keeps blocked with auto-merge on and its required checks passing (#1274).
+  stuck: Set<number>;
   // Issues an open pull request closes, draft or not.
   inReview: Set<number>;
   // The red fixer's phase per red issue.
@@ -36,24 +38,26 @@ export type FixCi = "running" | "failed" | "passed";
 export const noMarks = (): IssueMarks => ({
   working: new Set(),
   conflicted: new Set(),
+  stuck: new Set(),
   inReview: new Set(),
   phases: new Map(),
   asking: new Set(),
   ci: new Map(),
 });
 
-type RowState = "MERGED" | "CLOSED" | "NEEDS_KEVIN" | "WORKING" | "CONFLICTED" | "TESTING" | "TESTS_FAILED" | "MERGING" | "PR" | "UNCLAIMED";
+type RowState = "MERGED" | "CLOSED" | "NEEDS_KEVIN" | "WORKING" | "CONFLICTED" | "STUCK" | "TESTING" | "TESTS_FAILED" | "MERGING" | "PR" | "UNCLAIMED";
 
 const CI_STATES: Record<FixCi, RowState> = { running: "TESTING", failed: "TESTS_FAILED", passed: "MERGING" };
 
 // One state per row, derived on every render, never stored. First match wins: an agent at work wins over a conflict it
 // is there to fix, and a conflict over a plain open PR.
-export const issueState = (issue: IssueStatus, { working, conflicted, inReview, phases, asking, ci }: IssueMarks): RowState => {
+export const issueState = (issue: IssueStatus, { working, conflicted, stuck, inReview, phases, asking, ci }: IssueMarks): RowState => {
   if (issue.state !== "open") { return issue.stateReason === "not_planned" ? "CLOSED" : "MERGED"; }
   const { number } = issue;
   if (phases.get(number) === "question" || asking.has(number)) { return "NEEDS_KEVIN"; }
   if (working.has(number)) { return "WORKING"; }
   if (conflicted.has(number)) { return "CONFLICTED"; }
+  if (stuck.has(number)) { return "STUCK"; }
   const fix = ci.get(number);
   if (fix) { return CI_STATES[fix]; }
   if (inReview.has(number)) { return "PR"; }
@@ -66,6 +70,8 @@ export const STATE_ICONS: Record<RowState, string> = {
   NEEDS_KEVIN: ISSUE_ICONS.question,
   WORKING: ISSUE_ICONS.working,
   CONFLICTED: ISSUE_ICONS.conflicted,
+  // The pull request's cell says stuck; the row keeps the open pull request's icon.
+  STUCK: ISSUE_ICONS.inReview,
   TESTING: ISSUE_ICONS.testing,
   TESTS_FAILED: ISSUE_ICONS.testsFailed,
   MERGING: ISSUE_ICONS.merging,
