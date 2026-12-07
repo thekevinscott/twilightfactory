@@ -33,7 +33,7 @@ Write each hole as a markdown file under `.state/issues/` in your worktree, such
 - what breaks for Kevin if it does;
 - the spec you'd write: what it sets up and what it asserts.
 
-Before you file, search the open issues' titles in `git log` and the specs for the same gap, so you don't file one twice under a new title.
+Before you file, check `git log` on `main` and the specs for a fix already landed, so you don't file a hole that is closed.
 
 ## Rules
 
