@@ -1,7 +1,7 @@
 import type { EngineInterface } from 'claude-code'
 
 import { run, spawn as spawnProcess } from './home'
-import { denied, FAILED } from './failure'
+import { denied, FAILED, spawnDenied } from './failure'
 import type { Failure } from '../types'
 import { cliPath } from './format'
 import { eachLine } from './notices'
@@ -46,7 +46,11 @@ async function spawn($: EngineInterface, cwd: string, request: Start, name: stri
   const task = await prompt($, cwd, request)
   if (task === undefined) { return }
   const { deny, agentId } = await $.agent.spawn({ prompt: task, description: name, subagentType: 'tf-worker', cwd: request.dir })
-  if (deny) { await markRefused($, request.stateFile, denied($, name, deny), deny) }
+  if (deny) {
+    const kind = spawnDenied($, name, deny)
+    $.ui.toast(`tf: no agent on #${request.number}: ${FAILED[kind]}`)
+    await markRefused($, request.stateFile, kind, deny)
+  }
   return agentId
 }
 
