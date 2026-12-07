@@ -31,7 +31,7 @@ export interface Screen {
 
 // The agents stay with the host until tf starts them itself (#544).
 export interface Agents {
-  tend: (token: string, repo: string) => Promise<void>;
+  tend: (token: string, repo: string, map?: gh.IssuePullRequestMap) => Promise<void>;
 }
 
 export interface Host {
@@ -65,6 +65,26 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
     return shared.github;
   };
   const github = async () => clientFor(await githubToken(() => undefined));
+  // One issue-to-PR map for the loop, fed by its own pull request events, so no tick looks them up one by one (#1389).
+  let links: { key: string; events: gh.GH; map: gh.IssuePullRequestMap } | undefined;
+  const stopLinks = () => {
+    links?.map.stop();
+    void links?.events.stop();
+    links = undefined;
+  };
+  // None once stopped, so a late tick starts no poller that outlives the loop.
+  const mapFor = (token: string, repo: string) => {
+    if (stopped) { return; }
+    const key = `${token}\n${repo}`;
+    if (links?.key !== key) {
+      stopLinks();
+      const client = clientFor(token);
+      // <FLAG:4> Poll errors are dropped: a failed read rejects to the caller that asked, which reports it.
+      const events = new gh.GH({ github: client, repo, onError: () => undefined });
+      links = { key, events, map: gh.issuePullRequestMap(events, client, repo) };
+    }
+    return links.map;
+  };
   // A command waits on the socket's answer, so its reads skip the pacing of the client's pool (#724).
   let socket: typeof shared;
   const socketClient = (token: string) => {
@@ -93,7 +113,7 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
     // After the state, so the release check never holds it up.
     // A broken config holds tf back, as a broken app config does, rather than running on guessed settings.
     await config()
-      .then(loaded => currentState(token, repo, cwd, clientFor(token)).finally(() => screen.warn(loaded.warning)))
+      .then(loaded => currentState(token, repo, cwd, clientFor(token), mapFor(token, repo)).finally(() => screen.warn(loaded.warning)))
       .then(
         ({ state: next, running, fixing, lastRun, started, typical }) => screen.state(next, running, fixing, lastRun, { started, typical }),
         (error: unknown) => screen.state(gh.isRateLimit(error) ? pausedLine(error) : `error: ${message(error)}`),
@@ -186,7 +206,7 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
       paneIssues(clientFor(token), repo).then(screen.issues, unlessRateLimit(error => screen.fail(message(error)))))),
     // The pull request machine, once per open pull request (#782).
     pullRequests: () => pullRequest(),
-    agents: entity(whenSignedIn((token, repo) => agents.tend(token, repo))),
+    agents: entity(whenSignedIn((token, repo) => agents.tend(token, repo, mapFor(token, repo)))),
     // The scheduled machine, once per agent in agents/ (#1125).
     scheduled: entity(whenSignedIn(async (token, repo) => {
       if (!agentRequests) { return; }
@@ -258,6 +278,7 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
       stopListening = undefined;
       events?.stop();
       events = undefined;
+      stopLinks();
       closeAgentTable(cwd);
     },
   };

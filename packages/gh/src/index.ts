@@ -1,4 +1,5 @@
 import type { Octokit } from "@octokit/rest";
+import type { IssuePullRequestMap } from "./issue-pull-request-map.js";
 import { type Kind, RED_LABEL, type Run, WORKFLOW } from "./runs.js";
 
 const split = (repo: string) => {
@@ -38,14 +39,15 @@ export const RUN_CI_LABEL = "run-ci";
 
 // A pull request that closes an open red issue fixes main, so it opts into its own run.
 // Reconciled on every refresh rather than on open, so a fix opened while tf was down still gets the label.
-// `red` is the list the state read already fetched; with none known there is nothing to label.
-export const labelRedFixes = async (github: Octokit, repo: string, red: number[]): Promise<number[]> => {
+// `red` is the list the state read already fetched; with none known there is nothing to label. `map` answers the closing
+// references from one read rather than a query per pull request (#1389).
+export const labelRedFixes = async (github: Octokit, repo: string, red: number[], map?: IssuePullRequestMap): Promise<number[]> => {
   if (red.length === 0) { return []; }
   const { data } = await github.rest.pulls.list({ ...split(repo), state: "open", per_page: 100 });
   const labeled: number[] = [];
   for (const { number, labels } of data) {
     if (labels.some(label => label.name === RUN_CI_LABEL)) { continue; }
-    const closes = await closingIssues(github, repo, number);
+    const closes = await (map ? map.closes(number) : closingIssues(github, repo, number));
     if (closes.some(issue => red.includes(issue))) {
       await github.rest.issues.addLabels({ ...split(repo), issue_number: number, labels: [RUN_CI_LABEL] });
       labeled.push(number);
@@ -189,6 +191,7 @@ export * from "./fix.js";
 export * from "./flake.js";
 export * from "./mark-ready.js";
 export * from "./issue-pull-request.js";
+export * from "./issue-pull-request-map.js";
 export * from "./endpoint-cache.js";
 export * from "./subscriptions.js";
 export * from "./waits-on.js";

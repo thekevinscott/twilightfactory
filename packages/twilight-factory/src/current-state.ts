@@ -88,12 +88,18 @@ export const readState = async (github: GitHub, repo: string, cwd: string): Prom
   return { ...shown, run };
 };
 
-export const currentState = async (token: string, repo: string, cwd: string, github: GitHub = gh.client(token)): Promise<MainState & { run: gh.Run | null }> => {
+export const currentState = async (
+  token: string,
+  repo: string,
+  cwd: string,
+  github: GitHub = gh.client(token),
+  map?: gh.IssuePullRequestMap,
+): Promise<MainState & { run: gh.Run | null }> => {
   // Read on every refresh so a broken app config shows in the status rather than falling back to the user.
   const app = await gh.readAppConfig(appConfigFile());
   const { state, run, fixing, shown, head } = await decide(github, repo, cwd);
   await systemImplementor({ github, dispatcher: gh.dispatchClient(token, app), repo, head, lastRun: run })[state]();
   // A pull request that closes a red issue is the fix, so "Main is green" judges it by its own tests.
-  await gh.labelRedFixes(github, repo, fixing);
+  await gh.labelRedFixes(github, repo, fixing, map);
   return { ...shown, run };
 };

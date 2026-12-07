@@ -28,8 +28,9 @@ export const pullRequestFollowUp = async (
 };
 
 // One open PR per issue: the newest ready one stays, as it is the one tf follows. A draft goes ready on the next tick, so tf leaves it until then.
-export const closeSuperseded = async (github: GitHub, repo: string, issue: number) => {
-  const [kept, ...older] = (await gh.issuePullRequests(github, repo, issue)).filter(pr => !(pr.merged || pr.draft));
+export const closeSuperseded = async (github: GitHub, repo: string, issue: number, map?: gh.IssuePullRequestMap) => {
+  const pulls = await (map ? map.pullRequests(issue) : gh.issuePullRequests(github, repo, issue));
+  const [kept, ...older] = pulls.filter(pr => !(pr.merged || pr.draft));
   for (const pr of older) {
     await gh.closePullRequest(github, repo, pr.number, `tf keeps one open pull request per issue: #${kept?.number} is the newer one that fixes #${issue}, so this one closes.`);
   }
