@@ -6,6 +6,9 @@ The GitHub calls twilightfactory needs, one function each, on Octokit. Every fun
 |---|---|
 | `startRun(github, repo, kind)` | dispatch `tests.yml` on main with `kind=plain\|measured` |
 | `fileIssue(github, repo, run)` | create an issue labelled `red` |
+| `recentRuns(github, repo, count)` | the last `count` `tests.yml` runs on main |
+| `runJobs(github, repo, runId)` | a run's jobs, latest attempt, with start and end times |
+| `jobLog(github, repo, jobId)` | a job's log, as text |
 | `takeCalls(token)` | no call: the calls this process's clients of `token` made since the last take that cost rate limit, by kind (`pr`, `issue`, `run`, `graphql`, `other`) |
 
 What main's machine reads comes from `GH` events (`main.*`, below). To confirm a fix, take the kind of `main.red_run` with `runKind` and call `startRun`.
