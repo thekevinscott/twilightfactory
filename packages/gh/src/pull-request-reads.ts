@@ -1,0 +1,82 @@
+import type { Octokit } from "@octokit/rest";
+
+const split = (repo: string) => {
+  const [owner = "", name = ""] = repo.split("/");
+  return { owner, repo: name };
+};
+
+export interface OpenPull {
+  number: number;
+  nodeId: string;
+  draft: boolean;
+  head: string;
+  base: string;
+  headSha: string;
+  url: string;
+  autoMerge: boolean;
+  labels: string[];
+}
+
+// The same URL as openPullsEndpoint, so this read and the hub's poll share one ETag.
+export const openPulls = async (github: Octokit, repo: string): Promise<OpenPull[]> =>
+  (await github.rest.pulls.list({ ...split(repo), state: "open", per_page: 100 })).data.map(item => ({
+    number: item.number,
+    nodeId: item.node_id,
+    draft: item.draft ?? false,
+    head: item.head.ref,
+    base: item.base.ref,
+    headSha: item.head.sha,
+    url: item.html_url,
+    autoMerge: item.auto_merge !== null,
+    labels: item.labels.map(({ name }) => name),
+  }));
+
+// One pull request's `mergeable_state`. Its answer embeds the repository, so its ETag rarely holds (#1139).
+export const mergeableState = async (github: Octokit, repo: string, number: number): Promise<string> =>
+  (await github.rest.pulls.get({ ...split(repo), pull_number: number })).data.mergeable_state;
+
+export interface PullComment {
+  id: number;
+  body: string;
+  createdAt: string;
+  bot: boolean;
+}
+
+export const pullRequestComments = async (github: Octokit, repo: string, number: number): Promise<PullComment[]> =>
+  (await github.rest.issues.listComments({ ...split(repo), issue_number: number, per_page: 100 })).data.map(({ id, body, created_at, user }) => ({
+    id,
+    body: body ?? "",
+    createdAt: created_at,
+    bot: user?.type === "Bot",
+  }));
+
+export const commitDate = async (github: Octokit, repo: string, ref: string): Promise<string | undefined> =>
+  (await github.rest.repos.getCommit({ ...split(repo), ref })).data.commit.committer?.date;
+
+export interface HeadRun {
+  status: string | null;
+  conclusion: string | null;
+  updatedAt: string;
+}
+
+// The newest run of `workflow` on a commit, any branch.
+export const newestRunOn = async (github: Octokit, repo: string, workflow: string, sha: string): Promise<HeadRun | undefined> => {
+  const { data } = await github.rest.actions.listWorkflowRuns({ ...split(repo), workflow_id: workflow, head_sha: sha, per_page: 1 });
+  const [run] = data.workflow_runs;
+  return run && { status: run.status, conclusion: run.conclusion, updatedAt: run.updated_at };
+};
+
+export interface CheckVerdict {
+  conclusion: string | null;
+  completedAt: string;
+}
+
+// The latest finished check run named `name` on a commit.
+export const latestCheck = async (github: Octokit, repo: string, sha: string, name: string): Promise<CheckVerdict | undefined> => {
+  const { data } = await github.rest.checks.listForRef({ ...split(repo), ref: sha, check_name: name, per_page: 100 });
+  return data.check_runs
+    .filter(check => check.name === name && check.completed_at !== null)
+    .map(({ conclusion, completed_at }) => ({ conclusion, completedAt: completed_at ?? "" }))
+    .toSorted((a, b) => Date.parse(a.completedAt) - Date.parse(b.completedAt))
+    .at(-1);
+};

@@ -175,6 +175,7 @@ export * from "./client.js";
 export * from "./events.js";
 export * from "./gh.js";
 export * from "./pull-requests.js";
+export * from "./pull-request-reads.js";
 export * from "./summaries.js";
 export * from "./app.js";
 export * from "./releases.js";

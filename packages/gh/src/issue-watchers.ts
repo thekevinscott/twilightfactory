@@ -25,6 +25,8 @@ export interface IssueComment {
   author: string;
   url: string;
   createdAt: string;
+  // A GitHub App or other bot account wrote it.
+  bot?: boolean;
 }
 
 // The fields both a webhook payload and a list entry carry.
@@ -104,13 +106,13 @@ interface CommentNode {
   body: string;
   url: string;
   createdAt: string;
-  author: { login: string } | null;
+  author: { kind?: string; login: string } | null;
 }
 
 // The newest `count` comments of each issue or pull request, and the sub-issues of each issue `asked`, in one query.
 const readChanged = async ({ github, repo }: PollContext, counts: Map<number, number>, asked: number[]) => {
   const [owner = "", name = ""] = repo.split("/");
-  const nodes = "nodes { databaseId body url createdAt author { login } }";
+  const nodes = "nodes { databaseId body url createdAt author { kind: __typename login } }";
   const fields = [...counts].map(([number, count]) => {
     const last = `comments(last: ${Math.min(count, MOST_COMMENTS)}) { ${nodes} }`;
     return `i${number}: issueOrPullRequest(number: ${number}) { ... on Issue { ${last} } ... on PullRequest { ${last} } }`;
@@ -127,7 +129,7 @@ const newComments = (repository: Record<string, unknown>, counts: Map<number, nu
     ((repository[`i${number}`] as { comments: { nodes: CommentNode[] } } | null | undefined)?.comments.nodes ?? []).map(node => ({
       type: "issue_comment.created",
       key: `${node.databaseId}`,
-      data: { issue: number, id: node.databaseId, body: node.body, author: node.author?.login ?? "", url: node.url, createdAt: node.createdAt },
+      data: { issue: number, id: node.databaseId, body: node.body, author: node.author?.login ?? "", url: node.url, createdAt: node.createdAt, bot: node.author?.kind === "Bot" },
     })),
   );
 
@@ -219,7 +221,7 @@ export const issueWatcher = () => {
           return [{
             type: "issue_comment.created",
             key: `${comment.id}`,
-            data: { issue: issue.number, id: comment.id, body: comment.body, author: comment.user?.login ?? "", url: comment.html_url, createdAt: comment.created_at },
+            data: { issue: issue.number, id: comment.id, body: comment.body, author: comment.user?.login ?? "", url: comment.html_url, createdAt: comment.created_at, bot: comment.user?.type === "Bot" },
           }];
         }
         const { payload } = webhook;
