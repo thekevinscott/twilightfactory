@@ -197,3 +197,16 @@ test('It removes the worktree of a merged pull request whose agent stopped worki
   writeFileSync(path.join(state, 'agent/agent.json'), `${JSON.stringify({ state: 'complete', tries: 1, pid: process.pid })}\n`);
   await waitForStatus(await startIn(terminal, repo), '#44 merged: removed .worktrees/merged and branch merged');
 });
+
+// Its state file dates the last run; without it the agent would run again at once (scheduled README).
+test('It leaves a scheduled agent worktree alone when its pull request merged', async ({ terminal }) => {
+  const repo = repoWith('agent-qa', 'merged');
+  const state = path.join(repo, '.worktrees/agent-qa/.state');
+  mkdirSync(path.join(state, 'scheduled'), { recursive: true });
+  writeFileSync(path.join(state, '.gitignore'), '*\n');
+  writeFileSync(path.join(state, 'scheduled/agent.json'), `${JSON.stringify({ state: 'complete', tries: 1, due: '2026-12-07T05:00:00.000Z' })}\n`);
+  const term = await waitForStatus(await startIn(terminal, repo), '#44 merged: removed .worktrees/merged and branch merged');
+  expect(existsSync(path.join(state, 'scheduled/agent.json'))).toBe(true);
+  expect(hasBranch(repo, 'agent-qa')).toBe(true);
+  expect(term.getByText('agent-qa').cells).toEqual([]);
+});
