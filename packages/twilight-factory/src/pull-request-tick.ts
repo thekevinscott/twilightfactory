@@ -113,7 +113,6 @@ export const pullRequestInput = async (
   const none = { draft: false, approved: false, autoMerge: pr.autoMerge, conflicted: false, newComments: false, ownTestsFailed: false };
   if (pr.draft) { return { ...none, draft: true, approved: await approved(github, repo, pr.number), agentWorking: false, autoMerge: false }; }
   if (await prAgentWorking(cwd, pr)) { return { ...none, agentWorking: true }; }
-  if (!pr.autoMerge) { return { ...none, agentWorking: false }; }
   if (await isConflicted()) { return { ...none, agentWorking: false, conflicted: true }; }
   if (await newComments(github, repo, pr)) { return { ...none, agentWorking: false, newComments: true }; }
   return { ...none, agentWorking: false, ownTestsFailed: await ownTestsFailed(github, repo, pr) };

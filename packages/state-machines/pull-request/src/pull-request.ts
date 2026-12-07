@@ -21,10 +21,9 @@ export type PullRequestInputs = { [K in keyof PullRequestInput]: AsyncIterable<P
 
 export const pullRequestState = (input: PullRequestInput): PullRequestState => {
   if (input.draft) { return input.approved ? "SET_TO_AUTOMERGE" : "WAIT"; }
-  if (input.agentWorking) { return input.autoMerge ? "DISABLE_AUTOMERGE" : "AGENT"; }
-  if (!input.autoMerge) { return "SET_TO_AUTOMERGE"; }
-  if (input.conflicted || input.newComments || input.ownTestsFailed) { return "AGENT"; }
-  return "WAIT";
+  // Auto-merge goes off before the agent starts, or the PR can merge under it (#1198).
+  if (input.agentWorking || input.conflicted || input.newComments || input.ownTestsFailed) { return input.autoMerge ? "DISABLE_AUTOMERGE" : "AGENT"; }
+  return input.autoMerge ? "WAIT" : "SET_TO_AUTOMERGE";
 };
 
 export const pullRequestMachine = (inputs: PullRequestInputs): AsyncGenerator<PullRequestState, void, undefined> =>
