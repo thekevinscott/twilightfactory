@@ -45,6 +45,8 @@ const readIssues = (value: Snapshot | undefined) => (value && !(value.error || v
 
 const REFRESH_MS = 60_000
 const AGENTS_MS = 2000
+// A loop back from a restart may miss its first read while it builds its first snapshot (#1309).
+const RETRY_MS = 5000
 const REFOCUS_MS = 50
 
 // The popover takes no room in the column, so a short list still grows to hold it. The bar keeps to the pane's last row
@@ -119,6 +121,7 @@ export const register: Register = on => {
     session.spinFrame = pinned < 0 ? undefined : pinned
     // This session's Claude Code process, once the loop is started.
     let claude: string | undefined
+    let retrying = false
     const loop = async () => {
       const repo = await originRepo($, home).catch(() => undefined)
       if (!repo) { return }
@@ -139,6 +142,13 @@ export const register: Register = on => {
       await update($, snapshot, last => (value ? { ...value, noticeDetail: last.noticeDetail } : failed(last)))
       if (listed && statuses) { await trackClosed($, previous, listed, statuses) }
       await resize($)
+      if (!(value || retrying)) {
+        retrying = true
+        $.clock.after(RETRY_MS, () => {
+          retrying = false
+          void refresh('tick')
+        })
+      }
     }
     // A tick reads GitHub only to retry a failed read or one half way to stale (#1238); changes come from the loop (#749).
     const refreshOnce = async (github: boolean) => {
