@@ -81,6 +81,8 @@ test("It starts tf's loop as a systemd user unit named for the repository, stopp
     '--collect',
     '--unit=tf-run-thekevinscott-twilightfactory',
     '--property=StopWhenUnneeded=yes',
+    '--property=Restart=on-success',
+    '--property=RestartSec=1',
     `--working-directory=${cwd}`,
     '--setenv=GH_TOKEN',
     'node',

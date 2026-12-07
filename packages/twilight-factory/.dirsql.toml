@@ -39,10 +39,10 @@ for (const file of process.argv.slice(1)) {
 }"'''
 
 # The agent machine's state file in each worktree: `agent` for an issue's agent, `pr` for a pull request's. `worktree` is
-# its directory under .worktrees/, which is its branch.
+# its directory under .worktrees/, which is its branch. `refusal` is the mod's last refused start as JSON (#1293).
 [[table]]
 name = "agents"
-ddl = "CREATE TABLE agents (worktree TEXT, kind TEXT, state TEXT, pid INTEGER, PRIMARY KEY (worktree, kind))"
+ddl = "CREATE TABLE agents (worktree TEXT, kind TEXT, state TEXT, pid INTEGER, refusal TEXT, PRIMARY KEY (worktree, kind))"
 glob = "../.worktrees/*/.state/*/agent.json"
 on-file = '''node -e "
 const path = require('node:path');
@@ -55,6 +55,7 @@ for (const file of process.argv.slice(1)) {
     kind: path.basename(dir) === 'pr' ? 'pr' : 'agent',
     state: typeof parsed?.state === 'string' ? parsed.state : null,
     pid: typeof parsed?.pid === 'number' ? parsed.pid : null,
+    refusal: parsed?.refusal ? JSON.stringify(parsed.refusal) : null,
   }));
 }"'''
 

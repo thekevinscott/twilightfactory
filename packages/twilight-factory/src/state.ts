@@ -2,7 +2,7 @@ import * as gh from "twilight-gh";
 import { fromLoop } from "./active-session.js";
 import { askedKevin } from "./agent-owner.js";
 import { processAlive } from "./agent-requests.js";
-import { agentTable } from "./agent-table.js";
+import { type AgentRow, agentTable } from "./agent-table.js";
 import { agentIssues, branchIssue } from "./agent-worktree.js";
 import { type Config, loadConfig } from "./config.js";
 import { type MainState, readState } from "./current-state.js";
@@ -53,6 +53,27 @@ const fixRuns = (github: GitHub, repo: string, marks: IssueMarks, details: gh.Pu
     if (ci) { for (const issue of closes) { marks.ci.set(issue, ci); } }
   }));
 
+export interface Refusal { kind: string; text: string }
+
+const parseRefusal = (json: string | null): Refusal | undefined => {
+  try {
+    return json ? (JSON.parse(json) as Refusal) : undefined;
+  } catch {
+    return undefined;
+  }
+};
+
+// Why Claude Code last refused each issue's agent, from its worktree's state files; the issue's own over its pull request's (#1293).
+const refusalsOf = (rows: AgentRow[]) => {
+  const found = new Map<number, Refusal>();
+  for (const row of [...rows.filter(({ kind }) => kind === "pr"), ...rows.filter(({ kind }) => kind === "agent")]) {
+    const issue = branchIssue(row.worktree);
+    const refusal = parseRefusal(row.refusal);
+    if (issue && refusal) { found.set(issue, refusal); }
+  }
+  return found;
+};
+
 const asked = (github: GitHub, repo: string, number: number) => gh.issueComments(github, repo, number).then(askedKevin, () => false);
 
 // The marks tf's own pane gets from its loop, read from GitHub and the agents' worktrees. tf asks Kevin in a comment,
@@ -68,6 +89,7 @@ const issueMarks = async (github: GitHub, repo: string, cwd: string, red: Promis
   ]);
   // A worktree whose agent never wrote a state file still has an issue tf may have asked about.
   const agents = new Map(stateFiles.filter(({ kind }) => kind === "agent").map(row => [branchIssue(row.worktree), row]));
+  const refusals = refusalsOf(stateFiles);
   const details = await gh.pullRequestDetails(github, repo, [...merge.open, ...merge.drafts]).catch(() => []);
   for (const pr of details) {
     for (const issue of pr.closes) {
@@ -90,7 +112,7 @@ const issueMarks = async (github: GitHub, repo: string, cwd: string, red: Promis
   await Promise.all((await red).map(async number => {
     if (await asked(github, repo, number)) { marks.phases.set(number, "question"); }
   }));
-  return { marks, closers };
+  return { marks, closers, refusals };
 };
 
 // The fixer's phase as tf's status row reads it once tf asked Kevin on a red issue (#612).
@@ -141,7 +163,7 @@ export const snapshot = async (cwd: string, { github, repo }: SignedIn) => {
   try {
     const main = readState(github, repo).then(async ({ run, ...read }) => withProgress(github, repo, run, await withFixerPhase(github, repo, read)));
     const marked = issueMarks(github, repo, cwd, main.then(({ fixing }) => fixing ?? [], () => []));
-    const [state, issues, { marks, closers }, bar, due, notes, behind] = await Promise.all([
+    const [state, issues, { marks, closers, refusals }, bar, due, notes, behind] = await Promise.all([
       main,
       paneIssues(github, repo).catch((error: unknown) => ({ error: message(error) })),
       marked,
@@ -154,12 +176,13 @@ export const snapshot = async (cwd: string, { github, repo }: SignedIn) => {
     if ("error" in issues) { return { ...shared, issues: [], issuesError: issues.error }; }
     const note = (shown: number) => latestNote(notes, shown, closers.get(shown) ?? []);
     // The open pull requests that close each issue, so the mod offers no agent where tf's pull-request machine starts them (#938).
-    const row = (listed: IssueStatus): IssueStatus & { pullRequests: number[]; asking?: true } =>
+    const row = (listed: IssueStatus): IssueStatus & { pullRequests: number[]; asking?: true; refusal?: Refusal } =>
       Object.assign(listed, {
         pullRequests: closers.get(listed.number) ?? [],
         icon: stateIcon(listed, marks),
         status: issueState(listed, marks),
         note: note(listed.number),
+        ...(refusals.has(listed.number) ? { refusal: refusals.get(listed.number) } : {}),
         ...(listed.state === "open" && (marks.phases.get(listed.number) === "question" || marks.asking.has(listed.number)) ? { asking: true as const } : {}),
         ...(listed.subIssues ? { subIssues: listed.subIssues.map(row) } : {}),
       });

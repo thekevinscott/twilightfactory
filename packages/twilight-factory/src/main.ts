@@ -22,6 +22,14 @@ const OVERRIDES = {
   extensionChangelogVersions: undefined,
 } as const;
 
+// dirsql writes a warning to the terminal for each table with no files yet. Opened after Pi draws, they land over its
+// footer and Pi never repaints those rows, so the checkout's one instance opens first.
+const openDatabase = async (cwd: string) => {
+  const [{ worktreesDir }, { database }] = await Promise.all([import("./agent-worktree.js"), import("./dirsql.js")]);
+  const root = await worktreesDir(cwd).then(path.dirname, () => undefined);
+  if (root) { await database(root).ready.catch(() => undefined); }
+};
+
 const program = new Command("tf").description(description).version(version);
 
 program
@@ -277,6 +285,7 @@ program
       agentDir: startAgentDir,
       sessionManager: SessionManager.create(startCwd),
     });
+    await openDatabase(startCwd);
     const interactive = new InteractiveMode(runtime).run();
     // Node writes the compile cache only when the process exits cleanly; a tf ended by SIGKILL or a closed
     // terminal would leave it empty, and every start would compile Pi's 2000 modules again (#274).
