@@ -42,6 +42,8 @@ export interface Host {
   afterState?: (github: ReturnType<typeof gh.client>, repo: string) => Promise<unknown>;
   // START_AGENT and STOP_AGENT, which the Claude Code mod carries out (#805). Without them no issue or pull request machine starts agents.
   agentRequests?: AgentRequests;
+  // Reads what a screen's state shows, so the answers are held for it (#1391).
+  readState?: (github: { github: ReturnType<typeof gh.client>; repo: string }) => Promise<unknown>;
 }
 
 export interface Reactions {
@@ -56,7 +58,7 @@ const pullRipCord = (_lines: number) => undefined;
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
-export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, afterState, agentRequests }: Host) => {
+export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, afterState, agentRequests, readState }: Host) => {
   const signIn = (verification: Verification) => screen.signIn(verification);
   // The loop's one client: every machine and the event sources read through it (#1158).
   let shared: { token: string; github: ReturnType<typeof gh.client> } | undefined;
@@ -70,6 +72,11 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
   const socketClient = (token: string) => {
     if (socket?.token !== token) { socket = { token, github: gh.client(token, {}, { paced: false }) }; }
     return socket.github;
+  };
+  let held: typeof shared;
+  const heldClient = (token: string) => {
+    if (held?.token !== token) { held = { token, github: gh.client(token, {}, { held: true }) }; }
+    return held.github;
   };
 
   const signedIn = async () => {
@@ -209,6 +216,10 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
     })),
     // Reads only git, so it shows while signed out.
     review: entity(showReview),
+    // What a screen's state shows, read here so a screen's read sends nothing (#1391).
+    state: entity(whenSignedIn(async (token, repo) => {
+      await readState?.({ github: socketClient(token), repo }).catch(unlessRateLimit(error => screen.notify(`tf: state: ${message(error)}`)));
+    })),
   };
 
   let stopped = false;
@@ -221,7 +232,7 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
         // Stopped while the config loaded.
         if (stopped) { return; }
         const hub = gh.subscriptions({ github, repo: () => githubRepo(cwd) });
-        const { main, pane: issues, pullRequests, agents: tendAgents, scheduled, review } = machines;
+        const { main, pane: issues, pullRequests, agents: tendAgents, scheduled, review, state } = machines;
         const stops = [
           // Main's own GH reruns it when its runs, head or red issues change; `refresh` stands for the clock.
           listen(hub, { watch: every, timer: refresh }, () => void main()),
@@ -234,6 +245,8 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
           // A cron and the agents' state files: the clock stands for both.
           listen(hub, { watch: every, timer: refresh }, () => void scheduled()),
           listen(hub, { watch: every, timer: refresh }, () => void review()),
+          // Only gh events, no timer (#1391). <FLAG:3> A new worktree's comments and a running run's steps wait for the next event.
+          listen(hub, { endpoints: [gh.mainRunsEndpoint, gh.headEndpoint, gh.redIssuesEndpoint, gh.openIssuesEndpoint, gh.openPullsEndpoint, gh.recentCommentsEndpoint], watch: every }, () => void state()),
         ];
         void runIssues(every, refresh);
         stopListening = () => {
@@ -262,6 +275,11 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
     gitHub: async () => {
       const { token, repo } = await signedIn();
       return { github: socketClient(token), repo };
+    },
+    // Sends nothing: answers from what the loop's own reads hold (#1391).
+    heldGitHub: async () => {
+      const { token, repo } = await signedIn();
+      return { github: heldClient(token), repo };
     },
     // A restart reruns every machine once.
     show: () => Promise.all(Object.values(machines).map(rerun => rerun())),

@@ -15,7 +15,7 @@ import { isFull, reviewSize, shortReviewBar, unreviewedLines } from "./review-ba
 import { lastReviewedCommit } from "./reviews.js";
 import { appConfigFile, githubToken } from "./token.js";
 import { behindOrigin } from "./worktrees.js";
-import { type IssueStatus, paneIssues, type TfNote, tfNotes } from "./pane-issues.js";
+import { type IssueStatus, listedIssue, paneIssues, type TfNote, tfNotes } from "./pane-issues.js";
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
@@ -202,11 +202,31 @@ export const dispatch = async (cwd: string, kind: gh.Kind) => {
   await gh.startRun(gh.dispatchClient(token, app), await githubRepo(cwd), kind);
 };
 
-// One issue with its body, its comments and the newest pull request that closes it, for a screen that isn't tf's own to drill into.
-export const issue = async (cwd: string, number: number) => {
-  const { github, repo } = await signedIn(cwd);
+// Without its own read held, the issue's row in a list the loop read stands in, with the comments the loop read.
+const listedDetail = async (github: GitHub, repo: string, number: number): Promise<gh.IssueDetail> => {
+  const [listed, comments] = await Promise.all([
+    listedIssue(github, repo, number),
+    gh.authoredIssueComments(github, repo, number).catch(() => []),
+  ]);
+  if (!listed) { throw new Error(`#${number} is not in what tf's loop has read`); }
+  return {
+    number,
+    title: listed.title,
+    url: listed.html_url,
+    state: listed.state === "closed" ? "closed" : "open",
+    stateReason: listed.state_reason ?? undefined,
+    author: listed.user?.login ?? "",
+    labels: listed.labels.map(label => (typeof label === "string" ? label : (label.name ?? ""))).filter(Boolean),
+    body: listed.body ?? "",
+    comments,
+  };
+};
+
+// One issue with its body, its comments and the newest pull request that closes it, for a screen that isn't tf's own
+// to drill into. The loop answers it from what its reads hold (#1391).
+export const drillIssue = async ({ github, repo }: SignedIn, number: number) => {
   const [detail, pullRequest, closing] = await Promise.all([
-    gh.issueDetail(github, repo, number),
+    gh.issueDetail(github, repo, number).catch(() => listedDetail(github, repo, number)),
     gh.issuePullRequest(github, repo, number).catch(() => undefined),
     gh.issuePullRequests(github, repo, number).catch(() => []),
   ]);
@@ -245,5 +265,7 @@ export const report = async (cwd: string, { github, repo }: SignedIn) => {
 // `tf state` and `tf status` ask tf's loop, which reads with its one client, so only the loop's client talks to GitHub (#1159).
 // The session the mod runs in, so the answer says whether it may write (#1281).
 export const loopSnapshot = (cwd: string, session?: string) => fromLoop(cwd, session ? `/state?session=${encodeURIComponent(session)}` : "/state");
+
+export const loopIssue = (cwd: string, number: number) => fromLoop(cwd, `/issue?number=${number}`);
 
 export const loopReport = async (cwd: string) => (await fromLoop(cwd, "/status")).lines as string[];

@@ -14,6 +14,14 @@ export const commentOnIssue = async (github: Octokit, repo: string, number: numb
 export const issueComments = async (github: Octokit, repo: string, number: number): Promise<string[]> =>
   (await github.rest.issues.listComments({ ...split(repo), issue_number: number, per_page: 100 })).data.map(({ body }) => body ?? "");
 
+// The same read as `issueComments`, so a held client answers it from that one.
+export const authoredIssueComments = async (github: Octokit, repo: string, number: number): Promise<{ author: string; createdAt: string; body: string }[]> =>
+  (await github.rest.issues.listComments({ ...split(repo), issue_number: number, per_page: 100 })).data.map(comment => ({
+    author: comment.user?.login ?? "",
+    createdAt: comment.created_at,
+    body: comment.body ?? "",
+  }));
+
 export const datedIssueComments = async (github: Octokit, repo: string, number: number): Promise<{ body: string; createdAt: string }[]> =>
   (await github.paginate(github.rest.issues.listComments, { ...split(repo), issue_number: number, per_page: 100 })).map(comment => ({
     body: comment.body ?? "",
