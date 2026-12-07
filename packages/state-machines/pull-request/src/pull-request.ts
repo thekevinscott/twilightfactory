@@ -1,7 +1,7 @@
 import { machine } from "twilight-state-machine";
 
 // AGENT enters the agent machine with the pull request's parameters (agent.md).
-export type PullRequestState = "DISABLE_AUTOMERGE" | "SET_TO_AUTOMERGE" | "AGENT" | "WAIT";
+export type PullRequestState = "DISABLE_AUTOMERGE" | "SET_TO_AUTOMERGE" | "AGENT" | "STUCK" | "WAIT";
 
 export interface PullRequestInput {
   // From its start until it has delivered or commented; auto-merge stays off meanwhile, so the PR can't merge under it (#913).
@@ -12,6 +12,8 @@ export interface PullRequestInput {
   newComments: boolean;
   // Labeled run-ci, and its newest own tests.yml run on its head failed after tf's latest push or comment on the PR.
   ownTestsFailed: boolean;
+  // Not a draft, auto-merge on, required checks passing, yet GitHub has reported it BLOCKED for minutes (#1274).
+  stuck: boolean;
 }
 
 export type PullRequestInputs = { [K in keyof PullRequestInput]: AsyncIterable<PullRequestInput[K]> };
@@ -20,7 +22,8 @@ export const pullRequestState = (input: PullRequestInput): PullRequestState => {
   const needsAgent = input.agentWorking || input.conflicted || input.newComments || input.ownTestsFailed;
   // Auto-merge goes off before the agent starts, or the PR can merge under it (#1198).
   if (needsAgent) { return input.autoMerge ? "DISABLE_AUTOMERGE" : "AGENT"; }
-  return input.autoMerge ? "WAIT" : "SET_TO_AUTOMERGE";
+  if (!input.autoMerge) { return "SET_TO_AUTOMERGE"; }
+  return input.stuck ? "STUCK" : "WAIT";
 };
 
 export const pullRequestMachine = (inputs: PullRequestInputs): AsyncGenerator<PullRequestState, void, undefined> =>

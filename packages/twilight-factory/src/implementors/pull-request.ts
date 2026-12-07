@@ -30,6 +30,8 @@ export const pullRequestImplementor = ({ github, pr, agent }: PullRequestContext
     await gh.enableAutoMerge(github, { ...pr, draft: false });
   },
   AGENT: agent,
+  // The pane shows it; whether an agent should start on it is #1274's follow-up.
+  STUCK: nothing,
   WAIT: nothing,
 });
 

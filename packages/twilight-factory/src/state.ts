@@ -74,6 +74,7 @@ const issueMarks = async (github: GitHub, repo: string, cwd: string, red: Promis
       closers.set(issue, [...(closers.get(issue) ?? []), pr.number]);
       // A draft's conflicts are never shown.
       if (pr.conflicted && merge.open.includes(pr.number)) { marks.conflicted.add(issue); }
+      if (gh.isStuck(pr)) { marks.stuck.add(issue); }
     }
   }
   await Promise.all([
