@@ -1,16 +1,15 @@
 import * as gh from "twilight-gh";
-import { NEEDS_APPROVAL, pullRequestDetails } from "twilight-gh";
+import { pullRequestDetails } from "twilight-gh";
 
 type GitHub = ReturnType<typeof gh.client>;
 
 export interface ConflictReactions {
-  show: (conflicted: number[], inReview: number[], awaiting: number[]) => void;
+  show: (conflicted: number[], inReview: number[]) => void;
 }
 
 const sorted = (numbers: number[]) => numbers.toSorted((a, b) => a - b).join(",");
 
-// The issues closed by the conflicting pull requests, those closed by any open one (draft or not),
-// and those closed by a draft that waits on Kevin's approval.
+// The issues closed by the conflicting pull requests, and those closed by any open one, draft or not.
 // Polls report every time; GitHub is asked again only when a set changes.
 export const conflictedIssues = (
   github: GitHub,
@@ -27,10 +26,7 @@ export const conflictedIssues = (
     pullRequestDetails(github, repo, pulls).then(details => {
       if (key !== shown) { return; }
       const conflicted = details.filter(pr => conflicting.includes(pr.number)).flatMap(pr => pr.closes);
-      const awaiting = details
-        .filter(pr => drafts.includes(pr.number) && pr.body.trimStart().startsWith(NEEDS_APPROVAL))
-        .flatMap(pr => pr.closes);
-      onIssues(conflicted, details.flatMap(pr => pr.closes), awaiting);
+      onIssues(conflicted, details.flatMap(pr => pr.closes));
     }, onError);
   };
 };

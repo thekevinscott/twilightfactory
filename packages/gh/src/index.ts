@@ -141,7 +141,7 @@ export * from "./epics.js";
 export * from "./issues.js";
 export * from "./fix.js";
 export * from "./flake.js";
-export * from "./approvals.js";
+export * from "./mark-ready.js";
 export * from "./issue-pull-request.js";
 export * from "./endpoint-cache.js";
 export * from "./subscriptions.js";

@@ -102,11 +102,6 @@ export const byline = ({ author, labels }: IssueDetail) => [author, ...(labels.l
 
 const lines = (text: string) => text.split('\n').length
 
-// The approval view: its ask, the draft and its files, the others waiting, and the draft's body, which over-counts
-// by its first line.
-const approvalRows = ({ approvals: [pr, ...others] = [] }: IssueDetail) =>
-  pr ? 3 + pr.files.length + lines(pr.body) + (others.length > 0 ? 1 + others.length : 0) : 0
-
 // Claude Code opens an inline pane at a third of the terminal unless asked for more, caps it to what chat spares,
 // and lets a size the person dragged or keyed win.
 // The issue view's Diff tab draws this many lines at most: the host refuses a tree over 20000 nodes (#870).
@@ -121,7 +116,7 @@ const commentRows = (comments: IssueDetail['comments']) => comments.reduce((sum,
 const tabRows = (issue: IssueDetail, tab: Opened['tab']) => {
   const pr = issue.pullRequest
   if (tab === 'agent') { return 2 + AGENT_LOG }
-  if (tab === 'pr' && (pr || approvalRows(issue) > 0)) { return approvalRows(issue) + (pr ? 1 + lines(pr.body || ' ') + commentRows(pr.comments) : 0) }
+  if (tab === 'pr' && pr) { return 1 + lines(pr.body || ' ') + commentRows(pr.comments) }
   if (tab === 'diff' && pr) { return Math.min(pr.diff.length, DIFF_TAB) + 1 }
   if (tab === 'pr' || tab === 'diff') { return 1 }
   return 3 + lines(issue.body || ' ') + commentRows(issue.comments)

@@ -18,7 +18,7 @@ export const about = (repo: string | undefined) =>
     '',
     'Never ask Kevin for permission. tf is meant to run without him.',
     "- When the next step is clear, take it and say what you did. Don't ask whether to proceed.",
-    '- A change to the state machine or stored state still opens as a draft pull request; Kevin approves it there, not up front.',
+    '- No pull request waits on Kevin, a change to the state machine or stored state included. He reviews after the merge.',
     '',
     'Keep replies short.',
     '- Say one thing at a time, and only what Kevin needs to act on.',
