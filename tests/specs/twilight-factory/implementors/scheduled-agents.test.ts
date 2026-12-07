@@ -51,10 +51,9 @@ const setup = () => {
 const posted = (requests: ReturnType<typeof fakeGitHub>['requests']) =>
   requests.filter(({ method }) => method === 'POST').map(({ url, body }) => ({ path: new URL(url).pathname, body }));
 
-test('It schedules every agent in agents/ but the example, which is a sample only', async () => {
+test('It schedules every agent in agents/', async () => {
   const names = (await scheduledAgents(ROOT)).map(({ name }) => name);
   expect(names).toContain('qa');
-  expect(names).not.toContain('example');
 });
 
 test('It skips an agent whose agent.json marks it disabled', async () => {

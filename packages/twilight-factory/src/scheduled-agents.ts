@@ -26,7 +26,6 @@ interface AgentConfig {
 
 const readJson = <T>(file: string) => readFile(file, "utf8").then(text => JSON.parse(text) as T, () => undefined);
 
-// A sample, such as agents/example/, says `"disabled": true` in its agent.json.
 export const scheduledAgents = async (cwd: string): Promise<ScheduledAgent[]> => {
   const root = path.join(cwd, "agents");
   const names = (await readdir(root).catch(() => [] as string[])).toSorted();
