@@ -21,6 +21,7 @@ export type Warning =
   | { kind: "stale"; ms: number; text: string }
   | { kind: "behind"; commits: number; text: string }
   | { kind: "config"; text: string }
+  | { kind: "deadline"; text: string }
   | ({ kind: "tests-due"; text: string } & TestsDueFailure);
 
 // The pane shows only the fixed text; what the command said stays in the API (#835, #1302).
