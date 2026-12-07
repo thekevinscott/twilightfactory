@@ -6,18 +6,16 @@ export type Launch = (dir: string, stateFile: string, seen: string | undefined) 
 
 export type AgentKind = "issue" | "pr";
 
-export interface AgentTarget {
-  kind: AgentKind;
-  number: number;
-}
+// A scheduled agent is named by its folder in agents/ (#1125).
+export type AgentTarget = { kind: AgentKind; number: number } | { kind: "agent"; name: string };
 
-// A subagent the Claude Code mod starts in `dir`, named `issue #N` or `pr #N`. The mod writes the state file.
-// No prompt: journald splits a line over about 48K, so the mod fetches it with `tf prompt` (#817).
-export interface AgentRequest extends AgentTarget {
+// A subagent the Claude Code mod starts in `dir`, named `issue #N`, `pr #N` or `agent <name>`. The mod writes the state
+// file. No prompt: journald splits a line over about 48K, so the mod fetches it with `tf prompt` (#817).
+export type AgentRequest = AgentTarget & {
   dir: string;
   stateFile: string;
   seen?: string;
-}
+};
 
 // START_AGENT and STOP_AGENT as requests the Claude Code mod carries out (#805).
 export interface AgentRequests {
@@ -46,10 +44,10 @@ const working = (text: string) => {
 
 // Resolves once the mod has written the state file as working, so the next tick can't ask twice. With no Claude Code
 // session to answer, it gives up after `waitMs` and the next tick asks again.
-export const requestAgent = (requests: AgentRequests, { kind, number }: AgentTarget, waitMs = START_WAIT_MS): Launch =>
+export const requestAgent = (requests: AgentRequests, target: AgentTarget, waitMs = START_WAIT_MS): Launch =>
   async (dir, stateFile, seen) => {
     const before = await read(stateFile);
-    requests.start({ kind, number, dir, stateFile, ...(seen === undefined ? {} : { seen }) });
+    requests.start({ ...target, dir, stateFile, ...(seen === undefined ? {} : { seen }) });
     for (let waited = 0; waited < waitMs; waited += POLL_MS) {
       const now = await read(stateFile);
       if (now !== before && working(now)) { return; }
