@@ -33,7 +33,7 @@ const start = async (terminal: Parameters<typeof startTf>[0], fixture: string, t
     fixture,
     log: requests.log,
     cwd,
-    env: { GH_TOKEN: token, PI_CODING_AGENT_DIR: agentDir(), TF_REFRESH_MS: '200', XDG_CONFIG_HOME: mkdtempSync(path.join(tmpdir(), 'tf-config-')) },
+    env: { GH_TOKEN: token, PI_CODING_AGENT_DIR: agentDir(), TF_REFRESH_MS: '200', TF_WATCH_MS: '200', XDG_CONFIG_HOME: mkdtempSync(path.join(tmpdir(), 'tf-config-')) },
     cols: 120,
     rows: 40,
   });

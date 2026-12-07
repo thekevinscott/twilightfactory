@@ -14,8 +14,12 @@ export const closeDuplicateIssue = async (github: Octokit, repo: string, number:
   await github.rest.issues.update({ ...split(repo), issue_number: number, state: "closed", state_reason: "not_planned" });
 };
 
-export const addLabel = async (github: Octokit, repo: string, number: number, label: string): Promise<void> => {
-  await github.rest.issues.addLabels({ ...split(repo), issue_number: number, labels: [label] });
+// Resolves to every label the issue has after the add.
+export const addLabel = async (github: Octokit, repo: string, number: number, label: string): Promise<string[]> =>
+  (await github.rest.issues.addLabels({ ...split(repo), issue_number: number, labels: [label] })).data.map(({ name }) => name);
+
+export const closeUnplanned = async (github: Octokit, repo: string, number: number): Promise<void> => {
+  await github.rest.issues.update({ ...split(repo), issue_number: number, state: "closed", state_reason: "not_planned" });
 };
 
 // GitHub answers 404 for a label the issue doesn't have, which is already the state asked for.

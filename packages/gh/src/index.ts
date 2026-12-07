@@ -1,4 +1,5 @@
 import type { Octokit } from "@octokit/rest";
+import { openPullRequests } from "./open-pull-requests.js";
 import { type Kind, RED_LABEL, type Run, WORKFLOW } from "./runs.js";
 
 const split = (repo: string) => {
@@ -41,11 +42,10 @@ export const RUN_CI_LABEL = "run-ci";
 // `red` is the list the state read already fetched; with none known there is nothing to label.
 export const labelRedFixes = async (github: Octokit, repo: string, red: number[]): Promise<number[]> => {
   if (red.length === 0) { return []; }
-  const { data } = await github.rest.pulls.list({ ...split(repo), state: "open", per_page: 100 });
   const labeled: number[] = [];
-  for (const { number, labels } of data) {
-    if (labels.some(label => label.name === RUN_CI_LABEL)) { continue; }
-    const closes = await closingIssues(github, repo, number);
+  const open = await openPullRequests(github, repo);
+  for (const { number, labels, closes } of open) {
+    if (labels.includes(RUN_CI_LABEL)) { continue; }
     if (closes.some(issue => red.includes(issue))) {
       await github.rest.issues.addLabels({ ...split(repo), issue_number: number, labels: [RUN_CI_LABEL] });
       labeled.push(number);
@@ -176,11 +176,13 @@ export * from "./request-path.js";
 export * from "./events.js";
 export * from "./gh.js";
 export * from "./pull-requests.js";
+export * from "./pull-request-reads.js";
 export * from "./summaries.js";
 export * from "./app.js";
 export * from "./releases.js";
 export * from "./jobs.js";
 export * from "./fix-pull-requests.js";
+export * from "./open-pull-requests.js";
 export * from "./statuses.js";
 export * from "./progress.js";
 export * from "./agent.js";

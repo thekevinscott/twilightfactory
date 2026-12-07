@@ -97,7 +97,7 @@ export default function tfExtension(pi: ExtensionAPI) {
     agents: {
       tend: (token, repo) => tendIssueAgents(ctx, token, repo),
     },
-    afterState: (token, repo) => releases.check(token, repo),
+    afterState: (client, repo) => releases.check(client, repo),
   });
   let core: ReturnType<typeof host> | undefined;
   const coreOf = (ctx: ExtensionContext) => {
