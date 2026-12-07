@@ -4,7 +4,7 @@ import { expect, test } from 'vitest';
 import { askedKevin } from '../../../../packages/twilight-factory/src/agent-owner.ts';
 import { agentImplementor } from '../../../../packages/twilight-factory/src/implementors/agent.ts';
 import { issueAgent, issueImplementor } from '../../../../packages/twilight-factory/src/implementors/issue.ts';
-import { changeMachine, checkout, fakeGitHub, git, repo } from './fakes.ts';
+import { commitChange, changeMachine, checkout, fakeGitHub, git, repo } from './fakes.ts';
 
 // #779: tf acts on each state of the issue machine (packages/state-machines/issue/README.md).
 
@@ -57,7 +57,7 @@ test('AGENT enters the agent machine', async () => {
 
 const commitIn = (cwd: string, dir: string) => {
   git(cwd, 'worktree', 'add', '-q', dir, '-b', 'issue-12');
-  git(dir, 'commit', '-q', '--allow-empty', '-m', 'Fix the thing');
+  commitChange(dir, '-m', 'Fix the thing');
 };
 
 // #1377: the branch's pull requests come from a REST read, which a 304 makes free.
@@ -119,7 +119,7 @@ test("The issue's DELIVER only pushes once its PR exists", async () => {
 test("The issue's DELIVER rewrites the open PR's body from the branch", async () => {
   const { cwd, dir } = setup();
   git(cwd, 'worktree', 'add', '-q', dir, '-b', 'issue-12');
-  git(dir, 'commit', '-q', '--allow-empty', '-m', 'Fix the thing', '-m', 'The thing now returns early on empty input.');
+  commitChange(dir, '-m', 'Fix the thing', '-m', 'The thing now returns early on empty input.');
   const github = delivering([{ number: 40, headRefName: 'issue-12', headRefOid: 'x', merged: false, closed: false, isDraft: false }]);
   const target = issueAgent({ github: github.github, repo, cwd, issue: { number: 12, title: 't', labels: ['claim'] }, launch: async () => undefined });
   await target.deliver(dir);
@@ -131,7 +131,7 @@ test("The issue's DELIVER rewrites the open PR's body from the branch", async ()
 test("The issue's DELIVER takes the open PR's summary from the commits it pushes now", async () => {
   const { cwd, dir } = setup();
   git(cwd, 'worktree', 'add', '-q', dir, '-b', 'issue-12');
-  git(dir, 'commit', '-q', '--allow-empty', '-m', 'Fix the thing', '-m', 'The thing now returns early on empty input.');
+  commitChange(dir, '-m', 'Fix the thing', '-m', 'The thing now returns early on empty input.');
   git(dir, 'push', '-q', 'origin', 'issue-12');
   git(dir, 'commit', '-q', '--allow-empty', '-m', 'Rework the thing', '-m', 'The thing now throws on empty input.');
   const github = delivering([{ number: 40, headRefName: 'issue-12', headRefOid: 'x', merged: false, closed: false, isDraft: false }]);
@@ -219,7 +219,7 @@ test("The issue's DELIVER opens a ready PR with auto-merge even when a commit sa
 test("The issue's DELIVER opens the PR body with the first commit's body", async () => {
   const { cwd, dir } = setup();
   git(cwd, 'worktree', 'add', '-q', dir, '-b', 'issue-12');
-  git(dir, 'commit', '-q', '--allow-empty', '-m', 'Fix the thing', '-m', 'The thing crashed on empty input, so it now returns early.');
+  commitChange(dir, '-m', 'Fix the thing', '-m', 'The thing crashed on empty input, so it now returns early.');
   git(dir, 'commit', '-q', '--allow-empty', '-m', 'Tidy the thing', '-m', 'A later body.');
   const github = delivering([]);
   const target = issueAgent({ github: github.github, repo, cwd, issue: { number: 12, title: 't', labels: ['claim'] }, launch: async () => undefined });

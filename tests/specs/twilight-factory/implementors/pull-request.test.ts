@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { expect, test } from 'vitest';
 import { pullRequestAgent, pullRequestImplementor } from '../../../../packages/twilight-factory/src/implementors/pull-request.ts';
-import { checkout, fakeGitHub, git, repo } from './fakes.ts';
+import { commitChange, checkout, fakeGitHub, git, repo } from './fakes.ts';
 
 // #779: tf acts on each state of the pull request machine (packages/state-machines/pull-request/README.md).
 
@@ -65,7 +65,7 @@ test("The PR's DELIVER rewrites the body of an issue's PR from its branch", asyn
   const { cwd } = checkout();
   const dir = path.join(cwd, '.worktrees', 'issue-12');
   git(cwd, 'worktree', 'add', '-q', dir, '-b', 'issue-12');
-  git(dir, 'commit', '-q', '--allow-empty', '-m', 'Fix the thing', '-m', 'The thing now returns early on empty input.');
+  commitChange(dir, '-m', 'Fix the thing', '-m', 'The thing now returns early on empty input.');
   git(dir, 'push', '-q', 'origin', 'issue-12');
   git(dir, 'commit', '-q', '--allow-empty', '-m', 'Act on review', '-m', 'A later body.');
   const github = fakeGitHub();
@@ -82,7 +82,7 @@ test("The PR's DELIVER leaves mermaid in commit bodies out of the PR's body", as
   const dir = path.join(cwd, '.worktrees', 'issue-12');
   git(cwd, 'worktree', 'add', '-q', dir, '-b', 'issue-12');
   const diagram = (heading: string, edge: string) => [heading, '', '```mermaid', 'flowchart TD', `    ${edge}`, '```'].join('\n');
-  git(dir, 'commit', '-q', '--allow-empty', '-m', 'Fix the thing', '-m', 'The thing waits now.', '-m', diagram('### After', 'A --> B'), '-m', diagram('### Before', 'A --> C'));
+  commitChange(dir, '-m', 'Fix the thing', '-m', 'The thing waits now.', '-m', diagram('### After', 'A --> B'), '-m', diagram('### Before', 'A --> C'));
   const github = fakeGitHub();
   const target = pullRequestAgent({ github: github.github, repo, cwd, pr, launch: async () => undefined });
   await target.deliver(dir);
