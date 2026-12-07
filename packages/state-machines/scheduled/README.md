@@ -13,18 +13,18 @@ Each agent works in `.worktrees/agent-<name>` on branch `agent-<name>`, with its
 
 Inputs:
 - `agents/<name>/agent.json` (git)
-- the state file in the worktree, and its `due`
-- whether the run is finished: its state is `complete`, and either its pull request is no longer open, or it made no commits and nothing is left in `.state/issues/` (GitHub)
+- whether a run is going: the state file exists, and the run is not complete, or its pull request is still open, or it made no commits and something is left in `.state/issues/` (GitHub)
+- the state file's `due`, the fire the last run answered; none when the agent never ran
 - the time
+
+The machine only runs for a folder in `agents/<name>/`; a tick starts there.
 
 ```mermaid
 flowchart TD
-    T[Tick] --> S{State file exists?}
-    S -- no --> N[NEW_RUN]
-    S -- yes --> F{Run finished?}
-    F -- no --> A[AGENT]
-    F -- yes --> D{Cron fired since<br/>the run was due?}
-    D -- yes --> N
+    T[agents/name/] --> R{Run going?}
+    R -- yes --> A[AGENT]
+    R -- no --> D{Cron fired since<br/>the last run was due?}
+    D -- yes --> N[NEW_RUN]
     D -- no --> W[WAIT]
 ```
 
@@ -34,7 +34,7 @@ Actions:
 - **WAIT**: nothing.
 
 Decisions:
-- A new agent, or one whose state file has no `due`, runs once right away: with nothing stored there is no earlier run to measure from.
+- A new agent, or one whose state file has no `due`, counts as due and runs once right away: with nothing stored there is no earlier run to measure from.
 - A fire while a run is still going does not start a second run. Once the run finishes, the fires it missed start one run, not one each.
 - An open pull request from the last run holds the next run back, so the pull-request machine and a new run never share the worktree.
 - The agent never touches GitHub. It reports through tf: its commits become a pull request, and each file it writes to `.state/issues/` becomes an issue. When the run finishes, tf files them with `fileReportedIssues` (#1120), under `agent.json`'s `label` and with a link to the run. A run with neither files nothing.
@@ -45,6 +45,6 @@ Decisions:
 `scheduledState(input)` is the decision above, as a pure function from a `ScheduledInput` to a `ScheduledState`. `scheduledMachine(inputs)` runs it on the generic machine ([twilight-state-machine](../state-machine/README.md)). `latestFire(cron, now)` is the cron's latest fire at or before `now`, as an ISO string: NEW_RUN writes it to `due`. Cron expressions are parsed with [cron-parser](https://www.npmjs.com/package/cron-parser).
 
 - `cron`: `agent.json`'s `cron`.
-- `stateFile`: the state file, `undefined` when the worktree or the file is missing.
-- `finished`: whether the run is finished, as above.
+- `running`: whether a run is going, as above.
+- `due`: the state file's `due`, `undefined` when the worktree, the file or the field is missing.
 - `now`: epoch milliseconds, so the machine stays pure.

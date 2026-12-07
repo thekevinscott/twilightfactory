@@ -15,9 +15,10 @@ export interface ScheduledStateFile {
 export interface ScheduledInput {
   // From agents/<name>/agent.json, read in UTC.
   cron: string;
-  stateFile: ScheduledStateFile | undefined;
-  // The run is complete, and its pull request is no longer open, or it has no commits and its comment is filed or it wrote none.
-  finished: boolean;
+  // A run started and is not finished: not complete, or its pull request is still open, or its reported issues are not filed yet.
+  running: boolean;
+  // The state file's `due`: the cron fire the last run answered. Undefined when the agent never ran.
+  due: string | undefined;
   // Epoch milliseconds, so the machine stays pure.
   now: number;
 }
@@ -28,11 +29,10 @@ export type ScheduledInputs = { [K in keyof ScheduledInput]: AsyncIterable<Sched
 export const latestFire = (cron: string, now: number): string =>
   CronExpressionParser.parse(cron, { currentDate: new Date(now + 1), tz: "UTC" }).prev().toISOString() ?? "";
 
-export const scheduledState = ({ cron, stateFile, finished, now }: ScheduledInput): ScheduledState => {
-  if (stateFile === undefined) { return "NEW_RUN"; }
-  if (!finished) { return "AGENT"; }
-  if (stateFile.due === undefined) { return "NEW_RUN"; }
-  return Date.parse(latestFire(cron, now)) > Date.parse(stateFile.due) ? "NEW_RUN" : "WAIT";
+export const scheduledState = ({ cron, running, due, now }: ScheduledInput): ScheduledState => {
+  if (running) { return "AGENT"; }
+  if (due === undefined) { return "NEW_RUN"; }
+  return Date.parse(latestFire(cron, now)) > Date.parse(due) ? "NEW_RUN" : "WAIT";
 };
 
 export const scheduledMachine = (inputs: ScheduledInputs): AsyncGenerator<ScheduledState, void, undefined> => machine(inputs, scheduledState);
