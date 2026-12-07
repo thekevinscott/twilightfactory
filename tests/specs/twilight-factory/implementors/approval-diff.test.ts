@@ -5,7 +5,7 @@ import { issueAgent } from '../../../../packages/twilight-factory/src/implemento
 import { checkout, fakeGitHub, git, repo } from './fakes.ts';
 
 // #1189: whether a PR needs Kevin's approval followed its diff against main. #1207: no PR waits on him, so every one
-// opens ready with auto-merge, and a draft left waiting from before goes ready on its next push.
+// opens ready with auto-merge. A draft left waiting from before goes ready through the pull request machine (#1233).
 
 const MACHINE = 'packages/state-machines/issue/src/issue.ts';
 const STATE_MACHINE = "Needs Kevin's approval: changes the state machine";
@@ -30,7 +30,7 @@ const change = (dir: string, file: string, text: string, ...message: string[]) =
   git(dir, 'commit', '-q', ...message.flatMap(line => ['-m', line]));
 };
 
-const delivering = (pulls: unknown[], draft = false) => fakeGitHub(({ url, body }) => {
+const delivering = (pulls: unknown[]) => fakeGitHub(({ url, body }) => {
   if (url.endsWith('/graphql')) {
     const query = String(body?.query);
     if (query.includes('IssuePullRequests')) { return { data: { repository: { issue: { closedByPullRequestsReferences: { nodes: pulls } } } } }; }
@@ -38,7 +38,7 @@ const delivering = (pulls: unknown[], draft = false) => fakeGitHub(({ url, body 
     if (query.includes('PullRequestCreate')) { return { data: { createPullRequest: { pullRequest: { url: 'https://github.com/owner/name/pull/40' } } } }; }
     return { data: {} };
   }
-  if (url.endsWith('/pulls/40')) { return { node_id: 'PR_40', draft, body: `${STATE_MACHINE}\n\nFixes #12` }; }
+  if (url.endsWith('/pulls/40')) { return { node_id: 'PR_40', draft: false, body: `${STATE_MACHINE}\n\nFixes #12` }; }
   return {};
 });
 
@@ -51,8 +51,6 @@ const deliver = async (dir: string, cwd: string, github: ReturnType<typeof fakeG
   const created = github.requests.find(({ body }) => String(body?.query).includes('PullRequestCreate'));
   return (created?.body?.variables as { input?: { draft: boolean; body: string } } | undefined)?.input;
 };
-
-const openDraft = { number: 40, url: 'https://github.com/owner/name/pull/40', headRefName: 'issue-12', headRefOid: 'x', merged: false, closed: false, isDraft: true };
 
 test("The issue's DELIVER opens a ready PR with auto-merge when a reworked branch no longer changes the machine", async () => {
   const { cwd, dir } = setup();
@@ -83,21 +81,4 @@ test("The issue's DELIVER opens a ready PR with auto-merge when the branch write
   expect(input?.draft).toBe(false);
   expect(input?.body.startsWith("Needs Kevin's approval")).toBe(false);
   expect(graphql(github.requests)).toEqual(['IssuePullRequests', 'RepositoryId', 'PullRequestCreate', 'EnableAutoMerge']);
-});
-
-test("The issue's DELIVER marks a draft ready with auto-merge once a rework drops what needed approval", async () => {
-  const { cwd, dir } = setup();
-  change(dir, MACHINE, 'export const state = "GO";\n', 'Go on an open issue', STATE_MACHINE);
-  change(dir, MACHINE, 'export const state = "WAIT";\n', 'Drop the machine change');
-  const github = delivering([openDraft], true);
-  await deliver(dir, cwd, github);
-  expect(graphql(github.requests)).toEqual(['IssuePullRequests', 'MarkPullRequestReady', 'EnableAutoMerge']);
-});
-
-test("The issue's DELIVER marks a draft waiting on approval ready with auto-merge while the branch still changes the machine", async () => {
-  const { cwd, dir } = setup();
-  change(dir, MACHINE, 'export const state = "GO";\n', 'Go on an open issue', STATE_MACHINE);
-  const github = delivering([openDraft], true);
-  await deliver(dir, cwd, github);
-  expect(graphql(github.requests)).toEqual(['IssuePullRequests', 'MarkPullRequestReady', 'EnableAutoMerge']);
 });

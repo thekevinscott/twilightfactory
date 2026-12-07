@@ -1,7 +1,7 @@
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
 
-// The pr-pane/needs-kevin fixture: draft pull request #61 waits on Kevin's approval and closes #55;
+// The pr-pane/needs-kevin fixture: draft pull request #61 opens with "Needs Kevin's approval" and closes #55;
 // draft pull request #62 closes #56 and asks for nothing.
 const start = async (terminal) => {
   const { term } = await startTf(terminal, {
@@ -13,9 +13,10 @@ const start = async (terminal) => {
   return term;
 };
 
-test("An issue whose draft pull request waits on Kevin's approval shows 🙋", async ({ terminal }) => {
+// #1233: no pull request waits on Kevin, so an approval line on a draft no longer asks for him.
+test("An issue whose draft pull request asks for Kevin's approval shows 🏷️, not 🙋", async ({ terminal }) => {
   const term = await start(terminal);
-  await expectTerminal(term.getByText(/#55\s+🙋\s+Its draft waits on Kevin/)).toBeVisible({ timeout: 15_000 });
+  await expectTerminal(term.getByText(/#55\s+🏷️\s+Its draft waits on Kevin/)).toBeVisible({ timeout: 15_000 });
 }, 30_000);
 
 test('An issue whose closing pull request is a draft shows 🏷️, not ●', async ({ terminal }) => {

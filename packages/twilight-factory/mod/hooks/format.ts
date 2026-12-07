@@ -63,10 +63,22 @@ const label = (main: Main) => {
   return state
 }
 
-export const status = ({ main, error, failure, warning, behind, readOnly }: Snapshot) => {
+// tf's loop builds a snapshot each read, in seconds, and answers with its last one while a build is slow (#1231).
+// One older than this means the loop is stuck (#1238).
+export const STALE_MS = 3 * 60_000
+
+const age = (ms: number) => (ms < 3_600_000 ? `${Math.floor(ms / 60_000)}m` : `${Math.floor(ms / 3_600_000)}h`)
+
+// NaN for a snapshot with no build time.
+export const snapshotAge = ({ builtAt }: Snapshot) => Date.now() - Date.parse(builtAt ?? '')
+
+export const status = (snapshot: Snapshot) => {
+  const { main, error, failure, warning, behind, readOnly } = snapshot
   const state = (failure && `tf ${FAILED[failure]}`) ?? error ?? [main ? label(main) : '⚪ checking', ...(readOnly ? ['read-only: another session is active'] : [])].join(' · ')
+  const stale = snapshotAge(snapshot)
+  const old = stale >= STALE_MS ? [`stale: ${age(stale)} old`] : []
   const lag = behind ? [`main is ${behind} commit${behind === 1 ? '' : 's'} behind origin/main`] : []
-  return [state, ...[...lag, ...(warning ? [warning] : [])].map(text => `⚠ ${text}`)].join(' · ')
+  return [state, ...[...old, ...lag, ...(warning ? [warning] : [])].map(text => `⚠ ${text}`)].join(' · ')
 }
 
 const PROGRESS_CHUNKS = 8
@@ -102,11 +114,6 @@ export const byline = ({ author, labels }: IssueDetail) => [author, ...(labels.l
 
 const lines = (text: string) => text.split('\n').length
 
-// The approval view: its ask, the draft and its files, the others waiting, and the draft's body, which over-counts
-// by its first line.
-const approvalRows = ({ approvals: [pr, ...others] = [] }: IssueDetail) =>
-  pr ? 3 + pr.files.length + lines(pr.body) + (others.length > 0 ? 1 + others.length : 0) : 0
-
 // Claude Code opens an inline pane at a third of the terminal unless asked for more, caps it to what chat spares,
 // and lets a size the person dragged or keyed win.
 // The issue view's Diff tab draws this many lines at most: the host refuses a tree over 20000 nodes (#870).
@@ -121,7 +128,7 @@ const commentRows = (comments: IssueDetail['comments']) => comments.reduce((sum,
 const tabRows = (issue: IssueDetail, tab: Opened['tab']) => {
   const pr = issue.pullRequest
   if (tab === 'agent') { return 2 + AGENT_LOG }
-  if (tab === 'pr' && (pr || approvalRows(issue) > 0)) { return approvalRows(issue) + (pr ? 1 + lines(pr.body || ' ') + commentRows(pr.comments) : 0) }
+  if (tab === 'pr' && pr) { return 1 + lines(pr.body || ' ') + commentRows(pr.comments) }
   if (tab === 'diff' && pr) { return Math.min(pr.diff.length, DIFF_TAB) + 1 }
   if (tab === 'pr' || tab === 'diff') { return 1 }
   return 3 + lines(issue.body || ' ') + commentRows(issue.comments)

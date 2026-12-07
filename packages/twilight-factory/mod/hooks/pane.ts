@@ -6,7 +6,7 @@ import { wanted } from './format'
 import { owns } from './issue'
 import { MENU_ROWS } from './menu'
 import { liveAgents } from './running'
-import type { Fading, Issue, Opened, RunMenu, Running, SettingsView, Snapshot } from '../types'
+import type { Fading, Issue, Opened, RunMenu, Running, ScheduledView, SettingsView, Snapshot } from '../types'
 
 // The pane's state, shared by the features that draw into it.
 
@@ -39,6 +39,11 @@ export const settings = atom({ plugin: 'tf', key: 'settings' } as const, { open:
 
 // The settings popover: a border above and below, the Esc hint, then a row per setting, or one saying there are none.
 export const settingsRows = ({ values }: SettingsView) => 3 + Math.max(1, Object.keys(values ?? {}).length)
+
+export const scheduled = atom({ plugin: 'tf', key: 'scheduled' } as const, { open: false } as ScheduledView, { shape: 'scheduled-1' })
+
+// The robot button's popover: a border above and below, the Esc hint, then a row per agent, or one saying there are none.
+export const scheduledRows = ({ agents: listed }: ScheduledView) => 3 + Math.max(1, listed?.length ?? 0)
 
 export const agents = atom({ plugin: 'tf', key: 'agents' } as const, [] as Running[], { shape: 'agents-2' })
 
@@ -78,7 +83,7 @@ export async function refreshAgents($: EngineInterface) {
 }
 
 // Rows the list or the issue view draws beyond what wanted counts: expanded sub-issues, fading rows, the command bar, the issue's agent, and room
-// under the status row for the open menu or settings, which float over the list (#950, #1004).
+// under the status row for the open menu, settings or scheduled agents, which float over the list (#950, #1004).
 async function extraRows($: EngineInterface, number: number) {
   if (number === 0) {
     const shown = await read($, snapshot)
@@ -89,7 +94,8 @@ async function extraRows($: EngineInterface, number: number) {
     const extra = subs + faded + header + (session.bar ? 1 : 0)
     const rows = wanted(shown, { number: 0 }) + extra
     const shownSettings = await read($, settings)
-    const popover = Math.max((await read($, menu)).open ? MENU_ROWS : 0, shownSettings.open ? settingsRows(shownSettings) : 0)
+    const shownScheduled = await read($, scheduled)
+    const popover = Math.max((await read($, menu)).open ? MENU_ROWS : 0, shownSettings.open ? settingsRows(shownSettings) : 0, shownScheduled.open ? scheduledRows(shownScheduled) : 0)
     return extra + (popover > 0 ? Math.max(0, 1 + popover - rows) : 0)
   }
   return (await $.agent.list()).some(owns(number)) ? 1 : 0

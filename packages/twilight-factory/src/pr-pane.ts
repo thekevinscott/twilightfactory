@@ -267,10 +267,9 @@ export const pullRequestPane = (
       marks.asking = new Set(asking);
       update();
     },
-    conflicted: (numbers: number[], inReview: number[] = [], awaiting: number[] = []) => {
+    conflicted: (numbers: number[], inReview: number[] = []) => {
       marks.conflicted = new Set(numbers);
       marks.inReview = new Set(inReview);
-      marks.awaiting = new Set(awaiting);
       update();
     },
     phases: (next: Map<number, string>) => {

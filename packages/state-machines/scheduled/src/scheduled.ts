@@ -29,6 +29,10 @@ export type ScheduledInputs = { [K in keyof ScheduledInput]: AsyncIterable<Sched
 export const latestFire = (cron: string, now: number): string =>
   CronExpressionParser.parse(cron, { currentDate: new Date(now + 1), tz: "UTC" }).prev().toISOString() ?? "";
 
+// The cron's first fire after `now`, as an ISO string.
+export const nextFire = (cron: string, now: number): string =>
+  CronExpressionParser.parse(cron, { currentDate: new Date(now), tz: "UTC" }).next().toISOString() ?? "";
+
 export const scheduledState = ({ cron, running, due, now }: ScheduledInput): ScheduledState => {
   if (running) { return "AGENT"; }
   if (due === undefined) { return "NEW_RUN"; }

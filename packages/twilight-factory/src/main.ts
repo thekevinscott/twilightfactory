@@ -63,14 +63,13 @@ program
     }
   });
 
-program
-  .command("settings")
-  .description("print this checkout's settings, from .twilightfactory/state.json, changing nothing")
+program.command("settings").description("print this checkout's settings, from .twilightfactory/state.json, changing nothing")
   .requiredOption("--json", "as JSON")
-  .action(async () => {
-    const { listSettings } = await import("./settings.js");
-    process.stdout.write(`${JSON.stringify(await listSettings(process.cwd()))}\n`);
-  });
+  .action(async () => { process.stdout.write(`${JSON.stringify(await (await import("./settings.js")).listSettings(process.cwd()))}\n`); });
+
+program.command("agents").description("print each scheduled agent in agents/*/agent.json with its next and latest cron fire, changing nothing")
+  .requiredOption("--json", "as JSON")
+  .action(async () => { process.stdout.write(`${JSON.stringify(await (await import("./scheduled-agents.js")).listScheduledAgents(process.cwd()))}\n`); });
 
 program
   .command("set")
@@ -125,17 +124,6 @@ program
   .action(async (project: string) => {
     const { followTranscripts } = await import("./transcripts.js");
     await followTranscripts(project, row => process.stdout.write(`${JSON.stringify(row)}\n`));
-  });
-
-program.command("approve <pr>").description("approve a draft waiting on Kevin's approval: mark it ready, then auto-merge takes over")
-  .action(async (pr: string) => (await import("./answer.js")).approve(process.cwd(), Number(pr)));
-
-program
-  .command("reject <pr>")
-  .description("reject a draft waiting on Kevin's approval: close it with a comment")
-  .action(async (pr: string) => {
-    const { reject } = await import("./answer.js");
-    await reject(process.cwd(), Number(pr));
   });
 
 program

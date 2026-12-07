@@ -76,17 +76,6 @@ const restart = async (dir: string, branch: string) => {
   await writeFile(file, `${JSON.stringify({ ...state, state: "not-started" })}\n`);
 };
 
-// No PR waits on Kevin (#1207): a draft still waiting on his approval from before goes ready with auto-merge on its
-// next push. Runs before the body update, which drops the approval line it checks for.
-const readyWhenWaiting = async ({ github, repo }: IssueAgentContext, pr: gh.IssuePullRequest) => {
-  if (!pr.draft) { return; }
-  const [owner = "", name = ""] = repo.split("/");
-  const { data } = await github.rest.pulls.get({ owner, repo: name, pull_number: pr.number });
-  if (!(data.draft && (data.body ?? "").trimStart().startsWith(gh.NEEDS_APPROVAL))) { return; }
-  await gh.approvePullRequest(github, data.node_id);
-  await gh.enableAutoMerge(github, { nodeId: data.node_id, draft: false });
-};
-
 // CREATE_PR, or PUSH once the PR exists. The PR's body names the issue, so the issue closes when it merges, and follows
 // the branch on every push (#1188).
 const deliver = (context: IssueAgentContext, branch: string) => async (dir: string) => {
@@ -100,11 +89,10 @@ const deliver = (context: IssueAgentContext, branch: string) => async (dir: stri
   const body = await pullRequestBody(dir, issue.number);
   await push(dir, branch);
   if (open) {
-    await readyWhenWaiting(context, open);
     await gh.updatePullRequestBody(github, repo, open.number, body);
     return;
   }
-  const url = await gh.createPullRequest(github, repo, { head: branch, base: "main", title: issue.title, body, draft: false });
+  const url = await gh.createPullRequest(github, repo, { head: branch, base: "main", title: issue.title, body });
   const number = Number(url.split("/").at(-1));
   await gh.autoMerge(github, repo, number);
   if (issue.labels.includes(gh.RED_LABEL)) { await gh.addLabel(github, repo, number, gh.RUN_CI_LABEL); }

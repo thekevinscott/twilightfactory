@@ -1,4 +1,4 @@
-import type { Register } from 'claude-code'
+import type { EngineInterface, Register } from 'claude-code'
 
 // tf delivers its agents' work, so they may neither run gh nor push. Matched by name as well as type: an agent the
 // model starts for an issue is general-purpose, and tf-worker's own hook never runs on it (#1131).
@@ -6,13 +6,24 @@ const TF_AGENT = /^(?:(?:issue|pr) #\d+|agent [\w.-]+)$/
 const GH = /(?:^|[\s;&|(`])gh(?:\s|$)/
 const PUSH = /(?:^|[\s;&|(`])git(?:\s+-[cC]\s+\S+|\s+--?[\w-]+(?:=\S+)?)*\s+push(?:\s|$)/
 const REASON = 'tf-worker: no gh and no git push. Commit your work; tf pushes it. To say something, write comment.md next to the state file.'
+// A hook fires on every hand-back; a memory rule only when the orchestrator recalls it (#1244).
+const PREMISE = "tf: before you file or relay this report, check its premise against Kevin's decisions. Where they conflict, the agent is wrong."
+
+async function isTfAgent($: EngineInterface, agentId: string) {
+  const agent = (await $.agent.list()).find(({ id }) => id === agentId)
+  return Boolean(agent && (agent.type === 'tf-worker' || TF_AGENT.test(agent.description)))
+}
 
 export function workerGuard(on: Parameters<Register>[0]) {
   on('tool.check', { tool: 'Bash' }, async ($, e, next) => {
-    if (!e.agentId) { return next(e) }
-    const agent = (await $.agent.list()).find(({ id }) => id === e.agentId)
-    if (!(agent && (agent.type === 'tf-worker' || TF_AGENT.test(agent.description)))) { return next(e) }
+    if (!(e.agentId && (await isTfAgent($, e.agentId)))) { return next(e) }
     const command = String((e.input as { command?: unknown } | undefined)?.command ?? '')
     return GH.test(command) || PUSH.test(command) ? { decision: 'deny', reason: REASON } : next(e)
+  })
+
+  on('agent.report', async ($, e, next) => {
+    const reported = await next(e)
+    if (reported.consumed !== undefined || e.parentAgentId || !(await isTfAgent($, e.agentId))) { return reported }
+    return { ...reported, text: `${reported.text}\n\n${PREMISE}` }
   })
 }
