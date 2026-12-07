@@ -24,8 +24,8 @@ test.each([
   'gh run list --workflow tests.yml --branch main --limit 5 --json databaseId,conclusion',
   'gh run view 123 --json jobs',
   'gh run download 123 --pattern test-results-* --dir /tmp/speed/123',
-])('The speed agent may run %s', command => {
-  expect(run(worktree('agent-speed'), command).status).toBe(0);
+])('The tests-speed agent may run %s', command => {
+  expect(run(worktree('agent-tests-speed'), command).status).toBe(0);
 });
 
 test.each([
@@ -37,9 +37,9 @@ test.each([
   'gh run list; gh issue create --title x',
   'gh run view 123 && gh run rerun 123',
   'gh run list | sh',
-  'git push origin agent-speed',
-])('The speed agent may not run %s', command => {
-  const { status, stderr } = run(worktree('agent-speed'), command);
+  'git push origin agent-tests-speed',
+])('The tests-speed agent may not run %s', command => {
+  const { status, stderr } = run(worktree('agent-tests-speed'), command);
   expect(status).toBe(2);
   expect(stderr).toContain('comment.md');
 });
