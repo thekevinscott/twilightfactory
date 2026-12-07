@@ -39,9 +39,8 @@ const refusedSection = async (cwd: string, branch: string, stateFile: string) =>
   return refused ? ["", "", "tf's push of your commits was refused. Fix your commits so it goes through; don't rewrite any already on origin:", "", refused].join("\n") : "";
 };
 
-// The task of the subagent a start request asks for (agent-requests.ts). A scheduled agent's comes from its folder in
-// agents/, read from the checkout tf runs in. With `cwd`, the checkout, an issue or pull request agent's also carries
-// why tf's last push was refused.
+// The task of the subagent a start request asks for (agent-requests.ts). With `cwd`, the checkout, it also carries why
+// tf's last push was refused. A scheduled agent's comes from its folder in agents/, read from the checkout tf runs in.
 export const agentPrompt = async (github: GitHub, repo: string, kind: AgentKind | "agent", target: number | string, cwd?: string) => {
   if (kind === "agent") { return scheduledAgentPrompt(process.cwd(), String(target)); }
   const number = Number(target);

@@ -43,8 +43,9 @@ test("A PR's agent that finishes with commits is pushed without waiting for the 
   const dir = path.join(cwd, '.worktrees', 'fix-thing');
   const fake = conflicted();
   const tick = { github: fake.github, repo, cwd, requests: mod, onAgentEnd: () => void tickPullRequest(tick, pr({ autoMerge: false })) };
+  // Auto-merge goes off first, then the agent starts (#1198).
   await tickPullRequest(tick, pr());
-  await tickPullRequest(tick, pr());
+  await tickPullRequest(tick, pr({ autoMerge: false }));
   git(dir, 'commit', '-q', '--allow-empty', '-m', 'Resolve the conflict');
   const stateFile = path.join(dir, '.state/pr/agent.json');
   writeFileSync(stateFile, JSON.stringify({ ...readState(stateFile), state: 'complete' }));

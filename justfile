@@ -14,7 +14,8 @@ install:
     cd packages/gh && pnpm install
     cd packages/twilight-factory && pnpm install
     pnpm install
-    node_modules/.bin/lefthook install --reset-hooks-path
+    node_modules/.bin/lefthook install --reset-hooks-path --force
+    bash .lefthook/install-pre-push.sh
 
 lint:
     pnpm run lint

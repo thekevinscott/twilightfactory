@@ -36,5 +36,7 @@ test('The dot spins on a row whose pull request has an agent at work, though the
   journal.write(`agent: start ${JSON.stringify({ kind: 'pr', number: 92, dir, stateFile })}\n`);
   await vi.waitFor(() => expect(JSON.parse(readFileSync(stateFile, 'utf8'))).toMatchObject({ state: 'working' }), { timeout: 20_000 });
   await expectTerminal(term.getByText('◐ #91 Open and in review')).toBeVisible({ timeout: 20_000 });
-  expect(term.getByText('🤖').cells).toEqual([]);
+  // The status row's robot button opens the scheduled agents (#1239); only the issue row's would mark an agent.
+  const [issueRow] = term.getByText('#91 Open and in review').cells;
+  expect(term.getByText('🤖').cells.filter(({ row }) => row === issueRow?.row)).toEqual([]);
 }, 60_000);

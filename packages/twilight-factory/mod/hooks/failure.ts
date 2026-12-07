@@ -11,6 +11,8 @@ export const FAILED: Record<Failure, string> = {
   'timed-out': 'timed out',
   refused: 'read-only: another session is active',
   denied: 'denied',
+  'no-agent-type': 'no tf-worker agent type',
+  'hook-refused': 'a hook or permission rule refused it',
 }
 
 type Logs = Pick<EngineInterface, 'ui'>
@@ -38,6 +40,12 @@ export function thrown($: Logs, argv: readonly string[], error: unknown): Failur
 
 export function denied($: Logs, what: string, deny: string): Failure {
   return logged($, 'denied', `${what}: ${deny}`)
+}
+
+// Claude Code names a missing agent type in its own words; any other refusal of a spawn carries a hook's or a rule's
+// reason, which the pane never draws (#1285).
+export function spawnDenied($: Logs, what: string, deny: string): Failure {
+  return logged($, /names no agent this call can dispatch/.test(deny) ? 'no-agent-type' : 'hook-refused', `${what}: ${deny}`)
 }
 
 const oneLine = (text: string) => text.replace(/\p{Cc}+/gu, ' ').trim()
