@@ -46,7 +46,6 @@ export interface IssueAgentContext {
   cwd: string;
   issue: { number: number; title: string; labels: readonly string[] };
   launch: AgentTarget["launch"];
-  open?: AgentTarget["open"];
 }
 
 const branchPullRequests = async ({ github, repo, issue }: IssueAgentContext, branch: string) =>
@@ -113,7 +112,6 @@ export const issueAgent = (context: IssueAgentContext): AgentTarget => {
     from: "main",
     stateFile: ISSUE_STATE_FILE,
     launch: context.launch,
-    ...(context.open ? { open: context.open } : {}),
     deliver: deliver(context, branch),
     delivered: async dir => {
       const pulls = await branchPullRequests(context, branch);
