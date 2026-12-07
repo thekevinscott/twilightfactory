@@ -140,7 +140,9 @@ program
   });
 
 program.command("claim <issue>").description("add claim to an issue, so tf starts its agents")
-  .action(async (issue: string) => (await import("./claim.js")).claimIssue(process.cwd(), Number(issue)));
+  .option("--started", "its agent is already running, so tf starts no other")
+  .action(async (issue: string, { started }: { started?: boolean }) =>
+    (await import("./claim.js")).claimIssue(process.cwd(), Number(issue), undefined, started));
 
 program
   .command("status")
