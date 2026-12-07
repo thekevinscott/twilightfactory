@@ -151,6 +151,31 @@
       }
     },
     {
+      // Every GitHub call goes through packages/gh, so one place paces, caches and counts them (#1379).
+      "includes": ["**", "!packages/gh/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": { "patterns": [{ "group": ["@octokit/*"], "message": "Call GitHub through a named function in packages/gh (#1379)." }] }
+            }
+          }
+        }
+      }
+    },
+    {
+      // The same for tf's own code, by call. The listed files hold the calls the audit found; drop each as #1387 and #1393 move it into packages/gh.
+      "includes": ["packages/**", "!packages/gh/**", "!**/tests/**", "!**/*.test.ts"],
+      "plugins": [
+        {
+          "path": "./lint/github-calls.grit",
+          "includes": ["**", "!packages/twilight-factory/src/agent-prompt.ts", "!packages/twilight-factory/src/claim.ts", "!packages/twilight-factory/src/close.ts", "!packages/twilight-factory/src/issue-machines.ts", "!packages/twilight-factory/src/mark-reviewed.ts", "!packages/twilight-factory/src/pane-issues.ts", "!packages/twilight-factory/src/pull-request-tick.ts", "!packages/twilight-factory/src/scheduled-agents.ts", "!packages/twilight-factory/src/worktrees.ts"]
+        },
+        "./lint/gh-cli.grit"
+      ]
+    },
+    {
       // Pi loads extensions, and vitest loads configs and reporters, through a default export.
       "includes": ["packages/twilight-factory/src/extension.ts", "packages/twilight-factory/src/agent-tools.ts", "**/vitest.config.ts", "tests/progress-reporter.ts"],
       "linter": { "rules": { "style": { "noDefaultExport": "off" } } }

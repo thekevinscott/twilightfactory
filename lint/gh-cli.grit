@@ -1,0 +1,6 @@
+language js
+
+`$run($command, $args)` as $call where {
+  $command <: or { `"gh"`, `'gh'` },
+  register_diagnostic(span = $call, message = "Call GitHub through a named function in packages/gh, not the gh CLI (#1379).")
+}
