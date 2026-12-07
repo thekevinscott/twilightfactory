@@ -4,17 +4,15 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test } from 'curtaincall/vitest';
 import { expect } from 'vitest';
-import { isGithubWrite, loopJournal, startReadOnly } from '../../claude-code.ts';
+import { clockTicks, isGithubWrite, loopJournal, startReadOnly } from '../../claude-code.ts';
 
 // Each refresh the mod could start an agent on; a session that isn't the active one starts none (#625).
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 
-const isStateRead = ({ method, url }: { method: string; url: string }) => method === 'GET' && url.includes('/actions/workflows/tests.yml/runs');
-
 // Three more refreshes, every one of which would have started the agent in the active session. The mod reads GitHub
-// when the loop's journal says it changed (#749).
-const afterRefreshes = (journal: ReturnType<typeof loopJournal>, log: string) => journal.refreshes(() => requestLog(log).filter(isStateRead).length, 3);
+// when the loop's journal says it changed (#749), through the loop (#1158), so a refresh is counted by its start of the loop.
+const afterRefreshes = (journal: ReturnType<typeof loopJournal>, systemd: string) => journal.refreshes(() => clockTicks(systemd), 3);
 
 const toModel = (text: string) => (log: string) => requestLog(log).filter(({ url, body }) => url.includes('/v1/messages') && body.includes(text));
 
@@ -24,24 +22,24 @@ test('A read-only session starts no new agent in an issue worktree whose agent s
   const journal = loopJournal();
   const cwd = gitRepo();
   execFileSync('git', ['worktree', 'add', '-q', '.worktrees/issue-91', '-b', 'issue-91', 'origin/main'], { cwd });
-  const { log } = await startReadOnly(terminal, { mod, fixture: 'tf-mod/follow-up', cwd, env: { TF_JOURNAL: journal.file } });
-  await afterRefreshes(journal, log);
+  const { log, systemd } = await startReadOnly(terminal, { mod, fixture: 'tf-mod/follow-up', cwd, env: { TF_JOURNAL: journal.file } });
+  await afterRefreshes(journal, systemd);
   expect(toModel('Work on issue #91')(log)).toEqual([]);
   expect(requestLog(log).filter(isGithubWrite)).toEqual([]);
 }, 60_000);
 
 test('A read-only session neither marks nor resolves a conflicting pull request', async ({ terminal }) => {
   const journal = loopJournal();
-  const { log } = await startReadOnly(terminal, { mod, fixture: 'tf-mod/conflicted', env: { TF_JOURNAL: journal.file } });
-  await afterRefreshes(journal, log);
+  const { log, systemd } = await startReadOnly(terminal, { mod, fixture: 'tf-mod/conflicted', env: { TF_JOURNAL: journal.file } });
+  await afterRefreshes(journal, systemd);
   expect(toModel('conflicts with its base')(log)).toEqual([]);
   expect(requestLog(log).filter(isGithubWrite)).toEqual([]);
 }, 60_000);
 
 test('A read-only session starts no red fixer and adds no worktree when a run on main fails', async ({ terminal }) => {
   const journal = loopJournal();
-  const { log, cwd } = await startReadOnly(terminal, { mod, fixture: 'red-fixer/red', env: { TF_JOURNAL: journal.file } });
-  await afterRefreshes(journal, log);
+  const { log, cwd, systemd } = await startReadOnly(terminal, { mod, fixture: 'red-fixer/red', env: { TF_JOURNAL: journal.file } });
+  await afterRefreshes(journal, systemd);
   expect(toModel('Main is red.')(log)).toEqual([]);
   expect(worktrees(cwd)).toEqual([]);
   expect(requestLog(log).filter(isGithubWrite)).toEqual([]);
