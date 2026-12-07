@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { cpSync, mkdirSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall';
@@ -8,7 +8,7 @@ import { expect, vi } from 'vitest';
 import { startClaude } from '../../claude-code.ts';
 
 // #1239: a robot button in the status row lists the scheduled agents in agents/*/agent.json with their next run, and
-// runs one now.
+// runs one now. #1253: running one now asks tf's loop for the run, so it is delivered as a cron run is.
 
 const COLS = 160;
 
@@ -105,9 +105,19 @@ test('Enter on the robot button lists each scheduled agent with its next run, an
   await until(ringHolds(term, /^🤖$/));
 }, 60_000);
 
-test('Down rings a scheduled agent, and Enter on it asks to run it now; Run starts it with its brief', async ({ terminal }) => {
-  const { log, next } = await proxyRequests();
-  const term = start(terminal, withAgents(), log);
+// qa ran before: its worktree keeps the state file of a finished run, due at the fire it answered.
+const ranBefore = (cwd: string) => {
+  const file = path.join(cwd, '.worktrees', 'agent-qa', '.state', 'scheduled', 'agent.json');
+  mkdirSync(path.dirname(file), { recursive: true });
+  writeFileSync(file, `${JSON.stringify({ state: 'complete', tries: 0, due: '2026-01-01T03:00:00.000Z' })}\n`);
+  return file;
+};
+
+test('Down rings a scheduled agent, and Enter on it asks to run it now; Run marks it due for tf\'s loop and starts nothing itself', async ({ terminal }) => {
+  const { log } = await proxyRequests();
+  const cwd = withAgents();
+  const stateFile = ranBefore(cwd);
+  const term = start(terminal, cwd, log);
   await openAgents(term);
   await expectTerminal(term.getByText(/qa +\d{4}-/)).toBeVisible({ timeout: 15_000 });
   for (let step = 0; step < 4 && !ringHolds(term, /^qa\b/)(); step += 1) {
@@ -128,6 +138,8 @@ test('Down rings a scheduled agent, and Enter on it asks to run it now; Run star
   term.write('\x1b[A');
   await expectTerminal(term.getByText('❯ 1. Run')).toBeVisible();
   term.write('\r');
-  const request = await next(({ url, body }) => url.includes('/v1/messages') && body.includes(`${BRIEF} (qa)`));
-  expect(request.body).not.toContain(`${BRIEF} (nightly)`);
+  // A state file with no `due` counts as due, so the scheduled machine starts the run on tf's next tick.
+  await expect.poll(() => JSON.parse(readFileSync(stateFile, 'utf8')), { timeout: 15_000 }).toEqual({ state: 'complete', tries: 0 });
+  await settle();
+  expect(requestLog(log).some(({ body }) => body.includes(`${BRIEF} (qa)`))).toBe(false);
 }, 60_000);

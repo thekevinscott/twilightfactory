@@ -2,17 +2,16 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
 import { clearBusy, markBusy } from './busy'
-import { denied, exited, FAILED, runJson, thrown } from './failure'
+import { FAILED, runJson, thrown } from './failure'
 import { cliPath } from './format'
 import { run } from './home'
 import { PANE, resize, scheduledRows, session } from './pane'
 import type { Ui } from './pane'
-import { claudePid, refusal } from './session'
+import { refusal } from './session'
 import type { ScheduledAgent, ScheduledView } from '../types'
 
-// The robot button lists the agents in agents/<name>/ with their next run, and starts one now as its cron would
-// (#1239): in .worktrees/agent-<name> from origin/main, briefed with its system.md, with the state file a scheduled
-// run writes (packages/state-machines/scheduled/README.md).
+// The robot button lists the agents in agents/<name>/ with their next run (#1239), and asks tf's loop to run one now
+// (#1253; packages/state-machines/scheduled/README.md).
 
 const scheduled = atom({ plugin: 'tf', key: 'scheduled' } as const, { open: false } as ScheduledView, { shape: 'scheduled-1' })
 
@@ -71,54 +70,31 @@ export function scheduledKeys(on: Parameters<Register>[0]) {
   })
 }
 
-// Commits tf hasn't pushed are a run's work, so a new run never resets them away.
-async function undelivered($: EngineInterface, dir: string) {
-  const { exitCode, stdout } = await run($, ['git', 'rev-list', '--count', 'HEAD', '--not', '--remotes=origin'], { cwd: dir })
-  return exitCode === 0 && Number(stdout.trim()) > 0
-}
-
-// The worktree stays between runs: a new run resets it to origin/main, as NEW_RUN does. Why not, if it couldn't.
-async function freshWorktree($: EngineInterface, top: string, name: string) {
-  const dir = `${top}/.worktrees/agent-${name}`
-  await run($, ['git', 'fetch', '-q', 'origin', 'main'], { cwd: top })
-  const exists = await $.fs.exists(dir)
-  if (exists && (await undelivered($, dir))) { return { dir, why: 'unpushed commits' } }
-  const argv = exists ? ['git', 'reset', '-q', '--hard', 'origin/main'] : ['git', 'worktree', 'add', '-q', dir, '-B', `agent-${name}`, 'origin/main']
-  const made = await run($, argv, { cwd: exists ? dir : top })
-  return { dir, why: made.exitCode === 0 ? undefined : `git ${FAILED[exited($, argv, made)]}` }
-}
-
-async function spawnRun($: EngineInterface, cwd: string, { name, due }: ScheduledAgent) {
+// The scheduled machine starts a run when the state file has no `due`, and tf's loop delivers it as a cron run (#1253).
+// No worktree or no state file means the agent never ran, which is due already.
+async function markDue($: EngineInterface, cwd: string, name: string) {
   const description = `agent ${name}`
   if ((await $.agent.list()).some(agent => agent.description === description && LIVE.has(agent.status))) {
     $.ui.toast(`tf: ${name} is already running`)
     return
   }
   const top = (await run($, ['git', 'rev-parse', '--show-toplevel'], { cwd })).stdout.trim()
-  const { dir, why } = await freshWorktree($, top, name)
-  if (why) {
-    $.ui.toast(`tf: ${name} not started: ${why}`)
-    return
+  const file = `${top}/.worktrees/agent-${name}/.state/scheduled/agent.json`
+  const text = await $.fs.read(file).catch(() => '')
+  if (text) {
+    const { due: _, ...state } = JSON.parse(text) as { state?: string; due?: string }
+    // <FLAG:3> A run the state file says isn't complete is left alone; one whose pull request is still open is not
+    // visible here, so its next run starts once that pull request closes.
+    if (state.state !== 'complete') {
+      $.ui.toast(`tf: ${name} is already running`)
+      return
+    }
+    await $.fs.write(file, `${JSON.stringify(state)}\n`)
   }
-  const brief = await $.fs.read(`${dir}/agents/${name}/system.md`).catch(() => '')
-  if (!brief) {
-    $.ui.toast(`tf: ${name} not started: no system.md on main`)
-    return
-  }
-  // <FLAG:2> A tf-worker, as tf starts issue agents: the README says a scheduled agent never touches GitHub.
-  const { deny, agentId } = await $.agent.spawn({ prompt: brief, description, subagentType: 'tf-worker', cwd: dir })
-  if (deny) {
-    $.ui.toast(`tf: ${name} not started: ${FAILED[denied($, description, deny)]}`)
-    return
-  }
-  // <FLAG:1> Delivering the run's commits and reports is tf's loop's, once it runs scheduled agents (#1125): this
-  // state file is what it reads.
-  const state = { state: 'working', tries: 0, ...(due ? { due } : {}), pid: Number(await claudePid($)), ...(agentId ? { agent: agentId } : {}) }
-  await $.fs.write(`${dir}/.state/scheduled/agent.json`, `${JSON.stringify(state)}\n`)
-  $.ui.toast(`tf: ${name} started`)
+  $.ui.toast(`tf: ${name} runs on tf's next tick`)
 }
 
-async function startRun($: EngineInterface, agent: ScheduledAgent) {
+async function requestRun($: EngineInterface, agent: ScheduledAgent) {
   const busy = `agent ${agent.name}`
   markBusy($, busy)
   try {
@@ -127,8 +103,7 @@ async function startRun($: EngineInterface, agent: ScheduledAgent) {
       $.ui.toast(`tf: ${agent.name} not started: ${FAILED[refused]}`)
       return
     }
-    const cwd = session.cwd ?? '.'
-    await spawnRun($, cwd, agent).catch((error: unknown) => $.ui.toast(`tf: ${agent.name} not started: ${FAILED[thrown($, ['git'], error)]}`))
+    await markDue($, session.cwd ?? '.', agent.name).catch((error: unknown) => $.ui.toast(`tf: ${agent.name} not started: ${FAILED[thrown($, ['git'], error)]}`))
   } finally {
     clearBusy($, busy)
   }
@@ -139,7 +114,7 @@ async function confirmRun($: EngineInterface, agent: ScheduledAgent) {
   const answer = await $.ui.ask(`Run ${agent.name} now?`, ['Run', 'Cancel']).catch(() => 'Cancel')
   if (answer !== 'Run') { return }
   await closeScheduled($)
-  await startRun($, agent)
+  await requestRun($, agent)
 }
 
 // A popover over the list under the robot button, as the settings' is: two columns, the agent's name and its next run.

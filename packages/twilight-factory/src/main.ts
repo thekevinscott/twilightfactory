@@ -67,7 +67,7 @@ program.command("settings").description("print this checkout's settings, from .t
   .requiredOption("--json", "as JSON")
   .action(async () => { process.stdout.write(`${JSON.stringify(await (await import("./settings.js")).listSettings(process.cwd()))}\n`); });
 
-program.command("agents").description("print each scheduled agent in agents/*/agent.json with its next and latest cron fire, changing nothing")
+program.command("agents").description("print each scheduled agent in agents/*/agent.json with its next cron fire, changing nothing")
   .requiredOption("--json", "as JSON")
   .action(async () => { process.stdout.write(`${JSON.stringify(await (await import("./scheduled-agents.js")).listScheduledAgents(process.cwd()))}\n`); });
 
@@ -140,7 +140,9 @@ program
   });
 
 program.command("claim <issue>").description("add claim to an issue, so tf starts its agents")
-  .action(async (issue: string) => (await import("./claim.js")).claimIssue(process.cwd(), Number(issue)));
+  .option("--started", "its agent is already running, so tf starts no other")
+  .action(async (issue: string, { started }: { started?: boolean }) =>
+    (await import("./claim.js")).claimIssue(process.cwd(), Number(issue), undefined, started));
 
 program
   .command("status")
