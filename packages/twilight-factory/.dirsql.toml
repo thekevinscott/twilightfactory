@@ -1,0 +1,45 @@
+# tf's data as SQL: one dirsql instance per checkout reads this schema (#1214).
+# tf runs in any repository (#1118), so it links this file into the checkout as .twilightfactory/dirsql.toml, and the
+# globs anchor there. Each hook runs once over every file its table matches and never fails: a file caught mid-write
+# gives no row, and the end of the write is another event.
+
+# Per-checkout settings, one row per key, each value as JSON (#959).
+[[table]]
+name = "settings"
+ddl = "CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT)"
+glob = "state.json"
+on-file = '''node -e "
+for (const file of process.argv.slice(1)) {
+  let parsed;
+  try { parsed = JSON.parse(require('node:fs').readFileSync(file, 'utf8')); } catch {}
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) { continue; }
+  for (const [key, value] of Object.entries(parsed)) { console.log(JSON.stringify({ key, value: JSON.stringify(value) })); }
+}"'''
+
+# One file per review, reviews/<YYYY-MM-DD>-<short sha>.md, whose frontmatter names the main commit it covered up to (#178).
+[[table]]
+name = "reviews"
+ddl = "CREATE TABLE reviews (file TEXT PRIMARY KEY, sha TEXT)"
+glob = "../reviews/*.md"
+on-file = '''node -e "
+for (const file of process.argv.slice(1)) {
+  let lines;
+  try { lines = require('node:fs').readFileSync(file, 'utf8').split(String.fromCharCode(10)).map(line => line.trim()); } catch { continue; }
+  const end = lines.indexOf('---', 1);
+  if (lines[0] !== '---' || end < 0) { continue; }
+  const line = lines.slice(1, end).find(line => line.startsWith('commit:'));
+  const sha = line && line.slice('commit:'.length).trim();
+  if (sha) { console.log(JSON.stringify({ file, sha })); }
+}"'''
+
+# The agent machine's state file in each worktree, for an issue's agent or a pull request's.
+[[table]]
+name = "agents"
+ddl = "CREATE TABLE agents (file TEXT PRIMARY KEY, state TEXT)"
+glob = "../.worktrees/*/.state/*/agent.json"
+on-file = '''node -e "
+for (const file of process.argv.slice(1)) {
+  let parsed;
+  try { parsed = JSON.parse(require('node:fs').readFileSync(file, 'utf8')); } catch { continue; }
+  console.log(JSON.stringify({ file, state: typeof parsed?.state === 'string' ? parsed.state : null }));
+}"'''
