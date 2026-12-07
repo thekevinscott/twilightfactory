@@ -11,7 +11,7 @@ import { githubRepo } from "./github-repo.js";
 // for it over HTTP on a Unix socket, and derives it from systemd on every call, so a restart changes nothing.
 
 // Calls the mod makes before it changes anything.
-const WRITES = new Set(["agent", "release", "approve", "reject", "dispatch", "review", "close", "claim"]);
+const WRITES = new Set(["agent", "release", "dispatch", "review", "close", "claim"]);
 
 const unitName = (repo: string) => repo.replaceAll(/[^A-Za-z0-9]+/g, "-");
 
@@ -53,16 +53,33 @@ const message = (error: unknown) => (error instanceof Error ? error.message : St
 // A snapshot reads GitHub and took up to 13s, past the mod's wait (#1231). A read waits this long for a fresh one,
 // then takes the last one built; the build in flight still finishes, for the next read.
 const FRESH_MS = 5000;
+// A build that never finishes would be joined by every read forever (#1237). Past this it is dropped and reported.
+const BUILD_MS = 30_000;
 
-const latest = (build: () => Promise<object>) => {
+class DeadlinePassed extends Error {}
+
+const latest = (build: () => Promise<object>, buildMs: number) => {
   let last: object | undefined;
+  let missed: DeadlinePassed | undefined;
   let building: Promise<object> | undefined;
+  const deadline = () =>
+    sleep(buildMs, undefined, { ref: false }).then(() => {
+      throw new DeadlinePassed(`the state build passed its ${buildMs}ms deadline`);
+    });
   const rebuild = () => {
-    building ??= build()
-      .then(value => {
-        last = value;
-        return value;
-      })
+    // builtAt lets the pane tell an earlier snapshot from a fresh one (#1238).
+    building ??= Promise.race([build(), deadline()])
+      .then(
+        value => {
+          last = { ...value, builtAt: new Date().toISOString() };
+          missed = undefined;
+          return last;
+        },
+        (error: unknown) => {
+          if (error instanceof DeadlinePassed) { missed = error; }
+          throw error;
+        },
+      )
       .finally(() => {
         building = undefined;
       });
@@ -71,16 +88,26 @@ const latest = (build: () => Promise<object>) => {
   return () => {
     const fresh = rebuild();
     const shown = last;
-    return shown ? Promise.race([fresh.catch(() => shown), sleep(FRESH_MS, shown, { ref: false })]) : fresh;
+    if (!shown) { return fresh; }
+    const stale = missed;
+    const late = sleep(FRESH_MS, undefined, { ref: false }).then(() => {
+      if (stale) { throw stale; }
+      return shown;
+    });
+    const settled = fresh.catch((error: unknown) => {
+      if (error instanceof DeadlinePassed) { throw error; }
+      return shown;
+    });
+    return Promise.race([settled, late]);
   };
 };
 
-export const serveActiveSession = (repo: string, reads?: LoopReads) => {
+export const serveActiveSession = (repo: string, reads?: LoopReads, { buildMs = BUILD_MS } = {}) => {
   const file = socketPath(repo);
   mkdirSync(path.dirname(file), { recursive: true });
   // systemd keeps the loop single, so a socket already there is left by a loop that died.
   rmSync(file, { force: true });
-  const readsAt = new Map<string, () => Promise<object>>(reads ? [["/state", latest(reads.state)], ["/status", async () => ({ lines: await reads.status() })]] : []);
+  const readsAt = new Map<string, () => Promise<object>>(reads ? [["/state", latest(reads.state, buildMs)], ["/status", async () => ({ lines: await reads.status() })]] : []);
   const server = createServer(async (req, res) => {
     const reply = (status: number, body: object) => {
       res.writeHead(status, { "content-type": "application/json" });

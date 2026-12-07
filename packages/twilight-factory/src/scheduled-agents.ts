@@ -1,9 +1,10 @@
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import * as gh from "twilight-gh";
-import { latestFire, type ScheduledState, type ScheduledStateFile, scheduledState } from "twilight-scheduled-machine";
+import { latestFire, nextFire, type ScheduledState, type ScheduledStateFile, scheduledState } from "twilight-scheduled-machine";
 import type { Launch } from "./agent-requests.js";
 import { agentWorktree, ensureWorktree, scheduledBranch } from "./agent-worktree.js";
+import { database } from "./dirsql.js";
 import { type GitHub, git, pushed } from "./implementors/action.js";
 import { type AgentTarget, agentStep, COMPLETE_LABEL } from "./implementors/agent.js";
 import { fileReportedIssues, REPORTED_ISSUES_DIR } from "./reported-issues.js";
@@ -160,4 +161,30 @@ export const scheduledStep = async (context: ScheduledContext, agent: ScheduledA
 export const tickScheduledAgents = async (context: ScheduledContext, onError: (error: unknown) => void) => {
   const agents = await scheduledAgents(context.cwd);
   await Promise.all(agents.map(agent => scheduledStep(context, agent, Date.now()).catch(onError)));
+};
+
+// One row of the robot button's list.
+export interface ListedScheduledAgent {
+  name: string;
+  cron: string;
+  // The cron's next fire, as the robot button lists it; undefined for a cron that doesn't parse.
+  next?: string;
+  // Its latest fire: a run started now answers it, as a scheduled one would.
+  due?: string;
+}
+
+const fire = (find: (cron: string, now: number) => string, cron: string, now: number) => {
+  try {
+    return find(cron, now) || undefined;
+  } catch {
+    // A cron that doesn't parse has no fire to show.
+  }
+};
+
+export const listScheduledAgents = async (root: string, now = Date.now()): Promise<ListedScheduledAgent[]> => {
+  const rows = await database(root).query("SELECT name, cron FROM scheduled ORDER BY name");
+  return rows.map(row => {
+    const [name, cron] = [String(row.name), String(row.cron)];
+    return { name, cron, next: fire(nextFire, cron, now), due: fire(latestFire, cron, now) };
+  });
 };

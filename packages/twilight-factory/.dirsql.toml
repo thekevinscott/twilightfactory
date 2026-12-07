@@ -57,3 +57,17 @@ for (const file of process.argv.slice(1)) {
     pid: typeof parsed?.pid === 'number' ? parsed.pid : null,
   }));
 }"'''
+
+# Each scheduled agent's config, agents/<name>/agent.json (#1119): `name` is its folder's, `cron` read in UTC.
+[[table]]
+name = "scheduled"
+ddl = "CREATE TABLE scheduled (name TEXT PRIMARY KEY, cron TEXT)"
+glob = "../agents/*/agent.json"
+on-file = '''node -e "
+const path = require('node:path');
+for (const file of process.argv.slice(1)) {
+  let parsed;
+  try { parsed = JSON.parse(require('node:fs').readFileSync(file, 'utf8')); } catch { continue; }
+  if (typeof parsed?.cron !== 'string') { continue; }
+  console.log(JSON.stringify({ name: path.basename(path.dirname(file)), cron: parsed.cron }));
+}"'''

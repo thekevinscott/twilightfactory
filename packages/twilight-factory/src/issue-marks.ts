@@ -23,8 +23,6 @@ export interface IssueMarks {
   conflicted: Set<number>;
   // Issues an open pull request closes, draft or not.
   inReview: Set<number>;
-  // Issues a draft pull request closes that waits on Kevin's approval (#444).
-  awaiting: Set<number>;
   // The red fixer's phase per red issue.
   phases: Map<number, string>;
   // Issues whose agents ran out of tries, so tf asked Kevin (#514).
@@ -39,7 +37,6 @@ export const noMarks = (): IssueMarks => ({
   working: new Set(),
   conflicted: new Set(),
   inReview: new Set(),
-  awaiting: new Set(),
   phases: new Map(),
   asking: new Set(),
   ci: new Map(),
@@ -51,10 +48,10 @@ const CI_STATES: Record<FixCi, RowState> = { running: "TESTING", failed: "TESTS_
 
 // One state per row, derived on every render, never stored. First match wins: an agent at work wins over a conflict it
 // is there to fix, and a conflict over a plain open PR.
-export const issueState = (issue: IssueStatus, { working, conflicted, inReview, awaiting, phases, asking, ci }: IssueMarks): RowState => {
+export const issueState = (issue: IssueStatus, { working, conflicted, inReview, phases, asking, ci }: IssueMarks): RowState => {
   if (issue.state !== "open") { return issue.stateReason === "not_planned" ? "CLOSED" : "MERGED"; }
   const { number } = issue;
-  if (phases.get(number) === "question" || asking.has(number) || awaiting.has(number)) { return "NEEDS_KEVIN"; }
+  if (phases.get(number) === "question" || asking.has(number)) { return "NEEDS_KEVIN"; }
   if (working.has(number)) { return "WORKING"; }
   if (conflicted.has(number)) { return "CONFLICTED"; }
   const fix = ci.get(number);

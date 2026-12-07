@@ -1,7 +1,6 @@
 import type { AgentInfo, ElementTable } from 'claude-code'
 
 import type { Issue, IssueDetail, Opened, Tab } from '../types'
-import { approvalView } from './approval'
 import { FAILED } from './failure'
 import { byline, DIFF_TAB, diffColor } from './format'
 import { issueBranch } from './worktree'
@@ -44,8 +43,7 @@ export interface AgentLog {
   rows: string[]
 }
 
-// The PR tab also carries the drafts waiting on Kevin's approval (#967), so it shows when there are any.
-const prNumber = ({ pullRequest, approvals = [] }: IssueDetail) => pullRequest?.number ?? approvals[0]?.number
+const prNumber = ({ pullRequest }: IssueDetail) => pullRequest?.number
 
 // Until the detail loads, the tabs come from what the list knows: the pull requests that close the issue (#1017).
 export const tabs = (detail: IssueDetail | undefined, pullRequests: number[], agent: AgentInfo | undefined) => {
@@ -101,20 +99,16 @@ const diffTab = ({ Box, Text }: ElementTable, diff: string[]) => {
   )
 }
 
-// The drafts waiting on Kevin's approval, then the pull request on the issue's branch.
+// The pull request on the issue's branch.
 const prTab = (ui: ElementTable, detail: IssueDetail) => {
   const { Box, Markdown, Text } = ui
   const pr = detail.pullRequest
+  if (!pr) { return null }
   return (
     <Box flexDirection="column">
-      {approvalView(ui, detail)}
-      {pr ? (
-        <Box flexDirection="column">
-          <Text dimColor={true}>{pr.url}</Text>
-          <Markdown text={pr.body || '_No description._'} />
-          {commentViews(ui, pr.comments)}
-        </Box>
-      ) : null}
+      <Text dimColor={true}>{pr.url}</Text>
+      <Markdown text={pr.body || '_No description._'} />
+      {commentViews(ui, pr.comments)}
     </Box>
   )
 }

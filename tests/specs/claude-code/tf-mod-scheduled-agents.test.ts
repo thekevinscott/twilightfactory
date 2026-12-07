@@ -1,0 +1,133 @@
+import { execFileSync } from 'node:child_process';
+import { cpSync, mkdirSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { expect as expectTerminal } from 'curtaincall';
+import { test } from 'curtaincall/vitest';
+import { expect, vi } from 'vitest';
+import { startClaude } from '../../claude-code.ts';
+
+// #1239: a robot button in the status row lists the scheduled agents in agents/*/agent.json with their next run, and
+// runs one now.
+
+const COLS = 160;
+
+const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
+const root = fileURLToPath(new URL('../../../', import.meta.url));
+
+const BRIEF = 'Spec brief: read README.md and report what is stale.';
+
+type Term = ReturnType<typeof startClaude>;
+
+// The focus ring draws its element in reverse video.
+const ringed = (term: Term) => () =>
+  Array.from({ length: 40 }, (_, row) =>
+    // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall's one way to read a cell's style.
+    Array.from({ length: COLS }, (__, col) => term._getCharAt(row, col)).filter(cell => cell.reverse).map(cell => cell.data).join(''),
+  );
+
+const ringHolds = (term: Term, pattern: RegExp) => () => ringed(term)().some(text => pattern.test(text));
+
+const until = (check: () => boolean) =>
+  vi.waitFor(() => {
+    if (!check()) { throw new Error('not yet'); }
+  }, { timeout: 15_000 });
+
+const settle = () =>
+  new Promise(resolve => {
+    setTimeout(resolve, 300);
+  });
+
+// The next fire of `M H * * *` after now, read in UTC, as the drilldown shows it.
+const nextDaily = (hour: number) => {
+  const now = new Date();
+  const next = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), hour, 0));
+  if (next.getTime() <= now.getTime()) { next.setUTCDate(next.getUTCDate() + 1); }
+  return `${next.toISOString().slice(0, 10)} ${String(hour).padStart(2, '0')}:00 UTC`;
+};
+
+// origin/main holds two agents, qa daily at 03:00 UTC and nightly daily at 22:00 UTC.
+const withAgents = () => {
+  const cwd = gitRepo();
+  for (const [name, cron] of [['nightly', '0 22 * * *'], ['qa', '0 3 * * *']] as const) {
+    mkdirSync(path.join(cwd, 'agents', name), { recursive: true });
+    writeFileSync(path.join(cwd, 'agents', name, 'agent.json'), JSON.stringify({ name, cron, label: name }));
+    writeFileSync(path.join(cwd, 'agents', name, 'system.md'), `# ${name}\n\n${BRIEF} (${name})\n`);
+  }
+  const git = (...args: string[]) => execFileSync('git', ['-c', 'user.name=tf', '-c', 'user.email=tf@example.com', ...args], { cwd, stdio: 'ignore' });
+  git('add', 'agents');
+  git('commit', '-q', '-m', 'agents');
+  git('update-ref', 'refs/remotes/origin/main', 'HEAD');
+  cpSync(path.join(root, '.claude/agents'), path.join(cwd, '.claude/agents'), { recursive: true });
+  cpSync(path.join(root, '.claude/hooks'), path.join(cwd, '.claude/hooks'), { recursive: true });
+  return cwd;
+};
+
+const start = (terminal: Parameters<typeof startClaude>[0], cwd: string, log: string) =>
+  startClaude(terminal, {
+    mod,
+    env: { ...proxyEnv('claude-code/issue-row-robot-long', log), GH_TOKEN: 'gho_mod', CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1' },
+    cols: COLS,
+    cwd,
+  });
+
+// Up from the first issue to the status, then right past review and release to the robot button.
+const openAgents = async (term: Term) => {
+  await expectTerminal(term.getByText(/review [▱▰]+/)).toBeVisible({ timeout: 15_000 });
+  term.write('\x18');
+  term.write('\t');
+  await until(ringHolds(term, /#91 /));
+  term.write('\x1b[A');
+  await until(ringHolds(term, /tests running \(plain\)$/));
+  for (let step = 0; step < 4 && !ringHolds(term, /^🤖$/)(); step += 1) {
+    term.write('\x1b[C');
+    await settle();
+  }
+  await until(ringHolds(term, /^🤖$/));
+  term.write('\r');
+  await expectTerminal(term.getByText('Esc close')).toBeVisible({ timeout: 15_000 });
+};
+
+test('The status row shows a robot button between release and settings', async ({ terminal }) => {
+  const { log } = await proxyRequests();
+  const term = start(terminal, withAgents(), log);
+  await expectTerminal(term.getByText(/release +🤖 +⚙/)).toBeVisible({ timeout: 15_000 });
+}, 60_000);
+
+test('Enter on the robot button lists each scheduled agent with its next run, and Esc closes it', async ({ terminal }) => {
+  const { log } = await proxyRequests();
+  const term = start(terminal, withAgents(), log);
+  await openAgents(term);
+  await expectTerminal(term.getByText(new RegExp(`nightly +${nextDaily(22)}`))).toBeVisible({ timeout: 15_000 });
+  await expectTerminal(term.getByText(new RegExp(`qa +${nextDaily(3)}`))).toBeVisible();
+  term.write('\x1b');
+  await expectTerminal(term.getByText('Esc close')).notToBeVisible({ timeout: 15_000 });
+  await until(ringHolds(term, /^🤖$/));
+}, 60_000);
+
+test('Down rings a scheduled agent, and Enter on it asks to run it now; Run starts it with its brief', async ({ terminal }) => {
+  const { log, next } = await proxyRequests();
+  const term = start(terminal, withAgents(), log);
+  await openAgents(term);
+  await expectTerminal(term.getByText(/qa +\d{4}-/)).toBeVisible({ timeout: 15_000 });
+  for (let step = 0; step < 4 && !ringHolds(term, /^qa\b/)(); step += 1) {
+    term.write('\x1b[B');
+    await settle();
+  }
+  await until(ringHolds(term, /^qa\b/));
+  term.write('\r');
+  await expectTerminal(term.getByText('Run qa now?')).toBeVisible({ timeout: 15_000 });
+  // The dialog takes no keys for a moment after it shows: Down until the ring leaves Run, then back up to it.
+  await expect.poll(() => {
+    // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall's one way to read the whole screen.
+    const moved = term._getScreenText().includes('❯ 2. Cancel');
+    if (!moved) { term.write('\x1b[B'); }
+    return moved;
+  }, { interval: 200 }).toBe(true);
+  await settle();
+  term.write('\x1b[A');
+  await expectTerminal(term.getByText('❯ 1. Run')).toBeVisible();
+  term.write('\r');
+  const request = await next(({ url, body }) => url.includes('/v1/messages') && body.includes(`${BRIEF} (qa)`));
+  expect(request.body).not.toContain(`${BRIEF} (nightly)`);
+}, 60_000);

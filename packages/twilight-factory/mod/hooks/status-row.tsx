@@ -12,6 +12,7 @@ import { cut } from './release'
 import { kindOf } from './table'
 import type { Arrow } from './table'
 import { openReview } from './review'
+import { ROBOT, openScheduled, scheduledOpen } from './scheduled'
 import { SETTINGS_ICON, openSettings, settingsOpen } from './settings'
 import type { Opened, Release, RunMenu, Snapshot } from '../types'
 
@@ -62,9 +63,9 @@ function progressTexts({ Text }: Ui, { count, failed, name }: NonNullable<Return
   ]
 }
 
-// Status, review, release and settings only, as tf's top row: agents show as a robot on their issue rows.
-// Four columns: the state left, the review bar centered in the pane, or pushed right of a long state, then release and
-// settings right.
+// Status, review, release, scheduled agents and settings only, as tf's top row: issue agents show as a robot on their
+// issue rows. Four columns: the state left, the review bar centered in the pane, or pushed right of a long state, then
+// release, the scheduled agents' robot (#1239) and settings right.
 export function statusRow($: Render$, ui: Ui, shown: Snapshot, columns: number, now: number) {
   const { Box, Button, Text } = ui
   // An open menu takes the keys and rings its first item, as a click on an issue row does (#918, #951).
@@ -79,8 +80,9 @@ export function statusRow($: Render$, ui: Ui, shown: Snapshot, columns: number, 
   const pressReview = () => void openReview($, columns, review?.from)
   const pressRelease = () => void cut($, release)
   const pressSettings = () => void openSettings($)
+  const pressScheduled = () => void openScheduled($)
   const { text: releaseText, style: releaseStyle } = releaseLabel(release)
-  const settingsCells = GAP + cells(SETTINGS_ICON)
+  const settingsCells = GAP + cells(ROBOT) + GAP + cells(SETTINGS_ICON)
   // The icon and dot sit outside the button, as on the issue rows. The dot is full while tests run on main, and blank
   // while it passes (#991).
   const { icon, text: stateLabel } = statusParts(shown)
@@ -119,6 +121,10 @@ export function statusRow($: Render$, ui: Ui, shown: Snapshot, columns: number, 
         <Text {...releaseStyle}>{releaseText}</Text>
       </Button>
       <Box width={GAP} flexShrink={0} />
+      <Button key="scheduled" plain={true} onPress={pressScheduled}>
+        <Text>{ROBOT}</Text>
+      </Button>
+      <Box width={GAP} flexShrink={0} />
       <Button key="settings" plain={true} onPress={pressSettings}>
         <Text dimColor={true}>{SETTINGS_ICON}</Text>
       </Button>
@@ -127,7 +133,7 @@ export function statusRow($: Render$, ui: Ui, shown: Snapshot, columns: number, 
 }
 
 // The keys of what statusRow draws, in order.
-export const statusKeys = ({ review }: Snapshot) => ['status', ...(review ? ['review'] : []), 'release', 'settings']
+export const statusKeys = ({ review }: Snapshot) => ['status', ...(review ? ['review'] : []), 'release', 'scheduled', 'settings']
 
 const isItem = (row: string) => (MENU as readonly string[]).includes(row)
 
@@ -181,7 +187,7 @@ async function closeMenu($: EngineInterface) {
 
 // The menu stays open behind an issue or the review, where Escape belongs to them.
 async function menuShown($: EngineInterface) {
-  return (await read($, menu)).open && (await read($, opened)).number === 0 && (await read($, diff)).length === 0 && !(await settingsOpen($))
+  return (await read($, menu)).open && (await read($, opened)).number === 0 && (await read($, diff)).length === 0 && !(await settingsOpen($)) && !(await scheduledOpen($))
 }
 
 // The key goes on unanswered after 50 ms, so closeMenu is not awaited.
