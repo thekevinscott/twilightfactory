@@ -8,6 +8,7 @@ import { entity, listen } from "./entity.js";
 import { githubRepo } from "./github-repo.js";
 import { issueMachines } from "./issue-machines.js";
 import { type ClosedReactions, pullRequestEvents } from "./pull-request-events.js";
+import { pullRequestFacts } from "./pull-request-facts.js";
 import { addComment, type Comment, stopAgentEndWatches, tickPullRequestNumber, tickPullRequests } from "./pull-request-tick.js";
 import { pausedLine, unlessRateLimit } from "./rate-limit.js";
 import { isFull, reviewBar, reviewSize, unreviewedLines } from "./review-bar.js";
@@ -176,8 +177,10 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
   let everyPullRequest = false;
   // Each open pull request's comments, from one read and then gh's events.
   const pullRequestComments = new Map<number, Comment[]>();
+  // Each open pull request's run, gate and commit dates, from one read and then gh's events (#1402).
+  const facts = pullRequestFacts();
   const runPullRequests = entity(whenSignedIn(async (token, repo) => {
-    const tick = { github: clientFor(token), repo, cwd, requests: agentRequests, onAgentEnd: (number: number) => void pullRequest(number), comments: pullRequestComments };
+    const tick = { github: clientFor(token), repo, cwd, requests: agentRequests, onAgentEnd: (number: number) => void pullRequest(number), comments: pullRequestComments, facts };
     const every = everyPullRequest;
     const numbers = [...eventPullRequests];
     everyPullRequest = false;
@@ -257,7 +260,7 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
           stopIssues = undefined;
         };
         return githubToken(signIn).then(token =>
-          pullRequestEvents(cwd, signIn, onError, conflicts, closed, { hub, watch: every, poll, github: clientFor(token) }, number => void pullRequest(number), comment => addComment(pullRequestComments, comment)));
+          pullRequestEvents(cwd, signIn, onError, conflicts, closed, { hub, watch: every, poll, github: clientFor(token) }, number => void pullRequest(number), comment => addComment(pullRequestComments, comment), facts));
       })
       .then(source => {
         if (source === undefined || stopListening === undefined) { return; }

@@ -2,6 +2,7 @@ import * as gh from "twilight-gh";
 import { type ConflictReactions, conflictPass } from "./conflicts.js";
 import { entity, listen } from "./entity.js";
 import { githubRepo } from "./github-repo.js";
+import { addCheck, addHead, addRun, type PullRequestFacts } from "./pull-request-facts.js";
 import { githubToken, type Verification } from "./token.js";
 import { closedBranches, pullMain, recentPullRequests, sweepWorktrees } from "./worktrees.js";
 
@@ -56,6 +57,8 @@ export const pullRequestEvents = async (
   onPullRequest: (number?: number) => void,
   // A new comment on an issue or pull request, which the pull request machine keeps instead of reading again (#1387).
   onComment: (comment: gh.IssueComment) => void = () => undefined,
+  // Kept up from the events of each pull request's head, own run and checks; without it nothing listens to them (#1402).
+  facts?: PullRequestFacts,
 ) => {
   const github = shared ?? gh.client(await githubToken(onVerification));
   const repo = await githubRepo(cwd);
@@ -81,6 +84,17 @@ export const pullRequestEvents = async (
           onPullRequest(data.issue);
         }),
       );
+      if (facts) {
+        stops.push(
+          events.on("pull_request_head", ({ data }) => addHead(facts, data)),
+          events.on("pull_request_run", ({ data }) => {
+            if (addRun(facts, data) && data.run.status === "completed") { onPullRequest(data.number); }
+          }),
+          events.on("pull_request_check", ({ data }) => {
+            if (addCheck(facts, data)) { onPullRequest(data.number); }
+          }),
+        );
+      }
       stops.push(listen(hub, { endpoints: [gh.recentPullsEndpoint, gh.headEndpoint], watch }, closedPass));
       if (conflictsPass) {
         conflictsPass();
