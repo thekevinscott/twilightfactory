@@ -6,6 +6,7 @@ import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { promisify } from "node:util";
 import { githubRepo } from "./github-repo.js";
+import { answerWarnings } from "./main-label.js";
 
 // One Claude Code session per repository writes: the oldest whose tf-session unit runs. tf's loop answers
 // for it over HTTP on a Unix socket, and derives it from systemd on every call, so a restart changes nothing.
@@ -102,12 +103,24 @@ const latest = (build: () => Promise<object>, buildMs: number) => {
   };
 };
 
+// The snapshot with the warnings only its answer knows ahead of the ones it was built with.
+const withAnswerWarnings = async (repo: string, answer: () => Promise<object>, asking: string | undefined) => {
+  const [body, active] = await Promise.all([
+    answer() as Promise<{ builtAt?: string; warnings?: object[] }>,
+    asking ? activeSession(repo).catch(() => undefined) : undefined,
+  ]);
+  return { ...body, warnings: [...answerWarnings({ asking, active, builtAt: body.builtAt, now: Date.now() }), ...(body.warnings ?? [])] };
+};
+
 export const serveActiveSession = (repo: string, reads?: LoopReads, { buildMs = BUILD_MS } = {}) => {
   const file = socketPath(repo);
   mkdirSync(path.dirname(file), { recursive: true });
   // systemd keeps the loop single, so a socket already there is left by a loop that died.
   rmSync(file, { force: true });
-  const readsAt = new Map<string, () => Promise<object>>(reads ? [["/state", latest(reads.state, buildMs)], ["/status", async () => ({ lines: await reads.status() })]] : []);
+  const state = reads && latest(reads.state, buildMs);
+  const readsAt = new Map<string, (url: URL) => Promise<object>>(
+    reads && state ? [["/state", url => withAnswerWarnings(repo, state, url.searchParams.get("session") ?? undefined)], ["/status", async () => ({ lines: await reads.status() })]] : [],
+  );
   const server = createServer(async (req, res) => {
     const reply = (status: number, body: object) => {
       res.writeHead(status, { "content-type": "application/json" });
@@ -117,7 +130,7 @@ export const serveActiveSession = (repo: string, reads?: LoopReads, { buildMs = 
     // A failed read answers 500.
     const read = (from: () => Promise<object>) => from().then(body => reply(200, body), (error: unknown) => reply(500, { error: message(error) }));
     const answer = req.method === "GET" ? readsAt.get(url.pathname) : undefined;
-    if (answer) { return read(answer); }
+    if (answer) { return read(() => answer(url)); }
     const active = (await activeSession(repo).catch(() => undefined)) ?? null;
     if (req.method === "GET" && url.pathname === "/active") { return reply(200, { session: active }); }
     const action = /^\/write\/(?<action>[a-z-]+)$/.exec(url.pathname)?.groups?.action;
@@ -143,7 +156,7 @@ export const askLoop = (repo: string, method: "GET" | "POST", pathname: string) 
 const LOOP_WAIT_MS = 10_000;
 
 // The loop's answer to a read, or nothing when no loop runs, its read failed or it was slow.
-export const fromLoop = async (cwd: string, pathname: "/state" | "/status") => {
+export const fromLoop = async (cwd: string, pathname: "/state" | "/status" | `/state?${string}`) => {
   const asked = askLoop(await githubRepo(cwd), "GET", pathname).catch(() => undefined);
   const answer = await Promise.race([asked, sleep(LOOP_WAIT_MS, undefined, { ref: false })]);
   return answer?.status === 200 ? answer.body : undefined;

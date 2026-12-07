@@ -81,15 +81,23 @@ export const RESTART_MS = 60_000
 
 export const restarting = ({ restarting: since }: Snapshot) => since !== undefined && Date.now() - since < RESTART_MS
 
-export const status = (snapshot: Snapshot) => {
-  const { main, error, failure, warning, behind, readOnly } = snapshot
-  const loop = [...(restarting(snapshot) ? ['tf restarting: its code changed'] : []), ...(readOnly ? ['read-only: another session is active'] : [])]
-  const state = (failure && `tf ${FAILED[failure]}`) ?? error ?? [main ? label(main) : '⚪ checking', ...loop].join(' · ')
+// A loop running code older than the mod's sends no warnings, so the mod works them out as it did (#658).
+const ownWarnings = (snapshot: Snapshot) => {
+  const { warning, behind } = snapshot
   const stale = snapshotAge(snapshot)
   const old = stale >= STALE_MS ? [`stale: ${age(stale)} old`] : []
   const lag = behind ? [`main is ${behind} commit${behind === 1 ? '' : 's'} behind origin/main`] : []
-  const notes = snapshot.warnings?.map(({ text }) => text) ?? [...lag, ...(warning ? [warning] : [])]
-  return [state, ...[...old, ...notes].map(text => `⚠ ${text}`)].join(' · ')
+  return [...old, ...lag, ...(warning ? [warning] : [])]
+}
+
+// The loop's warnings, read-only and stale included, come from tf's API (#1281). Restarting and a failed read are the
+// mod's own: they show while the API doesn't answer.
+export const status = (snapshot: Snapshot) => {
+  const { main, error, failure } = snapshot
+  const loop = restarting(snapshot) ? ['tf restarting: its code changed'] : []
+  const state = (failure && `tf ${FAILED[failure]}`) ?? error ?? [main ? label(main) : '⚪ checking', ...loop].join(' · ')
+  const notes = snapshot.warnings?.map(({ text }) => text) ?? ownWarnings(snapshot)
+  return [state, ...notes.map(text => `⚠ ${text}`)].join(' · ')
 }
 
 const PROGRESS_CHUNKS = 8
@@ -114,7 +122,27 @@ export const statusParts = (snapshot: Snapshot) => {
   return { icon, text: text.slice(icon.length).trimStart() }
 }
 
-export const rowIcon = ({ state, icon }: Issue) => icon ?? (state === 'closed' ? '✓' : '')
+// Each of the issue machine's row states as the pane draws it (issue-marks.ts). A loop older than the mod sends only
+// the icon (#658).
+export const STATUS_ICONS: Record<string, string> = {
+  MERGED: '✅',
+  CLOSED: '🚫',
+  NEEDS_KEVIN: '🙋',
+  WORKING: '🟡',
+  CONFLICTED: '🩹',
+  TESTING: '⏳',
+  TESTS_FAILED: '❌',
+  MERGING: '🚀',
+  PR: '🏷️',
+  UNCLAIMED: '● ',
+}
+
+export const AT_WORK = '🤖'
+
+export const rowIcon = (issue: Issue) => {
+  if (issue.atWork) { return AT_WORK }
+  return (issue.status && STATUS_ICONS[issue.status]) ?? issue.icon ?? (issue.state === 'closed' ? '✓' : '')
+}
 
 export const row = ({ number, title, progress }: Issue, phase: string | undefined) => {
   const count = progress ? ` (${progress.done}/${progress.total})` : ''
