@@ -113,7 +113,7 @@
       // Helpers are assigned to globalThis in tests/setup.ts and typed with `declare global`.
       "includes": ["tests/**"],
       "javascript": {
-        "globals": ["cli", "gitRepo", "proxyEnv", "proxySession", "startTf", "waitForStatus", "requestLog", "proxyRequests"]
+        "globals": ["cli", "gitRepo", "proxyEnv", "proxySession", "startTf", "waitForStatus", "requestLog", "proxyRequests", "startLoop", "loopLog"]
       }
     },
     {

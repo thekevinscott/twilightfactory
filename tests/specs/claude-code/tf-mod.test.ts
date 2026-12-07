@@ -162,7 +162,7 @@ test('It starts no spec reviewer on a merged pull request that edits a spec', as
   const { log } = await proxyRequests();
   const journal = loopJournal();
   startClaude(terminal, { mod, env: { ...proxyEnv('tf-mod/merged-spec-edit', log), GH_TOKEN: 'gho_mod', TF_JOURNAL: journal.file }, cols: 160, cwd: gitRepo() });
-  const stateReads = () => requestLog(log).filter(({ method, url }) => method === 'GET' && url.includes('/actions/workflows/tests.yml/runs')).length;
+  const stateReads = () => requestLog(loopLog(log)).filter(({ method, url }) => method === 'GET' && url.includes('/actions/workflows/tests.yml/runs')).length;
   await expect.poll(stateReads, { timeout: 30_000 }).toBeGreaterThan(0);
   await journal.refreshes(stateReads, 3);
   expect(requestLog(log).filter(({ url, body }) => url.includes('/v1/messages') && /Pull request #5[15]\b/.test(String(body)))).toEqual([]);

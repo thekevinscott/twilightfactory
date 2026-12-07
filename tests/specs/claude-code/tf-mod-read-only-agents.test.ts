@@ -14,7 +14,7 @@ const isStateRead = ({ method, url }: { method: string; url: string }) => method
 
 // Three more refreshes, every one of which would have started the agent in the active session. The mod reads GitHub
 // when the loop's journal says it changed (#749).
-const afterRefreshes = (journal: ReturnType<typeof loopJournal>, log: string) => journal.refreshes(() => requestLog(log).filter(isStateRead).length, 3);
+const afterRefreshes = (journal: ReturnType<typeof loopJournal>, log: string) => journal.refreshes(() => requestLog(loopLog(log)).filter(isStateRead).length, 3);
 
 const toModel = (text: string) => (log: string) => requestLog(log).filter(({ url, body }) => url.includes('/v1/messages') && body.includes(text));
 

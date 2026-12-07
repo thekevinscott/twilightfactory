@@ -9,7 +9,7 @@ import { loopJournal, startClaude } from '../../claude-code.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 
-const githubReads = (log: string) => requestLog(log).filter(({ url }) => url.includes('api.github.com')).length;
+const githubReads = (log: string) => requestLog(loopLog(log)).filter(({ url }) => url.includes('api.github.com')).length;
 
 // /clear starts a new session with the mod's state reset, and raises no session.start (#927).
 test('After /clear the pane reads GitHub again and shows main and the issues, with no change on GitHub', async ({ terminal }) => {
