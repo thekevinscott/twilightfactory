@@ -39,6 +39,9 @@ export interface AgentTarget {
   commentFooter?: string;
   // COMMENT for a target with nothing to post on: a scheduled agent files the issues it reported instead.
   comment?: (dir: string) => Promise<void>;
+  // Asked fresh just before START_AGENT; false holds the start. tf's events can lag GitHub, so an issue iceboxed and
+  // unclaimed as its agent stops would otherwise start again (#1358).
+  wanted?: () => Promise<boolean>;
 }
 
 // A setup that fails still starts the agent, which can install by hand.
@@ -166,6 +169,7 @@ export const agentStep = async (target: AgentTarget, { labels, lastChange }: Tar
     // Only asked when it matters, as the issue's check reads GitHub.
     delivered: hasCommits && (await target.delivered(dir)),
   });
+  if (state === "START_AGENT" && target.wanted && !(await target.wanted())) { return "WAIT"; }
   await agentImplementor(target, lastChange)[state]();
   return state;
 };

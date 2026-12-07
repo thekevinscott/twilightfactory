@@ -31,6 +31,7 @@ Actions:
 - **CLOSE**: closes the epic.
 - **STOP_AGENT**: asks the Claude Code mod to stop the issue's subagent (`issue #N`) and sets `state` to `stopped`. The next tick cleans up.
 - **CREATE_PR** (the agent's DELIVER): deterministically opens a PR from the worktree's branch. Its body names the issue (`Fixes #N`), so the issue closes when it merges, and auto-merge is turned on. If the issue is labeled `red`, it also labels the PR `run-ci`, so the PR is judged by its own tests and can merge while main is failing. Once a PR from the branch is closed unmerged, Kevin has rejected those commits: CREATE_PR never pushes them into another PR (#1103). With the issue still open, it resets the branch to `origin/main`, deletes the remote branch and restarts the agent, whose task carries the closed PR and its comments; its new commits open a new PR (#1115).
+- The agent's START_AGENT reads the issue from GitHub first and starts nothing unless this machine still says AGENT for it, so an issue iceboxed or unclaimed before tf's events show it never gets its stopped agent back (#1358).
 - The agent's COMMENT goes on the issue. Kevin then closes it or answers.
 - On a `red` issue, that COMMENT also asks for Kevin: a fixer that ends with no fix leaves main failing, so tf's pane shows the fixer as waiting on him (phase `question`) instead of done.
 

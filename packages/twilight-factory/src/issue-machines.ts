@@ -4,7 +4,7 @@ import path from "node:path";
 import { setImmediate as settle } from "node:timers/promises";
 import type { AgentStateFile } from "twilight-agent-machine";
 import * as gh from "twilight-gh";
-import { type IssueInput, type IssueInputs, type IssueState, issueMachine } from "twilight-issue-machine";
+import { type IssueInput, type IssueInputs, type IssueState, issueMachine, issueState } from "twilight-issue-machine";
 import type { Launch } from "./agent-requests.js";
 import { agentTable } from "./agent-table.js";
 import { agentWorktree, branchIssue, issueBranch } from "./agent-worktree.js";
@@ -134,6 +134,18 @@ export const issueMachines = ({ events, github, repo, cwd, launch, stop: stopAge
   const readAutoPickup = () => readSetting(cwd, "auto-pickup", false).then(on => on === true, () => false);
   let autoPickup = readAutoPickup();
 
+  // The issue as GitHub has it now, ahead of the next poll: a start must still be the issue machine's AGENT (#1358).
+  const wanted = (number: number, entry: Tracked) => async () => {
+    const { data } = await github.rest.issues.get({ ...split(repo), issue_number: number });
+    const fresh = data.labels?.map(label => (typeof label === "string" ? label : (label.name ?? ""))) ?? entry.issue?.labels ?? [];
+    if (entry.issue) {
+      entry.issue = { ...entry.issue, labels: fresh };
+      entry.inputs.labels.push(fresh);
+    }
+    const issue = data.state === "closed" ? "closed" : "open";
+    return issueState({ issue, labels: fresh, subIssues: { total: 0, open: 0 }, worktree: true, agentState: undefined, autoPickup: await autoPickup }) === "AGENT";
+  };
+
   const agent = (number: number, entry: Tracked) => async () => {
     if (entry.issue === undefined) { return; }
     if (!entry.commentsRead) {
@@ -141,7 +153,7 @@ export const issueMachines = ({ events, github, repo, cwd, launch, stop: stopAge
       entry.commentsRead = true;
     }
     const { title, labels } = entry.issue;
-    const target = issueAgent({ github, repo, cwd, issue: { number, title, labels }, launch: launch(number) });
+    const target = { ...issueAgent({ github, repo, cwd, issue: { number, title, labels }, launch: launch(number) }), wanted: wanted(number, entry) };
     const state = await agentStep(target, { labels, lastChange: targetLastChange(entry.comments) });
     // tf's own label change, until GitHub's next poll reports it; without it the next tick would comment again. Applied
     // to the labels as they are now, so a claim removed during the action stays removed (#1311).
