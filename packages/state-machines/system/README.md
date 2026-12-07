@@ -7,6 +7,7 @@ Inputs:
 - `main`'s head commit, against the last run's (GitHub)
 - open issues labeled `red` (GitHub)
 - whether `main`'s head has the latest fix's code and that fix's own run passed (GitHub)
+- whether tests are due (tf: the last run is over an hour old, until #1299's config supplies it)
 
 ## v2
 
@@ -28,9 +29,9 @@ flowchart TD
     FC -- no --> I{Red issue<br/>open?}
     I -- yes --> S
     I -- no --> FI[FILE_ISSUE]
-    F -- no --> H{Last run under<br/>an hour old?}
-    H -- yes --> S
-    H -- no --> NC{New commits since<br/>the last run?}
+    F -- no --> H{Tests due?}
+    H -- no --> S
+    H -- yes --> NC{New commits since<br/>the last run?}
     NC -- no --> S
     NC -- yes --> G
 ```
@@ -48,6 +49,7 @@ Decisions (Kevin, 11-24):
 - ~~RECHECK_PRS re-runs the blocked checks once main is green, since GitHub does not re-run them itself.~~
 - (Kevin, 11-25) RECHECK_PRS removed entirely. "Upon fixing main, PRs should automatically have their actions rerun. Don't worry about edge cases." Done by a GitHub Actions workflow when a tests run on main passes, outside the machine. Any future change to this machine needs Kevin's explicit approval.
 - (Kevin, 12-03) A failed run with new commits on `main` goes to GO, before the red issue check. The fix PR closes the red issue when it merges, so without this the next tick filed a duplicate issue instead of testing the fix (#791).
+- (Kevin, 12-07) The machine takes "tests due" as an input instead of checking for a run under an hour old itself. tf computes it the same way for now; #1299's config will supply it (#1300).
 - (Kevin, 12-03) A failed run with new commits STOPs instead of GO when `main`'s head has the same tree as the most recently merged `run-ci` PR and that PR's own `tests.yml` run passed. Main counts as green and is not re-run: "Doesn't the green merged fix suffice?" Once another PR merges, the trees differ and it goes to GO (#498).
 
 ## Package
@@ -57,12 +59,12 @@ Decisions (Kevin, 11-24):
 ```typescript
 import { type SystemState, systemMachine, systemState } from 'twilight-system-machine';
 
-systemState({ lastRun, head, redIssueOpen, fixPassed, now }); // 'GO' | 'STOP' | 'FILE_ISSUE'
-systemMachine({ lastRun, head, redIssueOpen, fixPassed, now }); // the same over async iterables
+systemState({ lastRun, head, redIssueOpen, fixPassed, testsDue }); // 'GO' | 'STOP' | 'FILE_ISSUE'
+systemMachine({ lastRun, head, redIssueOpen, fixPassed, testsDue }); // the same over async iterables
 ```
 
 - `lastRun`: the last `tests.yml` run on `main` (`status`, `conclusion`, `createdAt`, `headSha`), or `null` if there is none.
 - `head`: `main`'s head commit.
 - `redIssueOpen`: whether an issue labeled `red` is open.
 - `fixPassed`: whether `main`'s head has the same tree as the most recently merged `run-ci` PR's head, and that PR's newest `tests.yml` run succeeded (`gh.fixPassed`).
-- `now`: epoch milliseconds, so the machine stays pure.
+- `testsDue`: whether a green run is old enough to test `main` again. tf sets it when the last run is over an hour old.

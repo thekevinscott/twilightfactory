@@ -192,6 +192,7 @@ test("An agent that finishes with commits gets its PR without waiting for the ne
   git(dir(12), 'commit', '-q', '--allow-empty', '-m', 'Fix the thing');
   writeFileSync(stateFile, JSON.stringify({ ...JSON.parse(readFileSync(stateFile, 'utf8')), state: 'complete' }));
   const created = () => github.requests.some(({ body }) => String(body?.query).includes('PullRequestCreate'));
-  await vi.waitFor(() => expect(created()).toBe(true), { timeout: 5000, interval: 50 });
+  // No tick runs here, so the wait only covers the four GraphQL calls the throttle spaces a second apart.
+  await vi.waitFor(() => expect(created()).toBe(true), { timeout: 10_000, interval: 50 });
   machines.stop();
 });

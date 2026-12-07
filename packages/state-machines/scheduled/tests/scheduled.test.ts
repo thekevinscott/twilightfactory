@@ -29,10 +29,10 @@ test("It gives the fire a new run answers", () => {
   expect(latestFire(hourly, now)).toBe("2026-12-06T12:00:00.000Z");
 });
 
-test("It reads the sample agent's cron from agents/example/agent.json", () => {
-  const config = JSON.parse(readFileSync(new URL("../../../../agents/example/agent.json", import.meta.url), "utf8")) as { cron: string };
+test("It reads an agent's cron from its agent.json", () => {
+  const config = JSON.parse(readFileSync(new URL("../../../../tests/fixtures/scheduled-agent/agent.json", import.meta.url), "utf8")) as { cron: string };
   expect(scheduledState({ ...base, cron: config.cron, due: undefined })).toBe("NEW_RUN");
-  expect(readFileSync(new URL("../../../../agents/example/system.md", import.meta.url), "utf8")).not.toBe("");
+  expect(readFileSync(new URL("../../../../tests/fixtures/scheduled-agent/system.md", import.meta.url), "utf8")).not.toBe("");
 });
 
 const once = async function* once<T>(value: T) {
