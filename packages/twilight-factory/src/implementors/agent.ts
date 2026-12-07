@@ -9,11 +9,13 @@ import { agentWorktree, ensureWorktree } from "../agent-worktree.js";
 import { loadConfig } from "../config.js";
 import { type Launch, processAlive } from "../agent-requests.js";
 import { type Action, type GitHub, git, MergeConflict, nothing } from "./action.js";
+import { PushRefused } from "./push-refused.js";
 
 export const COMPLETE_LABEL = "complete";
 const COMMENT_MARKER = "<!-- tf:agent-comment -->";
-// Starts, counting the first, after which a push that still conflicts drops the agent's commits for the remote branch
-// and restarts it to redo them on top; after twice as many tf stops restarting it. Never asks Kevin (#1042).
+// Starts, counting the first, after which a push that still conflicts or is refused drops the agent's commits for the
+// remote branch and restarts it to redo them on top; after twice as many tf stops restarting it. Never asks Kevin
+// (#1042, #1271).
 export const MAX_CONFLICT_TRIES = 3;
 
 // The parameters the issue and pull request machines enter the agent machine with (agent/README.md).
@@ -50,6 +52,10 @@ const writeState = async (file: string, state: object) => {
   await writeFile(file, `${JSON.stringify(state)}\n`);
 };
 
+// A branch never pushed, as when its first push is refused, has no origin/<branch> to go back to.
+const resetTo = async (dir: string, { branch, from }: AgentTarget) =>
+  (await git(dir, "rev-parse", "-q", "--verify", `refs/remotes/origin/${branch}`).catch(() => undefined)) ? `origin/${branch}` : `origin/${from}`;
+
 // `seen` is the time of the target's latest change, which the mod records for the next "Target changed?".
 export const agentImplementor = (target: AgentTarget, seen?: string): Implementor<AgentState, Action> => {
   const { github, repo, number } = target;
@@ -57,6 +63,15 @@ export const agentImplementor = (target: AgentTarget, seen?: string): Implemento
     const dir = await agentWorktree(target.cwd, target.branch);
     const stateFile = path.join(dir, target.stateFile);
     return { dir, stateFile, comment: path.join(path.dirname(stateFile), "comment.md") };
+  };
+  const retry = async (dir: string, stateFile: string, error: MergeConflict | PushRefused) => {
+    const { refused: _, ...state } = await readState(stateFile);
+    const tries = state.tries ?? 0;
+    if (tries >= MAX_CONFLICT_TRIES) { await git(dir, "reset", "-q", "--hard", await resetTo(dir, target)); }
+    const reason = error instanceof PushRefused ? { refused: error.message } : {};
+    if (tries < 2 * MAX_CONFLICT_TRIES) { await writeState(stateFile, { ...state, ...reason, state: "not-started" }); }
+    // The reset left nothing to deliver, so without the label the next tick would COMMENT.
+    else { await gh.addLabel(github, repo, number, COMPLETE_LABEL); }
   };
   return {
     CREATE_WORKTREE: async () => {
@@ -95,16 +110,17 @@ export const agentImplementor = (target: AgentTarget, seen?: string): Implemento
       try {
         await target.deliver(dir);
       } catch (error) {
-        if (!(error instanceof MergeConflict)) { throw error; }
-        const state = await readState(stateFile);
-        const tries = state.tries ?? 0;
-        if (tries >= MAX_CONFLICT_TRIES) { await git(dir, "reset", "-q", "--hard", `origin/${target.branch}`); }
-        if (tries < 2 * MAX_CONFLICT_TRIES) { await writeState(stateFile, { ...state, state: "not-started" }); }
-        // The reset left nothing to deliver, so without the label the next tick would COMMENT.
-        else { await gh.addLabel(github, repo, number, COMPLETE_LABEL); }
+        if (!(error instanceof MergeConflict || error instanceof PushRefused)) { throw error; }
+        await retry(dir, stateFile, error);
         return;
       }
-      if (!target.keepStateFile) { await rm(stateFile, { force: true }); }
+      if (!target.keepStateFile) { await rm(stateFile, { force: true }); return; }
+      // Read by the next prompt, so a delivered push leaves no stale reason.
+      const state = await readState(stateFile).catch(() => undefined);
+      if (state?.refused !== undefined) {
+        const { refused: _, ...rest } = state;
+        await writeState(stateFile, rest);
+      }
     },
   };
 };
