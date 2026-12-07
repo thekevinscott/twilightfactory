@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -24,6 +24,8 @@ const repo = () => {
   git(dir, 'init', '--bare', '-b', 'main', remote);
   git(dir, 'clone', remote, work);
   git(work, 'commit', '--allow-empty', '-m', 'one');
+  mkdirSync(join(work, '.lefthook'));
+  copyFileSync(join(root, '.lefthook/signed-commits.sh'), join(work, '.lefthook/signed-commits.sh'));
   return { work, head: git(work, 'rev-parse', 'HEAD') };
 };
 
@@ -31,7 +33,7 @@ const config = parse(readFileSync(join(root, 'lefthook.yml'), 'utf8'));
 const command = config['pre-push']?.commands?.['signed-commits'];
 
 const prePush = (cwd: string, stdin: string) =>
-  spawnSync('bash', ['-c', (command?.run ?? 'true').replaceAll('.lefthook/', `${root}.lefthook/`)], {
+  spawnSync('bash', ['-c', command?.run ?? 'true'], {
     cwd,
     env,
     encoding: 'utf8',
@@ -67,7 +69,6 @@ test('The pre-push hook passes a branch delete', () => {
 test("The pre-push hook runs origin/main's copy of the check, with the pushed refs on stdin", () => {
   const { work } = repo();
   git(work, 'checkout', '-q', '-b', 'scratch');
-  mkdirSync(join(work, '.lefthook'));
   writeFileSync(join(work, '.lefthook/signed-commits.sh'), 'cat >&2\necho from-main >&2\nexit 3\n');
   git(work, 'add', '.lefthook');
   git(work, 'commit', '-m', 'main check');
@@ -78,4 +79,20 @@ test("The pre-push hook runs origin/main's copy of the check, with the pushed re
   expect(result.status).toBe(3);
   expect(result.stderr).toContain('from-main');
   expect(result.stderr).toContain(line.trim());
+});
+
+// The redirect to main's copy can't live in the script itself, or a branch could delete it (#1272).
+test("The pre-push hook ignores a branch's edit to the check while origin/main has one", () => {
+  const { work } = repo();
+  writeFileSync(join(work, '.lefthook/signed-commits.sh'), 'echo from-main >&2\nexit 3\n');
+  git(work, 'add', '.lefthook');
+  git(work, 'commit', '-m', 'main check');
+  git(work, 'push', '--no-verify', 'origin', 'HEAD:main');
+  git(work, 'fetch', 'origin');
+  git(work, 'checkout', '-q', '-b', 'loosened');
+  writeFileSync(join(work, '.lefthook/signed-commits.sh'), 'exit 0\n');
+  git(work, 'commit', '-am', 'loosen the check');
+  const result = prePush(work, `refs/heads/loosened ${zero} refs/heads/loosened ${zero}\n`);
+  expect(result.status).toBe(3);
+  expect(result.stderr).toContain('from-main');
 });
