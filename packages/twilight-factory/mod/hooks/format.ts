@@ -52,7 +52,11 @@ const runProgress = ({ started, typical }: Main) => {
   return typical && elapsed < typical ? ` · ${clock(elapsed)} / ~${clock(typical)}` : ` · ${clock(elapsed)}`
 }
 
+const TONES = { green: '🟢', blue: '🔵', orange: '🟠', red: '🔴' }
+
+// A loop running code older than the mod's sends no label (#658).
 const label = (main: Main) => {
+  if (main.label !== undefined) { return [main.tone ? TONES[main.tone] : '', `${main.label}${main.running ? runProgress(main) : ''}`].filter(Boolean).join(' ') }
   const { state, running, fixing = [], phase } = main
   if (state === 'STOP' && running) { return `🟢 tests running (${running})${runProgress(main)}` }
   if (state === 'STOP' && fixing.length > 0 && phase === 'question') { return `🔴 stuck · fixer gave up on #${fixing.join(' #')} · waiting on Kevin` }
@@ -84,7 +88,8 @@ export const status = (snapshot: Snapshot) => {
   const stale = snapshotAge(snapshot)
   const old = stale >= STALE_MS ? [`stale: ${age(stale)} old`] : []
   const lag = behind ? [`main is ${behind} commit${behind === 1 ? '' : 's'} behind origin/main`] : []
-  return [state, ...[...old, ...lag, ...(warning ? [warning] : [])].map(text => `⚠ ${text}`)].join(' · ')
+  const notes = snapshot.warnings?.map(({ text }) => text) ?? [...lag, ...(warning ? [warning] : [])]
+  return [state, ...[...old, ...notes].map(text => `⚠ ${text}`)].join(' · ')
 }
 
 const PROGRESS_CHUNKS = 8

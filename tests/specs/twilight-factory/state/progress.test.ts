@@ -18,5 +18,5 @@ test("It sums a running tests run's progress across its shards", async () => {
 
 test('It shows no progress for a running tests run with no progress checks', async () => {
   const { main } = await state('state/progress-none');
-  expect(main).toEqual({ state: 'STOP', running: 'plain' });
+  expect(main).toEqual({ state: 'STOP', running: 'plain', label: 'tests running (plain)', tone: 'green' });
 });

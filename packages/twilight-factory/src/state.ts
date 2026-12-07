@@ -6,6 +6,7 @@ import { agentTable } from "./agent-table.js";
 import { agentIssues, branchIssue } from "./agent-worktree.js";
 import { type Config, loadConfig } from "./config.js";
 import { type MainState, readState } from "./current-state.js";
+import { mainLabel, warnings } from "./main-label.js";
 import { githubRepo } from "./github-repo.js";
 import { type FixCi, type IssueMarks, issueState, noMarks, stateIcon } from "./issue-marks.js";
 import { pausedLine } from "./rate-limit.js";
@@ -148,7 +149,7 @@ export const snapshot = async (cwd: string, { github, repo }: SignedIn) => {
       tfNotes(github, repo).catch(() => []),
       behindOrigin(cwd),
     ]);
-    const shared = { repo, main: state, warning, behind, review: bar, release: due };
+    const shared = { repo, main: { ...state, ...mainLabel(state) }, warning, behind, warnings: warnings(behind, warning), review: bar, release: due };
     if ("error" in issues) { return { ...shared, issues: [], issuesError: issues.error }; }
     const note = (shown: number) => latestNote(notes, shown, closers.get(shown) ?? []);
     // The open pull requests that close each issue, so the mod offers no agent where tf's pull-request machine starts them (#938).
@@ -163,7 +164,7 @@ export const snapshot = async (cwd: string, { github, repo }: SignedIn) => {
       });
     return { ...shared, issues: issues.map(row) };
   } catch (error) {
-    if (gh.isRateLimit(error)) { return { repo, warning, issues: [], error: pausedLine(error) }; }
+    if (gh.isRateLimit(error)) { return { repo, warning, warnings: warnings(undefined, warning), issues: [], error: pausedLine(error) }; }
     throw error;
   }
 };
