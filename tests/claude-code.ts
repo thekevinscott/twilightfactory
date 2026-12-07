@@ -1,8 +1,9 @@
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
-import { chmodSync, createWriteStream, existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, createWriteStream, existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { expect as expectTerminal } from 'curtaincall';
 import type { TerminalFactory } from 'curtaincall/vitest';
@@ -133,12 +134,20 @@ const spaced = <Term extends { write: (text: string) => void }>(term: Term) => {
   return term;
 };
 
+const repoRoot = fileURLToPath(new URL('../', import.meta.url));
+
+// The mod starts its agents as tf-workers (#1187), so the session's folder has the agent type, as tf's own checkout does.
+const withWorker = (cwd: string) => {
+  for (const dir of ['.claude/agents', '.claude/hooks']) { cpSync(path.join(repoRoot, dir), path.join(cwd, dir), { recursive: true }); }
+};
+
 // `env` is the proxy session's, so every request Claude Code makes is answered and logged by the test's proxy.
 export const startClaude = (
   terminal: TerminalFactory,
   { mod, env, cols = 120, cwd = mkdtempSync(path.join(tmpdir(), 'tf-claude-cwd-')), argv0, parent }: StartOptions,
-) =>
-  spaced(
+) => {
+  withWorker(cwd);
+  return spaced(
     terminal(['env', '-C', cwd, ...command(mod, argv0, parent)].join(' '), {
       cols,
       rows: 40,
@@ -146,6 +155,7 @@ export const startClaude = (
       env: { XDG_RUNTIME_DIR: mkdtempSync(path.join(tmpdir(), 'tf-runtime-')), ...env, PATH: `${stubBin()}:${process.env.PATH}`, CLAUDE_CONFIG_DIR: configDir(cwd), ANTHROPIC_API_KEY: API_KEY, ANTHROPIC_BASE_URL: API_URL },
     }),
   );
+};
 
 const answered = async (ready: () => boolean, tries = 150): Promise<void> => {
   if (tries === 0 || ready()) { return; }
