@@ -1,5 +1,5 @@
 // Why something the mod ran failed (#835). The mod draws a fixed label per kind, never the process's own text.
-export type Failure = 'crashed' | 'timed-out' | 'refused' | 'denied'
+export type Failure = 'crashed' | 'timed-out' | 'refused' | 'denied' | 'no-agent-type' | 'hook-refused'
 
 // What `tf state --json` prints, as far as the mod draws it.
 export interface Issue {
