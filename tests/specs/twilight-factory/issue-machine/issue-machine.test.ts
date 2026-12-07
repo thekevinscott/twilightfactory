@@ -219,3 +219,16 @@ test('A new comment does not restart the agent on an issue that lost claim while
   expect(launched).toEqual(['.state/agent/agent.json']);
   machines.stop();
 });
+
+// #1339: the close event can lag minutes behind GitHub, so a closed issue still looks open and claimed to its machine.
+test('An issue GitHub says is closed gets no agent, even before its close event arrives', async () => {
+  const { source, machines, launched, dir } = setup(({ method, url }) =>
+    method === 'GET' && new URL(url).pathname === '/repos/owner/name/issues/12' ? { ...issue(12, ['claim'], 'closed') } : undefined);
+  source.emit('issues.opened', issue(12, ['claim']));
+  await machines.tick();
+  await machines.tick();
+  await machines.tick();
+  expect(launched).toEqual([]);
+  expect(existsSync(dir(12))).toBe(false);
+  machines.stop();
+});

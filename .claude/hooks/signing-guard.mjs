@@ -52,7 +52,7 @@ if (asks()) {
     JSON.stringify({
       hookSpecificOutput: {
         hookEventName: "PreToolUse",
-        permissionDecision: "ask",
+        permissionDecision: "deny",
         permissionDecisionReason: "This changes or skips the signed-commit check (#1286). Kevin approves it here.",
       },
     }),

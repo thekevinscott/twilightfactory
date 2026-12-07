@@ -6,6 +6,7 @@ An agent is a folder:
 
 - `agents/<name>/system.md`: the agent's brief.
 - `agents/<name>/agent.json`: its config. `name` is the folder's name. `cron` is a five-field cron expression, read in UTC. `label` goes on the issues it files. `"disabled": true` keeps tf from scheduling it.
+- `agents/<name>/notes/`: optional. tf's prompt tells every agent the folder is there for its own long-running notes, committed with its work, and leaves the use to the agent (#1360).
 
 `tf run` runs this machine on every tick, once per agent (`src/scheduled-agents.ts`, #1125).
 

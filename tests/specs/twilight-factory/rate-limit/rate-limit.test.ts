@@ -40,7 +40,7 @@ const rateLimited = (reset: number) => {
 const isGitHub = ({ url }: { url: string }) => url.startsWith('https://api.github.com/');
 
 test('On a rate limit it shows one status line, stops calling GitHub until the reset, and prints no warnings', async ({ terminal }) => {
-  const reset = Math.ceil(Date.now() / 1000) + 20;
+  const reset = Math.ceil(Date.now() / 1000) + 8;
   const hhmm = new Date(reset * 1000).toISOString().slice(11, 16);
   const fixture = rateLimited(reset);
   const requests = await proxyRequests();

@@ -5,8 +5,8 @@ import { test } from 'curtaincall/vitest';
 type Term = Awaited<ReturnType<typeof startTf>>['term'];
 
 const MERGED_PURPLE = 'a371f7';
-const FADE_MS = 3000;
-const HOLD_MS = 500;
+const FADE_MS = 800;
+const HOLD_MS = 100;
 
 // #41 and #40 are open, then both close at once; #39 stays open. #41 is the newest, on the bottom row.
 const pane = async (terminal, { hold = HOLD_MS, fade = FADE_MS } = {}) => {
@@ -60,8 +60,8 @@ test('A selected merged row stays at full purple while selected, and fades out o
 
 // #457: a merged row holds at full purple before it starts to fade.
 test('A merged issue row holds at full purple, then fades out', async ({ terminal }) => {
-  const hold = 3000;
-  const fade = 1000;
+  const hold = 1500;
+  const fade = 300;
   const { term, merge } = await pane(terminal, { hold, fade });
   merge();
   await expectTerminal(term.getByText(/#41\s+✅\s+Merges second/)).toBeVisible();
