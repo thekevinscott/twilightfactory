@@ -8,7 +8,7 @@ import type { Implementor } from "twilight-state-machine";
 import { agentWorktree, ensureWorktree } from "../agent-worktree.js";
 import { loadConfig } from "../config.js";
 import { type Launch, processAlive } from "../agent-requests.js";
-import { type Action, type GitHub, git, MergeConflict, nothing } from "./action.js";
+import { type Action, type GitHub, git, MergeConflict, nothing, pushed } from "./action.js";
 import { PushRefused } from "./push-refused.js";
 
 export const COMPLETE_LABEL = "complete";
@@ -151,20 +151,29 @@ export const targetLastChange = (comments: readonly { body: string; createdAt: s
 
 const readStateFile = (file: string) => readFile(file, "utf8").then(text => JSON.parse(text) as AgentStateFile, () => undefined);
 
+const commitsAhead = async (dir: string, { from }: Pick<AgentTarget, "from">) =>
+  Number(await git(dir, "rev-list", "--count", `origin/${from}..HEAD`)) > 0;
+
+// An issue's pushed branch now on origin/<from> has merged, so it delivered, though the close event can lag (#1382). A
+// pull request's branch is its own base, and a merged scheduled run still files its reports by COMMENT.
+const merged = async (dir: string, { number, branch, from }: Pick<AgentTarget, "number" | "branch" | "from">) =>
+  number !== undefined && branch !== from && (await pushed(dir, branch));
+
 // One tick of the agent machine with the parent's parameters: reads the rest of its inputs from the worktree, the state
 // file and the OS, then acts on the state. Resolves with the state it acted on.
 export const agentStep = async (target: AgentTarget, { labels, lastChange }: TargetInput): Promise<AgentState> => {
   const dir = await agentWorktree(target.cwd, target.branch);
   const stateFile = await readStateFile(path.join(dir, target.stateFile));
-  const hasCommits = stateFile?.state === "complete" && Number(await git(dir, "rev-list", "--count", `origin/${target.from}..HEAD`)) > 0;
+  const ahead = stateFile?.state === "complete" && (await commitsAhead(dir, target));
+  const landed = stateFile?.state === "complete" && !ahead && (await merged(dir, target));
   const state = agentState({
     stateFile,
     alive: processAlive(stateFile?.pid),
     labels,
     lastChange,
-    hasCommits,
+    hasCommits: ahead || landed,
     // Only asked when it matters, as the issue's check reads GitHub.
-    delivered: hasCommits && (await target.delivered(dir)),
+    delivered: landed || (ahead && (await target.delivered(dir))),
   });
   await agentImplementor(target, lastChange)[state]();
   return state;
@@ -179,6 +188,6 @@ export const agentWorking = async (target: Pick<AgentTarget, "cwd" | "branch" | 
   if (stateFile.state === "not-started") { return stateFile.tries > 0; }
   if (stateFile.state === "working") { return true; }
   if (labels.includes(COMPLETE_LABEL)) { return false; }
-  const hasCommits = Number(await git(dir, "rev-list", "--count", `origin/${target.from}..HEAD`)) > 0;
+  const hasCommits = await commitsAhead(dir, target);
   return !(hasCommits && (await target.delivered(dir)));
 };
