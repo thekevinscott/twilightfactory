@@ -3,11 +3,12 @@ import { type Config, loadConfig, timing } from "./config.js";
 import type { ConflictReactions } from "./conflicts.js";
 import { currentState } from "./current-state.js";
 import { type AgentRequests, requestAgent } from "./agent-requests.js";
+import { agentTable, closeAgentTable } from "./agent-table.js";
 import { entity, listen } from "./entity.js";
 import { githubRepo } from "./github-repo.js";
 import { issueMachines } from "./issue-machines.js";
 import { type ClosedReactions, pullRequestEvents } from "./pull-request-events.js";
-import { stopAgentEndWatches, tickPullRequestNumber, tickPullRequests } from "./pull-request-tick.js";
+import { tickPullRequestNumber, tickPullRequests } from "./pull-request-tick.js";
 import { pausedLine, unlessRateLimit } from "./rate-limit.js";
 import { isFull, reviewBar, reviewSize, unreviewedLines } from "./review-bar.js";
 import { githubToken, NoClientIdError, type Verification } from "./token.js";
@@ -153,8 +154,9 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
   // Pull requests whose events asked for their machine alone (#1112), and whether every open one's is due.
   const eventPullRequests = new Set<number>();
   let everyPullRequest = false;
+  const heads = new Map<string, number>();
   const runPullRequests = entity(whenSignedIn(async (token, repo) => {
-    const tick = { github: clientFor(token), repo, cwd, requests: agentRequests, onAgentEnd: (number: number) => void pullRequest(number) };
+    const tick = { github: clientFor(token), repo, cwd, requests: agentRequests, heads };
     const every = everyPullRequest;
     const numbers = [...eventPullRequests];
     everyPullRequest = false;
@@ -191,6 +193,17 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
 
   let stopped = false;
   let stopListening: (() => void) | undefined;
+
+  // A pull request's agent done reruns its machine, so delivery skips the wait (#1186). Without the table, the tick still delivers.
+  let stopEnds: (() => void) | undefined;
+  const watchPullRequestEnds = async () => {
+    const table = await agentTable(cwd).catch(() => undefined);
+    if (!table || stopListening === undefined) { return; }
+    stopEnds = table.onEnd(({ worktree, kind }) => {
+      const number = heads.get(worktree);
+      if (kind === "pr" && number !== undefined) { void pullRequest(number); }
+    });
+  };
   let events: Awaited<ReturnType<typeof pullRequestEvents>> | undefined;
 
   const start = ({ conflicts, closed, onError }: Reactions) =>
@@ -212,7 +225,10 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
           listen(hub, { watch: every, timer: refresh }, () => void review()),
         ];
         void runIssues(every, refresh);
+        void watchPullRequestEnds();
         stopListening = () => {
+          stopEnds?.();
+          stopEnds = undefined;
           for (const stop of stops) { stop(); }
           hub.stop();
           stopIssues?.();
@@ -247,7 +263,7 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
       stopListening = undefined;
       events?.stop();
       events = undefined;
-      stopAgentEndWatches();
+      closeAgentTable(cwd);
     },
   };
 };

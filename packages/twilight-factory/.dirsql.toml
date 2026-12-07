@@ -3,6 +3,11 @@
 # globs anchor there. Each hook runs once over every file its table matches and never fails: a file caught mid-write
 # gives no row, and the end of the write is another event.
 
+# Only `.state/` in each worktree; the rest of a checkout is thousands of files no table reads. Each table's ignore
+# anchors at its glob's literal prefix, so for agents that is .worktrees/.
+[dirsql]
+ignore = ["*/[!.]*/**", "*/.[!s]*/**"]
+
 # Per-checkout settings, one row per key, each value as JSON (#959).
 [[table]]
 name = "settings"
@@ -32,14 +37,22 @@ for (const file of process.argv.slice(1)) {
   if (sha) { console.log(JSON.stringify({ file, sha })); }
 }"'''
 
-# The agent machine's state file in each worktree, for an issue's agent or a pull request's.
+# The agent machine's state file in each worktree: `agent` for an issue's agent, `pr` for a pull request's. `worktree` is
+# its directory under .worktrees/, which is its branch.
 [[table]]
 name = "agents"
-ddl = "CREATE TABLE agents (file TEXT PRIMARY KEY, state TEXT)"
+ddl = "CREATE TABLE agents (worktree TEXT, kind TEXT, state TEXT, pid INTEGER, PRIMARY KEY (worktree, kind))"
 glob = "../.worktrees/*/.state/*/agent.json"
 on-file = '''node -e "
+const path = require('node:path');
 for (const file of process.argv.slice(1)) {
   let parsed;
   try { parsed = JSON.parse(require('node:fs').readFileSync(file, 'utf8')); } catch { continue; }
-  console.log(JSON.stringify({ file, state: typeof parsed?.state === 'string' ? parsed.state : null }));
+  const dir = path.dirname(file);
+  console.log(JSON.stringify({
+    worktree: path.basename(path.dirname(path.dirname(dir))),
+    kind: path.basename(dir) === 'pr' ? 'pr' : 'agent',
+    state: typeof parsed?.state === 'string' ? parsed.state : null,
+    pid: typeof parsed?.pid === 'number' ? parsed.pid : null,
+  }));
 }"'''

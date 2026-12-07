@@ -22,6 +22,9 @@ const linkSchema = (root: string) => {
   return link;
 };
 
+// Where the schema's globs start.
+const ANCHORS = [".worktrees", "reviews"];
+
 const open = new Map<string, DirSQL>();
 
 // One instance per checkout for the life of the process: each runs a thread, and each watch on one held a libuv
@@ -31,6 +34,8 @@ export const database = (root: string) => {
   const key = realpathSync(root);
   const known = open.get(key);
   if (known) { return known; }
+  // The watcher fails on a glob whose folder is missing; git shows no empty folder.
+  for (const dir of ANCHORS) { mkdirSync(path.join(key, dir), { recursive: true }); }
   // `.worktrees/` and `.twilightfactory/` are often gitignored.
   const db = new DirSQL({ root: key, config: linkSchema(key), noIgnore: true });
   open.set(key, db);

@@ -14,7 +14,7 @@ import { arrowKey, enterKey, rowActionKeys, upKey, vimKey } from './keys'
 import { findHome } from './home'
 import { originRepo, startLoop } from './loop'
 import { followNotices } from './notices'
-import { PANE, TITLE, refreshAgents, resize, reviewUrl, session } from './pane'
+import { PANE, TITLE, refreshAgents, resize, session } from './pane'
 import type { Render$, Ui } from './pane'
 import { MENU, MENU_ROWS } from './menu'
 import { about } from './prompts'
@@ -32,6 +32,7 @@ const diffPage = atom({ plugin: 'tf', key: 'diffPage' } as const, 0, { shape: 'd
 const expanded = atom({ plugin: 'tf', key: 'expanded' } as const, [] as number[], { shape: 'expanded-1' })
 const fading = atom({ plugin: 'tf', key: 'fading' } as const, { now: 0, issues: [] } as Fading, { shape: 'fading-1' })
 const opened = atom({ plugin: 'tf', key: 'opened' } as const, { number: 0 } as Opened, { shape: 'opened-1' })
+const reviewUrl = atom({ plugin: 'tf', key: 'reviewUrl' } as const, '', { shape: 'review-url-1' })
 const snapshot = atom({ plugin: 'tf', key: 'snapshot' } as const, { issues: [] } as Snapshot, { shape: 'snapshot-2' })
 
 // A read that failed to list the issues closed none of them.
@@ -133,6 +134,8 @@ export const register: Register = on => {
     const loop = async () => {
       const repo = await originRepo($, home).catch(() => undefined)
       if (!repo) { return }
+      // From origin, not a state read, so a `tf state` that hangs can't keep agents from starting (#1218).
+      journal(repo)
       const { readOnly } = await startLoop($, cli, home, repo)
       if (readOnly !== undefined) { await update($, snapshot, last => ({ ...last, readOnly })) }
     }
@@ -146,7 +149,6 @@ export const register: Register = on => {
       await update($, snapshot, last => (value ? { ...value, readOnly: last.readOnly, noticeDetail: last.noticeDetail } : { ...last, failure, failureDetail: detail }))
       if (listed && icons) { await trackClosed($, previous, listed, icons) }
       await resize($)
-      if (value?.repo) { journal(value.repo) }
     }
     // A tick reads GitHub only to retry a read that failed; GitHub's changes come from tf's loop (#749).
     const refreshOnce = async (github: boolean) => {

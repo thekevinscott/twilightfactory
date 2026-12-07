@@ -6,30 +6,47 @@ import { FAILED, runOk } from './failure'
 import { cliPath, wrapDiff } from './format'
 import { run, spawn } from './home'
 import { eachLine } from './notices'
-import { PANE, resize, reviewUrl, session } from './pane'
+import { PANE, resize, session } from './pane'
 import type { Render$ } from './pane'
 import { refusal } from './session'
 
 const diff = atom({ plugin: 'tf', key: 'diff' } as const, [] as string[], { shape: 'diff-1' })
 const diffPage = atom({ plugin: 'tf', key: 'diffPage' } as const, 0, { shape: 'diff-page-1' })
+// The review site's URL, once its server answers (#1208).
+const reviewUrl = atom({ plugin: 'tf', key: 'reviewUrl' } as const, '', { shape: 'review-url-1' })
 // The origin/main commit the review opened on: marking it reviewed leaves whatever merged since unreviewed.
 const reviewing = atom({ plugin: 'tf', key: 'reviewing' } as const, '', { shape: 'reviewing-1' })
 
 const MARK = 'Mark reviewed'
 const CANCEL = 'Cancel'
 
+// Past this the diff draws without the URL, which draws once its server answers.
+const URL_WAIT_MS = 5000
+
 // The server lives while this loop reads it, so until the mod unloads. A server this checkout already runs answers
-// at once, and the call that found it ends.
+// at once, and the call that found it ends. Resolves with the URL, or with nothing if the server printed none.
 function serveReview($: EngineInterface) {
   const server = spawn($, { argv: ['node', cliPath($.plugin.root), 'review-server'], cwd: session.cwd })
-  void eachLine(server, line => {
-    if (line.startsWith('http://')) { void update($, reviewUrl, () => line) }
-  }).catch(() => undefined)
+  return new Promise<string | undefined>(resolve => {
+    void eachLine(server, line => {
+      if (!line.startsWith('http://')) { return }
+      resolve(line)
+      void read($, reviewUrl).then(shown => (shown === line ? undefined : update($, reviewUrl, () => line)))
+    })
+      .catch(() => undefined)
+      .then(() => resolve(undefined))
+  })
+}
+
+// The URL arriving after the diff draws re-renders a page of up to 2000 lines mid-review, which under load drops
+// the page turn that follows (#1216). So the review waits a while for it and draws both at once.
+function servedUrl($: EngineInterface, served: Promise<string | undefined>) {
+  return Promise.race([served, $.clock.sleep(URL_WAIT_MS).then(() => undefined)])
 }
 
 // The review view: the diff since the last review, which takes the pane over until back.
 export async function openReview($: Render$, columns: number, from?: string) {
-  serveReview($)
+  const served = serveReview($)
   const to = (await run($, ['git', 'rev-parse', 'refs/remotes/origin/main'])).stdout.trim()
   const raw = from
     ? await run($, ['git', 'diff', '--no-color', `${from}..${to}`]).then(
@@ -37,6 +54,8 @@ export async function openReview($: Render$, columns: number, from?: string) {
     )
     : ['No review yet: reviews/ has no record to start from']
   const lines = wrapDiff(raw, columns)
+  const url = await servedUrl($, served)
+  if (url && url !== (await read($, reviewUrl))) { await update($, reviewUrl, () => url) }
   await resize($, lines, 0)
   await update($, reviewing, () => to)
   await update($, diffPage, () => 0)
