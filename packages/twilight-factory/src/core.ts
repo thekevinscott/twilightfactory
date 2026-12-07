@@ -73,10 +73,10 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
     if (socket?.token !== token) { socket = { token, github: gh.client(token, {}, { paced: false }) }; }
     return socket.github;
   };
-  let held: typeof shared;
-  const heldClient = (token: string) => {
-    if (held?.token !== token) { held = { token, github: gh.client(token, {}, { held: true }) }; }
-    return held.github;
+  const helds = new Map<true | "first", NonNullable<typeof shared>>();
+  const heldClient = (token: string, mode: true | "first") => {
+    if (helds.get(mode)?.token !== token) { helds.set(mode, { token, github: gh.client(token, {}, { paced: false, held: mode }) }); }
+    return helds.get(mode)?.github as ReturnType<typeof gh.client>;
   };
 
   const signedIn = async () => {
@@ -278,10 +278,10 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
       const { token, repo } = await signedIn();
       return { github: socketClient(token), repo };
     },
-    // Sends nothing: answers from what the loop's own reads hold (#1391).
-    heldGitHub: async () => {
+    // Sends nothing: answers from what the loop's own reads hold (#1391). With "first", sends only what they don't (#1403).
+    heldGitHub: async (mode: true | "first" = true) => {
       const { token, repo } = await signedIn();
-      return { github: heldClient(token), repo };
+      return { github: heldClient(token, mode), repo };
     },
     // A restart reruns every machine once.
     show: () => Promise.all(Object.values(machines).map(rerun => rerun())),

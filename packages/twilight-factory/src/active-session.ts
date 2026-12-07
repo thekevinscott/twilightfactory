@@ -48,6 +48,7 @@ export interface LoopReads {
   state: () => Promise<object>;
   status: () => Promise<string[]>;
   issue?: (number: number) => Promise<object>;
+  prompt?: (kind: "issue" | "pr", number: number) => Promise<object>;
 }
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
@@ -118,6 +119,8 @@ export const serveActiveSession = (repo: string, reads?: LoopReads, { buildMs = 
   );
   const asked = reads?.issue;
   if (asked) { readsAt.set("/issue", url => asked(Number(url.searchParams.get("number")))); }
+  const prompt = reads?.prompt;
+  if (prompt) { readsAt.set("/prompt", url => prompt(url.searchParams.get("kind") === "pr" ? "pr" : "issue", Number(url.searchParams.get("number")))); }
   const server = createServer(async (req, res) => {
     const reply = (status: number, body: object) => {
       res.writeHead(status, { "content-type": "application/json" });
@@ -157,7 +160,7 @@ const NO_LOOP = "tf's loop did not answer: start it with `tf run`";
 const NOT_READ_YET = "tf's loop is running but has not read GitHub yet";
 
 // The loop's answer to a read. It throws when no loop runs, or when the loop has nothing to answer with yet.
-export const fromLoop = async (cwd: string, pathname: "/state" | "/status" | `/state?${string}` | `/issue?${string}`) => {
+export const fromLoop = async (cwd: string, pathname: "/state" | "/status" | `/state?${string}` | `/issue?${string}` | `/prompt?${string}`) => {
   const asked = askLoop(await githubRepo(cwd), "GET", pathname).catch(() => "down" as const);
   const answer = await Promise.race([asked, sleep(LOOP_WAIT_MS, "slow" as const, { ref: false })]);
   if (answer === "down") { throw new Error(NO_LOOP); }
