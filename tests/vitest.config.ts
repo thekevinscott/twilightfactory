@@ -4,6 +4,11 @@ import { configDefaults, defineConfig } from "vitest/config";
 // SUITE=budget runs only the timing budgets in tests/budget, which need a runner to themselves (#268).
 const budget = process.env.SUITE === "budget";
 
+// Each dirsql watch holds a libuv pool thread for the life of the process (#1209, #1236). tf opens one checkout,
+// but a spec file opens many in one worker, and the default four threads starve every file read.
+// <FLAG:3> test-only headroom; forked workers inherit it. The real fix is a watch that holds no pool thread.
+process.env.UV_THREADPOOL_SIZE ??= "64";
+
 export default defineConfig({
   test: {
     include: budget

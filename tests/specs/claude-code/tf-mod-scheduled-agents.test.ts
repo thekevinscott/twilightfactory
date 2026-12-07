@@ -15,6 +15,9 @@ const COLS = 160;
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 const root = fileURLToPath(new URL('../../../', import.meta.url));
 
+// The ring covers the emoji's two cells, the second read as a space.
+const ROBOT_RING = /^🤖 ?$/;
+
 const BRIEF = 'Spec brief: read README.md and report what is stale.';
 
 type Term = ReturnType<typeof startClaude>;
@@ -79,11 +82,11 @@ const openAgents = async (term: Term) => {
   await until(ringHolds(term, /#91 /));
   term.write('\x1b[A');
   await until(ringHolds(term, /tests running \(plain\)$/));
-  for (let step = 0; step < 4 && !ringHolds(term, /^🤖$/)(); step += 1) {
+  for (let step = 0; step < 4 && !ringHolds(term, ROBOT_RING)(); step += 1) {
     term.write('\x1b[C');
     await settle();
   }
-  await until(ringHolds(term, /^🤖$/));
+  await until(ringHolds(term, ROBOT_RING));
   term.write('\r');
   await expectTerminal(term.getByText('Esc close')).toBeVisible({ timeout: 15_000 });
 };
@@ -102,7 +105,7 @@ test('Enter on the robot button lists each scheduled agent with its next run, an
   await expectTerminal(term.getByText(new RegExp(`qa +${nextDaily(3)}`))).toBeVisible();
   term.write('\x1b');
   await expectTerminal(term.getByText('Esc close')).notToBeVisible({ timeout: 15_000 });
-  await until(ringHolds(term, /^🤖$/));
+  await until(ringHolds(term, ROBOT_RING));
 }, 60_000);
 
 // qa ran before: its worktree keeps the state file of a finished run, due at the fire it answered.
