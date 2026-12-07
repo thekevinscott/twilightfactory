@@ -116,6 +116,14 @@ No pull request waits on Kevin, a state machine change included. It opens ready 
 
 tf stores no state. Everything is derived on each refresh from what already exists: GitHub (runs, PRs, issues, labels, comments, commit statuses), git (worktrees, branches, commits) and the OS (running processes). No in-memory record that decides what tf does, no JSON file, no database. A restart must change nothing. Screen-only state (selection, scroll, pane height) is the one exception. The `.state/` files in [agent](packages/state-machines/agent/README.md) are approved. Avoid any other stored state. When a change needs some, keep it small, say in the PR body's first paragraph what is stored and why, and let it merge like any other PR. Kevin reviews it after the merge.
 
+## GitHub goes through `packages/gh`
+
+Every GitHub read and write goes through `packages/gh`. See [its README](packages/gh/README.md).
+
+- tf learns about GitHub from `gh`'s events (`gh.on(...)`). `gh` owns how and when it watches: webhook, or a poll with ETags.
+- Never call GitHub per issue or pull request on a refresh.
+- Never add a direct read to work around stale state. A stale event is a bug in `gh`; fix it there.
+
 ## Answer your own questions
 
 tf exists so work doesn't wait on a human. When you hit a question, answer it yourself: derive it from the code, GitHub, git and the docs, pick the simplest choice that fits, and commit. Nobody will answer a question, so don't stop to ask, and never ask Kevin whether to proceed. Mark the decision with a `<FLAG:N>` (see Flags below) in the commit message, the PR body or the code, with one line on why. An agent's `comment.md` is only for when there is nothing to change.
