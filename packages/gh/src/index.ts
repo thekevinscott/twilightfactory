@@ -199,6 +199,7 @@ export * from "./fix.js";
 export * from "./flake.js";
 export * from "./mark-ready.js";
 export * from "./issue-pull-request.js";
+export * from "./issue-pull-request-map.js";
 export * from "./endpoint-cache.js";
 export * from "./subscriptions.js";
 export * from "./waits-on.js";
