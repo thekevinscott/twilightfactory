@@ -75,11 +75,26 @@ export const session = {
   bar: false,
   // The rows and controls whose action is under way, by key (busy.ts).
   busy: new Set<string>(),
+  // The agents tf asked for whose task is still on its way from GitHub, by name: the row shows them from the ask (#1334).
+  starting: new Map<string, Running>(),
 }
 
 export async function refreshAgents($: EngineInterface) {
-  const live = await liveAgents($)
+  const listed = await liveAgents($)
+  const live = [...listed, ...[...session.starting.values()].filter(({ description }) => listed.every(agent => agent.description !== description))]
   if (JSON.stringify(live) !== JSON.stringify(await read($, agents))) { await update($, agents, () => live) }
+}
+
+export async function markStarting($: EngineInterface, agent: Running) {
+  session.starting.set(agent.description, agent)
+  await refreshAgents($)
+  $.ui.invalidate('ui.render')
+}
+
+export async function clearStarting($: EngineInterface, name: string) {
+  session.starting.delete(name)
+  await refreshAgents($)
+  $.ui.invalidate('ui.render')
 }
 
 // Rows the list or the issue view draws beyond what wanted counts: expanded sub-issues, fading rows, the command bar, the issue's agent, and room

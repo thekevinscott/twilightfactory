@@ -3,7 +3,7 @@ import type { EngineInterface } from 'claude-code'
 import { markRefused, markWorking } from './agent-requests'
 import { clearBusy, markBusy } from './busy'
 import { run } from './home'
-import { exited, FAILED, runOk, spawnDenied, thrown } from './failure'
+import { exited, FAILED, REFUSED_TOAST, runOk, spawnDenied, thrown } from './failure'
 import { cliPath } from './format'
 import { workingOn } from './issue'
 import { refusal } from './session'
@@ -51,7 +51,7 @@ async function spawnAgent($: EngineInterface, cwd: string, issue: number) {
   if (deny) {
     const kind = spawnDenied($, description, deny)
     await markRefused($, stateFile, kind, deny)
-    $.ui.toast(`tf: no agent on #${issue}: ${FAILED[kind]}`)
+    $.ui.toast(`tf: no agent on #${issue}: ${FAILED[kind]}`, REFUSED_TOAST)
     return
   }
   // A state file left complete by an earlier agent would have tf deliver this one's first commit as finished (#1169).

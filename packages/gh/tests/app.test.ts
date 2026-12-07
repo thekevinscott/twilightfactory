@@ -58,6 +58,21 @@ test("dispatchClient dispatches with the app's installation token when an app is
   expect(requests[1]?.authorization).toBe("token ghs_installation");
 });
 
+test("dispatchClient falls back to the user token on a repo the app's installation doesn't cover", async () => {
+  const { fetch: base, requests } = fakeGitHub();
+  const fetch = async (url: string, init: RequestInit) => {
+    const response = await base(url, init);
+    const denied = url.endsWith("/dispatches") && new Headers(init.headers).get("authorization") === "token ghs_installation";
+    return denied ? Response.json({ message: "Resource not accessible by integration" }, { status: 403 }) : response;
+  };
+  await gh.startRun(gh.dispatchClient("gho_user", app, { request: { fetch } }), repo, "plain");
+  expect(requests.map(({ method, url, authorization }) => `${method} ${url} ${authorization.split(" ")[1]?.slice(0, 4)}`)).toEqual([
+    `POST ${api}/app/installations/456/access_tokens eyJh`,
+    `POST ${api}/repos/${repo}/actions/workflows/tests.yml/dispatches ghs_`,
+    `POST ${api}/repos/${repo}/actions/workflows/tests.yml/dispatches gho_`,
+  ]);
+});
+
 const configDir = () => mkdtempSync(path.join(tmpdir(), "tf-app-"));
 
 test("readAppConfig is undefined when there is no config file", async () => {
