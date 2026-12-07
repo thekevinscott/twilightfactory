@@ -22,6 +22,7 @@ for (const file of process.argv.slice(1)) {
 }"'''
 
 # One file per review, reviews/<YYYY-MM-DD>-<short sha>.md, whose frontmatter names the main commit it covered up to (#178).
+# The commit line may end in a YAML comment.
 [[table]]
 name = "reviews"
 ddl = "CREATE TABLE reviews (file TEXT PRIMARY KEY, sha TEXT)"
@@ -33,7 +34,7 @@ for (const file of process.argv.slice(1)) {
   const end = lines.indexOf('---', 1);
   if (lines[0] !== '---' || end < 0) { continue; }
   const line = lines.slice(1, end).find(line => line.startsWith('commit:'));
-  const sha = line && line.slice('commit:'.length).trim();
+  const sha = line && line.slice('commit:'.length).split(/\s#/)[0].trim();
   if (sha) { console.log(JSON.stringify({ file, sha })); }
 }"'''
 
