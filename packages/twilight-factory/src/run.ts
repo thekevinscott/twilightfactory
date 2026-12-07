@@ -8,7 +8,8 @@ import { timing } from "./config.js";
 import { tfCore } from "./core.js";
 import { githubRepo } from "./github-repo.js";
 import { PAUSED } from "./rate-limit.js";
-import { report, snapshot } from "./state.js";
+import { drillIssue, report, snapshot } from "./state.js";
+import { closedIssues } from "./pane-issues.js";
 import { githubToken } from "./token.js";
 import { afterPullRunning } from "./worktrees.js";
 
@@ -66,7 +67,7 @@ export const run = (cwd: string) => {
   const core = tfCore({
     cwd,
     agentRequests: journalRequests(line => process.stdout.write(line)),
-    readState: signedIn => snapshot(cwd, signedIn),
+    readState: signedIn => Promise.all([snapshot(cwd, signedIn), closedIssues(signedIn.github, signedIn.repo).catch(() => [])]),
     screen: {
       signIn: verification => print("sign in", verification && `enter ${verification.userCode} at ${verification.verificationUri}`),
       state: (text, running) => {
@@ -93,7 +94,11 @@ export const run = (cwd: string) => {
       },
     },
   });
-  const reads = { state: async () => snapshot(cwd, await core.heldGitHub()), status: async () => report(cwd, await core.gitHub()) };
+  const reads = {
+    state: async () => snapshot(cwd, await core.heldGitHub()),
+    status: async () => report(cwd, await core.gitHub()),
+    issue: async (number: number) => drillIssue(await core.heldGitHub(), number),
+  };
   githubRepo(cwd).then(repo => serveActiveSession(repo, reads), onError);
   setInterval(() => void logCalls("last hour", onError), HOUR).unref();
   void core.show();

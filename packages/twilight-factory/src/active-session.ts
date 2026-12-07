@@ -47,6 +47,7 @@ export const activeSession = async (repo: string): Promise<string | undefined> =
 export interface LoopReads {
   state: () => Promise<object>;
   status: () => Promise<string[]>;
+  issue?: (number: number) => Promise<object>;
 }
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
@@ -121,6 +122,8 @@ export const serveActiveSession = (repo: string, reads?: LoopReads, { buildMs = 
   const readsAt = new Map<string, (url: URL) => Promise<object>>(
     reads && state ? [["/state", url => withAnswerWarnings(repo, state, url.searchParams.get("session") ?? undefined)], ["/status", async () => ({ lines: await reads.status() })]] : [],
   );
+  const asked = reads?.issue;
+  if (asked) { readsAt.set("/issue", url => asked(Number(url.searchParams.get("number")))); }
   const server = createServer(async (req, res) => {
     const reply = (status: number, body: object) => {
       res.writeHead(status, { "content-type": "application/json" });
@@ -156,7 +159,7 @@ export const askLoop = (repo: string, method: "GET" | "POST", pathname: string) 
 const LOOP_WAIT_MS = 10_000;
 
 // The loop's answer to a read, or nothing when no loop runs, its read failed or it was slow.
-export const fromLoop = async (cwd: string, pathname: "/state" | "/status" | `/state?${string}`) => {
+export const fromLoop = async (cwd: string, pathname: "/state" | "/status" | `/state?${string}` | `/issue?${string}`) => {
   const asked = askLoop(await githubRepo(cwd), "GET", pathname).catch(() => undefined);
   const answer = await Promise.race([asked, sleep(LOOP_WAIT_MS, undefined, { ref: false })]);
   return answer?.status === 200 ? answer.body : undefined;

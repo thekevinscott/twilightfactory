@@ -47,9 +47,19 @@ const withSubIssues = async (github: Octokit, repo: string, issue: ApiIssue): Pr
   };
 };
 
+const openList = (github: Octokit, repo: string) => github.rest.issues.listForRepo({ ...split(repo), state: "open", per_page: 100 });
+const closedList = (github: Octokit, repo: string) =>
+  github.rest.issues.listForRepo({ ...split(repo), state: "closed", sort: "updated", direction: "desc", per_page: CLOSED_SCANNED });
+
+// One issue's row in the open or the recently closed list.
+export const listedIssue = async (github: Octokit, repo: string, number: number): Promise<ApiIssue | undefined> => {
+  const lists = await Promise.all([openList, closedList].map(list => list(github, repo).then(({ data }) => data, () => [])));
+  return lists.flat().find(issue => issue.number === number);
+};
+
 // The issue list carries each epic's sub-issue counts, so only epics cost a request.
 export const paneIssues = async (github: Octokit, repo: string): Promise<IssueStatus[]> => {
-  const open = await github.rest.issues.listForRepo({ ...split(repo), state: "open", per_page: 100 });
+  const open = await openList(github, repo);
   const issues = await Promise.all(
     open.data.filter(issue => shown(issue) && issue.closed_at === null).map(issue => withSubIssues(github, repo, issue)),
   );
@@ -57,9 +67,9 @@ export const paneIssues = async (github: Octokit, repo: string): Promise<IssueSt
   return issues.filter(issue => !nested.has(issue.number));
 };
 
-// Not shown in the pane; kept for an old-issues view (#275).
+// Not shown in the pane; kept for an old-issues view (#275), and read by the loop so `tf issue` finds an issue that just closed (#1391).
 export const closedIssues = async (github: Octokit, repo: string): Promise<IssueStatus[]> => {
-  const closed = await github.rest.issues.listForRepo({ ...split(repo), state: "closed", sort: "updated", direction: "desc", per_page: CLOSED_SCANNED });
+  const closed = await closedList(github, repo);
   return closed.data
     .filter(issue => shown(issue) && issue.closed_at !== null)
     .sort((a, b) => Date.parse(b.closed_at!) - Date.parse(a.closed_at!))

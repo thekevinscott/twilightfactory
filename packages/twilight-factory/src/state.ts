@@ -15,7 +15,7 @@ import { isFull, reviewSize, shortReviewBar, unreviewedLines } from "./review-ba
 import { lastReviewedCommit } from "./reviews.js";
 import { appConfigFile, githubToken } from "./token.js";
 import { behindOrigin } from "./worktrees.js";
-import { type IssueStatus, paneIssues, type TfNote, tfNotes } from "./pane-issues.js";
+import { type IssueStatus, listedIssue, paneIssues, type TfNote, tfNotes } from "./pane-issues.js";
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
@@ -202,11 +202,40 @@ export const dispatch = async (cwd: string, kind: gh.Kind) => {
   await gh.startRun(gh.dispatchClient(token, app), await githubRepo(cwd), kind);
 };
 
-// One issue with its body, its comments and the newest pull request that closes it, for a screen that isn't tf's own to drill into.
-export const issue = async (cwd: string, number: number) => {
-  const { github, repo } = await signedIn(cwd);
+// The same read as `gh.issueComments`, which tf makes for each worktree's issue, so it is held for those.
+const heldComments = (github: GitHub, repo: string, number: number) => {
+  const [owner = "", name = ""] = repo.split("/");
+  return github.rest.issues.listComments({ owner, repo: name, issue_number: number, per_page: 100 }).then(
+    ({ data }) => data.map(comment => ({ author: comment.user?.login ?? "", createdAt: comment.created_at, body: comment.body ?? "" })),
+    () => [],
+  );
+};
+
+// Without its own read held, the issue's row in a list the loop read stands in, with the comments the loop read.
+const listedDetail = async (github: GitHub, repo: string, number: number): Promise<gh.IssueDetail> => {
+  const [listed, comments] = await Promise.all([
+    listedIssue(github, repo, number),
+    heldComments(github, repo, number),
+  ]);
+  if (!listed) { throw new Error(`#${number} is not in what tf's loop has read`); }
+  return {
+    number,
+    title: listed.title,
+    url: listed.html_url,
+    state: listed.state === "closed" ? "closed" : "open",
+    stateReason: listed.state_reason ?? undefined,
+    author: listed.user?.login ?? "",
+    labels: listed.labels.map(label => (typeof label === "string" ? label : (label.name ?? ""))).filter(Boolean),
+    body: listed.body ?? "",
+    comments,
+  };
+};
+
+// One issue with its body, its comments and the newest pull request that closes it, for a screen that isn't tf's own
+// to drill into. The loop answers it from what its reads hold (#1391).
+export const drillIssue = async ({ github, repo }: SignedIn, number: number) => {
   const [detail, pullRequest, closing] = await Promise.all([
-    gh.issueDetail(github, repo, number),
+    gh.issueDetail(github, repo, number).catch(() => listedDetail(github, repo, number)),
     gh.issuePullRequest(github, repo, number).catch(() => undefined),
     gh.issuePullRequests(github, repo, number).catch(() => []),
   ]);
@@ -248,6 +277,12 @@ const NO_LOOP = "tf's loop did not answer: start it with `tf run`";
 // The session the mod runs in, so the answer says whether it may write (#1281).
 export const loopSnapshot = async (cwd: string, session?: string) => {
   const answer = await fromLoop(cwd, session ? `/state?session=${encodeURIComponent(session)}` : "/state");
+  if (!answer) { throw new Error(NO_LOOP); }
+  return answer;
+};
+
+export const loopIssue = async (cwd: string, number: number) => {
+  const answer = await fromLoop(cwd, `/issue?number=${number}`);
   if (!answer) { throw new Error(NO_LOOP); }
   return answer;
 };
