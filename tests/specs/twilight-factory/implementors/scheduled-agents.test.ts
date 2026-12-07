@@ -1,0 +1,145 @@
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { expect, test } from 'vitest';
+import { journalRequests, requestAgent } from '../../../../packages/twilight-factory/src/agent-requests.ts';
+import { scheduledAgents, scheduledStep } from '../../../../packages/twilight-factory/src/scheduled-agents.ts';
+import { checkout, fakeGitHub, git, repo } from './fakes.ts';
+
+// #1125: tf's loop runs the scheduled machine for each agent in agents/<name>/ and starts its runs through the agent
+// machine (packages/state-machines/scheduled/README.md).
+
+const ROOT = path.resolve(import.meta.dirname, '../../../..');
+const STATE_FILE = '.state/scheduled/agent.json';
+const NOW = Date.parse('2026-12-07T04:00:00Z');
+const DUE = '2026-12-07T03:00:00.000Z';
+const QA = { name: 'qa', cron: '0 3 * * *', label: 'qa' };
+
+const answering = (pulls: unknown[] = []) => fakeGitHub(({ url, body }) => {
+  if (url.endsWith('/graphql')) {
+    const query = String(body?.query);
+    if (query.includes('RepositoryId')) { return { data: { repository: { id: 'R_1' } } }; }
+    if (query.includes('PullRequestCreate')) { return { data: { createPullRequest: { pullRequest: { url: 'https://github.com/owner/name/pull/40' } } } }; }
+    return { data: {} };
+  }
+  const { pathname } = new URL(url);
+  if (pathname === '/repos/owner/name/pulls') { return pulls; }
+  if (pathname === '/repos/owner/name/pulls/40') { return { node_id: 'PR_40', draft: false }; }
+  if (pathname === '/repos/owner/name/issues') { return []; }
+  return {};
+});
+
+const setup = () => {
+  const { cwd, origin } = checkout();
+  const pulls: unknown[] = [];
+  const github = answering(pulls);
+  const launched: { name: string; dir: string; stateFile: string }[] = [];
+  const context = {
+    github: github.github,
+    repo,
+    cwd,
+    launch: (name: string) => async (worktree: string, file: string) => { launched.push({ name, dir: worktree, stateFile: file }); },
+  };
+  const dir = path.join(cwd, '.worktrees', 'agent-qa');
+  const stateFile = path.join(dir, STATE_FILE);
+  const readState = () => JSON.parse(readFileSync(stateFile, 'utf8'));
+  const withState = (state: object) => writeFileSync(stateFile, JSON.stringify(state));
+  const step = (now = NOW) => scheduledStep(context, QA, now);
+  return { cwd, origin, dir, stateFile, github, pulls, launched, readState, withState, step };
+};
+
+const posted = (requests: ReturnType<typeof fakeGitHub>['requests']) =>
+  requests.filter(({ method }) => method === 'POST').map(({ url, body }) => ({ path: new URL(url).pathname, body }));
+
+test('It schedules every agent in agents/ but the example, which is a sample only', async () => {
+  const names = (await scheduledAgents(ROOT)).map(({ name }) => name);
+  expect(names).toContain('qa');
+  expect(names).not.toContain('example');
+});
+
+test('It skips an agent whose agent.json marks it disabled', async () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'tf-agents-'));
+  const configs = { on: { cron: '0 3 * * *', label: 'on' }, off: { cron: '0 3 * * *', label: 'off', disabled: true } };
+  for (const [name, config] of Object.entries(configs)) {
+    mkdirSync(path.join(dir, 'agents', name), { recursive: true });
+    writeFileSync(path.join(dir, 'agents', name, 'agent.json'), JSON.stringify({ name, ...config }));
+  }
+  expect(await scheduledAgents(dir)).toEqual([{ name: 'on', cron: '0 3 * * *', label: 'on' }]);
+});
+
+test('A new agent starts a run: its worktree on agent-<name> from main, with the fire it answers', async () => {
+  const { dir, readState, step } = setup();
+  expect(await step()).toBe('NEW_RUN');
+  expect(git(dir, 'rev-parse', '--abbrev-ref', 'HEAD')).toBe('agent-qa');
+  expect(readState()).toEqual({ state: 'not-started', tries: 0, due: DUE });
+});
+
+test('The next tick starts the agent through the agent machine', async () => {
+  const { dir, stateFile, launched, step } = setup();
+  await step();
+  expect(await step()).toBe('AGENT');
+  expect(launched).toEqual([{ name: 'qa', dir, stateFile }]);
+});
+
+test('A finished run files the issues it reported under its label, and posts no comment', async () => {
+  const { dir, github, readState, withState, step } = setup();
+  await step();
+  withState({ ...readState(), state: 'complete', tries: 1 });
+  mkdirSync(path.join(dir, '.state/issues'), { recursive: true });
+  writeFileSync(path.join(dir, '.state/issues/stale.md'), '# Help text is stale\n\nIt names a gone command.\n');
+  writeFileSync(path.join(dir, '.state/scheduled/comment.md'), 'Not for posting.');
+  expect(await step()).toBe('AGENT');
+  const filed = posted(github.requests);
+  expect(filed).toHaveLength(1);
+  expect(filed[0]).toMatchObject({ path: '/repos/owner/name/issues', body: { title: 'Help text is stale', labels: ['qa'] } });
+  expect(existsSync(path.join(dir, '.state/issues/stale.md'))).toBe(false);
+});
+
+test('A finished run with nothing left to file waits for the next fire', async () => {
+  const { github, readState, withState, step } = setup();
+  await step();
+  withState({ ...readState(), state: 'complete', tries: 1 });
+  expect(await step()).toBe('WAIT');
+  expect(posted(github.requests)).toEqual([]);
+});
+
+test('A finished run with commits opens a pull request from agent-<name>, with auto-merge on', async () => {
+  const { dir, origin, github, readState, withState, step } = setup();
+  await step();
+  git(dir, 'commit', '-q', '--allow-empty', '-m', 'Fix the README', '-m', 'A command it named is gone.');
+  withState({ ...readState(), state: 'complete', tries: 1 });
+  expect(await step()).toBe('AGENT');
+  expect(git(origin, 'log', '-1', '--format=%s', 'agent-qa')).toBe('Fix the README');
+  const created = github.requests.find(({ body }) => String(body?.query).includes('PullRequestCreate'));
+  expect(created?.body?.variables).toMatchObject({ input: { headRefName: 'agent-qa', baseRefName: 'main' } });
+  expect(github.requests.some(({ body }) => String(body?.query).includes('EnableAutoMerge'))).toBe(true);
+});
+
+test('A fire since the last run starts a new run from the latest main', async () => {
+  const { cwd, dir, readState, withState, step } = setup();
+  await step(Date.parse('2026-12-05T04:00:00Z'));
+  withState({ ...readState(), state: 'complete', tries: 1 });
+  git(cwd, 'commit', '-q', '--allow-empty', '-m', 'later');
+  git(cwd, 'push', '-q', 'origin', 'main');
+  expect(await step()).toBe('NEW_RUN');
+  expect(git(dir, 'rev-parse', 'HEAD')).toBe(git(cwd, 'rev-parse', 'main'));
+  expect(readState()).toEqual({ state: 'not-started', tries: 0, due: DUE });
+});
+
+test('An open pull request from the last run holds the next run back', async () => {
+  const { dir, pulls, readState, withState, step } = setup();
+  await step(Date.parse('2026-12-05T04:00:00Z'));
+  git(dir, 'commit', '-q', '--allow-empty', '-m', 'Fix the README');
+  pulls.push({ number: 40, state: 'open', merged_at: null, head: { ref: 'agent-qa', sha: git(dir, 'rev-parse', 'HEAD') } });
+  withState({ ...readState(), state: 'complete', tries: 1 });
+  expect(await step()).not.toBe('NEW_RUN');
+  expect(git(dir, 'log', '-1', '--format=%s')).toBe('Fix the README');
+});
+
+test('A scheduled run asks the mod for a subagent named by its agent', async () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'tf-request-'));
+  const stateFile = path.join(dir, STATE_FILE);
+  const lines: string[] = [];
+  await requestAgent(journalRequests(line => { lines.push(line); }), { kind: 'agent', name: 'qa' }, 50)(dir, stateFile, undefined);
+  expect(JSON.parse(lines[0]?.slice('agent: start '.length) ?? '')).toEqual({ kind: 'agent', name: 'qa', dir, stateFile });
+});

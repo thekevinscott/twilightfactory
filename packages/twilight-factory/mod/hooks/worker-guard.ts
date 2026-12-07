@@ -2,7 +2,7 @@ import type { EngineInterface, Register } from 'claude-code'
 
 // tf delivers its agents' work, so they may neither run gh nor push. Matched by name as well as type: an agent the
 // model starts for an issue is general-purpose, and tf-worker's own hook never runs on it (#1131).
-const TF_AGENT = /^(?:issue|pr) #\d+$/
+const TF_AGENT = /^(?:(?:issue|pr) #\d+|agent [\w.-]+)$/
 const GH = /(?:^|[\s;&|(`])gh(?:\s|$)/
 const PUSH = /(?:^|[\s;&|(`])git(?:\s+-[cC]\s+\S+|\s+--?[\w-]+(?:=\S+)?)*\s+push(?:\s|$)/
 // The QA agent stages situations on the sample repo itself (agents/qa/system.md, #1248); tf's own repo stays off limits.
