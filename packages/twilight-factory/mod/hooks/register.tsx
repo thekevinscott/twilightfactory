@@ -3,7 +3,6 @@ import type { Register } from 'claude-code'
 
 import { agentEnded, agentRequest, followTranscripts } from './agent-requests'
 import { commandBar, ringedCommands } from './command-bar'
-import { diffView } from './diff'
 import { FADE_MS, HOLD_MS, envMs } from './fade'
 import { runJson } from './failure'
 import { failureRowCount, failureRows } from './failure-rows'
@@ -18,21 +17,20 @@ import { PANE, TITLE, refreshAgents, resize, session } from './pane'
 import type { Render$, Ui } from './pane'
 import { popoverKeys, popovers } from './popovers'
 import { about } from './prompts'
-import { closeReview, markReviewed, turnPage } from './review'
+import { closeReview } from './review'
+import { reviewView } from './review-view'
 import { isSpare, offInBackground } from './session'
 import type { Arrow } from './table'
 import { isSettingInput, settingsMove } from './settings'
 import { statusKeys, statusRow } from './status-row'
 import { withPremise, workerGuard } from './worker-guard'
-import type { Fading, Opened, Running, Snapshot } from '../types'
+import type { Fading, Opened, Review, Running, Snapshot } from '../types'
 
 const agents = atom({ plugin: 'tf', key: 'agents' } as const, [] as Running[], { shape: 'agents-2' })
-const diff = atom({ plugin: 'tf', key: 'diff' } as const, [] as string[], { shape: 'diff-1' })
-const diffPage = atom({ plugin: 'tf', key: 'diffPage' } as const, 0, { shape: 'diff-page-1' })
 const expanded = atom({ plugin: 'tf', key: 'expanded' } as const, [] as number[], { shape: 'expanded-1' })
 const fading = atom({ plugin: 'tf', key: 'fading' } as const, { now: 0, issues: [] } as Fading, { shape: 'fading-1' })
 const opened = atom({ plugin: 'tf', key: 'opened' } as const, { number: 0 } as Opened, { shape: 'opened-1' })
-const reviewUrl = atom({ plugin: 'tf', key: 'reviewUrl' } as const, '', { shape: 'review-url-1' })
+const review = atom({ plugin: 'tf', key: 'review' } as const, { open: false, url: '' } as Review, { shape: 'review-1' })
 const snapshot = atom({ plugin: 'tf', key: 'snapshot' } as const, { issues: [] } as Snapshot, { shape: 'snapshot-2' })
 
 // A read that failed to list the issues closed none of them.
@@ -75,10 +73,8 @@ function arrow($: Parameters<typeof arrowKey>[0], modal: string[], drawn: string
 }
 
 async function takeover($: Render$, ui: Ui, shown: Snapshot, columns: number) {
-  const shownDiff = await read($, diff)
-  if (shownDiff.length > 0) {
-    return diffView(ui, shownDiff, await read($, diffPage), () => closeReview($), page => void turnPage($, shownDiff, page), () => void markReviewed($), await read($, reviewUrl))
-  }
+  const shownReview = await read($, review)
+  if (shownReview.open) { return reviewView(ui, shownReview.url, () => closeReview($)) }
   const shownIssue = await read($, opened)
   return shownIssue.number === 0 ? undefined : openedIssue($, ui, shown, shownIssue, columns)
 }

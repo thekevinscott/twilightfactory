@@ -14,10 +14,10 @@ import type { Arrow } from './table'
 import { openReview } from './review'
 import { ROBOT, openScheduled, scheduledOpen } from './scheduled'
 import { SETTINGS_ICON, openSettings, settingsOpen } from './settings'
-import type { Opened, Release, RunMenu, Snapshot } from '../types'
+import type { Opened, Release, Review, RunMenu, Snapshot } from '../types'
 
 const menu = atom({ plugin: 'tf', key: 'menu' } as const, { open: false } as RunMenu, { shape: 'menu-1' })
-const diff = atom({ plugin: 'tf', key: 'diff' } as const, [] as string[], { shape: 'diff-1' })
+const reviewView = atom({ plugin: 'tf', key: 'review' } as const, { open: false, url: '' } as Review, { shape: 'review-1' })
 const opened = atom({ plugin: 'tf', key: 'opened' } as const, { number: 0 } as Opened, { shape: 'opened-1' })
 
 const GAP = 2
@@ -77,7 +77,7 @@ export function statusRow($: Render$, ui: Ui, shown: Snapshot, columns: number, 
     await $.ui.focus({ requestId: PANE, key: MENU[0] }).catch(() => undefined)
   }
   const { review, release = { due: false } } = shown
-  const pressReview = () => void openReview($, columns, review?.from)
+  const pressReview = () => void openReview($)
   const pressRelease = () => void cut($, release)
   const pressSettings = () => void openSettings($)
   const pressScheduled = () => void openScheduled($)
@@ -187,7 +187,7 @@ async function closeMenu($: EngineInterface) {
 
 // The menu stays open behind an issue or the review, where Escape belongs to them.
 async function menuShown($: EngineInterface) {
-  return (await read($, menu)).open && (await read($, opened)).number === 0 && (await read($, diff)).length === 0 && !(await settingsOpen($)) && !(await scheduledOpen($))
+  return (await read($, menu)).open && (await read($, opened)).number === 0 && !(await read($, reviewView)).open && !(await settingsOpen($)) && !(await scheduledOpen($))
 }
 
 // The key goes on unanswered after 50 ms, so closeMenu is not awaited.
