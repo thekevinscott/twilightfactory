@@ -20,8 +20,8 @@ const spec = /^tests\/specs\/.*\.test\.ts$/;
 // The QA agent stages situations on the sample repo itself (agents/qa/system.md, #1248); tf's own repo stays off limits.
 const qaWorktree = /[\\/]\.worktrees[\\/]agent-qa(?:[\\/]|$)/;
 const sampleRepo = command.includes("sample-repo") && !command.includes("thekevinscott/twilightfactory");
-// The speed agent reads main's tests runs (agents/speed/system.md, #1310): one read-only `gh run` per command, nothing chained.
-const speedWorktree = /[\\/]\.worktrees[\\/]agent-speed(?:[\\/]|$)/;
+// The speed-of-tests agent reads main's tests runs (agents/speed-of-tests/system.md, #1310): one read-only `gh run` per command, nothing chained.
+const speedWorktree = /[\\/]\.worktrees[\\/]agent-speed-of-tests(?:[\\/]|$)/;
 const readsRuns = /^\s*gh\s+run\s+(?:list|view|download)(?:\s[^;&|\n`$()<>]*)?$/.test(command);
 
 const deny = message => {

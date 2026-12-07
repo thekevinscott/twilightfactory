@@ -9,8 +9,8 @@ const PUSH = /(?:^|[\s;&|(`])git(?:\s+-[cC]\s+\S+|\s+--?[\w-]+(?:=\S+)?)*\s+push
 // The QA agent stages situations on the sample repo itself (agents/qa/system.md, #1248); tf's own repo stays off limits.
 const QA_AGENT = 'agent qa'
 const onSampleRepo = (command: string) => command.includes('sample-repo') && !command.includes('thekevinscott/twilightfactory')
-// The speed agent reads main's tests runs (agents/speed/system.md, #1310): one read-only `gh run` per command, nothing chained.
-const SPEED_AGENT = 'agent speed'
+// The speed-of-tests agent reads main's tests runs (agents/speed-of-tests/system.md, #1310): one read-only `gh run` per command, nothing chained.
+const SPEED_AGENT = 'agent speed-of-tests'
 const readsRuns = (command: string) => /^\s*gh\s+run\s+(?:list|view|download)(?:\s[^;&|\n`$()<>]*)?$/.test(command)
 const REASON = 'tf-worker: no gh and no git push. Commit your work; tf pushes it. To say something, write comment.md next to the state file.'
 // A hook fires on every hand-back; a memory rule only when the orchestrator recalls it (#1244).
