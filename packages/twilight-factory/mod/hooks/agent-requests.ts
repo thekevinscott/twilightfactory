@@ -1,7 +1,7 @@
 import type { EngineInterface } from 'claude-code'
 
 import { run, spawn as spawnProcess } from './home'
-import { denied, FAILED, spawnDenied } from './failure'
+import { denied, FAILED, REFUSED_TOAST, spawnDenied } from './failure'
 import type { Failure } from '../types'
 import { cliPath } from './format'
 import { eachLine } from './notices'
@@ -52,7 +52,7 @@ async function spawn($: EngineInterface, cwd: string, request: Start, name: stri
   if (deny) {
     const kind = spawnDenied($, name, deny)
     const target = request.kind === 'agent' ? name : `#${request.number}`
-    $.ui.toast(`tf: no agent on ${target}: ${FAILED[kind]}`)
+    $.ui.toast(`tf: no agent on ${target}: ${FAILED[kind]}`, REFUSED_TOAST)
     await markRefused($, request.stateFile, kind, deny)
   }
   return agentId

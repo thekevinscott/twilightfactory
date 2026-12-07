@@ -15,6 +15,9 @@ export const FAILED: Record<Failure, string> = {
   'hook-refused': 'a hook or permission rule refused it',
 }
 
+// A floating toast wraps past about 30 cells, so a refusal's label goes on the bar, one line (#1285).
+export const REFUSED_TOAST = { place: 'bar' } as const
+
 type Logs = Pick<EngineInterface, 'ui'>
 type Runs = Pick<EngineInterface, 'ui' | 'process' | 'fs'>
 interface Init {
