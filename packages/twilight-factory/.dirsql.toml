@@ -58,10 +58,11 @@ for (const file of process.argv.slice(1)) {
   }));
 }"'''
 
-# Each scheduled agent's config, agents/<name>/agent.json (#1119): `name` is its folder's, `cron` read in UTC.
+# Each scheduled agent's config, agents/<name>/agent.json (#1119): `name` is its folder's, `cron` read in UTC. `label`
+# falls back to the name; `disabled` is 1 for a sample, such as agents/example/, that never runs (#1258).
 [[table]]
 name = "scheduled"
-ddl = "CREATE TABLE scheduled (name TEXT PRIMARY KEY, cron TEXT)"
+ddl = "CREATE TABLE scheduled (name TEXT PRIMARY KEY, cron TEXT, label TEXT, disabled INTEGER)"
 glob = "../agents/*/agent.json"
 on-file = '''node -e "
 const path = require('node:path');
@@ -69,5 +70,7 @@ for (const file of process.argv.slice(1)) {
   let parsed;
   try { parsed = JSON.parse(require('node:fs').readFileSync(file, 'utf8')); } catch { continue; }
   if (typeof parsed?.cron !== 'string') { continue; }
-  console.log(JSON.stringify({ name: path.basename(path.dirname(file)), cron: parsed.cron }));
+  const name = path.basename(path.dirname(file));
+  const label = typeof parsed.label === 'string' ? parsed.label : name;
+  console.log(JSON.stringify({ name, cron: parsed.cron, label, disabled: parsed.disabled === true ? 1 : 0 }));
 }"'''

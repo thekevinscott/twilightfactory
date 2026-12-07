@@ -18,35 +18,23 @@ export interface ScheduledAgent {
 
 export const SCHEDULED_STATE_FILE = ".state/scheduled/agent.json";
 
-interface AgentConfig {
-  cron?: string;
-  label?: string;
-  disabled?: boolean;
-}
-
 const readJson = <T>(file: string) => readFile(file, "utf8").then(text => JSON.parse(text) as T, () => undefined);
 
 // A sample, such as agents/example/, says `"disabled": true` in its agent.json.
 export const scheduledAgents = async (cwd: string): Promise<ScheduledAgent[]> => {
-  const root = path.join(cwd, "agents");
-  const names = (await readdir(root).catch(() => [] as string[])).toSorted();
-  const found: ScheduledAgent[] = [];
-  for (const name of names) {
-    const config = await readJson<AgentConfig>(path.join(root, name, "agent.json"));
-    if (config?.cron && !config.disabled) { found.push({ name, cron: config.cron, label: config.label ?? name }); }
-  }
-  return found;
+  const rows = await database(cwd).query("SELECT name, cron, label FROM scheduled WHERE disabled = 0 ORDER BY name");
+  return rows.map(row => ({ name: String(row.name), cron: String(row.cron), label: String(row.label) }));
 };
 
 // The tf-worker agent has no GitHub access, so it reports through its commits and .state/issues/.
 export const scheduledAgentPrompt = async (cwd: string, name: string) => {
-  const config = await readJson<AgentConfig>(path.join(cwd, "agents", name, "agent.json"));
+  const [row] = await database(cwd).query("SELECT label FROM scheduled WHERE name = ?", [name]);
   const brief = await readFile(path.join(cwd, "agents", name, "system.md"), "utf8");
   return [
     `You are the scheduled agent \`${name}\`. tf starts you on the cron in \`agents/${name}/agent.json\`.`,
     "",
     `You are in your own worktree, on branch \`${scheduledBranch(name)}\`, fresh from main. Commit what you change there; tf pushes it and opens a pull request with auto-merge on.`,
-    `To report something you can't fix, write one markdown file per finding under \`${REPORTED_ISSUES_DIR}/\` in this worktree: the title on its first line, the body after. Once you finish, tf files each as an issue labeled \`${config?.label ?? name}\`. Never call GitHub yourself.`,
+    `To report something you can't fix, write one markdown file per finding under \`${REPORTED_ISSUES_DIR}/\` in this worktree: the title on its first line, the body after. Once you finish, tf files each as an issue labeled \`${row?.label ?? name}\`. Never call GitHub yourself.`,
     "When all is well, commit nothing and write nothing.",
     "",
     `Your brief, from \`agents/${name}/system.md\`:`,
@@ -182,7 +170,7 @@ const fire = (find: (cron: string, now: number) => string, cron: string, now: nu
 };
 
 export const listScheduledAgents = async (root: string, now = Date.now()): Promise<ListedScheduledAgent[]> => {
-  const rows = await database(root).query("SELECT name, cron FROM scheduled ORDER BY name");
+  const rows = await database(root).query("SELECT name, cron FROM scheduled WHERE disabled = 0 ORDER BY name");
   return rows.map(row => {
     const [name, cron] = [String(row.name), String(row.cron)];
     return { name, cron, next: fire(nextFire, cron, now), due: fire(latestFire, cron, now) };
