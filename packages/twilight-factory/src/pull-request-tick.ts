@@ -1,6 +1,7 @@
 import * as gh from "twilight-gh";
 import { type PullRequestInput, type PullRequestState, pullRequestState } from "twilight-pull-request-machine";
 import { type AgentRequests, requestAgent } from "./agent-requests.js";
+import { agentTable } from "./agent-table.js";
 import { type Action, type GitHub, nothing, pushed } from "./implementors/action.js";
 import { agentStep, agentWorking, targetLastChange } from "./implementors/agent.js";
 import { PULL_REQUEST_STATE_FILE, type PullRequestRef, pullRequestImplementor, pullRequestAgent } from "./implementors/pull-request.js";
@@ -24,8 +25,8 @@ export interface PullRequestTick {
   cwd: string;
   // Without them, AGENT does nothing.
   requests?: AgentRequests;
-  // Each open pull request by its head branch, for the agent table's ends (#1186).
-  heads?: Map<string, number>;
+  // Runs the pull request's machine again once its agent's state file says complete, so delivery skips the wait (#1186).
+  onAgentEnd?: (number: number) => void;
 }
 
 const split = (repo: string) => {
@@ -150,12 +151,42 @@ const agentOf = ({ github, repo, cwd, requests }: PullRequestTick, pr: OpenPullR
   };
 };
 
+// One listener on each checkout's agent table, with each pull request it has ticked by head branch.
+const endWatches = new Map<string, { heads: Map<string, number>; stop: Promise<() => void> }>();
+
+// Without the table, the tick still delivers.
+const watchEnd = async ({ cwd, onAgentEnd }: PullRequestTick, pr: OpenPullRequest) => {
+  if (!onAgentEnd) { return; }
+  let watch = endWatches.get(cwd);
+  if (!watch) {
+    const heads = new Map<string, number>();
+    const stop = agentTable(cwd).then(({ onEnd }) =>
+      onEnd(({ worktree, kind }) => {
+        const number = heads.get(worktree);
+        if (kind === "pr" && number !== undefined) { onAgentEnd(number); }
+      }));
+    const started = { heads, stop };
+    watch = started;
+    endWatches.set(cwd, started);
+    stop.catch(() => {
+      if (endWatches.get(cwd) === started) { endWatches.delete(cwd); }
+    });
+  }
+  watch.heads.set(pr.head, pr.number);
+  await watch.stop.catch(() => undefined);
+};
+
+export const stopAgentEndWatches = () => {
+  for (const { stop } of endWatches.values()) { void stop.then(unwatch => unwatch(), () => undefined); }
+  endWatches.clear();
+};
+
 export const tickPullRequest = async (tick: PullRequestTick, pr: OpenPullRequest, isConflicted?: Conflicted) => {
   const { github, repo, cwd } = tick;
   const input = await pullRequestInput(github, repo, cwd, pr, isConflicted);
   const state = pullRequestState(input);
   await pullRequestImplementor({ github, repo, pr, agent: agentOf(tick, pr, input.conflicted) })[state]();
-  tick.heads?.set(pr.head, pr.number);
+  await watchEnd(tick, pr);
   return state;
 };
 

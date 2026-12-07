@@ -22,23 +22,36 @@ const open = async (cwd: string) => {
   // The checkout's one instance, shared with settings and reviews (#1214).
   const db = database(path.dirname(dir));
   await db.ready;
+  // Attached from the start, so a change made before the first onEnd still reaches it. Without it, rows() still reads.
+  await db.startWatcher().catch(() => undefined);
   const ends = new Set<Ended>();
-  const events = db.watch();
-  void (async () => {
-    for await (const event of events) {
-      if (!completed(event)) { continue; }
-      for (const ended of ends) { ended(event.row as unknown as AgentRow); }
+  // Polls only while someone listens. An async generator's return() waits for its next yield, so a stopped db.watch()
+  // kept a libuv pool thread polling for good, and a few of them starved every file read.
+  let polling = false;
+  const poll = async () => {
+    polling = true;
+    try {
+      while (ends.size > 0) {
+        const events = await db.pollEvents(200);
+        for (const event of events) {
+          if (!completed(event)) { continue; }
+          for (const ended of ends) { ended(event.row as unknown as AgentRow); }
+        }
+      }
+    } finally {
+      polling = false;
     }
-  })().catch(() => undefined);
+  };
   return {
     rows: async () => (await db.query("SELECT worktree, kind, state, pid FROM agents")) as unknown as AgentRow[],
     // Each time an agent's state file turns complete, so tf delivers without waiting for its next tick (#1186).
     onEnd: (ended: Ended) => {
       ends.add(ended);
+      if (!polling) { void poll().catch(() => undefined); }
       return () => void ends.delete(ended);
     },
     // Stops the watch; the instance stays open for the life of the process.
-    close: () => void events.return(undefined),
+    close: () => ends.clear(),
   };
 };
 
