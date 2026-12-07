@@ -5,6 +5,7 @@ import { denied, FAILED, spawnDenied } from './failure'
 import type { Failure } from '../types'
 import { cliPath } from './format'
 import { eachLine } from './notices'
+import { clearStarting, markStarting, refreshAgents } from './pane'
 import { claudePid, refusal } from './session'
 
 // tf's START_AGENT and STOP_AGENT, printed by `tf run` (src/agent-requests.ts, #805). A scheduled agent has a name (#1125).
@@ -57,12 +58,22 @@ async function spawn($: EngineInterface, cwd: string, request: Start, name: stri
   return agentId
 }
 
+// The task's read of GitHub can take seconds, so the row shows the agent from the ask on (#1334).
+async function spawnShown($: EngineInterface, cwd: string, request: Start, name: string) {
+  await markStarting($, { id: `starting:${name}`, description: name, cwd: request.dir })
+  try {
+    return await spawn($, cwd, request, name)
+  } finally {
+    await clearStarting($, name)
+  }
+}
+
 async function start($: EngineInterface, cwd: string, request: Start) {
   const { stateFile, seen } = request
   const name = nameOf(request)
   if (await refusal($, cwd, 'agent')) { return }
   const [running] = await live($, name)
-  const agentId = running?.id ?? (await spawn($, cwd, request, name))
+  const agentId = running?.id ?? (await spawnShown($, cwd, request, name))
   if (!agentId) { return }
   await markWorking($, stateFile, agentId, seen)
   void watch($, agentId)
@@ -87,6 +98,7 @@ async function stop($: EngineInterface, name: string) {
   for (const agent of agents) {
     await $.tool.call({ tool: 'TaskStop', task_id: agent.id }).catch(() => undefined)
   }
+  await refreshAgents($)
 }
 
 const TF_AGENT = /^(?:(?:issue|pr) #\d+|agent [\w.-]+)$/
@@ -185,6 +197,7 @@ export function agentRequest($: EngineInterface, cwd: string, line: string) {
 // When a tf-worker ends, its state file says complete if it answered. Otherwise it stays working with no pid, so tf
 // starts it again. A subagent the engine no longer lists is found by its transcript.
 export async function agentEnded($: EngineInterface, agentId: string, answered: boolean) {
+  void refreshAgents($).catch(() => undefined)
   const agent = (await $.agent.list()).find(({ id }) => id === agentId) ?? heard.get(agentId)
   if (!(agent?.cwd && agent.description && TF_AGENT.test(agent.description))) { return }
   await dropPid($, agentId, agent.cwd, agent.description, answered)

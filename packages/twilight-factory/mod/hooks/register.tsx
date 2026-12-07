@@ -44,7 +44,7 @@ const readIssues = (value: Snapshot | undefined) => (value && !(value.error || v
 // tf's issue and pull request machines start and stop their agents here, as tf-worker subagents (#805).
 
 const REFRESH_MS = 60_000
-const AGENTS_MS = 2000
+const AGENTS_MS = 500
 // A loop back from a restart may miss its first read while it builds its first snapshot (#1309).
 const RETRY_MS = 5000
 const REFOCUS_MS = 50
