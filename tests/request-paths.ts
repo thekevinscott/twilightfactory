@@ -32,7 +32,8 @@ export const plainReads: Record<string, number[]> = {
 const listedReads = Object.keys(plainReads);
 
 const routes = listedReads.filter(entry => entry.startsWith('GET ')).map(entry => {
-  const pattern = entry.slice('GET '.length).replace(/\{\w+_(?:number|id)\}/g, '\\d+').replace(/\{[^}]+\}/g, '[^/]+');
+  // GitHub takes a workflow's file name for {workflow_id}, as tf's tests.yml reads do (#1431).
+  const pattern = entry.slice('GET '.length).replace(/\{(?!workflow_id\})\w+_(?:number|id)\}/g, '\\d+').replace(/\{[^}]+\}/g, '[^/]+');
   return new RegExp(`^${pattern}$`);
 });
 
