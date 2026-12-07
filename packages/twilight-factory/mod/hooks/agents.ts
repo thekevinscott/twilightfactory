@@ -35,7 +35,7 @@ async function spawnAgent($: EngineInterface, cwd: string, issue: number) {
       return
     }
   } else if (await undelivered($, dir)) {
-    $.ui.toast(`tf: no agent on #${issue}: it has commits tf hasn't pushed`)
+    $.ui.toast(`tf: no agent on #${issue}: unpushed commits`)
     return
   }
   const cli = cliPath($.plugin.root)

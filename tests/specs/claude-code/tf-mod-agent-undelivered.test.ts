@@ -39,6 +39,6 @@ test("Starting an agent on an issue with commits tf hasn't pushed starts none", 
   await expectTerminal(term.getByText('start agent')).toBeVisible({ timeout: 15_000 });
   term.write('a');
   await expectTerminal(term.getByText(/tf: (?:no )?agent on #91/)).toBeVisible({ timeout: 15_000 });
-  await expectTerminal(term.getByText("tf: no agent on #91: it has commits tf hasn't pushed")).toBeVisible();
+  await expectTerminal(term.getByText('tf: no agent on #91: unpushed commits')).toBeVisible();
   expect(JSON.parse(readFileSync(stateFile, 'utf8'))).toEqual({ state: 'complete', tries: 1 });
 }, 60_000);
