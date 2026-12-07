@@ -134,6 +134,7 @@ export const STATUS_ICONS: Record<string, string> = {
   TESTS_FAILED: '❌',
   MERGING: '🚀',
   PR: '🏷️',
+  DELIVERING: '📦',
   UNCLAIMED: '● ',
 }
 

@@ -9,7 +9,7 @@ import { runJson } from './failure'
 import { STATUS_ICONS, cliPath, row, rowIcon } from './format'
 import { PANE, TITLE, resize, session, treeRows } from './pane'
 import type { Render$, Ui } from './pane'
-import { cellKeys, isEpicRow, prKey, pullRequestLabel } from './table'
+import { cellKeys, hasPullRequest, isEpicRow, prKey, pullRequestLabel } from './table'
 import type { Fading, Issue, IssueDetail, Opened, Running, Snapshot, Tab } from '../types'
 
 const agents = atom({ plugin: 'tf', key: 'agents' } as const, [] as Running[], { shape: 'agents-2' })
@@ -165,7 +165,8 @@ function prCell({ Box, Button, Text }: Ui, issue: Issue, width: number, style: {
   const label = pullRequestLabel(issue)
   return (
     <Box width={width} flexShrink={0}>
-      {label ? (
+      {label && !hasPullRequest(issue) ? <Text dimColor={true}>{label}</Text> : null}
+      {label && hasPullRequest(issue) ? (
         <Button key={prKey(issue.number)} plain={true} onPress={pick}>
           <Text {...style}>{label}</Text>
         </Button>

@@ -10,8 +10,14 @@ const PR = 'pr:'
 
 export const hasPullRequest = (issue: Issue) => issue.state === 'open' && (issue.pullRequests?.length ?? 0) > 0
 
+const DELIVERING = 'delivering'
+
+// Its agent finished with commits and tf is opening the pull request, so the row never shows neither (#1316).
+export const isDelivering = (issue: Issue) => issue.state === 'open' && issue.status === 'DELIVERING' && !hasPullRequest(issue)
+
 // The PR cell names the pull request Enter on it opens (#997), and says when GitHub keeps it blocked (#1274).
 export const pullRequestLabel = (issue: Issue) => {
+  if (isDelivering(issue)) { return DELIVERING }
   if (!hasPullRequest(issue)) { return '' }
   return issue.status === 'STUCK' ? `#${issue.pullRequests?.[0]} stuck` : `#${issue.pullRequests?.[0]}`
 }
