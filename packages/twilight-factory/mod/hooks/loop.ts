@@ -13,6 +13,19 @@ async function stopIfStale($: EngineInterface, cli: string, unit: string) {
   if (newer.stdout.trim()) { await run($, ['systemctl', '--user', 'stop', unit]) }
 }
 
+// systemd-run's properties reach only a unit it makes. A session's unit keeps the loop's unit loaded, so the loop starts
+// again as its unit was first made (#1313). A runtime drop-in gives every unit of that name the same settings.
+async function restartOnNewCode($: EngineInterface, unit: string) {
+  const runtime = await $.env.get('XDG_RUNTIME_DIR')
+  if (!runtime) { return }
+  const dir = `${runtime}/systemd/user/${unit}.d`
+  const settings = ['[Service]', 'Restart=on-success', 'RestartSec=1', ''].join('\n')
+  if ((await $.fs.read(`${dir}/restart.conf`).catch(() => '')) === settings) { return }
+  await run($, ['mkdir', '-p', dir])
+  await $.fs.write(`${dir}/restart.conf`, settings)
+  await run($, ['systemctl', '--user', 'daemon-reload'])
+}
+
 // systemd refuses a second unit of the same name, so every session asks and one loop runs per repository.
 // Each session also runs a unit that lives as long as its Claude Code process and wants the loop; the loop
 // stops once no unit wants it, so it outlives every session but the last.
@@ -27,6 +40,7 @@ async function daemon($: EngineInterface, cli: string, repo: string, checkout: s
   const ssh = await $.env.get('GIT_SSH_COMMAND')
   if (ssh) { await run($, ['systemctl', '--user', 'set-environment', `GIT_SSH_COMMAND=${ssh}`]) }
   // The loop exits 0 only on new code (#597); systemd starts it again in a second rather than at the next refresh (#1278).
+  await restartOnNewCode($, `tf-run-${name}.service`)
   const restart = ['--property=Restart=on-success', '--property=RestartSec=1']
   const started = await run($, ['systemd-run', '--user', '--collect', `--unit=tf-run-${name}`, '--property=StopWhenUnneeded=yes', ...restart, `--working-directory=${checkout}`, ...token, 'node', cli, 'run'])
   // A loop that exited stays loaded while a session's unit wants it, and systemd-run refuses a loaded name (#698).
