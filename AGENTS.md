@@ -99,7 +99,8 @@ tf runs a set of state machines. On each tick a machine reads its inputs (GitHub
 - [system](packages/state-machines/system/README.md): CI on `main`; files an issue when a run fails.
 - [issue](packages/state-machines/issue/README.md): one issue, from `claim` to PR or comment.
 - [pull-request](packages/state-machines/pull-request/README.md): one PR: auto-merge, conflicts, new comments.
-- [agent](packages/state-machines/agent/README.md): one agent in a worktree; issue and pull-request enter it.
+- [agent](packages/state-machines/agent/README.md): one agent in a worktree; issue, pull-request and scheduled enter it.
+- [scheduled](packages/state-machines/scheduled/README.md): one agent in `agents/<name>/`, started on its cron.
 
 These move to the READMEs of the packages under `packages/state-machines/` (#770).
 
@@ -116,7 +117,7 @@ tf stores no state. Everything is derived on each refresh from what already exis
 
 ## Answer your own questions
 
-tf exists so work doesn't wait on a human. When you hit a question, answer it yourself: derive it from the code, GitHub, git and the docs, pick the simplest choice that fits, and say what you chose in the PR body. Don't stop to ask, and never ask Kevin whether to proceed.
+tf exists so work doesn't wait on a human. When you hit a question, answer it yourself: derive it from the code, GitHub, git and the docs, pick the simplest choice that fits, and commit. Nobody will answer a question, so don't stop to ask, and never ask Kevin whether to proceed. Mark the decision with a `<FLAG:N>` (see Flags below) in the commit message, the PR body or the code, with one line on why. An agent's `comment.md` is only for when there is nothing to change.
 
 Nothing waits on Kevin's approval, a state machine or stored-state change included. Every PR opens ready with auto-merge on, and he reviews after the merge.
 

@@ -12,23 +12,23 @@ flowchart TD
     T[Tick] --> AW{Agent working?}
     AW -- yes --> AWM{Set to auto-merge?}
     AWM -- yes --> DAM[DISABLE_AUTOMERGE]
-    AWM -- no --> AG
-    AW -- no --> AM{Set to auto-merge?}
-    AM -- no --> SAM[SET_TO_AUTOMERGE]
-    AM -- yes --> MC{Has merge conflicts?}
-    MC -- yes --> AG[[agent.md: pull request]]
+    AWM -- no --> AG[[agent.md: pull request]]
+    AW -- no --> MC{Has merge conflicts?}
+    MC -- yes --> AWM
     MC -- no --> NC{New comments since<br/>tf last acted on it?}
-    NC -- yes --> AG
+    NC -- yes --> AWM
     NC -- no --> RF{Labeled run-ci and its newest<br/>own tests run failed since<br/>tf last acted on it?}
-    RF -- yes --> AG
-    RF -- no --> WT[WAIT]
+    RF -- yes --> AWM
+    RF -- no --> AM{Set to auto-merge?}
+    AM -- no --> SAM[SET_TO_AUTOMERGE]
+    AM -- yes --> WT[WAIT]
 ```
 
 No pull request waits on Kevin. A draft counts as set to auto-merge off, so SET_TO_AUTOMERGE marks it ready and turns auto-merge on (#1233).
 
 "tf last acted" is the latest push or comment tf made on the PR.
 
-Auto-merge is on only while no agent is working, so the PR can't merge under an agent and lose its commits (#913). Once the agent has delivered or commented, SET_TO_AUTOMERGE turns it back on.
+Auto-merge is on only while no agent is working, so the PR can't merge under an agent and lose its commits (#913). A PR that needs an agent has it turned off first, and the agent starts on a later tick (#1198). Once the agent has delivered or commented and nothing else calls for one, SET_TO_AUTOMERGE turns it back on.
 
 A `run-ci` PR is judged by its own `tests.yml` run on its head, so a failed one blocks it until a new head passes. An agent fixes it forward; its push starts a new run (#893). A failed run counts only if it finished after tf last acted, so an agent that can't fix it and finishes with nothing isn't started again on the same run. It also counts only once "Main is green" has failed the PR after that run finished: a run that fails only what main fails passes the gate and merges, so no agent starts on it (#1200).
 

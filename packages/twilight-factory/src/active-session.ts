@@ -50,12 +50,37 @@ export interface LoopReads {
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
+// A snapshot reads GitHub and took up to 13s, past the mod's wait (#1231). A read waits this long for a fresh one,
+// then takes the last one built; the build in flight still finishes, for the next read.
+const FRESH_MS = 5000;
+
+const latest = (build: () => Promise<object>) => {
+  let last: object | undefined;
+  let building: Promise<object> | undefined;
+  const rebuild = () => {
+    building ??= build()
+      .then(value => {
+        last = value;
+        return value;
+      })
+      .finally(() => {
+        building = undefined;
+      });
+    return building;
+  };
+  return () => {
+    const fresh = rebuild();
+    const shown = last;
+    return shown ? Promise.race([fresh.catch(() => shown), sleep(FRESH_MS, shown, { ref: false })]) : fresh;
+  };
+};
+
 export const serveActiveSession = (repo: string, reads?: LoopReads) => {
   const file = socketPath(repo);
   mkdirSync(path.dirname(file), { recursive: true });
   // systemd keeps the loop single, so a socket already there is left by a loop that died.
   rmSync(file, { force: true });
-  const readsAt = new Map<string, () => Promise<object>>(reads ? [["/state", reads.state], ["/status", async () => ({ lines: await reads.status() })]] : []);
+  const readsAt = new Map<string, () => Promise<object>>(reads ? [["/state", latest(reads.state)], ["/status", async () => ({ lines: await reads.status() })]] : []);
   const server = createServer(async (req, res) => {
     const reply = (status: number, body: object) => {
       res.writeHead(status, { "content-type": "application/json" });
