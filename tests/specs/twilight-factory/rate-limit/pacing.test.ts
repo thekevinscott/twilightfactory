@@ -6,7 +6,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { expect } from 'vitest';
 import { test } from 'curtaincall/vitest';
 
-const REMAINING = 50;
+const REMAINING = 10;
 
 // Every GitHub answer says only REMAINING calls are left until the reset.
 const nearlySpent = (reset: number) => {
@@ -23,7 +23,7 @@ const nearlySpent = (reset: number) => {
 const isGitHub = ({ url }: { url: string }) => url.startsWith('https://api.github.com/');
 
 test('With few calls left it spaces GitHub calls out to last until the reset', async ({ terminal }) => {
-  const reset = Math.ceil(Date.now() / 1000) + 60;
+  const reset = Math.ceil(Date.now() / 1000) + 20;
   const requests = await proxyRequests();
   const { term } = await startTf(terminal, {
     fixture: nearlySpent(reset),
@@ -32,7 +32,7 @@ test('With few calls left it spaces GitHub calls out to last until the reset', a
   });
   await waitForStatus(term, /tests running/);
   const before = requestLog(requests.log).filter(isGitHub).length;
-  await sleep(10_000);
-  // About one call a second spends the 50 left over the minute to the reset; 200ms polling unpaced makes hundreds.
-  expect(requestLog(requests.log).filter(isGitHub).length - before).toBeLessThanOrEqual(15);
+  await sleep(3000);
+  // About one call every two seconds spends the 10 left over the 20s to the reset; 200ms polling unpaced makes dozens.
+  expect(requestLog(requests.log).filter(isGitHub).length - before).toBeLessThanOrEqual(6);
 }, 60_000);

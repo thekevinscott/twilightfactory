@@ -49,11 +49,22 @@ export const readAppConfig = async (file: string): Promise<AppConfig | undefined
 };
 
 // Writes that should show as the app go through this client; Octokit mints and refreshes the installation token.
+// On a repo the installation doesn't cover, GitHub answers 403 and the call goes again with the user's token (#1325).
 export const dispatchClient = (
   token: string,
   app: AppConfig | undefined,
   options: ConstructorParameters<typeof Octokit>[0] = {},
-): Octokit =>
-  app === undefined
-    ? client(token, options)
-    : pooled(`app:${app.appId}:${app.installationId}`, { ...options, authStrategy: createAppAuth, auth: app });
+): Octokit => {
+  if (app === undefined) { return client(token, options); }
+  const octokit = pooled(`app:${app.appId}:${app.installationId}`, { ...options, authStrategy: createAppAuth, auth: app });
+  octokit.hook.wrap("request", async (request, requestOptions) => {
+    try {
+      return await request(requestOptions);
+    } catch (error) {
+      if ((error as { status?: number }).status !== 403) { throw error; }
+      const { authorization: _, ...headers } = requestOptions.headers;
+      return client(token, options).request({ ...requestOptions, headers });
+    }
+  });
+  return octokit;
+};

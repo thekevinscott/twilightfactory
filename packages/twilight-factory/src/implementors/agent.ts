@@ -32,6 +32,8 @@ export interface AgentTarget {
   stateFile: string;
   // Asks the Claude Code mod for the agent, which keeps the state file (requestAgent).
   launch: Launch;
+  // Read fresh before a start: a target's close event can lag minutes behind GitHub (#1339).
+  open?: () => Promise<boolean>;
   deliver: (dir: string) => Promise<void>;
   delivered: (dir: string) => Promise<boolean>;
   keepStateFile: boolean;
@@ -39,9 +41,6 @@ export interface AgentTarget {
   commentFooter?: string;
   // COMMENT for a target with nothing to post on: a scheduled agent files the issues it reported instead.
   comment?: (dir: string) => Promise<void>;
-  // Asked fresh just before START_AGENT; false holds the start. tf's events can lag GitHub, so an issue iceboxed and
-  // unclaimed as its agent stops would otherwise start again (#1358).
-  wanted?: () => Promise<boolean>;
 }
 
 // A setup that fails still starts the agent, which can install by hand.
@@ -93,6 +92,7 @@ export const agentImplementor = (target: AgentTarget, seen?: string): Implemento
     },
     // Counted before the launch, so the mod's own writes come after it.
     START_AGENT: async () => {
+      if (target.open && !(await target.open())) { return; }
       const { dir, stateFile, comment } = await where();
       if (number !== undefined) { await gh.removeLabel(github, repo, number, COMPLETE_LABEL); }
       await rm(comment, { force: true });
@@ -169,7 +169,6 @@ export const agentStep = async (target: AgentTarget, { labels, lastChange }: Tar
     // Only asked when it matters, as the issue's check reads GitHub.
     delivered: hasCommits && (await target.delivered(dir)),
   });
-  if (state === "START_AGENT" && target.wanted && !(await target.wanted())) { return "WAIT"; }
   await agentImplementor(target, lastChange)[state]();
   return state;
 };

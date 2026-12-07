@@ -1,0 +1,44 @@
+import { randomUUID } from 'node:crypto';
+import { expect, test } from 'vitest';
+import * as gh from '../../packages/gh/src/index.ts';
+
+// A refresh's GitHub waits (#1378). The loop reads GraphQL about once a second, so whatever waits in line behind its
+// queries waits minutes: `/state` passed its 30s deadline, and turning auto-merge back on took four minutes (#1375).
+// GitHub answers at once here, so the time is tf's own queueing.
+const WAIT_MS = 1000;
+
+const QUEUED = 10;
+
+const answering = () => async () => Response.json({ data: {} });
+
+const query = 'query Q($n: Int!) { node(n: $n) { id } }';
+const mutation = 'mutation M($id: ID!) { merge(id: $id) { id } }';
+
+const timed = async (send: () => Promise<unknown>) => {
+  const started = performance.now();
+  await send();
+  return Math.round(performance.now() - started);
+};
+
+test(`a write behind ${QUEUED} queued GraphQL queries of the loop answers within ${WAIT_MS}ms`, { timeout: 30_000 }, async () => {
+  const token = randomUUID();
+  const loop = gh.client(token, { request: { fetch: answering() } });
+  const queued = Array.from({ length: QUEUED }, (_, n) => loop.graphql(query, { n }));
+  const elapsed = await timed(() => loop.graphql(mutation, { id: 'PR_1' }));
+  await Promise.all(queued);
+  // biome-ignore lint/suspicious/noConsole: the CI log keeps the numbers, so the limit can be ratcheted from them.
+  console.log(`write behind queued queries in ms: ${elapsed} (budget ${WAIT_MS})`);
+  expect(elapsed, 'ms for a write behind the loop\'s queries').toBeLessThanOrEqual(WAIT_MS);
+});
+
+test(`/state's client answers ${QUEUED} GraphQL queries behind ${QUEUED} queued ones of the loop within ${WAIT_MS}ms`, { timeout: 30_000 }, async () => {
+  const token = randomUUID();
+  const loop = gh.client(token, { request: { fetch: answering() } });
+  const socket = gh.client(token, { request: { fetch: answering() } }, { paced: false });
+  const queued = Array.from({ length: QUEUED }, (_, n) => loop.graphql(query, { n }));
+  const elapsed = await timed(() => Promise.all(Array.from({ length: QUEUED }, (_, n) => socket.graphql(query, { n }))));
+  await Promise.all(queued);
+  // biome-ignore lint/suspicious/noConsole: the CI log keeps the numbers, so the limit can be ratcheted from them.
+  console.log(`state reads behind queued queries in ms: ${elapsed} (budget ${WAIT_MS})`);
+  expect(elapsed, 'ms for /state\'s queries behind the loop\'s').toBeLessThanOrEqual(WAIT_MS);
+});

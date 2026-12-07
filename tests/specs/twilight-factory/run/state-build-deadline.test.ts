@@ -20,10 +20,10 @@ test("tf's loop drops a state build that passes its deadline, reports it, and bu
     return Promise.resolve({ build: builds });
   };
   servers.push(serveActiveSession(repo, { state, status: async () => [] }, { buildMs: 1000 }));
-  await expect.poll(() => askLoop(repo, 'GET', '/state').then(({ body }) => body, () => undefined)).toEqual({ build: 1, builtAt: expect.any(String) });
+  await expect.poll(() => askLoop(repo, 'GET', '/state').then(({ body }) => body, () => undefined)).toEqual({ build: 1, builtAt: expect.any(String), warnings: [] });
   const hung = await askLoop(repo, 'GET', '/state');
   expect(hung.status).toBe(500);
   expect(String(hung.body.error)).toMatch(/deadline/);
   const next = await askLoop(repo, 'GET', '/state');
-  expect(next).toEqual({ status: 200, body: { build: 3, builtAt: expect.any(String) } });
+  expect(next).toEqual({ status: 200, body: { build: 3, builtAt: expect.any(String), warnings: [] } });
 }, 20_000);

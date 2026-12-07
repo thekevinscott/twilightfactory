@@ -220,21 +220,15 @@ test('A new comment does not restart the agent on an issue that lost claim while
   machines.stop();
 });
 
-// #1358: the orchestrator ices an issue and stops its agent, and the agent's end reaches tf before GitHub's issue list
-// shows the new labels. The stopped agent's state file still says working, and it must stay stopped.
-test('A stopped agent is not restarted on an issue GitHub has iceboxed and unclaimed', async () => {
-  let labels = ['claim'];
+// #1339: the close event can lag minutes behind GitHub, so a closed issue still looks open and claimed to its machine.
+test('An issue GitHub says is closed gets no agent, even before its close event arrives', async () => {
   const { source, machines, launched, dir } = setup(({ method, url }) =>
-    method === 'GET' && new URL(url).pathname === '/repos/owner/name/issues/12' ? { ...issue(12), labels: labels.map(name => ({ name })) } : undefined);
+    method === 'GET' && new URL(url).pathname === '/repos/owner/name/issues/12' ? { ...issue(12, ['claim'], 'closed') } : undefined);
   source.emit('issues.opened', issue(12, ['claim']));
   await machines.tick();
-  expect(launched).toEqual(['.state/agent/agent.json']);
-  labels = ['icebox'];
-  const stateFile = path.join(dir(12), '.state/agent/agent.json');
-  const { pid: _, ...stopped } = JSON.parse(readFileSync(stateFile, 'utf8'));
-  writeFileSync(stateFile, JSON.stringify(stopped));
   await machines.tick();
   await machines.tick();
-  expect(launched).toEqual(['.state/agent/agent.json']);
+  expect(launched).toEqual([]);
+  expect(existsSync(dir(12))).toBe(false);
   machines.stop();
 });

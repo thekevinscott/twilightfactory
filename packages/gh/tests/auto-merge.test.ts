@@ -46,7 +46,16 @@ test("enableAutoMerge merges with a merge commit when GitHub says the pull reque
   expect(requests[1]!.body.variables).toEqual({ pullRequestId: "PR_node7", mergeMethod: "MERGE" });
 });
 
-test("enableAutoMerge rejects when GitHub refuses", async () => {
+test("enableAutoMerge merges with a merge commit when GitHub says the pull request is unstable (#1375)", async () => {
+  const merged = { data: { mergePullRequest: { pullRequest: { number: 7 } } } };
+  const { github, requests } = fake(failed("Pull request Pull request is in unstable status"), merged);
+  expect(await gh.enableAutoMerge(github, { nodeId: "PR_node7", draft: false })).toBe("merged");
+  expect(requests).toHaveLength(2);
+  expect(requests[1]!.body.query).toContain("mergePullRequest(");
+  expect(requests[1]!.body.variables).toEqual({ pullRequestId: "PR_node7", mergeMethod: "MERGE" });
+});
+
+test("enableAutoMerge rejects when GitHub refuses",async () => {
   const { github } = fake(failed("Auto merge is not allowed for this repository"));
   await expect(gh.enableAutoMerge(github, { nodeId: "PR_node7", draft: false })).rejects.toThrow(/not allowed/);
 });
