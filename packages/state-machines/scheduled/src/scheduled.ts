@@ -1,0 +1,38 @@
+import { CronExpressionParser } from "cron-parser";
+import { machine } from "twilight-state-machine";
+
+export type ScheduledState = "NEW_RUN" | "AGENT" | "WAIT";
+
+// The agent machine's state file, plus `due`: the cron fire this run answers.
+export interface ScheduledStateFile {
+  state: "not-started" | "working" | "complete";
+  tries: number;
+  pid?: number;
+  seen?: string;
+  due?: string;
+}
+
+export interface ScheduledInput {
+  // From agents/<name>/agent.json, read in UTC.
+  cron: string;
+  // A run started and is not finished: not complete, or its pull request is still open, or its reported issues are not filed yet.
+  running: boolean;
+  // The state file's `due`: the cron fire the last run answered. Undefined when the agent never ran.
+  due: string | undefined;
+  // Epoch milliseconds, so the machine stays pure.
+  now: number;
+}
+
+export type ScheduledInputs = { [K in keyof ScheduledInput]: AsyncIterable<ScheduledInput[K]> };
+
+// prev() is strictly before currentDate, so a fire at exactly `now` counts.
+export const latestFire = (cron: string, now: number): string =>
+  CronExpressionParser.parse(cron, { currentDate: new Date(now + 1), tz: "UTC" }).prev().toISOString() ?? "";
+
+export const scheduledState = ({ cron, running, due, now }: ScheduledInput): ScheduledState => {
+  if (running) { return "AGENT"; }
+  if (due === undefined) { return "NEW_RUN"; }
+  return Date.parse(latestFire(cron, now)) > Date.parse(due) ? "NEW_RUN" : "WAIT";
+};
+
+export const scheduledMachine = (inputs: ScheduledInputs): AsyncGenerator<ScheduledState, void, undefined> => machine(inputs, scheduledState);
