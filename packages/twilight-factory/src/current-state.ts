@@ -49,12 +49,12 @@ const decide = async (github: GitHub, repo: string, cwd: string) => {
     const greenRun = first("main.green_run");
     greenRun.catch(() => undefined);
     const run = await first("main.run");
-    // Only what the machine reaches: only a failed run asks about the red issue, and only a failed run with new commits
-    // asks whether the latest fix passed.
+    // Only what the machine reaches, plus the head, which the first dispatch marks (#1326): only a failed run asks about
+    // the red issue, and only a failed run with new commits asks whether the latest fix passed.
     const inProgress = run !== null && run.status !== "completed";
     const red = run !== null && !inProgress && run.conclusion !== "success";
     const [head, fixing, green] = await Promise.all([
-      run === null ? "" : first("main.head"),
+      first("main.head"),
       red ? first("main.red_issues") : [],
       inProgress ? greenRun : null,
     ]);
