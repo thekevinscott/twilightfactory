@@ -26,7 +26,9 @@ async function daemon($: EngineInterface, cli: string, repo: string, checkout: s
   // through the user manager for this one start, which reaches the loop on either path below.
   const ssh = await $.env.get('GIT_SSH_COMMAND')
   if (ssh) { await run($, ['systemctl', '--user', 'set-environment', `GIT_SSH_COMMAND=${ssh}`]) }
-  const started = await run($, ['systemd-run', '--user', '--collect', `--unit=tf-run-${name}`, '--property=StopWhenUnneeded=yes', `--working-directory=${checkout}`, ...token, 'node', cli, 'run'])
+  // The loop exits 0 only on new code (#597); systemd starts it again in a second rather than at the next refresh (#1278).
+  const restart = ['--property=Restart=on-success', '--property=RestartSec=1']
+  const started = await run($, ['systemd-run', '--user', '--collect', `--unit=tf-run-${name}`, '--property=StopWhenUnneeded=yes', ...restart, `--working-directory=${checkout}`, ...token, 'node', cli, 'run'])
   // A loop that exited stays loaded while a session's unit wants it, and systemd-run refuses a loaded name (#698).
   if (started.exitCode !== 0) { await run($, ['systemctl', '--user', 'start', `tf-run-${name}.service`]) }
   if (ssh) { await run($, ['systemctl', '--user', 'unset-environment', 'GIT_SSH_COMMAND']) }

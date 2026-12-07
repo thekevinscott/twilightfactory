@@ -62,15 +62,56 @@ export interface PullRequestDetail {
   headSha: string;
   labels: string[];
   conflicted: boolean;
+  // Since when GitHub has blocked it with auto-merge on and its required checks passing; unset when it isn't (#1274).
+  blockedSince?: string;
 }
+
+interface CheckContext {
+  __typename?: string;
+  conclusion?: string | null;
+  completedAt?: string | null;
+  state?: string;
+  createdAt?: string;
+  isRequired?: boolean;
+}
+
+interface BlockFields {
+  isDraft?: boolean;
+  mergeStateStatus?: string;
+  autoMergeRequest?: { enabledAt?: string | null } | null;
+  commits?: { nodes: { commit: { committedDate?: string; statusCheckRollup?: { contexts: { nodes: CheckContext[] } } | null } }[] };
+}
+
+const PASSED = new Set(["SUCCESS", "NEUTRAL", "SKIPPED"]);
+const passed = ({ __typename, conclusion, state }: CheckContext) => PASSED.has((__typename === "StatusContext" ? state : conclusion) ?? "");
+const checkedAt = ({ __typename, completedAt, createdAt }: CheckContext) => (__typename === "StatusContext" ? createdAt : completedAt) ?? undefined;
+
+const blockedSince = ({ isDraft, mergeStateStatus, autoMergeRequest, commits }: BlockFields) => {
+  const enabledAt = autoMergeRequest?.enabledAt;
+  if (isDraft || mergeStateStatus !== "BLOCKED" || !enabledAt) { return; }
+  const head = commits?.nodes[0]?.commit;
+  const required = (head?.statusCheckRollup?.contexts.nodes ?? []).filter(({ isRequired }) => isRequired);
+  if (!required.every(passed)) { return; }
+  const times = [enabledAt, head?.committedDate, ...required.map(checkedAt)].filter((at): at is string => typeof at === "string");
+  return times.toSorted((a, b) => Date.parse(a) - Date.parse(b)).at(-1);
+};
+
+// <FLAG:2> Ten minutes: GitHub takes a minute or two to settle a merge state after a check finishes, so a shorter wait flickers.
+export const STUCK_AFTER_MS = 10 * 60_000;
+
+export const isStuck = ({ blockedSince: since }: PullRequestDetail, now = Date.now()) =>
+  since !== undefined && now - Date.parse(since) >= STUCK_AFTER_MS;
+
+const blockFields = (number: number) =>
+  `isDraft mergeStateStatus autoMergeRequest { enabledAt } commits(last: 1) { nodes { commit { committedDate statusCheckRollup { contexts(first: 100) { nodes { __typename ... on CheckRun { conclusion completedAt isRequired(pullRequestNumber: ${number}) } ... on StatusContext { state createdAt isRequired(pullRequestNumber: ${number}) } } } } } } }`;
 
 // One query for every pull request, aliased by number, rather than a round trip each.
 export const pullRequestDetails = async (github: Octokit, repo: string, numbers: number[]): Promise<PullRequestDetail[]> => {
   if (numbers.length === 0) { return []; }
   const fields = numbers.map(
-    number => `pr${number}: pullRequest(number: ${number}) { number title body headRefOid mergeable labels(first: 20) { nodes { name } } closingIssuesReferences(first: 50) { nodes { number } } }`,
+    number => `pr${number}: pullRequest(number: ${number}) { number title body headRefOid mergeable ${blockFields(number)} labels(first: 20) { nodes { name } } closingIssuesReferences(first: 50) { nodes { number } } }`,
   );
-  type Node = {
+  type Node = (BlockFields & {
     number: number;
     title: string;
     body: string;
@@ -78,22 +119,27 @@ export const pullRequestDetails = async (github: Octokit, repo: string, numbers:
     mergeable?: string;
     labels?: { nodes: { name: string }[] };
     closingIssuesReferences: { nodes: { number: number }[] };
-  } | null;
+  }) | null;
   const result = await github.graphql<{ repository: Record<string, Node> }>(
     `query PullRequestDetails($owner: String!, $repo: String!) { repository(owner: $owner, name: $repo) { ${fields.join(" ")} } }`,
     split(repo),
   );
   return Object.values(result.repository)
     .filter((node): node is NonNullable<Node> => node !== null)
-    .map(node => ({
-      number: node.number,
-      title: node.title,
-      body: node.body,
-      closes: node.closingIssuesReferences.nodes.map(issue => issue.number),
-      headSha: node.headRefOid ?? "",
-      labels: node.labels?.nodes.map(({ name }) => name) ?? [],
-      conflicted: node.mergeable === "CONFLICTING",
-    }));
+    .map(node => {
+      const detail: PullRequestDetail = {
+        number: node.number,
+        title: node.title,
+        body: node.body,
+        closes: node.closingIssuesReferences.nodes.map(issue => issue.number),
+        headSha: node.headRefOid ?? "",
+        labels: node.labels?.nodes.map(({ name }) => name) ?? [],
+        conflicted: node.mergeable === "CONFLICTING",
+      };
+      const since = blockedSince(node);
+      if (since !== undefined) { detail.blockedSince = since; }
+      return detail;
+    });
 };
 
 export const startRun = async (github: Octokit, repo: string, kind: Kind): Promise<void> => {
