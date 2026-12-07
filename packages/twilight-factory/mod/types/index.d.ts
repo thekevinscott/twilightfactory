@@ -75,6 +75,8 @@ export interface Snapshot {
   failureDetail?: string
   // The output line the latest pull notice carried, kept across reads until main pulls again (#849).
   noticeDetail?: string
+  // When tf's loop said it was exiting on new code; set until a read answers again (#1278).
+  restarting?: number
   // tf's loop lets another Claude Code session in the repository write.
   readOnly?: boolean
   // The red fixer's phase, shown on the red issues' rows.
