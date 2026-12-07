@@ -6,12 +6,14 @@ import { FAILED, runOk } from './failure'
 import { cliPath, wrapDiff } from './format'
 import { run, spawn } from './home'
 import { eachLine } from './notices'
-import { PANE, resize, reviewUrl, session } from './pane'
+import { PANE, resize, session } from './pane'
 import type { Render$ } from './pane'
 import { refusal } from './session'
 
 const diff = atom({ plugin: 'tf', key: 'diff' } as const, [] as string[], { shape: 'diff-1' })
 const diffPage = atom({ plugin: 'tf', key: 'diffPage' } as const, 0, { shape: 'diff-page-1' })
+// The review site's URL, once its server answers (#1208).
+const reviewUrl = atom({ plugin: 'tf', key: 'reviewUrl' } as const, '', { shape: 'review-url-1' })
 // The origin/main commit the review opened on: marking it reviewed leaves whatever merged since unreviewed.
 const reviewing = atom({ plugin: 'tf', key: 'reviewing' } as const, '', { shape: 'reviewing-1' })
 
