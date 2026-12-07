@@ -76,6 +76,17 @@ const restart = async (dir: string, branch: string) => {
   await writeFile(file, `${JSON.stringify({ ...state, state: "not-started" })}\n`);
 };
 
+// A draft waiting on Kevin whose rework dropped what needed him goes ready with auto-merge, like any other PR. Runs
+// before the body update, which would drop the approval line it checks for.
+const readyWhenApprovalDropped = async ({ github, repo }: IssueAgentContext, pr: gh.IssuePullRequest, approval: string | undefined) => {
+  if (!pr.draft || approval) { return; }
+  const [owner = "", name = ""] = repo.split("/");
+  const { data } = await github.rest.pulls.get({ owner, repo: name, pull_number: pr.number });
+  if (!(data.draft && (data.body ?? "").trimStart().startsWith(gh.NEEDS_APPROVAL))) { return; }
+  await gh.approvePullRequest(github, data.node_id);
+  await gh.enableAutoMerge(github, { nodeId: data.node_id, draft: false });
+};
+
 // CREATE_PR, or PUSH once the PR exists. The PR's body names the issue, so the issue closes when it merges, and follows
 // the branch on every push (#1188).
 const deliver = (context: IssueAgentContext, branch: string) => async (dir: string) => {
@@ -89,6 +100,7 @@ const deliver = (context: IssueAgentContext, branch: string) => async (dir: stri
   const { body, approval } = await pullRequestBody(dir, issue.number);
   await push(dir, branch);
   if (open) {
+    await readyWhenApprovalDropped(context, open, approval);
     await gh.updatePullRequestBody(github, repo, open.number, body);
     return;
   }

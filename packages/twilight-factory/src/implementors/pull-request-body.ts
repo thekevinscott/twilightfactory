@@ -3,9 +3,44 @@ import { git } from "./action.js";
 
 const APPROVAL_PREFIX = "Needs Kevin's approval:";
 
+const MACHINE_SOURCE = /^packages\/state-machines\/[^/]+\/src\/(?!.*\.test\.ts$)/;
+const TEST_FILE = /(?:^|\/)tests?\/|\.test\.ts$/;
+const WRITES = /\b(?:writeFile|writeFileSync|appendFile|appendFileSync|writeState)\(/;
+
+const branchDiff = async (dir: string) => {
+  const base = await git(dir, "merge-base", "origin/main", "HEAD");
+  const files = (await git(dir, "diff", "--name-only", base, "HEAD")).split("\n").filter(Boolean);
+  return { base, files };
+};
+
+const changesMachine = async (dir: string) => {
+  const { files } = await branchDiff(dir);
+  return files.some(file => MACHINE_SOURCE.test(file)) || (await machineDiagrams(dir)) !== "";
+};
+
+const writesState = async (dir: string) => {
+  const { base, files } = await branchDiff(dir);
+  const source = files.filter(file => !TEST_FILE.test(file));
+  if (source.length === 0) { return false; }
+  const diff = await git(dir, "diff", "-U0", base, "HEAD", "--", ...source);
+  return diff.split("\n").some(line => line.startsWith("+") && !line.startsWith("+++") && WRITES.test(line));
+};
+
+// The commit line says what needs Kevin, and the branch's diff says whether it still does: commits can't be rewritten
+// once pushed, so a rework that drops the change leaves the line behind (#1189).
+const stillHolds = (dir: string, line: string) => {
+  if (line.includes("state machine")) { return changesMachine(dir); }
+  if (line.includes("stored state")) { return writesState(dir); }
+  return Promise.resolve(true);
+};
+
 // A state machine or stored state change opens as a draft with auto-merge off, so it waits on Kevin (AGENTS.md).
-const needsApproval = async (dir: string) =>
-  (await git(dir, "log", "--format=%B", "origin/main..HEAD")).split("\n").map(line => line.trim()).find(line => line.startsWith(APPROVAL_PREFIX));
+export const needsApproval = async (dir: string) => {
+  const lines = (await git(dir, "log", "--format=%B", "origin/main..HEAD")).split("\n").map(line => line.trim()).filter(line => line.startsWith(APPROVAL_PREFIX));
+  for (const line of lines) {
+    if (await stillHolds(dir, line)) { return line; }
+  }
+};
 
 const MERMAID = /^\s*```mermaid\s*$[\s\S]*?^\s*```\s*$/gm;
 const DIAGRAM_HEADING = /^#*\s*(?:After|Before)\s*:?$/i;

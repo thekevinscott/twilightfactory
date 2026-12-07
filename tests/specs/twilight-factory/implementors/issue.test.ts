@@ -4,7 +4,7 @@ import { expect, test } from 'vitest';
 import { askedKevin } from '../../../../packages/twilight-factory/src/agent-owner.ts';
 import { agentImplementor } from '../../../../packages/twilight-factory/src/implementors/agent.ts';
 import { issueAgent, issueImplementor } from '../../../../packages/twilight-factory/src/implementors/issue.ts';
-import { checkout, fakeGitHub, git, repo } from './fakes.ts';
+import { changeMachine, checkout, fakeGitHub, git, repo } from './fakes.ts';
 
 // #779: tf acts on each state of the issue machine (packages/state-machines/issue/README.md).
 
@@ -196,7 +196,8 @@ test("The issue's DELIVER opens a new PR from new commits after a PR closed unme
 test("The issue's DELIVER opens a draft without auto-merge when a commit says it needs Kevin's approval", async () => {
   const { cwd, dir } = setup();
   git(cwd, 'worktree', 'add', '-q', dir, '-b', 'issue-12');
-  git(dir, 'commit', '-q', '--allow-empty', '-m', 'Add a state to the agent machine', '-m', "Needs Kevin's approval: changes the state machine");
+  changeMachine(dir);
+  git(dir, 'commit', '-q', '-m', 'Add a state to the agent machine', '-m', "Needs Kevin's approval: changes the state machine");
   const github = delivering([]);
   const target = issueAgent({ github: github.github, repo, cwd, issue: { number: 12, title: 't', labels: ['claim'] }, launch: async () => undefined });
   await target.deliver(dir);
@@ -226,7 +227,8 @@ test("The issue's DELIVER opens the PR body with the first commit's body", async
 test("The issue's DELIVER puts the first commit's body after the approval line, without repeating it", async () => {
   const { cwd, dir } = setup();
   git(cwd, 'worktree', 'add', '-q', dir, '-b', 'issue-12');
-  git(dir, 'commit', '-q', '--allow-empty', '-m', 'Add a state', '-m', 'Agents wait on review now.', '-m', "Needs Kevin's approval: changes the state machine");
+  changeMachine(dir);
+  git(dir, 'commit', '-q', '-m', 'Add a state', '-m', 'Agents wait on review now.', '-m', "Needs Kevin's approval: changes the state machine");
   const github = delivering([]);
   const target = issueAgent({ github: github.github, repo, cwd, issue: { number: 12, title: 't', labels: ['claim'] }, launch: async () => undefined });
   await target.deliver(dir);
