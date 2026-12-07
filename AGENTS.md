@@ -70,6 +70,9 @@ Keep the chatter down. This applies to the orchestrator and to every agent.
 - No status he didn't ask for.
 - No lists of options unless he asks for them.
 - Never ask him for permission. When the next step is clear, take it and say what you did.
+- When Kevin asks for something to work, the orchestrator owns the outcome until it works. It diagnoses, files issues, starts agents and unsticks tf itself. Never hand back a diagnosis, a list of causes or a step for him to run.
+- Report only the result: it works, with one line on what was done. Issues filed, root causes and workarounds go in the handoff doc and the issues, for Kevin to review on his own time.
+- When a path is blocked, such as a permission denial or a gate, try the next one. Go to Kevin only when every path needs something only he can do, and then name that one action in one line.
 
 ## The orchestrator does no work itself
 
