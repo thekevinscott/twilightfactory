@@ -60,10 +60,11 @@ for (const file of process.argv.slice(1)) {
 }"'''
 
 # Each scheduled agent's config, agents/<name>/agent.json (#1119): `name` is its folder's, `cron` read in UTC. `label`
-# falls back to the name; `disabled` is 1 for an agent that never runs (#1258).
+# falls back to the name; `disabled` is 1 for an agent that never runs (#1258). `runs` is how many of main's tests runs
+# tf fetches into its worktree, null for none (#1395).
 [[table]]
 name = "scheduled"
-ddl = "CREATE TABLE scheduled (name TEXT PRIMARY KEY, cron TEXT, label TEXT, disabled INTEGER)"
+ddl = "CREATE TABLE scheduled (name TEXT PRIMARY KEY, cron TEXT, label TEXT, disabled INTEGER, runs INTEGER)"
 glob = "../agents/*/agent.json"
 on-file = '''node -e "
 const path = require('node:path');
@@ -73,5 +74,6 @@ for (const file of process.argv.slice(1)) {
   if (typeof parsed?.cron !== 'string') { continue; }
   const name = path.basename(path.dirname(file));
   const label = typeof parsed.label === 'string' ? parsed.label : name;
-  console.log(JSON.stringify({ name, cron: parsed.cron, label, disabled: parsed.disabled === true ? 1 : 0 }));
+  const runs = Number.isInteger(parsed.runs) && parsed.runs > 0 ? parsed.runs : null;
+  console.log(JSON.stringify({ name, cron: parsed.cron, label, disabled: parsed.disabled === true ? 1 : 0, runs }));
 }"'''

@@ -3,6 +3,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
+// biome-ignore lint/style/noRestrictedImports: sign-in, before packages/gh has a token to call with. <FLAG:3> Not moved into packages/gh.
 import { createOAuthDeviceAuth } from "@octokit/auth-oauth-device";
 
 export interface Verification {
@@ -18,6 +19,7 @@ export const appConfigFile = () => path.join(configDir(), "github-app.json");
 
 const fromGh = async (): Promise<string | undefined> => {
   try {
+    // biome-ignore lint/plugin: reads gh's local login; no API call (#1397).
     return (await promisify(execFile)("gh", ["auth", "token"])).stdout.trim() || undefined;
   } catch {
     return undefined;

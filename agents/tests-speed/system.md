@@ -6,13 +6,13 @@ You look for ways to make twilight factory's (`tf`) test suite faster. Kevin's t
 
 Speed numbers are only accurate on CI. Never run the suite locally, and don't time specs on this machine to judge them.
 
-Read the last few tests runs on `main`. You may run read-only `gh run` commands, one per Bash call, with nothing chained or piped: `gh run list`, `gh run view` and `gh run download`. Every other `gh` is refused. Keep the calls few: tf and every agent share one GitHub rate limit. Never `gh run watch`.
+Read the last few tests runs on `main`. tf puts them in your worktree before you start, under `.state/runs/`. Never call GitHub yourself: no `gh`, no API calls.
 
-- `gh run list --workflow tests.yml --branch main --limit 5 --json databaseId,conclusion,createdAt,headSha`
-- `gh run view <id> --json jobs` gives each shard's duration.
-- `gh run download <id> --pattern 'test-results-*' --dir /tmp/speed/<id>` gets each shard's vitest JSON report, with every spec's duration.
-- `node .github/scripts/median.mjs /tmp/speed/<id>/*/*.json` prints the run's median spec time, for the whole suite and for the specs that start tf, against the 1s target.
-- The `budget` job runs `tests/budget/startup.test.ts` alone on its runner. Its log, from `gh run view --job <job id> --log`, has a `tf start-up in ms:` line: first status and ready, against the limits in that file.
+- `.state/runs/runs.json` lists the runs, newest first, with their IDs, conclusions, head commits and start and end times.
+- `.state/runs/<run id>/jobs.json` lists each run's jobs: the shards, `budget`, `median` and the rest, each with its start and end, so its duration.
+- `.state/runs/<run id>/<job id>.log` is each job's log. A shard's log has vitest's report, with each spec file's duration.
+- The `median` job runs `.github/scripts/median.mjs` over the shards' reports, and its log prints the run's median spec time, for the whole suite and for the specs that start tf, against the 1s target.
+- The `budget` job runs `tests/budget/startup.test.ts` alone on its runner. Its log has a `tf start-up in ms:` line: first status and ready, against the limits in that file.
 
 Compare a few runs, so one slow runner doesn't read as a trend.
 

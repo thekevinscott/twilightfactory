@@ -1,6 +1,7 @@
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { afterEach, expect, test } from 'vitest';
 import { askLoop, serveActiveSession } from '../../../../packages/twilight-factory/src/active-session.ts';
 
@@ -10,6 +11,7 @@ afterEach(() => {
 });
 
 // #1237: a snapshot build that never finished was joined by every later read, and the pane showed the old snapshot.
+// #1352: a read answers at once with the last snapshot, so the dropped build is reported as a warning on it, not as a failed read.
 test("tf's loop drops a state build that passes its deadline, reports it, and builds afresh on the next read", async () => {
   process.env.XDG_RUNTIME_DIR = mkdtempSync(path.join(tmpdir(), 'tf-runtime-'));
   const repo = 'thekevinscott/state-build-deadline';
@@ -20,10 +22,11 @@ test("tf's loop drops a state build that passes its deadline, reports it, and bu
     return Promise.resolve({ build: builds });
   };
   servers.push(serveActiveSession(repo, { state, status: async () => [] }, { buildMs: 1000 }));
-  await expect.poll(() => askLoop(repo, 'GET', '/state').then(({ body }) => body, () => undefined)).toEqual({ build: 1, builtAt: expect.any(String), warnings: [] });
+  await expect.poll(() => askLoop(repo, 'GET', '/state').then(({ body }) => body, () => undefined)).toMatchObject({ build: 1 });
+  await askLoop(repo, 'GET', '/state');
+  await sleep(1500);
   const hung = await askLoop(repo, 'GET', '/state');
-  expect(hung.status).toBe(500);
-  expect(String(hung.body.error)).toMatch(/deadline/);
-  const next = await askLoop(repo, 'GET', '/state');
-  expect(next).toEqual({ status: 200, body: { build: 3, builtAt: expect.any(String), warnings: [] } });
+  expect(hung.status).toBe(200);
+  expect(hung.body).toMatchObject({ build: 1, warnings: [expect.objectContaining({ kind: 'deadline', text: expect.stringMatching(/deadline/) })] });
+  await expect.poll(() => askLoop(repo, 'GET', '/state').then(({ body }) => body)).toMatchObject({ build: 3, warnings: [] });
 }, 20_000);

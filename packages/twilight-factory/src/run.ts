@@ -83,12 +83,12 @@ export const run = (cwd: string) => {
       notify: text => process.stdout.write(`${text}\n`),
     },
     agents: {
-      tend: async (token, repo, map) => {
+      tend: async (token, repo) => {
         const found = await agentIssues(cwd).catch((error: unknown) => {
           onError(error);
           return [];
         });
-        await Promise.all(found.map(({ issue }) => closeSuperseded(gh.client(token), repo, issue, map).catch(onError)));
+        await closeSuperseded(gh.client(token, {}, { background: true }), repo, found.map(({ issue }) => issue)).catch(onError);
       },
     },
   });

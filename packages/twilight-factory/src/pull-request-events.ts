@@ -54,6 +54,8 @@ export const pullRequestEvents = async (
   { hub, watch, poll, github: shared }: Watches,
   // Runs the machine of the pull request an event names at once; with no number, every open one's.
   onPullRequest: (number?: number) => void,
+  // A new comment on an issue or pull request, which the pull request machine keeps instead of reading again (#1387).
+  onComment: (comment: gh.IssueComment) => void = () => undefined,
 ) => {
   const github = shared ?? gh.client(await githubToken(onVerification));
   const repo = await githubRepo(cwd);
@@ -74,7 +76,10 @@ export const pullRequestEvents = async (
         events.on("pull_request.closed", machine),
         events.on("pull_request.reviewed", machine),
         events.on("pull_request.checked", machine),
-        events.on("issue_comment.created", () => onPullRequest()),
+        events.on("issue_comment.created", ({ data }) => {
+          onComment(data);
+          onPullRequest(data.issue);
+        }),
       );
       stops.push(listen(hub, { endpoints: [gh.recentPullsEndpoint, gh.headEndpoint], watch }, closedPass));
       if (conflictsPass) {

@@ -126,6 +126,12 @@ export interface IssueDetail {
   closingPullRequest?: string
 }
 
+// The review view: open until back, showing the review site's URL once its server answers (#1400).
+export interface Review {
+  open: boolean
+  url: string
+}
+
 export type Tab = 'issue' | 'pr' | 'diff' | 'agent'
 
 // The issue Enter opened, number 0 for none: loading while neither `issue` nor `failure` is set.
@@ -180,6 +186,6 @@ export interface Running {
 
 declare module 'claude-code' {
   interface PluginState {
-    tf: { snapshot: Shaped<Snapshot>; opened: Shaped<Opened>; diff: Shaped<string[]>; diffPage: Shaped<number>; reviewing: Shaped<string>; reviewUrl: Shaped<string>; fading: Shaped<Fading>; menu: Shaped<RunMenu>; agents: Shaped<Running[]>; expanded: Shaped<number[]>; settings: Shaped<SettingsView>; scheduled: Shaped<ScheduledView> }
+    tf: { snapshot: Shaped<Snapshot>; opened: Shaped<Opened>; review: Shaped<Review>; fading: Shaped<Fading>; menu: Shaped<RunMenu>; agents: Shaped<Running[]>; expanded: Shaped<number[]>; settings: Shaped<SettingsView>; scheduled: Shaped<ScheduledView> }
   }
 }

@@ -243,17 +243,7 @@ export const report = async (cwd: string, { github, repo }: SignedIn) => {
 };
 
 // `tf state` and `tf status` ask tf's loop, which reads with its one client, so only the loop's client talks to GitHub (#1159).
-const NO_LOOP = "tf's loop did not answer: start it with `tf run`";
-
 // The session the mod runs in, so the answer says whether it may write (#1281).
-export const loopSnapshot = async (cwd: string, session?: string) => {
-  const answer = await fromLoop(cwd, session ? `/state?session=${encodeURIComponent(session)}` : "/state");
-  if (!answer) { throw new Error(NO_LOOP); }
-  return answer;
-};
+export const loopSnapshot = (cwd: string, session?: string) => fromLoop(cwd, session ? `/state?session=${encodeURIComponent(session)}` : "/state");
 
-export const loopReport = async (cwd: string) => {
-  const lines = (await fromLoop(cwd, "/status"))?.lines as string[] | undefined;
-  if (!lines) { throw new Error(NO_LOOP); }
-  return lines;
-};
+export const loopReport = async (cwd: string) => (await fromLoop(cwd, "/status")).lines as string[];

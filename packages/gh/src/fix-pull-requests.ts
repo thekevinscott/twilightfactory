@@ -89,7 +89,7 @@ export const issuePullRequests = async (github: Octokit, repo: string, issue: nu
 };
 
 // Comments first, so the pull request says why it closed.
-export const closePullRequest = async (github: Octokit, repo: string, number: number, body: string): Promise<void> => {
-  await github.rest.issues.createComment({ ...split(repo), issue_number: number, body });
+export const closePullRequest = async (github: Octokit, repo: string, number: number, body?: string): Promise<void> => {
+  if (body !== undefined) { await github.rest.issues.createComment({ ...split(repo), issue_number: number, body }); }
   await github.rest.pulls.update({ ...split(repo), pull_number: number, state: "closed" });
 };
