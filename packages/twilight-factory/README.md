@@ -108,7 +108,8 @@ The defaults are the values above, except `after_pull` and `worktree_setup`, whi
 `tests_due` runs at the repo root on each tick. It reads JSON on stdin,
 `{ "inProgress", "lastRun": { "startedAt", "endedAt", "conclusion" }, "newCommits" }`,
 and prints `true` when tests on main are due. A command that fails or prints
-anything else counts as not due. `$TF_TESTS_DUE` is the script tf ships
+anything but `true` or `false` counts as not due, shows `tests_due failed` on
+the status row, and puts its exit code and output in `tf state --json`. `$TF_TESTS_DUE` is the script tf ships
 (`scripts/tests-due.mjs`): due when no run is in progress, main has new
 commits, and the last run started at least the given time ago. At `0m`
 every merge gets a run, but never two at once.

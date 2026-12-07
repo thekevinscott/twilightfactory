@@ -1,4 +1,5 @@
 import type { MainState } from "./current-state.js";
+import type { TestsDueFailure } from "./tests-due.js";
 
 // The status row's state as named fields, so an agent reads it from tf's API as the pane draws it (#1275).
 export type Tone = "green" | "blue" | "orange" | "red";
@@ -19,11 +20,14 @@ export type Warning =
   | { kind: "read-only"; session: string; text: string }
   | { kind: "stale"; ms: number; text: string }
   | { kind: "behind"; commits: number; text: string }
-  | { kind: "config"; text: string };
+  | { kind: "config"; text: string }
+  | ({ kind: "tests-due"; text: string } & TestsDueFailure);
 
-export const warnings = (behind: number | undefined, config: string | undefined): Warning[] => [
+// The pane shows only the fixed text; what the command said stays in the API (#835, #1302).
+export const warnings = (behind: number | undefined, config: string | undefined, testsDue?: TestsDueFailure): Warning[] => [
   ...(behind ? [{ kind: "behind" as const, commits: behind, text: `main is ${behind} commit${behind === 1 ? "" : "s"} behind origin/main` }] : []),
   ...(config ? [{ kind: "config" as const, text: config }] : []),
+  ...(testsDue ? [{ kind: "tests-due" as const, text: "tests_due failed", ...testsDue }] : []),
 ];
 
 // The loop builds a snapshot in seconds; one older than this means it is stuck (#1238).
