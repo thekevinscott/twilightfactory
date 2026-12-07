@@ -1,6 +1,6 @@
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
-import type { RowEvent } from "dirsql";
+import type { DirSQL, RowEvent } from "dirsql";
 import { worktreesDir } from "./agent-worktree.js";
 import { database } from "./dirsql.js";
 
@@ -16,42 +16,52 @@ type Ended = (row: AgentRow) => void;
 
 const completed = ({ action, row }: RowEvent) => (action === "insert" || action === "update") && row?.state === "complete";
 
+// The checkout's one watch, started on first use and never stopped: return() on dirsql's stream waits for its next
+// event, and each stopped one kept polling (#1227). Closing a table drops its listeners, not the watch (#1236).
+const watches = new Map<DirSQL, Set<Ended>>();
+
+const listeners = (db: DirSQL) => {
+  let ends = watches.get(db);
+  if (!ends) {
+    const all = new Set<Ended>();
+    watches.set(db, all);
+    ends = all;
+    void (async () => {
+      for await (const event of db.watch()) {
+        if (!completed(event)) { continue; }
+        for (const ended of all) { ended(event.row as unknown as AgentRow); }
+      }
+    })().catch(() => {
+      if (watches.get(db) === all) { watches.delete(db); }
+    });
+  }
+  return ends;
+};
+
 const open = async (cwd: string) => {
   const dir = await worktreesDir(cwd);
   await mkdir(dir, { recursive: true });
   // The checkout's one instance, shared with settings and reviews (#1214).
   const db = database(path.dirname(dir));
   await db.ready;
-  // Attached from the start, so a change made before the first onEnd still reaches it. Without it, rows() still reads.
-  await db.startWatcher().catch(() => undefined);
-  const ends = new Set<Ended>();
-  // Polls only while someone listens. An async generator's return() waits for its next yield, so a stopped db.watch()
-  // kept a libuv pool thread polling for good, and a few of them starved every file read.
-  let polling = false;
-  const poll = async () => {
-    polling = true;
-    try {
-      while (ends.size > 0) {
-        const events = await db.pollEvents(200);
-        for (const event of events) {
-          if (!completed(event)) { continue; }
-          for (const ended of ends) { ended(event.row as unknown as AgentRow); }
-        }
-      }
-    } finally {
-      polling = false;
-    }
-  };
+  const all = listeners(db);
+  const mine = new Set<Ended>();
   return {
     rows: async () => (await db.query("SELECT worktree, kind, state, pid FROM agents")) as unknown as AgentRow[],
     // Each time an agent's state file turns complete, so tf delivers without waiting for its next tick (#1186).
     onEnd: (ended: Ended) => {
-      ends.add(ended);
-      if (!polling) { void poll().catch(() => undefined); }
-      return () => void ends.delete(ended);
+      const listener: Ended = (row) => ended(row);
+      mine.add(listener);
+      all.add(listener);
+      return () => {
+        mine.delete(listener);
+        all.delete(listener);
+      };
     },
-    // Stops the watch; the instance stays open for the life of the process.
-    close: () => ends.clear(),
+    close: () => {
+      for (const listener of mine) { all.delete(listener); }
+      mine.clear();
+    },
   };
 };
 
@@ -71,8 +81,7 @@ export const agentTable = (cwd: string) => {
   return table;
 };
 
+// Drops the listeners added through cwd's table; the table and its watch stay for the life of the process.
 export const closeAgentTable = (cwd: string) => {
-  const table = tables.get(cwd);
-  tables.delete(cwd);
-  void table?.then(({ close }) => close(), () => undefined);
+  void tables.get(cwd)?.then(({ close }) => close(), () => undefined);
 };
