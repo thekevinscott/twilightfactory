@@ -1,10 +1,6 @@
-import { existsSync } from "node:fs";
-import path from "node:path";
 import * as gh from "twilight-gh";
 import { type PullRequestInput, type PullRequestState, pullRequestState } from "twilight-pull-request-machine";
-import { watchAgentEnds } from "./agent-ends.js";
 import { type AgentRequests, requestAgent } from "./agent-requests.js";
-import { agentWorktree } from "./agent-worktree.js";
 import { type Action, type GitHub, nothing, pushed } from "./implementors/action.js";
 import { agentStep, agentWorking, targetLastChange } from "./implementors/agent.js";
 import { PULL_REQUEST_STATE_FILE, type PullRequestRef, pullRequestImplementor, pullRequestAgent } from "./implementors/pull-request.js";
@@ -28,8 +24,8 @@ export interface PullRequestTick {
   cwd: string;
   // Without them, AGENT does nothing.
   requests?: AgentRequests;
-  // Runs the pull request's machine again once its agent's state file says complete, so delivery skips the wait (#1186).
-  onAgentEnd?: (number: number) => void;
+  // Each open pull request by its head branch, for the agent table's ends (#1186).
+  heads?: Map<string, number>;
 }
 
 const split = (repo: string) => {
@@ -154,41 +150,12 @@ const agentOf = ({ github, repo, cwd, requests }: PullRequestTick, pr: OpenPullR
   };
 };
 
-// One per agent state file that exists, so each tick doesn't start another.
-const endWatches = new Map<string, Promise<() => void>>();
-
-const unwatch = async (file: string) => {
-  const stop = endWatches.get(file);
-  endWatches.delete(file);
-  (await stop?.catch(() => undefined))?.();
-};
-
-const watchEnd = async ({ cwd, onAgentEnd }: PullRequestTick, pr: OpenPullRequest) => {
-  if (!onAgentEnd) { return; }
-  const file = path.join(await agentWorktree(cwd, pr.head), PULL_REQUEST_STATE_FILE);
-  if (!existsSync(file)) {
-    await unwatch(file);
-    return;
-  }
-  if (endWatches.has(file)) { return; }
-  const watching = watchAgentEnds(file, () => onAgentEnd(pr.number));
-  endWatches.set(file, watching);
-  await watching.catch((error: unknown) => {
-    endWatches.delete(file);
-    throw error;
-  });
-};
-
-export const stopAgentEndWatches = () => {
-  for (const file of endWatches.keys()) { void unwatch(file); }
-};
-
 export const tickPullRequest = async (tick: PullRequestTick, pr: OpenPullRequest, isConflicted?: Conflicted) => {
   const { github, repo, cwd } = tick;
   const input = await pullRequestInput(github, repo, cwd, pr, isConflicted);
   const state = pullRequestState(input);
   await pullRequestImplementor({ github, repo, pr, agent: agentOf(tick, pr, input.conflicted) })[state]();
-  await watchEnd(tick, pr);
+  tick.heads?.set(pr.head, pr.number);
   return state;
 };
 

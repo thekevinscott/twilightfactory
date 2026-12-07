@@ -5,9 +5,9 @@ import { setImmediate as settle } from "node:timers/promises";
 import type { AgentStateFile } from "twilight-agent-machine";
 import * as gh from "twilight-gh";
 import { type IssueInput, type IssueInputs, type IssueState, issueMachine } from "twilight-issue-machine";
-import { watchAgentEnds } from "./agent-ends.js";
 import type { Launch } from "./agent-requests.js";
-import { agentWorktree, issueBranch } from "./agent-worktree.js";
+import { agentTable } from "./agent-table.js";
+import { agentWorktree, branchIssue, issueBranch } from "./agent-worktree.js";
 import { entity } from "./entity.js";
 import { type GitHub, nothing } from "./implementors/action.js";
 import { agentStep, COMPLETE_LABEL, targetLastChange } from "./implementors/agent.js";
@@ -117,7 +117,6 @@ interface Tracked {
   // Read from GitHub once, so comments made while tf was down count; events add the rest.
   commentsRead: boolean;
   run: () => Promise<void>;
-  unwatch: (() => void) | undefined;
 }
 
 const agentStateOf = (file: string) =>
@@ -168,25 +167,19 @@ export const issueMachines = ({ events, github, repo, cwd, launch, stop: stopAge
       stopAgent: () => stopAgent(number),
     });
     await actions[entry.state]();
-    await watchEnds(entry, stateFile);
   };
 
-  const watchEnds = async (entry: Tracked, stateFile: string) => {
-    if (!existsSync(stateFile)) {
-      entry.unwatch?.();
-      entry.unwatch = undefined;
-      return;
-    }
-    if (entry.unwatch) { return; }
-    const ended = () => {
-      entry.run().catch(onError);
-    };
-    try {
-      entry.unwatch = await watchAgentEnds(stateFile, ended);
-    } catch (error) {
-      onError(error);
-    }
-  };
+  // Runs the issue's machine once its agent's state file says complete. Without the table, the tick still delivers.
+  let stopEnds: (() => void) | undefined;
+  let stopped = false;
+  const rerun = (number: number) => tracked.get(number)?.run().catch(onError);
+  agentTable(cwd).then(({ onEnd }) => {
+    if (stopped) { return; }
+    stopEnds = onEnd(({ worktree, kind }) => {
+      const number = branchIssue(worktree);
+      if (kind === "agent" && number) { void rerun(number); }
+    });
+  }, () => undefined);
 
   // After the event queue drains, so an epic's sub-issues land before its first run.
   const kick = (entry: Tracked) => {
@@ -197,7 +190,7 @@ export const issueMachines = ({ events, github, repo, cwd, launch, stop: stopAge
     const known = tracked.get(number);
     if (known) { return known; }
     const inputs: Channels = { issue: channel(), labels: channel(), subIssues: channel(), worktree: channel(), agentState: channel(), autoPickup: channel() };
-    const entry: Tracked = { inputs, state: undefined, issue: undefined, comments: [], commentsRead: false, run: async () => undefined, unwatch: undefined };
+    const entry: Tracked = { inputs, state: undefined, issue: undefined, comments: [], commentsRead: false, run: async () => undefined };
     entry.run = entity(() => step(number, entry));
     // Only an epic's sub-issues fire events.
     inputs.subIssues.push({ total: 0, open: 0 });
@@ -253,9 +246,10 @@ export const issueMachines = ({ events, github, repo, cwd, launch, stop: stopAge
       return Promise.all([...tracked.values()].map(entry => entry.run().catch(onError))).then(() => undefined);
     },
     stop: () => {
+      stopped = true;
+      stopEnds?.();
       for (const stop of stops) { stop(); }
-      for (const { inputs, unwatch } of tracked.values()) {
-        unwatch?.();
+      for (const { inputs } of tracked.values()) {
         for (const input of Object.values(inputs)) { input.end(); }
       }
       tracked.clear();

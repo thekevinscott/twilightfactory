@@ -1,7 +1,9 @@
 import * as gh from "twilight-gh";
 import { fromLoop } from "./active-session.js";
 import { askedKevin } from "./agent-owner.js";
-import { agentIssues, alive } from "./agent-worktree.js";
+import { processAlive } from "./agent-requests.js";
+import { agentTable } from "./agent-table.js";
+import { branchIssue } from "./agent-worktree.js";
 import { type Config, loadConfig } from "./config.js";
 import { type MainState, readState } from "./current-state.js";
 import { githubRepo } from "./github-repo.js";
@@ -60,7 +62,7 @@ const issueMarks = async (github: GitHub, repo: string, cwd: string, red: Promis
   const closers = new Map<number, number[]>();
   const [merge, agents] = await Promise.all([
     gh.openPullRequestNumbers(github, repo).catch(() => ({ open: [] as number[], drafts: [] as number[] })),
-    agentIssues(cwd).catch(() => []),
+    agentTable(cwd).then(({ rows }) => rows()).catch(() => []),
   ]);
   const details = await gh.pullRequestDetails(github, repo, [...merge.open, ...merge.drafts]).catch(() => []);
   for (const pr of details) {
@@ -74,8 +76,11 @@ const issueMarks = async (github: GitHub, repo: string, cwd: string, red: Promis
   }
   await Promise.all([
     fixRuns(github, repo, marks, details),
-    ...agents.map(async ({ issue: number, dir }) => {
-      if (await alive(dir)) { marks.working.add(number); }
+    ...agents.filter(({ kind }) => kind === "agent").map(async ({ worktree, state, pid }) => {
+      const number = branchIssue(worktree);
+      if (!number) { return; }
+      // The mod keeps the pid only while the subagent runs (#906).
+      if (state === "working" && processAlive(pid ?? undefined)) { marks.working.add(number); }
       else if (await asked(github, repo, number)) { marks.asking.add(number); }
     }),
   ]);

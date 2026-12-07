@@ -14,8 +14,9 @@ const MINUTE = 60_000;
 // An agent whose worktree changed nothing for this long is taken for dead or stuck.
 export const hungMs = () => Number(process.env.TF_HUNG_MS) || 20 * MINUTE;
 
-export const agentWorktree = async (cwd: string, branch: string) =>
-  path.join(await git(cwd, "rev-parse", "--show-toplevel"), ".worktrees", branch);
+export const worktreesDir = async (cwd: string) => path.join(await git(cwd, "rev-parse", "--show-toplevel"), ".worktrees");
+
+export const agentWorktree = async (cwd: string, branch: string) => path.join(await worktreesDir(cwd), branch);
 
 // Every worktree for issue N, whoever makes it, is .worktrees/issue-<N> on this branch: tf and the mod find the issue's
 // agent and pull request by it (#701).
@@ -23,12 +24,15 @@ export const issueBranch = (issue: number) => `issue-${issue}`;
 
 const BRANCH = /^issue-(?<issue>\d+)$/;
 
+// The issue an issue-<N> branch is for.
+export const branchIssue = (branch: string | undefined) => Number(branch?.match(BRANCH)?.groups?.issue) || undefined;
+
 // An issue has an agent while tf's worktree issue-<N> exists, so a restart picks every one of them up again.
 export const agentIssues = async (cwd: string) => {
   const found: { issue: number; dir: string }[] = [];
   const all = await worktrees(cwd);
   for (const { path: dir, branch } of all) {
-    const issue = Number(branch?.match(BRANCH)?.groups?.issue);
+    const issue = branchIssue(branch);
     if (issue && dir === (await agentWorktree(cwd, issueBranch(issue)))) { found.push({ issue, dir }); }
   }
   return found;
