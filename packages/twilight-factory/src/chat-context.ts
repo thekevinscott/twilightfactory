@@ -34,7 +34,7 @@ const about = (cwd: string, repo: string) =>
     "- You don't write code or edit files in this repository. Code changes go into an issue for an agent to pick up.",
     "",
     "tf does the orchestration by rule, with no model deciding: auto mode starts agents on ready issues, one agent per issue, and agents answer their own questions from the code, GitHub and AGENTS.md.",
-    "- Don't start agents, close pull requests or answer agents' questions. Agents reach Kevin only when a rule needs his approval, such as a draft pull request that changes the state machine.",
+    "- Don't start agents, close pull requests or answer agents' questions. No pull request waits on Kevin's approval; he reviews after merge.",
     "",
     "A red main is the fixer's job, not yours or Kevin's.",
     "- When a run on main goes red, tf files an issue labeled red and starts the fixer on it, which fixes forward. Don't file issues for it, start agents on it, or report it to Kevin.",

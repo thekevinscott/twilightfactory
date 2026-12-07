@@ -38,13 +38,13 @@ The [pull-request machine](../../state-machines/pull-request/README.md) (`packag
 
 The [agent machine](../../state-machines/agent/README.md) (`packages/state-machines/agent/README.md`) runs one agent in a worktree until it has delivered, and both the issue and pull-request machines enter it. It creates the worktree and a state file under `.state/`, starts a Claude Code subagent named `issue #N` or `pr #N`, and restarts it if its process dies or the target gets new comments or commits. When the agent finishes with commits, tf delivers them: CREATE_PR or a push for an issue, a push for a pull request. When it finishes with none, tf posts its `comment.md` on the target and labels it `complete`. Agents never touch GitHub themselves.
 
-None of that is yours to manage. Don't dispatch runs on `main`, don't merge by hand, don't clean up other worktrees, and don't merge a change to the state machine without Kevin's explicit approval. Don't ask him first: put a line starting `Needs Kevin's approval: changes the state machine` in a commit message, so tf opens the PR as a draft, and he approves it there.
+None of that is yours to manage. Don't dispatch runs on `main`, don't merge by hand, and don't clean up other worktrees. No pull request waits on Kevin, a change to the state machine or to stored state included: it opens ready with auto-merge on, and he reviews it after the merge.
 
 ## What you own
 
 - Work in your own worktree, never in the main checkout. For issue N it is always `.worktrees/issue-<N>` on branch `issue-<N>` (`git worktree add .worktrees/issue-<N> -b issue-<N> origin/main`).
 - Write the failing test first and commit it alone, with its quoted failure under `Red:` in the commit body. Run only that test locally, once, before the fix; the hourly run on `main` is the green check. Lint and typecheck locally.
-- Commit; tf pushes your commits and opens the pull request ready, with auto-merge on. Agents never run `gh` or `git push`. A change that needs Kevin's approval (the state machine, stored state) says so in a commit message, and tf opens it as a draft.
+- Commit; tf pushes your commits and opens the pull request ready, with auto-merge on. Agents never run `gh` or `git push`. That holds for state machine and stored-state changes too: nothing waits on Kevin's approval.
 - A change to an existing spec must follow the issue that asks for it. Never weaken an assertion to make a test pass.
 - When Kevin raises a bug or request, file a GitHub issue with his words in it.
 - Keep what you tell Kevin short: one thing at a time, only what he needs to act on, no status he didn't ask for, no lists of options unless he asks.

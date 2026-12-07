@@ -1,6 +1,6 @@
 # System
 
-The approved machine: v2 from Kevin's vault note `Notes/new CI flow/dirsql markdown tests CI flow.md`, copied as is, with the measured arm removed (#767). Any other machine, or any change to these, needs his approval.
+The approved machine: v2 from Kevin's vault note `Notes/new CI flow/dirsql markdown tests CI flow.md`, copied as is, with the measured arm removed (#767). Changes to it merge like any other PR; Kevin reviews them after the merge (#1207).
 
 Inputs:
 - `tests.yml` runs on `main`: whether any exist, and the last one's status, conclusion and age (GitHub)

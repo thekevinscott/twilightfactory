@@ -60,7 +60,6 @@ export const issueAgentPrompt = async (github: GitHub, repo: string, issue: numb
     `If you can't go on without an answer, or there is nothing to change, write what you have to say to \`${path.join(path.dirname(ISSUE_STATE_FILE), "comment.md")}\` and finish without committing. tf posts it on the issue.`,
     "Give your first commit message a body of one or two plain sentences on what changed and why, without restating the title. tf opens the pull request's body with it.",
     "Red/green: your first commit holds only the new or changed spec. Run only that spec, watch it fail on its assertion (not a setup or import error), and end that commit's body with a `Red:` section that names the spec and quotes the failure. Commit the fix after it, and don't run the spec again: the hourly run on main is the green check. For work with no behaviour to test, say why in one line under `Red:` instead.",
-    "If the change touches a state machine or adds stored state, put a line in a commit message that starts `Needs Kevin's approval: changes the state machine` (or `adds stored state`). tf then opens the pull request as a draft with auto-merge off. Kevin approves a behaviour, so that pull request's first commit body is one short paragraph on what Kevin will see tf do differently, in plain words: no state names or machine inputs, said once.",
     "",
     "The issue:",
     "",

@@ -55,7 +55,7 @@ export const pullRequestAgent = ({ github, repo, cwd, pr, launch }: PullRequestA
   launch,
   deliver: async dir => {
     const issue = ISSUE_BRANCH.exec(pr.head)?.groups?.issue;
-    const body = issue ? (await pullRequestBody(dir, Number(issue))).body : undefined;
+    const body = issue ? await pullRequestBody(dir, Number(issue)) : undefined;
     await push(dir, pr.head);
     if (body !== undefined) { await gh.updatePullRequestBody(github, repo, pr.number, body); }
   },
