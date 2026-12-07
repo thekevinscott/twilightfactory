@@ -5,6 +5,9 @@ import { agentTable } from "./agent-table.js";
 import { type Action, type GitHub, nothing, pushed } from "./implementors/action.js";
 import { agentStep, agentWorking, targetLastChange } from "./implementors/agent.js";
 import { PULL_REQUEST_STATE_FILE, type PullRequestRef, pullRequestImplementor, pullRequestAgent } from "./implementors/pull-request.js";
+import { baseDate, commitDate, gateVerdict, headRun, keepHeads, type PullRequestFacts } from "./pull-request-facts.js";
+
+export { addCheck, addHead, addRun, type PullRequestFacts, pullRequestFacts } from "./pull-request-facts.js";
 
 export interface OpenPullRequest extends PullRequestRef {
   url: string;
@@ -31,6 +34,8 @@ export interface PullRequestTick {
   // Each pull request's comments, read once and then kept up by `addComment` from gh's events (#1387). Without it,
   // each tick reads them.
   comments?: Map<number, Comment[]>;
+  // Each pull request's run, gate and commit dates, kept up from gh's events (#1402). Without it, each tick reads them.
+  facts?: PullRequestFacts;
 }
 
 const once = <T>(read: () => Promise<T>) => {
@@ -66,40 +71,37 @@ const knownComments = async ({ github, repo, comments: known }: Pick<PullRequest
 
 const latest = (times: string[]) => times.toSorted((a, b) => Date.parse(a) - Date.parse(b)).at(-1);
 
-const headPushed = (github: GitHub, repo: string, pr: OpenPullRequest) => gh.commitDate(github, repo, pr.headSha);
+const headPushed = (github: GitHub, repo: string, pr: OpenPullRequest, facts?: PullRequestFacts) => commitDate(github, repo, pr.headSha, facts);
 
 const tfCommented = (all: Comment[]) => latest(all.filter(comment => targetLastChange([comment]) === undefined).map(({ createdAt }) => createdAt));
 
 // tf last acted at its latest comment or push; the head commit's date stands for the push.
-const newComments = async (tick: Pick<PullRequestTick, "github" | "repo" | "comments">, pr: OpenPullRequest) => {
+const newComments = async (tick: Pick<PullRequestTick, "github" | "repo" | "comments" | "facts">, pr: OpenPullRequest) => {
   const { github, repo } = tick;
   const all = await knownComments(tick, pr.number);
   const others = targetLastChange(all);
   const tf = tfCommented(all);
   if (others === undefined || (tf !== undefined && Date.parse(tf) >= Date.parse(others))) { return false; }
-  const pushedAt = await headPushed(github, repo, pr);
+  const pushedAt = await headPushed(github, repo, pr, tick.facts);
   return pushedAt === undefined || Date.parse(others) > Date.parse(pushedAt);
 };
 
-const GATE = "Main is green";
-
 // The gate passes a run that fails only what main fails (#1048); an agent on that run would race its merge (#1200).
-const gateHolds = async (github: GitHub, repo: string, pr: OpenPullRequest, runEnded: string) => {
-  const verdict = await gh.latestCheck(github, repo, pr.headSha, GATE);
+const gateHolds = async (github: GitHub, repo: string, pr: OpenPullRequest, runEnded: string, facts?: PullRequestFacts) => {
+  const verdict = await gateVerdict(github, repo, pr.headSha, facts);
   return verdict?.conclusion === "failure" && Date.parse(verdict.completedAt) > Date.parse(runEnded);
 };
 
 // Same rule as main: only a failure or a job timeout counts, and a run still going does not. It must also have finished
 // after tf last acted, the rule newComments uses, or an agent that gave up with a comment restarts on the same run (#974).
-// <FLAG:3> The run and the gate come from packages/gh reads: gh's workflow_run event covers main only (#1387).
-export const ownTestsFailed = async (github: GitHub, repo: string, pr: OpenPullRequest, known?: Map<number, Comment[]>) => {
+export const ownTestsFailed = async (github: GitHub, repo: string, pr: OpenPullRequest, known?: Map<number, Comment[]>, facts?: PullRequestFacts) => {
   if (!pr.labels.includes(gh.RUN_CI_LABEL)) { return false; }
-  const run = await gh.newestRunOn(github, repo, gh.WORKFLOW, pr.headSha);
+  const run = await headRun(github, repo, pr.headSha, facts);
   if (run?.status !== "completed" || (run.conclusion !== "failure" && run.conclusion !== "timed_out")) { return false; }
   const all = await knownComments({ github, repo, comments: known }, pr.number);
-  const acted = latest([tfCommented(all), await headPushed(github, repo, pr)].filter(at => at !== undefined));
+  const acted = latest([tfCommented(all), await headPushed(github, repo, pr, facts)].filter(at => at !== undefined));
   if (acted !== undefined && Date.parse(run.updatedAt) <= Date.parse(acted)) { return false; }
-  return gateHolds(github, repo, pr, run.updatedAt);
+  return gateHolds(github, repo, pr, run.updatedAt, facts);
 };
 
 const prAgentWorking = (cwd: string, pr: OpenPullRequest) =>
@@ -122,7 +124,7 @@ const stuckIn = (github: GitHub, repo: string, states: MergeStates, number: numb
 
 // Read in the machine's order and only as far as it looks, which spares GitHub's rate limit.
 export const pullRequestInput = async (
-  tick: Pick<PullRequestTick, "github" | "repo" | "cwd" | "comments">,
+  tick: Pick<PullRequestTick, "github" | "repo" | "cwd" | "comments" | "facts">,
   pr: OpenPullRequest,
   isConflicted?: Conflicted,
   isStuck?: Stuck,
@@ -137,11 +139,11 @@ export const pullRequestInput = async (
   if (await prAgentWorking(cwd, pr)) { return { ...none, agentWorking: true }; }
   if (await conflicted()) { return { ...none, agentWorking: false, conflicted: true }; }
   if (await newComments(tick, pr)) { return { ...none, agentWorking: false, newComments: true }; }
-  if (await ownTestsFailed(github, repo, pr, tick.comments)) { return { ...none, agentWorking: false, ownTestsFailed: true }; }
+  if (await ownTestsFailed(github, repo, pr, tick.comments, tick.facts)) { return { ...none, agentWorking: false, ownTestsFailed: true }; }
   return { ...none, agentWorking: false, stuck: autoMerge && (await blocked()) };
 };
 
-const baseLastCommit = (github: GitHub, repo: string, pr: OpenPullRequest) => gh.commitDate(github, repo, pr.base);
+const baseLastCommit = (github: GitHub, repo: string, pr: OpenPullRequest, facts?: PullRequestFacts) => baseDate(github, repo, pr.base, facts);
 
 // One step of the agent machine with the PR's parameters. While the PR conflicts, its base moving counts as a change,
 // or a finished agent that changed nothing never runs again (#850).
@@ -150,7 +152,7 @@ const agentOf = (tick: PullRequestTick, pr: OpenPullRequest, conflicting: boolea
   if (!requests) { return nothing; }
   return async () => {
     const all = await knownComments(tick, pr.number);
-    const changes = [targetLastChange(all), conflicting ? await baseLastCommit(github, repo, pr) : undefined].filter(at => at !== undefined);
+    const changes = [targetLastChange(all), conflicting ? await baseLastCommit(github, repo, pr, tick.facts) : undefined].filter(at => at !== undefined);
     const launch = requestAgent(requests, { kind: "pr", number: pr.number });
     const target = pullRequestAgent({ github, repo, cwd, pr, launch });
     const state = await agentStep(target, { labels: pr.labels, lastChange: latest(changes) });
@@ -215,6 +217,7 @@ export const tickPullRequests = async (tick: PullRequestTick, onError: (number: 
   for (const number of known.keys()) {
     if (open.every(pr => pr.number !== number)) { known.delete(number); }
   }
+  if (tick.facts) { keepHeads(tick.facts, open.map(({ headSha }) => headSha)); }
   const states = mergeStatesOnce(tick.github, tick.repo);
   const details = once(async () => gh.pullRequestDetails(tick.github, tick.repo, [...(await states()).blocked]));
   const stuckOne = (number: number) => async () =>

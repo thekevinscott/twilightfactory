@@ -2,10 +2,10 @@ import type { Found } from "./events.js";
 import { defineWatcher } from "./events.js";
 import { type ApiRun, type Run, toRun, WORKFLOW } from "./runs.js";
 
-type Action = "requested" | "in_progress" | "completed";
+export type Action = "requested" | "in_progress" | "completed";
 
 // Webhooks name three actions; the API's statuses (queued, waiting, pending and so on) fold into them.
-const actionOf = (status: string | null): Action => {
+export const actionOf = (status: string | null): Action => {
   if (status === "completed") { return "completed"; }
   return status === "in_progress" ? "in_progress" : "requested";
 };

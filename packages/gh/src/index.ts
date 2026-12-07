@@ -1,5 +1,5 @@
 import type { Octokit } from "@octokit/rest";
-import { type Kind, RED_LABEL, type Run, WORKFLOW } from "./runs.js";
+import { type Kind, RED_LABEL, RUN_CI_LABEL, type Run, WORKFLOW } from "./runs.js";
 
 const split = (repo: string) => {
   const [owner = "", name = ""] = repo.split("/");
@@ -33,8 +33,6 @@ export const closingIssues = async (github: Octokit, repo: string, number: numbe
   return result.repository.pullRequest?.closingIssuesReferences.nodes.map(issue => issue.number) ?? [];
 };
 
-// "Main is green" judges a pull request with this label by its own tests.yml run rather than main's.
-export const RUN_CI_LABEL = "run-ci";
 
 // A pull request that closes an open red issue fixes main, so it opts into its own run.
 // Reconciled on every refresh rather than on open, so a fix opened while tf was down still gets the label.
@@ -166,6 +164,7 @@ export {
   openRedIssues,
   PR_WORKFLOW,
   RED_LABEL,
+  RUN_CI_LABEL,
   type Run,
   recentRuns,
   runKind,
@@ -194,4 +193,5 @@ export * from "./endpoint-cache.js";
 export * from "./subscriptions.js";
 export * from "./waits-on.js";
 export type { Issue, IssueComment, LabeledIssue } from "./issue-watchers.js";
+export type { PullRequestCheck, PullRequestHead, PullRequestRun } from "./pull-request-head-watchers.js";
 export type { SubIssueChange } from "./sub-issues.js";
