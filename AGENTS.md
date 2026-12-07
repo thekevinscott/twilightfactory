@@ -122,20 +122,22 @@ Nothing waits on Kevin's approval, a state machine or stored-state change includ
 
 ## Flags
 
-Nothing waits on review, so mark anything Kevin might want to find later. The marker is `<FLAG:level>`, written the same way in a PR body, a commit message or a code comment, followed by one line on why.
+Nothing waits on review, so mark anything Kevin might want to find later. The marker is `<FLAG:N>`, written the same way in a PR body, a commit message or a code comment, followed by one line on why. N runs from 0, most important, to 4, least, like P0:
 
-- `<FLAG:high>`: could break tf or lose work if wrong. A state machine change, new stored state, anything touching auth, git history or what gets pushed or merged.
-- `<FLAG:medium>`: a guess made without Kevin, a workaround, a rule bent or a test changed to fit an issue.
-- `<FLAG:low>`: worth a look someday. A shortcut, a known gap, a choice between two fine options.
+- `<FLAG:0>`: changes a state machine or stored state.
+- `<FLAG:1>`: could break tf or lose work if wrong: auth, git history, or what gets pushed or merged.
+- `<FLAG:2>`: a guess made without Kevin, or a test changed to fit an issue.
+- `<FLAG:3>`: a workaround, a shortcut or a known gap.
+- `<FLAG:4>`: minor, for the record.
 
-When in doubt, flag it and pick the higher level. A flag never blocks a merge, and tf does nothing with it. Put it in the first commit's body when it concerns the whole PR, since that body opens the PR. Put it in a code comment when it concerns one site.
+When in doubt, flag it and pick the lower number. A flag never blocks a merge, and tf does nothing with it. Put it in the first commit's body when it concerns the whole PR, since that body opens the PR. Put it in a code comment when it concerns one site.
 
-Find them with one search, all levels or one:
+Find them with one search, all of them or from a threshold up:
 
 ```sh
 git log --grep '<FLAG:'
-git log --grep '<FLAG:high>'
-grep -rn '<FLAG:' --exclude-dir=node_modules .
+git log --grep '<FLAG:[01]>'
+grep -rn '<FLAG:[01]>' --exclude-dir=node_modules .
 ```
 
 ## Issues
