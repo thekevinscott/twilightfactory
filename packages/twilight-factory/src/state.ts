@@ -33,7 +33,7 @@ export const signedIn = async (cwd: string) => ({
 
 type GitHub = ReturnType<typeof gh.client>;
 
-// tf's loop passes its own client, so a read it answers costs no second client (#1158).
+// Only tf's loop reads the state, with its own client (#1158, #1159).
 export interface SignedIn { github: GitHub; repo: string }
 
 const fixCi = (run: gh.Run | null): FixCi | undefined => {
@@ -127,8 +127,7 @@ const release = async (github: GitHub, repo: string) => {
 
 // What tf derives on a refresh, read once and changed by nothing: for a screen that isn't tf's own.
 // A rate limit shows as tf's own pause line in place of main's state.
-export const snapshot = async (cwd: string, signed?: SignedIn) => {
-  const { github, repo } = signed ?? await signedIn(cwd);
+export const snapshot = async (cwd: string, { github, repo }: SignedIn) => {
   const config = await loadConfig(cwd);
   const { warning } = config;
   try {
@@ -194,8 +193,7 @@ export const cutRelease = async (cwd: string, sha: string) => {
 export const section = (title: string, lines: string[]) => (lines.length > 0 ? [`${title}:`, ...lines.map(line => `  ${line}`)] : [`${title}: none`]);
 
 // Everything at once for a status question, as lines for a chat to read.
-export const report = async (cwd: string, signed?: SignedIn) => {
-  const { github, repo } = signed ?? await signedIn(cwd);
+export const report = async ({ github, repo }: SignedIn) => {
   const [main, issues, pullRequests, runs] = await Promise.all([
     readState(github, repo),
     gh.openIssues(github, repo),
@@ -212,7 +210,17 @@ export const report = async (cwd: string, signed?: SignedIn) => {
   ];
 };
 
-// `tf state` and `tf status` ask tf's loop, which reads with its one client; with no loop they read GitHub themselves (#1158).
-export const loopSnapshot = async (cwd: string) => (await fromLoop(cwd, "/state")) ?? snapshot(cwd);
+// `tf state` and `tf status` ask tf's loop, which reads with its one client, so only the loop's client talks to GitHub (#1159).
+const NO_LOOP = "tf's loop did not answer: start it with `tf run`";
 
-export const loopReport = async (cwd: string) => ((await fromLoop(cwd, "/status"))?.lines as string[] | undefined) ?? report(cwd);
+export const loopSnapshot = async (cwd: string) => {
+  const answer = await fromLoop(cwd, "/state");
+  if (!answer) { throw new Error(NO_LOOP); }
+  return answer;
+};
+
+export const loopReport = async (cwd: string) => {
+  const lines = (await fromLoop(cwd, "/status"))?.lines as string[] | undefined;
+  if (!lines) { throw new Error(NO_LOOP); }
+  return lines;
+};

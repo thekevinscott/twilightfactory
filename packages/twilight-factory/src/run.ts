@@ -91,7 +91,7 @@ export const run = (cwd: string) => {
       },
     },
   });
-  const reads = { state: async () => snapshot(cwd, await core.gitHub()), status: async () => report(cwd, await core.gitHub()) };
+  const reads = { state: async () => snapshot(cwd, await core.gitHub()), status: async () => report(await core.gitHub()) };
   githubRepo(cwd).then(repo => serveActiveSession(repo, reads), onError);
   setInterval(() => void logCalls("last hour", onError), HOUR).unref();
   void core.show();
