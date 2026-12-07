@@ -19,7 +19,7 @@ import type { Render$, Ui } from './pane'
 import { popoverKeys, popovers } from './popovers'
 import { about } from './prompts'
 import { closeReview, markReviewed, turnPage } from './review'
-import { isSpare } from './session'
+import { isSpare, offInBackground } from './session'
 import type { Arrow } from './table'
 import { isSettingInput, settingsMove } from './settings'
 import { statusKeys, statusRow } from './status-row'
@@ -99,7 +99,7 @@ export const register: Register = on => {
   workerGuard(on)
 
   on('session.start', async ($, e, next) => {
-    if (await isSpare($).catch(() => false)) { return next(e) }
+    if (await isSpare($).catch(() => false)) { return offInBackground($, () => next(e)) }
     const home = await findHome($, e.cwd)
     session.cwd = home
     const cli = cliPath($.plugin.root)
