@@ -2,6 +2,7 @@ import type { EngineInterface } from 'claude-code'
 
 import { run, spawn as spawnProcess } from './home'
 import { denied, FAILED } from './failure'
+import type { Failure } from '../types'
 import { cliPath } from './format'
 import { eachLine } from './notices'
 import { claudePid, refusal } from './session'
@@ -43,7 +44,10 @@ async function prompt($: EngineInterface, cwd: string, { kind, number }: Start) 
 
 async function spawn($: EngineInterface, cwd: string, request: Start, name: string) {
   const task = await prompt($, cwd, request)
-  return task === undefined ? undefined : (await $.agent.spawn({ prompt: task, description: name, subagentType: 'tf-worker', cwd: request.dir })).agentId
+  if (task === undefined) { return }
+  const { deny, agentId } = await $.agent.spawn({ prompt: task, description: name, subagentType: 'tf-worker', cwd: request.dir })
+  if (deny) { await markRefused($, request.stateFile, denied($, name, deny), deny) }
+  return agentId
 }
 
 async function start($: EngineInterface, cwd: string, request: Start) {
@@ -58,8 +62,17 @@ async function start($: EngineInterface, cwd: string, request: Start) {
 }
 
 export async function markWorking($: EngineInterface, stateFile: string, agentId: string, seen?: string) {
-  const state = await readState($, stateFile)
+  const { refusal: _, ...state } = await readState($, stateFile)
   await writeState($, stateFile, { ...state, state: 'working', pid: Number(await claudePid($)), agent: agentId, ...(seen === undefined ? {} : { seen }) })
+}
+
+// Why Claude Code refused the start, for `tf state --json`; the pane shows only the kind's label (#835, #1293). A worktree
+// the mod made has no state file yet, so it gets tf's own first one, with `.state/` kept out of the agent's commits.
+export async function markRefused($: EngineInterface, stateFile: string, kind: Failure, text: string) {
+  const known = await $.fs.exists(stateFile)
+  if (!known) { await $.fs.write(stateFile.replace(/[^/]+\/[^/]+$/, '.gitignore'), '*\n') }
+  const state = known ? await readState($, stateFile) : { state: 'not-started', tries: 0 }
+  await writeState($, stateFile, { ...state, refusal: { kind, text } })
 }
 
 async function stop($: EngineInterface, name: string) {
