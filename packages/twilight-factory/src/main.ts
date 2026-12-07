@@ -67,7 +67,7 @@ program.command("settings").description("print this checkout's settings, from .t
   .requiredOption("--json", "as JSON")
   .action(async () => { process.stdout.write(`${JSON.stringify(await (await import("./settings.js")).listSettings(process.cwd()))}\n`); });
 
-program.command("agents").description("print each scheduled agent in agents/*/agent.json with its next and latest cron fire, changing nothing")
+program.command("agents").description("print each scheduled agent in agents/*/agent.json with its next cron fire, changing nothing")
   .requiredOption("--json", "as JSON")
   .action(async () => { process.stdout.write(`${JSON.stringify(await (await import("./scheduled-agents.js")).listScheduledAgents(process.cwd()))}\n`); });
 
