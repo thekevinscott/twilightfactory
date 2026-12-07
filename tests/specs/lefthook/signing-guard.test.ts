@@ -32,8 +32,8 @@ const decide = (toolName: string, toolInput: Record<string, unknown>) => {
   return decisions.find(Boolean);
 };
 
-test('An agent editing lefthook.yml gets asked, not allowed', () => {
-  expect(decide('Edit', { file_path: `${worktree}/lefthook.yml`, old_string: 'pre-push:', new_string: '' })).toBe('ask');
+test('An agent editing lefthook.yml gets refused, not allowed', () => {
+  expect(decide('Edit', { file_path: `${worktree}/lefthook.yml`, old_string: 'pre-push:', new_string: '' })).toBe('deny');
 });
 
 test.each([
@@ -42,8 +42,8 @@ test.each([
   ['Edit', { file_path: `${root}.git/hooks/pre-push`, old_string: 'a', new_string: 'b' }],
   ['Edit', { file_path: `${worktree}/.claude/settings.json`, old_string: 'a', new_string: 'b' }],
   ['Edit', { file_path: `${worktree}/.claude/hooks/signing-guard.mjs`, old_string: 'a', new_string: 'b' }],
-])('An agent using %s on a hook file gets asked', (tool, input) => {
-  expect(decide(tool, input)).toBe('ask');
+])('An agent using %s on a hook file gets refused', (tool, input) => {
+  expect(decide(tool, input)).toBe('deny');
 });
 
 test.each([
@@ -59,8 +59,8 @@ test.each([
   'LEFTHOOK_EXCLUDE=signed-commits git commit -m wip',
   'git commit --no-verify -m wip',
   'git config core.hooksPath /tmp/none',
-])('An agent running `%s` gets asked', command => {
-  expect(decide('Bash', { command })).toBe('ask');
+])('An agent running `%s` gets refused', command => {
+  expect(decide('Bash', { command })).toBe('deny');
 });
 
 test.each([
