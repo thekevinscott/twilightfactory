@@ -6,7 +6,8 @@ import type { AgentStateFile } from "twilight-agent-machine";
 import * as gh from "twilight-gh";
 import { type IssueInput, type IssueInputs, type IssueState, issueMachine } from "twilight-issue-machine";
 import type { Launch } from "./agent-requests.js";
-import { agentWorktree, issueBranch } from "./agent-worktree.js";
+import { agentTable } from "./agent-table.js";
+import { agentWorktree, branchIssue, issueBranch } from "./agent-worktree.js";
 import { entity } from "./entity.js";
 import { type GitHub, nothing } from "./implementors/action.js";
 import { agentStep, COMPLETE_LABEL, targetLastChange } from "./implementors/agent.js";
@@ -59,7 +60,6 @@ export const issueAgentPrompt = async (github: GitHub, repo: string, issue: numb
     `If you can't go on without an answer, or there is nothing to change, write what you have to say to \`${path.join(path.dirname(ISSUE_STATE_FILE), "comment.md")}\` and finish without committing. tf posts it on the issue.`,
     "Give your first commit message a body of one or two plain sentences on what changed and why, without restating the title. tf opens the pull request's body with it.",
     "Red/green: your first commit holds only the new or changed spec. Run only that spec, watch it fail on its assertion (not a setup or import error), and end that commit's body with a `Red:` section that names the spec and quotes the failure. Commit the fix after it, and don't run the spec again: the hourly run on main is the green check. For work with no behaviour to test, say why in one line under `Red:` instead.",
-    "If the change touches a state machine or adds stored state, put a line in a commit message that starts `Needs Kevin's approval: changes the state machine` (or `adds stored state`). tf then opens the pull request as a draft with auto-merge off. Kevin approves a behaviour, so that pull request's first commit body is one short paragraph on what Kevin will see tf do differently, in plain words: no state names or machine inputs, said once.",
     "",
     "The issue:",
     "",
@@ -151,8 +151,9 @@ export const issueMachines = ({ events, github, repo, cwd, launch, stop: stopAge
 
   const step = async (number: number, entry: Tracked) => {
     const dir = await agentWorktree(cwd, issueBranch(number));
+    const stateFile = path.join(dir, ISSUE_STATE_FILE);
     entry.inputs.worktree.push(existsSync(dir));
-    entry.inputs.agentState.push(await agentStateOf(path.join(dir, ISSUE_STATE_FILE)));
+    entry.inputs.agentState.push(await agentStateOf(stateFile));
     entry.inputs.autoPickup.push(await autoPickup);
     // Lets the machine take the pushes before the state is read.
     await settle();
@@ -167,6 +168,18 @@ export const issueMachines = ({ events, github, repo, cwd, launch, stop: stopAge
     });
     await actions[entry.state]();
   };
+
+  // Runs the issue's machine once its agent's state file says complete. Without the table, the tick still delivers.
+  let stopEnds: (() => void) | undefined;
+  let stopped = false;
+  const rerun = (number: number) => tracked.get(number)?.run().catch(onError);
+  agentTable(cwd).then(({ onEnd }) => {
+    if (stopped) { return; }
+    stopEnds = onEnd(({ worktree, kind }) => {
+      const number = branchIssue(worktree);
+      if (kind === "agent" && number) { void rerun(number); }
+    });
+  }, () => undefined);
 
   // After the event queue drains, so an epic's sub-issues land before its first run.
   const kick = (entry: Tracked) => {
@@ -233,6 +246,8 @@ export const issueMachines = ({ events, github, repo, cwd, launch, stop: stopAge
       return Promise.all([...tracked.values()].map(entry => entry.run().catch(onError))).then(() => undefined);
     },
     stop: () => {
+      stopped = true;
+      stopEnds?.();
       for (const stop of stops) { stop(); }
       for (const { inputs } of tracked.values()) {
         for (const input of Object.values(inputs)) { input.end(); }

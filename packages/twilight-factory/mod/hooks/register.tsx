@@ -32,6 +32,7 @@ const diffPage = atom({ plugin: 'tf', key: 'diffPage' } as const, 0, { shape: 'd
 const expanded = atom({ plugin: 'tf', key: 'expanded' } as const, [] as number[], { shape: 'expanded-1' })
 const fading = atom({ plugin: 'tf', key: 'fading' } as const, { now: 0, issues: [] } as Fading, { shape: 'fading-1' })
 const opened = atom({ plugin: 'tf', key: 'opened' } as const, { number: 0 } as Opened, { shape: 'opened-1' })
+const reviewUrl = atom({ plugin: 'tf', key: 'reviewUrl' } as const, '', { shape: 'review-url-1' })
 const snapshot = atom({ plugin: 'tf', key: 'snapshot' } as const, { issues: [] } as Snapshot, { shape: 'snapshot-2' })
 
 // A read that failed to list the issues closed none of them.
@@ -74,7 +75,7 @@ function arrow($: Parameters<typeof arrowKey>[0], modal: string[], drawn: string
 async function takeover($: Render$, ui: Ui, shown: Snapshot, columns: number) {
   const shownDiff = await read($, diff)
   if (shownDiff.length > 0) {
-    return diffView(ui, shownDiff, await read($, diffPage), () => closeReview($), page => void turnPage($, shownDiff, page), () => void markReviewed($))
+    return diffView(ui, shownDiff, await read($, diffPage), () => closeReview($), page => void turnPage($, shownDiff, page), () => void markReviewed($), await read($, reviewUrl))
   }
   const shownIssue = await read($, opened)
   return shownIssue.number === 0 ? undefined : openedIssue($, ui, shown, shownIssue, columns)
@@ -133,6 +134,8 @@ export const register: Register = on => {
     const loop = async () => {
       const repo = await originRepo($, home).catch(() => undefined)
       if (!repo) { return }
+      // From origin, not a state read, so a `tf state` that hangs can't keep agents from starting (#1218).
+      journal(repo)
       const { readOnly } = await startLoop($, cli, home, repo)
       if (readOnly !== undefined) { await update($, snapshot, last => ({ ...last, readOnly })) }
     }
@@ -146,7 +149,6 @@ export const register: Register = on => {
       await update($, snapshot, last => (value ? { ...value, readOnly: last.readOnly, noticeDetail: last.noticeDetail } : { ...last, failure, failureDetail: detail }))
       if (listed && icons) { await trackClosed($, previous, listed, icons) }
       await resize($)
-      if (value?.repo) { journal(value.repo) }
     }
     // A tick reads GitHub only to retry a read that failed; GitHub's changes come from tf's loop (#749).
     const refreshOnce = async (github: boolean) => {

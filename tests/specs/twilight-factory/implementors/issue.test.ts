@@ -4,7 +4,7 @@ import { expect, test } from 'vitest';
 import { askedKevin } from '../../../../packages/twilight-factory/src/agent-owner.ts';
 import { agentImplementor } from '../../../../packages/twilight-factory/src/implementors/agent.ts';
 import { issueAgent, issueImplementor } from '../../../../packages/twilight-factory/src/implementors/issue.ts';
-import { checkout, fakeGitHub, git, repo } from './fakes.ts';
+import { changeMachine, checkout, fakeGitHub, git, repo } from './fakes.ts';
 
 // #779: tf acts on each state of the issue machine (packages/state-machines/issue/README.md).
 
@@ -111,6 +111,32 @@ test("The issue's DELIVER only pushes once its PR exists", async () => {
   expect(graphql(github.requests)).toEqual(['IssuePullRequests']);
 });
 
+// #1188: an agent that reworks the PR rewrites the body from the branch, so Kevin reviews the current summary.
+test("The issue's DELIVER rewrites the open PR's body from the branch", async () => {
+  const { cwd, dir } = setup();
+  git(cwd, 'worktree', 'add', '-q', dir, '-b', 'issue-12');
+  git(dir, 'commit', '-q', '--allow-empty', '-m', 'Fix the thing', '-m', 'The thing now returns early on empty input.');
+  const github = delivering([{ number: 40, headRefName: 'issue-12', headRefOid: 'x', merged: false, closed: false, isDraft: false }]);
+  const target = issueAgent({ github: github.github, repo, cwd, issue: { number: 12, title: 't', labels: ['claim'] }, launch: async () => undefined });
+  await target.deliver(dir);
+  const updated = github.requests.find(({ method, url }) => method === 'PATCH' && url.endsWith('/pulls/40'));
+  expect(updated?.body?.body).toBe('The thing now returns early on empty input.\n\nFixes #12');
+});
+
+// #1188: the summary follows the agent's latest work, not the commit that opened the PR.
+test("The issue's DELIVER takes the open PR's summary from the commits it pushes now", async () => {
+  const { cwd, dir } = setup();
+  git(cwd, 'worktree', 'add', '-q', dir, '-b', 'issue-12');
+  git(dir, 'commit', '-q', '--allow-empty', '-m', 'Fix the thing', '-m', 'The thing now returns early on empty input.');
+  git(dir, 'push', '-q', 'origin', 'issue-12');
+  git(dir, 'commit', '-q', '--allow-empty', '-m', 'Rework the thing', '-m', 'The thing now throws on empty input.');
+  const github = delivering([{ number: 40, headRefName: 'issue-12', headRefOid: 'x', merged: false, closed: false, isDraft: false }]);
+  const target = issueAgent({ github: github.github, repo, cwd, issue: { number: 12, title: 't', labels: ['claim'] }, launch: async () => undefined });
+  await target.deliver(dir);
+  const updated = github.requests.find(({ method, url }) => method === 'PATCH' && url.endsWith('/pulls/40'));
+  expect(updated?.body?.body).toBe('The thing now throws on empty input.\n\nFixes #12');
+});
+
 // #1103: Kevin closing the PR unmerged rejects the change, so tf never opens another PR from those commits.
 const closedUnmerged = (headRefOid: string) => ({ number: 40, headRefName: 'issue-12', headRefOid, merged: false, closed: true, isDraft: true });
 
@@ -167,18 +193,20 @@ test("The issue's DELIVER opens a new PR from new commits after a PR closed unme
   expect(git(origin, 'log', '-1', '--format=%s', 'issue-12')).toBe('Fix the thing another way');
 });
 
-test("The issue's DELIVER opens a draft without auto-merge when a commit says it needs Kevin's approval", async () => {
+// #1207: no pull request waits on Kevin, so a state machine change opens ready with auto-merge like any other.
+test("The issue's DELIVER opens a ready PR with auto-merge even when a commit says it needs Kevin's approval", async () => {
   const { cwd, dir } = setup();
   git(cwd, 'worktree', 'add', '-q', dir, '-b', 'issue-12');
-  git(dir, 'commit', '-q', '--allow-empty', '-m', 'Add a state to the agent machine', '-m', "Needs Kevin's approval: changes the state machine");
+  changeMachine(dir);
+  git(dir, 'commit', '-q', '-m', 'Add a state to the agent machine', '-m', "Needs Kevin's approval: changes the state machine");
   const github = delivering([]);
   const target = issueAgent({ github: github.github, repo, cwd, issue: { number: 12, title: 't', labels: ['claim'] }, launch: async () => undefined });
   await target.deliver(dir);
-  expect(graphql(github.requests)).toEqual(['IssuePullRequests', 'RepositoryId', 'PullRequestCreate']);
+  expect(graphql(github.requests)).toEqual(['IssuePullRequests', 'RepositoryId', 'PullRequestCreate', 'EnableAutoMerge']);
   const created = github.requests.find(({ body }) => String(body?.query).includes('PullRequestCreate'));
   const { input } = (created?.body?.variables ?? {}) as { input: { body: string; draft: boolean } };
-  expect(input.draft).toBe(true);
-  expect(input.body.split('\n')[0]).toBe("Needs Kevin's approval: changes the state machine");
+  expect(input.draft).toBe(false);
+  expect(input.body).not.toContain("Needs Kevin's approval");
   expect(input.body).toContain('Add a state to the agent machine');
   expect(input.body).toContain('Fixes #12');
 });
@@ -197,22 +225,25 @@ test("The issue's DELIVER opens the PR body with the first commit's body", async
   expect(input.body).toBe('The thing crashed on empty input, so it now returns early.\n\nFixes #12');
 });
 
-test("The issue's DELIVER puts the first commit's body after the approval line, without repeating it", async () => {
+// #1207: an approval line left in a commit no longer reaches the PR body.
+test("The issue's DELIVER leaves an approval line out of the PR body", async () => {
   const { cwd, dir } = setup();
   git(cwd, 'worktree', 'add', '-q', dir, '-b', 'issue-12');
-  git(dir, 'commit', '-q', '--allow-empty', '-m', 'Add a state', '-m', 'Agents wait on review now.', '-m', "Needs Kevin's approval: changes the state machine");
+  changeMachine(dir);
+  git(dir, 'commit', '-q', '-m', 'Add a state', '-m', 'Agents wait on review now.', '-m', "Needs Kevin's approval: changes the state machine");
   const github = delivering([]);
   const target = issueAgent({ github: github.github, repo, cwd, issue: { number: 12, title: 't', labels: ['claim'] }, launch: async () => undefined });
   await target.deliver(dir);
   const created = github.requests.find(({ body }) => String(body?.query).includes('PullRequestCreate'));
   const { input } = (created?.body?.variables ?? {}) as { input: { body: string } };
-  expect(input.body).toBe("Needs Kevin's approval: changes the state machine\n\nAgents wait on review now.\n\nFixes #12");
+  expect(input.body).toBe('Agents wait on review now.\n\nFixes #12');
 });
 
 const readme = (lines: string[]) => ['# Issue', '', '```mermaid', 'flowchart TD', ...lines.map(line => `    ${line}`), '```', ''].join('\n');
 
-// #867: an approval PR carries each changed machine's diagram, Before and After, with what changed colored.
-test("The issue's DELIVER puts Before and After diagrams of a changed machine in an approval PR's body", async () => {
+// #867: a PR that changes a machine carries its diagram, Before and After, with what changed colored. #1207: every
+// such PR, since none waits on approval.
+test("The issue's DELIVER puts Before and After diagrams of a changed machine in the PR's body", async () => {
   const { cwd, dir } = setup();
   const file = 'packages/state-machines/issue/README.md';
   mkdirSync(path.join(cwd, path.dirname(file)), { recursive: true });
@@ -222,14 +253,14 @@ test("The issue's DELIVER puts Before and After diagrams of a changed machine in
   git(cwd, 'push', '-q', 'origin', 'main');
   git(cwd, 'worktree', 'add', '-q', dir, '-b', 'issue-12');
   writeFileSync(path.join(dir, file), readme(['T[Tick] --> C{Closed?}', 'C -- yes --> X[CLOSE]', 'C -- no --> W[WAIT]']));
-  git(dir, 'commit', '-q', '-am', 'Wait on an open issue', '-m', "Needs Kevin's approval: changes the state machine");
+  git(dir, 'commit', '-q', '-am', 'Wait on an open issue');
   const github = delivering([]);
   const target = issueAgent({ github: github.github, repo, cwd, issue: { number: 12, title: 't', labels: ['claim'] }, launch: async () => undefined });
   await target.deliver(dir);
   const created = github.requests.find(({ body }) => String(body?.query).includes('PullRequestCreate'));
-  const { input } = (created?.body?.variables ?? {}) as { input: { body: string } };
+  const { input } = (created?.body?.variables ?? {}) as { input: { body: string; draft: boolean } };
   const before = readme(['T[Tick] --> C{Closed?}', 'C -- yes --> X[CLOSE]', 'C -- no --> O[OLD]']).split('```mermaid')[1]?.split('```')[0];
-  expect(input.body.split('\n')[0]).toBe("Needs Kevin's approval: changes the state machine");
+  expect(input.draft).toBe(false);
   expect(input.body).toContain(`### Before\n\n\`\`\`mermaid${before}\`\`\``);
   expect(input.body).toContain('### After');
   expect(input.body).toContain('C -- no --> W[WAIT]');

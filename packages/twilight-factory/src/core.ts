@@ -3,11 +3,12 @@ import { type Config, loadConfig, timing } from "./config.js";
 import type { ConflictReactions } from "./conflicts.js";
 import { currentState } from "./current-state.js";
 import { type AgentRequests, requestAgent } from "./agent-requests.js";
+import { closeAgentTable } from "./agent-table.js";
 import { entity, listen } from "./entity.js";
 import { githubRepo } from "./github-repo.js";
 import { issueMachines } from "./issue-machines.js";
 import { type ClosedReactions, pullRequestEvents } from "./pull-request-events.js";
-import { tickPullRequestNumber, tickPullRequests } from "./pull-request-tick.js";
+import { stopAgentEndWatches, tickPullRequestNumber, tickPullRequests } from "./pull-request-tick.js";
 import { pausedLine, unlessRateLimit } from "./rate-limit.js";
 import { isFull, reviewBar, reviewSize, unreviewedLines } from "./review-bar.js";
 import { githubToken, NoClientIdError, type Verification } from "./token.js";
@@ -56,13 +57,19 @@ const message = (error: unknown) => (error instanceof Error ? error.message : St
 
 export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, afterState, agentRequests }: Host) => {
   const signIn = (verification: Verification) => screen.signIn(verification);
-  // The loop's one client: every machine, the event sources and the loop's socket read through it (#1158).
+  // The loop's one client: every machine and the event sources read through it (#1158).
   let shared: { token: string; github: ReturnType<typeof gh.client> } | undefined;
   const clientFor = (token: string) => {
     if (shared?.token !== token) { shared = { token, github: gh.client(token) }; }
     return shared.github;
   };
   const github = async () => clientFor(await githubToken(() => undefined));
+  // A command waits on the socket's answer, so its reads skip the pacing of the client's pool (#724).
+  let socket: typeof shared;
+  const socketClient = (token: string) => {
+    if (socket?.token !== token) { socket = { token, github: gh.client(token, {}, { paced: false }) }; }
+    return socket.github;
+  };
 
   const signedIn = async () => {
     const token = await githubToken(signIn);
@@ -148,7 +155,7 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
   const eventPullRequests = new Set<number>();
   let everyPullRequest = false;
   const runPullRequests = entity(whenSignedIn(async (token, repo) => {
-    const tick = { github: clientFor(token), repo, cwd, requests: agentRequests };
+    const tick = { github: clientFor(token), repo, cwd, requests: agentRequests, onAgentEnd: (number: number) => void pullRequest(number) };
     const every = everyPullRequest;
     const numbers = [...eventPullRequests];
     everyPullRequest = false;
@@ -207,6 +214,7 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
         ];
         void runIssues(every, refresh);
         stopListening = () => {
+          stopAgentEndWatches();
           for (const stop of stops) { stop(); }
           hub.stop();
           stopIssues?.();
@@ -230,7 +238,7 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
     // For the loop's socket, so a command asks the loop rather than GitHub.
     gitHub: async () => {
       const { token, repo } = await signedIn();
-      return { github: clientFor(token), repo };
+      return { github: socketClient(token), repo };
     },
     // A restart reruns every machine once.
     show: () => Promise.all(Object.values(machines).map(rerun => rerun())),
@@ -241,6 +249,7 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
       stopListening = undefined;
       events?.stop();
       events = undefined;
+      closeAgentTable(cwd);
     },
   };
 };

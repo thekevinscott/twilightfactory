@@ -62,7 +62,7 @@ export const serveActiveSession = (repo: string, reads?: LoopReads) => {
       res.end(JSON.stringify(body));
     };
     const url = new URL(req.url ?? "/", "http://tf");
-    // A failed read answers 500, and the command reads GitHub itself.
+    // A failed read answers 500.
     const read = (from: () => Promise<object>) => from().then(body => reply(200, body), (error: unknown) => reply(500, { error: message(error) }));
     const answer = req.method === "GET" ? readsAt.get(url.pathname) : undefined;
     if (answer) { return read(answer); }
@@ -87,10 +87,10 @@ export const askLoop = (repo: string, method: "GET" | "POST", pathname: string) 
     req.end();
   });
 
-// A busy loop leaves time for the command's own read within the mod's 30s (#836).
+// The mod gives up on a read after 30s (#836).
 const LOOP_WAIT_MS = 10_000;
 
-// The loop's answer to a read, or nothing when no loop runs, its read failed or it was slow, so the command reads GitHub itself.
+// The loop's answer to a read, or nothing when no loop runs, its read failed or it was slow.
 export const fromLoop = async (cwd: string, pathname: "/state" | "/status") => {
   const asked = askLoop(await githubRepo(cwd), "GET", pathname).catch(() => undefined);
   const answer = await Promise.race([asked, sleep(LOOP_WAIT_MS, undefined, { ref: false })]);

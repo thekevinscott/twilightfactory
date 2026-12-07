@@ -16,23 +16,18 @@ test("The issue agent's task carries the issue's title, body and comments, and n
   expect(prompt).toContain('`issue-12`');
 });
 
-test("The issue agent's task says how to mark a change that needs Kevin's approval", async () => {
+// #1207: no pull request waits on Kevin, so the task never asks for an approval line or a draft.
+test("The issue agent's task never asks it to wait on Kevin's approval", async () => {
   const { github } = fakeGitHub(({ url }) => (new URL(url).pathname.endsWith('/comments') ? [] : { title: 't', body: 'b' }));
-  expect(await issueAgentPrompt(github, repo, 12)).toContain("Needs Kevin's approval:");
+  const prompt = await issueAgentPrompt(github, repo, 12);
+  expect(prompt).not.toContain("Needs Kevin's approval");
+  expect(prompt).not.toMatch(/draft/i);
 });
 
 // #251: the first commit's body opens the PR body, so the task asks for a summary there.
 test("The issue agent's task asks for a commit body that says what changed and why", async () => {
   const { github } = fakeGitHub(({ url }) => (new URL(url).pathname.endsWith('/comments') ? [] : { title: 't', body: 'b' }));
   expect(await issueAgentPrompt(github, repo, 12)).toContain('commit message a body of one or two plain sentences on what changed and why');
-});
-
-// #1099: Kevin approves a behaviour, so an approval PR's body says what he'll see tf do, not the machine's states.
-test("The issue agent's task asks an approval change's commit body for what Kevin will see tf do differently", async () => {
-  const { github } = fakeGitHub(({ url }) => (new URL(url).pathname.endsWith('/comments') ? [] : { title: 't', body: 'b' }));
-  const prompt = await issueAgentPrompt(github, repo, 12);
-  expect(prompt).toContain('what Kevin will see tf do differently');
-  expect(prompt).toContain('no state names');
 });
 
 // #1115: a fresh attempt after Kevin closed a PR unmerged starts from what he said there.

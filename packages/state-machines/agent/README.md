@@ -1,17 +1,18 @@
 # Agent
 
-Runs one agent in a worktree until it has delivered. [issue](../issue/README.md) and [pull-request](../pull-request/README.md) enter it with their own parameters.
+Runs one agent in a worktree until it has delivered. [issue](../issue/README.md), [pull-request](../pull-request/README.md) and [scheduled](../scheduled/README.md) enter it with their own parameters.
 
 Parameters:
 
-| | Issue | Pull request |
-| --- | --- | --- |
-| state file | `.state/agent/agent.json` | `.state/pr/agent.json` |
-| target | the issue | the PR |
-| delivered? | PR created, branch pushed? | Pushed? |
-| DELIVER | CREATE_PR, or PUSH once the PR exists | PUSH |
-| after DELIVER | keep the state file | delete the state file |
-| also a change | — | a new commit on the PR's base while the PR conflicts |
+| | Issue | Pull request | Scheduled |
+| --- | --- | --- | --- |
+| state file | `.state/agent/agent.json` | `.state/pr/agent.json` | `.state/scheduled/agent.json` |
+| target | the issue | the PR | none: no labels, no changes |
+| delivered? | PR created, branch pushed? | Pushed? | PR created, branch pushed? |
+| DELIVER | CREATE_PR, or PUSH once the PR exists | PUSH | CREATE_PR from `agent-<name>` |
+| after DELIVER | keep the state file | delete the state file | keep the state file |
+| also a change | — | a new commit on the PR's base while the PR conflicts | — |
+| COMMENT | posts on the target, labels it `complete` | the same | files each `.state/issues/*.md` with `fileReportedIssues` (#1120), under `agent.json`'s `label` and linking the run; "labeled complete?" reads "nothing left in `.state/issues/`?" |
 
 Inputs:
 - the worktree (git)
@@ -45,7 +46,7 @@ The machine writes the state file; the agent never does. The agent writes only c
 
 Actions:
 - **CREATE_WORKTREE**: deterministically checks out the worktree if it is missing, and writes the state file as `{ "state": "not-started", "tries": 0 }`. `.state/` is gitignored.
-- **START_AGENT**: removes the target's `complete` label and any old `comment.md`, increments `tries`, then asks the Claude Code mod for the agent: a `tf-worker` subagent named `issue #N` or `pr #N` in the worktree (`.claude/agents/tf-worker.md`, #805). No limit on tries. The mod sets `state` to `working` with its Claude Code session's `pid` and `seen`, the time of the target's latest change, and to `complete` when the subagent answers. The pid stays only while the subagent the state file names (`agent`) is alive by its own transcript: the mod drops it when the subagent ends, and watches each subagent's transcript with dirsql (#1060). A subagent whose transcript is quiet for 15 minutes is asked whether it is still working; one still quiet at 20 minutes (`TF_HUNG_MS`) is taken for dead or stuck (#609): the mod stops it if it runs and drops the pid. A subagent that is stopped, errors, or whose session dies stays `working` with no live pid, so the next tick asks again. With no Claude Code session to answer, nothing starts and the next tick asks again. "Target changed since the last run?" compares the target's latest change against `seen`.
+- **START_AGENT**: removes the target's `complete` label and any old `comment.md`, fast-forwards a worktree with no commits of its own to `origin/<from>`, increments `tries`, then asks the Claude Code mod for the agent: a `tf-worker` subagent named `issue #N` or `pr #N` in the worktree (`.claude/agents/tf-worker.md`, #805). No limit on tries. The mod sets `state` to `working` with its Claude Code session's `pid` and `seen`, the time of the target's latest change, and to `complete` when the subagent answers. The pid stays only while the subagent the state file names (`agent`) is alive by its own transcript: the mod drops it when the subagent ends, and watches each subagent's transcript with dirsql (#1060). A subagent whose transcript is quiet for 15 minutes is asked whether it is still working; one still quiet at 20 minutes (`TF_HUNG_MS`) is taken for dead or stuck (#609): the mod stops it if it runs and drops the pid. A subagent that is stopped, errors, or whose session dies stays `working` with no live pid, so the next tick asks again. With no Claude Code session to answer, nothing starts and the next tick asks again. "Target changed since the last run?" compares the target's latest change against `seen`. `tf claim` on an issue labeled `complete` comments on it, so its finished agent starts again (#1164).
 - **COMMENT**: posts `comment.md` on the target and labels the target `complete`. Agents have no GitHub access.
 - **DELIVER**: the parent's action, from the table, then what the table says to do with the state file. A push rejected because the remote branch moved, or because the agent rewrote a pushed commit, gets the remote branch merged in and is pushed again; a merge that conflicts is aborted and the state file goes back to `not-started`, so the next tick restarts the agent to merge and resolve it (#1038, #1040). Once the agent has had 3 tries, tf also resets the worktree to `origin/<branch>`, so the restarted agent redoes its change on top. Once it has had 6, tf resets the worktree, leaves the state file `complete` and labels the target `complete`, so the agent stops restarting and nothing is posted. A push conflict never asks Kevin (#1042).
 

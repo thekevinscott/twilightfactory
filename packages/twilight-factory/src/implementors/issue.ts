@@ -7,8 +7,8 @@ import type { Implementor } from "twilight-state-machine";
 import { ASKED } from "../agent-owner.js";
 import { agentWorktree, dropWorktree, issueBranch } from "../agent-worktree.js";
 import { type Action, type GitHub, git, nothing, push, pushed } from "./action.js";
-import { machineDiagrams } from "../machine-diagrams.js";
 import type { AgentTarget } from "./agent.js";
+import { pullRequestBody } from "./pull-request-body.js";
 
 export const ISSUE_STATE_FILE = ".state/agent/agent.json";
 
@@ -76,20 +76,19 @@ const restart = async (dir: string, branch: string) => {
   await writeFile(file, `${JSON.stringify({ ...state, state: "not-started" })}\n`);
 };
 
-const APPROVAL_PREFIX = "Needs Kevin's approval:";
-
-// A state machine or stored state change opens as a draft with auto-merge off, so it waits on Kevin (AGENTS.md).
-const needsApproval = async (dir: string) =>
-  (await git(dir, "log", "--format=%B", "origin/main..HEAD")).split("\n").map(line => line.trim()).find(line => line.startsWith(APPROVAL_PREFIX));
-
-// The agent writes what changed and why as its first commit's body (#251); without one, the subjects stand in.
-const firstCommitBody = async (dir: string) => {
-  const [first] = (await git(dir, "rev-list", "--reverse", "origin/main..HEAD")).split("\n");
-  if (!first) { return ""; }
-  return (await git(dir, "log", "-1", "--format=%b", first)).split("\n").filter(line => !line.trimStart().startsWith(APPROVAL_PREFIX)).join("\n").trim();
+// No PR waits on Kevin (#1207): a draft still waiting on his approval from before goes ready with auto-merge on its
+// next push. Runs before the body update, which drops the approval line it checks for.
+const readyWhenWaiting = async ({ github, repo }: IssueAgentContext, pr: gh.IssuePullRequest) => {
+  if (!pr.draft) { return; }
+  const [owner = "", name = ""] = repo.split("/");
+  const { data } = await github.rest.pulls.get({ owner, repo: name, pull_number: pr.number });
+  if (!(data.draft && (data.body ?? "").trimStart().startsWith(gh.NEEDS_APPROVAL))) { return; }
+  await gh.approvePullRequest(github, data.node_id);
+  await gh.enableAutoMerge(github, { nodeId: data.node_id, draft: false });
 };
 
-// CREATE_PR, or PUSH once the PR exists. The PR's body names the issue, so the issue closes when it merges.
+// CREATE_PR, or PUSH once the PR exists. The PR's body names the issue, so the issue closes when it merges, and follows
+// the branch on every push (#1188).
 const deliver = (context: IssueAgentContext, branch: string) => async (dir: string) => {
   const { github, repo, issue } = context;
   const pulls = await branchPullRequests(context, branch);
@@ -97,17 +96,17 @@ const deliver = (context: IssueAgentContext, branch: string) => async (dir: stri
     await restart(dir, branch);
     return;
   }
-  const open = pulls.some(isOpen);
+  const open = pulls.find(isOpen);
+  const body = await pullRequestBody(dir, issue.number);
   await push(dir, branch);
-  if (open) { return; }
-  const subjects = (await firstCommitBody(dir)) || (await git(dir, "log", "--format=%s", "origin/main..HEAD"));
-  const approval = await needsApproval(dir);
-  const diagrams = approval ? await machineDiagrams(dir) : "";
-  const summary = [subjects, diagrams, `Fixes #${issue.number}`].filter(Boolean).join("\n\n");
-  const body = approval ? `${approval}\n\n${summary}` : summary;
-  const url = await gh.createPullRequest(github, repo, { head: branch, base: "main", title: issue.title, body, draft: Boolean(approval) });
+  if (open) {
+    await readyWhenWaiting(context, open);
+    await gh.updatePullRequestBody(github, repo, open.number, body);
+    return;
+  }
+  const url = await gh.createPullRequest(github, repo, { head: branch, base: "main", title: issue.title, body, draft: false });
   const number = Number(url.split("/").at(-1));
-  if (!approval) { await gh.autoMerge(github, repo, number); }
+  await gh.autoMerge(github, repo, number);
   if (issue.labels.includes(gh.RED_LABEL)) { await gh.addLabel(github, repo, number, gh.RUN_CI_LABEL); }
 };
 

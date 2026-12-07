@@ -1,6 +1,7 @@
 import * as gh from "twilight-gh";
 import { type PullRequestInput, type PullRequestState, pullRequestState } from "twilight-pull-request-machine";
 import { type AgentRequests, requestAgent } from "./agent-requests.js";
+import { agentTable } from "./agent-table.js";
 import { type Action, type GitHub, nothing, pushed } from "./implementors/action.js";
 import { agentStep, agentWorking, targetLastChange } from "./implementors/agent.js";
 import { PULL_REQUEST_STATE_FILE, type PullRequestRef, pullRequestImplementor, pullRequestAgent } from "./implementors/pull-request.js";
@@ -24,6 +25,8 @@ export interface PullRequestTick {
   cwd: string;
   // Without them, AGENT does nothing.
   requests?: AgentRequests;
+  // Runs the pull request's machine again once its agent's state file says complete, so delivery skips the wait (#1186).
+  onAgentEnd?: (number: number) => void;
 }
 
 const split = (repo: string) => {
@@ -86,6 +89,18 @@ const approved = async (github: GitHub, repo: string, number: number) => {
   return decisive.toSorted((a, b) => Date.parse(a.submitted_at ?? "") - Date.parse(b.submitted_at ?? "")).at(-1)?.state === "APPROVED";
 };
 
+const GATE = "Main is green";
+
+// The gate passes a run that fails only what main fails (#1048); an agent on that run would race its merge (#1200).
+const gateHolds = async (github: GitHub, repo: string, pr: OpenPullRequest, runEnded: string) => {
+  const { data } = await github.rest.checks.listForRef({ ...split(repo), ref: pr.headSha, check_name: GATE, per_page: 100 });
+  const verdict = data.check_runs
+    .filter(({ name, completed_at }) => name === GATE && completed_at !== null)
+    .toSorted((a, b) => Date.parse(a.completed_at ?? "") - Date.parse(b.completed_at ?? ""))
+    .at(-1);
+  return verdict?.conclusion === "failure" && Date.parse(verdict.completed_at ?? "") > Date.parse(runEnded);
+};
+
 // Same rule as main: only a failure or a job timeout counts, and a run still going does not. It must also have finished
 // after tf last acted, the rule newComments uses, or an agent that gave up with a comment restarts on the same run (#974).
 export const ownTestsFailed = async (github: GitHub, repo: string, pr: OpenPullRequest) => {
@@ -94,7 +109,8 @@ export const ownTestsFailed = async (github: GitHub, repo: string, pr: OpenPullR
   const [run] = data.workflow_runs;
   if (run?.status !== "completed" || (run.conclusion !== "failure" && run.conclusion !== "timed_out")) { return false; }
   const acted = latest([tfCommented(await comments(github, repo, pr.number)), await headPushed(github, repo, pr)].filter(at => at !== undefined));
-  return acted === undefined || Date.parse(run.updated_at) > Date.parse(acted);
+  if (acted !== undefined && Date.parse(run.updated_at) <= Date.parse(acted)) { return false; }
+  return gateHolds(github, repo, pr, run.updated_at);
 };
 
 const prAgentWorking = (cwd: string, pr: OpenPullRequest) =>
@@ -110,8 +126,9 @@ export const pullRequestInput = async (
   pr: OpenPullRequest,
   isConflicted: Conflicted = () => conflicted(github, repo, pr.number),
 ): Promise<PullRequestInput> => {
-  const none = { draft: false, approved: false, autoMerge: pr.autoMerge, conflicted: false, newComments: false, ownTestsFailed: false };
-  if (pr.draft) { return { ...none, draft: true, approved: await approved(github, repo, pr.number), agentWorking: false, autoMerge: false }; }
+  // A draft has auto-merge off, so past its approval it reads the rest as a ready pull request does (#1182).
+  const none = { draft: pr.draft, approved: false, autoMerge: pr.autoMerge && !pr.draft, conflicted: false, newComments: false, ownTestsFailed: false };
+  if (pr.draft && (await approved(github, repo, pr.number))) { return { ...none, approved: true, agentWorking: false }; }
   if (await prAgentWorking(cwd, pr)) { return { ...none, agentWorking: true }; }
   if (await isConflicted()) { return { ...none, agentWorking: false, conflicted: true }; }
   if (await newComments(github, repo, pr)) { return { ...none, agentWorking: false, newComments: true }; }
@@ -134,11 +151,42 @@ const agentOf = ({ github, repo, cwd, requests }: PullRequestTick, pr: OpenPullR
   };
 };
 
+// One listener on each checkout's agent table, with each pull request it has ticked by head branch.
+const endWatches = new Map<string, { heads: Map<string, number>; stop: Promise<() => void> }>();
+
+// Without the table, the tick still delivers.
+const watchEnd = async ({ cwd, onAgentEnd }: PullRequestTick, pr: OpenPullRequest) => {
+  if (!onAgentEnd) { return; }
+  let watch = endWatches.get(cwd);
+  if (!watch) {
+    const heads = new Map<string, number>();
+    const stop = agentTable(cwd).then(({ onEnd }) =>
+      onEnd(({ worktree, kind }) => {
+        const number = heads.get(worktree);
+        if (kind === "pr" && number !== undefined) { onAgentEnd(number); }
+      }));
+    const started = { heads, stop };
+    watch = started;
+    endWatches.set(cwd, started);
+    stop.catch(() => {
+      if (endWatches.get(cwd) === started) { endWatches.delete(cwd); }
+    });
+  }
+  watch.heads.set(pr.head, pr.number);
+  await watch.stop.catch(() => undefined);
+};
+
+export const stopAgentEndWatches = () => {
+  for (const { stop } of endWatches.values()) { void stop.then(unwatch => unwatch(), () => undefined); }
+  endWatches.clear();
+};
+
 export const tickPullRequest = async (tick: PullRequestTick, pr: OpenPullRequest, isConflicted?: Conflicted) => {
   const { github, repo, cwd } = tick;
   const input = await pullRequestInput(github, repo, cwd, pr, isConflicted);
   const state = pullRequestState(input);
   await pullRequestImplementor({ github, repo, pr, agent: agentOf(tick, pr, input.conflicted) })[state]();
+  await watchEnd(tick, pr);
   return state;
 };
 

@@ -36,6 +36,9 @@ const decide = async (github: GitHub, repo: string) => {
     }
   };
   try {
+    // Asked with main.run so both pick from one listing of the runs, which takes GitHub about 2s (#1223).
+    const greenRun = first("main.green_run");
+    greenRun.catch(() => undefined);
     const run = await first("main.run");
     // Only what the machine reaches: a run in progress decides alone, only a failed run asks about the red issue, and only
     // a failed run with new commits asks whether the latest fix passed.
@@ -46,7 +49,7 @@ const decide = async (github: GitHub, repo: string) => {
     const [head, fixing, green] = await Promise.all([
       inProgress || recentGreen ? "" : first("main.head"),
       red ? first("main.red_issues") : [],
-      inProgress ? first("main.green_run") : null,
+      inProgress ? greenRun : null,
     ]);
     const fixPassed = red && head !== run.headSha ? await gh.fixPassed(github, repo, head) : false;
     const state = systemState({ lastRun: run, head, redIssueOpen: fixing.length > 0, fixPassed, now: Date.now() });

@@ -70,6 +70,9 @@ Keep the chatter down. This applies to the orchestrator and to every agent.
 - No status he didn't ask for.
 - No lists of options unless he asks for them.
 - Never ask him for permission. When the next step is clear, take it and say what you did.
+- When Kevin asks for something to work, the orchestrator owns the outcome until it works. It diagnoses, files issues, starts agents and unsticks tf itself. Never hand back a diagnosis, a list of causes or a step for him to run.
+- Report only the result: it works, with one line on what was done. Issues filed, root causes and workarounds go in the handoff doc and the issues, for Kevin to review on his own time.
+- When a path is blocked, such as a permission denial or a gate, try the next one. Go to Kevin only when every path needs something only he can do, and then name that one action in one line.
 
 ## The orchestrator does no work itself
 
@@ -96,29 +99,47 @@ tf runs a set of state machines. On each tick a machine reads its inputs (GitHub
 - [system](packages/state-machines/system/README.md): CI on `main`; files an issue when a run fails.
 - [issue](packages/state-machines/issue/README.md): one issue, from `claim` to PR or comment.
 - [pull-request](packages/state-machines/pull-request/README.md): one PR: auto-merge, conflicts, new comments.
-- [agent](packages/state-machines/agent/README.md): one agent in a worktree; issue and pull-request enter it.
+- [agent](packages/state-machines/agent/README.md): one agent in a worktree; issue, pull-request and scheduled enter it.
+- [scheduled](packages/state-machines/scheduled/README.md): one agent in `agents/<name>/`, started on its cron.
 
 These move to the READMEs of the packages under `packages/state-machines/` (#770).
 
-No new state machine, and no change to a machine's mermaid diagram, without Kevin's explicit say-so. Don't ask first: build the change and commit it, and Kevin approves it on the PR.
+No pull request waits on Kevin, a state machine change included. It opens ready with auto-merge on and merges like any other. Kevin reviews ad hoc, after the merge, and his feedback becomes new issues.
 
-- Put a line in a commit message that starts `Needs Kevin's approval: changes the state machine`. tf then opens the PR as a draft and leaves auto-merge off.
-- Keep it as small as possible: only the change Kevin has to approve, e.g. the machine's diff, its unit test and its doc. He must be able to read the whole diff and know what he's approving.
-- Land everything else in separate ordinary PRs that merge on their own: GitHub fetchers, fixtures, prompts, display. They can land first, unwired, or after the approval.
-- tf opens the PR body with your first commit's body. Start it with one short paragraph on what Kevin will see tf do differently. Write it from what he sees: no state names or machine inputs, and say it once. Then two mermaid diagrams of the machine, headed After and Before, in that order. In After, color what changes yellow: `classDef changed fill:#fde047,stroke:#a16207,color:#000` on new or changed states, and `linkStyle <n> stroke:#eab308,stroke-width:3px` on new or changed transitions. Name a removed state or transition under the diagrams. Then the usual summary and `Fixes #N`.
+- Keep a machine change small: the machine's diff, its unit test and its doc, so it reads in one sitting when he gets to it. Land fetchers, fixtures, prompts and display in their own PRs.
+- tf opens the PR body with your first commit's body. Start it with one short paragraph on what Kevin will see tf do differently. Write it from what he sees: no state names or machine inputs, and say it once. tf adds Before and After diagrams of each changed machine itself.
 - Good: "tf starts an agent on every open issue by itself when auto-pickup is on, except ones labeled `icebox`. With auto-pickup off, you still add `claim` to start one."
 - Bad: "The issue machine gains one input, the auto-pickup setting. An open, non-epic issue without claim used to WAIT; now it goes to AGENT when auto-pickup is on." It names states and inputs, and a second paragraph that says it again makes it worse.
-- Kevin approves by marking it ready or approving the review. Then auto-merge takes over.
 
 ## No stored state
 
-tf stores no state. Everything is derived on each refresh from what already exists: GitHub (runs, PRs, issues, labels, comments, commit statuses), git (worktrees, branches, commits) and the OS (running processes). No in-memory record that decides what tf does, no JSON file, no database. A restart must change nothing. Screen-only state (selection, scroll, pane height) is the one exception. The `.state/` files in [agent](packages/state-machines/agent/README.md) are approved. Any other stored state needs Kevin's explicit approval, given the same way as for the state machine: a commit with a `Needs Kevin's approval: adds stored state` line, so tf opens a small draft PR, with a plain before/after at the top of its body, and ask nothing up front.
+tf stores no state. Everything is derived on each refresh from what already exists: GitHub (runs, PRs, issues, labels, comments, commit statuses), git (worktrees, branches, commits) and the OS (running processes). No in-memory record that decides what tf does, no JSON file, no database. A restart must change nothing. Screen-only state (selection, scroll, pane height) is the one exception. The `.state/` files in [agent](packages/state-machines/agent/README.md) are approved. Avoid any other stored state. When a change needs some, keep it small, say in the PR body's first paragraph what is stored and why, and let it merge like any other PR. Kevin reviews it after the merge.
 
 ## Answer your own questions
 
 tf exists so work doesn't wait on a human. When you hit a question, answer it yourself: derive it from the code, GitHub, git and the docs, pick the simplest choice that fits, and say what you chose in the PR body. Don't stop to ask, and never ask Kevin whether to proceed.
 
-A change that needs Kevin's approval (the state machine, stored state) doesn't wait on him up front either: build it and open a draft PR, as described above. He approves it on the PR.
+Nothing waits on Kevin's approval, a state machine or stored-state change included. Every PR opens ready with auto-merge on, and he reviews after the merge.
+
+## Flags
+
+Nothing waits on review, so mark anything Kevin might want to find later. The marker is `<FLAG:N>`, written the same way in a PR body, a commit message or a code comment, followed by one line on why. N runs from 0, most important, to 4, least, like P0:
+
+- `<FLAG:0>`: changes a state machine or stored state.
+- `<FLAG:1>`: could break tf or lose work if wrong: auth, git history, or what gets pushed or merged.
+- `<FLAG:2>`: a guess made without Kevin, or a test changed to fit an issue.
+- `<FLAG:3>`: a workaround, a shortcut or a known gap.
+- `<FLAG:4>`: minor, for the record.
+
+When in doubt, flag it and pick the lower number. A flag never blocks a merge, and tf does nothing with it. Put it in the first commit's body when it concerns the whole PR, since that body opens the PR. Put it in a code comment when it concerns one site.
+
+Find them with one search, all of them or from a threshold up:
+
+```sh
+git log --grep '<FLAG:'
+git log --grep '<FLAG:[01]>'
+grep -rn '<FLAG:[01]>' --exclude-dir=node_modules .
+```
 
 ## Issues
 

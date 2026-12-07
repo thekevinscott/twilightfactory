@@ -21,7 +21,7 @@ test("It keeps tf's state out of Claude Code's footer across a refresh", async (
   await expectTerminal(term.getByText(`Claude Code v${claudeVersion}`)).toBeVisible({ timeout: 15_000 });
   await expectTerminal(term.getByText('tests running (plain)')).toBeVisible({ timeout: 15_000 });
   // The mod reads GitHub when the loop's journal says it changed (#749).
-  await journal.refreshes(() => requestLog(log).filter(({ url }) => url.includes(RUNS)).length, 2);
+  await journal.refreshes(() => requestLog(loopLog(log)).filter(({ url }) => url.includes(RUNS)).length, 2);
   const text = screen(term);
   expect(text.match(/tests running \(plain\)/g)).toHaveLength(1);
   expect(text).not.toMatch(/tf: tf/);

@@ -1,13 +1,14 @@
-import { execFile } from 'node:child_process';
-import { promisify } from 'node:util';
+import * as gh from 'twilight-gh';
 import { expect, test } from 'vitest';
+import { snapshot } from '../../../../packages/twilight-factory/src/state.ts';
 
-// #1139: the Claude Code mod runs `tf state` in a new process on each change, so it has no ETags to make a read free.
-// Three open pull requests (#92, #94, #96) must not cost a REST read each for their conflicts.
+// #1139: tf's loop reads the state each time the mod asks. Three open pull requests (#92, #94, #96) must not cost a
+// REST read each. In-process, since `tf state` only asks the loop and sends nothing itself (#1225).
 test('tf state reads no open pull request one by one', async () => {
-  const { log } = await proxyRequests();
-  const env = { ...process.env, ...proxyEnv('state/fix-ci', log), GH_TOKEN: 'gho_state_reads' };
-  await promisify(execFile)(cli[0], [...cli.slice(1), 'state', '--json'], { cwd: gitRepo(), env, encoding: 'utf8' });
-  const single = requestLog(log).filter(({ url }) => /\/pulls\/\d+$/.test(new URL(url).pathname));
+  const session = proxySession('state/fix-ci');
+  const github = gh.client('gho_state_reads', { request: { fetch: session.fetch } });
+  const { issues } = await snapshot(gitRepo(), { github, repo: 'thekevinscott/twilightfactory' });
+  expect(issues.flatMap(({ pullRequests }) => pullRequests).sort()).toEqual([92, 94, 96]);
+  const single = session.requests.filter(({ url }) => /\/pulls\/\d+$/.test(new URL(url).pathname));
   expect(single.map(({ url }) => url)).toEqual([]);
 });

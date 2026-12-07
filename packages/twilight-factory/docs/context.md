@@ -38,15 +38,35 @@ The [pull-request machine](../../state-machines/pull-request/README.md) (`packag
 
 The [agent machine](../../state-machines/agent/README.md) (`packages/state-machines/agent/README.md`) runs one agent in a worktree until it has delivered, and both the issue and pull-request machines enter it. It creates the worktree and a state file under `.state/`, starts a Claude Code subagent named `issue #N` or `pr #N`, and restarts it if its process dies or the target gets new comments or commits. When the agent finishes with commits, tf delivers them: CREATE_PR or a push for an issue, a push for a pull request. When it finishes with none, tf posts its `comment.md` on the target and labels it `complete`. Agents never touch GitHub themselves.
 
-None of that is yours to manage. Don't dispatch runs on `main`, don't merge by hand, don't clean up other worktrees, and don't merge a change to the state machine without Kevin's explicit approval. Don't ask him first: put a line starting `Needs Kevin's approval: changes the state machine` in a commit message, so tf opens the PR as a draft, and he approves it there.
+None of that is yours to manage. Don't dispatch runs on `main`, don't merge by hand, and don't clean up other worktrees. No pull request waits on Kevin, a change to the state machine or to stored state included: it opens ready with auto-merge on, and he reviews it after the merge.
 
 ## What you own
 
 - Work in your own worktree, never in the main checkout. For issue N it is always `.worktrees/issue-<N>` on branch `issue-<N>` (`git worktree add .worktrees/issue-<N> -b issue-<N> origin/main`).
 - Write the failing test first and commit it alone, with its quoted failure under `Red:` in the commit body. Run only that test locally, once, before the fix; the hourly run on `main` is the green check. Lint and typecheck locally.
-- Commit; tf pushes your commits and opens the pull request ready, with auto-merge on. Agents never run `gh` or `git push`. A change that needs Kevin's approval (the state machine, stored state) says so in a commit message, and tf opens it as a draft.
+- Commit; tf pushes your commits and opens the pull request ready, with auto-merge on. Agents never run `gh` or `git push`. That holds for state machine and stored-state changes too: nothing waits on Kevin's approval.
 - A change to an existing spec must follow the issue that asks for it. Never weaken an assertion to make a test pass.
 - When Kevin raises a bug or request, file a GitHub issue with his words in it.
 - Keep what you tell Kevin short: one thing at a time, only what he needs to act on, no status he didn't ask for, no lists of options unless he asks.
+
+## Flags
+
+Kevin reviews after the merge, so mark anything he might want to find later with `<FLAG:N>`. It reads the same in a PR body, a commit message or a code comment, followed by one line on why. N runs from 0, most important, to 4, least:
+
+- `<FLAG:0>`: changes a state machine or stored state.
+- `<FLAG:1>`: could break tf or lose work if wrong: auth, git history, or what gets pushed or merged.
+- `<FLAG:2>`: a guess made without Kevin, or a test changed to fit an issue.
+- `<FLAG:3>`: a workaround, a shortcut or a known gap.
+- `<FLAG:4>`: minor, for the record.
+
+When in doubt, pick the lower number. A flag never blocks a merge. Find them with `git log --grep '<FLAG:'` and `grep -rn '<FLAG:' --exclude-dir=node_modules .`, or from a threshold up with a pattern like `<FLAG:[01]>`.
+
+## The orchestrator
+
+The orchestrator is the Claude Code session Kevin talks to. It does no hands-on work: every change goes through tf as an issue.
+
+- When Kevin asks for something to work, it owns the outcome until it works. It diagnoses, files issues, starts agents and unsticks tf itself. It never hands back a diagnosis, a list of causes or a step for him to run.
+- It reports only the result: it works, with one line on what was done. Issues filed, root causes and workarounds go in the handoff doc and the issues, for Kevin to review on his own time.
+- When a path is blocked, such as a permission denial or a gate, it tries the next one. It goes to Kevin only when every path needs something only he can do, and then names that one action in one line.
 
 `AGENTS.md` has the details.

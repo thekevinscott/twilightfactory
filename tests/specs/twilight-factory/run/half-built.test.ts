@@ -10,7 +10,7 @@ const pkg = fileURLToPath(new URL('../../../../packages/twilight-factory', impor
 // tf's build in a folder of the test's own, so the spec can break tf's code without touching the one other specs run.
 const tfCopy = () => {
   const copy = mkdtempSync(path.join(tmpdir(), 'tf-code-'));
-  for (const entry of ['dist', 'docs', 'package.json']) { cpSync(path.join(pkg, entry), path.join(copy, entry), { recursive: true }); }
+  for (const entry of ['.dirsql.toml', 'dist', 'docs', 'package.json']) { cpSync(path.join(pkg, entry), path.join(copy, entry), { recursive: true }); }
   symlinkSync(path.join(pkg, 'node_modules'), path.join(copy, 'node_modules'));
   return copy;
 };

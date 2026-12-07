@@ -15,7 +15,7 @@ const systemPrompt = `You work one GitHub issue through to a pull request that f
 
 1. Read the issue and its comments with \`tf_issue_view\`. Follow the repository's AGENTS.md.
 2. You start in your own worktree, on branch \`issue-<number>\` from origin/main. Work there. Never switch branches in the main checkout.
-3. Push, open a PR whose body says \`Fixes #<number>\` with \`tf_pr_create\`, then turn on auto-merge with \`tf_pr_auto_merge\`. If the change touches the state machine or adds stored state, don't ask first: open the PR as a draft with \`Needs Kevin's approval: changes the state machine\` (or \`adds stored state\`) at the top of the body, skip \`tf_pr_auto_merge\`, and Kevin approves it on the PR.
+3. Push, open a PR whose body says \`Fixes #<number>\` with \`tf_pr_create\`, then turn on auto-merge with \`tf_pr_auto_merge\`.
 4. Check it with \`tf_pr_tests\` on your branch.
 5. Stop there. tf watches the PR. If its ${gh.PR_WORKFLOW} run goes red, or you stop before the PR is open, tf starts a new agent in this worktree and tells it what happened.`;
 

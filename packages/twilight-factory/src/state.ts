@@ -1,7 +1,9 @@
 import * as gh from "twilight-gh";
 import { fromLoop } from "./active-session.js";
 import { askedKevin } from "./agent-owner.js";
-import { agentIssues, alive } from "./agent-worktree.js";
+import { processAlive } from "./agent-requests.js";
+import { agentTable } from "./agent-table.js";
+import { agentIssues, branchIssue } from "./agent-worktree.js";
 import { type Config, loadConfig } from "./config.js";
 import { type MainState, readState } from "./current-state.js";
 import { githubRepo } from "./github-repo.js";
@@ -33,7 +35,7 @@ export const signedIn = async (cwd: string) => ({
 
 type GitHub = ReturnType<typeof gh.client>;
 
-// tf's loop passes its own client, so a read it answers costs no second client (#1158).
+// Only tf's loop reads the state, with its own client (#1158, #1159).
 export interface SignedIn { github: GitHub; repo: string }
 
 const fixCi = (run: gh.Run | null): FixCi | undefined => {
@@ -58,10 +60,13 @@ const asked = (github: GitHub, repo: string, number: number) => gh.issueComments
 const issueMarks = async (github: GitHub, repo: string, cwd: string, red: Promise<number[]>) => {
   const marks: IssueMarks = noMarks();
   const closers = new Map<number, number[]>();
-  const [merge, agents] = await Promise.all([
+  const [merge, stateFiles, worktrees] = await Promise.all([
     gh.openPullRequestNumbers(github, repo).catch(() => ({ open: [] as number[], drafts: [] as number[] })),
+    agentTable(cwd).then(({ rows }) => rows()).catch(() => []),
     agentIssues(cwd).catch(() => []),
   ]);
+  // A worktree whose agent never wrote a state file still has an issue tf may have asked about.
+  const agents = new Map(stateFiles.filter(({ kind }) => kind === "agent").map(row => [branchIssue(row.worktree), row]));
   const details = await gh.pullRequestDetails(github, repo, [...merge.open, ...merge.drafts]).catch(() => []);
   for (const pr of details) {
     for (const issue of pr.closes) {
@@ -74,8 +79,10 @@ const issueMarks = async (github: GitHub, repo: string, cwd: string, red: Promis
   }
   await Promise.all([
     fixRuns(github, repo, marks, details),
-    ...agents.map(async ({ issue: number, dir }) => {
-      if (await alive(dir)) { marks.working.add(number); }
+    ...worktrees.map(async ({ issue: number }) => {
+      const row = agents.get(number);
+      // The mod keeps the pid only while the subagent runs (#906).
+      if (row?.state === "working" && processAlive(row.pid ?? undefined)) { marks.working.add(number); }
       else if (await asked(github, repo, number)) { marks.asking.add(number); }
     }),
   ]);
@@ -127,8 +134,7 @@ const release = async (github: GitHub, repo: string) => {
 
 // What tf derives on a refresh, read once and changed by nothing: for a screen that isn't tf's own.
 // A rate limit shows as tf's own pause line in place of main's state.
-export const snapshot = async (cwd: string, signed?: SignedIn) => {
-  const { github, repo } = signed ?? await signedIn(cwd);
+export const snapshot = async (cwd: string, { github, repo }: SignedIn) => {
   const config = await loadConfig(cwd);
   const { warning } = config;
   try {
@@ -194,8 +200,7 @@ export const cutRelease = async (cwd: string, sha: string) => {
 export const section = (title: string, lines: string[]) => (lines.length > 0 ? [`${title}:`, ...lines.map(line => `  ${line}`)] : [`${title}: none`]);
 
 // Everything at once for a status question, as lines for a chat to read.
-export const report = async (cwd: string, signed?: SignedIn) => {
-  const { github, repo } = signed ?? await signedIn(cwd);
+export const report = async ({ github, repo }: SignedIn) => {
   const [main, issues, pullRequests, runs] = await Promise.all([
     readState(github, repo),
     gh.openIssues(github, repo),
@@ -212,7 +217,17 @@ export const report = async (cwd: string, signed?: SignedIn) => {
   ];
 };
 
-// `tf state` and `tf status` ask tf's loop, which reads with its one client; with no loop they read GitHub themselves (#1158).
-export const loopSnapshot = async (cwd: string) => (await fromLoop(cwd, "/state")) ?? snapshot(cwd);
+// `tf state` and `tf status` ask tf's loop, which reads with its one client, so only the loop's client talks to GitHub (#1159).
+const NO_LOOP = "tf's loop did not answer: start it with `tf run`";
 
-export const loopReport = async (cwd: string) => ((await fromLoop(cwd, "/status"))?.lines as string[] | undefined) ?? report(cwd);
+export const loopSnapshot = async (cwd: string) => {
+  const answer = await fromLoop(cwd, "/state");
+  if (!answer) { throw new Error(NO_LOOP); }
+  return answer;
+};
+
+export const loopReport = async (cwd: string) => {
+  const lines = (await fromLoop(cwd, "/status"))?.lines as string[] | undefined;
+  if (!lines) { throw new Error(NO_LOOP); }
+  return lines;
+};
