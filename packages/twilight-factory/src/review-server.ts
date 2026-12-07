@@ -24,7 +24,8 @@ export const reviewServer = async (checkout: string) => {
       root: fileURLToPath(new URL("../review-site", import.meta.url)),
       logLevel: "silent",
       clearScreen: false,
-      server: { host: "localhost", port: reviewPort(checkout), strictPort: true, headers: { [MARK]: "1" } },
+      // "localhost" can bind ::1 alone, while clients that resolve localhost to 127.0.0.1 get refused (#1216).
+      server: { host: "127.0.0.1", port: reviewPort(checkout), strictPort: true, headers: { [MARK]: "1" } },
     });
     await server.listen();
   }
