@@ -1,5 +1,5 @@
-// What an agent's task carries: tf's agents have no GitHub access (#805). `tf prompt` builds it in a process of its
-// own, which holds no events, so these read the target once per agent start.
+// What an agent's task carries: tf's agents have no GitHub access (#805). The loop builds it for `tf prompt` from
+// what its client holds, so these send only what it doesn't hold yet (#1403).
 import type { Octokit } from "@octokit/rest";
 import { issuePullRequests } from "./fix-pull-requests.js";
 import { headRun, isRed, RUN_CI_LABEL, type Run, WORKFLOW } from "./index.js";

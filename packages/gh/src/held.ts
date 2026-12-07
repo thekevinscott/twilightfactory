@@ -29,9 +29,11 @@ export const holder = (pool: string, asked: Asked, { method, url, headers, body 
   const read = isRead(asked);
   const key = `${method} ${url} ${String(headers.accept)} ${body === undefined ? "" : JSON.stringify(body)}`;
   return {
-    answer: (): Response => {
+    // A `true` holder throws on a read it doesn't hold, and on any write; a `"first"` one leaves those to be sent.
+    held: (mode: boolean | "first"): Response | undefined => {
+      if (mode === false) { return; }
       const answer = read ? heldOf(pool).get(key) : undefined;
-      if (!answer) { throw new NotHeldError(`not held: ${method} ${url}`); }
+      if (!answer && mode === true) { throw new NotHeldError(`not held: ${method} ${url}`); }
       return answer;
     },
     keep: (response: Response) => {

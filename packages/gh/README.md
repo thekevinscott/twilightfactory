@@ -6,7 +6,7 @@ The GitHub calls twilightfactory needs, one function each, on Octokit. Every fun
 |---|---|
 | `startRun(github, repo, kind)` | dispatch `tests.yml` on main with `kind=plain\|measured` |
 | `fileIssue(github, repo, run)` | create an issue labelled `red` |
-| `issueThread(github, repo, issue)`, `pullRequestThread(github, repo, number)` | read what an agent's task carries: the target, its comments, an issue's pull requests closed unmerged and a run-ci pull request's failed run. `tf prompt` runs in a process of its own that holds no events |
+| `issueThread(github, repo, issue)`, `pullRequestThread(github, repo, number)` | read what an agent's task carries: the target, its comments, an issue's pull requests closed unmerged and a run-ci pull request's failed run. tf's loop builds them for `tf prompt` with a `held: "first"` client, which sends only what the loop doesn't hold yet |
 | `recentRuns(github, repo, count)` | the last `count` `tests.yml` runs on main |
 | `runJobs(github, repo, runId)` | a run's jobs, latest attempt, with start and end times |
 | `jobLog(github, repo, jobId)` | a job's log, as text |

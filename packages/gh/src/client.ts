@@ -224,7 +224,7 @@ const lineOf = (pool: string, paced: boolean, background: boolean, sent: Sent) =
   return line(background ? `${pool} background queries` : `${pool} queries`);
 };
 
-interface Pacing { paced?: boolean; timeout?: number; budget?: number; background?: boolean; held?: boolean }
+interface Pacing { paced?: boolean; timeout?: number; budget?: number; background?: boolean; held?: boolean | "first" }
 
 // The throttling plugin spaces writes and retries secondary limits, but on a primary limit it only retries the call
 // that hit it; new calls would still go out. So the pool refuses them itself until the reset.
@@ -232,7 +232,8 @@ interface Pacing { paced?: boolean; timeout?: number; budget?: number; backgroun
 // neither waits behind the pool's paced calls nor joins one in flight, as the loop answers `tf state` too (#1159).
 // `timeout` bounds each try of a request, for a read whose caller gives up after a while (#836), and `budget` all the
 // client's requests together, counted from its creation. Such a client fails a secondary limit rather than wait to retry (#838).
-// A `held` client sends nothing: it answers a read with the pool's last answer to it, and rejects the rest.
+// A `held` client sends nothing: it answers a read with the pool's last answer to it, and rejects the rest. With
+// `held: "first"` it sends only what the pool doesn't hold yet (#1403).
 export const pooled = (pool: string, options: Options = {}, { paced = true, timeout, budget, background = false, held = false }: Pacing = {}): Octokit => {
   const fetch = options.request?.fetch as Fetch | undefined;
   const spent = budget === undefined ? undefined : AbortSignal.timeout(budget);
@@ -252,7 +253,8 @@ export const pooled = (pool: string, options: Options = {}, { paced = true, time
     requestOptions.headers = { "x-github-api-version": API_VERSION, [PATH_HEADER]: pathOf(requestOptions), ...requestOptions.headers };
     checkPaused(pool);
     const hold = holder(pool, requestOptions, octokit.request.endpoint(requestOptions));
-    if (held) { return hold.answer(); }
+    const kept = hold.held(held);
+    if (kept) { return kept; }
     try {
       const spaced = lineOf(pool, paced, background, requestOptions);
       const sendNow = async () => {

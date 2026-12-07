@@ -3,6 +3,7 @@ import { closeSuperseded } from "./agent-owner.js";
 import { agentIssues } from "./agent-worktree.js";
 import { watchCode } from "./code-version.js";
 import { serveActiveSession } from "./active-session.js";
+import { agentPrompt } from "./agent-prompt.js";
 import { journalRequests } from "./agent-requests.js";
 import { timing } from "./config.js";
 import { tfCore } from "./core.js";
@@ -98,6 +99,10 @@ export const run = (cwd: string) => {
     state: async () => snapshot(cwd, await core.heldGitHub()),
     status: async () => report(cwd, await core.gitHub()),
     issue: async (number: number) => drillIssue(await core.heldGitHub(), number),
+    prompt: async (kind: "issue" | "pr", number: number) => {
+      const { github, repo } = await core.heldGitHub("first");
+      return { prompt: await agentPrompt(github, repo, kind, number, cwd) };
+    },
   };
   githubRepo(cwd).then(repo => serveActiveSession(repo, reads), onError);
   setInterval(() => void logCalls("last hour", onError), HOUR).unref();

@@ -268,4 +268,8 @@ export const loopSnapshot = (cwd: string, session?: string) => fromLoop(cwd, ses
 
 export const loopIssue = (cwd: string, number: number) => fromLoop(cwd, `/issue?number=${number}`);
 
+// `tf prompt` asks the loop too, so an agent start reads nothing of its own (#1403).
+export const loopPrompt = async (cwd: string, kind: "issue" | "pr", number: number) =>
+  (await fromLoop(cwd, `/prompt?kind=${kind}&number=${number}`)).prompt as string;
+
 export const loopReport = async (cwd: string) => (await fromLoop(cwd, "/status")).lines as string[];

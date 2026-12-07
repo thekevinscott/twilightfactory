@@ -113,17 +113,14 @@ program
   .description("print the task of the agent a start request asks for, changing nothing")
   .addArgument(new Argument("<kind>").choices(["issue", "pr", "agent"]))
   .argument("<target>", "the issue or pull request's number, or a scheduled agent's folder in agents/")
-  .action(async (kind: "issue" | "pr" | "agent", number: string) => {
-    const [gh, { agentPrompt }, { githubRepo }, { githubToken }] = await Promise.all([
-      import("twilight-gh"),
-      import("./agent-prompt.js"),
-      import("./github-repo.js"),
-      import("./token.js"),
-    ]);
-    const token = await githubToken(({ userCode, verificationUri }) => {
-      process.stderr.write(`sign in to GitHub: enter ${userCode} at ${verificationUri}\n`);
-    });
-    process.stdout.write(await agentPrompt(gh.client(token), await githubRepo(process.cwd()), kind, number, process.cwd()));
+  .action(async (kind: "issue" | "pr" | "agent", target: string) => {
+    if (kind === "agent") {
+      const { scheduledAgentPrompt } = await import("./scheduled-agents.js");
+      process.stdout.write(await scheduledAgentPrompt(process.cwd(), target));
+      return;
+    }
+    const { loopPrompt } = await import("./state.js");
+    process.stdout.write(await loopPrompt(process.cwd(), kind, Number(target)));
   });
 
 program
