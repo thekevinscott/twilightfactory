@@ -30,6 +30,7 @@ Search open and closed issues first. Write no file for a finding an existing iss
 
 ## Rules
 
+- Name the sample repo in every `gh` and `git push`: `gh ... -R thekevinbot/sample-repo`, or `git -C <path>/sample-repo push`. tf's guard refuses any other.
 - Change only the sample repo. Never push, comment, label, merge or file issues on `thekevinscott/twilightfactory`; tf files your findings.
 - Leave the sample repo in a state the next run can start from: close what you opened unless it is part of a finding.
 - Stop tf and close its tmux window when you finish.
