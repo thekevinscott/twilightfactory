@@ -118,7 +118,7 @@ const deliver = (context: ScheduledContext, agent: ScheduledAgent, branch: strin
     const title = (await git(dir, "log", "-1", "--format=%s", first)) || branch;
     const body = await git(dir, "log", "-1", "--format=%b", first);
     const footer = `From ${reportedRun(agent, due)} (agents/${agent.name}/).`;
-    const url = await gh.createPullRequest(github, repo, { head: branch, base: "main", title, body: [body.trim(), footer].filter(Boolean).join("\n\n"), draft: false });
+    const url = await gh.createPullRequest(github, repo, { head: branch, base: "main", title, body: [body.trim(), footer].filter(Boolean).join("\n\n") });
     await gh.autoMerge(github, repo, Number(url.split("/").at(-1)));
   }
 };
