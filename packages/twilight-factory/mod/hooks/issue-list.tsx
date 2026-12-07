@@ -6,7 +6,7 @@ import type { Style } from './columns'
 import { TICK_MS, hex, spinFrame } from './fade'
 import { owns, startable } from './issue'
 import { runJson } from './failure'
-import { cliPath, row, rowIcon } from './format'
+import { STATUS_ICONS, cliPath, row, rowIcon } from './format'
 import { PANE, TITLE, resize, session, treeRows } from './pane'
 import type { Render$, Ui } from './pane'
 import { cellKeys, isEpicRow, prKey, pullRequestLabel } from './table'
@@ -43,9 +43,6 @@ export async function resumeFading($: EngineInterface) {
   if ((await read($, fading)).issues.length > 0) { startTicking($) }
 }
 
-const AT_WORK = '🤖'
-const UNCLAIMED = '●'
-
 // The dot spins exactly while a live agent owns the issue or its pull request, whatever the row's emoji (#995).
 const spins = (live: Running[]) => (issue: Issue) =>
   issue.state === 'open' && live.some(agent => [issue.number, ...(issue.pullRequests ?? [])].some(number => owns(number)(agent)))
@@ -56,7 +53,7 @@ async function spinning($: EngineInterface) {
   return session.spinFrame === undefined && (session.busy.size > 0 || anySpins(await read($, agents), (await read($, snapshot)).issues))
 }
 
-const unclaimed = (issue: Issue) => issue.state === 'open' && issue.icon?.trim() === UNCLAIMED
+const unclaimed = (issue: Issue) => issue.state === 'open' && !issue.atWork && rowIcon(issue) === STATUS_ICONS.UNCLAIMED
 
 // An unclaimed issue shows no emoji and an empty dot; an agent at work spins the dot (#961).
 const emojiOf = (issue: Issue) => (unclaimed(issue) ? '' : rowIcon(issue))
@@ -70,8 +67,8 @@ const dotOf = (issue: Issue, now: number, live: Running[]) => {
 // By state, not glyph, so the dot stays dim when the icon changes (#1011).
 const inReview = (issue: Issue) => issue.state === 'open' && issue.status === 'PR'
 
-const FIXED = '✅'
-const NOT_PLANNED = '🚫'
+const FIXED = STATUS_ICONS.MERGED ?? ''
+const NOT_PLANNED = STATUS_ICONS.CLOSED ?? ''
 
 // Theme names, so the dot follows Claude Code's light and dark themes (#992).
 const DOT_COLORS: Record<string, Style> = {
@@ -94,23 +91,23 @@ const gone = (previous: Issue[], current: Issue[], known: Set<number>) => {
   return previous.filter(({ number }) => !(still.has(number) || known.has(number)))
 }
 
-// Read before the open list drops them, so a row never shows without its icon. A failed read counts as fixed (#914).
-export async function closedIcons($: EngineInterface, previous: Issue[], current: Issue[]) {
+// Read before the open list drops them, so a row never shows without its status. A failed read counts as fixed (#914).
+export async function closedStatuses($: EngineInterface, previous: Issue[], current: Issue[]) {
   const known = new Set((await read($, fading)).issues.map(({ issue }) => issue.number))
-  const iconOf = async ({ number }: Issue) => {
+  const statusOf = async ({ number }: Issue) => {
     const { value } = await runJson<IssueDetail>($, ['node', cliPath($.plugin.root), 'issue', String(number), '--json'])
-    return [number, value?.stateReason === 'not_planned' ? NOT_PLANNED : FIXED] as const
+    return [number, value?.stateReason === 'not_planned' ? 'CLOSED' : 'MERGED'] as const
   }
-  return new Map(await Promise.all(gone(previous, current, known).map(iconOf)))
+  return new Map(await Promise.all(gone(previous, current, known).map(statusOf)))
 }
 
 // An issue that leaves the open list stays as a purple row, ✅ when fixed and 🚫 when closed without a fix, holds at full
 // colour, then fades and goes. A lagging read of GitHub can list it open again meanwhile; its fading row wins until the fade ends (#715).
-export async function trackClosed($: EngineInterface, previous: Issue[], current: Issue[], icons: Map<number, string>) {
+export async function trackClosed($: EngineInterface, previous: Issue[], current: Issue[], statuses: Map<number, string>) {
   const now = await $.clock.now()
   const { issues } = await update($, fading, last => {
     const left = gone(previous, current, new Set(last.issues.map(({ issue }) => issue.number)))
-    const closed = left.map(issue => ({ issue: { ...issue, state: 'closed' as const, icon: icons.get(issue.number) ?? FIXED }, start: now }))
+    const closed = left.map(({ atWork: _, ...issue }) => ({ issue: { ...issue, state: 'closed' as const, status: statuses.get(issue.number) ?? 'MERGED' }, start: now }))
     return { now, issues: [...last.issues, ...closed] }
   })
   if (issues.length > 0) { startTicking($) }
@@ -123,7 +120,7 @@ const atWork =
   (issue: Issue): Issue => {
     const subIssues = issue.subIssues?.map(atWork(live))
     const marked = subIssues ? { ...issue, subIssues } : issue
-    return issue.state === 'open' && live.some(({ description }) => description === `issue #${issue.number}`) ? { ...marked, icon: AT_WORK } : marked
+    return issue.state === 'open' && live.some(({ description }) => description === `issue #${issue.number}`) ? { ...marked, atWork: true as const } : marked
   }
 
 // Newest first, as tf state lists them, so a fading row keeps its place. A fading row wins over a lagging read that lists it open (#715).

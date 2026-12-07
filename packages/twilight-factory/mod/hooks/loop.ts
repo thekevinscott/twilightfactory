@@ -41,12 +41,8 @@ export async function originRepo($: EngineInterface, cwd: string) {
   return /github\.com[:/](?<name>.+?)(?:\.git)?$/.exec(origin.stdout.trim())?.groups?.name
 }
 
-// Starts tf's loop for the repository unless one runs, and reads whether this session may write.
-// tf's loop lets one session per repository write; any other reads. Writes ask it with `tf write`.
+// Starts tf's loop for the repository unless one runs, and gives this session's Claude Code process, which `tf state`
+// names so its answer says whether this session may write (#1281). tf's loop lets one session per repository write.
 export async function startLoop($: EngineInterface, cli: string, checkout: string, repo: string) {
-  const session = await daemon($, cli, repo, checkout).catch(() => undefined)
-  if (!session) { return { readOnly: undefined } }
-  const active = await run($, ['node', cli, 'active', '--json'], { cwd: checkout })
-  const readOnly = active.exitCode === 0 && [null, session].every(pid => pid !== (JSON.parse(active.stdout) as { session: string | null }).session)
-  return { readOnly }
+  return daemon($, cli, repo, checkout).catch(() => undefined)
 }
