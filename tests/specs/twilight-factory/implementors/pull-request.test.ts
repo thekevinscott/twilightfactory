@@ -73,7 +73,21 @@ test("The PR's DELIVER rewrites the body of an issue's PR from its branch", asyn
   await target.deliver(dir);
   const updated = github.requests.filter(({ method }) => method !== 'GET');
   expect(updated.map(({ method, url }) => `${method} ${new URL(url).pathname}`)).toEqual(['PATCH /repos/owner/name/pulls/40']);
-  expect(updated[0]?.body?.body).toBe('The thing now returns early on empty input.\n\nFixes #12');
+  expect(updated[0]?.body?.body).toBe('A later body.\n\nFixes #12');
+});
+
+// #1188: diagrams in a commit body go stale once the agent reworks the machine, so the body never copies them.
+test("The PR's DELIVER leaves mermaid in commit bodies out of the PR's body", async () => {
+  const { cwd } = checkout();
+  const dir = path.join(cwd, '.worktrees', 'issue-12');
+  git(cwd, 'worktree', 'add', '-q', dir, '-b', 'issue-12');
+  const diagram = (heading: string, edge: string) => [heading, '', '```mermaid', 'flowchart TD', `    ${edge}`, '```'].join('\n');
+  git(dir, 'commit', '-q', '--allow-empty', '-m', 'Fix the thing', '-m', 'The thing waits now.', '-m', diagram('### After', 'A --> B'), '-m', diagram('### Before', 'A --> C'));
+  const github = fakeGitHub();
+  const target = pullRequestAgent({ github: github.github, repo, cwd, pr, launch: async () => undefined });
+  await target.deliver(dir);
+  const updated = github.requests.find(({ method }) => method === 'PATCH');
+  expect(updated?.body?.body).toBe('The thing waits now.\n\nFixes #12');
 });
 
 test("The PR's DELIVER leaves the body of a PR from another branch alone", async () => {
