@@ -1,0 +1,9 @@
+target = "file"
+commit = "3375c948"
+file = ".github/scripts/main-is-green.mjs"
+line = 120
+column = 1
+level = 2
+comment = "Picked the in-script retry over tf re-running a failed gate: no machine change. A primary-limit reset can hold the gate job up to an hour; five tries, then it fails as before."
+source = "issue #1790"
+created = 2026-12-08T19:39:46Z

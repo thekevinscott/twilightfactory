@@ -40,7 +40,7 @@ const withState = (stateFile: string, state: object) => {
 const paths = (requests: { method: string; url: string }[]) => requests.map(({ method, url }) => `${method} ${decodeURIComponent(new URL(url).pathname)}`);
 
 test('It has an action for every state of the agent machine', () => {
-  expect(Object.keys(setup().actions).toSorted()).toEqual(['COMMENT', 'CREATE_WORKTREE', 'DELIVER', 'START_AGENT', 'WAIT']);
+  expect(Object.keys(setup().actions).toSorted()).toEqual(['COMMENT', 'CREATE_WORKTREE', 'DELIVER', 'PUSH', 'START_AGENT', 'WAIT']);
 });
 
 test('CREATE_WORKTREE checks out the worktree and writes a not-started state file that git ignores', async () => {

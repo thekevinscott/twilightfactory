@@ -1,0 +1,83 @@
+@layer review {
+  body { --chat: 24rem; padding-inline-end: var(--chat); }
+
+  body.chat-collapsed { --chat: 2.75rem; }
+
+  .chat {
+    position: fixed;
+    inset-block: 0; inset-inline-end: 0;
+    z-index: 1;
+    display: flex;
+    inline-size: var(--chat);
+    border-inline-start: 1px solid var(--rule);
+    background: rgb(11 10 26 / 92%);
+  }
+
+  .chat-toggle {
+    align-self: flex-start;
+    flex: none;
+    inline-size: 2.75rem;
+    margin: 0;
+    padding-block: 0.6rem;
+    padding-inline: 0;
+    border: 0;
+    border-radius: 0;
+    font-size: 1.2rem;
+  }
+
+  .chat-body {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-inline-size: 0;
+    padding-block: 0.6rem 1rem; padding-inline: 0 1rem;
+  }
+
+  .chat-body[hidden] { display: none; }
+
+  .chat h2 {
+    margin: 0;
+    padding-block: 0.25rem 0.75rem;
+    color: var(--muted);
+    font: 400 0.75rem var(--mono);
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+  }
+
+  .chat-log {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 0.6rem;
+    overflow-y: auto;
+  }
+
+  .message {
+    margin: 0;
+    padding-block: 0.5rem; padding-inline: 0.75rem;
+    border: 1px solid var(--rule);
+    border-radius: 6px;
+    background: var(--paper);
+    font-size: 0.88rem;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .message.user { align-self: flex-end; max-inline-size: 85%; border-color: rgb(255 181 71 / 45%); }
+
+  .message.error { color: rgb(255 90 61); }
+
+  .chat form { display: grid; gap: 0.5rem; margin-block-start: 0.75rem; }
+
+  .chat textarea {
+    inline-size: 100%;
+    padding: 0.5rem;
+    border: 1px solid var(--rule);
+    border-radius: 4px;
+    background: rgb(5 4 14 / 70%);
+    color: var(--ink);
+    font: 0.88rem/1.4 var(--sans);
+  }
+
+  .chat form button { justify-self: end; }
+}

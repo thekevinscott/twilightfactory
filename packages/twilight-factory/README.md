@@ -145,4 +145,6 @@ and nothing is started.
 ```
 
 The key is read from `github-app.pem` next to it, or from `privateKeyPath`
-(relative to the config file). The app needs Actions: read and write.
+(relative to the config file). The app needs Actions: read and write. To set up
+main's branch rules for trains it also needs Administration: read and write,
+which the repository's owner approves on install.
