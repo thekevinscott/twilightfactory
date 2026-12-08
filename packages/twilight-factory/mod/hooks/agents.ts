@@ -63,8 +63,14 @@ async function spawnAgent($: EngineInterface, cwd: string, issue: number) {
     return
   }
   const description = `issue #${issue}`
-  const { deny, agentId } = await $.agent.spawn({ prompt: task.stdout, description, subagentType: await workerType($), cwd: dir })
   const stateFile = `${dir}/.state/agent/agent.json`
+  const worker = await workerType($)
+  if (worker.error !== undefined) {
+    await markRefused($, stateFile, 'unregistered', worker.error)
+    $.ui.toast(`tf: no agent on #${issue}: ${FAILED.unregistered}`, REFUSED_TOAST)
+    return
+  }
+  const { deny, agentId } = await $.agent.spawn({ prompt: task.stdout, description, subagentType: worker.agent, cwd: dir })
   if (deny) {
     const kind = spawnDenied($, description, deny)
     await markRefused($, stateFile, kind, deny)
