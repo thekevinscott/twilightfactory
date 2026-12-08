@@ -58,7 +58,10 @@
       };
 
       const load = async () => {
-        reviews = order(await (await fetch('/api/reviews')).json());
+        const answer = await fetch('/api/reviews');
+        const body = await answer.json();
+        if (!answer.ok) { throw new Error(body.error ?? `the review list answered ${answer.status}`); }
+        reviews = order(body);
         tally.textContent = [
           count(review => !review.reviewed, 'open'),
           count(review => !review.reviewed && review.level === 0, 'at level 0'),
@@ -86,7 +89,7 @@
         await load();
       });
 
-      const reload = () => load().catch(error => { main.textContent = String(error); });
+      const reload = () => load().catch(error => { main.textContent = error.message; });
       reload();
       import.meta.hot?.on('tf:reviews', reload);
     </script>
