@@ -31,6 +31,8 @@ export interface PollContext {
   listens: (type: string) => boolean;
   // Whether the pull request's event stream is connected, so its events arrive without a poll.
   streamed: (pullRequest: number) => boolean;
+  // A poll run early because a type gained a listener; the regular poll still follows on its own time.
+  catchUp?: boolean;
 }
 
 // How `GH` watches one or more event types that share a read: the webhook that carries them, how to read its

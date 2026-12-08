@@ -1,0 +1,9 @@
+target = "file"
+commit = "5baef7d6"
+file = "packages/twilight-factory/package.json"
+line = 27
+column = 1
+level = 4
+comment = "New dependency: shiki (github-dark theme) highlights source in the review server process, loaded on the first file view; the loop only reads git."
+source = "issue #1629"
+created = 2026-12-08T12:29:07Z

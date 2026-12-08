@@ -1,0 +1,9 @@
+target = "file"
+commit = "2eb25a32"
+file = "packages/gh/src/index.ts"
+line = 87
+column = 1
+level = 2
+comment = "Guessed without the live payload that GitHub reported \"Main is green\" with `isRequired: false` on #1699 (a ruleset-required check), since the old code already ignored PRs with a failed flagged-required check. Fallback: when no check is flagged required, every check counts; no checks at all is never stuck."
+source = "issue #1707"
+created = 2026-12-08T16:21:56Z

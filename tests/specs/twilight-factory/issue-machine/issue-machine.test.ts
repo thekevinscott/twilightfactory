@@ -272,3 +272,26 @@ test("A delivered agent whose PR merged posts nothing before the issue's close e
   expect(launched).toEqual([]);
   machines.stop();
 });
+
+// #1595: the agent's COMMENT links its blocker, but GitHub reports the link only on its next poll. Until then the issue
+// counts as blocked, or the next tick would start the agent again and file its blocker twice.
+test('An agent that names its blocker does not start again before GitHub reports the link', async () => {
+  const { source, machines, launched, dir, writes } = setup(({ method, url }) =>
+    method === 'GET' && url.endsWith('/issues/7') ? { number: 7, id: 700 } : undefined);
+  source.emit('issues.opened', issue(12, ['claim']));
+  await machines.tick();
+  expect(launched).toEqual(['.state/agent/agent.json']);
+  const stateFile = path.join(dir(12), '.state/agent/agent.json');
+  writeFileSync(path.join(path.dirname(stateFile), 'blocked-by.md'), '#7\n');
+  writeFileSync(stateFile, JSON.stringify({ ...JSON.parse(readFileSync(stateFile, 'utf8')), state: 'complete' }));
+  await machines.tick();
+  await vi.waitFor(() => expect(writes()).toContain('POST /repos/owner/name/issues/12/dependencies/blocked_by'), { timeout: 5000, interval: 50 });
+  await machines.tick();
+  await machines.tick();
+  expect(launched).toEqual(['.state/agent/agent.json']);
+  source.emit('issues.edited', { ...issue(12, ['claim']), blockedBy: 0 });
+  await machines.tick();
+  await machines.tick();
+  expect(launched).toEqual(['.state/agent/agent.json', '.state/agent/agent.json']);
+  machines.stop();
+});

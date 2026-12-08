@@ -175,3 +175,28 @@ test('A STOP pass closes all but the lowest of two open red issues that name the
   expect(github.issues.find(({ number }) => number === 1074)?.state).toBe('closed');
   expect(github.issues.find(({ number }) => number === 1073)?.state).toBe('open');
 });
+
+// #1775: both of GitHub's issue lists can lag an issue created seconds ago. Everything else answers at once.
+test('Two FILE_ISSUE passes in a row file one issue while no issue list shows the first yet (#1775)', async () => {
+  const statuses: Record<string, unknown>[] = [];
+  let number = 1772;
+  const github = fakeGitHub(({ method, url, body }) => {
+    const { pathname } = new URL(url);
+    if (pathname === '/repos/owner/name/issues') {
+      if (method === 'GET') { return []; }
+      number += 1;
+      return { number, html_url: `https://github.com/owner/name/issues/${number}` };
+    }
+    if (pathname.endsWith('/statuses') || pathname.includes('/statuses/')) {
+      if (method === 'GET') { return statuses.toReversed(); }
+      const status = { ...body, created_at: new Date().toISOString() };
+      statuses.push(status);
+      return status;
+    }
+    if (url.includes('/jobs')) { return { jobs: [] }; }
+    return [];
+  });
+  await implementor(github).FILE_ISSUE();
+  await implementor(github).FILE_ISSUE();
+  expect(github.requests.filter(({ method, url }) => method === 'POST' && new URL(url).pathname === '/repos/owner/name/issues')).toHaveLength(1);
+});

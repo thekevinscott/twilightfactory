@@ -1,0 +1,9 @@
+target = "file"
+commit = "af1e7f60"
+file = "agents/tests-flaky/agent.json"
+line = 2
+column = 1
+level = 4
+comment = "Named tests-flaky, not tests:flaky as in the issue: the agent's branch is agent-<name>, and git refs can't hold a colon."
+source = "issue #1682"
+created = 2026-12-08T14:23:30Z

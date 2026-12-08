@@ -71,7 +71,7 @@ const rowOf = (term: Term, text: string | RegExp) => {
 
 const statusText = (term: Term) => {
   const row = rowOf(term, 'tests due');
-  return row.slice(row.indexOf('◯') + 1).replace(/\s+release\b.*$/, '').trim();
+  return row.slice(row.indexOf('◯') + 1).replace(/\s+review\b.*$/, '').trim();
 };
 
 test("The status row's stale age and read-only come from the API's warnings, and nothing else", async ({ terminal }) => {
