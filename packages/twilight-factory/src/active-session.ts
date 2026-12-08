@@ -64,6 +64,8 @@ export interface LoopReads {
     // A `target = "pr"` review's merged pull request, read from GitHub only when its card shows (#1507).
     pullRequest?: (hash: string) => Promise<object | undefined>;
   };
+  // A folder or file at main's head, for the review site's file browser (#1629).
+  files?: (path: string) => Promise<object | undefined>;
 }
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
@@ -168,6 +170,8 @@ export const serveActiveSession = (repo: string, reads?: LoopReads, { buildMs = 
     const { pullRequest } = reviews;
     if (pullRequest) { readsAt.set("/reviews/pull-request", async url => ({ pullRequest: (await pullRequest(param(url, "hash"))) ?? null })); }
   }
+  const files = reads?.files;
+  if (files) { readsAt.set("/files", async url => ({ entry: (await files(param(url, "path"))) ?? null })); }
   const server = createServer(async (req, res) => {
     const reply = (status: number, body: object) => {
       res.writeHead(status, { "content-type": "application/json" });

@@ -20,6 +20,7 @@ const HOUR = 60 * 60 * 1000;
 
 // Loaded on the review site's first read, so the loop starts without marked.
 const reviewFiles = () => import("./review-files.js");
+const repoFiles = () => import("./repo-files.js");
 const settingsModule = () => import("./settings.js");
 const scheduledModule = () => import("./scheduled-agents.js");
 
@@ -124,6 +125,7 @@ export const run = (cwd: string) => {
       diff: async (hash: string) => (await reviewFiles()).reviewDiff(cwd, hash),
       pullRequest: async (hash: string) => (await reviewFiles()).reviewPullRequest(cwd, hash, await core.heldGitHub("first")),
     },
+    files: async (file: string) => (await repoFiles()).repoEntry(cwd, file),
   };
   githubRepo(cwd).then(repo => serveActiveSession(repo, reads), onError);
   setInterval(() => void logCalls("last hour", onError), HOUR).unref();
