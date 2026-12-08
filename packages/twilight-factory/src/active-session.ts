@@ -152,18 +152,15 @@ export const askLoop = (repo: string, method: "GET" | "POST", pathname: string) 
     req.end();
   });
 
-// The mod gives up on a read after 30s (#836).
-const LOOP_WAIT_MS = 10_000;
-
 const NO_LOOP = "tf's loop did not answer: start it with `tf run`";
-// A loop that is up has no answer only before its first read of GitHub ends (#1352).
-const NOT_READ_YET = "tf's loop is running but has not read GitHub yet";
+// The loop answers at once from its last read; with none yet it answers once its first read ends or passes its
+// deadline (BUILD_MS). So a loop that is up is waited for, never timed out: a busy one is slow, not missing (#1462).
+const NO_READ = "tf's loop could not read GitHub";
 
-// The loop's answer to a read. It throws when no loop runs, or when the loop has nothing to answer with yet.
+// The loop's answer to a read. It throws when no loop runs, or when the loop's read failed with nothing to answer with.
 export const fromLoop = async (cwd: string, pathname: "/state" | "/status" | `/state?${string}` | `/issue?${string}` | `/prompt?${string}`) => {
-  const asked = askLoop(await githubRepo(cwd), "GET", pathname).catch(() => "down" as const);
-  const answer = await Promise.race([asked, sleep(LOOP_WAIT_MS, "slow" as const, { ref: false })]);
-  if (answer === "down") { throw new Error(NO_LOOP); }
-  if (answer === "slow" || answer.status !== 200) { throw new Error(NOT_READ_YET); }
+  const answer = await askLoop(await githubRepo(cwd), "GET", pathname).catch(() => undefined);
+  if (!answer) { throw new Error(NO_LOOP); }
+  if (answer.status !== 200) { throw new Error(NO_READ); }
   return answer.body;
 };
