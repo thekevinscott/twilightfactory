@@ -6,7 +6,6 @@ const seen = "2026-12-01T10:00:00Z";
 const complete: AgentInput = {
   stateFile: { state: "complete", tries: 1, pid: 42, seen },
   alive: false,
-  labels: [],
   lastChange: seen,
   hasCommits: false,
   delivered: false,
@@ -18,8 +17,9 @@ test.each<[string, Partial<AgentInput>, AgentState]>([
   ["working, agent alive", { stateFile: { state: "working", tries: 1, pid: 42, seen }, alive: true }, "WAIT"],
   ["working, agent dead", { stateFile: { state: "working", tries: 3, pid: 42, seen }, alive: false }, "START_AGENT"],
   ["complete, target changed since seen", { lastChange: "2026-12-01T11:00:00Z", hasCommits: true, delivered: true }, "START_AGENT"],
-  ["complete, no commits, labeled complete", { labels: ["bug", "complete"] }, "WAIT"],
-  ["complete, no commits, not labeled complete", { labels: ["bug"] }, "COMMENT"],
+  ["complete, no commits, its comment posted", { stateFile: { state: "complete", tries: 1, seen, finished: true } }, "WAIT"],
+  ["complete, no commits, its comment not posted", {}, "COMMENT"],
+  ["complete, its comment posted, target changed since seen", { stateFile: { state: "complete", tries: 1, seen, finished: true }, lastChange: "2026-12-01T11:00:00Z" }, "START_AGENT"],
   ["complete, commits, not delivered", { hasCommits: true }, "DELIVER"],
   ["complete, commits, delivered", { hasCommits: true, delivered: true }, "WAIT"],
   ["complete, no change on the target at all", { lastChange: undefined, hasCommits: true, delivered: true }, "WAIT"],
@@ -42,7 +42,6 @@ test("The agent machine follows its inputs: the agent dying starts it again", as
       await new Promise(resolve => { setTimeout(resolve, 0); });
       yield false;
     })(),
-    labels: from<readonly string[]>([]),
     lastChange: from<string | undefined>(seen),
     hasCommits: from(false),
     delivered: from(false),

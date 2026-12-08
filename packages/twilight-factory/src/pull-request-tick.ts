@@ -3,7 +3,8 @@ import { type PullRequestInput, type PullRequestState, pullRequestState } from "
 import { type AgentRequests, requestAgent } from "./agent-requests.js";
 import { agentTable } from "./agent-table.js";
 import { type Action, type GitHub, nothing, pushed } from "./implementors/action.js";
-import { agentStep, agentWorking, targetLastChange } from "./implementors/agent.js";
+import { agentStep, agentWorking, otherAgentRunning, targetLastChange } from "./implementors/agent.js";
+import { ISSUE_STATE_FILE } from "./implementors/issue.js";
 import { PULL_REQUEST_STATE_FILE, type PullRequestRef, pullRequestImplementor, pullRequestAgent } from "./implementors/pull-request.js";
 import { baseDate, commitDate, gateVerdict, headRun, keepHeads, type PullRequestFacts } from "./pull-request-facts.js";
 
@@ -104,7 +105,7 @@ export const ownTestsFailed = async (github: GitHub, repo: string, pr: OpenPullR
 };
 
 const prAgentWorking = (cwd: string, pr: OpenPullRequest) =>
-  agentWorking({ cwd, branch: pr.head, from: pr.head, stateFile: PULL_REQUEST_STATE_FILE, delivered: dir => pushed(dir, pr.head) }, pr.labels);
+  agentWorking({ cwd, branch: pr.head, from: pr.head, stateFile: PULL_REQUEST_STATE_FILE, delivered: dir => pushed(dir, pr.head) });
 
 type Conflicted = () => Promise<boolean>;
 type Stuck = () => Promise<boolean>;
@@ -134,7 +135,8 @@ export const pullRequestInput = async (
   const blocked = isStuck ?? (async () => (await state()) === "blocked" && (await stuck(github, repo, pr.number)));
   // A draft counts as auto-merge off, so SET_TO_AUTOMERGE marks it ready (#1233).
   const autoMerge = pr.autoMerge && !pr.draft;
-  const none = { autoMerge, conflicted: false, newComments: false, ownTestsFailed: false, stuck: false };
+  const issueAgentWorking = await otherAgentRunning(cwd, pr.head, ISSUE_STATE_FILE);
+  const none = { autoMerge, conflicted: false, newComments: false, ownTestsFailed: false, stuck: false, issueAgentWorking };
   if (await prAgentWorking(cwd, pr)) { return { ...none, agentWorking: true }; }
   if (await conflicted()) { return { ...none, agentWorking: false, conflicted: true }; }
   if (await newComments(tick, pr)) { return { ...none, agentWorking: false, newComments: true }; }
@@ -154,7 +156,7 @@ const agentOf = (tick: PullRequestTick, pr: OpenPullRequest, conflicting: boolea
     const changes = [targetLastChange(all), conflicting ? await baseLastCommit(github, repo, pr, tick.facts) : undefined].filter(at => at !== undefined);
     const launch = requestAgent(requests, { kind: "pr", number: pr.number });
     const target = pullRequestAgent({ github, repo, cwd, pr, launch });
-    const state = await agentStep(target, { labels: pr.labels, lastChange: latest(changes) });
+    const state = await agentStep(target, { lastChange: latest(changes) });
     // tf's own comment counts as acting before its event arrives, so the next tick reads the comments again.
     if (state === "COMMENT") { known?.delete(pr.number); }
   };

@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { expect, onTestFinished, test } from 'vitest';
 
 // #1446: the review site lists .tf/review/*/comment.toml (#1445), read through dirsql, and marks one reviewed.
+// #1474: it reads and marks through tf's loop, which holds the one dirsql instance, so each spec starts one.
 
 const root = fileURLToPath(new URL('../../../../', import.meta.url));
 const cli = `${root}packages/twilight-factory/dist/cli.js`;
@@ -24,9 +25,10 @@ const review = (cwd: string, hash: string, toml: string, images: Record<string, 
 const flag = (level: number, comment: string, reviewed = '') =>
   `target = "pr"\ncommit = "abc1234"\nlevel = ${level}\ncomment = """\n${comment}\n"""\nsource = "issue #1445"\ncreated = 2026-12-07T11:30:00Z\n${reviewed}`;
 
-const serve = (cwd: string, port: number, env: Record<string, string | undefined> = {}) => {
+const serve = (cwd: string, port: number, log: string) => {
   writeFileSync(path.join(cwd, '.twilightfactory.toml'), `[review.server]\nport = ${port}\n`);
-  const child: ChildProcess = spawn('node', [cli, 'review-server'], { cwd, env: { ...process.env, ...env }, stdio: ['ignore', 'pipe', 'pipe'] });
+  const env = startLoop(cwd, { ...process.env, ...proxyEnv('review/review-files', log), GH_TOKEN: 'gho_review' });
+  const child: ChildProcess = spawn('node', [cli, 'review-server'], { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
   onTestFinished(() => { child.kill('SIGKILL'); });
   return new Promise<string>((resolve, reject) => {
     let out = '';
@@ -47,7 +49,8 @@ test('The review site lists review files unreviewed first, by level, with the co
   review(cwd, 'aaaa', flag(2, 'A **guess** made alone.'));
   review(cwd, 'bbbb', flag(0, 'Already seen.', '\n[reviewed]\nby = "Kevin"\non = 2026-12-01\n'));
   review(cwd, 'cccc', flag(0, 'Changes a machine.'), { 'shot.png': PNG });
-  const url = await serve(cwd, 45_000 + Math.floor(Math.random() * 5000));
+  const { log } = await proxyRequests();
+  const url = await serve(cwd, 45_000 + Math.floor(Math.random() * 5000), log);
 
   const answer = await fetch(`${url}api/reviews`);
   expect(answer.headers.get('content-type')).toContain('application/json');
@@ -77,7 +80,7 @@ test('Marking a review file reviewed pushes [reviewed] by and on on a branch fro
   execFileSync('git', ['init', '-q', '--bare', bare]);
   git(cwd, 'config', 'remote.origin.pushurl', bare);
   const { log } = await proxyRequests();
-  const url = await serve(cwd, 45_000 + Math.floor(Math.random() * 5000), { ...proxyEnv('review/review-files', log), GH_TOKEN: 'gho_review' });
+  const url = await serve(cwd, 45_000 + Math.floor(Math.random() * 5000), log);
 
   const answer = await fetch(`${url}api/reviews/dddd/reviewed`, { method: 'POST' });
   expect(answer.status).toBe(200);
@@ -93,7 +96,7 @@ test('Marking a review file reviewed pushes [reviewed] by and on on a branch fro
   expect(reviewed.by).not.toBe('');
   expect(reviewed.on).toBeInstanceOf(Date);
 
-  const requests = requestLog(log);
+  const requests = requestLog(loopLog(log));
   const created = requests.find(({ method, url: sent }) => method === 'POST' && sent.endsWith('/repos/thekevinscott/twilightfactory/pulls'));
   expect(JSON.parse(created?.body ?? '{}')).toMatchObject({ head: 'review-dddd', base: 'main' });
   const autoMerge = requests.find(({ body }) => body.includes('EnableAutoMerge'));

@@ -1,0 +1,9 @@
+target = "file"
+commit = "125ef661"
+file = "tests/specs/twilight-factory/review/review-live.test.ts"
+line = 53
+column = 1
+level = 2
+comment = "No browser in the suite, so the spec stands in for the page: it checks the page's script listens on its hot context and that Vite's HMR socket sends `tf:reviews` when a review file is added."
+source = "issue #1482"
+created = 2026-12-08T02:17:24Z

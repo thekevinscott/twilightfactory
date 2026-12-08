@@ -20,6 +20,8 @@ const HOUR = 60 * 60 * 1000;
 
 // Loaded on the review site's first read, so the loop starts without marked.
 const reviewFiles = () => import("./review-files.js");
+const settingsModule = () => import("./settings.js");
+const scheduledModule = () => import("./scheduled-agents.js");
 
 // The token's rate limit is shared with every agent, so the journal shows what tf's own share goes to (#1114).
 // The loop restarts on every merge, so the counts also print on exit and at the limit, or they'd never print (#1140).
@@ -105,10 +107,21 @@ export const run = (cwd: string) => {
       const { github, repo } = await core.heldGitHub("first");
       return { prompt: await agentPrompt(github, repo, kind, number, cwd) };
     },
+    agentPrompt: async (name: string) => ({ prompt: await (await scheduledModule()).scheduledAgentPrompt(cwd, name) }),
+    settings: {
+      list: async () => (await settingsModule()).listSettings(cwd),
+      set: async (key: string, value: unknown) => {
+        await (await settingsModule()).writeSetting(cwd, key, value);
+        return {};
+      },
+    },
+    agents: async () => (await scheduledModule()).listScheduledAgents(cwd),
     reviews: {
       list: async () => (await reviewFiles()).listReviewFiles(cwd),
       image: async (hash: string, name: string) => (await reviewFiles()).reviewImagePath(cwd, hash, name),
       mark: async (hash: string) => (await reviewFiles()).markReviewFileReviewed(cwd, hash),
+      changed: async (seen: number) => (await reviewFiles()).reviewChanges(cwd, seen),
+      pullRequest: async (hash: string) => (await reviewFiles()).reviewPullRequest(cwd, hash, await core.heldGitHub("first")),
     },
   };
   githubRepo(cwd).then(repo => serveActiveSession(repo, reads), onError);

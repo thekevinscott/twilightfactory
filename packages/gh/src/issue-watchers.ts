@@ -11,6 +11,8 @@ export interface Issue {
   labels: string[];
   author: string;
   url: string;
+  // How many open issues GitHub has blocking it.
+  blockedBy: number;
 }
 
 export interface LabeledIssue extends Issue {
@@ -44,6 +46,7 @@ interface Entry {
   closed_at: string | null;
   pull_request?: unknown;
   sub_issues_summary?: { total: number; completed: number };
+  issue_dependencies_summary?: { blocked_by: number };
 }
 
 interface Seen {
@@ -70,10 +73,12 @@ const toIssue = (entry: Entry): Issue => ({
   labels: labelsOf(entry),
   author: entry.user?.login ?? "",
   url: entry.html_url,
+  blockedBy: entry.issue_dependencies_summary?.blocked_by ?? 0,
 });
 
-// An edit leaves no timestamp of its own, so the key is the edited content.
-const editOf = (entry: Entry) => createHash("sha1").update(JSON.stringify([entry.title, entry.body ?? ""])).digest("hex").slice(0, 12);
+// An edit leaves no timestamp of its own, so the key is the edited content. A new blocked-by link counts as one (#1463).
+const editOf = (entry: Entry) =>
+  createHash("sha1").update(JSON.stringify([entry.title, entry.body ?? "", entry.issue_dependencies_summary?.blocked_by ?? 0])).digest("hex").slice(0, 12);
 
 const seenOf = (entry: Entry): Seen => ({ state: entry.state, edit: editOf(entry), labels: labelsOf(entry), comments: entry.comments, updated: entry.updated_at });
 

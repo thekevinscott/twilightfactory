@@ -23,20 +23,26 @@ export interface MainState {
 }
 
 // The tests_due command decides on every tick (#1301).
-const askDue = async (github: GitHub, repo: string, cwd: string, run: gh.Run, head: string) => {
+const askDue = async (cwd: string, run: gh.Run, newCommits: Promise<number>) => {
   if (run.status !== "completed") { return { due: false }; }
-  const newCommits = await gh.commitsSince(github, repo, run.headSha, head).catch(() => 1);
   const lastRun = { startedAt: run.startedAt ?? run.createdAt, endedAt: run.updatedAt ?? null, conclusion: run.conclusion ?? null };
-  return runTestsDue(cwd, { inProgress: false, lastRun, newCommits });
+  return runTestsDue(cwd, { inProgress: false, lastRun, newCommits: await newCommits });
 };
 
 // What the row flags beside the state: a failed tests_due command, and a dispatch GitHub refused (#1343).
-const warningsFor = async (github: GitHub, repo: string, state: string, head: string, failure?: TestsDueFailure) => {
-  const refused = state === "GO" && head !== "" && (await gh.testsDispatchFailed(github, repo, head));
+const warningsFor = async (first: Input, state: string, head: string, failure?: TestsDueFailure) => {
+  const refused = state === "GO" && head !== "" && (await first("main.dispatch_failed"));
   return { ...(failure ? { testsDueFailure: failure } : {}), ...(refused ? { dispatchFailed: true as const } : {}) };
 };
 
-type MainType = "main.run" | "main.green_run" | "main.head" | "main.red_issues";
+type MainType =
+  | "main.run"
+  | "main.green_run"
+  | "main.head"
+  | "main.red_issues"
+  | "main.commits_since_run"
+  | "main.fix_passed"
+  | "main.dispatch_failed";
 type Input = <K extends MainType>(type: K) => Promise<gh.GHEvents[K]>;
 
 // Each input is the first event of its type. A failed read rejects, so the status shows the error.
@@ -84,6 +90,9 @@ export const mainInputs = (github: GitHub, repo: string, interval: number, chang
       changed();
     }));
   };
+  // A pull request that closes a red issue is the fix, so "Main is green" judges it by its own tests. Labeled as it is
+  // heard, so a fix opened while tf was down still gets the label.
+  const offFixes = source.on("main.red_fixes", ({ data }) => gh.labelRunCi(github, repo, data));
   // A tick that never hears its input would hold the machine, and every tick after it, with nothing logged (#1486).
   const first: Input = async type => {
     watch(type);
@@ -102,6 +111,7 @@ export const mainInputs = (github: GitHub, repo: string, interval: number, chang
     first,
     stop: async () => {
       for (const off of offs.values()) { off(); }
+      offFixes();
       failure = new Error("main's inputs stopped");
       wake();
       await source.stop();
@@ -111,7 +121,7 @@ export const mainInputs = (github: GitHub, repo: string, interval: number, chang
 
 export type MainInputs = ReturnType<typeof mainInputs>;
 
-const decide = async (github: GitHub, repo: string, cwd: string, first: Input) => {
+const decide = async (cwd: string, first: Input) => {
   // Asked with main.run so both pick from one listing of the runs, which takes GitHub about 2s (#1223).
   const greenRun = first("main.green_run");
   greenRun.catch(() => undefined);
@@ -126,11 +136,11 @@ const decide = async (github: GitHub, repo: string, cwd: string, first: Input) =
     inProgress ? greenRun : null,
   ]);
   // With no run to measure from, the machine goes anyway (#1301).
-  const asked = run === null ? { due: true } : await askDue(github, repo, cwd, run, head);
+  const asked = run === null ? { due: true } : await askDue(cwd, run, first("main.commits_since_run"));
   const testsDue = asked.due;
-  const fixPassed = red && head !== run.headSha ? await gh.fixPassed(github, repo, head) : false;
+  const fixPassed = red && head !== run.headSha ? await first("main.fix_passed") : false;
   const state = systemState({ lastRun: run, head, redIssueOpen: fixing.length > 0, fixPassed, testsDue });
-  const flags = await warningsFor(github, repo, state, head, asked.failure);
+  const flags = await warningsFor(first, state, head, asked.failure);
   const shown: MainState =
     run && inProgress
       ? { state, running: gh.runKind(run), started: run.startedAt, typical: (green && gh.duration(green)) ?? undefined, ...flags }
@@ -141,7 +151,7 @@ const decide = async (github: GitHub, repo: string, cwd: string, first: Input) =
 export const readState = async (github: GitHub, repo: string, cwd: string): Promise<MainState & { run: gh.Run | null }> => {
   const source = oneShot(github, repo);
   try {
-    const { shown, run } = await decide(github, repo, cwd, source.first);
+    const { shown, run } = await decide(cwd, source.first);
     return { ...shown, run };
   } finally {
     await source.stop();
@@ -152,9 +162,7 @@ export const currentState = async (token: string, inputs: MainInputs, cwd: strin
   const { github, repo } = inputs;
   // Read on every refresh so a broken app config shows in the status rather than falling back to the user.
   const app = await gh.readAppConfig(appConfigFile());
-  const { state, run, fixing, shown, head } = await decide(github, repo, cwd, inputs.first);
+  const { state, run, shown, head } = await decide(cwd, inputs.first);
   await systemImplementor({ github, dispatcher: gh.dispatchClient(token, app), repo, head, lastRun: run, skipped })[state]();
-  // A pull request that closes a red issue is the fix, so "Main is green" judges it by its own tests.
-  await gh.labelRedFixes(github, repo, fixing);
   return { ...shown, run };
 };

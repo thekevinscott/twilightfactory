@@ -22,15 +22,17 @@ const open = {
   auto_merge: null,
 };
 
-const dates: Record<string, string> = { abc: "2026-12-01T00:00:00Z", m1: "2026-11-30T00:00:00Z" };
+const dates: Record<string, string> = { abc: "2026-12-01T00:00:00Z", m1: "2026-11-30T00:00:00Z", m2: "2026-12-02T00:00:00Z" };
 
 let fakes = 0;
-const setup = () => {
+const setup = (tips: Record<string, string> = {}) => {
   const fetch = async (url: string) => {
     const { pathname } = new URL(url);
     const commit = /\/commits\/(?<sha>[^/]+)$/.exec(pathname)?.groups?.sha;
+    const branch = /\/git\/ref\/heads\/(?<branch>[^/]+)$/.exec(pathname)?.groups?.branch;
     let body: unknown = {};
     if (pathname.endsWith("/pulls")) { body = [open]; }
+    if (branch !== undefined && tips[branch] !== undefined) { body = { ref: `refs/heads/${branch}`, object: { sha: tips[branch] } }; }
     if (pathname.endsWith("/runs")) { body = { total_count: 0, workflow_runs: [] }; }
     if (pathname.endsWith("/check-runs")) { body = { total_count: 0, check_runs: [] }; }
     if (commit !== undefined) { body = { sha: commit, commit: { committer: { date: dates[commit] } } }; }
@@ -124,5 +126,22 @@ test("an open pull request's head and base commits fire pull_request_head with t
     type: "pull_request_head.pushed",
     key: "40:abc:m1",
     data: { number: 40, headSha: "abc", committedAt: "2026-12-01T00:00:00Z", base: "main", baseSha: "m1", baseCommittedAt: "2026-11-30T00:00:00Z" },
+  });
+});
+
+// #1467: a pull request's base.sha may lag its base branch's tip, so the base comes from the branch itself.
+test("a push to main that leaves an open pull request's base.sha unchanged still fires pull_request_head with the new base date", async () => {
+  const tips = { main: "m1" };
+  const { hub } = setup(tips);
+  const seen: gh.GitHubEvent[] = [];
+  hub.on("pull_request_head", event => void seen.push(event));
+  await vi.waitFor(() => expect(seen).toHaveLength(1));
+  tips.main = "m2";
+  await deliver(hub, "push", { ref: "refs/heads/main", before: "m1", after: "m2", commits: [], head_commit: null });
+  await hub.stop();
+  expect(seen.at(-1)).toMatchObject({
+    type: "pull_request_head.pushed",
+    key: "40:abc:m2",
+    data: { number: 40, headSha: "abc", base: "main", baseSha: "m2", baseCommittedAt: "2026-12-02T00:00:00Z" },
   });
 });

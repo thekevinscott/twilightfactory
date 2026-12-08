@@ -117,11 +117,29 @@ const commitMessage = dir => {
   return parts.length > 0 ? parts.join("\n") : undefined;
 };
 
+// Heredoc bodies and quoted strings are content; only an unquoted heredoc or a double-quoted string can still run $(...) (#1522).
+const substitutions = text => (text.match(/\$\([^)]*\)|`[^`]*`/g) ?? []).join(" ");
+
+const runnable = text => {
+  const unheredoc = text.replace(heredoc, (match, quote, _tag, body) => {
+    const head = match.slice(0, match.indexOf("\n"));
+    const expanded = quote ? "" : substitutions(body);
+    return `${head} ${expanded}\n`;
+  });
+  return unheredoc.replace(/\\[\s\S]|'[^']*'?|"(?:[^"\\]|\\[\s\S])*"?/g, token => {
+    if (token.startsWith("'")) {
+      return "''";
+    }
+    return token.startsWith('"') ? `"${substitutions(token)}"` : token;
+  });
+};
+
+const ran = runnable(command);
 const committing = command.match(commit);
 const pushedBranch = rewrittenBranch();
 
-if ((gh.test(command) || push.test(command)) && !(qaWorktree.test(cwd) && sampleRepo)) {
-  deny("tf-worker: no gh and no git push. Commit your work; tf pushes it. To say something, write comment.md next to the state file.");
+if ((gh.test(ran) || push.test(ran)) && !(qaWorktree.test(cwd) && sampleRepo)) {
+  deny("tf-worker: no gh and no git push. Commit your work; tf pushes it. To say something on a pull request, write comment.md next to the state file; on an issue, commit a review file.");
 } else if (pushedBranch) {
   deny(
     `tf-worker: that rewrites a commit already pushed to origin/${pushedBranch}, so tf's push would fail. Leave pushed commits as they are and add a new commit.`,

@@ -1,0 +1,23 @@
+{
+    "number": 77,
+    "node_id": "PR_node77",
+    "title": "Cards show the PR",
+    "body": "Shows the **PR body** on a card.\n\n![before](https://github.com/user-attachments/assets/0f5e-before)\n",
+    "html_url": "https://github.com/thekevinscott/twilightfactory/pull/77",
+    "draft": false,
+    "user": {
+        "login": "thekevinbot"
+    },
+    "head": {
+        "ref": "issue-77",
+        "sha": "sha77"
+    },
+    "base": {
+        "ref": "main"
+    },
+    "created_at": "2026-12-01T00:00:00Z",
+    "updated_at": "2026-12-02T00:00:00Z",
+    "closed_at": "2026-12-02T00:00:00Z",
+    "merged_at": "2026-12-02T00:00:00Z",
+    "mergeable_state": "clean"
+}

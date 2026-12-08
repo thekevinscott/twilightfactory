@@ -1,0 +1,9 @@
+target = "file"
+commit = "b43868c0"
+file = "tests/specs/twilight-factory/implementors/scheduled-agents.test.ts"
+line = 1
+column = 1
+level = 2
+comment = "scheduled-agents.test.ts and scheduled-runs.test.ts gained a `pullRequests` stand-in in their context, since ScheduledContext now requires one (#1468). Setup only; no assertion changed."
+source = "issue #1468"
+created = 2026-12-08T01:33:17Z

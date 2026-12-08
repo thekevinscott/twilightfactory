@@ -1,0 +1,9 @@
+target = "file"
+commit = "c156b0ee"
+file = "packages/twilight-factory/src/current-state.ts"
+line = 99
+column = 3
+level = 3
+comment = "run-ci is added when `main.red_fixes` is heard, not on every tick. A failed label retries only when the fixes change or tf restarts."
+source = "issue #1469"
+created = 2026-12-08T01:37:54Z

@@ -1,0 +1,265 @@
+@layer review {
+  :root {
+    color-scheme: dark;
+    --night: rgb(11 10 26);
+    --ink: rgb(236 232 255);
+    --muted: rgb(179 171 217);
+    --rule: rgb(167 150 255 / 18%);
+    --paper: rgb(22 16 50 / 88%);
+    --mono: ui-monospace, "JetBrains Mono", "SFMono-Regular", Menlo, Consolas, monospace;
+    --sans: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    min-block-size: 100vh;
+    color: var(--ink);
+    font: 15px/1.55 var(--sans);
+    background:
+      radial-gradient(ellipse 80% 40% at 50% 100%, rgb(255 138 61 / 22%), transparent 70%),
+      linear-gradient(180deg, rgb(11 10 26) 0%, rgb(24 18 58) 40%, rgb(44 29 88) 75%, rgb(74 37 85) 100%) fixed;
+    background-color: var(--night);
+  }
+
+  .masthead {
+    position: relative;
+    padding-block: 2.5rem 4.5rem; padding-inline: 2rem;
+    border-block-end: 1px solid var(--rule);
+    overflow: hidden;
+  }
+
+  .masthead h1 {
+    margin: 0;
+    font-size: 1.9rem;
+    font-weight: 300;
+    letter-spacing: 0.18em;
+    text-transform: lowercase;
+  }
+
+  .masthead h1 b {
+    font-weight: 700;
+    color: rgb(255 181 71);
+    text-shadow: 0 0 18px rgb(255 181 71 / 45%);
+  }
+
+  .skyline {
+    position: absolute;
+    inset-block: auto 0; inset-inline: 0;
+    inline-size: 100%;
+    block-size: 56px;
+    fill: rgb(7 6 18);
+    opacity: 0.85;
+  }
+
+  .skyline .lamp { fill: rgb(255 181 71); }
+
+  main {
+    display: grid;
+    gap: 1.1rem;
+    max-inline-size: 62rem;
+    margin-block: 2rem 4rem; margin-inline: auto;
+    padding-block: 0; padding-inline: 1.25rem;
+  }
+
+  .deck {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 1rem;
+    margin-block: 1.5rem 0;
+    font-family: var(--mono);
+    color: var(--muted);
+  }
+
+  .empty { color: var(--muted); font-family: var(--mono); }
+
+  .card {
+    --lamp: rgb(111 102 153);
+    --weight: 400;
+    position: relative;
+    background: var(--paper);
+    border: 1px solid var(--rule);
+    border-inline-start: 4px solid var(--lamp);
+    border-radius: 6px;
+    transition: opacity 0.2s, filter 0.2s;
+  }
+
+  .card.level-0 {
+    --lamp: rgb(255 90 61);
+    --weight: 800;
+    border-inline-start-width: 8px;
+    box-shadow: 0 0 0 1px rgb(255 90 61 / 35%), 0 0 28px rgb(255 90 61 / 28%);
+  }
+
+  .card.level-1 {
+    --lamp: rgb(255 181 71);
+    --weight: 700;
+    border-inline-start-width: 6px;
+    box-shadow: 0 0 20px rgb(255 181 71 / 16%);
+  }
+
+  .card.level-2 {
+    --lamp: rgb(242 210 122);
+    --weight: 600;
+    border-inline-start-width: 5px;
+  }
+
+  .card.level-3 {
+    --lamp: rgb(164 147 255);
+    --weight: 500;
+    border-inline-start-width: 4px;
+  }
+
+  .card.level-4 {
+    --lamp: rgb(111 102 153);
+    --weight: 400;
+    border-inline-start-width: 3px;
+  }
+
+  .card.reviewed {
+    opacity: 0.42;
+    filter: saturate(0.3);
+    box-shadow: none;
+  }
+
+  .card.reviewed:hover { opacity: 0.8; }
+
+  .card header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem 1.25rem;
+    padding-block: 0.8rem; padding-inline: 1rem;
+    border-block-end: 1px dashed var(--rule);
+  }
+
+  .stamp {
+    min-inline-size: 2.6rem;
+    padding-block: 0.15rem; padding-inline: 0.5rem;
+    border: 2px solid var(--lamp);
+    border-radius: 4px;
+    color: var(--lamp);
+    font: var(--weight) 1rem/1.2 var(--mono);
+    letter-spacing: 0.08em;
+    text-align: center;
+  }
+
+  .card.level-0 .stamp {
+    background: var(--lamp);
+    color: rgb(26 11 8);
+  }
+
+  dl {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem 1.25rem;
+    margin: 0;
+    flex: 1;
+  }
+
+  dl div { display: flex; gap: 0.4rem; align-items: baseline; }
+
+  dt {
+    color: var(--muted);
+    font-size: 0.7rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+
+  dd { margin: 0; font-size: 0.9rem; }
+
+  code {
+    font-family: var(--mono);
+    font-size: 0.85em;
+    color: rgb(217 208 255);
+  }
+
+  .body {
+    padding-block: 0.4rem 0.6rem; padding-inline: 1.1rem;
+    font-weight: calc(var(--weight) / 2 + 200);
+  }
+
+  .body pre {
+    overflow-x: auto;
+    padding: 0.75rem;
+    border-radius: 4px;
+    background: rgb(5 4 14 / 70%);
+  }
+
+  .images {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    padding-block: 0 1rem; padding-inline: 1.1rem;
+  }
+
+  .body img { max-inline-size: 100%; }
+
+  .pull-request {
+    border-block-start: 1px dashed var(--rule);
+    padding-block: 0.75rem 0; padding-inline: 1.1rem;
+  }
+
+  .pull-request h2 { margin: 0; font: 600 0.9rem var(--mono); }
+
+  .pull-request .body { padding-inline: 0; }
+
+  .images img {
+    max-inline-size: 100%;
+    border: 1px solid var(--rule);
+    border-radius: 4px;
+  }
+
+  .status {
+    margin: 0;
+    color: var(--muted);
+    font-family: var(--mono);
+    font-size: 0.8rem;
+  }
+
+  .actions { display: flex; gap: 0.5rem; margin: 0; }
+
+  button {
+    padding-block: 0.35rem; padding-inline: 0.85rem;
+    border: 1px solid rgb(255 181 71);
+    border-radius: 4px;
+    background: transparent;
+    color: rgb(255 181 71);
+    font: 600 0.8rem var(--mono);
+    letter-spacing: 0.05em;
+    cursor: pointer;
+  }
+
+  button:hover:not(:disabled) {
+    background: rgb(255 181 71);
+    color: rgb(26 16 48);
+  }
+
+  button:disabled { opacity: 0.5; cursor: progress; }
+
+  a { color: rgb(255 197 107); }
+
+  .deck button { font-size: 1.1rem; min-inline-size: 3rem; }
+
+  .deck button:disabled { cursor: default; opacity: 0.3; }
+
+  .subject {
+    flex-basis: 100%;
+    margin: 0;
+    font-size: 1.05rem;
+  }
+
+  .subject .kind {
+    margin-inline-end: 0.4rem;
+    color: var(--muted);
+    font-size: 0.7rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+
+  .card header a { color: inherit; text-decoration-color: var(--rule); }
+
+  .card header a:hover { text-decoration-color: currentColor; }
+}
