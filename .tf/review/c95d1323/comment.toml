@@ -1,0 +1,9 @@
+target = "file"
+commit = "a53eba40"
+file = "packages/gh/src/client.ts"
+line = 1
+column = 1
+level = 4
+comment = "The pre-commit hook formats a touched file in full (#1831), which took client.ts past the 300-line lint limit. Call counting and the timed fetch moved to calls.ts and timed-fetch.ts, unchanged."
+source = "issue #1848"
+created = 2026-12-08T22:13:37Z

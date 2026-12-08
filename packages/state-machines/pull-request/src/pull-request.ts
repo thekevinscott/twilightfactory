@@ -1,7 +1,7 @@
 import { machine } from 'twilight-state-machine';
 
 // AGENT enters the agent machine with the pull request's parameters (agent.md).
-export type PullRequestState = 'DISABLE_AUTOMERGE' | 'SET_TO_AUTOMERGE' | 'AGENT' | 'STUCK' | 'WAIT';
+export type PullRequestState = 'DISABLE_AUTOMERGE' | 'SET_TO_AUTOMERGE' | 'AGENT' | 'STOP_AGENT' | 'STUCK' | 'WAIT';
 
 export interface PullRequestInput {
   // From its start until it has delivered or commented; auto-merge stays off meanwhile, so the PR can't merge under it (#913).
@@ -20,11 +20,16 @@ export interface PullRequestInput {
   issueAgentWorking: boolean;
   // With merge = "train", a pull request a train lands; tf never sets it to auto-merge (#1802).
   feeder?: boolean;
+  // Merged or closed. Its agent would otherwise keep working on a pull request nobody reads (#1836).
+  closed?: boolean;
 }
 
 export type PullRequestInputs = { [K in keyof PullRequestInput]: AsyncIterable<PullRequestInput[K]> };
 
 export const pullRequestState = (input: PullRequestInput): PullRequestState => {
+  if (input.closed) {
+    return input.agentWorking ? 'STOP_AGENT' : 'WAIT';
+  }
   // Its agent working first keeps the worktree; the issue's agent waits for it.
   if (input.issueAgentWorking && !input.agentWorking) {
     return input.autoMerge ? 'DISABLE_AUTOMERGE' : 'WAIT';

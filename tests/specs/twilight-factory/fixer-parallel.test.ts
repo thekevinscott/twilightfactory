@@ -3,8 +3,9 @@ import { agentPrompt } from '../../../packages/twilight-factory/src/agent-prompt
 import { issueAgentPrompt } from '../../../packages/twilight-factory/src/issue-machines.ts';
 import { fakeGitHub, type Request, repo } from './implementors/fakes.ts';
 
-// #1643: the fixer splits main's failures across parallel subagents, and finishes once its branch fails nothing beyond
-// main's last run, so partial progress merges and the rest gets the next round.
+// #1643: the fixer splits main's failures across parallel subagents.
+// #1844: under #1701 its fix merges only once its own run passes in full, so it no longer finishes once its branch fails
+// nothing beyond main's last run.
 // #1651: each subagent checks its own work with `tf test` on GitHub Actions, never on this box.
 
 const issue = (labels: string[]) =>
@@ -49,20 +50,20 @@ const runCiPullRequest = () =>
   }).github;
 
 const splitsAcrossSubagents = /group[^.]*failures[^.]*by cause[^.]*subagent[^.]*at once/i;
-const finishesOnceNoWorse = /fails nothing beyond main's last run/i;
+const mergesOnlyInFull = /merges only once[^.]*run passes in full/i;
 const subagentsTestOnActions = /subagent[^.]*`tf test`[^.]*never[^.]*local/i;
 
 test("The fixer's task on a red issue splits main's failures across parallel subagents", async () => {
   const prompt = await issueAgentPrompt(issue(['red', 'claim']), repo, 12);
   expect(prompt).toMatch(splitsAcrossSubagents);
-  expect(prompt).toMatch(finishesOnceNoWorse);
+  expect(prompt).toMatch(mergesOnlyInFull);
   expect(prompt).toMatch(subagentsTestOnActions);
 });
 
 test("The fixer's task on a failed run-ci pull request splits the failures across parallel subagents", async () => {
   const prompt = await agentPrompt(runCiPullRequest(), repo, 'pr', 40);
   expect(prompt).toMatch(splitsAcrossSubagents);
-  expect(prompt).toMatch(finishesOnceNoWorse);
+  expect(prompt).toMatch(mergesOnlyInFull);
   expect(prompt).toMatch(subagentsTestOnActions);
 });
 

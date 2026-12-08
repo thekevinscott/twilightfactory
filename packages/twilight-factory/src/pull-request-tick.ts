@@ -1,11 +1,16 @@
+import path from 'node:path';
 import * as gh from 'twilight-gh';
 import { type PullRequestInput, type PullRequestState, pullRequestState } from 'twilight-pull-request-machine';
 import { type AgentRequests, requestAgent, resumeIf } from './agent-requests.js';
 import { agentTable } from './agent-table.js';
+import { worktreesDir } from './agent-worktree.js';
 import { type Action, type GitHub, nothing, pushed } from './implementors/action.js';
 import { agentStep, agentWorking, otherAgentRunning, targetLastChange } from './implementors/agent.js';
 import { ISSUE_STATE_FILE } from './implementors/issue.js';
 import { PULL_REQUEST_STATE_FILE, type PullRequestRef, pullRequestImplementor, pullRequestAgent } from './implementors/pull-request.js';
+import { type Config, loadConfig } from './config.js';
+import { isFeeder, trainCulprits } from './train.js';
+import { worktrees } from './worktrees.js';
 import { baseDate, commitDate, gateVerdict, headRun, keepHeads, type PullRequestFacts } from './pull-request-facts.js';
 
 export { addCheck, addHead, addRun, type PullRequestFacts, pullRequestFacts } from './pull-request-facts.js';
@@ -37,7 +42,31 @@ export interface PullRequestTick {
   comments?: Map<number, Comment[]>;
   // Each pull request's run, gate and commit dates, kept up from gh's events (#1402). Without it, each tick reads them.
   facts?: PullRequestFacts;
+  config?: () => Promise<Config>;
+  // Read once per tick over the open pull requests, and only under merge = "train".
+  trainView?: () => Promise<TrainView>;
 }
+
+export interface TrainView {
+  train: boolean;
+  culprits: Map<number, gh.Run>;
+}
+
+// A broken config leaves tf on the default, merging into main, as the train tick does.
+const trainViewOf = (tick: Pick<PullRequestTick, 'github' | 'repo' | 'cwd' | 'config'>) => async (): Promise<TrainView> => {
+  const { github, repo, cwd, config = () => loadConfig(cwd) } = tick;
+  if ((await config().catch(() => undefined))?.merge !== 'train') {
+    return { train: false, culprits: new Map() };
+  }
+  // A failed read names no culprit this tick, so conflicts and comments still get their agents.
+  const culprits = await trainCulprits({ cwd, github, repo }).catch((error: unknown) => {
+    if (gh.isRateLimit(error)) {
+      throw error;
+    }
+    return new Map<number, gh.Run>();
+  });
+  return { train: true, culprits };
+};
 
 const once = <T>(read: () => Promise<T>) => {
   let started: Promise<T> | undefined;
@@ -137,6 +166,22 @@ export const ownTestsFailed = async (github: GitHub, repo: string, pr: OpenPullR
   return gateHolds(github, repo, pr, run.updatedAt, facts);
 };
 
+// The failed train run that named it the culprit, when that run ended after tf last acted on it, as ownTestsFailed
+// counts its own run.
+const culpritRun = async (
+  tick: Pick<PullRequestTick, 'github' | 'repo' | 'comments' | 'facts'>,
+  pr: OpenPullRequest,
+  view: TrainView,
+): Promise<gh.Run | undefined> => {
+  const run = view.culprits.get(pr.number);
+  if (run?.updatedAt === undefined) {
+    return;
+  }
+  const all = await knownComments(tick, pr.number);
+  const acted = latest([tfCommented(all), await headPushed(tick.github, tick.repo, pr, tick.facts)].filter(at => at !== undefined));
+  return acted === undefined || Date.parse(run.updatedAt) > Date.parse(acted) ? run : undefined;
+};
+
 const prAgentWorking = (cwd: string, pr: OpenPullRequest) =>
   agentWorking({ cwd, branch: pr.head, from: pr.head, stateFile: PULL_REQUEST_STATE_FILE, delivered: dir => pushed(dir, pr.head) });
 
@@ -161,7 +206,7 @@ const stuckIn =
 
 // Read in the machine's order and only as far as it looks, which spares GitHub's rate limit.
 export const pullRequestInput = async (
-  tick: Pick<PullRequestTick, 'github' | 'repo' | 'cwd' | 'comments' | 'facts'>,
+  tick: Pick<PullRequestTick, 'github' | 'repo' | 'cwd' | 'comments' | 'facts' | 'config' | 'trainView'>,
   pr: OpenPullRequest,
   isConflicted?: Conflicted,
   isStuck?: Stuck,
@@ -173,7 +218,9 @@ export const pullRequestInput = async (
   // A draft counts as auto-merge off, so SET_TO_AUTOMERGE marks it ready (#1233).
   const autoMerge = pr.autoMerge && !pr.draft;
   const issueAgentWorking = await otherAgentRunning(cwd, pr.head, ISSUE_STATE_FILE);
-  const none = { autoMerge, conflicted: false, newComments: false, ownTestsFailed: false, culprit: false, stuck: false, issueAgentWorking };
+  const view = await (tick.trainView ?? trainViewOf(tick))();
+  const feeder = view.train && isFeeder(pr);
+  const none = { autoMerge, conflicted: false, newComments: false, ownTestsFailed: false, culprit: false, stuck: false, issueAgentWorking, feeder };
   if (await prAgentWorking(cwd, pr)) {
     return { ...none, agentWorking: true };
   }
@@ -186,6 +233,9 @@ export const pullRequestInput = async (
   if (await ownTestsFailed(github, repo, pr, tick.comments, tick.facts)) {
     return { ...none, agentWorking: false, ownTestsFailed: true };
   }
+  if (await culpritRun(tick, pr, view)) {
+    return { ...none, agentWorking: false, culprit: true };
+  }
   return { ...none, agentWorking: false, stuck: autoMerge && (await blocked()) };
 };
 
@@ -193,14 +243,16 @@ const baseLastCommit = (github: GitHub, repo: string, pr: OpenPullRequest, facts
 
 // One step of the agent machine with the PR's parameters. While the PR conflicts, its base moving counts as a change,
 // or a finished agent that changed nothing never runs again (#850).
-const agentOf = (tick: PullRequestTick, pr: OpenPullRequest, conflicting: boolean): Action => {
+const agentOf = (tick: PullRequestTick, pr: OpenPullRequest, conflicting: boolean, culprit: boolean): Action => {
   const { github, repo, cwd, requests, comments: known } = tick;
   if (!requests) {
     return nothing;
   }
   return async () => {
     const all = await knownComments(tick, pr.number);
-    const changes = [targetLastChange(all), conflicting ? await baseLastCommit(github, repo, pr, tick.facts) : undefined].filter(at => at !== undefined);
+    // A culprit verdict asks for a run, though no comment came (#1805).
+    const named = culprit && tick.trainView ? (await culpritRun(tick, pr, await tick.trainView()))?.updatedAt : undefined;
+    const changes = [targetLastChange(all), conflicting ? await baseLastCommit(github, repo, pr, tick.facts) : undefined, named].filter(at => at !== undefined);
     const launch = requestAgent(requests, { kind: 'pr', number: pr.number, ...resumeIf(pr.labels.includes(gh.RUN_CI_LABEL)) });
     const target = pullRequestAgent({ github, repo, cwd, pr, launch, runCi: pr.labels.includes(gh.RUN_CI_LABEL) });
     const state = await agentStep(target, { lastChange: latest(changes) });
@@ -253,11 +305,12 @@ export const stopAgentEndWatches = () => {
   endWatches.clear();
 };
 
-export const tickPullRequest = async (tick: PullRequestTick, pr: OpenPullRequest, isConflicted?: Conflicted, isStuck?: Stuck) => {
+export const tickPullRequest = async (given: PullRequestTick, pr: OpenPullRequest, isConflicted?: Conflicted, isStuck?: Stuck) => {
+  const tick = { ...given, trainView: given.trainView ?? once(trainViewOf(given)) };
   const { github, repo } = tick;
   const input = await pullRequestInput(tick, pr, isConflicted, isStuck);
   const state = pullRequestState(input);
-  await pullRequestImplementor({ github, repo, pr, agent: agentOf(tick, pr, input.conflicted) })[state]();
+  await pullRequestImplementor({ github, repo, pr, agent: agentOf(tick, pr, input.conflicted, input.culprit) })[state]();
   await watchEnd(tick, pr);
   return state;
 };
@@ -273,9 +326,64 @@ export const tickPullRequestNumber = async (tick: PullRequestTick, number: numbe
   return tickPullRequest(tick, pr, conflictingIn(states, number), stuckIn(tick.github, tick.repo, states, number));
 };
 
+// A merged or closed pull request leaves the open list, so an agent still working for it is found by its worktree's
+// state file. Only such a worktree costs a read, of its branch's pull requests, and once stopped it costs none (#1836).
+const closedWithAgent = async (cwd: string, open: OpenPullRequest[]) => {
+  const heads = new Set(open.map(({ head }) => head));
+  const found: string[] = [];
+  const root = await worktreesDir(cwd);
+  const all = await worktrees(cwd);
+  for (const { path: dir, branch } of all) {
+    if (branch === undefined || heads.has(branch) || dir !== path.join(root, branch)) {
+      continue;
+    }
+    if (await otherAgentRunning(cwd, branch, PULL_REQUEST_STATE_FILE)) {
+      found.push(branch);
+    }
+  }
+  return found;
+};
+
+const closedOn = async (github: GitHub, repo: string, branch: string) =>
+  (await gh.branchPullRequests(github, repo, branch)).filter(({ closed }) => closed).toSorted((a, b) => b.number - a.number)[0];
+
+const closedInput: PullRequestInput = {
+  agentWorking: true,
+  autoMerge: false,
+  conflicted: false,
+  newComments: false,
+  ownTestsFailed: false,
+  culprit: false,
+  stuck: false,
+  issueAgentWorking: false,
+  closed: true,
+};
+
+// Without agent requests from the host, tf runs no agents, so it has none to stop.
+const tickClosedPullRequests = async (tick: PullRequestTick, open: OpenPullRequest[], onError: (number: number, error: unknown) => void) => {
+  const { github, repo, cwd, requests } = tick;
+  if (!requests) {
+    return;
+  }
+  const branches = await closedWithAgent(cwd, open);
+  for (const branch of branches) {
+    const closed = await closedOn(github, repo, branch);
+    if (!closed) {
+      continue;
+    }
+    const pr = { number: closed.number, nodeId: '', draft: closed.draft, head: branch };
+    await pullRequestImplementor({ github, repo, pr, agent: nothing, stopAgent: requests.stop, cwd })
+      [pullRequestState(closedInput)]()
+      .catch((error: unknown) => {
+        onError(pr.number, error);
+      });
+  }
+};
+
 // Which open pull requests conflict and which GitHub blocks come from one query, asked only once a machine looks at them.
 // Only the blocked ones cost the details query.
-export const tickPullRequests = async (tick: PullRequestTick, onError: (number: number, error: unknown) => void) => {
+export const tickPullRequests = async (given: PullRequestTick, onError: (number: number, error: unknown) => void) => {
+  const tick = { ...given, trainView: given.trainView ?? once(trainViewOf(given)) };
   const open = await openPullRequests(tick.github, tick.repo);
   const known = tick.comments ?? new Map<number, Comment[]>();
   for (const number of known.keys()) {
@@ -294,6 +402,7 @@ export const tickPullRequests = async (tick: PullRequestTick, onError: (number: 
   const stuckOne = (number: number) => async () =>
     (await states()).blocked.has(number) && (await details()).some(detail => detail.number === number && gh.isStuck(detail));
   const ticked: [number, PullRequestState][] = [];
+  await tickClosedPullRequests(tick, open, onError);
   for (const pr of open) {
     await tickPullRequest(tick, pr, conflictingIn(states, pr.number), stuckOne(pr.number)).then(
       state => {

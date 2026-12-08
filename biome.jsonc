@@ -27,6 +27,30 @@
   },
   "overrides": [
     {
+      // Over 300 lines once the commit hook formats them (#1831); #1849 splits them and drops this.
+      "includes": [
+        ".github/scripts/main-is-green.mjs",
+        "packages/gh/src/client.ts",
+        "packages/gh/src/gh.ts",
+        "packages/gh/src/issue-watchers.ts",
+        "packages/test-proxy/src/index.ts",
+        "packages/twilight-factory/mod/hooks/agent-requests.ts",
+        "packages/twilight-factory/src/active-session.ts",
+        "packages/twilight-factory/src/core.ts",
+        "packages/twilight-factory/src/issue-machines.ts",
+        "packages/twilight-factory/src/main.ts",
+        "packages/twilight-factory/src/pull-request-tick.ts",
+        "packages/twilight-factory/src/review-files.ts",
+        "packages/twilight-factory/src/state.ts",
+        "packages/twilight-factory/src/worktrees.ts",
+        "packages/twilight-factory/review-site/style.css",
+        "tests/specs/twilight-factory/implementors/issue.test.ts",
+        "tests/specs/twilight-factory/issue-machine/issue-machine.test.ts",
+        "tests/specs/twilight-factory/pull-request-machine/pull-request-tick.test.ts"
+      ],
+      "linter": { "rules": { "style": { "noExcessiveLinesPerFile": "off" } } }
+    },
+    {
       "includes": ["**"],
       "linter": {
         "rules": {
@@ -64,8 +88,6 @@
           "style": {
             // Timeouts, ports and status codes read better inline than as named constants.
             "noMagicNumbers": "off",
-            // Splitting files is a refactor, not a lint fix; formatting at commit (#1831) pushes unformatted files past it.
-            "noExcessiveLinesPerFile": "off",
             // Removing `!` needs a runtime check, which changes behavior.
             "noNonNullAssertion": "off",
             // The CLI is configured through env vars by design.

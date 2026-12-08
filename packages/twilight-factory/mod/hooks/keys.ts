@@ -5,7 +5,7 @@ import { startAgent } from './agents';
 import { clearBusy, markBusy } from './busy';
 import { FAILED, runOk } from './failure';
 import { cliPath } from './format';
-import { epicAt, toggleEpic } from './epics';
+import { epicAt, toggleClosed, toggleEpic } from './epics';
 import { startable } from './issue';
 import { openIssue } from './issue-list';
 import { PANE, TITLE, ringCell, session } from './pane';
@@ -14,7 +14,7 @@ import { scheduledOpen } from './scheduled';
 import { SEARCH } from './search';
 import { settingsOpen } from './settings';
 import { statusRowMove } from './status-row';
-import { kindOf, rowOf, tableMove } from './table';
+import { kindOf, rowOf, tableMove, toggledEpic } from './table';
 import type { Arrow } from './table';
 import type { Issue, Opened, Review, Snapshot } from '../types';
 
@@ -83,7 +83,7 @@ export async function agentKey($: EngineInterface, ringed: string | undefined) {
   }
   const issue = [...issues, ...issues.flatMap(top => top.subIssues ?? [])].find(({ number }) => `#${number}` === rowOf(ringed ?? ''));
   if (!issue) {
-    return false;
+    return toggledEpic(ringed) !== undefined;
   }
   if (issue.state === 'open' && (issue.subIssues ?? []).length > 0) {
     void claimIssue($, issue.number);
@@ -110,7 +110,7 @@ export async function closeKey($: EngineInterface, ringed: string | undefined) {
   const { issues } = await read($, snapshot);
   const issue = [...issues, ...issues.flatMap(top => top.subIssues ?? [])].find(({ number }) => `#${number}` === rowOf(ringed ?? ''));
   if (!issue) {
-    return false;
+    return toggledEpic(ringed) !== undefined;
   }
   if (issue.state !== 'open') {
     return true;
@@ -128,7 +128,7 @@ export async function discussKey($: EngineInterface, ringed: string | undefined)
   const { repo, issues } = await read($, snapshot);
   const issue = [...issues, ...issues.flatMap(top => top.subIssues ?? [])].find(({ number }) => `#${number}` === rowOf(ringed ?? ''));
   if (!issue) {
-    return false;
+    return toggledEpic(ringed) !== undefined;
   }
   if (!issue.asking) {
     return true;
@@ -191,6 +191,11 @@ export async function enterKey($: EngineInterface, ringed: string | undefined) {
   }
   if ((await read($, opened)).number !== 0 || (await read($, review)).open || (await popoverOpen($))) {
     return false;
+  }
+  const epic = toggledEpic(ringed);
+  if (epic !== undefined) {
+    void toggleClosed($, epic);
+    return true;
   }
   void openIssue($, Number(rowOf(ringed).slice(1)), kindOf(ringed) === 'pr' ? 'pr' : undefined);
   return true;
