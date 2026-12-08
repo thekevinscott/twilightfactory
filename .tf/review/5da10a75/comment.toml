@@ -1,0 +1,9 @@
+target = "file"
+commit = "b295fe74"
+file = "packages/twilight-factory/src/review-files.ts"
+line = 125
+column = 1
+level = 2
+comment = "A `pr` flag shows only the diff of its `commit` (the branch's first commit), not the whole PR: the PR's other commits would need GitHub or a branch ref that may be gone after merge."
+source = "issue #1504"
+created = 2026-12-08T02:38:06Z

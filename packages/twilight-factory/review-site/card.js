@@ -1,5 +1,5 @@
-const ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
-const escapeHtml = value => String(value).replace(/[&<>"']/g, char => ESCAPES[char]);
+import { diffView, inline } from './diff.js';
+import { escapeHtml } from './html.js';
 
 const when = value => escapeHtml(String(value).replace('T', ' ').slice(0, 16));
 
@@ -20,8 +20,9 @@ const status = review => {
 const image = (review, name) =>
   `<img src="/api/reviews/${escapeHtml(encodeURIComponent(review.hash))}/${escapeHtml(encodeURIComponent(name))}" alt="${escapeHtml(name)}" />`;
 
-// One flag as a work order: who filed it and where as the header, the comment as the body.
-export const card = review => {
+// One flag as a work order: who filed it and where as the header, then its commit's diff, and the comment inline at
+// the flagged line or as the body.
+export const card = (review, files = []) => {
   const classes = ['card', `level-${Number(review.level)}`, review.reviewed && 'reviewed', review.pending && 'pending'].filter(Boolean).join(' ');
   return `<article class="${classes}">
   <header>
@@ -35,7 +36,8 @@ export const card = review => {
     </dl>
     ${status(review)}
   </header>
-  <div class="body">${review.html}</div>
+  ${diffView(review, files)}
+  ${inline(review, files) ? '' : `<div class="body">${review.html}</div>`}
   ${review.images.length > 0 ? `<div class="images">${review.images.map(name => image(review, name)).join('')}</div>` : ''}
 </article>`;
 };

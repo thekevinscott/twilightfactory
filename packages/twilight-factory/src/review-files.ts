@@ -3,6 +3,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir, userInfo } from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
+import { parsePatch, type StructuredPatchHunk } from "diff";
 import { marked } from "marked";
 import type { DirSQL } from "dirsql";
 import { parse, stringify, TomlDate } from "smol-toml";
@@ -69,6 +70,82 @@ export const listReviewFiles = async (cwd: string): Promise<ReviewFile[]> => {
     reviewedOn: row.reviewed_on as string | null,
     pending: row.reviewed_on === null && pending.has(branch(row.hash as string)),
   }));
+};
+
+export interface DiffLine { kind: "add" | "del" | "ctx"; old: number | null; new: number | null; text: string }
+export interface DiffHunk { oldStart: number; newStart: number; lines: DiffLine[] }
+// `lines` is the file at the commit, so the page can reveal the unchanged lines around a hunk.
+export interface DiffFile { path: string; hunks: DiffHunk[]; lines: string[] }
+
+const AROUND = 3;
+const KINDS: Record<string, DiffLine["kind"]> = { "+": "add", "-": "del", " ": "ctx" };
+
+// jsdiff already moves an empty side's start to the line after it, so each start is the first line's number.
+const numbered = (hunk: StructuredPatchHunk): DiffHunk => {
+  let old = hunk.oldStart;
+  let now = hunk.newStart;
+  const lines = hunk.lines.flatMap(text => {
+    const kind = KINDS[text[0] ?? ""];
+    if (kind === undefined) { return []; }
+    const line = { kind, old: kind === "add" ? null : old, new: kind === "del" ? null : now, text: text.slice(1) };
+    if (kind !== "add") { old += 1; }
+    if (kind !== "del") { now += 1; }
+    return [line];
+  });
+  return { oldStart: hunk.oldStart, newStart: hunk.newStart, lines };
+};
+
+const NO_FILE = "/dev/null";
+
+// Untrimmed: a diff's last line or a file's first can be whitespace.
+const raw = async (cwd: string, args: string[]) =>
+  (await promisify(execFile)("git", args, { cwd, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 })).stdout;
+
+const contents = async (cwd: string, commit: string, file: string) => {
+  const text = await raw(cwd, ["show", `${commit}:${file}`]).catch(() => undefined);
+  return text === undefined ? [] : text.replace(/\n$/, "").split("\n");
+};
+
+const covers = (hunk: StructuredPatchHunk, line: number) => hunk.newStart <= line && line < hunk.newStart + hunk.newLines;
+
+// The unchanged lines around `line`, numbered on the old side past the hunks above it.
+const around = (lines: string[], hunks: StructuredPatchHunk[], line: number): DiffHunk => {
+  const shift = hunks.filter(hunk => hunk.newStart + hunk.newLines <= line).reduce((sum, hunk) => sum + hunk.newLines - hunk.oldLines, 0);
+  const first = Math.max(1, line - AROUND);
+  const last = Math.min(lines.length, line + AROUND);
+  return {
+    oldStart: first - shift,
+    newStart: first,
+    lines: Array.from({ length: last - first + 1 }, (_, i) => ({ kind: "ctx" as const, old: first + i - shift, new: first + i, text: lines[first + i - 1] ?? "" })),
+  };
+};
+
+// A `file` flag gets the hunk at its line in that file, or the lines around it when the commit left them alone. A
+// `commit` or `pr` flag gets the whole diff of its commit: the PR's other commits are on GitHub, which this never asks.
+export const reviewDiff = async (cwd: string, hash: string): Promise<{ files: DiffFile[] }> => {
+  const [row] = await database(cwd).query("SELECT target, sha, file, line FROM review_files WHERE hash = ?", [hash]);
+  const commit = row?.sha as string | null | undefined;
+  if (!commit) { return { files: [] }; }
+  const only = row?.target === "file" ? ((row.file as string | null) ?? undefined) : undefined;
+  const line = only === undefined ? null : (row?.line as number | null);
+  const patch = await raw(cwd, [
+    "show", "--format=", "--no-color", "--no-ext-diff", "--no-renames", "--no-prefix", "--diff-merges=first-parent", commit,
+    ...(only === undefined ? [] : ["--", only]),
+  ]).catch(() => undefined);
+  if (patch === undefined) { return { files: [] }; }
+  const changed = parsePatch(patch).flatMap(file => {
+    const name = file.newFileName === NO_FILE ? file.oldFileName : file.newFileName;
+    return name === undefined ? [] : [{ path: name, hunks: file.hunks }];
+  });
+  if (only !== undefined && line !== null) {
+    const lines = await contents(cwd, commit, only);
+    if (lines.length === 0) { return { files: [] }; }
+    const hunks = changed[0]?.hunks ?? [];
+    const at = hunks.filter(hunk => covers(hunk, line));
+    return { files: [{ path: only, hunks: at.length > 0 ? at.map(numbered) : [around(lines, hunks, line)], lines }] };
+  }
+  const files = await Promise.all(changed.map(async file => ({ path: file.path, hunks: file.hunks.map(numbered), lines: await contents(cwd, commit, file.path) })));
+  return { files };
 };
 
 const REVIEW_TABLES = new Set(["review_files", "review_images"]);

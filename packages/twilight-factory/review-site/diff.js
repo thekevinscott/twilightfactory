@@ -1,0 +1,74 @@
+import { escapeHtml } from './html.js';
+
+const STEP = 10;
+
+// The numbers each side's next line would take after the hunk.
+const end = hunk => ({
+  old: hunk.oldStart + hunk.lines.filter(line => line.kind !== 'add').length,
+  new: hunk.newStart + hunk.lines.filter(line => line.kind !== 'del').length,
+});
+
+const hiddenAbove = (file, index) => file.hunks[index].newStart - (index > 0 ? end(file.hunks[index - 1]).new : 1);
+
+const hiddenBelow = (file, index) => (file.hunks[index + 1]?.newStart ?? file.lines.length + 1) - end(file.hunks[index]).new;
+
+const context = (file, old, now) => ({ kind: 'ctx', old, new: now, text: file.lines[now - 1] ?? '' });
+
+const merged = hunks => {
+  const kept = [];
+  for (const hunk of hunks) {
+    const last = kept.at(-1);
+    if (last && end(last).new >= hunk.newStart) {
+      kept[kept.length - 1] = { ...last, lines: [...last.lines, ...hunk.lines] };
+    } else {
+      kept.push(hunk);
+    }
+  }
+  return kept;
+};
+
+// Reveals up to STEP unchanged lines above or below one hunk, joining it to a neighbour it reaches.
+export const expand = (file, index, way) => {
+  const hunk = file.hunks[index];
+  if (!hunk) { return file; }
+  const count = Math.min(STEP, way === 'up' ? hiddenAbove(file, index) : hiddenBelow(file, index));
+  if (count <= 0) { return file; }
+  const after = end(hunk);
+  const grown = way === 'up'
+    ? {
+      oldStart: hunk.oldStart - count,
+      newStart: hunk.newStart - count,
+      lines: [...Array.from({ length: count }, (_, i) => context(file, hunk.oldStart - count + i, hunk.newStart - count + i)), ...hunk.lines],
+    }
+    : { ...hunk, lines: [...hunk.lines, ...Array.from({ length: count }, (_, i) => context(file, after.old + i, after.new + i))] };
+  return { ...file, hunks: merged(file.hunks.with(index, grown)) };
+};
+
+const flagged = (review, file, line) => review.target === 'file' && review.file === file.path && review.line !== null && line.new === review.line;
+
+// True when the card's comment sits inline in its diff instead of in the body.
+export const inline = (review, files = []) => files.some(file => file.hunks.some(hunk => hunk.lines.some(line => flagged(review, file, line))));
+
+const SIGNS = { add: '+', del: '-', ctx: ' ' };
+
+const row = (review, file, line) => {
+  const lit = flagged(review, file, line);
+  const drawn = `<tr class="${line.kind}${lit ? ' flagged' : ''}"><td class="num">${line.old ?? ''}</td><td class="num">${line.new ?? ''}</td><td class="code"><span class="sign">${SIGNS[line.kind]}</span>${escapeHtml(line.text)}</td></tr>`;
+  return lit ? `${drawn}<tr class="inline-comment"><td colspan="3"><div class="body">${review.html}</div></td></tr>` : drawn;
+};
+
+const control = (way, fileIndex, hunkIndex) =>
+  `<tr class="expand"><td colspan="3"><button type="button" data-expand="${way}" data-file="${fileIndex}" data-hunk="${hunkIndex}" aria-label="show lines ${way === 'up' ? 'above' : 'below'}">${way === 'up' ? '&uarr;' : '&darr;'} +</button></td></tr>`;
+
+const hunkRows = (review, file, fileIndex, hunkIndex) => [
+  hiddenAbove(file, hunkIndex) > 0 ? control('up', fileIndex, hunkIndex) : '',
+  ...file.hunks[hunkIndex].lines.map(line => row(review, file, line)),
+  hiddenBelow(file, hunkIndex) > 0 ? control('down', fileIndex, hunkIndex) : '',
+].join('');
+
+// The flagged commit's diff, GitHub style: one table per file, old and new line numbers beside each line.
+export const diffView = (review, files = []) =>
+  files.map((file, fileIndex) => `<section class="diff">
+    <h3><code>${escapeHtml(file.path)}</code></h3>
+    <table>${file.hunks.map((_, hunkIndex) => hunkRows(review, file, fileIndex, hunkIndex)).join('')}</table>
+  </section>`).join('');

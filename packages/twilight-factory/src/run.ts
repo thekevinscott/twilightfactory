@@ -110,6 +110,7 @@ export const run = (cwd: string) => {
       image: async (hash: string, name: string) => (await reviewFiles()).reviewImagePath(cwd, hash, name),
       mark: async (hash: string) => (await reviewFiles()).markReviewFileReviewed(cwd, hash),
       changed: async (seen: number) => (await reviewFiles()).reviewChanges(cwd, seen),
+      diff: async (hash: string) => (await reviewFiles()).reviewDiff(cwd, hash),
     },
   };
   githubRepo(cwd).then(repo => serveActiveSession(repo, reads), onError);

@@ -240,4 +240,28 @@
   .deck button { font-size: 1.1rem; min-inline-size: 3rem; }
 
   .deck button:disabled { cursor: default; opacity: 0.3; }
+
+  .diff { margin-block: 0.8rem; margin-inline: 1.1rem; border: 1px solid var(--rule); border-radius: 4px; overflow-x: auto; }
+
+  .diff h3 { margin: 0; padding-block: 0.4rem; padding-inline: 0.75rem; background: rgb(5 4 14 / 50%); font-weight: 400; }
+
+  .diff table { inline-size: 100%; border-collapse: collapse; font: 0.8rem/1.5 var(--mono); }
+
+  .diff .num { inline-size: 1%; padding-block: 0; padding-inline: 0.6rem; color: var(--muted); text-align: end; }
+
+  .diff .code { padding-block: 0; padding-inline: 0.4rem; white-space: pre; }
+
+  .diff .sign { display: inline-block; inline-size: 1.5ch; }
+
+  .diff tr.add { background: rgb(46 160 67 / 22%); }
+
+  .diff tr.del { background: rgb(248 81 73 / 20%); }
+
+  .diff tr.flagged { outline: 1px solid var(--lamp); box-shadow: inset 4px 0 0 var(--lamp); }
+
+  .diff .inline-comment td { border-block: 1px solid var(--lamp); background: var(--paper); font-family: var(--sans); white-space: normal; }
+
+  .diff .expand td { padding: 0; background: rgb(167 150 255 / 8%); }
+
+  .diff .expand button { inline-size: 100%; padding-block: 0.1rem; border: 0; border-radius: 0; color: var(--muted); text-align: start; }
 }
