@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
 import { expect } from 'vitest';
-import { startClaude } from '../../claude-code.ts';
+import { loopJournal, startClaude } from '../../claude-code.ts';
 
 // A notice that carries a process's output shows in the chat as a fixed message; the output goes to the pane's
 // error rows (#849).
@@ -31,12 +31,27 @@ test("It shows after_pull's failure as a fixed chat message and its output line 
   expect(term.getByText('after_pull failed').cells).toEqual([]);
 });
 
-test("It shows git's reason main did not pull only in the pane's error rows", async ({ terminal }) => {
-  const term = await startWith(terminal, ['main: STOP', 'notice: did not pull main: fatal: unable to access the remote GIT_SAYS_THIS']);
+// A failed pull of main shows a fixed label in the pane, never git's stderr, and the next good pull clears it (#1826).
+test("It shows a failed pull of main as a fixed label in the pane, with none of git's stderr", async ({ terminal }) => {
+  const term = await startWith(terminal, ['main: STOP', "notice: did not pull main: ERROR: Repository 'owner/repo' is disabled. GIT_SAYS_THIS"]);
   await expectTerminal(term.getByText('tf: did not pull main')).toBeVisible({ timeout: 15_000 });
-  await expectTerminal(term.getByText('GIT_SAYS_THIS')).toBeVisible({ timeout: 15_000 });
-  expect(rowOf(term, 'GIT_SAYS_THIS')).toBeGreaterThanOrEqual(rowOf(term, 'ERROR'));
-  expect(term.getByText('tf: did not pull main: fatal').cells).toEqual([]);
+  await expectTerminal(term.getByText("couldn't pull main")).toBeVisible({ timeout: 15_000 });
+  expect(rowOf(term, "couldn't pull main")).toBeGreaterThanOrEqual(rowOf(term, 'ERROR'));
+  expect(term.getByText('GIT_SAYS_THIS').cells).toEqual([]);
+  expect(term.getByText('is disabled').cells).toEqual([]);
+});
+
+test("A later successful pull of main clears the label, even when main had nothing new", async ({ terminal }) => {
+  const { log } = await proxyRequests();
+  const journal = loopJournal();
+  const env = { ...proxyEnv('pr-pane/recent', log), GH_TOKEN: 'gho_mod', TF_JOURNAL: journal.file };
+  const term = startClaude(terminal, { mod, env, cols: 160, cwd: gitRepo() });
+  journal.write('main: STOP');
+  journal.write('notice: did not pull main: ERROR: Repository is disabled. GIT_SAYS_THIS');
+  await expectTerminal(term.getByText("couldn't pull main")).toBeVisible({ timeout: 15_000 });
+  journal.write('notice: pulled main: already up to date');
+  await expectTerminal(term.getByText("couldn't pull main")).notToBeVisible({ timeout: 15_000 });
+  await expectTerminal(term.getByText('ERROR')).notToBeVisible();
 });
 
 test("It keeps tf's own reason main did not pull in the chat", async ({ terminal }) => {
