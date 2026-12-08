@@ -13,7 +13,7 @@ import { type GitHub, nothing } from "./implementors/action.js";
 import { agentStep, otherAgentRunning, targetLastChange } from "./implementors/agent.js";
 import { ISSUE_STATE_FILE, issueAgent, issueImplementor } from "./implementors/issue.js";
 import { PULL_REQUEST_STATE_FILE } from "./implementors/pull-request.js";
-import { REINSTALL } from "./pull-request-agent.js";
+import { FIXER_BRIEF, REINSTALL } from "./pull-request-agent.js";
 import { readSetting } from "./settings.js";
 
 export interface IssueMachinesOptions {
@@ -52,6 +52,7 @@ export const issueAgentPrompt = async (github: GitHub, repo: string, issue: numb
     "Give your first commit message a body of one or two plain sentences on what changed and why, without restating the title. tf opens the pull request's body with it.",
     "Decisions: before you finish, check your change against Kevin's decisions: the issue, the AGENTS.md rules and the machine READMEs. Your hand-back and your first commit's body, before `Red:`, each need a `Decisions:` section that names every decision the change touches and says whether it keeps or overrides it. An override needs a review file at `level = 0` with one line on why. When it touches none, write `None`.",
     "Red/green: your first commit holds only the new or changed spec. Run only that spec, watch it fail on its assertion (not a setup or import error), and end that commit's body with a `Red:` section that names the spec and quotes the failure. Commit the fix after it, and don't run the spec again: the hourly run on main is the green check. For work with no behaviour to test, say why in one line under `Red:` instead.",
+    ...(data.red ? [`Main's tests run failed; the issue below has its failures. Fix them forward. ${FIXER_BRIEF}`] : []),
     "",
     "The issue:",
     "",
