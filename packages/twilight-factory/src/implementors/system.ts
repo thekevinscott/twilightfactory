@@ -1,3 +1,4 @@
+import { setTimeout as sleep } from "node:timers/promises";
 import type { Implementor } from "twilight-state-machine";
 import * as gh from "twilight-gh";
 import type { SystemState } from "twilight-system-machine";
@@ -13,7 +14,11 @@ export interface SystemContext {
   lastRun: gh.Run | null;
   // Why a GO sent no dispatch (#1486).
   skipped?: (reason: string) => void;
+  // Milliseconds an action may take before it fails, so a request that never answers can't hold the machine (#1680).
+  deadline?: number;
 }
+
+const DEADLINE = 120_000;
 
 const runLine = (run: gh.Run) => `${gh.WORKFLOW} run ${run.id} on main failed`;
 
@@ -58,7 +63,7 @@ const dedupeRedIssues = async ({ github, repo, lastRun: run }: SystemContext) =>
   await closeDuplicates(github, repo, await issuesNaming(github, repo, run));
 };
 
-export const systemImplementor = (context: SystemContext): Implementor<SystemState, Action> => ({
+const actions = (context: SystemContext): Implementor<SystemState, Action> => ({
   GO: async () => {
     const earlier = await gh.dispatchOnce(context.github, context.dispatcher, context.repo, context.head, "plain");
     if (earlier) { context.skipped?.(`${gh.WORKFLOW} was dispatched on ${context.head.slice(0, 7)} at ${earlier.toISOString()}; waiting for GitHub to list its run`); }
@@ -66,3 +71,26 @@ export const systemImplementor = (context: SystemContext): Implementor<SystemSta
   STOP: () => dedupeRedIssues(context),
   FILE_ISSUE: () => fileRedIssue(context),
 });
+
+const withDeadline = (state: SystemState, action: Action, deadline: number): Action => async () => {
+  const timer = new AbortController();
+  const late = sleep(deadline, undefined, { signal: timer.signal, ref: false }).then(() => {
+    throw new Error(`${state} took over ${deadline / 1000}s`);
+  });
+  late.catch(() => undefined);
+  try {
+    await Promise.race([action(), late]);
+  } finally {
+    timer.abort();
+  }
+};
+
+export const systemImplementor = (context: SystemContext): Implementor<SystemState, Action> => {
+  const each = actions(context);
+  const deadline = context.deadline ?? DEADLINE;
+  return {
+    GO: withDeadline("GO", each.GO, deadline),
+    STOP: withDeadline("STOP", each.STOP, deadline),
+    FILE_ISSUE: withDeadline("FILE_ISSUE", each.FILE_ISSUE, deadline),
+  };
+};
