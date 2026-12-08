@@ -86,7 +86,9 @@
         await load();
       });
 
-      load().catch(error => { main.textContent = String(error); });
+      const reload = () => load().catch(error => { main.textContent = String(error); });
+      reload();
+      import.meta.hot?.on('tf:reviews', reload);
     </script>
   </body>
 </html>

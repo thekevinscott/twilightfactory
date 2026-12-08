@@ -4,6 +4,7 @@ import { tmpdir, userInfo } from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 import { marked } from "marked";
+import type { DirSQL } from "dirsql";
 import { parse, stringify, TomlDate } from "smol-toml";
 import * as gh from "twilight-gh";
 import { database } from "./dirsql.js";
@@ -68,6 +69,42 @@ export const listReviewFiles = async (cwd: string): Promise<ReviewFile[]> => {
     reviewedOn: row.reviewed_on as string | null,
     pending: row.reviewed_on === null && pending.has(branch(row.hash as string)),
   }));
+};
+
+const REVIEW_TABLES = new Set(["review_files", "review_images"]);
+
+interface Changes { count: number; wakers: Set<() => void> }
+
+// One watch per checkout, never stopped: a stopped dirsql stream kept polling (#1227).
+const watched = new Map<DirSQL, Changes>();
+
+const changes = (db: DirSQL) => {
+  const known = watched.get(db);
+  if (known) { return known; }
+  const fresh: Changes = { count: 0, wakers: new Set() };
+  watched.set(db, fresh);
+  void (async () => {
+    for await (const { table } of db.watch()) {
+      if (table === null || !REVIEW_TABLES.has(table)) { continue; }
+      fresh.count += 1;
+      for (const wake of fresh.wakers) { wake(); }
+      fresh.wakers.clear();
+    }
+  })().catch(() => {
+    if (watched.get(db) === fresh) { watched.delete(db); }
+  });
+  return fresh;
+};
+
+// How many times the review files have changed, once that differs from `seen`, so a caller that missed one still
+// hears of it (#1482).
+export const reviewChanges = async (cwd: string, seen: number) => {
+  const db = database(cwd);
+  const state = changes(db);
+  await db.ready;
+  if (state.count !== seen) { return state.count; }
+  await new Promise<void>(resolve => { state.wakers.add(resolve); });
+  return state.count;
 };
 
 // Only names dirsql has seen, so a request never reaches outside `.tf/review/`.

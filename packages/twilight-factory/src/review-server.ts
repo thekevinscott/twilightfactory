@@ -64,6 +64,26 @@ const mark = async (checkout: string, hash: string) =>
   ((await fromLoop(checkout, "POST", `/reviews/reviewed?${query({ hash })}`)) as { found: boolean; url?: string } | undefined)
   ?? markReviewFileReviewed(checkout, hash);
 
+const RETRY_MS = 1000;
+
+// Only the loop watches the review files (#1474). Undefined when no loop answers.
+const changed = async (checkout: string, seen: number) => {
+  const answer = await fromLoop(checkout, "GET", `/reviews/changed?${query({ seen: String(seen) })}`).catch(() => undefined);
+  return answer ? (answer.count as number) : undefined;
+};
+
+// Waits for the loop's first count before the server listens, so a change made once the URL prints reaches the page.
+const followReviews = async (checkout: string, send: () => void) => {
+  const follow = (seen: number) => {
+    changed(checkout, seen).then(next => {
+      if (next === undefined) { return setTimeout(() => follow(seen), RETRY_MS); }
+      if (seen !== -1) { send(); }
+      follow(next);
+    }, () => undefined);
+  };
+  follow((await changed(checkout, -1)) ?? -1);
+};
+
 const serveImage = async (checkout: string, res: ServerResponse, hash: string, name: string) => {
   const image = await imagePath(checkout, hash, name);
   if (image === undefined) { return json(res, 404, {}); }
@@ -86,10 +106,12 @@ const answer = async (checkout: string, req: IncomingMessage, res: ServerRespons
 // POST `/api/reviews/<hash>/reviewed` marks one reviewed through a PR of its own (#1446, #1460).
 const reviewApi = (checkout: string): Plugin => ({
   name: "tf-review-api",
-  configureServer(server) {
+  async configureServer(server) {
     server.middlewares.use("/api/reviews", (req: IncomingMessage, res: ServerResponse) => {
       answer(checkout, req, res).catch(() => json(res, 500, {}));
     });
+    // The page reloads its list on this event (#1482).
+    await followReviews(checkout, () => server.ws.send({ type: "custom", event: "tf:reviews" }));
   },
 });
 

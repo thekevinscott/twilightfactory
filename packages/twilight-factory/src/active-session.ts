@@ -54,6 +54,8 @@ export interface LoopReads {
     list: () => Promise<object[]>;
     image: (hash: string, name: string) => Promise<string | undefined>;
     mark: (hash: string) => Promise<{ found: boolean; url?: string }>;
+    // Answers once the review files change past `seen`, so the review site pushes them to its page (#1482).
+    changed: (seen: number) => Promise<number>;
   };
 }
 
@@ -134,6 +136,7 @@ export const serveActiveSession = (repo: string, reads?: LoopReads, { buildMs = 
     readsAt.set("/reviews", async () => ({ reviews: await reviews.list() }));
     readsAt.set("/reviews/image", async url => ({ path: (await reviews.image(param(url, "hash"), param(url, "name"))) ?? null }));
     postsAt.set("/reviews/reviewed", url => reviews.mark(param(url, "hash")));
+    readsAt.set("/reviews/changed", async url => ({ count: await reviews.changed(Number(url.searchParams.get("seen") ?? -1)) }));
   }
   const server = createServer(async (req, res) => {
     const reply = (status: number, body: object) => {
