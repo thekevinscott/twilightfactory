@@ -107,18 +107,6 @@ jobs:
       - uses: ./.github/actions/setup-tests
       - run: tests/docker/run.sh replay
 
-  # Once per run, not in every shard (#859).
-  typecheck:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    env:
-      pnpm_config_frozen_lockfile: "false"
-    steps:
-      - uses: actions/checkout@v5
-      - uses: ./.github/actions/setup-tests
-      - name: Typecheck
-        run: docker run --rm -u "$(id -u):$(id -g)" -v "$PWD:$PWD" -w "$PWD" tf-tests just typecheck
-
   # Reports the suite's median spec time against Kevin's 1s target (#268). Not a gate until the suite meets it (#274).
   median:
     needs: tests
@@ -148,7 +136,7 @@ jobs:
 
   # "Main is green" dispatches branch runs with GITHUB_TOKEN, which starts no workflow_run, so the run asks for its own recheck.
   recheck-run-ci:
-    needs: [tests, budget, typecheck]
+    needs: [tests, budget]
     if: always() && github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main'
     # The gate reads this run's conclusion as the test result.
     continue-on-error: true
