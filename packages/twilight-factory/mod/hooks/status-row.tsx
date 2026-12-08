@@ -22,6 +22,8 @@ const opened = atom({ plugin: 'tf', key: 'opened' } as const, { number: 0 } as O
 
 const GAP = 2
 
+const REVIEW = 'review'
+
 const statusDot = ({ main }: Snapshot, icon: string, now: number) => {
   if (session.busy.has('status')) { return spinFrame(now, session.spinFrame) }
   if (main?.running) { return FULL }
@@ -64,7 +66,7 @@ function progressTexts({ Text }: Ui, { count, failed, name }: NonNullable<Return
 }
 
 // Status, review, release, scheduled agents and settings only, as tf's top row: issue agents show as a robot on their
-// issue rows. Four columns: the state left, the review bar centered in the pane, or pushed right of a long state, then
+// issue rows. Four columns: the state left, review centered in the pane, or pushed right of a long state, then
 // release, the scheduled agents' robot (#1239) and settings right.
 export function statusRow($: Render$, ui: Ui, shown: Snapshot, columns: number, now: number) {
   const { Box, Button, Text } = ui
@@ -76,7 +78,7 @@ export function statusRow($: Render$, ui: Ui, shown: Snapshot, columns: number, 
     await $.ui.open({ id: PANE, title: TITLE, rows: session.paneRows, focus: true }).catch(() => undefined)
     await $.ui.focus({ requestId: PANE, key: MENU[0] }).catch(() => undefined)
   }
-  const { review, release = { due: false } } = shown
+  const { release = { due: false } } = shown
   const pressReview = () => void openReview($)
   const pressRelease = () => void cut($, release)
   const pressSettings = () => void openSettings($)
@@ -89,17 +91,14 @@ export function statusRow($: Render$, ui: Ui, shown: Snapshot, columns: number, 
   // A passing main reads only its icon, which sits outside the button, so the ring would have nothing to draw (#1068).
   const fullState = stateLabel || 'passing'
   const dot = statusDot(shown, icon, now)
-  const reviewMin = review ? GAP + cells(review.bare ?? review.text) : 0
-  const progress = runProgress(shown, columns - LEAD_CELLS - cells(fullState) - reviewMin - GAP - cells(releaseText) - settingsCells)
+  const rest = GAP + cells(REVIEW) + GAP + cells(releaseText) + settingsCells
+  const progress = runProgress(shown, columns - LEAD_CELLS - cells(fullState) - rest)
   const progressCells = progress?.cells ?? 0
-  const rest = (text: string | undefined) => (text === undefined ? 0 : GAP + cells(text)) + GAP + cells(releaseText) + settingsCells
-  const fits = (text: string) => LEAD_CELLS + cells(fullState) + progressCells + rest(text) <= columns
-  const reviewText = review && !fits(review.text) && review.bare ? review.bare : review?.text
-  // A state too long even beside the bare bar is cut, so the gaps between the buttons stay.
-  const stateText = clip(fullState, columns - LEAD_CELLS - progressCells - rest(reviewText))
+  // A state too long beside the buttons is cut, so the gaps between them stay.
+  const stateText = clip(fullState, columns - LEAD_CELLS - progressCells - rest)
   const stateCells = LEAD_CELLS + cells(stateText) + progressCells
   // Centered right of the blank disclosure column, so it sits midway between the state's icon and release.
-  const reviewGap = Math.max(GAP, Math.floor((columns - settingsCells - DISCLOSURE_CELLS - cells(reviewText ?? '')) / 2) - (stateCells - DISCLOSURE_CELLS))
+  const reviewGap = Math.max(GAP, Math.floor((columns - settingsCells - DISCLOSURE_CELLS - cells(REVIEW)) / 2) - (stateCells - DISCLOSURE_CELLS))
   return (
     <Box flexDirection="row" width={columns}>
       <Box flexDirection="row">
@@ -110,12 +109,10 @@ export function statusRow($: Render$, ui: Ui, shown: Snapshot, columns: number, 
         </Button>
         {progress ? progressTexts(ui, progress) : null}
       </Box>
-      {review ? <Box width={reviewGap} /> : null}
-      {review ? (
-        <Button key="review" plain={true} onPress={pressReview}>
-          <Text color={review.full ? 'error' : 'warning'}>{reviewText}</Text>
-        </Button>
-      ) : null}
+      <Box width={reviewGap} />
+      <Button key="review" plain={true} onPress={pressReview}>
+        <Text>{REVIEW}</Text>
+      </Button>
       <Box flexGrow={1} minWidth={GAP} />
       <Button key="release" plain={true} onPress={pressRelease}>
         <Text {...releaseStyle}>{releaseText}</Text>
@@ -133,7 +130,7 @@ export function statusRow($: Render$, ui: Ui, shown: Snapshot, columns: number, 
 }
 
 // The keys of what statusRow draws, in order.
-export const statusKeys = ({ review }: Snapshot) => ['status', ...(review ? ['review'] : []), 'release', 'scheduled', 'settings']
+export const STATUS_KEYS = ['status', 'review', 'release', 'scheduled', 'settings']
 
 const isItem = (row: string) => (MENU as readonly string[]).includes(row)
 
