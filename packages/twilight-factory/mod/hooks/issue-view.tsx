@@ -5,8 +5,10 @@ import { startAgent } from './agents'
 import { denied, FAILED } from './failure'
 import { AGENT_LOG } from './format'
 import { type AgentLog, issueView, owns, startable, tabs } from './issue'
-import { PANE, resize, session } from './pane'
+import { PANE, resize, review, session } from './pane'
 import type { Render$, Ui } from './pane'
+import { closeReview } from './review'
+import { reviewView } from './review-view'
 import { isSettingInput } from './settings'
 import { issueWorktree } from './worktree'
 import type { Opened, Snapshot, Tab } from '../types'
@@ -100,4 +102,13 @@ export async function openedIssue($: Render$, ui: Ui, shown: Snapshot, shownIssu
   const listed = listedIssue(shown, number)
   const log = agent && tab === 'agent' ? await agentLog($, agent, number) : undefined
   return issueView(ui, shownIssue, listed?.pullRequests ?? [], agent, log, { pick: each => pickTab($, each), startHere, back: () => back($), enter }, columns)
+}
+
+// The review or an opened issue take the pane over until back, as tf's own take its window: a pane opened
+// from a press here would open behind this one.
+export async function takeover($: Render$, ui: Ui, shown: Snapshot, columns: number) {
+  const shownReview = await read($, review)
+  if (shownReview.open) { return reviewView(ui, shownReview.url, () => closeReview($)) }
+  const shownIssue = await read($, opened)
+  return shownIssue.number === 0 ? undefined : openedIssue($, ui, shown, shownIssue, columns)
 }

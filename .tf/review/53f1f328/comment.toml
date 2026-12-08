@@ -1,0 +1,6 @@
+target = "pr"
+commit = "b3e51b0d"
+level = 3
+comment = "The red spec could not fail on its assertion locally: on this main the mod does not load (search.tsx fails the state library's scan), so every mod spec fails first. `just lint` also fails on main: register.tsx has 302 lines, over the 300 limit. Neither is from this change."
+source = "issue #1826"
+created = 2026-12-08T21:52:15Z

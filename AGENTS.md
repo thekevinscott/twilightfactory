@@ -37,14 +37,14 @@ A PR that modifies or deletes an existing file under `tests/specs/` must link th
 
 ## Lint
 
-`just install` sets up a pre-commit hook (lefthook) that runs Biome with every rule on over the staged files. CI runs the same lint on the whole repo.
+`just install` sets up a pre-commit hook (lefthook) that runs Biome with every rule on over the staged files. It writes Biome's format and safe fixes into them and re-stages them, so every commit is formatted. CI runs no lint: the hook covers every commit (#1831).
 
 - Never skip the hook: no `git commit --no-verify`, no `LEFTHOOK=0`. Fix the finding instead.
 - To turn a rule off, do it in `biome.jsonc` with a one-line reason. For one site, use `// biome-ignore lint/<group>/<rule>: <reason>`.
 
 ## Pull requests
 
-The repo requires one check, "Main is green", on purpose. It fails every pull request while the last tests run on `main` is red. A pull request that fixes a red `main` gets the `run-ci` label, which judges it by its own tests run instead. It passes when that run fails nothing beyond what main's last run failed. No test checks are required: tests run on `main` after the merge, guarded by tf's state machine. Don't add required checks or propose them.
+The repo requires one check, "Main is green", on purpose. It fails every pull request while the last tests run on `main` is red. A pull request that fixes a red `main` gets the `run-ci` label, which judges it by its own tests run instead. It passes only when that run passes in full: no partial fixes (#1701). Until then the fixer stays on the same issue and pull request, and tf restarts it on each failed run. No test checks are required: tests run on `main` after the merge, guarded by tf's state machine. Don't add required checks or propose them.
 
 Open every PR body with one or two plain sentences on what the PR does and why, before the `Fixes #N` line. tf's review view shows that summary.
 
@@ -53,7 +53,7 @@ Agents don't wait on CI, and they don't touch GitHub: tf's mod refuses them `gh`
 - While `tf` runs, it turns on auto-merge (merge commit) on every refresh for each open pull request that lacks it. A draft goes ready first (#1233).
 - tf turns auto-merge off while an agent works on a pull request, and back on once the agent is done (#913).
 - Don't commit work that isn't ready: tf pushes what you have committed when you finish.
-- `pr-tests.yml` is an optional check that only Kevin dispatches. It runs only the specs a branch's diff against main touches (`.github/scripts/pr-tests.mjs` prints why), the full suite in four shards when the diff touches shared files, and only lint for docs. Specs and shards run twice, in parallel jobs, and each spec file added or changed runs three more times, so a timing flake fails there instead of on main. Each step is capped at 5 minutes. Never dispatch a run on `main`: only `tf` does, because those runs belong to its state machine.
+- `pr-tests.yml` is an optional check that only Kevin dispatches. It runs only the specs a branch's diff against main touches (`.github/scripts/pr-tests.mjs` prints why), the full suite in four shards when the diff touches shared files, and nothing for docs. Specs and shards run twice, in parallel jobs, and each spec file added or changed runs three more times, so a timing flake fails there instead of on main. Each step is capped at 5 minutes. Never dispatch a run on `main`: only `tf` does, because those runs belong to its state machine.
 
 ## Red main
 
@@ -62,7 +62,7 @@ When a tests run on `main` goes red, tf's fixer handles it. Nobody else does.
 - The system machine reads FILE_ISSUE and tf files the issue labeled `red` and `claim`. Its issue machine starts the fixer on it, which finds the breaking change and fixes forward (`packages/state-machines/system/README.md`).
 - No other agent and no orchestrator files issues for a red `main`, starts agents on it, or reports it to Kevin. The fixer never waits on him: one with no fix keeps working, or files and links a blocker.
 - STOP with a red issue open is correct, not a bug: the fixer is on it.
-- If you find `main` broken while working on something else, keep to your own change. Don't fix `main` in your PR.
+- If you find `main` broken while working on something else, keep to your own change. Don't fix `main` in your PR, unless you are the fixer: every failure on `main` is the fixer's to fix, whether or not its branch caused it.
 
 ## Talking to Kevin
 
@@ -83,7 +83,7 @@ The orchestrator is the main Claude Code session Kevin talks to. It files issues
 - It never makes a worktree, commits, pushes or opens a pull request.
 - Any change, however small, becomes an issue. With auto-pickup on, tf's agents pick it up as filed. Add `claim` only to start one while auto-pickup is off.
 - An agent's report is a claim, not a fact. Before filing or relaying it, check its premise against Kevin's decisions: his issues, this file and the machine READMEs. When it conflicts with one, assume the agent is wrong and restore his design (#1236).
-- When it restarts the fixer, it briefs it only on the failures the gate blocks on: those that fail on the fix PR's run and pass on main's last run. It works out that list before its first comment. A brief on all of main's failures widens the fix and breaks specs that pass on main (#1665).
+- When it restarts the fixer, it briefs it on every failure in the fix PR's own run: the PR merges only once that run passes in full (#1701, #1844). It works out that list before its first comment, from the PR's run, not main's (#1665).
 
 ## Subagents
 
@@ -91,7 +91,7 @@ When Kevin asks for agents on several issues, start them all at once, one per is
 
 - Start them in parallel even when the issues touch the same file. Each keeps its diff to its own issue and rebases if another lands first.
 - An agent may and should start subagents of its own. When its work splits into independent parts, it runs them in parallel, one subagent per part. The fixer splits main's failures this way (#1643).
-- Its subagents never run tests on this box, not even single ones: they write code, lint and typecheck, and run any spec on Actions with `tf test`. The agent itself runs its one red spec locally. The box has run out of memory before.
+- Its subagents never run tests on this box, not even single ones: they write code, lint and typecheck, and run any spec on Actions with `tf test` (#1651). The agent itself runs its one red spec locally. The box has run out of memory before.
 
 ## Running tf
 

@@ -1,0 +1,6 @@
+target = "pr"
+commit = "5ef12fbc"
+level = 3
+comment = "Known gap under merge = train: issue-machines.ts doesn't pass `merge` to issueAgent (#1802), and the pull-request machine still turns auto-merge on for every PR, so feeders can still land one by one beside the train."
+source = "issue #1818"
+created = 2026-12-08T21:57:14Z

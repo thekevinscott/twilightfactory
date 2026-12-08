@@ -21,7 +21,10 @@ const holdsFocus = (term: Term, text: string) => () => {
 const ringed = (term: Term) => () =>
   Array.from({ length: 40 }, (_, row) =>
     // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall's one way to read a cell's style.
-    Array.from({ length: 160 }, (__, col) => term._getCharAt(row, col)).filter(cell => cell.reverse).map(cell => cell.data).join(''),
+    Array.from({ length: 160 }, (__, col) => term._getCharAt(row, col))
+      .filter(cell => cell.reverse)
+      .map(cell => cell.data)
+      .join(''),
   );
 
 // Passed on to Claude Code, left backgrounds the session and the pane goes with it (#947).
@@ -47,10 +50,11 @@ test('Left keeps the pane on an epic, a sub-issue and a plain issue row', async 
   term.write('e');
   await expectTerminal(term.getByText('#121 First child task')).toBeVisible();
   await expect.poll(holdsFocus(term, '#120 Nest the pane')).toBe(true);
+  // The row that toggles closed sub-issues sits first under the epic, and #123 stays hidden (#1834).
+  term.write('\x1b[B');
   term.write('\x1b[B');
   await expect.poll(holdsFocus(term, '#121 First child task')).toBe(true);
   await leftKeeps(term, '#121 First child task');
-  term.write('\x1b[B');
   term.write('\x1b[B');
   term.write('\x1b[B');
   await expect.poll(holdsFocus(term, '#90 A plain issue')).toBe(true);

@@ -1,0 +1,9 @@
+target = "file"
+commit = "37bd96c4"
+file = "packages/gh/src/train-rules.ts"
+line = 34
+column = 1
+level = 2
+comment = "Guesses without Kevin: a ruleset 'targets main' when it is a repo-level branch ruleset including ~DEFAULT_BRANCH, ~ALL or refs/heads/main (first match wins, excludes ignored); a missing pull_request rule is added with 0 reviews; a pull_request rule with no allowed_merge_methods is left as is (GitHub allows all). Whether the App can write rulesets is still unverified."
+source = "issue #1820"
+created = 2026-12-08T21:49:37Z
