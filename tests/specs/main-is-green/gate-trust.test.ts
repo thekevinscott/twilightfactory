@@ -6,9 +6,8 @@ const read = (name: string) => readFileSync(new URL(`../../../.github/workflows/
 const gate = parse(read('main-is-green.yml'));
 
 describe('A pull request cannot edit the gate it is judged by', () => {
-  // Both until main's copy listens to pull_request_target; a follow-up drops pull_request (#244).
-  test('the gate runs from the base branch, and from the pull request until main has that trigger', () => {
-    expect(Object.keys(gate.on).sort()).toEqual(['pull_request', 'pull_request_target']);
+  test('the gate runs only from the base branch', () => {
+    expect(Object.keys(gate.on).sort()).toEqual(['pull_request_target']);
   });
 
   test('the gate carries no flag markers; flags are review files', () => {
