@@ -52,3 +52,32 @@ export const dispatchOnce = async (github: Octokit, dispatcher: Octokit, repo: s
   await markTestsDispatched(github, repo, sha, kind);
   return undefined;
 };
+
+// tf sets this on a failed run's commit when it files that run's red issue. GitHub's issue lists can lag a new issue
+// by seconds, and a commit's statuses don't, so the next pass sees the issue (#1775).
+export const RED_ISSUE_STATUS = "tf/red-issue";
+
+const redIssueMark = (runId: number) => new RegExp(`^tf filed #(\\d+) for run ${runId}$`);
+
+export const markRedIssue = async (github: Octokit, repo: string, sha: string, runId: number, issue: { number: number; url: string }): Promise<void> => {
+  await github.rest.repos.createCommitStatus({
+    ...split(repo),
+    sha,
+    state: "failure",
+    context: RED_ISSUE_STATUS,
+    description: `tf filed #${issue.number} for run ${runId}`,
+    target_url: issue.url,
+  });
+};
+
+// The issues tf marked as filed for run `runId` on `sha`, that are still open.
+export const markedRedIssues = async (github: Octokit, repo: string, sha: string, runId: number): Promise<number[]> => {
+  const { data } = await github.rest.repos.listCommitStatusesForRef({ ...split(repo), ref: sha, per_page: 100 });
+  const numbers = [...new Set(data
+    .filter(({ context }) => context === RED_ISSUE_STATUS)
+    .map(({ description }) => Number(description?.match(redIssueMark(runId))?.[1]))
+    .filter(number => number > 0))];
+  const open = await Promise.all(numbers.map(async number =>
+    (await github.rest.issues.get({ ...split(repo), issue_number: number })).data.state !== "closed"));
+  return numbers.filter((_, index) => open[index]);
+};
