@@ -27,7 +27,7 @@ const parse = <T>(json: string | undefined): T | undefined => {
   }
 }
 
-export async function readState($: EngineInterface, file: string) {
+async function readState($: EngineInterface, file: string) {
   return parse<Record<string, unknown>>(await $.fs.read(file).catch(() => undefined)) ?? {}
 }
 
