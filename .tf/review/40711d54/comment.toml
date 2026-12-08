@@ -4,6 +4,6 @@ file = "packages/twilight-factory/src/agent-owner.ts"
 line = 67
 column = 1
 level = 3
-comment = "Known gap: the fixer phase `question` (takeOver after MAX_RESUMES, the pane and status row marks, the d key, AGENTS.md and context.md red-main exception) is still in place. #1463 asks to remove it; it is its own change across the pane and docs."
+comment = "Known gap: the fixer phase `question` (takeOver after MAX_RESUMES, the pane and status row marks, the d key, AGENTS.md and context.md red-main exception) is still in place. It moves to its own issue, per the 01:34 comment on #1463."
 source = "issue #1463"
 created = 2026-12-08T01:33:44Z
