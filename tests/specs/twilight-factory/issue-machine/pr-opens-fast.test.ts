@@ -7,6 +7,7 @@ import { issueMachines } from '../../../../packages/twilight-factory/src/issue-m
 import { checkout, git, type Request, repo } from '../implementors/fakes.ts';
 
 const answer = ({ url, body }: Request) => {
+  if (/\/pulls(?:\?|$)/.test(url)) { return []; }
   if (!url.endsWith('/graphql')) { return {}; }
   const query = String(body?.query);
   if (query.includes('IssuePullRequests')) { return { data: { repository: { issue: { closedByPullRequestsReferences: { nodes: [] } } } } }; }
@@ -49,7 +50,7 @@ test("An agent's PR opens within seconds of its state file turning complete whil
   git(dir, 'commit', '-q', '--allow-empty', '-m', 'Fix the thing');
   // As the loop's agents.tend does each refresh, for 30 issue worktrees.
   const tend = gh.client('token', { request: { fetch } }, { paced: false, background: true });
-  const sweep = Promise.all(Array.from({ length: 30 }, (_, n) => closeSuperseded(tend, repo, 100 + n)));
+  const sweep = Promise.all(Array.from({ length: 30 }, (_, n) => closeSuperseded(tend, repo, [100 + n])));
   await vi.waitFor(() => expect(requests.some(({ body }) => String(body?.query).includes('IssuePullRequests'))).toBe(true), { timeout: 5000 });
   writeFileSync(stateFile, JSON.stringify({ ...JSON.parse(readFileSync(stateFile, 'utf8')), state: 'complete' }));
   const created = () => requests.some(({ body }) => String(body?.query).includes('PullRequestCreate'));
