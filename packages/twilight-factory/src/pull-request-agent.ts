@@ -24,9 +24,9 @@ export const pullRequestAgentPrompt = (
 2. Act on the comments below that ask for a change to the code.${failedRunStep(failedRun)}
 3. Lint and typecheck if the repository has them. Do not run the test suite; CI runs it.
 4. Commit your work. Do not push: tf pushes your commits.
-5. Nobody will answer a question. When you hit one, such as a conflict with no clear resolution, decide yourself: pick the simplest choice that fits, and commit. Mark the decision with a \`<FLAG:N>\` marker from AGENTS.md (0 most important to 4 least) in the commit message or the code, with one line on why.
+5. Nobody will answer a question. When you hit one, such as a conflict with no clear resolution, decide yourself: pick the simplest choice that fits, and commit. Flag the decision with a \`.tf/review/{hash}/comment.toml\` file from AGENTS.md (\`level\` 0 most important to 4 least), committed with the change, with one line on why.
 6. Write to \`${commentDir}/comment.md\` only when there is nothing to change, such as a reply to a comment that asks a question. tf posts it on the pull request.
-7. Decisions: before you finish, check your change against Kevin's decisions: the issue the pull request fixes, the AGENTS.md rules and the machine READMEs. Your hand-back needs a \`Decisions:\` section that names every decision the change touches and says whether it keeps or overrides it. An override needs \`<FLAG:0>\` in the commit message, with one line on why. When it touches none, write \`None\`.${failedRunSection(failedRun)}
+7. Decisions: before you finish, check your change against Kevin's decisions: the issue the pull request fixes, the AGENTS.md rules and the machine READMEs. Your hand-back needs a \`Decisions:\` section that names every decision the change touches and says whether it keeps or overrides it. An override needs a review file at \`level = 0\`, with one line on why. When it touches none, write \`None\`.${failedRunSection(failedRun)}
 
 Comments on the pull request, oldest first:
 
