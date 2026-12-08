@@ -1,0 +1,9 @@
+target = "file"
+commit = "ceed2fd1"
+file = "packages/twilight-factory/src/implementors/pull-request.ts"
+line = 45
+column = 1
+level = 2
+comment = "Late commits after a merge go to branch `after-pr-<N>` titled `Follow up #<N>`; both names picked without Kevin. A second late delivery for the same PR would try to open a duplicate PR on that branch; not handled, since a merged PR's agent is stopped and its state file dropped after DELIVER. A stopped (not finished) agent's commits still stay under refs/tf/undelivered, unchanged."
+source = "issue #1883"
+created = 2026-12-08T23:00:25Z

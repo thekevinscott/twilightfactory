@@ -75,6 +75,16 @@ export interface PullRequestAgentContext {
 // Only an issue's PR has a body tf wrote, so only that one follows its branch (#1188).
 const ISSUE_BRANCH = /^issue-(?<issue>\d+)$/;
 
+// A push to a merged PR's branch leaves the PR merged at its old head, so nobody would read those commits (#1806). They
+// go to a PR of their own into main instead (#1883).
+const deliverAfterMerge = async (github: GitHub, repo: string, dir: string, pr: PullRequestRef, issue: string | undefined) => {
+  const branch = `after-pr-${pr.number}`;
+  const subjects = await git(dir, 'log', '--no-merges', '--format=- %s', `origin/${pr.head}..HEAD`).catch(() => '');
+  const body = [`Commits #${pr.number}'s agent made after it merged.`, subjects, issue ? `Refs #${issue}` : ''].filter(Boolean).join('\n\n');
+  await push(dir, branch);
+  await gh.openPullRequest(github, repo, { head: branch, base: 'main', title: `Follow up #${pr.number}`, body });
+};
+
 // A run-ci PR fixes a failing main. Its agent is the fixer, so like an issue's it never rests on a comment (#1663).
 export const pullRequestAgent = ({ github, repo, cwd, pr, launch, runCi = false }: PullRequestAgentContext): AgentTarget => {
   const issue = ISSUE_BRANCH.exec(pr.head)?.groups?.issue;
@@ -88,10 +98,9 @@ export const pullRequestAgent = ({ github, repo, cwd, pr, launch, runCi = false 
     from: pr.head,
     stateFile: PULL_REQUEST_STATE_FILE,
     launch,
-    // A push to a merged PR's branch leaves the PR merged at its old head, so nobody would read those commits (#1806).
     deliver: async dir => {
       if (await gh.pullRequestMerged(github, repo, pr.number)) {
-        await git(dir, 'update-ref', `refs/tf/undelivered/${pr.head}`, 'HEAD');
+        await deliverAfterMerge(github, repo, dir, pr, issue);
         return;
       }
       const body = issue ? await pullRequestBody(dir, Number(issue)) : undefined;
