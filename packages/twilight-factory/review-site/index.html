@@ -43,7 +43,19 @@
           main.replaceChildren(Object.assign(document.createElement('p'), { className: 'empty', textContent: NONE }));
           return;
         }
-        main.innerHTML = card(reviews[index]);
+        const review = reviews[index];
+        main.innerHTML = card(review, pullRequests.get(review.hash));
+        if (review.target === 'pr' && !pullRequests.has(review.hash)) { showPullRequest(review); }
+      };
+
+      // A pr card's merged pull request, read once per page load (#1507).
+      const pullRequests = new Map();
+      const showPullRequest = async review => {
+        pullRequests.set(review.hash, undefined);
+        const answer = await fetch(`/api/reviews/${encodeURIComponent(review.hash)}/pull-request`).catch(() => undefined);
+        if (!answer?.ok) { return; }
+        pullRequests.set(review.hash, await answer.json());
+        if (shown === review.hash) { show(); }
       };
 
       const move = delta => {
@@ -52,7 +64,10 @@
       };
 
       const load = async () => {
-        reviews = order(await (await fetch('/api/reviews')).json(), skipped);
+        const answer = await fetch('/api/reviews');
+        const body = await answer.json();
+        if (!answer.ok) { throw new Error(body.error ?? `the review list answered ${answer.status}`); }
+        reviews = order(body, skipped);
         const kept = reviews.findIndex(review => review.hash === shown);
         index = step(kept === -1 ? index : kept, 0, reviews.length);
         show();
@@ -83,7 +98,7 @@
         show();
       });
 
-      const reload = () => load().catch(error => { main.textContent = String(error); });
+      const reload = () => load().catch(error => { main.textContent = error.message; });
       reload();
       import.meta.hot?.on('tf:reviews', reload);
     </script>

@@ -38,12 +38,3 @@ export const writeSetting = async (root: string, key: string, value: unknown): P
   await mkdir(path.join(root, SETTINGS_DIR), { recursive: true });
   await writeFile(path.join(root, SETTINGS_DIR, SETTINGS_FILE), `${JSON.stringify(all, null, 2)}\n`);
 };
-
-// What Kevin types in the pane: `80` or `true` keep their type, anything that isn't JSON is text.
-export const parseValue = (text: string): unknown => {
-  try {
-    return JSON.parse(text);
-  } catch {
-    return text;
-  }
-};

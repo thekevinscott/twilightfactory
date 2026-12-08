@@ -7,7 +7,6 @@ import { createServer, type Plugin, type ServerOptions } from "vite";
 import { askLoop } from "./active-session.js";
 import { loadConfig } from "./config.js";
 import { githubRepo } from "./github-repo.js";
-import { listReviewFiles, markReviewFileReviewed, reviewImagePath } from "./review-files.js";
 
 const MARK = "x-tf-review";
 const FIRST_PORT = 41_000;
@@ -42,27 +41,29 @@ const json = (res: ServerResponse, status: number, body: unknown) => {
   res.end(JSON.stringify(body));
 };
 
-// tf's loop holds the checkout's one dirsql instance (#1474). Undefined when no loop answers, so the server reads alone.
+class NoLoop extends Error {}
+
+// tf's loop holds the checkout's one dirsql instance, so with no loop there is nothing to read (#1474).
 const fromLoop = async (checkout: string, method: "GET" | "POST", pathname: string) => {
   const repo = await githubRepo(checkout).catch(() => undefined);
   const answer = repo === undefined ? undefined : await askLoop(repo, method, pathname).catch(() => undefined);
-  if (answer === undefined) { return; }
+  if (answer === undefined) { throw new NoLoop(); }
   if (answer.status !== 200) { throw new Error(`tf's loop answered ${answer.status} to ${method} ${pathname}`); }
   return answer.body;
 };
 
 const query = (params: Record<string, string>) => new URLSearchParams(params).toString();
 
-const list = async (checkout: string) => ((await fromLoop(checkout, "GET", "/reviews"))?.reviews as object[] | undefined) ?? listReviewFiles(checkout);
+const list = async (checkout: string) => (await fromLoop(checkout, "GET", "/reviews")).reviews as object[];
 
-const imagePath = async (checkout: string, hash: string, name: string) => {
-  const answer = await fromLoop(checkout, "GET", `/reviews/image?${query({ hash, name })}`);
-  return answer ? ((answer.path as string | null) ?? undefined) : reviewImagePath(checkout, hash, name);
-};
+const imagePath = async (checkout: string, hash: string, name: string) =>
+  ((await fromLoop(checkout, "GET", `/reviews/image?${query({ hash, name })}`)).path as string | null) ?? undefined;
 
 const mark = async (checkout: string, hash: string) =>
-  ((await fromLoop(checkout, "POST", `/reviews/reviewed?${query({ hash })}`)) as { found: boolean; url?: string } | undefined)
-  ?? markReviewFileReviewed(checkout, hash);
+  (await fromLoop(checkout, "POST", `/reviews/reviewed?${query({ hash })}`)) as { found: boolean; url?: string };
+
+const pullRequest = async (checkout: string, hash: string) =>
+  ((await fromLoop(checkout, "GET", `/reviews/pull-request?${query({ hash })}`)).pullRequest as object | null) ?? undefined;
 
 const RETRY_MS = 1000;
 
@@ -99,16 +100,21 @@ const answer = async (checkout: string, req: IncomingMessage, res: ServerRespons
   }
   if (req.method !== "GET") { return json(res, 405, {}); }
   if (hash === "") { return json(res, 200, await list(checkout)); }
+  if (name === "pull-request") {
+    const found = await pullRequest(checkout, hash);
+    return found ? json(res, 200, found) : json(res, 404, {});
+  }
   return serveImage(checkout, res, hash, name);
 };
 
 // `/api/reviews` lists the review files; `/api/reviews/<hash>/<image>` serves an image beside one;
+// `/api/reviews/<hash>/pull-request` is a `target = "pr"` one's merged pull request (#1507);
 // POST `/api/reviews/<hash>/reviewed` marks one reviewed through a PR of its own (#1446, #1460).
 const reviewApi = (checkout: string): Plugin => ({
   name: "tf-review-api",
   async configureServer(server) {
     server.middlewares.use("/api/reviews", (req: IncomingMessage, res: ServerResponse) => {
-      answer(checkout, req, res).catch(() => json(res, 500, {}));
+      answer(checkout, req, res).catch((error: unknown) => (error instanceof NoLoop ? json(res, 503, { error: "tf isn't running" }) : json(res, 500, {})));
     });
     // The page reloads its list on this event (#1482).
     await followReviews(checkout, () => server.ws.send({ type: "custom", event: "tf:reviews" }));

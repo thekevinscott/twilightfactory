@@ -1,0 +1,9 @@
+target = "file"
+commit = "8cedebf3"
+file = "packages/twilight-factory/src/review-files.ts"
+line = 66
+column = 1
+level = 2
+comment = "The card's PR number and title come from GitHub's merge commit in git, not from GitHub, so a PR merged by squash or rebase, or not yet merged, shows as 'from commit <subject>'. Two git calls per review file on each list."
+source = "issue #1503"
+created = 2026-12-08T02:36:32Z

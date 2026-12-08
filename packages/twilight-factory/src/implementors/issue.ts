@@ -45,6 +45,8 @@ export interface IssueAgentContext {
   cwd: string;
   issue: { number: number; title: string; labels: readonly string[] };
   launch: AgentTarget["launch"];
+  // The issue's state from gh's latest event, read when delivering.
+  closed?: () => boolean;
 }
 
 const branchPullRequests = ({ github, repo }: IssueAgentContext, branch: string) => gh.branchPullRequests(github, repo, branch);
@@ -55,17 +57,42 @@ const holds = (dir: string, sha: string) => git(dir, "merge-base", "--is-ancesto
 
 // Kevin closing the branch's PR unmerged rejects its commits: tf never pushes them into another PR (#1103). A branch
 // reset since then holds none of them, so a PR closed before that is history.
-const rejected = async (dir: string, pulls: gh.IssuePullRequest[]) => {
+const rejectedHeads = async (dir: string, pulls: gh.IssuePullRequest[]) => {
+  const heads: string[] = [];
   for (const pr of pulls) {
-    if (pr.closed && !pr.merged && (await holds(dir, pr.headSha))) { return true; }
+    if (pr.closed && !pr.merged && (await holds(dir, pr.headSha))) { heads.push(pr.headSha); }
   }
-  return false;
+  return heads;
+};
+
+const rejected = async (dir: string, pulls: gh.IssuePullRequest[]) => (await rejectedHeads(dir, pulls)).length > 0;
+
+const latest = async (dir: string, heads: string[]) => {
+  let last = heads[0] as string;
+  for (const head of heads.slice(1)) {
+    if (await git(dir, "merge-base", "--is-ancestor", last, head).then(() => true, () => false)) { last = head; }
+  }
+  return last;
+};
+
+// The agent's commits after the rejected ones were never delivered, so they move onto main instead of going with them
+// (#1518). One that conflicts there stays under refs/tf/undelivered/<branch>.
+const dropRejected = async (dir: string, branch: string, head: string) => {
+  if ((await git(dir, "rev-parse", "HEAD")) === (await git(dir, "rev-parse", head))) {
+    await git(dir, "reset", "-q", "--hard", "origin/main");
+    return;
+  }
+  const moved = await git(dir, "rebase", "-q", "--onto", "origin/main", head).then(() => true, () => false);
+  if (moved) { return; }
+  await git(dir, "rebase", "--abort").catch(() => undefined);
+  await git(dir, "update-ref", `refs/tf/undelivered/${branch}`, "HEAD");
+  await git(dir, "reset", "-q", "--hard", "origin/main");
 };
 
 // With the issue still open, the rejection asks for a fresh attempt from main (#1115). The remote branch goes too, so
 // the new agent's push merges none of it back; GitHub can still restore it from the closed PR.
-const restart = async (dir: string, branch: string) => {
-  await git(dir, "reset", "-q", "--hard", "origin/main");
+const restart = async (dir: string, branch: string, head: string) => {
+  await dropRejected(dir, branch, head);
   await git(dir, "push", "-q", "origin", "--delete", branch).catch(() => undefined);
   await git(dir, "update-ref", "-d", `refs/remotes/origin/${branch}`).catch(() => undefined);
   const file = path.join(dir, ISSUE_STATE_FILE);
@@ -78,11 +105,12 @@ const restart = async (dir: string, branch: string) => {
 // the branch on every push (#1188).
 // A close can land after the tick read the issue open; its agent's commits are never delivered (#1497).
 const deliver = (context: IssueAgentContext, branch: string) => async (dir: string) => {
-  const { github, repo, issue } = context;
-  if (await gh.issueClosed(github, repo, issue.number)) { return; }
+  const { github, repo, issue, closed } = context;
+  if (closed?.()) { return; }
   const pulls = await branchPullRequests(context, branch);
-  if (await rejected(dir, pulls)) {
-    await restart(dir, branch);
+  const heads = await rejectedHeads(dir, pulls);
+  if (heads.length > 0) {
+    await restart(dir, branch, await latest(dir, heads));
     return;
   }
   const open = pulls.find(isOpen);
