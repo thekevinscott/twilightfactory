@@ -1,5 +1,6 @@
 // The "Main is green" gate. A pull request labeled run-ci passes or fails with its own
 // tests.yml run on its head; any other pull request passes or fails with main.
+import { setTimeout as delay } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
 
 export const RUN_CI_LABEL = 'run-ci';
@@ -29,6 +30,17 @@ export const latestFix = pulls =>
 const TEST_HARNESS = ['.github/workflows/tests.yml', '.github/actions/setup-tests/', 'tests/docker/', 'tests/vitest.config.ts'];
 export const testHarnessChanges = paths =>
   paths.filter(path => TEST_HARNESS.some(harness => (harness.endsWith('/') ? path.startsWith(harness) : path === harness)));
+
+// GitHub takes a few seconds to list a dispatched run. The dispatching gate run waits for it,
+// so the next gate run on the head, queued behind it, finds the run instead of dispatching another (#1677).
+export const waitForListed = async (list, sleep, tries = 30) => {
+  for (let attempt = 0; attempt < tries; attempt += 1) {
+    const run = await list();
+    if (run !== null) { return run; }
+    await sleep();
+  }
+  return null;
+};
 
 const decideRunCi = (ownRun, harnessChanges) => {
   if (harnessChanges.length > 0) {
@@ -130,6 +142,10 @@ const main = async () => {
       method: 'POST',
       body: JSON.stringify({ ref: HEAD_REF, inputs: { kind: 'plain' } }),
     });
+    await waitForListed(
+      async () => (await runs(`head_sha=${HEAD_SHA}&per_page=1`))[0] ?? null,
+      () => delay(2000),
+    );
   }
   console.log(result.message);
   if (!result.pass) { process.exitCode = 1; }
