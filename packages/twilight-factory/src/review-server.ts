@@ -7,7 +7,7 @@ import { createServer, type Plugin, type ServerOptions } from "vite";
 import { askLoop } from "./active-session.js";
 import { loadConfig } from "./config.js";
 import { githubRepo } from "./github-repo.js";
-import { listReviewFiles, markReviewFileReviewed, reviewChanges, reviewImagePath } from "./review-files.js";
+import { listReviewFiles, markReviewFileReviewed, reviewImagePath } from "./review-files.js";
 
 const MARK = "x-tf-review";
 const FIRST_PORT = 41_000;
@@ -64,20 +64,24 @@ const mark = async (checkout: string, hash: string) =>
   ((await fromLoop(checkout, "POST", `/reviews/reviewed?${query({ hash })}`)) as { found: boolean; url?: string } | undefined)
   ?? markReviewFileReviewed(checkout, hash);
 
+const RETRY_MS = 1000;
+
+// Only the loop watches the review files (#1474). Undefined when no loop answers.
 const changed = async (checkout: string, seen: number) => {
   const answer = await fromLoop(checkout, "GET", `/reviews/changed?${query({ seen: String(seen) })}`).catch(() => undefined);
-  return answer ? (answer.count as number) : reviewChanges(checkout, seen);
+  return answer ? (answer.count as number) : undefined;
 };
 
-// Waits for the watch to start before the server listens, so a change made once the URL prints reaches the page.
+// Waits for the loop's first count before the server listens, so a change made once the URL prints reaches the page.
 const followReviews = async (checkout: string, send: () => void) => {
   const follow = (seen: number) => {
     changed(checkout, seen).then(next => {
-      send();
+      if (next === undefined) { return setTimeout(() => follow(seen), RETRY_MS); }
+      if (seen !== -1) { send(); }
       follow(next);
     }, () => undefined);
   };
-  follow(await changed(checkout, -1));
+  follow((await changed(checkout, -1)) ?? -1);
 };
 
 const serveImage = async (checkout: string, res: ServerResponse, hash: string, name: string) => {
