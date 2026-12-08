@@ -1,0 +1,7 @@
+target = "file"
+commit = "6e665e5c"
+file = "tests/specs/twilight-factory/flag.test.ts"
+line = 29
+column = 1
+level = 2
+comment = "The spec requires at least one review file in the repo, so the per-file field check is never empty. If reviewed files are ever deleted rather than kept, this assertion needs to go."

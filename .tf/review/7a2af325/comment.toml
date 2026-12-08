@@ -1,0 +1,4 @@
+target = "pr"
+commit = "6e665e5c"
+level = 2
+comment = "The issue leaves `{hash}` open. Picked a short random hex name (`openssl rand -hex 4`): content hashes change once `[reviewed]` is added, and the folder must not move."
