@@ -1,5 +1,5 @@
 target = "file"
-commit = "afa234e4"
+commit = "36a3303a"
 file = "packages/gh/src/issue-watchers.ts"
 line = 69
 column = 1
