@@ -1,0 +1,9 @@
+target = "file"
+commit = "38df5d33"
+file = "tests/specs/claude-code/tf-mod-no-footer.test.ts"
+line = 26
+column = 50
+level = 3
+comment = "tf-mod-no-footer lost 'tests running (plain)' after two refreshes in runs 48112288987 and 48118975106, both fast (2.6s, 2.8s). It is not 7c20df13: run 48112288987 predates it, and its fixture lists no pull requests, so no event stream starts. It passed locally at full speed (2.5s) and in a container at 0.4 CPU (9.1s), where the row still read 'tests running (plain)' after the refreshes. Code reading found no path from the branch's mod changes (c73c1f05 drops the emoji only before main is known; 52a46cb9 touches subagent ends) to a changed status row. The row can only lose that text to a failed `tf state` read ('tf crashed'), a rate-limit error line, or a redraw caught mid-write, so the CI cause is unknown. No code change made. The orchestrator then had c73c1f05 reverted (c8c7adc3), as the one live status-row commit since the last run where no-footer passed; tf-mod-status-row-width, which it fixed and which already fails on main, is left to a follow-up."
+source = "pr #1713"
+created = 2026-12-08T17:53:37Z

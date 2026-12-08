@@ -1,0 +1,9 @@
+target = "file"
+commit = "fbcb0c0d"
+file = "tests/specs/claude-code/tf-mod-clear.test.ts"
+line = 26
+column = 1
+level = 2
+comment = "Spec changed per #1714: the GitHub-read check after /clear became a count of the pane's `tf state` calls, logged by a wrapper cli.js like tf-mod-loop-returns uses. It already passes on main's code; with no /clear it fails with `expected 1 to be greater than 1`."
+source = "issue #1714"
+created = 2026-12-08T16:33:39Z

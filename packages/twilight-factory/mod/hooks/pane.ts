@@ -6,7 +6,7 @@ import { wanted } from './format'
 import { owns } from './issue'
 import { MENU_ROWS } from './menu'
 import { liveAgents } from './running'
-import type { Fading, Issue, Opened, Review, RunMenu, Running, ScheduledView, SettingsView, Snapshot } from '../types'
+import type { Fading, Issue, Opened, Review, RunMenu, Running, ScheduledView, SearchView, SettingsView, Snapshot } from '../types'
 
 // The pane's state, shared by the features that draw into it.
 
@@ -35,6 +35,8 @@ export const scheduled = atom({ plugin: 'tf', key: 'scheduled' } as const, { ope
 
 // The robot button's popover: a border above and below, the Esc hint, then a row per agent, or one saying there are none.
 export const scheduledRows = ({ agents: listed }: ScheduledView) => 3 + Math.max(1, listed?.length ?? 0)
+
+export const search = atom({ plugin: 'tf', key: 'search' } as const, { open: false, text: '' } as SearchView, { shape: 'search-1' })
 
 export const agents = atom({ plugin: 'tf', key: 'agents' } as const, [] as Running[], { shape: 'agents-2' })
 
@@ -97,7 +99,7 @@ async function extraRows($: EngineInterface, number: number) {
     const faded = (await read($, fading)).issues.filter(({ issue }) => shown.issues.every(({ number: open }) => open !== issue.number)).length
     // wanted counts the rule and header rows only with open issues listed; fading rows draw under them too.
     const header = shown.issues.length === 0 && faded > 0 ? 2 : 0
-    const extra = subs + faded + header + (session.bar ? 1 : 0)
+    const extra = subs + faded + header + (session.bar ? 1 : 0) + Number((await read($, search)).open)
     const rows = wanted(shown, { number: 0 }) + extra
     const shownSettings = await read($, settings)
     const shownScheduled = await read($, scheduled)
