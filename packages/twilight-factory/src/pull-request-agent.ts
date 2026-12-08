@@ -10,7 +10,7 @@ const commentLines = (comments: readonly Comment[]) =>
 const commentDir = PULL_REQUEST_STATE_FILE.replace(/\/[^/]+$/, "");
 
 // Kevin wants main fixed in minutes, not one agent's hour (#1643).
-export const FIXER_BRIEF = "Group the failures by cause or area and give each group to its own subagent at once, then merge their commits. Your subagents never run tests, not even single ones: they write code, lint and typecheck. Only you run tests, and you keep that load down. Finish, and let tf push, as soon as your branch fails nothing beyond main's last run: the gate passes, the fix merges with partial progress, and the rest gets the next round.";
+export const FIXER_BRIEF = "Group the failures by cause or area and give each group to its own subagent at once, then merge their commits. Your subagents never run tests locally: each writes code, lints, typechecks and runs its specs on GitHub Actions with `tf test`, which takes vitest's args. Run yours the same way, not on this box. Finish, and let tf push, as soon as your branch fails nothing beyond main's last run: the gate passes, the fix merges with partial progress, and the rest gets the next round.";
 
 const failedRunStep = (failedRun: string | undefined) =>
   failedRun
@@ -28,7 +28,7 @@ export const pullRequestAgentPrompt = (
 
 1. Run \`git fetch origin\`, then merge \`origin/${pr.head}\` into the branch, in case it moved since your last push: \`git merge origin/${pr.head}\`. Then merge \`origin/${pr.base}\` into the branch: \`git merge origin/${pr.base}\`. Always merge it, even when \`git merge-tree\` says it merges cleanly: GitHub can call a pull request conflicting that git merges without one, and only a new head makes it look again. Never rebase. Resolve each conflict so the pull request keeps its intent and the base keeps its changes. ${REINSTALL}
 2. Act on the comments below that ask for a change to the code.${failedRunStep(failedRun)}
-3. Lint and typecheck if the repository has them. Do not run the test suite; CI runs it.
+3. Lint and typecheck if the repository has them. Do not run the test suite; CI runs it. To check a spec, prefer \`tf test <spec>\`, which runs it on GitHub Actions, to a local run.
 4. Commit your work. Do not push: tf pushes your commits.
 5. Nobody will answer a question. When you hit one, such as a conflict with no clear resolution, decide yourself: pick the simplest choice that fits, and commit. Flag the decision with a \`.tf/review/{hash}/comment.toml\` file from AGENTS.md (\`level\` 0 most important to 4 least), committed with the change, with one line on why. Set \`source = "pr #${pr.number}"\` and \`created\` to the time you write it.
 6. Write to \`${commentDir}/comment.md\` only when there is nothing to change, such as a reply to a comment that asks a question. tf posts it on the pull request.
