@@ -1,0 +1,9 @@
+target = "file"
+commit = "4e68aa49"
+file = ".github/workflows/recheck-blocked.yml"
+line = 27
+column = 1
+level = 3
+comment = "Kept the recheck loops over both `pull_request` and `pull_request_target` in recheck-blocked.yml and recheck-run-ci.yml: the agent can't list open PRs, and ones opened before this change still carry `pull_request` gate runs. Drop `pull_request` from both loops (and the spec's 'both events' test) once those have merged."
+source = "issue #1614"
+created = 2026-12-08T06:05:40Z
