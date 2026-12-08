@@ -101,6 +101,7 @@ const opened = (entry: Entry): Found<Issue> => ({ type: "issues.opened", key: `$
 const closed = (entry: Entry): Found<Issue> => ({ type: "issues.closed", key: `${entry.number}:${entry.closed_at}`, data: toIssue(entry) });
 const reopened = (entry: Entry): Found<Issue> => ({ type: "issues.reopened", key: `${entry.number}:${entry.updated_at}`, data: toIssue(entry) });
 const edited = (entry: Entry): Found<Issue> => ({ type: "issues.edited", key: `${entry.number}:${editOf(entry)}`, data: toIssue(entry) });
+const BY_ACTION = { opened, edited, closed, reopened };
 const labeling = (type: "issues.labeled" | "issues.unlabeled", entry: Entry, label: string): Found<LabeledIssue> => ({
   type,
   key: `${entry.number}:${label}:${labelsOf(entry).join(",")}`,
@@ -277,11 +278,8 @@ export const issueWatcher = () => {
         }
         const { payload } = webhook;
         const entry = payload.issue as Entry;
-        if (payload.action === "opened") { return [opened(entry)]; }
-        if (payload.action === "edited") { return [edited(entry)]; }
-        if (payload.action === "closed") { return [closed(entry)]; }
-        if (payload.action === "reopened") { return [reopened(entry)]; }
-        return [labeling(`issues.${payload.action}`, entry, payload.label?.name ?? "")];
+        if (payload.action === "labeled" || payload.action === "unlabeled") { return [labeling(`issues.${payload.action}`, entry, payload.label?.name ?? "")]; }
+        return [BY_ACTION[payload.action](entry)];
       },
     },
     poll,
