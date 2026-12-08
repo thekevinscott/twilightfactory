@@ -70,6 +70,18 @@
     padding-block: 0; padding-inline: 1.25rem;
   }
 
+  .deck {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 1rem;
+    margin-block: 1.5rem 0;
+    font-family: var(--mono);
+    color: var(--muted);
+  }
+
+  #position { min-inline-size: 7ch; text-align: center; font-variant-numeric: tabular-nums; }
+
   .empty { color: var(--muted); font-family: var(--mono); }
 
   .card {
@@ -224,4 +236,8 @@
   button:disabled { opacity: 0.5; cursor: progress; }
 
   a { color: rgb(255 197 107); }
+
+  .deck button { font-size: 1.1rem; min-inline-size: 3rem; }
+
+  .deck button:disabled { cursor: default; opacity: 0.3; }
 }

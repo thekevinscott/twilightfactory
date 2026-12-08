@@ -17,26 +17,66 @@
         <rect class="lamp" x="1003" y="14" width="3" height="3" />
       </svg>
     </header>
+    <nav class="deck" aria-label="review files">
+      <button type="button" data-step="-1" aria-label="previous">&larr;</button>
+      <span id="position"></span>
+      <button type="button" data-step="1" aria-label="next">&rarr;</button>
+    </nav>
     <main id="reviews"><p class="empty">Loading…</p></main>
     <script type="module">
       import { card } from "./card.js";
+      import { order, position, step } from "./deck.js";
 
       const NONE = 'No review files in .tf/review/.';
       const main = document.querySelector('#reviews');
       const tally = document.querySelector('#tally');
+      const at = document.querySelector('#position');
+      const back = document.querySelector('[data-step="-1"]');
+      const forward = document.querySelector('[data-step="1"]');
 
-      const count = (reviews, test, label) => `${reviews.filter(test).length} ${label}`;
+      let reviews = [];
+      let index = 0;
+      let shown = null;
+
+      const count = (test, label) => `${reviews.filter(test).length} ${label}`;
+
+      const show = () => {
+        shown = reviews[index]?.hash ?? null;
+        at.textContent = reviews.length > 0 ? position(index, reviews.length) : '';
+        back.disabled = index === 0;
+        forward.disabled = index >= reviews.length - 1;
+        if (reviews.length === 0) {
+          main.replaceChildren(Object.assign(document.createElement('p'), { className: 'empty', textContent: NONE }));
+          return;
+        }
+        main.innerHTML = card(reviews[index]);
+      };
+
+      const move = delta => {
+        index = step(index, delta, reviews.length);
+        show();
+      };
 
       const load = async () => {
-        const reviews = await (await fetch('/api/reviews')).json();
+        reviews = order(await (await fetch('/api/reviews')).json());
         tally.textContent = [
-          count(reviews, review => !review.reviewed, 'open'),
-          count(reviews, review => !review.reviewed && review.level === 0, 'at level 0'),
-          count(reviews, review => review.reviewed, 'reviewed'),
+          count(review => !review.reviewed, 'open'),
+          count(review => !review.reviewed && review.level === 0, 'at level 0'),
+          count(review => review.reviewed, 'reviewed'),
         ].join(' · ');
-        main.innerHTML = reviews.map(card).join('');
-        if (reviews.length === 0) { main.append(Object.assign(document.createElement('p'), { className: 'empty', textContent: NONE })); }
+        const kept = reviews.findIndex(review => review.hash === shown);
+        index = step(kept === -1 ? index : kept, 0, reviews.length);
+        show();
       };
+
+      back.addEventListener('click', () => move(-1));
+      forward.addEventListener('click', () => move(1));
+
+      document.addEventListener('keydown', event => {
+        if (event.target.closest?.('input, textarea, select')) { return; }
+        if (event.key === 'ArrowLeft') { move(-1); }
+        if (event.key === 'ArrowRight') { move(1); }
+      });
 
       main.addEventListener('click', async event => {
         const button = event.target.closest('[data-mark]');
