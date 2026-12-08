@@ -1,6 +1,6 @@
-import { machine } from "twilight-state-machine";
+import { machine } from 'twilight-state-machine';
 
-export type TrainState = "BUILD" | "AUTO_MERGE" | "WAIT";
+export type TrainState = 'BUILD' | 'AUTO_MERGE' | 'WAIT';
 
 // An open pull request into main, other than the train PR.
 export interface Feeder {
@@ -14,7 +14,7 @@ export interface Feeder {
 // The open pull request from `train` into main.
 export interface Train {
   // The required check on train's head; pending until it has finished, including before it starts.
-  ci: "pending" | "success" | "failure";
+  ci: 'pending' | 'success' | 'failure';
   // Train doesn't contain main's head.
   behind: boolean;
   autoMerge: boolean;
@@ -40,13 +40,23 @@ const stale = (feeders: Feeder[], { riders, leftOut }: Train): boolean => {
 };
 
 export const trainState = ({ feeders, train }: TrainInput): TrainState => {
-  if (train === null) { return candidates(feeders).length > 0 ? "BUILD" : "WAIT"; }
-  if (train.ci === "pending") { return "WAIT"; }
-  if (train.behind) { return "BUILD"; }
-  if (!train.autoMerge) { return "AUTO_MERGE"; }
+  if (train === null) {
+    return candidates(feeders).length > 0 ? 'BUILD' : 'WAIT';
+  }
+  if (train.ci === 'pending') {
+    return 'WAIT';
+  }
+  if (train.behind) {
+    return 'BUILD';
+  }
+  if (!train.autoMerge) {
+    return 'AUTO_MERGE';
+  }
   // A passed train lands on auto-merge; anything new waits for the next one.
-  if (train.ci === "success") { return "WAIT"; }
-  return stale(feeders, train) ? "BUILD" : "WAIT";
+  if (train.ci === 'success') {
+    return 'WAIT';
+  }
+  return stale(feeders, train) ? 'BUILD' : 'WAIT';
 };
 
 export const trainMachine = (inputs: TrainInputs): AsyncGenerator<TrainState, void, undefined> => machine(inputs, trainState);

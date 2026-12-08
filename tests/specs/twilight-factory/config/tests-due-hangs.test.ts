@@ -10,10 +10,7 @@ test('A tests_due command that hangs is killed after the timeout and counts as n
   writeFileSync(path.join(cwd, '.twilightfactory.toml'), "tests_due = 'sleep 600'\n");
   process.env.TF_TESTS_DUE_TIMEOUT_MS = '500';
   try {
-    const result = await Promise.race([
-      testsDue(cwd, { inProgress: false, lastRun: null, newCommits: 1 }),
-      sleep(5000).then(() => 'still running after 5s'),
-    ]);
+    const result = await Promise.race([testsDue(cwd, { inProgress: false, lastRun: null, newCommits: 1 }), sleep(5000).then(() => 'still running after 5s')]);
     expect(result).toMatchObject({ due: false, failure: { exitCode: null } });
   } finally {
     delete process.env.TF_TESTS_DUE_TIMEOUT_MS;

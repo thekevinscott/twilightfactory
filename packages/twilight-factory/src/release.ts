@@ -1,4 +1,4 @@
-import type { ReleaseCandidate } from "twilight-gh";
+import type { ReleaseCandidate } from 'twilight-gh';
 
 const NOT_SHIPPED = [/^tests\//, /^docs\//, /^\.github\//, /\.md$/];
 
@@ -10,4 +10,4 @@ export const isDue = (candidate: ReleaseCandidate | null | Error | undefined): c
   candidate !== null && candidate !== undefined && !(candidate instanceof Error) && warrantsRelease(candidate);
 
 // Date first so tags sort by time; the short sha keeps two releases on one day apart.
-export const releaseTag = (sha: string, now = new Date()) => `v${now.toISOString().slice(0, 10).replaceAll("-", ".")}-${sha.slice(0, 7)}`;
+export const releaseTag = (sha: string, now = new Date()) => `v${now.toISOString().slice(0, 10).replaceAll('-', '.')}-${sha.slice(0, 7)}`;

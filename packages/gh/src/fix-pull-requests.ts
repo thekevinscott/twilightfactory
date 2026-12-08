@@ -1,7 +1,7 @@
-import type { Octokit } from "@octokit/rest";
+import type { Octokit } from '@octokit/rest';
 
 const split = (repo: string) => {
-  const [owner = "", name = ""] = repo.split("/");
+  const [owner = '', name = ''] = repo.split('/');
   return { owner, repo: name };
 };
 
@@ -50,7 +50,9 @@ export const fixPullRequest = async (github: Octokit, repo: string, issues: numb
   const nodes = closingNodes(await fixIssues(github, repo, issues));
   let found: FixPullRequest | null = null;
   for (const node of nodes) {
-    if ((node.closed && !node.merged) || (found && found.number > node.number)) { continue; }
+    if ((node.closed && !node.merged) || (found && found.number > node.number)) {
+      continue;
+    }
     found = { number: node.number, branch: node.headRefName, headSha: node.headRefOid, merged: node.merged };
   }
   return found;
@@ -70,7 +72,7 @@ const issuePullRequestsQuery = `query IssuePullRequests($owner: String!, $repo: 
   }
 }`;
 
-export const ICEBOX_LABEL = "icebox";
+export const ICEBOX_LABEL = 'icebox';
 
 // An iceboxed issue gets no new agent, though one already at work is left alone (#750).
 export const iceboxed = async (github: Octokit, repo: string, issues: number[]): Promise<boolean> =>
@@ -84,12 +86,22 @@ export const issuePullRequests = async (github: Octokit, repo: string, issue: nu
   }>(issuePullRequestsQuery, { ...split(repo), number: issue });
   return (result.repository.issue?.closedByPullRequestsReferences.nodes ?? [])
     .filter(node => closed || node.merged || !node.closed)
-    .map(node => ({ number: node.number, branch: node.headRefName, headSha: node.headRefOid, merged: node.merged, draft: node.isDraft, url: node.url, closed: node.closed }))
+    .map(node => ({
+      number: node.number,
+      branch: node.headRefName,
+      headSha: node.headRefOid,
+      merged: node.merged,
+      draft: node.isDraft,
+      url: node.url,
+      closed: node.closed,
+    }))
     .toSorted((a, b) => b.number - a.number);
 };
 
 // Comments first, so the pull request says why it closed.
 export const closePullRequest = async (github: Octokit, repo: string, number: number, body?: string): Promise<void> => {
-  if (body !== undefined) { await github.rest.issues.createComment({ ...split(repo), issue_number: number, body }); }
-  await github.rest.pulls.update({ ...split(repo), pull_number: number, state: "closed" });
+  if (body !== undefined) {
+    await github.rest.issues.createComment({ ...split(repo), issue_number: number, body });
+  }
+  await github.rest.pulls.update({ ...split(repo), pull_number: number, state: 'closed' });
 };

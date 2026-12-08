@@ -1,9 +1,9 @@
-import { machine } from "twilight-state-machine";
+import { machine } from 'twilight-state-machine';
 
-export type AgentState = "CREATE_WORKTREE" | "START_AGENT" | "WAIT" | "COMMENT" | "DELIVER" | "PUSH";
+export type AgentState = 'CREATE_WORKTREE' | 'START_AGENT' | 'WAIT' | 'COMMENT' | 'DELIVER' | 'PUSH';
 
 export interface AgentStateFile {
-  state: "not-started" | "working" | "complete";
+  state: 'not-started' | 'working' | 'complete';
   tries: number;
   pid?: number;
   seen?: string;
@@ -28,16 +28,28 @@ const changedSince = (lastChange: string | undefined, seen: string | undefined) 
 
 export const agentState = (input: AgentInput): AgentState => {
   const { stateFile } = input;
-  if (stateFile === undefined) { return "CREATE_WORKTREE"; }
-  if (stateFile.state === "not-started") { return "START_AGENT"; }
-  if (stateFile.state === "working") {
-    if (!input.alive) { return "START_AGENT"; }
-    return input.pushesEarly && input.hasCommits && !input.delivered ? "PUSH" : "WAIT";
+  if (stateFile === undefined) {
+    return 'CREATE_WORKTREE';
   }
-  if (input.hasCommits && !input.delivered) { return "DELIVER"; }
-  if (changedSince(input.lastChange, stateFile.seen)) { return "START_AGENT"; }
-  if (!input.hasCommits) { return stateFile.finished ? "WAIT" : "COMMENT"; }
-  return "WAIT";
+  if (stateFile.state === 'not-started') {
+    return 'START_AGENT';
+  }
+  if (stateFile.state === 'working') {
+    if (!input.alive) {
+      return 'START_AGENT';
+    }
+    return input.pushesEarly && input.hasCommits && !input.delivered ? 'PUSH' : 'WAIT';
+  }
+  if (input.hasCommits && !input.delivered) {
+    return 'DELIVER';
+  }
+  if (changedSince(input.lastChange, stateFile.seen)) {
+    return 'START_AGENT';
+  }
+  if (!input.hasCommits) {
+    return stateFile.finished ? 'WAIT' : 'COMMENT';
+  }
+  return 'WAIT';
 };
 
 export const agentMachine = (inputs: AgentInputs): AsyncGenerator<AgentState, void, undefined> => machine(inputs, agentState);

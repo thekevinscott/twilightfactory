@@ -21,10 +21,11 @@ const workflow = (file: string): Workflow =>
 // == and !=, startsWith(), always(), && and ||, and parentheses. Anything else throws.
 type Value = string | boolean;
 const evaluate = (expression: string, context: { headRef: string; event: string }): Value => {
-  const tokens = expression
-    .trim()
-    .replace(/^\$\{\{(?<body>[\s\S]*)\}\}$/, '$<body>')
-    .match(/'[^']*'|&&|\|\||==|!=|[(),]|[\w.]+|\S/g) ?? [];
+  const tokens =
+    expression
+      .trim()
+      .replace(/^\$\{\{(?<body>[\s\S]*)\}\}$/, '$<body>')
+      .match(/'[^']*'|&&|\|\||==|!=|[(),]|[\w.]+|\S/g) ?? [];
   let at = 0;
   const next = () => {
     at += 1;
@@ -122,8 +123,7 @@ test('A feeder pull request runs no tests', () => {
   expect(Object.keys(workflow('tests.yml').on).sort()).toEqual(['workflow_call', 'workflow_dispatch']);
 });
 
-const nameOf = ([id, job]: [string, Job], headRef: string) =>
-  job.name?.includes('${{') ? String(evaluate(job.name, pr(headRef))) : (job.name ?? id);
+const nameOf = ([id, job]: [string, Job], headRef: string) => (job.name?.includes('${{') ? String(evaluate(job.name, pr(headRef))) : (job.name ?? id));
 
 test('A train pull request reports the stable "Train tests" check, and a feeder never does', () => {
   const checks = Object.entries(train().jobs).filter(([, job]) => job.uses === undefined);

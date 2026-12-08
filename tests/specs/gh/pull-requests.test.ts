@@ -15,7 +15,9 @@ const poll = async (polls: number) => {
   const fetch = async (url: string, init: RequestInit) => {
     const response = await session.fetch(url, init);
     reads += 1;
-    if (reads >= polls) { done(); }
+    if (reads >= polls) {
+      done();
+    }
     return response;
   };
   const hub = new gh.GH({
@@ -26,7 +28,9 @@ const poll = async (polls: number) => {
     onError: error => console.error(error),
   });
   const seen: gh.GitHubEvent[] = [];
-  for (const type of ['pull_request.opened', 'pull_request.edited', 'pull_request.closed'] as const) { hub.on(type, event => void seen.push(event)); }
+  for (const type of ['pull_request.opened', 'pull_request.edited', 'pull_request.closed'] as const) {
+    hub.on(type, event => void seen.push(event));
+  }
   await finished;
   await hub.stop();
   return { events: seen, requests: session.requests };

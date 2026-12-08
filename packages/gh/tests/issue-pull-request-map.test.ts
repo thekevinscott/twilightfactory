@@ -1,6 +1,6 @@
-import { expect, test } from "vitest";
-import * as gh from "../src/index.js";
-import { delivery, pull, repo, secret } from "./fake-pulls.js";
+import { expect, test } from 'vitest';
+import * as gh from '../src/index.js';
+import { delivery, pull, repo, secret } from './fake-pulls.js';
 
 interface Node {
   number: number;
@@ -32,10 +32,12 @@ const fake = () => {
   const state = { nodes: [] as Node[] };
   let queries = 0;
   const fetch = async (url: string, init: RequestInit) => {
-    if (!url.endsWith("/graphql")) { return Response.json([]); }
+    if (!url.endsWith('/graphql')) {
+      return Response.json([]);
+    }
     queries += 1;
     const { query } = JSON.parse(String(init.body)) as { query: string };
-    const aliases = [...query.matchAll(/(?<alias>\w+):\s*pullRequests\(/g)].map(match => match.groups?.alias ?? "");
+    const aliases = [...query.matchAll(/(?<alias>\w+):\s*pullRequests\(/g)].map(match => match.groups?.alias ?? '');
     const connections = Object.fromEntries(aliases.map(alias => [alias, { nodes: state.nodes }]));
     return Response.json({ data: { repository: connections } });
   };
@@ -46,8 +48,8 @@ const fake = () => {
 };
 
 // #1389: one issue-to-PR map, fed by pull_request events, instead of a GraphQL lookup per item on every tick.
-test("The issue-to-PR map reads GitHub once, however often it is asked, until a pull request event", async () => {
-  expect(gh).toHaveProperty("issuePullRequestMap");
+test('The issue-to-PR map reads GitHub once, however often it is asked, until a pull request event', async () => {
+  expect(gh).toHaveProperty('issuePullRequestMap');
   const { github, events, state, queries } = fake();
   state.nodes = [node(7, [4]), node(9, [4, 5]), node(3, [4], { closed: true }), node(2, [4], { merged: true, closed: true })];
   const map = gh.issuePullRequestMap(events, github, repo);
@@ -61,7 +63,7 @@ test("The issue-to-PR map reads GitHub once, however often it is asked, until a 
   expect(queries()).toBe(1);
 
   state.nodes = [node(7, [6])];
-  await events.receive(await delivery("edited", pull(7, { body: "Fixes #6" })));
+  await events.receive(await delivery('edited', pull(7, { body: 'Fixes #6' })));
   await events.idle();
   expect(await map.closes(7)).toEqual([6]);
   expect((await map.pullRequests(6)).map(({ number }) => number)).toEqual([7]);

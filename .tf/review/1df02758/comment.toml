@@ -1,0 +1,9 @@
+target = "file"
+commit = "07471fe3"
+file = "AGENTS.md"
+line = 93
+column = 1
+level = 2
+comment = "Merge conflict with main's 'agents don't start subagents, except the fixer' line: kept this PR's rule that any agent may start subagents, and added main's #1651 reference."
+source = "pr #1644"
+created = 2026-12-08T22:34:35Z

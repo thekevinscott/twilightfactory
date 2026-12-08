@@ -219,7 +219,10 @@ test('It keeps the worktree of a merged pull request while a process runs in it'
 // A Claude Code subagent runs inside its parent's process, so between commands no process is in its worktree (#687).
 test('It keeps the worktree of a merged pull request that changed within TF_HUNG_MS, as an agent may still be working in it', async ({ terminal }) => {
   const repo = repoWith('merged');
-  await waitForStatus(await startIn(terminal, repo, 'worktrees/closed', '600000'), '#44 merged: kept .worktrees/merged: it changed in the last 10 min, so an agent may still be working in it');
+  await waitForStatus(
+    await startIn(terminal, repo, 'worktrees/closed', '600000'),
+    '#44 merged: kept .worktrees/merged: it changed in the last 10 min, so an agent may still be working in it',
+  );
   expect(existsSync(path.join(repo, '.worktrees/merged'))).toBe(true);
   expect(hasBranch(repo, 'merged')).toBe(true);
 });

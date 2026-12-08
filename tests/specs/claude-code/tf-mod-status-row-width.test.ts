@@ -12,7 +12,10 @@ const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', impo
 const ringed = (term: ReturnType<typeof startClaude>) => () =>
   Array.from({ length: 40 }, (_, row) =>
     // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall's one way to read a cell's style.
-    Array.from({ length: COLS }, (__, col) => term._getCharAt(row, col)).filter(cell => cell.reverse).map(cell => cell.data).join(''),
+    Array.from({ length: COLS }, (__, col) => term._getCharAt(row, col))
+      .filter(cell => cell.reverse)
+      .map(cell => cell.data)
+      .join(''),
   );
 
 const column = (term: ReturnType<typeof startClaude>, text: string) => term.getByText(text).cells[0]?.col;

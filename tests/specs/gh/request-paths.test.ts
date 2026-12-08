@@ -4,7 +4,12 @@ import { offPath, plainReads } from '../../request-paths.ts';
 const api = 'https://api.github.com';
 const repo = `${api}/repos/thekevinscott/twilightfactory`;
 const get = (url: string) => ({ method: 'GET', url, authorization: null, body: '' });
-const query = (name: string) => ({ method: 'POST', url: `${api}/graphql`, authorization: null, body: JSON.stringify({ query: `query ${name} { viewer { login } }` }) });
+const query = (name: string) => ({
+  method: 'POST',
+  url: `${api}/graphql`,
+  authorization: null,
+  body: JSON.stringify({ query: `query ${name} { viewer { login } }` }),
+});
 
 // #1396: the allowlist holds only the plain reads the audit found (#1387-#1394), each with the issues that remove it.
 test('Each listed plain read names the audit issues whose call sites make it', () => {

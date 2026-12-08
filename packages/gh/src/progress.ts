@@ -1,4 +1,4 @@
-import type { Octokit } from "@octokit/rest";
+import type { Octokit } from '@octokit/rest';
 
 export interface TestsProgress {
   done: number;
@@ -9,7 +9,7 @@ export interface TestsProgress {
 const PROGRESS_CHECK = /^tests progress \(\d+\/\d+\)$/;
 
 const split = (repo: string) => {
-  const [owner = "", name = ""] = repo.split("/");
+  const [owner = '', name = ''] = repo.split('/');
   return { owner, repo: name };
 };
 
@@ -18,13 +18,20 @@ const split = (repo: string) => {
 export const testsProgress = async (github: Octokit, repo: string, sha: string): Promise<TestsProgress | undefined> => {
   const { data } = await github.rest.checks.listForRef({ ...split(repo), ref: sha, per_page: 100 });
   const shards = data.check_runs.filter(({ name }) => PROGRESS_CHECK.test(name));
-  if (shards.length === 0) { return undefined; }
+  if (shards.length === 0) {
+    return undefined;
+  }
   const progress: TestsProgress = { done: 0, total: 0, failed: [] };
   for (const { output } of shards) {
-    const [done = 0, total = 0] = (output.title ?? "").split("/").map(Number);
+    const [done = 0, total = 0] = (output.title ?? '').split('/').map(Number);
     progress.done += Number.isFinite(done) ? done : 0;
     progress.total += Number.isFinite(total) ? total : 0;
-    progress.failed.push(...(output.summary ?? "").split("\n").map(line => line.trim()).filter(line => line !== ""));
+    progress.failed.push(
+      ...(output.summary ?? '')
+        .split('\n')
+        .map(line => line.trim())
+        .filter(line => line !== ''),
+    );
   }
   return progress;
 };

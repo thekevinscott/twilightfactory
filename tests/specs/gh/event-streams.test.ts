@@ -65,8 +65,12 @@ const setup = ({ refuse = false, expiry = [] as string[] } = {}) => {
   writeFileSync(bin, fakeGh);
   chmodSync(bin, 0o755);
   writeFileSync(join(dir, 'events'), '');
-  if (refuse) { writeFileSync(join(dir, 'refuse'), ''); }
-  for (const [index, time] of expiry.entries()) { writeFileSync(join(dir, `expiry-${index + 1}`), time); }
+  if (refuse) {
+    writeFileSync(join(dir, 'refuse'), '');
+  }
+  for (const [index, time] of expiry.entries()) {
+    writeFileSync(join(dir, `expiry-${index + 1}`), time);
+  }
   const requests: { method: string; url: string }[] = [];
   const fetch = async (url: string, init: RequestInit) => {
     const method = init.method ?? 'GET';
@@ -75,7 +79,9 @@ const setup = ({ refuse = false, expiry = [] as string[] } = {}) => {
     if (pathname === `/repos/${repo}/pulls/7`) {
       return json({ ...pullRequest, state: 'closed', closed_at: closedAt, merged_at: closedAt, merged: true });
     }
-    if (pathname === `/repos/${repo}/pulls`) { return json(searchParams.get('state') === 'open' ? [pullRequest] : []); }
+    if (pathname === `/repos/${repo}/pulls`) {
+      return json(searchParams.get('state') === 'open' ? [pullRequest] : []);
+    }
     return json({ message: 'Not Found' }, 404);
   };
   const errors: unknown[] = [];

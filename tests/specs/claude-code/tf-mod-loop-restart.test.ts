@@ -25,7 +25,7 @@ const tfWithLoop = () => {
   return { pkg, down };
 };
 
-test("It shows a loop that exited on new code as restarting, not as an error, and keeps the last issues", async ({ terminal }) => {
+test('It shows a loop that exited on new code as restarting, not as an error, and keeps the last issues', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const { pkg, down } = tfWithLoop();
   const journal = loopJournal();

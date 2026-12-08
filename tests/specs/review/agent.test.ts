@@ -16,7 +16,7 @@ describe('The review agent', () => {
     expect(config.disabled).toBeUndefined();
   });
 
-  test("files findings as issues, never blocks a merge, and checks GitHub access goes through packages/gh", () => {
+  test('files findings as issues, never blocks a merge, and checks GitHub access goes through packages/gh', () => {
     expect(existsSync(path('system.md'))).toBe(true);
     const brief = read('system.md');
     expect(brief).toContain("we'll want a code review agent integrated into this factory too");

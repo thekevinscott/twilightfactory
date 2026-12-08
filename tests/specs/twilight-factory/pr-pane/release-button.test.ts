@@ -41,7 +41,9 @@ const toRelease = async (term: Term) => {
   term.keyUp();
   term.keyRight();
   await vi.waitFor(() => {
-    if (!cellAt(term, 'release due')?.reverse) { throw new Error('the release button is not highlighted'); }
+    if (!cellAt(term, 'release due')?.reverse) {
+      throw new Error('the release button is not highlighted');
+    }
   });
 };
 

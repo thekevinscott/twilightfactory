@@ -1,7 +1,7 @@
-import { machine } from "twilight-state-machine";
+import { machine } from 'twilight-state-machine';
 
 // AGENT enters the agent machine with the pull request's parameters (agent.md).
-export type PullRequestState = "DISABLE_AUTOMERGE" | "SET_TO_AUTOMERGE" | "AGENT" | "STOP_AGENT" | "STUCK" | "WAIT";
+export type PullRequestState = 'DISABLE_AUTOMERGE' | 'SET_TO_AUTOMERGE' | 'AGENT' | 'STOP_AGENT' | 'STUCK' | 'WAIT';
 
 export interface PullRequestInput {
   // From its start until it has delivered or commented; auto-merge stays off meanwhile, so the PR can't merge under it (#913).
@@ -27,16 +27,25 @@ export interface PullRequestInput {
 export type PullRequestInputs = { [K in keyof PullRequestInput]: AsyncIterable<PullRequestInput[K]> };
 
 export const pullRequestState = (input: PullRequestInput): PullRequestState => {
-  if (input.closed) { return input.agentWorking ? "STOP_AGENT" : "WAIT"; }
+  if (input.closed) {
+    return input.agentWorking ? 'STOP_AGENT' : 'WAIT';
+  }
   // Its agent working first keeps the worktree; the issue's agent waits for it.
-  if (input.issueAgentWorking && !input.agentWorking) { return input.autoMerge ? "DISABLE_AUTOMERGE" : "WAIT"; }
+  if (input.issueAgentWorking && !input.agentWorking) {
+    return input.autoMerge ? 'DISABLE_AUTOMERGE' : 'WAIT';
+  }
   const needsAgent = input.agentWorking || input.conflicted || input.newComments || input.ownTestsFailed || input.culprit;
   // Auto-merge goes off before the agent starts, or the PR can merge under it (#1198).
-  if (needsAgent) { return input.autoMerge ? "DISABLE_AUTOMERGE" : "AGENT"; }
-  if (input.feeder) { return "WAIT"; }
-  if (!input.autoMerge) { return "SET_TO_AUTOMERGE"; }
-  return input.stuck ? "STUCK" : "WAIT";
+  if (needsAgent) {
+    return input.autoMerge ? 'DISABLE_AUTOMERGE' : 'AGENT';
+  }
+  if (input.feeder) {
+    return 'WAIT';
+  }
+  if (!input.autoMerge) {
+    return 'SET_TO_AUTOMERGE';
+  }
+  return input.stuck ? 'STUCK' : 'WAIT';
 };
 
-export const pullRequestMachine = (inputs: PullRequestInputs): AsyncGenerator<PullRequestState, void, undefined> =>
-  machine(inputs, pullRequestState);
+export const pullRequestMachine = (inputs: PullRequestInputs): AsyncGenerator<PullRequestState, void, undefined> => machine(inputs, pullRequestState);

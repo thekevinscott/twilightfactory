@@ -55,7 +55,9 @@ const holdsFocus = (term: Term, text: string) => {
 
 const ringOn = (term: Term, text: string) =>
   vi.waitFor(() => {
-    if (!holdsFocus(term, text)) { throw new Error(`${text} does not hold the ring`); }
+    if (!holdsFocus(term, text)) {
+      throw new Error(`${text} does not hold the ring`);
+    }
   });
 
 // Newest first: #60 at the top, #1 at the bottom. ctrl+x tab gives the pane the keys on the top row.

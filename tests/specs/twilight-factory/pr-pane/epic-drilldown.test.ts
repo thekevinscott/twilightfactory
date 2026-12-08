@@ -24,7 +24,9 @@ const openEpic = async (term: Term, epic: string) => {
   await expectTerminal(term.getByText(epic)).toBeVisible({ timeout: 15_000 });
   term.keyUp();
   await vi.waitFor(() => {
-    if (!highlighted(term, epic)) { throw new Error(`${epic} is not highlighted`); }
+    if (!highlighted(term, epic)) {
+      throw new Error(`${epic} is not highlighted`);
+    }
   });
   term.keyEnter();
 };

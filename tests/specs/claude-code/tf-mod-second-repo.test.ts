@@ -20,5 +20,9 @@ test("It shows the repository's main and issues, and starts the loop in its chec
   const loop = () => systemdCalls(systemd).find(call => call.some(arg => arg.startsWith('--unit=tf-run-'))) ?? [];
   await expect.poll(loop, { timeout: 15_000 }).toContain('--unit=tf-run-thekevinbot-sample-repo');
   expect(loop()).toContain(`--working-directory=${cwd}`);
-  expect(requestLog(log).map(({ url }) => url).filter(url => url.includes('thekevinscott/twilightfactory'))).toEqual([]);
+  expect(
+    requestLog(log)
+      .map(({ url }) => url)
+      .filter(url => url.includes('thekevinscott/twilightfactory')),
+  ).toEqual([]);
 });

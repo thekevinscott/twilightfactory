@@ -16,9 +16,7 @@ const pick = (...changes: [string, string][]) =>
 
 describe('Repeated specs', () => {
   test('an added spec runs repeatedly', () => {
-    expect(pick(['A', 'tests/specs/twilight-factory/pr-pane/new.test.ts']).repeat).toEqual([
-      'tests/specs/twilight-factory/pr-pane/new.test.ts',
-    ]);
+    expect(pick(['A', 'tests/specs/twilight-factory/pr-pane/new.test.ts']).repeat).toEqual(['tests/specs/twilight-factory/pr-pane/new.test.ts']);
   });
 
   test('a modified spec runs repeatedly', () => {

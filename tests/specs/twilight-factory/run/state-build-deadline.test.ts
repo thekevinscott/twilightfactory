@@ -7,7 +7,9 @@ import { askLoop, serveActiveSession } from '../../../../packages/twilight-facto
 
 const servers: { close: () => void }[] = [];
 afterEach(() => {
-  for (const server of servers.splice(0)) { server.close(); }
+  for (const server of servers.splice(0)) {
+    server.close();
+  }
 });
 
 // #1237: a snapshot build that never finished was joined by every later read, and the pane showed the old snapshot.
@@ -18,11 +20,22 @@ test("tf's loop drops a state build that passes its deadline, reports it, and bu
   let builds = 0;
   const state = () => {
     builds += 1;
-    if (builds === 2) { return new Promise<object>(() => { /* a build that hangs */ }); }
+    if (builds === 2) {
+      return new Promise<object>(() => {
+        /* a build that hangs */
+      });
+    }
     return Promise.resolve({ build: builds });
   };
   servers.push(serveActiveSession(repo, { state, status: async () => [] }, { buildMs: 1000 }));
-  await expect.poll(() => askLoop(repo, 'GET', '/state').then(({ body }) => body, () => undefined)).toMatchObject({ build: 1 });
+  await expect
+    .poll(() =>
+      askLoop(repo, 'GET', '/state').then(
+        ({ body }) => body,
+        () => undefined,
+      ),
+    )
+    .toMatchObject({ build: 1 });
   await askLoop(repo, 'GET', '/state');
   await sleep(1500);
   const hung = await askLoop(repo, 'GET', '/state');

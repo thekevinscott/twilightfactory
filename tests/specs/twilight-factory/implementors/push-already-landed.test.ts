@@ -21,7 +21,10 @@ const landedThenRefused = () => {
   // Another push of the same commit lands first, so this one's expected remote value is stale.
   const hook = path.join(cwd, '.git', 'hooks', 'pre-push');
   mkdirSync(path.dirname(hook), { recursive: true });
-  writeFileSync(hook, '#!/bin/sh\ngit push -q --no-verify origin HEAD:refs/heads/issue-12 >/dev/null 2>&1\necho "cannot lock ref: is at the commit but expected an older one" >&2\nexit 1\n');
+  writeFileSync(
+    hook,
+    '#!/bin/sh\ngit push -q --no-verify origin HEAD:refs/heads/issue-12 >/dev/null 2>&1\necho "cannot lock ref: is at the commit but expected an older one" >&2\nexit 1\n',
+  );
   chmodSync(hook, 0o755);
   const stateFile = path.join(dir, PULL_REQUEST_STATE_FILE);
   mkdirSync(path.dirname(stateFile), { recursive: true });
@@ -32,7 +35,15 @@ const landedThenRefused = () => {
 test('A refused push whose commit already landed is delivered and starts no agent', async () => {
   const { cwd, dir, stateFile } = landedThenRefused();
   const launched: string[] = [];
-  const target = pullRequestAgent({ github: fakeGitHub().github, repo, cwd, pr, launch: async worktree => { launched.push(worktree); } });
+  const target = pullRequestAgent({
+    github: fakeGitHub().github,
+    repo,
+    cwd,
+    pr,
+    launch: async worktree => {
+      launched.push(worktree);
+    },
+  });
   expect(await agentStep(target, { lastChange: undefined })).toBe('DELIVER');
   expect(git(dir, 'ls-remote', 'origin', 'refs/heads/issue-12').split(/\s/)[0]).toBe(git(dir, 'rev-parse', 'HEAD'));
   expect(existsSync(stateFile)).toBe(false);

@@ -9,7 +9,11 @@ const recorder = () => {
   const fetch = async (url: string, init: RequestInit = {}) => {
     sent.push({ url, path: new Headers(init.headers).get('x-tf-path') });
     const { pathname } = new URL(url);
-    const bodies: [boolean, unknown][] = [[pathname.endsWith('/comments'), []], [pathname === '/graphql', { data: {} }], [true, { sha: 'abc' }]];
+    const bodies: [boolean, unknown][] = [
+      [pathname.endsWith('/comments'), []],
+      [pathname === '/graphql', { data: {} }],
+      [true, { sha: 'abc' }],
+    ];
     const body = bodies.find(([matches]) => matches)?.[1];
     return new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } });
   };
@@ -64,10 +68,14 @@ test("An endpoint cache's poll sends x-tf-path event, and a read in its callback
   const { sent, github } = recorder();
   const cache = gh.endpointCache({ github: async () => github, repo });
   const heard = new Promise<void>(resolve => {
-    cache.subscribe(gh.headEndpoint, async () => {
-      await gh.issueComments(github, repo, 1);
-      resolve();
-    }, { interval: 3_600_000 });
+    cache.subscribe(
+      gh.headEndpoint,
+      async () => {
+        await gh.issueComments(github, repo, 1);
+        resolve();
+      },
+      { interval: 3_600_000 },
+    );
   });
   await heard;
   cache.stop();

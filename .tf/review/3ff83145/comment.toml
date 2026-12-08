@@ -1,0 +1,6 @@
+target = "commit"
+commit = "a1ed56b9"
+level = 2
+comment = "Three specs (implementors/issue, issue-machine, pull-request-tick) were split to stay under 300 lines: their helpers moved to *-fakes.ts beside them. No assertion changed."
+source = "issue #1849"
+created = 2026-12-08T22:21:56Z

@@ -1,15 +1,19 @@
 import { expect, vi } from 'vitest';
 import { test } from 'curtaincall/vitest';
 
-const isDispatch = ({ method, url }: { method: string; url: string }) =>
-  method === 'POST' && url.endsWith('/actions/workflows/tests.yml/dispatches');
+const isDispatch = ({ method, url }: { method: string; url: string }) => method === 'POST' && url.endsWith('/actions/workflows/tests.yml/dispatches');
 const isRuns = ({ url }: { url: string }) => url.includes('/actions/workflows/tests.yml/runs');
 
 const refreshes = async (log: string, count: number) => {
   const before = requestLog(log).filter(isRuns).length;
-  await vi.waitFor(() => {
-    if (requestLog(log).filter(isRuns).length < before + count) { throw new Error('too few refreshes'); }
-  }, { timeout: 10_000 });
+  await vi.waitFor(
+    () => {
+      if (requestLog(log).filter(isRuns).length < before + count) {
+        throw new Error('too few refreshes');
+      }
+    },
+    { timeout: 10_000 },
+  );
 };
 
 test('Right after it dispatches tests on main, tf marks the head with a tf/tests commit status', async ({ terminal }) => {
@@ -32,7 +36,7 @@ test('A fresh tf does not dispatch tests on a head that already carries a recent
 }, 30_000);
 
 // The status is dated 2000 and still no run lists for the head, so the dispatch was lost.
-test('tf dispatches again when the head\'s tf/tests status is old and no run came of it', async ({ terminal }) => {
+test("tf dispatches again when the head's tf/tests status is old and no run came of it", async ({ terminal }) => {
   const requests = await proxyRequests();
   await startTf(terminal, { fixture: 'run/dispatched-stale', log: requests.log, env: { GH_TOKEN: 'gho_stale' } });
   const dispatch = await requests.next(isDispatch);

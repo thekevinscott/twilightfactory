@@ -15,10 +15,7 @@ const tfCrashingOnIssue = () => {
   const pkg = mkdtempSync(path.join(tmpdir(), 'tf-issue-crash-'));
   cpSync(mod, path.join(pkg, 'mod'), { recursive: true });
   mkdirSync(path.join(pkg, 'dist'));
-  writeFileSync(
-    path.join(pkg, 'dist/cli.js'),
-    `if (process.argv[2] === 'issue') { throw new Error('boom on issue'); }\nimport(${JSON.stringify(realCli)});\n`,
-  );
+  writeFileSync(path.join(pkg, 'dist/cli.js'), `if (process.argv[2] === 'issue') { throw new Error('boom on issue'); }\nimport(${JSON.stringify(realCli)});\n`);
   return path.join(pkg, 'mod');
 };
 

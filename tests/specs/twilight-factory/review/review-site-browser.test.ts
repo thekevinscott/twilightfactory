@@ -17,17 +17,25 @@ const FLAGS: Record<string, string> = {
 };
 
 let browser: Browser;
-beforeAll(async () => { browser = await chromium.launch(); });
-afterAll(async () => { await browser?.close(); });
+beforeAll(async () => {
+  browser = await chromium.launch();
+});
+afterAll(async () => {
+  await browser?.close();
+});
 
 const serve = (cwd: string, env: Record<string, string | undefined>) => {
   const child: ChildProcess = spawn(cli[0], [...cli.slice(1), 'review-server'], { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
-  onTestFinished(() => { child.kill('SIGKILL'); });
+  onTestFinished(() => {
+    child.kill('SIGKILL');
+  });
   return new Promise<string>((resolve, reject) => {
     let out = '';
     child.stdout?.on('data', chunk => {
       out += String(chunk);
-      if (out.includes('\n')) { resolve(out.split('\n')[0] ?? ''); }
+      if (out.includes('\n')) {
+        resolve(out.split('\n')[0] ?? '');
+      }
     });
     child.on('exit', code => reject(new Error(`review-server exited ${code} before printing a URL`)));
   });
@@ -48,7 +56,9 @@ const openSite = async (flags: Record<string, string>) => {
   const cwd = gitRepo();
   git(cwd, 'config', 'user.name', 'tf');
   git(cwd, 'config', 'user.email', 'tf@example.com');
-  for (const [hash, toml] of Object.entries(flags)) { review(cwd, hash, toml); }
+  for (const [hash, toml] of Object.entries(flags)) {
+    review(cwd, hash, toml);
+  }
   if (Object.keys(flags).length > 0) {
     git(cwd, 'add', '.tf');
     git(cwd, 'commit', '-q', '-m', 'flags');

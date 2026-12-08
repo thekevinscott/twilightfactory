@@ -8,7 +8,9 @@ import { stubBin } from '../../../claude-code.ts';
 
 const started: ChildProcess[] = [];
 afterEach(() => {
-  for (const child of started.splice(0)) { child.kill('SIGKILL'); }
+  for (const child of started.splice(0)) {
+    child.kill('SIGKILL');
+  }
 });
 
 const session = (pid: number) => `--user\n--unit=tf-session-thekevinscott-twilightfactory-${pid}\n\n`;

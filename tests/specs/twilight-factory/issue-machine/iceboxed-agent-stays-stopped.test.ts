@@ -18,14 +18,23 @@ const events = () => {
     },
     emit: (type: string, data: unknown) => {
       for (const [listened, handler] of handlers) {
-        if (type === listened || type.startsWith(`${listened}.`)) { handler({ type, key: '', data, via: 'poll' }); }
+        if (type === listened || type.startsWith(`${listened}.`)) {
+          handler({ type, key: '', data, via: 'poll' });
+        }
       }
     },
   };
 };
 
-const issue = (number: number, labels: string[] = []) =>
-  ({ number, title: `Issue ${number}`, body: '', state: 'open', labels, author: 'kevin', url: `https://github.com/${repo}/issues/${number}` });
+const issue = (number: number, labels: string[] = []) => ({
+  number,
+  title: `Issue ${number}`,
+  body: '',
+  state: 'open',
+  labels,
+  author: 'kevin',
+  url: `https://github.com/${repo}/issues/${number}`,
+});
 
 // How a stopped agent's state file can read: stopped mid-run with its process gone, or finished.
 test.each([
@@ -46,7 +55,9 @@ test.each([
       const state = JSON.parse(readFileSync(stateFile, 'utf8'));
       writeFileSync(stateFile, JSON.stringify({ ...state, state: 'working', pid: process.pid, seen }));
     },
-    onError: error => { errors.push(error); },
+    onError: error => {
+      errors.push(error);
+    },
   });
   source.emit('issues.opened', issue(12, ['claim']));
   await machines.tick();

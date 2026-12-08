@@ -1,0 +1,9 @@
+target = "file"
+commit = "515a28b6"
+file = "packages/twilight-factory/mod/hooks/worker-guard.ts"
+line = 19
+column = 1
+level = 1
+comment = "A tf-worker's own subagents are not refused gh or git push: the guard matches only the agent itself by type or name, not its children by parentId. The brief tells the worker to pass the contract on; walking parentId in tfAgent would close it."
+source = "issue #1642"
+created = 2026-12-08T12:55:19Z

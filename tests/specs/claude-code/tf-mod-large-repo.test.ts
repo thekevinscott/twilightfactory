@@ -54,7 +54,12 @@ const largeFixture = () => {
   const pulls = numbers.map(number => pullRequest(number + COUNT, number));
   const issues = [
     ...numbers.map(issue),
-    ...pulls.map(({ number, title }) => ({ ...issue(number), title, html_url: `${repoUrl}/pull/${number}`, pull_request: { url: `https://api.github.com/repos/thekevinscott/twilightfactory/pulls/${number}` } })),
+    ...pulls.map(({ number, title }) => ({
+      ...issue(number),
+      title,
+      html_url: `${repoUrl}/pull/${number}`,
+      pull_request: { url: `https://api.github.com/repos/thekevinscott/twilightfactory/pulls/${number}` },
+    })),
   ].reverse();
   writeFileSync(path.join(repo, 'issues.json'), JSON.stringify(issues));
   writeFileSync(path.join(repo, 'pulls.json'), JSON.stringify(pulls.reverse()));

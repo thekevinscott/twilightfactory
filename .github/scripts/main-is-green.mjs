@@ -6,6 +6,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
+import { harnessChangesOf } from './test-harness.mjs';
+
+export { harnessChangesOf, onlyActionBumps, testHarnessChanges } from './test-harness.mjs';
 
 export const RUN_CI_LABEL = 'run-ci';
 const WORKFLOW = 'tests.yml';
@@ -18,16 +21,17 @@ const isRed = run => run.conclusion === 'failure' || run.conclusion === 'timed_o
 export const lastTestedRun = async (runs, hitTimeout) => {
   for (const listed of runs) {
     const run = listed.conclusion === 'cancelled' && (await hitTimeout(listed.id)) ? { ...listed, conclusion: 'timed_out' } : listed;
-    if (run.conclusion === 'success' || isRed(run)) { return run; }
+    if (run.conclusion === 'success' || isRed(run)) {
+      return run;
+    }
   }
   return null;
 };
 
 // The fix for the last red main: the most recently merged pull request labeled run-ci (#498).
 export const latestFix = pulls =>
-  pulls
-    .filter(pull => pull.merged_at && pull.labels.some(label => label.name === RUN_CI_LABEL))
-    .sort((a, b) => b.merged_at.localeCompare(a.merged_at))[0] ?? null;
+  pulls.filter(pull => pull.merged_at && pull.labels.some(label => label.name === RUN_CI_LABEL)).sort((a, b) => b.merged_at.localeCompare(a.merged_at))[0] ??
+  null;
 
 // tests.yml jobs with continue-on-error: their failure doesn't fail the run.
 const NOT_GATES = new Set(['median', 'recheck-run-ci']);
@@ -40,14 +44,18 @@ const failed = conclusion => conclusion === 'failure' || conclusion === 'timed_o
 export const runFailures = (jobs, reports) => {
   const failures = [];
   for (const job of jobs) {
-    if (!failed(job.conclusion) || NOT_GATES.has(job.name)) { continue; }
+    if (!failed(job.conclusion) || NOT_GATES.has(job.name)) {
+      continue;
+    }
     const shard = SHARD.exec(job.name)?.groups.shard;
     if (shard === undefined) {
       failures.push(job.name);
       continue;
     }
     const files = (reports[shard]?.testResults ?? []).filter(file => file.status === 'failed');
-    if (files.length === 0) { return null; }
+    if (files.length === 0) {
+      return null;
+    }
     for (const file of files) {
       const tests = file.assertionResults.filter(test => test.status === 'failed');
       failures.push(...(tests.length === 0 ? [file.name] : tests.map(test => `${file.name} > ${test.fullName}`)));
@@ -56,50 +64,21 @@ export const runFailures = (jobs, reports) => {
   return failures;
 };
 
-// What decides which tests run. A run-ci pull request's own run uses its branch's copy of these, so one that
-// changes them could narrow the run that judges it (#1718).
-const TEST_HARNESS = ['.github/workflows/tests.yml', '.github/actions/setup-tests/', 'tests/docker/', 'tests/vitest.config.ts'];
-export const testHarnessChanges = paths =>
-  paths.filter(path => TEST_HARNESS.some(harness => (harness.endsWith('/') ? path.startsWith(harness) : path === harness)));
-
-// A patch whose every edit moves a `uses:` action to another version of itself. That doesn't change what the run tests.
-const USES = /^\s*(?:-\s+)?uses:\s*[^@\s]+@\S+\s*$/;
-export const onlyActionBumps = patch => {
-  if (typeof patch !== 'string') { return false; }
-  const removed = [];
-  const added = [];
-  for (const line of patch.split('\n')) {
-    const [sign] = line;
-    if (line.startsWith('@@') || (sign !== '-' && sign !== '+')) { continue; }
-    const body = line.slice(1);
-    if (!USES.test(body)) { return false; }
-    (sign === '-' ? removed : added).push(body.replace(/@\S+/, '@'));
-  }
-  return removed.length > 0 && removed.length === added.length && removed.every((line, i) => line === added[i]);
-};
-
-// `files` as GitHub lists a pull request's files.
-export const harnessChangesOf = files =>
-  testHarnessChanges(
-    files
-      .filter(file => !(file.status === 'modified' && onlyActionBumps(file.patch)))
-      .flatMap(file => [file.filename, file.previous_filename].filter(Boolean)),
-  );
-
 export const newFailures = (own, onMain) => (own === null || onMain === null ? null : own.filter(failure => !onMain.includes(failure)));
 
 // tf reads this annotation off the gate's check run and lists it first in a run-ci pull request's agent prompt (#1664).
 export const BEYOND_MAIN_TITLE = 'Failures beyond main';
 const escapeData = text => text.replaceAll('%', '%25').replaceAll('\r', '%0D').replaceAll('\n', '%0A');
-export const beyondMainAnnotation = failures =>
-  failures?.length ? `::error title=${BEYOND_MAIN_TITLE}::${escapeData(failures.join('\n'))}` : null;
+export const beyondMainAnnotation = failures => (failures?.length ? `::error title=${BEYOND_MAIN_TITLE}::${escapeData(failures.join('\n'))}` : null);
 
 // GitHub takes a few seconds to list a dispatched run. The dispatching gate run waits for it,
 // so the next gate run on the head, queued behind it, finds the run instead of dispatching another (#1677).
 export const waitForListed = async (list, sleep, tries = 30) => {
   for (let attempt = 0; attempt < tries; attempt += 1) {
     const run = await list();
-    if (run !== null) { return run; }
+    if (run !== null) {
+      return run;
+    }
     await sleep();
   }
   return null;
@@ -130,7 +109,9 @@ const decideRunCi = (ownRun, harnessChanges) => {
 // A run-ci pull request passes only when its own run passed in full: no partial fixes (#1701).
 // `harnessChanges` is the files this pull request changes that decide which tests run.
 export const decide = ({ optedIn, ownRun = null, mainRun = null, fix = null, harnessChanges = [] }) => {
-  if (optedIn) { return decideRunCi(ownRun, harnessChanges); }
+  if (optedIn) {
+    return decideRunCi(ownRun, harnessChanges);
+  }
   if (mainRun === null || !isRed(mainRun)) {
     return { pass: true, dispatch: false, message: 'main is green' };
   }
@@ -143,9 +124,13 @@ export const decide = ({ optedIn, ownRun = null, mainRun = null, fix = null, har
 // How long to wait before retrying a rate-limited response, or null when it isn't one. Gate runs share the
 // workflow token's limit, so a burst of them can spend it before a run-ci head's tests are dispatched (#1790).
 export const rateLimitWait = (status, headers, body, now) => {
-  if (status !== 403 && status !== 429) { return null; }
+  if (status !== 403 && status !== 429) {
+    return null;
+  }
   const retryAfter = Number(headers.get('retry-after'));
-  if (retryAfter > 0) { return retryAfter * 1000; }
+  if (retryAfter > 0) {
+    return retryAfter * 1000;
+  }
   if (headers.get('x-ratelimit-remaining') === '0') {
     return Math.max(0, Number(headers.get('x-ratelimit-reset')) * 1000 - now()) + 1000;
   }
@@ -162,17 +147,23 @@ export const gate = async ({ env, fetch, sleep, now }) => {
         ...init,
         headers: { authorization: `Bearer ${GH_TOKEN}`, accept: 'application/vnd.github+json' },
       });
-      if (response.ok || attempt === RATE_LIMIT_TRIES) { return response; }
+      if (response.ok || attempt === RATE_LIMIT_TRIES) {
+        return response;
+      }
       const body = await response.clone().text();
       const wait = rateLimitWait(response.status, response.headers, body, now);
-      if (wait === null) { return response; }
+      if (wait === null) {
+        return response;
+      }
       console.log(`${init.method ?? 'GET'} ${path}: rate limited (${response.status}); retrying in ${Math.ceil(wait / 1000)}s`);
       await sleep(wait);
     }
   };
   const api = async (path, init = {}) => {
     const response = await request(path, init);
-    if (!response.ok) { throw new Error(`${init.method ?? 'GET'} ${path}: ${response.status} ${await response.text()}`); }
+    if (!response.ok) {
+      throw new Error(`${init.method ?? 'GET'} ${path}: ${response.status} ${await response.text()}`);
+    }
     return response.status === 204 ? null : response.json();
   };
 
@@ -189,20 +180,30 @@ export const gate = async ({ env, fetch, sleep, now }) => {
   const hitTimeout = async runId => {
     const { jobs } = await api(`/actions/runs/${runId}/jobs?per_page=100`);
     for (const job of jobs) {
-      if (job.conclusion !== 'cancelled') { continue; }
+      if (job.conclusion !== 'cancelled') {
+        continue;
+      }
       const annotations = await api(`/check-runs/${job.id}/annotations?per_page=100`);
-      if (annotations.some(annotation => annotation.message?.startsWith(TIMEOUT_ANNOTATION))) { return true; }
+      if (annotations.some(annotation => annotation.message?.startsWith(TIMEOUT_ANNOTATION))) {
+        return true;
+      }
     }
     return false;
   };
   // The latest fix pull request, when main's head is its code and main has not run on that head yet.
   const fixOnHead = async mainRun => {
     const fix = latestFix(await api('/pulls?state=closed&sort=updated&direction=desc&per_page=100'));
-    if (fix === null) { return null; }
+    if (fix === null) {
+      return null;
+    }
     const head = await api('/commits/main');
-    if (head.sha === mainRun.head_sha) { return null; }
+    if (head.sha === mainRun.head_sha) {
+      return null;
+    }
     const fixTree = (await api(`/git/commits/${fix.head.sha}`)).tree.sha;
-    if (fixTree !== head.commit.tree.sha) { return null; }
+    if (fixTree !== head.commit.tree.sha) {
+      return null;
+    }
     return { number: fix.number, run: (await runs(`head_sha=${fix.head.sha}&per_page=1`))[0] ?? null };
   };
   // biome-ignore lint/security/noSecrets: a query string, not a secret
@@ -223,7 +224,9 @@ export const gate = async ({ env, fetch, sleep, now }) => {
     for (const job of jobs) {
       const shard = SHARD.exec(job.name)?.groups.shard;
       const path = join(dir, `test-results-${shard}`, `shard-${shard}.json`);
-      if (shard !== undefined && existsSync(path)) { reports[shard] = JSON.parse(readFileSync(path, 'utf8')); }
+      if (shard !== undefined && existsSync(path)) {
+        reports[shard] = JSON.parse(readFileSync(path, 'utf8'));
+      }
     }
     return runFailures(jobs, reports);
   };
@@ -232,7 +235,9 @@ export const gate = async ({ env, fetch, sleep, now }) => {
     for (let page = 1; ; page += 1) {
       const files = await api(`/pulls/${PR}/files?per_page=100&page=${page}`);
       all.push(...files);
-      if (files.length < 100) { return all; }
+      if (files.length < 100) {
+        return all;
+      }
     }
   };
   const decideOwn = async () => {
@@ -244,7 +249,9 @@ export const gate = async ({ env, fetch, sleep, now }) => {
     const mainRun = await lastMainRun();
     if (mainRun !== null && isRed(mainRun)) {
       const annotation = beyondMainAnnotation(newFailures(await failuresOf(ownRun.id), await failuresOf(mainRun.id)));
-      if (annotation !== null) { console.log(annotation); }
+      if (annotation !== null) {
+        console.log(annotation);
+      }
     }
     return decide({ optedIn, ownRun });
   };
@@ -265,9 +272,16 @@ export const gate = async ({ env, fetch, sleep, now }) => {
 
 const main = async () => {
   const result = await gate({ env: process.env, fetch: globalThis.fetch, sleep: delay, now: Date.now });
-  if (result === null) { return; }
-  console.log(result.message);
-  if (!result.pass) { process.exitCode = 1; }
+  if (result === null) {
+    return;
+  }
+  // An error annotation puts the reason on the check run, where tf reads it (#1794).
+  console.log(result.pass ? result.message : `::error::${result.message}`);
+  if (!result.pass) {
+    process.exitCode = 1;
+  }
 };
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) { await main(); }
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+  await main();
+}

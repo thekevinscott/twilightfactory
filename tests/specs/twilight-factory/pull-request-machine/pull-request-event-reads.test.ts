@@ -68,9 +68,15 @@ const setup = () => {
   vi.stubGlobal('fetch', async (url: string, init: RequestInit = {}) => {
     requests.push({ method: init.method ?? 'GET', url });
     const { pathname, searchParams } = new URL(url);
-    if (pathname === `/repos/${repo}/pulls/7`) { return json(pullRequest); }
-    if (pathname === `/repos/${repo}/pulls`) { return json(searchParams.get('state') === 'open' ? [pullRequest] : []); }
-    if (pathname === `/repos/${repo}/issues`) { return json([]); }
+    if (pathname === `/repos/${repo}/pulls/7`) {
+      return json(pullRequest);
+    }
+    if (pathname === `/repos/${repo}/pulls`) {
+      return json(searchParams.get('state') === 'open' ? [pullRequest] : []);
+    }
+    if (pathname === `/repos/${repo}/issues`) {
+      return json([]);
+    }
     return json({ message: 'Not Found' }, 404);
   });
   return { cwd, requests, calls };
@@ -79,7 +85,15 @@ const setup = () => {
 test('Watching pull request events reads no pull request one by one', async () => {
   const { cwd, requests, calls } = setup();
   const closed = { onNotice: () => undefined, onBuilt: () => undefined };
-  const events = await pullRequestEvents(cwd, () => undefined, () => undefined, undefined, closed, { hub: noHub, watch: 60_000, poll: 60_000 }, () => undefined);
+  const events = await pullRequestEvents(
+    cwd,
+    () => undefined,
+    () => undefined,
+    undefined,
+    closed,
+    { hub: noHub, watch: 60_000, poll: 60_000 },
+    () => undefined,
+  );
   events.start();
   const lists = () => requests.filter(({ url }) => new URL(url).pathname === `/repos/${repo}/pulls`).length;
   await vi.waitFor(() => {

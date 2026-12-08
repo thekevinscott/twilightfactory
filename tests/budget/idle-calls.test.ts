@@ -27,7 +27,9 @@ const PULLS = ISSUES.map(issue => ({ number: issue + 10, issue }));
 
 const started: ChildProcess[] = [];
 afterEach(() => {
-  for (const child of started.splice(0)) { child.kill('SIGKILL'); }
+  for (const child of started.splice(0)) {
+    child.kill('SIGKILL');
+  }
 });
 
 // Every answer carries an ETag, as GitHub's do, so only a read that changed or a GraphQL query costs.
@@ -78,7 +80,9 @@ const fixture = () => {
   answer(`${REPO}/issues`, ISSUES.map(issue));
   answer(`${REPO}/issues?labels=red`, []);
   answer(`${REPO}/issues/comments`, []);
-  for (const number of [...ISSUES, ...PULLS.map(({ number: pr }) => pr)]) { answer(`${REPO}/issues/${number}/comments`, []); }
+  for (const number of [...ISSUES, ...PULLS.map(({ number: pr }) => pr)]) {
+    answer(`${REPO}/issues/${number}/comments`, []);
+  }
   answer(`${REPO}/pulls`, PULLS.map(pull));
   for (const { number, issue: closes } of PULLS) {
     answer(`${REPO}/pulls?head=${OWNER}:issue-${closes}`, [pull({ number, issue: closes })]);
@@ -89,21 +93,41 @@ const fixture = () => {
   answer(`${REPO}/actions/workflows/tests.yml`, { id: 1, name: 'Tests', path: '.github/workflows/tests.yml', state: 'active' });
   answer(`${REPO}/actions/workflows/tests.yml/runs`, {
     total_count: 1,
-    workflow_runs: [{ id: 7, status: 'completed', conclusion: 'success', created_at: '2099-01-01T00:00:00Z', updated_at: '2099-01-01T00:00:00Z', head_sha: 'aaa', display_title: 'Tests (plain)', html_url: `https://github.com/${OWNER}/${NAME}/actions/runs/7` }],
+    workflow_runs: [
+      {
+        id: 7,
+        status: 'completed',
+        conclusion: 'success',
+        created_at: '2099-01-01T00:00:00Z',
+        updated_at: '2099-01-01T00:00:00Z',
+        head_sha: 'aaa',
+        display_title: 'Tests (plain)',
+        html_url: `https://github.com/${OWNER}/${NAME}/actions/runs/7`,
+      },
+    ],
   });
-  const closers = (number: number) => PULLS.filter(({ issue: closes }) => closes === number).map(({ number: pr }) => ({
-    number: pr,
-    url: `https://github.com/${OWNER}/${NAME}/pull/${pr}`,
-    headRefName: `issue-${number}`,
-    headRefOid: `head${number}`,
-    merged: false,
-    closed: false,
-    isDraft: false,
-  }));
+  const closers = (number: number) =>
+    PULLS.filter(({ issue: closes }) => closes === number).map(({ number: pr }) => ({
+      number: pr,
+      url: `https://github.com/${OWNER}/${NAME}/pull/${pr}`,
+      headRefName: `issue-${number}`,
+      headRefOid: `head${number}`,
+      merged: false,
+      closed: false,
+      isDraft: false,
+    }));
   for (const number of ISSUES) {
-    answer(`${GRAPHQL}#IssuePullRequests?number=${number}`, { data: { repository: { issue: { closedByPullRequestsReferences: { nodes: closers(number) } } } } });
+    answer(`${GRAPHQL}#IssuePullRequests?number=${number}`, {
+      data: { repository: { issue: { closedByPullRequestsReferences: { nodes: closers(number) } } } },
+    });
   }
-  const nodes = PULLS.map(({ number, issue: closes }) => ({ number, isDraft: false, mergeable: 'MERGEABLE', mergeStateStatus: 'BLOCKED', closingIssuesReferences: { nodes: [{ number: closes }] } }));
+  const nodes = PULLS.map(({ number, issue: closes }) => ({
+    number,
+    isDraft: false,
+    mergeable: 'MERGEABLE',
+    mergeStateStatus: 'BLOCKED',
+    closingIssuesReferences: { nodes: [{ number: closes }] },
+  }));
   answer(`${GRAPHQL}#Conflicts`, { data: { repository: { pullRequests: { nodes } } } });
   answer(`${GRAPHQL}#OpenPullRequestCloses`, { data: { repository: { pullRequests: { nodes } } } });
   answer(`${GRAPHQL}#PullRequestDetails`, { data: { repository: {} } });
@@ -113,7 +137,8 @@ const fixture = () => {
 // Each issue's worktree, a commit ahead of main and pushed, its agent complete.
 const repoWithAgents = () => {
   const cwd = gitRepo();
-  const git = (dir: string, ...args: string[]) => execFileSync('git', ['-c', 'user.name=tf', '-c', 'user.email=tf@example.com', ...args], { cwd: dir, stdio: 'ignore' });
+  const git = (dir: string, ...args: string[]) =>
+    execFileSync('git', ['-c', 'user.name=tf', '-c', 'user.email=tf@example.com', ...args], { cwd: dir, stdio: 'ignore' });
   for (const number of ISSUES) {
     const branch = `issue-${number}`;
     const dir = path.join(cwd, '.worktrees', branch);

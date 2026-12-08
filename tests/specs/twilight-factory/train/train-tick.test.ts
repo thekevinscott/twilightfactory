@@ -68,17 +68,22 @@ const listed = (heads: { number: number; head: string }[]) =>
     labels: [],
   }));
 
-const answering = (heads: { number: number; head: string }[]) => fakeGitHub(({ method, url, body }: Request) => {
-  if (url.endsWith('/graphql')) {
-    const query = String(body?.query);
-    if (query.includes('Conflicts')) { return { data: { repository: { pullRequests: { nodes: heads.map(({ number }) => ({ number, mergeable: 'MERGEABLE', mergeStateStatus: 'CLEAN' })) } } } }; }
-    return { data: {} };
-  }
-  if (new URL(url).pathname.endsWith('/pulls')) {
-    return method === 'GET' ? listed(heads) : { number: 40, node_id: 'PR_40', html_url: `https://github.com/${repo}/pull/40`, draft: false };
-  }
-  return {};
-});
+const answering = (heads: { number: number; head: string }[]) =>
+  fakeGitHub(({ method, url, body }: Request) => {
+    if (url.endsWith('/graphql')) {
+      const query = String(body?.query);
+      if (query.includes('Conflicts')) {
+        return {
+          data: { repository: { pullRequests: { nodes: heads.map(({ number }) => ({ number, mergeable: 'MERGEABLE', mergeStateStatus: 'CLEAN' })) } } },
+        };
+      }
+      return { data: {} };
+    }
+    if (new URL(url).pathname.endsWith('/pulls')) {
+      return method === 'GET' ? listed(heads) : { number: 40, node_id: 'PR_40', html_url: `https://github.com/${repo}/pull/40`, draft: false };
+    }
+    return {};
+  });
 
 test('Under merge = train, one tick with two open pull requests builds train from main with both heads and opens its pull request with auto-merge on', async () => {
   const { origin, checkout, main, heads } = repos('train', [12, 15]);
@@ -87,7 +92,9 @@ test('Under merge = train, one tick with two open pull requests builds train fro
 
   const train = branchHead(origin, 'train');
   expect(train).not.toBe('');
-  for (const { head } of heads) { expect(isAncestor(origin, head, train)).toBe(true); }
+  for (const { head } of heads) {
+    expect(isAncestor(origin, head, train)).toBe(true);
+  }
   const merges = git(origin, 'rev-list', '--first-parent', '--merges', `${main}..${train}`).split('\n');
   expect(merges).toHaveLength(2);
   expect(merges.map(merge => git(origin, 'rev-parse', `${merge}^2`)).toSorted()).toEqual(heads.map(({ head }) => head).toSorted());
