@@ -61,7 +61,7 @@ interface Seen {
 }
 
 const PER_PAGE = 100;
-// GitHub stamps whole seconds and this machine's clock drifts; dedupe absorbs the overlap.
+// GitHub stamps whole seconds, lists some updates late, and this machine's clock drifts; dedupe absorbs the overlap.
 const SKEW = 60_000;
 // GraphQL's limit on `last`.
 const MOST_COMMENTS = 100;
@@ -165,8 +165,8 @@ const pages = async ({ get }: PollContext, params: Record<string, unknown>): Pro
 
 // Issues and their comments from one read of the issue list per poll, which lists pull requests too.
 // The first poll reads the open issues and fires each as opened: the last state lives in memory, so a restart
-// re-emits current state. Later polls read only what changed since the newest `updated_at` seen, so an idle repo
-// answers the same URL with the same etag, a 304. Comments are fetched, in one GraphQL query, only for entries whose
+// re-emits current state. Later polls read only what changed since a minute before the newest `updated_at` seen, so an
+// idle repo answers the same URL with the same etag, a 304. Comments are fetched, in one GraphQL query, only for entries whose
 // comment count rose. Sub-issues join that query for each changed issue; on the first poll, for each open epic.
 export const issueWatcher = () => {
   const last = new Map<number, Seen>();
@@ -228,7 +228,10 @@ export const issueWatcher = () => {
 
   const poll = async (context: PollContext): Promise<Found[]> => {
     if (context.since === null || cursor === null) { return first(context); }
-    const entries = await pages(context, { state: "all", sort: "updated", direction: "asc", since: cursor });
+    // GitHub can list an update after a later one, as a PR's merge before the close it causes (#1695), so each poll
+    // reads back SKEW before the cursor; `last` drops what was seen.
+    const since = new Date(Date.parse(cursor) - SKEW).toISOString();
+    const entries = await pages(context, { state: "all", sort: "updated", direction: "asc", since });
     const found: Found[] = [];
     const counts = new Map<number, number>();
     const changed = entries.filter(entry => !entry.pull_request && last.get(entry.number)?.updated !== entry.updated_at).map(({ number }) => number);
