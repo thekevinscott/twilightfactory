@@ -23,6 +23,10 @@ jobs:
   main-is-green:
     name: Main is green
     runs-on: ubuntu-latest
+    # Gate runs on one head queue, so a second one sees the run the first dispatched (#1677).
+    concurrency:
+      group: main-is-green-${{ github.event.pull_request.head.sha }}
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@v5
         with:
