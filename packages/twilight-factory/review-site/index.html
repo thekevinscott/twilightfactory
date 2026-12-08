@@ -2,59 +2,49 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>tf review</title>
+    <link rel="stylesheet" href="./style.css" />
   </head>
   <body>
-    <h1>Review</h1>
-    <main id="reviews">Loading…</main>
+    <header class="masthead">
+      <h1>twilight <b>factory</b> · review</h1>
+      <p id="tally"></p>
+      <svg class="skyline" viewBox="0 0 1200 56" preserveAspectRatio="none" aria-hidden="true">
+        <path d="M0 56V40h60V28h22v12h48V18h14V6h10v12h14v22h70V30l30-12v12l30-12v12l30-12v22h90V22h18V2h10v20h18v18h120V32h40V14h12v18h60V36l26-10v10l26-10v10l26-10v30h90V24h16V10h10v14h16v32h100V34h50V20h14v14h60V56Z" />
+        <rect class="lamp" x="152" y="10" width="3" height="3" />
+        <rect class="lamp" x="426" y="6" width="3" height="3" />
+        <rect class="lamp" x="1003" y="14" width="3" height="3" />
+      </svg>
+    </header>
+    <main id="reviews"><p class="empty">Loading…</p></main>
     <script type="module">
+      import { card } from "./card.js";
+
+      const NONE = 'No review files in .tf/review/.';
       const main = document.querySelector('#reviews');
+      const tally = document.querySelector('#tally');
 
-      const text = (tag, value, className) => {
-        const node = document.createElement(tag);
-        node.textContent = value;
-        if (className) { node.className = className; }
-        return node;
-      };
-
-      const where = review => [review.target, review.file && (review.line ? `${review.file}:${review.line}` : review.file), review.commit?.slice(0, 7)]
-        .filter(Boolean).join(' · ');
-
-      const card = review => {
-        const article = document.createElement('article');
-        if (review.reviewed) { article.className = 'reviewed'; }
-        const header = document.createElement('header');
-        header.append(text('span', `level ${review.level}`, 'level'), text('span', where(review)));
-        header.append(text('span', [review.source, review.created && `on ${review.created}`].filter(Boolean).join(' ')));
-        if (review.reviewed) {
-          header.append(text('span', `reviewed by ${review.reviewedBy} on ${review.reviewedOn}`));
-        } else if (review.pending) {
-          header.append(text('span', 'marked reviewed; its PR merges into main'));
-        } else {
-          const button = text('button', 'Mark reviewed');
-          button.onclick = async () => {
-            button.disabled = true;
-            await fetch(`/api/reviews/${encodeURIComponent(review.hash)}/reviewed`, { method: 'POST' });
-            await load();
-          };
-          header.append(button);
-        }
-        const body = document.createElement('div');
-        body.innerHTML = review.html;
-        article.append(header, body);
-        for (const name of review.images) {
-          const image = document.createElement('img');
-          image.src = `/api/reviews/${encodeURIComponent(review.hash)}/${encodeURIComponent(name)}`;
-          image.alt = name;
-          article.append(image);
-        }
-        return article;
-      };
+      const count = (reviews, test, label) => `${reviews.filter(test).length} ${label}`;
 
       const load = async () => {
         const reviews = await (await fetch('/api/reviews')).json();
-        main.replaceChildren(...(reviews.length > 0 ? reviews.map(card) : [text('p', 'No review files in .tf/review/.')]));
+        tally.textContent = [
+          count(reviews, review => !review.reviewed, 'open'),
+          count(reviews, review => !review.reviewed && review.level === 0, 'at level 0'),
+          count(reviews, review => review.reviewed, 'reviewed'),
+        ].join(' · ');
+        main.innerHTML = reviews.map(card).join('');
+        if (reviews.length === 0) { main.append(Object.assign(document.createElement('p'), { className: 'empty', textContent: NONE })); }
       };
+
+      main.addEventListener('click', async event => {
+        const button = event.target.closest('[data-mark]');
+        if (!button) { return; }
+        button.disabled = true;
+        await fetch(`/api/reviews/${encodeURIComponent(button.dataset.mark)}/reviewed`, { method: 'POST' });
+        await load();
+      });
 
       load().catch(error => { main.textContent = String(error); });
     </script>
