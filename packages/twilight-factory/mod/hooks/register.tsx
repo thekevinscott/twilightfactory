@@ -29,6 +29,7 @@ import type { Fading, Opened, Running, Snapshot } from '../types'
 
 const agents = atom({ plugin: 'tf', key: 'agents' } as const, [] as Running[], { shape: 'agents-2' })
 const expanded = atom({ plugin: 'tf', key: 'expanded' } as const, [] as number[], { shape: 'expanded-1' })
+const closedShown = atom({ plugin: 'tf', key: 'closedShown' } as const, [] as number[], { shape: 'closed-shown-1' })
 const fading = atom({ plugin: 'tf', key: 'fading' } as const, { now: 0, issues: [] } as Fading, { shape: 'fading-1' })
 const opened = atom({ plugin: 'tf', key: 'opened' } as const, { number: 0 } as Opened, { shape: 'opened-1' })
 const snapshot = atom({ plugin: 'tf', key: 'snapshot' } as const, { issues: [] } as Snapshot, { shape: 'snapshot-2' })
@@ -271,10 +272,10 @@ export const register: Register = on => {
     const popover = await popovers($, ui, e.props.bodyColumns)
     modal = popover?.modal ?? []
     const commands = await ringedCommands($, shown, e.props.isFocused ? session.ringed : undefined)
-    const [live, open, searching] = [await read($, agents), await read($, expanded), await searchOpen($)]
+    const [live, open, withClosed, searching] = [await read($, agents), await read($, expanded), await read($, closedShown), await searchOpen($)]
     const room = Math.max(1, (e.viewport?.rows ?? 24) - 5 - failureRowCount(shown) - (session.bar ? 1 : 0) - Number(searching))
     const { shown: listed, faded } = await searched($, shown, await read($, fading))
-    const { table: keys, cells, revealed } = scrollList(rowKeys(listed, faded, open), room, searching ? [SEARCH] : [])
+    const { table: keys, cells, revealed } = scrollList(rowKeys(listed, faded, open, withClosed), room, searching ? [SEARCH] : [])
     table = keys
     const ring = follow([...STATUS_KEYS, ...cells, ...(popover?.keys ?? [])]) ?? revealed
     // A key in the beat before it fires has moved the ring on, so it stays where that key put it.
@@ -284,7 +285,7 @@ export const register: Register = on => {
       <Box flexDirection="column" flexGrow={1} minHeight={columnHeight(e.props.placement, e.props.scroll.bodyRows, popover?.rows)}>
         {statusRow($, ui, shown, e.props.bodyColumns, faded.now)}
         {await searchField($, ui)}
-        {issueRows($, ui, listed, faded, open, room, live, e.props.bodyColumns)}
+        {issueRows($, ui, listed, faded, open, withClosed, room, live, e.props.bodyColumns)}
         {failureRows(ui, shown)}
         <Box flexGrow={1} />
         {commandBar($, ui, commands)}
