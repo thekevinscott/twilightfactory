@@ -155,6 +155,18 @@ export const reviewImagePath = async (cwd: string, hash: string, name: string) =
   return rows.length > 0 ? path.join(cwd, REVIEW_FILES_DIR, hash, name) : undefined;
 };
 
+export interface ReviewPullRequest { number: number; url: string; title: string; html: string }
+
+// Undefined unless the review targets a pull request that main has merged.
+export const reviewPullRequest = async (cwd: string, hash: string, { github, repo }: { github: ReturnType<typeof gh.client>; repo: string }): Promise<ReviewPullRequest | undefined> => {
+  const [row] = await database(cwd).query("SELECT target, sha FROM review_files WHERE hash = ?", [hash]);
+  if (row?.target !== "pr" || typeof row.sha !== "string" || row.sha === "") { return; }
+  const number = (await mergedBy(cwd, row.sha))?.number;
+  if (number === undefined) { return; }
+  const { url, title, body, bodyHtml } = await gh.pullRequestBody(github, repo, number);
+  return { number, url, title, html: bodyHtml ?? marked.parse(body, { async: false }) };
+};
+
 const reviewer = async (cwd: string) => (await git(cwd, ["config", "user.name"]).catch(() => "")) || userInfo().username;
 
 const day = (now: Date) =>

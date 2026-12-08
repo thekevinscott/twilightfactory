@@ -86,3 +86,12 @@ export const latestCheck = async (github: Octokit, repo: string, sha: string, na
     .toSorted((a, b) => Date.parse(a.completedAt) - Date.parse(b.completedAt))
     .at(-1);
 };
+
+export interface PullRequestBody { number: number; url: string; title: string; body: string; bodyHtml: string | null }
+
+// GitHub's own HTML, when it sends it, signs the URLs of private attachments, so a browser loads them without a token.
+export const pullRequestBody = async (github: Octokit, repo: string, number: number): Promise<PullRequestBody> => {
+  const { data } = await github.rest.pulls.get({ ...split(repo), pull_number: number, mediaType: { format: "full" } });
+  const html = (data as { body_html?: unknown }).body_html;
+  return { number, url: data.html_url, title: data.title, body: data.body ?? "", bodyHtml: typeof html === "string" ? html : null };
+};
