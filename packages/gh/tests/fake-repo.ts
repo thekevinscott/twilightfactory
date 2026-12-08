@@ -20,6 +20,7 @@ export interface FakeIssue {
   updated_at: string;
   closed_at: string | null;
   pull_request?: { url: string };
+  issue_dependencies_summary?: { blocked_by: number; total_blocked_by: number; blocking: number; total_blocking: number };
 }
 
 export interface FakeComment {

@@ -248,4 +248,16 @@ export const loopIssue = (cwd: string, number: number) => fromLoop(cwd, `/issue?
 export const loopPrompt = async (cwd: string, kind: "issue" | "pr", number: number) =>
   (await fromLoop(cwd, `/prompt?kind=${kind}&number=${number}`)).prompt as string;
 
+export const loopAgentPrompt = async (cwd: string, name: string) =>
+  (await fromLoop(cwd, `/prompt?${new URLSearchParams({ kind: "agent", name })}`)).prompt as string;
+
+// The loop holds the checkout's one dirsql instance, so settings and scheduled agents are read and set through it (#1474).
+export const loopSettings = (cwd: string) => fromLoop(cwd, "/settings");
+
+export const loopSetSetting = async (cwd: string, key: string, value: unknown) => {
+  await fromLoop(cwd, `/settings?${new URLSearchParams({ key, value: JSON.stringify(value) })}`, "POST");
+};
+
+export const loopAgents = async (cwd: string) => (await fromLoop(cwd, "/agents")).agents as object[];
+
 export const loopReport = async (cwd: string) => (await fromLoop(cwd, "/status")).lines as string[];

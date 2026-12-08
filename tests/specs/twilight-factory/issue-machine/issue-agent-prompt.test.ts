@@ -4,7 +4,7 @@ import { fakeGitHub, repo } from '../implementors/fakes.ts';
 
 // #805: the tf-worker agent has no GitHub access, so the issue agent's task carries the issue and its comments.
 
-test("The issue agent's task carries the issue's title, body and comments, and names its comment.md", async () => {
+test("The issue agent's task carries the issue's title, body and comments, and names no comment.md", async () => {
   const { github } = fakeGitHub(({ url }) => (new URL(url).pathname.endsWith('/comments')
     ? [{ body: 'Use the second approach', created_at: '2026-12-02T00:00:00Z' }]
     : { title: 'Fix the thing', body: 'The thing is broken.' }));
@@ -12,7 +12,9 @@ test("The issue agent's task carries the issue's title, body and comments, and n
   expect(prompt).toContain('Work on issue #12: Fix the thing');
   expect(prompt).toContain('The thing is broken.');
   expect(prompt).toContain('Use the second approach');
-  expect(prompt).toContain('.state/agent/comment.md');
+  // #1463: an agent never comments on an issue; it commits a review file or names its blocker.
+  expect(prompt).not.toContain('comment.md');
+  expect(prompt).toContain('.state/agent/blocked-by.md');
   expect(prompt).toContain('`issue-12`');
 });
 

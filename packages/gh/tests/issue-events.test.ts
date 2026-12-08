@@ -116,3 +116,20 @@ test("a webhook and the poll that follows it fire once", async () => {
   await hub.stop();
   expect(seen.map(({ via, data }) => [via, (data as { id: number }).id])).toEqual([["webhook", 300]]);
 });
+
+// #1463: an issue blocked by an open issue is unworkable, so its events carry how many open issues block it, and a new
+// blocked-by link fires as an edit.
+test("issues carry how many open issues block them, and a change in that fires edited", async () => {
+  const { hub, state, requested } = setup();
+  state.issues = [issue(1), issue(2, { issue_dependencies_summary: { blocked_by: 1, total_blocked_by: 2, blocking: 0, total_blocking: 0 } })];
+  const seen: gh.GitHubEvent[] = [];
+  hub.on("issues", event => void seen.push(event));
+  await requested(2);
+  expect(seen.map(({ data }) => (data as gh.Issue).blockedBy)).toEqual([0, 1]);
+  seen.length = 0;
+  const at = now();
+  state.issues = [issue(1, { updated_at: at, issue_dependencies_summary: { blocked_by: 1, total_blocked_by: 1, blocking: 0, total_blocking: 0 } }), issue(2)];
+  await vi.waitFor(() => expect(seen).toHaveLength(1));
+  await hub.stop();
+  expect(seen[0]).toMatchObject({ type: "issues.edited", data: { number: 1, blockedBy: 1 } });
+});

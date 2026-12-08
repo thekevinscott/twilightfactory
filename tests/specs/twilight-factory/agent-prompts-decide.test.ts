@@ -19,7 +19,8 @@ test.each(['issue', 'pullRequest'] as const)("The %s agent's task says nobody wi
   expect(prompt).not.toContain('<FLAG:');
   expect(prompt).toContain(kind === 'issue' ? '`source = "issue #12"`' : '`source = "pr #40"`');
   expect(prompt).toContain('`created`');
-  expect(prompt).toContain('comment.md` only when there is nothing to change');
+  // #1463: an issue agent with nothing to change commits a review file instead of a comment.md.
+  expect(prompt).toContain(kind === 'issue' ? 'nothing to change, commit only a review file' : 'comment.md` only when there is nothing to change');
   expect(prompt).not.toContain("can't go on without an answer");
   expect(prompt).not.toContain('could not resolve with confidence');
 });

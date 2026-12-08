@@ -7,6 +7,7 @@ The GitHub calls twilightfactory needs, one function each, on Octokit. Every fun
 | `startRun(github, repo, kind)` | dispatch `tests.yml` on main with `kind=plain\|measured` |
 | `fileIssue(github, repo, run)` | create an issue labelled `red` |
 | `issueThread(github, repo, issue)`, `pullRequestThread(github, repo, number)` | read what an agent's task carries: the target, its comments, an issue's pull requests closed unmerged and a run-ci pull request's failed run. tf's loop builds them for `tf prompt` with a `held: "first"` client, which sends only what the loop doesn't hold yet |
+| `pullRequestBody(github, repo, number)` | one pull request's body, and GitHub's HTML of it with attachment URLs signed. tf's loop reads it when the review site shows a `target = "pr"` card |
 | `recentRuns(github, repo, count)` | the last `count` `tests.yml` runs on main |
 | `runJobs(github, repo, runId)` | a run's jobs, latest attempt, with start and end times |
 | `jobLog(github, repo, jobId)` | a job's log, as text |
@@ -39,12 +40,16 @@ Every event `on` supports:
 | `pull_request.conflicted` | `push` to the default branch; `pull_request` `closed` (merged), `opened`, `synchronize`, `reopened` | open pull requests, and each base branch's tip; a pull request is fetched only when its head or base tip moved since its last settled read | `interval` (60s) | the same plus `headSha` |
 | `pull_request.reviewed` | `pull_request_review.submitted` | none | none | the same plus `review: { id, state, author }` |
 | `pull_request.checked` | `check_suite.completed`, the pull request fetched | none | none | the same plus `checkSuite: { id, conclusion, headSha }` |
-| `main.run` | `workflow_run`, `push`, `issues` | `tests.yml` runs on main | `interval` (60s) | the newest run that tested (cancelled and skipped runs don't), or `null`; a job timeout reads as `timed_out` |
+| `main.run` | `workflow_run`, `push`, `issues`, `pull_request` `opened`, `edited`, `closed` | `tests.yml` runs on main | `interval` (60s) | the newest run that tested (cancelled and skipped runs don't), or `null`; a job timeout reads as `timed_out` |
 | `main.measured_run` | the same | the same | `interval` (60s) | the same among runs whose title has `(measured)` |
 | `main.red_run` | the same | the same | `interval` (60s) | the newest failed or timed-out run, or `null` |
 | `main.green_run` | the same | the same | `interval` (60s) | the newest passing run, or `null`; its `startedAt` and `updatedAt` give its duration |
 | `main.head` | the same | `/commits/HEAD` | `interval` (60s) | the sha of `HEAD` |
 | `main.red_issues` | the same | open issues labelled `red` | `interval` (60s) | their numbers |
+| `main.commits_since_run` | the same | `/compare` from `main.run`'s head to `main.head`, once per pair | `interval` (60s) | how many commits main is past a complete run, else 0 |
+| `main.fix_passed` | the same | as `fixPassed`, only while `main.run` failed and the head moved | `interval` (60s) | whether the head is the latest `run-ci` fix's code and its own run passed, else `false` |
+| `main.dispatch_failed` | the same | `main.head`'s statuses | `interval` (60s) | whether tf's last `tf/tests` mark there is an error |
+| `main.red_fixes` | the same | open pull requests and their closing issues, only while a `red` issue is open | `interval` (60s) | the numbers of those that close a `red` issue and lack `run-ci`, for `labelRunCi` |
 | `issues.opened` | the same actions of `issues` | issue list, `since` the newest `updated_at` seen | `interval` (60s) | `{ number, title, body, state, labels, author, url }` |
 | `issues.edited` | the same actions of `issues` | issue list, `since` the newest `updated_at` seen | `interval` (60s) | `{ number, title, body, state, labels, author, url }` |
 | `issues.closed` | the same actions of `issues` | issue list, `since` the newest `updated_at` seen | `interval` (60s) | `{ number, title, body, state, labels, author, url }` |

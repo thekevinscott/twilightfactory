@@ -6,7 +6,7 @@ import type { GitHub } from "./implementors/action.js";
 // Relative to the agent's worktree. One markdown file per finding: its first line is the title, the rest the body.
 export const REPORTED_ISSUES_DIR = ".state/issues";
 
-const parse = (text: string) => {
+export const parseReport = (text: string) => {
   const [first = "", ...rest] = text.trim().split("\n");
   return { title: first.replace(/^#+\s*/, "").trim(), body: rest.join("\n").trim() };
 };
@@ -20,7 +20,7 @@ export const fileReportedIssues = async (github: GitHub, repo: string, dir: stri
   const open = new Set((await gh.openIssues(github, repo)).map(({ title }) => title.trim()));
   for (const name of names) {
     const file = path.join(reports, name);
-    const { title, body } = parse(await readFile(file, "utf8"));
+    const { title, body } = parseReport(await readFile(file, "utf8"));
     if (title !== "" && !open.has(title)) {
       await gh.createIssue(github, repo, { title, body: [body, `Reported by ${run}`].filter(Boolean).join("\n\n"), labels: [label] });
       open.add(title);

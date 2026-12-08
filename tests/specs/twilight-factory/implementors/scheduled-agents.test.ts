@@ -38,6 +38,14 @@ const setup = () => {
     github: github.github,
     repo,
     cwd,
+    // #1468: the run's pull requests come from gh's issue-to-PR map, here the test's own list.
+    pullRequests: {
+      branch: async (branch: string) =>
+        (pulls as { number: number; state: string; merged_at: string | null; head: { ref: string; sha: string } }[])
+          .filter(({ head }) => head.ref === branch)
+          .map(pr => ({ number: pr.number, branch: pr.head.ref, headSha: pr.head.sha, merged: pr.merged_at !== null, draft: false, url: '', closed: pr.state === 'closed' })),
+      refresh: () => undefined,
+    },
     launch: (name: string) => async (worktree: string, file: string) => { launched.push({ name, dir: worktree, stateFile: file }); },
   };
   const dir = path.join(cwd, '.worktrees', 'agent-qa');

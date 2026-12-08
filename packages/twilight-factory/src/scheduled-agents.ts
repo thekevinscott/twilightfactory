@@ -6,7 +6,7 @@ import type { Launch } from "./agent-requests.js";
 import { agentWorktree, ensureWorktree, scheduledBranch } from "./agent-worktree.js";
 import { database } from "./dirsql.js";
 import { type GitHub, git, pushed } from "./implementors/action.js";
-import { type AgentTarget, agentStep, COMPLETE_LABEL } from "./implementors/agent.js";
+import { type AgentTarget, agentStep } from "./implementors/agent.js";
 import { fileReportedIssues, REPORTED_ISSUES_DIR } from "./reported-issues.js";
 
 // An agent in agents/<name>/ that tf starts on its cron (packages/state-machines/scheduled/README.md).
@@ -57,6 +57,8 @@ export interface ScheduledContext {
   cwd: string;
   // Starts the agent's run: requestAgent with `agent <name>`.
   launch: (name: string) => Launch;
+  // gh's issue-to-PR map, which reads again only after a pull request event (#1468).
+  pullRequests: Pick<gh.IssuePullRequestMap, "branch" | "refresh">;
 }
 
 const reportsLeft = async (dir: string) =>
@@ -65,9 +67,9 @@ const reportsLeft = async (dir: string) =>
 const ahead = (dir: string) => git(dir, "rev-list", "--count", "origin/main..HEAD").then(Number, () => 0);
 
 // The pull requests from this run's commits.
-const runPulls = async ({ github, repo }: ScheduledContext, dir: string, branch: string) => {
+const runPulls = async ({ pullRequests }: ScheduledContext, dir: string, branch: string) => {
   const head = await git(dir, "rev-parse", "HEAD");
-  return (await gh.branchPullRequests(github, repo, branch)).filter(pr => pr.headSha === head);
+  return (await pullRequests.branch(branch)).filter(pr => pr.headSha === head);
 };
 
 // A run is going until it is complete, its commits' pull request has merged or closed, and its reports are filed.
@@ -112,9 +114,11 @@ const reportedRun = (agent: ScheduledAgent, due: string | undefined) => `the sch
 
 // Each run starts from main, so the branch holds only this run's commits and a force push drops the last run's.
 const deliver = (context: ScheduledContext, agent: ScheduledAgent, branch: string, due: string | undefined) => async (dir: string) => {
-  const { github, repo } = context;
+  const { github, repo, pullRequests } = context;
   await git(dir, "push", "-q", "--force", "origin", `HEAD:refs/heads/${branch}`);
-  const open = (await gh.branchPullRequests(github, repo, branch)).some(pr => !pr.closed);
+  // No event reports a push, nor at once the pull request opened below.
+  pullRequests.refresh();
+  const open = (await pullRequests.branch(branch)).some(pr => !pr.closed);
   if (!open) {
     const [first = "HEAD"] = (await git(dir, "rev-list", "--reverse", "origin/main..HEAD")).split("\n");
     const title = (await git(dir, "log", "-1", "--format=%s", first)) || branch;
@@ -122,6 +126,7 @@ const deliver = (context: ScheduledContext, agent: ScheduledAgent, branch: strin
     const footer = `From ${reportedRun(agent, due)} (agents/${agent.name}/).`;
     const url = await gh.createPullRequest(github, repo, { head: branch, base: "main", title, body: [body.trim(), footer].filter(Boolean).join("\n\n") });
     await gh.autoMerge(github, repo, Number(url.split("/").at(-1)));
+    pullRequests.refresh();
   }
 };
 
@@ -152,8 +157,7 @@ export const scheduledStep = async (context: ScheduledContext, agent: ScheduledA
   if (state === "NEW_RUN") { await newRun(context, agent, dir, branch, latestFire(agent.cron, now)); }
   if (state !== "AGENT") { return state; }
   const target = scheduledTarget(context, agent, stateFile?.due);
-  // With no target to label, "labeled complete?" reads "nothing left to file".
-  await agentStep(target, { labels: (await reportsLeft(dir)) ? [] : [COMPLETE_LABEL], lastChange: undefined });
+  await agentStep(target, { lastChange: undefined });
   // The agent machine comments only for a run with no commits, so a run with both files its reports here.
   if (stateFile?.state === "complete" && (await ahead(dir)) > 0) { await target.comment?.(dir); }
   return state;

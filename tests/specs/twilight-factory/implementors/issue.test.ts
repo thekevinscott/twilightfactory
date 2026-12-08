@@ -1,7 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, test } from 'vitest';
-import { askedKevin } from '../../../../packages/twilight-factory/src/agent-owner.ts';
 import { agentImplementor } from '../../../../packages/twilight-factory/src/implementors/agent.ts';
 import { issueAgent, issueImplementor } from '../../../../packages/twilight-factory/src/implementors/issue.ts';
 import { commitChange, changeMachine, checkout, fakeGitHub, git, repo } from './fakes.ts';
@@ -278,23 +277,15 @@ test("The issue's DELIVER puts Before and After diagrams of a changed machine in
   expect(input.body).toContain('Fixes #12');
 });
 
-// #1481: a fixer that ends with no fix keeps to its own comment; tf never hands the red issue to Kevin.
-const commentAs = async (labels: string[]) => {
+// #1463: no issue rests and nobody is asked: a fixer or any issue agent that ends with no commits posts nothing and
+// starts again.
+test.each([['red', 'claim'], ['claim']])("The issue's COMMENT with labels %j posts nothing and starts the agent again", async (...labels) => {
   const { cwd, dir } = setup();
-  const github = fakeGitHub(({ url }) => (url.endsWith('/labels') ? [] : {}));
+  const github = fakeGitHub();
   const actions = agentImplementor(issueAgent({ github: github.github, repo, cwd, issue: { number: 12, title: 'main is failing', labels }, launch: async () => undefined }));
   await actions.CREATE_WORKTREE();
   writeFileSync(path.join(dir, '.state/agent/comment.md'), "I couldn't find a failure to fix at d6e1750.");
   await actions.COMMENT();
-  return String(github.requests.find(({ url }) => url.endsWith('/issues/12/comments'))?.body?.body);
-};
-
-test("The issue's COMMENT on a red issue posts the fixer's comment and doesn't ask Kevin", async () => {
-  const body = await commentAs(['red', 'claim']);
-  expect(body).toContain("I couldn't find a failure to fix at d6e1750.");
-  expect([askedKevin([body]), body.includes('Kevin, this needs you')]).toEqual([false, false]);
-});
-
-test("The issue's COMMENT on an issue that isn't red doesn't ask Kevin", async () => {
-  expect(askedKevin([await commentAs(['claim'])])).toBe(false);
+  expect(github.requests).toEqual([]);
+  expect(JSON.parse(readFileSync(path.join(dir, '.state/agent/agent.json'), 'utf8'))).toMatchObject({ state: 'not-started' });
 });
