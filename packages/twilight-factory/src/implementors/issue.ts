@@ -45,6 +45,8 @@ export interface IssueAgentContext {
   cwd: string;
   issue: { number: number; title: string; labels: readonly string[] };
   launch: AgentTarget["launch"];
+  // The issue's state from gh's latest event, read when delivering.
+  closed?: () => boolean;
 }
 
 const branchPullRequests = ({ github, repo }: IssueAgentContext, branch: string) => gh.branchPullRequests(github, repo, branch);
@@ -78,8 +80,8 @@ const restart = async (dir: string, branch: string) => {
 // the branch on every push (#1188).
 // A close can land after the tick read the issue open; its agent's commits are never delivered (#1497).
 const deliver = (context: IssueAgentContext, branch: string) => async (dir: string) => {
-  const { github, repo, issue } = context;
-  if (await gh.issueClosed(github, repo, issue.number)) { return; }
+  const { github, repo, issue, closed } = context;
+  if (closed?.()) { return; }
   const pulls = await branchPullRequests(context, branch);
   if (await rejected(dir, pulls)) {
     await restart(dir, branch);
