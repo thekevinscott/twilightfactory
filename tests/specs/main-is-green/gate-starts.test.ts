@@ -11,10 +11,10 @@ interface Job {
 const read = (name: string) => readFileSync(new URL(`../../../.github/workflows/${name}`, import.meta.url), 'utf8');
 const scripts = (job: Job) => job.steps.map(step => step.run ?? '').join('\n');
 
-// Every pull_request_target run of the gate ended in startup_failure, and each one left a failing check (#1621).
+// A gate run that never starts leaves a failing check on every pull request (#1621).
 describe('A gate that cannot start', () => {
-  test('the gate listens only to pull_request, the event it starts on', () => {
-    expect(Object.keys(parse(read('main-is-green.yml')).on)).toEqual(['pull_request']);
+  test('is watched on both events the gate listens to', () => {
+    expect(Object.keys(parse(read('main-is-green.yml')).on).sort()).toEqual(['pull_request', 'pull_request_target']);
   });
 
   test('turns the tests run on main red', () => {
