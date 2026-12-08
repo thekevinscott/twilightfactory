@@ -11,6 +11,7 @@ The GitHub calls twilightfactory needs, one function each, on Octokit. Every fun
 | `recentRuns(github, repo, count)` | the last `count` `tests.yml` runs on main |
 | `runJobs(github, repo, runId)` | a run's jobs, latest attempt, with start and end times |
 | `jobLog(github, repo, jobId)` | a job's log, as text |
+| `dispatchTests(github, repo, ref, args)` | dispatch `pr-tests.yml` on a `tf-test/` ref with vitest `args`, for `tf test`; the run's id when GitHub returns it |
 | `takeCalls(token)` | no call: the calls this process's clients of `token` made since the last take that cost rate limit, by kind (`pr`, `issue`, `run`, `graphql`, `other`) |
 
 What main's machine reads comes from `GH` events (`main.*`, below). To confirm a fix, take the kind of `main.red_run` with `runKind` and call `startRun`.
@@ -70,6 +71,7 @@ Every event `on` supports:
 | `pull_request_run.in_progress` | the same | the same | `interval` (60s) | the same |
 | `pull_request_run.completed` | the same | the same | `interval` (60s) | the same |
 | `pull_request_check.completed` | `check_run.completed`, matched to open pull requests by head sha | check runs on the head of each open pull request labeled `run-ci` | `interval` (60s) | `{ number, headSha, check: { id, name, conclusion, completedAt } }` |
+| `test_run.completed` | `workflow_run` on `pr-tests.yml`, a `tf-test/` branch | `pr-tests.yml` runs on `tf-test/` branches that ended in the last hour; a run's failed jobs and logs read once | `interval` (60s) | `Run` plus `branch` and `failures`, each failing test with its message |
 
 A listener on a family (`pull_request`) hears every type under it. `on` returns the unsubscribe; a family nobody listens to is not polled, and its webhooks are ignored.
 
@@ -119,8 +121,8 @@ Shaped like the webhooks of the same name, so a consumer never knows they come f
 - The first poll reads the open issues and fires each as `issues.opened`, and fires each listed run's current action: the last state lives in memory, so a restart re-emits current state. Comments already there do not fire.
 - Later polls read issues `since` the newest `updated_at` seen. On an idle repo that URL and its etag stay the same, so every poll is a 304 and costs no rate limit (`tests/request-count.test.ts`).
 - Comments are fetched only for issues and pull requests whose comment count rose, in one GraphQL query per poll.
-- GitHub leaves a blocked issue untouched when its blocker closes. So a poll that sees an issue close reads each open issue last seen blocked again, one by one, and fires `issues.edited` where its count of open blockers dropped (#1581).
 - Sub-issues join that query for each issue whose `updated_at` moved, plus the epic it was last seen under, so an idle repo still costs nothing. The first poll reads every open epic's and fires each sub-issue as added. Keys are `<parent>:<sub>:<sub updated_at>`.
+- GitHub leaves an issue untouched when it gains a blocked-by link or its blocker closes. So each poll also reads the open issue list the first poll read, one request per 100 open issues and a 304 while nothing changed, and fires `issues.edited` where an issue's count of open blockers changed (#1581, #1741, #1747).
 - A response's `X-Poll-Interval` sets the least wait before the watcher's next poll. A low `X-RateLimit-Remaining` slows every call on the token (`client`).
 
 ### Main

@@ -4,6 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
 
 export const RUN_CI_LABEL = 'run-ci';
@@ -55,9 +56,33 @@ export const runFailures = (jobs, reports) => {
   return failures;
 };
 
+// What decides which tests run. A run-ci pull request's own run uses its branch's copy of these, so one that
+// changes them could narrow the run that judges it (#1718).
+const TEST_HARNESS = ['.github/workflows/tests.yml', '.github/actions/setup-tests/', 'tests/docker/', 'tests/vitest.config.ts'];
+export const testHarnessChanges = paths =>
+  paths.filter(path => TEST_HARNESS.some(harness => (harness.endsWith('/') ? path.startsWith(harness) : path === harness)));
+
 export const newFailures = (own, onMain) => (own === null || onMain === null ? null : own.filter(failure => !onMain.includes(failure)));
 
-const decideRunCi = (ownRun, mainRun, beyondMain) => {
+// GitHub takes a few seconds to list a dispatched run. The dispatching gate run waits for it,
+// so the next gate run on the head, queued behind it, finds the run instead of dispatching another (#1677).
+export const waitForListed = async (list, sleep, tries = 30) => {
+  for (let attempt = 0; attempt < tries; attempt += 1) {
+    const run = await list();
+    if (run !== null) { return run; }
+    await sleep();
+  }
+  return null;
+};
+
+const decideRunCi = (ownRun, mainRun, beyondMain, harnessChanges) => {
+  if (harnessChanges.length > 0) {
+    return {
+      pass: false,
+      dispatch: false,
+      message: `${RUN_CI_LABEL}: this pull request changes what its own run tests (${harnessChanges.join(', ')}), so that run can't judge it`,
+    };
+  }
   if (ownRun === null) {
     return { pass: false, dispatch: true, message: `${RUN_CI_LABEL}: no ${WORKFLOW} run on this head; dispatched one, waiting on it` };
   }
@@ -81,8 +106,9 @@ const decideRunCi = (ownRun, mainRun, beyondMain) => {
 // `fix` is the latest fix pull request and its own tests.yml run, given only when main's head is that pull request's code
 // and main has not run on it since: its green run already tested main's code, so main counts as green (#498).
 // `newFailures` is what the run on the head failed beyond main's last run, or null when that is unknown (#1048).
-export const decide = ({ optedIn, ownRun = null, mainRun = null, fix = null, newFailures: beyondMain = null }) => {
-  if (optedIn) { return decideRunCi(ownRun, mainRun, beyondMain); }
+// `harnessChanges` is the files this pull request changes that decide which tests run.
+export const decide = ({ optedIn, ownRun = null, mainRun = null, fix = null, newFailures: beyondMain = null, harnessChanges = [] }) => {
+  if (optedIn) { return decideRunCi(ownRun, mainRun, beyondMain, harnessChanges); }
   if (mainRun === null || !isRed(mainRun)) {
     return { pass: true, dispatch: false, message: 'main is green' };
   }
@@ -156,9 +182,20 @@ const main = async () => {
     }
     return runFailures(jobs, reports);
   };
+  const changedFiles = async () => {
+    const paths = [];
+    for (let page = 1; ; page += 1) {
+      const files = await api(`/pulls/${PR}/files?per_page=100&page=${page}`);
+      paths.push(...files.flatMap(file => [file.filename, file.previous_filename].filter(Boolean)));
+      if (files.length < 100) { return paths; }
+    }
+  };
   const decideOwn = async () => {
+    const harnessChanges = testHarnessChanges(await changedFiles());
     const ownRun = (await runs(`head_sha=${HEAD_SHA}&per_page=1`))[0] ?? null;
-    if (ownRun?.status !== 'completed' || ownRun.conclusion === 'success') { return decide({ optedIn, ownRun }); }
+    if (harnessChanges.length > 0 || ownRun?.status !== 'completed' || ownRun.conclusion === 'success') {
+      return decide({ optedIn, ownRun, harnessChanges });
+    }
     const mainRun = await lastMainRun();
     if (mainRun === null || !isRed(mainRun)) { return decide({ optedIn, ownRun, mainRun }); }
     return decide({ optedIn, ownRun, mainRun, newFailures: newFailures(await failuresOf(ownRun.id), await failuresOf(mainRun.id)) });
@@ -170,6 +207,10 @@ const main = async () => {
       method: 'POST',
       body: JSON.stringify({ ref: HEAD_REF, inputs: { kind: 'plain' } }),
     });
+    await waitForListed(
+      async () => (await runs(`head_sha=${HEAD_SHA}&per_page=1`))[0] ?? null,
+      () => delay(2000),
+    );
   }
   console.log(result.message);
   if (!result.pass) { process.exitCode = 1; }

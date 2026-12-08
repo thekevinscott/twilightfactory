@@ -163,6 +163,12 @@ export interface ScheduledView {
   failure?: Failure
 }
 
+// The issue list's search field: hidden until / opens it, and the text that narrows the list (#1648).
+export interface SearchView {
+  open: boolean
+  text: string
+}
+
 // A subagent of this session that has not ended, as the status row shows it.
 export interface Running {
   id: string
@@ -172,6 +178,6 @@ export interface Running {
 
 declare module 'claude-code' {
   interface PluginState {
-    tf: { snapshot: Shaped<Snapshot>; opened: Shaped<Opened>; review: Shaped<Review>; fading: Shaped<Fading>; menu: Shaped<RunMenu>; agents: Shaped<Running[]>; expanded: Shaped<number[]>; settings: Shaped<SettingsView>; scheduled: Shaped<ScheduledView> }
+    tf: { snapshot: Shaped<Snapshot>; opened: Shaped<Opened>; review: Shaped<Review>; fading: Shaped<Fading>; menu: Shaped<RunMenu>; agents: Shaped<Running[]>; expanded: Shaped<number[]>; settings: Shaped<SettingsView>; scheduled: Shaped<ScheduledView>; search: Shaped<SearchView> }
   }
 }

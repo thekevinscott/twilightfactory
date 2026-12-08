@@ -241,6 +241,12 @@
 
   a { color: rgb(255 197 107); }
 
+  .pages { position: relative; z-index: 1; display: flex; gap: 1.25rem; margin-block-start: 0.6rem; font: 0.85rem var(--mono); }
+
+  .pages a { color: var(--muted); text-decoration: none; }
+
+  .pages a[aria-current="page"] { color: rgb(255 181 71); }
+
   .deck button { font-size: 1.1rem; min-inline-size: 3rem; }
 
   .deck button:disabled { cursor: default; opacity: 0.3; }
@@ -288,4 +294,5 @@
   .card header a { color: inherit; text-decoration-color: var(--rule); }
 
   .card header a:hover { text-decoration-color: currentColor; }
+
 }

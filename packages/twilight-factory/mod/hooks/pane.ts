@@ -7,7 +7,7 @@ import { owns } from './issue'
 import { MENU_ROWS } from './menu'
 import { liveAgents } from './running'
 import { rowOf } from './table'
-import type { Fading, Issue, Opened, Review, RunMenu, Running, ScheduledView, SettingsView, Snapshot } from '../types'
+import type { Fading, Issue, Opened, Review, RunMenu, Running, ScheduledView, SearchView, SettingsView, Snapshot } from '../types'
 
 // The pane's state, shared by the features that draw into it.
 
@@ -36,6 +36,8 @@ export const scheduled = atom({ plugin: 'tf', key: 'scheduled' } as const, { ope
 
 // The robot button's popover: a border above and below, the Esc hint, then a row per agent, or one saying there are none.
 export const scheduledRows = ({ agents: listed }: ScheduledView) => 3 + Math.max(1, listed?.length ?? 0)
+
+export const search = atom({ plugin: 'tf', key: 'search' } as const, { open: false, text: '' } as SearchView, { shape: 'search-1' })
 
 export const agents = atom({ plugin: 'tf', key: 'agents' } as const, [] as Running[], { shape: 'agents-2' })
 
@@ -83,14 +85,14 @@ const listTop = (top: number, at: number, room: number, total: number) => {
   return Math.max(0, Math.min(kept, total - room))
 }
 
-// The cells of the list's rows the pane draws, given every row's cells, scrolled to keep the ring among them, and the
-// cell ringCell moved the ring to, once it is drawn.
-export function scrollList(table: string[][], room: number) {
-  session.top = listTop(session.top, table.findIndex(cells => cells.includes(session.ringed ?? '')), room, table.length)
-  const listed = table.slice(session.top, session.top + room).flat()
+// The pane's table, `lead` above the list's rows; the cells it draws, the list scrolled to keep the ring among them; and
+// the cell ringCell moved the ring to, once it is drawn.
+export function scrollList(rows: string[][], room: number, lead: string[]) {
+  session.top = listTop(session.top, rows.findIndex(cells => cells.includes(session.ringed ?? '')), room, rows.length)
+  const listed = rows.slice(session.top, session.top + room).flat()
   const revealed = session.reveal !== undefined && listed.includes(session.reveal) ? session.reveal : undefined
   if (revealed) { session.reveal = undefined }
-  return { listed, revealed }
+  return { table: lead.length > 0 ? [lead, ...rows] : rows, cells: [...lead, ...listed], revealed }
 }
 
 // Puts the ring on a list cell. One scrolled out of the list is drawn first, and the render rings it (#1647).
@@ -131,7 +133,7 @@ async function extraRows($: EngineInterface, number: number) {
     const faded = (await read($, fading)).issues.filter(({ issue }) => shown.issues.every(({ number: open }) => open !== issue.number)).length
     // wanted counts the rule and header rows only with open issues listed; fading rows draw under them too.
     const header = shown.issues.length === 0 && faded > 0 ? 2 : 0
-    const extra = subs + faded + header + (session.bar ? 1 : 0)
+    const extra = subs + faded + header + (session.bar ? 1 : 0) + Number((await read($, search)).open)
     const rows = wanted(shown, { number: 0 }) + extra
     const shownSettings = await read($, settings)
     const shownScheduled = await read($, scheduled)

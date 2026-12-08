@@ -1,0 +1,9 @@
+target = "file"
+commit = "6e1ff623"
+file = "packages/gh/src/issue-watchers.ts"
+line = 193
+column = 1
+level = 2
+comment = "The issue suggested one GraphQL query for blockedBy. GraphQL can't answer 304, so it would cost a call every poll and break 'an unchanged repo costs zero rate-limited calls per poll'. Each poll re-reads the REST open issue list instead (same URL as the first poll, 304 while unchanged). Past 100 open issues and pull requests it is one request per page, not strictly one."
+source = "issue #1747"
+created = 2026-12-08T19:20:24Z

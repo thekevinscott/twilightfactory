@@ -144,5 +144,7 @@ export const issueAgent = (context: IssueAgentContext): AgentTarget => {
     },
     keepStateFile: true,
     restarts: true,
+    // Its open PR carries run-ci, which deliver adds for a red issue.
+    pushesEarly: async () => context.issue.labels.includes(gh.RED_LABEL) && (await branchPullRequests(context, branch)).some(isOpen),
   };
 };

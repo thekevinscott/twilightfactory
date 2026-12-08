@@ -1,0 +1,9 @@
+target = "file"
+commit = "72455fcd"
+file = "packages/twilight-factory/mod/hooks/register.tsx"
+line = 280
+column = 1
+level = 3
+comment = "Merging main's search field with the list's scroll: the search row sits above the scrolled rows and never scrolls, and takeover moved to issue-view.tsx so register.tsx stays under Biome's 300-line limit."
+source = "pr #1659"
+created = 2026-12-08T19:21:50Z

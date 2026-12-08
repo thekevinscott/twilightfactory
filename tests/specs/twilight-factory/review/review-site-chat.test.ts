@@ -1,0 +1,114 @@
+import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { type Browser, chromium, type Page } from 'playwright-core';
+import { afterAll, beforeAll, expect, onTestFinished, test } from 'vitest';
+
+// #1628: the review page has a chat column on the right that collapses to a rail, expands again, and keeps its
+// messages across cards and reloads. It talks to Claude Code in the checkout, told which card is open.
+
+const WAIT_MS = 15_000;
+
+const FLAGS: Record<string, string> = {
+  aaaa: 'target = "pr"\nlevel = 0\ncomment = "Changes a machine."\nsource = "issue #1628"\n',
+  bbbb: 'target = "pr"\nlevel = 2\ncomment = "A guess made alone."\nsource = "issue #1628"\n',
+};
+
+let browser: Browser;
+beforeAll(async () => { browser = await chromium.launch(); });
+afterAll(async () => { await browser?.close(); });
+
+// A `claude` that logs its arguments and its prompt on stdin, then answers as `claude -p --output-format json` does.
+const stubClaude = () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'tf-chat-claude-'));
+  const record = path.join(dir, 'asked');
+  const script = `#!/bin/sh\necho "ARGS $*" >> "${record}"\ncat >> "${record}"\necho >> "${record}"\nprintf '{"type":"result","result":"Heard you.","session_id":"chat-1"}'\n`;
+  writeFileSync(path.join(dir, 'claude'), script);
+  chmodSync(path.join(dir, 'claude'), 0o755);
+  return { dir, asked: () => (existsSync(record) ? readFileSync(record, 'utf8') : '') };
+};
+
+const serve = (cwd: string, env: Record<string, string | undefined>) => {
+  const child: ChildProcess = spawn(cli[0], [...cli.slice(1), 'review-server'], { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
+  onTestFinished(() => { child.kill('SIGKILL'); });
+  return new Promise<string>((resolve, reject) => {
+    let out = '';
+    child.stdout?.on('data', chunk => {
+      out += String(chunk);
+      if (out.includes('\n')) { resolve(out.split('\n')[0] ?? ''); }
+    });
+    child.on('exit', code => reject(new Error(`review-server exited ${code} before printing a URL`)));
+  });
+};
+
+const git = (cwd: string, ...args: string[]) =>
+  execFileSync('git', ['-c', 'user.name=tf', '-c', 'user.email=tf@example.com', ...args], { cwd, encoding: 'utf8' }).trim();
+
+const openSite = async () => {
+  const cwd = gitRepo();
+  for (const [hash, toml] of Object.entries(FLAGS)) {
+    const dir = path.join(cwd, '.tf', 'review', hash);
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(path.join(dir, 'comment.toml'), toml);
+  }
+  git(cwd, 'add', '.tf');
+  git(cwd, 'commit', '-q', '-m', 'flags');
+  git(cwd, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
+  writeFileSync(path.join(cwd, '.twilightfactory.toml'), `[review.server]\nport = ${45_000 + Math.floor(Math.random() * 5000)}\n`);
+  const { log } = await proxyRequests();
+  const env = startLoop(cwd, { ...process.env, ...proxyEnv('review/review-files', log), GH_TOKEN: 'gho_review' });
+  const claude = stubClaude();
+  const url = await serve(cwd, { ...env, PATH: `${claude.dir}:${process.env.PATH}` });
+  const page = await browser.newPage();
+  onTestFinished(() => page.close());
+  await page.goto(url);
+  return { page, claude };
+};
+
+const showing = (page: Page, text: string) => page.locator('article.card', { hasText: text }).waitFor({ timeout: WAIT_MS });
+
+test('The review page has a chat column on the right that collapses, expands, and keeps its messages across cards and reloads', async () => {
+  const { page, claude } = await openSite();
+  await showing(page, 'Changes a machine.');
+
+  const chat = page.getByRole('complementary', { name: 'chat' });
+  const box = chat.getByRole('textbox');
+  await box.waitFor({ timeout: WAIT_MS });
+  const column = await chat.boundingBox();
+  const card = await page.locator('article.card').boundingBox();
+  expect(column && card && column.x >= card.x + card.width).toBe(true);
+
+  await box.fill('Why level 0?');
+  await chat.getByRole('button', { name: 'Send' }).click();
+  await chat.getByText('Heard you.').waitFor({ timeout: WAIT_MS });
+  expect(claude.asked()).toContain('Why level 0?');
+  expect(claude.asked()).toContain('Changes a machine.');
+
+  await page.getByRole('button', { name: 'next' }).click();
+  await showing(page, 'A guess made alone.');
+  await chat.getByText('Why level 0?').waitFor({ timeout: WAIT_MS });
+  await chat.getByText('Heard you.').waitFor({ timeout: WAIT_MS });
+
+  await box.fill('And this one?');
+  await chat.getByRole('button', { name: 'Send' }).click();
+  await chat.getByText('And this one?').waitFor({ timeout: WAIT_MS });
+  await expect.poll(() => claude.asked().split('ARGS ').length - 1, { timeout: WAIT_MS }).toBe(2);
+  expect(claude.asked().split('ARGS ')[2]).toContain('--resume chat-1');
+  expect(claude.asked().split('ARGS ')[2]).toContain('A guess made alone.');
+
+  await chat.getByRole('button', { name: 'Collapse chat' }).click();
+  await box.waitFor({ state: 'hidden', timeout: WAIT_MS });
+  const rail = await chat.boundingBox();
+  expect(rail && rail.width < 64).toBe(true);
+
+  await page.reload();
+  await showing(page, 'Changes a machine.');
+  await chat.getByRole('button', { name: 'Expand chat' }).waitFor({ timeout: WAIT_MS });
+  expect(await box.isVisible()).toBe(false);
+
+  await chat.getByRole('button', { name: 'Expand chat' }).click();
+  await box.waitFor({ timeout: WAIT_MS });
+  await chat.getByText('Why level 0?').waitFor({ timeout: WAIT_MS });
+  await chat.getByText('And this one?').waitFor({ timeout: WAIT_MS });
+}, 60_000);

@@ -2,35 +2,33 @@ import { atom, read, update } from 'claude-code'
 import type { Register } from 'claude-code'
 
 import { agentEnded, agentRequest, followTranscripts } from './agent-requests'
+import { agentRows } from './agent-row'
 import { commandBar, ringedCommands } from './command-bar'
 import { FADE_MS, HOLD_MS, envMs } from './fade'
 import { runJson } from './failure'
 import { failureRowCount, failureRows } from './failure-rows'
 import { STALE_MS, cliPath, restarting, snapshotAge, wanted } from './format'
 import { closedStatuses, issueRows, rereadCrashedIssue, resumeFading, rowKeys, trackClosed } from './issue-list'
-import { backKeys, openedIssue } from './issue-view'
+import { backKeys, takeover } from './issue-view'
 import { arrowKey, enterKey, rowActionKeys, upKey, vimKey } from './keys'
 import { findHome } from './home'
 import { originRepo, startLoop } from './loop'
 import { followNotices } from './notices'
 import { PANE, TITLE, refreshAgents, resize, scrollList, session } from './pane'
-import type { Render$, Ui } from './pane'
 import { popoverKeys, popovers } from './popovers'
 import { about } from './prompts'
-import { closeReview } from './review'
-import { reviewView } from './review-view'
+import { SEARCH, searchField, searchKeys, searchOpen, searched } from './search'
 import { isSpare, offInBackground } from './session'
 import type { Arrow } from './table'
 import { isSettingInput, settingsMove } from './settings'
 import { STATUS_KEYS, statusRow } from './status-row'
 import { withPremise, workerGuard } from './worker-guard'
-import type { Fading, Opened, Review, Running, Snapshot } from '../types'
+import type { Fading, Opened, Running, Snapshot } from '../types'
 
 const agents = atom({ plugin: 'tf', key: 'agents' } as const, [] as Running[], { shape: 'agents-2' })
 const expanded = atom({ plugin: 'tf', key: 'expanded' } as const, [] as number[], { shape: 'expanded-1' })
 const fading = atom({ plugin: 'tf', key: 'fading' } as const, { now: 0, issues: [] } as Fading, { shape: 'fading-1' })
 const opened = atom({ plugin: 'tf', key: 'opened' } as const, { number: 0 } as Opened, { shape: 'opened-1' })
-const review = atom({ plugin: 'tf', key: 'review' } as const, { open: false, url: '' } as Review, { shape: 'review-1' })
 const snapshot = atom({ plugin: 'tf', key: 'snapshot' } as const, { issues: [] } as Snapshot, { shape: 'snapshot-2' })
 
 // A read that failed to list the issues closed none of them.
@@ -54,8 +52,6 @@ function columnHeight(placement: string, bodyRows: number, popoverRows: number |
   return tall > 0 ? tall : undefined
 }
 
-// The review or an opened issue take the pane over until back, as tf's own take its window: a pane opened
-// from a press here would open behind this one.
 // Where an arrow moves the ring: within the settings or scheduled agents' popover while it is open, else on the status row or the list.
 // Declared here, not in register, as Claude Code follows $ only into a function declared at the top of the file.
 function arrow($: Parameters<typeof arrowKey>[0], modal: string[], drawn: string[], table: string[][], key: Arrow) {
@@ -72,13 +68,6 @@ function arrow($: Parameters<typeof arrowKey>[0], modal: string[], drawn: string
   return target
 }
 
-async function takeover($: Render$, ui: Ui, shown: Snapshot, columns: number) {
-  const shownReview = await read($, review)
-  if (shownReview.open) { return reviewView(ui, shownReview.url, () => closeReview($)) }
-  const shownIssue = await read($, opened)
-  return shownIssue.number === 0 ? undefined : openedIssue($, ui, shown, shownIssue, columns)
-}
-
 export const register: Register = on => {
   // One refresh at a time: a slow one must not overlap the next tick, or it starts a second agent in a worktree.
   // A change during a refresh folds into one more after it, since that refresh may have read GitHub before it.
@@ -92,7 +81,9 @@ export const register: Register = on => {
   upKey(on)
   backKeys(on)
   popoverKeys(on)
+  searchKeys(on)
   workerGuard(on)
+  agentRows(on)
 
   on('session.start', async ($, e, next) => {
     if (await isSpare($).catch(() => false)) { return offInBackground($, () => next(e)) }
@@ -252,12 +243,12 @@ export const register: Register = on => {
   // The pane never passes left or right on: Claude Code takes left to background the session, and the pane goes with it (#947).
   // In a settings input they move its cursor.
   on('ui.key', { component: 'Pane', requestId: PANE, key: 'right' }, async ($, e, next) => {
-    if (modal.length > 0 && isSettingInput(session.ringed)) { return next(e) }
+    if ((modal.length > 0 && isSettingInput(session.ringed)) || session.ringed === SEARCH) { return next(e) }
     moved(arrow($, modal, drawn, table, 'right'))
     return {}
   })
   on('ui.key', { component: 'Pane', requestId: PANE, key: 'left' }, async ($, e, next) => {
-    if (modal.length > 0 && isSettingInput(session.ringed)) { return next(e) }
+    if ((modal.length > 0 && isSettingInput(session.ringed)) || session.ringed === SEARCH) { return next(e) }
     moved(arrow($, modal, drawn, table, 'left'))
     return {}
   })
@@ -283,18 +274,20 @@ export const register: Register = on => {
     const popover = await popovers($, ui, e.props.bodyColumns)
     modal = popover?.modal ?? []
     const commands = await ringedCommands($, shown, e.props.isFocused ? session.ringed : undefined)
-    const room = Math.max(1, (e.viewport?.rows ?? 24) - 5 - failureRowCount(shown) - (session.bar ? 1 : 0))
-    const [live, faded, open] = [await read($, agents), await read($, fading), await read($, expanded)]
-    table = rowKeys(shown, faded, open)
-    const { listed, revealed } = scrollList(table, room)
-    const ring = follow([...STATUS_KEYS, ...listed, ...(popover?.keys ?? [])]) ?? revealed
+    const [live, open, searching] = [await read($, agents), await read($, expanded), await searchOpen($)]
+    const room = Math.max(1, (e.viewport?.rows ?? 24) - 5 - failureRowCount(shown) - (session.bar ? 1 : 0) - Number(searching))
+    const { shown: listed, faded } = await searched($, shown, await read($, fading))
+    const { table: keys, cells, revealed } = scrollList(rowKeys(listed, faded, open), room, searching ? [SEARCH] : [])
+    table = keys
+    const ring = follow([...STATUS_KEYS, ...cells, ...(popover?.keys ?? [])]) ?? revealed
     // A key in the beat before it fires has moved the ring on, so it stays where that key put it.
     if (ring) { $.clock.after(REFOCUS_MS, () => (session.ringed === ring ? void $.ui.focus({ requestId: PANE, key: ring }).catch(() => undefined) : undefined)) }
     const { Box } = ui
     return (
       <Box flexDirection="column" flexGrow={1} minHeight={columnHeight(e.props.placement, e.props.scroll.bodyRows, popover?.rows)}>
         {statusRow($, ui, shown, e.props.bodyColumns, faded.now)}
-        {issueRows($, ui, shown, faded, open, room, live, e.props.bodyColumns)}
+        {await searchField($, ui)}
+        {issueRows($, ui, listed, faded, open, room, live, e.props.bodyColumns)}
         {failureRows(ui, shown)}
         <Box flexGrow={1} />
         {commandBar($, ui, commands)}

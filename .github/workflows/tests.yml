@@ -38,7 +38,16 @@ jobs:
       pnpm_config_frozen_lockfile: "false"
     steps:
       - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
       - uses: ./.github/actions/setup-tests
+      # Each spec file's duration on main's last run, so the shards split by time, not count (#1590).
+      - uses: actions/cache/restore@v4
+        with:
+          path: .cache/test-durations
+          key: test-durations-${{ github.run_id }}
+          restore-keys: test-durations-
       # The container has no network, so the reporter writes progress to a file and the runner posts it as a check run (#1025).
       - env:
           GITHUB_TOKEN: ${{ github.token }}
@@ -52,13 +61,13 @@ jobs:
           exit "$status"
       # One shard saves, so a run adds one entry; only main saves, so branches don't evict each other (#274).
       - if: always() && github.ref == 'refs/heads/main' && matrix.shard == 1
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v5
         with:
           path: .cache/tests
           key: tests-cache-${{ github.run_id }}-${{ github.run_attempt }}
       # The built packages, same rules (#274).
       - if: always() && github.ref == 'refs/heads/main' && matrix.shard == 1
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v5
         with:
           path: |
             packages/*/dist
@@ -68,13 +77,13 @@ jobs:
           key: build-${{ github.run_id }}-${{ github.run_attempt }}
       # The pnpm store, keyed on the manifests, so it saves only when they change (#1124).
       - if: always() && github.ref == 'refs/heads/main' && matrix.shard == 1
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v5
         with:
           path: .cache/pnpm-store
           key: ${{ env.PNPM_STORE_KEY }}
       # For the median job, whether the shard passed or not.
       - if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: test-results-${{ matrix.shard }}
           path: test-results/
@@ -113,12 +122,23 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v5
-      - uses: actions/download-artifact@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v7
         with:
           pattern: test-results-*
           path: test-results
           merge-multiple: true
       - run: node .github/scripts/median.mjs test-results/*.json
+      # Main only, so branches don't evict each other (#1590).
+      - if: github.ref == 'refs/heads/main'
+        run: node .github/scripts/test-durations.mjs .cache/test-durations/durations.json test-results/*.json
+      - if: github.ref == 'refs/heads/main'
+        uses: actions/cache/save@v4
+        with:
+          path: .cache/test-durations
+          key: test-durations-${{ github.run_id }}-${{ github.run_attempt }}
 
   # "Main is green" dispatches branch runs with GITHUB_TOKEN, which starts no workflow_run, so the run asks for its own recheck.
   recheck-run-ci:

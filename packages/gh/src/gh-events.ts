@@ -4,6 +4,7 @@ import type { PullRequestCheck, PullRequestHead, PullRequestRun } from "./pull-r
 import type { CheckedPullRequest, ClosedPullRequest, ConflictedPullRequest, PullRequest, ReviewedPullRequest } from "./pull-requests.js";
 import type { Run } from "./runs.js";
 import type { SubIssueChange } from "./sub-issues.js";
+import type { TestRun } from "./test-run-watcher.js";
 
 // What each event type carries. A family (`pull_request`) gets every event of its types.
 export interface GHEvents {
@@ -52,4 +53,6 @@ export interface GHEvents {
   "pull_request_run.completed": PullRequestRun;
   pull_request_check: PullRequestCheck;
   "pull_request_check.completed": PullRequestCheck;
+  test_run: TestRun;
+  "test_run.completed": TestRun;
 }
