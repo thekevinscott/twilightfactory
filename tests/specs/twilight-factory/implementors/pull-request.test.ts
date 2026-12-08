@@ -22,7 +22,7 @@ const setup = () => {
 };
 
 test('It has an action for every state of the pull request machine', () => {
-  expect(Object.keys(setup().actions).toSorted()).toEqual(['AGENT', 'DISABLE_AUTOMERGE', 'SET_TO_AUTOMERGE', 'STUCK', 'WAIT']);
+  expect(Object.keys(setup().actions).toSorted()).toEqual(['AGENT', 'DISABLE_AUTOMERGE', 'SET_TO_AUTOMERGE', 'STOP_AGENT', 'STUCK', 'WAIT']);
 });
 
 test('SET_TO_AUTOMERGE turns on auto-merge', async () => {
@@ -106,5 +106,6 @@ test("The PR's DELIVER leaves the body of a PR from another branch alone", async
   const target = pullRequestAgent({ github: github.github, repo, cwd, pr: { ...pr, head: 'kevin-tweak' }, launch: async () => undefined });
   await target.deliver(dir);
   expect(git(origin, 'log', '-1', '--format=%s', 'kevin-tweak')).toBe('Tweak');
-  expect(github.requests).toEqual([]);
+  // DELIVER reads whether the PR merged first (#1806); it writes nothing.
+  expect(github.requests.filter(({ method }) => method !== 'GET')).toEqual([]);
 });

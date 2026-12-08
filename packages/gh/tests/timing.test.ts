@@ -67,11 +67,12 @@ test('a rate-limited poll waits for the reset', async () => {
   expect(onError).toHaveBeenCalledWith(expect.objectContaining({ name: 'RateLimitError' }));
 });
 
+// Biome pads the table's cells (#1831).
 test('the readme lists every event gh.on supports', () => {
   const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
   const types = definitions.flatMap(define => define().types);
   expect(types.length).toBeGreaterThan(0);
   for (const type of types) {
-    expect(readme).toMatch(new RegExp(`^\\| \`${type.replace('.', '\\.')}\` \\|`, 'm'));
+    expect(readme).toMatch(new RegExp(`^\\| \`${type.replace('.', '\\.')}\` *\\|`, 'm'));
   }
 });
