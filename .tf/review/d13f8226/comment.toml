@@ -2,3 +2,5 @@ target = "commit"
 commit = "100c6aaf"
 level = 3
 comment = "A failed compare call counts a moved head as one new commit; a command is killed after 30s and counts as not due."
+source = "issue #1451"
+created = 2026-12-08T01:21:09Z

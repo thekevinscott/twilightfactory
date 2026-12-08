@@ -2,3 +2,5 @@ target = "commit"
 commit = "f391dff3"
 level = 1
 comment = "Gates every push, tf's deliveries included. It reads \"already pushed\" as reachable from refs/remotes, so stale remote-tracking refs only widen the check."
+source = "issue #1451"
+created = 2026-12-08T01:21:09Z

@@ -2,3 +2,5 @@ target = "commit"
 commit = "8cbbc5c9"
 level = 3
 comment = "The retry runs every 5s for as long as reads fail, so a dead loop costs a `tf state` and the loop's systemd checks every 5s. Each read fails fast without touching GitHub."
+source = "issue #1451"
+created = 2026-12-08T01:21:09Z

@@ -2,3 +2,5 @@ target = "commit"
 commit = "b2b321df"
 level = 3
 comment = "A base branch's tip date is read once and then kept up only by pull_request_head events."
+source = "issue #1451"
+created = 2026-12-08T01:21:09Z

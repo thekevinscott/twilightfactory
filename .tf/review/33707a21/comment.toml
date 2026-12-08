@@ -2,3 +2,5 @@ target = "commit"
 commit = "eaf0935e"
 level = 0
 comment = "changes DELIVER in the agent machine and adds a `refused` field to its state file, so the next prompt can carry the reason. - Issue #1271, \"tf shouldn't care why the push was refused\": kept. Any push git reports as \"failed to push some refs\" counts."
+source = "issue #1451"
+created = 2026-12-08T01:21:09Z

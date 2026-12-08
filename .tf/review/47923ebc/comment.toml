@@ -2,3 +2,5 @@ target = "commit"
 commit = "48c8f034"
 level = 3
 comment = "Locally the mod doesn't load on main with Claude Code v2.1.334, so the unchanged robot specs fail the same way and this one never reached its own assertion. With the mod loaded, the old start path keeps `due` in the state file and sends qa's brief."
+source = "issue #1451"
+created = 2026-12-08T01:21:09Z

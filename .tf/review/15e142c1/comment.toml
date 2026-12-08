@@ -2,3 +2,5 @@ target = "commit"
 commit = "9c8c4506"
 level = 4
 comment = "Pull request and scheduled targets are left as they were: a PR branch is its own base, and a merged scheduled run must still COMMENT to file its reports."
+source = "issue #1451"
+created = 2026-12-08T01:21:09Z

@@ -9,3 +9,5 @@ The inline markers in `lefthook.yml` (line 12) and `.lefthook/install-pre-push.s
 
 Commit-message flags are review files with `target = "commit"`, not `pr`: without GitHub there is no telling which commit body opened a PR. A marker counts only at a line or sentence start, so docs that name `<FLAG:0>` mid-sentence are skipped. Duplicate texts keep the oldest commit.
 """
+source = "issue #1451"
+created = 2026-12-08T01:21:09Z

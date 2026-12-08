@@ -2,3 +2,5 @@ target = "commit"
 commit = "2b446ca9"
 level = 3
 comment = "The proxy also refuses the device-flow requests (token.ts calls GitHub outside packages/gh, as token.test.ts's sign-in does) and the tests.yml runs read (request-paths.ts maps {workflow_id} to digits). Both are main-wide; this PR leaves them to their own issues."
+source = "issue #1451"
+created = 2026-12-08T01:21:09Z

@@ -2,3 +2,5 @@ target = "commit"
 commit = "9343f82c"
 level = 4
 comment = "red was shown by deleting the drop in agent.ts locally, then restoring it."
+source = "issue #1451"
+created = 2026-12-08T01:21:09Z

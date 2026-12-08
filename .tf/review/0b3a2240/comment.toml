@@ -2,3 +2,5 @@ target = "commit"
 commit = "d87130a1"
 level = 3
 comment = "A read the loop has not made yet (a worktree that appeared since its last read) shows that part empty until the next refresh."
+source = "issue #1451"
+created = 2026-12-08T01:21:09Z

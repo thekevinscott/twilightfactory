@@ -2,3 +2,5 @@ target = "commit"
 commit = "2bf86f31"
 level = 3
 comment = "#1285 is not on main yet, so this branch adds its `spawnDenied` and labels to failure.ts and the Failure type in identical lines, which merge cleanly with #1285 whichever lands first."
+source = "issue #1451"
+created = 2026-12-08T01:21:09Z

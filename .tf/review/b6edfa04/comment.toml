@@ -2,3 +2,5 @@ target = "commit"
 commit = "0d7adf23"
 level = 3
 comment = "A failing worktree_setup does not stop the agent: it starts anyway and can install by hand, as agents do today."
+source = "issue #1451"
+created = 2026-12-08T01:21:09Z
