@@ -7,6 +7,7 @@ import { cliPath } from './format'
 import { eachLine } from './notices'
 import { clearStarting, markStarting, refreshAgents } from './pane'
 import { claudePid, refusal } from './session'
+import { workerType } from './worker'
 
 // tf's START_AGENT and STOP_AGENT, printed by `tf run` (src/agent-requests.ts, #805). A scheduled agent has a name (#1125).
 type Start = ({ kind: 'issue' | 'pr'; number: number } | { kind: 'agent'; name: string }) & { dir: string; stateFile: string; seen?: string }
@@ -49,7 +50,7 @@ async function prompt($: EngineInterface, cwd: string, request: Start) {
 async function spawn($: EngineInterface, cwd: string, request: Start, name: string) {
   const task = await prompt($, cwd, request)
   if (task === undefined) { return }
-  const { deny, agentId } = await $.agent.spawn({ prompt: task, description: name, subagentType: 'tf-worker', cwd: request.dir })
+  const { deny, agentId } = await $.agent.spawn({ prompt: task, description: name, subagentType: await workerType($), cwd: request.dir })
   if (deny) {
     const kind = spawnDenied($, name, deny)
     const target = request.kind === 'agent' ? name : `#${request.number}`

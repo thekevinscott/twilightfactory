@@ -1,9 +1,8 @@
 import { execFileSync } from 'node:child_process';
-import { chmodSync, cpSync, createWriteStream, existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, createWriteStream, existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { expect as expectTerminal } from 'curtaincall';
 import type { TerminalFactory } from 'curtaincall/vitest';
@@ -104,8 +103,6 @@ interface StartOptions {
   argv0?: string;
   // The name of the process Claude Code runs under, as a background job runs under `claude bg-pty-host`.
   parent?: string;
-  // false leaves out the tf-worker agent type, as in a repository that never set it up.
-  worker?: boolean;
 }
 
 const command = (mod: string, argv0?: string, parent?: string) => {
@@ -136,20 +133,12 @@ const spaced = <Term extends { write: (text: string) => void }>(term: Term) => {
   return term;
 };
 
-const repoRoot = fileURLToPath(new URL('../', import.meta.url));
-
-// The mod starts its agents as tf-workers (#1187), so the session's folder has the agent type, as tf's own checkout does.
-const withWorker = (cwd: string) => {
-  for (const dir of ['.claude/agents', '.claude/hooks']) { cpSync(path.join(repoRoot, dir), path.join(cwd, dir), { recursive: true }); }
-};
-
 // `env` is the proxy session's, so every request Claude Code makes is answered and logged by the test's proxy. In a
 // repository, a loop of the spec's own answers the mod's `tf state` (#1159).
 export const startClaude = (
   terminal: TerminalFactory,
-  { mod, env, cols = 120, cwd = mkdtempSync(path.join(tmpdir(), 'tf-claude-cwd-')), argv0, parent, worker = true }: StartOptions,
+  { mod, env, cols = 120, cwd = mkdtempSync(path.join(tmpdir(), 'tf-claude-cwd-')), argv0, parent }: StartOptions,
 ) => {
-  if (worker) { withWorker(cwd); }
   // A runtime folder of its own, so the mod never asks a real tf loop. The stub systemd logs the session's unit, so
   // the loop lets the mod write as the one session in the repository.
   const systemd = env.TF_SYSTEMD_LOG ?? path.join(mkdtempSync(path.join(tmpdir(), 'tf-systemd-')), 'argv');

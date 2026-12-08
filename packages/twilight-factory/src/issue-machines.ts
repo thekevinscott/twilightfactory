@@ -26,7 +26,7 @@ export interface IssueMachinesOptions {
   onError: (error: unknown) => void;
 }
 
-// The tf-worker agent has no GitHub access (.claude/agents/tf-worker.md), so its task carries the issue and its comments.
+// The tf-worker agent has no GitHub access (packages/twilight-factory/mod/worker/tf-worker.md), so its task carries the issue and its comments.
 export const issueAgentPrompt = async (github: GitHub, repo: string, issue: number) => {
   const data = await gh.issueThread(github, repo, issue);
   const thread = (list: gh.ThreadComment[]) => list.map(({ body, createdAt }) => [`--- ${createdAt}`, body].join("\n")).join("\n\n") || "(none)";
