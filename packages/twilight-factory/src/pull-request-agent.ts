@@ -32,7 +32,7 @@ const fixerOpening = (runCi: boolean | undefined) => (runCi ? `${FIXER}\n\n` : '
 // The fixer finishes only with commits or a blocker: a comment.md exit let it rest while main failed (#1663).
 const exitStep = (runCi: boolean | undefined) =>
   runCi
-    ? `6. Never stop with no commits while main fails; find the cause and fix it forward. If another issue must land first, or a tool call you need is refused, write \`#N\` for that issue, or a title line and a body for tf to file, to \`${commentDir}/blocked-by.md\`. tf starts you again until a fix is committed.`
+    ? `6. Never stop with no commits while main fails; find the cause and commit a fix. If another issue must land first, or a tool call you need is refused, write \`#N\` for that issue, or a title line and a body for tf to file, to \`${commentDir}/blocked-by.md\`. tf starts you again until a fix is committed.`
     : `6. Write to \`${commentDir}/comment.md\` only when there is nothing to change, such as a reply to a comment that asks a question. tf posts it on the pull request.`;
 
 const failedRunSection = (failedRun: string | undefined, train: boolean) => {
