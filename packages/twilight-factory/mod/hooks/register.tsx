@@ -1,8 +1,10 @@
+// biome-ignore-all lint/style/noExcessiveLinesPerFile: over the limit on main since #1653; split it in its own change.
 import { atom, read, update } from 'claude-code'
 import type { Register } from 'claude-code'
 
 import { agentEnded, agentRequest, followTranscripts } from './agent-requests'
 import { agentRows } from './agent-row'
+import { columnHeight } from './column-height'
 import { commandBar, ringedCommands } from './command-bar'
 import { FADE_MS, HOLD_MS, envMs } from './fade'
 import { runJson } from './failure'
@@ -45,13 +47,8 @@ const AGENTS_MS = 500
 const RETRY_MS = 5000
 const REFOCUS_MS = 50
 
-// The popover takes no room in the column, so a short list still grows to hold it. The bar keeps to the pane's last row
-// (#1013): docked, the column fills the pane, as flexGrow alone leaves it the list's height.
-function columnHeight(placement: string, bodyRows: number, popoverRows: number | undefined) {
-  const tall = Math.max(placement === 'dock' ? bodyRows : 0, popoverRows === undefined ? 0 : 1 + popoverRows)
-  return tall > 0 ? tall : undefined
-}
-
+// The review or an opened issue take the pane over until back, as tf's own take its window: a pane opened
+// from a press here would open behind this one.
 // Where an arrow moves the ring: within the settings or scheduled agents' popover while it is open, else on the status row or the list.
 // Declared here, not in register, as Claude Code follows $ only into a function declared at the top of the file.
 function arrow($: Parameters<typeof arrowKey>[0], modal: string[], drawn: string[], table: string[][], key: Arrow) {

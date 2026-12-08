@@ -66,7 +66,7 @@ export const openPullRequests = async (github: Octokit, repo: string): Promise<O
   return data.map(pr => ({
     number: pr.number,
     draft: pr.draft ?? false,
-    labels: pr.labels.map(label => label.name),
+    labels: (pr.labels ?? []).map(label => label.name),
     closes: closes.get(pr.number) ?? [],
   }));
 };

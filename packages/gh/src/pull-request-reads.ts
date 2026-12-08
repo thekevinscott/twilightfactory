@@ -41,6 +41,9 @@ export const recentPullRequests = async (github: Octokit, repo: string): Promise
 export const mergeableState = async (github: Octokit, repo: string, number: number): Promise<string> =>
   (await github.rest.pulls.get({ ...split(repo), pull_number: number })).data.mergeable_state;
 
+export const pullRequestMerged = async (github: Octokit, repo: string, number: number): Promise<boolean> =>
+  Boolean((await github.rest.pulls.get({ ...split(repo), pull_number: number })).data.merged_at);
+
 export interface PullComment {
   id: number;
   body: string;

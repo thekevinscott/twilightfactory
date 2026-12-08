@@ -29,7 +29,7 @@ const answering = (pulls: unknown[] = []) => fakeGitHub(({ url, body }) => {
   return {};
 });
 
-const setup = () => {
+const setup = (failing = false) => {
   const { cwd, origin } = checkout();
   const pulls: unknown[] = [];
   const github = answering(pulls);
@@ -47,13 +47,15 @@ const setup = () => {
       refresh: () => undefined,
     },
     launch: (name: string) => async (worktree: string, file: string) => { launched.push({ name, dir: worktree, stateFile: file }); },
+    // #1625: whether main's tests are failing.
+    failing: async () => failing,
   };
   const dir = path.join(cwd, '.worktrees', 'agent-qa');
   const stateFile = path.join(dir, STATE_FILE);
   const readState = () => JSON.parse(readFileSync(stateFile, 'utf8'));
   const withState = (state: object) => writeFileSync(stateFile, JSON.stringify(state));
   const step = (now = NOW) => scheduledStep(context, QA, now);
-  return { cwd, origin, dir, stateFile, github, pulls, launched, readState, withState, step };
+  return { cwd, origin, dir, stateFile, github, pulls, launched, readState, withState, step, context };
 };
 
 const posted = (requests: ReturnType<typeof fakeGitHub>['requests']) =>
@@ -206,4 +208,14 @@ test('A scheduled run asks the mod for a subagent named by its agent', async () 
   const lines: string[] = [];
   await requestAgent(journalRequests(line => { lines.push(line); }), { kind: 'agent', name: 'qa' }, 50)(dir, stateFile, undefined);
   expect(JSON.parse(lines[0]?.slice('agent: start '.length) ?? '')).toEqual({ kind: 'agent', name: 'qa', dir, stateFile });
+});
+
+// #1625: by default a scheduled agent doesn't run while main is failing; its fire waits until main is green.
+test('A fire while main is failing waits, unless the agent runs while main is failing', async () => {
+  const waiting = setup(true);
+  expect(await waiting.step()).toBe('WAIT');
+  expect(existsSync(waiting.stateFile)).toBe(false);
+  const running = setup(true);
+  expect(await scheduledStep(running.context, { ...QA, runWhileFailing: true }, NOW)).toBe('NEW_RUN');
+  expect(running.readState()).toEqual({ state: 'not-started', tries: 0, due: DUE });
 });

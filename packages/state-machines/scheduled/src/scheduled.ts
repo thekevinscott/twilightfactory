@@ -21,6 +21,10 @@ export interface ScheduledInput {
   due: string | undefined;
   // Epoch milliseconds, so the machine stays pure.
   now: number;
+  // Main's tests are failing: a `red` issue is open.
+  failing: boolean;
+  // agent.json's `runWhileFailing`; off by default (#1625).
+  runWhileFailing: boolean;
 }
 
 export type ScheduledInputs = { [K in keyof ScheduledInput]: AsyncIterable<ScheduledInput[K]> };
@@ -33,8 +37,9 @@ export const latestFire = (cron: string, now: number): string =>
 export const nextFire = (cron: string, now: number): string =>
   CronExpressionParser.parse(cron, { currentDate: new Date(now), tz: "UTC" }).next().toISOString() ?? "";
 
-export const scheduledState = ({ cron, running, due, now }: ScheduledInput): ScheduledState => {
+export const scheduledState = ({ cron, running, due, now, failing, runWhileFailing }: ScheduledInput): ScheduledState => {
   if (running) { return "AGENT"; }
+  if (failing && !runWhileFailing) { return "WAIT"; }
   if (due === undefined) { return "NEW_RUN"; }
   return Date.parse(latestFire(cron, now)) > Date.parse(due) ? "NEW_RUN" : "WAIT";
 };

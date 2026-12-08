@@ -1,0 +1,6 @@
+target = "pr"
+commit = "32ee0417"
+level = 2
+comment = "Not wired into tf's loop: the regular `train` from #1798 isn't on main, so nothing calls `splitFailedTrain` or `fixTrainState` yet. Guesses made without Kevin: a fix train behind main rebuilds whatever its result (a failure on an old main counts no more than a pass); a failed one with one PR returns CULPRIT for #1805 to handle; the branch is named by its lowest PR, so a re-split reuses one branch and its PR."
+source = "issue #1803"
+created = 2026-12-08T21:40:33Z

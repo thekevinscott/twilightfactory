@@ -1,0 +1,61 @@
+# Train
+
+With `merge = "train"` in `.twilightfactory.toml`, tf collects the open pull requests onto a `train` branch, and one pull request from `train` lands them on main once its CI passes (#1799, part of the train epic). tf runs this machine only in that mode.
+
+Inputs:
+- the open pull requests into main other than the train PR, the feeders: each one's head, whether that head is in main, and whether GitHub says it conflicts with main (GitHub, git)
+- the open pull request from `train` into main, or none (GitHub)
+- that pull request's required check on `train`'s head: pending, success or failure (GitHub)
+- whether `train` contains main's head, and its riders: the feeder heads merged into `train` since main (git)
+- whether the train PR has auto-merge on (GitHub)
+- the feeder heads the last build left out, from the train PR's body (GitHub)
+
+A feeder whose head is in `train` but not in main is riding. One whose head is in main is merged. A feeder's GitHub `mergeCommit` is its merge commit on `train`, never a commit on main, so the machine doesn't read it.
+
+```mermaid
+flowchart TD
+    T[Tick] --> P{Train PR open?}
+    P -- no --> C{A feeder not on main<br/>and not conflicting?}
+    C -- yes --> B[BUILD]
+    C -- no --> W[WAIT]
+    P -- yes --> R{Its CI<br/>in flight?}
+    R -- yes --> W
+    R -- no --> BH{Train behind main?}
+    BH -- yes --> B
+    BH -- no --> AM{Auto-merge on?}
+    AM -- no --> A[AUTO_MERGE]
+    AM -- yes --> OK{CI passed?}
+    OK -- yes --> W
+    OK -- no --> S{A rider closed or moved,<br/>or a new feeder<br/>not left out last time?}
+    S -- yes --> B
+    S -- no --> W
+```
+
+Actions:
+- **BUILD**: checks out `train` from `origin/main` and merges each candidate feeder's current head into it with `--no-ff`, never squash or rebase. A head that doesn't merge cleanly is aborted and left out. It force-pushes `train`, then opens the train PR into main with auto-merge on (merge commit), or updates the open one. The PR body lists the riders and the left-out heads.
+- **AUTO_MERGE**: turns auto-merge on for the train PR, merge commit.
+- **WAIT**: nothing. GitHub lands a passed train PR on its own; tf never moves main.
+
+Decisions (the train epic and #1799):
+- Merge each feeder's head into `train` with `--no-ff`; never squash or rebase.
+- One train PR at a time, from `train` into main, with auto-merge on and a merge commit. GitHub lands it when the required check passes.
+- While the train PR's CI is in flight, `train` is not touched. New pull requests and new commits wait for the next train.
+- After the train PR merges, the next tick has no train PR and builds the next train from main.
+- A train PR behind main, tested on an old main, is rebuilt from main and reruns before it can land.
+- Everything is derived from git and GitHub; nothing is stored.
+- (Claude, #1799) A failed train is rebuilt only when it would change: a rider closed or got new commits, or a feeder came that the last build didn't leave out. Otherwise it waits, so a broken train is not rebuilt every tick.
+- (Claude, #1799) A feeder GitHub marks as conflicting with main is not a candidate. Its own pull-request agent resolves the conflict first. With no candidates there is nothing to open a train PR with, so the machine waits.
+
+## Package
+
+`twilight-train-machine`, built on [`twilight-state-machine`](../state-machine/README.md). It only decides; tf acts on the state.
+
+```typescript
+import { type TrainState, trainMachine, trainState } from 'twilight-train-machine';
+
+trainState({ feeders, train }); // 'BUILD' | 'AUTO_MERGE' | 'WAIT'
+trainMachine({ feeders, train }); // the same over async iterables
+```
+
+- `feeders`: the open pull requests into main other than the train PR, each `{ head, merged, conflicting }`.
+- `train`: the open train PR as `{ ci, behind, autoMerge, riders, leftOut }`, or `null` when none is open.

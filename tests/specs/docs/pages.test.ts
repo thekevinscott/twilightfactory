@@ -75,22 +75,34 @@ test('Every page linked from the docs site, starting at its index, loads with no
     const links = await hrefs(page, 'a[href]');
     for (const href of links) {
       const next = internal(href);
-      if (next !== undefined && !seen.has(next)) { queue.push(next); }
+      // The internals section's page per spec is internals.test.ts's (#1526); crawling all of them outlasts the timeout.
+      const specPage = next?.startsWith('/internals/') && next !== '/internals/';
+      if (next !== undefined && !specPage && !seen.has(next)) { queue.push(next); }
     }
     await page.close();
   }
   expect(failures).toEqual([]);
-  expect([...seen].sort()).toEqual(['/', '/how-it-works.html']);
+  expect([...seen].sort()).toEqual(['/', '/how-it-works.html', '/incidents.html', '/internals/']);
 }, 60_000);
 
-test('The docs nav links how it works and GitHub, and the sidebar lists the introduction and how it works', async () => {
+test('The docs nav links how it works, internals, incidents and GitHub, and the sidebar lists the introduction and those pages', async () => {
   const { page } = await open('/');
   const nav = await page.locator('.VPNavBarMenu a').evaluateAll(links =>
     links.map(link => [link.textContent?.trim(), (link as HTMLAnchorElement).href]));
-  expect(nav).toEqual([['How it works', `${site}/how-it-works.html`], ['GitHub', github]]);
+  expect(nav).toEqual([
+    ['How it works', `${site}/how-it-works.html`],
+    ['Internals', `${site}/internals/`],
+    ['Incidents', `${site}/incidents.html`],
+    ['GitHub', github],
+  ]);
   const sidebar = await page.locator('.VPSidebar a').evaluateAll(links =>
     links.map(link => [link.textContent?.trim(), (link as HTMLAnchorElement).href]));
-  expect(sidebar).toEqual([['Introduction', `${site}/`], ['How it works', `${site}/how-it-works.html`]]);
+  expect(sidebar).toEqual([
+    ['Introduction', `${site}/`],
+    ['How it works', `${site}/how-it-works.html`],
+    ['Internals', `${site}/internals/`],
+    ['Incidents', `${site}/incidents.html`],
+  ]);
   await page.close();
 }, 30_000);
 
