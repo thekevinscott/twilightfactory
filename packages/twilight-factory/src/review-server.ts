@@ -7,6 +7,7 @@ import { createServer, type Plugin, type ServerOptions } from "vite";
 import { askLoop } from "./active-session.js";
 import { loadConfig } from "./config.js";
 import { githubRepo } from "./github-repo.js";
+import type { RepoEntry } from "./repo-files.js";
 
 const MARK = "x-tf-review";
 const FIRST_PORT = 41_000;
@@ -110,6 +111,19 @@ const answer = async (checkout: string, req: IncomingMessage, res: ServerRespons
   return serveImage(checkout, res, hash, name);
 };
 
+const FILES_PAGE = /^\/files(?:\/|$)/;
+
+// `/api/files/<path>` is a folder or file at main's head, drawn for the file browser (#1629).
+const answerFiles = async (checkout: string, req: IncomingMessage, res: ServerResponse) => {
+  if (req.method !== "GET") { return json(res, 405, {}); }
+  const file = new URL(req.url ?? "/", "http://tf").pathname.split("/").filter(Boolean).map(decodeURIComponent).join("/");
+  const entry = (await fromLoop(checkout, "GET", `/files?${query({ path: file })}`)).entry as RepoEntry | null;
+  if (!entry) { return json(res, 404, {}); }
+  const repo = await githubRepo(checkout);
+  const { renderEntry } = await import("./render-source.js");
+  return json(res, 200, { repo: repo.split("/").at(-1), ...(await renderEntry(entry)) });
+};
+
 // `/api/reviews` lists the review files; `/api/reviews/<hash>/<image>` serves an image beside one;
 // `/api/reviews/<hash>/diff` is its commit's diff (#1504);
 // `/api/reviews/<hash>/pull-request` is a `target = "pr"` one's merged pull request (#1507);
@@ -117,8 +131,18 @@ const answer = async (checkout: string, req: IncomingMessage, res: ServerRespons
 const reviewApi = (checkout: string): Plugin => ({
   name: "tf-review-api",
   async configureServer(server) {
+    const failed = (res: ServerResponse) => (error: unknown) =>
+      (error instanceof NoLoop ? json(res, 503, { error: "tf isn't running" }) : json(res, 500, {}));
     server.middlewares.use("/api/reviews", (req: IncomingMessage, res: ServerResponse) => {
-      answer(checkout, req, res).catch((error: unknown) => (error instanceof NoLoop ? json(res, 503, { error: "tf isn't running" }) : json(res, 500, {})));
+      answer(checkout, req, res).catch(failed(res));
+    });
+    server.middlewares.use("/api/files", (req: IncomingMessage, res: ServerResponse) => {
+      answerFiles(checkout, req, res).catch(failed(res));
+    });
+    // Every `/files/<path>` is the one file browser page, which reads its path from the URL.
+    server.middlewares.use((req: IncomingMessage, _res: ServerResponse, next: () => void) => {
+      if (FILES_PAGE.test(new URL(req.url ?? "/", "http://tf").pathname)) { req.url = "/files.html"; }
+      next();
     });
     // The page reloads its list on this event (#1482).
     await followReviews(checkout, () => server.ws.send({ type: "custom", event: "tf:reviews" }));

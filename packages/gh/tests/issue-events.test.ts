@@ -158,3 +158,23 @@ test("a blocker closing fires edited on the issue it blocked, though that issue 
   expect(types(seen)).toEqual(["issues.closed 1", "issues.edited 2"]);
   expect(seen[1]?.data).toMatchObject({ blockedBy: 0 });
 });
+
+// #1741: GitHub doesn't touch an issue when it gains a blocked-by link, so the list since the last poll never shows it.
+// Links usually follow an issue's filing by seconds, after tf has seen it open and unblocked.
+test("a new issue that gains a blocked-by link fires edited, though GitHub did not update it", async () => {
+  const { hub, state, requested } = setup();
+  const filed = new Date(Date.now() - 1000).toISOString();
+  // The cursor starts at issue 2's update, so issue 1 drops out of later lists.
+  state.issues = [issue(1, { created_at: filed, updated_at: filed }), issue(2, { updated_at: now() })];
+  const seen: gh.GitHubEvent[] = [];
+  hub.on("issues", event => void seen.push(event));
+  await requested();
+  seen.length = 0;
+  state.issues = [
+    issue(1, { created_at: filed, updated_at: filed, issue_dependencies_summary: { blocked_by: 1, total_blocked_by: 1, blocking: 0, total_blocking: 0 } }),
+    issue(2, { updated_at: now() }),
+  ];
+  await requested(4);
+  await hub.stop();
+  expect(seen.map(({ type, data }) => [type, (data as gh.Issue).number, (data as gh.Issue).blockedBy])).toEqual([["issues.edited", 1, 1]]);
+});

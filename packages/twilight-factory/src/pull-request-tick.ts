@@ -155,7 +155,7 @@ const agentOf = (tick: PullRequestTick, pr: OpenPullRequest, conflicting: boolea
     const all = await knownComments(tick, pr.number);
     const changes = [targetLastChange(all), conflicting ? await baseLastCommit(github, repo, pr, tick.facts) : undefined].filter(at => at !== undefined);
     const launch = requestAgent(requests, { kind: "pr", number: pr.number, ...resumeIf(pr.labels.includes(gh.RUN_CI_LABEL)) });
-    const target = pullRequestAgent({ github, repo, cwd, pr, launch });
+    const target = pullRequestAgent({ github, repo, cwd, pr, launch, runCi: pr.labels.includes(gh.RUN_CI_LABEL) });
     const state = await agentStep(target, { lastChange: latest(changes) });
     // tf's own comment counts as acting before its event arrives, so the next tick reads the comments again.
     if (state === "COMMENT") { known?.delete(pr.number); }

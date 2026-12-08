@@ -1,0 +1,6 @@
+target = "pr"
+commit = "fbcb0c0d"
+level = 2
+comment = "Issue #1757 has only the title \"1727\" and the body \"#1731\". Both issues already have their own branches and agents (issue-1727 adds merge = \"train\" and train.ts; issue-1731 adds the frozen-train choice to train.ts). With no request of its own, #1757 changes nothing. The two branches both add packages/twilight-factory/src/train.ts, so whichever merges second gets a conflict that tf's pull-request agent resolves. Guessed without Kevin."
+source = "issue #1757"
+created = 2026-12-08T17:31:54Z
