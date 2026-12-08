@@ -1,0 +1,6 @@
+target = "pr"
+commit = "06235d78"
+level = 3
+comment = "Run 48109254967 also failed tf-mod-status-row-width, tf-mod-large-repo, tf-mod-epics and tf-mod-agent-start-state-hangs. None is touched by this PR's diff, and their causes are left unfixed here: the fixer can't read the run's logs (no gh) or run specs locally, and a blind change to the pane's drawing would be a guess."
+source = "pr #1713"
+created = 2026-12-08T16:50:10Z
