@@ -1,0 +1,9 @@
+target = "file"
+commit = "6d2a85d3"
+file = "packages/twilight-factory/src/worktrees.ts"
+line = 160
+column = 1
+level = 1
+comment = "The sweep also removes a subagent's issue-<N>-<suffix> worktree and branch (with branch -D) once issue-<N>'s pull request closes, in case the parent left it behind. The issue only asks the parent to remove them. Unmerged subagent commits still keep it, by the unpushed-commits check."
+source = "issue #1654"
+created = 2026-12-08T13:13:12Z
