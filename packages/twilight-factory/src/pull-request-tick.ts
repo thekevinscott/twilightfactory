@@ -105,7 +105,7 @@ export const ownTestsFailed = async (github: GitHub, repo: string, pr: OpenPullR
 };
 
 const prAgentWorking = (cwd: string, pr: OpenPullRequest) =>
-  agentWorking({ cwd, branch: pr.head, from: pr.head, stateFile: PULL_REQUEST_STATE_FILE, delivered: dir => pushed(dir, pr.head) }, pr.labels);
+  agentWorking({ cwd, branch: pr.head, from: pr.head, stateFile: PULL_REQUEST_STATE_FILE, delivered: dir => pushed(dir, pr.head) });
 
 type Conflicted = () => Promise<boolean>;
 type Stuck = () => Promise<boolean>;
@@ -155,7 +155,7 @@ const agentOf = (tick: PullRequestTick, pr: OpenPullRequest, conflicting: boolea
     const changes = [targetLastChange(all), conflicting ? await baseLastCommit(github, repo, pr, tick.facts) : undefined].filter(at => at !== undefined);
     const launch = requestAgent(requests, { kind: "pr", number: pr.number });
     const target = pullRequestAgent({ github, repo, cwd, pr, launch });
-    const state = await agentStep(target, { labels: pr.labels, lastChange: latest(changes) });
+    const state = await agentStep(target, { lastChange: latest(changes) });
     // tf's own comment counts as acting before its event arrives, so the next tick reads the comments again.
     if (state === "COMMENT") { known?.delete(pr.number); }
   };

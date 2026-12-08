@@ -117,6 +117,7 @@ export const issueAgent = (context: IssueAgentContext): AgentTarget => {
       return !(await rejected(dir, pulls)) && (await pushed(dir, branch)) && pulls.some(isOpen);
     },
     keepStateFile: true,
-    ...(context.issue.labels.includes(gh.RED_LABEL) ? { commentFooter: NO_FIX } : {}),
+    // Nothing to change closes the issue, except a fixer's: main still fails, so that one waits on Kevin.
+    ...(context.issue.labels.includes(gh.RED_LABEL) ? { commentFooter: NO_FIX } : { closes: true }),
   };
 };

@@ -6,7 +6,7 @@ import type { Launch } from "./agent-requests.js";
 import { agentWorktree, ensureWorktree, scheduledBranch } from "./agent-worktree.js";
 import { database } from "./dirsql.js";
 import { type GitHub, git, pushed } from "./implementors/action.js";
-import { type AgentTarget, agentStep, COMPLETE_LABEL } from "./implementors/agent.js";
+import { type AgentTarget, agentStep } from "./implementors/agent.js";
 import { fileReportedIssues, REPORTED_ISSUES_DIR } from "./reported-issues.js";
 
 // An agent in agents/<name>/ that tf starts on its cron (packages/state-machines/scheduled/README.md).
@@ -165,8 +165,7 @@ export const scheduledStep = async (context: ScheduledContext, agent: ScheduledA
   if (state === "NEW_RUN") { await newRun(context, agent, dir, branch, latestFire(agent.cron, now)); }
   if (state !== "AGENT") { return state; }
   const target = scheduledTarget(context, agent, stateFile?.due);
-  // With no target to label, "labeled complete?" reads "nothing left to file".
-  await agentStep(target, { labels: (await reportsLeft(dir)) ? [] : [COMPLETE_LABEL], lastChange: undefined });
+  await agentStep(target, { lastChange: undefined });
   // The agent machine comments only for a run with no commits, so a run with both files its reports here.
   if (stateFile?.state === "complete" && (await ahead(dir)) > 0) { await target.comment?.(dir); }
   return state;
