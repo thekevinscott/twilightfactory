@@ -1,3 +1,4 @@
+import { setTimeout as sleep } from "node:timers/promises";
 import * as gh from "twilight-gh";
 import { systemState } from "twilight-system-machine";
 import { systemImplementor } from "./implementors/system.js";
@@ -57,7 +58,7 @@ const oneShot = (github: GitHub, repo: string) => {
   return { first, stop: () => source.stop() };
 };
 
-const WATCHED: MainType[] = ["main.run", "main.green_run", "main.head", "main.red_issues"];
+const INPUT_WAIT = 60_000;
 
 // The loop's main machine reads from one GH that outlives its ticks (#1390), so a tick costs no read of its own.
 // A failed poll rejects only until the first value; after it a tick reads the last value heard.
@@ -72,16 +73,26 @@ export const mainInputs = (github: GitHub, repo: string, interval: number, chang
   };
   const news = () => new Promise<void>(resolve => { waiting.push(resolve); });
   const source = new gh.GH({ github, repo, interval, onError: error => { failure = error; wake(); } });
-  const offs = WATCHED.map(type => source.on(type, ({ data }) => {
-    heard.set(type, data);
-    failure = undefined;
-    wake();
-    changed();
-  }));
+  // Watched from a tick's first ask, so a read no tick has needed can't fail or stall the ones it does (#1326, #1486).
+  const offs = new Map<MainType, () => void>();
+  const watch = (type: MainType) => {
+    if (offs.has(type)) { return; }
+    offs.set(type, source.on(type, ({ data }) => {
+      heard.set(type, data);
+      failure = undefined;
+      wake();
+      changed();
+    }));
+  };
+  // A tick that never hears its input would hold the machine, and every tick after it, with nothing logged (#1486).
   const first: Input = async type => {
+    watch(type);
+    const deadline = Date.now() + INPUT_WAIT;
     while (!heard.has(type)) {
       if (failure !== undefined) { throw failure; }
-      await news();
+      const left = deadline - Date.now();
+      if (left <= 0) { throw new Error(`no answer from GitHub for ${type} in ${INPUT_WAIT / 1000}s`); }
+      await Promise.race([news(), sleep(left, undefined, { ref: false })]);
     }
     return heard.get(type) as gh.GHEvents[typeof type];
   };
@@ -90,7 +101,7 @@ export const mainInputs = (github: GitHub, repo: string, interval: number, chang
     repo,
     first,
     stop: async () => {
-      for (const off of offs) { off(); }
+      for (const off of offs.values()) { off(); }
       failure = new Error("main's inputs stopped");
       wake();
       await source.stop();
@@ -137,12 +148,12 @@ export const readState = async (github: GitHub, repo: string, cwd: string): Prom
   }
 };
 
-export const currentState = async (token: string, inputs: MainInputs, cwd: string): Promise<MainState & { run: gh.Run | null }> => {
+export const currentState = async (token: string, inputs: MainInputs, cwd: string, skipped?: (reason: string) => void): Promise<MainState & { run: gh.Run | null }> => {
   const { github, repo } = inputs;
   // Read on every refresh so a broken app config shows in the status rather than falling back to the user.
   const app = await gh.readAppConfig(appConfigFile());
   const { state, run, fixing, shown, head } = await decide(github, repo, cwd, inputs.first);
-  await systemImplementor({ github, dispatcher: gh.dispatchClient(token, app), repo, head, lastRun: run })[state]();
+  await systemImplementor({ github, dispatcher: gh.dispatchClient(token, app), repo, head, lastRun: run, skipped })[state]();
   // A pull request that closes a red issue is the fix, so "Main is green" judges it by its own tests.
   await gh.labelRedFixes(github, repo, fixing);
   return { ...shown, run };
