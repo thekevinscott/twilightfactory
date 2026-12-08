@@ -34,10 +34,10 @@ const failedRunText = async (github: GitHub, repo: string, run: gh.Run, worktree
   ].join("\n\n");
 
 const pullRequestPrompt = async (github: GitHub, repo: string, number: number, cwd?: string) => {
-  const { failedRun, comments, ...pr } = await gh.pullRequestThread(github, repo, number);
+  const { failedRun, harnessRefusal, comments, ...pr } = await gh.pullRequestThread(github, repo, number);
   const worktree = cwd === undefined ? undefined : await agentWorktree(cwd, pr.head);
   const failed = failedRun ? await failedRunText(github, repo, failedRun, worktree) : undefined;
-  return { head: pr.head, prompt: pullRequestAgentPrompt(pr, comments, failed) };
+  return { head: pr.head, prompt: pullRequestAgentPrompt(pr, comments, failed, harnessRefusal) };
 };
 
 // The reason tf's last push of the agent's commits was refused, which DELIVER keeps in the state file (#1271).

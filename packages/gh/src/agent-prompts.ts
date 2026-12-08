@@ -2,7 +2,7 @@
 // what its client holds, so these send only what it doesn't hold yet (#1403).
 import type { Octokit } from "@octokit/rest";
 import { issuePullRequests } from "./fix-pull-requests.js";
-import { headRun, isRed, RED_LABEL, RUN_CI_LABEL, type Run, WORKFLOW } from "./index.js";
+import { GATE, harnessRefusal, headRun, isRed, latestCheck, RED_LABEL, RUN_CI_LABEL, type Run, WORKFLOW } from "./index.js";
 
 const split = (repo: string) => {
   const [owner = "", name = ""] = repo.split("/");
@@ -51,12 +51,21 @@ export interface PullRequestThread {
   comments: ThreadComment[];
   // A run-ci pull request is judged by its own tests run (#893): its run at the head, when that failed or timed out.
   failedRun?: Run;
+  // A run-ci pull request "Main is green" refused for changing the test harness, so it has no run: the gate's reason (#1794).
+  harnessRefusal?: string;
 }
+
+const refusal = async (github: Octokit, repo: string, sha: string) => {
+  const verdict = await latestCheck(github, repo, sha, GATE);
+  if (verdict?.conclusion !== "failure" || verdict.id === undefined) { return; }
+  return harnessRefusal(github, repo, verdict.id);
+};
 
 export const pullRequestThread = async (github: Octokit, repo: string, number: number): Promise<PullRequestThread> => {
   const [{ data }, comments] = await Promise.all([github.rest.pulls.get({ ...split(repo), pull_number: number }), humanComments(github, repo, number)]);
   const runCi = (data.labels ?? []).some(({ name }) => name === RUN_CI_LABEL);
   const run = runCi ? await headRun(github, repo, data.head.sha, WORKFLOW) : null;
+  const refused = runCi && run === null ? await refusal(github, repo, data.head.sha) : undefined;
   return {
     number,
     url: data.html_url,
@@ -64,5 +73,6 @@ export const pullRequestThread = async (github: Octokit, repo: string, number: n
     base: data.base.ref,
     comments,
     ...(run && isRed(run) ? { failedRun: run } : {}),
+    ...(refused === undefined ? {} : { harnessRefusal: refused }),
   };
 };

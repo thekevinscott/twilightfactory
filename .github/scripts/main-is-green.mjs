@@ -212,7 +212,8 @@ const main = async () => {
       () => delay(2000),
     );
   }
-  console.log(result.message);
+  // An error annotation puts the reason on the check run, where tf reads it (#1794).
+  console.log(result.pass ? result.message : `::error::${result.message}`);
   if (!result.pass) { process.exitCode = 1; }
 };
 

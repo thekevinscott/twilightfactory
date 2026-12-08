@@ -23,7 +23,7 @@ flowchart TD
     MC -- yes --> AWM
     MC -- no --> NC{New comments since<br/>tf last acted on it?}
     NC -- yes --> AWM
-    NC -- no --> RF{Labeled run-ci and its newest<br/>own tests run failed since<br/>tf last acted on it?}
+    NC -- no --> RF{Labeled run-ci and its newest<br/>own tests run failed, or the gate<br/>refused its harness change,<br/>since tf last acted on it?}
     RF -- yes --> AWM
     RF -- no --> AM{Set to auto-merge?}
     AM -- no --> SAM[SET_TO_AUTOMERGE]
@@ -42,6 +42,8 @@ Auto-merge is on only while no agent is working, so the PR can't merge under an 
 
 A `run-ci` PR is judged by its own `tests.yml` run on its head, so a failed one blocks it until a new head passes. An agent fixes it forward; its push starts a new run (#893). A failed run counts only if it finished after tf last acted, so an agent that can't fix it and finishes with nothing isn't started again on the same run. It also counts only once "Main is green" has failed the PR after that run finished: a run that fails only what main fails passes the gate and merges, so no agent starts on it (#1200).
 
+"Main is green" refuses a `run-ci` PR that changes the test harness before it dispatches the PR's run, so that head never gets one (#1718). That refusal counts like a failed run: when the head has no `tests.yml` run and the gate's newest verdict on it failed after tf last acted, with the harness reason in its annotation, an agent starts. Its prompt carries the gate's reason and asks it to move the harness change out of the PR (#1794).
+
 A pull request is stuck when it isn't a draft, has auto-merge on and its required checks passing, and GitHub still reports it `BLOCKED` 10 minutes after the latest of auto-merge going on, its head commit and its last required check. When GitHub flags no check on the head as required, every check counts as required, and a head with no checks is never stuck: those wait on the "Main is green" gate (#1707). Some repo rule blocks it: a ruleset, signed commits, a review. tf doesn't need to know which. STUCK does nothing on GitHub; the pane labels the pull request `stuck` (#1274).
 
 Actions:
@@ -55,5 +57,5 @@ Actions:
 
 `twilight-pull-request-machine`, on the [generic machine](../state-machine/README.md). It only decides; tf acts on the state.
 
-- `pullRequestState({ agentWorking, autoMerge, conflicted, newComments, ownTestsFailed, stuck, issueAgentWorking })` returns `DISABLE_AUTOMERGE`, `SET_TO_AUTOMERGE`, `AGENT`, `STUCK` or `WAIT`. `newComments` means since tf last acted on the PR. `ownTestsFailed` means it is labeled `run-ci` and its newest `tests.yml` run on its head failed or timed out after tf last acted on the PR, and "Main is green" failed on its head after that run finished. `stuck` follows the rule above. `issueAgentWorking` means the issue's agent is working in the PR's worktree. `AGENT` enters the [agent machine](../agent/README.md) with the PR's parameters.
+- `pullRequestState({ agentWorking, autoMerge, conflicted, newComments, ownTestsFailed, stuck, issueAgentWorking })` returns `DISABLE_AUTOMERGE`, `SET_TO_AUTOMERGE`, `AGENT`, `STUCK` or `WAIT`. `newComments` means since tf last acted on the PR. `ownTestsFailed` means it is labeled `run-ci` and its newest `tests.yml` run on its head failed or timed out after tf last acted on the PR, and "Main is green" failed on its head after that run finished; or the head has no run and "Main is green" refused it for a harness change after tf last acted. `stuck` follows the rule above. `issueAgentWorking` means the issue's agent is working in the PR's worktree. `AGENT` enters the [agent machine](../agent/README.md) with the PR's parameters.
 - `pullRequestMachine(inputs)` runs it over an async iterable per input.
