@@ -16,14 +16,19 @@ const FLAGS: Record<string, string> = {
 };
 
 let browser: Browser;
-beforeAll(async () => { browser = await chromium.launch(); });
-afterAll(async () => { await browser?.close(); });
+beforeAll(async () => {
+  browser = await chromium.launch();
+});
+afterAll(async () => {
+  await browser?.close();
+});
 
 // A `claude` that logs its arguments and its prompt on stdin, then answers as `claude -p --output-format json` does.
+// It reads the prompt before it logs, so a spec that sees an ARGS line also sees its prompt.
 const stubClaude = () => {
   const dir = mkdtempSync(path.join(tmpdir(), 'tf-chat-claude-'));
   const record = path.join(dir, 'asked');
-  const script = `#!/bin/sh\necho "ARGS $*" >> "${record}"\ncat >> "${record}"\necho >> "${record}"\nprintf '{"type":"result","result":"Heard you.","session_id":"chat-1"}'\n`;
+  const script = `#!/bin/sh\ninput=$(cat)\nprintf 'ARGS %s\\n%s\\n\\n' "$*" "$input" >> "${record}"\nprintf '{"type":"result","result":"Heard you.","session_id":"chat-1"}'\n`;
   writeFileSync(path.join(dir, 'claude'), script);
   chmodSync(path.join(dir, 'claude'), 0o755);
   return { dir, asked: () => (existsSync(record) ? readFileSync(record, 'utf8') : '') };
@@ -31,12 +36,16 @@ const stubClaude = () => {
 
 const serve = (cwd: string, env: Record<string, string | undefined>) => {
   const child: ChildProcess = spawn(cli[0], [...cli.slice(1), 'review-server'], { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
-  onTestFinished(() => { child.kill('SIGKILL'); });
+  onTestFinished(() => {
+    child.kill('SIGKILL');
+  });
   return new Promise<string>((resolve, reject) => {
     let out = '';
     child.stdout?.on('data', chunk => {
       out += String(chunk);
-      if (out.includes('\n')) { resolve(out.split('\n')[0] ?? ''); }
+      if (out.includes('\n')) {
+        resolve(out.split('\n')[0] ?? '');
+      }
     });
     child.on('exit', code => reject(new Error(`review-server exited ${code} before printing a URL`)));
   });
