@@ -14,6 +14,11 @@ services:
       pnpm_config_verify_deps_before_run: "false"
       # tf keeps its compile cache here (packages/twilight-factory/src/cli.ts).
       XDG_CACHE_HOME: /tmp/cache
+      # tf commits and rebases in the specs' repos, which a real user's identity covers; the image has none.
+      GIT_AUTHOR_NAME: tf
+      GIT_AUTHOR_EMAIL: tf@example.com
+      GIT_COMMITTER_NAME: tf
+      GIT_COMMITTER_EMAIL: tf@example.com
     volumes:
       - ${REPOSITORY}:${REPOSITORY}
       - ${CURTAINCALL}:${CURTAINCALL}:ro
