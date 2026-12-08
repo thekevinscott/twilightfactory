@@ -207,7 +207,9 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
       const pullRequests = pullRequestMap;
       if (!(agentRequests && pullRequests)) { return; }
       const launch = (name: string) => requestAgent(agentRequests, { kind: "agent", name });
-      await tickScheduledAgents({ github: clientFor(token), repo, cwd, launch, pullRequests }, unlessRateLimit(error => screen.notify(`tf: scheduled agents: ${message(error)}`)));
+      // An open red issue marks main's tests as failing.
+      const failing = () => inputsFor(token, repo).then(({ first }) => first("main.red_issues")).then(issues => issues.length > 0);
+      await tickScheduledAgents({ github: clientFor(token), repo, cwd, launch, pullRequests, failing }, unlessRateLimit(error => screen.notify(`tf: scheduled agents: ${message(error)}`)));
     })),
     // What a screen's state shows, read here so a screen's read sends nothing (#1391).
     state: entity(whenSignedIn(async (token, repo) => {

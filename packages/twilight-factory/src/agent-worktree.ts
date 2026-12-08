@@ -2,6 +2,7 @@ import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import { stat, utimes } from "node:fs/promises";
 import path from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
 import { promisify } from "node:util";
 import { processesIn, serially, worktrees } from "./worktrees.js";
 
@@ -57,10 +58,27 @@ export const ensureWorktree = async (cwd: string, dir: string, branch: string, f
   // git's lock on .git/config fails rather than waits, so worktrees made at once left a branch with no upstream (#1748).
   return serially(async () => {
     if (existsSync(dir)) { return false; }
-    const exists = await branchExists(cwd, branch);
-    await (exists ? git(cwd, "worktree", "add", "-q", dir, branch) : git(cwd, "worktree", "add", "-q", dir, "-b", branch, `origin/${from}`));
+    if (await branchExists(cwd, branch)) {
+      await git(cwd, "worktree", "add", "-q", dir, branch);
+      return true;
+    }
+    await git(cwd, "worktree", "add", "-q", "--no-track", dir, "-b", branch, `origin/${from}`);
+    await underConfigLock(() => git(cwd, "branch", "-q", `--set-upstream-to=origin/${from}`, branch));
     return true;
   });
+};
+
+const LOCKED = /could not lock config file/;
+
+// Another process, such as the mod or an agent's git, can hold .git/config's lock, and git fails rather than waits (#1815).
+const underConfigLock = async <T>(write: () => Promise<T>, tries = 50): Promise<T> => {
+  try {
+    return await write();
+  } catch (error) {
+    if (tries <= 1 || !LOCKED.test(String((error as { stderr?: string }).stderr))) { throw error; }
+    await sleep(100);
+    return underConfigLock(write, tries - 1);
+  }
 };
 
 // Detached: the agent checks out the branch it works on itself.

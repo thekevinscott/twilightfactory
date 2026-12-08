@@ -25,7 +25,7 @@ test('While a run\'s pull request is open, its ticks read no pull request list o
   });
   const events = new gh.GH({ github: github.github, repo, interval: 60_000 });
   const pullRequests = gh.issuePullRequestMap(events, github.github, repo);
-  const context = { github: github.github, repo, cwd, pullRequests, launch: () => () => Promise.resolve() };
+  const context = { github: github.github, repo, cwd, pullRequests, launch: () => () => Promise.resolve(), failing: async () => false };
   const step = (now: number) => scheduledStep(context, QA, now);
 
   const dir = path.join(cwd, '.worktrees', 'agent-qa');

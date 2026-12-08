@@ -1,7 +1,7 @@
 import * as gh from "twilight-gh";
 import type { PullRequestState } from "twilight-pull-request-machine";
 import type { Implementor } from "twilight-state-machine";
-import { type Action, type GitHub, nothing, push, pushed } from "./action.js";
+import { type Action, type GitHub, git, nothing, push, pushed } from "./action.js";
 import { type AgentTarget, agentWorking } from "./agent.js";
 import { pullRequestBody } from "./pull-request-body.js";
 
@@ -61,7 +61,12 @@ export const pullRequestAgent = ({ github, repo, cwd, pr, launch, runCi = false 
   from: pr.head,
   stateFile: PULL_REQUEST_STATE_FILE,
   launch,
+  // A push to a merged PR's branch leaves the PR merged at its old head, so nobody would read those commits (#1806).
   deliver: async dir => {
+    if (await gh.pullRequestMerged(github, repo, pr.number)) {
+      await git(dir, "update-ref", `refs/tf/undelivered/${pr.head}`, "HEAD");
+      return;
+    }
     const issue = ISSUE_BRANCH.exec(pr.head)?.groups?.issue;
     const body = issue ? await pullRequestBody(dir, Number(issue)) : undefined;
     await push(dir, pr.head);
