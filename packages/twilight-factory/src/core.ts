@@ -67,7 +67,11 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
     const draw = ({ state: next, running, fixing, lastRun, started, typical }: Awaited<ReturnType<typeof currentState>>) =>
       screen.state(next, running, fixing, lastRun, { started, typical });
     await config()
-      .then(async loaded => currentState(token, await inputsFor(token, repo), cwd, skipped, draw).finally(() => screen.warn(loaded.warning)))
+      .then(async loaded => {
+        // Before the state: a GO draws it and then waits for its run, which held the warning back past the draw.
+        screen.warn(loaded.warning);
+        return currentState(token, await inputsFor(token, repo), cwd, skipped, draw);
+      })
       .then(draw, (error: unknown) => screen.state(gh.isRateLimit(error) ? pausedLine(error) : `error: ${message(error)}`))
       .then(() => afterState?.(clientFor(token), repo));
   };
