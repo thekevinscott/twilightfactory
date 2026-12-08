@@ -71,6 +71,18 @@ const withCheck = (rule: Rule, check: string): Rule => {
   };
 };
 
+const inPlace = (rules: Rule[], check: string) => {
+  const pullRequest = rules.find(({ type }) => type === 'pull_request');
+  const checks = rules.find(({ type }) => type === 'required_status_checks')?.parameters;
+  const methods = pullRequest?.parameters?.allowed_merge_methods as string[] | undefined;
+  return (
+    pullRequest !== undefined &&
+    (methods === undefined || methods.includes('merge')) &&
+    checks?.strict_required_status_checks_policy === true &&
+    ((checks.required_status_checks ?? []) as StatusCheck[]).some(({ context }) => context === check)
+  );
+};
+
 const trainRules = (rules: Rule[], check: string): Rule[] => {
   const all = [
     ...rules,
@@ -91,8 +103,12 @@ const trainRules = (rules: Rule[], check: string): Rule[] => {
 // Trains land by pull request on a main that requires `check` up to date, and tf recreates `train`
 // after each landing, so GitHub must not delete head branches. Main is guarded by a ruleset, which
 // classic protection would only stack beside, so the ruleset is updated in place and its other rules kept (#1820).
+// A ruleset already in place is left alone, repository settings included, so tf's loop can call it every tick (#1877).
 export const setUpTrainRules = async (github: Octokit, repo: string, check: string): Promise<void> => {
   const ruleset = await mainRuleset(github, repo);
+  if (ruleset !== undefined && inPlace(ruleset.rules ?? [], check)) {
+    return;
+  }
   if (ruleset === undefined) {
     await github.request('POST /repos/{owner}/{repo}/rulesets', {
       ...split(repo),
