@@ -7,6 +7,7 @@ import { agentStep, agentWorking, otherAgentRunning, targetLastChange } from "./
 import { ISSUE_STATE_FILE } from "./implementors/issue.js";
 import { PULL_REQUEST_STATE_FILE, type PullRequestRef, pullRequestImplementor, pullRequestAgent } from "./implementors/pull-request.js";
 import { baseDate, commitDate, gateVerdict, headRun, keepHeads, type PullRequestFacts } from "./pull-request-facts.js";
+import { type LeftOut, leftOutOnce } from "./train.js";
 
 export { addCheck, addHead, addRun, type PullRequestFacts, pullRequestFacts } from "./pull-request-facts.js";
 
@@ -37,6 +38,8 @@ export interface PullRequestTick {
   comments?: Map<number, Comment[]>;
   // Each pull request's run, gate and commit dates, kept up from gh's events (#1402). Without it, each tick reads them.
   facts?: PullRequestFacts;
+  // `merge = "train"` in the config: a pull request left out of the train counts as conflicted (#1734).
+  merge?: "merge" | "train";
 }
 
 const once = <T>(read: () => Promise<T>) => {
@@ -113,7 +116,8 @@ type MergeStates = () => ReturnType<typeof gh.mergeStates>;
 
 const mergeStatesOnce = (github: GitHub, repo: string): MergeStates => once(() => gh.mergeStates(github, repo));
 
-const conflictingIn = (states: MergeStates, number: number): Conflicted => async () => (await states()).conflicting.has(number);
+const conflictingIn = (states: MergeStates, number: number, leftOut?: LeftOut): Conflicted => async () =>
+  (await states()).conflicting.has(number) || ((await leftOut?.())?.has(number) ?? false);
 
 // Only a pull request GitHub blocks costs the details query, which says whether its required checks pass and since when.
 const stuck = async (github: GitHub, repo: string, number: number) =>
@@ -204,10 +208,11 @@ export const tickPullRequest = async (tick: PullRequestTick, pr: OpenPullRequest
 // An event says only that the pull request changed. It is taken from the open list, which the hub polls anyway, rather
 // than read alone: that read's ETag never holds (#1139). A closed one has no machine to run.
 export const tickPullRequestNumber = async (tick: PullRequestTick, number: number) => {
-  const pr = (await openPullRequests(tick.github, tick.repo)).find(open => open.number === number);
+  const open = await openPullRequests(tick.github, tick.repo);
+  const pr = open.find(each => each.number === number);
   if (!pr) { return; }
   const states = mergeStatesOnce(tick.github, tick.repo);
-  return tickPullRequest(tick, pr, conflictingIn(states, number), stuckIn(tick.github, tick.repo, states, number));
+  return tickPullRequest(tick, pr, conflictingIn(states, number, leftOutOnce(tick, open)), stuckIn(tick.github, tick.repo, states, number));
 };
 
 // Which open pull requests conflict and which GitHub blocks come from one query, asked only once a machine looks at them.
@@ -220,12 +225,13 @@ export const tickPullRequests = async (tick: PullRequestTick, onError: (number: 
   }
   if (tick.facts) { keepHeads(tick.facts, open.map(({ headSha }) => headSha)); }
   const states = mergeStatesOnce(tick.github, tick.repo);
+  const leftOut = leftOutOnce(tick, open);
   const details = once(async () => gh.pullRequestDetails(tick.github, tick.repo, [...(await states()).blocked]));
   const stuckOne = (number: number) => async () =>
     (await states()).blocked.has(number) && (await details()).some(detail => detail.number === number && gh.isStuck(detail));
   const ticked: [number, PullRequestState][] = [];
   for (const pr of open) {
-    await tickPullRequest(tick, pr, conflictingIn(states, pr.number), stuckOne(pr.number)).then(
+    await tickPullRequest(tick, pr, conflictingIn(states, pr.number, leftOut), stuckOne(pr.number)).then(
       state => {
         ticked.push([pr.number, state]);
       },

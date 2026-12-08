@@ -181,7 +181,7 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
   // Each open pull request's run, gate and commit dates, from one read and then gh's events (#1402).
   const facts = pullRequestFacts();
   const runPullRequests = entity(whenSignedIn(async (token, repo) => {
-    const tick = { github: clientFor(token), repo, cwd, requests: agentRequests, onAgentEnd: (number: number) => void pullRequest(number), comments: pullRequestComments, facts };
+    const tick = { github: clientFor(token), repo, cwd, requests: agentRequests, onAgentEnd: (number: number) => void pullRequest(number), comments: pullRequestComments, facts, merge: (await config().catch(() => undefined))?.merge };
     const every = everyPullRequest;
     const numbers = [...eventPullRequests];
     everyPullRequest = false;

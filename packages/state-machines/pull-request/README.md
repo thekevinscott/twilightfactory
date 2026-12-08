@@ -36,6 +36,8 @@ No pull request waits on Kevin. A draft counts as set to auto-merge off, so SET_
 
 "tf last acted" is the latest push or comment tf made on the PR.
 
+With `merge = "train"` in `.twilightfactory.toml`, tf builds a train of the open pull requests, oldest first. One whose head doesn't merge onto the pull requests before it in the train is left out and counts as having merge conflicts, so its agent merges current main through the same path. The rest of the train goes on without it (#1734).
+
 An issue and its pull request share one worktree, so one agent works there at a time (#1489). While the issue's agent works, the pull request starts no agent of its own and keeps auto-merge off; conflicts and comments wait until the issue's agent is done. If its own agent is already working, it keeps going and the [issue machine](../issue/README.md) waits instead.
 
 Auto-merge is on only while no agent is working, so the PR can't merge under an agent and lose its commits (#913). A PR that needs an agent has it turned off first, and the agent starts on a later tick (#1198). Once the agent has delivered or commented and nothing else calls for one, SET_TO_AUTOMERGE turns it back on.
