@@ -15,5 +15,3 @@ export const order = (reviews, skipped = []) =>
 export const requeue = (skipped, hash) => [...skipped.filter(name => name !== hash), hash];
 
 export const step = (index, delta, length) => Math.min(Math.max(index + delta, 0), Math.max(length - 1, 0));
-
-export const position = (index, length) => `${index + 1} / ${length}`;

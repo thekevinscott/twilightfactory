@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
 import { type AgentState, type AgentStateFile, agentState } from "twilight-agent-machine";
@@ -58,6 +58,26 @@ const writeState = async (file: string, state: object) => {
 const resetTo = async (dir: string, { branch, from }: AgentTarget) =>
   (await git(dir, "rev-parse", "-q", "--verify", `refs/remotes/origin/${branch}`).catch(() => undefined)) ? `origin/${branch}` : `origin/${from}`;
 
+// An issue's agent and its pull request's share a worktree, and both machines can start theirs in one tick. Starts there
+// run one at a time, and one finds the other's agent working first (#1499). Held only until the launch returns.
+const starting = new Map<string, Promise<void>>();
+
+const oneStartAt = (dir: string, start: () => Promise<void>) => {
+  const run = (starting.get(dir) ?? Promise.resolve()).then(start);
+  const settled = run.catch(() => undefined);
+  starting.set(dir, settled);
+  void settled.then(() => {
+    if (starting.get(dir) === settled) { starting.delete(dir); }
+  });
+  return run;
+};
+
+const anotherWorking = async (dir: string, own: string) => {
+  const kinds = await readdir(path.join(dir, ".state")).catch(() => []);
+  const others = kinds.map(kind => path.join(dir, ".state", kind, "agent.json")).filter(file => file !== own);
+  return (await Promise.all(others.map(readStateFile))).some(file => file?.state === "working");
+};
+
 // `seen` is the time of the target's latest change, which the mod records for the next "Target changed?".
 export const agentImplementor = (target: AgentTarget, seen?: string): Implementor<AgentState, Action> => {
   const { github, repo, number } = target;
@@ -84,6 +104,24 @@ export const agentImplementor = (target: AgentTarget, seen?: string): Implemento
     // The reset left nothing to deliver, so unless finished the next tick would COMMENT.
     else { await finish(stateFile); }
   };
+  // Counted before the launch, so the mod's own writes come after it.
+  const start = async (dir: string, stateFile: string, comment: string, blocker: string) => {
+    await rm(comment, { force: true });
+    await rm(blocker, { force: true });
+    // An agent with nothing committed has nothing to lose by catching up, so one claimed again long after starts
+    // from today's base (#1164).
+    await git(dir, "fetch", "-q", "origin", target.from).catch(() => undefined);
+    const ahead = await git(dir, "rev-list", "--count", `origin/${target.from}..HEAD`).catch(() => "unknown");
+    if (ahead === "0") {
+      const before = await git(dir, "rev-parse", "HEAD").catch(() => undefined);
+      await git(dir, "merge", "-q", "--ff-only", `origin/${target.from}`).catch(() => undefined);
+      // The new base can add a dependency (#1426).
+      if ((await git(dir, "rev-parse", "HEAD").catch(() => undefined)) !== before) { await setUpWorktree(target.cwd, dir); }
+    }
+    const { finished: _, ...state } = await readState(stateFile);
+    await writeState(stateFile, { ...state, tries: (state.tries ?? 0) + 1 });
+    await target.launch(dir, stateFile, seen);
+  };
   return {
     CREATE_WORKTREE: async () => {
       const { dir, stateFile } = await where();
@@ -94,24 +132,11 @@ export const agentImplementor = (target: AgentTarget, seen?: string): Implemento
       await setUpWorktree(target.cwd, dir);
       await writeState(stateFile, { state: "not-started", tries: 0 });
     },
-    // Counted before the launch, so the mod's own writes come after it.
     START_AGENT: async () => {
       const { dir, stateFile, comment, blocker } = await where();
-      await rm(comment, { force: true });
-      await rm(blocker, { force: true });
-      // An agent with nothing committed has nothing to lose by catching up, so one claimed again long after starts
-      // from today's base (#1164).
-      await git(dir, "fetch", "-q", "origin", target.from).catch(() => undefined);
-      const ahead = await git(dir, "rev-list", "--count", `origin/${target.from}..HEAD`).catch(() => "unknown");
-      if (ahead === "0") {
-        const before = await git(dir, "rev-parse", "HEAD").catch(() => undefined);
-        await git(dir, "merge", "-q", "--ff-only", `origin/${target.from}`).catch(() => undefined);
-        // The new base can add a dependency (#1426).
-        if ((await git(dir, "rev-parse", "HEAD").catch(() => undefined)) !== before) { await setUpWorktree(target.cwd, dir); }
-      }
-      const { finished: _, ...state } = await readState(stateFile);
-      await writeState(stateFile, { ...state, tries: (state.tries ?? 0) + 1 });
-      await target.launch(dir, stateFile, seen);
+      await oneStartAt(dir, async () => {
+        if (!(await anotherWorking(dir, stateFile))) { await start(dir, stateFile, comment, blocker); }
+      });
     },
     WAIT: nothing,
     // Finished even with no comment.md, or the machine would post again on every tick.
