@@ -1,6 +1,7 @@
 # Issue
 
 Inputs:
+
 - the issue and, if it is an epic, its sub-issues (GitHub)
 - its local worktree, `.worktrees/issue-<N>` (git)
 - `.state/agent/agent.json` in the worktree
@@ -33,9 +34,12 @@ flowchart TD
 
 An issue is unworkable only when an open issue blocks it or it is labeled `icebox` (#1463). Neither `claim` nor `auto-pickup` starts an agent on it, and an agent already working on it is stopped, its worktree and commits kept, so it starts again once nothing blocks the issue (#1829). With `auto-pickup` on, every other open issue counts as claimed. Off, which is the default, only `claim` starts an agent.
 
+With `merge = "train"`, the pull request CREATE_PR opens lands on a train, not on its own. When a failed train names it the culprit, the [pull-request machine](../pull-request/README.md) starts its agent in this same worktree (#1798).
+
 An issue and its pull request share one worktree, so one agent works there at a time (#1489). While the pull request's agent works, the issue waits: a new comment on the issue restarts its agent once the pull request's agent is done. The [pull-request machine](../pull-request/README.md) waits the same way while the issue's agent works.
 
 Actions:
+
 - **CLOSE**: closes the epic.
 - **STOP_AGENT**: asks the Claude Code mod to stop the issue's subagent (`issue #N`) and sets `state` to `stopped`. On a closed issue the next tick cleans up; on a blocked or iceboxed one the worktree stays.
 - **CREATE_PR** (the agent's DELIVER): deterministically opens a PR from the worktree's branch. Its body names the issue (`Fixes #N`), so the issue closes when it merges, and auto-merge is turned on. With `merge = "train"` it opens ready without auto-merge: a train lands it (#1802). A branch with no diff from main fixes nothing, so its body says `Refs #N` instead and the issue stays open when it merges (#1436). If the issue is labeled `red`, it also labels the PR `run-ci`, so the PR is judged by its own tests and can merge while main is failing. Once a PR from the branch is closed unmerged, Kevin has rejected those commits: CREATE_PR never pushes them into another PR (#1103). With the issue still open, it resets the branch to `origin/main`, deletes the remote branch and restarts the agent, whose task carries the closed PR and its comments; its new commits open a new PR (#1115). Commits the agent made on top of the closed PR's were never delivered, so they move onto `origin/main` instead of going with it; ones that conflict there are kept under `refs/tf/undelivered/<branch>` (#1518).

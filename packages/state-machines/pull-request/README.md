@@ -1,6 +1,7 @@
 # Pull request
 
 Inputs:
+
 - the pull request, and whether it has merged or closed (GitHub)
 - whether a fix train named it the culprit, with that run's failing tests (GitHub)
 - its local worktree, `.worktrees/<head branch>` (git)
@@ -54,13 +55,14 @@ Auto-merge is on only while no agent is working, so the PR can't merge under an 
 
 A `run-ci` PR is judged by its own `tests.yml` run on its head, so a failed one blocks it until a new head passes in full. Failing only what main fails is not enough: no partial fixes (#1701). An agent fixes it forward; its push starts a new run (#893). A failed run counts only if it finished after tf last acted, so an agent that can't fix it and finishes with nothing isn't started again on the same run. A `run-ci` PR's agent is the fixer, so it never finishes with nothing: the [agent machine](../agent/README.md) starts it again until it commits, and it never rests on a comment while main fails (#1663). It also counts only once "Main is green" has failed the PR after that run finished, so an agent doesn't start before the gate has judged the run (#1200).
 
-A fix train whose run fails with one pull request in it names that pull request the culprit (#1798). tf starts the pull request's agent the way it does for a conflict, and the agent's task carries the failing tests and their messages from the train's run, so the agent can check its fix with `tf test`. A verdict counts only if it came after tf last acted, so once the agent pushes, the pull request is no longer a suspect and rides the regular train (#1805).
+Under trains, a train whose run fails doesn't land. tf splits its pull requests into two fix trains, each tested with its own pull request into main, and each fix train that fails splits again. A fix train whose run fails with one pull request in it names that pull request the culprit (#1798). tf starts the pull request's agent the way it does for a conflict, and the agent's task carries the failing tests and their messages from the train's run, so the agent can check its fix with `tf test`. A verdict counts only if it came after tf last acted, so once the agent pushes, the pull request is no longer a suspect and rides the regular train (#1805).
 
 With `merge = "train"`, a train lands each feeder pull request, not GitHub's per-PR auto-merge. tf never sets a feeder to auto-merge, and never calls one stuck for lacking the train check. Conflicts and comments still start its agent, with auto-merge turned off first if it was on (#1802).
 
 A pull request is stuck when it isn't a draft, has auto-merge on and its required checks passing, and GitHub still reports it `BLOCKED` 10 minutes after the latest of auto-merge going on, its head commit and its last required check. When GitHub flags no check on the head as required, every check counts as required, and a head with no checks is never stuck: those wait on the "Main is green" gate (#1707). Some repo rule blocks it: a ruleset, signed commits, a review. tf doesn't need to know which. STUCK does nothing on GitHub; the pane labels the pull request `stuck` (#1274).
 
 Actions:
+
 - **SET_TO_AUTOMERGE**: marks a draft ready, then turns on the PR's auto-merge. GitHub refuses auto-merge on a PR that can already merge (`CLEAN`, or `UNSTABLE` with optional checks failing), so that one is merged with a merge commit instead (#1375).
 - **DISABLE_AUTOMERGE**: turns off the PR's auto-merge.
 - **PUSH** (the agent's DELIVER): pushes the agent's commits to the PR's branch.
