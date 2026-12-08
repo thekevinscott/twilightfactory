@@ -8,6 +8,7 @@ Inputs:
 - its labels, and its newest `tests.yml` run on its head (GitHub)
 - whether an agent is working on the PR: from its start until it has delivered or commented
 - whether its issue's agent is working: `.state/agent/agent.json` in the same worktree says `working`
+- whether it is a feeder: `merge = "train"` in `.twilightfactory.toml`, and the pull request is not a train
 - its merge state, auto-merge request and required checks (GitHub)
 
 ```mermaid
@@ -28,7 +29,9 @@ flowchart TD
     RF -- yes --> AWM
     RF -- no --> CU{A fix train named it the<br/>culprit since tf last acted on it?}
     CU -- yes --> AWM
-    CU -- no --> AM{Set to auto-merge?}
+    CU -- no --> FD{A feeder under<br/>merge = train?}
+    FD -- yes --> WT
+    FD -- no --> AM{Set to auto-merge?}
     AM -- no --> SAM[SET_TO_AUTOMERGE]
     AM -- yes --> ST{Blocked for minutes with its<br/>required checks passing?}
     ST -- yes --> STK[STUCK]
@@ -47,6 +50,8 @@ A `run-ci` PR is judged by its own `tests.yml` run on its head, so a failed one 
 
 A fix train whose run fails with one pull request in it names that pull request the culprit (#1798). tf starts the pull request's agent the way it does for a conflict, and the agent's task carries the failing tests and their messages from the train's run, so the agent can check its fix with `tf test`. A verdict counts only if it came after tf last acted, so once the agent pushes, the pull request is no longer a suspect and rides the regular train (#1805).
 
+With `merge = "train"`, a train lands each feeder pull request, not GitHub's per-PR auto-merge. tf never sets a feeder to auto-merge, and never calls one stuck for lacking the train check. Conflicts and comments still start its agent, with auto-merge turned off first if it was on (#1802).
+
 A pull request is stuck when it isn't a draft, has auto-merge on and its required checks passing, and GitHub still reports it `BLOCKED` 10 minutes after the latest of auto-merge going on, its head commit and its last required check. When GitHub flags no check on the head as required, every check counts as required, and a head with no checks is never stuck: those wait on the "Main is green" gate (#1707). Some repo rule blocks it: a ruleset, signed commits, a review. tf doesn't need to know which. STUCK does nothing on GitHub; the pane labels the pull request `stuck` (#1274).
 
 Actions:
@@ -60,5 +65,5 @@ Actions:
 
 `twilight-pull-request-machine`, on the [generic machine](../state-machine/README.md). It only decides; tf acts on the state.
 
-- `pullRequestState({ agentWorking, autoMerge, conflicted, newComments, ownTestsFailed, culprit, stuck, issueAgentWorking })` returns `DISABLE_AUTOMERGE`, `SET_TO_AUTOMERGE`, `AGENT`, `STUCK` or `WAIT`. `newComments` means since tf last acted on the PR. `ownTestsFailed` means it is labeled `run-ci` and its newest `tests.yml` run on its head failed or timed out after tf last acted on the PR, and "Main is green" failed on its head after that run finished. `culprit` means a fix train with it as its one failing pull request named it the culprit after tf last acted on it. `stuck` follows the rule above. `issueAgentWorking` means the issue's agent is working in the PR's worktree. `AGENT` enters the [agent machine](../agent/README.md) with the PR's parameters.
+- `pullRequestState({ agentWorking, autoMerge, conflicted, newComments, ownTestsFailed, culprit, stuck, issueAgentWorking, feeder })` returns `DISABLE_AUTOMERGE`, `SET_TO_AUTOMERGE`, `AGENT`, `STUCK` or `WAIT`. `newComments` means since tf last acted on the PR. `ownTestsFailed` means it is labeled `run-ci` and its newest `tests.yml` run on its head failed or timed out after tf last acted on the PR, and "Main is green" failed on its head after that run finished. `culprit` means a fix train with it as its one failing pull request named it the culprit after tf last acted on it. `stuck` follows the rule above. `issueAgentWorking` means the issue's agent is working in the PR's worktree. `feeder`, optional, means `merge = "train"` is set and the PR is not a train. `AGENT` enters the [agent machine](../agent/README.md) with the PR's parameters.
 - `pullRequestMachine(inputs)` runs it over an async iterable per input.

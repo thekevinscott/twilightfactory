@@ -35,7 +35,7 @@ const setup = (agent: { name: string; cron: string; label: string; runs?: number
     if (pathname === '/repos/owner/name/pulls') { return []; }
     return {};
   });
-  const context = { github: github.github, repo, cwd, pullRequests: { branch: async () => [], refresh: () => undefined }, launch: () => () => Promise.resolve() };
+  const context = { github: github.github, repo, cwd, pullRequests: { branch: async () => [], refresh: () => undefined }, launch: () => () => Promise.resolve(), failing: async () => false };
   const dir = path.join(cwd, '.worktrees', `agent-${agent.name}`);
   return { dir, github, step: () => scheduledStep(context, agent, NOW) };
 };
@@ -70,7 +70,7 @@ test('A new run whose runs read fails leaves the state file as it was and is tri
     return Response.json(pathname === '/repos/owner/name/pulls' ? [] : {});
   };
   const github = gh.client('token', { request: { fetch } }, { paced: false });
-  const context = { github, repo, cwd, pullRequests: { branch: async () => [], refresh: () => undefined }, launch: () => () => Promise.resolve() };
+  const context = { github, repo, cwd, pullRequests: { branch: async () => [], refresh: () => undefined }, launch: () => () => Promise.resolve(), failing: async () => false };
   const stateFile = path.join(cwd, '.worktrees', `agent-${SPEED.name}`, SCHEDULED_STATE_FILE);
   await expect(scheduledStep(context, SPEED, NOW)).rejects.toThrow();
   expect(existsSync(stateFile)).toBe(false);

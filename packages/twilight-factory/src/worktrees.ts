@@ -4,7 +4,7 @@ import path from "node:path";
 import { promisify } from "node:util";
 import type { RecentPullRequest } from "twilight-gh";
 import { processAlive } from "./agent-requests.js";
-import { hungMs, idle, SCHEDULED_BRANCH_PREFIX } from "./agent-worktree.js";
+import { hungMs, idle, issueBranch, SCHEDULED_BRANCH_PREFIX } from "./agent-worktree.js";
 import { loadConfig } from "./config.js";
 
 const git = async (cwd: string, ...args: string[]) =>
@@ -131,6 +131,13 @@ const remove = async (main: string, worktree: Worktree & { branch: string }, mer
   return `removed ${name} and branch ${worktree.branch}`;
 };
 
+// A subagent's issue-<N>-<suffix> goes with its parent's pull request, since it never has one of its own (#1654).
+const SUBAGENT_BRANCH = /^issue-(?<issue>\d+)-./;
+const parentBranch = (branch: string) => {
+  const issue = SUBAGENT_BRANCH.exec(branch)?.groups?.issue;
+  return issue ? issueBranch(Number(issue)) : undefined;
+};
+
 // One git write on the repository at a time: tf's sweeps, pulls and worktrees.
 let queue: Promise<unknown> = Promise.resolve();
 export const serially = <T>(task: () => Promise<T>): Promise<T> => {
@@ -151,8 +158,10 @@ export const sweepWorktrees = (cwd: string, closed: Map<string, ClosedPullReques
       const { branch } = worktree;
       // A scheduled agent's worktree holds the state file that dates its last run, so it stays between runs.
       if (!(branch && inside(root, worktree.path)) || branch.startsWith(SCHEDULED_BRANCH_PREFIX)) { continue; }
-      const why = await done(main!.path, branch, closed.get(branch));
-      if (why) { lines.push(`${why.label}: ${await remove(main!.path, { ...worktree, branch }, why.merged)}`); }
+      const parent = parentBranch(branch);
+      const why = await done(main!.path, branch, closed.get(branch) ?? (parent ? closed.get(parent) : undefined));
+      // Merged into its parent's branch, not main, so `git branch -d` would refuse it; reasonToKeep has checked it is pushed.
+      if (why) { lines.push(`${why.label}: ${await remove(main!.path, { ...worktree, branch }, why.merged && !parent)}`); }
     }
     return lines;
   });
