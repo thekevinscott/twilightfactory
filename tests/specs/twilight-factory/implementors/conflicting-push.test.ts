@@ -38,9 +38,9 @@ test('A push whose merge of the remote branch conflicts restarts the agent on a 
   const { cwd, dir, stateFile } = conflicting();
   const launched: string[] = [];
   const target = pullRequestAgent({ github: fakeGitHub().github, repo, cwd, pr, launch: async worktree => { launched.push(worktree); } });
-  expect(await agentStep(target, { labels: [], lastChange: undefined })).toBe('DELIVER');
+  expect(await agentStep(target, { lastChange: undefined })).toBe('DELIVER');
   expect(JSON.parse(readFileSync(stateFile, 'utf8'))).toEqual({ state: 'not-started', tries: 1 });
   expect(existsSync(path.join(git(dir, 'rev-parse', '--absolute-git-dir'), 'MERGE_HEAD'))).toBe(false);
-  expect(await agentStep(target, { labels: [], lastChange: undefined })).toBe('START_AGENT');
+  expect(await agentStep(target, { lastChange: undefined })).toBe('START_AGENT');
   expect(launched).toEqual([dir]);
 });

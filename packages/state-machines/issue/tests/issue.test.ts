@@ -8,6 +8,7 @@ const open: IssueInput = {
   worktree: false,
   agentState: undefined,
   autoPickup: false,
+  blocked: false,
   pullRequestAgentWorking: false,
 };
 
@@ -23,7 +24,12 @@ test.each<[string, Partial<IssueInput>, string]>([
   ["open, labeled claim", { labels: ["red", "claim"] }, "AGENT"],
   ["open, not labeled claim, auto-pickup on", { labels: ["red"], autoPickup: true }, "AGENT"],
   ["open, labeled icebox, auto-pickup on", { labels: ["icebox"], autoPickup: true }, "WAIT"],
-  ["open, labeled icebox and claim, auto-pickup on", { labels: ["icebox", "claim"], autoPickup: true }, "AGENT"],
+  ["open, labeled icebox and claim", { labels: ["icebox", "claim"] }, "WAIT"],
+  ["open, labeled icebox and claim, auto-pickup on", { labels: ["icebox", "claim"], autoPickup: true }, "WAIT"],
+  ["open, blocked by an open issue, labeled claim", { labels: ["claim"], blocked: true }, "WAIT"],
+  ["open, blocked by an open issue, auto-pickup on", { blocked: true, autoPickup: true }, "WAIT"],
+  ["open, labeled complete, auto-pickup on", { labels: ["complete"], autoPickup: true }, "AGENT"],
+  ["closed, blocked, its agent is working", { issue: "closed", blocked: true, worktree: true, agentState: "working" }, "STOP_AGENT"],
   ["closed, no worktree, auto-pickup on", { issue: "closed", autoPickup: true }, "WAIT"],
   ["an epic with open sub-issues, auto-pickup on", { subIssues: { total: 3, open: 1 }, autoPickup: true }, "WAIT"],
   ["open, labeled claim, a new comment while its pull request's agent works in its worktree", { labels: ["claim"], worktree: true, agentState: "complete", pullRequestAgentWorking: true }, "WAIT"],
@@ -61,6 +67,7 @@ test("The issue machine follows its inputs: closing a claimed issue stops its ag
     worktree: from(true),
     agentState: from<IssueInput["agentState"]>("working"),
     autoPickup: from(false),
+    blocked: from(false),
     pullRequestAgentWorking: from(false),
   });
   expect(await collect(states)).toEqual(["AGENT", "STOP_AGENT"]);

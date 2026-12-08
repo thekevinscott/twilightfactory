@@ -121,7 +121,7 @@ const committing = command.match(commit);
 const pushedBranch = rewrittenBranch();
 
 if ((gh.test(command) || push.test(command)) && !(qaWorktree.test(cwd) && sampleRepo)) {
-  deny("tf-worker: no gh and no git push. Commit your work; tf pushes it. To say something, write comment.md next to the state file.");
+  deny("tf-worker: no gh and no git push. Commit your work; tf pushes it. To say something on a pull request, write comment.md next to the state file; on an issue, commit a review file.");
 } else if (pushedBranch) {
   deny(
     `tf-worker: that rewrites a commit already pushed to origin/${pushedBranch}, so tf's push would fail. Leave pushed commits as they are and add a new commit.`,

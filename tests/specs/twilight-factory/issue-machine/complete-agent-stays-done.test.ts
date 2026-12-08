@@ -4,8 +4,8 @@ import { expect, test } from 'vitest';
 import { issueMachines } from '../../../../packages/twilight-factory/src/issue-machines.ts';
 import { checkout, fakeGitHub, repo } from '../implementors/fakes.ts';
 
-// #1450: a finished agent whose comment tf posted, on an issue still labeled claim and complete, is not started again
-// when the only comment since its `seen` is tf's own.
+// #1450 had a finished agent's comment posted and its issue labeled complete. #1463 drops both: an issue's agent that
+// ends with no commits and no blocker gets nothing posted and no label, and starts again, so no issue rests.
 
 type Handler = (event: { type: string; key: string; data: unknown; via: 'poll' }) => unknown;
 
@@ -27,7 +27,7 @@ const events = () => {
 const issue = (number: number, labels: string[] = []) =>
   ({ number, title: `Issue ${number}`, body: '', state: 'open', labels, author: 'kevin', url: `https://github.com/${repo}/issues/${number}` });
 
-test('A complete agent with only tf\'s own comment since seen does not restart', async () => {
+test('A complete agent with no commits posts nothing, labels nothing and starts again', async () => {
   const { cwd } = checkout();
   const source = events();
   const { github, requests } = fakeGitHub(({ method, url }) => (method === 'GET' || url.endsWith('/labels') ? [] : {}));
@@ -56,15 +56,11 @@ test('A complete agent with only tf\'s own comment since seen does not restart',
   writeFileSync(agentFile, JSON.stringify({ ...finished, state: 'complete', seen: '2026-12-07T23:00:00Z' }));
   await machines.tick();
 
-  const posted = requests.find(({ method, url }) => method === 'POST' && url.endsWith('/issues/12/comments'));
-  expect(posted?.body?.body).toContain('Nothing to change.');
-  source.emit('issue_comment.created', { issue: 12, id: 3, body: posted?.body?.body, author: 'thekevinbot', url: '', createdAt: '2026-12-07T23:10:00Z' });
-  source.emit('issues.labeled', { ...issue(12, ['claim', 'complete']), label: 'complete' });
   for (let tick = 0; tick < 5; tick += 1) { await machines.tick(); }
 
-  expect(launched).toEqual(['.state/agent/agent.json']);
-  expect(requests.filter(({ method, url }) => method === 'POST' && url.endsWith('/issues/12/comments'))).toHaveLength(1);
-  expect(JSON.parse(readFileSync(agentFile, 'utf8'))).toMatchObject({ state: 'complete', tries: 1 });
+  expect(launched).toEqual(['.state/agent/agent.json', '.state/agent/agent.json']);
+  expect(requests.filter(({ method }) => method !== 'GET')).toEqual([]);
+  expect(JSON.parse(readFileSync(agentFile, 'utf8'))).toMatchObject({ state: 'working', tries: 2 });
   expect(errors).toEqual([]);
   machines.stop();
 });

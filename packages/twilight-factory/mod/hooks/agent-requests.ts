@@ -88,7 +88,8 @@ async function start($: EngineInterface, cwd: string, request: Start) {
 }
 
 export async function markWorking($: EngineInterface, stateFile: string, agentId: string, seen?: string) {
-  const { refusal: _, ...state } = await readState($, stateFile)
+  // A new run has its own comment to post (#1463).
+  const { refusal: _, finished: __, ...state } = await readState($, stateFile)
   await writeState($, stateFile, { ...state, state: 'working', pid: Number(await claudePid($)), agent: agentId, ...(seen === undefined ? {} : { seen }) })
 }
 

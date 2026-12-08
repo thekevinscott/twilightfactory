@@ -42,16 +42,16 @@ test('A refused push restarts the agent', async () => {
   const { cwd, dir, stateFile } = refused();
   const launched: string[] = [];
   const target = pullRequestAgent({ github: fakeGitHub().github, repo, cwd, pr, launch: async worktree => { launched.push(worktree); } });
-  expect(await agentStep(target, { labels: [], lastChange: undefined })).toBe('DELIVER');
+  expect(await agentStep(target, { lastChange: undefined })).toBe('DELIVER');
   expect(JSON.parse(readFileSync(stateFile, 'utf8'))).toMatchObject({ state: 'not-started', tries: 1 });
-  expect(await agentStep(target, { labels: [], lastChange: undefined })).toBe('START_AGENT');
+  expect(await agentStep(target, { lastChange: undefined })).toBe('START_AGENT');
   expect(launched).toEqual([dir]);
 });
 
 test("The restarted agent's prompt carries the refusal's reason", async () => {
   const { cwd } = refused();
   const target = pullRequestAgent({ github: fakeGitHub().github, repo, cwd, pr, launch: async () => undefined });
-  await agentStep(target, { labels: [], lastChange: undefined });
+  await agentStep(target, { lastChange: undefined });
   const prompt = await agentPrompt(github().github, repo, 'pr', 40, cwd);
   expect(prompt).toContain('lint: tab.ts is unformatted');
 });
@@ -85,7 +85,7 @@ test('A delivered push drops the old refusal from the state file', async () => {
   writeFileSync(stateFile, JSON.stringify({ state: 'complete', tries: 1, refused: 'lint: tab.ts is unformatted' }));
   const { github: client } = delivering();
   const target = issueAgent({ github: client, repo, cwd, issue: { number: 12, title: 'Fix the thing', labels: ['claim'] }, launch: async () => undefined });
-  expect(await agentStep(target, { labels: [], lastChange: undefined })).toBe('DELIVER');
+  expect(await agentStep(target, { lastChange: undefined })).toBe('DELIVER');
   const state = JSON.parse(readFileSync(stateFile, 'utf8'));
   expect(state).not.toHaveProperty('refused');
   expect(state).toMatchObject({ state: 'complete', tries: 1 });
