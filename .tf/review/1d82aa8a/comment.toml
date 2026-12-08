@@ -1,5 +1,5 @@
 target = "commit"
-commit = "c0b560fd"
+commit = "14d86d88"
 level = 3
 comment = "3 minutes for \"a few minutes\": a build takes seconds, and the mod's tick is 1 minute, so a stuck loop shows within about 4."
 source = "issue #1451"

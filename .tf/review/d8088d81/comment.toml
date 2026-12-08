@@ -1,5 +1,5 @@
 target = "commit"
-commit = "56de6565"
+commit = "14d86d88"
 level = 3
 comment = "Left as they were: issue-machines.ts's datedIssueComments hydration and agent-owner.ts's issueComments in takeOver already go through packages/gh but are direct reads, not events; #1339's `open` read in issue-machines.ts is untouched."
 source = "issue #1451"

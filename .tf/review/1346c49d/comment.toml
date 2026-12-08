@@ -1,5 +1,5 @@
 target = "commit"
-commit = "00e7378d"
+commit = "14d86d88"
 level = 4
 comment = "claim now removes the complete label with the package's removeLabel, which treats a 404 (label already gone) as done instead of failing the claim."
 source = "issue #1451"

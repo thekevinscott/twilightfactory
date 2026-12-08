@@ -1,5 +1,5 @@
 target = "commit"
-commit = "56de6565"
+commit = "14d86d88"
 level = 2
 comment = "The prompt is not yet built from data gh holds from its events. `tf prompt` runs in its own process with no GH instance, and gh fires no comments that predate its first poll, so it still reads the target once per agent start, now inside packages/gh. Building it from events needs the loop to hand the prompt to the mod (stored state, #817's journald limit) and gh to deliver pre-existing comments, which conflicts with packages/gh/tests/request-count.test.ts (\"an unchanged repo never asks GraphQL\") and issue-events.test.ts. That needs its own issue."
 source = "issue #1451"

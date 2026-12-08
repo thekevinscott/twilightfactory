@@ -1,5 +1,5 @@
 target = "file"
-commit = "f3ca23bf"
+commit = "14d86d88"
 file = "tests/specs/claude-code/tf-mod-agent-no-agent-type.test.ts"
 level = 2
 comment = "Deleted the #1329 spec: it set up a repo with no tf-worker type and expected the 'no tf-worker agent type' label. #1330 asks that the type exist in every repo, so that setup can no longer refuse. The label and its mapping in mod/hooks/failure.ts stay, for when registration fails."

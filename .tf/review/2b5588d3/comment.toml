@@ -1,5 +1,5 @@
 target = "commit"
-commit = "8046565f"
+commit = "14d86d88"
 level = 3
 comment = "The fixture is built at run time from claude-code/issue-table, in a temp dir, rather than checked in as thousands of JSON entries."
 source = "issue #1451"

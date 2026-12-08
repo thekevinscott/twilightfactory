@@ -1,5 +1,5 @@
 target = "commit"
-commit = "3ac3f7f2"
+commit = "14d86d88"
 level = 2
 comment = "tests changed to fit #1239. - The issue-machine spec gets 10s for the PR. No tick runs, and the four GraphQL calls on the way are spaced a second apart by the throttle, so 5s never had room."
 source = "issue #1451"

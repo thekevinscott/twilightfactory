@@ -1,5 +1,5 @@
 target = "pr"
-commit = "56b1124e"
+commit = "14d86d88"
 level = 0
 comment = """Changes the agent and issue machines and the agent's stored state: the agent machine drops its labels input and reads a new `finished` field in `.state/agent/agent.json` instead of the `complete` label; the issue machine gains a `blocked` input and waits on blocked or icebox issues even with `claim`. Asked for by #1463."""
 source = "issue #1463"

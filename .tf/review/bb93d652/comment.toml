@@ -1,5 +1,5 @@
 target = "commit"
-commit = "3ac3f7f2"
+commit = "14d86d88"
 level = 2
 comment = "test changed to fit #1238. - #1278 adds Restart=on-success and RestartSec=1 to the loop's systemd-run."
 source = "issue #1451"

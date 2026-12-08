@@ -1,5 +1,5 @@
 target = "commit"
-commit = "08ff2597"
+commit = "14d86d88"
 level = 2
 comment = "Existing spec changed to fit #1319: timing constants only."
 source = "issue #1451"

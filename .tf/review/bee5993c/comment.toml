@@ -1,5 +1,5 @@
 target = "commit"
-commit = "4abd45a8"
+commit = "14d86d88"
 level = 3
 comment = "The match is textual: a command that names sample-repo but runs gh from tf's checkout would pass. The brief forbids touching tf's repo, so this stays a known gap."
 source = "issue #1451"

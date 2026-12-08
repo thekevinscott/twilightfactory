@@ -1,5 +1,5 @@
 target = "commit"
-commit = "b7f4b4db"
+commit = "14d86d88"
 level = 2
 comment = "existing spec helper changed to fit #1272."
 source = "issue #1451"

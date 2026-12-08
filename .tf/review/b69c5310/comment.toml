@@ -1,5 +1,5 @@
 target = "commit"
-commit = "d8411758"
+commit = "14d86d88"
 level = 3
 comment = "Read-only updates when the mod reads `tf state`, not on every tick as `tf active` did, so a change of active session can take a couple of minutes to show."
 source = "issue #1451"

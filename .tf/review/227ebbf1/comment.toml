@@ -1,5 +1,5 @@
 target = "commit"
-commit = "b6e1fc3a"
+commit = "14d86d88"
 level = 2
 comment = "Spec changes above follow #1390's \"no new client per tick\": a tick reads no inputs of its own, so read counts no longer mark ticks."
 source = "issue #1451"

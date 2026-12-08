@@ -1,5 +1,5 @@
 target = "commit"
-commit = "934c5d1b"
+commit = "14d86d88"
 level = 2
 comment = "The mod still falls back to its own label when a snapshot has no label, since the loop can run older code than the hot-reloaded mod (#658)."
 source = "issue #1451"

@@ -1,5 +1,5 @@
 target = "commit"
-commit = "368300a3"
+commit = "14d86d88"
 level = 3
 comment = "A close in the window before gh's next issue poll (the loop interval, about a minute) can still see an agent start; that agent is stopped once the event lands. packages/gh is unchanged: its issue poll already reports closes on its next read."
 source = "issue #1451"

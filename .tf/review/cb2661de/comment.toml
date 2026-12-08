@@ -1,5 +1,5 @@
 target = "pr"
-commit = "bd3ebf69"
+commit = "14d86d88"
 level = 3
 comment = "The fix removes the counts line from the review page, which #1505 also covers; its agent's branch had no commit yet, so this PR does it and #1505 may conflict trivially on the same lines."
 source = "issue #1513"

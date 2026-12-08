@@ -1,5 +1,5 @@
 target = "commit"
-commit = "0e7f64b0"
+commit = "14d86d88"
 level = 3
 comment = "core.ts from main was 301 lines, one over Biome's file limit, and the pre-commit hook refused the merge. Joined its two-line header comment to fit; no behaviour change."
 source = "issue #1451"

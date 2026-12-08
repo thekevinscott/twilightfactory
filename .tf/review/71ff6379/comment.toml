@@ -1,5 +1,5 @@
 target = "file"
-commit = "02a1cf42"
+commit = "14d86d88"
 file = "lefthook.yml"
 line = 12
 column = 9

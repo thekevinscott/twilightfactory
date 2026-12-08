@@ -1,5 +1,5 @@
 target = "pr"
-commit = "884480b8"
+commit = "14d86d88"
 level = 2
 comment = "With no loop answering, the review server still opens its own dirsql instance, so it works without `tf run` and the existing review specs hold."
 source = "issue #1474"

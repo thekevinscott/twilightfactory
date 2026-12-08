@@ -1,5 +1,5 @@
 target = "pr"
-commit = "52759639"
+commit = "14d86d88"
 level = 2
 comment = "Agents report their own model in a `Model: <provider>/<model id>` trailer, a format picked without Kevin. tf doesn't stamp it from the mod's agent list, so a mid-run fallback (#1357) the agent isn't told about goes unrecorded."
 source = "issue #1451"

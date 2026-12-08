@@ -1,5 +1,5 @@
 target = "pr"
-commit = "b2d48ce3"
+commit = "14d86d88"
 level = 4
 comment = "Nothing to change: main already sets VitePress `base: '/'` (eb566fc0) and `tests/specs/docs/site.test.ts` already asserts the built index links `href=\"/assets/\"` (a485d642)."
 source = "issue #1546"

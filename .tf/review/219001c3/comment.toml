@@ -1,5 +1,5 @@
 target = "commit"
-commit = "b2b321df"
+commit = "14d86d88"
 level = 3
 comment = "A base branch's tip date is read once and then kept up only by pull_request_head events."
 source = "issue #1451"

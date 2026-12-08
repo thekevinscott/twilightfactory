@@ -1,5 +1,5 @@
 target = "commit"
-commit = "985cd3ab"
+commit = "14d86d88"
 level = 3
 comment = "stale wording in signing-guard.mjs, follow-up if wanted."
 source = "issue #1451"

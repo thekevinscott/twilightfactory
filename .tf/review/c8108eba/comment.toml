@@ -1,5 +1,5 @@
 target = "commit"
-commit = "a8c57726"
+commit = "14d86d88"
 level = 3
 comment = "The undeclared-agent fix is outside #1256 but sits in the same handler, and the pre-commit lint blocked any commit to this file without it."
 source = "issue #1451"

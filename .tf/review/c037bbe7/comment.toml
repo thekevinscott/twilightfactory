@@ -1,5 +1,5 @@
 target = "commit"
-commit = "bdb2ed23"
+commit = "14d86d88"
 level = 2
 comment = "The view keeps its back button: without it the takeover has no way out. Kevin's \"ONLY the url\" read as no review content beside the URL."
 source = "issue #1451"

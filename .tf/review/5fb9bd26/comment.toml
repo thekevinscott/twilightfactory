@@ -1,5 +1,5 @@
 target = "commit"
-commit = "143cf594"
+commit = "14d86d88"
 level = 3
 comment = "The robot on an issue row while this session's own agent works on it stays the mod's own: it comes from this session's live subagents."
 source = "issue #1451"

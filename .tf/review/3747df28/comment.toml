@@ -1,5 +1,5 @@
 target = "commit"
-commit = "65d3c3bd"
+commit = "14d86d88"
 level = 3
 comment = "Costs one GitHub read per issue agent start; a reply with no labels (only the specs' fake GitHub) falls back to the labels tf already has."
 source = "issue #1451"

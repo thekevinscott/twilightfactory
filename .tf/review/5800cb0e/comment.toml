@@ -1,0 +1,9 @@
+target = "file"
+commit = "14d86d88"
+file = "packages/twilight-factory/src/train.ts"
+line = 17
+column = 1
+level = 2
+comment = "No train builder existed yet, so this builds a scratch train in git's object store (refs/tf/train/*), ordered by PR number as \"oldest\". A sibling #1726 issue that builds the real train branch should take over this ordering and replace the scratch build."
+source = "issue #1734"
+created = 2026-12-08T17:32:53Z

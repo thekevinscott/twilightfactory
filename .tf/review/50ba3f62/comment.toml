@@ -1,5 +1,5 @@
 target = "commit"
-commit = "eaf0935e"
+commit = "14d86d88"
 level = 2
 comment = "a push that never reached the remote (network, auth) still throws, so a dropped connection doesn't burn the agent's tries."
 source = "issue #1451"

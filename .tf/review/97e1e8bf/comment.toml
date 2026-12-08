@@ -1,5 +1,5 @@
 target = "commit"
-commit = "a73b4afa"
+commit = "14d86d88"
 level = 3
 comment = "the closing-issue memo in open-pull-requests.ts lives in memory, keyed by the open list's numbers and updated_at, like client.ts's ETag answers; a restart re-reads it. A closing link added without bumping updated_at waits for the next change to the list."
 source = "issue #1451"

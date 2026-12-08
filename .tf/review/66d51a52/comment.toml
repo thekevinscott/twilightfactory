@@ -1,5 +1,5 @@
 target = "commit"
-commit = "bdb2ed23"
+commit = "14d86d88"
 level = 3
 comment = "review_chunk_size stays: it sizes the status row's review bar, not the pane's view. The view's paging size (DIFF_PAGE) goes."
 source = "issue #1451"

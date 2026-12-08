@@ -1,5 +1,5 @@
 target = "file"
-commit = "3f890380"
+commit = "14d86d88"
 file = "biome.jsonc"
 level = 3
 comment = "The dirsql lint rule allows `transcripts.ts`: `tf transcripts` still opens its own instance over a Claude Code project folder, not the checkout. Moving it onto the loop is left out."

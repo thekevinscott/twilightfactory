@@ -1,5 +1,5 @@
 target = "commit"
-commit = "d2607223"
+commit = "14d86d88"
 level = 3
 comment = "it writes the SSH command (a key path, not the key) to a 0700 runtime dir. - The issue's \"a failed push should show on the pane\" is not in this PR."
 source = "issue #1451"

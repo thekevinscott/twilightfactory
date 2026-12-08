@@ -1,5 +1,5 @@
 target = "commit"
-commit = "b3f041ee"
+commit = "14d86d88"
 level = 0
 comment = "adds STUCK to the pull-request machine; STUCK does nothing yet."
 source = "issue #1451"

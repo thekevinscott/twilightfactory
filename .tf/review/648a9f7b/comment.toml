@@ -1,5 +1,5 @@
 target = "commit"
-commit = "14c65abf"
+commit = "14d86d88"
 level = 2
 comment = "the 1.5s margin is my pick. - AGENTS.md, new spec files need no issue link: kept, no existing spec changes."
 source = "issue #1451"

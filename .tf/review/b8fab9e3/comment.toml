@@ -1,5 +1,5 @@
 target = "commit"
-commit = "a5901be8"
+commit = "14d86d88"
 level = 4
 comment = "`review_chunk_size` left in a repo's config now warns as an unknown key."
 source = "pr #1459"

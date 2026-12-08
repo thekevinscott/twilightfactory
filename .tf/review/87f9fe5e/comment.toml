@@ -1,5 +1,5 @@
 target = "commit"
-commit = "68a41131"
+commit = "14d86d88"
 level = 2
 comment = "The spec covers the agent start, not the pane: the issue measured the pane showing an agent within seconds of its start, so the pane needs no change."
 source = "issue #1451"

@@ -1,5 +1,5 @@
 target = "commit"
-commit = "146b6897"
+commit = "14d86d88"
 level = 3
 comment = "this branch carries #1387's two commits until that PR lands. - No stored state: keeps it; what events carry lives in memory and a restart reads it again. - Never stack PRs"
 source = "issue #1451"

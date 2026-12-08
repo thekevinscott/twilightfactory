@@ -1,5 +1,5 @@
 target = "commit"
-commit = "66922fe2"
+commit = "14d86d88"
 level = 2
 comment = "Filled source and created on review files 240efab9, 5312bb7d and cb23ee93 from the commit that wrote them (bd3030d2, PR #1470 for issue #1330), not from their author."
 source = "issue #1587"

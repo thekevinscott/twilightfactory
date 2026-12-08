@@ -1,5 +1,5 @@
 target = "commit"
-commit = "8511d16d"
+commit = "14d86d88"
 level = 3
 comment = "The device-flow sign-in import in token.ts stays outside packages/gh behind a biome-ignore."
 source = "issue #1451"

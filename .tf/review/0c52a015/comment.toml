@@ -1,5 +1,5 @@
 target = "pr"
-commit = "8f2877c0"
+commit = "14d86d88"
 level = 2
 comment = "The production stall (no `main:` line in the journal at all since 18:08 local, so a hang rather than an error) wasn't confirmed from inside the running loop. The fix covers the reproduced cause (main's GH reading inputs a tick doesn't need) and turns any further input stall into an error line within 60s. If tests still stay due, that line, or its absence, names the next place to look."
 source = "issue #1486"

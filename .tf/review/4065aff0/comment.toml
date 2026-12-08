@@ -1,5 +1,5 @@
 target = "commit"
-commit = "9476e4f4"
+commit = "14d86d88"
 level = 2
 comment = "label is the agent's name, as qa and speed do; Kevin said \"its own label\" without naming one."
 source = "issue #1451"

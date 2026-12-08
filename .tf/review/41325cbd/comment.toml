@@ -1,5 +1,5 @@
 target = "pr"
-commit = "176f3843"
+commit = "14d86d88"
 level = 2
 comment = '''
 Behaviour tf ships today that no spec pins, from a read of `packages/` against `tests/specs/`, `tests/budget/` and the package tests. Most of tf is pinned. These are the gaps found, most harmful first. Each heading is meant as one issue's title.

@@ -1,5 +1,5 @@
 target = "pr"
-commit = "3d8262b5"
+commit = "14d86d88"
 level = 2
 comment = "No code change: tf's loop leaves a complete agent alone, so the reruns on #1380 and #1426 came from the mod's own start (`spawnAgent`, `tf claim --started`), which keeps `tries` at 1. What pressed it at 01:11:08Z, 0.2s apart on two issues, is not in any log I could read."
 source = "issue #1450"

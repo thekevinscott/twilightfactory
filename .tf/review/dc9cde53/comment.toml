@@ -1,5 +1,5 @@
 target = "commit"
-commit = "f391dff3"
+commit = "14d86d88"
 level = 1
 comment = "Gates every push, tf's deliveries included. It reads \"already pushed\" as reachable from refs/remotes, so stale remote-tracking refs only widen the check."
 source = "issue #1451"

@@ -1,5 +1,5 @@
 target = "pr"
-commit = "56b1124e"
+commit = "14d86d88"
 level = 3
 comment = """A blocked agent's COMMENT sets the state file back to `not-started`, so the agent restarts once nothing blocks the issue. If GitHub never reports the issue as blocked, the next issue event clears the local blocked flag and the agent starts again into the same block."""
 source = "issue #1463"

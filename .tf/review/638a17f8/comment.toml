@@ -1,5 +1,5 @@
 target = "pr"
-commit = "5dd57888"
+commit = "14d86d88"
 level = 1
 comment = """
 No agent change for #1500. Both asks live in `.claude/hooks/signing-guard.mjs`: a path for a signed-off change to `.lefthook/install-pre-push.sh` to go through tf, and the fix for the heredoc false positive. Under #1286 any change to the guard or the hook install needs Kevin's sign-off, and the guard denies it for agents (#1337). An agent that edited the guard to let itself through would work around that decision.

@@ -1,5 +1,5 @@
 target = "commit"
-commit = "d8385f29"
+commit = "14d86d88"
 level = 3
 comment = "Backticks and a bare ( no longer count: markdown in commit messages uses backticks, so a backtick-wrapped gh call or a (gh ...) subshell slips through. Wrappers like env or xargs gh do too."
 source = "issue #1451"

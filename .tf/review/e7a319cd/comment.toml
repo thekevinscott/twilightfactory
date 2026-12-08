@@ -1,5 +1,5 @@
 target = "pr"
-commit = "afd2ccfe"
+commit = "14d86d88"
 level = 4
 comment = "Coverage-only spec: no code change follows it. It passes on main; red was shown by changing the exit code to 1 in a scratch edit."
 source = "issue #1541"

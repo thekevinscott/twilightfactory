@@ -1,5 +1,5 @@
 target = "commit"
-commit = "11dd2c63"
+commit = "14d86d88"
 level = 2
 comment = "The signal is a new dim transcript line, \"tf: off in a background session\", picked without Kevin: the mod showed nothing in a background session before, and a person who later opens that session sees it."
 source = "issue #1451"

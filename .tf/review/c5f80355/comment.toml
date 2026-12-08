@@ -1,5 +1,5 @@
 target = "file"
-commit = "02a1cf42"
+commit = "14d86d88"
 file = "packages/gh/src/open-pull-requests.ts"
 line = 43
 column = 58

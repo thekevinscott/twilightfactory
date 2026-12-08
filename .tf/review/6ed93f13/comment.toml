@@ -1,5 +1,5 @@
 target = "commit"
-commit = "3ecc87df"
+commit = "14d86d88"
 level = 4
 comment = "The state file's refusal.kind can now read no-agent-type or hook-refused; tf's reader takes any string."
 source = "issue #1451"

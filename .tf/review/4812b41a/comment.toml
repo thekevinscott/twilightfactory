@@ -1,5 +1,5 @@
 target = "pr"
-commit = "6c53eba7"
+commit = "14d86d88"
 level = 2
 comment = "Picked \"failing\" with the red dot for a failed main with no issue open, over \"stuck\". Changed two specs in tests/specs/twilight-factory/state/basic.test.ts that expected \"🟠 fixing\" in that same state, per #1576."
 source = "issue #1576"

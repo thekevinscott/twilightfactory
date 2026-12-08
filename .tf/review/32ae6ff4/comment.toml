@@ -1,5 +1,5 @@
 target = "commit"
-commit = "bdb2ed23"
+commit = "14d86d88"
 level = 2
 comment = "tests/specs/twilight-factory/review/* stay: they cover tf pi's /review, which AGENTS.md says keeps its specs so going back is one command. The issue is about the mod's review click."
 source = "issue #1451"

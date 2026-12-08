@@ -1,5 +1,5 @@
 target = "commit"
-commit = "bc5f4dd5"
+commit = "14d86d88"
 level = 3
 comment = "One extra issues.get per agent start; a lagging close event is caught only at a start, not while an agent runs."
 source = "issue #1451"

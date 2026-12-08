@@ -1,5 +1,5 @@
 target = "commit"
-commit = "b3f041ee"
+commit = "14d86d88"
 level = 3
 comment = "GitHub's reason (from a merge attempt) is not recorded yet."
 source = "issue #1451"

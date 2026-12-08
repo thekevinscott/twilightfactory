@@ -1,5 +1,5 @@
 target = "commit"
-commit = "d309f483"
+commit = "14d86d88"
 level = 3
 comment = "The `a` key's own start still checks only Claude Code's list, so it can start a second agent while a journal-started one is still fetching its task, as before."
 source = "issue #1451"

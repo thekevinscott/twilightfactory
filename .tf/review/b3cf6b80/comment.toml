@@ -1,5 +1,5 @@
 target = "commit"
-commit = "2c57e49a"
+commit = "14d86d88"
 level = 2
 comment = "A refused `a` start in a worktree with no state file gets tf's own first one (not-started, tries 0, `.state/.gitignore`), so `.state/` stays out of the agent's commits and the agent machine reads it as a worktree ready to start."
 source = "issue #1451"

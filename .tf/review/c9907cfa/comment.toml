@@ -1,5 +1,5 @@
 target = "commit"
-commit = "b99b5b15"
+commit = "14d86d88"
 level = 3
 comment = "tests_due no longer runs while a run is in progress, since the machine STOPs before it asks."
 source = "issue #1451"

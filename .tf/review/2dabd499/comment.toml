@@ -1,5 +1,5 @@
 target = "commit"
-commit = "82043be4"
+commit = "14d86d88"
 level = 2
 comment = "The speed agent loses the shards' vitest JSON artifacts: an artifact is a zip, and tf has no unzip. The median job's log and the shards' logs carry the same numbers."
 source = "issue #1451"

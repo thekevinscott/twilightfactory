@@ -1,5 +1,5 @@
 target = "commit"
-commit = "c9b9d427"
+commit = "14d86d88"
 level = 3
 comment = "known gap: recording it needs a merge attempt and a place to keep it that isn't the screen."
 source = "issue #1451"

@@ -1,5 +1,5 @@
 target = "commit"
-commit = "f2cc5648"
+commit = "14d86d88"
 level = 3
 comment = "A run whose state file isn't complete is left alone and the toast says it is already running."
 source = "issue #1451"

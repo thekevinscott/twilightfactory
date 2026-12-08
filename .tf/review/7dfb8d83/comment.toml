@@ -1,5 +1,5 @@
 target = "pr"
-commit = "56b1124e"
+commit = "14d86d88"
 level = 2
 comment = """Unworkable now beats `claim`: an issue labeled `icebox` and `claim` waits, where it used to start an agent. Read from #1463's "Auto-pickup and claim skip only those". A blocker tf files from `blocked-by.md` gets no `claim`, so with auto-pickup off nobody works it until Kevin claims it."""
 source = "issue #1463"

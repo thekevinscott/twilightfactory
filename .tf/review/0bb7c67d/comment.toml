@@ -1,5 +1,5 @@
 target = "pr"
-commit = "bd3ebf69"
+commit = "14d86d88"
 level = 2
 comment = "Playwright replaced review-live.test.ts (deleted) and the index.html source checks in review-site-deck and review-site-skip; their deck.js and card.js unit checks stay."
 source = "issue #1513"

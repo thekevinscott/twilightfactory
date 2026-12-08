@@ -1,5 +1,5 @@
 target = "commit"
-commit = "3cbcc946"
+commit = "14d86d88"
 level = 3
 comment = "The device flow uses a plain Octokit request, not the pooled client: there is no token to pool on yet. Both requests are POSTs, so they carry `write`, the token poll included."
 source = "issue #1451"

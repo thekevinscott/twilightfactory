@@ -1,5 +1,5 @@
 target = "commit"
-commit = "a9c4764d"
+commit = "14d86d88"
 level = 2
 comment = "chose an empty PR with Refs over opening no PR, which keeps the agent machine and its delivered check unchanged."
 source = "issue #1451"

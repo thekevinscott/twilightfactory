@@ -1,5 +1,5 @@
 target = "commit"
-commit = "1bb19f18"
+commit = "14d86d88"
 level = 2
 comment = "a test changed to fit an issue. - tests/specs/tests-speed/agent.test.ts: a new test that the brief points at .state/runs/ and names no gh command."
 source = "issue #1451"

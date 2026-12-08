@@ -1,5 +1,5 @@
 target = "pr"
-commit = "3f890380"
+commit = "14d86d88"
 level = 2
 comment = "With no loop, the review server still starts and answers `/api/reviews` with 503 \"tf isn't running\", as the latest #1474 comment words it, rather than refusing to start as an earlier comment did."
 source = "issue #1474"

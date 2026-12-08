@@ -1,5 +1,5 @@
 target = "commit"
-commit = "e441e9af"
+commit = "14d86d88"
 level = 1
 comment = "tf's loop doesn't run scheduled agents yet (#1125), so nothing delivers a manual run's commits or files its .state/issues/ reports. The state file is written the way that loop will read it."
 source = "issue #1451"

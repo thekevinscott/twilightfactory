@@ -1,0 +1,6 @@
+target = "pr"
+commit = "1db77970"
+level = 3
+comment = "A PR left out of the train gets its agent, which merges current main as the issue asks. Main doesn't hold the older PR yet, so the agent usually finds nothing to resolve; it runs again once main moves, as for any conflicted PR (#850)."
+source = "issue #1734"
+created = 2026-12-08T17:32:53Z

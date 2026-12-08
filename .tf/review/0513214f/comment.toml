@@ -1,5 +1,5 @@
 target = "commit"
-commit = "100c6aaf"
+commit = "14d86d88"
 level = 4
 comment = "main's head is now read on every tick with a run, plus one compare call when it moved, to count new commits."
 source = "issue #1451"

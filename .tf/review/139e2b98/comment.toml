@@ -1,5 +1,5 @@
 target = "commit"
-commit = "e1d39640"
+commit = "14d86d88"
 level = 2
 comment = "The spec now checks 🙋 after a restart that finds the asked comment, not right after tf posts it; the cap spec still checks the posting."
 source = "issue #1451"

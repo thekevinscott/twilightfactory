@@ -1,5 +1,5 @@
 target = "commit"
-commit = "0d7adf23"
+commit = "14d86d88"
 level = 4
 comment = "Runs on CREATE_WORKTREE, so it also covers a worktree the mod made itself (the state file is still missing then); it does not rerun on later restarts."
 source = "issue #1451"

@@ -1,5 +1,5 @@
 target = "commit"
-commit = "dc7b5783"
+commit = "14d86d88"
 level = 4
 comment = "The spec uses 127.0.0.2 as the host: a real name like `myhost` won't resolve on CI, and Kevin's hostname must not be committed."
 source = "issue #1451"

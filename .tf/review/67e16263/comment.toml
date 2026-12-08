@@ -1,5 +1,5 @@
 target = "pr"
-commit = "56b1124e"
+commit = "14d86d88"
 level = 3
 comment = """Blocked-by is read from the REST issue list's `issue_dependencies_summary.blocked_by` and folded into the edit key, so a new link fires `issues.edited`. That relies on GitHub bumping the blocked issue's `updated_at` when a link is added or its blocker closes; no `issue_dependencies` webhook is handled. Until the poll reports tf's own link, `issue-machines.ts` counts the issue as blocked locally."""
 source = "issue #1463"

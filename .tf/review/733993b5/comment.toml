@@ -1,5 +1,5 @@
 target = "pr"
-commit = "884480b8"
+commit = "14d86d88"
 level = 3
 comment = "Only the review site moved to the loop's API here. `tf settings --json`, `tf agents --json` and `tf set` still open their own dirsql instance in each CLI call."
 source = "issue #1474"

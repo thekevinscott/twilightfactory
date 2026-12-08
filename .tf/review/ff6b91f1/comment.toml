@@ -1,5 +1,5 @@
 target = "commit"
-commit = "90d6ae5b"
+commit = "14d86d88"
 level = 3
 comment = "typecheck fails on main itself: mod/hooks/agent-requests.ts reads request.number on a Start that may be a scheduled agent. The file matches main; left for the fixer."
 source = "issue #1451"

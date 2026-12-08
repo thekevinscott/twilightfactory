@@ -1,5 +1,5 @@
 target = "commit"
-commit = "1acef803"
+commit = "14d86d88"
 level = 3
 comment = "tickPullRequest called alone, as specs do, still reads mergeable_state per PR through gh.mergeableState; tf's loop always passes the merge-state query."
 source = "issue #1451"

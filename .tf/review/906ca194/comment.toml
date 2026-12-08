@@ -1,5 +1,5 @@
 target = "commit"
-commit = "da7548dd"
+commit = "14d86d88"
 level = 4
 comment = "Kept #1285's pattern alongside the new one for older Claude Code versions."
 source = "issue #1451"

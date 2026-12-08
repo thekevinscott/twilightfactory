@@ -1,5 +1,5 @@
 target = "commit"
-commit = "280078b2"
+commit = "14d86d88"
 level = 2
 comment = "spec changed to fit #1388; the close-before-event window is now covered only by gh's poll."
 source = "issue #1451"

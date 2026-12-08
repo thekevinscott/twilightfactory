@@ -1,5 +1,5 @@
 target = "commit"
-commit = "240586ed"
+commit = "14d86d88"
 level = 4
 comment = "The view shows a fixed 'starting the review site…' label until the URL arrives, rather than an empty row."
 source = "issue #1451"

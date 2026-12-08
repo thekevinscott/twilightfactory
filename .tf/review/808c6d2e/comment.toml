@@ -1,5 +1,5 @@
 target = "pr"
-commit = "de86b34a"
+commit = "14d86d88"
 level = 0
 comment = "Agent machine change: undelivered commits are delivered before a target change restarts the agent. An agent restarted after dying mid-run can still reset unpushed commits; the worker guard only blocks rewriting commits on origin."
 source = "issue #1548"

@@ -1,5 +1,5 @@
 target = "pr"
-commit = "4be0c3ec"
+commit = "14d86d88"
 level = 0
 comment = "Issue and pull-request machines each gain an input: whichever agent works the shared worktree first keeps it, the other waits. Chose mutual waiting over routing issue comments to the PR's agent: the spec needs the issue side to wait anyway, and this needs no new GitHub reads."
 source = "issue #1489"

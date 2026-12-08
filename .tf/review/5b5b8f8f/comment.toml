@@ -1,5 +1,5 @@
 target = "commit"
-commit = "330af88f"
+commit = "14d86d88"
 level = 1
 comment = "The rescoped signing guard is now installed, as Kevin copied it from `.tf/review/80e5a1dd`: only an edit to `.lefthook/signed-commits.sh` asks, nothing else is asked or denied. It failed two Biome style rules (unnamed capture groups, a negated `some()`), and the old guard refused the agent's edit to fix them, so `biome.jsonc` turns those two rules off for `.claude/**/*.mjs`. Fix them by hand and drop that override if you want."
 source = "issue #1515"

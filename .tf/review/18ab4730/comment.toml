@@ -1,5 +1,5 @@
 target = "commit"
-commit = "a5901be8"
+commit = "14d86d88"
 level = 2
 comment = "Pi's `/review` command and its status-row review cell go too: the view only showed the diff since the last reviewed commit, so nothing is left without the tracking. Pi's release button is now one Right from the status."
 source = "pr #1459"
