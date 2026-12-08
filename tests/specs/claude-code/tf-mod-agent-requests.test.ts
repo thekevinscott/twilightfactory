@@ -23,7 +23,6 @@ const isAgent = ({ url, body }: Request) => url.includes('/v1/messages') && body
 const start = async (terminal: Parameters<typeof startClaude>[0], fixture: string) => {
   const requests = await proxyRequests();
   const cwd = gitRepo();
-  cpSync(path.join(root, '.claude/agents'), path.join(cwd, '.claude/agents'), { recursive: true });
   cpSync(path.join(root, '.claude/hooks'), path.join(cwd, '.claude/hooks'), { recursive: true });
   writeFileSync(path.join(cwd, '.claude/settings.json'), JSON.stringify({ permissions: { defaultMode: 'default', allow: ['Bash(node:*)'] } }));
   const dir = path.join(cwd, '.worktrees/issue-91');

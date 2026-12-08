@@ -165,15 +165,9 @@
       }
     },
     {
-      // The same for tf's own code, by call. The listed files hold the calls the audit found; drop each as #1387 and #1393 move it into packages/gh.
+      // The same for tf's own code, by call.
       "includes": ["packages/**", "!packages/gh/**", "!**/tests/**", "!**/*.test.ts"],
-      "plugins": [
-        {
-          "path": "./lint/github-calls.grit",
-          "includes": ["**", "!packages/twilight-factory/src/agent-prompt.ts", "!packages/twilight-factory/src/claim.ts", "!packages/twilight-factory/src/close.ts", "!packages/twilight-factory/src/issue-machines.ts", "!packages/twilight-factory/src/pane-issues.ts", "!packages/twilight-factory/src/pull-request-tick.ts", "!packages/twilight-factory/src/worktrees.ts"]
-        },
-        "./lint/gh-cli.grit"
-      ]
+      "plugins": ["./lint/github-calls.grit", "./lint/gh-cli.grit"]
     },
     {
       // Pi loads extensions, and vitest loads configs and reporters, through a default export.

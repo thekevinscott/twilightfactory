@@ -1,0 +1,6 @@
+target = "commit"
+commit = "a73b4afa"
+level = 4
+comment = "a superseded check now sees only open pull requests: an open one older than a merged fix for the same issue is no longer closed by it. Merging the fix closes the issue, and the worktree goes with it."
+source = "issue #1451"
+created = 2026-12-08T01:21:09Z

@@ -4,7 +4,7 @@ import { entity, listen } from "./entity.js";
 import { githubRepo } from "./github-repo.js";
 import { addCheck, addHead, addRun, type PullRequestFacts } from "./pull-request-facts.js";
 import { githubToken, type Verification } from "./token.js";
-import { closedBranches, pullMain, recentPullRequests, sweepWorktrees } from "./worktrees.js";
+import { closedBranches, pullMain, sweepWorktrees } from "./worktrees.js";
 
 type GitHub = ReturnType<typeof gh.client>;
 
@@ -19,7 +19,7 @@ const closedPullRequests = (cwd: string, github: GitHub, repo: string, { onNotic
   // Screen-only: a line is shown when it first appears, not again while later passes repeat it.
   let shown = new Set<string>();
   return entity(async () => {
-    const recent = await recentPullRequests(github, repo);
+    const recent = await gh.recentPullRequests(github, repo);
     const pulled = await pullMain(cwd);
     const notify = (fresh: string[]) => {
       for (const line of fresh) {

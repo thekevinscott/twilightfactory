@@ -11,7 +11,7 @@ export interface TestsDueInput {
 
 const SCRIPT = fileURLToPath(new URL("../scripts/tests-due.mjs", import.meta.url));
 const DEFAULT = '"$TF_TESTS_DUE" 60m';
-// A hung command must not hold up the system machine's tick. <FLAG:3> 30s picked without Kevin.
+// A hung command must not hold up the system machine's tick.
 const TIMEOUT = 30_000;
 
 // What a tests_due command that failed or printed neither true nor false said, for tf's API (#1302).
