@@ -37,6 +37,8 @@
       let shown = null;
       // Each card's diff by hash, with what has been expanded in it.
       let diffs = new Map();
+      // Each pr card's merge commit, null when the diff is only its own commit.
+      let merges = new Map();
       const asked = new Set();
 
       const show = () => {
@@ -48,14 +50,16 @@
           return;
         }
         const review = reviews[index];
-        main.innerHTML = card(review, diffs.get(review.hash));
+        main.innerHTML = card(review, diffs.get(review.hash), merges.get(review.hash));
         if (review.commit && !asked.has(review.hash)) { fetchDiff(review.hash); }
       };
 
       const fetchDiff = async hash => {
         asked.add(hash);
         const answer = await fetch(`/api/reviews/${encodeURIComponent(hash)}/diff`).catch(() => undefined);
-        diffs.set(hash, answer?.ok ? (await answer.json()).files : []);
+        const body = answer?.ok ? await answer.json() : { files: [], merge: null };
+        diffs.set(hash, body.files);
+        merges.set(hash, body.merge);
         if (reviews[index]?.hash === hash) { show(); }
       };
 
@@ -70,6 +74,7 @@
         if (!answer.ok) { throw new Error(body.error ?? `the review list answered ${answer.status}`); }
         reviews = order(body, skipped);
         diffs = new Map();
+        merges = new Map();
         asked.clear();
         const kept = reviews.findIndex(review => review.hash === shown);
         index = step(kept === -1 ? index : kept, 0, reviews.length);

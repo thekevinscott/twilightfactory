@@ -60,9 +60,15 @@ const status = review => {
 const image = (review, name) =>
   `<img src="/api/reviews/${escapeHtml(encodeURIComponent(review.hash))}/${escapeHtml(encodeURIComponent(name))}" alt="${escapeHtml(name)}" />`;
 
+// A pr flag's diff is its merge; without one it is only the flagged commit's, and the card says so.
+const ownCommitOnly = (review, files, merge) =>
+  review.target === 'pr' && files.length > 0 && !merge
+    ? '<p class="note">No merge commit found for this pull request: showing only its flagged commit.</p>'
+    : '';
+
 // One flag as a work order: who filed it and where as the header, then its commit's diff, and the comment inline at
 // the flagged line or as the body.
-export const card = (review, files = []) => {
+export const card = (review, files = [], merge = null) => {
   const classes = ['card', `level-${Number(review.level)}`, review.reviewed && 'reviewed', review.pending && 'pending'].filter(Boolean).join(' ');
   return `<article class="${classes}">
   <header>
@@ -75,6 +81,7 @@ export const card = (review, files = []) => {
     ${status(review)}
     ${subject(review)}
   </header>
+  ${ownCommitOnly(review, files, merge)}
   ${diffView(review, files)}
   ${inline(review, files) ? '' : `<div class="body">${review.html}</div>`}
   ${review.images.length > 0 ? `<div class="images">${review.images.map(name => image(review, name)).join('')}</div>` : ''}
