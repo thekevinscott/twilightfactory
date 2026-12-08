@@ -92,6 +92,7 @@ const decideRunCi = (ownRun, harnessChanges) => {
     return {
       pass: false,
       dispatch: false,
+      // tf matches "changes what its own run tests" (HARNESS_REFUSAL in packages/gh); a spec pins both (#1796).
       message: `${RUN_CI_LABEL}: this pull request changes what its own run tests (${harnessChanges.join(', ')}), so that run can't judge it`,
     };
   }

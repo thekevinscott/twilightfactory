@@ -22,9 +22,11 @@ export interface PullRequestFacts {
   runs: Map<string, KnownRun | undefined>;
   // The newest finished "Main is green" verdict on each head sha; undefined for none.
   gates: Map<string, gh.CheckVerdict | undefined>;
+  // The gate's harness refusal by check run id; undefined for none. A finished check run's annotations never change (#1796).
+  refusals: Map<string, string | undefined>;
 }
 
-export const pullRequestFacts = (): PullRequestFacts => ({ dates: new Map(), bases: new Map(), runs: new Map(), gates: new Map() });
+export const pullRequestFacts = (): PullRequestFacts => ({ dates: new Map(), bases: new Map(), runs: new Map(), gates: new Map(), refusals: new Map() });
 
 const later = (next: string | undefined, known: string | undefined) => known === undefined || (next !== undefined && Date.parse(next) >= Date.parse(known));
 
@@ -77,6 +79,9 @@ export const headRun = (github: GitHub, repo: string, sha: string, facts?: PullR
 export const gateVerdict = (github: GitHub, repo: string, sha: string, facts?: PullRequestFacts) =>
   remembered(facts?.gates, sha, () => gh.latestCheck(github, repo, sha, GATE));
 
+export const harnessRefusal = (github: GitHub, repo: string, checkRunId: number, facts?: PullRequestFacts) =>
+  remembered(facts?.refusals, String(checkRunId), () => gh.harnessRefusal(github, repo, checkRunId));
+
 export const commitDate = (github: GitHub, repo: string, sha: string, facts?: PullRequestFacts) =>
   remembered(facts?.dates, sha, () => gh.commitDate(github, repo, sha));
 
@@ -91,6 +96,12 @@ export const keepHeads = (facts: PullRequestFacts, heads: string[]) => {
       if (!kept.has(sha)) {
         map.delete(sha);
       }
+    }
+  }
+  const gates = new Set([...facts.gates.values()].map(gate => String(gate?.id)));
+  for (const id of facts.refusals.keys()) {
+    if (!gates.has(id)) {
+      facts.refusals.delete(id);
     }
   }
 };
