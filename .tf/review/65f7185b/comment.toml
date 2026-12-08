@@ -1,0 +1,9 @@
+target = "file"
+commit = "e32321b5"
+file = "AGENTS.md"
+line = 90
+column = 1
+level = 0
+comment = "Overrides \"Agents don't start subagents of their own\" for the fixer, as #1643 asks."
+source = "issue #1643"
+created = 2026-12-08T13:00:44Z

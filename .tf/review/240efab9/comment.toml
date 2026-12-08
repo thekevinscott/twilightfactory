@@ -5,3 +5,5 @@ line = 16
 column = 1
 level = 3
 comment = "The mod registers `tf:tf-worker` with `$.agent.register` before each spawn, not as a plugin `agents/` file: Claude Code ignores `hooks` in plugin agent files, which would drop the Bash guard. Registering each time keeps no state; the engine skips an unchanged spec. If registering fails, the spawn falls back to the bare `tf-worker` name, which still works in this repo."
+source = "issue #1330"
+created = 2026-12-07T20:24:51-05:00

@@ -1,0 +1,9 @@
+target = "file"
+commit = "01aba79b"
+file = "packages/twilight-factory/src/main-tick-bound.ts"
+line = 4
+column = 1
+level = 3
+comment = "A tick past the bound is abandoned, not cancelled: if its request settles later, it can still write a stale main line or act once more. The next tick overwrites the line."
+source = "issue #1575"
+created = 2026-12-08T04:09:26Z

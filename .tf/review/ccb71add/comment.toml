@@ -1,0 +1,6 @@
+target = "pr"
+commit = "449906ae"
+level = 3
+comment = "The new spec passed on its first run: the mod's review URL already serves the cards, so there was no fix to write. Its pane steps copy review-server.test.ts rather than share a helper."
+source = "issue #1627"
+created = 2026-12-08T12:23:07Z

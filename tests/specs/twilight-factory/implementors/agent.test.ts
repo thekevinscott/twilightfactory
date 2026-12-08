@@ -142,6 +142,20 @@ test('COMMENT on a blocked agent whose link already exists posts nothing and wai
   expect(readState()).toEqual({ state: 'not-started', tries: 1 });
 });
 
+// #1758: an agent can wait on several issues, one `#N` per line.
+test('COMMENT on an agent blocked by several issues links each and files none', async () => {
+  const { stateFile, github, actions } = setup({ restarts: true }, ({ method, url }) => {
+    if (method === 'GET' && url.endsWith('/issues/1')) { return { number: 1, id: 100 }; }
+    if (method === 'GET' && url.endsWith('/issues/2')) { return { number: 2, id: 200 }; }
+  });
+  await actions.CREATE_WORKTREE();
+  writeFileSync(path.join(path.dirname(stateFile), 'blocked-by.md'), '#1\n#2\n');
+  await actions.COMMENT();
+  expect(paths(github.requests)).not.toContain('POST /repos/owner/name/issues');
+  const links = github.requests.filter(({ url }) => url.endsWith('/dependencies/blocked_by')).map(({ body }) => body);
+  expect(links).toEqual([{ issue_id: 100 }, { issue_id: 200 }]);
+});
+
 test('COMMENT on an agent blocked by work with no issue yet files that issue and links it', async () => {
   const { stateFile, github, actions } = setup({ restarts: true }, ({ method, url }) =>
     method === 'POST' && url.endsWith('/repos/owner/name/issues') ? { number: 30, id: 3000, html_url: 'https://github.com/owner/name/issues/30' } : undefined);

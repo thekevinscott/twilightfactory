@@ -1,0 +1,143 @@
+import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { type Browser, chromium, type Page } from 'playwright-core';
+import { afterAll, beforeAll, expect, test } from 'vitest';
+import { parse } from 'yaml';
+
+// #1532: the docs site as a reader sees it, in a browser against the built site, so a refactor can't drop a page or
+// its content unnoticed.
+
+const root = fileURLToPath(new URL('../../../', import.meta.url));
+const docs = path.join(root, 'packages/docs');
+const vitepress = path.join(docs, 'node_modules/.bin/vitepress');
+const github = 'https://github.com/thekevinscott/twilightfactory';
+// biome-ignore lint/suspicious/noTemplateCurlyInString: a GitHub Actions expression, not a JS template.
+const headSha = '${{ github.event.workflow_run.head_sha }}';
+const readme = (machine: string) => `${github}/blob/main/packages/state-machines/${machine}/README.md`;
+
+let browser: Browser;
+let server: ChildProcess | undefined;
+let site: string;
+
+// vitepress serve reads only the configured outDir, so the build goes there (gitignored).
+beforeAll(async () => {
+  execFileSync(vitepress, ['build'], { cwd: docs, stdio: 'pipe' });
+  const port = 45_000 + Math.floor(Math.random() * 5000);
+  server = spawn(vitepress, ['serve', '--port', String(port)], { cwd: docs, stdio: ['ignore', 'pipe', 'pipe'] });
+  await new Promise<void>((resolve, reject) => {
+    let out = '';
+    server?.stdout?.on('data', chunk => {
+      out += String(chunk);
+      if (out.includes(`localhost:${port}`)) { resolve(); }
+    });
+    server?.on('exit', code => reject(new Error(`vitepress serve exited ${code}: ${out}`)));
+  });
+  site = `http://localhost:${port}`;
+  browser = await chromium.launch();
+}, 120_000);
+
+afterAll(async () => {
+  await browser?.close();
+  server?.kill('SIGKILL');
+});
+
+const open = async (url: string) => {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  const broken: string[] = [];
+  page.on('response', reply => {
+    if (reply.url().startsWith(site) && reply.status() >= 400) { broken.push(`${reply.status()} ${reply.url()}`); }
+  });
+  const response = await page.goto(new URL(url, site).href);
+  return { page, status: response?.status(), broken };
+};
+
+const hrefs = (page: Page, selector: string) =>
+  page.locator(selector).evaluateAll(links => links.map(link => (link as HTMLAnchorElement).href));
+
+const internal = (href: string) => {
+  const url = new URL(href);
+  return url.origin === site ? url.pathname : undefined;
+};
+
+test('Every page linked from the docs site, starting at its index, loads with no missing page or asset', async () => {
+  const seen = new Set<string>();
+  const queue = ['/'];
+  const failures: string[] = [];
+  while (queue.length > 0) {
+    const pathname = queue.shift() as string;
+    if (seen.has(pathname)) { continue; }
+    seen.add(pathname);
+    const { page, status, broken } = await open(pathname);
+    if (status !== 200) { failures.push(`${status} ${pathname}`); }
+    failures.push(...broken);
+    const links = await hrefs(page, 'a[href]');
+    for (const href of links) {
+      const next = internal(href);
+      if (next !== undefined && !seen.has(next)) { queue.push(next); }
+    }
+    await page.close();
+  }
+  expect(failures).toEqual([]);
+  expect([...seen].sort()).toEqual(['/', '/how-it-works.html']);
+}, 60_000);
+
+test('The docs nav links how it works and GitHub, and the sidebar lists the introduction and how it works', async () => {
+  const { page } = await open('/');
+  const nav = await page.locator('.VPNavBarMenu a').evaluateAll(links =>
+    links.map(link => [link.textContent?.trim(), (link as HTMLAnchorElement).href]));
+  expect(nav).toEqual([['How it works', `${site}/how-it-works.html`], ['GitHub', github]]);
+  const sidebar = await page.locator('.VPSidebar a').evaluateAll(links =>
+    links.map(link => [link.textContent?.trim(), (link as HTMLAnchorElement).href]));
+  expect(sidebar).toEqual([['Introduction', `${site}/`], ['How it works', `${site}/how-it-works.html`]]);
+  await page.close();
+}, 30_000);
+
+test('The docs index explains merge by default and links how it works and the state machines', async () => {
+  const { page } = await open('/');
+  expect(await page.title()).toBe('Twilight Factory');
+  await expect(page.locator('.vp-doc h1').textContent()).resolves.toContain('Twilight Factory');
+  // biome-ignore lint/performance/useDomNodeTextContent: the text a reader sees.
+  const text = await page.locator('.vp-doc').innerText();
+  for (const principle of [
+    'Merge by default.',
+    'CI runs on main, on a timer.',
+    'One gate.',
+    'Tests are the spec.',
+    'Review applies going forward.',
+    'Releases come from green commits.',
+  ]) {
+    expect(text).toContain(principle);
+  }
+  const links = await hrefs(page, '.vp-doc a');
+  expect(links).toContain(`${site}/how-it-works.html`);
+  for (const machine of ['system', 'issue', 'pull-request', 'agent']) { expect(links).toContain(readme(machine)); }
+  await page.close();
+}, 30_000);
+
+test('The how-it-works page describes the loop, links each state machine README, and says tf stores no state', async () => {
+  const { page } = await open('/how-it-works.html');
+  expect(await page.title()).toBe('How it works | Twilight Factory');
+  await expect(page.locator('.vp-doc h1').textContent()).resolves.toContain('How it works');
+  const headings = await page.locator('.vp-doc h2').evaluateAll(nodes => nodes.map(node => node.textContent?.replace(/​|#/g, '').trim()));
+  expect(headings).toEqual(['The state machines', 'No stored state']);
+  // biome-ignore lint/performance/useDomNodeTextContent: the text a reader sees.
+  const text = await page.locator('.vp-doc').innerText();
+  expect(text).toContain('tf is a deterministic loop.');
+  expect(text).toContain('tf stores no state.');
+  const links = await hrefs(page, '.vp-doc a');
+  for (const machine of ['system', 'issue', 'pull-request', 'agent', 'scheduled']) { expect(links).toContain(readme(machine)); }
+  await page.close();
+}, 30_000);
+
+test('The docs workflow builds the commit a passing Tests run tested and deploys that build', () => {
+  const workflow = parse(readFileSync(path.join(root, '.github/workflows/docs.yml'), 'utf8'));
+  const [job] = Object.values(workflow.jobs) as { steps: { uses?: string; with?: Record<string, string>; run?: string; 'working-directory'?: string }[] }[];
+  const step = (uses: string) => job.steps.find(s => s.uses?.startsWith(uses));
+  expect(step('actions/checkout')?.with?.ref).toBe(headSha);
+  const build = job.steps.find(s => s.run?.includes('pnpm run build'));
+  expect(build?.['working-directory']).toBe('packages/docs');
+  expect(step('actions/upload-pages-artifact')?.with?.path).toBe('packages/docs/.vitepress/dist');
+  expect(step('actions/deploy-pages')).toBeDefined();
+});
