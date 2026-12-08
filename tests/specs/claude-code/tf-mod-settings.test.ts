@@ -48,7 +48,7 @@ const withSettings = (settings?: Record<string, unknown>) => {
 
 // Up from the first issue to the status, then right past review and release to the settings button.
 const openSettings = async (term: Term) => {
-  await expectTerminal(term.getByText(/review [▱▰]+/)).toBeVisible({ timeout: 15_000 });
+  await expectTerminal(term.getByText(/review +release/)).toBeVisible({ timeout: 15_000 });
   term.write('\x18');
   term.write('\t');
   await until(ringHolds(term, /#91 /));
@@ -71,7 +71,7 @@ const start = (terminal: Parameters<typeof startClaude>[0], cwd: string, log: st
 test('The status row ends in a settings button, right of release and the robot button (#1239)', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const term = start(terminal, withSettings(), log);
-  await expectTerminal(term.getByText(/tests running \(plain\) +review .* +release +🤖 +⚙/)).toBeVisible({ timeout: 15_000 });
+  await expectTerminal(term.getByText(/tests running \(plain\) +review +release +🤖 +⚙/)).toBeVisible({ timeout: 15_000 });
 }, 60_000);
 
 test('Enter on the settings button opens a popover of each setting over the list, and Esc in it closes it and rings ⚙', async ({ terminal }) => {

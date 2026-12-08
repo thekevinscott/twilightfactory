@@ -26,6 +26,6 @@ test('With agents running, the status row holds only status, review and release'
   await expectTerminal(term.getByText('Work issue #673 in its worktree')).toBeVisible({ timeout: 15_000 });
   // The mod reads the session's agents every two seconds.
   await settle();
-  await expectTerminal(term.getByText(/tests running \(plain\) +review .*\b0\/1000 +release\b/)).toBeVisible();
+  await expectTerminal(term.getByText(/tests running \(plain\) +review +release\b/)).toBeVisible();
   expect(term.getByText('▶').cells).toEqual([]);
 });

@@ -22,7 +22,7 @@ import { reviewView } from './review-view'
 import { isSpare, offInBackground } from './session'
 import type { Arrow } from './table'
 import { isSettingInput, settingsMove } from './settings'
-import { statusKeys, statusRow } from './status-row'
+import { STATUS_KEYS, statusRow } from './status-row'
 import { withPremise, workerGuard } from './worker-guard'
 import type { Fading, Opened, Review, Running, Snapshot } from '../types'
 
@@ -286,7 +286,7 @@ export const register: Register = on => {
     const room = Math.max(1, (e.viewport?.rows ?? 24) - 5 - failureRowCount(shown) - (session.bar ? 1 : 0))
     const [live, faded, open] = [await read($, agents), await read($, fading), await read($, expanded)]
     table = rowKeys(shown, faded, open, room)
-    const back = follow([...statusKeys(shown), ...table.flat(), ...(popover?.keys ?? [])])
+    const back = follow([...STATUS_KEYS, ...table.flat(), ...(popover?.keys ?? [])])
     if (back) { $.clock.after(REFOCUS_MS, () => void $.ui.focus({ requestId: PANE, key: back }).catch(() => undefined)) }
     const { Box } = ui
     return (

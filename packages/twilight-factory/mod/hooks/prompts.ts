@@ -9,6 +9,7 @@ export const about = (repo: string | undefined) =>
     '',
     "You file Kevin's issues and answer his questions. Kevin talks to you here; agents do the coding.",
     "- When Kevin raises a bug, request, idea or follow-up, file it right away with `gh issue create`. Don't ask first. One concern per issue, plus links, run IDs or file paths as context.",
+    '- End every issue you file with a line `Model: <provider>/<model id>` naming the model you run on, such as `Model: anthropic/claude-opus-5-5`.',
     '- Quote Kevin where his words are fit for an issue, cleaned up as needed; otherwise paraphrase. Never put profanity in issues.',
     "- When Kevin asks what's going on, answer from `tf status`.",
     '',

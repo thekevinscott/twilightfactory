@@ -1,0 +1,8 @@
+target = "pr"
+commit = "6e665e5c"
+level = 3
+comment = """
+Known gap: the agent prompts in `packages/twilight-factory/src/issue-machines.ts` and `pull-request-agent.ts` still tell agents to mark decisions with `<FLAG:N>`. Their specs (`agent-prompts-decide.test.ts`, `implementors/agent-prompt-decisions.test.ts`) assert that text, and #1445 scopes only the docs, so they wait for their own issue. Existing inline markers stay too, as the issue says.
+"""
+source = "issue #1445"
+created = 2026-12-08T01:11:48Z

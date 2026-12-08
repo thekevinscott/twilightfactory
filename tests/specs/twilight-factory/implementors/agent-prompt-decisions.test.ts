@@ -18,12 +18,14 @@ test("An issue's prompt asks for a Decisions section in the hand-back and the fi
   expect(prompt).toContain('`Decisions:`');
   expect(prompt).toMatch(/Decisions:[^\n]*hand-back/);
   expect(prompt).toMatch(/Decisions:[^\n]*first commit/);
-  expect(prompt).toMatch(/Decisions:[^\n]*<FLAG:0>/);
+  expect(prompt).toMatch(/Decisions:[^\n]*`level = 0`/);
+  expect(prompt).not.toContain('<FLAG:');
   expect(prompt).toMatch(/Decisions:[^\n]*`None`/);
 });
 
 test("A pull request's prompt asks for a Decisions section in the hand-back", async () => {
   const prompt = await agentPrompt(github().github, repo, 'pr', 40);
   expect(prompt).toMatch(/Decisions:[^\n]*hand-back/);
-  expect(prompt).toMatch(/Decisions:[^\n]*<FLAG:0>/);
+  expect(prompt).toMatch(/Decisions:[^\n]*`level = 0`/);
+  expect(prompt).not.toContain('<FLAG:');
 });

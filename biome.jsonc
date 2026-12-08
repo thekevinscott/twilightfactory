@@ -170,7 +170,7 @@
       "plugins": [
         {
           "path": "./lint/github-calls.grit",
-          "includes": ["**", "!packages/twilight-factory/src/agent-prompt.ts", "!packages/twilight-factory/src/claim.ts", "!packages/twilight-factory/src/close.ts", "!packages/twilight-factory/src/issue-machines.ts", "!packages/twilight-factory/src/mark-reviewed.ts", "!packages/twilight-factory/src/pane-issues.ts", "!packages/twilight-factory/src/pull-request-tick.ts", "!packages/twilight-factory/src/scheduled-agents.ts", "!packages/twilight-factory/src/worktrees.ts"]
+          "includes": ["**", "!packages/twilight-factory/src/agent-prompt.ts", "!packages/twilight-factory/src/claim.ts", "!packages/twilight-factory/src/close.ts", "!packages/twilight-factory/src/issue-machines.ts", "!packages/twilight-factory/src/pane-issues.ts", "!packages/twilight-factory/src/pull-request-tick.ts", "!packages/twilight-factory/src/scheduled-agents.ts", "!packages/twilight-factory/src/worktrees.ts"]
         },
         "./lint/gh-cli.grit"
       ]

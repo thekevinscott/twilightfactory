@@ -4,15 +4,13 @@ import { askedKevin } from "./agent-owner.js";
 import { processAlive } from "./agent-requests.js";
 import { type AgentRow, agentTable } from "./agent-table.js";
 import { agentIssues, branchIssue, commitsAhead } from "./agent-worktree.js";
-import { type Config, loadConfig } from "./config.js";
+import { loadConfig } from "./config.js";
 import { type MainState, readState } from "./current-state.js";
 import { mainLabel, warnings } from "./main-label.js";
 import { githubRepo } from "./github-repo.js";
 import { type FixCi, type IssueMarks, issueState, noMarks, stateIcon } from "./issue-marks.js";
 import { pausedLine } from "./rate-limit.js";
 import { isDue, releaseTag } from "./release.js";
-import { isFull, reviewSize, shortReviewBar, unreviewedLines } from "./review-bar.js";
-import { lastReviewedCommit } from "./reviews.js";
 import { appConfigFile, githubToken } from "./token.js";
 import { behindOrigin } from "./worktrees.js";
 import { type IssueStatus, listedIssue, paneIssues, type TfNote, tfNotes } from "./pane-issues.js";
@@ -138,16 +136,6 @@ const latestNote = (notes: TfNote[], shown: number, closers: number[]) =>
     .map(({ number, text }) => (number === shown ? text : `#${number} ${text}`))
     .at(0);
 
-const review = async (cwd: string, config: Config) => {
-  try {
-    const size = reviewSize(config);
-    const lines = await unreviewedLines(cwd);
-    return { ...shortReviewBar(lines, size), full: isFull(lines, size), from: await lastReviewedCommit(cwd) };
-  } catch (error) {
-    return { text: `review: ${message(error).split("\n")[0]}`, full: true };
-  }
-};
-
 // The release button's question names what a release would cut; a failed check leaves it quiet, as tf's own pane does.
 const release = async (github: GitHub, repo: string) => {
   const candidate = await gh.releaseCandidate(github, repo).catch(() => null);
@@ -164,17 +152,16 @@ export const snapshot = async (cwd: string, { github, repo }: SignedIn) => {
   try {
     const main = readState(github, repo, cwd).then(async ({ run, ...read }) => withProgress(github, repo, run, await withFixerPhase(github, repo, read)));
     const marked = issueMarks(github, repo, cwd, main.then(({ fixing }) => fixing ?? [], () => []));
-    const [state, issues, { marks, closers, refusals }, bar, due, notes, behind] = await Promise.all([
+    const [state, issues, { marks, closers, refusals }, due, notes, behind] = await Promise.all([
       main,
       paneIssues(github, repo).catch((error: unknown) => ({ error: message(error) })),
       marked,
-      review(cwd, config),
       release(github, repo),
       tfNotes(github, repo).catch(() => []),
       behindOrigin(cwd),
     ]);
     const { testsDueFailure, ...mainState } = state;
-    const shared = { repo, main: { ...mainState, ...mainLabel(mainState) }, warning, behind, warnings: warnings(behind, warning, testsDueFailure), review: bar, release: due };
+    const shared = { repo, main: { ...mainState, ...mainLabel(mainState) }, warning, behind, warnings: warnings(behind, warning, testsDueFailure), release: due };
     if ("error" in issues) { return { ...shared, issues: [], issuesError: issues.error }; }
     const note = (shown: number) => latestNote(notes, shown, closers.get(shown) ?? []);
     // The open pull requests that close each issue, so the mod offers no agent where tf's pull-request machine starts them (#938).

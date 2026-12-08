@@ -14,8 +14,6 @@ const schema = (zod: typeof z) =>
     refresh_ms: zod.number().int().positive().optional(),
     // How often tf polls each GitHub input of its machines; a change reruns only the machines that read it (#448).
     watch_ms: zod.number().int().positive().optional(),
-    // The review bar's maximum: unreviewed lines that fill it.
-    review_chunk_size: zod.number().int().positive().default(1000),
     // A shell command run at the repo root each time tf fast-forwards main, e.g. to rebuild tf itself.
     after_pull: zod.string().optional(),
     // A shell command run in each agent worktree tf creates, before the agent starts, e.g. to install dependencies (#1265).

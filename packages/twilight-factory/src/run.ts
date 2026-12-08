@@ -82,7 +82,6 @@ export const run = (cwd: string) => {
         changedIssues();
       },
       fail: text => print("issues", text),
-      review: ({ text }) => print("review", text),
       notify: text => process.stdout.write(`${text}\n`),
     },
     agents: {

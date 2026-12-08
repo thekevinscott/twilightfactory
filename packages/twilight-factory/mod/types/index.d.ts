@@ -54,15 +54,6 @@ export interface RunProgress {
   failed: string[]
 }
 
-export interface Review {
-  text: string
-  // The bar alone, for a row too narrow for text.
-  bare?: string
-  full: boolean
-  // The newest commit a review record covers; none before the first review.
-  from?: string
-}
-
 export interface Release {
   due: boolean
   sha?: string
@@ -75,7 +66,6 @@ export interface Snapshot {
   // When tf's loop built this snapshot; a read may answer with an earlier one (#1238).
   builtAt?: string
   main?: Main
-  review?: Review
   release?: Release
   issues: Issue[]
   // Set when the issues could not be read, so none of them left the open list.
