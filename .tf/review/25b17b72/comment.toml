@@ -1,9 +1,9 @@
 target = "file"
 commit = "fffe1add"
-file = "packages/twilight-factory/mod/hooks/status-row.tsx"
-line = 95
+file = "packages/twilight-factory/mod/hooks/epics.ts"
+line = 18
 column = 1
 level = 2
-comment = "Before tf's first state the status icon is an ideographic space (U+3000), not blank. c73c1f05's blank box made tf-mod-no-footer lose its row (run 48118975106 vs 48124004940). The guess: a blank box that later fills with a wide emoji throws off Claude Code's redraws, while an ideographic space is two cells wide in every terminal, like the emoji that replaces it. Not reproduced locally."
+comment = "Guessed cause of tf-mod-epics' Left-on-sub-issue failure: toggleEpic rang the epic after a slow resize, pulling the ring back from rows the spec's arrows had already moved it to. It now rings the epic only if no key moved the ring meanwhile. Not reproduced locally (specs not run)."
 source = "issue #1773"
-created = 2026-12-08T18:12:00Z
+created = 2026-12-08T18:11:09Z
