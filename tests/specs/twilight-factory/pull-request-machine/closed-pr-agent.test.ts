@@ -74,6 +74,24 @@ test("The stopped agent's commits after the merge go to a new PR into main, and 
   expect(git(origin, 'rev-parse', String(head))).toBe(git(dir, 'rev-parse', 'HEAD'));
 });
 
+test('An agent that finished on its own after its pull request merged has its commits go to a new PR into main', async () => {
+  const { cwd, origin, dir, requests } = agentAfterMerge();
+  const mergedHead = git(origin, 'rev-parse', 'fix-thing');
+  commitChange(dir, '-m', 'Edit after the merge');
+  writeFileSync(path.join(dir, '.state/pr/agent.json'), JSON.stringify({ state: 'complete', tries: 1, agent: 'a1' }));
+  const fake = github();
+  await tickPullRequests({ github: fake.github, repo, cwd, requests }, (_number, error) => {
+    throw error;
+  });
+  expect(git(origin, 'rev-parse', 'fix-thing')).toBe(mergedHead);
+  const opened = fake.requests.filter(({ method, url }) => method === 'POST' && new URL(url).pathname.endsWith('/pulls'));
+  expect(opened).toHaveLength(1);
+  const { head, base, title } = (opened[0]?.body ?? {}) as { head?: string; base?: string; title?: string };
+  expect(base).toBe('main');
+  expect(title).toBe('Follow up #40');
+  expect(git(origin, 'rev-parse', String(head))).toBe(git(dir, 'rev-parse', 'HEAD'));
+});
+
 test("Stopping a closed pull request's agent reads no pull requests by branch", async () => {
   const { cwd, stopped, requests } = agentAfterMerge();
   const fake = github();
