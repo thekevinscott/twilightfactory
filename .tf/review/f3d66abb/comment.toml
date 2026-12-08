@@ -1,0 +1,6 @@
+target = "commit"
+commit = "fffe1add"
+level = 2
+comment = "Re-applied c73c1f05 (no emoji before tf's first state), reverted in c8c7adc3 on a guess that it broke tf-mod-no-footer. No path from it to no-footer's lost row was found; this PR's run-ci run is the check on both specs."
+source = "issue #1773"
+created = 2026-12-08T18:11:09Z

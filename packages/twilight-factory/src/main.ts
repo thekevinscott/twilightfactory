@@ -128,6 +128,33 @@ program.command("claim <issue>").description("add claim to an issue, so tf start
     (await import("./claim.js")).claimIssue(process.cwd(), Number(issue), undefined, started));
 
 program
+  .command("test")
+  .description("run specs on GitHub Actions at this checkout's HEAD, print what failed, and exit 1 if anything did")
+  .argument("<args...>", "spec files, or vitest's -t and a test name, as `just test` takes them")
+  .allowUnknownOption()
+  .action(async (args: string[]) => {
+    const [{ askLoop }, { githubRepo }, { testReport }, { execFileSync }] = await Promise.all([
+      import("./active-session.js"), import("./github-repo.js"), import("./test-run.js"), import("node:child_process"),
+    ]);
+    const sha = execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim();
+    const query = new URLSearchParams({ sha, args: JSON.stringify(args) });
+    const answer = await askLoop(await githubRepo(process.cwd()), "POST", `/test?${query}`).catch(() => undefined);
+    if (!answer) {
+      process.stderr.write("tf: tf's loop did not answer: start it with `tf run`\n");
+      process.exitCode = 2;
+      return;
+    }
+    if (answer.status !== 200) {
+      process.stderr.write(`tf: couldn't test: ${String(answer.body.error)}\n`);
+      process.exitCode = 2;
+      return;
+    }
+    const result = answer.body as unknown as { conclusion: string; url: string; failures: string[] };
+    process.stdout.write(`${testReport(result)}\n`);
+    process.exitCode = result.conclusion === "success" ? 0 : 1;
+  });
+
+program
   .command("status")
   .description("print the state of main, the open issues, the pull requests and the recent runs, changing nothing")
   .action(async () => {

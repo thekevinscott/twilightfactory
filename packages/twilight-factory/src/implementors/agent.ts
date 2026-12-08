@@ -8,7 +8,7 @@ import type { Implementor } from "twilight-state-machine";
 import { agentWorktree, ensureWorktree } from "../agent-worktree.js";
 import { loadConfig } from "../config.js";
 import { type Launch, processAlive } from "../agent-requests.js";
-import { type Action, type GitHub, git, MergeConflict, nothing, pushed } from "./action.js";
+import { type Action, type GitHub, git, MergeConflict, nothing, pushAsIs, pushed } from "./action.js";
 import { parseReport } from "../reported-issues.js";
 import { PushRefused } from "./push-refused.js";
 
@@ -35,6 +35,9 @@ export interface AgentTarget {
   deliver: (dir: string) => Promise<void>;
   delivered: (dir: string) => Promise<boolean>;
   keepStateFile: boolean;
+  // A run-ci pull request for a failing main: its agent's commits are pushed as they land, so its tests run starts
+  // right away (#1666).
+  pushesEarly?: () => Promise<boolean>;
   // COMMENT posts nothing: it links the agent's blocker, or starts the agent again, as an issue never rests (#1463).
   restarts?: boolean;
   // COMMENT for a target with nothing to post on: a scheduled agent files the issues it reported instead.
@@ -89,12 +92,11 @@ export const agentImplementor = (target: AgentTarget, seen?: string): Implemento
   const finish = async (stateFile: string) => {
     await writeState(stateFile, { ...(await readState(stateFile).catch(() => ({}))), finished: true });
   };
-  // Lines of `#N` name open issues, none for an empty file; anything else is one to file: its first line the title, the rest the body.
+  // One `#N` per line names open issues (#1758); anything else is one to file: its first line the title, the rest the body.
   const blockerIds = async (text: string) => {
-    const lines = text.split("\n").map(line => line.trim()).filter(line => line !== "");
-    const named = lines.map(line => /^#?(?<n>\d+)$/.exec(line)?.groups?.n);
-    if (named.every(n => n !== undefined)) { return named.map(n => () => gh.issueId(github, repo, Number(n))); }
-    return [async () => (await gh.createIssue(github, repo, parseReport(text))).id];
+    const named = text.split("\n").map(line => line.trim()).filter(Boolean).map(line => /^#?(?<n>\d+)$/.exec(line)?.groups?.n);
+    if (named.every(n => n !== undefined)) { return Promise.all(named.map(n => gh.issueId(github, repo, Number(n)))); }
+    return [(await gh.createIssue(github, repo, parseReport(text))).id];
   };
   const retry = async (dir: string, stateFile: string, error: MergeConflict | PushRefused) => {
     const { refused: _, ...state } = await readState(stateFile);
@@ -140,6 +142,10 @@ export const agentImplementor = (target: AgentTarget, seen?: string): Implemento
       });
     },
     WAIT: nothing,
+    PUSH: async () => {
+      const { dir } = await where();
+      await pushAsIs(dir, target.branch);
+    },
     // Finished even with no comment.md, or the machine would post again on every tick.
     COMMENT: async () => {
       const { dir, stateFile, comment, blocker } = await where();
@@ -155,8 +161,8 @@ export const agentImplementor = (target: AgentTarget, seen?: string): Implemento
         return;
       }
       const blockedBy = (await readFile(blocker, "utf8").catch(() => "")).trim();
-      const blockers = await blockerIds(blockedBy);
-      for (const id of blockers) { await gh.addBlockedBy(github, repo, number, await id()); }
+      const blockers = blockedBy === "" ? [] : await blockerIds(blockedBy);
+      for (const id of blockers) { await gh.addBlockedBy(github, repo, number, id); }
       // A blocked issue waits, then starts its agent again; an unblocked one starts it now.
       const { finished: _, ...state } = await readState(stateFile);
       await writeState(stateFile, { ...state, state: "not-started" });
@@ -210,15 +216,18 @@ const merged = async (dir: string, { number, branch, from }: Pick<AgentTarget, "
 export const agentStep = async (target: AgentTarget, { lastChange }: TargetInput): Promise<AgentState> => {
   const dir = await agentWorktree(target.cwd, target.branch);
   const stateFile = await readStateFile(path.join(dir, target.stateFile));
-  const ahead = stateFile?.state === "complete" && (await commitsAhead(dir, target));
+  const alive = processAlive(stateFile?.pid);
+  const early = stateFile?.state === "working" && alive && (await target.pushesEarly?.()) === true;
+  const ahead = (stateFile?.state === "complete" || early) && (await commitsAhead(dir, target));
   const landed = stateFile?.state === "complete" && !ahead && (await merged(dir, target));
   const state = agentState({
     stateFile,
-    alive: processAlive(stateFile?.pid),
+    alive,
     lastChange,
     hasCommits: ahead || landed,
-    // Only asked when it matters, as the issue's check reads GitHub.
-    delivered: landed || (ahead && (await target.delivered(dir))),
+    // Only asked when it matters, as the issue's check reads GitHub. A working agent's push is all PUSH does.
+    delivered: landed || (ahead && (early ? await pushed(dir, target.branch) : await target.delivered(dir))),
+    pushesEarly: early,
   });
   await agentImplementor(target, lastChange)[state]();
   return state;

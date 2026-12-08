@@ -1,0 +1,6 @@
+target = "pr"
+commit = "ed0f8de7"
+level = 2
+comment = "Picked a plain fast-forward over an autostash: git keeps the edit and refuses only when origin/main touches the edited file, and tf never writes to the shared stash. The 'say it loudly in the system row' half is left to the existing status-row warning ('main is N commits behind origin/main', tf-mod-behind-main); no new display change here. The 'uncommitted changes' exclusion in mod/hooks/notices.ts is now dead but harmless, kept so its spec stays as is."
+source = "issue #1742"
+created = 2026-12-08T17:31:53Z

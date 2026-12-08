@@ -142,23 +142,18 @@ test('COMMENT on a blocked agent whose link already exists posts nothing and wai
   expect(readState()).toEqual({ state: 'not-started', tries: 1 });
 });
 
-// #1656: one `#N` per line names several open blockers; tf links each and files nothing.
-test('COMMENT on an agent blocked by two issues links both and files no issue', async () => {
+// #1758: an agent can wait on several issues, one `#N` per line.
+test('COMMENT on an agent blocked by several issues links each and files none', async () => {
   const { stateFile, github, actions } = setup({ restarts: true }, ({ method, url }) => {
-    if (method === 'GET' && url.endsWith('/issues/10')) { return { number: 10, id: 1000 }; }
-    if (method === 'GET' && url.endsWith('/issues/11')) { return { number: 11, id: 1100 }; }
+    if (method === 'GET' && url.endsWith('/issues/1')) { return { number: 1, id: 100 }; }
+    if (method === 'GET' && url.endsWith('/issues/2')) { return { number: 2, id: 200 }; }
   });
   await actions.CREATE_WORKTREE();
-  writeFileSync(path.join(path.dirname(stateFile), 'blocked-by.md'), '#10\n#11\n');
+  writeFileSync(path.join(path.dirname(stateFile), 'blocked-by.md'), '#1\n#2\n');
   await actions.COMMENT();
-  expect(paths(github.requests)).toEqual([
-    'GET /repos/owner/name/issues/10',
-    'POST /repos/owner/name/issues/12/dependencies/blocked_by',
-    'GET /repos/owner/name/issues/11',
-    'POST /repos/owner/name/issues/12/dependencies/blocked_by',
-  ]);
-  expect(github.requests[1]?.body).toEqual({ issue_id: 1000 });
-  expect(github.requests[3]?.body).toEqual({ issue_id: 1100 });
+  expect(paths(github.requests)).not.toContain('POST /repos/owner/name/issues');
+  const links = github.requests.filter(({ url }) => url.endsWith('/dependencies/blocked_by')).map(({ body }) => body);
+  expect(links).toEqual([{ issue_id: 100 }, { issue_id: 200 }]);
 });
 
 test('COMMENT on an agent blocked by work with no issue yet files that issue and links it', async () => {

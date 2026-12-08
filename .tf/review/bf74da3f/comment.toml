@@ -1,0 +1,6 @@
+target = "pr"
+commit = "81d715a0"
+level = 4
+comment = "Coverage-only spec: tickScheduledAgents already catches each agent's failure, so it passes on main. Red was shown by dropping the per-agent catch locally; no code change ships."
+source = "issue #1598"
+created = 2026-12-08T05:09:38Z

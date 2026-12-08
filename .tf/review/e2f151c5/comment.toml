@@ -1,0 +1,9 @@
+target = "file"
+commit = "d5bd3765"
+file = "tests/specs/claude-code/tf-mod-epics.test.ts"
+line = 91
+column = 1
+level = 2
+comment = "Spec changed for #1667: the loop answers `/state` from held reads (#1391), so with hourly timers it only saw the newer fixture if a late startup reread happened to land after the switch. The spec's loop now polls every 300ms and the journal line goes out once the loop lists #130. `tf-mod-closed-icon` and other mod specs that switch fixtures then write a journal line look like the same race; left alone here."
+source = "issue #1667"
+created = 2026-12-08T14:42:57Z
