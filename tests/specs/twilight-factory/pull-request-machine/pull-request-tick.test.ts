@@ -103,28 +103,29 @@ test("The PR's agent pushes its commits once it is complete", async () => {
 });
 
 // #850: main moving counts as a change on a PR that still conflicts, or its finished agent never runs again.
+// #1463: the state file's `finished` records that tf posted the agent's comment, in place of the complete label.
 const finishedAgent = (based: string) => {
   const { cwd, dir } = withBranch();
   const fake = github({ mergeable: 'dirty', based });
   const started: AgentRequest[] = [];
   const tick = { github: fake.github, repo, cwd, requests: mod(started) };
   return { tick, started, finish: async () => {
-    await tickPullRequest(tick, pr({ autoMerge: false, labels: ['complete'] }));
-    writeFileSync(path.join(dir, '.state/pr/agent.json'), JSON.stringify({ state: 'complete', tries: 1, seen: '2026-12-02T00:00:00Z' }));
+    await tickPullRequest(tick, pr({ autoMerge: false }));
+    writeFileSync(path.join(dir, '.state/pr/agent.json'), JSON.stringify({ state: 'complete', tries: 1, seen: '2026-12-02T00:00:00Z', finished: true }));
   } };
 };
 
 test('A conflicted pull request whose agent finished gets another once main has moved since', async () => {
   const { tick, started, finish } = finishedAgent('2026-12-03T00:00:00Z');
   await finish();
-  await tickPullRequest(tick, pr({ autoMerge: false, labels: ['complete'] }));
+  await tickPullRequest(tick, pr({ autoMerge: false }));
   expect(started.map(request => [request.kind, request.number])).toEqual([['pr', 40]]);
 });
 
 test('A conflicted pull request whose agent finished waits while main has not moved since', async () => {
   const { tick, started, finish } = finishedAgent('2026-12-01T00:00:00Z');
   await finish();
-  await tickPullRequest(tick, pr({ autoMerge: false, labels: ['complete'] }));
+  await tickPullRequest(tick, pr({ autoMerge: false }));
   expect(started).toEqual([]);
 });
 
@@ -168,8 +169,8 @@ test('A complete agent with commits not yet pushed is still working, and AGENT p
 });
 
 test('A complete agent that commented no longer works, so auto-merge goes back on (#915)', async () => {
-  const { tick } = agentAt({ state: 'complete', tries: 1 });
-  expect(await tickPullRequest(tick, pr({ autoMerge: false, labels: ['complete'] }))).toBe('SET_TO_AUTOMERGE');
+  const { tick } = agentAt({ state: 'complete', tries: 1, finished: true });
+  expect(await tickPullRequest(tick, pr({ autoMerge: false }))).toBe('SET_TO_AUTOMERGE');
 });
 
 test('A complete agent that has not yet commented is still working (#915)', async () => {

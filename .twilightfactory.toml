@@ -1,3 +1,5 @@
+# tf's loop runs from main's last green commit in .worktrees/green, so a bad merge can't stop the loop that tests main (#1698).
+run_from = "green"
 # The global `tf` runs dist/ from the main checkout, so rebuild it whenever tf pulls new code (#362).
 # Install first: a pull can add a package with no node_modules yet, and its build fails without them (#812).
 # No wireit cache: a cache hit deletes dist/ before it restores it, and tf runs from it meanwhile (#734).

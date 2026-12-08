@@ -18,13 +18,16 @@ const answered = async (ready: () => boolean, tries = 150): Promise<void> => {
   return answered(ready, tries - 1);
 };
 
-// Waits until the loop has sent nothing for `quiet` ms, then returns how many requests it sent.
-const settled = async (log: string, quiet = 2000): Promise<number> => {
-  const before = requestLog(log).length;
+// Waits until `count` has not grown for `quiet` ms, then returns it.
+const steady = async (count: () => number, quiet = 2000): Promise<number> => {
+  const before = count();
   await sleep(quiet);
-  const after = requestLog(log).length;
-  return after === before ? after : settled(log, quiet);
+  const after = count();
+  return after === before ? after : steady(count, quiet);
 };
+
+// Waits until the loop has sent nothing for `quiet` ms, then returns how many requests it sent.
+const settled = (log: string) => steady(() => requestLog(log).length);
 
 // Starts the loop on its own proxy log and returns a `tf` that runs on another.
 const loopWithScreen = async (timers: Record<string, string>) => {
@@ -62,12 +65,13 @@ test("tf state sends nothing to GitHub from the loop when a screen asks", async 
 }, 60_000);
 
 // #1391: the loop reads what a screen shows when a gh event fires, not on its refresh timer. The repository's newest
-// comments are read only for the state, so they count its reads.
+// comments are read only for the state, so they count its reads. gh's first polls fire events that reread the state
+// once more, so the count starts once those have settled (#1667).
 test("the loop does not reread the state on its refresh timer", async () => {
   const { loopLog, listed } = await loopWithScreen({ ...slow, TF_REFRESH_MS: '500' });
   await expect.poll(listed, { timeout: 15_000 }).toEqual([91, 90]);
   const notes = () => requestLog(loopLog).filter(({ url }) => url.includes('/issues/comments?')).length;
-  const before = notes();
+  const before = await steady(notes);
   await sleep(4000);
   expect(notes()).toBe(before);
 }, 60_000);

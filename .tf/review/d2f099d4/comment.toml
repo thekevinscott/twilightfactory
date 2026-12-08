@@ -1,0 +1,6 @@
+target = "pr"
+commit = "acb62387"
+level = 2
+comment = "Majors picked by reading each tag's action.yml: download-artifact goes to v7 because its v6 tag still says node20. Jobs that run `node` on the runner, the Main is green gate included, now get `setup-node@v5` with Node 24 instead of trusting the runner's default Node."
+source = "issue #1712"
+created = 2026-12-08T16:33:17Z

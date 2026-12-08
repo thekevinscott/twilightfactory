@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { expect, test } from "vitest";
 import * as gh from "../src/index.js";
+import { incident } from "../../../tests/incidents.js";
 
 const repo = "owner/name";
 const api = "https://api.github.com";
@@ -73,7 +74,7 @@ test("dispatchClient falls back to the user token on a repo the app's installati
   ]);
 });
 
-test("dispatchClient's fallback to the user token settles once the installation token is already minted (#1570)", async () => {
+test("dispatchClient's fallback to the user token settles once the installation token is already minted (#1570)", incident('2026-12-07-main-hung-on-first-go'), async () => {
   const { fetch: base, requests } = fakeGitHub();
   const fetch = async (url: string, init: RequestInit) => {
     const response = await base(url, init);

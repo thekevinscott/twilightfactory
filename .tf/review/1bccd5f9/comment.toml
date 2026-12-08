@@ -1,0 +1,9 @@
+target = "file"
+commit = "26d5dbf0"
+file = "packages/twilight-factory/src/state.ts"
+line = 80
+column = 1
+level = 2
+comment = "Root cause guessed from the code, not confirmed on the live loop: the pane's held PullRequestDetails read is keyed by the open PR list, so any list change past the loop's last state build drops every closer. Closers now come from OpenPullRequestCloses, whose key never changes. Conflict and stuck marks still ride on PullRequestDetails and can still drop out the same way."
+source = "issue #1640"
+created = 2026-12-08T12:43:34Z

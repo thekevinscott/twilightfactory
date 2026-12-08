@@ -1,0 +1,6 @@
+target = "pr"
+commit = "49ce8c9e"
+level = 0
+comment = "New state tf writes to GitHub: a `green` branch tf fast-forwards (REST update/create ref, never forced) to main's last green run's head when `run_from = \"green\"`, plus a detached `.worktrees/green` checkout of that commit that `tf run` hands off to. The system README says green tags are gone; this follows Kevin's later relayed instruction for a moving branch instead. This repo's .twilightfactory.toml turns it on."
+source = "issue #1698"
+created = 2026-12-08T15:55:41Z
