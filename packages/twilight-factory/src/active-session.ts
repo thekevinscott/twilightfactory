@@ -1,6 +1,7 @@
 import { execFile } from "node:child_process";
-import { mkdirSync, readFileSync, rmSync } from "node:fs";
-import { createServer, request } from "node:http";
+import { mkdirSync, readFileSync, rmSync, statSync } from "node:fs";
+import { createServer, type RequestListener, request, type Server } from "node:http";
+import { connect } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -127,11 +128,65 @@ const withAnswerWarnings = async (repo: string, answer: () => Promise<object>, a
   return { ...body, warnings: [...answerWarnings({ asking, active, builtAt: body.builtAt, now: Date.now() }), ...(body.warnings ?? [])] };
 };
 
+const PROBE_MS = 2000;
+
+// True when something accepts a connection on the socket: a loop that runs.
+const answers = (file: string) =>
+  new Promise<boolean>(resolve => {
+    const socket = connect(file);
+    const done = (up: boolean) => {
+      socket.destroy();
+      resolve(up);
+    };
+    socket.setTimeout(PROBE_MS, () => done(false));
+    socket.once("connect", () => done(true));
+    socket.once("error", () => done(false));
+  });
+
+export const loopAnswers = (repo: string) => answers(socketPath(repo));
+
+// How often the loop checks its socket file is still its own (#1635).
+const OWN_SOCKET_MS = 5000;
+
+const inode = (file: string) => statSync(file, { throwIfNoEntry: false })?.ino;
+
+// Listens on the socket, taking it over from a loop that died. A file that replaced it while no loop answers there
+// is taken back, so a stray `tf run` that unlinked it and exited leaves this loop reachable (#1635).
+const listenOwn = (file: string, handler: RequestListener) => {
+  let server: Server | undefined;
+  let own: number | undefined;
+  const bind = () => {
+    server?.close();
+    rmSync(file, { force: true });
+    const next = createServer(handler);
+    server = next;
+    next.listen(file, () => {
+      own = inode(file);
+    });
+  };
+  let checking = false;
+  const check = async () => {
+    if (checking || own === undefined || inode(file) === own) { return; }
+    checking = true;
+    try {
+      if (!(await answers(file))) { bind(); }
+    } finally {
+      checking = false;
+    }
+  };
+  mkdirSync(path.dirname(file), { recursive: true });
+  bind();
+  const timer = setInterval(() => void check(), OWN_SOCKET_MS).unref();
+  return {
+    close: () => {
+      clearInterval(timer);
+      server?.close();
+    },
+  };
+};
+
 export const serveActiveSession = (repo: string, reads?: LoopReads, { buildMs = BUILD_MS } = {}) => {
   const file = socketPath(repo);
-  mkdirSync(path.dirname(file), { recursive: true });
-  // systemd keeps the loop single, so a socket already there is left by a loop that died.
-  rmSync(file, { force: true });
   const state = reads && latest(reads.state, buildMs);
   const lines = reads && latest(async () => ({ lines: await reads.status() }), buildMs);
   const readsAt = new Map<string, (url: URL) => Promise<object>>(
@@ -168,7 +223,7 @@ export const serveActiveSession = (repo: string, reads?: LoopReads, { buildMs = 
     const { pullRequest } = reviews;
     if (pullRequest) { readsAt.set("/reviews/pull-request", async url => ({ pullRequest: (await pullRequest(param(url, "hash"))) ?? null })); }
   }
-  const server = createServer(async (req, res) => {
+  const handler: RequestListener = async (req, res) => {
     const reply = (status: number, body: object) => {
       res.writeHead(status, { "content-type": "application/json" });
       res.end(JSON.stringify(body));
@@ -183,9 +238,8 @@ export const serveActiveSession = (repo: string, reads?: LoopReads, { buildMs = 
     const action = /^\/write\/(?<action>[a-z-]+)$/.exec(url.pathname)?.groups?.action;
     if (req.method !== "POST" || !action || !WRITES.has(action)) { return reply(404, { error: `no such call: ${req.method} ${url.pathname}` }); }
     return url.searchParams.get("session") === active ? reply(200, { honored: true }) : reply(403, { readOnly: true, session: active });
-  });
-  server.listen(file);
-  return server;
+  };
+  return listenOwn(file, handler);
 };
 
 export const askLoop = (repo: string, method: "GET" | "POST", pathname: string) =>
