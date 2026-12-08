@@ -1,0 +1,9 @@
+target = "file"
+commit = "7b6e77bb"
+file = "packages/gh/src/lines.ts"
+line = 15
+column = 1
+level = 2
+comment = "30s cap on a line's slot picked without Kevin (TF_GITHUB_STALL_MS overrides it). A write that GitHub answers after 30s still lands, but its caller sees an error; the next tick re-reads before writing again. The cause was read from the loop's journal: each stuck DELIVER's error fired once per tick that had piled up on it, at 17:00, ~4 min after the restart."
+source = "issue #1842"
+created = 2026-12-08T22:10:15Z
