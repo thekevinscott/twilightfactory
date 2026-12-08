@@ -17,7 +17,6 @@ const root = fileURLToPath(new URL('../../../', import.meta.url));
 test("A working state file loses its pid once its subagent's transcript is quiet past TF_HUNG_MS, and keeps it while the transcript is fresh, listed or not", async ({ terminal }) => {
   const { log, next } = await proxyRequests();
   const cwd = gitRepo();
-  cpSync(path.join(root, '.claude/agents'), path.join(cwd, '.claude/agents'), { recursive: true });
   cpSync(path.join(root, '.claude/hooks'), path.join(cwd, '.claude/hooks'), { recursive: true });
   writeFileSync(path.join(cwd, '.claude/settings.json'), JSON.stringify({ permissions: { defaultMode: 'default', allow: ['Bash(node:*)'] } }));
   const worktree = (issue: number) => {

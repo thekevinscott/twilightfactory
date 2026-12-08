@@ -8,6 +8,7 @@ import { cliPath } from './format'
 import { workingOn } from './issue'
 import { refusal } from './session'
 import { issueBranch, issueWorktree } from './worktree'
+import { workerType } from './worker'
 
 // The issue agents the mod starts as subagents of this session. Each gets tf's own task and the claim label, so tf adopts
 // it and delivers its commits: the agent never reaches GitHub itself (#1131).
@@ -46,7 +47,7 @@ async function spawnAgent($: EngineInterface, cwd: string, issue: number) {
     return
   }
   const description = `issue #${issue}`
-  const { deny, agentId } = await $.agent.spawn({ prompt: task.stdout, description, subagentType: 'tf-worker', cwd: dir })
+  const { deny, agentId } = await $.agent.spawn({ prompt: task.stdout, description, subagentType: await workerType($), cwd: dir })
   const stateFile = `${dir}/.state/agent/agent.json`
   if (deny) {
     const kind = spawnDenied($, description, deny)
