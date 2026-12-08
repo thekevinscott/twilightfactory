@@ -31,6 +31,12 @@ export const openPulls = async (github: Octokit, repo: string): Promise<OpenPull
     labels: item.labels.map(({ name }) => name),
   }));
 
+export type RecentPullRequest = Awaited<ReturnType<Octokit["rest"]["pulls"]["list"]>>["data"][number];
+
+// The 100 most recently updated pull requests, open or closed.
+export const recentPullRequests = async (github: Octokit, repo: string): Promise<RecentPullRequest[]> =>
+  (await github.rest.pulls.list({ ...split(repo), state: "all", sort: "updated", direction: "desc", per_page: 100 })).data;
+
 // One pull request's `mergeable_state`. Its answer embeds the repository, so its ETag rarely holds (#1139).
 export const mergeableState = async (github: Octokit, repo: string, number: number): Promise<string> =>
   (await github.rest.pulls.get({ ...split(repo), pull_number: number })).data.mergeable_state;

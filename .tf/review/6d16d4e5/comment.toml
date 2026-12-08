@@ -1,0 +1,6 @@
+target = "commit"
+commit = "a73b4afa"
+level = 2
+comment = "a branch's pull requests are now every pull request on branch issue-N, not those GitHub links as closing #N. tf names the branch after the issue, so they are the same."
+source = "issue #1451"
+created = 2026-12-08T01:21:09Z

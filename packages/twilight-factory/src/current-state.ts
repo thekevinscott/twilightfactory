@@ -22,9 +22,7 @@ export interface MainState {
 }
 
 // The tests_due command decides on every tick (#1301).
-// <FLAG:3> A failed compare counts the moved head as one commit, so fixtures without one keep today's behaviour.
 const askDue = async (github: GitHub, repo: string, cwd: string, run: gh.Run, head: string) => {
-  // <FLAG:3> A run in progress STOPs before the machine asks whether tests are due, so neither head nor tests_due is read.
   if (run.status !== "completed") { return { due: false }; }
   const newCommits = await gh.commitsSince(github, repo, run.headSha, head).catch(() => 1);
   const lastRun = { startedAt: run.startedAt ?? run.createdAt, endedAt: run.updatedAt ?? null, conclusion: run.conclusion ?? null };
@@ -63,7 +61,6 @@ const WATCHED: MainType[] = ["main.run", "main.green_run", "main.head", "main.re
 
 // The loop's main machine reads from one GH that outlives its ticks (#1390), so a tick costs no read of its own.
 // A failed poll rejects only until the first value; after it a tick reads the last value heard.
-// <FLAG:3> Once heard, a failing poll no longer shows in main's status; the machine's actions still report theirs.
 export const mainInputs = (github: GitHub, repo: string, interval: number, changed: () => void) => {
   const heard = new Map<MainType, unknown>();
   let failure: unknown;

@@ -1,0 +1,6 @@
+target = "commit"
+commit = "6fe73dce"
+level = 3
+comment = "I could not run either spec green locally. On this base both fail on a missing issues?sort=updated fixture, a separate break on main. The rate-limit spec passed its whole rate-limit window before failing at the final tests-due step, after the lift."
+source = "issue #1451"
+created = 2026-12-08T01:21:09Z

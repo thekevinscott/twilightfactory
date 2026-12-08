@@ -12,6 +12,7 @@ export const FAILED: Record<Failure, string> = {
   refused: 'read-only: another session is active',
   denied: 'denied',
   'no-agent-type': 'no tf-worker agent type',
+  unregistered: "couldn't register tf-worker",
   'hook-refused': 'a hook or permission rule refused it',
 }
 

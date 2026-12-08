@@ -16,7 +16,7 @@ test("The issue agent's task asks for the failing spec alone in the first commit
   expect(prompt).toMatch(/don't run the spec again/i);
 });
 
-test.each(['.claude/agents/tf-worker.md', 'AGENTS.md'])('%s asks for the red commit and the Red: section', file => {
+test.each(['packages/twilight-factory/mod/worker/tf-worker.md', 'AGENTS.md'])('%s asks for the red commit and the Red: section', file => {
   const text = readFileSync(`${root}${file}`, 'utf8');
   expect(text).toContain('only the new or changed spec');
   expect(text).toContain('`Red:`');

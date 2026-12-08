@@ -9,7 +9,7 @@ import { expect, test } from 'vitest';
 // the sample repo only; tf's own repo and every other worker stay refused.
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));
-const guard = `${root}.claude/hooks/tf-worker-guard.mjs`;
+const guard = `${root}packages/twilight-factory/mod/worker/tf-worker-guard.mjs`;
 
 const worktree = (name: string) => {
   const dir = join(mkdtempSync(join(tmpdir(), 'tf-worker-qa-')), '.worktrees', name);

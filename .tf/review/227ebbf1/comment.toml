@@ -1,0 +1,6 @@
+target = "commit"
+commit = "b6e1fc3a"
+level = 2
+comment = "Spec changes above follow #1390's \"no new client per tick\": a tick reads no inputs of its own, so read counts no longer mark ticks."
+source = "issue #1451"
+created = 2026-12-08T01:21:09Z

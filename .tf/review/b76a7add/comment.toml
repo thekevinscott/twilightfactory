@@ -1,0 +1,9 @@
+target = "file"
+commit = "02a1cf42"
+file = "tests/request-paths.ts"
+line = 62
+column = 4
+level = 3
+comment = "The CLI can't add x-tf-path, so its user agent stands for `event`; a new CLI call would pass too (#1397)."
+source = "issue #1451"
+created = 2026-12-08T01:21:09Z

@@ -1,5 +1,7 @@
 import type { AgentReportInput, AgentReportResult, EngineInterface, Register } from 'claude-code'
 
+import { isWorkerType } from './worker'
+
 // tf delivers its agents' work, so they may neither run gh nor push. Matched by name as well as type: an agent the
 // model starts for an issue is general-purpose, and tf-worker's own hook never runs on it (#1131).
 const TF_AGENT = /^(?:(?:issue|pr) #\d+|agent [\w.-]+)$/
@@ -15,7 +17,7 @@ const PREMISE = "tf: before you file or relay this report, check its premise aga
 
 async function tfAgent($: EngineInterface, agentId: string) {
   const agent = (await $.agent.list()).find(({ id }) => id === agentId)
-  return agent && (agent.type === 'tf-worker' || TF_AGENT.test(agent.description)) ? agent : undefined
+  return agent && (isWorkerType(agent.type) || TF_AGENT.test(agent.description)) ? agent : undefined
 }
 
 export function workerGuard(on: Parameters<Register>[0]) {

@@ -7,6 +7,7 @@ import { cliPath } from './format'
 import { eachLine } from './notices'
 import { clearStarting, markStarting, refreshAgents } from './pane'
 import { claudePid, refusal } from './session'
+import { workerType } from './worker'
 
 // tf's START_AGENT and STOP_AGENT, printed by `tf run` (src/agent-requests.ts, #805). A scheduled agent has a name (#1125).
 type Start = ({ kind: 'issue' | 'pr'; number: number } | { kind: 'agent'; name: string }) & { dir: string; stateFile: string; seen?: string }
@@ -26,7 +27,7 @@ const parse = <T>(json: string | undefined): T | undefined => {
   }
 }
 
-async function readState($: EngineInterface, file: string) {
+export async function readState($: EngineInterface, file: string) {
   return parse<Record<string, unknown>>(await $.fs.read(file).catch(() => undefined)) ?? {}
 }
 
@@ -49,10 +50,16 @@ async function prompt($: EngineInterface, cwd: string, request: Start) {
 async function spawn($: EngineInterface, cwd: string, request: Start, name: string) {
   const task = await prompt($, cwd, request)
   if (task === undefined) { return }
-  const { deny, agentId } = await $.agent.spawn({ prompt: task, description: name, subagentType: 'tf-worker', cwd: request.dir })
+  const target = request.kind === 'agent' ? name : `#${request.number}`
+  const worker = await workerType($)
+  if (worker.error !== undefined) {
+    $.ui.toast(`tf: no agent on ${target}: ${FAILED.unregistered}`, REFUSED_TOAST)
+    await markRefused($, request.stateFile, 'unregistered', worker.error)
+    return
+  }
+  const { deny, agentId } = await $.agent.spawn({ prompt: task, description: name, subagentType: worker.agent, cwd: request.dir })
   if (deny) {
     const kind = spawnDenied($, name, deny)
-    const target = request.kind === 'agent' ? name : `#${request.number}`
     $.ui.toast(`tf: no agent on ${target}: ${FAILED[kind]}`, REFUSED_TOAST)
     await markRefused($, request.stateFile, kind, deny)
   }

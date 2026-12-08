@@ -1,0 +1,9 @@
+target = "file"
+commit = "01231d96"
+file = "packages/twilight-factory/mod/hooks/agents.ts"
+line = 23
+column = 1
+level = 2
+comment = "What restarted #1380 and #1426 wasn't found: only the a key and the start-agent button reach the mod's start. A finished agent now takes a second press within 5s, a guess made without Kevin that also adds a step to #1250's restart."
+source = "issue #1461"
+created = 2026-12-08T01:33:28Z
