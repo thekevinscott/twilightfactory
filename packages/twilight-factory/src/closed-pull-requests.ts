@@ -35,14 +35,14 @@ export const stopClosedAgents = async (tick: ClosedTick, openHeads: string[], on
     return;
   }
   const closed = closedBranches(await gh.recentPullRequests(github, repo));
-  for (const [branch, { number }] of closed) {
+  for (const [branch, { number, merged }] of closed) {
     if (openHeads.includes(branch)) {
       continue;
     }
     if (!(await otherAgentRunning(cwd, branch, PULL_REQUEST_STATE_FILE))) {
       continue;
     }
-    const pr = { number, nodeId: '', draft: false, head: branch };
+    const pr = { number, nodeId: '', draft: false, head: branch, merged };
     await pullRequestImplementor({ github, repo, pr, agent: nothing, stopAgent: requests.stop, cwd })
       [pullRequestState(closedInput)]()
       .catch((error: unknown) => {

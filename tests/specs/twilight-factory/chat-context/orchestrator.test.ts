@@ -5,7 +5,6 @@ import { expect } from 'vitest';
 
 const session = fileURLToPath(new URL('./session.mjs', import.meta.url));
 
-// In a repo whose origin is the fixture's, not this checkout's, whose origin moved to thekevinbot/ (#1888).
 const chat = (terminal, { fixture = 'chat-context/repo', log, args = {} }: { fixture?: string; log?: string; args?: object }, ...tools: string[]) =>
   terminal(['env', '-C', gitRepo(), 'node', session, ...tools].join(' '), {
     cols: 300,

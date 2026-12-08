@@ -6,13 +6,19 @@ import { type AgentRequests, requestAgent, resumeIf } from './agent-requests.js'
 import { agentWorktree } from './agent-worktree.js';
 import { watchEnd } from './agent-end-watches.js';
 import { stopClosedAgents } from './closed-pull-requests.js';
-import { type Action, type GitHub, nothing, pushed } from './implementors/action.js';
-import { agentStep, agentWorking, otherAgentRunning, targetLastChange } from './implementors/agent.js';
+import { type Action, type GitHub, nothing } from './implementors/action.js';
+import { agentStep, otherAgentRunning, targetLastChange } from './implementors/agent.js';
 import { ISSUE_STATE_FILE } from './implementors/issue.js';
-import { PULL_REQUEST_STATE_FILE, type PullRequestRef, pullRequestImplementor, pullRequestAgent } from './implementors/pull-request.js';
+import {
+  PULL_REQUEST_STATE_FILE,
+  type PullRequestRef,
+  pullRequestAgentWorking,
+  pullRequestImplementor,
+  pullRequestAgent,
+} from './implementors/pull-request.js';
 import type { Config } from './config.js';
 import { isFeeder } from './train.js';
-import { baseDate, keepHeads, type PullRequestFacts } from './pull-request-facts.js';
+import { baseDate, gateVerdict, keepHeads, type PullRequestFacts } from './pull-request-facts.js';
 import { knownComments, latest, newComments, ownTestsFailed } from './pull-request-comments.js';
 import { culpritRun, type TrainView, trainViewOf } from './pull-request-train.js';
 
@@ -63,9 +69,6 @@ const once = <T>(read: () => Promise<T>) => {
 
 export const openPullRequests = (github: GitHub, repo: string): Promise<OpenPullRequest[]> => gh.openPulls(github, repo);
 
-const prAgentWorking = (cwd: string, pr: OpenPullRequest) =>
-  agentWorking({ cwd, branch: pr.head, from: pr.head, stateFile: PULL_REQUEST_STATE_FILE, delivered: dir => pushed(dir, pr.head) });
-
 type Conflicted = () => Promise<boolean>;
 type Stuck = () => Promise<boolean>;
 type MergeStates = () => ReturnType<typeof gh.mergeStates>;
@@ -102,7 +105,7 @@ export const pullRequestInput = async (
   const view = await (tick.trainView ?? trainViewOf(tick))();
   const feeder = view.train && isFeeder(pr);
   const none = { autoMerge, conflicted: false, newComments: false, ownTestsFailed: false, culprit: false, stuck: false, issueAgentWorking, feeder };
-  if (await prAgentWorking(cwd, pr)) {
+  if (await pullRequestAgentWorking(cwd, pr.head)) {
     return { ...none, agentWorking: true };
   }
   if (await conflicted()) {
@@ -145,8 +148,9 @@ const retryDue = async (cwd: string, pr: OpenPullRequest) => {
 };
 
 // One step of the agent machine with the PR's parameters. While the PR conflicts, its base moving counts as a change,
-// or a finished agent that changed nothing never runs again (#850).
-const agentOf = (tick: PullRequestTick, pr: OpenPullRequest, conflicting: boolean, culprit: boolean): Action => {
+// or a finished agent that changed nothing never runs again (#850). So does the gate failing its own run, or a finished
+// fixer never sees that run (#1768).
+const agentOf = (tick: PullRequestTick, pr: OpenPullRequest, { conflicted: conflicting, ownTestsFailed: failed, culprit }: PullRequestInput): Action => {
   const { github, repo, cwd, requests, comments: known } = tick;
   if (!requests) {
     return nothing;
@@ -159,6 +163,7 @@ const agentOf = (tick: PullRequestTick, pr: OpenPullRequest, conflicting: boolea
       targetLastChange(all),
       conflicting ? await baseLastCommit(github, repo, pr, tick.facts) : undefined,
       conflicting ? await retryDue(cwd, pr) : undefined,
+      failed ? (await gateVerdict(github, repo, pr.headSha, tick.facts))?.completedAt : undefined,
       named,
     ].filter(at => at !== undefined);
     const launch = requestAgent(requests, { kind: 'pr', number: pr.number, ...resumeIf(pr.labels.includes(gh.RUN_CI_LABEL)) });
@@ -176,7 +181,7 @@ export const tickPullRequest = async (given: PullRequestTick, pr: OpenPullReques
   const { github, repo } = tick;
   const input = await pullRequestInput(tick, pr, isConflicted, isStuck);
   const state = pullRequestState(input);
-  await pullRequestImplementor({ github, repo, pr, agent: agentOf(tick, pr, input.conflicted, input.culprit) })[state]();
+  await pullRequestImplementor({ github, repo, pr, agent: agentOf(tick, pr, input) })[state]();
   await watchEnd(tick.cwd, tick.onAgentEnd, pr);
   return state;
 };

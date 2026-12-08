@@ -71,6 +71,9 @@ const oneShot = (github: GitHub, repo: string) => {
   return { first, stop: () => source.stop() };
 };
 
+// GitHub lists a dispatched run seconds later; past this the GO gives up waiting and the tf/tests mark guards the head.
+const LISTED_WAIT = 30_000;
+
 const inputWait = () => Number(process.env.TF_INPUT_WAIT_MS) || 60_000;
 
 // The loop's main machine reads from one GH that outlives its ticks (#1390), so a tick costs no read of its own.
@@ -146,8 +149,17 @@ export const mainInputs = (shared: GitHub, repo: string, interval: number, chang
     }
     return heard.get(type) as gh.GHEvents[typeof type];
   };
+  // Until main's run input names a run other than `before`, or `ms` pass.
+  const runListed = async (before: number | undefined, ms: number) => {
+    watch('main.run');
+    const deadline = Date.now() + ms;
+    while ((heard.get('main.run') as gh.Run | null | undefined)?.id === before && Date.now() < deadline) {
+      await Promise.race([news(), sleep(deadline - Date.now(), undefined, { ref: false })]);
+    }
+  };
   return {
     github,
+    runListed,
     repo,
     first,
     stop: async () => {
@@ -220,6 +232,7 @@ export const currentState = async (
   // Read on every refresh so a broken app config shows in the status rather than falling back to the user.
   const app = await gh.readAppConfig(appConfigFile());
   const { state, run, shown, head } = await decide(cwd, inputs.first);
-  await systemImplementor({ github, dispatcher: gh.dispatchClient(token, app), repo, head, lastRun: run, skipped })[state]();
+  const listed = () => inputs.runListed(run?.id, LISTED_WAIT);
+  await systemImplementor({ github, dispatcher: gh.dispatchClient(token, app), repo, head, lastRun: run, skipped, listed })[state]();
   return { ...shown, run };
 };
