@@ -22,7 +22,22 @@ const REFUSED = "failed to push some refs";
 const refused = (error: unknown) =>
   String(error).includes(REFUSED) ? new PushRefused(String((error as { stderr?: unknown }).stderr ?? error).trim(), { cause: error }) : error;
 
-const pushHead = (dir: string, branch: string) => git(dir, "push", "-q", "origin", `HEAD:refs/heads/${branch}`);
+const landed = async (dir: string, branch: string) => {
+  const [remote = ""] = (await git(dir, "ls-remote", "origin", `refs/heads/${branch}`).catch(() => "")).split(/\s/);
+  if (remote === "" || remote !== (await git(dir, "rev-parse", "HEAD"))) { return false; }
+  await git(dir, "fetch", "-q", "origin", `+refs/heads/${branch}:refs/remotes/origin/${branch}`).catch(() => undefined);
+  return true;
+};
+
+// A push refused on a stale expected value, after another push of the same commit landed, is delivered (#1534).
+const pushHead = async (dir: string, branch: string) => {
+  try {
+    return await git(dir, "push", "-q", "origin", `HEAD:refs/heads/${branch}`);
+  } catch (error) {
+    if (String(error).includes(REFUSED) && (await landed(dir, branch))) { return ""; }
+    throw error;
+  }
+};
 
 // Agents have no GitHub access, so tf pushes what they committed. A branch that moved under the agent, or a commit it
 // rewrote after a push, gets the remote merged in; otherwise the push fails on every tick and nothing delivers (#1038).
