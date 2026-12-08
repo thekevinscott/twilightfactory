@@ -1,0 +1,6 @@
+target = "pr"
+commit = "72c1a45c"
+level = 3
+comment = "trainState and rebuildTrain are not wired into tf's loop yet: no train branches exist on main to read. Whoever wires trains in (#1726) calls trainState on the open trains, oldest first, and rebuildTrain on REBUILD. The new branch name is the caller's choice."
+source = "issue #1730"
+created = 2026-12-08T17:29:18Z

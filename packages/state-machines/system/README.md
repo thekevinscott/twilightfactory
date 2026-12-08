@@ -68,3 +68,15 @@ systemMachine({ lastRun, head, redIssueOpen, fixPassed, testsDue }); // the same
 - `redIssueOpen`: whether an issue labeled `red` is open.
 - `fixPassed`: whether `main`'s head has the same tree as the most recently merged `run-ci` PR's head, and that PR's newest `tests.yml` run succeeded (`gh.fixPassed`).
 - `testsDue`: whether a green run is old enough to test `main` again. tf sets it from the `tests_due` command in `.twilightfactory.toml`, which by default says so once the last run is over an hour old (#1301).
+
+## Landing trains
+
+With `merge = "train"` (#1726), `trainState(trains)` decides what happens to the open trains, given oldest first. Only the oldest may land.
+
+- **WAIT**: no open train, or the oldest has no green run on its current head.
+- **LAND**: the oldest is green and `main` can fast-forward to it.
+- **REBUILD**: the oldest is green, but `main` moved since it was cut, so its run tested a `main` that no longer exists. tf cuts a new train branch from current `main` and merges the same PRs into it in the same order, read from the old train's merge commits. The PRs' own branches are untouched. The new head has no run yet, so it waits for its own tests run (#1730).
+
+```typescript
+trainState([{ branch, head, lastRun, fastForward }]); // { state: 'LAND' | 'REBUILD' | 'WAIT', branch }
+```
