@@ -20,13 +20,17 @@ export interface IssueInput {
 
 export type IssueInputs = { [K in keyof IssueInput]: AsyncIterable<IssueInput[K]> };
 
-export const issueState = ({ issue, labels, subIssues, worktree, agentState, autoPickup, blocked, pullRequestAgentWorking }: IssueInput): IssueState => {
+const agentWorking = ({ worktree, agentState }: IssueInput) => worktree && agentState === "working";
+
+export const issueState = (input: IssueInput): IssueState => {
+  const { issue, labels, subIssues, worktree, autoPickup, blocked, pullRequestAgentWorking } = input;
   if (issue === "closed") {
     if (!worktree) { return "WAIT"; }
-    return agentState === "working" ? "STOP_AGENT" : "CLEANUP";
+    return agentWorking(input) ? "STOP_AGENT" : "CLEANUP";
   }
   if (subIssues.total > 0) { return subIssues.open > 0 ? "WAIT" : "CLOSE"; }
-  if (blocked || labels.includes("icebox")) { return "WAIT"; }
+  // A running agent stops too, keeping its worktree; it starts again once nothing blocks the issue (#1829).
+  if (blocked || labels.includes("icebox")) { return agentWorking(input) ? "STOP_AGENT" : "WAIT"; }
   if (pullRequestAgentWorking) { return "WAIT"; }
   return autoPickup || labels.includes("claim") ? "AGENT" : "WAIT";
 };
