@@ -36,7 +36,7 @@ export interface IssueThread {
   title: string;
   body: string;
   comments: ThreadComment[];
-  // Labeled red: main's failures, for the fixer (#1643).
+  // Labeled red: the fixer's issue, with main's failures (#1630, #1643).
   red: boolean;
   // Its pull requests closed without merging, each with its comments (#1115).
   rejected: { url: string; comments: ThreadComment[] }[];
@@ -59,6 +59,8 @@ export interface PullRequestThread {
   head: string;
   base: string;
   comments: ThreadComment[];
+  // Labeled run-ci: the fixer's pull request (#1630).
+  runCi: boolean;
   // A run-ci pull request is judged by its own tests run (#893): its run at the head, when that failed or timed out.
   failedRun?: Run;
   // What that run failed beyond main's last run, as the gate listed it (#1664).
@@ -90,6 +92,7 @@ export const pullRequestThread = async (github: Octokit, repo: string, number: n
     head: data.head.ref,
     base: data.base.ref,
     comments,
+    runCi,
     ...(failedRun ? { failedRun } : {}),
     ...(beyondMain.length > 0 ? { beyondMain } : {}),
   };

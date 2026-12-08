@@ -13,7 +13,7 @@ import { type GitHub, nothing } from "./implementors/action.js";
 import { agentStep, otherAgentRunning, targetLastChange } from "./implementors/agent.js";
 import { ISSUE_STATE_FILE, issueAgent, issueImplementor } from "./implementors/issue.js";
 import { PULL_REQUEST_STATE_FILE } from "./implementors/pull-request.js";
-import { FIXER_BRIEF, REINSTALL } from "./pull-request-agent.js";
+import { FIXER, FIXER_BRIEF, REINSTALL } from "./pull-request-agent.js";
 import { readSetting } from "./settings.js";
 
 export interface IssueMachinesOptions {
@@ -41,12 +41,13 @@ export const issueAgentPrompt = async (github: GitHub, repo: string, issue: numb
     ...rejected,
   ];
   return [
+    ...(data.red ? [FIXER, ""] : []),
     `Work on issue #${issue}: ${data.title} (https://github.com/${repo}/issues/${issue})`,
     "",
     `You are in the issue's worktree, on branch \`${issueBranch(issue)}\`. Commit your work there; tf pushes it and opens the pull request.`,
     `If \`origin/${issueBranch(issue)}\` exists, run \`git fetch origin\` and merge it in first: \`git merge origin/${issueBranch(issue)}\`. Resolve any conflict so both sides keep their changes. ${REINSTALL}`,
     `Nobody will answer a question. When you hit one, decide yourself: pick the simplest choice that fits, and commit. Flag the decision with a \`.tf/review/{hash}/comment.toml\` file from AGENTS.md (\`level\` 0 most important to 4 least), committed with the change, with one line on why. Set \`source = "issue #${issue}"\` and \`created\` to the time you write it.`,
-    "tf never posts on the issue for you. When there is nothing to change, commit only a review file that says why, with `target = \"pr\"`; its pull request closes the issue when it merges.",
+    ...(data.red ? [] : ["tf never posts on the issue for you. When there is nothing to change, commit only a review file that says why, with `target = \"pr\"`; its pull request closes the issue when it merges."]),
     `If the issue can't be done until another lands, write the other issue as \`#N\`, one per line if several, to \`${path.join(path.dirname(ISSUE_STATE_FILE), "blocked-by.md")}\` and finish without committing; when no issue covers it yet, write a title line and a body there instead, and tf files it. tf links it as blocking this issue, keeps this one open and starts a new agent once nothing blocks it.`,
     "Finish with commits or a blocker: an agent that ends with neither is started again.",
     "Give your first commit message a body of one or two plain sentences on what changed and why, without restating the title. tf opens the pull request's body with it.",
