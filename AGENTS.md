@@ -144,6 +144,8 @@ line = 14
 column = 1
 level = 3
 comment = "30s timeout picked without Kevin."
+source = "issue #1423"
+created = 2026-12-07T11:30:00Z
 ```
 
 - `target`: what it is about: `pr`, `commit` or `file`.
@@ -151,6 +153,8 @@ comment = "30s timeout picked without Kevin."
 - `file`, `line`, `column`: the path and position in it, when relevant.
 - `level`: the priority, below.
 - `comment`: markdown. Images it links sit in the same folder, beside `comment.toml`.
+- `source`: who wrote it: the implementing agent by its name, `issue #N` or `pr #N`, or a review, as `review` and the run it came from, such as `review 2026-12-07T12:00:00Z`.
+- `created`: when it was written, a TOML datetime.
 
 The level runs from 0, most important, to 4, least, like P0:
 
