@@ -1,0 +1,6 @@
+target = "pr"
+commit = "47b106dc"
+level = 3
+comment = "The merge of origin/main carries format-only changes to about 40 files main changed. The commit hook (#1831) formats every staged file, and main's copies were unformatted. No behaviour change."
+source = "pr #1795"
+created = 2026-12-08T22:05:09Z

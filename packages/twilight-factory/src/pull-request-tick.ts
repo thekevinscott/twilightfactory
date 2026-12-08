@@ -1,14 +1,14 @@
-import * as gh from "twilight-gh";
-import { type PullRequestInput, type PullRequestState, pullRequestState } from "twilight-pull-request-machine";
-import { type AgentRequests, requestAgent, resumeIf } from "./agent-requests.js";
-import { agentTable } from "./agent-table.js";
-import { type Action, type GitHub, nothing, pushed } from "./implementors/action.js";
-import { agentStep, agentWorking, otherAgentRunning, targetLastChange } from "./implementors/agent.js";
-import { ISSUE_STATE_FILE } from "./implementors/issue.js";
-import { PULL_REQUEST_STATE_FILE, type PullRequestRef, pullRequestImplementor, pullRequestAgent } from "./implementors/pull-request.js";
-import { baseDate, commitDate, gateVerdict, headRun, keepHeads, type PullRequestFacts } from "./pull-request-facts.js";
+import * as gh from 'twilight-gh';
+import { type PullRequestInput, type PullRequestState, pullRequestState } from 'twilight-pull-request-machine';
+import { type AgentRequests, requestAgent, resumeIf } from './agent-requests.js';
+import { agentTable } from './agent-table.js';
+import { type Action, type GitHub, nothing, pushed } from './implementors/action.js';
+import { agentStep, agentWorking, otherAgentRunning, targetLastChange } from './implementors/agent.js';
+import { ISSUE_STATE_FILE } from './implementors/issue.js';
+import { PULL_REQUEST_STATE_FILE, type PullRequestRef, pullRequestImplementor, pullRequestAgent } from './implementors/pull-request.js';
+import { baseDate, commitDate, gateVerdict, headRun, keepHeads, type PullRequestFacts } from './pull-request-facts.js';
 
-export { addCheck, addHead, addRun, type PullRequestFacts, pullRequestFacts } from "./pull-request-facts.js";
+export { addCheck, addHead, addRun, type PullRequestFacts, pullRequestFacts } from './pull-request-facts.js';
 
 export interface OpenPullRequest extends PullRequestRef {
   url: string;
@@ -57,13 +57,17 @@ export const comments = async (github: GitHub, repo: string, number: number): Pr
 // from that read.
 export const addComment = (known: Map<number, Comment[]>, { issue, id, body, createdAt, bot }: gh.IssueComment) => {
   const list = known.get(issue);
-  if (bot || !list || list.some(comment => comment.id === id)) { return; }
+  if (bot || !list || list.some(comment => comment.id === id)) {
+    return;
+  }
   list.push({ id, body, createdAt });
 };
 
-const knownComments = async ({ github, repo, comments: known }: Pick<PullRequestTick, "github" | "repo" | "comments">, number: number) => {
+const knownComments = async ({ github, repo, comments: known }: Pick<PullRequestTick, 'github' | 'repo' | 'comments'>, number: number) => {
   const cached = known?.get(number);
-  if (cached) { return cached; }
+  if (cached) {
+    return cached;
+  }
   const read = await comments(github, repo, number);
   known?.set(number, read);
   return read;
@@ -76,20 +80,22 @@ const headPushed = (github: GitHub, repo: string, pr: OpenPullRequest, facts?: P
 const tfCommented = (all: Comment[]) => latest(all.filter(comment => targetLastChange([comment]) === undefined).map(({ createdAt }) => createdAt));
 
 // tf last acted at its latest comment or push; the head commit's date stands for the push.
-const newComments = async (tick: Pick<PullRequestTick, "github" | "repo" | "comments" | "facts">, pr: OpenPullRequest) => {
+const newComments = async (tick: Pick<PullRequestTick, 'github' | 'repo' | 'comments' | 'facts'>, pr: OpenPullRequest) => {
   const { github, repo } = tick;
   const all = await knownComments(tick, pr.number);
   const others = targetLastChange(all);
   const tf = tfCommented(all);
-  if (others === undefined || (tf !== undefined && Date.parse(tf) >= Date.parse(others))) { return false; }
+  if (others === undefined || (tf !== undefined && Date.parse(tf) >= Date.parse(others))) {
+    return false;
+  }
   const pushedAt = await headPushed(github, repo, pr, tick.facts);
   return pushedAt === undefined || Date.parse(others) > Date.parse(pushedAt);
 };
 
-// The gate passes a run that fails only what main fails (#1048); an agent on that run would race its merge (#1200).
+// Start an agent only once the gate has judged the run, or it starts before the verdict (#1200).
 const gateHolds = async (github: GitHub, repo: string, pr: OpenPullRequest, runEnded: string, facts?: PullRequestFacts) => {
   const verdict = await gateVerdict(github, repo, pr.headSha, facts);
-  return verdict?.conclusion === "failure" && Date.parse(verdict.completedAt) > Date.parse(runEnded);
+  return verdict?.conclusion === 'failure' && Date.parse(verdict.completedAt) > Date.parse(runEnded);
 };
 
 const lastActed = async (github: GitHub, repo: string, pr: OpenPullRequest, known?: Map<number, Comment[]>, facts?: PullRequestFacts) => {
@@ -103,19 +109,31 @@ const after = (at: string, acted: string | undefined) => acted === undefined || 
 // Only the annotation tells that refusal from a gate that dispatched the run and waits on it.
 const harnessRefused = async (github: GitHub, repo: string, pr: OpenPullRequest, known?: Map<number, Comment[]>, facts?: PullRequestFacts) => {
   const verdict = await gateVerdict(github, repo, pr.headSha, facts);
-  if (verdict?.conclusion !== "failure" || verdict.id === undefined) { return false; }
-  if (!after(verdict.completedAt, await lastActed(github, repo, pr, known, facts))) { return false; }
+  if (verdict?.conclusion !== 'failure' || verdict.id === undefined) {
+    return false;
+  }
+  if (!after(verdict.completedAt, await lastActed(github, repo, pr, known, facts))) {
+    return false;
+  }
   return (await gh.harnessRefusal(github, repo, verdict.id)) !== undefined;
 };
 
 // Same rule as main: only a failure or a job timeout counts, and a run still going does not. It must also have finished
 // after tf last acted, the rule newComments uses, or an agent that gave up with a comment restarts on the same run (#974).
 export const ownTestsFailed = async (github: GitHub, repo: string, pr: OpenPullRequest, known?: Map<number, Comment[]>, facts?: PullRequestFacts) => {
-  if (!pr.labels.includes(gh.RUN_CI_LABEL)) { return false; }
+  if (!pr.labels.includes(gh.RUN_CI_LABEL)) {
+    return false;
+  }
   const run = await headRun(github, repo, pr.headSha, facts);
-  if (run === undefined) { return harnessRefused(github, repo, pr, known, facts); }
-  if (run.status !== "completed" || (run.conclusion !== "failure" && run.conclusion !== "timed_out")) { return false; }
-  if (!after(run.updatedAt, await lastActed(github, repo, pr, known, facts))) { return false; }
+  if (run === undefined) {
+    return harnessRefused(github, repo, pr, known, facts);
+  }
+  if (run.status !== 'completed' || (run.conclusion !== 'failure' && run.conclusion !== 'timed_out')) {
+    return false;
+  }
+  if (!after(run.updatedAt, await lastActed(github, repo, pr, known, facts))) {
+    return false;
+  }
   return gateHolds(github, repo, pr, run.updatedAt, facts);
 };
 
@@ -128,34 +146,46 @@ type MergeStates = () => ReturnType<typeof gh.mergeStates>;
 
 const mergeStatesOnce = (github: GitHub, repo: string): MergeStates => once(() => gh.mergeStates(github, repo));
 
-const conflictingIn = (states: MergeStates, number: number): Conflicted => async () => (await states()).conflicting.has(number);
+const conflictingIn =
+  (states: MergeStates, number: number): Conflicted =>
+  async () =>
+    (await states()).conflicting.has(number);
 
 // Only a pull request GitHub blocks costs the details query, which says whether its required checks pass and since when.
-const stuck = async (github: GitHub, repo: string, number: number) =>
-  (await gh.pullRequestDetails(github, repo, [number])).some(detail => gh.isStuck(detail));
+const stuck = async (github: GitHub, repo: string, number: number) => (await gh.pullRequestDetails(github, repo, [number])).some(detail => gh.isStuck(detail));
 
-const stuckIn = (github: GitHub, repo: string, states: MergeStates, number: number): Stuck => async () =>
-  (await states()).blocked.has(number) && (await stuck(github, repo, number));
+const stuckIn =
+  (github: GitHub, repo: string, states: MergeStates, number: number): Stuck =>
+  async () =>
+    (await states()).blocked.has(number) && (await stuck(github, repo, number));
 
 // Read in the machine's order and only as far as it looks, which spares GitHub's rate limit.
 export const pullRequestInput = async (
-  tick: Pick<PullRequestTick, "github" | "repo" | "cwd" | "comments" | "facts">,
+  tick: Pick<PullRequestTick, 'github' | 'repo' | 'cwd' | 'comments' | 'facts'>,
   pr: OpenPullRequest,
   isConflicted?: Conflicted,
   isStuck?: Stuck,
 ): Promise<PullRequestInput> => {
   const { github, repo, cwd } = tick;
   const state = once(() => gh.mergeableState(github, repo, pr.number));
-  const conflicted = isConflicted ?? (async () => (await state()) === "dirty");
-  const blocked = isStuck ?? (async () => (await state()) === "blocked" && (await stuck(github, repo, pr.number)));
+  const conflicted = isConflicted ?? (async () => (await state()) === 'dirty');
+  const blocked = isStuck ?? (async () => (await state()) === 'blocked' && (await stuck(github, repo, pr.number)));
   // A draft counts as auto-merge off, so SET_TO_AUTOMERGE marks it ready (#1233).
   const autoMerge = pr.autoMerge && !pr.draft;
   const issueAgentWorking = await otherAgentRunning(cwd, pr.head, ISSUE_STATE_FILE);
-  const none = { autoMerge, conflicted: false, newComments: false, ownTestsFailed: false, stuck: false, issueAgentWorking };
-  if (await prAgentWorking(cwd, pr)) { return { ...none, agentWorking: true }; }
-  if (await conflicted()) { return { ...none, agentWorking: false, conflicted: true }; }
-  if (await newComments(tick, pr)) { return { ...none, agentWorking: false, newComments: true }; }
-  if (await ownTestsFailed(github, repo, pr, tick.comments, tick.facts)) { return { ...none, agentWorking: false, ownTestsFailed: true }; }
+  const none = { autoMerge, conflicted: false, newComments: false, ownTestsFailed: false, culprit: false, stuck: false, issueAgentWorking };
+  if (await prAgentWorking(cwd, pr)) {
+    return { ...none, agentWorking: true };
+  }
+  if (await conflicted()) {
+    return { ...none, agentWorking: false, conflicted: true };
+  }
+  if (await newComments(tick, pr)) {
+    return { ...none, agentWorking: false, newComments: true };
+  }
+  if (await ownTestsFailed(github, repo, pr, tick.comments, tick.facts)) {
+    return { ...none, agentWorking: false, ownTestsFailed: true };
+  }
   return { ...none, agentWorking: false, stuck: autoMerge && (await blocked()) };
 };
 
@@ -165,15 +195,19 @@ const baseLastCommit = (github: GitHub, repo: string, pr: OpenPullRequest, facts
 // or a finished agent that changed nothing never runs again (#850).
 const agentOf = (tick: PullRequestTick, pr: OpenPullRequest, conflicting: boolean): Action => {
   const { github, repo, cwd, requests, comments: known } = tick;
-  if (!requests) { return nothing; }
+  if (!requests) {
+    return nothing;
+  }
   return async () => {
     const all = await knownComments(tick, pr.number);
     const changes = [targetLastChange(all), conflicting ? await baseLastCommit(github, repo, pr, tick.facts) : undefined].filter(at => at !== undefined);
-    const launch = requestAgent(requests, { kind: "pr", number: pr.number, ...resumeIf(pr.labels.includes(gh.RUN_CI_LABEL)) });
+    const launch = requestAgent(requests, { kind: 'pr', number: pr.number, ...resumeIf(pr.labels.includes(gh.RUN_CI_LABEL)) });
     const target = pullRequestAgent({ github, repo, cwd, pr, launch, runCi: pr.labels.includes(gh.RUN_CI_LABEL) });
     const state = await agentStep(target, { lastChange: latest(changes) });
     // tf's own comment counts as acting before its event arrives, so the next tick reads the comments again.
-    if (state === "COMMENT") { known?.delete(pr.number); }
+    if (state === 'COMMENT') {
+      known?.delete(pr.number);
+    }
   };
 };
 
@@ -182,20 +216,27 @@ const endWatches = new Map<string, { heads: Map<string, number>; stop: Promise<(
 
 // Without the table, the tick still delivers.
 const watchEnd = async ({ cwd, onAgentEnd }: PullRequestTick, pr: OpenPullRequest) => {
-  if (!onAgentEnd) { return; }
+  if (!onAgentEnd) {
+    return;
+  }
   let watch = endWatches.get(cwd);
   if (!watch) {
     const heads = new Map<string, number>();
     const stop = agentTable(cwd).then(({ onEnd }) =>
       onEnd(({ worktree, kind }) => {
         const number = heads.get(worktree);
-        if (kind === "pr" && number !== undefined) { onAgentEnd(number); }
-      }));
+        if (kind === 'pr' && number !== undefined) {
+          onAgentEnd(number);
+        }
+      }),
+    );
     const started = { heads, stop };
     watch = started;
     endWatches.set(cwd, started);
     stop.catch(() => {
-      if (endWatches.get(cwd) === started) { endWatches.delete(cwd); }
+      if (endWatches.get(cwd) === started) {
+        endWatches.delete(cwd);
+      }
     });
   }
   watch.heads.set(pr.head, pr.number);
@@ -203,7 +244,12 @@ const watchEnd = async ({ cwd, onAgentEnd }: PullRequestTick, pr: OpenPullReques
 };
 
 export const stopAgentEndWatches = () => {
-  for (const { stop } of endWatches.values()) { void stop.then(unwatch => unwatch(), () => undefined); }
+  for (const { stop } of endWatches.values()) {
+    void stop.then(
+      unwatch => unwatch(),
+      () => undefined,
+    );
+  }
   endWatches.clear();
 };
 
@@ -220,7 +266,9 @@ export const tickPullRequest = async (tick: PullRequestTick, pr: OpenPullRequest
 // than read alone: that read's ETag never holds (#1139). A closed one has no machine to run.
 export const tickPullRequestNumber = async (tick: PullRequestTick, number: number) => {
   const pr = (await openPullRequests(tick.github, tick.repo)).find(open => open.number === number);
-  if (!pr) { return; }
+  if (!pr) {
+    return;
+  }
   const states = mergeStatesOnce(tick.github, tick.repo);
   return tickPullRequest(tick, pr, conflictingIn(states, number), stuckIn(tick.github, tick.repo, states, number));
 };
@@ -231,9 +279,16 @@ export const tickPullRequests = async (tick: PullRequestTick, onError: (number: 
   const open = await openPullRequests(tick.github, tick.repo);
   const known = tick.comments ?? new Map<number, Comment[]>();
   for (const number of known.keys()) {
-    if (open.every(pr => pr.number !== number)) { known.delete(number); }
+    if (open.every(pr => pr.number !== number)) {
+      known.delete(number);
+    }
   }
-  if (tick.facts) { keepHeads(tick.facts, open.map(({ headSha }) => headSha)); }
+  if (tick.facts) {
+    keepHeads(
+      tick.facts,
+      open.map(({ headSha }) => headSha),
+    );
+  }
   const states = mergeStatesOnce(tick.github, tick.repo);
   const details = once(async () => gh.pullRequestDetails(tick.github, tick.repo, [...(await states()).blocked]));
   const stuckOne = (number: number) => async () =>
@@ -245,7 +300,9 @@ export const tickPullRequests = async (tick: PullRequestTick, onError: (number: 
         ticked.push([pr.number, state]);
       },
       (error: unknown) => {
-        if (gh.isRateLimit(error)) { throw error; }
+        if (gh.isRateLimit(error)) {
+          throw error;
+        }
         onError(pr.number, error);
       },
     );

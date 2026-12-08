@@ -3,7 +3,6 @@ import { type OpenPullRequest, ownTestsFailed } from '../../../../packages/twili
 import { fakeGitHub, repo, type Request } from '../implementors/fakes.ts';
 
 // #1200: an agent starts on a run-ci PR's failed run only once "Main is green" holds the PR on it.
-// A run the gate passed, for failing only what main fails (#1048), merges; an agent on it would race that merge.
 
 const pr: OpenPullRequest = {
   number: 40,
@@ -23,10 +22,18 @@ const gate = (conclusion: string, completedAt: string) => ({ name: 'Main is gree
 const github = (checkRuns: object[]) =>
   fakeGitHub(({ url }: Request) => {
     const { pathname } = new URL(url);
-    if (pathname.endsWith('/actions/workflows/tests.yml/runs')) { return { total_count: 1, workflow_runs: [failedRun] }; }
-    if (pathname.endsWith('/check-runs')) { return { total_count: checkRuns.length, check_runs: checkRuns }; }
-    if (pathname.endsWith('/comments')) { return []; }
-    if (pathname.includes('/commits/')) { return { commit: { committer: { date: '2026-12-01T00:00:00Z' } } }; }
+    if (pathname.endsWith('/actions/workflows/tests.yml/runs')) {
+      return { total_count: 1, workflow_runs: [failedRun] };
+    }
+    if (pathname.endsWith('/check-runs')) {
+      return { total_count: checkRuns.length, check_runs: checkRuns };
+    }
+    if (pathname.endsWith('/comments')) {
+      return [];
+    }
+    if (pathname.includes('/commits/')) {
+      return { commit: { committer: { date: '2026-12-01T00:00:00Z' } } };
+    }
     return {};
   });
 
