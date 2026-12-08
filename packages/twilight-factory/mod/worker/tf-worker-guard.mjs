@@ -1,5 +1,6 @@
 // tf-worker's PreToolUse hook on Bash: tf pushes and talks to GitHub for its agents, so the agent may do neither.
 // It may not rewrite a commit already on origin/<branch> (reset, amend, rebase): tf's push would fail non-fast-forward (#1041).
+// Nor reset away a commit not on origin yet: a dead run's commits are kept for its restart to build on (#1551).
 // A commit that stages a spec, or adds one earlier in the same command, must say under Red: that the agent watched it fail (#924). The answer is trusted; nothing runs.
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
@@ -79,18 +80,25 @@ const rewriteTarget = (dir, sub, rest) => {
   return base ? git(dir, ["merge-base", "HEAD", base]).trim() : undefined;
 };
 
+// A reset to target drops the commits after it; those on no origin branch are lost.
+const dropsUnpushed = (dir, sub, target) =>
+  sub === "reset" && target !== undefined && git(dir, ["rev-list", "-n1", "HEAD", `^${target}`, "--not", "--remotes=origin"]).trim() !== "";
+
 const rewrite = /(?:^|[\s;&|(`])git(?<options>(?:\s+-[cC]\s+\S+|\s+--?[\w-]+(?:=\S+)?)*)\s+(?<sub>reset|rebase|commit)(?<rest>[^;&|\n)]*)/g;
 
-const rewrittenBranch = () => {
+const rewrites = () => {
+  let unpushed = false;
   for (const { groups } of command.matchAll(rewrite)) {
     const at = groups.options.match(/\s-C\s+(?<dir>\S+)/);
     const dir = at ? resolve(cwd, unquote(at.groups.dir)) : cwd;
     const target = rewriteTarget(dir, groups.sub, groups.rest);
     const branch = target === undefined ? undefined : rewritesPushed(dir, target);
     if (branch) {
-      return branch;
+      return { branch };
     }
+    unpushed ||= dropsUnpushed(dir, groups.sub, target);
   }
+  return { unpushed };
 };
 
 const stagedSpec = (dir, all, added) => {
@@ -136,13 +144,17 @@ const runnable = text => {
 
 const ran = runnable(command);
 const committing = command.match(commit);
-const pushedBranch = rewrittenBranch();
+const { branch: pushedBranch, unpushed } = rewrites();
 
 if ((gh.test(ran) || push.test(ran)) && !(qaWorktree.test(cwd) && sampleRepo)) {
   deny("tf-worker: no gh and no git push. Commit your work; tf pushes it. To say something on a pull request, write comment.md next to the state file; on an issue, commit a review file.");
 } else if (pushedBranch) {
   deny(
     `tf-worker: that rewrites a commit already pushed to origin/${pushedBranch}, so tf's push would fail. Leave pushed commits as they are and add a new commit.`,
+  );
+} else if (unpushed) {
+  deny(
+    "tf-worker: that reset drops a commit not pushed yet, and tf delivers the commits on this branch. Keep them and add a new commit; to undo one, use git revert.",
   );
 } else if (committing) {
   const at = committing.groups.options.match(/\s-C\s+(?<dir>\S+)/);
