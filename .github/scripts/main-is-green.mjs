@@ -11,6 +11,9 @@ import { harnessChangesOf } from './test-harness.mjs';
 export { harnessChangesOf, onlyActionBumps, testHarnessChanges } from './test-harness.mjs';
 
 export const RUN_CI_LABEL = 'run-ci';
+// The check main requires under the train ruleset. train-tests.yml reports it only for train heads,
+// so the gate reports it for a run-ci head whose own run passed (#1869).
+export const TRAIN_CHECK = 'Train tests';
 const WORKFLOW = 'tests.yml';
 // GitHub reports a job that hit `timeout-minutes` as cancelled, same as a manual cancel; only this annotation tells them apart.
 const TIMEOUT_ANNOTATION = 'The job has exceeded the maximum execution time';
@@ -266,6 +269,12 @@ export const gate = async ({ env, fetch, sleep, now }) => {
       async () => (await runs(`head_sha=${HEAD_SHA}&per_page=1`))[0] ?? null,
       () => sleep(2000),
     );
+  }
+  if (optedIn && result.pass) {
+    await api(`/statuses/${HEAD_SHA}`, {
+      method: 'POST',
+      body: JSON.stringify({ state: 'success', context: TRAIN_CHECK, description: result.message.slice(0, 140) }),
+    });
   }
   return result;
 };
