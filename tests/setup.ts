@@ -162,9 +162,10 @@ const HOUR_MS = String(60 * 60 * 1000);
 
 // Only tf's loop reads GitHub, so `tf state` and `tf status` need one to ask (#1159). This is `tf run` in `cwd` on the
 // fixture of `env`'s proxy session, logging in a session of its own: the spec's log keeps only what the commands send,
-// and `loopLog` names the loop's. Its machines watch hourly, so they run once. Returns `env` with the runtime folder
+// and `loopLog` names the loop's. Its machines watch hourly, so they run once, unless `watch` says how often the loop
+// polls GitHub, for a spec whose loop must see its fixture change. Returns `env` with the runtime folder
 // the commands find the loop's socket in, once the socket listens. Outside a repository there is no loop to start.
-const startLoop = <Env extends Record<string, string | undefined>>(cwd: string, env: Env) => {
+const startLoop = <Env extends Record<string, string | undefined>>(cwd: string, env: Env, { watch = HOUR_MS } = {}) => {
   // Never the machine's own, where a real loop may listen.
   const own = env.XDG_RUNTIME_DIR === process.env.XDG_RUNTIME_DIR ? undefined : env.XDG_RUNTIME_DIR;
   const runtime = own ?? mkdtempSync(path.join(tmpdir(), 'tf-runtime-'));
@@ -174,7 +175,7 @@ const startLoop = <Env extends Record<string, string | undefined>>(cwd: string, 
   served.add(runtime);
   const session = proxy.session(spec.fixture);
   if (!loops.has(spec.id)) { loops.set(spec.id, session.id); }
-  const loopEnv = { ...process.env, ...shared, ...session.env, TF_WATCH_MS: HOUR_MS, TF_REFRESH_MS: HOUR_MS, TF_POLL_MS: HOUR_MS };
+  const loopEnv = { ...process.env, ...shared, ...session.env, TF_WATCH_MS: watch, TF_REFRESH_MS: HOUR_MS, TF_POLL_MS: HOUR_MS };
   const loop = spawn(cli[0], [...cli.slice(1), 'run'], { cwd, env: loopEnv, stdio: 'ignore' });
   onTestFinished(() => {
     loop.kill('SIGKILL');
