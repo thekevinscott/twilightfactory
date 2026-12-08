@@ -44,10 +44,11 @@ for (const file of process.argv.slice(1)) {
 
 # Each scheduled agent's config, agents/<name>/agent.json (#1119): `name` is its folder's, `cron` read in UTC. `label`
 # falls back to the name; `disabled` is 1 for an agent that never runs (#1258). `runs` is how many of main's tests runs
-# tf fetches into its worktree, null for none (#1395).
+# tf fetches into its worktree, null for none (#1395). `while_failing` is 1 for an agent that runs while main's tests
+# are failing (#1625).
 [[table]]
 name = "scheduled"
-ddl = "CREATE TABLE scheduled (name TEXT PRIMARY KEY, cron TEXT, label TEXT, disabled INTEGER, runs INTEGER)"
+ddl = "CREATE TABLE scheduled (name TEXT PRIMARY KEY, cron TEXT, label TEXT, disabled INTEGER, runs INTEGER, while_failing INTEGER)"
 glob = "../agents/*/agent.json"
 on-file = '''node -e "
 const path = require('node:path');
@@ -58,7 +59,7 @@ for (const file of process.argv.slice(1)) {
   const name = path.basename(path.dirname(file));
   const label = typeof parsed.label === 'string' ? parsed.label : name;
   const runs = Number.isInteger(parsed.runs) && parsed.runs > 0 ? parsed.runs : null;
-  console.log(JSON.stringify({ name, cron: parsed.cron, label, disabled: parsed.disabled === true ? 1 : 0, runs }));
+  console.log(JSON.stringify({ name, cron: parsed.cron, label, disabled: parsed.disabled === true ? 1 : 0, runs, while_failing: parsed.runWhileFailing === true ? 1 : 0 }));
 }"'''
 
 # One flag per folder, .tf/review/<hash>/comment.toml (#1445), for the review site (#1446). smol-toml resolves from tf's

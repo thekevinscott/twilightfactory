@@ -5,7 +5,7 @@ Runs one scheduled agent: an agent defined in `agents/<name>/` that tf starts on
 An agent is a folder:
 
 - `agents/<name>/system.md`: the agent's brief.
-- `agents/<name>/agent.json`: its config. `name` is the folder's name. `cron` is a five-field cron expression, read in UTC. `label` goes on the issues it files. `"disabled": true` keeps tf from scheduling it. `runs`, optional, is how many of main's last `tests.yml` runs tf fetches into the worktree for it (#1395).
+- `agents/<name>/agent.json`: its config. `name` is the folder's name. `cron` is a five-field cron expression, read in UTC. `label` goes on the issues it files. `"disabled": true` keeps tf from scheduling it. `runs`, optional, is how many of main's last `tests.yml` runs tf fetches into the worktree for it (#1395). `"runWhileFailing": true` lets it run while main's tests are failing; by default it doesn't (#1625).
 - `agents/<name>/notes/`: optional. tf's prompt tells every agent the folder is there for its own long-running notes, committed with its work, and leaves the use to the agent (#1360).
 
 `tf run` runs this machine on every tick, once per agent (`src/scheduled-agents.ts`, #1125).
@@ -17,6 +17,8 @@ Inputs:
 - whether a run is going: the state file exists, and the run is not complete, or its pull request is still open, or it made no commits and something is left in `.state/issues/` (GitHub)
 - the state file's `due`, the fire the last run answered; none when the agent never ran
 - the time
+- whether main's tests are failing: a `red` issue is open (GitHub)
+- `agent.json`'s `runWhileFailing` (git)
 
 The machine only runs for a folder in `agents/<name>/`; a tick starts there.
 
@@ -24,7 +26,9 @@ The machine only runs for a folder in `agents/<name>/`; a tick starts there.
 flowchart TD
     T[agents/name/] --> R{Run going?}
     R -- yes --> A[AGENT]
-    R -- no --> D{Cron fired since<br/>the last run was due?}
+    R -- no --> F{Main failing, and not<br/>runWhileFailing?}
+    F -- yes --> W
+    F -- no --> D{Cron fired since<br/>the last run was due?}
     D -- yes --> N[NEW_RUN]
     D -- no --> W[WAIT]
 ```
@@ -42,6 +46,8 @@ Decisions:
 - The agent never touches GitHub. It reports through tf: its commits become a pull request, and each file it writes to `.state/issues/` becomes an issue. When the run finishes, tf files them with `fileReportedIssues` (#1120), under `agent.json`'s `label` and naming the run; `comment.md` is never posted. A run with both opens the pull request and files the issues. A run with neither files nothing.
 - The agent has no `gh`, so tf reads the GitHub data it needs through `twilight-gh` before it starts (#1395): `runs.json`, and per run `<id>/jobs.json` and `<id>/<job id>.log`. A failed fetch leaves the state file as it was, so the next tick tries the new run again. tf never reads these files back.
 - Cron times are UTC, so a run doesn't move with the host's time zone.
+- By default a fire while main's tests are failing waits until main is green, then starts one run (#1625). An agent with `"runWhileFailing": true` runs on its cron regardless. A run already going carries on either way.
+- Main counts as failing while a `red` issue is open, the same signal tf shows as fixing #N. tf reads it from the main machine's inputs.
 
 ## API
 
@@ -51,3 +57,5 @@ Decisions:
 - `running`: whether a run is going, as above.
 - `due`: the state file's `due`, `undefined` when the worktree, the file or the field is missing.
 - `now`: epoch milliseconds, so the machine stays pure.
+- `failing`: whether main's tests are failing.
+- `runWhileFailing`: `agent.json`'s `runWhileFailing`, `false` when unset.

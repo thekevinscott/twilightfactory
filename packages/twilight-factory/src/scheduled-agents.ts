@@ -16,6 +16,8 @@ export interface ScheduledAgent {
   label: string;
   // How many of main's tests runs tf fetches into the worktree for the agent, which has no gh (#1395).
   runs?: number | undefined;
+  // Runs while main's tests are failing; by default its fire waits until main is green (#1625).
+  runWhileFailing?: true | undefined;
 }
 
 export const SCHEDULED_STATE_FILE = ".state/scheduled/agent.json";
@@ -24,12 +26,13 @@ export const RUNS_DIR = ".state/runs";
 const readJson = <T>(file: string) => readFile(file, "utf8").then(text => JSON.parse(text) as T, () => undefined);
 
 export const scheduledAgents = async (cwd: string): Promise<ScheduledAgent[]> => {
-  const rows = await database(cwd).query("SELECT name, cron, label, runs FROM scheduled WHERE disabled = 0 ORDER BY name");
+  const rows = await database(cwd).query("SELECT name, cron, label, runs, while_failing FROM scheduled WHERE disabled = 0 ORDER BY name");
   return rows.map(row => ({
     name: String(row.name),
     cron: String(row.cron),
     label: String(row.label),
     runs: typeof row.runs === "number" ? row.runs : undefined,
+    runWhileFailing: row.while_failing === 1 ? true : undefined,
   }));
 };
 
@@ -59,6 +62,8 @@ export interface ScheduledContext {
   launch: (name: string) => Launch;
   // gh's issue-to-PR map, which reads again only after a pull request event (#1468).
   pullRequests: Pick<gh.IssuePullRequestMap, "branch" | "refresh">;
+  // Whether main's tests are failing (#1625).
+  failing: () => Promise<boolean>;
 }
 
 const reportsLeft = async (dir: string) =>
@@ -154,7 +159,9 @@ export const scheduledStep = async (context: ScheduledContext, agent: ScheduledA
   const branch = scheduledBranch(agent.name);
   const dir = await agentWorktree(context.cwd, branch);
   const stateFile = await readJson<ScheduledStateFile>(path.join(dir, SCHEDULED_STATE_FILE));
-  const state = scheduledState({ cron: agent.cron, running: await running(context, dir, branch, stateFile), due: stateFile?.due, now });
+  const isRunning = await running(context, dir, branch, stateFile);
+  const failing = !(isRunning || agent.runWhileFailing) && (await context.failing());
+  const state = scheduledState({ cron: agent.cron, running: isRunning, due: stateFile?.due, now, failing, runWhileFailing: agent.runWhileFailing === true });
   if (state === "NEW_RUN") { await newRun(context, agent, dir, branch, latestFire(agent.cron, now)); }
   if (state !== "AGENT") { return state; }
   const target = scheduledTarget(context, agent, stateFile?.due);
