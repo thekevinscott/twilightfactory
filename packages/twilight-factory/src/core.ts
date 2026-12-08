@@ -81,11 +81,11 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
   };
   // A held read waits for the loop's first state read, so it finds that read's answers (#1391).
   const stateRead = Promise.withResolvers<void>();
+
   // Main's one GH, which reruns main and the state read on each change (#1390); a new sign-in or repo gets a new one.
-  // Unpaced: `tf state` waits on its first reads, which sat behind every pull request's in the paced line.
   let mainSource: { client: ReturnType<typeof gh.client>; repo: string; inputs: Promise<MainInputs> } | undefined;
   const inputsFor = (token: string, repo: string) => {
-    const client = socketClient(token);
+    const client = clientFor(token);
     if (mainSource?.client === client && mainSource.repo === repo) { return mainSource.inputs; }
     void mainSource?.inputs.then(old => old.stop(), () => undefined);
     const inputs = timing(cwd).then(({ watch }) => {

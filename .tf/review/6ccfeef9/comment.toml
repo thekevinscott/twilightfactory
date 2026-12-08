@@ -1,0 +1,6 @@
+target = "pr"
+commit = "06235d78"
+level = 3
+comment = "Reverted a2f8213e (ring before resize) and 40869f46 (unpaced main client): run 48112288987 still failed tf-mod-epics and tf-mod-large-repo with them, and failed tf-mod-epic-expand-key (bar lost after e) and tf-mod-no-footer alongside. Epics' ring-after-expand timing and large-repo's stuck 'checking' stay open; no spec was run locally to find their causes."
+source = "pr #1713"
+created = 2026-12-08T17:04:25Z

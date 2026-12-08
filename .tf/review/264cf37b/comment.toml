@@ -1,9 +1,0 @@
-target = "file"
-commit = "40869f46"
-file = "packages/twilight-factory/src/core.ts"
-line = 88
-column = 5
-level = 1
-comment = "Main's GH now reads through the unpaced client, so its polls skip the paced pool's rate pacing. Guessed from run 48109254967's large-repo log (pane stuck at checking), not proven: no spec was run locally."
-source = "pr #1713"
-created = 2026-12-08T16:56:03Z
