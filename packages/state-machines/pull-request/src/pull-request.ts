@@ -12,6 +12,8 @@ export interface PullRequestInput {
   newComments: boolean;
   // Labeled run-ci, and its newest own tests.yml run on its head failed after tf's latest push or comment on the PR.
   ownTestsFailed: boolean;
+  // Bisection narrowed a train's failed run to it, it has no commit since, and tf has not acted on it since (#1733).
+  trainCulprit: boolean;
   // Not a draft, auto-merge on, required checks passing, yet GitHub has reported it BLOCKED for minutes (#1274).
   stuck: boolean;
   // Its issue's agent works in the same worktree; one agent at a time there (#1489).
@@ -23,7 +25,7 @@ export type PullRequestInputs = { [K in keyof PullRequestInput]: AsyncIterable<P
 export const pullRequestState = (input: PullRequestInput): PullRequestState => {
   // Its agent working first keeps the worktree; the issue's agent waits for it.
   if (input.issueAgentWorking && !input.agentWorking) { return input.autoMerge ? "DISABLE_AUTOMERGE" : "WAIT"; }
-  const needsAgent = input.agentWorking || input.conflicted || input.newComments || input.ownTestsFailed;
+  const needsAgent = input.agentWorking || input.conflicted || input.newComments || input.ownTestsFailed || input.trainCulprit;
   // Auto-merge goes off before the agent starts, or the PR can merge under it (#1198).
   if (needsAgent) { return input.autoMerge ? "DISABLE_AUTOMERGE" : "AGENT"; }
   if (!input.autoMerge) { return "SET_TO_AUTOMERGE"; }

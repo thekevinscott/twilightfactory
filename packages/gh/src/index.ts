@@ -193,6 +193,7 @@ export * from "./subscriptions.js";
 export * from "./sign-in.js";
 export * from "./waits-on.js";
 export * from "./agent-prompts.js";
+export * from "./train-culprit.js";
 export type { Issue, IssueComment, LabeledIssue } from "./issue-watchers.js";
 export type { PullRequestCheck, PullRequestHead, PullRequestRun } from "./pull-request-head-watchers.js";
 export type { SubIssueChange } from "./sub-issues.js";

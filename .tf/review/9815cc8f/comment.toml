@@ -1,0 +1,9 @@
+target = "file"
+commit = "3ba4959a"
+file = "packages/state-machines/pull-request/src/pull-request.ts"
+line = 1
+column = 1
+level = 0
+comment = "The pull-request machine gains a `trainCulprit` input that enters the agent machine. Inert until train bisection writes the culprit comment."
+source = "issue #1733"
+created = 2026-12-08T17:34:05Z

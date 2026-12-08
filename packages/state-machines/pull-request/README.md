@@ -5,6 +5,7 @@ Inputs:
 - its local worktree, `.worktrees/<head branch>` (git)
 - `.state/pr/agent.json` in the worktree, separate from the issue's `.state/agent/agent.json`
 - its labels, and its newest `tests.yml` run on its head (GitHub)
+- tf's culprit comment on it, from a train's bisection, and its head commit's date (GitHub)
 - whether an agent is working on the PR: from its start until it has delivered or commented
 - whether its issue's agent is working: `.state/agent/agent.json` in the same worktree says `working`
 - its merge state, auto-merge request and required checks (GitHub)
@@ -25,7 +26,9 @@ flowchart TD
     NC -- yes --> AWM
     NC -- no --> RF{Labeled run-ci and its newest<br/>own tests run failed since<br/>tf last acted on it?}
     RF -- yes --> AWM
-    RF -- no --> AM{Set to auto-merge?}
+    RF -- no --> TC{A train's culprit with no<br/>commit or tf comment since?}
+    TC -- yes --> AWM
+    TC -- no --> AM{Set to auto-merge?}
     AM -- no --> SAM[SET_TO_AUTOMERGE]
     AM -- yes --> ST{Blocked for minutes with its<br/>required checks passing?}
     ST -- yes --> STK[STUCK]
@@ -42,6 +45,8 @@ Auto-merge is on only while no agent is working, so the PR can't merge under an 
 
 A `run-ci` PR is judged by its own `tests.yml` run on its head, so a failed one blocks it until a new head passes. An agent fixes it forward; its push starts a new run (#893). A failed run counts only if it finished after tf last acted, so an agent that can't fix it and finishes with nothing isn't started again on the same run. It also counts only once "Main is green" has failed the PR after that run finished: a run that fails only what main fails passes the gate and merges, so no agent starts on it (#1200).
 
+With `merge = "train"`, a failed train run is bisected, and the pull request it narrows to gets tf's comment `<!-- tf:culprit run=N -->` naming the run (#1733). Its agent then starts with that run's log in its worktree, as a `run-ci` PR's does (#1721). It stays out of every train until it has a commit newer than the comment; its agent's push lets it back in. A later tf comment, such as the agent's reply that it can't fix it, ends the call for an agent, so it isn't started again on the same mark. Without trains nothing writes the comment, so nothing changes.
+
 A pull request is stuck when it isn't a draft, has auto-merge on and its required checks passing, and GitHub still reports it `BLOCKED` 10 minutes after the latest of auto-merge going on, its head commit and its last required check. Some repo rule blocks it: a ruleset, signed commits, a review. tf doesn't need to know which. STUCK does nothing on GitHub; the pane labels the pull request `stuck` (#1274).
 
 Actions:
@@ -55,5 +60,5 @@ Actions:
 
 `twilight-pull-request-machine`, on the [generic machine](../state-machine/README.md). It only decides; tf acts on the state.
 
-- `pullRequestState({ agentWorking, autoMerge, conflicted, newComments, ownTestsFailed, stuck, issueAgentWorking })` returns `DISABLE_AUTOMERGE`, `SET_TO_AUTOMERGE`, `AGENT`, `STUCK` or `WAIT`. `newComments` means since tf last acted on the PR. `ownTestsFailed` means it is labeled `run-ci` and its newest `tests.yml` run on its head failed or timed out after tf last acted on the PR, and "Main is green" failed on its head after that run finished. `stuck` follows the rule above. `issueAgentWorking` means the issue's agent is working in the PR's worktree. `AGENT` enters the [agent machine](../agent/README.md) with the PR's parameters.
+- `pullRequestState({ agentWorking, autoMerge, conflicted, newComments, ownTestsFailed, trainCulprit, stuck, issueAgentWorking })` returns `DISABLE_AUTOMERGE`, `SET_TO_AUTOMERGE`, `AGENT`, `STUCK` or `WAIT`. `newComments` means since tf last acted on the PR. `trainCulprit` follows the culprit rule above. `ownTestsFailed` means it is labeled `run-ci` and its newest `tests.yml` run on its head failed or timed out after tf last acted on the PR, and "Main is green" failed on its head after that run finished. `stuck` follows the rule above. `issueAgentWorking` means the issue's agent is working in the PR's worktree. `AGENT` enters the [agent machine](../agent/README.md) with the PR's parameters.
 - `pullRequestMachine(inputs)` runs it over an async iterable per input.

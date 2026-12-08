@@ -2,7 +2,8 @@
 // what its client holds, so these send only what it doesn't hold yet (#1403).
 import type { Octokit } from "@octokit/rest";
 import { issuePullRequests } from "./fix-pull-requests.js";
-import { headRun, isRed, RUN_CI_LABEL, type Run, WORKFLOW } from "./index.js";
+import { commitDate, headRun, isRed, RUN_CI_LABEL, type Run, WORKFLOW } from "./index.js";
+import { culpritMark, workflowRun } from "./train-culprit.js";
 
 const split = (repo: string) => {
   const [owner = "", name = ""] = repo.split("/");
@@ -46,20 +47,30 @@ export interface PullRequestThread {
   head: string;
   base: string;
   comments: ThreadComment[];
-  // A run-ci pull request is judged by its own tests run (#893): its run at the head, when that failed or timed out.
+  // A run-ci pull request is judged by its own tests run (#893): its run at the head, when that failed or timed out. A
+  // train's culprit gets the train run bisection blamed it for, until its head moves past the mark (#1733).
   failedRun?: Run;
 }
+
+const culpritRun = async (github: Octokit, repo: string, sha: string, comments: ThreadComment[]): Promise<Run | undefined> => {
+  const mark = culpritMark(comments);
+  if (mark === undefined) { return undefined; }
+  const pushedAt = await commitDate(github, repo, sha);
+  if (pushedAt !== undefined && Date.parse(pushedAt) >= Date.parse(mark.createdAt)) { return undefined; }
+  return workflowRun(github, repo, mark.runId);
+};
 
 export const pullRequestThread = async (github: Octokit, repo: string, number: number): Promise<PullRequestThread> => {
   const [{ data }, comments] = await Promise.all([github.rest.pulls.get({ ...split(repo), pull_number: number }), humanComments(github, repo, number)]);
   const runCi = (data.labels ?? []).some(({ name }) => name === RUN_CI_LABEL);
   const run = runCi ? await headRun(github, repo, data.head.sha, WORKFLOW) : null;
+  const failedRun = run && isRed(run) ? run : await culpritRun(github, repo, data.head.sha, comments);
   return {
     number,
     url: data.html_url,
     head: data.head.ref,
     base: data.base.ref,
     comments,
-    ...(run && isRed(run) ? { failedRun: run } : {}),
+    ...(failedRun ? { failedRun } : {}),
   };
 };

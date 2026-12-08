@@ -1,0 +1,6 @@
+target = "pr"
+commit = "3ba4959a"
+level = 2
+comment = "Guessed the culprit mark's shape: a tf comment `<!-- tf:culprit run=N -->` on the PR, cleared by a newer head commit. Picked so it needs no stored state and rides the comment events tf already keeps. Bisection (#1726's other parts) should write it with `gh.markTrainCulprit` and build trains with `trainCulprit` from pull-request-tick.ts. This branch also merges #1721's unmerged branch for the log file."
+source = "issue #1733"
+created = 2026-12-08T17:34:05Z

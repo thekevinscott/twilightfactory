@@ -104,6 +104,24 @@ export const ownTestsFailed = async (github: GitHub, repo: string, pr: OpenPullR
   return gateHolds(github, repo, pr, run.updatedAt, facts);
 };
 
+// Bisection marked it the culprit of a failed train run, and its head is older than the mark (#1733). Train code leaves
+// it out of every train while this holds; a new commit lets it back in.
+export const trainCulprit = async (tick: Pick<PullRequestTick, "github" | "repo" | "comments" | "facts">, pr: OpenPullRequest) => {
+  const mark = gh.culpritMark(await knownComments(tick, pr.number));
+  if (mark === undefined) { return false; }
+  const pushedAt = await headPushed(tick.github, tick.repo, pr, tick.facts);
+  return pushedAt === undefined || Date.parse(mark.createdAt) > Date.parse(pushedAt);
+};
+
+// Its agent starts once per mark: a later tf comment, such as the agent's reply that it can't fix it, ends the call.
+const culpritNeedsAgent = async (tick: Pick<PullRequestTick, "github" | "repo" | "comments" | "facts">, pr: OpenPullRequest) => {
+  if (!(await trainCulprit(tick, pr))) { return false; }
+  const all = await knownComments(tick, pr.number);
+  const mark = gh.culpritMark(all);
+  const acted = latest(all.filter(comment => targetLastChange([comment]) === undefined && gh.culpritMark([comment]) === undefined).map(({ createdAt }) => createdAt));
+  return mark !== undefined && (acted === undefined || Date.parse(mark.createdAt) > Date.parse(acted));
+};
+
 const prAgentWorking = (cwd: string, pr: OpenPullRequest) =>
   agentWorking({ cwd, branch: pr.head, from: pr.head, stateFile: PULL_REQUEST_STATE_FILE, delivered: dir => pushed(dir, pr.head) });
 
@@ -136,11 +154,12 @@ export const pullRequestInput = async (
   // A draft counts as auto-merge off, so SET_TO_AUTOMERGE marks it ready (#1233).
   const autoMerge = pr.autoMerge && !pr.draft;
   const issueAgentWorking = await otherAgentRunning(cwd, pr.head, ISSUE_STATE_FILE);
-  const none = { autoMerge, conflicted: false, newComments: false, ownTestsFailed: false, stuck: false, issueAgentWorking };
+  const none = { autoMerge, conflicted: false, newComments: false, ownTestsFailed: false, trainCulprit: false, stuck: false, issueAgentWorking };
   if (await prAgentWorking(cwd, pr)) { return { ...none, agentWorking: true }; }
   if (await conflicted()) { return { ...none, agentWorking: false, conflicted: true }; }
   if (await newComments(tick, pr)) { return { ...none, agentWorking: false, newComments: true }; }
   if (await ownTestsFailed(github, repo, pr, tick.comments, tick.facts)) { return { ...none, agentWorking: false, ownTestsFailed: true }; }
+  if (await culpritNeedsAgent(tick, pr)) { return { ...none, agentWorking: false, trainCulprit: true }; }
   return { ...none, agentWorking: false, stuck: autoMerge && (await blocked()) };
 };
 
@@ -153,7 +172,8 @@ const agentOf = (tick: PullRequestTick, pr: OpenPullRequest, conflicting: boolea
   if (!requests) { return nothing; }
   return async () => {
     const all = await knownComments(tick, pr.number);
-    const changes = [targetLastChange(all), conflicting ? await baseLastCommit(github, repo, pr, tick.facts) : undefined].filter(at => at !== undefined);
+    // A culprit mark is tf's own comment, yet it asks for a run, so it counts as a change (#1733).
+    const changes = [targetLastChange(all), conflicting ? await baseLastCommit(github, repo, pr, tick.facts) : undefined, gh.culpritMark(all)?.createdAt].filter(at => at !== undefined);
     const launch = requestAgent(requests, { kind: "pr", number: pr.number });
     const target = pullRequestAgent({ github, repo, cwd, pr, launch });
     const state = await agentStep(target, { lastChange: latest(changes) });

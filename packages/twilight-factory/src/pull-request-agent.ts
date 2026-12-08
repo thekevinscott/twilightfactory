@@ -11,7 +11,7 @@ const commentDir = PULL_REQUEST_STATE_FILE.replace(/\/[^/]+$/, "");
 
 const failedRunStep = (failedRun: string | undefined) =>
   failedRun
-    ? "\n   The pull request's own tests run failed; it is below. Find the cause in the code and fix it forward, so the next run passes. Never weaken or skip a test to make it pass."
+    ? "\n   A tests run failed on the pull request's changes: its own run, or a train's that bisection narrowed to it. It is below. Find the cause in the code and fix it forward, so the next run passes. Never weaken or skip a test to make it pass."
     : "";
 
 const failedRunSection = (failedRun: string | undefined) => (failedRun ? `\n\nThe failed tests run:\n\n${failedRun}` : "");
