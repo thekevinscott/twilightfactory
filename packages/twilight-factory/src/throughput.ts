@@ -1,0 +1,81 @@
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+
+export interface Merge {
+  sha: string;
+  at: string;
+  pullRequest: number | null;
+  issue: number | null;
+  lines: number;
+}
+
+export interface Day {
+  day: string;
+  merges: number;
+  issues: number;
+  lines: number;
+  medianGapMinutes: number | null;
+}
+
+const git = async (cwd: string, args: string[]) => (await promisify(execFile)("git", args, { cwd, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 })).stdout;
+
+const parse = (chunk: string): Merge => {
+  const [header = "", ...rest] = chunk.trim().split("\n");
+  const [sha = "", at = "", subject = ""] = header.split("\t");
+  const stat = rest.join(" ");
+  const count = (kind: string) => Number(stat.match(new RegExp(`(\\d+) ${kind}`))?.[1] ?? 0);
+  return {
+    sha,
+    at: new Date(at).toISOString(),
+    pullRequest: Number(subject.match(/^Merge pull request #(?<number>\d+)/)?.groups?.number) || null,
+    issue: Number(subject.match(/ from \S+\/issue-(?<number>\d+)$/)?.groups?.number) || null,
+    lines: count("insertion") + count("deletion"),
+  };
+};
+
+const median = (values: number[]) => {
+  if (values.length === 0) { return null; }
+  const sorted = [...values].sort((a, b) => a - b);
+  const middle = Math.floor(sorted.length / 2);
+  return Math.round(sorted.length % 2 ? sorted[middle] as number : ((sorted[middle - 1] as number) + (sorted[middle] as number)) / 2);
+};
+
+// Read from the merges on origin/main alone, so it needs neither GitHub nor stored state (#1646).
+export const throughput = async (cwd: string, since: string) => {
+  const from = `${since}T00:00:00Z`;
+  const range = ["--first-parent", "--merges", "origin/main"];
+  // biome-ignore lint/security/noSecrets: a git log format, not a secret.
+  const format = "--format=%x1e%H%x09%cI%x09%s";
+  const log = await git(cwd, ["log", "--reverse", "--diff-merges=first-parent", "--shortstat", format, `--since=${from}`, ...range]);
+  const merges = log.split("\x1e").filter(chunk => chunk.trim()).map(parse);
+  const before = (await git(cwd, ["log", "-1", "--format=%cI", `--until=${from}`, ...range])).trim();
+  let previous = before ? Date.parse(before) : undefined;
+  const days = new Map<string, Day & { gaps: number[] }>();
+  for (const merge of merges) {
+    const day = merge.at.slice(0, 10);
+    const entry = days.get(day) ?? { day, merges: 0, issues: 0, lines: 0, medianGapMinutes: null, gaps: [] };
+    entry.merges += 1;
+    entry.issues += merge.issue ? 1 : 0;
+    entry.lines += merge.lines;
+    const at = Date.parse(merge.at);
+    if (previous !== undefined) { entry.gaps.push((at - previous) / 60_000); }
+    previous = at;
+    days.set(day, entry);
+  }
+  return {
+    days: [...days.values()].map(({ gaps, ...day }): Day => Object.assign(day, { medianGapMinutes: median(gaps) })),
+    merges,
+  };
+};
+
+const gap = (minutes: number | null) => {
+  if (minutes === null) { return "-"; }
+  return minutes < 60 ? `${minutes}m` : `${Math.floor(minutes / 60)}h${String(minutes % 60).padStart(2, "0")}m`;
+};
+
+export const throughputTable = (days: Day[]) => {
+  const most = Math.max(1, ...days.map(day => day.merges));
+  const rows = [["day", "merges", "issues", "lines", "gap", ""], ...days.map(day => [day.day, String(day.merges), String(day.issues), String(day.lines), gap(day.medianGapMinutes), "#".repeat(Math.ceil((40 * day.merges) / most))])];
+  const widths = rows[0]?.map((_, column) => Math.max(...rows.map(row => (row[column] ?? "").length))) ?? [];
+  return rows.map(row => row.map((cell, column) => cell.padEnd(widths[column] ?? 0)).join("  ").trimEnd()).join("\n");
+};

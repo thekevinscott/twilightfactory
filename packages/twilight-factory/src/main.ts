@@ -6,12 +6,10 @@ import { fileURLToPath } from "node:url";
 import { Argument, Command } from "commander";
 import type { CreateAgentSessionRuntimeFactory } from "@earendil-works/pi-coding-agent";
 import { stageClaudeExecutable } from "./claude-executable.js";
+import { registerThroughput } from "./throughput-command.js";
 
 const require = createRequire(import.meta.url);
-const { version, description } = require("../package.json") as {
-  version: string;
-  description: string;
-};
+const { version, description } = require("../package.json") as { version: string; description: string };
 
 // With no last-seen version, Pi takes it for a fresh install and shows no changelog.
 const OVERRIDES = {
@@ -81,6 +79,8 @@ program
     const [{ parseValue }, { loopSetSetting }] = await Promise.all([import("./setting-value.js"), import("./state.js")]);
     await loopSetSetting(process.cwd(), key, parseValue(value));
   });
+
+registerThroughput(program);
 
 program.command("review-server").description("print the URL of this checkout's review site, starting its Vite server unless one runs")
   .action(async () => (await import("./review-server.js")).reviewServer(process.cwd()));

@@ -202,3 +202,4 @@ export type { Issue, IssueComment, LabeledIssue } from "./issue-watchers.js";
 export type { PullRequestCheck, PullRequestHead, PullRequestRun } from "./pull-request-head-watchers.js";
 export type { SubIssueChange } from "./sub-issues.js";
 export * from "./green-branch.js";
+export * from "./train-rules.js";

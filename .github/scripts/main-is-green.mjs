@@ -62,7 +62,37 @@ const TEST_HARNESS = ['.github/workflows/tests.yml', '.github/actions/setup-test
 export const testHarnessChanges = paths =>
   paths.filter(path => TEST_HARNESS.some(harness => (harness.endsWith('/') ? path.startsWith(harness) : path === harness)));
 
+// A patch whose every edit moves a `uses:` action to another version of itself. That doesn't change what the run tests.
+const USES = /^\s*(?:-\s+)?uses:\s*[^@\s]+@\S+\s*$/;
+export const onlyActionBumps = patch => {
+  if (typeof patch !== 'string') { return false; }
+  const removed = [];
+  const added = [];
+  for (const line of patch.split('\n')) {
+    const [sign] = line;
+    if (line.startsWith('@@') || (sign !== '-' && sign !== '+')) { continue; }
+    const body = line.slice(1);
+    if (!USES.test(body)) { return false; }
+    (sign === '-' ? removed : added).push(body.replace(/@\S+/, '@'));
+  }
+  return removed.length > 0 && removed.length === added.length && removed.every((line, i) => line === added[i]);
+};
+
+// `files` as GitHub lists a pull request's files.
+export const harnessChangesOf = files =>
+  testHarnessChanges(
+    files
+      .filter(file => !(file.status === 'modified' && onlyActionBumps(file.patch)))
+      .flatMap(file => [file.filename, file.previous_filename].filter(Boolean)),
+  );
+
 export const newFailures = (own, onMain) => (own === null || onMain === null ? null : own.filter(failure => !onMain.includes(failure)));
+
+// tf reads this annotation off the gate's check run and lists it first in a run-ci pull request's agent prompt (#1664).
+export const BEYOND_MAIN_TITLE = 'Failures beyond main';
+const escapeData = text => text.replaceAll('%', '%25').replaceAll('\r', '%0D').replaceAll('\n', '%0A');
+export const beyondMainAnnotation = failures =>
+  failures?.length ? `::error title=${BEYOND_MAIN_TITLE}::${escapeData(failures.join('\n'))}` : null;
 
 // GitHub takes a few seconds to list a dispatched run. The dispatching gate run waits for it,
 // so the next gate run on the head, queued behind it, finds the run instead of dispatching another (#1677).
@@ -118,23 +148,46 @@ export const decide = ({ optedIn, ownRun = null, mainRun = null, fix = null, new
   return { pass: false, dispatch: false, message: `main is red (${mainRun.conclusion}): ${mainRun.html_url}` };
 };
 
-const main = async () => {
-  const { GH_TOKEN, REPO, PR, HEAD_SHA, HEAD_REF } = process.env;
+// How long to wait before retrying a rate-limited response, or null when it isn't one. Gate runs share the
+// workflow token's limit, so a burst of them can spend it before a run-ci head's tests are dispatched (#1790).
+export const rateLimitWait = (status, headers, body, now) => {
+  if (status !== 403 && status !== 429) { return null; }
+  const retryAfter = Number(headers.get('retry-after'));
+  if (retryAfter > 0) { return retryAfter * 1000; }
+  if (headers.get('x-ratelimit-remaining') === '0') {
+    return Math.max(0, Number(headers.get('x-ratelimit-reset')) * 1000 - now()) + 1000;
+  }
+  return status === 429 || /rate limit/i.test(body) ? 60_000 : null;
+};
+
+const RATE_LIMIT_TRIES = 5;
+
+export const gate = async ({ env, fetch, sleep, now }) => {
+  const { GH_TOKEN, REPO, PR, HEAD_SHA, HEAD_REF } = env;
+  const request = async (path, init = {}) => {
+    for (let attempt = 1; ; attempt += 1) {
+      const response = await fetch(`https://api.github.com/repos/${REPO}${path}`, {
+        ...init,
+        headers: { authorization: `Bearer ${GH_TOKEN}`, accept: 'application/vnd.github+json' },
+      });
+      if (response.ok || attempt === RATE_LIMIT_TRIES) { return response; }
+      const body = await response.clone().text();
+      const wait = rateLimitWait(response.status, response.headers, body, now);
+      if (wait === null) { return response; }
+      console.log(`${init.method ?? 'GET'} ${path}: rate limited (${response.status}); retrying in ${Math.ceil(wait / 1000)}s`);
+      await sleep(wait);
+    }
+  };
   const api = async (path, init = {}) => {
-    const response = await fetch(`https://api.github.com/repos/${REPO}${path}`, {
-      ...init,
-      headers: { authorization: `Bearer ${GH_TOKEN}`, accept: 'application/vnd.github+json' },
-    });
+    const response = await request(path, init);
     if (!response.ok) { throw new Error(`${init.method ?? 'GET'} ${path}: ${response.status} ${await response.text()}`); }
     return response.status === 204 ? null : response.json();
   };
 
-  const workflow = await fetch(`https://api.github.com/repos/${REPO}/actions/workflows/${WORKFLOW}`, {
-    headers: { authorization: `Bearer ${GH_TOKEN}` },
-  });
+  const workflow = await request(`/actions/workflows/${WORKFLOW}`);
   if (workflow.status === 404) {
     console.log(`No ${WORKFLOW} in ${REPO}.`);
-    return;
+    return null;
   }
 
   // Read the labels fresh: a re-run replays the original event payload.
@@ -183,22 +236,25 @@ const main = async () => {
     return runFailures(jobs, reports);
   };
   const changedFiles = async () => {
-    const paths = [];
+    const all = [];
     for (let page = 1; ; page += 1) {
       const files = await api(`/pulls/${PR}/files?per_page=100&page=${page}`);
-      paths.push(...files.flatMap(file => [file.filename, file.previous_filename].filter(Boolean)));
-      if (files.length < 100) { return paths; }
+      all.push(...files);
+      if (files.length < 100) { return all; }
     }
   };
   const decideOwn = async () => {
-    const harnessChanges = testHarnessChanges(await changedFiles());
+    const harnessChanges = harnessChangesOf(await changedFiles());
     const ownRun = (await runs(`head_sha=${HEAD_SHA}&per_page=1`))[0] ?? null;
     if (harnessChanges.length > 0 || ownRun?.status !== 'completed' || ownRun.conclusion === 'success') {
       return decide({ optedIn, ownRun, harnessChanges });
     }
     const mainRun = await lastMainRun();
     if (mainRun === null || !isRed(mainRun)) { return decide({ optedIn, ownRun, mainRun }); }
-    return decide({ optedIn, ownRun, mainRun, newFailures: newFailures(await failuresOf(ownRun.id), await failuresOf(mainRun.id)) });
+    const beyondMain = newFailures(await failuresOf(ownRun.id), await failuresOf(mainRun.id));
+    const annotation = beyondMainAnnotation(beyondMain);
+    if (annotation !== null) { console.log(annotation); }
+    return decide({ optedIn, ownRun, mainRun, newFailures: beyondMain });
   };
   const result = optedIn ? await decideOwn() : await decideMain();
 
@@ -209,9 +265,15 @@ const main = async () => {
     });
     await waitForListed(
       async () => (await runs(`head_sha=${HEAD_SHA}&per_page=1`))[0] ?? null,
-      () => delay(2000),
+      () => sleep(2000),
     );
   }
+  return result;
+};
+
+const main = async () => {
+  const result = await gate({ env: process.env, fetch: globalThis.fetch, sleep: delay, now: Date.now });
+  if (result === null) { return; }
   // An error annotation puts the reason on the check run, where tf reads it (#1794).
   console.log(result.pass ? result.message : `::error::${result.message}`);
   if (!result.pass) { process.exitCode = 1; }
