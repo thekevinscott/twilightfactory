@@ -6,6 +6,7 @@ import type { AgentStateFile } from 'twilight-agent-machine';
 import * as gh from 'twilight-gh';
 import { type IssueInput, type IssueInputs, type IssueState, issueMachine } from 'twilight-issue-machine';
 import type { Launch } from './agent-requests.js';
+import { type Config, loadConfig } from './config.js';
 import { agentTable } from './agent-table.js';
 import { agentWorktree, branchIssue, issueBranch } from './agent-worktree.js';
 import { entity } from './entity.js';
@@ -27,6 +28,7 @@ export interface IssueMachinesOptions {
   // Stops it (AgentRequests.stop). Without it, STOP_AGENT only marks the state file.
   stop?: (issue: number) => void;
   onError: (error: unknown) => void;
+  config?: () => Promise<Config>;
 }
 
 // One machine input, fed by pushes.
@@ -94,7 +96,16 @@ const agentStateOf = (file: string) =>
 // tf's side of the issue machine: one machine per issue, its inputs from GitHub's events and the issue's worktree.
 // A new state runs its action, except an agent's start; so does `tick`, which stands for the worktree and the agent's
 // process, which no event reaches.
-export const issueMachines = ({ events, github, repo, cwd, launch, stop: stopAgent = () => undefined, onError }: IssueMachinesOptions) => {
+export const issueMachines = ({
+  events,
+  github,
+  repo,
+  cwd,
+  launch,
+  stop: stopAgent = () => undefined,
+  onError,
+  config = () => loadConfig(cwd),
+}: IssueMachinesOptions) => {
   const tracked = new Map<number, Tracked>();
   const epicOf = new Map<number, number>();
   // Read once per tick, shared by every issue.
@@ -114,6 +125,8 @@ export const issueMachines = ({ events, github, repo, cwd, launch, stop: stopAge
       entry.commentsRead = true;
     }
     const { title, labels } = entry.issue;
+    // A broken config leaves tf on the default, merging into main, as the pull-request and train ticks do.
+    const merge = (await config().catch(() => undefined))?.merge;
     const target = issueAgent({
       github,
       repo,
@@ -121,6 +134,7 @@ export const issueMachines = ({ events, github, repo, cwd, launch, stop: stopAge
       issue: { number, title, labels },
       launch: launch(number, labels),
       closed: () => entry.issue?.state === 'closed',
+      merge,
     });
     const input = { labels, lastChange: targetLastChange(entry.comments) };
     // The issue's state stays AGENT, so nothing but the minute's tick would step it again to start the agent (#1333).
