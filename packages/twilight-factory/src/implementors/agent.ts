@@ -97,7 +97,12 @@ export const agentImplementor = (target: AgentTarget, seen?: string): Implemento
       // from today's base (#1164).
       await git(dir, "fetch", "-q", "origin", target.from).catch(() => undefined);
       const ahead = await git(dir, "rev-list", "--count", `origin/${target.from}..HEAD`).catch(() => "unknown");
-      if (ahead === "0") { await git(dir, "merge", "-q", "--ff-only", `origin/${target.from}`).catch(() => undefined); }
+      if (ahead === "0") {
+        const before = await git(dir, "rev-parse", "HEAD").catch(() => undefined);
+        await git(dir, "merge", "-q", "--ff-only", `origin/${target.from}`).catch(() => undefined);
+        // The new base can add a dependency (#1426).
+        if ((await git(dir, "rev-parse", "HEAD").catch(() => undefined)) !== before) { await setUpWorktree(target.cwd, dir); }
+      }
       const state = await readState(stateFile);
       await writeState(stateFile, { ...state, tries: (state.tries ?? 0) + 1 });
       await target.launch(dir, stateFile, seen);
