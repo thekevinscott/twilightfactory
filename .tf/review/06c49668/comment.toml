@@ -1,0 +1,6 @@
+target = "pr"
+commit = "ce9d7869"
+level = 2
+comment = "The site renders the docs where they live, so page URLs mirror repo paths (`/packages/gh/README.html`) and their relative links keep working. Rewriting them to short URLs would break those links. If configure-pages can't enable Pages with the workflow token, set Pages' source to GitHub Actions in the repo settings."
+source = "issue #1525"
+created = 2026-12-08T02:51:41Z

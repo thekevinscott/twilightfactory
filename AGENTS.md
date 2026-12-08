@@ -132,6 +132,7 @@ Never work around a decision Kevin made, and that holds for the fixer too. If a 
 
 Nothing waits on Kevin's approval, a state machine or stored-state change included. Every PR opens ready with auto-merge on, and he reviews after the merge.
 
+<!-- #region flags -->
 ## Flags
 
 Nothing waits on review, so flag anything Kevin might want to find later. A flag is a file, never a marker in code, a commit message or a PR body. Write one per flag at `.tf/review/{hash}/comment.toml`, where `{hash}` is a short random hex name (`openssl rand -hex 4`), and commit it with the change:
@@ -180,6 +181,7 @@ Find the unreviewed ones, or those from a threshold up:
 grep -L '^\[reviewed\]' .tf/review/*/comment.toml
 grep -l '^level = [01]' .tf/review/*/comment.toml
 ```
+<!-- #endregion flags -->
 
 ## Issues
 
