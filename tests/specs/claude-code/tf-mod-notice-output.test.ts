@@ -41,7 +41,7 @@ test("It shows a failed pull of main as a fixed label in the pane, with none of 
   expect(term.getByText('is disabled').cells).toEqual([]);
 });
 
-test("A later successful pull of main clears the label, even when main had nothing new", async ({ terminal }) => {
+test('A later successful pull of main clears the label, even when main had nothing new', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const journal = loopJournal();
   const env = { ...proxyEnv('pr-pane/recent', log), GH_TOKEN: 'gho_mod', TF_JOURNAL: journal.file };

@@ -34,10 +34,10 @@ export const lineOf = (pool: string, paced: boolean, background: boolean, sent: 
 // wait on that slot forever (#1570). It goes out in the slot it is already in.
 const inLines = new AsyncLocalStorage<ReadonlySet<string>>();
 
-export const inLine = <T>(key: string | undefined, send: () => Promise<T>): Promise<T> => {
+export const inLine = <T>(key: string | undefined, send: () => Promise<T>, priority = 5): Promise<T> => {
   const held = inLines.getStore() ?? new Set<string>();
   if (key === undefined || held.has(key)) {
     return send();
   }
-  return line(key).schedule({ expiration: stallMs() }, () => inLines.run(new Set([...held, key]), send));
+  return line(key).schedule({ priority, expiration: stallMs() }, () => inLines.run(new Set([...held, key]), send));
 };
