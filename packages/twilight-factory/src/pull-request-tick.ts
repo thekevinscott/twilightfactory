@@ -1,11 +1,14 @@
+import path from "node:path";
 import * as gh from "twilight-gh";
 import { type PullRequestInput, type PullRequestState, pullRequestState } from "twilight-pull-request-machine";
 import { type AgentRequests, requestAgent, resumeIf } from "./agent-requests.js";
 import { agentTable } from "./agent-table.js";
+import { worktreesDir } from "./agent-worktree.js";
 import { type Action, type GitHub, nothing, pushed } from "./implementors/action.js";
 import { agentStep, agentWorking, otherAgentRunning, targetLastChange } from "./implementors/agent.js";
 import { ISSUE_STATE_FILE } from "./implementors/issue.js";
 import { PULL_REQUEST_STATE_FILE, type PullRequestRef, pullRequestImplementor, pullRequestAgent } from "./implementors/pull-request.js";
+import { worktrees } from "./worktrees.js";
 import { baseDate, commitDate, gateVerdict, headRun, keepHeads, type PullRequestFacts } from "./pull-request-facts.js";
 
 export { addCheck, addHead, addRun, type PullRequestFacts, pullRequestFacts } from "./pull-request-facts.js";
@@ -210,6 +213,40 @@ export const tickPullRequestNumber = async (tick: PullRequestTick, number: numbe
   return tickPullRequest(tick, pr, conflictingIn(states, number), stuckIn(tick.github, tick.repo, states, number));
 };
 
+// A merged or closed pull request leaves the open list, so an agent still working for it is found by its worktree's
+// state file. Only such a worktree costs a read, of its branch's pull requests, and once stopped it costs none (#1836).
+const closedWithAgent = async (cwd: string, open: OpenPullRequest[]) => {
+  const heads = new Set(open.map(({ head }) => head));
+  const found: string[] = [];
+  const root = await worktreesDir(cwd);
+  const all = await worktrees(cwd);
+  for (const { path: dir, branch } of all) {
+    if (branch === undefined || heads.has(branch) || dir !== path.join(root, branch)) { continue; }
+    if (await otherAgentRunning(cwd, branch, PULL_REQUEST_STATE_FILE)) { found.push(branch); }
+  }
+  return found;
+};
+
+const closedOn = async (github: GitHub, repo: string, branch: string) =>
+  (await gh.branchPullRequests(github, repo, branch)).filter(({ closed }) => closed).toSorted((a, b) => b.number - a.number)[0];
+
+const closedInput: PullRequestInput = { agentWorking: true, autoMerge: false, conflicted: false, newComments: false, ownTestsFailed: false, culprit: false, stuck: false, issueAgentWorking: false, closed: true };
+
+// Without agent requests from the host, tf runs no agents, so it has none to stop.
+const tickClosedPullRequests = async (tick: PullRequestTick, open: OpenPullRequest[], onError: (number: number, error: unknown) => void) => {
+  const { github, repo, cwd, requests } = tick;
+  if (!requests) { return; }
+  const branches = await closedWithAgent(cwd, open);
+  for (const branch of branches) {
+    const closed = await closedOn(github, repo, branch);
+    if (!closed) { continue; }
+    const pr = { number: closed.number, nodeId: "", draft: closed.draft, head: branch };
+    await pullRequestImplementor({ github, repo, pr, agent: nothing, stopAgent: requests.stop, cwd })[pullRequestState(closedInput)]().catch((error: unknown) => {
+      onError(pr.number, error);
+    });
+  }
+};
+
 // Which open pull requests conflict and which GitHub blocks come from one query, asked only once a machine looks at them.
 // Only the blocked ones cost the details query.
 export const tickPullRequests = async (tick: PullRequestTick, onError: (number: number, error: unknown) => void) => {
@@ -224,6 +261,7 @@ export const tickPullRequests = async (tick: PullRequestTick, onError: (number: 
   const stuckOne = (number: number) => async () =>
     (await states()).blocked.has(number) && (await details()).some(detail => detail.number === number && gh.isStuck(detail));
   const ticked: [number, PullRequestState][] = [];
+  await tickClosedPullRequests(tick, open, onError);
   for (const pr of open) {
     await tickPullRequest(tick, pr, conflictingIn(states, pr.number), stuckOne(pr.number)).then(
       state => {
