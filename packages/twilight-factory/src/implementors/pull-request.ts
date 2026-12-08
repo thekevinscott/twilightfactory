@@ -39,28 +39,33 @@ export interface PullRequestAgentContext {
   github: GitHub;
   repo: string;
   cwd: string;
-  pr: PullRequestRef;
+  pr: PullRequestRef & { labels?: string[] };
   launch: AgentTarget["launch"];
 }
 
 // Only an issue's PR has a body tf wrote, so only that one follows its branch (#1188).
 const ISSUE_BRANCH = /^issue-(?<issue>\d+)$/;
 
-export const pullRequestAgent = ({ github, repo, cwd, pr, launch }: PullRequestAgentContext): AgentTarget => ({
-  github,
-  repo,
-  cwd,
-  number: pr.number,
-  branch: pr.head,
-  from: pr.head,
-  stateFile: PULL_REQUEST_STATE_FILE,
-  launch,
-  deliver: async dir => {
-    const issue = ISSUE_BRANCH.exec(pr.head)?.groups?.issue;
-    const body = issue ? await pullRequestBody(dir, Number(issue)) : undefined;
-    await push(dir, pr.head);
-    if (body !== undefined) { await gh.updatePullRequestBody(github, repo, pr.number, body); }
-  },
-  delivered: dir => pushed(dir, pr.head),
-  keepStateFile: false,
-});
+// A run-ci PR fixes a failing main. Its agent is the fixer, so like an issue's it never rests on a comment (#1663).
+export const pullRequestAgent = ({ github, repo, cwd, pr, launch }: PullRequestAgentContext): AgentTarget => {
+  const issue = ISSUE_BRANCH.exec(pr.head)?.groups?.issue;
+  const fixer = pr.labels?.includes(gh.RUN_CI_LABEL) ?? false;
+  return {
+    github,
+    repo,
+    cwd,
+    number: pr.number,
+    branch: pr.head,
+    from: pr.head,
+    stateFile: PULL_REQUEST_STATE_FILE,
+    launch,
+    deliver: async dir => {
+      const body = issue ? await pullRequestBody(dir, Number(issue)) : undefined;
+      await push(dir, pr.head);
+      if (body !== undefined) { await gh.updatePullRequestBody(github, repo, pr.number, body); }
+    },
+    delivered: dir => pushed(dir, pr.head),
+    keepStateFile: false,
+    ...(fixer ? { restarts: true, ...(issue ? { blockedOn: Number(issue) } : {}) } : {}),
+  };
+};

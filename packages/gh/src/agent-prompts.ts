@@ -46,6 +46,8 @@ export interface PullRequestThread {
   head: string;
   base: string;
   comments: ThreadComment[];
+  // Labeled run-ci: it fixes a failing main, so its agent is the fixer (#1663).
+  fixer: boolean;
   // A run-ci pull request is judged by its own tests run (#893): its run at the head, when that failed or timed out.
   failedRun?: Run;
 }
@@ -60,6 +62,7 @@ export const pullRequestThread = async (github: Octokit, repo: string, number: n
     head: data.head.ref,
     base: data.base.ref,
     comments,
+    fixer: runCi,
     ...(run && isRed(run) ? { failedRun: run } : {}),
   };
 };

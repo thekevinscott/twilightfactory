@@ -37,6 +37,8 @@ export interface AgentTarget {
   keepStateFile: boolean;
   // COMMENT posts nothing: it links the agent's blocker, or starts the agent again, as an issue never rests (#1463).
   restarts?: boolean;
+  // The issue a blocker is linked on, when not `number`: a fix PR's blocker holds the issue it fixes (#1663).
+  blockedOn?: number;
   // COMMENT for a target with nothing to post on: a scheduled agent files the issues it reported instead.
   comment?: (dir: string) => Promise<void>;
 }
@@ -154,7 +156,7 @@ export const agentImplementor = (target: AgentTarget, seen?: string): Implemento
         return;
       }
       const blockedBy = (await readFile(blocker, "utf8").catch(() => "")).trim();
-      if (blockedBy !== "") { await gh.addBlockedBy(github, repo, number, await blockerId(blockedBy)); }
+      if (blockedBy !== "") { await gh.addBlockedBy(github, repo, target.blockedOn ?? number, await blockerId(blockedBy)); }
       // A blocked issue waits, then starts its agent again; an unblocked one starts it now.
       const { finished: _, ...state } = await readState(stateFile);
       await writeState(stateFile, { ...state, state: "not-started" });
