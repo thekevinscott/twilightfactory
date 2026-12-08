@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { type Run, type SystemInput, systemMachine, systemState } from "../src/index.js";
+import { type Run, type SystemInput, systemDecision, systemMachine, systemState } from "../src/index.js";
 
 const HOUR = 60 * 60 * 1000;
 const now = Date.parse("2026-12-03T12:00:00Z");
@@ -54,4 +54,8 @@ test("It is a machine over async inputs", async () => {
   });
   for await (const state of states) { seen.push(state); }
   expect(seen).toEqual(["GO", "FILE_ISSUE"]);
+});
+
+test("It tests the open train, not main, with merge = train", () => {
+  expect(systemDecision({ ...base, head: "a", merge: "train", train: { branch: "train/1", head: "c", lastRun: null } })).toEqual({ state: "GO", ref: "train/1" });
 });
