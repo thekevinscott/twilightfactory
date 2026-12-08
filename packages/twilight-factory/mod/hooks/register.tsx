@@ -2,6 +2,7 @@ import { atom, read, update } from 'claude-code'
 import type { Register } from 'claude-code'
 
 import { agentEnded, agentRequest, followTranscripts } from './agent-requests'
+import { agentRows } from './agent-row'
 import { commandBar, ringedCommands } from './command-bar'
 import { FADE_MS, HOLD_MS, envMs } from './fade'
 import { runJson } from './failure'
@@ -93,6 +94,7 @@ export const register: Register = on => {
   backKeys(on)
   popoverKeys(on)
   workerGuard(on)
+  agentRows(on)
 
   on('session.start', async ($, e, next) => {
     if (await isSpare($).catch(() => false)) { return offInBackground($, () => next(e)) }
