@@ -57,8 +57,24 @@ const status = review => {
   return `<p class="actions"><button type="button" data-mark="${hash}">Mark reviewed</button><button type="button" data-skip="${hash}">Skip</button></p>`;
 };
 
-const image = (review, name) =>
-  `<img src="/api/reviews/${escapeHtml(encodeURIComponent(review.hash))}/${escapeHtml(encodeURIComponent(name))}" alt="${escapeHtml(name)}" />`;
+const imageUrl = (review, name) => `/api/reviews/${escapeHtml(encodeURIComponent(review.hash))}/${escapeHtml(encodeURIComponent(name))}`;
+
+const image = (review, name) => `<img src="${imageUrl(review, name)}" alt="${escapeHtml(name)}" />`;
+
+// An image named by a bare file name loads from the review's own folder.
+const local = (review, html) =>
+  html.replace(/(?<start><img\b[^>]*\bsrc=")(?<name>[^"/:?#]+)"/g, (...match) => {
+    const { start, name } = match.at(-1);
+    return `${start}${imageUrl(review, name)}"`;
+  });
+
+const pull = (review, merged) =>
+  (merged
+    ? `<section class="pull-request">
+  <h2><a href="${escapeHtml(merged.url)}">#${Number(merged.number)}</a> ${escapeHtml(merged.title ?? '')}</h2>
+  <div class="body">${local(review, merged.html)}</div>
+</section>`
+    : '');
 
 // A pr flag's diff is its merge; without one it is only the flagged commit's, and the card says so.
 const ownCommitOnly = (review, files, merge) =>
@@ -66,9 +82,10 @@ const ownCommitOnly = (review, files, merge) =>
     ? '<p class="note">No merge commit found for this pull request: showing only its flagged commit.</p>'
     : '';
 
-// One flag as a work order: who filed it and where as the header, then its commit's diff, and the comment inline at
-// the flagged line or as the body.
-export const card = (review, files = [], merge = null) => {
+// One flag as a work order: who filed it and where as the header, then its commit's diff, the comment inline at the
+// flagged line or as the body, and a pr flag's merged pull request. A non-array second argument is that pull request.
+export const card = (review, second, merge = null, mergedPr = null) => {
+  const [files, merged] = Array.isArray(second) ? [second, mergedPr] : [[], second ?? null];
   const classes = ['card', `level-${Number(review.level)}`, review.reviewed && 'reviewed', review.pending && 'pending'].filter(Boolean).join(' ');
   return `<article class="${classes}">
   <header>
@@ -83,7 +100,8 @@ export const card = (review, files = [], merge = null) => {
   </header>
   ${ownCommitOnly(review, files, merge)}
   ${diffView(review, files)}
-  ${inline(review, files) ? '' : `<div class="body">${review.html}</div>`}
+  ${inline(review, files) ? '' : `<div class="body">${local(review, review.html)}</div>`}
+  ${pull(review, merged)}
   ${review.images.length > 0 ? `<div class="images">${review.images.map(name => image(review, name)).join('')}</div>` : ''}
 </article>`;
 };

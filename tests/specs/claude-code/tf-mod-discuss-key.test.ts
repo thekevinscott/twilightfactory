@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
@@ -18,18 +19,26 @@ const ringedText = (term: ReturnType<typeof startClaude>, row: number) =>
     .trim();
 const holdsFocus = (term: ReturnType<typeof startClaude>, text: string) => () => Array.from({ length: 40 }, (_, row) => ringedText(term, row)).includes(text);
 
-// tf asked Kevin on red issue #93 when its fixer gave up (#1167).
+// tf asked Kevin on #90, whose agent's worktree is there with no agent in it (#1167). A red issue's fixer never asks (#1481).
 test('d on a row where tf asked Kevin sends the session a prompt to explain the question, with links', async ({ terminal }) => {
   const { log } = await proxyRequests();
-  const term = startClaude(terminal, { mod, env: { ...proxyEnv('tf-mod/fixer-asked', log), GH_TOKEN: 'gho_mod' }, cols: 160, cwd: gitRepo() });
-  await expectTerminal(term.getByText(/#93 /)).toBeVisible({ timeout: 15_000 });
+  const cwd = gitRepo();
+  execFileSync('git', ['worktree', 'add', '-q', '-b', 'issue-90', '.worktrees/issue-90'], { cwd, stdio: 'ignore' });
+  const term = startClaude(terminal, { mod, env: { ...proxyEnv('tf-mod/needs-kevin', log), GH_TOKEN: 'gho_mod' }, cols: 160, cwd });
+  await expectTerminal(term.getByText(/#90 /)).toBeVisible({ timeout: 15_000 });
   term.write('\x18');
   term.write('\t');
-  await expect.poll(holdsFocus(term, '#93 Main fails at aaa')).toBe(true);
+  // Down until the ring reaches #90, wherever the pane sorts it.
+  const reaches90 = () => {
+    if (holdsFocus(term, '#90 Open since last week')()) { return true; }
+    term.write('\x1b[B');
+    return false;
+  };
+  await expect.poll(reaches90, { interval: 300 }).toBe(true);
   await expectTerminal(term.getByText(BAR)).toBeVisible();
   term.write('d');
   const discussed = () =>
-    requestLog(log).some(({ url, body }) => url.includes('/v1/messages') && body.includes('#93') && body.includes('https://github.com/thekevinscott/twilightfactory/issues/93'));
+    requestLog(log).some(({ url, body }) => url.includes('/v1/messages') && body.includes('#90') && body.includes('https://github.com/thekevinscott/twilightfactory/issues/90'));
   await expect.poll(discussed, { timeout: 15_000 }).toBe(true);
 }, 60_000);
 

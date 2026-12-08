@@ -1,11 +1,9 @@
-import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 
 // #1506: a Skip button beside Mark reviewed leaves the card unreviewed and puts it
-// back in the queue behind the others; it never touches the review file.
+// back in the queue behind the others; it never touches the review file. The page itself is review-site-browser (#1513).
 
 const site = new URL('../../../../packages/twilight-factory/review-site/', import.meta.url);
-const read = (name: string) => readFileSync(new URL(name, site), 'utf8');
 
 interface Review { hash: string; level: number; reviewed: boolean; pending?: boolean }
 interface Deck {
@@ -42,9 +40,4 @@ test('Skip puts an unreviewed card behind the other unreviewed ones and leaves t
   expect(html).toContain('data-mark="skipme"');
   expect(html).toMatch(/<button[^>]*data-skip="skipme"[^>]*>Skip<\/button>/);
   expect(card({ ...open, reviewed: true, reviewedBy: 'Kevin', reviewedOn: '2026-12-08' })).not.toContain('data-skip');
-
-  const page = read('index.html');
-  expect(page).toContain("closest('[data-skip]')");
-  const skipHandler = page.slice(page.indexOf("closest('[data-skip]')"));
-  expect(skipHandler.slice(0, skipHandler.indexOf('});'))).not.toContain('fetch(');
 });

@@ -74,10 +74,10 @@ const refusalsOf = (rows: AgentRow[]) => {
 
 const asked = (github: GitHub, repo: string, number: number) => gh.issueComments(github, repo, number).then(askedKevin, () => false);
 
-// The marks tf's own pane gets from its loop, read from GitHub and the agents' worktrees. tf asks Kevin in a comment,
-// on a stopped agent's issue or on the red issue its fixer gave up on, so those read the same as in tf (#580).
+// The marks tf's own pane gets from its loop, read from GitHub and the agents' worktrees. tf asks Kevin in a comment
+// on a stopped agent's issue, so those read the same as in tf (#580).
 // Also each issue's open pull requests, for its note.
-const issueMarks = async (github: GitHub, repo: string, cwd: string, red: Promise<number[]>) => {
+const issueMarks = async (github: GitHub, repo: string, cwd: string) => {
   const marks: IssueMarks = noMarks();
   const closers = new Map<number, number[]>();
   const [merge, stateFiles, worktrees] = await Promise.all([
@@ -108,16 +108,7 @@ const issueMarks = async (github: GitHub, repo: string, cwd: string, red: Promis
       else if (await asked(github, repo, number)) { marks.asking.add(number); }
     }),
   ]);
-  await Promise.all((await red).map(async number => {
-    if (await asked(github, repo, number)) { marks.phases.set(number, "question"); }
-  }));
   return { marks, closers, refusals };
-};
-
-// The fixer's phase as tf's status row reads it once tf asked Kevin on a red issue (#612).
-const withFixerPhase = async (github: GitHub, repo: string, main: MainState) => {
-  const gaveUp = await Promise.all((main.fixing ?? []).map(number => asked(github, repo, number)));
-  return gaveUp.includes(true) ? { ...main, phase: "question" as const } : main;
 };
 
 // Only a running tests run costs the extra read, and a failed read leaves the state without progress.
@@ -150,12 +141,10 @@ export const snapshot = async (cwd: string, { github, repo }: SignedIn) => {
   const config = await loadConfig(cwd);
   const { warning } = config;
   try {
-    const main = readState(github, repo, cwd).then(async ({ run, ...read }) => withProgress(github, repo, run, await withFixerPhase(github, repo, read)));
-    const marked = issueMarks(github, repo, cwd, main.then(({ fixing }) => fixing ?? [], () => []));
     const [state, issues, { marks, closers, refusals }, due, notes, behind] = await Promise.all([
-      main,
+      readState(github, repo, cwd).then(({ run, ...read }) => withProgress(github, repo, run, read)),
       paneIssues(github, repo).catch((error: unknown) => ({ error: message(error) })),
-      marked,
+      issueMarks(github, repo, cwd),
       release(github, repo),
       tfNotes(github, repo).catch(() => []),
       behindOrigin(cwd),
@@ -172,7 +161,7 @@ export const snapshot = async (cwd: string, { github, repo }: SignedIn) => {
         status: issueState(listed, marks),
         note: note(listed.number),
         ...(refusals.has(listed.number) ? { refusal: refusals.get(listed.number) } : {}),
-        ...(listed.state === "open" && (marks.phases.get(listed.number) === "question" || marks.asking.has(listed.number)) ? { asking: true as const } : {}),
+        ...(listed.state === "open" && marks.asking.has(listed.number) ? { asking: true as const } : {}),
         ...(listed.subIssues ? { subIssues: listed.subIssues.map(row) } : {}),
       });
     return { ...shared, issues: issues.map(row) };

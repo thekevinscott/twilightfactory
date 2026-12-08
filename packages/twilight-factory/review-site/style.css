@@ -195,6 +195,17 @@
     padding-block: 0 1rem; padding-inline: 1.1rem;
   }
 
+  .body img { max-inline-size: 100%; }
+
+  .pull-request {
+    border-block-start: 1px dashed var(--rule);
+    padding-block: 0.75rem 0; padding-inline: 1.1rem;
+  }
+
+  .pull-request h2 { margin: 0; font: 600 0.9rem var(--mono); }
+
+  .pull-request .body { padding-inline: 0; }
+
   .images img {
     max-inline-size: 100%;
     border: 1px solid var(--rule);

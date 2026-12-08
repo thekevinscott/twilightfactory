@@ -122,6 +122,7 @@ export const run = (cwd: string) => {
       mark: async (hash: string) => (await reviewFiles()).markReviewFileReviewed(cwd, hash),
       changed: async (seen: number) => (await reviewFiles()).reviewChanges(cwd, seen),
       diff: async (hash: string) => (await reviewFiles()).reviewDiff(cwd, hash),
+      pullRequest: async (hash: string) => (await reviewFiles()).reviewPullRequest(cwd, hash, await core.heldGitHub("first")),
     },
   };
   githubRepo(cwd).then(repo => serveActiveSession(repo, reads), onError);

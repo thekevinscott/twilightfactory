@@ -36,12 +36,12 @@ const mark = async (github: Octokit, repo: string, sha: string, state: "pending"
 export const markTestsDispatched = (github: Octokit, repo: string, sha: string, kind: Kind): Promise<void> =>
   mark(github, repo, sha, "pending", `tf dispatched ${WORKFLOW} (${kind})`);
 
-// Dispatches tests on main and marks `sha`, unless tf marked it within the grace.
+// Dispatches tests on main and marks `sha`, unless tf marked it within the grace: then it returns that mark's time.
 // A refused dispatch marks `sha` once per streak, as GitHub caps the statuses on one commit, and still rejects.
-export const dispatchOnce = async (github: Octokit, dispatcher: Octokit, repo: string, sha: string, kind: Kind): Promise<void> => {
+export const dispatchOnce = async (github: Octokit, dispatcher: Octokit, repo: string, sha: string, kind: Kind): Promise<Date | undefined> => {
   const last = await lastMark(github, repo, sha);
   if (last?.state === "pending" && Date.now() - new Date(last.created_at).getTime() < DISPATCH_GRACE) {
-    return;
+    return new Date(last.created_at);
   }
   try {
     await startRun(dispatcher, repo, kind);
@@ -50,4 +50,5 @@ export const dispatchOnce = async (github: Octokit, dispatcher: Octokit, repo: s
     throw error;
   }
   await markTestsDispatched(github, repo, sha, kind);
+  return undefined;
 };

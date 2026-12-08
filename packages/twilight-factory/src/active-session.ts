@@ -61,6 +61,8 @@ export interface LoopReads {
     changed: (seen: number) => Promise<number>;
     // The flagged commit's diff, read from git (#1504).
     diff: (hash: string) => Promise<object>;
+    // A `target = "pr"` review's merged pull request, read from GitHub only when its card shows (#1507).
+    pullRequest?: (hash: string) => Promise<object | undefined>;
   };
 }
 
@@ -158,6 +160,8 @@ export const serveActiveSession = (repo: string, reads?: LoopReads, { buildMs = 
     postsAt.set("/reviews/reviewed", url => reviews.mark(param(url, "hash")));
     readsAt.set("/reviews/diff", url => reviews.diff(param(url, "hash")));
     readsAt.set("/reviews/changed", async url => ({ count: await reviews.changed(Number(url.searchParams.get("seen") ?? -1)) }));
+    const { pullRequest } = reviews;
+    if (pullRequest) { readsAt.set("/reviews/pull-request", async url => ({ pullRequest: (await pullRequest(param(url, "hash"))) ?? null })); }
   }
   const server = createServer(async (req, res) => {
     const reply = (status: number, body: object) => {

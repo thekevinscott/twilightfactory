@@ -39,7 +39,6 @@ const about = (cwd: string, repo: string) =>
     "A red main is the fixer's job, not yours or Kevin's.",
     "- When a run on main goes red, tf files an issue labeled red and starts the fixer on it, which fixes forward. Don't file issues for it, start agents on it, or report it to Kevin.",
     "- STOP with a red issue open is correct: the fixer is on it. It is not a bug.",
-    "- The one exception: the fixer's phase is question, meaning tf asked for Kevin on the red issue. Then pass that on.",
     "",
     "Keep replies short.",
     "- Say one thing at a time, and only what Kevin needs to act on.",
