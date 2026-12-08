@@ -12,10 +12,17 @@ test('It turns on auto-merge for an open pull request that was opened before tf 
   expect(JSON.parse(mutation.body as string).variables).toEqual({ pullRequestId: 'PR_node35', mergeMethod: 'MERGE' });
   const isList = ({ method, url }: { method: string; url: string }) => method === 'GET' && url.includes('/pulls?') && url.includes('state=open');
   const lists = requestLog(requests.log).filter(isList).length;
-  await vi.waitFor(() => {
-    if (requestLog(requests.log).filter(isList).length < lists + 3) { throw new Error('too few refreshes'); }
-  }, { timeout: 10_000 });
-  const ids = requestLog(requests.log).filter(isEnable).map(request => JSON.parse(request.body as string).variables.pullRequestId);
+  await vi.waitFor(
+    () => {
+      if (requestLog(requests.log).filter(isList).length < lists + 3) {
+        throw new Error('too few refreshes');
+      }
+    },
+    { timeout: 10_000 },
+  );
+  const ids = requestLog(requests.log)
+    .filter(isEnable)
+    .map(request => JSON.parse(request.body as string).variables.pullRequestId);
   expect(ids).not.toContain('PR_node34');
   expect(ids).not.toContain('PR_node36');
 });

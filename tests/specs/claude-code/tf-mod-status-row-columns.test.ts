@@ -25,6 +25,6 @@ for (const cols of [160, 200]) {
     expect(release[0]?.row).toBe(state?.row);
     // The robot and settings buttons sit right of release (#1239).
     expect(right).toBeGreaterThan(cols - 10);
-    expect(Math.abs((reviewStart - left) - (right - reviewEnd))).toBeLessThanOrEqual(1);
+    expect(Math.abs(reviewStart - left - (right - reviewEnd))).toBeLessThanOrEqual(1);
   }, 60_000);
 }

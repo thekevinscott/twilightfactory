@@ -1,17 +1,17 @@
-import { readFileSync } from "node:fs";
-import { mkdir, writeFile } from "node:fs/promises";
-import path from "node:path";
-import { database, SETTINGS_DIR } from "./dirsql.js";
+import { readFileSync } from 'node:fs';
+import { mkdir, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import { database, SETTINGS_DIR } from './dirsql.js';
 
-export const SETTINGS_FILE = "state.json";
+export const SETTINGS_FILE = 'state.json';
 
 export const settings = async (root: string): Promise<Record<string, unknown>> => {
-  const rows = await database(root).query("SELECT key, value FROM settings");
+  const rows = await database(root).query('SELECT key, value FROM settings');
   return Object.fromEntries(rows.map(({ key, value }) => [key as string, JSON.parse(value as string)]));
 };
 
 // Listed before they are ever set, so the settings popover can show them (#1084). Stored ones come first.
-export const DEFAULTS: Record<string, unknown> = { "auto-pickup": false };
+export const DEFAULTS: Record<string, unknown> = { 'auto-pickup': false };
 
 export const listSettings = async (root: string): Promise<Record<string, unknown>> => {
   const stored = await settings(root);
@@ -26,8 +26,8 @@ export const readSetting = async <T>(root: string, key: string, fallback: T): Pr
 // From the file itself: the instance may not have seen a write this process just made.
 const stored = (root: string): Record<string, unknown> => {
   try {
-    const parsed: unknown = JSON.parse(readFileSync(path.join(root, SETTINGS_DIR, SETTINGS_FILE), "utf8"));
-    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : {};
+    const parsed: unknown = JSON.parse(readFileSync(path.join(root, SETTINGS_DIR, SETTINGS_FILE), 'utf8'));
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : {};
   } catch {
     return {};
   }

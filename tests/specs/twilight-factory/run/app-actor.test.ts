@@ -5,8 +5,7 @@ import path from 'node:path';
 import { expect } from 'vitest';
 import { test } from 'curtaincall/vitest';
 
-const isDispatch = ({ method, url }: { method: string; url: string }) =>
-  method === 'POST' && url.endsWith('/actions/workflows/tests.yml/dispatches');
+const isDispatch = ({ method, url }: { method: string; url: string }) => method === 'POST' && url.endsWith('/actions/workflows/tests.yml/dispatches');
 
 // A throwaway key made for this run; the proxy never checks the signature.
 const appConfig = ({ key = true } = {}) => {

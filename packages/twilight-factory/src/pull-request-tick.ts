@@ -7,10 +7,14 @@ import { type Action, type GitHub, nothing, pushed } from './implementors/action
 import { agentStep, agentWorking, otherAgentRunning, targetLastChange } from './implementors/agent.js';
 import { ISSUE_STATE_FILE } from './implementors/issue.js';
 import { PULL_REQUEST_STATE_FILE, type PullRequestRef, pullRequestImplementor, pullRequestAgent } from './implementors/pull-request.js';
-import { type Config, loadConfig } from './config.js';
-import { isFeeder, trainCulprits } from './train.js';
-import { baseDate, commitDate, gateVerdict, headRun, keepHeads, type PullRequestFacts } from './pull-request-facts.js';
+import type { Config } from './config.js';
+import { isFeeder } from './train.js';
+import { baseDate, keepHeads, type PullRequestFacts } from './pull-request-facts.js';
+import { knownComments, latest, newComments, ownTestsFailed } from './pull-request-comments.js';
+import { culpritRun, type TrainView, trainViewOf } from './pull-request-train.js';
 
+export { addComment, comments, ownTestsFailed } from './pull-request-comments.js';
+export type { TrainView } from './pull-request-train.js';
 export { stopAgentEndWatches } from './agent-end-watches.js';
 export { addCheck, addHead, addRun, type PullRequestFacts, pullRequestFacts } from './pull-request-facts.js';
 
@@ -48,27 +52,6 @@ export interface PullRequestTick {
   trainView?: () => Promise<TrainView>;
 }
 
-export interface TrainView {
-  train: boolean;
-  culprits: Map<number, gh.Run>;
-}
-
-// A broken config leaves tf on the default, merging into main, as the train tick does.
-const trainViewOf = (tick: Pick<PullRequestTick, 'github' | 'repo' | 'cwd' | 'config'>) => async (): Promise<TrainView> => {
-  const { github, repo, cwd, config = () => loadConfig(cwd) } = tick;
-  if ((await config().catch(() => undefined))?.merge !== 'train') {
-    return { train: false, culprits: new Map() };
-  }
-  // A failed read names no culprit this tick, so conflicts and comments still get their agents.
-  const culprits = await trainCulprits({ cwd, github, repo }).catch((error: unknown) => {
-    if (gh.isRateLimit(error)) {
-      throw error;
-    }
-    return new Map<number, gh.Run>();
-  });
-  return { train: true, culprits };
-};
-
 const once = <T>(read: () => Promise<T>) => {
   let started: Promise<T> | undefined;
   return () => {
@@ -78,110 +61,6 @@ const once = <T>(read: () => Promise<T>) => {
 };
 
 export const openPullRequests = (github: GitHub, repo: string): Promise<OpenPullRequest[]> => gh.openPulls(github, repo);
-
-// A bot that comments after each push would otherwise restart the agent after every delivery (#799).
-export const comments = async (github: GitHub, repo: string, number: number): Promise<Comment[]> =>
-  (await gh.pullRequestComments(github, repo, number)).filter(({ bot }) => !bot).map(({ id, body, createdAt }) => ({ id, body, createdAt }));
-
-// A comment from gh's `issue_comment.created`, on a pull request whose comments were read. One not yet read gets it
-// from that read.
-export const addComment = (known: Map<number, Comment[]>, { issue, id, body, createdAt, bot }: gh.IssueComment) => {
-  const list = known.get(issue);
-  if (bot || !list || list.some(comment => comment.id === id)) {
-    return;
-  }
-  list.push({ id, body, createdAt });
-};
-
-const knownComments = async ({ github, repo, comments: known }: Pick<PullRequestTick, 'github' | 'repo' | 'comments'>, number: number) => {
-  const cached = known?.get(number);
-  if (cached) {
-    return cached;
-  }
-  const read = await comments(github, repo, number);
-  known?.set(number, read);
-  return read;
-};
-
-const latest = (times: string[]) => times.toSorted((a, b) => Date.parse(a) - Date.parse(b)).at(-1);
-
-const headPushed = (github: GitHub, repo: string, pr: OpenPullRequest, facts?: PullRequestFacts) => commitDate(github, repo, pr.headSha, facts);
-
-const tfCommented = (all: Comment[]) => latest(all.filter(comment => targetLastChange([comment]) === undefined).map(({ createdAt }) => createdAt));
-
-// tf last acted at its latest comment or push; the head commit's date stands for the push.
-const newComments = async (tick: Pick<PullRequestTick, 'github' | 'repo' | 'comments' | 'facts'>, pr: OpenPullRequest) => {
-  const { github, repo } = tick;
-  const all = await knownComments(tick, pr.number);
-  const others = targetLastChange(all);
-  const tf = tfCommented(all);
-  if (others === undefined || (tf !== undefined && Date.parse(tf) >= Date.parse(others))) {
-    return false;
-  }
-  const pushedAt = await headPushed(github, repo, pr, tick.facts);
-  return pushedAt === undefined || Date.parse(others) > Date.parse(pushedAt);
-};
-
-// Start an agent only once the gate has judged the run, or it starts before the verdict (#1200).
-const gateHolds = async (github: GitHub, repo: string, pr: OpenPullRequest, runEnded: string, facts?: PullRequestFacts) => {
-  const verdict = await gateVerdict(github, repo, pr.headSha, facts);
-  return verdict?.conclusion === 'failure' && Date.parse(verdict.completedAt) > Date.parse(runEnded);
-};
-
-const lastActed = async (github: GitHub, repo: string, pr: OpenPullRequest, known?: Map<number, Comment[]>, facts?: PullRequestFacts) => {
-  const all = await knownComments({ github, repo, comments: known }, pr.number);
-  return latest([tfCommented(all), await headPushed(github, repo, pr, facts)].filter(at => at !== undefined));
-};
-
-const after = (at: string, acted: string | undefined) => acted === undefined || Date.parse(at) > Date.parse(acted);
-
-// The gate refuses a head that changes the test harness before it dispatches a run, so that head never gets one (#1794).
-// Only the annotation tells that refusal from a gate that dispatched the run and waits on it.
-const harnessRefused = async (github: GitHub, repo: string, pr: OpenPullRequest, known?: Map<number, Comment[]>, facts?: PullRequestFacts) => {
-  const verdict = await gateVerdict(github, repo, pr.headSha, facts);
-  if (verdict?.conclusion !== 'failure' || verdict.id === undefined) {
-    return false;
-  }
-  if (!after(verdict.completedAt, await lastActed(github, repo, pr, known, facts))) {
-    return false;
-  }
-  return (await gh.harnessRefusal(github, repo, verdict.id)) !== undefined;
-};
-
-// Same rule as main: only a failure or a job timeout counts, and a run still going does not. It must also have finished
-// after tf last acted, the rule newComments uses, or an agent that gave up with a comment restarts on the same run (#974).
-export const ownTestsFailed = async (github: GitHub, repo: string, pr: OpenPullRequest, known?: Map<number, Comment[]>, facts?: PullRequestFacts) => {
-  if (!pr.labels.includes(gh.RUN_CI_LABEL)) {
-    return false;
-  }
-  const run = await headRun(github, repo, pr.headSha, facts);
-  if (run === undefined) {
-    return harnessRefused(github, repo, pr, known, facts);
-  }
-  if (run.status !== 'completed' || (run.conclusion !== 'failure' && run.conclusion !== 'timed_out')) {
-    return false;
-  }
-  if (!after(run.updatedAt, await lastActed(github, repo, pr, known, facts))) {
-    return false;
-  }
-  return gateHolds(github, repo, pr, run.updatedAt, facts);
-};
-
-// The failed train run that named it the culprit, when that run ended after tf last acted on it, as ownTestsFailed
-// counts its own run.
-const culpritRun = async (
-  tick: Pick<PullRequestTick, 'github' | 'repo' | 'comments' | 'facts'>,
-  pr: OpenPullRequest,
-  view: TrainView,
-): Promise<gh.Run | undefined> => {
-  const run = view.culprits.get(pr.number);
-  if (run?.updatedAt === undefined) {
-    return;
-  }
-  const all = await knownComments(tick, pr.number);
-  const acted = latest([tfCommented(all), await headPushed(tick.github, tick.repo, pr, tick.facts)].filter(at => at !== undefined));
-  return acted === undefined || Date.parse(run.updatedAt) > Date.parse(acted) ? run : undefined;
-};
 
 const prAgentWorking = (cwd: string, pr: OpenPullRequest) =>
   agentWorking({ cwd, branch: pr.head, from: pr.head, stateFile: PULL_REQUEST_STATE_FILE, delivered: dir => pushed(dir, pr.head) });

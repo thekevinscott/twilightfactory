@@ -1,16 +1,16 @@
-import type { Octokit } from "@octokit/rest";
+import type { Octokit } from '@octokit/rest';
 
 // Conventions tf sets up in every repo.
-export const WORKFLOW = "tests.yml";
+export const WORKFLOW = 'tests.yml';
 // Agents check their pull requests with this one; tests.yml runs only on main and on fixes for a red main.
-export const PR_WORKFLOW = "pr-tests.yml";
-export const RED_LABEL = "red";
+export const PR_WORKFLOW = 'pr-tests.yml';
+export const RED_LABEL = 'red';
 // "Main is green" judges a pull request with this label by its own tests.yml run rather than main's.
-export const RUN_CI_LABEL = "run-ci";
+export const RUN_CI_LABEL = 'run-ci';
 // The check that blocks pull requests while main is red (.github/workflows/main-is-green.yml).
-export const GATE = "Main is green";
+export const GATE = 'Main is green';
 
-export type Kind = "plain" | "measured";
+export type Kind = 'plain' | 'measured';
 
 export interface Run {
   id: number;
@@ -25,10 +25,10 @@ export interface Run {
   updatedAt?: string;
 }
 
-export const runKind = (run: Pick<Run, "displayTitle">): Kind => (run.displayTitle.includes("(measured)") ? "measured" : "plain");
+export const runKind = (run: Pick<Run, 'displayTitle'>): Kind => (run.displayTitle.includes('(measured)') ? 'measured' : 'plain');
 
 const split = (repo: string) => {
-  const [owner = "", name = ""] = repo.split("/");
+  const [owner = '', name = ''] = repo.split('/');
   return { owner, repo: name };
 };
 
@@ -46,8 +46,8 @@ export interface ApiRun {
 
 export const toRun = (run: ApiRun): Run => ({
   id: run.id,
-  status: run.status ?? "",
-  conclusion: run.conclusion ?? "",
+  status: run.status ?? '',
+  conclusion: run.conclusion ?? '',
   createdAt: run.created_at,
   headSha: run.head_sha,
   displayTitle: run.display_title,
@@ -57,7 +57,7 @@ export const toRun = (run: ApiRun): Run => ({
 });
 
 // The workflow sets `run-name: Tests (${{ inputs.kind }})`, so the kind shows in the title.
-const runs = async (github: Octokit, repo: string, perPage: number, branch = "main", workflow = WORKFLOW): Promise<Run[]> => {
+const runs = async (github: Octokit, repo: string, perPage: number, branch = 'main', workflow = WORKFLOW): Promise<Run[]> => {
   const { data } = await github.rest.actions.listWorkflowRuns({
     ...split(repo),
     workflow_id: workflow,
@@ -68,11 +68,11 @@ const runs = async (github: Octokit, repo: string, perPage: number, branch = "ma
 };
 
 // GitHub reports a job that hit `timeout-minutes` as cancelled, same as a manual cancel; only this annotation tells them apart.
-const TIMEOUT_ANNOTATION = "The job has exceeded the maximum execution time";
+const TIMEOUT_ANNOTATION = 'The job has exceeded the maximum execution time';
 
 const hitTimeout = async (github: Octokit, repo: string, runId: number): Promise<boolean> => {
   const { data } = await github.rest.actions.listJobsForWorkflowRun({ ...split(repo), run_id: runId, per_page: 100 });
-  const cancelled = data.jobs.filter(job => job.conclusion === "cancelled");
+  const cancelled = data.jobs.filter(job => job.conclusion === 'cancelled');
   for (const job of cancelled) {
     const annotations = await github.rest.checks.listAnnotations({ ...split(repo), check_run_id: job.id, per_page: 100 });
     if (annotations.data.some(annotation => annotation.message?.startsWith(TIMEOUT_ANNOTATION))) {
@@ -83,22 +83,20 @@ const hitTimeout = async (github: Octokit, repo: string, runId: number): Promise
 };
 
 const settle = async (github: Octokit, repo: string, run: Run): Promise<Run> =>
-  run.status === "completed" && run.conclusion === "cancelled" && (await hitTimeout(github, repo, run.id))
-    ? { ...run, conclusion: "timed_out" }
-    : run;
+  run.status === 'completed' && run.conclusion === 'cancelled' && (await hitTimeout(github, repo, run.id)) ? { ...run, conclusion: 'timed_out' } : run;
 
-export const isGreen = (run: Run) => run.status === "completed" && run.conclusion === "success";
+export const isGreen = (run: Run) => run.status === 'completed' && run.conclusion === 'success';
 
 // How long a finished run took, in seconds, or null when GitHub did not say.
 export const duration = ({ startedAt, updatedAt }: Run) => {
-  const seconds = (Date.parse(updatedAt ?? "") - Date.parse(startedAt ?? "")) / 1000;
+  const seconds = (Date.parse(updatedAt ?? '') - Date.parse(startedAt ?? '')) / 1000;
   return Number.isFinite(seconds) && seconds > 0 ? Math.round(seconds) : null;
 };
 
-export const isRed = (run: Run) => run.status === "completed" && (run.conclusion === "failure" || run.conclusion === "timed_out");
+export const isRed = (run: Run) => run.status === 'completed' && (run.conclusion === 'failure' || run.conclusion === 'timed_out');
 
 // Cancelled, skipped and similar runs never finished testing, so tf acts as if they never happened.
-export const tested = (run: Run) => run.status !== "completed" || run.conclusion === "success" || isRed(run);
+export const tested = (run: Run) => run.status !== 'completed' || run.conclusion === 'success' || isRed(run);
 
 // Picks from one listing, settling each candidate once however many picks read it.
 export const picker = (github: Octokit, repo: string, listedRuns: Run[]) => {
@@ -108,7 +106,7 @@ export const picker = (github: Octokit, repo: string, listedRuns: Run[]) => {
     settled.set(listed.id, known);
     return known;
   };
-  return async (keep: (run: Run) => boolean, title = ""): Promise<Run | null> => {
+  return async (keep: (run: Run) => boolean, title = ''): Promise<Run | null> => {
     for (const listed of listedRuns) {
       if (!listed.displayTitle.includes(title)) {
         continue;
@@ -124,11 +122,11 @@ export const picker = (github: Octokit, repo: string, listedRuns: Run[]) => {
 
 export const listRuns = (github: Octokit, repo: string) => runs(github, repo, 100);
 
-const newest = async (github: Octokit, repo: string, keep: (run: Run) => boolean, branch = "main", workflow = WORKFLOW): Promise<Run | null> =>
+const newest = async (github: Octokit, repo: string, keep: (run: Run) => boolean, branch = 'main', workflow = WORKFLOW): Promise<Run | null> =>
   picker(github, repo, await runs(github, repo, 100, branch, workflow))(keep);
 
 export const recentRuns = async (github: Octokit, repo: string, count = 10, workflow = WORKFLOW): Promise<Run[]> => {
-  const listedRuns = await runs(github, repo, count, "main", workflow);
+  const listedRuns = await runs(github, repo, count, 'main', workflow);
   const settled: Run[] = [];
   for (const run of listedRuns) {
     settled.push(await settle(github, repo, run));
@@ -136,8 +134,7 @@ export const recentRuns = async (github: Octokit, repo: string, count = 10, work
   return settled;
 };
 
-export const lastCompletedRun = (github: Octokit, repo: string): Promise<Run | null> =>
-  newest(github, repo, run => run.status === "completed" && tested(run));
+export const lastCompletedRun = (github: Octokit, repo: string): Promise<Run | null> => newest(github, repo, run => run.status === 'completed' && tested(run));
 
 export const lastBranchRun = (github: Octokit, repo: string, branch: string, workflow = WORKFLOW): Promise<Run | null> =>
   newest(github, repo, tested, branch, workflow);
@@ -150,21 +147,20 @@ export const headRun = async (github: Octokit, repo: string, sha: string, workfl
 };
 
 export const openRedIssues = async (github: Octokit, repo: string): Promise<number[]> => {
-  const { data } = await github.rest.issues.listForRepo({ ...split(repo), labels: RED_LABEL, state: "open", per_page: 100 });
+  const { data } = await github.rest.issues.listForRepo({ ...split(repo), labels: RED_LABEL, state: 'open', per_page: 100 });
   return data.filter(issue => !issue.pull_request).map(issue => issue.number);
 };
 
-type ApiIssue = Awaited<ReturnType<Octokit["rest"]["issues"]["listForRepo"]>>["data"][number];
-const labelled = (issue: ApiIssue, label: string) => issue.labels.some(each => (typeof each === "string" ? each : each.name) === label);
+type ApiIssue = Awaited<ReturnType<Octokit['rest']['issues']['listForRepo']>>['data'][number];
+const labelled = (issue: ApiIssue, label: string) => issue.labels.some(each => (typeof each === 'string' ? each : each.name) === label);
 
 // With their bodies, so tf can tell whether one already names a failed run (#830).
 // Unfiltered: the label-filtered list lags an issue created seconds ago (#1075).
 export const openRedIssueBodies = async (github: Octokit, repo: string): Promise<{ number: number; title: string; body: string }[]> => {
-  const open = await github.paginate(github.rest.issues.listForRepo, { ...split(repo), state: "open", sort: "created", direction: "desc", per_page: 100 });
+  const open = await github.paginate(github.rest.issues.listForRepo, { ...split(repo), state: 'open', sort: 'created', direction: 'desc', per_page: 100 });
   return open
     .filter(issue => !issue.pull_request && labelled(issue, RED_LABEL))
-    .map(issue => ({ number: issue.number, title: issue.title, body: issue.body ?? "" }));
+    .map(issue => ({ number: issue.number, title: issue.title, body: issue.body ?? '' }));
 };
 
-export const headSha = async (github: Octokit, repo: string): Promise<string> =>
-  (await github.rest.repos.getCommit({ ...split(repo), ref: "HEAD" })).data.sha;
+export const headSha = async (github: Octokit, repo: string): Promise<string> => (await github.rest.repos.getCommit({ ...split(repo), ref: 'HEAD' })).data.sha;

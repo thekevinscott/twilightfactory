@@ -19,10 +19,25 @@ const draft = (): OpenPullRequest => ({
 const github = () =>
   fakeGitHub(({ url }: Request) => {
     const { pathname } = new URL(url);
-    if (pathname.endsWith('/reviews')) { return []; }
-    if (pathname.endsWith('/comments')) { return []; }
+    if (pathname.endsWith('/reviews')) {
+      return [];
+    }
+    if (pathname.endsWith('/comments')) {
+      return [];
+    }
     if (pathname.endsWith('/pulls')) {
-      return [{ number: 41, node_id: 'PR_41', head: { ref: 'issue-1233', sha: 'abc' }, base: { ref: 'main' }, html_url: 'u', draft: true, auto_merge: null, labels: [] }];
+      return [
+        {
+          number: 41,
+          node_id: 'PR_41',
+          head: { ref: 'issue-1233', sha: 'abc' },
+          base: { ref: 'main' },
+          html_url: 'u',
+          draft: true,
+          auto_merge: null,
+          labels: [],
+        },
+      ];
     }
     return {};
   });
@@ -45,7 +60,9 @@ test('A draft is never read for reviews', async () => {
 
 test('tf ticks open drafts, so each is marked ready and set to auto-merge', async () => {
   const fake = github();
-  await tickPullRequests({ github: fake.github, repo, cwd: '.' }, (_number, error) => { throw error; });
+  await tickPullRequests({ github: fake.github, repo, cwd: '.' }, (_number, error) => {
+    throw error;
+  });
   const queries = mutations(fake.requests);
   expect(queries.some(query => /markPullRequestReady/.test(query))).toBe(true);
   expect(queries.some(query => /enablePullRequestAutoMerge/.test(query))).toBe(true);

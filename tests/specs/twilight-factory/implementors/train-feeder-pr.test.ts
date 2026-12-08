@@ -5,17 +5,26 @@ import { checkout, commitChange, fakeGitHub, git, repo } from './fakes.ts';
 
 // #1802: with merge = "train", a train lands the issue's PR, not GitHub's per-PR auto-merge.
 
-const delivering = () => fakeGitHub(({ url, body }) => {
-  if (url.endsWith('/graphql')) {
-    const query = String(body?.query);
-    if (query.includes('RepositoryId')) { return { data: { repository: { id: 'R_1' } } }; }
-    if (query.includes('PullRequestCreate')) { return { data: { createPullRequest: { pullRequest: { url: 'https://github.com/owner/name/pull/40' } } } }; }
-    return { data: {} };
-  }
-  if (new URL(url).pathname.endsWith('/pulls')) { return []; }
-  if (url.endsWith('/pulls/40')) { return { node_id: 'PR_40', draft: false }; }
-  return {};
-});
+const delivering = () =>
+  fakeGitHub(({ url, body }) => {
+    if (url.endsWith('/graphql')) {
+      const query = String(body?.query);
+      if (query.includes('RepositoryId')) {
+        return { data: { repository: { id: 'R_1' } } };
+      }
+      if (query.includes('PullRequestCreate')) {
+        return { data: { createPullRequest: { pullRequest: { url: 'https://github.com/owner/name/pull/40' } } } };
+      }
+      return { data: {} };
+    }
+    if (new URL(url).pathname.endsWith('/pulls')) {
+      return [];
+    }
+    if (url.endsWith('/pulls/40')) {
+      return { node_id: 'PR_40', draft: false };
+    }
+    return {};
+  });
 
 const graphql = (requests: { url: string; body: Record<string, unknown> | undefined }[]) =>
   requests.filter(({ url }) => url.endsWith('/graphql')).map(({ body }) => String(body?.query).match(/(?:query|mutation) (?<name>\w+)/)?.groups?.name);
@@ -26,7 +35,14 @@ test("The issue's DELIVER opens a ready PR that fixes the issue without auto-mer
   git(cwd, 'worktree', 'add', '-q', dir, '-b', 'issue-12');
   commitChange(dir, '-m', 'Fix the thing');
   const github = delivering();
-  const target = issueAgent({ github: github.github, repo, cwd, issue: { number: 12, title: 'The thing is broken', labels: ['claim'] }, launch: async () => undefined, merge: 'train' });
+  const target = issueAgent({
+    github: github.github,
+    repo,
+    cwd,
+    issue: { number: 12, title: 'The thing is broken', labels: ['claim'] },
+    launch: async () => undefined,
+    merge: 'train',
+  });
   await target.deliver(dir);
   expect(graphql(github.requests)).toEqual(['RepositoryId', 'PullRequestCreate']);
   const created = github.requests.find(({ body }) => String(body?.query).includes('PullRequestCreate'));

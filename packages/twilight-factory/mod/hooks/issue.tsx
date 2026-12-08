@@ -1,67 +1,67 @@
-import type { AgentInfo, ElementTable } from 'claude-code'
+import type { AgentInfo, ElementTable } from 'claude-code';
 
-import type { Issue, IssueDetail, Opened, Tab } from '../types'
-import { FAILED } from './failure'
-import { byline, DIFF_TAB, diffColor } from './format'
-import { issueBranch } from './worktree'
+import type { Issue, IssueDetail, Opened, Tab } from '../types';
+import { FAILED } from './failure';
+import { byline, DIFF_TAB, diffColor } from './format';
+import { issueBranch } from './worktree';
 
 // The issue's agent works in the issue's worktree, as tf's do, or its description names the issue.
 // An agent the orchestrator starts reports the session's folder as its cwd, whatever worktree it works in (#685).
 export const owns =
   (issue: number) =>
   ({ cwd, description }: Pick<AgentInfo, 'cwd' | 'description'>) =>
-    cwd.endsWith(`/.worktrees/${issueBranch(issue)}`) || new RegExp(`(?:#|\\bissue[- ]?)${issue}(?!\\d)`, 'i').test(description)
+    cwd.endsWith(`/.worktrees/${issueBranch(issue)}`) || new RegExp(`(?:#|\\bissue[- ]?)${issue}(?!\\d)`, 'i').test(description);
 
-const LIVE = new Set(['pending', 'running', 'waiting'])
+const LIVE = new Set(['pending', 'running', 'waiting']);
 
 // The one check of an agent at work on the issue, for the pane and the a key alike: a finished one doesn't count (#1276).
-export const workingOn = (issue: number) => (agent: AgentInfo) => owns(issue)(agent) && LIVE.has(agent.status)
+export const workingOn = (issue: number) => (agent: AgentInfo) => owns(issue)(agent) && LIVE.has(agent.status);
 
 // An agent can usefully start on an open issue with none at work on it and no open pull request that closes it:
 // tf's pull-request machine starts the agents on those (#938). Never on an epic: agents work its sub-issues (#1028).
 export const startable = (issues: Issue[], number: number, agents: AgentInfo[]) => {
-  const issue = [...issues, ...issues.flatMap(top => top.subIssues ?? [])].find(listed => listed.number === number)
-  const working = agents.some(workingOn(number))
-  const epic = (issue?.subIssues ?? []).length > 0
-  return issue?.state === 'open' && !epic && (issue.pullRequests ?? []).length === 0 && !working
-}
+  const issue = [...issues, ...issues.flatMap(top => top.subIssues ?? [])].find(listed => listed.number === number);
+  const working = agents.some(workingOn(number));
+  const epic = (issue?.subIssues ?? []).length > 0;
+  return issue?.state === 'open' && !epic && (issue.pullRequests ?? []).length === 0 && !working;
+};
 
-const START_AGENT = 'start agent'
+const START_AGENT = 'start agent';
 
-const AGENT_HINT = ' · Enter agent session'
+const AGENT_HINT = ' · Enter agent session';
 
-const ESC_HINT = 'Esc back'
+const ESC_HINT = 'Esc back';
 
 interface Presses {
   // Undefined when no agent can usefully start.
-  startHere?: () => unknown
-  back: () => unknown
-  enter: () => unknown
-  pick: (tab: Tab) => unknown
+  startHere?: () => unknown;
+  back: () => unknown;
+  enter: () => unknown;
+  pick: (tab: Tab) => unknown;
 }
 
 // The agent's log: where it works, and its newest rows.
 export interface AgentLog {
-  worktree: string
-  rows: string[]
+  worktree: string;
+  rows: string[];
 }
 
-const prNumber = ({ pullRequest }: IssueDetail) => pullRequest?.number
+const prNumber = ({ pullRequest }: IssueDetail) => pullRequest?.number;
 
 // Until the detail loads, the tabs come from what the list knows: the pull requests that close the issue (#1017).
 export const tabs = (detail: IssueDetail | undefined, pullRequests: number[], agent: AgentInfo | undefined) => {
-  const pr = detail ? prNumber(detail) : pullRequests[0]
-  const diff = detail ? detail.pullRequest : pullRequests[0]
-  const size = detail?.pullRequest ? ` +${detail.pullRequest.additions} −${detail.pullRequest.deletions}` : ''
+  const pr = detail ? prNumber(detail) : pullRequests[0];
+  const diff = detail ? detail.pullRequest : pullRequests[0];
+  const size = detail?.pullRequest ? ` +${detail.pullRequest.additions} −${detail.pullRequest.deletions}` : '';
   return [
     { tab: 'issue' as Tab, label: 'Issue', hotkey: '1' },
     ...(pr ? [{ tab: 'pr' as Tab, label: `PR #${pr}`, hotkey: '2' }] : []),
     ...(diff ? [{ tab: 'diff' as Tab, label: `Diff${size}`, hotkey: '3' }] : []),
     ...(agent ? [{ tab: 'agent' as Tab, label: 'Agent log', hotkey: '4' }] : []),
-  ]
-}
+  ];
+};
 
-type Comment = IssueDetail['comments'][number]
+type Comment = IssueDetail['comments'][number];
 
 const commentViews = ({ Box, Markdown, Text }: ElementTable, comments: Comment[]) =>
   comments.map(({ author, createdAt, body }) => (
@@ -69,59 +69,73 @@ const commentViews = ({ Box, Markdown, Text }: ElementTable, comments: Comment[]
       <Text bold={true}>{`${author} ${createdAt.slice(0, 10)}`}</Text>
       <Markdown text={body} />
     </Box>
-  ))
+  ));
 
-const NO_AGENT = 'No agent on this issue.'
-const NO_LOG = 'Nothing logged yet.'
-const NO_PR = 'No pull request on this issue.'
+const NO_AGENT = 'No agent on this issue.';
+const NO_LOG = 'Nothing logged yet.';
+const NO_PR = 'No pull request on this issue.';
 
 const agentTab = ({ Box, Text }: ElementTable, log: AgentLog | undefined) => {
-  if (!log) { return <Text dimColor={true}>{NO_AGENT}</Text> }
+  if (!log) {
+    return <Text dimColor={true}>{NO_AGENT}</Text>;
+  }
   return (
     <Box flexDirection="column">
       <Text dimColor={true}>{log.worktree}</Text>
       {log.rows.length === 0 ? <Text dimColor={true}>{NO_LOG}</Text> : null}
       {log.rows.map((row, index) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: log rows repeat, and their order is their identity.
-        <Text key={`log-${index}`} wrap="truncate-end">{row || ' '}</Text>
+        <Text key={`log-${index}`} wrap="truncate-end">
+          {row || ' '}
+        </Text>
       ))}
     </Box>
-  )
-}
+  );
+};
 
 const diffTab = ({ Box, Text }: ElementTable, diff: string[]) => {
-  const shown = diff.slice(0, DIFF_TAB)
+  const shown = diff.slice(0, DIFF_TAB);
   return (
     <Box flexDirection="column">
       {shown.map((line, index) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: a diff's lines repeat, and their order is their identity.
-        <Text key={`diff-${index}`} color={diffColor(line)} wrap="truncate-end">{line || ' '}</Text>
+        <Text key={`diff-${index}`} color={diffColor(line)} wrap="truncate-end">
+          {line || ' '}
+        </Text>
       ))}
       {diff.length > shown.length ? <Text dimColor={true}>{`${diff.length - shown.length} more lines on GitHub`}</Text> : null}
     </Box>
-  )
-}
+  );
+};
 
 // The pull request on the issue's branch.
 const prTab = (ui: ElementTable, detail: IssueDetail) => {
-  const { Box, Markdown, Text } = ui
-  const pr = detail.pullRequest
-  if (!pr) { return null }
+  const { Box, Markdown, Text } = ui;
+  const pr = detail.pullRequest;
+  if (!pr) {
+    return null;
+  }
   return (
     <Box flexDirection="column">
       <Text dimColor={true}>{pr.url}</Text>
       <Markdown text={pr.body || '_No description._'} />
       {commentViews(ui, pr.comments)}
     </Box>
-  )
-}
+  );
+};
 
 const tabView = (ui: ElementTable, tab: Tab, detail: IssueDetail) => {
-  const { Box, Markdown, Text } = ui
-  const pr = detail.pullRequest
-  if (tab === 'pr' && prNumber(detail)) { return prTab(ui, detail) }
-  if ((tab === 'pr' || tab === 'diff') && !pr) { return <Text dimColor={true}>{NO_PR}</Text> }
-  if (tab === 'diff' && pr) { return diffTab(ui, pr.diff) }
+  const { Box, Markdown, Text } = ui;
+  const pr = detail.pullRequest;
+  if (tab === 'pr' && prNumber(detail)) {
+    return prTab(ui, detail);
+  }
+  if ((tab === 'pr' || tab === 'diff') && !pr) {
+    return <Text dimColor={true}>{NO_PR}</Text>;
+  }
+  if (tab === 'diff' && pr) {
+    return diffTab(ui, pr.diff);
+  }
   return (
     <Box flexDirection="column">
       <Text bold={true}>{`#${detail.number} ${detail.title}`}</Text>
@@ -130,22 +144,38 @@ const tabView = (ui: ElementTable, tab: Tab, detail: IssueDetail) => {
       <Markdown text={detail.body || '_No description._'} />
       {commentViews(ui, detail.comments)}
     </Box>
-  )
-}
+  );
+};
 
 // The agent's log needs no detail; every other tab shows the loading line until it arrives.
 const content = (ui: ElementTable, shownIssue: Opened, log: AgentLog | undefined) => {
-  const { number, issue: detail, failure, tab = 'issue' } = shownIssue
-  if (tab === 'agent') { return agentTab(ui, log) }
-  if (detail) { return tabView(ui, tab, detail) }
-  const { Text } = ui
-  return <Text dimColor={!failure} color={failure ? 'error' : undefined}>{failure ? `tf ${FAILED[failure]}` : `#${number} loading…`}</Text>
-}
+  const { number, issue: detail, failure, tab = 'issue' } = shownIssue;
+  if (tab === 'agent') {
+    return agentTab(ui, log);
+  }
+  if (detail) {
+    return tabView(ui, tab, detail);
+  }
+  const { Text } = ui;
+  return (
+    <Text dimColor={!failure} color={failure ? 'error' : undefined}>
+      {failure ? `tf ${FAILED[failure]}` : `#${number} loading…`}
+    </Text>
+  );
+};
 
 // The pane's title row takes only a string (`$.ui.open({ title })`), so the tabs share the Esc back row.
-export const issueView = (ui: ElementTable, shownIssue: Opened, pullRequests: number[], agent: AgentInfo | undefined, log: AgentLog | undefined, { startHere, back, enter, pick }: Presses, columns: number) => {
-  const { Box, Button, Text } = ui
-  const { issue: detail, tab = 'issue' } = shownIssue
+export const issueView = (
+  ui: ElementTable,
+  shownIssue: Opened,
+  pullRequests: number[],
+  agent: AgentInfo | undefined,
+  log: AgentLog | undefined,
+  { startHere, back, enter, pick }: Presses,
+  columns: number,
+) => {
+  const { Box, Button, Text } = ui;
+  const { issue: detail, tab = 'issue' } = shownIssue;
   return (
     <Box flexDirection="column">
       <Box flexDirection="row" gap={2}>
@@ -155,7 +185,9 @@ export const issueView = (ui: ElementTable, shownIssue: Opened, pullRequests: nu
         </Button>
         {tabs(detail, pullRequests, agent).map(({ tab: each, label, hotkey }) => (
           <Button key={`tab-${each}`} plain={true} hotkey={hotkey} onPress={() => pick(each)}>
-            <Text bold={each === tab} dimColor={each !== tab}>{label}</Text>
+            <Text bold={each === tab} dimColor={each !== tab}>
+              {label}
+            </Text>
           </Button>
         ))}
         {startHere ? (
@@ -173,5 +205,5 @@ export const issueView = (ui: ElementTable, shownIssue: Opened, pullRequests: nu
       ) : null}
       {content(ui, shownIssue, log)}
     </Box>
-  )
-}
+  );
+};

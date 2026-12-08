@@ -3,13 +3,14 @@ import { afterEach, expect, test } from 'vitest';
 
 const started: ChildProcess[] = [];
 afterEach(() => {
-  for (const child of started.splice(0)) { child.kill('SIGKILL'); }
+  for (const child of started.splice(0)) {
+    child.kill('SIGKILL');
+  }
 });
 
 const HOUR_MS = String(60 * 60 * 1000);
 
-const isDispatch = ({ method, url }: { method: string; url: string }) =>
-  method === 'POST' && url.endsWith('/actions/workflows/tests.yml/dispatches');
+const isDispatch = ({ method, url }: { method: string; url: string }) => method === 'POST' && url.endsWith('/actions/workflows/tests.yml/dispatches');
 
 // Hourly timers, so only the loop's first tick and first poll can dispatch.
 const runOnce = async (fixture: string, token: string) => {
@@ -18,7 +19,9 @@ const runOnce = async (fixture: string, token: string) => {
   const child = spawn(cli[0], [...cli.slice(1), 'run'], { cwd: gitRepo(), env, stdio: ['ignore', 'pipe', 'pipe'] });
   started.push(child);
   let output = '';
-  child.stdout.on('data', (chunk: Buffer) => { output += chunk.toString(); });
+  child.stdout.on('data', (chunk: Buffer) => {
+    output += chunk.toString();
+  });
   return { requests, output: () => output };
 };
 
@@ -26,7 +29,10 @@ const runOnce = async (fixture: string, token: string) => {
 // issues, which a GO never needs, so reading them fails.
 test('With main GO and no run in progress, the loop dispatches tests.yml within one tick', async () => {
   const { requests } = await runOnce('state/tests-due', 'gho_go_one_tick');
-  const dispatches = () => requestLog(requests.log).filter(isDispatch).map(({ body }) => JSON.parse(body as string));
+  const dispatches = () =>
+    requestLog(requests.log)
+      .filter(isDispatch)
+      .map(({ body }) => JSON.parse(body as string));
   await expect.poll(dispatches, { timeout: 15_000 }).toEqual([{ ref: 'main', inputs: { kind: 'plain' } }]);
 }, 30_000);
 

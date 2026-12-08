@@ -39,7 +39,9 @@ test("A start request in the loop's journal runs its agent while tf state never 
   const fifo = path.join(mkdtempSync(path.join(tmpdir(), 'tf-journal-')), 'journal');
   execFileSync('mkfifo', [fifo]);
   const journal = createWriteStream(fifo);
-  onTestFinished(() => { journal.end(); });
+  onTestFinished(() => {
+    journal.end();
+  });
   const env = { ...proxyEnv('tf-mod/agent-request', log), GH_TOKEN: 'gho_mod', TF_JOURNAL: fifo, CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1' };
   startClaude(terminal, { mod: modWithHangingState(), env, cols: 160, cwd });
   journal.write(`agent: start ${JSON.stringify({ kind: 'issue', number: 91, dir, stateFile, seen: '2026-12-01T00:00:00Z' })}\n`);

@@ -1,11 +1,11 @@
-import type { Octokit } from "@octokit/rest";
+import type { Octokit } from '@octokit/rest';
 
 // The branch that holds main's last green commit, which tf runs its loop from (#1698). A branch, not a tag: a fetch
 // doesn't move a tag that moved.
-export const GREEN_BRANCH = "green";
+export const GREEN_BRANCH = 'green';
 
 const split = (repo: string) => {
-  const [owner = "", name = ""] = repo.split("/");
+  const [owner = '', name = ''] = repo.split('/');
   return { owner, repo: name };
 };
 
@@ -14,7 +14,9 @@ export const moveGreenBranch = async (github: Octokit, repo: string, sha: string
   try {
     await github.rest.git.updateRef({ ...split(repo), ref: `heads/${GREEN_BRANCH}`, sha, force: false });
   } catch (error) {
-    if ((error as { status?: number }).status !== 422) { throw error; }
+    if ((error as { status?: number }).status !== 422) {
+      throw error;
+    }
     await github.rest.git.createRef({ ...split(repo), ref: `refs/heads/${GREEN_BRANCH}`, sha });
   }
 };

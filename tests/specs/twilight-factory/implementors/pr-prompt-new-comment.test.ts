@@ -3,18 +3,42 @@ import { expect, test } from 'vitest';
 import { agentPrompt } from '../../../../packages/twilight-factory/src/agent-prompt.ts';
 import { repo } from './fakes.ts';
 
-const old = { id: 1, body: 'An old note', created_at: '2026-12-08T20:00:00Z', user: { type: 'User' }, issue_url: 'https://api.github.com/repos/owner/name/issues/40' };
-const fresh = { id: 2, body: 'Change the gate, please', created_at: '2026-12-08T21:29:46Z', user: { type: 'User' }, issue_url: 'https://api.github.com/repos/owner/name/issues/40' };
+const old = {
+  id: 1,
+  body: 'An old note',
+  created_at: '2026-12-08T20:00:00Z',
+  user: { type: 'User' },
+  issue_url: 'https://api.github.com/repos/owner/name/issues/40',
+};
+const fresh = {
+  id: 2,
+  body: 'Change the gate, please',
+  created_at: '2026-12-08T21:29:46Z',
+  user: { type: 'User' },
+  issue_url: 'https://api.github.com/repos/owner/name/issues/40',
+};
 
 // #1797: a new comment on a pull request starts its agent, but the prompt is built from what the loop's gh holds, and
 // its held answer for the pull request's own comments was read before that comment.
-test("A pull request agent started by a new comment gets that comment in its prompt", async () => {
+test('A pull request agent started by a new comment gets that comment in its prompt', async () => {
   let posted = false;
   const fetch = async (url: string) => {
     const { pathname } = new URL(url);
-    if (pathname.endsWith('/pulls/40')) { return Response.json({ number: 40, html_url: 'https://github.com/owner/name/pull/40', head: { ref: 'fix-thing', sha: 'abc' }, base: { ref: 'main' }, labels: [] }); }
-    if (pathname.endsWith('/issues/40/comments')) { return Response.json(posted ? [old, fresh] : [old]); }
-    if (pathname.endsWith('/issues/comments')) { return Response.json(posted ? [fresh, old] : [old]); }
+    if (pathname.endsWith('/pulls/40')) {
+      return Response.json({
+        number: 40,
+        html_url: 'https://github.com/owner/name/pull/40',
+        head: { ref: 'fix-thing', sha: 'abc' },
+        base: { ref: 'main' },
+        labels: [],
+      });
+    }
+    if (pathname.endsWith('/issues/40/comments')) {
+      return Response.json(posted ? [old, fresh] : [old]);
+    }
+    if (pathname.endsWith('/issues/comments')) {
+      return Response.json(posted ? [fresh, old] : [old]);
+    }
     return Response.json({});
   };
   const token = 'gho_pr_prompt_new_comment';

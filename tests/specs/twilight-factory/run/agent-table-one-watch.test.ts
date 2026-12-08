@@ -8,7 +8,9 @@ import { database } from '../../../../packages/twilight-factory/src/dirsql.ts';
 
 const opened: string[] = [];
 afterEach(() => {
-  for (const cwd of opened.splice(0)) { closeAgentTable(cwd); }
+  for (const cwd of opened.splice(0)) {
+    closeAgentTable(cwd);
+  }
 });
 
 const open = (cwd: string) => {
@@ -20,7 +22,7 @@ const open = (cwd: string) => {
 test('Agent ends reach a listener through one dirsql watch, however often the agent table opens and closes', async () => {
   const root = mkdtempSync(path.join(tmpdir(), 'tf-one-watch-'));
   execFileSync('git', ['init', '-q'], { cwd: root });
-  const files = [1, 2].map((n) => {
+  const files = [1, 2].map(n => {
     const file = path.join(root, `.worktrees/issue-${n}/.state/agent/agent.json`);
     mkdirSync(path.dirname(file), { recursive: true });
     writeFileSync(file, JSON.stringify({ state: 'working' }));
@@ -34,7 +36,9 @@ test('Agent ends reach a listener through one dirsql watch, however often the ag
     closeAgentTable(dir);
   }
   const ended: string[] = [];
-  (await open(root)).onEnd(({ worktree }) => { ended.push(worktree); });
+  (await open(root)).onEnd(({ worktree }) => {
+    ended.push(worktree);
+  });
   writeFileSync(files[1] as string, JSON.stringify({ state: 'complete' }));
   await vi.waitFor(() => expect(ended).toEqual(['issue-2']), { timeout: 5000 });
   expect(watch).toHaveBeenCalledTimes(1);

@@ -67,19 +67,27 @@ export const loopJournal = () => {
   const file = path.join(mkdtempSync(path.join(tmpdir(), 'tf-journal-')), 'journal');
   execFileSync('mkfifo', [file]);
   const stream = createWriteStream(file);
-  onTestFinished(() => { stream.end(); });
+  onTestFinished(() => {
+    stream.end();
+  });
   // The loop writes `changed:` once it has read the change, so the spec's loop reads GitHub before the mod hears it.
   const write = (line: string) => {
-    if (/^(?:main|changed): /.test(line)) { githubChanged(file); }
+    if (/^(?:main|changed): /.test(line)) {
+      githubChanged(file);
+    }
     return stream.write(`${line}\n`);
   };
   // Says GitHub changed, then waits until `reads`, which counts a request each refresh makes, has grown; `times` over.
   const refreshes = async (reads: () => number, times: number, tries = 150): Promise<void> => {
-    if (times === 0) { return; }
+    if (times === 0) {
+      return;
+    }
     const seen = reads();
     write('changed: issues');
     await answered(() => reads() > seen, tries);
-    if (reads() === seen) { throw new Error('the mod did not refresh on a changed line'); }
+    if (reads() === seen) {
+      throw new Error('the mod did not refresh on a changed line');
+    }
     return refreshes(reads, times - 1, tries);
   };
   return { file, write, refreshes };
@@ -112,8 +120,12 @@ interface StartOptions {
 }
 
 const command = (mod: string, argv0?: string, parent?: string) => {
-  if (parent) { return ['bash', '-c', `'exec -a "${parent}" bash -c "${binary} --plugin-dir ${mod}; exit"'`]; }
-  if (argv0) { return ['bash', '-c', `'exec -a "${argv0}" ${binary} --plugin-dir ${mod}'`]; }
+  if (parent) {
+    return ['bash', '-c', `'exec -a "${parent}" bash -c "${binary} --plugin-dir ${mod}; exit"'`];
+  }
+  if (argv0) {
+    return ['bash', '-c', `'exec -a "${argv0}" ${binary} --plugin-dir ${mod}'`];
+  }
   return [binary, '--plugin-dir', mod];
 };
 
@@ -133,8 +145,11 @@ const spaced = <Term extends { write: (text: string) => void }>(term: Term) => {
     const now = Date.now();
     const at = Math.max(now, free);
     free = at + KEY_GAP_MS;
-    if (at === now) { write(text); }
-    else { setTimeout(() => write(text), at - now); }
+    if (at === now) {
+      write(text);
+    } else {
+      setTimeout(() => write(text), at - now);
+    }
   };
   return term;
 };
@@ -159,7 +174,9 @@ export const startClaude = (
 };
 
 const answered = async (ready: () => boolean, tries = 150): Promise<void> => {
-  if (tries === 0 || ready()) { return; }
+  if (tries === 0 || ready()) {
+    return;
+  }
   await sleep(100);
   return answered(ready, tries - 1);
 };

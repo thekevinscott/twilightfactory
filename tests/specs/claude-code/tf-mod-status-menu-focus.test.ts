@@ -27,7 +27,9 @@ const ringsStatus = (term: Term) => () => {
 
 const until = (check: () => boolean) =>
   vi.waitFor(() => {
-    if (!check()) { throw new Error('not yet'); }
+    if (!check()) {
+      throw new Error('not yet');
+    }
   });
 
 // The pr-pane/status-menu fixture: its last run is in progress, so the status row reads tests running (plain).

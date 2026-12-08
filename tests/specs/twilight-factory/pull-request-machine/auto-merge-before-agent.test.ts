@@ -22,9 +22,15 @@ const pr: OpenPullRequest = {
 const github = (mergeable: string, comments: object[] = []) =>
   fakeGitHub(({ url }: Request) => {
     const { pathname } = new URL(url);
-    if (/\/pulls\/\d+$/.test(pathname)) { return { mergeable_state: mergeable }; }
-    if (pathname.endsWith('/comments')) { return comments; }
-    if (pathname.includes('/commits/')) { return { commit: { committer: { date: '2026-12-01T00:00:00Z' } } }; }
+    if (/\/pulls\/\d+$/.test(pathname)) {
+      return { mergeable_state: mergeable };
+    }
+    if (pathname.endsWith('/comments')) {
+      return comments;
+    }
+    if (pathname.includes('/commits/')) {
+      return { commit: { committer: { date: '2026-12-01T00:00:00Z' } } };
+    }
     return {};
   });
 
@@ -35,7 +41,12 @@ test('A conflicted pull request with auto-merge on has it turned off before its 
   git(cwd, 'push', '-q', 'origin', 'main:fix-thing');
   const fake = github('dirty');
   const started: AgentRequest[] = [];
-  const requests: AgentRequests = { start: request => { started.push(request); }, stop: () => undefined };
+  const requests: AgentRequests = {
+    start: request => {
+      started.push(request);
+    },
+    stop: () => undefined,
+  };
   expect(await tickPullRequest({ github: fake.github, repo, cwd, requests }, pr)).toBe('DISABLE_AUTOMERGE');
   expect(queries(fake.requests)).toEqual([expect.stringContaining('disablePullRequestAutoMerge')]);
   expect(existsSync(path.join(cwd, '.worktrees', 'fix-thing'))).toBe(false);

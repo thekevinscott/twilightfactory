@@ -10,7 +10,9 @@ import { mainInputs } from '../../../../packages/twilight-factory/src/current-st
 const REPO = 'api.github.com/repos/thekevinscott/twilightfactory';
 const HOUR_MS = 60 * 60 * 1000;
 
-afterEach(() => { vi.unstubAllEnvs(); });
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
 
 // #1596: a passed run on aaa with main's head at bbb. GitHub never answers the compare of aaa...bbb until the spec
 // lets it, so main.commits_since_run is never heard.
@@ -19,17 +21,31 @@ test("The main machine's input GitHub never answers fails within TF_INPUT_WAIT_M
   const dir = mkdtempSync(path.join(tmpdir(), 'tf-main-deadline-'));
   cpSync(fileURLToPath(new URL('../../../fixtures/run/go-plain', import.meta.url)), dir, { recursive: true });
   const createdAt = new Date(Date.now() - 30 * 60 * 1000).toISOString();
-  const run = { id: 8, status: 'completed', conclusion: 'success', created_at: createdAt, run_started_at: createdAt, updated_at: createdAt, head_sha: 'aaa', display_title: 'Tests (plain)', html_url: 'https://github.com/thekevinscott/twilightfactory/actions/runs/8' };
+  const run = {
+    id: 8,
+    status: 'completed',
+    conclusion: 'success',
+    created_at: createdAt,
+    run_started_at: createdAt,
+    updated_at: createdAt,
+    head_sha: 'aaa',
+    display_title: 'Tests (plain)',
+    html_url: 'https://github.com/thekevinscott/twilightfactory/actions/runs/8',
+  };
   writeFileSync(path.join(dir, REPO, 'actions/workflows/tests.yml/runs.json'), JSON.stringify({ total_count: 1, workflow_runs: [run] }));
   mkdirSync(path.join(dir, REPO, 'compare'));
   writeFileSync(path.join(dir, REPO, 'compare/aaa...bbb.json'), JSON.stringify({ ahead_by: 1, status: 'ahead' }));
   writeFileSync(path.join(dir, REPO, 'issues.json'), '[]');
   const session = proxySession(dir);
   let answer: () => void = () => undefined;
-  const answered = new Promise<void>(resolve => { answer = resolve; });
+  const answered = new Promise<void>(resolve => {
+    answer = resolve;
+  });
   const fetch: typeof globalThis.fetch = async (input, init) => {
     const url = input instanceof Request ? input.url : String(input);
-    if (new URL(url).pathname.includes('/compare/')) { await answered; }
+    if (new URL(url).pathname.includes('/compare/')) {
+      await answered;
+    }
     return session.fetch(input, init);
   };
   const inputs = mainInputs(gh.client('gho_main_deadline', { request: { fetch } }), 'thekevinscott/twilightfactory', HOUR_MS, () => undefined);

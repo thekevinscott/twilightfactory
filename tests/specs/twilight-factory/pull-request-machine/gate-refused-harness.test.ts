@@ -27,13 +27,24 @@ const github = (reason: string) =>
     if (pathname.endsWith('/pulls/40')) {
       return { number: 40, html_url: pr.url, head: { ref: 'fix-thing', sha: 'abc' }, base: { ref: 'main' }, labels: [{ name: 'run-ci' }] };
     }
-    if (pathname.endsWith('/actions/workflows/tests.yml/runs')) { return { total_count: 0, workflow_runs: [] }; }
-    if (pathname.endsWith('/check-runs/90/annotations')) { return [{ message: reason, annotation_level: 'failure' }]; }
-    if (pathname.endsWith('/check-runs')) {
-      return { total_count: 1, check_runs: [{ id: 90, name: 'Main is green', status: 'completed', conclusion: 'failure', completed_at: '2026-12-08T00:05:00Z' }] };
+    if (pathname.endsWith('/actions/workflows/tests.yml/runs')) {
+      return { total_count: 0, workflow_runs: [] };
     }
-    if (pathname.endsWith('/comments')) { return []; }
-    if (pathname.includes('/commits/')) { return { commit: { committer: { date: '2026-12-08T00:00:00Z' } } }; }
+    if (pathname.endsWith('/check-runs/90/annotations')) {
+      return [{ message: reason, annotation_level: 'failure' }];
+    }
+    if (pathname.endsWith('/check-runs')) {
+      return {
+        total_count: 1,
+        check_runs: [{ id: 90, name: 'Main is green', status: 'completed', conclusion: 'failure', completed_at: '2026-12-08T00:05:00Z' }],
+      };
+    }
+    if (pathname.endsWith('/comments')) {
+      return [];
+    }
+    if (pathname.includes('/commits/')) {
+      return { commit: { committer: { date: '2026-12-08T00:00:00Z' } } };
+    }
     return {};
   });
 

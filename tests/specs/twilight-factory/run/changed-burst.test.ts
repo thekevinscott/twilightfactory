@@ -4,7 +4,9 @@ import { afterEach, expect, test } from 'vitest';
 
 const started: ChildProcess[] = [];
 afterEach(() => {
-  for (const child of started.splice(0)) { child.kill('SIGKILL'); }
+  for (const child of started.splice(0)) {
+    child.kill('SIGKILL');
+  }
 });
 
 // #1139: each `changed:` line makes the Claude Code mod read all of GitHub again in a new process, with no ETags.
@@ -15,7 +17,9 @@ test('tf run folds a burst of open issue list changes into a few changed: issues
   const child = spawn(cli[0], [...cli.slice(1), 'run'], { cwd: gitRepo(), env, stdio: ['ignore', 'pipe', 'pipe'] });
   started.push(child);
   let output = '';
-  child.stdout.on('data', (chunk: Buffer) => { output += chunk.toString(); });
+  child.stdout.on('data', (chunk: Buffer) => {
+    output += chunk.toString();
+  });
   const changes = () => output.match(/^changed: issues$/gm)?.length ?? 0;
   await expect.poll(changes, { timeout: 15_000 }).toBeGreaterThan(0);
   await sleep(3000);

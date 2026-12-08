@@ -18,12 +18,16 @@ const hookLog = () => {
 
 const serve = (cwd: string, env: Record<string, string | undefined>) => {
   const child: ChildProcess = spawn(process.execPath, [cli[1] ?? '', 'review-server'], { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
-  onTestFinished(() => { child.kill('SIGKILL'); });
+  onTestFinished(() => {
+    child.kill('SIGKILL');
+  });
   return new Promise<string>((resolve, reject) => {
     let out = '';
     child.stdout?.on('data', chunk => {
       out += String(chunk);
-      if (out.includes('\n')) { resolve(out.split('\n')[0] ?? ''); }
+      if (out.includes('\n')) {
+        resolve(out.split('\n')[0] ?? '');
+      }
     });
     child.on('exit', code => reject(new Error(`review-server exited ${code} before printing a URL`)));
   });

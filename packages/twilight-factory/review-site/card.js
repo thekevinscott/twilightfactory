@@ -51,8 +51,12 @@ const subject = review => {
 };
 
 const status = review => {
-  if (review.reviewed) { return `<p class="status">reviewed by ${escapeHtml(review.reviewedBy)} on ${when(review.reviewedOn)}</p>`; }
-  if (review.pending) { return '<p class="status">marked reviewed; its PR merges into main</p>'; }
+  if (review.reviewed) {
+    return `<p class="status">reviewed by ${escapeHtml(review.reviewedBy)} on ${when(review.reviewedOn)}</p>`;
+  }
+  if (review.pending) {
+    return '<p class="status">marked reviewed; its PR merges into main</p>';
+  }
   const hash = escapeHtml(review.hash);
   return `<p class="actions"><button type="button" data-mark="${hash}">Mark reviewed</button><button type="button" data-skip="${hash}">Skip</button></p>`;
 };
@@ -69,12 +73,12 @@ const local = (review, html) =>
   });
 
 const pull = (review, merged) =>
-  (merged
+  merged
     ? `<section class="pull-request">
   <h2><a href="${escapeHtml(merged.url)}">#${Number(merged.number)}</a> ${escapeHtml(merged.title ?? '')}</h2>
   <div class="body">${local(review, merged.html)}</div>
 </section>`
-    : '');
+    : '';
 
 // A pr flag's diff is its merge; without one it is only the flagged commit's, and the card says so.
 const ownCommitOnly = (review, files, merge) =>

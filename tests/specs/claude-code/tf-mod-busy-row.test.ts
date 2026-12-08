@@ -28,7 +28,9 @@ const holdsFocus = (term: Term, text: string) => () => Array.from({ length: 40 }
 // The row's dot: the first dot glyph left of its text. getByText's columns run one right on #91's row (#1011).
 const dot = (term: Term, text: string) => () => {
   const [cell] = term.getByText(text).cells;
-  if (cell === undefined) { return { data: undefined, fg: undefined }; }
+  if (cell === undefined) {
+    return { data: undefined, fg: undefined };
+  }
   // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall's one way to read a cell's style.
   const found = Array.from({ length: cell.col }, (_, col) => term._getCharAt(cell.row, col)).find(({ data }) => /[●◯◐◓◑◒]/.test(data));
   return { data: found?.data, fg: found?.fg };
@@ -39,7 +41,9 @@ const closes = (log: string, part: string) =>
 
 const loops: ChildProcess[] = [];
 afterEach(() => {
-  for (const child of loops.splice(0)) { child.kill('SIGKILL'); }
+  for (const child of loops.splice(0)) {
+    child.kill('SIGKILL');
+  }
 });
 
 // x waits on tf's loop before it closes anything; a stopped loop holds it there, so the row must already show the close is under way (#1070).

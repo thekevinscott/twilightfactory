@@ -43,7 +43,9 @@ export const repo = (extra: Record<string, string> = {}) => {
   const reviewed = git('rev-parse', 'HEAD');
   write('tests/specs/old.test.ts', OLD_SPEC + NEW_CASE);
   write('tests/specs/new.test.ts', NEW_SPEC);
-  for (const [file, text] of Object.entries(extra)) { write(file, text); }
+  for (const [file, text] of Object.entries(extra)) {
+    write(file, text);
+  }
   write('src/add.ts', 'export const add = (a: number, b: number) =>\n  a + b;\n');
   git('add', '.');
   git('commit', '-q', '-m', 'new tests');
@@ -52,4 +54,3 @@ export const repo = (extra: Record<string, string> = {}) => {
   git('update-ref', 'refs/remotes/origin/main', 'HEAD');
   return { dir, reviewed, head };
 };
-

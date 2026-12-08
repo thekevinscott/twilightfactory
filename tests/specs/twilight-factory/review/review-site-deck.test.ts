@@ -5,7 +5,11 @@ import { expect, test } from 'vitest';
 
 const site = new URL('../../../../packages/twilight-factory/review-site/', import.meta.url);
 
-interface Review { hash: string; level: number; reviewed: boolean }
+interface Review {
+  hash: string;
+  level: number;
+  reviewed: boolean;
+}
 interface Deck {
   order?: (reviews: Review[]) => Review[];
   step?: (index: number, delta: number, length: number) => number;
@@ -20,7 +24,9 @@ test('The review site shows one card at a time, in order, stepped by buttons and
   expect(order).toBeTypeOf('function');
   expect(step).toBeTypeOf('function');
   expect(position).toBeUndefined();
-  if (order === undefined || step === undefined) { return; }
+  if (order === undefined || step === undefined) {
+    return;
+  }
 
   const sorted = order([review('a', 0, true), review('b', 3), review('c', 1), review('d', 2, true), review('e', 1)]);
   expect(sorted.map(r => r.hash)).toEqual(['c', 'e', 'b', 'a', 'd']);

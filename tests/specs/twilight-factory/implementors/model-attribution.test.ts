@@ -27,15 +27,17 @@ test("The issue's PR body names the models from its commits' Model trailers", as
   commitChange(dir, '-m', 'Fix the thing', '-m', 'Model: anthropic/claude-sonnet-5');
   commitChange(dir, '-m', 'Tidy the thing', '-m', 'Model: anthropic/claude-opus-5-5');
   const github = fakeGitHub(({ url, body }) => {
-    if (!url.endsWith('/graphql')) { return new URL(url).pathname.endsWith('/pulls') ? [] : {}; }
+    if (!url.endsWith('/graphql')) {
+      return new URL(url).pathname.endsWith('/pulls') ? [] : {};
+    }
     const query = String(body?.query);
-    if (query.includes('RepositoryId')) { return { data: { repository: { id: 'R_1' } } }; }
+    if (query.includes('RepositoryId')) {
+      return { data: { repository: { id: 'R_1' } } };
+    }
     return { data: { createPullRequest: { pullRequest: { url: 'https://github.com/owner/name/pull/40' } } } };
   });
   const target = issueAgent({ github: github.github, repo, cwd, issue: { number: 12, title: 't', labels: ['claim'] }, launch: async () => undefined });
   await target.deliver(dir);
-  const created = github.requests
-    .map(({ body }) => (body?.variables as { input?: { body?: string } } | undefined)?.input?.body)
-    .find(Boolean);
+  const created = github.requests.map(({ body }) => (body?.variables as { input?: { body?: string } } | undefined)?.input?.body).find(Boolean);
   expect(created).toMatch(/^Model: anthropic\/claude-opus-5-5, anthropic\/claude-sonnet-5$/m);
 });

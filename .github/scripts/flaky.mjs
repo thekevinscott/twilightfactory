@@ -40,10 +40,14 @@ export const report = found =>
 
 const main = () => {
   const lines = report(flakes(process.argv.slice(2).map(file => JSON.parse(readFileSync(file, 'utf8')))));
-  for (const text of lines) { console.log(text); }
+  for (const text of lines) {
+    console.log(text);
+  }
   if (process.env.GITHUB_STEP_SUMMARY) {
     appendFileSync(process.env.GITHUB_STEP_SUMMARY, ['## Flaky specs (#1682)', '', '```', ...lines, '```', ''].join('\n'));
   }
 };
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) { main(); }
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+  main();
+}

@@ -8,7 +8,7 @@ import { failedJobsSection } from './failed-jobs.js';
 import type { GitHub } from './implementors/action.js';
 import { ISSUE_STATE_FILE } from './implementors/issue.js';
 import { PULL_REQUEST_STATE_FILE } from './implementors/pull-request.js';
-import { issueAgentPrompt } from './issue-machines.js';
+import { issueAgentPrompt } from './issue-agent-prompt.js';
 import { pullRequestAgentPrompt } from './pull-request-agent.js';
 import { scheduledAgentPrompt } from './scheduled-agents.js';
 import { trainCulprits } from './train.js';

@@ -74,7 +74,10 @@ test('A webhook ping reads the endpoint at once instead of waiting for its poll'
 
 test('Concurrent reads of the same endpoint through one token share a single request', async () => {
   const { session, reads } = fixture();
-  const read = () => gh.client('gho_subscriptions_coalesce', { request: { fetch: session.fetch } }).request(`GET ${gh.openIssuesEndpoint.route}`, { owner: 'thekevinscott', repo: 'twilightfactory', ...gh.openIssuesEndpoint.params });
+  const read = () =>
+    gh
+      .client('gho_subscriptions_coalesce', { request: { fetch: session.fetch } })
+      .request(`GET ${gh.openIssuesEndpoint.route}`, { owner: 'thekevinscott', repo: 'twilightfactory', ...gh.openIssuesEndpoint.params });
   const [first, second] = await Promise.all([read(), read()]);
   expect(first.data).toEqual(second.data);
   expect(reads()).toBe(1);

@@ -32,7 +32,9 @@ const clone = (local: boolean) => {
   git(dir, 'checkout', '-qb', 'issue-12');
   commit(dir, 'pushed.ts');
   git(dir, 'push', '-q', 'origin', 'issue-12');
-  if (local) { commit(dir, 'local.ts'); }
+  if (local) {
+    commit(dir, 'local.ts');
+  }
   return dir;
 };
 
@@ -54,12 +56,9 @@ test.each([
   expect(stderr).toContain('already pushed');
 });
 
-test.each(['git commit --amend --no-edit', 'git rebase origin/issue-12'])(
-  'The guard lets %s rewrite a commit that is not pushed yet',
-  command => {
-    expect(run(clone(true), command).status).toBe(0);
-  },
-);
+test.each(['git commit --amend --no-edit', 'git rebase origin/issue-12'])('The guard lets %s rewrite a commit that is not pushed yet', command => {
+  expect(run(clone(true), command).status).toBe(0);
+});
 
 test.each([
   'git reset',

@@ -1,10 +1,10 @@
-import type { Octokit } from "@octokit/rest";
-import { LRUCache } from "lru-cache";
-import type { IssuePullRequest } from "./fix-pull-requests.js";
-import { RUN_CI_LABEL } from "./runs.js";
+import type { Octokit } from '@octokit/rest';
+import { LRUCache } from 'lru-cache';
+import type { IssuePullRequest } from './fix-pull-requests.js';
+import { RUN_CI_LABEL } from './runs.js';
 
 const split = (repo: string) => {
-  const [owner = "", name = ""] = repo.split("/");
+  const [owner = '', name = ''] = repo.split('/');
   return { owner, repo: name };
 };
 
@@ -12,7 +12,7 @@ const split = (repo: string) => {
 // (#1377).
 export const branchPullRequests = async (github: Octokit, repo: string, branch: string): Promise<IssuePullRequest[]> => {
   const { owner } = split(repo);
-  const { data } = await github.rest.pulls.list({ ...split(repo), head: `${owner}:${branch}`, state: "all", per_page: 100 });
+  const { data } = await github.rest.pulls.list({ ...split(repo), head: `${owner}:${branch}`, state: 'all', per_page: 100 });
   return data
     .map(pr => ({
       number: pr.number,
@@ -21,7 +21,7 @@ export const branchPullRequests = async (github: Octokit, repo: string, branch: 
       merged: pr.merged_at !== null,
       draft: pr.draft ?? false,
       url: pr.html_url,
-      closed: pr.state === "closed",
+      closed: pr.state === 'closed',
     }))
     .toSorted((a, b) => b.number - a.number);
 };
@@ -46,8 +46,8 @@ const closesOf = new LRUCache<string, { list: string; closes: Map<number, number
 
 // The open pull requests, newest first, with the issues each closes: one REST read and, when it changed, one query.
 export const openPullRequests = async (github: Octokit, repo: string): Promise<OpenPullRequest[]> => {
-  const { data } = await github.rest.pulls.list({ ...split(repo), state: "open", per_page: 100 });
-  const list = data.map(pr => `${pr.number}@${pr.updated_at}`).join(",");
+  const { data } = await github.rest.pulls.list({ ...split(repo), state: 'open', per_page: 100 });
+  const list = data.map(pr => `${pr.number}@${pr.updated_at}`).join(',');
   let known = closesOf.get(repo);
   if (known?.list !== list) {
     const closes = new Map<number, number[]>();
@@ -56,7 +56,10 @@ export const openPullRequests = async (github: Octokit, repo: string): Promise<O
         repository: { pullRequests: { nodes: { number: number; closingIssuesReferences: { nodes: { number: number }[] } }[] } };
       }>(openClosesQuery, split(repo));
       for (const node of result.repository.pullRequests.nodes) {
-        closes.set(node.number, node.closingIssuesReferences.nodes.map(issue => issue.number));
+        closes.set(
+          node.number,
+          node.closingIssuesReferences.nodes.map(issue => issue.number),
+        );
       }
     }
     known = { list, closes };
@@ -74,7 +77,9 @@ export const openPullRequests = async (github: Octokit, repo: string): Promise<O
 // The open pull requests that close one of the `red` issues and lack run-ci: each fixes main, so it opts into its own
 // run. With no red issue there is nothing to read.
 export const redFixes = async (github: Octokit, repo: string, red: number[]): Promise<number[]> => {
-  if (red.length === 0) { return []; }
+  if (red.length === 0) {
+    return [];
+  }
   const open = await openPullRequests(github, repo);
   return open.filter(({ labels, closes }) => !labels.includes(RUN_CI_LABEL) && closes.some(issue => red.includes(issue))).map(({ number }) => number);
 };

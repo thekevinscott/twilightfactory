@@ -10,7 +10,14 @@ const pr = { number: 40, nodeId: 'PR_40', draft: false, head: 'issue-12' };
 const setup = () => {
   const github = fakeGitHub(() => ({ data: {} }));
   let entered = 0;
-  const actions = pullRequestImplementor({ github: github.github, repo, pr, agent: async () => { entered += 1; } });
+  const actions = pullRequestImplementor({
+    github: github.github,
+    repo,
+    pr,
+    agent: async () => {
+      entered += 1;
+    },
+  });
   return { github, actions, entered: () => entered };
 };
 

@@ -22,15 +22,23 @@ type Term = ReturnType<typeof startClaude>;
 const ringed = (term: Term) => () =>
   Array.from({ length: 40 }, (_, row) =>
     // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall's one way to read a cell's style.
-    Array.from({ length: COLS }, (__, col) => term._getCharAt(row, col)).filter(cell => cell.reverse).map(cell => cell.data).join(''),
+    Array.from({ length: COLS }, (__, col) => term._getCharAt(row, col))
+      .filter(cell => cell.reverse)
+      .map(cell => cell.data)
+      .join(''),
   );
 
 const ringHolds = (term: Term, pattern: RegExp) => () => ringed(term)().some(text => pattern.test(text));
 
 const until = (check: () => boolean) =>
-  vi.waitFor(() => {
-    if (!check()) { throw new Error('not yet'); }
-  }, { timeout: 15_000 });
+  vi.waitFor(
+    () => {
+      if (!check()) {
+        throw new Error('not yet');
+      }
+    },
+    { timeout: 15_000 },
+  );
 
 const settle = () =>
   new Promise(resolve => {
@@ -98,14 +106,17 @@ test('With no settings yet, the settings popover shows auto-pickup off, and Ente
   await expectTerminal(term.getByText(/auto-pickup +◯━ off/)).toBeVisible({ timeout: 15_000 });
   await until(ringHolds(term, /off$/));
   term.write('\r');
-  await expect.poll(() => JSON.parse(readFileSync(path.join(cwd, '.twilightfactory/state.json'), 'utf8')), { timeout: 15_000 }).toEqual({ 'auto-pickup': true });
+  await expect
+    .poll(() => JSON.parse(readFileSync(path.join(cwd, '.twilightfactory/state.json'), 'utf8')), { timeout: 15_000 })
+    .toEqual({ 'auto-pickup': true });
   await expectTerminal(term.getByText(/auto-pickup +━● on/)).toBeVisible({ timeout: 15_000 });
 }, 60_000);
 
 // #1452: what the popover draws between its borders on the row with the given text.
 const popoverRow = (term: Term, row: number, text: string) =>
   // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall's one way to read a cell's style.
-  new RegExp(`│(?<inner>[^│]*${text}[^│]*)│`, 'u').exec(Array.from({ length: COLS }, (_, col) => term._getCharAt(row, col).data || ' ').join(''))?.groups?.inner;
+  new RegExp(`│(?<inner>[^│]*${text}[^│]*)│`, 'u').exec(Array.from({ length: COLS }, (_, col) => term._getCharAt(row, col).data || ' ').join(''))?.groups
+    ?.inner;
 
 // #1452: the toggle row fills the popover, so the long issue title beneath does not show through, and its value is a
 // toggle at the right edge.

@@ -15,22 +15,20 @@ describe('A run-ci pull request cannot narrow the run it is judged by', () => {
     expect(result.message).toContain('.github/workflows/tests.yml');
   });
 
-  test.each([
-    '.github/workflows/tests.yml',
-    '.github/actions/setup-tests/action.yml',
-    'tests/docker/run.sh',
-    'tests/vitest.config.ts',
-  ])('%s counts as a change to the test run', path => {
-    expect(testHarnessChanges([path])).toEqual([path]);
-  });
+  test.each(['.github/workflows/tests.yml', '.github/actions/setup-tests/action.yml', 'tests/docker/run.sh', 'tests/vitest.config.ts'])(
+    '%s counts as a change to the test run',
+    path => {
+      expect(testHarnessChanges([path])).toEqual([path]);
+    },
+  );
 
   test('a change to code and specs does not count as one', () => {
     expect(testHarnessChanges(['packages/gh/src/index.ts', 'tests/specs/main-is-green/decide.test.ts'])).toEqual([]);
   });
 
   test('the gate still passes a run-ci pull request whose own run passed and that leaves the test run alone', () => {
-    expect(
-      decide({ optedIn: true, ownRun: run('completed', 'success'), mainRun: run('completed', 'failure'), harnessChanges: [] }),
-    ).toMatchObject({ pass: true });
+    expect(decide({ optedIn: true, ownRun: run('completed', 'success'), mainRun: run('completed', 'failure'), harnessChanges: [] })).toMatchObject({
+      pass: true,
+    });
   });
 });

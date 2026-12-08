@@ -33,15 +33,27 @@ const refused = () => {
 const github = () =>
   fakeGitHub(({ url }: Request) => {
     const { pathname } = new URL(url);
-    if (pathname.endsWith('/pulls/40')) { return { number: 40, html_url: 'https://github.com/owner/name/pull/40', head: { ref: 'issue-12' }, base: { ref: 'main' } }; }
-    if (pathname.endsWith('/comments')) { return []; }
+    if (pathname.endsWith('/pulls/40')) {
+      return { number: 40, html_url: 'https://github.com/owner/name/pull/40', head: { ref: 'issue-12' }, base: { ref: 'main' } };
+    }
+    if (pathname.endsWith('/comments')) {
+      return [];
+    }
     return {};
   });
 
 test('A refused push restarts the agent', async () => {
   const { cwd, dir, stateFile } = refused();
   const launched: string[] = [];
-  const target = pullRequestAgent({ github: fakeGitHub().github, repo, cwd, pr, launch: async worktree => { launched.push(worktree); } });
+  const target = pullRequestAgent({
+    github: fakeGitHub().github,
+    repo,
+    cwd,
+    pr,
+    launch: async worktree => {
+      launched.push(worktree);
+    },
+  });
   expect(await agentStep(target, { lastChange: undefined })).toBe('DELIVER');
   expect(JSON.parse(readFileSync(stateFile, 'utf8'))).toMatchObject({ state: 'not-started', tries: 1 });
   expect(await agentStep(target, { lastChange: undefined })).toBe('START_AGENT');
@@ -59,19 +71,33 @@ test("The restarted agent's prompt carries the refusal's reason", async () => {
 // #1383: an issue agent keeps its state file, so a push that goes through must drop the old reason, or the next
 // restart sends the agent after a refusal that no longer applies.
 const graphql = (query: string) => {
-  if (query.includes('RepositoryId')) { return { data: { repository: { id: 'R_1' } } }; }
-  if (query.includes('PullRequestCreate')) { return { data: { createPullRequest: { pullRequest: { url: 'https://github.com/owner/name/pull/40' } } } }; }
+  if (query.includes('RepositoryId')) {
+    return { data: { repository: { id: 'R_1' } } };
+  }
+  if (query.includes('PullRequestCreate')) {
+    return { data: { createPullRequest: { pullRequest: { url: 'https://github.com/owner/name/pull/40' } } } };
+  }
   return { data: {} };
 };
 
 const delivering = () =>
   fakeGitHub(({ url, body }: Request) => {
     const { pathname } = new URL(url);
-    if (pathname.endsWith('/graphql')) { return graphql(String(body?.query)); }
-    if (pathname.endsWith('/pulls')) { return []; }
-    if (pathname.endsWith('/pulls/40')) { return { node_id: 'PR_40', draft: false }; }
-    if (pathname.endsWith('/issues/12')) { return { title: 'Fix the thing', body: 'The widget breaks.' }; }
-    if (pathname.endsWith('/comments')) { return []; }
+    if (pathname.endsWith('/graphql')) {
+      return graphql(String(body?.query));
+    }
+    if (pathname.endsWith('/pulls')) {
+      return [];
+    }
+    if (pathname.endsWith('/pulls/40')) {
+      return { node_id: 'PR_40', draft: false };
+    }
+    if (pathname.endsWith('/issues/12')) {
+      return { title: 'Fix the thing', body: 'The widget breaks.' };
+    }
+    if (pathname.endsWith('/comments')) {
+      return [];
+    }
     return {};
   });
 

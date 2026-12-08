@@ -1,0 +1,6 @@
+target = "pr"
+commit = "c4fb699c"
+level = 3
+comment = "CSS, YAML and GritQL files were left unformatted: the pre-commit hook only formats js/ts/json/jsonc/md, so they never churn. Formatting style.css would also push it past 300 lines."
+source = "issue #1849"
+created = 2026-12-08T22:21:56Z

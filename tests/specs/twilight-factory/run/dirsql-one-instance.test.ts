@@ -9,7 +9,9 @@ import { settings } from '../../../../packages/twilight-factory/src/settings.ts'
 
 const opened: string[] = [];
 afterEach(() => {
-  for (const cwd of opened.splice(0)) { closeAgentTable(cwd); }
+  for (const cwd of opened.splice(0)) {
+    closeAgentTable(cwd);
+  }
 });
 
 // A checkout with an issue agent's state file in each of `count` worktrees.
@@ -50,7 +52,9 @@ test('Opening the agent table from sixteen folders of one checkout starts no mor
 test('Of several agent state files in one checkout, only the one that turns complete calls back', async () => {
   const { root, files } = checkout(3);
   const ended: string[] = [];
-  (await open(root)).onEnd(({ worktree }) => { ended.push(worktree); });
+  (await open(root)).onEnd(({ worktree }) => {
+    ended.push(worktree);
+  });
   writeFileSync(files[1] as string, JSON.stringify({ state: 'complete' }));
   await vi.waitFor(() => expect(ended).toEqual(['issue-2']), { timeout: 5000 });
   await sleep(500);

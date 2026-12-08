@@ -33,13 +33,20 @@ const writeExits = (code: number, stderr: string) => {
 
 const pressA = async (code: number, stderr: string, terminal: Parameters<typeof startClaude>[0]) => {
   const { log } = await proxyRequests();
-  const env = { ...proxyEnv('claude-code/issue-view', log), GH_TOKEN: 'gho_mod', CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1', PATH: writeExits(code, stderr) };
+  const env = {
+    ...proxyEnv('claude-code/issue-view', log),
+    GH_TOKEN: 'gho_mod',
+    CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
+    PATH: writeExits(code, stderr),
+  };
   const term = startClaude(terminal, { mod, env, cols: 160, cwd: gitRepo() });
   await expectTerminal(term.getByText(/#91 /)).toBeVisible({ timeout: 15_000 });
   term.write('\x18');
   term.write('\t');
   await vi.waitFor(() => {
-    if (!holdsFocus(term, '#91 Open and in review')()) { throw new Error('#91 does not hold the focus'); }
+    if (!holdsFocus(term, '#91 Open and in review')()) {
+      throw new Error('#91 does not hold the focus');
+    }
   });
   term.write('a');
   return { term, log };
