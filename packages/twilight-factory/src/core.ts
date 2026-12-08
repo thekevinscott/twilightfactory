@@ -7,6 +7,7 @@ import { closeAgentTable } from "./agent-table.js";
 import { entity, listen } from "./entity.js";
 import { githubRepo } from "./github-repo.js";
 import { issueMachines } from "./issue-machines.js";
+import { boundedTick } from "./main-tick-bound.js";
 import { type ClosedReactions, pullRequestEvents } from "./pull-request-events.js";
 import { pullRequestFacts } from "./pull-request-facts.js";
 import { addComment, type Comment, stopAgentEndWatches, tickPullRequestNumber, tickPullRequests } from "./pull-request-tick.js";
@@ -202,7 +203,7 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
 
   // One entity per machine; each reruns alone when one of its inputs changes (#448).
   const machines = {
-    main: entity(runMain),
+    main: entity(boundedTick(runMain, seconds => screen.state(`error: main's tick did not finish in ${seconds}s`))),
     pane: entity(whenSignedIn((token, repo) =>
       paneIssues(clientFor(token), repo).then(screen.issues, unlessRateLimit(error => screen.fail(message(error)))))),
     // The pull request machine, once per open pull request (#782).
