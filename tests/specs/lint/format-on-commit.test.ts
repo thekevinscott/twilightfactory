@@ -13,11 +13,11 @@ const preCommit = parse(read('lefthook.yml'))['pre-commit']?.commands?.biome;
 test('The pre-commit hook formats staged files and stages the result', () => {
   expect(preCommit?.stage_fixed).toBe(true);
   const path = `packages/twilight-factory/src/format-probe-${process.pid}.ts`;
-  writeFileSync(`${root}${path}`, 'export const   probe = (  a:number )=>{return a+1}\n');
+  writeFileSync(`${root}${path}`, 'export const   probe = (  a:number )=>a+1\n');
   try {
     const result = spawnSync('bash', ['-c', String(preCommit?.run).replace('{staged_files}', path)], { cwd: root, encoding: 'utf8' });
     expect(result.status).toBe(0);
-    expect(read(path)).toBe('export const probe = (a: number) => {\n  return a + 1;\n};\n');
+    expect(read(path)).toBe('export const probe = (a: number) => a + 1;\n');
   } finally {
     rmSync(`${root}${path}`, { force: true });
   }

@@ -37,7 +37,7 @@ A PR that modifies or deletes an existing file under `tests/specs/` must link th
 
 ## Lint
 
-`just install` sets up a pre-commit hook (lefthook) that runs Biome with every rule on over the staged files. CI runs the same lint on the whole repo.
+`just install` sets up a pre-commit hook (lefthook) that runs Biome with every rule on over the staged files. It writes Biome's format and safe fixes into them and re-stages them, so every commit is formatted. CI runs no lint: the hook covers every commit (#1831).
 
 - Never skip the hook: no `git commit --no-verify`, no `LEFTHOOK=0`. Fix the finding instead.
 - To turn a rule off, do it in `biome.jsonc` with a one-line reason. For one site, use `// biome-ignore lint/<group>/<rule>: <reason>`.
@@ -53,7 +53,7 @@ Agents don't wait on CI, and they don't touch GitHub: tf's mod refuses them `gh`
 - While `tf` runs, it turns on auto-merge (merge commit) on every refresh for each open pull request that lacks it. A draft goes ready first (#1233).
 - tf turns auto-merge off while an agent works on a pull request, and back on once the agent is done (#913).
 - Don't commit work that isn't ready: tf pushes what you have committed when you finish.
-- `pr-tests.yml` is an optional check that only Kevin dispatches. It runs only the specs a branch's diff against main touches (`.github/scripts/pr-tests.mjs` prints why), the full suite in four shards when the diff touches shared files, and only lint for docs. Specs and shards run twice, in parallel jobs, and each spec file added or changed runs three more times, so a timing flake fails there instead of on main. Each step is capped at 5 minutes. Never dispatch a run on `main`: only `tf` does, because those runs belong to its state machine.
+- `pr-tests.yml` is an optional check that only Kevin dispatches. It runs only the specs a branch's diff against main touches (`.github/scripts/pr-tests.mjs` prints why), the full suite in four shards when the diff touches shared files, and nothing for docs. Specs and shards run twice, in parallel jobs, and each spec file added or changed runs three more times, so a timing flake fails there instead of on main. Each step is capped at 5 minutes. Never dispatch a run on `main`: only `tf` does, because those runs belong to its state machine.
 
 ## Red main
 
