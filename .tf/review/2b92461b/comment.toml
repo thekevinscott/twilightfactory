@@ -1,0 +1,6 @@
+target = "pr"
+commit = "adb0fbbb"
+level = 2
+comment = "Rewrote the #1664 spec and the fixer-parallel spec's 'finish once nothing beyond main fails' check to #1701's full pass, as #1844 asks. Also removed tf's read of the gate's 'Failures beyond main' annotation, now unused; the gate script still writes it."
+source = "issue #1844"
+created = 2026-12-08T22:13:46Z

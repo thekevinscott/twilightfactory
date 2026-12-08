@@ -1,0 +1,9 @@
+target = "file"
+commit = "16d92f6b"
+file = "packages/twilight-factory/mod/hooks/worker-guard.ts"
+line = 12
+column = 1
+level = 3
+comment = "Known gaps: `git -c core.hooksPath=... commit` and `$(...)` inside double quotes still skip the hook unrefused; `git commit -uno` is refused as a false -n."
+source = "issue #1833"
+created = 2026-12-08T22:01:00Z
