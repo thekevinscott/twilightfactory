@@ -22,11 +22,12 @@ export interface MainState {
   dispatchFailed?: true;
 }
 
-// The tests_due command decides on every tick (#1301).
-const askDue = async (cwd: string, run: gh.Run, newCommits: Promise<number>) => {
+// The tests_due command decides on every tick (#1301). A run in progress asks nothing, so a failed read of the commits
+// since it can't reject with no one waiting and end the loop (#1658).
+const askDue = async (cwd: string, run: gh.Run, newCommits: () => Promise<number>) => {
   if (run.status !== "completed") { return { due: false }; }
   const lastRun = { startedAt: run.startedAt ?? run.createdAt, endedAt: run.updatedAt ?? null, conclusion: run.conclusion ?? null };
-  return runTestsDue(cwd, { inProgress: false, lastRun, newCommits: await newCommits });
+  return runTestsDue(cwd, { inProgress: false, lastRun, newCommits: await newCommits() });
 };
 
 // What the row flags beside the state: a failed tests_due command, and a dispatch GitHub refused (#1343).
@@ -136,7 +137,7 @@ const decide = async (cwd: string, first: Input) => {
     inProgress ? greenRun : null,
   ]);
   // With no run to measure from, the machine goes anyway (#1301).
-  const asked = run === null ? { due: true } : await askDue(cwd, run, first("main.commits_since_run"));
+  const asked = run === null ? { due: true } : await askDue(cwd, run, () => first("main.commits_since_run"));
   const testsDue = asked.due;
   const fixPassed = red && head !== run.headSha ? await first("main.fix_passed") : false;
   const state = systemState({ lastRun: run, head, redIssueOpen: fixing.length > 0, fixPassed, testsDue });
