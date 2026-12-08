@@ -131,8 +131,9 @@ const remove = async (main: string, worktree: Worktree & { branch: string }, mer
   return `removed ${name} and branch ${worktree.branch}`;
 };
 
+// One git write on the repository at a time: tf's sweeps, pulls and worktrees.
 let queue: Promise<unknown> = Promise.resolve();
-const serially = <T>(task: () => Promise<T>): Promise<T> => {
+export const serially = <T>(task: () => Promise<T>): Promise<T> => {
   const next = queue.then(task, task);
   queue = next.catch(() => null);
   return next;

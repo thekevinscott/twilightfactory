@@ -3,7 +3,7 @@ import { existsSync } from "node:fs";
 import { stat, utimes } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
-import { processesIn, worktrees } from "./worktrees.js";
+import { processesIn, serially, worktrees } from "./worktrees.js";
 
 // tf's own reads must not refresh the index, since its mtime counts as the agent's activity.
 const git = async (cwd: string, ...args: string[]) =>
@@ -54,22 +54,28 @@ const branchExists = (cwd: string, branch: string) =>
 export const ensureWorktree = async (cwd: string, dir: string, branch: string, from = "main") => {
   if (existsSync(dir)) { return false; }
   await git(cwd, "fetch", "-q", "origin", from).catch(() => undefined);
-  const exists = await branchExists(cwd, branch);
-  await (exists ? git(cwd, "worktree", "add", "-q", dir, branch) : git(cwd, "worktree", "add", "-q", dir, "-b", branch, `origin/${from}`));
-  return true;
+  // git's lock on .git/config fails rather than waits, so worktrees made at once left a branch with no upstream (#1748).
+  return serially(async () => {
+    if (existsSync(dir)) { return false; }
+    const exists = await branchExists(cwd, branch);
+    await (exists ? git(cwd, "worktree", "add", "-q", dir, branch) : git(cwd, "worktree", "add", "-q", dir, "-b", branch, `origin/${from}`));
+    return true;
+  });
 };
 
 // Detached: the agent checks out the branch it works on itself.
 export const ensureDetachedWorktree = async (cwd: string, dir: string) => {
   if (existsSync(dir)) { return; }
   await git(cwd, "fetch", "-q", "origin", "main").catch(() => undefined);
-  await git(cwd, "worktree", "add", "-q", "--detach", dir, "origin/main");
+  await serially(() => git(cwd, "worktree", "add", "-q", "--detach", dir, "origin/main"));
 };
 
 // For a worktree whose agent is gone: what it left half done goes with it.
 export const dropWorktree = async (cwd: string, dir: string, branch: string) => {
-  await git(cwd, "worktree", "remove", "--force", dir);
-  await git(cwd, "branch", "-D", branch).catch(() => undefined);
+  await serially(async () => {
+    await git(cwd, "worktree", "remove", "--force", dir);
+    await git(cwd, "branch", "-D", branch).catch(() => undefined);
+  });
 };
 
 const indexOf = async (dir: string) => path.resolve(dir, await git(dir, "rev-parse", "--git-path", "index"));
