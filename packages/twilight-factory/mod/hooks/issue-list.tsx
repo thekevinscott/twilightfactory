@@ -221,7 +221,7 @@ export function issueRows($: Render$, ui: Ui, shown: Snapshot, faded: Fading, op
         <Box flexShrink={1} overflow="hidden">
           <Button key={`#${issue.number}`} plain={true} autoFocus={index === 0 || undefined} onPress={pick}>
             <Text {...style}>
-              {row(issue, shown.main?.fixing?.includes(issue.number) ? shown.phase : undefined)}
+              {row(issue)}
               {issue.note ? <Text dimColor={true}>{`  ${issue.note}`}</Text> : null}
             </Text>
           </Button>

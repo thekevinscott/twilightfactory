@@ -43,12 +43,6 @@ export const issueIcon = (issue: IssueStatus, marks: IssueMarks, theme: Theme) =
   return state === "UNCLAIMED" ? theme.fg("dim", STATE_ICONS[state]) : STATE_ICONS[state];
 };
 
-// Only the red fixer reports phases. 🟡 already says an agent is at work, so `fixing` adds no text (#454).
-const agentPhase = (issue: number, { phases }: IssueMarks) => {
-  const phase = phases.get(issue);
-  return phase === "fixing" ? undefined : phase;
-};
-
 const titleText = (pr: IssueStatus, fade: number | undefined, theme: Theme) => {
   if (fade !== undefined) { return fadeColor(pr.title, fade); }
   return pr.state === "closed" ? theme.fg("dim", pr.title) : pr.title;
@@ -75,9 +69,7 @@ export const issueRows = (
     const title = titleText(pr, opacity(pr.number), theme);
     const tree = pr.progress ? `${expanded.has(pr.number) ? "▾" : "▸"} ` : "";
     const progress = pr.progress ? theme.fg("dim", `  ${pr.progress.done}/${pr.progress.total}`) : "";
-    const phase = agentPhase(pr.number, marks);
-    const agent = phase === undefined ? "" : theme.fg("accent", `  ${phase}`);
-    const line = ` ${number}  ${icon}  ${tree}${title}${progress}${agent}${latestNotice(notices, pr.number, theme)}`;
+    const line = ` ${number}  ${icon}  ${tree}${title}${progress}${latestNotice(notices, pr.number, theme)}`;
     return pr.number === selected ? theme.inverse(truncateToWidth(line, width, undefined, true)) : line;
   });
   return [...more, ...lines];
