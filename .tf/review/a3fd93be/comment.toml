@@ -1,9 +1,0 @@
-target = "file"
-commit = "17152372"
-file = ".github/workflows/main-is-green.yml"
-line = 9
-column = 1
-level = 0
-comment = "Overrides #244: the gate drops `pull_request_target` and runs on `pull_request` alone, so a pull request can edit its own gate again. Every `pull_request_target` run ended in `startup_failure`, and the agent had no GitHub access to read why. Bringing it back needs that cause found first; tests.yml's `gate-starts` job now turns main red if it recurs."
-source = "issue #1621"
-created = 2026-12-08T12:09:21Z
