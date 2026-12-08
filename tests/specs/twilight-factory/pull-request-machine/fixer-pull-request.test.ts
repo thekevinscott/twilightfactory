@@ -12,7 +12,7 @@ import { checkout, fakeGitHub, git, type Request, repo } from '../implementors/f
 const pr = { number: 1593, nodeId: 'PR_1593', draft: false, head: 'issue-1587', labels: ['run-ci'] };
 
 test("A run-ci PR's prompt names its agent the fixer and has no comment.md exit", () => {
-  const prompt = pullRequestAgentPrompt({ number: 1593, url: 'https://github.com/owner/name/pull/1593', head: 'issue-1587', base: 'main', fixer: true }, []);
+  const prompt = pullRequestAgentPrompt({ number: 1593, url: 'https://github.com/owner/name/pull/1593', head: 'issue-1587', base: 'main', runCi: true }, []);
   expect(prompt).toMatch(/you are the fixer/i);
   expect(prompt).not.toContain('comment.md');
 });

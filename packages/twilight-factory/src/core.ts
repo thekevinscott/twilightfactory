@@ -16,7 +16,6 @@ import { tickScheduledAgents } from "./scheduled-agents.js";
 import { testWatch } from "./test-run.js";
 import { githubToken, NoClientIdError, type Verification } from "./token.js";
 import { type IssueStatus, paneIssues } from "./pane-issues.js";
-
 // tf's loop with no screen of its own: the machines, what reruns them and the pull request passes. A host draws what it reports. Pi's is extension.ts; `tf run` prints it (run.ts).
 export interface Screen {
   // Nothing once signed in.

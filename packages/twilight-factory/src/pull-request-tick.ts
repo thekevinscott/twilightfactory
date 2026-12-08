@@ -86,7 +86,7 @@ const newComments = async (tick: Pick<PullRequestTick, "github" | "repo" | "comm
   return pushedAt === undefined || Date.parse(others) > Date.parse(pushedAt);
 };
 
-// The gate passes a run that fails only what main fails (#1048); an agent on that run would race its merge (#1200).
+// Start an agent only once the gate has judged the run, or it starts before the verdict (#1200).
 const gateHolds = async (github: GitHub, repo: string, pr: OpenPullRequest, runEnded: string, facts?: PullRequestFacts) => {
   const verdict = await gateVerdict(github, repo, pr.headSha, facts);
   return verdict?.conclusion === "failure" && Date.parse(verdict.completedAt) > Date.parse(runEnded);
@@ -136,7 +136,7 @@ export const pullRequestInput = async (
   // A draft counts as auto-merge off, so SET_TO_AUTOMERGE marks it ready (#1233).
   const autoMerge = pr.autoMerge && !pr.draft;
   const issueAgentWorking = await otherAgentRunning(cwd, pr.head, ISSUE_STATE_FILE);
-  const none = { autoMerge, conflicted: false, newComments: false, ownTestsFailed: false, stuck: false, issueAgentWorking };
+  const none = { autoMerge, conflicted: false, newComments: false, ownTestsFailed: false, culprit: false, stuck: false, issueAgentWorking };
   if (await prAgentWorking(cwd, pr)) { return { ...none, agentWorking: true }; }
   if (await conflicted()) { return { ...none, agentWorking: false, conflicted: true }; }
   if (await newComments(tick, pr)) { return { ...none, agentWorking: false, newComments: true }; }

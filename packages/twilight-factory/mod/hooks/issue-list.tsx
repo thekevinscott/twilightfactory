@@ -129,11 +129,8 @@ const listed = (issues: Issue[], faded: Fading) => {
   return [...issues.filter(({ number }) => !fadingNow.has(number)), ...faded.issues.map(({ issue }) => issue)].sort((a, b) => b.number - a.number)
 }
 
-// The focusable cells of each row the list draws, top to bottom.
-export const rowKeys = (shown: Snapshot, faded: Fading, open: number[], room: number) =>
-  treeRows(listed(shown.issues, faded), open)
-    .slice(0, room)
-    .map(({ issue }) => cellKeys(issue))
+// The focusable cells of each row of the list, top to bottom, drawn or scrolled out.
+export const rowKeys = (shown: Snapshot, faded: Fading, open: number[]) => treeRows(listed(shown.issues, faded), open).map(({ issue }) => cellKeys(issue))
 
 async function loadIssue($: EngineInterface, number: number) {
   const { value, failure } = await runJson<IssueDetail>($, ['node', cliPath($.plugin.root), 'issue', String(number), '--json'])
@@ -195,8 +192,10 @@ export function issueRows($: Render$, ui: Ui, shown: Snapshot, faded: Fading, op
     return start === undefined ? undefined : hex(Math.min(1, Math.max(0, 1 - (faded.now - start - session.hold) / session.duration)))
   }
   // The emoji and dot sit outside the button, so the focus ring paints only the text.
-  const drawn = treeRows(rows, open).slice(0, room)
-  session.rows = drawn.map(({ issue }) => `#${issue.number}`)
+  const all = treeRows(rows, open)
+  session.rows = all.map(({ issue }) => `#${issue.number}`)
+  const drawn = all.slice(session.top, session.top + room)
+  session.drawn = drawn.map(({ issue }) => `#${issue.number}`)
   if ((session.busy.size > 0 || drawn.some(({ issue }) => spins(live)(issue))) && session.spinFrame === undefined) { startTicking($) }
   // As wide as the widest number shown, so every title ends in one column.
   const prCells = Math.max(0, ...drawn.map(({ issue }) => pullRequestLabel(issue).length))

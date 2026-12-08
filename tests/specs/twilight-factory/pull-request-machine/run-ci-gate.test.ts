@@ -3,7 +3,6 @@ import { type OpenPullRequest, ownTestsFailed } from '../../../../packages/twili
 import { fakeGitHub, repo, type Request } from '../implementors/fakes.ts';
 
 // #1200: an agent starts on a run-ci PR's failed run only once "Main is green" holds the PR on it.
-// A run the gate passed, for failing only what main fails (#1048), merges; an agent on it would race that merge.
 
 const pr: OpenPullRequest = {
   number: 40,

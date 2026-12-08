@@ -44,7 +44,7 @@ A PR that modifies or deletes an existing file under `tests/specs/` must link th
 
 ## Pull requests
 
-The repo requires one check, "Main is green", on purpose. It fails every pull request while the last tests run on `main` is red. A pull request that fixes a red `main` gets the `run-ci` label, which judges it by its own tests run instead. It passes when that run fails nothing beyond what main's last run failed. No test checks are required: tests run on `main` after the merge, guarded by tf's state machine. Don't add required checks or propose them.
+The repo requires one check, "Main is green", on purpose. It fails every pull request while the last tests run on `main` is red. A pull request that fixes a red `main` gets the `run-ci` label, which judges it by its own tests run instead. It passes only when that run passes in full: no partial fixes (#1701). Until then the fixer stays on the same issue and pull request, and tf restarts it on each failed run. No test checks are required: tests run on `main` after the merge, guarded by tf's state machine. Don't add required checks or propose them.
 
 Open every PR body with one or two plain sentences on what the PR does and why, before the `Fixes #N` line. tf's review view shows that summary.
 
@@ -62,7 +62,7 @@ When a tests run on `main` goes red, tf's fixer handles it. Nobody else does.
 - The system machine reads FILE_ISSUE and tf files the issue labeled `red` and `claim`. Its issue machine starts the fixer on it, which finds the breaking change and fixes forward (`packages/state-machines/system/README.md`).
 - No other agent and no orchestrator files issues for a red `main`, starts agents on it, or reports it to Kevin. The fixer never waits on him: one with no fix keeps working, or files and links a blocker.
 - STOP with a red issue open is correct, not a bug: the fixer is on it.
-- If you find `main` broken while working on something else, keep to your own change. Don't fix `main` in your PR.
+- If you find `main` broken while working on something else, keep to your own change. Don't fix `main` in your PR, unless you are the fixer: every failure on `main` is the fixer's to fix, whether or not its branch caused it.
 
 ## Talking to Kevin
 
@@ -90,7 +90,7 @@ The orchestrator is the main Claude Code session Kevin talks to. It files issues
 When Kevin asks for agents on several issues, start them all at once, one per issue. This overrides any global limit of one shell-working subagent at a time: here agents run only single tests, lint and typecheck.
 
 - Start them in parallel even when the issues touch the same file. Each keeps its diff to its own issue and rebases if another lands first.
-- Agents don't start subagents of their own, except the fixer: it splits main's failures across parallel subagents (#1643). Each subagent runs its specs on Actions with `tf test`, never locally, so they test in parallel without loading this box.
+- Agents don't start subagents of their own, except the fixer: it splits main's failures across parallel subagents (#1643). Each subagent takes its own angle and runs its specs on Actions with `tf test`, never locally, so they test in parallel without loading this box (#1651).
 
 ## Running tf
 

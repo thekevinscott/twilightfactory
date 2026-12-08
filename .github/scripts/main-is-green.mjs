@@ -105,7 +105,7 @@ export const waitForListed = async (list, sleep, tries = 30) => {
   return null;
 };
 
-const decideRunCi = (ownRun, mainRun, beyondMain, harnessChanges) => {
+const decideRunCi = (ownRun, harnessChanges) => {
   if (harnessChanges.length > 0) {
     return {
       pass: false,
@@ -122,23 +122,15 @@ const decideRunCi = (ownRun, mainRun, beyondMain, harnessChanges) => {
   if (ownRun.conclusion === 'success') {
     return { pass: true, dispatch: false, message: `${RUN_CI_LABEL}: this head is green: ${ownRun.html_url}` };
   }
-  if (mainRun !== null && isRed(mainRun) && beyondMain?.length === 0) {
-    return {
-      pass: true,
-      dispatch: false,
-      message: `${RUN_CI_LABEL}: this head fails only what main fails: ${ownRun.html_url}, main ${mainRun.html_url}`,
-    };
-  }
-  const beyond = beyondMain?.length ? `; beyond main: ${beyondMain.slice(0, 5).join(', ')}` : '';
-  return { pass: false, dispatch: false, message: `${RUN_CI_LABEL}: this head is red (${ownRun.conclusion}): ${ownRun.html_url}${beyond}` };
+  return { pass: false, dispatch: false, message: `${RUN_CI_LABEL}: this head is red (${ownRun.conclusion}): ${ownRun.html_url}` };
 };
 
 // `fix` is the latest fix pull request and its own tests.yml run, given only when main's head is that pull request's code
 // and main has not run on it since: its green run already tested main's code, so main counts as green (#498).
-// `newFailures` is what the run on the head failed beyond main's last run, or null when that is unknown (#1048).
+// A run-ci pull request passes only when its own run passed in full: no partial fixes (#1701).
 // `harnessChanges` is the files this pull request changes that decide which tests run.
-export const decide = ({ optedIn, ownRun = null, mainRun = null, fix = null, newFailures: beyondMain = null, harnessChanges = [] }) => {
-  if (optedIn) { return decideRunCi(ownRun, mainRun, beyondMain, harnessChanges); }
+export const decide = ({ optedIn, ownRun = null, mainRun = null, fix = null, harnessChanges = [] }) => {
+  if (optedIn) { return decideRunCi(ownRun, harnessChanges); }
   if (mainRun === null || !isRed(mainRun)) {
     return { pass: true, dispatch: false, message: 'main is green' };
   }
@@ -250,11 +242,11 @@ export const gate = async ({ env, fetch, sleep, now }) => {
       return decide({ optedIn, ownRun, harnessChanges });
     }
     const mainRun = await lastMainRun();
-    if (mainRun === null || !isRed(mainRun)) { return decide({ optedIn, ownRun, mainRun }); }
-    const beyondMain = newFailures(await failuresOf(ownRun.id), await failuresOf(mainRun.id));
-    const annotation = beyondMainAnnotation(beyondMain);
-    if (annotation !== null) { console.log(annotation); }
-    return decide({ optedIn, ownRun, mainRun, newFailures: beyondMain });
+    if (mainRun !== null && isRed(mainRun)) {
+      const annotation = beyondMainAnnotation(newFailures(await failuresOf(ownRun.id), await failuresOf(mainRun.id)));
+      if (annotation !== null) { console.log(annotation); }
+    }
+    return decide({ optedIn, ownRun });
   };
   const result = optedIn ? await decideOwn() : await decideMain();
 

@@ -2,7 +2,7 @@ import * as gh from "twilight-gh";
 import { closeSuperseded } from "./agent-owner.js";
 import { agentIssues } from "./agent-worktree.js";
 import { watchCode } from "./code-version.js";
-import { serveActiveSession } from "./active-session.js";
+import { loopAnswers, serveActiveSession } from "./active-session.js";
 import { agentPrompt } from "./agent-prompt.js";
 import { journalRequests } from "./agent-requests.js";
 import { timing } from "./config.js";
@@ -132,9 +132,17 @@ export const run = (cwd: string) => {
     },
     files: async (file: string) => (await repoFiles()).repoEntry(cwd, file),
   };
-  githubRepo(cwd).then(repo => serveActiveSession(repo, reads), onError);
+  // A second loop for the repository would unlink the running one's socket and act on GitHub beside it (#1635).
+  const serving = githubRepo(cwd).then(async repo => {
+    if (await loopAnswers(repo)) {
+      process.stderr.write(`tf: a loop for ${repo} already runs; this one exits\n`);
+      // biome-ignore lint/nursery/noProcessExit: nothing has started yet, and the running loop is the one to keep.
+      process.exit(1);
+    }
+    serveActiveSession(repo, reads);
+  }, onError);
   setInterval(() => void logCalls("last hour", onError), HOUR).unref();
-  void core.show();
+  void serving.then(() => core.show());
   // No Pi here to reload into, so the loop exits on new code and whoever started it starts it again: the mod does each refresh.
   let exiting = false;
   // Exiting mid-build would kill after_pull with the loop and leave a half-built dist to start on (#1174).
@@ -146,5 +154,5 @@ export const run = (cwd: string) => {
     // biome-ignore lint/nursery/noProcessExit: the loop's timers never end, and exiting is how it restarts on new code.
     process.exit(0);
   });
-  void core.start({ closed: { onNotice: text => process.stdout.write(`notice: ${text}\n`), onBuilt: () => undefined }, onError });
+  void serving.then(() => core.start({ closed: { onNotice: text => process.stdout.write(`notice: ${text}\n`), onBuilt: () => undefined }, onError }));
 };

@@ -13,7 +13,7 @@ import { type GitHub, nothing } from "./implementors/action.js";
 import { agentStep, otherAgentRunning, targetLastChange } from "./implementors/agent.js";
 import { ISSUE_STATE_FILE, issueAgent, issueImplementor } from "./implementors/issue.js";
 import { PULL_REQUEST_STATE_FILE } from "./implementors/pull-request.js";
-import { FIXER_BRIEF, REINSTALL } from "./pull-request-agent.js";
+import { FIXER, FIXER_BRIEF, REINSTALL } from "./pull-request-agent.js";
 import { readSetting } from "./settings.js";
 
 export interface IssueMachinesOptions {
@@ -41,12 +41,13 @@ export const issueAgentPrompt = async (github: GitHub, repo: string, issue: numb
     ...rejected,
   ];
   return [
+    ...(data.red ? [FIXER, ""] : []),
     `Work on issue #${issue}: ${data.title} (https://github.com/${repo}/issues/${issue})`,
     "",
     `You are in the issue's worktree, on branch \`${issueBranch(issue)}\`. Commit your work there; tf pushes it and opens the pull request.`,
     `If \`origin/${issueBranch(issue)}\` exists, run \`git fetch origin\` and merge it in first: \`git merge origin/${issueBranch(issue)}\`. Resolve any conflict so both sides keep their changes. ${REINSTALL}`,
     `Nobody will answer a question. When you hit one, decide yourself: pick the simplest choice that fits, and commit. Flag the decision with a \`.tf/review/{hash}/comment.toml\` file from AGENTS.md (\`level\` 0 most important to 4 least), committed with the change, with one line on why. Set \`source = "issue #${issue}"\` and \`created\` to the time you write it.`,
-    "tf never posts on the issue for you. When there is nothing to change, commit only a review file that says why, with `target = \"pr\"`; its pull request closes the issue when it merges.",
+    ...(data.red ? [] : ["tf never posts on the issue for you. When there is nothing to change, commit only a review file that says why, with `target = \"pr\"`; its pull request closes the issue when it merges."]),
     `If the issue can't be done until another lands, write the other issue as \`#N\`, one per line if several, to \`${path.join(path.dirname(ISSUE_STATE_FILE), "blocked-by.md")}\` and finish without committing; when no issue covers it yet, write a title line and a body there instead, and tf files it. tf links it as blocking this issue, keeps this one open and starts a new agent once nothing blocks it.`,
     "Finish with commits or a blocker: an agent that ends with neither is started again.",
     "Give your first commit message a body of one or two plain sentences on what changed and why, without restating the title. tf opens the pull request's body with it.",
@@ -109,6 +110,9 @@ interface Tracked {
   comments: { body: string; createdAt: string }[];
   // Read from GitHub once, so comments made while tf was down count; events add the rest.
   commentsRead: boolean;
+  // Only a tick or the agent's end starts an agent, never an event's run, so a blocked-by link or icebox label that
+  // lands seconds after the issue opens reaches the machine first (#1813).
+  ticked: boolean;
   run: () => Promise<void>;
 }
 
@@ -116,8 +120,8 @@ const agentStateOf = (file: string) =>
   readFile(file, "utf8").then(text => (JSON.parse(text) as AgentStateFile).state as string, () => undefined);
 
 // tf's side of the issue machine: one machine per issue, its inputs from GitHub's events and the issue's worktree.
-// A new state runs its action; so does `tick`, which stands for the worktree and the agent's process, which no event
-// reaches.
+// A new state runs its action, except an agent's start; so does `tick`, which stands for the worktree and the agent's
+// process, which no event reaches.
 export const issueMachines = ({ events, github, repo, cwd, launch, stop: stopAgent = () => undefined, onError }: IssueMachinesOptions) => {
   const tracked = new Map<number, Tracked>();
   const epicOf = new Map<number, number>();
@@ -145,6 +149,8 @@ export const issueMachines = ({ events, github, repo, cwd, launch, stop: stopAge
   };
 
   const step = async (number: number, entry: Tracked) => {
+    const { ticked } = entry;
+    entry.ticked = false;
     const dir = await agentWorktree(cwd, issueBranch(number));
     const stateFile = path.join(dir, ISSUE_STATE_FILE);
     entry.inputs.worktree.push(existsSync(dir));
@@ -159,7 +165,7 @@ export const issueMachines = ({ events, github, repo, cwd, launch, stop: stopAge
       repo,
       cwd,
       issue: number,
-      agent: entry.state === "AGENT" ? agent(number, entry) : nothing,
+      agent: entry.state === "AGENT" && ticked ? agent(number, entry) : nothing,
       stopAgent: () => stopAgent(number),
     });
     await actions[entry.state]();
@@ -168,7 +174,12 @@ export const issueMachines = ({ events, github, repo, cwd, launch, stop: stopAge
   // Runs the issue's machine once its agent's state file says complete. Without the table, the tick still delivers.
   let stopEnds: (() => void) | undefined;
   let stopped = false;
-  const rerun = (number: number) => tracked.get(number)?.run().catch(onError);
+  const rerun = (number: number) => {
+    const entry = tracked.get(number);
+    if (!entry) { return; }
+    entry.ticked = true;
+    return entry.run().catch(onError);
+  };
   agentTable(cwd).then(({ onEnd }) => {
     if (stopped) { return; }
     stopEnds = onEnd(({ worktree, kind }) => {
@@ -195,7 +206,7 @@ export const issueMachines = ({ events, github, repo, cwd, launch, stop: stopAge
       blocked: channel(),
       pullRequestAgentWorking: channel(),
     };
-    const entry: Tracked = { inputs, state: undefined, issue: undefined, comments: [], commentsRead: false, run: async () => undefined };
+    const entry: Tracked = { inputs, state: undefined, issue: undefined, comments: [], commentsRead: false, ticked: false, run: async () => undefined };
     entry.run = entity(() => step(number, entry));
     // Only an epic's sub-issues fire events.
     inputs.subIssues.push({ total: 0, open: 0 });
@@ -251,7 +262,10 @@ export const issueMachines = ({ events, github, repo, cwd, launch, stop: stopAge
     },
     tick: () => {
       autoPickup = readAutoPickup();
-      return Promise.all([...tracked.values()].map(entry => entry.run().catch(onError))).then(() => undefined);
+      return Promise.all([...tracked.values()].map(entry => {
+        entry.ticked = true;
+        return entry.run().catch(onError);
+      })).then(() => undefined);
     },
     stop: () => {
       stopped = true;
