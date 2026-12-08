@@ -1,0 +1,9 @@
+target = "file"
+commit = "81d715a0"
+file = "tests/specs/twilight-factory/worktrees/worktrees.test.ts"
+line = 69
+column = 1
+level = 3
+comment = "Locally, the `worktrees/closed` specs (this new one and `It removes the worktree and branch of a pull request closed without merging`) also fail in afterEach: the test proxy refuses `POST https://api.github.com/graphql`. That predates this change; the new spec's own assertion passes against today's source. Its red was shown by commenting out the `unpushed commits` check in `worktrees.ts`, which stays unchanged."
+source = "issue #1600"
+created = 2026-12-08T05:12:41Z

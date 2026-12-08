@@ -72,6 +72,17 @@ test('It removes the worktree and branch of a pull request closed without mergin
   expect(hasBranch(repo, 'unmerged')).toBe(false);
 });
 
+// The branch of a pull request closed unmerged goes with `git branch -D`, so this is all that keeps an undelivered commit (#1518).
+test('It keeps the worktree and branch of a pull request closed without merging that hold a commit no remote has', async ({ terminal }) => {
+  const repo = repoWith('unmerged');
+  git(path.join(repo, '.worktrees/unmerged'), 'commit', '-q', '--allow-empty', '-m', 'after close');
+  const head = git(repo, 'rev-parse', 'unmerged');
+  await waitForStatus(await startIn(terminal, repo), '#41 closed: kept .worktrees/unmerged: unpushed commits');
+  expect(existsSync(path.join(repo, '.worktrees/unmerged'))).toBe(true);
+  expect(hasBranch(repo, 'unmerged')).toBe(true);
+  expect(git(repo, 'rev-parse', 'unmerged')).toBe(head);
+});
+
 test('It removes at startup a worktree whose pushed branch is merged into main', async ({ terminal }) => {
   const repo = repoWith('old');
   git(repo, 'update-ref', 'refs/remotes/origin/old', 'old');
