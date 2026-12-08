@@ -1,5 +1,5 @@
-import * as gh from "twilight-gh";
-import { signedIn } from "./state.js";
+import * as gh from 'twilight-gh';
+import { signedIn } from './state.js';
 
 // Closes the pull requests first: a failure leaves the issue open, where Kevin can press x again (#1057).
 // The open one on the issue's branch closes too, so `tf close <issue>` needs no pull request named (#1624).

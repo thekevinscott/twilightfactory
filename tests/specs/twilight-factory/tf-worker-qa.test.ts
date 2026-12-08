@@ -40,10 +40,7 @@ test.each([
   expect(stderr).toContain('comment.md');
 });
 
-test.each(['gh pr list -R thekevinbot/sample-repo', 'git -C /tmp/qa/sample-repo push origin main'])(
-  'Other workers may not run %s',
-  command => {
-    expect(run(worktree('issue-12'), command).status).toBe(2);
-    expect(run(worktree('agent-other'), command).status).toBe(2);
-  },
-);
+test.each(['gh pr list -R thekevinbot/sample-repo', 'git -C /tmp/qa/sample-repo push origin main'])('Other workers may not run %s', command => {
+  expect(run(worktree('issue-12'), command).status).toBe(2);
+  expect(run(worktree('agent-other'), command).status).toBe(2);
+});

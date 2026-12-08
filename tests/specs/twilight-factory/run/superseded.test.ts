@@ -3,11 +3,15 @@ import { afterEach, expect, test } from 'vitest';
 
 const started: ChildProcess[] = [];
 afterEach(() => {
-  for (const child of started.splice(0)) { child.kill('SIGKILL'); }
+  for (const child of started.splice(0)) {
+    child.kill('SIGKILL');
+  }
 });
 
-const closes = (number: number) => ({ method, url, body }: { method: string; url: string; body: string }) =>
-  method === 'PATCH' && url.endsWith(`/pulls/${number}`) && JSON.parse(body).state === 'closed';
+const closes =
+  (number: number) =>
+  ({ method, url, body }: { method: string; url: string; body: string }) =>
+    method === 'PATCH' && url.endsWith(`/pulls/${number}`) && JSON.parse(body).state === 'closed';
 
 // The Claude Code mod runs the issue agents but not this, so `tf run` does it for every issue worktree.
 // Open PRs #95 and #97 both close #91, and so does draft #93.

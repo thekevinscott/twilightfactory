@@ -23,9 +23,15 @@ const pr = (extra: Partial<OpenPullRequest> = {}): OpenPullRequest => ({
 const conflicted = () =>
   fakeGitHub(({ url }: Request) => {
     const { pathname } = new URL(url);
-    if (pathname.endsWith('/comments')) { return []; }
-    if (/\/pulls\/\d+$/.test(pathname)) { return { mergeable_state: 'dirty' }; }
-    if (pathname.includes('/commits/')) { return { commit: { committer: { date: '2026-12-01T00:00:00Z' } } }; }
+    if (pathname.endsWith('/comments')) {
+      return [];
+    }
+    if (/\/pulls\/\d+$/.test(pathname)) {
+      return { mergeable_state: 'dirty' };
+    }
+    if (pathname.includes('/commits/')) {
+      return { commit: { committer: { date: '2026-12-01T00:00:00Z' } } };
+    }
     return {};
   });
 

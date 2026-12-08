@@ -11,14 +11,16 @@ import { checkout, fakeGitHub, git, repo } from './fakes.ts';
 const STATE_FILE = '.state/scheduled/agent.json';
 const QA = { name: 'qa', cron: '0 3 * * *', label: 'qa' };
 
-test('While a run\'s pull request is open, its ticks read no pull request list of their own', async () => {
+test("While a run's pull request is open, its ticks read no pull request list of their own", async () => {
   const { cwd } = checkout();
   const nodes: { number: number; headRefName: string; headRefOid: string; [key: string]: unknown }[] = [];
   const github = fakeGitHub(({ url, body }) => {
     if (url.includes('head=')) {
       return nodes.map(node => ({ number: node.number, state: 'open', merged_at: null, head: { ref: node.headRefName, sha: node.headRefOid } }));
     }
-    if (!url.endsWith('/graphql')) { return []; }
+    if (!url.endsWith('/graphql')) {
+      return [];
+    }
     const query = String(body?.query);
     const aliases = [...query.matchAll(/(?<alias>\w+):\s*pullRequests\(/g)].map(match => match.groups?.alias ?? '');
     return { data: { repository: Object.fromEntries(aliases.map(alias => [alias, { nodes }])) } };

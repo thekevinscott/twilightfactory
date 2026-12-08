@@ -50,9 +50,15 @@ const cli = ['node', fileURLToPath(new URL('../packages/twilight-factory/dist/cl
 // A file counts when it, or a file it imports by relative path, names a helper below.
 const usesProxy = (file: string, depth = 1): boolean => {
   const source = readFileSync(file, 'utf8');
-  if (/\b(?:startTf|proxyEnv|proxySession|requestLog|proxyRequests|startLoop|loopLog)\b/.test(source)) { return true; }
-  if (depth === 0) { return false; }
-  const imports = [...source.matchAll(/from '(?<spec>\.{1,2}\/[^']+)'/g)].map(match => path.resolve(path.dirname(file), (match.groups?.spec ?? '').replace(/\.js$/, '.ts')));
+  if (/\b(?:startTf|proxyEnv|proxySession|requestLog|proxyRequests|startLoop|loopLog)\b/.test(source)) {
+    return true;
+  }
+  if (depth === 0) {
+    return false;
+  }
+  const imports = [...source.matchAll(/from '(?<spec>\.{1,2}\/[^']+)'/g)].map(match =>
+    path.resolve(path.dirname(file), (match.groups?.spec ?? '').replace(/\.js$/, '.ts')),
+  );
   return imports.some(imported => usesProxy(imported, depth - 1));
 };
 // biome-ignore lint/suspicious/noMisplacedAssertion: reads which file runs, asserts nothing.
@@ -62,17 +68,20 @@ const noProxy = new Proxy({} as TestProxy, {
     throw new Error(`${testPath} uses no proxy helper by name, so setup.ts started no proxy`);
   },
 });
-const proxy = testPath === undefined || usesProxy(testPath)
-  ? await startProxy({
-    mode: (process.env.NETWORK ?? 'replay') as Mode,
-    recordings: fileURLToPath(new URL('./docker/recordings', import.meta.url)),
-    refuse: offPath,
-  })
-  : noProxy;
+const proxy =
+  testPath === undefined || usesProxy(testPath)
+    ? await startProxy({
+        mode: (process.env.NETWORK ?? 'replay') as Mode,
+        recordings: fileURLToPath(new URL('./docker/recordings', import.meta.url)),
+        refuse: offPath,
+      })
+    : noProxy;
 // #1396: a spec fails on any GitHub request that came around packages/gh, or read off the event path unlisted.
 afterEach(() => {
   const refused = proxy === noProxy ? [] : proxy.refused();
-  if (refused.length > 0) { throw new Error(`the test proxy refused (tests/request-paths.ts):\n${refused.join('\n')}`); }
+  if (refused.length > 0) {
+    throw new Error(`the test proxy refused (tests/request-paths.ts):\n${refused.join('\n')}`);
+  }
 });
 afterAll(() => (proxy === noProxy ? undefined : proxy.stop()));
 // An absolute path is a fixture folder the test built itself.
@@ -130,16 +139,27 @@ const gitRepo = (repo = 'thekevinscott/twilightfactory') => {
 // worktree on it (#726).
 const fetchHeads = (cwd: string, dir: string) => {
   const repos = path.join(dir, 'api.github.com', 'repos');
-  if (!existsSync(repos)) { return; }
+  if (!existsSync(repos)) {
+    return;
+  }
   const git = (...args: string[]) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
-  const lists = readdirSync(repos).flatMap(owner => readdirSync(path.join(repos, owner)).map(name => path.join(repos, owner, name)))
-    .flatMap(repo => readdirSync(repo).filter(file => /^pulls(?:@\d+)?\.json$/.test(file)).map(file => path.join(repo, file)));
-  const heads = new Set(lists.flatMap(file => {
-    const pulls: unknown = JSON.parse(readFileSync(file, 'utf8'));
-    return Array.isArray(pulls) ? pulls.flatMap(pr => (typeof pr?.head?.ref === 'string' ? [pr.head.ref as string] : [])) : [];
-  }));
+  const lists = readdirSync(repos)
+    .flatMap(owner => readdirSync(path.join(repos, owner)).map(name => path.join(repos, owner, name)))
+    .flatMap(repo =>
+      readdirSync(repo)
+        .filter(file => /^pulls(?:@\d+)?\.json$/.test(file))
+        .map(file => path.join(repo, file)),
+    );
+  const heads = new Set(
+    lists.flatMap(file => {
+      const pulls: unknown = JSON.parse(readFileSync(file, 'utf8'));
+      return Array.isArray(pulls) ? pulls.flatMap(pr => (typeof pr?.head?.ref === 'string' ? [pr.head.ref as string] : [])) : [];
+    }),
+  );
   for (const head of heads) {
-    if (head === 'main') { continue; }
+    if (head === 'main') {
+      continue;
+    }
     try {
       const commit = git('-c', 'user.name=tf', '-c', 'user.email=tf@example.com', 'commit-tree', 'origin/main^{tree}', '-p', 'origin/main', '-m', head);
       git('update-ref', `refs/remotes/origin/${head}`, commit, '');
@@ -176,16 +196,22 @@ const startLoop = <Env extends Record<string, string | undefined>>(cwd: string, 
   const runtime = own ?? mkdtempSync(path.join(tmpdir(), 'tf-runtime-'));
   const spec = sessions.get(env.HTTPS_PROXY ?? '');
   const shared = { ...env, XDG_RUNTIME_DIR: runtime };
-  if (spec === undefined || served.has(runtime) || !existsSync(path.join(cwd, '.git'))) { return shared; }
+  if (spec === undefined || served.has(runtime) || !existsSync(path.join(cwd, '.git'))) {
+    return shared;
+  }
   served.add(runtime);
   const session = proxy.session(spec.fixture);
-  if (!loops.has(spec.id)) { loops.set(spec.id, session.id); }
+  if (!loops.has(spec.id)) {
+    loops.set(spec.id, session.id);
+  }
   const loopEnv = { ...process.env, ...shared, ...session.env, TF_WATCH_MS: watch, TF_REFRESH_MS: HOUR_MS, TF_POLL_MS: HOUR_MS };
   const sockets = path.join(runtime, 'twilightfactory');
   const begin = () => spawn(cli[0], [...cli.slice(1), 'run'], { cwd, env: loopEnv, stdio: 'ignore' });
   const running = [begin()];
   onTestFinished(() => {
-    for (const loop of running) { loop.kill('SIGKILL'); }
+    for (const loop of running) {
+      loop.kill('SIGKILL');
+    }
   });
   // Synchronous, so a sync caller can wait too. The socket needs only git, not the proxy this blocks.
   const wait = 'for _ in $(seq 150); do ls "$1"/*.sock >/dev/null 2>&1 && exit 0; sleep 0.1; done; exit 1';
@@ -196,14 +222,18 @@ const startLoop = <Env extends Record<string, string | undefined>>(cwd: string, 
   const restart = () => {
     const old = running.at(-1);
     for (const file of readdirSync(sockets)) {
-      if (file.endsWith('.sock')) { rmSync(path.join(sockets, file)); }
+      if (file.endsWith('.sock')) {
+        rmSync(path.join(sockets, file));
+      }
     }
     running.push(begin());
     spawnSync('sh', ['-c', wait, 'sh', sockets]);
     setTimeout(() => old?.kill('SIGKILL'), 10_000).unref();
   };
   restarts.set(spec.id, restart);
-  if (env.TF_JOURNAL !== undefined) { restarts.set(env.TF_JOURNAL, restart); }
+  if (env.TF_JOURNAL !== undefined) {
+    restarts.set(env.TF_JOURNAL, restart);
+  }
   return shared;
 };
 

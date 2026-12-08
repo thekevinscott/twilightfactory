@@ -17,14 +17,23 @@ const events = () => {
     },
     emit: (type: string, data: unknown) => {
       for (const [listened, handler] of handlers) {
-        if (type === listened || type.startsWith(`${listened}.`)) { handler({ type, key: '', data, via: 'poll' }); }
+        if (type === listened || type.startsWith(`${listened}.`)) {
+          handler({ type, key: '', data, via: 'poll' });
+        }
       }
     },
   };
 };
 
-const issue = (number: number, labels: string[]) =>
-  ({ number, title: `Issue ${number}`, body: '', state: 'open', labels, author: 'kevin', url: `https://github.com/${repo}/issues/${number}` });
+const issue = (number: number, labels: string[]) => ({
+  number,
+  title: `Issue ${number}`,
+  body: '',
+  state: 'open',
+  labels,
+  author: 'kevin',
+  url: `https://github.com/${repo}/issues/${number}`,
+});
 
 test("A red issue's agent start carries its labels", async () => {
   const { cwd } = checkout();
@@ -35,11 +44,13 @@ test("A red issue's agent start carries its labels", async () => {
     github: fakeGitHub().github,
     repo,
     cwd,
-    launch: (...args: unknown[]) => async (_worktree, stateFile, seen) => {
-      launched.push(args[1]);
-      const state = JSON.parse(readFileSync(stateFile, 'utf8'));
-      writeFileSync(stateFile, JSON.stringify({ ...state, state: 'working', pid: process.pid, seen }));
-    },
+    launch:
+      (...args: unknown[]) =>
+      async (_worktree, stateFile, seen) => {
+        launched.push(args[1]);
+        const state = JSON.parse(readFileSync(stateFile, 'utf8'));
+        writeFileSync(stateFile, JSON.stringify({ ...state, state: 'working', pid: process.pid, seen }));
+      },
     onError: () => undefined,
   });
   source.emit('issues.opened', issue(12, ['red', 'claim']));

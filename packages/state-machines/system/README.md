@@ -3,6 +3,7 @@
 The approved machine: v2 from Kevin's vault note `Notes/new CI flow/dirsql markdown tests CI flow.md`, copied as is, with the measured arm removed (#767). Changes to it merge like any other PR; Kevin reviews them after the merge (#1207).
 
 Inputs:
+
 - `tests.yml` runs on `main`: whether any exist, and the last one's status, conclusion and age (GitHub)
 - `main`'s head commit, against the last run's (GitHub)
 - open issues labeled `red` (GitHub)
@@ -37,9 +38,11 @@ flowchart TD
 ```
 
 Actions:
+
 - **FILE_ISSUE**: files an issue labeled `red` and `claim` for the failed run. Its body names the failed job, its conclusion and its annotations (timeout, cancel, runner lost), so the agent knows a test failure from an infra failure. For a job whose tests ran, it also lists the first ten failing tests from the job's log, each with its assertion message and line, since the agent can't read GitHub. The [issue machine](../issue/README.md) starts the agent that fixes it; its PR closes the issue when it merges.
 
 Decisions (Kevin, 11-24):
+
 - Prefer derived state always; store only if absolutely necessary. No competing sources of truth.
 - Red triggers the fixing agent, through the red issue's issue machine.
 - No rollback: "too complicated for a solo dev". Pull requests cannot merge while main is red (the main-is-green check, provided by tf as standard; the fix PR is exempt). Work stacks up and clears when main is green. Finding which change in the batch broke main is the fixer's job.

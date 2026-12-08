@@ -27,28 +27,9 @@
   },
   "overrides": [
     {
-      // Over 300 lines once the commit hook formats them (#1831); #1849 splits them and drops this.
-      "includes": [
-        ".github/scripts/main-is-green.mjs",
-        "packages/gh/src/client.ts",
-        "packages/gh/src/gh.ts",
-        "packages/gh/src/issue-watchers.ts",
-        "packages/test-proxy/src/index.ts",
-        "packages/twilight-factory/mod/hooks/agent-requests.ts",
-        "packages/twilight-factory/src/active-session.ts",
-        "packages/twilight-factory/src/core.ts",
-        "packages/twilight-factory/src/issue-machines.ts",
-        "packages/twilight-factory/src/main.ts",
-        "packages/twilight-factory/src/pull-request-tick.ts",
-        "packages/twilight-factory/src/review-files.ts",
-        "packages/twilight-factory/src/state.ts",
-        "packages/twilight-factory/src/worktrees.ts",
-        "packages/twilight-factory/review-site/style.css",
-        "tests/specs/twilight-factory/implementors/issue.test.ts",
-        "tests/specs/twilight-factory/issue-machine/issue-machine.test.ts",
-        "tests/specs/twilight-factory/pull-request-machine/pull-request-tick.test.ts"
-      ],
-      "linter": { "rules": { "style": { "noExcessiveLinesPerFile": "off" } } }
+      // Biome's markdown formatter breaks YAML frontmatter.
+      "includes": ["packages/docs/internals/*.md", "packages/twilight-factory/mod/worker/tf-worker.md"],
+      "formatter": { "enabled": false }
     },
     {
       "includes": ["**"],

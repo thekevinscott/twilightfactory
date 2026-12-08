@@ -35,20 +35,27 @@ const fixture = () => {
 
 const started = [run(8, 'queued', null), run(7, 'completed', 'success')];
 
-const isDispatch = ({ method, url }: { method: string; url: string }) =>
-  method === 'POST' && url.endsWith('/actions/workflows/tests.yml/dispatches');
+const isDispatch = ({ method, url }: { method: string; url: string }) => method === 'POST' && url.endsWith('/actions/workflows/tests.yml/dispatches');
 const isRunList = ({ method, url }: { method: string; url: string }) => method === 'GET' && url.includes('/actions/workflows/tests.yml/runs');
 
 // The refresh stays at its default of a minute, past the wait below, so only the dispatch itself can show the run.
 const pickPlainRun = async (terminal, beforePick: (dir: string) => void = () => undefined) => {
   const dir = fixture();
   const requests = await proxyRequests();
-  const { term } = await startTf(terminal, { fixture: dir, log: requests.log, env: { GH_TOKEN: 'gho_manual_run', XDG_CONFIG_HOME: mkdtempSync(path.join(tmpdir(), 'tf-config-')) }, cols: 120, rows: 40 });
+  const { term } = await startTf(terminal, {
+    fixture: dir,
+    log: requests.log,
+    env: { GH_TOKEN: 'gho_manual_run', XDG_CONFIG_HOME: mkdtempSync(path.join(tmpdir(), 'tf-config-')) },
+    cols: 120,
+    rows: 40,
+  });
   await expectTerminal(term.getByText(/#90\s+●/)).toBeVisible();
   await waitForStatus(term, /🟢/);
   await expectTerminal(term.getByText('tests running')).notToBeVisible();
   // Up past the two rows reaches the status row.
-  for (let i = 0; i < 3; i += 1) { term.keyUp(); }
+  for (let i = 0; i < 3; i += 1) {
+    term.keyUp();
+  }
   term.keyEnter();
   await expectTerminal(term.getByText('plain run')).toBeVisible();
   beforePick(dir);
@@ -69,7 +76,9 @@ test('After a plain run from the status menu, the status row shows it running on
   expect(JSON.parse(dispatch.body)).toEqual({ ref: 'main', inputs: { kind: 'plain' } });
   let dispatched = false;
   await requests.next(request => {
-    if (isDispatch(request)) { dispatched = true; }
+    if (isDispatch(request)) {
+      dispatched = true;
+    }
     return dispatched && isRunList(request);
   });
   listRuns(dir, started);

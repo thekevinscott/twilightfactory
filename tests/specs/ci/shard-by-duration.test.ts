@@ -29,7 +29,7 @@ describe('Shards split by duration', () => {
     expect(shards).toEqual([['a'], ['new', 'b']]);
   });
 
-  test("The sequencer gives each shard its part of the packing, from the durations file under the root", async () => {
+  test('The sequencer gives each shard its part of the packing, from the durations file under the root', async () => {
     const root = mkdtempSync(join(tmpdir(), 'shard-by-duration-'));
     mkdirSync(join(root, '.cache/test-durations'), { recursive: true });
     writeFileSync(join(root, DURATIONS_FILE), JSON.stringify({ 'tests/big.test.ts': 75, 'tests/a.test.ts': 20, 'tests/b.test.ts': 20 }));
@@ -48,12 +48,16 @@ describe('Shards split by duration', () => {
     const { jobs } = parse(read('.github/workflows/tests.yml'));
     const median = jobs.median.steps;
     const write = median.findIndex((step: { run?: string }) => step.run?.includes('.github/scripts/test-durations.mjs'));
-    const save = median.findIndex((step: { uses?: string; with?: { path?: string } }) => step.uses?.startsWith('actions/cache/save@') && step.with?.path === '.cache/test-durations');
+    const save = median.findIndex(
+      (step: { uses?: string; with?: { path?: string } }) => step.uses?.startsWith('actions/cache/save@') && step.with?.path === '.cache/test-durations',
+    );
     expect(write).toBeGreaterThan(-1);
     expect(save).toBeGreaterThan(write);
     expect(median[save].if).toContain("github.ref == 'refs/heads/main'");
     const { steps } = jobs.tests;
-    const restore = steps.findIndex((step: { uses?: string; with?: { path?: string } }) => step.uses?.startsWith('actions/cache/restore@') && step.with?.path === '.cache/test-durations');
+    const restore = steps.findIndex(
+      (step: { uses?: string; with?: { path?: string } }) => step.uses?.startsWith('actions/cache/restore@') && step.with?.path === '.cache/test-durations',
+    );
     const run = steps.findIndex((step: { run?: string }) => step.run?.includes('tests/docker/run.sh'));
     expect(restore).toBeGreaterThan(-1);
     expect(run).toBeGreaterThan(restore);

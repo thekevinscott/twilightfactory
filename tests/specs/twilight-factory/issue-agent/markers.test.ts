@@ -18,7 +18,7 @@ const isResume = ({ method, url, body }: { method: string; url: string; body: st
 
 // #91 has a comment that quotes both of tf's markers in prose, inside backticks, as #377's audit comment did (#515).
 // Only a marker on a line of its own, as tf writes it, counts.
-test('A comment that quotes tf\'s markers in prose neither stops the issue\'s agents nor counts as a new agent', async ({ terminal }) => {
+test("A comment that quotes tf's markers in prose neither stops the issue's agents nor counts as a new agent", async ({ terminal }) => {
   const requests = await proxyRequests();
   const cwd = gitRepo();
   execFileSync('git', ['worktree', 'add', '-q', '.worktrees/issue-91', '-b', 'issue-91', 'origin/main'], { cwd });

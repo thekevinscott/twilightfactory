@@ -1,6 +1,5 @@
 import * as gh from 'twilight-gh';
 import { type ConflictReactions, conflictPass } from './conflicts.js';
-import { addClosed, closedByBranch } from './closed-pull-requests.js';
 import { entity, listen } from './entity.js';
 import { githubRepo } from './github-repo.js';
 import { addCheck, addHead, addRun, type PullRequestFacts } from './pull-request-facts.js';
@@ -113,10 +112,7 @@ export const pullRequestEvents = async (
       stops.push(
         events.on('pull_request.opened', machine),
         events.on('pull_request.edited', machine),
-        events.on('pull_request.closed', event => {
-          addClosed(closedByBranch, event.data);
-          machine(event);
-        }),
+        events.on('pull_request.closed', machine),
         events.on('pull_request.reviewed', machine),
         events.on('pull_request.checked', machine),
         events.on('issue_comment.created', ({ data }) => {

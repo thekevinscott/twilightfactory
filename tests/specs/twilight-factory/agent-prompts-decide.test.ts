@@ -11,7 +11,7 @@ const prompts = async () => {
   return { issue: await issueAgentPrompt(github, repo, 12), pullRequest: pullRequestAgentPrompt(pr, []) };
 };
 
-test.each(['issue', 'pullRequest'] as const)("The %s agent's task says nobody will answer, so it decides, flags and commits", async (kind) => {
+test.each(['issue', 'pullRequest'] as const)("The %s agent's task says nobody will answer, so it decides, flags and commits", async kind => {
   const prompt = (await prompts())[kind];
   expect(prompt).toContain('Nobody will answer a question.');
   expect(prompt).toContain('pick the simplest choice that fits, and commit');

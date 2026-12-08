@@ -9,11 +9,15 @@ import { stubBin } from '../../../claude-code.ts';
 
 const started: ChildProcess[] = [];
 afterEach(() => {
-  for (const child of started.splice(0)) { child.kill('SIGKILL'); }
+  for (const child of started.splice(0)) {
+    child.kill('SIGKILL');
+  }
 });
 
 const answered = async (ready: () => boolean, tries = 150): Promise<void> => {
-  if (tries === 0 || ready()) { return; }
+  if (tries === 0 || ready()) {
+    return;
+  }
   await sleep(100);
   return answered(ready, tries - 1);
 };
@@ -44,7 +48,11 @@ const loopWithScreen = async (timers: Record<string, string>) => {
   started.push(spawn(cli[0], [...cli.slice(1), 'run'], { cwd, env: { ...shared, ...proxyEnv('pr-pane/recent', loopLog) }, stdio: 'ignore' }));
   const env = { ...shared, ...proxyEnv('pr-pane/recent', commandLog) };
   await answered(() => spawnSync(cli[0], [...cli.slice(1), 'active', '--json'], { cwd, env }).status === 0);
-  const tf = (...args: string[]) => promisify(execFile)(cli[0], [...cli.slice(1), ...args], { cwd, env, encoding: 'utf8' }).then(({ stdout }) => stdout, () => undefined);
+  const tf = (...args: string[]) =>
+    promisify(execFile)(cli[0], [...cli.slice(1), ...args], { cwd, env, encoding: 'utf8' }).then(
+      ({ stdout }) => stdout,
+      () => undefined,
+    );
   const state = async () => JSON.parse((await tf('state', '--json')) ?? 'null');
   const listed = async () => (await state())?.issues?.map((issue: { number: number }) => issue.number);
   return { loopLog, commandLog, tf, listed };
@@ -54,20 +62,24 @@ const slow = { TF_WATCH_MS: '600000', TF_REFRESH_MS: '600000', TF_POLL_MS: '6000
 
 // #1391: the mod asks the loop for the state every 90s per session and on every notice. A read answers from what the
 // loop's gh already holds, so it sends nothing to GitHub. The loop's own timers are pushed out of the way.
-test("tf state sends nothing to GitHub from the loop when a screen asks", async () => {
+test('tf state sends nothing to GitHub from the loop when a screen asks', async () => {
   const { loopLog, listed } = await loopWithScreen(slow);
   await expect.poll(listed, { timeout: 15_000 }).toEqual([91, 90]);
   const before = await settled(loopLog);
   expect(await listed()).toEqual([91, 90]);
   expect(await listed()).toEqual([91, 90]);
   await settled(loopLog);
-  expect(requestLog(loopLog).slice(before).map(({ method, url }) => `${method} ${url}`)).toEqual([]);
+  expect(
+    requestLog(loopLog)
+      .slice(before)
+      .map(({ method, url }) => `${method} ${url}`),
+  ).toEqual([]);
 }, 60_000);
 
 // #1391: the loop reads what a screen shows when a gh event fires, not on its refresh timer. The repository's newest
 // comments are read only for the state, so they count its reads. gh's first polls fire events that reread the state
 // once more, so the count starts once those have settled (#1667).
-test("the loop does not reread the state on its refresh timer", async () => {
+test('the loop does not reread the state on its refresh timer', async () => {
   const { loopLog, listed } = await loopWithScreen({ ...slow, TF_REFRESH_MS: '500' });
   await expect.poll(listed, { timeout: 15_000 }).toEqual([91, 90]);
   const notes = () => requestLog(loopLog).filter(({ url }) => url.includes('/issues/comments?')).length;
@@ -77,7 +89,7 @@ test("the loop does not reread the state on its refresh timer", async () => {
 }, 60_000);
 
 // #1391: `tf issue`, which the mod runs for each issue that leaves its list, answers from what the loop holds too.
-test("tf issue sends nothing to GitHub of its own", async () => {
+test('tf issue sends nothing to GitHub of its own', async () => {
   const { commandLog, tf, listed } = await loopWithScreen(slow);
   await expect.poll(listed, { timeout: 15_000 }).toEqual([91, 90]);
   const answer = await tf('issue', '90', '--json');

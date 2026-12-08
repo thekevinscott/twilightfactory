@@ -14,7 +14,9 @@ export const startIssueAgent = async (term: Term) => {
   await expectTerminal(term.getByText(/#91\s+●/)).toBeVisible({ timeout: 15_000 });
   term.keyUp();
   await vi.waitFor(() => {
-    if (!selected(term)) { throw new Error('#91 is not selected'); }
+    if (!selected(term)) {
+      throw new Error('#91 is not selected');
+    }
   });
   term.write('a');
 };

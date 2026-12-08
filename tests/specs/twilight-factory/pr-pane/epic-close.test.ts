@@ -1,13 +1,19 @@
 import { type ChildProcess, spawn } from 'node:child_process';
 import { afterEach, expect, test, vi } from 'vitest';
 
-interface Logged { method: string; url: string; body: string }
+interface Logged {
+  method: string;
+  url: string;
+  body: string;
+}
 
 const isClose = ({ method, url }: Logged) => method === 'PATCH' && /\/issues\/\d+$/.test(url);
 
 const started: ChildProcess[] = [];
 afterEach(() => {
-  for (const child of started.splice(0)) { child.kill('SIGKILL'); }
+  for (const child of started.splice(0)) {
+    child.kill('SIGKILL');
+  }
 });
 
 // The pr-pane/epic-close fixture: epic #130 whose sub-issues are all closed (#131 completed, #132 not planned),
@@ -23,10 +29,17 @@ test('It closes an open epic once every sub-issue is closed, and leaves the othe
   expect(JSON.parse(close.body as string)).toEqual({ state: 'closed', state_reason: 'completed' });
   const isList = ({ method, url }: Logged) => method === 'GET' && /\/issues\?/.test(url) && url.includes('state=open');
   const lists = requestLog(requests.log).filter(isList).length;
-  await vi.waitFor(() => {
-    if (requestLog(requests.log).filter(isList).length < lists + 3) { throw new Error('too few refreshes'); }
-  }, { timeout: 10_000 });
-  const closed = requestLog(requests.log).filter(isClose).map(request => request.url.replace(/.*\/issues\//, '#'));
+  await vi.waitFor(
+    () => {
+      if (requestLog(requests.log).filter(isList).length < lists + 3) {
+        throw new Error('too few refreshes');
+      }
+    },
+    { timeout: 10_000 },
+  );
+  const closed = requestLog(requests.log)
+    .filter(isClose)
+    .map(request => request.url.replace(/.*\/issues\//, '#'));
   expect(closed).not.toContain('#140');
   expect(closed).not.toContain('#90');
 });

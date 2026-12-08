@@ -30,7 +30,9 @@ const titleCell = (term: Term, title: string) => {
 
 const highlighted = (term: Term, title: string) =>
   vi.waitFor(() => {
-    if (!titleCell(term, title)?.reverse) { throw new Error(`${title} is not highlighted`); }
+    if (!titleCell(term, title)?.reverse) {
+      throw new Error(`${title} is not highlighted`);
+    }
   });
 
 test('Merged issue rows turn purple, then disappear once they have faded', async ({ terminal }) => {
@@ -66,7 +68,9 @@ test('A merged issue row holds at full purple, then fades out', async ({ termina
   merge();
   await expectTerminal(term.getByText(/#41\s+✅\s+Merges second/)).toBeVisible();
   // Past the whole fade, but still inside the hold.
-  await new Promise(resolve => { setTimeout(resolve, fade + 200); });
+  await new Promise(resolve => {
+    setTimeout(resolve, fade + 200);
+  });
   await expectTerminal(term.getByText(/#41\s+✅\s+Merges second/)).toBeVisible();
   await expectTerminal(term.getByText('Merges second')).toHaveFgColor(MERGED_PURPLE);
   await expectTerminal(term.getByText('Merges second')).notToBeVisible({ timeout: (hold + fade) * 3 });

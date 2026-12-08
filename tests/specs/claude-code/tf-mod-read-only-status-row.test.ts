@@ -17,7 +17,10 @@ type Term = Awaited<ReturnType<typeof startReadOnly>>['term'];
 const ringed = (term: Term) => () =>
   Array.from({ length: 40 }, (_, row) =>
     // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall's one way to read a cell's style.
-    Array.from({ length: 160 }, (__, col) => term._getCharAt(row, col)).filter(cell => cell.reverse).map(cell => cell.data).join(''),
+    Array.from({ length: 160 }, (__, col) => term._getCharAt(row, col))
+      .filter(cell => cell.reverse)
+      .map(cell => cell.data)
+      .join(''),
   );
 
 const settle = () =>
@@ -27,7 +30,9 @@ const settle = () =>
 
 const until = (check: () => boolean) =>
   vi.waitFor(() => {
-    if (!check()) { throw new Error('not yet'); }
+    if (!check()) {
+      throw new Error('not yet');
+    }
   });
 
 // Presses the key until the check holds, over the status row's other buttons on the way.
@@ -52,12 +57,19 @@ test('A read-only session cuts no release when Kevin confirms one', async ({ ter
   term.write('\r');
   await expectTerminal(term.getByText(/Release bbbbbbb as v\d{4}\.\d{2}\.\d{2}-bbbbbbb\?/)).toBeVisible();
   // The dialog takes no keys for a moment after it shows: Down until the ring leaves Release, then back up to it.
-  await expect.poll(() => {
-    // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall's one way to read the whole screen.
-    const moved = term._getScreenText().includes('❯ 2. Cancel');
-    if (!moved) { term.write('\x1b[B'); }
-    return moved;
-  }, { interval: 200 }).toBe(true);
+  await expect
+    .poll(
+      () => {
+        // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall's one way to read the whole screen.
+        const moved = term._getScreenText().includes('❯ 2. Cancel');
+        if (!moved) {
+          term.write('\x1b[B');
+        }
+        return moved;
+      },
+      { interval: 200 },
+    )
+    .toBe(true);
   // An Enter after a quick Down and Up is dropped: let the Down land first.
   await settle();
   term.write('\x1b[A');

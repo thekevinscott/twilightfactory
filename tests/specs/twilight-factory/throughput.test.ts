@@ -32,8 +32,11 @@ test('tf throughput counts merges, issues, lines and the gap between merges on m
     { day: '2026-12-07', merges: 2, issues: 1, lines: 14, medianGapMinutes: 90 },
     { day: '2026-12-08', merges: 1, issues: 1, lines: 1, medianGapMinutes: 1320 },
   ]);
-  expect(report.merges.map(({ pullRequest, issue }: { pullRequest: number; issue?: number }) => [pullRequest, issue]))
-    .toEqual([[7, 5], [8, null], [9, 6]]);
+  expect(report.merges.map(({ pullRequest, issue }: { pullRequest: number; issue?: number }) => [pullRequest, issue])).toEqual([
+    [7, 5],
+    [8, null],
+    [9, 6],
+  ]);
 });
 
 test('tf throughput prints a row per day', async () => {

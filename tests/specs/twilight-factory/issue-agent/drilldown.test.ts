@@ -35,7 +35,9 @@ const selectNewest = async (terminal: Parameters<typeof startTf>[0], token: stri
   await expectTerminal(term.getByText(/#91\s+●/)).toBeVisible({ timeout: 15_000 });
   term.keyUp();
   await vi.waitFor(() => {
-    if (!highlighted(term, '#91')) { throw new Error('#91 is not highlighted'); }
+    if (!highlighted(term, '#91')) {
+      throw new Error('#91 is not highlighted');
+    }
   });
   return term;
 };
@@ -96,7 +98,9 @@ test('With an active agent, the drilldown splits: the issue on top, the agent be
     const issue = rowOf(term, 'What happens');
     const hint = rowOf(term, /scroll · Enter agent session/);
     const agent = rowOf(term, 'Subagent fleet inspector');
-    if (!(issue >= 0 && issue < hint && hint < agent)) { throw new Error(`issue ${issue}, hint ${hint}, agent ${agent}`); }
+    if (!(issue >= 0 && issue < hint && hint < agent)) {
+      throw new Error(`issue ${issue}, hint ${hint}, agent ${agent}`);
+    }
   });
   await expectTerminal(term.getByText('issue-agent')).toBeVisible();
 }, 45_000);

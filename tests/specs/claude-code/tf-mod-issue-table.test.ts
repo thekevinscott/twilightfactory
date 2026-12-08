@@ -16,7 +16,14 @@ const line = (term: Term, row: number) =>
 
 // Each row's text in reverse video, which the focus ring draws, keyed by row.
 const ringed = (term: Term) => () =>
-  Array.from({ length: 40 }, (_, row) => ({ row, text: line(term, row).filter(cell => cell.reverse).map(cell => cell.data).join('').trim() })).filter(({ text }) => text !== '');
+  Array.from({ length: 40 }, (_, row) => ({
+    row,
+    text: line(term, row)
+      .filter(cell => cell.reverse)
+      .map(cell => cell.data)
+      .join('')
+      .trim(),
+  })).filter(({ text }) => text !== '');
 
 const rowOf = (term: Term, text: string) => term.getByText(text).cells[0]?.row;
 const colOf = (term: Term, text: string) => term.getByText(text).cells[0]?.col;
@@ -29,7 +36,9 @@ const giveKeys = async (term: Term, first: RegExp) => {
   term.write('\x18');
   term.write('\t');
   await vi.waitFor(() => {
-    if (!ringOn(term, first)()) { throw new Error(`the ring is not on ${first}`); }
+    if (!ringOn(term, first)()) {
+      throw new Error(`the ring is not on ${first}`);
+    }
   });
 };
 
@@ -56,13 +65,18 @@ const startEpics = async (terminal: Parameters<typeof startClaude>[0]) => {
 test('A row with an open pull request ends in its number at the right, and one without has none', async ({ terminal }) => {
   const term = await startTable(terminal);
   // The pane's border closes each row.
-  const marks = (row: number | undefined) => line(term, row ?? -1).map(cell => cell.data).join('').replace(/│\s*$/, '').trimEnd();
+  const marks = (row: number | undefined) =>
+    line(term, row ?? -1)
+      .map(cell => cell.data)
+      .join('')
+      .replace(/│\s*$/, '')
+      .trimEnd();
   expect(marks(rowOf(term, '#91 Open and in review'))).toMatch(/#91 Open and in review.* {10,}#95$/);
   expect(marks(rowOf(term, '#89 Open with a pull request'))).toMatch(/ {10,}#96$/);
   expect(marks(rowOf(term, '#90 Open since last week'))).not.toMatch(/#9[56]/);
 }, 60_000);
 
-test('Left and right move the ring between a row\'s issue and pull request cells, and Enter on the PR cell opens the PR tab', async ({ terminal }) => {
+test("Left and right move the ring between a row's issue and pull request cells, and Enter on the PR cell opens the PR tab", async ({ terminal }) => {
   const term = await startTable(terminal);
   const row = rowOf(term, '#91 Open and in review');
   term.write('\x1b[C');
@@ -100,16 +114,20 @@ test('Up past the top row rests on the status row, never on a PR cell', async ({
   for (let i = 0; i < 3; i += 1) {
     term.write('\x1b[A');
   }
-  await new Promise(resolve => { setTimeout(resolve, 1000); });
+  await new Promise(resolve => {
+    setTimeout(resolve, 1000);
+  });
   expect(ringed(term)()).toHaveLength(1);
   expect(onStatusRow()).toBe(true);
 }, 60_000);
 
-test('An epic\'s row leads with its disclosure cell, which the ring never lands on, and e opens and closes the epic', async ({ terminal }) => {
+test("An epic's row leads with its disclosure cell, which the ring never lands on, and e opens and closes the epic", async ({ terminal }) => {
   const term = await startEpics(terminal);
   expect(colOf(term, '▸')).toBeLessThan(colOf(term, '#120 Nest the pane') ?? 0);
   term.write('\x1b[D');
-  await new Promise(resolve => { setTimeout(resolve, 1000); });
+  await new Promise(resolve => {
+    setTimeout(resolve, 1000);
+  });
   expect(ringOn(term, /#120 Nest the pane/)()).toBe(true);
   expect(ringOn(term, '▸')()).toBe(false);
   term.write('e');
@@ -124,8 +142,15 @@ test('An epic\'s row leads with its disclosure cell, which the ring never lands 
 test('A header row above the issue rows names the issue and PR columns, aligned to their cells, and the arrows skip it', async ({ terminal }) => {
   const term = await startTable(terminal);
   const first = rowOf(term, '#91 Open and in review') ?? 0;
-  const header = line(term, first - 1).map(cell => cell.data).join('');
-  const prEnd = line(term, first).map(cell => cell.data).lastIndexOf('#') + '#95'.length - 1;
+  const header = line(term, first - 1)
+    .map(cell => cell.data)
+    .join('');
+  const prEnd =
+    line(term, first)
+      .map(cell => cell.data)
+      .lastIndexOf('#') +
+    '#95'.length -
+    1;
   // #90's row, as curtaincall's getByText counts 🏷️'s variation selector on #91's as a column of its own (#1011).
   expect(header.indexOf('Issue')).toBe(colOf(term, '#90 Open since last week'));
   expect(header.lastIndexOf('PR') + 'PR'.length - 1).toBe(prEnd);

@@ -6,7 +6,9 @@ import { afterEach, expect, test } from 'vitest';
 
 const started: ChildProcess[] = [];
 afterEach(() => {
-  for (const child of started.splice(0)) { child.kill('SIGKILL'); }
+  for (const child of started.splice(0)) {
+    child.kill('SIGKILL');
+  }
 });
 
 // #1384: the first device-flow sign-in expires and the second succeeds. The issue machines start then, not only on a
@@ -26,7 +28,9 @@ test('A claimed issue gets its agent once sign-in succeeds after a failed first 
   const child = spawn(cli[0], [...cli.slice(1), 'run'], { cwd: gitRepo(), env, stdio: ['ignore', 'pipe', 'pipe'] });
   started.push(child);
   let output = '';
-  child.stdout.on('data', (chunk: Buffer) => { output += chunk.toString(); });
+  child.stdout.on('data', (chunk: Buffer) => {
+    output += chunk.toString();
+  });
   const signedIn = () => requestLog(log).some(({ authorization }) => authorization?.includes('gho_signedin') ?? false);
   await expect.poll(signedIn, { timeout: 20_000, interval: 200 }).toBe(true);
   await expect.poll(() => output, { timeout: 10_000, interval: 200 }).toMatch(/^agent: start .*"kind":"issue","number":12\b/m);

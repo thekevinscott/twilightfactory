@@ -19,7 +19,7 @@ const holdsFocus = (term: ReturnType<typeof startClaude>, text: string) => () =>
 };
 
 // The pr-pane/epics fixture: open epic #120 with sub-issues, then plain issue #90. Agents work sub-issues, never the epic.
-test('It leaves a off the bar on an epic\'s row, and a there starts no agent', async ({ terminal }) => {
+test("It leaves a off the bar on an epic's row, and a there starts no agent", async ({ terminal }) => {
   const { log } = await proxyRequests();
   const cwd = gitRepo();
   const term = startClaude(terminal, { mod, env: { ...proxyEnv('pr-pane/epics', log), GH_TOKEN: 'gho_epics' }, cols: 160, cwd });

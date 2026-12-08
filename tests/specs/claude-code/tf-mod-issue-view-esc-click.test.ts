@@ -15,7 +15,12 @@ const holdsFocus = (term: ReturnType<typeof startClaude>, text: string) => () =>
 // Claude Code reports clicks to a mod only in the fullscreen layout.
 test('Clicking the Esc back hint in the issue view goes back to the list (#874)', async ({ terminal }) => {
   const { log } = await proxyRequests();
-  const term = startClaude(terminal, { mod, env: { ...proxyEnv('claude-code/issue-view', log), GH_TOKEN: 'gho_mod', CLAUDE_CODE_NO_FLICKER: '1' }, cols: 160, cwd: gitRepo() });
+  const term = startClaude(terminal, {
+    mod,
+    env: { ...proxyEnv('claude-code/issue-view', log), GH_TOKEN: 'gho_mod', CLAUDE_CODE_NO_FLICKER: '1' },
+    cols: 160,
+    cwd: gitRepo(),
+  });
   await expectTerminal(term.getByText(`Claude Code v${claudeVersion}`)).toBeVisible({ timeout: 15_000 });
   await expectTerminal(term.getByText(/#91 /)).toBeVisible({ timeout: 15_000 });
   term.write('\x18');

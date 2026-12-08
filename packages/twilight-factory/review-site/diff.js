@@ -30,17 +30,22 @@ const merged = hunks => {
 // Reveals up to STEP unchanged lines above or below one hunk, joining it to a neighbour it reaches.
 export const expand = (file, index, way) => {
   const hunk = file.hunks[index];
-  if (!hunk) { return file; }
+  if (!hunk) {
+    return file;
+  }
   const count = Math.min(STEP, way === 'up' ? hiddenAbove(file, index) : hiddenBelow(file, index));
-  if (count <= 0) { return file; }
+  if (count <= 0) {
+    return file;
+  }
   const after = end(hunk);
-  const grown = way === 'up'
-    ? {
-      oldStart: hunk.oldStart - count,
-      newStart: hunk.newStart - count,
-      lines: [...Array.from({ length: count }, (_, i) => context(file, hunk.oldStart - count + i, hunk.newStart - count + i)), ...hunk.lines],
-    }
-    : { ...hunk, lines: [...hunk.lines, ...Array.from({ length: count }, (_, i) => context(file, after.old + i, after.new + i))] };
+  const grown =
+    way === 'up'
+      ? {
+          oldStart: hunk.oldStart - count,
+          newStart: hunk.newStart - count,
+          lines: [...Array.from({ length: count }, (_, i) => context(file, hunk.oldStart - count + i, hunk.newStart - count + i)), ...hunk.lines],
+        }
+      : { ...hunk, lines: [...hunk.lines, ...Array.from({ length: count }, (_, i) => context(file, after.old + i, after.new + i))] };
   return { ...file, hunks: merged(file.hunks.with(index, grown)) };
 };
 
@@ -60,15 +65,20 @@ const row = (review, file, line) => {
 const control = (way, fileIndex, hunkIndex) =>
   `<tr class="expand"><td colspan="3"><button type="button" data-expand="${way}" data-file="${fileIndex}" data-hunk="${hunkIndex}" aria-label="show lines ${way === 'up' ? 'above' : 'below'}">${way === 'up' ? '&uarr;' : '&darr;'} +</button></td></tr>`;
 
-const hunkRows = (review, file, fileIndex, hunkIndex) => [
-  hiddenAbove(file, hunkIndex) > 0 ? control('up', fileIndex, hunkIndex) : '',
-  ...file.hunks[hunkIndex].lines.map(line => row(review, file, line)),
-  hiddenBelow(file, hunkIndex) > 0 ? control('down', fileIndex, hunkIndex) : '',
-].join('');
+const hunkRows = (review, file, fileIndex, hunkIndex) =>
+  [
+    hiddenAbove(file, hunkIndex) > 0 ? control('up', fileIndex, hunkIndex) : '',
+    ...file.hunks[hunkIndex].lines.map(line => row(review, file, line)),
+    hiddenBelow(file, hunkIndex) > 0 ? control('down', fileIndex, hunkIndex) : '',
+  ].join('');
 
 // The flagged commit's diff, GitHub style: one table per file, old and new line numbers beside each line.
 export const diffView = (review, files = []) =>
-  files.map((file, fileIndex) => `<section class="diff">
+  files
+    .map(
+      (file, fileIndex) => `<section class="diff">
     <h3><code>${escapeHtml(file.path)}</code></h3>
     <table>${file.hunks.map((_, hunkIndex) => hunkRows(review, file, fileIndex, hunkIndex)).join('')}</table>
-  </section>`).join('');
+  </section>`,
+    )
+    .join('');

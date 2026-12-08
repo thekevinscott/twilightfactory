@@ -31,12 +31,14 @@ const onEpic = async (terminal: Parameters<typeof startClaude>[0], env: Record<s
   term.write('\x18');
   term.write('\t');
   await vi.waitFor(() => {
-    if (!holdsFocus(term, '#120 Nest the pane')()) { throw new Error('#120 does not hold the ring'); }
+    if (!holdsFocus(term, '#120 Nest the pane')()) {
+      throw new Error('#120 does not hold the ring');
+    }
   });
   return { term };
 };
 
-test('e on an epic\'s row expands and collapses it, and the bar names the key', async ({ terminal }) => {
+test("e on an epic's row expands and collapses it, and the bar names the key", async ({ terminal }) => {
   const { term } = await onEpic(terminal);
   await expectTerminal(term.getByText('e expand')).toBeVisible();
   term.write('e');
@@ -50,7 +52,7 @@ test('e on an epic\'s row expands and collapses it, and the bar names the key', 
   await expectTerminal(term.getByText('e expand')).toBeVisible();
 }, 60_000);
 
-test('Left on an epic\'s row keeps the ring on the epic, never on its disclosure cell', async ({ terminal }) => {
+test("Left on an epic's row keeps the ring on the epic, never on its disclosure cell", async ({ terminal }) => {
   const { term } = await onEpic(terminal);
   term.write('\x1b[D');
   await sleep(1000);
@@ -70,14 +72,14 @@ test('A row that is no epic leaves e off the bar, and e there does nothing', asy
   expect(holdsFocus(term, '#90 A plain issue')()).toBe(true);
 }, 60_000);
 
-test('Enter on an epic\'s row opens the epic', async ({ terminal }) => {
+test("Enter on an epic's row opens the epic", async ({ terminal }) => {
   const { term } = await onEpic(terminal);
   term.write('\r');
   await expectTerminal(term.getByText('Esc back')).toBeVisible({ timeout: 15_000 });
 }, 60_000);
 
 // Claude Code reports clicks only in fullscreen.
-test('A click on the bar\'s e expand expands the epic', async ({ terminal }) => {
+test("A click on the bar's e expand expands the epic", async ({ terminal }) => {
   const { term } = await onEpic(terminal, { CLAUDE_CODE_NO_FLICKER: '1' });
   await expectTerminal(term.getByText('e expand')).toBeVisible();
   // The bar's Button mounts only once the epic holds the ring, well after the epic's row first shows.

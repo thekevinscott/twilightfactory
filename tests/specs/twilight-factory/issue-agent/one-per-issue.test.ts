@@ -33,7 +33,13 @@ const start = async (terminal: Parameters<typeof startTf>[0], fixture: string, t
     fixture,
     log: requests.log,
     cwd,
-    env: { GH_TOKEN: token, PI_CODING_AGENT_DIR: agentDir(), TF_REFRESH_MS: '200', TF_WATCH_MS: '200', XDG_CONFIG_HOME: mkdtempSync(path.join(tmpdir(), 'tf-config-')) },
+    env: {
+      GH_TOKEN: token,
+      PI_CODING_AGENT_DIR: agentDir(),
+      TF_REFRESH_MS: '200',
+      TF_WATCH_MS: '200',
+      XDG_CONFIG_HOME: mkdtempSync(path.join(tmpdir(), 'tf-config-')),
+    },
     cols: 120,
     rows: 40,
   });
@@ -42,9 +48,14 @@ const start = async (terminal: Parameters<typeof startTf>[0], fixture: string, t
 
 const refreshes = async (log: string, count: number) => {
   const before = requestLog(log).filter(isRuns).length;
-  await vi.waitFor(() => {
-    if (requestLog(log).filter(isRuns).length < before + count) { throw new Error('too few refreshes'); }
-  }, { timeout: 15_000 });
+  await vi.waitFor(
+    () => {
+      if (requestLog(log).filter(isRuns).length < before + count) {
+        throw new Error('too few refreshes');
+      }
+    },
+    { timeout: 15_000 },
+  );
 };
 
 // #91's open PR #95 closes it, from a branch that is not issue-91.
@@ -53,7 +64,9 @@ test('a on an issue that an open pull request already fixes starts no agent and 
   await expectTerminal(term.getByText(/#91\s+●/)).toBeVisible({ timeout: 15_000 });
   term.keyUp();
   await vi.waitFor(() => {
-    if (!highlighted(term, '#91')) { throw new Error('#91 is not selected'); }
+    if (!highlighted(term, '#91')) {
+      throw new Error('#91 is not selected');
+    }
   });
   term.write('a');
   await refreshes(requests.log, 10);
@@ -61,13 +74,16 @@ test('a on an issue that an open pull request already fixes starts no agent and 
   expect(existsSync(path.join(cwd, '.worktrees', 'issue-91'))).toBe(false);
 }, 45_000);
 
-const closes = (number: number) => ({ method, url, body }: { method: string; url: string; body: string }) =>
-  method === 'PATCH' && url.endsWith(`/pulls/${number}`) && JSON.parse(body).state === 'closed';
+const closes =
+  (number: number) =>
+  ({ method, url, body }: { method: string; url: string; body: string }) =>
+    method === 'PATCH' && url.endsWith(`/pulls/${number}`) && JSON.parse(body).state === 'closed';
 
 // Open PRs #95 and #97 both close #91, and so does draft #93.
 test('When two open pull requests fix an issue with an agent, tf closes the older one and says which it keeps', async ({ terminal }) => {
   const { requests } = await start(terminal, 'issue-agent/duplicate', 'gho_one_per_issue_duplicate', cwd =>
-    execFileSync('git', ['worktree', 'add', '-q', '.worktrees/issue-91', '-b', 'issue-91', 'origin/main'], { cwd }));
+    execFileSync('git', ['worktree', 'add', '-q', '.worktrees/issue-91', '-b', 'issue-91', 'origin/main'], { cwd }),
+  );
   await requests.next(closes(95));
   const comment = requestLog(requests.log).find(({ method, url }) => method === 'POST' && url.endsWith('/issues/95/comments'));
   expect(JSON.parse(comment?.body ?? '{}').body).toContain('#97');

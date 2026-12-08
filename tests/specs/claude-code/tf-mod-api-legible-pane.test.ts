@@ -41,11 +41,11 @@ const tfAnswering = () => {
 const named = process.argv.includes('--session');
 process.stdout.write(JSON.stringify({ ...body, warnings: [...(named ? [${JSON.stringify(READ_ONLY)}] : []), ...body.warnings], builtAt: new Date(Date.now() - ${STALE_MS}).toISOString() }));`;
   const cli = [
-    "const [command] = process.argv.slice(2);",
+    'const [command] = process.argv.slice(2);',
     `if (command === 'state') { ${state} }`,
     `else if (command === 'active') { process.stdout.write(JSON.stringify({ session: '1' })); }`,
     `else if (command === 'agents') { process.stdout.write(${JSON.stringify(JSON.stringify(agents))}); }`,
-    "else { process.exit(1); }",
+    'else { process.exit(1); }',
   ].join('\n');
   writeFileSync(path.join(pkg, 'dist/cli.js'), `${cli}\n`);
   return path.join(pkg, 'mod');
@@ -71,7 +71,10 @@ const rowOf = (term: Term, text: string | RegExp) => {
 
 const statusText = (term: Term) => {
   const row = rowOf(term, 'tests due');
-  return row.slice(row.indexOf('◯') + 1).replace(/\s+review\b.*$/, '').trim();
+  return row
+    .slice(row.indexOf('◯') + 1)
+    .replace(/\s+review\b.*$/, '')
+    .trim();
 };
 
 test("The status row's stale age and read-only come from the API's warnings, and nothing else", async ({ terminal }) => {
@@ -92,15 +95,23 @@ test("An issue row's glyph follows the API's named status, not its icon", async 
 const ringed = (term: Term) => () =>
   Array.from({ length: 40 }, (_, row) =>
     // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall's one way to read a cell's style.
-    Array.from({ length: COLS }, (__, col) => term._getCharAt(row, col)).filter(cell => cell.reverse).map(cell => cell.data).join(''),
+    Array.from({ length: COLS }, (__, col) => term._getCharAt(row, col))
+      .filter(cell => cell.reverse)
+      .map(cell => cell.data)
+      .join(''),
   );
 
 const ringHolds = (term: Term, pattern: RegExp) => () => ringed(term)().some(text => pattern.test(text));
 
 const until = (check: () => boolean) =>
-  vi.waitFor(() => {
-    if (!check()) { throw new Error('not yet'); }
-  }, { timeout: 15_000 });
+  vi.waitFor(
+    () => {
+      if (!check()) {
+        throw new Error('not yet');
+      }
+    },
+    { timeout: 15_000 },
+  );
 
 const settle = () =>
   new Promise(resolve => {

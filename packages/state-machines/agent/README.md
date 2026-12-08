@@ -11,7 +11,7 @@ Parameters:
 | delivered?    | PR created, branch pushed?                                                                                     | Pushed?                                                                                                                                                | PR created, branch pushed?                                                                                          |
 | DELIVER       | CREATE_PR, or PUSH once the PR exists                                                                          | PUSH                                                                                                                                                   | CREATE_PR from `agent-<name>`                                                                                       |
 | after DELIVER | keep the state file                                                                                            | delete the state file                                                                                                                                  | keep the state file                                                                                                 |
-| also a change | —                                                                                                              | a new commit on the PR's base while the PR conflicts                                                                                                   | —                                                                                                                   |
+| also a change | —                                                                                                              | a new commit on the PR's base while the PR conflicts, or its backoff ending (#1865)                                                                    | —                                                                                                                   |
 | COMMENT       | posts nothing: a blocked agent's issue gets a blocked-by link and stays open; otherwise the agent starts again | posts on the PR; a `run-ci` PR's posts nothing, like an issue's: its blocker is linked on the issue it fixes, otherwise the agent starts again (#1663) | files each `.state/issues/*.md` with `fileReportedIssues` (#1120), under `agent.json`'s `label` and linking the run |
 
 Inputs:
@@ -46,6 +46,8 @@ flowchart TD
 ```
 
 An agent working on a `run-ci` pull request, the fixer's for a failing `main`, has each commit pushed as it lands, so the pull request's tests run starts right away instead of when the agent finishes (#1666). Auto-merge stays off while it works (#913).
+
+A pull request's agent that finished with nothing while the pull request still conflicts starts again once a backoff has passed since it finished, even if its base hasn't moved: its merge may have failed, as when a hook refused its commit (#1865). The backoff is 30 minutes, doubling with each try up to 8 hours, from the state file's last write, so an agent that can't resolve the conflict doesn't comment every half hour.
 
 A finished agent's commits are delivered before a change on the target starts it again, so a restart never throws away committed work (#1548).
 
