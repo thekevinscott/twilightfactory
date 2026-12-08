@@ -1,18 +1,53 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from 'vitest';
 
-// #398: one marker with a number from 0 (most important) to 4, the same in PR bodies, commits and code, found with one plain search.
+// #1445: a flag is a review file, .tf/review/{hash}/comment.toml, never an inline marker.
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));
+const { parse } = createRequire(`${root}packages/twilight-factory/package.json`)('smol-toml') as typeof import('smol-toml');
 
-test.each(['AGENTS.md', 'packages/twilight-factory/docs/context.md'])('%s documents the <FLAG:level> marker', file => {
+const fields = ['target', 'commit', 'file', 'line', 'column', 'level', 'comment'];
+
+test.each(['AGENTS.md', 'packages/twilight-factory/docs/context.md'])('%s documents flags as review files', file => {
   const text = readFileSync(`${root}${file}`, 'utf8');
-  for (const level of [0, 1, 2, 3, 4]) {
-    expect(text).toContain(`<FLAG:${level}>`);
+  expect(text).toContain('.tf/review/{hash}/comment.toml');
+  for (const field of fields) {
+    expect(text).toContain(`\`${field}\``);
   }
-  expect(text).not.toContain('<FLAG:high>');
-  expect(text).toContain('<FLAG:[01]>');
-  expect(text).toContain('git log --grep');
-  expect(text).toContain('grep -rn');
+  for (const level of [0, 1, 2, 3, 4]) {
+    expect(text).toContain(`\`level = ${level}\``);
+  }
+  expect(text).toContain('[reviewed]');
+  expect(text).not.toContain('<FLAG:');
+});
+
+const reviewDir = `${root}.tf/review`;
+const reviews = existsSync(reviewDir) ? readdirSync(reviewDir) : [];
+
+test('this repository has review files', () => {
+  expect(reviews.length).toBeGreaterThan(0);
+});
+
+const positive = (value: unknown) => Number.isInteger(value) && (value as number) > 0;
+
+const problems = (review: Record<string, unknown>): string[] => {
+  const reviewed = review.reviewed as Record<string, unknown> | undefined;
+  return [
+    typeof review.target === 'string' || 'target is not a string',
+    /^[0-9a-f]{7,40}$/.test(String(review.commit)) || 'commit is not a commit hash',
+    typeof review.comment === 'string' || 'comment is not a string',
+    [0, 1, 2, 3, 4].includes(review.level as number) || 'level is not 0 to 4',
+    review.target !== 'file' || typeof review.file === 'string' || 'a file target has no file',
+    !('line' in review) || positive(review.line) || 'line is not a positive integer',
+    !('column' in review) || positive(review.column) || 'column is not a positive integer',
+    !reviewed || typeof reviewed.by === 'string' || 'reviewed.by is not a string',
+    !reviewed || reviewed.on instanceof Date || 'reviewed.on is not a date',
+  ].filter((result): result is string => typeof result === 'string');
+};
+
+test.each(reviews)('.tf/review/%s/comment.toml has the flag fields', hash => {
+  const review = parse(readFileSync(`${reviewDir}/${hash}/comment.toml`, 'utf8')) as Record<string, unknown>;
+  expect(problems(review)).toEqual([]);
 });
