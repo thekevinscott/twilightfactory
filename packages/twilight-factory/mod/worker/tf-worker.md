@@ -1,5 +1,4 @@
 ---
-
 name: tf-worker
 description: tf's agent for one issue or pull request, started by the tf mod in that target's worktree. Not for general use.
 tools: Read, Edit, Write, Glob, Grep, Bash, Agent
