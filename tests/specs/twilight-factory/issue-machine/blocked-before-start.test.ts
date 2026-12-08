@@ -19,14 +19,24 @@ const events = () => {
     },
     emit: (type: string, data: unknown) => {
       for (const [listened, handler] of handlers) {
-        if (type === listened || type.startsWith(`${listened}.`)) { handler({ type, key: '', data, via: 'poll' }); }
+        if (type === listened || type.startsWith(`${listened}.`)) {
+          handler({ type, key: '', data, via: 'poll' });
+        }
       }
     },
   };
 };
 
-const issue = (number: number, blockedBy = 0) =>
-  ({ number, title: `Issue ${number}`, body: '', state: 'open', labels: [], author: 'kevin', url: `https://github.com/${repo}/issues/${number}`, blockedBy });
+const issue = (number: number, blockedBy = 0) => ({
+  number,
+  title: `Issue ${number}`,
+  body: '',
+  state: 'open',
+  labels: [],
+  author: 'kevin',
+  url: `https://github.com/${repo}/issues/${number}`,
+  blockedBy,
+});
 
 test('An issue whose blocked-by link lands one tick before auto-pickup would start it gets no agent', async () => {
   const { cwd } = checkout();

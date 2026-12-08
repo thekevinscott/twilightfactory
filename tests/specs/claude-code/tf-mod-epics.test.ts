@@ -37,7 +37,9 @@ const onEpic = async (terminal: Parameters<typeof startClaude>[0]) => {
   term.write('\x18');
   term.write('\t');
   await vi.waitFor(() => {
-    if (!holdsFocus(term, '#120 Nest the pane')()) { throw new Error('#120 does not hold the ring'); }
+    if (!holdsFocus(term, '#120 Nest the pane')()) {
+      throw new Error('#120 does not hold the ring');
+    }
   });
   return term;
 };
@@ -57,7 +59,7 @@ test('An epic in the pane starts collapsed, with its sub-issues hidden', async (
   await expectTerminal(term.getByText('#123')).notToBeVisible();
 });
 
-test('e on an epic\'s row expands it to show its sub-issues indented under it', async ({ terminal }) => {
+test("e on an epic's row expands it to show its sub-issues indented under it", async ({ terminal }) => {
   const term = await expanded(terminal);
   await expectTerminal(term.getByText(/▾ .*#120 Nest the pane/)).toBeVisible();
   await expectTerminal(term.getByText('#122 Second child task')).toBeVisible();
@@ -71,7 +73,7 @@ test('e on an epic\'s row expands it to show its sub-issues indented under it', 
   await expect.poll(holdsFocus(term, '#120 Nest the pane')).toBe(true);
 });
 
-test('e on an expanded epic\'s row collapses it', async ({ terminal }) => {
+test("e on an expanded epic's row collapses it", async ({ terminal }) => {
   const term = await expanded(terminal);
   await expect.poll(holdsFocus(term, '#120 Nest the pane')).toBe(true);
   term.write('e');
@@ -105,8 +107,10 @@ test('The ring stays on its row when a newer issue joins the list above it', asy
   const env = { ...proxyEnv('pr-pane/epics', log), GH_TOKEN: 'gho_epics', TF_JOURNAL: journal.file, XDG_RUNTIME_DIR: runtime };
   const term = startClaude(terminal, { mod, env, cols: 160, cwd, loopWatch: '300' });
   const loopIssues = () =>
-    promisify(execFile)(cli[0], [...cli.slice(1), 'state', '--json'], { cwd, env: { ...process.env, XDG_RUNTIME_DIR: runtime }, encoding: 'utf8' })
-      .then(({ stdout }) => (JSON.parse(stdout).issues as { number: number }[]).map(({ number }) => number), () => []);
+    promisify(execFile)(cli[0], [...cli.slice(1), 'state', '--json'], { cwd, env: { ...process.env, XDG_RUNTIME_DIR: runtime }, encoding: 'utf8' }).then(
+      ({ stdout }) => (JSON.parse(stdout).issues as { number: number }[]).map(({ number }) => number),
+      () => [],
+    );
   await expectTerminal(term.getByText(/▸ .*#120 Nest the pane \(1\/3\)/)).toBeVisible({ timeout: 15_000 });
   term.write('\x18');
   term.write('\t');
