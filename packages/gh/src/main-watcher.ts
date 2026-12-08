@@ -16,6 +16,8 @@ export interface MainValues {
   "main.red_run": Run | null;
   // The newest green run, whose duration a run in progress is measured against.
   "main.green_run": Run | null;
+  // The newest complete tested run, which a release is cut from.
+  "main.completed_run": Run | null;
   "main.head": string;
   "main.red_issues": number[];
   // Commits from `main.run`'s head to main's, while that run is complete; 0 otherwise.
@@ -31,23 +33,29 @@ export interface MainValues {
 // One base...head pair never changes its count, so each pair is compared once.
 const compared = new LRUCache<string, number>({ max: 100 });
 
+const once = <T>(load: () => Promise<T>) => {
+  let value: Promise<T> | undefined;
+  return () => {
+    value ??= load();
+    return value;
+  };
+};
+
+// The reads one poll shares: the run listing, main's head and the red issues.
+const shared = ({ github, repo }: PollContext) => {
+  const listing = once(() => listRuns(github, repo).then(listed => picker(github, repo, listed)));
+  return {
+    pick: (keep: (run: Run) => boolean, title?: string) => listing().then(picked => picked(keep, title)),
+    head: once(() => headSha(github, repo)),
+    redIssues: once(() => openRedIssues(github, repo)),
+  };
+};
+
 // Reads only the values something listens to, so a caller that needs one input pays for that one alone.
-const read = async ({ github, repo, listens }: PollContext): Promise<Partial<MainValues>> => {
-  let listing: Promise<ReturnType<typeof picker>> | undefined;
-  const pick = (keep: (run: Run) => boolean, title?: string) => {
-    listing ??= listRuns(github, repo).then(listed => picker(github, repo, listed));
-    return listing.then(picked => picked(keep, title));
-  };
-  const once = <T>(load: () => Promise<T>) => {
-    let value: Promise<T> | undefined;
-    return () => {
-      value ??= load();
-      return value;
-    };
-  };
+const read = async (context: PollContext, reads: ReturnType<typeof shared>, wanted: (type: string) => boolean): Promise<Partial<MainValues>> => {
+  const { github, repo } = context;
+  const { pick, head, redIssues } = reads;
   const run = once(() => pick(tested));
-  const head = once(() => headSha(github, repo));
-  const redIssues = once(() => openRedIssues(github, repo));
   const commits = async () => {
     const [last, sha] = await Promise.all([run(), head()]);
     if (last === null || last.status !== "completed") { return 0; }
@@ -64,11 +72,12 @@ const read = async ({ github, repo, listens }: PollContext): Promise<Partial<Mai
     const moved = last !== null && last.status === "completed" && last.conclusion !== "success" && last.headSha !== sha;
     return moved && fixPassed(github, repo, sha);
   };
-  const reads: { [K in keyof MainValues]: () => Promise<MainValues[K]> } = {
+  const values: { [K in keyof MainValues]: () => Promise<MainValues[K]> } = {
     "main.run": run,
     "main.measured_run": () => pick(tested, "(measured)"),
     "main.red_run": () => pick(isRed),
     "main.green_run": () => pick(isGreen),
+    "main.completed_run": () => pick(listed => listed.status === "completed" && tested(listed)),
     "main.head": head,
     "main.red_issues": redIssues,
     "main.commits_since_run": commits,
@@ -77,9 +86,9 @@ const read = async ({ github, repo, listens }: PollContext): Promise<Partial<Mai
     "main.dispatch_failed": async () => testsDispatchFailed(github, repo, await head()).catch(() => false),
     "main.red_fixes": async () => redFixes(github, repo, await redIssues()),
   };
-  const types = (Object.keys(reads) as (keyof MainValues)[]).filter(listens);
-  const values = await Promise.all(types.map(type => reads[type]()));
-  return Object.fromEntries(types.map((type, index) => [type, values[index]]));
+  const types = (Object.keys(values) as (keyof MainValues)[]).filter(wanted);
+  const found = await Promise.all(types.map(type => values[type]()));
+  return Object.fromEntries(types.map((type, index) => [type, found[index]]));
 };
 
 // Fires each value when it differs from the one before, and on the first read after its type gains a listener.
@@ -87,11 +96,16 @@ const read = async ({ github, repo, listens }: PollContext): Promise<Partial<Mai
 export const mainWatcher = () => {
   const last = new Map<string, string>();
   let changes = 0;
+  let previous: ReturnType<typeof shared> | undefined;
   const changed = async (context: PollContext): Promise<Found[]> => {
     for (const type of last.keys()) {
       if (context.since === null || !context.listens(type)) { last.delete(type); }
     }
-    const values = await read(context);
+    // A catch-up poll reads only the newly listened types, from the last poll's listing and head (#1390).
+    const catchUp = context.catchUp === true && previous !== undefined;
+    const reads = catchUp && previous ? previous : shared(context);
+    const values = await read(context, reads, type => context.listens(type) && !(catchUp && last.has(type)));
+    previous = reads;
     return Object.entries(values).flatMap(([type, data]) => {
       const seen = JSON.stringify(data);
       if (last.get(type) === seen) { return []; }
@@ -106,6 +120,7 @@ export const mainWatcher = () => {
       "main.measured_run",
       "main.red_run",
       "main.green_run",
+      "main.completed_run",
       "main.head",
       "main.red_issues",
       "main.commits_since_run",

@@ -38,12 +38,13 @@ const warningsFor = async (first: Input, state: string, head: string, failure?: 
 type MainType =
   | "main.run"
   | "main.green_run"
+  | "main.completed_run"
   | "main.head"
   | "main.red_issues"
   | "main.commits_since_run"
   | "main.fix_passed"
   | "main.dispatch_failed";
-type Input = <K extends MainType>(type: K) => Promise<gh.GHEvents[K]>;
+export type Input = <K extends MainType>(type: K) => Promise<gh.GHEvents[K]>;
 
 // Each input is the first event of its type. A failed read rejects, so the status shows the error.
 const oneShot = (github: GitHub, repo: string) => {
@@ -147,7 +148,12 @@ const decide = async (cwd: string, first: Input) => {
   return { state, run, fixing, shown, head };
 };
 
-export const readState = async (github: GitHub, repo: string, cwd: string): Promise<MainState & { run: gh.Run | null }> => {
+// With the loop's own main inputs, main's state reads what its main machine heard, so a screen's read lists nothing (#1390).
+export const readState = async (github: GitHub, repo: string, cwd: string, main?: Input): Promise<MainState & { run: gh.Run | null }> => {
+  if (main) {
+    const { shown, run } = await decide(cwd, main);
+    return { ...shown, run };
+  }
   const source = oneShot(github, repo);
   try {
     const { shown, run } = await decide(cwd, source.first);
