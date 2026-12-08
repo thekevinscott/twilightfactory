@@ -1,0 +1,9 @@
+target = "file"
+commit = "d6f8c8da"
+file = "packages/twilight-factory/src/issue-machines.ts"
+line = 139
+column = 1
+level = 2
+comment = "Taken literally: the fixer restarts every 5 minutes even while its run-ci PR's own tests run, which costs agent runs. The 'had to' shows as a chat notice, not on the issue row."
+source = "issue #1681"
+created = 2026-12-08T14:19:23Z

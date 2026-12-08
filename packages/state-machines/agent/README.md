@@ -19,6 +19,7 @@ Inputs:
 - the state file in it
 - whether the agent's process is alive (OS)
 - changes on the target: new comments and commits, not counting tf's own, and the parameter's "also a change" (GitHub)
+- whether the target is the `red` issue of a failing main whose worktree has had no agent working for 5 minutes, by its state files' times (git, OS)
 
 ```mermaid
 flowchart TD
@@ -36,10 +37,14 @@ flowchart TD
     CH -- yes --> SA
     CH -- no --> HC{Has commits?}
     HC -- no --> LC{Comment posted?}
-    LC -- yes --> WT
+    LC -- yes --> ST{Failing main's issue, no agent<br/>working for 5 minutes?}
     LC -- no --> CO[COMMENT]
-    HC -- yes --> WT
+    HC -- yes --> ST
+    ST -- yes --> SA
+    ST -- no --> WT
 ```
+
+While main fails, an agent works on its `red` issue (#1681). A fixer can stop in ways nothing else restarts: tf gave up delivering its commits, or its pull request waits with no agent on it. Once neither the issue's agent nor its pull request's has worked in the worktree for 5 minutes, tf starts the issue's agent again and prints a notice that it had to, which the mod shows in the chat. A blocked or iceboxed `red` issue still waits, as its issue machine never enters this one.
 
 A finished agent's commits are delivered before a change on the target starts it again, so a restart never throws away committed work (#1548).
 
@@ -53,4 +58,4 @@ Actions:
 
 ## API
 
-`agentState(input)` is the decision above, as a pure function from an `AgentInput` to an `AgentState`. `agentMachine(inputs)` runs it on the generic machine ([twilight-state-machine](../state-machine/README.md)) over one async iterable per input. The caller reduces the parameters to inputs: it reads the state file at its own path into `stateFile` (`undefined` when the worktree or the file is missing), and runs its own delivered check into `delivered`. `lastChange` is the time of the target's latest change not made by tf, or of its "also a change", whichever is later. CREATE_WORKTREE, START_AGENT, COMMENT and DELIVER are tf's to carry out.
+`agentState(input)` is the decision above, as a pure function from an `AgentInput` to an `AgentState`. `agentMachine(inputs)` runs it on the generic machine ([twilight-state-machine](../state-machine/README.md)) over one async iterable per input. The caller reduces the parameters to inputs: it reads the state file at its own path into `stateFile` (`undefined` when the worktree or the file is missing), and runs its own delivered check into `delivered`. `lastChange` is the time of the target's latest change not made by tf, or of its "also a change", whichever is later. `stalled` is true only for a `red` issue whose worktree's state files are all over 5 minutes old and none says `working`. CREATE_WORKTREE, START_AGENT, COMMENT and DELIVER are tf's to carry out.

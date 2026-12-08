@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
 import { type AgentState, type AgentStateFile, agentState } from "twilight-agent-machine";
@@ -183,6 +183,20 @@ export const agentImplementor = (target: AgentTarget, seen?: string): Implemento
 export interface TargetInput {
   // targetLastChange of its comments, or later still for commits pushed by others.
   lastChange: string | undefined;
+  // The target is the issue of a failing main, so an agent must be working on it (#1681).
+  failingMain?: boolean;
+  // tf started its agent because none had worked on it for STALLED_MS.
+  onStalled?: (idleMs: number) => void;
+}
+
+// How long the issue of a failing main may go with no agent working on it, its own or its pull request's (#1681).
+export const STALLED_MS = 5 * 60 * 1000;
+
+// Each agent's state file changes as it starts and ends, so the newest one dates the last agent in the worktree.
+const idleFor = async (dir: string) => {
+  const kinds = await readdir(path.join(dir, ".state")).catch(() => []);
+  const times = await Promise.all(kinds.map(kind => stat(path.join(dir, ".state", kind, "agent.json")).then(({ mtimeMs }) => mtimeMs, () => 0)));
+  return Date.now() - Math.max(0, ...times);
 }
 
 const TF_MARKER = "<!-- tf:";
@@ -205,19 +219,23 @@ const merged = async (dir: string, { number, branch, from }: Pick<AgentTarget, "
 
 // One tick of the agent machine with the parent's parameters: reads the rest of its inputs from the worktree, the state
 // file and the OS, then acts on the state. Resolves with the state it acted on.
-export const agentStep = async (target: AgentTarget, { lastChange }: TargetInput): Promise<AgentState> => {
+export const agentStep = async (target: AgentTarget, { lastChange, failingMain = false, onStalled }: TargetInput): Promise<AgentState> => {
   const dir = await agentWorktree(target.cwd, target.branch);
   const stateFile = await readStateFile(path.join(dir, target.stateFile));
   const ahead = stateFile?.state === "complete" && (await commitsAhead(dir, target));
   const landed = stateFile?.state === "complete" && !ahead && (await merged(dir, target));
-  const state = agentState({
+  const idle = failingMain && stateFile?.state === "complete" ? await idleFor(dir) : 0;
+  const input = {
     stateFile,
     alive: processAlive(stateFile?.pid),
     lastChange,
     hasCommits: ahead || landed,
     // Only asked when it matters, as the issue's check reads GitHub.
     delivered: landed || (ahead && (await target.delivered(dir))),
-  });
+    stalled: idle >= STALLED_MS,
+  };
+  const state = agentState(input);
+  if (input.stalled && state === "START_AGENT" && agentState({ ...input, stalled: false }) === "WAIT") { onStalled?.(idle); }
   await agentImplementor(target, lastChange)[state]();
   return state;
 };

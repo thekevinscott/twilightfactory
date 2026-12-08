@@ -17,6 +17,8 @@ export interface AgentInput {
   lastChange: string | undefined;
   hasCommits: boolean;
   delivered: boolean;
+  // The target is the issue of a failing main, and no agent has worked on it for a few minutes (#1681).
+  stalled: boolean;
 }
 
 export type AgentInputs = { [K in keyof AgentInput]: AsyncIterable<AgentInput[K]> };
@@ -31,8 +33,8 @@ export const agentState = (input: AgentInput): AgentState => {
   if (stateFile.state === "working") { return input.alive ? "WAIT" : "START_AGENT"; }
   if (input.hasCommits && !input.delivered) { return "DELIVER"; }
   if (changedSince(input.lastChange, stateFile.seen)) { return "START_AGENT"; }
-  if (!input.hasCommits) { return stateFile.finished ? "WAIT" : "COMMENT"; }
-  return "WAIT";
+  if (!(input.hasCommits || stateFile.finished)) { return "COMMENT"; }
+  return input.stalled ? "START_AGENT" : "WAIT";
 };
 
 export const agentMachine = (inputs: AgentInputs): AsyncGenerator<AgentState, void, undefined> => machine(inputs, agentState);

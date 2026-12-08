@@ -25,6 +25,8 @@ export interface IssueMachinesOptions {
   launch: (issue: number) => Launch;
   // Stops it (AgentRequests.stop). Without it, STOP_AGENT only marks the state file.
   stop?: (issue: number) => void;
+  // What tf did that Kevin should see, such as starting a red issue's stalled agent (#1681).
+  onNotice?: (text: string) => void;
   onError: (error: unknown) => void;
 }
 
@@ -117,7 +119,7 @@ const agentStateOf = (file: string) =>
 // tf's side of the issue machine: one machine per issue, its inputs from GitHub's events and the issue's worktree.
 // A new state runs its action; so does `tick`, which stands for the worktree and the agent's process, which no event
 // reaches.
-export const issueMachines = ({ events, github, repo, cwd, launch, stop: stopAgent = () => undefined, onError }: IssueMachinesOptions) => {
+export const issueMachines = ({ events, github, repo, cwd, launch, stop: stopAgent = () => undefined, onNotice = () => undefined, onError }: IssueMachinesOptions) => {
   const tracked = new Map<number, Tracked>();
   const epicOf = new Map<number, number>();
   // Read once per tick, shared by every issue.
@@ -132,7 +134,13 @@ export const issueMachines = ({ events, github, repo, cwd, launch, stop: stopAge
     }
     const { title, labels } = entry.issue;
     const target = issueAgent({ github, repo, cwd, issue: { number, title, labels }, launch: launch(number), closed: () => entry.issue?.state === "closed" });
-    const input = { labels, lastChange: targetLastChange(entry.comments) };
+    // A red issue stays open until main's fix merges, so while it is open main is failing.
+    const input = {
+      labels,
+      lastChange: targetLastChange(entry.comments),
+      failingMain: labels.includes("red"),
+      onStalled: (idle: number) => onNotice(`started an agent on #${number}: none had worked on it for ${Math.floor(idle / 60_000)} minutes`),
+    };
     // The issue's state stays AGENT, so nothing but the minute's tick would step it again to start the agent (#1333).
     let state = await agentStep(target, input);
     if (state === "CREATE_WORKTREE") { state = await agentStep(target, input); }

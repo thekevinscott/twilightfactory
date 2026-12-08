@@ -147,6 +147,7 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
       cwd,
       launch: issue => requestAgent(agentRequests, { kind: "issue", number: issue }),
       stop: issue => agentRequests.stop(`issue #${issue}`),
+      onNotice: text => screen.notify(`notice: ${text}`),
       onError: failed,
     });
     const map = gh.issuePullRequestMap(events, client, repo);

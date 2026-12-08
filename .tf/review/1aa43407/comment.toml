@@ -1,0 +1,9 @@
+target = "file"
+commit = "d6f8c8da"
+file = "packages/state-machines/agent/src/agent.ts"
+line = 36
+column = 1
+level = 0
+comment = "The agent machine gains an input, `stalled`: a red issue's worktree with no agent for 5 minutes starts its agent instead of WAIT. 5 minutes and 'red label open = main failing' are my picks."
+source = "issue #1681"
+created = 2026-12-08T14:19:23Z
