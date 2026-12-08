@@ -21,6 +21,10 @@ export interface GHEvents {
   "main.green_run": MainValues["main.green_run"];
   "main.head": MainValues["main.head"];
   "main.red_issues": MainValues["main.red_issues"];
+  "main.commits_since_run": MainValues["main.commits_since_run"];
+  "main.fix_passed": MainValues["main.fix_passed"];
+  "main.dispatch_failed": MainValues["main.dispatch_failed"];
+  "main.red_fixes": MainValues["main.red_fixes"];
   issues: Issue | LabeledIssue;
   "issues.opened": Issue;
   "issues.edited": Issue;

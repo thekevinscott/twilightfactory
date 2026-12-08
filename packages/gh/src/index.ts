@@ -1,5 +1,4 @@
 import type { Octokit } from "@octokit/rest";
-import { openPullRequests } from "./open-pull-requests.js";
 import { type Kind, RED_LABEL, RUN_CI_LABEL, type Run, WORKFLOW } from "./runs.js";
 
 const split = (repo: string) => {
@@ -43,21 +42,10 @@ export const closingIssues = async (github: Octokit, repo: string, number: numbe
 };
 
 
-// A pull request that closes an open red issue fixes main, so it opts into its own run.
-// Reconciled on every refresh rather than on open, so a fix opened while tf was down still gets the label.
-// `red` is the list the state read already fetched; with none known there is nothing to label.
-export const labelRedFixes = async (github: Octokit, repo: string, red: number[]): Promise<number[]> => {
-  if (red.length === 0) { return []; }
-  const labeled: number[] = [];
-  const open = await openPullRequests(github, repo);
-  for (const { number, labels, closes } of open) {
-    if (labels.includes(RUN_CI_LABEL)) { continue; }
-    if (closes.some(issue => red.includes(issue))) {
-      await github.rest.issues.addLabels({ ...split(repo), issue_number: number, labels: [RUN_CI_LABEL] });
-      labeled.push(number);
-    }
+export const labelRunCi = async (github: Octokit, repo: string, numbers: number[]): Promise<void> => {
+  for (const number of numbers) {
+    await github.rest.issues.addLabels({ ...split(repo), issue_number: number, labels: [RUN_CI_LABEL] });
   }
-  return labeled;
 };
 
 export interface PullRequestDetail {
