@@ -10,9 +10,10 @@ const split = (repo: string) => {
 };
 
 // Fast-forwards the green branch to `sha`, or makes it. GitHub refuses a move that isn't a fast-forward.
+// The ref is in the route, not a parameter: Octokit would send its slash as %2F.
 export const moveGreenBranch = async (github: Octokit, repo: string, sha: string): Promise<void> => {
   try {
-    await github.rest.git.updateRef({ ...split(repo), ref: `heads/${GREEN_BRANCH}`, sha, force: false });
+    await github.request(`PATCH /repos/{owner}/{repo}/git/refs/heads/${GREEN_BRANCH}`, { ...split(repo), sha, force: false });
   } catch (error) {
     if ((error as { status?: number }).status !== 422) {
       throw error;

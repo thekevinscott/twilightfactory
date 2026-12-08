@@ -5,16 +5,17 @@ import { startAgent } from './agents';
 import { denied, FAILED } from './failure';
 import { AGENT_LOG } from './format';
 import { type AgentLog, issueView, owns, startable, tabs } from './issue';
-import { PANE, resize, review, session } from './pane';
+import { PANE, resize, session } from './pane';
 import type { Render$, Ui } from './pane';
 import { closeReview } from './review';
 import { reviewView } from './review-view';
 import { isSettingInput } from './settings';
 import { issueWorktree } from './worktree';
-import type { Opened, Snapshot, Tab } from '../types';
+import type { Opened, Review, Snapshot, Tab } from '../types';
 
 const opened = atom({ plugin: 'tf', key: 'opened' } as const, { number: 0 } as Opened, { shape: 'opened-1' });
 const snapshot = atom({ plugin: 'tf', key: 'snapshot' } as const, { issues: [] } as Snapshot, { shape: 'snapshot-2' });
+const review = atom({ plugin: 'tf', key: 'review' } as const, { open: false, url: '' } as Review, { shape: 'review-1' });
 
 const listedIssue = ({ issues }: Snapshot, number: number) => [...issues, ...issues.flatMap(top => top.subIssues ?? [])].find(each => each.number === number);
 

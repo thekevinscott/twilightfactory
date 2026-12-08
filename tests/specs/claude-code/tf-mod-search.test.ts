@@ -43,7 +43,8 @@ test('/ opens a search field that narrows the list to matching issues, and Esc s
   await until(ringHolds(term, /#91 /));
   term.write('/');
   await expectTerminal(term.getByText('Search')).toBeVisible({ timeout: 15_000 });
-  await until(ringHolds(term, /^Search$/));
+  // The focused field draws its cursor in reverse video too, one blank cell while it is empty.
+  await until(ringHolds(term, /^Search ?$/));
   term.write('last week');
   await expectTerminal(term.getByText(/#91 Open and in review/)).notToBeVisible({ timeout: 15_000 });
   await expectTerminal(term.getByText(/#90 Open since last week/)).toBeVisible();

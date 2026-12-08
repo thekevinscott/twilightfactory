@@ -23,6 +23,7 @@ test('A scheduled agent whose step fails leaves the other scheduled agents to ru
     cwd,
     pullRequests: { branch: async () => [], refresh: () => undefined },
     launch: () => async () => undefined,
+    failing: async () => false,
   };
   const errors: unknown[] = [];
   await tickScheduledAgents(context, error => {

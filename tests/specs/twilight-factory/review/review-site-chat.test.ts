@@ -24,10 +24,11 @@ afterAll(async () => {
 });
 
 // A `claude` that logs its arguments and its prompt on stdin, then answers as `claude -p --output-format json` does.
+// It reads the prompt before it logs, so a spec that sees an ARGS line also sees its prompt.
 const stubClaude = () => {
   const dir = mkdtempSync(path.join(tmpdir(), 'tf-chat-claude-'));
   const record = path.join(dir, 'asked');
-  const script = `#!/bin/sh\necho "ARGS $*" >> "${record}"\ncat >> "${record}"\necho >> "${record}"\nprintf '{"type":"result","result":"Heard you.","session_id":"chat-1"}'\n`;
+  const script = `#!/bin/sh\ninput=$(cat)\nprintf 'ARGS %s\\n%s\\n\\n' "$*" "$input" >> "${record}"\nprintf '{"type":"result","result":"Heard you.","session_id":"chat-1"}'\n`;
   writeFileSync(path.join(dir, 'claude'), script);
   chmodSync(path.join(dir, 'claude'), 0o755);
   return { dir, asked: () => (existsSync(record) ? readFileSync(record, 'utf8') : '') };

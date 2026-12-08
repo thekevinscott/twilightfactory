@@ -43,6 +43,7 @@ test("A new run of an agent that names a workflow gets that workflow's runs", as
     cwd,
     pullRequests: { branch: async () => [], refresh: () => undefined },
     launch: () => () => Promise.resolve(),
+    failing: async () => false,
   };
   expect(await scheduledStep(context, FLAKY, NOW)).toBe('NEW_RUN');
   const runs = JSON.parse(readFileSync(path.join(cwd, '.worktrees', 'agent-tests-flaky', '.state/runs/runs.json'), 'utf8'));

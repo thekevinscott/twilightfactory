@@ -42,12 +42,13 @@ test('A resume request continues the previous agent with its context', async ({ 
   const request = { kind: 'issue', number: 91, dir, stateFile, resume: true };
 
   journal.write(`agent: start ${JSON.stringify(request)}\n`);
-  await next(isAgent);
+  const first = await next(isAgent);
   await vi.waitFor(() => expect(readState()).toMatchObject({ state: 'complete', agent: expect.any(String) }), { timeout: 20_000 });
   const { agent } = readState();
 
   journal.write(`agent: start ${JSON.stringify(request)}\n`);
-  const { body } = await next(isAgent);
+  // next resolves on the first match it has seen, so the second start's request is one other than the first.
+  const { body } = await next(sent => isAgent(sent) && sent !== first);
   expect(assistantTexts(body)).toContain('Done.');
   await vi.waitFor(() => expect(readState()).toMatchObject({ state: 'complete', agent }), { timeout: 20_000 });
 }, 60_000);
