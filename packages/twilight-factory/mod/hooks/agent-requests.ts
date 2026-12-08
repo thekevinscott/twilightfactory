@@ -105,6 +105,9 @@ async function start($: EngineInterface, cwd: string, request: Start) {
   const agentId = running?.id ?? (await spawnShown($, cwd, request, name))
   if (!agentId) { return }
   await markWorking($, stateFile, agentId, seen)
+  const answered = endedEarly.get(agentId)
+  endedEarly.delete(agentId)
+  if (answered !== undefined) { await dropPid($, agentId, request.dir, name, answered) }
   void watch($, agentId)
 }
 
@@ -141,6 +144,8 @@ const HUNG_MS = 20 * 60_000
 interface Heard { agent: string; at: number; cwd: string | null; description: string | null }
 const heard = new Map<string, Heard>()
 const watched = new Set<string>()
+// A subagent that ended before start marked its state file working, and whether it answered: a quick answer beats markWorking.
+const endedEarly = new Map<string, boolean>()
 const asked = new Set<string>()
 
 // Liveness is the subagent's own transcript, which Claude Code writes on every request, answer and tool result. One
@@ -238,13 +243,19 @@ export async function agentEnded($: EngineInterface, agentId: string, answered: 
 // working under it. A resumed subagent keeps its first name, so another kind's file it works for counts while working.
 async function dropPid($: EngineInterface, agentId: string, cwd: string, description: string, answered: boolean, pid?: number) {
   const own = STATE_FOLDER[description.split(' ')[0] ?? ''] ?? 'agent'
+  let found = false
   for (const folder of FOLDERS) {
-    const stateFile = `${cwd}/.state/${folder}/agent.json`
-    const state = await readState($, stateFile)
-    if (state.agent !== agentId) { continue }
-    if (folder !== own && state.state !== 'working') { continue }
-    if (pid !== undefined && !(state.state === 'working' && state.pid === pid)) { continue }
-    const { pid: _pid, ...rest } = state
-    await writeState($, stateFile, answered ? { ...state, state: 'complete' } : rest)
+    found = (await dropFrom($, `${cwd}/.state/${folder}/agent.json`, agentId, folder === own, answered, pid)) || found
   }
+  if (!found && pid === undefined) { endedEarly.set(agentId, answered) }
+}
+
+async function dropFrom($: EngineInterface, stateFile: string, agentId: string, own: boolean, answered: boolean, pid?: number) {
+  const state = await readState($, stateFile)
+  if (state.agent !== agentId) { return false }
+  if (!own && state.state !== 'working') { return false }
+  if (pid !== undefined && !(state.state === 'working' && state.pid === pid)) { return true }
+  const { pid: _pid, ...rest } = state
+  await writeState($, stateFile, answered ? { ...state, state: 'complete' } : rest)
+  return true
 }
