@@ -1,0 +1,91 @@
+// PreToolUse: any change to the signed-commit check, its hook install or this guard is denied (#1286),
+// unless Kevin labeled the worktree's issue `signed-off` (#1515).
+// Reads and commits that only mention those paths go through; anything else that names them is denied.
+import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+
+const { tool_name: tool, tool_input: input, cwd: hookCwd } = JSON.parse(readFileSync(0, "utf8"));
+const cwd = hookCwd ?? process.cwd();
+
+const hookFile =
+  /(?:^|[\s'"=/])(?:\.?lefthook(?:-local)?\.(?:ya?ml|jsonc?|toml)|\.lefthook(?:-local)?\/|\.git\/hooks(?:\/|\b)|\.claude\/settings(?:\.local)?\.json|\.claude\/hooks\/signing-guard\.mjs)/;
+const skipsHooks = /\bLEFTHOOK(?:_[A-Z]+)?=|--no-verify\b|\bgit\b[^;&|\n]*\scommit\b[^;&|\n]*\s-[a-zA-Z]*n[a-zA-Z]*\b/;
+const resetsHooks =
+  /core\.hooksPath|\bjust\s+install\b|\blefthook\s+(?:install|uninstall|add)\b|\blefthook\b[^;&|\n]*\s(?:--config|-c)\b/;
+const readOnly = /^(?:cat|head|tail|less|grep|rg|ls|wc|diff|stat|file|bat|cd)$/;
+const readOnlyGit = /^(?:diff|log|show|status|blame|ls-files|ls-tree|grep|cat-file|rev-parse|add|commit)$/;
+const redirect = /\d*>>?\s*(?<target>\S+)/g;
+const heredoc = /<<-?\s*(['"]?)(\w+)\1[^\n]*\n[\s\S]*?\n\2(?=\n|$)/g;
+const segments = command => command.split(/&&|\|\||[;|\n`]|\$\(/);
+
+const reads = segment => {
+  const words = segment
+    .trim()
+    .split(/\s+/)
+    .filter(word => !/^\w+=/.test(word));
+  if (words[0] === "git") {
+    const sub = words.slice(1).find((word, i, rest) => !(word.startsWith("-") || /^-[cC]$/.test(rest[i - 1] ?? "")));
+    return readOnlyGit.test(sub ?? "");
+  }
+  return readOnly.test(words[0] ?? "");
+};
+
+const withoutReadBodies = command =>
+  command.replace(heredoc, (body, _quote, _tag, offset) => {
+    const opener = body.slice(0, body.indexOf("\n"));
+    const before = command.slice(0, offset);
+    return reads(segments(before).at(-1) ?? "") ? opener : body;
+  });
+
+const writesHookFile = command => {
+  if (!hookFile.test(command)) {
+    return false;
+  }
+  for (const { groups } of command.matchAll(redirect)) {
+    if (!/^(?:\/dev\/null|&\d)$/.test(groups.target)) {
+      return true;
+    }
+  }
+  return !segments(command).every(reads);
+};
+
+const denies = () => {
+  if (tool === "Bash") {
+    const command = withoutReadBodies(String(input?.command ?? ""));
+    const resets = segments(command).some(segment => !reads(segment) && resetsHooks.test(segment));
+    return skipsHooks.test(command) || resets || writesHookFile(command);
+  }
+  const file = input?.file_path ?? input?.notebook_path;
+  return typeof file === "string" && hookFile.test(resolve(cwd, file));
+};
+
+const signedOff = () => {
+  const issue = /\.worktrees\/issue-(\d+)(?:\/|$)/.exec(cwd)?.[1];
+  if (!issue) {
+    return false;
+  }
+  try {
+    const labels = execFileSync("gh", ["issue", "view", issue, "--json", "labels", "--jq", ".labels[].name"], {
+      encoding: "utf8",
+      timeout: 10_000,
+      stdio: ["ignore", "pipe", "ignore"],
+    });
+    return labels.split("\n").includes("signed-off");
+  } catch {
+    return false;
+  }
+};
+
+if (denies() && !signedOff()) {
+  process.stdout.write(
+    JSON.stringify({
+      hookSpecificOutput: {
+        hookEventName: "PreToolUse",
+        permissionDecision: "deny",
+        permissionDecisionReason:
+          "This changes or skips the signed-commit check (#1286). Kevin signs off by labeling the issue signed-off (#1515).",
+      },
+    }),
+  );
+}

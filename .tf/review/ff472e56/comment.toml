@@ -1,0 +1,15 @@
+target = "file"
+commit = "a9cbc1e2"
+file = "tests/specs/lefthook/signing-sign-off.test.ts"
+line = 1
+column = 1
+level = 1
+comment = """
+The spec stays red until `.claude/hooks/signing-guard.mjs` changes, and the guard denied this agent's Write to itself, so that change has to be applied by hand. The intended file is `signing-guard.mjs.txt` beside this one; copy it over the guard.
+
+What it does: an agent in `.worktrees/issue-N` whose issue carries the `signed-off` label is let through (the hook runs `gh issue view N` itself; agents still have no `gh`). Without the label, `just install` and the other hook-reset patterns only deny in segments that aren't reads or commits, and heredoc bodies fed to a read or commit are ignored, so spec commits and reads that name the hook files go through.
+
+Guesses made without Kevin: the label name `signed-off`; any account with write access can add it, the orchestrator included, so the sign-off is only as strong as who labels issues. A GitHub read from a hook bypasses `packages/gh`.
+"""
+source = "issue #1515"
+created = 2026-12-08T02:32:42Z
