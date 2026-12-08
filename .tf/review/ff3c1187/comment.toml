@@ -1,0 +1,6 @@
+target = "pr"
+commit = "81d715a0"
+level = 2
+comment = "Issue #1652 has the title \"1650\" and the body \"#1643\", nothing else. It names no behaviour to change, so this PR changes nothing. If it meant that #1650 is blocked by or duplicates #1643, set that link on #1650 directly; #1643 is still open on branch issue-1643."
+source = "issue #1652"
+created = 2026-12-08T13:08:37Z
