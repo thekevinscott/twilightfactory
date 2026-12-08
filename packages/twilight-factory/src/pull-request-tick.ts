@@ -2,10 +2,10 @@ import * as gh from "twilight-gh";
 import { type PullRequestInput, type PullRequestState, pullRequestState } from "twilight-pull-request-machine";
 import { type AgentRequests, requestAgent } from "./agent-requests.js";
 import { agentTable } from "./agent-table.js";
-import { type Action, type GitHub, nothing, pushed } from "./implementors/action.js";
-import { agentStep, agentWorking, otherAgentRunning, targetLastChange } from "./implementors/agent.js";
+import { type Action, type GitHub, nothing } from "./implementors/action.js";
+import { agentStep, otherAgentRunning, targetLastChange } from "./implementors/agent.js";
 import { ISSUE_STATE_FILE } from "./implementors/issue.js";
-import { PULL_REQUEST_STATE_FILE, type PullRequestRef, pullRequestImplementor, pullRequestAgent } from "./implementors/pull-request.js";
+import { type PullRequestRef, pullRequestAgentWorking, pullRequestImplementor, pullRequestAgent } from "./implementors/pull-request.js";
 import { baseDate, commitDate, gateVerdict, headRun, keepHeads, type PullRequestFacts } from "./pull-request-facts.js";
 
 export { addCheck, addHead, addRun, type PullRequestFacts, pullRequestFacts } from "./pull-request-facts.js";
@@ -104,9 +104,6 @@ export const ownTestsFailed = async (github: GitHub, repo: string, pr: OpenPullR
   return gateHolds(github, repo, pr, run.updatedAt, facts);
 };
 
-const prAgentWorking = (cwd: string, pr: OpenPullRequest) =>
-  agentWorking({ cwd, branch: pr.head, from: pr.head, stateFile: PULL_REQUEST_STATE_FILE, delivered: dir => pushed(dir, pr.head) });
-
 type Conflicted = () => Promise<boolean>;
 type Stuck = () => Promise<boolean>;
 type MergeStates = () => ReturnType<typeof gh.mergeStates>;
@@ -137,7 +134,7 @@ export const pullRequestInput = async (
   const autoMerge = pr.autoMerge && !pr.draft;
   const issueAgentWorking = await otherAgentRunning(cwd, pr.head, ISSUE_STATE_FILE);
   const none = { autoMerge, conflicted: false, newComments: false, ownTestsFailed: false, stuck: false, issueAgentWorking };
-  if (await prAgentWorking(cwd, pr)) { return { ...none, agentWorking: true }; }
+  if (await pullRequestAgentWorking(cwd, pr.head)) { return { ...none, agentWorking: true }; }
   if (await conflicted()) { return { ...none, agentWorking: false, conflicted: true }; }
   if (await newComments(tick, pr)) { return { ...none, agentWorking: false, newComments: true }; }
   if (await ownTestsFailed(github, repo, pr, tick.comments, tick.facts)) { return { ...none, agentWorking: false, ownTestsFailed: true }; }
@@ -147,13 +144,18 @@ export const pullRequestInput = async (
 const baseLastCommit = (github: GitHub, repo: string, pr: OpenPullRequest, facts?: PullRequestFacts) => baseDate(github, repo, pr.base, facts);
 
 // One step of the agent machine with the PR's parameters. While the PR conflicts, its base moving counts as a change,
-// or a finished agent that changed nothing never runs again (#850).
-const agentOf = (tick: PullRequestTick, pr: OpenPullRequest, conflicting: boolean): Action => {
+// or a finished agent that changed nothing never runs again (#850). So does the gate failing its own run, or a finished
+// fixer never sees that run (#1768).
+const agentOf = (tick: PullRequestTick, pr: OpenPullRequest, { conflicted: conflicting, ownTestsFailed: failed }: PullRequestInput): Action => {
   const { github, repo, cwd, requests, comments: known } = tick;
   if (!requests) { return nothing; }
   return async () => {
     const all = await knownComments(tick, pr.number);
-    const changes = [targetLastChange(all), conflicting ? await baseLastCommit(github, repo, pr, tick.facts) : undefined].filter(at => at !== undefined);
+    const changes = [
+      targetLastChange(all),
+      conflicting ? await baseLastCommit(github, repo, pr, tick.facts) : undefined,
+      failed ? (await gateVerdict(github, repo, pr.headSha, tick.facts))?.completedAt : undefined,
+    ].filter(at => at !== undefined);
     const launch = requestAgent(requests, { kind: "pr", number: pr.number });
     const target = pullRequestAgent({ github, repo, cwd, pr, launch });
     const state = await agentStep(target, { lastChange: latest(changes) });
@@ -196,7 +198,7 @@ export const tickPullRequest = async (tick: PullRequestTick, pr: OpenPullRequest
   const { github, repo } = tick;
   const input = await pullRequestInput(tick, pr, isConflicted, isStuck);
   const state = pullRequestState(input);
-  await pullRequestImplementor({ github, repo, pr, agent: agentOf(tick, pr, input.conflicted) })[state]();
+  await pullRequestImplementor({ github, repo, pr, agent: agentOf(tick, pr, input) })[state]();
   await watchEnd(tick, pr);
   return state;
 };

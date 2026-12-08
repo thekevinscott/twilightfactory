@@ -2,10 +2,15 @@ import * as gh from "twilight-gh";
 import type { PullRequestState } from "twilight-pull-request-machine";
 import type { Implementor } from "twilight-state-machine";
 import { type Action, type GitHub, nothing, push, pushed } from "./action.js";
-import type { AgentTarget } from "./agent.js";
+import { type AgentTarget, agentWorking } from "./agent.js";
 import { pullRequestBody } from "./pull-request-body.js";
 
 export const PULL_REQUEST_STATE_FILE = ".state/pr/agent.json";
+
+// From its start until it has delivered or commented, so the issue's machine never pushes its commits for it and
+// leaves it nothing to deliver (#1768). A branch not yet fetched counts as no agent.
+export const pullRequestAgentWorking = (cwd: string, branch: string) =>
+  agentWorking({ cwd, branch, from: branch, stateFile: PULL_REQUEST_STATE_FILE, delivered: dir => pushed(dir, branch) }).catch(() => false);
 
 export interface PullRequestRef {
   number: number;

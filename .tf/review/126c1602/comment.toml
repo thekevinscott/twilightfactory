@@ -1,0 +1,9 @@
+target = "file"
+commit = "04de2715"
+file = "packages/twilight-factory/src/issue-machines.ts"
+line = 1
+column = 1
+level = 0
+comment = "Issue machine input: its pull request's agent now counts as working until it has delivered or commented, not only while its state file says working. Before, the issue's machine pushed a finished PR agent's commits, and the PR's machine then posted 'The agent finished with no commits'."
+source = "issue #1768"
+created = 2026-12-08T17:42:04Z

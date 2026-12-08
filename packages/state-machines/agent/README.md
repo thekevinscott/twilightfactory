@@ -11,7 +11,7 @@ Parameters:
 | delivered? | PR created, branch pushed? | Pushed? | PR created, branch pushed? |
 | DELIVER | CREATE_PR, or PUSH once the PR exists | PUSH | CREATE_PR from `agent-<name>` |
 | after DELIVER | keep the state file | delete the state file | keep the state file |
-| also a change | — | a new commit on the PR's base while the PR conflicts | — |
+| also a change | — | a new commit on the PR's base while the PR conflicts; "Main is green" failing a `run-ci` PR's own failed tests run (#1768) | — |
 | COMMENT | posts nothing: a blocked agent's issue gets a blocked-by link and stays open; otherwise the agent starts again | posts on the PR | files each `.state/issues/*.md` with `fileReportedIssues` (#1120), under `agent.json`'s `label` and linking the run |
 
 Inputs:

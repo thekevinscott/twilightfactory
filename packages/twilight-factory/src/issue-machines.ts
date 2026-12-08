@@ -10,9 +10,9 @@ import { agentTable } from "./agent-table.js";
 import { agentWorktree, branchIssue, issueBranch } from "./agent-worktree.js";
 import { entity } from "./entity.js";
 import { type GitHub, nothing } from "./implementors/action.js";
-import { agentStep, otherAgentRunning, targetLastChange } from "./implementors/agent.js";
+import { agentStep, targetLastChange } from "./implementors/agent.js";
 import { ISSUE_STATE_FILE, issueAgent, issueImplementor } from "./implementors/issue.js";
-import { PULL_REQUEST_STATE_FILE } from "./implementors/pull-request.js";
+import { pullRequestAgentWorking } from "./implementors/pull-request.js";
 import { REINSTALL } from "./pull-request-agent.js";
 import { readSetting } from "./settings.js";
 
@@ -149,7 +149,7 @@ export const issueMachines = ({ events, github, repo, cwd, launch, stop: stopAge
     entry.inputs.worktree.push(existsSync(dir));
     entry.inputs.agentState.push(await agentStateOf(stateFile));
     entry.inputs.autoPickup.push(await autoPickup);
-    entry.inputs.pullRequestAgentWorking.push(await otherAgentRunning(cwd, issueBranch(number), PULL_REQUEST_STATE_FILE));
+    entry.inputs.pullRequestAgentWorking.push(await pullRequestAgentWorking(cwd, issueBranch(number)));
     // Lets the machine take the pushes before the state is read.
     await settle();
     if (entry.state === undefined) { return; }
