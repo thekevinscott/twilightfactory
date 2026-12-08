@@ -1,0 +1,9 @@
+target = "file"
+commit = "a2f8213e"
+file = "packages/twilight-factory/mod/hooks/epics.ts"
+line = 19
+column = 3
+level = 3
+comment = "e rings the epic before and after resize. The likeliest cause of tf-mod-epics' timeout under load, not proven from the log."
+source = "pr #1713"
+created = 2026-12-08T16:56:03Z
