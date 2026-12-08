@@ -1,3 +1,4 @@
+// biome-ignore-all lint/style/noExcessiveLinesPerFile: over the limit on main since #1653; split it in its own change.
 import { atom, read, update } from 'claude-code'
 import type { Register } from 'claude-code'
 
