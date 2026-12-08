@@ -9,7 +9,6 @@
   <body>
     <header class="masthead">
       <h1>twilight <b>factory</b> · review</h1>
-      <p id="tally"></p>
       <svg class="skyline" viewBox="0 0 1200 56" preserveAspectRatio="none" aria-hidden="true">
         <path d="M0 56V40h60V28h22v12h48V18h14V6h10v12h14v22h70V30l30-12v12l30-12v12l30-12v22h90V22h18V2h10v20h18v18h120V32h40V14h12v18h60V36l26-10v10l26-10v10l26-10v30h90V24h16V10h10v14h16v32h100V34h50V20h14v14h60V56Z" />
         <rect class="lamp" x="152" y="10" width="3" height="3" />
@@ -29,7 +28,6 @@
 
       const NONE = 'No review files in .tf/review/.';
       const main = document.querySelector('#reviews');
-      const tally = document.querySelector('#tally');
       const at = document.querySelector('#position');
       const back = document.querySelector('[data-step="-1"]');
       const forward = document.querySelector('[data-step="1"]');
@@ -37,8 +35,6 @@
       let reviews = [];
       let index = 0;
       let shown = null;
-
-      const count = (test, label) => `${reviews.filter(test).length} ${label}`;
 
       const show = () => {
         shown = reviews[index]?.hash ?? null;
@@ -59,11 +55,6 @@
 
       const load = async () => {
         reviews = order(await (await fetch('/api/reviews')).json());
-        tally.textContent = [
-          count(review => !review.reviewed, 'open'),
-          count(review => !review.reviewed && review.level === 0, 'at level 0'),
-          count(review => review.reviewed, 'reviewed'),
-        ].join(' · ');
         const kept = reviews.findIndex(review => review.hash === shown);
         index = step(kept === -1 ? index : kept, 0, reviews.length);
         show();

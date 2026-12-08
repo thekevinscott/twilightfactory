@@ -44,13 +44,6 @@
     text-shadow: 0 0 18px rgb(255 181 71 / 45%);
   }
 
-  .masthead p {
-    margin-block: 0.3rem 0; margin-inline: 0;
-    color: var(--muted);
-    font-family: var(--mono);
-    font-size: 0.85rem;
-  }
-
   .skyline {
     position: absolute;
     inset-block: auto 0; inset-inline: 0;
