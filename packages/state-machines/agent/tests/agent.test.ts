@@ -22,6 +22,7 @@ test.each<[string, Partial<AgentInput>, AgentState]>([
   ["complete, its comment posted, target changed since seen", { stateFile: { state: "complete", tries: 1, seen, finished: true }, lastChange: "2026-12-01T11:00:00Z" }, "START_AGENT"],
   ["complete, commits, not delivered", { hasCommits: true }, "DELIVER"],
   ["complete, commits, delivered", { hasCommits: true, delivered: true }, "WAIT"],
+  ["complete, commits not delivered, target changed since seen", { lastChange: "2026-12-01T11:00:00Z", hasCommits: true }, "DELIVER"],
   ["complete, no change on the target at all", { lastChange: undefined, hasCommits: true, delivered: true }, "WAIT"],
 ])("The agent machine decides: %s", (_, input, state) => {
   expect(agentState({ ...complete, ...input })).toBe(state);
