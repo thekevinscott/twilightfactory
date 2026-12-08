@@ -1,0 +1,9 @@
+target = "file"
+commit = "d3861b53"
+file = "packages/twilight-factory/src/implementors/action.ts"
+line = 66
+column = 1
+level = 1
+comment = "Not verified: agents have no GitHub access. Main's ruleset requires the \"Main is green\" check and signed commits, so a direct push to main is likely refused. The one setting to change: add tf's identity (thekevinbot, or tf's GitHub App if it pushes) to the bypass list of the ruleset on main."
+source = "issue #1729"
+created = 2026-12-08T17:30:38Z

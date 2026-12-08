@@ -61,3 +61,14 @@ export const pushed = async (dir: string, branch: string) => {
   const remote = await git(dir, "rev-parse", "-q", "--verify", `refs/remotes/origin/${branch}`).catch(() => undefined);
   return remote !== undefined && remote === (await git(dir, "rev-parse", "HEAD"));
 };
+
+// A train lands only by fast-forwarding main to the head its green run tested; GitHub then marks its pull requests merged (#1729).
+export const landTrain = async (dir: string, train: string, run: Pick<gh.Run, "status" | "conclusion" | "headSha"> | null) => {
+  await git(dir, "fetch", "-q", "origin", "+refs/heads/main:refs/remotes/origin/main", `+refs/heads/${train}:refs/remotes/origin/${train}`);
+  const head = await git(dir, "rev-parse", `refs/remotes/origin/${train}`);
+  if (!(run && run.status === "completed" && run.conclusion === "success" && run.headSha === head)) { return false; }
+  const fastForward = await git(dir, "merge-base", "--is-ancestor", "refs/remotes/origin/main", head).then(() => true, () => false);
+  if (!fastForward) { return false; }
+  await git(dir, "push", "-q", "origin", `${head}:refs/heads/main`).catch(error => { throw refused(error); });
+  return true;
+};

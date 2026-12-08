@@ -1,0 +1,6 @@
+target = "pr"
+commit = "d3861b53"
+level = 3
+comment = "landTrain and the `merge = \"train\"` key exist, but nothing calls landTrain yet: no train branches exist until #1726's other pieces land, and the train's tests.yml run must come through packages/gh's events. Wiring it into the loop is left to them."
+source = "issue #1729"
+created = 2026-12-08T17:30:38Z
