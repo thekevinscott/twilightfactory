@@ -61,12 +61,13 @@ test('e on an epic\'s row expands it to show its sub-issues indented under it', 
   const term = await expanded(terminal);
   await expectTerminal(term.getByText(/▾ .*#120 Nest the pane/)).toBeVisible();
   await expectTerminal(term.getByText('#122 Second child task')).toBeVisible();
-  await expectTerminal(term.getByText(/✅ +● +#123 Finished child task/)).toBeVisible();
+  // Closed sub-issues stay hidden under the row that toggles them (#1834).
+  await expectTerminal(term.getByText('#123')).notToBeVisible();
   await expectTerminal(term.getByText('#90 A plain issue')).toBeVisible();
   const [epic] = term.getByText('#120').cells;
   const [child] = term.getByText('#121').cells;
   expect(child?.col).toBeGreaterThan(epic?.col ?? Number.POSITIVE_INFINITY);
-  expect(child?.row).toBe((epic?.row ?? -2) + 1);
+  expect(child?.row).toBe((epic?.row ?? -3) + 2);
   await expect.poll(holdsFocus(term, '#120 Nest the pane')).toBe(true);
 });
 
@@ -83,6 +84,7 @@ test('e on an expanded epic\'s row collapses it', async ({ terminal }) => {
 test('Left on a sub-issue in the pane keeps the ring on it and the epic open', async ({ terminal }) => {
   const term = await expanded(terminal);
   await expect.poll(holdsFocus(term, '#120 Nest the pane')).toBe(true);
+  term.write('\x1b[B');
   term.write('\x1b[B');
   term.write('\x1b[B');
   await expect.poll(holdsFocus(term, '#122 Second child task')).toBe(true);

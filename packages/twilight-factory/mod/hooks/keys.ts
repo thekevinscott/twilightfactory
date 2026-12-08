@@ -5,7 +5,7 @@ import { startAgent } from './agents'
 import { clearBusy, markBusy } from './busy'
 import { FAILED, runOk } from './failure'
 import { cliPath } from './format'
-import { epicAt, toggleEpic } from './epics'
+import { epicAt, toggleClosed, toggleEpic } from './epics'
 import { startable } from './issue'
 import { openIssue } from './issue-list'
 import { PANE, TITLE, ringCell, session } from './pane'
@@ -14,7 +14,7 @@ import { scheduledOpen } from './scheduled'
 import { SEARCH } from './search'
 import { settingsOpen } from './settings'
 import { statusRowMove } from './status-row'
-import { kindOf, rowOf, tableMove } from './table'
+import { kindOf, rowOf, tableMove, toggledEpic } from './table'
 import type { Arrow } from './table'
 import type { Issue, Opened, Review, Snapshot } from '../types'
 
@@ -65,7 +65,7 @@ export async function agentKey($: EngineInterface, ringed: string | undefined) {
   ])
   if (shownIssue.number !== 0 || shownReview.open || settingsShown || scheduledShown) { return false }
   const issue = [...issues, ...issues.flatMap(top => top.subIssues ?? [])].find(({ number }) => `#${number}` === rowOf(ringed ?? ''))
-  if (!issue) { return false }
+  if (!issue) { return toggledEpic(ringed) !== undefined }
   if (issue.state === 'open' && (issue.subIssues ?? []).length > 0) {
     void claimIssue($, issue.number)
     return true
@@ -88,7 +88,7 @@ export async function closeKey($: EngineInterface, ringed: string | undefined) {
   if ((await read($, opened)).number !== 0 || (await read($, review)).open || (await popoverOpen($))) { return false }
   const { issues } = await read($, snapshot)
   const issue = [...issues, ...issues.flatMap(top => top.subIssues ?? [])].find(({ number }) => `#${number}` === rowOf(ringed ?? ''))
-  if (!issue) { return false }
+  if (!issue) { return toggledEpic(ringed) !== undefined }
   if (issue.state !== 'open') { return true }
   void closeIssue($, issue.number, issue.pullRequests ?? [])
   return true
@@ -100,7 +100,7 @@ export async function discussKey($: EngineInterface, ringed: string | undefined)
   if ((await read($, opened)).number !== 0 || (await read($, review)).open || (await popoverOpen($))) { return false }
   const { repo, issues } = await read($, snapshot)
   const issue = [...issues, ...issues.flatMap(top => top.subIssues ?? [])].find(({ number }) => `#${number}` === rowOf(ringed ?? ''))
-  if (!issue) { return false }
+  if (!issue) { return toggledEpic(ringed) !== undefined }
   if (!issue.asking) { return true }
   void $.prompt.submit({ text: discussPrompt(repo, issue), consent: `Pressed d on #${issue.number}` }).catch(() => undefined)
   return true
@@ -157,6 +157,11 @@ async function closeIssue($: EngineInterface, number: number, pullRequests: numb
 export async function enterKey($: EngineInterface, ringed: string | undefined) {
   if (!(ringed && session.rows.includes(rowOf(ringed)))) { return false }
   if ((await read($, opened)).number !== 0 || (await read($, review)).open || (await popoverOpen($))) { return false }
+  const epic = toggledEpic(ringed)
+  if (epic !== undefined) {
+    void toggleClosed($, epic)
+    return true
+  }
   void openIssue($, Number(rowOf(ringed).slice(1)), kindOf(ringed) === 'pr' ? 'pr' : undefined)
   return true
 }

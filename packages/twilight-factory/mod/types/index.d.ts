@@ -178,6 +178,6 @@ export interface Running {
 
 declare module 'claude-code' {
   interface PluginState {
-    tf: { snapshot: Shaped<Snapshot>; opened: Shaped<Opened>; review: Shaped<Review>; fading: Shaped<Fading>; menu: Shaped<RunMenu>; agents: Shaped<Running[]>; expanded: Shaped<number[]>; settings: Shaped<SettingsView>; scheduled: Shaped<ScheduledView>; search: Shaped<SearchView> }
+    tf: { snapshot: Shaped<Snapshot>; opened: Shaped<Opened>; review: Shaped<Review>; fading: Shaped<Fading>; menu: Shaped<RunMenu>; agents: Shaped<Running[]>; expanded: Shaped<number[]>; closedShown: Shaped<number[]>; settings: Shaped<SettingsView>; scheduled: Shaped<ScheduledView>; search: Shaped<SearchView> }
   }
 }

@@ -35,6 +35,9 @@ const expanded = async (terminal: Parameters<typeof startClaude>[0]) => {
 
 test('j and k move the ring down and up the pane, as the arrows do', async ({ terminal }) => {
   const term = await expanded(terminal);
+  // The row that toggles closed sub-issues sits first under the epic (#1834).
+  term.write('j');
+  await expect.poll(holdsFocus(term, 'show 1 closed')).toBe(true);
   term.write('j');
   await expect.poll(holdsFocus(term, '#121 First child task')).toBe(true);
   term.write('j');

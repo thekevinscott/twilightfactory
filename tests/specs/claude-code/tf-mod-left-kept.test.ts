@@ -47,10 +47,11 @@ test('Left keeps the pane on an epic, a sub-issue and a plain issue row', async 
   term.write('e');
   await expectTerminal(term.getByText('#121 First child task')).toBeVisible();
   await expect.poll(holdsFocus(term, '#120 Nest the pane')).toBe(true);
+  // The row that toggles closed sub-issues sits first under the epic, and #123 stays hidden (#1834).
+  term.write('\x1b[B');
   term.write('\x1b[B');
   await expect.poll(holdsFocus(term, '#121 First child task')).toBe(true);
   await leftKeeps(term, '#121 First child task');
-  term.write('\x1b[B');
   term.write('\x1b[B');
   term.write('\x1b[B');
   await expect.poll(holdsFocus(term, '#90 A plain issue')).toBe(true);

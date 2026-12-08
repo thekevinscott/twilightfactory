@@ -27,6 +27,13 @@ export const isEpicRow = (issue: Issue, epic: number | undefined) => epic === un
 
 export const prKey = (number: number) => `${PR}#${number}`
 
+const CLOSED = 'closed:'
+
+// The row under an expanded epic that shows or hides its closed sub-issues (#1834).
+export const closedToggleKey = (epic: number) => `${CLOSED}#${epic}`
+
+export const toggledEpic = (key: string | undefined) => (key?.startsWith(CLOSED) ? Number(key.slice(CLOSED.length + 1)) : undefined)
+
 export const kindOf = (key: string): Kind => (key.startsWith(PR) ? 'pr' : 'issue')
 
 // The row a cell sits on, by the issue cell's key.

@@ -7,9 +7,9 @@ import { TICK_MS, hex, spinFrame } from './fade'
 import { owns, startable } from './issue'
 import { runJson } from './failure'
 import { STATUS_ICONS, cliPath, row, rowIcon } from './format'
-import { PANE, TITLE, resize, session, treeRows } from './pane'
+import { PANE, TITLE, resize, session, treeRowKey, treeRows } from './pane'
 import type { Render$, Ui } from './pane'
-import { cellKeys, hasPullRequest, isEpicRow, prKey, pullRequestLabel } from './table'
+import { cellKeys, closedToggleKey, hasPullRequest, isEpicRow, prKey, pullRequestLabel } from './table'
 import type { Fading, Issue, IssueDetail, Opened, Running, Snapshot, Tab } from '../types'
 
 const agents = atom({ plugin: 'tf', key: 'agents' } as const, [] as Running[], { shape: 'agents-2' })
@@ -130,7 +130,8 @@ const listed = (issues: Issue[], faded: Fading) => {
 }
 
 // The focusable cells of each row of the list, top to bottom, drawn or scrolled out.
-export const rowKeys = (shown: Snapshot, faded: Fading, open: number[]) => treeRows(listed(shown.issues, faded), open).map(({ issue }) => cellKeys(issue))
+export const rowKeys = (shown: Snapshot, faded: Fading, open: number[], withClosed: number[]) =>
+  treeRows(listed(shown.issues, faded), open, withClosed).map(each => (each.toggle ? [treeRowKey(each)] : cellKeys(each.issue)))
 
 async function loadIssue($: EngineInterface, number: number) {
   const { value, failure } = await runJson<IssueDetail>($, ['node', cliPath($.plugin.root), 'issue', String(number), '--json'])
@@ -172,12 +173,27 @@ function prCell({ Box, Button, Text }: Ui, issue: Issue, width: number, style: {
   )
 }
 
+// The row under an expanded epic that shows or hides its closed sub-issues; Enter, taken in keys.ts, toggles it (#1834).
+function closedToggle({ Box, Button, Text }: Ui, epic: Issue, shown: boolean, columns: number, first: boolean, pick: (press: UiPressArgument) => Promise<void>) {
+  const closed = (epic.subIssues ?? []).filter(sub => sub.state === 'closed').length
+  const key = closedToggleKey(epic.number)
+  return (
+    <Box key={key} flexDirection="row" width={columns} height={1} overflow="hidden">
+      <Box width={LEAD_CELLS} flexShrink={0} />
+      <Text>{SUB_INDENT}</Text>
+      <Button key={key} plain={true} autoFocus={first || undefined} onPress={pick}>
+        <Text dimColor={true}>{`${shown ? 'hide' : 'show'} ${closed} closed`}</Text>
+      </Button>
+    </Box>
+  )
+}
+
 // A row's cells are Buttons: the issue keyed by its number and the pull request's number by table.ts, so ctrl+x tab,
 // the arrows and a click reach them. An epic's disclosure is plain text, toggled by e (#1030). Enter, taken in keys.ts,
 // acts on the cell; a click
 // only puts the ring on it (#873). A click leaves the keys with the prompt, which denies the ring
 // any move, so the press takes them for the pane first (#918).
-export function issueRows($: Render$, ui: Ui, shown: Snapshot, faded: Fading, open: number[], room: number, live: Running[], columns: number) {
+export function issueRows($: Render$, ui: Ui, shown: Snapshot, faded: Fading, open: number[], withClosed: number[], room: number, live: Running[], columns: number) {
   const { Box, Button, Text } = ui
   // A click puts the ring on the row and raises no ui.focus, so Enter would open the row ringed before it (#969).
   const pick = async ({ element }: UiPressArgument) => {
@@ -192,13 +208,13 @@ export function issueRows($: Render$, ui: Ui, shown: Snapshot, faded: Fading, op
     return start === undefined ? undefined : hex(Math.min(1, Math.max(0, 1 - (faded.now - start - session.hold) / session.duration)))
   }
   // The emoji and dot sit outside the button, so the focus ring paints only the text.
-  const all = treeRows(rows, open)
-  session.rows = all.map(({ issue }) => `#${issue.number}`)
+  const all = treeRows(rows, open, withClosed)
+  session.rows = all.map(treeRowKey)
   const drawn = all.slice(session.top, session.top + room)
-  session.drawn = drawn.map(({ issue }) => `#${issue.number}`)
+  session.drawn = drawn.map(treeRowKey)
   if ((session.busy.size > 0 || drawn.some(({ issue }) => spins(live)(issue))) && session.spinFrame === undefined) { startTicking($) }
   // As wide as the widest number shown, so every title ends in one column.
-  const prCells = Math.max(0, ...drawn.map(({ issue }) => pullRequestLabel(issue).length))
+  const prCells = Math.max(0, ...drawn.filter(({ toggle }) => !toggle).map(({ issue }) => pullRequestLabel(issue).length))
   // Plain text, never a Button, so neither the ring nor the arrows land on it (#996).
   const header = (
     <Box key="header" flexDirection="row" width={columns} height={1} overflow="hidden">
@@ -208,7 +224,8 @@ export function issueRows($: Render$, ui: Ui, shown: Snapshot, faded: Fading, op
       <Text dimColor={true}>{PR_HEADER}</Text>
     </Box>
   )
-  const body = drawn.map(({ issue, epic }, index) => {
+  const body = drawn.map(({ issue, epic, toggle }, index) => {
+    if (toggle) { return closedToggle(ui, issue, withClosed.includes(issue.number), columns, index === 0, pick) }
     const style = { color: color(issue), dimColor: issue.state === 'closed' && !starts.has(issue.number) }
     return (
       <Box key={`#${issue.number}`} flexDirection="row" width={columns} height={1} overflow="hidden">
