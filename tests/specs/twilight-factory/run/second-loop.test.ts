@@ -10,7 +10,7 @@ const inode = (folder: string) => {
 };
 
 // #1635: a second `tf run` for the same repository unlinked the live loop's socket, and `tf status` stopped answering.
-test("A second tf run for the same repository leaves the running loop answering tf status", async () => {
+test('A second tf run for the same repository leaves the running loop answering tf status', async () => {
   const { log } = await proxyRequests();
   const cwd = gitRepo();
   const env = startLoop(cwd, { ...process.env, ...proxyEnv('chat-context/repo', log), GH_TOKEN: 'gho_second_loop' });
@@ -23,6 +23,10 @@ test("A second tf run for the same repository leaves the running loop answering 
   // It gave up on its own, or it took the socket.
   await expect.poll(() => second.exitCode !== null || inode(folder) !== first, { timeout: 15_000 }).toBe(true);
   second.kill('SIGKILL');
-  const status = () => promisify(execFile)(cli[0], [...cli.slice(1), 'status'], { cwd, env, encoding: 'utf8' }).then(({ stdout }) => stdout, (error: Error) => error.message);
+  const status = () =>
+    promisify(execFile)(cli[0], [...cli.slice(1), 'status'], { cwd, env, encoding: 'utf8' }).then(
+      ({ stdout }) => stdout,
+      (error: Error) => error.message,
+    );
   await expect.poll(status, { timeout: 10_000 }).toMatch(/^State: \S+/m);
 }, 45_000);

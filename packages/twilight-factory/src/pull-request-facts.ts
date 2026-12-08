@@ -1,7 +1,7 @@
-import * as gh from "twilight-gh";
-import type { GitHub } from "./implementors/action.js";
+import * as gh from 'twilight-gh';
+import type { GitHub } from './implementors/action.js';
 
-export const GATE = "Main is green";
+export const { GATE } = gh;
 
 export interface KnownRun {
   id?: number;
@@ -30,28 +30,44 @@ const later = (next: string | undefined, known: string | undefined) => known ===
 
 export const addHead = (facts: PullRequestFacts, { headSha, committedAt, base, baseCommittedAt }: gh.PullRequestHead) => {
   facts.dates.set(headSha, committedAt);
-  if (later(baseCommittedAt, facts.bases.get(base))) { facts.bases.set(base, baseCommittedAt); }
+  if (later(baseCommittedAt, facts.bases.get(base))) {
+    facts.bases.set(base, baseCommittedAt);
+  }
 };
 
 // An older run's late event leaves a newer run in place.
 export const addRun = (facts: PullRequestFacts, { run }: gh.PullRequestRun) => {
   const known = facts.runs.get(run.headSha);
-  if (known !== undefined && known.id !== run.id && !later(run.createdAt, known.createdAt)) { return false; }
-  facts.runs.set(run.headSha, { id: run.id, createdAt: run.createdAt, status: run.status, conclusion: run.conclusion, updatedAt: run.updatedAt ?? run.createdAt });
+  if (known !== undefined && known.id !== run.id && !later(run.createdAt, known.createdAt)) {
+    return false;
+  }
+  facts.runs.set(run.headSha, {
+    id: run.id,
+    createdAt: run.createdAt,
+    status: run.status,
+    conclusion: run.conclusion,
+    updatedAt: run.updatedAt ?? run.createdAt,
+  });
   return true;
 };
 
 export const addCheck = (facts: PullRequestFacts, { headSha, check }: gh.PullRequestCheck) => {
-  if (check.name !== GATE || !later(check.completedAt, facts.gates.get(headSha)?.completedAt)) { return false; }
-  facts.gates.set(headSha, { conclusion: check.conclusion, completedAt: check.completedAt });
+  if (check.name !== GATE || !later(check.completedAt, facts.gates.get(headSha)?.completedAt)) {
+    return false;
+  }
+  facts.gates.set(headSha, { id: check.id, conclusion: check.conclusion, completedAt: check.completedAt });
   return true;
 };
 
 // An event that lands during the read wins over it.
 const remembered = async <V>(map: Map<string, V> | undefined, key: string, read: () => Promise<V>): Promise<V> => {
-  if (map?.has(key)) { return map.get(key) as V; }
+  if (map?.has(key)) {
+    return map.get(key) as V;
+  }
   const value = await read();
-  if (map && !map.has(key)) { map.set(key, value); }
+  if (map && !map.has(key)) {
+    map.set(key, value);
+  }
   return map ? (map.get(key) as V) : value;
 };
 
@@ -72,7 +88,9 @@ export const keepHeads = (facts: PullRequestFacts, heads: string[]) => {
   const kept = new Set(heads);
   for (const map of [facts.dates, facts.runs, facts.gates]) {
     for (const sha of map.keys()) {
-      if (!kept.has(sha)) { map.delete(sha); }
+      if (!kept.has(sha)) {
+        map.delete(sha);
+      }
     }
   }
 };

@@ -12,7 +12,9 @@ type Check = (
 
 const check = (command: string) => {
   let hook: Check | undefined;
-  workerGuard(((_event: string, _match: unknown, fn: Check) => { hook = fn; }) as never);
+  workerGuard(((_event: string, _match: unknown, fn: Check) => {
+    hook = fn;
+  }) as never);
   const $ = { agent: { list: async () => [{ id: 'a1', type: 'general-purpose', description: 'issue #91' }] } };
   return hook?.($, { agentId: 'a1', input: { command } }, () => ({ decision: 'allow' }));
 };
