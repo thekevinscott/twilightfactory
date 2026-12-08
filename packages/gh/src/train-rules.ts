@@ -1,57 +1,110 @@
 import type { Octokit } from "@octokit/rest";
 
 const BRANCH = "main";
+const MAIN_REFS = new Set(["~DEFAULT_BRANCH", "~ALL", `refs/heads/${BRANCH}`]);
 
-interface Check {
+interface Rule {
+  type: string;
+  parameters?: Record<string, unknown>;
+}
+
+interface Ruleset {
+  id: number;
+  name: string;
+  target?: string;
+  source_type?: string;
+  enforcement: string;
+  conditions?: { ref_name?: { include?: string[]; exclude?: string[] } };
+  bypass_actors?: unknown[];
+  rules?: Rule[];
+}
+
+interface StatusCheck {
   context: string;
-  app_id?: number;
+  integration_id?: number;
 }
-
-interface Protection {
-  required_status_checks?: { checks?: { context: string; app_id?: number | null }[]; contexts?: string[] };
-  enforce_admins?: { enabled: boolean };
-  required_pull_request_reviews?: Record<string, unknown>;
-}
-
-const REVIEW_KEYS = ["dismiss_stale_reviews", "require_code_owner_reviews", "required_approving_review_count", "require_last_push_approval"];
 
 const split = (repo: string) => {
   const [owner = "", name = ""] = repo.split("/");
   return { owner, repo: name };
 };
 
-const currentProtection = async (github: Octokit, repo: string): Promise<Protection> => {
-  try {
-    return (await github.request("GET /repos/{owner}/{repo}/branches/{branch}/protection", { ...split(repo), branch: BRANCH })).data as Protection;
-  } catch (error) {
-    if ((error as { status?: number }).status === 404) { return {}; }
-    throw error;
+const targetsMain = ({ target, source_type: source, conditions }: Ruleset) =>
+  target === "branch" && source === "Repository" && (conditions?.ref_name?.include ?? []).some(ref => MAIN_REFS.has(ref));
+
+const mainRuleset = async (github: Octokit, repo: string): Promise<Ruleset | undefined> => {
+  const { data: summaries } = await github.request("GET /repos/{owner}/{repo}/rulesets", { ...split(repo), includes_parents: false });
+  for (const { id } of summaries as Ruleset[]) {
+    const { data } = await github.request("GET /repos/{owner}/{repo}/rulesets/{ruleset_id}", { ...split(repo), ruleset_id: id });
+    if (targetsMain(data as Ruleset)) { return data as Ruleset; }
   }
+  return undefined;
 };
 
-const keptChecks = ({ required_status_checks: required }: Protection): Check[] =>
-  required?.checks?.map(({ context, app_id }) => (typeof app_id === "number" ? { context, app_id } : { context }))
-    ?? required?.contexts?.map(context => ({ context }))
-    ?? [];
+const pullRequestRule = (): Rule => ({
+  type: "pull_request",
+  parameters: {
+    required_approving_review_count: 0,
+    dismiss_stale_reviews_on_push: false,
+    require_code_owner_review: false,
+    require_last_push_approval: false,
+    required_review_thread_resolution: false,
+    allowed_merge_methods: ["merge"],
+  },
+});
 
-const keptReviews = ({ required_pull_request_reviews: reviews }: Protection): Record<string, unknown> => {
-  if (reviews === undefined) { return { required_approving_review_count: 0 }; }
-  return Object.fromEntries(REVIEW_KEYS.filter(key => reviews[key] !== undefined).map(key => [key, reviews[key]]));
+const withMergeCommits = (rule: Rule): Rule => {
+  const methods = rule.parameters?.allowed_merge_methods as string[] | undefined;
+  if (methods === undefined || methods.includes("merge")) { return rule; }
+  return { ...rule, parameters: { ...rule.parameters, allowed_merge_methods: [...methods, "merge"] } };
+};
+
+const withCheck = (rule: Rule, check: string): Rule => {
+  const checks = ((rule.parameters?.required_status_checks ?? []) as StatusCheck[]).filter(({ context }) => context !== check);
+  return {
+    ...rule,
+    parameters: { ...rule.parameters, strict_required_status_checks_policy: true, required_status_checks: [...checks, { context: check }] },
+  };
+};
+
+const trainRules = (rules: Rule[], check: string): Rule[] => {
+  const all = [
+    ...rules,
+    ...(rules.some(({ type }) => type === "pull_request") ? [] : [pullRequestRule()]),
+    ...(rules.some(({ type }) => type === "required_status_checks") ? [] : [{ type: "required_status_checks", parameters: {} }]),
+  ];
+  return all.map(rule => {
+    if (rule.type === "pull_request") { return withMergeCommits(rule); }
+    if (rule.type === "required_status_checks") { return withCheck(rule, check); }
+    return rule;
+  });
 };
 
 // Trains land by pull request on a main that requires `check` up to date, and tf recreates `train`
-// after each landing, so GitHub must not delete head branches. Main's other rules are kept (#1801).
+// after each landing, so GitHub must not delete head branches. Main is guarded by a ruleset, which
+// classic protection would only stack beside, so the ruleset is updated in place and its other rules kept (#1820).
 export const setUpTrainRules = async (github: Octokit, repo: string, check: string): Promise<void> => {
-  const protection = await currentProtection(github, repo);
-  const checks = keptChecks(protection).filter(({ context }) => context !== check);
-  await github.request("PUT /repos/{owner}/{repo}/branches/{branch}/protection", {
-    ...split(repo),
-    branch: BRANCH,
-    // Octokit's types still require the deprecated `contexts`; `checks` replaces it.
-    required_status_checks: { strict: true, checks: [...checks, { context: check }] } as { strict: boolean; contexts: string[]; checks: Check[] },
-    enforce_admins: protection.enforce_admins?.enabled ?? false,
-    required_pull_request_reviews: keptReviews(protection),
-    restrictions: null,
-  });
+  const ruleset = await mainRuleset(github, repo);
+  if (ruleset === undefined) {
+    await github.request("POST /repos/{owner}/{repo}/rulesets", {
+      ...split(repo),
+      name: BRANCH,
+      target: "branch",
+      enforcement: "active",
+      conditions: { ref_name: { include: ["~DEFAULT_BRANCH"], exclude: [] } },
+      rules: trainRules([], check) as never,
+    });
+  } else {
+    await github.request("PUT /repos/{owner}/{repo}/rulesets/{ruleset_id}", {
+      ...split(repo),
+      ruleset_id: ruleset.id,
+      name: ruleset.name,
+      target: ruleset.target,
+      enforcement: ruleset.enforcement,
+      conditions: ruleset.conditions,
+      ...(ruleset.bypass_actors === undefined ? {} : { bypass_actors: ruleset.bypass_actors }),
+      rules: trainRules(ruleset.rules ?? [], check),
+    } as never);
+  }
   await github.request("PATCH /repos/{owner}/{repo}", { ...split(repo), allow_merge_commit: true, delete_branch_on_merge: false });
 };
