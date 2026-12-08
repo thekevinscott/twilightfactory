@@ -2,6 +2,7 @@
 // what its client holds, so these send only what it doesn't hold yet (#1403).
 import type { Octokit } from "@octokit/rest";
 import { issuePullRequests } from "./fix-pull-requests.js";
+import { recentRepoComments } from "./issue-lists.js";
 import { headRun, isRed, RED_LABEL, RUN_CI_LABEL, type Run, WORKFLOW } from "./index.js";
 
 const split = (repo: string) => {
@@ -14,10 +15,19 @@ export interface ThreadComment {
   createdAt: string;
 }
 
-const threadComments = async (github: Octokit, repo: string, number: number, { bots = true } = {}): Promise<ThreadComment[]> =>
-  (await github.rest.issues.listComments({ ...split(repo), issue_number: number, per_page: 100 })).data
+// A held answer for the thread can predate the comment that started the agent, which the loop saw in the repository's
+// recent comments; those are held too, so the thread takes its comments from both (#1797).
+const threadComments = async (github: Octokit, repo: string, number: number, { bots = true } = {}): Promise<ThreadComment[]> => {
+  const [own, recent] = await Promise.all([
+    github.rest.issues.listComments({ ...split(repo), issue_number: number, per_page: 100 }).then(({ data }) => data),
+    recentRepoComments(github, repo).then(comments => comments.filter(({ issue_url }) => issue_url?.endsWith(`/issues/${number}`)), () => []),
+  ]);
+  const held = new Set(own.map(({ id }) => id));
+  return [...own, ...recent.filter(({ id }) => !held.has(id))]
     .filter(({ user }) => bots || user?.type !== "Bot")
+    .sort((a, b) => a.created_at.localeCompare(b.created_at))
     .map(({ body, created_at }) => ({ body: body ?? "", createdAt: created_at }));
+};
 
 // The comments people left on an issue or pull request, without bots'.
 export const humanComments = (github: Octokit, repo: string, number: number) => threadComments(github, repo, number, { bots: false });
