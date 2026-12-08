@@ -57,19 +57,9 @@ export interface ScheduledContext {
   cwd: string;
   // Starts the agent's run: requestAgent with `agent <name>`.
   launch: (name: string) => Launch;
+  // gh's issue-to-PR map, which reads again only after a pull request event (#1468).
+  pullRequests: Pick<gh.IssuePullRequestMap, "branch" | "refresh">;
 }
-
-interface BranchPull {
-  number: number;
-  state: string;
-  head: { sha: string };
-}
-
-const branchPulls = async (github: GitHub, repo: string, branch: string) => {
-  const [owner = "", name = ""] = repo.split("/");
-  const { data } = await github.rest.pulls.list({ owner, repo: name, head: `${owner}:${branch}`, state: "all", per_page: 100 });
-  return data as BranchPull[];
-};
 
 const reportsLeft = async (dir: string) =>
   (await readdir(path.join(dir, REPORTED_ISSUES_DIR)).catch(() => [] as string[])).some(name => name.endsWith(".md"));
@@ -77,9 +67,9 @@ const reportsLeft = async (dir: string) =>
 const ahead = (dir: string) => git(dir, "rev-list", "--count", "origin/main..HEAD").then(Number, () => 0);
 
 // The pull requests from this run's commits.
-const runPulls = async ({ github, repo }: ScheduledContext, dir: string, branch: string) => {
+const runPulls = async ({ pullRequests }: ScheduledContext, dir: string, branch: string) => {
   const head = await git(dir, "rev-parse", "HEAD");
-  return (await branchPulls(github, repo, branch)).filter(pr => pr.head.sha === head);
+  return (await pullRequests.branch(branch)).filter(pr => pr.headSha === head);
 };
 
 // A run is going until it is complete, its commits' pull request has merged or closed, and its reports are filed.
@@ -88,7 +78,7 @@ const running = async (context: ScheduledContext, dir: string, branch: string, s
   if (state.state !== "complete" || (await reportsLeft(dir))) { return true; }
   if ((await ahead(dir)) === 0) { return false; }
   const pulls = await runPulls(context, dir, branch);
-  return pulls.length === 0 || pulls.some(pr => pr.state === "open");
+  return pulls.length === 0 || pulls.some(pr => !pr.closed);
 };
 
 // runs.json lists the runs, newest first; <id>/jobs.json each run's jobs, and <id>/<job id>.log each job's log.
@@ -125,9 +115,11 @@ const reportedRun = (agent: ScheduledAgent, due: string | undefined) => `the sch
 // Each run starts from main, so the branch holds only this run's commits and a force push drops the last run's.
 // <FLAG:2> --force: agent-<name> is tf's alone, and a new run starts only once the last run's pull request has closed.
 const deliver = (context: ScheduledContext, agent: ScheduledAgent, branch: string, due: string | undefined) => async (dir: string) => {
-  const { github, repo } = context;
+  const { github, repo, pullRequests } = context;
   await git(dir, "push", "-q", "--force", "origin", `HEAD:refs/heads/${branch}`);
-  const open = (await branchPulls(github, repo, branch)).some(pr => pr.state === "open");
+  // No event reports a push, nor at once the pull request opened below.
+  pullRequests.refresh();
+  const open = (await pullRequests.branch(branch)).some(pr => !pr.closed);
   if (!open) {
     const [first = "HEAD"] = (await git(dir, "rev-list", "--reverse", "origin/main..HEAD")).split("\n");
     const title = (await git(dir, "log", "-1", "--format=%s", first)) || branch;
@@ -135,6 +127,7 @@ const deliver = (context: ScheduledContext, agent: ScheduledAgent, branch: strin
     const footer = `From ${reportedRun(agent, due)} (agents/${agent.name}/).`;
     const url = await gh.createPullRequest(github, repo, { head: branch, base: "main", title, body: [body.trim(), footer].filter(Boolean).join("\n\n") });
     await gh.autoMerge(github, repo, Number(url.split("/").at(-1)));
+    pullRequests.refresh();
   }
 };
 
@@ -154,6 +147,25 @@ export const scheduledTarget = (context: ScheduledContext, agent: ScheduledAgent
     keepStateFile: true,
     comment: dir => fileReportedIssues(context.github, context.repo, dir, { label: agent.label, run: reportedRun(agent, due) }),
   };
+};
+
+// One map per client and repo, so a new sign-in or repo gets its own.
+export const scheduledPullRequests = () => {
+  let held: { github: GitHub; repo: string; events: gh.GH; map: gh.IssuePullRequestMap } | undefined;
+  const stop = () => {
+    held?.map.stop();
+    void held?.events.stop();
+    held = undefined;
+  };
+  const map = (github: GitHub, repo: string, interval: number, onError: (error: unknown) => void) => {
+    if (held?.github !== github || held.repo !== repo) {
+      stop();
+      const events = new gh.GH({ github, repo, interval, onError });
+      held = { github, repo, events, map: gh.issuePullRequestMap(events, github, repo) };
+    }
+    return held.map;
+  };
+  return { map, stop };
 };
 
 // One tick of the scheduled machine for one agent, then its action. Resolves with the state it acted on.

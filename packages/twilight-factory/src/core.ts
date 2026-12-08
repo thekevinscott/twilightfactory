@@ -11,7 +11,7 @@ import { type ClosedReactions, pullRequestEvents } from "./pull-request-events.j
 import { pullRequestFacts } from "./pull-request-facts.js";
 import { addComment, type Comment, stopAgentEndWatches, tickPullRequestNumber, tickPullRequests } from "./pull-request-tick.js";
 import { pausedLine, unlessRateLimit } from "./rate-limit.js";
-import { tickScheduledAgents } from "./scheduled-agents.js";
+import { scheduledPullRequests, tickScheduledAgents } from "./scheduled-agents.js";
 import { githubToken, NoClientIdError, type Verification } from "./token.js";
 import { type IssueStatus, paneIssues } from "./pane-issues.js";
 
@@ -92,6 +92,9 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
     mainSource = mainInputs(client, repo, watch, () => void machines.main());
     return mainSource;
   };
+
+  // The scheduled agents' pull requests, from gh's issue-to-PR map and its events (#1468).
+  const scheduledPulls = scheduledPullRequests();
 
   // The system machine, plus what hangs off its state: the red issues' fixes it labels, the release check.
   const runMain = async () => {
@@ -199,7 +202,9 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
     scheduled: entity(whenSignedIn(async (token, repo) => {
       if (!agentRequests) { return; }
       const launch = (name: string) => requestAgent(agentRequests, { kind: "agent", name });
-      await tickScheduledAgents({ github: clientFor(token), repo, cwd, launch }, unlessRateLimit(error => screen.notify(`tf: scheduled agents: ${message(error)}`)));
+      const failed = unlessRateLimit(error => screen.notify(`tf: scheduled agents: ${message(error)}`));
+      const pullRequests = scheduledPulls.map(clientFor(token), repo, (await timing(cwd)).watch, failed);
+      await tickScheduledAgents({ github: clientFor(token), repo, cwd, launch, pullRequests }, failed);
     })),
     // What a screen's state shows, read here so a screen's read sends nothing (#1391).
     state: entity(whenSignedIn(async (token, repo) => {
@@ -275,6 +280,7 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
       events = undefined;
       void mainSource?.stop();
       mainSource = undefined;
+      scheduledPulls.stop();
       closeAgentTable(cwd);
     },
   };
