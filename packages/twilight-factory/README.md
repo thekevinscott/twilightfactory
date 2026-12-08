@@ -96,6 +96,7 @@ watch_ms = 5000                  # how often tf polls each GitHub input of its m
 after_pull = "pnpm --dir packages/twilight-factory run build"  # run at the repo root after tf fast-forwards main
 worktree_setup = "just install"  # run in each agent worktree tf creates, before the agent starts
 tests_due = '"$TF_TESTS_DUE" 60m'  # decides when tests on main are due
+run_from = "main"                # "green" runs tf's loop from main's last green commit
 
 [review.server]                  # passed through to Vite's server options for the review site
 host = "myhost"                  # binds this host and shows http://myhost:<port>/ (default 127.0.0.1)
@@ -107,6 +108,12 @@ The defaults are the values above, except `after_pull` and `worktree_setup`, whi
 gitignored. Values that belong to one machine, like the review server's
 `host`, go there. `[review.server]` keeps the port derived from the checkout
 unless it sets `port`.
+
+With `run_from = "green"`, tf fast-forwards a `green` branch on GitHub to
+main's last commit whose tests passed, checks that commit out in
+`.worktrees/green` and runs `after_pull` there. `tf run` then runs the loop
+from that worktree's build, so a merge that breaks tf can't stop the loop
+that tests main. The main checkout still follows main.
 
 `tests_due` runs at the repo root on each tick. It reads JSON on stdin,
 `{ "inProgress", "lastRun": { "startedAt", "endedAt", "conclusion" }, "newCommits" }`,

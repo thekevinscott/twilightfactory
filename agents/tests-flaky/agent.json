@@ -1,0 +1,7 @@
+{
+  "name": "tests-flaky",
+  "cron": "0 6 * * *",
+  "label": "flaky",
+  "runs": 1,
+  "workflow": "flaky.yml"
+}

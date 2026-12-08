@@ -52,6 +52,8 @@ export interface LoopReads {
   // The rest read the checkout's one dirsql instance, which is the loop's (#1474).
   agentPrompt?: (name: string) => Promise<object>;
   settings?: { list: () => Promise<object>; set: (key: string, value: unknown) => Promise<object> };
+  // `tf test`: runs the specs `args` name on GitHub Actions at `sha` and answers once the run ends (#1650).
+  test?: (sha: string, args: string[]) => Promise<object>;
   agents?: () => Promise<object[]>;
   reviews?: {
     list: () => Promise<object[]>;
@@ -64,6 +66,8 @@ export interface LoopReads {
     // A `target = "pr"` review's merged pull request, read from GitHub only when its card shows (#1507).
     pullRequest?: (hash: string) => Promise<object | undefined>;
   };
+  // A folder or file at main's head, for the review site's file browser (#1629).
+  files?: (path: string) => Promise<object | undefined>;
 }
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
@@ -157,6 +161,8 @@ export const serveActiveSession = (repo: string, reads?: LoopReads, { buildMs = 
     readsAt.set("/settings", settings.list);
     postsAt.set("/settings", url => settings.set(param(url, "key"), JSON.parse(param(url, "value"))));
   }
+  const remoteTest = reads?.test;
+  if (remoteTest) { postsAt.set("/test", url => remoteTest(param(url, "sha"), JSON.parse(param(url, "args") || "[]"))); }
   const agents = reads?.agents;
   if (agents) { readsAt.set("/agents", async () => ({ agents: await agents() })); }
   const reviews = reads?.reviews;
@@ -169,6 +175,8 @@ export const serveActiveSession = (repo: string, reads?: LoopReads, { buildMs = 
     const { pullRequest } = reviews;
     if (pullRequest) { readsAt.set("/reviews/pull-request", async url => ({ pullRequest: (await pullRequest(param(url, "hash"))) ?? null })); }
   }
+  const files = reads?.files;
+  if (files) { readsAt.set("/files", async url => ({ entry: (await files(param(url, "path"))) ?? null })); }
   const server = createServer(async (req, res) => {
     const reply = (status: number, body: object) => {
       res.writeHead(status, { "content-type": "application/json" });

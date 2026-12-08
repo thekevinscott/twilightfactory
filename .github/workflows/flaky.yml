@@ -1,0 +1,72 @@
+name: Flaky
+run-name: Flaky (${{ inputs.n || 10 }})
+
+# Runs the whole suite n times at one commit and reports the specs that both passed and failed (#1682).
+# GitHub starts it on its schedule; tf's tests-flaky agent reads the report. Failed specs are never retried.
+on:
+  schedule:
+    - cron: "0 1 * * *"
+  workflow_dispatch:
+    inputs:
+      n:
+        type: number
+        default: 10
+
+concurrency:
+  group: flaky
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  iterations:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      list: ${{ steps.list.outputs.list }}
+    steps:
+      - id: list
+        env:
+          N: ${{ inputs.n || 10 }}
+        run: |
+          echo "list=$(seq -s, 1 "$N" | sed 's/.*/[&]/')" >> "$GITHUB_OUTPUT"
+
+  suite:
+    name: suite (${{ matrix.iteration }}, ${{ matrix.shard }}/8)
+    needs: iterations
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      # Leaves runners free for tests.yml on main.
+      max-parallel: 8
+      matrix:
+        iteration: ${{ fromJSON(needs.iterations.outputs.list) }}
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+    env:
+      pnpm_config_frozen_lockfile: "false"
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/setup-tests
+      - run: tests/docker/run.sh replay --shard=${{ matrix.shard }}/8 --maxWorkers=2 --reporter=default --reporter=json --outputFile.json=test-results/iteration-${{ matrix.iteration }}-shard-${{ matrix.shard }}.json
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: flaky-${{ matrix.iteration }}-${{ matrix.shard }}
+          path: test-results/
+          if-no-files-found: ignore
+
+  report:
+    needs: suite
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: flaky-*
+          path: test-results
+          merge-multiple: true
+      - run: node .github/scripts/flaky.mjs test-results/*.json

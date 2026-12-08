@@ -1,0 +1,9 @@
+target = "file"
+commit = "fbcb0c0d"
+file = "tests/specs/twilight-factory/issue-machine/pr-opens-fast.test.ts"
+line = 10
+column = 1
+level = 2
+comment = "The spec's fake GitHub answered every REST read with {}, but delivery and closeSuperseded now list pull requests over REST (#1377), so `data.map is not a function`. The fake now answers pull request lists with [], and the sweep passes closeSuperseded an issue list, its current signature. Assertions unchanged."
+source = "issue #1711"
+created = 2026-12-08T16:30:35Z

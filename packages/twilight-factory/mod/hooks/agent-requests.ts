@@ -84,6 +84,9 @@ async function start($: EngineInterface, cwd: string, request: Start) {
   const agentId = running?.id ?? (await spawnShown($, cwd, request, name))
   if (!agentId) { return }
   await markWorking($, stateFile, agentId, seen)
+  const answered = endedEarly.get(agentId)
+  endedEarly.delete(agentId)
+  if (answered !== undefined) { await dropPid($, agentId, request.dir, name, answered) }
   void watch($, agentId)
 }
 
@@ -119,6 +122,8 @@ const HUNG_MS = 20 * 60_000
 interface Heard { agent: string; at: number; cwd: string | null; description: string | null }
 const heard = new Map<string, Heard>()
 const watched = new Set<string>()
+// A subagent that ended before start marked its state file working, and whether it answered: a quick answer beats markWorking.
+const endedEarly = new Map<string, boolean>()
 const asked = new Set<string>()
 
 // Liveness is the subagent's own transcript, which Claude Code writes on every request, answer and tool result. One
@@ -217,7 +222,10 @@ export async function agentEnded($: EngineInterface, agentId: string, answered: 
 async function dropPid($: EngineInterface, agentId: string, cwd: string, description: string, answered: boolean, pid?: number) {
   const stateFile = `${cwd}/.state/${STATE_FOLDER[description.split(' ')[0] ?? ''] ?? 'agent'}/agent.json`
   const state = await readState($, stateFile)
-  if (state.agent !== agentId) { return }
+  if (state.agent !== agentId) {
+    if (pid === undefined) { endedEarly.set(agentId, answered) }
+    return
+  }
   if (pid !== undefined && !(state.state === 'working' && state.pid === pid)) { return }
   const { pid: _pid, ...rest } = state
   await writeState($, stateFile, answered ? { ...state, state: 'complete' } : rest)

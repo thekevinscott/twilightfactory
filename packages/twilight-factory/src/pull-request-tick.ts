@@ -157,7 +157,7 @@ const agentOf = (tick: PullRequestTick, pr: OpenPullRequest, { conflicted: confl
       failed ? (await gateVerdict(github, repo, pr.headSha, tick.facts))?.completedAt : undefined,
     ].filter(at => at !== undefined);
     const launch = requestAgent(requests, { kind: "pr", number: pr.number });
-    const target = pullRequestAgent({ github, repo, cwd, pr, launch });
+    const target = pullRequestAgent({ github, repo, cwd, pr, launch, runCi: pr.labels.includes(gh.RUN_CI_LABEL) });
     const state = await agentStep(target, { lastChange: latest(changes) });
     // tf's own comment counts as acting before its event arrives, so the next tick reads the comments again.
     if (state === "COMMENT") { known?.delete(pr.number); }

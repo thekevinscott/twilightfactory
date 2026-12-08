@@ -24,6 +24,7 @@
     "marked": "^18.4.0",
     "pi-claude-bridge": "0.13.1",
     "pi-subagents": "0.90.0",
+    "shiki": "^4.6.0",
     "smol-toml": "^1.9.1",
     "twilight-agent-machine": "link:../state-machines/agent",
     "twilight-gh": "link:../gh",

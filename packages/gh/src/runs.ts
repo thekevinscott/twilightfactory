@@ -125,8 +125,8 @@ export const listRuns = (github: Octokit, repo: string) => runs(github, repo, 10
 const newest = async (github: Octokit, repo: string, keep: (run: Run) => boolean, branch = "main", workflow = WORKFLOW): Promise<Run | null> =>
   picker(github, repo, await runs(github, repo, 100, branch, workflow))(keep);
 
-export const recentRuns = async (github: Octokit, repo: string, count = 10): Promise<Run[]> => {
-  const listedRuns = await runs(github, repo, count);
+export const recentRuns = async (github: Octokit, repo: string, count = 10, workflow = WORKFLOW): Promise<Run[]> => {
+  const listedRuns = await runs(github, repo, count, "main", workflow);
   const settled: Run[] = [];
   for (const run of listedRuns) {
     settled.push(await settle(github, repo, run));
