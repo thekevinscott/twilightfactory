@@ -118,7 +118,8 @@ const commitMessage = dir => {
 };
 
 // Heredoc bodies and quoted strings are content; only an unquoted heredoc or a double-quoted string can still run $(...) (#1522).
-const substitutions = text => (text.match(/\$\([^)]*\)|`[^`]*`/g) ?? []).join(" ");
+// An escaped \` or \$ is literal text, such as a quoted push error (#1555).
+const substitutions = text => (text.replace(/\\[\s\S]/g, "").match(/\$\([^)]*\)|`[^`]*`/g) ?? []).join(" ");
 
 const runnable = text => {
   const unheredoc = text.replace(heredoc, (match, quote, _tag, body) => {
