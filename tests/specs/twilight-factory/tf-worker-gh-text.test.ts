@@ -5,7 +5,7 @@ import { expect, test } from 'vitest';
 // #1256: the guard refuses gh only where it runs, not where a commit message or file content mentions it.
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));
-const guard = `${root}.claude/hooks/tf-worker-guard.mjs`;
+const guard = `${root}packages/twilight-factory/mod/worker/tf-worker-guard.mjs`;
 
 const run = (command: string) =>
   spawnSync('node', [guard], { input: JSON.stringify({ tool_name: 'Bash', tool_input: { command } }), encoding: 'utf8' });

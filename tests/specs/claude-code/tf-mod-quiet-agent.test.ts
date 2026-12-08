@@ -17,7 +17,6 @@ const root = fileURLToPath(new URL('../../../', import.meta.url));
 test('It asks a tf-worker subagent whose transcript went quiet whether it is still working, then stops it when no answer comes', async ({ terminal }) => {
   const { log, next } = await proxyRequests();
   const cwd = gitRepo();
-  cpSync(path.join(root, '.claude/agents'), path.join(cwd, '.claude/agents'), { recursive: true });
   cpSync(path.join(root, '.claude/hooks'), path.join(cwd, '.claude/hooks'), { recursive: true });
   writeFileSync(path.join(cwd, '.claude/settings.json'), JSON.stringify({ permissions: { defaultMode: 'default', allow: ['Bash(node:*)'] } }));
   const dir = path.join(cwd, '.worktrees/issue-91');

@@ -25,6 +25,8 @@ const inputKey = (key: string) => `setting-${key}`
 // A true-or-false setting is a toggle (#1084). Not `setting-` on, as left and right have no text to move through in it.
 const ringKey = (key: string, value: unknown) => (typeof value === 'boolean' ? `settings-toggle-${key}` : inputKey(key))
 
+const toggle = (on: boolean) => (on ? '━● on' : '◯━ off')
+
 const shownValue = (value: unknown) => (typeof value === 'string' ? value : JSON.stringify(value))
 
 async function load($: EngineInterface) {
@@ -109,10 +111,11 @@ export async function settingsPopover($: EngineInterface, { Box, Button, Input, 
         ? empty
         : entries.map(([key, value], index) =>
             typeof value === 'boolean' ? (
+              // The key is padded so the row fills the popover and paints over the row beneath (#1452).
               <Box key={`row-${key}`} flexDirection="row">
-                <Text>{`${key} `}</Text>
+                <Text>{key.padEnd(width - 2 - toggle(value).length)}</Text>
                 <Button key={ringKey(key, value)} plain={true} onPress={() => void save($, key, String(!value))}>
-                  <Text>{value ? 'on' : 'off'}</Text>
+                  <Text>{toggle(value)}</Text>
                 </Button>
               </Box>
             ) : (

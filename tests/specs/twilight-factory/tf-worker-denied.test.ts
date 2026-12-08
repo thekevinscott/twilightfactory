@@ -7,7 +7,7 @@ import { expect, test } from 'vitest';
 const root = fileURLToPath(new URL('../../../', import.meta.url));
 
 test('The brief tells a refused agent to finish, not wait', () => {
-  const agent = readFileSync(`${root}.claude/agents/tf-worker.md`, 'utf8');
+  const agent = readFileSync(`${root}packages/twilight-factory/mod/worker/tf-worker.md`, 'utf8');
   const [, , brief = ''] = agent.split(/^---$/m);
   const line = brief.split('\n').find(l => /refused a tool call|tool call is refused|denied/i.test(l)) ?? '';
   expect(line).toContain('comment.md');
