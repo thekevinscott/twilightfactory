@@ -29,9 +29,10 @@ export const agentState = (input: AgentInput): AgentState => {
   if (stateFile === undefined) { return "CREATE_WORKTREE"; }
   if (stateFile.state === "not-started") { return "START_AGENT"; }
   if (stateFile.state === "working") { return input.alive ? "WAIT" : "START_AGENT"; }
+  if (input.hasCommits && !input.delivered) { return "DELIVER"; }
   if (changedSince(input.lastChange, stateFile.seen)) { return "START_AGENT"; }
   if (!input.hasCommits) { return stateFile.finished ? "WAIT" : "COMMENT"; }
-  return input.delivered ? "WAIT" : "DELIVER";
+  return "WAIT";
 };
 
 export const agentMachine = (inputs: AgentInputs): AsyncGenerator<AgentState, void, undefined> => machine(inputs, agentState);

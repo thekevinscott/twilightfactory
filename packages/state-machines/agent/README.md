@@ -30,16 +30,18 @@ flowchart TD
     NS -- no --> AL{Agent process<br/>alive?}
     AL -- yes --> WT[WAIT]
     AL -- no --> SA
-    AC -- yes --> CH{Target changed<br/>since the last run?}
+    AC -- yes --> UC{Commits not<br/>delivered?}
+    UC -- yes --> D[DELIVER]
+    UC -- no --> CH{Target changed<br/>since the last run?}
     CH -- yes --> SA
     CH -- no --> HC{Has commits?}
     HC -- no --> LC{Comment posted?}
     LC -- yes --> WT
     LC -- no --> CO[COMMENT]
-    HC -- yes --> DV{Delivered?}
-    DV -- no --> D[DELIVER]
-    DV -- yes --> WT
+    HC -- yes --> WT
 ```
+
+A finished agent's commits are delivered before a change on the target starts it again, so a restart never throws away committed work (#1548).
 
 The machine writes the state file; the agent never does. A pull request's agent writes code and, if it has something to say, `comment.md` next to the state file. An issue's agent never comments (#1463): with nothing to change it commits a review file, which its pull request merges and so closes the issue. One that is blocked writes `blocked-by.md` there instead: `#N` for the issue it waits on, or a title line and body for tf to file. "Comment posted?" reads `finished` in the state file. There is no `complete` label, and no issue rests: an issue's agent that ends with no commits and no blocker starts again (#1463).
 
