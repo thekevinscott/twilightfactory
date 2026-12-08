@@ -55,9 +55,7 @@ interface Seen {
   labels: string[];
   comments: number;
   updated: string;
-  created: string;
   blocked: number;
-  issue: boolean;
 }
 
 const PER_PAGE = 100;
@@ -65,8 +63,6 @@ const PER_PAGE = 100;
 const SKEW = 60_000;
 // GraphQL's limit on `last`.
 const MOST_COMMENTS = 100;
-// How long after its filing an issue may still gain a blocked-by link that the list since the cursor won't show.
-const NEW_ISSUE = 15 * 60_000;
 
 const labelsOf = (entry: Entry) => entry.labels.map(label => (typeof label === "string" ? label : (label.name ?? ""))).toSorted();
 
@@ -91,9 +87,7 @@ const seenOf = (entry: Entry): Seen => ({
   labels: labelsOf(entry),
   comments: entry.comments,
   updated: entry.updated_at,
-  created: entry.created_at,
   blocked: entry.issue_dependencies_summary?.blocked_by ?? 0,
-  issue: entry.pull_request === undefined,
 });
 
 // Keys a webhook and a poll agree on, so one change fires once whichever sees it first.
@@ -120,8 +114,6 @@ const issueChanges = (entry: Entry, before: Seen | undefined): Found[] => {
     ...before.labels.filter(label => !labels.has(label)).map(label => labeling("issues.unlabeled", entry, label)),
   ];
 };
-
-const closes = (entry: Entry, before: Seen | undefined) => !entry.pull_request && before?.state === "open" && entry.state === "closed";
 
 interface CommentNode {
   databaseId: number;
@@ -193,33 +185,29 @@ export const issueWatcher = () => {
     return [...newComments(repository, commented), ...tracker.read(repository, asked)];
   };
 
-  const reread = async (context: PollContext, numbers: number[]): Promise<Found[]> => {
+  const readOpen = (context: PollContext) => pages(context, { state: "open", sort: "updated", direction: "desc" });
+
+  // GitHub leaves an issue's updated_at alone when it gains a blocked-by link or its blocker closes, so the list since
+  // the cursor misses both. Each poll reads the open list the first poll read, a 304 while nothing changed, and fires
+  // where an issue's count of open blockers moved (#1581, #1741, #1747).
+  const blockedChanges = async (context: PollContext): Promise<Found[]> => {
+    if (!context.listens("issues.edited")) { return []; }
+    const open = await readOpen(context);
     const found: Found[] = [];
-    for (const number of numbers) {
-      const entry = await context.get<Entry>("GET /repos/{owner}/{repo}/issues/{issue_number}", { issue_number: number });
-      found.push(...issueChanges(entry, last.get(number)));
-      last.set(number, seenOf(entry));
+    for (const entry of open) {
+      const before = last.get(entry.number);
+      if (entry.pull_request || before === undefined || seenOf(entry).blocked === before.blocked) { continue; }
+      found.push(...issueChanges(entry, before));
+      last.set(entry.number, seenOf(entry));
     }
     return found;
   };
-
-  const openUnlisted = (listed: Set<number>, which: (seen: Seen) => boolean) =>
-    [...last].filter(([number, seen]) => seen.issue && !listed.has(number) && seen.state === "open" && which(seen)).map(([number]) => number);
-
-  // GitHub leaves a blocked issue's updated_at alone when its blocker closes, so the list since the cursor misses it.
-  // A close re-reads each open issue last seen blocked (#1581).
-  const unblocked = (context: PollContext, listed: Set<number>) => reread(context, openUnlisted(listed, seen => seen.blocked > 0));
-
-  // Nor does a new blocked-by link touch it, so each poll re-reads the open issues filed lately and seen unblocked (#1741).
-  // An unchanged one answers 304.
-  const newlyBlocked = (context: PollContext, listed: Set<number>) =>
-    reread(context, openUnlisted(listed, seen => seen.blocked === 0 && Date.now() - Date.parse(seen.created) < NEW_ISSUE));
 
   const first = async (context: PollContext): Promise<Found[]> => {
     last.clear();
     tracker.clear();
     started = Date.now();
-    const open = await pages(context, { state: "open", sort: "updated", direction: "desc" });
+    const open = await readOpen(context);
     for (const entry of open) { last.set(entry.number, seenOf(entry)); }
     cursor = open.map(({ updated_at }) => updated_at).toSorted().at(-1) ?? new Date(started - SKEW).toISOString();
     const issues = open.filter(entry => !entry.pull_request);
@@ -236,19 +224,15 @@ export const issueWatcher = () => {
     const found: Found[] = [];
     const counts = new Map<number, number>();
     const changed = entries.filter(entry => !entry.pull_request && last.get(entry.number)?.updated !== entry.updated_at).map(({ number }) => number);
-    let closing = false;
     for (const entry of entries) {
       const before = previous(entry);
-      closing ||= closes(entry, before);
       last.set(entry.number, seenOf(entry));
       const rose = entry.comments - (before?.comments ?? 0);
       if (rose > 0) { counts.set(entry.number, rose); }
       if (!entry.pull_request) { found.push(...issueChanges(entry, before)); }
     }
     cursor = [cursor, ...entries.map(({ updated_at }) => updated_at)].toSorted().at(-1) ?? cursor;
-    const listed = new Set(entries.map(({ number }) => number));
-    if (closing) { found.push(...(await unblocked(context, listed))); }
-    found.push(...(await newlyBlocked(context, listed)));
+    found.push(...(await blockedChanges(context)));
     return [...found, ...(await commentsAndSubIssues(context, counts, changed))];
   };
 

@@ -12,7 +12,7 @@ export interface TestsDueInput {
 const SCRIPT = fileURLToPath(new URL("../scripts/tests-due.mjs", import.meta.url));
 const DEFAULT = '"$TF_TESTS_DUE" 60m';
 // A hung command must not hold up the system machine's tick.
-const TIMEOUT = 30_000;
+const timeoutMs = () => Number(process.env.TF_TESTS_DUE_TIMEOUT_MS) || 30_000;
 
 // What a tests_due command that failed or printed neither true nor false said, for tf's API (#1302).
 export interface TestsDueFailure {
@@ -25,7 +25,7 @@ export interface TestsDueFailure {
 export const testsDue = async (cwd: string, input: TestsDueInput): Promise<{ due: boolean; failure?: TestsDueFailure }> => {
   const command = (await loadConfig(cwd).catch(() => undefined))?.tests_due ?? DEFAULT;
   return new Promise(resolve => {
-    const child = execFile("sh", ["-c", command], { cwd, timeout: TIMEOUT, env: { ...process.env, TF_TESTS_DUE: SCRIPT } }, (error, stdout, stderr) => {
+    const child = execFile("sh", ["-c", command], { cwd, timeout: timeoutMs(), env: { ...process.env, TF_TESTS_DUE: SCRIPT } }, (error, stdout, stderr) => {
       const answer = stdout.trim();
       if (!error && (answer === "true" || answer === "false")) { resolve({ due: answer === "true" }); return; }
       // A command killed by the timeout or a signal has no exit code.

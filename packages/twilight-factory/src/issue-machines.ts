@@ -22,7 +22,7 @@ export interface IssueMachinesOptions {
   repo: string;
   cwd: string;
   // Starts the issue's agent: requestAgent. The mod builds its prompt with issueAgentPrompt (`tf prompt`).
-  launch: (issue: number) => Launch;
+  launch: (issue: number, labels: readonly string[]) => Launch;
   // Stops it (AgentRequests.stop). Without it, STOP_AGENT only marks the state file.
   stop?: (issue: number) => void;
   onError: (error: unknown) => void;
@@ -132,7 +132,7 @@ export const issueMachines = ({ events, github, repo, cwd, launch, stop: stopAge
       entry.commentsRead = true;
     }
     const { title, labels } = entry.issue;
-    const target = issueAgent({ github, repo, cwd, issue: { number, title, labels }, launch: launch(number), closed: () => entry.issue?.state === "closed" });
+    const target = issueAgent({ github, repo, cwd, issue: { number, title, labels }, launch: launch(number, labels), closed: () => entry.issue?.state === "closed" });
     const input = { labels, lastChange: targetLastChange(entry.comments) };
     // The issue's state stays AGENT, so nothing but the minute's tick would step it again to start the agent (#1333).
     let state = await agentStep(target, input);
