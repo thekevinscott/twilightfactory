@@ -227,12 +227,17 @@ export const currentState = async (
   inputs: MainInputs,
   cwd: string,
   skipped?: (reason: string) => void,
+  drawn?: (state: MainState & { run: gh.Run | null }) => void,
 ): Promise<MainState & { run: gh.Run | null }> => {
   const { github, repo } = inputs;
   // Read on every refresh so a broken app config shows in the status rather than falling back to the user.
   const app = await gh.readAppConfig(appConfigFile());
   const { state, run, shown, head } = await decide(cwd, inputs.first);
-  const listed = () => inputs.runListed(run?.id, LISTED_WAIT);
+  // The screen shows the state before the GO waits for its run, or it reads `checking` for that wait.
+  const listed = () => {
+    drawn?.({ ...shown, run });
+    return inputs.runListed(run?.id, LISTED_WAIT);
+  };
   await systemImplementor({ github, dispatcher: gh.dispatchClient(token, app), repo, head, lastRun: run, skipped, listed })[state]();
   return { ...shown, run };
 };
