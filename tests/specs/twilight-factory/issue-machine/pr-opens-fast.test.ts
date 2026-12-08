@@ -49,9 +49,10 @@ test("An agent's PR opens within seconds of its state file turning complete whil
   expect(JSON.parse(readFileSync(stateFile, 'utf8'))).toMatchObject({ state: 'working' });
   git(dir, 'commit', '-q', '--allow-empty', '-m', 'Fix the thing');
   // As the loop's agents.tend does each refresh, for 30 issue worktrees.
-  const tend = gh.client('token', { request: { fetch } }, { paced: false, background: true });
+  let swept = false;
+  const tend = gh.client('token', { request: { fetch: (url: string, init: { method?: string; body?: string }) => { swept = true; return fetch(url, init); } } }, { paced: false, background: true });
   const sweep = Promise.all(Array.from({ length: 30 }, (_, n) => closeSuperseded(tend, repo, [100 + n])));
-  await vi.waitFor(() => expect(requests.some(({ body }) => String(body?.query).includes('IssuePullRequests'))).toBe(true), { timeout: 5000 });
+  await vi.waitFor(() => expect(swept).toBe(true), { timeout: 5000 });
   writeFileSync(stateFile, JSON.stringify({ ...JSON.parse(readFileSync(stateFile, 'utf8')), state: 'complete' }));
   const created = () => requests.some(({ body }) => String(body?.query).includes('PullRequestCreate'));
   // Its own four GraphQL calls, a second apart, and no tick.
