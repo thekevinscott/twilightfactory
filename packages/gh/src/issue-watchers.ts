@@ -187,14 +187,21 @@ export const issueWatcher = () => {
   };
 
   // GitHub leaves a blocked issue's updated_at alone when its blocker closes, so the list since the cursor misses it.
-  // A close re-reads each open issue last seen blocked (#1581).
-  const unblocked = async (context: PollContext, listed: Set<number>): Promise<Found[]> => {
+  // A close re-reads each open issue last seen blocked (#1581). One deleted since (404, 410) is forgotten (#1616).
+  const unblocked = async (context: PollContext, listed: Set<number>, next: Map<number, Seen | null>): Promise<Found[]> => {
     const blocked = [...last].filter(([number, seen]) => !listed.has(number) && seen.state === "open" && seen.blocked > 0).map(([number]) => number);
     const found: Found[] = [];
     for (const number of blocked) {
-      const entry = await context.get<Entry>("GET /repos/{owner}/{repo}/issues/{issue_number}", { issue_number: number });
+      const entry = await context.get<Entry>("GET /repos/{owner}/{repo}/issues/{issue_number}", { issue_number: number }).catch((error: unknown) => {
+        if ([404, 410].includes((error as { status?: number }).status ?? 0)) { return null; }
+        throw error;
+      });
+      if (entry === null) {
+        next.set(number, null);
+        continue;
+      }
       found.push(...issueChanges(entry, last.get(number)));
-      last.set(number, seenOf(entry));
+      next.set(number, seenOf(entry));
     }
     return found;
   };
@@ -211,24 +218,34 @@ export const issueWatcher = () => {
     return [...(context.listens("issues.opened") ? issues.map(opened) : []), ...(await commentsAndSubIssues(context, new Map(), epics))];
   };
 
+  const keep = (next: Map<number, Seen | null>, entries: Entry[]) => {
+    for (const [number, seen] of next) {
+      if (seen === null) { last.delete(number); } else { last.set(number, seen); }
+    }
+    cursor = [cursor ?? "", ...entries.map(({ updated_at }) => updated_at)].toSorted().at(-1) ?? cursor;
+  };
+
+  // What a poll saw is kept only once it returns, so a read that throws retries the whole window (#1616).
   const poll = async (context: PollContext): Promise<Found[]> => {
     if (context.since === null || cursor === null) { return first(context); }
     const entries = await pages(context, { state: "all", sort: "updated", direction: "asc", since: cursor });
     const found: Found[] = [];
     const counts = new Map<number, number>();
+    const next = new Map<number, Seen | null>();
     const changed = entries.filter(entry => !entry.pull_request && last.get(entry.number)?.updated !== entry.updated_at).map(({ number }) => number);
     let closing = false;
     for (const entry of entries) {
       const before = previous(entry);
       closing ||= closes(entry, before);
-      last.set(entry.number, seenOf(entry));
+      next.set(entry.number, seenOf(entry));
       const rose = entry.comments - (before?.comments ?? 0);
       if (rose > 0) { counts.set(entry.number, rose); }
       if (!entry.pull_request) { found.push(...issueChanges(entry, before)); }
     }
-    cursor = [cursor, ...entries.map(({ updated_at }) => updated_at)].toSorted().at(-1) ?? cursor;
-    if (closing) { found.push(...(await unblocked(context, new Set(entries.map(({ number }) => number))))); }
-    return [...found, ...(await commentsAndSubIssues(context, counts, changed))];
+    if (closing) { found.push(...(await unblocked(context, new Set(entries.map(({ number }) => number)), next))); }
+    const all = [...found, ...(await commentsAndSubIssues(context, counts, changed))];
+    keep(next, entries);
+    return all;
   };
 
   return defineWatcher({
