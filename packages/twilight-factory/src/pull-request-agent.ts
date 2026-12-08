@@ -9,9 +9,12 @@ const commentLines = (comments: readonly Comment[]) =>
 
 const commentDir = PULL_REQUEST_STATE_FILE.replace(/\/[^/]+$/, "");
 
+// Kevin wants main fixed in minutes, not one agent's hour (#1643).
+export const FIXER_BRIEF = "Group the failures by cause or area and give each group to its own subagent at once, then merge their commits. Finish, and let tf push, as soon as your branch fails nothing beyond main's last run: the gate passes, the fix merges with partial progress, and the rest gets the next round.";
+
 const failedRunStep = (failedRun: string | undefined) =>
   failedRun
-    ? "\n   The pull request's own tests run failed; it is below. Find the cause in the code and fix it forward, so the next run passes. Never weaken or skip a test to make it pass."
+    ? `\n   The pull request's own tests run failed; it is below. Find the cause in the code and fix it forward, so the next run passes. Never weaken or skip a test to make it pass. ${FIXER_BRIEF}`
     : "";
 
 const failedRunSection = (failedRun: string | undefined) => (failedRun ? `\n\nThe failed tests run:\n\n${failedRun}` : "");
