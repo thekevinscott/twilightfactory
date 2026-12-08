@@ -11,7 +11,7 @@ import { type ClosedReactions, pullRequestEvents } from "./pull-request-events.j
 import { pullRequestFacts } from "./pull-request-facts.js";
 import { addComment, type Comment, stopAgentEndWatches, tickPullRequestNumber, tickPullRequests } from "./pull-request-tick.js";
 import { pausedLine, unlessRateLimit } from "./rate-limit.js";
-import { scheduledPullRequests, tickScheduledAgents } from "./scheduled-agents.js";
+import { tickScheduledAgents } from "./scheduled-agents.js";
 import { githubToken, NoClientIdError, type Verification } from "./token.js";
 import { type IssueStatus, paneIssues } from "./pane-issues.js";
 
@@ -93,9 +93,6 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
     return mainSource;
   };
 
-  // The scheduled agents' pull requests, from gh's issue-to-PR map and its events (#1468).
-  const scheduledPulls = scheduledPullRequests();
-
   // The system machine, plus what hangs off its state: the red issues' fixes it labels, the release check.
   const runMain = async () => {
     let token: string;
@@ -126,6 +123,8 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
 
   // One issue machine per issue, from GitHub's events (#781). The timer stands for worktrees and agents' processes.
   let stopIssues: (() => void) | undefined;
+  // The issue-to-PR map on the issue machines' GH, which the scheduled machine reads too (#1158, #1468).
+  let pullRequestMap: gh.IssuePullRequestMap | undefined;
   const runIssues = async (every: number, refresh: number): Promise<void> => {
     const found = await signedIn().catch(() => undefined);
     if (stopped || !agentRequests) { return; }
@@ -143,10 +142,14 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
       stop: issue => agentRequests.stop(`issue #${issue}`),
       onError: failed,
     });
+    const map = gh.issuePullRequestMap(events, client, repo);
+    pullRequestMap = map;
     const timer = setInterval(() => void issues.tick(), refresh);
     stopIssues = () => {
       clearInterval(timer);
       issues.stop();
+      map.stop();
+      if (pullRequestMap === map) { pullRequestMap = undefined; }
       void events.stop();
     };
   };
@@ -200,11 +203,10 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
     agents: entity(whenSignedIn((token, repo) => agents.tend(token, repo))),
     // The scheduled machine, once per agent in agents/ (#1125).
     scheduled: entity(whenSignedIn(async (token, repo) => {
-      if (!agentRequests) { return; }
+      const pullRequests = pullRequestMap;
+      if (!(agentRequests && pullRequests)) { return; }
       const launch = (name: string) => requestAgent(agentRequests, { kind: "agent", name });
-      const failed = unlessRateLimit(error => screen.notify(`tf: scheduled agents: ${message(error)}`));
-      const pullRequests = scheduledPulls.map(clientFor(token), repo, (await timing(cwd)).watch, failed);
-      await tickScheduledAgents({ github: clientFor(token), repo, cwd, launch, pullRequests }, failed);
+      await tickScheduledAgents({ github: clientFor(token), repo, cwd, launch, pullRequests }, unlessRateLimit(error => screen.notify(`tf: scheduled agents: ${message(error)}`)));
     })),
     // What a screen's state shows, read here so a screen's read sends nothing (#1391).
     state: entity(whenSignedIn(async (token, repo) => {
@@ -280,7 +282,6 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
       events = undefined;
       void mainSource?.stop();
       mainSource = undefined;
-      scheduledPulls.stop();
       closeAgentTable(cwd);
     },
   };

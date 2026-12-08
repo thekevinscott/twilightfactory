@@ -1,9 +1,0 @@
-target = "file"
-commit = "b43868c0"
-file = "packages/twilight-factory/src/scheduled-agents.ts"
-line = 1
-column = 1
-level = 3
-comment = "The scheduled machine gets its own `gh.GH` and issue-to-PR map instead of sharing the issue machines' one, which lives in `runIssues` and isn't wired to a map yet. Two GH instances may poll the same pull request events."
-source = "issue #1468"
-created = 2026-12-08T01:33:17Z

@@ -148,25 +148,6 @@ export const scheduledTarget = (context: ScheduledContext, agent: ScheduledAgent
   };
 };
 
-// One map per client and repo, so a new sign-in or repo gets its own.
-export const scheduledPullRequests = () => {
-  let held: { github: GitHub; repo: string; events: gh.GH; map: gh.IssuePullRequestMap } | undefined;
-  const stop = () => {
-    held?.map.stop();
-    void held?.events.stop();
-    held = undefined;
-  };
-  const map = (github: GitHub, repo: string, interval: number, onError: (error: unknown) => void) => {
-    if (held?.github !== github || held.repo !== repo) {
-      stop();
-      const events = new gh.GH({ github, repo, interval, onError });
-      held = { github, repo, events, map: gh.issuePullRequestMap(events, github, repo) };
-    }
-    return held.map;
-  };
-  return { map, stop };
-};
-
 // One tick of the scheduled machine for one agent, then its action. Resolves with the state it acted on.
 export const scheduledStep = async (context: ScheduledContext, agent: ScheduledAgent, now: number): Promise<ScheduledState> => {
   const branch = scheduledBranch(agent.name);

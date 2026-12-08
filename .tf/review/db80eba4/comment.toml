@@ -1,0 +1,9 @@
+target = "file"
+commit = "57eb36da"
+file = "packages/twilight-factory/src/core.ts"
+line = 207
+column = 1
+level = 3
+comment = "The scheduled machine now reads the issue machines' issue-to-PR map, on the loop's one GH (#1158). It skips its tick until that map exists, i.e. until the issue machines have signed in after start."
+source = "issue #1468"
+created = 2026-12-08T02:09:17Z
