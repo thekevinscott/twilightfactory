@@ -1,9 +1,0 @@
-target = "file"
-commit = "81140d2b"
-file = ".github/workflows/tests.yml"
-line = 123
-column = 1
-level = 2
-comment = "gate-starts turns main's tests run red while the repo's Actions policy still blocks `pull_request_target` on this public repo (https://gh.io/securely-using-pull_request_target#default-policy-for-pull_request_target). The fix is that repo setting; no workflow change clears it."
-source = "issue #1621"
-created = 2026-12-08T12:11:33Z
