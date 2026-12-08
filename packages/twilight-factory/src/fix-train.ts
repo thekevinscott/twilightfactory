@@ -33,7 +33,9 @@ export const splitTrain = (pulls: number[]): [number[], number[]] => {
   return [sorted.slice(0, half), sorted.slice(half)];
 };
 
-export const fixTrainBranch = (pulls: number[]) => `train-fix-${Math.min(...pulls)}`;
+export const FIX_TRAIN_PREFIX = "train-fix-";
+
+export const fixTrainBranch = (pulls: number[]) => `${FIX_TRAIN_PREFIX}${Math.min(...pulls)}`;
 
 const git = async (cwd: string, ...args: string[]) =>
   (await promisify(execFile)("git", args, { cwd, env: { ...process.env, GIT_TERMINAL_PROMPT: "0" } })).stdout.trim();
@@ -47,7 +49,7 @@ const fetchBranch = async (cwd: string, branch: string) => {
 };
 
 // A checkout without an identity still merges; tf's own carries the bot's.
-const identity = async (cwd: string) =>
+export const identity = async (cwd: string) =>
   (await git(cwd, "config", "user.email").then(() => true, () => false))
     ? []
     : ["-c", "user.name=twilight factory", "-c", "user.email=tf@localhost"];

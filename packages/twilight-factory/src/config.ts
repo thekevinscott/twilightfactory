@@ -18,6 +18,8 @@ const schema = (zod: typeof z) =>
     after_pull: zod.string().optional(),
     // "green" runs tf's loop from main's last green commit, kept in .worktrees/green; "main", the default, from the checkout (#1698).
     run_from: zod.enum(["green", "main"]).optional(),
+    // "train" lands pull requests through the train branch and its one pull request; "main", the default, one by one (#1798).
+    merge: zod.enum(["main", "train"]).optional(),
     // A shell command run in each agent worktree tf creates, before the agent starts, e.g. to install dependencies (#1265).
     worktree_setup: zod.string().optional(),
     // A shell command that reads main's tests state as JSON on stdin and prints true when tests on main are due (#1301).
