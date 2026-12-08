@@ -190,15 +190,15 @@ export const issueWatcher = () => {
   // GitHub leaves an issue's updated_at alone when it gains a blocked-by link or its blocker closes, so the list since
   // the cursor misses both. Each poll reads the open list the first poll read, a 304 while nothing changed, and fires
   // where an issue's count of open blockers moved (#1581, #1741, #1747).
-  const blockedChanges = async (context: PollContext): Promise<Found[]> => {
+  const blockedChanges = async (context: PollContext, next: Map<number, Seen>): Promise<Found[]> => {
     if (!context.listens("issues.edited")) { return []; }
     const open = await readOpen(context);
     const found: Found[] = [];
     for (const entry of open) {
-      const before = last.get(entry.number);
+      const before = next.get(entry.number) ?? last.get(entry.number);
       if (entry.pull_request || before === undefined || seenOf(entry).blocked === before.blocked) { continue; }
       found.push(...issueChanges(entry, before));
-      last.set(entry.number, seenOf(entry));
+      next.set(entry.number, seenOf(entry));
     }
     return found;
   };
@@ -215,6 +215,7 @@ export const issueWatcher = () => {
     return [...(context.listens("issues.opened") ? issues.map(opened) : []), ...(await commentsAndSubIssues(context, new Map(), epics))];
   };
 
+  // What a poll saw is kept only once it returns, so a read that throws retries the whole window (#1616).
   const poll = async (context: PollContext): Promise<Found[]> => {
     if (context.since === null || cursor === null) { return first(context); }
     // GitHub can list an update after a later one, as a PR's merge before the close it causes (#1695), so each poll
@@ -223,17 +224,20 @@ export const issueWatcher = () => {
     const entries = await pages(context, { state: "all", sort: "updated", direction: "asc", since });
     const found: Found[] = [];
     const counts = new Map<number, number>();
+    const next = new Map<number, Seen>();
     const changed = entries.filter(entry => !entry.pull_request && last.get(entry.number)?.updated !== entry.updated_at).map(({ number }) => number);
     for (const entry of entries) {
       const before = previous(entry);
-      last.set(entry.number, seenOf(entry));
+      next.set(entry.number, seenOf(entry));
       const rose = entry.comments - (before?.comments ?? 0);
       if (rose > 0) { counts.set(entry.number, rose); }
       if (!entry.pull_request) { found.push(...issueChanges(entry, before)); }
     }
+    found.push(...(await blockedChanges(context, next)));
+    const all = [...found, ...(await commentsAndSubIssues(context, counts, changed))];
+    for (const [number, seen] of next) { last.set(number, seen); }
     cursor = [cursor, ...entries.map(({ updated_at }) => updated_at)].toSorted().at(-1) ?? cursor;
-    found.push(...(await blockedChanges(context)));
-    return [...found, ...(await commentsAndSubIssues(context, counts, changed))];
+    return all;
   };
 
   return defineWatcher({

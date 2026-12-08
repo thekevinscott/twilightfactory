@@ -159,6 +159,25 @@ test("a blocker closing fires edited on the issue it blocked, though that issue 
   expect(seen[1]?.data).toMatchObject({ blockedBy: 0 });
 });
 
+// #1616: a blocked issue deleted after it was seen answers 410 when a close re-reads it. Each later close must still fire.
+test("a deleted blocked issue does not swallow later closes", async () => {
+  const { hub, state, requested } = setup({ onError: () => undefined });
+  const blocked = { blocked_by: 1, total_blocked_by: 1, blocking: 0, total_blocking: 0 };
+  state.issues = [issue(1, { updated_at: now() }), issue(2, { issue_dependencies_summary: blocked }), issue(3, { updated_at: now() })];
+  const seen: gh.GitHubEvent[] = [];
+  hub.on("issues", event => void seen.push(event));
+  await requested(2);
+  seen.length = 0;
+  state.gone.add(2);
+  const at = new Date(Date.now() + 1000).toISOString();
+  state.issues = [issue(1, { state: "closed", closed_at: at, updated_at: at }), issue(3, { updated_at: now() })];
+  await vi.waitFor(() => expect(types(seen)).toEqual(["issues.closed 1"]));
+  const later = new Date(Date.now() + 2000).toISOString();
+  state.issues = [issue(1, { state: "closed", closed_at: at, updated_at: at }), issue(3, { state: "closed", closed_at: later, updated_at: later })];
+  await vi.waitFor(() => expect(types(seen)).toEqual(["issues.closed 1", "issues.closed 3"]));
+  await hub.stop();
+});
+
 // #1741: GitHub doesn't touch an issue when it gains a blocked-by link, so the list since the last poll never shows it.
 // Links usually follow an issue's filing by seconds, after tf has seen it open and unblocked.
 test("a new issue that gains a blocked-by link fires edited, though GitHub did not update it", async () => {
