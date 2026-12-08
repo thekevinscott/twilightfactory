@@ -172,14 +172,22 @@ export const fakeRepo = (): { github: Octokit; state: FakeState; requests: Reque
     return params.get("page") === "2" ? [] : listed.map(pull);
   };
 
+  // One issue or one pull request by number.
+  const one = (path: string) => {
+    const { kind, number } = /^\/(?<kind>issues|pulls)\/(?<number>\d+)$/.exec(path)?.groups ?? {};
+    if (kind === undefined) { return; }
+    const item = byNumber(Number(number)) ?? issue(0);
+    return kind === "pulls" ? pull(item) : withSummary(item);
+  };
+
   const answer = (method: string, url: string, body: string | undefined): unknown => {
     if (url.endsWith("/graphql")) { return graphql((JSON.parse(body ?? "{}") as { query: string }).query); }
     const { pathname, searchParams } = new URL(url);
     const path = `https://api.github.com${pathname}`.slice(api.length);
     if (path === "/issues") { return issues(searchParams); }
     if (path === "/pulls") { return pulls(searchParams); }
-    const detail = /^\/pulls\/(?<number>\d+)$/.exec(path);
-    if (detail) { return pull(state.issues.find(item => item.number === Number(detail.groups?.number)) ?? issue(0)); }
+    const single = one(path);
+    if (single !== undefined) { return single; }
     if (path === `/actions/workflows/${gh.WORKFLOW}/runs`) { return { total_count: state.runs.length, workflow_runs: state.runs }; }
     if (path === "/commits/HEAD") { return { sha: state.head }; }
     throw new Error(`fake repo has no ${method} ${url}`);

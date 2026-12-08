@@ -133,3 +133,23 @@ test("issues carry how many open issues block them, and a change in that fires e
   await hub.stop();
   expect(seen[0]).toMatchObject({ type: "issues.edited", data: { number: 1, blockedBy: 1 } });
 });
+
+// #1581: GitHub doesn't touch a blocked issue when its blocker closes, so the list since the last poll never shows it.
+// The blocker's close re-reads the issues it may have blocked.
+test("a blocker closing fires edited on the issue it blocked, though that issue was not updated", async () => {
+  const { hub, state, requested } = setup();
+  const blocked = { blocked_by: 1, total_blocked_by: 1, blocking: 0, total_blocking: 0 };
+  // The cursor starts at the blocker's update, so the blocked issue, updated long ago, drops out of later lists.
+  state.issues = [issue(1, { updated_at: now() }), issue(2, { issue_dependencies_summary: blocked })];
+  const seen: gh.GitHubEvent[] = [];
+  hub.on("issues", event => void seen.push(event));
+  await requested(2);
+  seen.length = 0;
+  const at = new Date(Date.now() + 1000).toISOString();
+  state.issues = [issue(1, { state: "closed", closed_at: at, updated_at: at }), issue(2, { issue_dependencies_summary: { ...blocked, blocked_by: 0 } })];
+  await vi.waitFor(() => expect(seen.some(({ type }) => type === "issues.closed")).toBe(true));
+  await requested(2);
+  await hub.stop();
+  expect(types(seen)).toEqual(["issues.closed 1", "issues.edited 2"]);
+  expect(seen[1]?.data).toMatchObject({ blockedBy: 0 });
+});
