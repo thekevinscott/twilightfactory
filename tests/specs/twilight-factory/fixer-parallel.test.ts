@@ -3,8 +3,8 @@ import { agentPrompt } from '../../../packages/twilight-factory/src/agent-prompt
 import { issueAgentPrompt } from '../../../packages/twilight-factory/src/issue-machines.ts';
 import { fakeGitHub, type Request, repo } from './implementors/fakes.ts';
 
-// #1643: the fixer splits main's failures across parallel subagents, and finishes once its branch fails nothing beyond
-// main's last run, so partial progress merges and the rest gets the next round.
+// #1643: the fixer splits main's failures across parallel subagents.
+// #1701: its pull request merges only once its own tests run passes in full.
 
 const issue = (labels: string[]) =>
   fakeGitHub(({ url }: Request) => (new URL(url).pathname.endsWith('/comments')
@@ -26,20 +26,23 @@ const runCiPullRequest = () =>
   }).github;
 
 const splitsAcrossSubagents = /group[^.]*failures[^.]*by cause[^.]*subagent[^.]*at once/i;
-const finishesOnceNoWorse = /fails nothing beyond main's last run/i;
+const mergesOnlyWhenFullyGreen = /merges only once its own tests run passes in full/i;
+const noPartialProgress = /fails nothing beyond main|partial progress/i;
 const onlyFixerRunsTests = /subagents never run tests[^.]*/i;
 
 test("The fixer's task on a red issue splits main's failures across parallel subagents", async () => {
   const prompt = await issueAgentPrompt(issue(['red', 'claim']), repo, 12);
   expect(prompt).toMatch(splitsAcrossSubagents);
-  expect(prompt).toMatch(finishesOnceNoWorse);
+  expect(prompt).toMatch(mergesOnlyWhenFullyGreen);
+  expect(prompt).not.toMatch(noPartialProgress);
   expect(prompt).toMatch(onlyFixerRunsTests);
 });
 
 test("The fixer's task on a failed run-ci pull request splits the failures across parallel subagents", async () => {
   const prompt = await agentPrompt(runCiPullRequest(), repo, 'pr', 40);
   expect(prompt).toMatch(splitsAcrossSubagents);
-  expect(prompt).toMatch(finishesOnceNoWorse);
+  expect(prompt).toMatch(mergesOnlyWhenFullyGreen);
+  expect(prompt).not.toMatch(noPartialProgress);
   expect(prompt).toMatch(onlyFixerRunsTests);
 });
 
