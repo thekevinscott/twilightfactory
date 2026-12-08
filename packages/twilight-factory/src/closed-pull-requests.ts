@@ -3,7 +3,7 @@ import { type PullRequestInput, pullRequestState } from 'twilight-pull-request-m
 import type { AgentRequests } from './agent-requests.js';
 import { type GitHub, nothing } from './implementors/action.js';
 import { otherAgentRunning } from './implementors/agent.js';
-import { PULL_REQUEST_STATE_FILE, pullRequestImplementor } from './implementors/pull-request.js';
+import { PULL_REQUEST_STATE_FILE, pullRequestAgentUndelivered, pullRequestImplementor } from './implementors/pull-request.js';
 
 import { closedBranches } from './worktrees.js';
 
@@ -27,7 +27,8 @@ export interface ClosedTick {
 }
 
 // A merged or closed pull request leaves the open list, so it is found in the recent list the worktree sweep reads,
-// on every tick, so a close made while tf was down counts too (#1836, #1859). A branch still in the open list waits
+// on every tick, so a close made while tf was down counts too (#1836, #1859). An agent that finished after a merge with
+// undelivered commits counts as working, so STOP_AGENT delivers them (#1894). A branch still in the open list waits
 // for it to catch up, or was reopened. Without agent requests from the host, tf runs no agents, so it has none to stop.
 export const stopClosedAgents = async (tick: ClosedTick, openHeads: string[], onError: (number: number, error: unknown) => void) => {
   const { github, repo, cwd, requests } = tick;
@@ -39,7 +40,8 @@ export const stopClosedAgents = async (tick: ClosedTick, openHeads: string[], on
     if (openHeads.includes(branch)) {
       continue;
     }
-    if (!(await otherAgentRunning(cwd, branch, PULL_REQUEST_STATE_FILE))) {
+    const working = (await otherAgentRunning(cwd, branch, PULL_REQUEST_STATE_FILE)) || (merged && (await pullRequestAgentUndelivered(cwd, branch)));
+    if (!working) {
       continue;
     }
     const pr = { number, nodeId: '', draft: false, head: branch, merged };
