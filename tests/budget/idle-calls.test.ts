@@ -84,7 +84,10 @@ const fixture = () => {
     answer(`${REPO}/pulls/${number}`, { ...pull({ number, issue: closes }), mergeable_state: 'blocked' });
     answer(`${REPO}/commits/head${closes}`, { sha: `head${closes}`, commit: { committer: { date: when } } });
   }
+  answer(`${REPO}/issues/comments`, []);
   answer(`${REPO}/commits/HEAD`, { sha: 'aaa', commit: { committer: { date: when } } });
+  answer(`${REPO}/commits/aaa`, { sha: 'aaa', commit: { committer: { date: when } } });
+  answer(`${REPO}/git/ref/heads/main`, { ref: 'refs/heads/main', object: { sha: 'aaa', type: 'commit' } });
   answer(`${REPO}/actions/workflows/tests.yml`, { id: 1, name: 'Tests', path: '.github/workflows/tests.yml', state: 'active' });
   answer(`${REPO}/actions/workflows/tests.yml/runs`, {
     total_count: 1,
