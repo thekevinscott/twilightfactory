@@ -11,30 +11,26 @@ import { runJson } from './failure'
 import { failureRowCount, failureRows } from './failure-rows'
 import { STALE_MS, cliPath, restarting, snapshotAge, wanted } from './format'
 import { closedStatuses, issueRows, rereadCrashedIssue, resumeFading, rowKeys, trackClosed } from './issue-list'
-import { backKeys, openedIssue } from './issue-view'
+import { backKeys, takeover } from './issue-view'
 import { arrowKey, enterKey, rowActionKeys, upKey, vimKey } from './keys'
 import { findHome } from './home'
 import { originRepo, startLoop } from './loop'
 import { followNotices } from './notices'
-import { PANE, TITLE, refreshAgents, resize, session } from './pane'
-import type { Render$, Ui } from './pane'
+import { PANE, TITLE, refreshAgents, resize, scrollList, session } from './pane'
 import { popoverKeys, popovers } from './popovers'
 import { about } from './prompts'
-import { closeReview } from './review'
-import { reviewView } from './review-view'
 import { SEARCH, searchField, searchKeys, searchOpen, searched } from './search'
 import { isSpare, offInBackground } from './session'
 import type { Arrow } from './table'
 import { isSettingInput, settingsMove } from './settings'
 import { STATUS_KEYS, statusRow } from './status-row'
 import { withPremise, workerGuard } from './worker-guard'
-import type { Fading, Opened, Review, Running, Snapshot } from '../types'
+import type { Fading, Opened, Running, Snapshot } from '../types'
 
 const agents = atom({ plugin: 'tf', key: 'agents' } as const, [] as Running[], { shape: 'agents-2' })
 const expanded = atom({ plugin: 'tf', key: 'expanded' } as const, [] as number[], { shape: 'expanded-1' })
 const fading = atom({ plugin: 'tf', key: 'fading' } as const, { now: 0, issues: [] } as Fading, { shape: 'fading-1' })
 const opened = atom({ plugin: 'tf', key: 'opened' } as const, { number: 0 } as Opened, { shape: 'opened-1' })
-const review = atom({ plugin: 'tf', key: 'review' } as const, { open: false, url: '' } as Review, { shape: 'review-1' })
 const snapshot = atom({ plugin: 'tf', key: 'snapshot' } as const, { issues: [] } as Snapshot, { shape: 'snapshot-2' })
 
 // A read that failed to list the issues closed none of them.
@@ -67,13 +63,6 @@ function arrow($: Parameters<typeof arrowKey>[0], modal: string[], drawn: string
       .catch(() => undefined)
   }
   return target
-}
-
-async function takeover($: Render$, ui: Ui, shown: Snapshot, columns: number) {
-  const shownReview = await read($, review)
-  if (shownReview.open) { return reviewView(ui, shownReview.url, () => closeReview($)) }
-  const shownIssue = await read($, opened)
-  return shownIssue.number === 0 ? undefined : openedIssue($, ui, shown, shownIssue, columns)
 }
 
 export const register: Register = on => {
@@ -285,10 +274,11 @@ export const register: Register = on => {
     const [live, open, searching] = [await read($, agents), await read($, expanded), await searchOpen($)]
     const room = Math.max(1, (e.viewport?.rows ?? 24) - 5 - failureRowCount(shown) - (session.bar ? 1 : 0) - Number(searching))
     const { shown: listed, faded } = await searched($, shown, await read($, fading))
-    table = [...(searching ? [[SEARCH]] : []), ...rowKeys(listed, faded, open, room)]
-    const back = follow([...STATUS_KEYS, ...table.flat(), ...(popover?.keys ?? [])])
+    const { table: keys, cells, revealed } = scrollList(rowKeys(listed, faded, open), room, searching ? [SEARCH] : [])
+    table = keys
+    const ring = follow([...STATUS_KEYS, ...cells, ...(popover?.keys ?? [])]) ?? revealed
     // A key in the beat before it fires has moved the ring on, so it stays where that key put it.
-    if (back) { $.clock.after(REFOCUS_MS, () => (session.ringed === back ? void $.ui.focus({ requestId: PANE, key: back }).catch(() => undefined) : undefined)) }
+    if (ring) { $.clock.after(REFOCUS_MS, () => (session.ringed === ring ? void $.ui.focus({ requestId: PANE, key: ring }).catch(() => undefined) : undefined)) }
     const { Box } = ui
     return (
       <Box flexDirection="column" flexGrow={1} minHeight={columnHeight(e.props.placement, e.props.scroll.bodyRows, popover?.rows)}>
