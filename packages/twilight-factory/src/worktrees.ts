@@ -2,7 +2,7 @@ import { execFile } from "node:child_process";
 import { readdir, readFile, readlink, rm } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
-import type { client } from "twilight-gh";
+import type { RecentPullRequest } from "twilight-gh";
 import { processAlive } from "./agent-requests.js";
 import { hungMs, idle, SCHEDULED_BRANCH_PREFIX } from "./agent-worktree.js";
 import { loadConfig } from "./config.js";
@@ -84,13 +84,6 @@ export interface ClosedPullRequest {
   number: number;
   merged: boolean;
 }
-
-export type RecentPullRequest = Awaited<ReturnType<typeof recentPullRequests>>[number];
-
-export const recentPullRequests = async (github: ReturnType<typeof client>, repo: string) => {
-  const [owner, name] = repo.split("/") as [string, string];
-  return (await github.rest.pulls.list({ owner, repo: name, state: "all", sort: "updated", direction: "desc", per_page: 100 })).data;
-};
 
 // The newest pull request per branch, from the 100 most recently updated; older ones fall back to git.
 export const closedBranches = (recent: RecentPullRequest[]) => {
