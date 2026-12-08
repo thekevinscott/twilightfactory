@@ -200,6 +200,8 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
     return runPullRequests();
   };
 
+  const stateRead = Promise.withResolvers<void>();
+
   // One entity per machine; each reruns alone when one of its inputs changes (#448).
   const machines = {
     main: entity(runMain),
@@ -217,7 +219,9 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
     })),
     // What a screen's state shows, read here so a screen's read sends nothing (#1391).
     state: entity(whenSignedIn(async (token, repo) => {
-      await readState?.({ github: socketClient(token), repo }).catch(unlessRateLimit(error => screen.notify(`tf: state: ${message(error)}`)));
+      await readState?.({ github: socketClient(token), repo })
+        .catch(unlessRateLimit(error => screen.notify(`tf: state: ${message(error)}`)))
+        .finally(stateRead.resolve);
     })),
   };
 
@@ -278,6 +282,7 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
       const { token, repo } = await signedIn();
       return { github: heldClient(token, mode), repo };
     },
+    firstStateRead: stateRead.promise,
     // A restart reruns every machine once.
     show: () => Promise.all(Object.values(machines).map(rerun => rerun())),
     start,

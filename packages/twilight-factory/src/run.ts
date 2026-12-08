@@ -100,6 +100,7 @@ export const run = (cwd: string) => {
     },
   });
   const reads = {
+    ready: core.firstStateRead,
     state: async () => snapshot(cwd, await core.heldGitHub()),
     status: async () => report(cwd, await core.gitHub()),
     issue: async (number: number) => drillIssue(await core.heldGitHub(), number),
