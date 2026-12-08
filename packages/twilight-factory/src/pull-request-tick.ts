@@ -41,8 +41,6 @@ export interface PullRequestTick {
   comments?: Map<number, Comment[]>;
   // Each pull request's run, gate and commit dates, kept up from gh's events (#1402). Without it, each tick reads them.
   facts?: PullRequestFacts;
-  // Closed pull requests by head branch, from gh's events (#1850). Without it, the ones pull-request-events keeps.
-  closed?: Map<string, number>;
   config?: () => Promise<Config>;
   // Read once per tick over the open pull requests, and only under merge = "train".
   trainView?: () => Promise<TrainView>;
