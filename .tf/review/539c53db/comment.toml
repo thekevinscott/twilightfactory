@@ -1,0 +1,9 @@
+target = "file"
+commit = "f58e4f70"
+file = "packages/twilight-factory/mod/hooks/agent-row.ts"
+line = 1
+column = 1
+level = 3
+comment = "Claude Code lets a hook change only an agent row's label or whole body, so tf draws the body itself, time and tokens columns included, in its own format. The numbered subagent rows (`issue #N → n`, by start time) have no spec yet. Passing `name` to the spawn was tried and dropped: a named agent leaves the agent list."
+source = "issue #1719"
+created = 2026-12-08T17:01:33Z

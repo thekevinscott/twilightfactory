@@ -10,7 +10,7 @@ import { claudePid, refusal } from './session'
 import { workerType } from './worker'
 
 // tf's START_AGENT and STOP_AGENT, printed by `tf run` (src/agent-requests.ts, #805). A scheduled agent has a name (#1125).
-type Start = ({ kind: 'issue' | 'pr'; number: number } | { kind: 'agent'; name: string }) & { dir: string; stateFile: string; seen?: string }
+type Start = ({ kind: 'issue' | 'pr'; number: number; resume?: true } | { kind: 'agent'; name: string }) & { dir: string; stateFile: string; seen?: string }
 
 const targetOf = (request: Start) => (request.kind === 'agent' ? request.name : String(request.number))
 const nameOf = (request: Start) => (request.kind === 'agent' ? `agent ${request.name}` : `${request.kind} #${request.number}`)
@@ -47,9 +47,30 @@ async function prompt($: EngineInterface, cwd: string, request: Start) {
   return exitCode === 0 && stdout ? stdout : undefined
 }
 
+// The agent last started in the worktree: its own kind's, or the issue's, whose fixer a run-ci PR's run goes back to.
+async function previousAgent($: EngineInterface, request: Start) {
+  for (const file of [request.stateFile, `${request.dir}/.state/agent/agent.json`]) {
+    const { agent } = await readState($, file)
+    if (typeof agent === 'string') { return agent }
+  }
+}
+
+// A message to a subagent that ended resumes it with its context (#1687). One this session can't reach, such as a
+// previous session's, isn't delivered, and a fresh one starts instead.
+async function resume($: EngineInterface, request: Start, task: string) {
+  if (!('resume' in request && request.resume)) { return }
+  const agentId = await previousAgent($, request)
+  if (agentId === undefined) { return }
+  const text = `tf started you again on this task. Carry on from what you know; here is its current state:\n\n${task}`
+  const { isDelivered } = await $.session.send({ to: { agentId }, text }).catch(() => ({ isDelivered: false }))
+  return isDelivered ? agentId : undefined
+}
+
 async function spawn($: EngineInterface, cwd: string, request: Start, name: string) {
   const task = await prompt($, cwd, request)
   if (task === undefined) { return }
+  const resumed = await resume($, request, task)
+  if (resumed !== undefined) { return resumed }
   const target = request.kind === 'agent' ? name : `#${request.number}`
   const worker = await workerType($)
   if (worker.error !== undefined) {
@@ -84,6 +105,9 @@ async function start($: EngineInterface, cwd: string, request: Start) {
   const agentId = running?.id ?? (await spawnShown($, cwd, request, name))
   if (!agentId) { return }
   await markWorking($, stateFile, agentId, seen)
+  const answered = endedEarly.get(agentId)
+  endedEarly.delete(agentId)
+  if (answered !== undefined) { await dropPid($, agentId, request.dir, name, answered) }
   void watch($, agentId)
 }
 
@@ -113,12 +137,15 @@ async function stop($: EngineInterface, name: string) {
 const TF_AGENT = /^(?:(?:issue|pr) #\d+|agent [\w.-]+)$/
 // Each kind's state file, by the first word of its subagent's name.
 const STATE_FOLDER: Record<string, string> = { issue: 'agent', pr: 'pr', agent: 'scheduled' }
+const FOLDERS = Object.values(STATE_FOLDER)
 const HUNG_MS = 20 * 60_000
 
 // What `tf transcripts` last printed for each subagent: when its transcript was last written, and where it works.
 interface Heard { agent: string; at: number; cwd: string | null; description: string | null }
 const heard = new Map<string, Heard>()
 const watched = new Set<string>()
+// A subagent that ended before start marked its state file working, and whether it answered: a quick answer beats markWorking.
+const endedEarly = new Map<string, boolean>()
 const asked = new Set<string>()
 
 // Liveness is the subagent's own transcript, which Claude Code writes on every request, answer and tool result. One
@@ -213,12 +240,22 @@ export async function agentEnded($: EngineInterface, agentId: string, answered: 
 }
 
 // A file that names another subagent belongs to a later start and is left alone; given `pid`, so is one that isn't
-// working under it.
+// working under it. A resumed subagent keeps its first name, so another kind's file it works for counts while working.
 async function dropPid($: EngineInterface, agentId: string, cwd: string, description: string, answered: boolean, pid?: number) {
-  const stateFile = `${cwd}/.state/${STATE_FOLDER[description.split(' ')[0] ?? ''] ?? 'agent'}/agent.json`
+  const own = STATE_FOLDER[description.split(' ')[0] ?? ''] ?? 'agent'
+  let found = false
+  for (const folder of FOLDERS) {
+    found = (await dropFrom($, `${cwd}/.state/${folder}/agent.json`, agentId, folder === own, answered, pid)) || found
+  }
+  if (!found && pid === undefined) { endedEarly.set(agentId, answered) }
+}
+
+async function dropFrom($: EngineInterface, stateFile: string, agentId: string, own: boolean, answered: boolean, pid?: number) {
   const state = await readState($, stateFile)
-  if (state.agent !== agentId) { return }
-  if (pid !== undefined && !(state.state === 'working' && state.pid === pid)) { return }
+  if (state.agent !== agentId) { return false }
+  if (!own && state.state !== 'working') { return false }
+  if (pid !== undefined && !(state.state === 'working' && state.pid === pid)) { return true }
   const { pid: _pid, ...rest } = state
   await writeState($, stateFile, answered ? { ...state, state: 'complete' } : rest)
+  return true
 }

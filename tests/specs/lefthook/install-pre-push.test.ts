@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -38,6 +38,49 @@ test('After install, a push from a branch without the pre-push entry in lefthook
   const head = git(work, 'rev-parse', 'HEAD').stdout.trim();
 
   const push = git(work, 'push', 'origin', 'issue');
+  expect(push.status).not.toBe(0);
+  expect(push.stderr).toContain(head);
+});
+
+// Any lefthook run syncs hooks when lefthook.yml changes; that sync must not replace the hook above (#1306).
+test('After install, a lefthook hook sync from a branch does not replace the signed-commit check on push', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'install-pre-push-'));
+  const remote = join(dir, 'remote.git');
+  const work = join(dir, 'work');
+  const lefthook = join(root, 'node_modules/.bin/lefthook');
+  const withLefthook = { ...env, LEFTHOOK_BIN: lefthook };
+  git(dir, 'init', '--bare', '-b', 'main', remote);
+  git(dir, 'clone', remote, work);
+  mkdirSync(join(work, '.lefthook'));
+  copyFileSync(join(root, '.lefthook/signed-commits.sh'), join(work, '.lefthook/signed-commits.sh'));
+  writeFileSync(
+    join(work, 'lefthook.yml'),
+    'pre-commit:\n  commands:\n    ok:\n      run: "true"\npre-push:\n  commands:\n    signed-commits:\n      use_stdin: true\n      run: bash .lefthook/signed-commits.sh\n',
+  );
+  git(work, 'add', '.');
+  git(work, 'commit', '--no-verify', '-m', 'main');
+  git(work, 'push', '--no-verify', 'origin', 'main');
+
+  run(work, lefthook, 'install', '--force');
+  run(work, 'bash', join(root, '.lefthook/install-pre-push.sh'));
+
+  git(work, 'checkout', '-q', '-b', 'issue');
+  writeFileSync(
+    join(work, 'lefthook.yml'),
+    'pre-commit:\n  commands:\n    ok:\n      run: "true"\npre-push:\n  commands:\n    ok:\n      run: "true"\n',
+  );
+  // lefthook skips its sync while lefthook.yml is no newer than its last install, to the second.
+  const later = new Date(Date.now() + 5000);
+  utimesSync(join(work, 'lefthook.yml'), later, later);
+  const commit = spawnSync(
+    'git',
+    ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', 'commit', '-am', 'loosen pre-push'],
+    { cwd: work, env: withLefthook, encoding: 'utf8' },
+  );
+  expect(commit.status).toBe(0);
+  const head = git(work, 'rev-parse', 'HEAD').stdout.trim();
+
+  const push = spawnSync('git', ['push', 'origin', 'issue'], { cwd: work, env: withLefthook, encoding: 'utf8' });
   expect(push.status).not.toBe(0);
   expect(push.stderr).toContain(head);
 });

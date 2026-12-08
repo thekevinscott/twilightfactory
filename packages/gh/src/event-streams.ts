@@ -22,6 +22,8 @@ const MAX_TIMEOUT = 2 ** 31 - 1;
 // A pull request gh could not subscribe (the account is not in the preview, or is at its cap) waits this long to try
 // again, so a refusal costs one call per pull request now and then, not one per refresh.
 const RETRY = 15 * 60_000;
+// Each start spawns gh, and spawning blocks the event loop a few ms; thousands at once held the loop for seconds.
+const STARTS = 4;
 
 export interface StreamedPullRequest extends Detail {
   state: string;
@@ -72,6 +74,8 @@ export const eventStreams = ({ github, repo, gh, interval, deliver }: EventStrea
   const open = new Map<number, Listening>();
   const refused = new Map<number, number>();
   let timer: NodeJS.Timeout | undefined;
+  const waiting = new Set<number>();
+  let starting = 0;
 
   const end = (number: number, entry: Listening) => {
     entry.ended = true;
@@ -166,10 +170,38 @@ export const eventStreams = ({ github, repo, gh, interval, deliver }: EventStrea
     if (timer !== undefined && !open.has(number)) { await start(number); }
   };
 
+  const next = () => {
+    for (const number of waiting) {
+      if (starting >= STARTS) { return; }
+      waiting.delete(number);
+      if (timer === undefined || open.has(number)) { continue; }
+      starting += 1;
+      void start(number).finally(started);
+    }
+  };
+
+  const started = () => {
+    starting -= 1;
+    next();
+  };
+
   const stopAll = () => {
     clearTimeout(timer);
     timer = undefined;
+    waiting.clear();
     for (const [number, entry] of open) { end(number, entry); }
+  };
+
+  // Lines up each open pull request not listened to yet, and drops any that closed while waiting.
+  const queue = (numbers: Set<number>) => {
+    for (const number of waiting) {
+      if (!numbers.has(number)) { waiting.delete(number); }
+    }
+    for (const number of numbers) {
+      if (open.has(number) || (refused.get(number) ?? 0) > Date.now()) { continue; }
+      waiting.add(number);
+    }
+    next();
   };
 
   // Listens to each open pull request not listened to yet and closes the listeners of closed ones.
@@ -181,10 +213,7 @@ export const eventStreams = ({ github, repo, gh, interval, deliver }: EventStrea
     for (const number of open.keys()) {
       if (!numbers.has(number)) { close(number); }
     }
-    for (const number of numbers) {
-      if (open.has(number) || (refused.get(number) ?? 0) > Date.now()) { continue; }
-      void start(number);
-    }
+    queue(numbers);
   };
 
   const schedule = (wait: number) => {
