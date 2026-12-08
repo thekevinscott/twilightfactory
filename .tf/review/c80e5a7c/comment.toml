@@ -1,0 +1,9 @@
+target = "file"
+commit = "158440c7"
+file = "packages/gh/src/train-rules.ts"
+line = 107
+column = 1
+level = 3
+comment = "Train ticks read main's rulesets each tick (list plus one GET per ruleset) to check the rules are in place, rather than remembering it in memory. Repository settings (merge commits on, keep head branches) are only re-applied when the ruleset is rewritten, so a manual flip of them alone is not undone."
+source = "issue #1877"
+created = 2026-12-08T22:49:50Z
