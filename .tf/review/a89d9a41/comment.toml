@@ -1,0 +1,9 @@
+target = "file"
+commit = "1ed43372"
+file = "packages/twilight-factory/src/review-files.ts"
+line = 79
+column = 1
+level = 2
+comment = "`by` is `git config user.name` in the checkout, else the OS user name."
+source = "pr #1460"
+created = 2026-12-08T01:25:39Z
