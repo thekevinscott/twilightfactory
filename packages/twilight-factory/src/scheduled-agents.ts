@@ -16,6 +16,8 @@ export interface ScheduledAgent {
   label: string;
   // How many of main's tests runs tf fetches into the worktree for the agent, which has no gh (#1395).
   runs?: number | undefined;
+  // The workflow those runs come from, when not tests.yml (#1682).
+  workflow?: string | undefined;
   // Runs while main's tests are failing; by default its fire waits until main is green (#1625).
   runWhileFailing?: true | undefined;
 }
@@ -26,12 +28,13 @@ export const RUNS_DIR = ".state/runs";
 const readJson = <T>(file: string) => readFile(file, "utf8").then(text => JSON.parse(text) as T, () => undefined);
 
 export const scheduledAgents = async (cwd: string): Promise<ScheduledAgent[]> => {
-  const rows = await database(cwd).query("SELECT name, cron, label, runs, while_failing FROM scheduled WHERE disabled = 0 ORDER BY name");
+  const rows = await database(cwd).query("SELECT name, cron, label, runs, workflow, while_failing FROM scheduled WHERE disabled = 0 ORDER BY name");
   return rows.map(row => ({
     name: String(row.name),
     cron: String(row.cron),
     label: String(row.label),
     runs: typeof row.runs === "number" ? row.runs : undefined,
+    workflow: typeof row.workflow === "string" ? row.workflow : undefined,
     runWhileFailing: row.while_failing === 1 ? true : undefined,
   }));
 };
@@ -87,11 +90,11 @@ const running = async (context: ScheduledContext, dir: string, branch: string, s
 };
 
 // runs.json lists the runs, newest first; <id>/jobs.json each run's jobs, and <id>/<job id>.log each job's log.
-const fetchRuns = async ({ github, repo }: ScheduledContext, dir: string, count: number) => {
+const fetchRuns = async ({ github, repo }: ScheduledContext, dir: string, count: number, workflow?: string) => {
   const root = path.join(dir, RUNS_DIR);
   await rm(root, { recursive: true, force: true });
   await mkdir(root, { recursive: true });
-  const runs = await gh.recentRuns(github, repo, count);
+  const runs = await gh.recentRuns(github, repo, count, workflow);
   for (const run of runs) {
     const jobs = await gh.runJobs(github, repo, run.id);
     await mkdir(path.join(root, String(run.id)), { recursive: true });
@@ -112,7 +115,7 @@ const newRun = async (context: ScheduledContext, agent: ScheduledAgent, dir: str
   await mkdir(path.join(dir, path.dirname(SCHEDULED_STATE_FILE)), { recursive: true });
   await writeFile(path.join(dir, ".state", ".gitignore"), "*\n");
   // Before the state file, so a failed fetch leaves it as it was and the next tick tries the new run again.
-  if (agent.runs) { await fetchRuns(context, dir, agent.runs); }
+  if (agent.runs) { await fetchRuns(context, dir, agent.runs, agent.workflow); }
   await writeFile(path.join(dir, SCHEDULED_STATE_FILE), `${JSON.stringify({ state: "not-started", tries: 0, due })}\n`);
 };
 

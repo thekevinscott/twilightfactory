@@ -5,7 +5,7 @@ Runs one scheduled agent: an agent defined in `agents/<name>/` that tf starts on
 An agent is a folder:
 
 - `agents/<name>/system.md`: the agent's brief.
-- `agents/<name>/agent.json`: its config. `name` is the folder's name. `cron` is a five-field cron expression, read in UTC. `label` goes on the issues it files. `"disabled": true` keeps tf from scheduling it. `runs`, optional, is how many of main's last `tests.yml` runs tf fetches into the worktree for it (#1395). `"runWhileFailing": true` lets it run while main's tests are failing; by default it doesn't (#1625).
+- `agents/<name>/agent.json`: its config. `name` is the folder's name. `cron` is a five-field cron expression, read in UTC. `label` goes on the issues it files. `"disabled": true` keeps tf from scheduling it. `runs`, optional, is how many of main's last `tests.yml` runs tf fetches into the worktree for it (#1395). `workflow`, optional, names another workflow to fetch them from, such as `flaky.yml` (#1682). `"runWhileFailing": true` lets it run while main's tests are failing; by default it doesn't (#1625).
 - `agents/<name>/notes/`: optional. tf's prompt tells every agent the folder is there for its own long-running notes, committed with its work, and leaves the use to the agent (#1360).
 
 `tf run` runs this machine on every tick, once per agent (`src/scheduled-agents.ts`, #1125).
@@ -34,7 +34,7 @@ flowchart TD
 ```
 
 Actions:
-- **NEW_RUN**: checks out `.worktrees/agent-<name>` on `agent-<name>` from `origin/main`, creating it or resetting it, fetches main's last `runs` tests runs into `.state/runs/` when `agent.json` asks for them, and writes the state file as `{ "state": "not-started", "tries": 0, "due": <the cron's latest fire> }`. The next tick enters the agent machine.
+- **NEW_RUN**: checks out `.worktrees/agent-<name>` on `agent-<name>` from `origin/main`, creating it or resetting it, fetches main's last `runs` runs of `workflow`, `tests.yml` by default, into `.state/runs/` when `agent.json` asks for them, and writes the state file as `{ "state": "not-started", "tries": 0, "due": <the cron's latest fire> }`. The next tick enters the agent machine.
 - **AGENT**: runs the [agent machine](../agent/README.md) with the scheduled parameters. Its subagent is named `agent <name>`, and its brief is `system.md`, which the mod fetches with `tf prompt agent <name>`. Its commits go to `agent-<name>` with a force push, as each run starts the branch afresh from `main`.
 - **WAIT**: nothing.
 

@@ -1,5 +1,10 @@
+import { execFile } from 'node:child_process';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
 import { expect, vi } from 'vitest';
@@ -88,12 +93,18 @@ test('Left on a sub-issue in the pane keeps the ring on it and the epic open', a
 });
 
 // A newer issue joins the list above the ring, and the loop's journal says GitHub changed (#749). Claude Code keeps the ring at its index, but it stays on #90 (#718), and
-// the row above it is still the epic (#693).
+// the row above it is still the epic (#693). The journal says so only once the loop has read the newer list, as tf's own
+// loop does: the mod's read answers from what the loop holds (#1391, #1667).
 test('The ring stays on its row when a newer issue joins the list above it', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const journal = loopJournal();
-  const env = { ...proxyEnv('pr-pane/epics', log), GH_TOKEN: 'gho_epics', TF_JOURNAL: journal.file };
-  const term = startClaude(terminal, { mod, env, cols: 160, cwd: gitRepo() });
+  const cwd = gitRepo();
+  const runtime = mkdtempSync(path.join(tmpdir(), 'tf-runtime-'));
+  const env = { ...proxyEnv('pr-pane/epics', log), GH_TOKEN: 'gho_epics', TF_JOURNAL: journal.file, XDG_RUNTIME_DIR: runtime };
+  const term = startClaude(terminal, { mod, env, cols: 160, cwd, loopWatch: '300' });
+  const loopIssues = () =>
+    promisify(execFile)(cli[0], [...cli.slice(1), 'state', '--json'], { cwd, env: { ...process.env, XDG_RUNTIME_DIR: runtime }, encoding: 'utf8' })
+      .then(({ stdout }) => (JSON.parse(stdout).issues as { number: number }[]).map(({ number }) => number), () => []);
   await expectTerminal(term.getByText(/▸ .*#120 Nest the pane \(1\/3\)/)).toBeVisible({ timeout: 15_000 });
   term.write('\x18');
   term.write('\t');
@@ -101,6 +112,7 @@ test('The ring stays on its row when a newer issue joins the list above it', asy
   term.write('\x1b[B');
   await expect.poll(holdsFocus(term, '#90 A plain issue')).toBe(true);
   proxyEnv('pr-pane/epics-newer', log);
+  await expect.poll(loopIssues, { timeout: 15_000 }).toContain(130);
   journal.write('changed: issues');
   await expectTerminal(term.getByText('#130 A newer issue')).toBeVisible({ timeout: 15_000 });
   await expect.poll(holdsFocus(term, '#90 A plain issue')).toBe(true);

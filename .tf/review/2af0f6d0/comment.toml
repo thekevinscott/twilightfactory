@@ -1,0 +1,9 @@
+target = "file"
+commit = "28ef99c8"
+file = "packages/docs/incidents.md"
+line = 1
+column = 1
+level = 3
+comment = "The specs from #1683 and #1678 aren't on main yet, so they don't carry `incident(...)` and the page names those issues instead. The incident spec only checks specs that are tagged, so nothing forces them to tag themselves when they land. The packages/gh tests tsconfig's rootDir widened to the repo root so app.test.ts can import tests/incidents.ts."
+source = "issue #1691"
+created = 2026-12-08T14:46:34Z

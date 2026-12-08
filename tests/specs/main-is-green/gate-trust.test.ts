@@ -5,10 +5,10 @@ import { parse } from 'yaml';
 const read = (name: string) => readFileSync(new URL(`../../../.github/workflows/${name}`, import.meta.url), 'utf8');
 const gate = parse(read('main-is-green.yml'));
 
-describe('A pull request cannot edit the gate it is judged by', () => {
-  // Both until main's copy listens to pull_request_target; a follow-up drops pull_request (#244).
-  test('the gate runs from the base branch, and from the pull request until main has that trigger', () => {
-    expect(Object.keys(gate.on).sort()).toEqual(['pull_request', 'pull_request_target']);
+describe('The gate it is judged by', () => {
+  // pull_request_target never starts on this public repo; Kevin dropped it, reversing #244 step 2 (Refs #1621).
+  test('the gate runs on pull_request alone', () => {
+    expect(Object.keys(gate.on)).toEqual(['pull_request']);
   });
 
   test('the gate carries no flag markers; flags are review files', () => {
@@ -21,9 +21,9 @@ describe('A pull request cannot edit the gate it is judged by', () => {
     expect(refs.filter(ref => /head|merge/.test(ref))).toEqual([]);
   });
 
-  test.each(['recheck-blocked.yml', 'recheck-run-ci.yml'])('%s finds the gate runs of both events', name => {
+  test.each(['recheck-blocked.yml', 'recheck-run-ci.yml'])('%s finds the gate runs of pull_request alone', name => {
     const workflow = read(name);
-    expect(workflow).toMatch(/for event in pull_request pull_request_target/);
-    expect(workflow).toContain('event=$event');
+    expect(workflow).not.toContain('pull_request_target');
+    expect(workflow).toContain('event=pull_request&');
   });
 });

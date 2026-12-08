@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>tf files</title>
+    <link rel="stylesheet" href="/style.css" />
+    <link rel="stylesheet" href="/files.css" />
+  </head>
+  <body>
+    <header class="masthead">
+      <h1>twilight <b>factory</b> · files</h1>
+      <nav class="pages"><a href="/">review</a><a href="/files/" aria-current="page">files</a></nav>
+      <svg class="skyline" viewBox="0 0 1200 56" preserveAspectRatio="none" aria-hidden="true">
+        <path d="M0 56V40h60V28h22v12h48V18h14V6h10v12h14v22h70V30l30-12v12l30-12v12l30-12v22h90V22h18V2h10v20h18v18h120V32h40V14h12v18h60V36l26-10v10l26-10v10l26-10v30h90V24h16V10h10v14h16v32h100V34h50V20h14v14h60V56Z" />
+        <rect class="lamp" x="152" y="10" width="3" height="3" />
+        <rect class="lamp" x="426" y="6" width="3" height="3" />
+        <rect class="lamp" x="1003" y="14" width="3" height="3" />
+      </svg>
+    </header>
+    <main id="files" class="browser"><p class="empty">Loading…</p></main>
+    <script type="module">
+      import { crumbs, fileView, folderView, relink } from '/files.js';
+
+      const main = document.querySelector('#files');
+      const path = location.pathname.replace(/^\/files\/?/, '').split('/').filter(Boolean).map(decodeURIComponent).join('/');
+      const LINE = /^#L\d+$/;
+
+      let shown = null;
+      // A link to a line opens a markdown file on its source, where the lines are.
+      let mode = LINE.test(location.hash) ? 'source' : 'preview';
+
+      const select = () => {
+        for (const row of main.querySelectorAll('tr.selected')) { row.classList.remove('selected'); }
+        const row = LINE.test(location.hash) ? main.querySelector(location.hash) : null;
+        if (!row) { return; }
+        row.classList.add('selected');
+        row.scrollIntoView({ block: 'center' });
+      };
+
+      const draw = () => {
+        const view = shown.kind === 'tree' ? folderView(shown) : fileView(shown, mode);
+        main.innerHTML = `<nav class="crumbs" aria-label="path">${crumbs(shown.repo, shown.path)}</nav>${view}`;
+        relink(main, shown.kind === 'tree' ? shown.path : shown.path.split('/').slice(0, -1).join('/'));
+        select();
+      };
+
+      const load = async () => {
+        const answer = await fetch(`/api/files/${path.split('/').map(encodeURIComponent).join('/')}`);
+        const body = await answer.json();
+        if (answer.status === 404) { throw new Error(`main has no ${path || 'files'}.`); }
+        if (!answer.ok) { throw new Error(body.error ?? `the file browser answered ${answer.status}`); }
+        shown = body;
+        document.title = `${path || body.repo} · tf files`;
+        draw();
+      };
+
+      main.addEventListener('click', event => {
+        const button = event.target.closest('[data-mode]');
+        if (!button) { return; }
+        ({ mode } = button.dataset);
+        draw();
+      });
+
+      globalThis.addEventListener('hashchange', select);
+
+      load().catch(error => {
+        main.replaceChildren(Object.assign(document.createElement('p'), { className: 'empty', textContent: error.message }));
+      });
+    </script>
+  </body>
+</html>
