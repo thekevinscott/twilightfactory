@@ -35,6 +35,10 @@ const closedPullRequests = (cwd: string, github: GitHub, repo: string, { onNotic
   return entity(async () => {
     const recent = await gh.recentPullRequests(github, repo);
     const pulled = await pullMain(cwd);
+    // A pull with nothing new prints nothing, so after a failed one it says main pulled again, which clears the pane's label (#1826).
+    if (pulled.lines.length === 0 && [...shown].some(line => line.startsWith("did not pull main: "))) {
+      pulled.lines.push("pulled main: already up to date");
+    }
     const notify = (fresh: string[]) => {
       for (const line of fresh) {
         if (!shown.has(line)) { onNotice(line); }

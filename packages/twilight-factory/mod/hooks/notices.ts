@@ -19,17 +19,17 @@ const noticeText = (line: string) => /^notice: (?!#\d)(?<text>.+)$/.exec(line)?.
 
 // A notice whose tail is a process's output shows in the chat as tf's fixed words; the output goes to the pane's
 // error rows (#849). tf's own reasons for not pulling stay in the chat. A sweep notice marks its output with a fixed
-// reason, which stays (#852).
-const OUTPUT: [RegExp, string?][] = [
+// reason, which stays (#852). A failed pull of main shows a fixed label in the rows, never git's stderr (#1826).
+const OUTPUT: [RegExp, string?, string?][] = [
   [/^after_pull failed: (?<output>.+)$/, 'rebuild after pull failed'],
-  [/^did not pull main: (?!uncommitted changes$|the checkout is on |There is no tracking information for main$)(?<output>.+)$/, 'did not pull main'],
+  [/^did not pull main: (?!uncommitted changes$|the checkout is on |There is no tracking information for main$)(?<output>.+)$/, 'did not pull main', "couldn't pull main"],
   [/^(?<fixed>.+?: (?:git|process check) failed): (?<output>.+)$/],
 ]
 
 const chatNotice = (text: string) => {
-  for (const [pattern, fixed] of OUTPUT) {
+  for (const [pattern, fixed, label] of OUTPUT) {
     const groups = pattern.exec(text)?.groups
-    if (groups?.output) { return { text: fixed ?? groups.fixed ?? text, output: groups.output } }
+    if (groups?.output) { return { text: fixed ?? groups.fixed ?? text, output: label ?? groups.output } }
   }
   return { text }
 }
@@ -60,6 +60,6 @@ export async function followNotices($: EngineInterface, repo: string, { onChange
     if (!text) { return }
     const notice = chatNotice(text)
     $.ui.log(`tf: ${notice.text}`)
-    if (notice.output) { onOutput?.(notice.output) } else if (text.startsWith('pulled main to ')) { onOutput?.(undefined) }
+    if (notice.output) { onOutput?.(notice.output) } else if (text.startsWith('pulled main')) { onOutput?.(undefined) }
   })
 }
