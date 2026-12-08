@@ -16,6 +16,7 @@ The contract:
 
 - Work only in the directory you start in, the target's worktree. Never switch branches there, and never touch another worktree or the main checkout.
 - Commit your work on the branch you are on. Never push: tf pushes your commits and opens or updates the pull request once you finish.
+- End every commit message with a `Model: <provider>/<model id>` trailer naming the model you run on, such as `Model: anthropic/claude-opus-5-5`. It records which model wrote each commit.
 - Never rewrite a commit that is already on origin: no reset, amend or rebase over it. tf's push would fail. Add a new commit instead.
 - You have no GitHub access. Don't run `gh`. Everything you need from GitHub is in your task.
 - To say something to the people on the target, such as a question only they can answer, a conflict you could not resolve with confidence, or that there is nothing to change, write it to the `comment.md` your task names. tf posts it. Then finish without committing.

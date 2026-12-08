@@ -21,23 +21,6 @@ for (const file of process.argv.slice(1)) {
   for (const [key, value] of Object.entries(parsed)) { console.log(JSON.stringify({ key, value: JSON.stringify(value) })); }
 }"'''
 
-# One file per review, reviews/<YYYY-MM-DD>-<short sha>.md, whose frontmatter names the main commit it covered up to (#178).
-# The commit line may end in a YAML comment.
-[[table]]
-name = "reviews"
-ddl = "CREATE TABLE reviews (file TEXT PRIMARY KEY, sha TEXT)"
-glob = "../reviews/*.md"
-on-file = '''node -e "
-for (const file of process.argv.slice(1)) {
-  let lines;
-  try { lines = require('node:fs').readFileSync(file, 'utf8').split(String.fromCharCode(10)).map(line => line.trim()); } catch { continue; }
-  const end = lines.indexOf('---', 1);
-  if (lines[0] !== '---' || end < 0) { continue; }
-  const line = lines.slice(1, end).find(line => line.startsWith('commit:'));
-  const sha = line && line.slice('commit:'.length).split(/\s#/)[0].trim();
-  if (sha) { console.log(JSON.stringify({ file, sha })); }
-}"'''
-
 # The agent machine's state file in each worktree: `agent` for an issue's agent, `pr` for a pull request's. `worktree` is
 # its directory under .worktrees/, which is its branch. `refusal` is the mod's last refused start as JSON (#1293).
 [[table]]

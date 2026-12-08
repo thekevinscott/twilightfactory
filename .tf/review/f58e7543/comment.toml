@@ -5,3 +5,5 @@ line = 29
 column = 1
 level = 2
 comment = "The spec requires at least one review file in the repo, so the per-file field check is never empty. If reviewed files are ever deleted rather than kept, this assertion needs to go."
+source = "issue #1445"
+created = 2026-12-08T01:11:48Z

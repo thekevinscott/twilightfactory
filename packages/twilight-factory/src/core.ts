@@ -11,7 +11,6 @@ import { type ClosedReactions, pullRequestEvents } from "./pull-request-events.j
 import { pullRequestFacts } from "./pull-request-facts.js";
 import { addComment, type Comment, stopAgentEndWatches, tickPullRequestNumber, tickPullRequests } from "./pull-request-tick.js";
 import { pausedLine, unlessRateLimit } from "./rate-limit.js";
-import { isFull, reviewBar, reviewSize, unreviewedLines } from "./review-bar.js";
 import { tickScheduledAgents } from "./scheduled-agents.js";
 import { githubToken, NoClientIdError, type Verification } from "./token.js";
 import { type IssueStatus, paneIssues } from "./pane-issues.js";
@@ -25,7 +24,6 @@ export interface Screen {
   warn: (warning: string | undefined) => void;
   issues: (issues: IssueStatus[]) => void;
   fail: (message: string) => void;
-  review: (bar: { text: string; full: boolean }) => void;
   notify: (text: string) => void;
 }
 
@@ -52,9 +50,6 @@ export interface Reactions {
   closed: ClosedReactions;
   onError: (error: unknown) => void;
 }
-
-// The rip cord: what a full review bar does is undecided (#178).
-const pullRipCord = (_lines: number) => undefined;
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
@@ -161,17 +156,6 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
     pullRequestWarnings.add(line);
   };
 
-  const showReview = async () => {
-    try {
-      const size = reviewSize(await loadConfig(cwd));
-      const lines = await unreviewedLines(cwd);
-      screen.review({ text: reviewBar(lines, size), full: isFull(lines, size) });
-      if (isFull(lines, size)) { pullRipCord(lines); }
-    } catch (error) {
-      screen.review({ text: `review: ${message(error).split("\n")[0]}`, full: true });
-    }
-  };
-
   // Pull requests whose events asked for their machine alone (#1112), and whether every open one's is due.
   const eventPullRequests = new Set<number>();
   let everyPullRequest = false;
@@ -217,8 +201,6 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
       const launch = (name: string) => requestAgent(agentRequests, { kind: "agent", name });
       await tickScheduledAgents({ github: clientFor(token), repo, cwd, launch }, unlessRateLimit(error => screen.notify(`tf: scheduled agents: ${message(error)}`)));
     })),
-    // Reads only git, so it shows while signed out.
-    review: entity(showReview),
     // What a screen's state shows, read here so a screen's read sends nothing (#1391).
     state: entity(whenSignedIn(async (token, repo) => {
       await readState?.({ github: socketClient(token), repo }).catch(unlessRateLimit(error => screen.notify(`tf: state: ${message(error)}`)));
@@ -235,7 +217,7 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
         // Stopped while the config loaded.
         if (stopped) { return; }
         const hub = gh.subscriptions({ github, repo: () => githubRepo(cwd) });
-        const { main, pane: issues, pullRequests, agents: tendAgents, scheduled, review, state } = machines;
+        const { main, pane: issues, pullRequests, agents: tendAgents, scheduled, state } = machines;
         const stops = [
           // Main's own GH reruns it when its runs, head or red issues change; `refresh` stands for the clock.
           listen(hub, { watch: every, timer: refresh }, () => void main()),
@@ -243,11 +225,10 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
           listen(hub, { endpoints: [gh.openIssuesEndpoint], watch: every }, () => void issues()),
           // The timer stands for the pull request agents' processes and worktrees.
           listen(hub, { endpoints: [gh.openPullsEndpoint], watch: every, timer: refresh }, () => void pullRequests()),
-          // Agents are processes in worktrees; the review bar reads git. No listener reaches either, so a timer does.
+          // Agents are processes in worktrees. No listener reaches them, so a timer does.
           listen(hub, { watch: every, timer: refresh }, () => void tendAgents()),
           // A cron and the agents' state files: the clock stands for both.
           listen(hub, { watch: every, timer: refresh }, () => void scheduled()),
-          listen(hub, { watch: every, timer: refresh }, () => void review()),
           // Only gh events, no timer (#1391).
           listen(hub, { endpoints: [gh.mainRunsEndpoint, gh.headEndpoint, gh.redIssuesEndpoint, gh.openIssuesEndpoint, gh.openPullsEndpoint, gh.recentCommentsEndpoint], watch: every }, () => void state()),
         ];

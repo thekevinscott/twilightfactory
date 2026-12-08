@@ -4,7 +4,7 @@ import { expect, test } from 'vitest';
 
 // #1393: user commands write to GitHub through packages/gh's functions, so gh owns pacing, queues and caching.
 const SRC = path.resolve(import.meta.dirname, '../../../packages/twilight-factory/src');
-const COMMANDS = ['claim.ts', 'close.ts', 'mark-reviewed.ts'];
+const COMMANDS = ['claim.ts', 'close.ts'];
 
 test.each(COMMANDS)('%s calls GitHub only through packages/gh', file => {
   const source = readFileSync(path.join(SRC, file), 'utf8');

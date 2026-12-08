@@ -76,7 +76,7 @@ const start = (terminal: Parameters<typeof startClaude>[0], cwd: string, log: st
 
 // Up from the first issue to the status, then right past review and release to the robot button.
 const openAgents = async (term: Term) => {
-  await expectTerminal(term.getByText(/review [▱▰]+/)).toBeVisible({ timeout: 15_000 });
+  await expectTerminal(term.getByText(/review +release/)).toBeVisible({ timeout: 15_000 });
   term.write('\x18');
   term.write('\t');
   await until(ringHolds(term, /#91 /));
