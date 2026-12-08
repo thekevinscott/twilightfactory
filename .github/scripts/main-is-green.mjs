@@ -1,9 +1,5 @@
 // The "Main is green" gate. A pull request labeled run-ci passes or fails with its own
 // tests.yml run on its head; any other pull request passes or fails with main.
-import { execFileSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 export const RUN_CI_LABEL = 'run-ci';
@@ -28,36 +24,7 @@ export const latestFix = pulls =>
     .filter(pull => pull.merged_at && pull.labels.some(label => label.name === RUN_CI_LABEL))
     .sort((a, b) => b.merged_at.localeCompare(a.merged_at))[0] ?? null;
 
-// tests.yml jobs with continue-on-error: their failure doesn't fail the run.
-const NOT_GATES = new Set(['median', 'recheck-run-ci']);
-const SHARD = /^tests \((?<shard>\d+)\/\d+\)$/;
-const failed = conclusion => conclusion === 'failure' || conclusion === 'timed_out' || conclusion === 'cancelled';
-
-// What a run failed: each failed test as `file > name`, a file that failed with no failed test by its file,
-// and each other failed job by its name. Null when a failed shard left no failure to compare.
-// `reports` maps a shard number to its vitest JSON report.
-export const runFailures = (jobs, reports) => {
-  const failures = [];
-  for (const job of jobs) {
-    if (!failed(job.conclusion) || NOT_GATES.has(job.name)) { continue; }
-    const shard = SHARD.exec(job.name)?.groups.shard;
-    if (shard === undefined) {
-      failures.push(job.name);
-      continue;
-    }
-    const files = (reports[shard]?.testResults ?? []).filter(file => file.status === 'failed');
-    if (files.length === 0) { return null; }
-    for (const file of files) {
-      const tests = file.assertionResults.filter(test => test.status === 'failed');
-      failures.push(...(tests.length === 0 ? [file.name] : tests.map(test => `${file.name} > ${test.fullName}`)));
-    }
-  }
-  return failures;
-};
-
-export const newFailures = (own, onMain) => (own === null || onMain === null ? null : own.filter(failure => !onMain.includes(failure)));
-
-const decideRunCi = (ownRun, mainRun, beyondMain) => {
+const decideRunCi = ownRun => {
   if (ownRun === null) {
     return { pass: false, dispatch: true, message: `${RUN_CI_LABEL}: no ${WORKFLOW} run on this head; dispatched one, waiting on it` };
   }
@@ -67,22 +34,14 @@ const decideRunCi = (ownRun, mainRun, beyondMain) => {
   if (ownRun.conclusion === 'success') {
     return { pass: true, dispatch: false, message: `${RUN_CI_LABEL}: this head is green: ${ownRun.html_url}` };
   }
-  if (mainRun !== null && isRed(mainRun) && beyondMain?.length === 0) {
-    return {
-      pass: true,
-      dispatch: false,
-      message: `${RUN_CI_LABEL}: this head fails only what main fails: ${ownRun.html_url}, main ${mainRun.html_url}`,
-    };
-  }
-  const beyond = beyondMain?.length ? `; beyond main: ${beyondMain.slice(0, 5).join(', ')}` : '';
-  return { pass: false, dispatch: false, message: `${RUN_CI_LABEL}: this head is red (${ownRun.conclusion}): ${ownRun.html_url}${beyond}` };
+  return { pass: false, dispatch: false, message: `${RUN_CI_LABEL}: this head is red (${ownRun.conclusion}): ${ownRun.html_url}` };
 };
 
 // `fix` is the latest fix pull request and its own tests.yml run, given only when main's head is that pull request's code
 // and main has not run on it since: its green run already tested main's code, so main counts as green (#498).
-// `newFailures` is what the run on the head failed beyond main's last run, or null when that is unknown (#1048).
-export const decide = ({ optedIn, ownRun = null, mainRun = null, fix = null, newFailures: beyondMain = null }) => {
-  if (optedIn) { return decideRunCi(ownRun, mainRun, beyondMain); }
+// A run-ci pull request passes only when its own run passed in full: no partial fixes (#1701).
+export const decide = ({ optedIn, ownRun = null, mainRun = null, fix = null }) => {
+  if (optedIn) { return decideRunCi(ownRun); }
   if (mainRun === null || !isRed(mainRun)) {
     return { pass: true, dispatch: false, message: 'main is green' };
   }
@@ -140,29 +99,7 @@ const main = async () => {
     const mainRun = await lastMainRun();
     return decide({ optedIn, mainRun, fix: mainRun !== null && isRed(mainRun) ? await fixOnHead(mainRun) : null });
   };
-  const failuresOf = async runId => {
-    const { jobs } = await api(`/actions/runs/${runId}/jobs?per_page=100`);
-    const dir = mkdtempSync(join(tmpdir(), `run-${runId}-`));
-    try {
-      execFileSync('gh', ['run', 'download', String(runId), '--repo', REPO, '--pattern', 'test-results-*', '--dir', dir], { stdio: 'inherit' });
-    } catch {
-      // No reports: a failed shard then counts as unknown.
-    }
-    const reports = {};
-    for (const job of jobs) {
-      const shard = SHARD.exec(job.name)?.groups.shard;
-      const path = join(dir, `test-results-${shard}`, `shard-${shard}.json`);
-      if (shard !== undefined && existsSync(path)) { reports[shard] = JSON.parse(readFileSync(path, 'utf8')); }
-    }
-    return runFailures(jobs, reports);
-  };
-  const decideOwn = async () => {
-    const ownRun = (await runs(`head_sha=${HEAD_SHA}&per_page=1`))[0] ?? null;
-    if (ownRun?.status !== 'completed' || ownRun.conclusion === 'success') { return decide({ optedIn, ownRun }); }
-    const mainRun = await lastMainRun();
-    if (mainRun === null || !isRed(mainRun)) { return decide({ optedIn, ownRun, mainRun }); }
-    return decide({ optedIn, ownRun, mainRun, newFailures: newFailures(await failuresOf(ownRun.id), await failuresOf(mainRun.id)) });
-  };
+  const decideOwn = async () => decide({ optedIn, ownRun: (await runs(`head_sha=${HEAD_SHA}&per_page=1`))[0] ?? null });
   const result = optedIn ? await decideOwn() : await decideMain();
 
   if (result.dispatch) {

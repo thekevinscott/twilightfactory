@@ -42,7 +42,7 @@ A PR that modifies or deletes an existing file under `tests/specs/` must link th
 
 ## Pull requests
 
-The repo requires one check, "Main is green", on purpose. It fails every pull request while the last tests run on `main` is red. A pull request that fixes a red `main` gets the `run-ci` label, which judges it by its own tests run instead. It passes when that run fails nothing beyond what main's last run failed. No test checks are required: tests run on `main` after the merge, guarded by tf's state machine. Don't add required checks or propose them.
+The repo requires one check, "Main is green", on purpose. It fails every pull request while the last tests run on `main` is red. A pull request that fixes a red `main` gets the `run-ci` label, which judges it by its own tests run instead. It passes only when that run passes in full: no partial fixes (#1701). Until then the fixer stays on the same issue and pull request, and tf restarts it on each failed run. No test checks are required: tests run on `main` after the merge, guarded by tf's state machine. Don't add required checks or propose them.
 
 Open every PR body with one or two plain sentences on what the PR does and why, before the `Fixes #N` line. tf's review view shows that summary.
 
