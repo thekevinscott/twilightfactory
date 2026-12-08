@@ -287,7 +287,8 @@ export const register: Register = on => {
     const [live, faded, open] = [await read($, agents), await read($, fading), await read($, expanded)]
     table = rowKeys(shown, faded, open, room)
     const back = follow([...STATUS_KEYS, ...table.flat(), ...(popover?.keys ?? [])])
-    if (back) { $.clock.after(REFOCUS_MS, () => void $.ui.focus({ requestId: PANE, key: back }).catch(() => undefined)) }
+    // A key in the beat before it fires has moved the ring on, so it stays where that key put it.
+    if (back) { $.clock.after(REFOCUS_MS, () => (session.ringed === back ? void $.ui.focus({ requestId: PANE, key: back }).catch(() => undefined) : undefined)) }
     const { Box } = ui
     return (
       <Box flexDirection="column" flexGrow={1} minHeight={columnHeight(e.props.placement, e.props.scroll.bodyRows, popover?.rows)}>
