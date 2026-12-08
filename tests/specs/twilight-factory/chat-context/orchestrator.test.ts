@@ -6,7 +6,7 @@ import { expect } from 'vitest';
 const session = fileURLToPath(new URL('./session.mjs', import.meta.url));
 
 const chat = (terminal, { fixture = 'chat-context/repo', log, args = {} }: { fixture?: string; log?: string; args?: object }, ...tools: string[]) =>
-  terminal(['node', session, ...tools].join(' '), {
+  terminal(['env', '-C', gitRepo(), 'node', session, ...tools].join(' '), {
     cols: 300,
     env: { ...proxyEnv(fixture, log), GH_TOKEN: 'gho_chat', TOOL_ARGS: JSON.stringify(args) },
   });
