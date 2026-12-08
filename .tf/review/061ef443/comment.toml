@@ -1,0 +1,9 @@
+target = "file"
+commit = "d06bc8f7"
+file = "packages/state-machines/pull-request/src/pull-request.ts"
+line = 31
+column = 3
+level = 0
+comment = "Pull-request machine change: an optional `feeder` input sends a feeder with no agent work to WAIT, so no SET_TO_AUTOMERGE and no STUCK under trains."
+source = "issue #1802"
+created = 2026-12-08T21:37:44Z
