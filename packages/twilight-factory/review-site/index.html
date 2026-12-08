@@ -25,7 +25,7 @@
     <main id="reviews"><p class="empty">Loading…</p></main>
     <script type="module">
       import { card } from "./card.js";
-      import { order, position, step } from "./deck.js";
+      import { order, position, requeue, step } from "./deck.js";
 
       const NONE = 'No review files in .tf/review/.';
       const main = document.querySelector('#reviews');
@@ -35,6 +35,7 @@
       const forward = document.querySelector('[data-step="1"]');
 
       let reviews = [];
+      let skipped = [];
       let index = 0;
       let shown = null;
 
@@ -58,7 +59,7 @@
       };
 
       const load = async () => {
-        reviews = order(await (await fetch('/api/reviews')).json());
+        reviews = order(await (await fetch('/api/reviews')).json(), skipped);
         tally.textContent = [
           count(review => !review.reviewed, 'open'),
           count(review => !review.reviewed && review.level === 0, 'at level 0'),
@@ -84,6 +85,14 @@
         button.disabled = true;
         await fetch(`/api/reviews/${encodeURIComponent(button.dataset.mark)}/reviewed`, { method: 'POST' });
         await load();
+      });
+
+      main.addEventListener('click', event => {
+        const button = event.target.closest('[data-skip]');
+        if (!button) { return; }
+        skipped = requeue(skipped, button.dataset.skip);
+        reviews = order(reviews, skipped);
+        show();
       });
 
       const reload = () => load().catch(error => { main.textContent = String(error); });
