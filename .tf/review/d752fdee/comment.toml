@@ -1,0 +1,9 @@
+target = "file"
+commit = "1ae5a707"
+file = "packages/twilight-factory/src/current-state.ts"
+line = 61
+column = 1
+level = 3
+comment = "60s wait on an unheard input picked without Kevin; past it the tick errors as `main: error: no answer from GitHub for <input> in 60s` and the next tick tries again."
+source = "issue #1486"
+created = 2026-12-08T02:40:54Z
