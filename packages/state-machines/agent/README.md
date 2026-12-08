@@ -12,7 +12,7 @@ Parameters:
 | DELIVER | CREATE_PR, or PUSH once the PR exists | PUSH | CREATE_PR from `agent-<name>` |
 | after DELIVER | keep the state file | delete the state file | keep the state file |
 | also a change | — | a new commit on the PR's base while the PR conflicts | — |
-| COMMENT | posts nothing: a blocked agent's issue gets a blocked-by link and stays open; otherwise the agent starts again | posts on the PR | files each `.state/issues/*.md` with `fileReportedIssues` (#1120), under `agent.json`'s `label` and linking the run |
+| COMMENT | posts nothing: a blocked agent's issue gets a blocked-by link and stays open; otherwise the agent starts again | posts on the PR; a `run-ci` PR's posts nothing, like an issue's: its blocker is linked on the issue it fixes, otherwise the agent starts again (#1663) | files each `.state/issues/*.md` with `fileReportedIssues` (#1120), under `agent.json`'s `label` and linking the run |
 
 Inputs:
 - the worktree (git)
@@ -48,7 +48,7 @@ An agent working on a `run-ci` pull request, the fixer's for a failing `main`, h
 
 A finished agent's commits are delivered before a change on the target starts it again, so a restart never throws away committed work (#1548).
 
-The machine writes the state file; the agent never does. A pull request's agent writes code and, if it has something to say, `comment.md` next to the state file. An issue's agent never comments (#1463): with nothing to change it commits a review file, which its pull request merges and so closes the issue. One that is blocked writes `blocked-by.md` there instead: `#N` for the issue it waits on, or a title line and body for tf to file. "Comment posted?" reads `finished` in the state file. There is no `complete` label, and no issue rests: an issue's agent that ends with no commits and no blocker starts again (#1463).
+The machine writes the state file; the agent never does. A pull request's agent writes code and, if it has something to say, `comment.md` next to the state file. A `run-ci` pull request fixes a failing `main`, so its agent is the fixer: its prompt has no `comment.md` exit, and one that ends with no commits starts again until it fixes main or names a blocker (#1663). An issue's agent never comments (#1463): with nothing to change it commits a review file, which its pull request merges and so closes the issue. One that is blocked writes `blocked-by.md` there instead: `#N` for the issue it waits on, or a title line and body for tf to file. "Comment posted?" reads `finished` in the state file. There is no `complete` label, and no issue rests: an issue's agent that ends with no commits and no blocker starts again (#1463).
 
 Actions:
 - **CREATE_WORKTREE**: deterministically checks out the worktree if it is missing, writes the state file as `{ "state": "not-started", "tries": 0 }`, and runs `worktree_setup` from `.twilightfactory.toml` in it, such as the repo's install (#1265). A setup that fails still starts the agent. `.state/` is gitignored.

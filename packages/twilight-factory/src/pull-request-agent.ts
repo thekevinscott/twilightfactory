@@ -22,9 +22,11 @@ const failedRunStep = (failedRun: string | undefined) =>
 
 const fixerOpening = (runCi: boolean | undefined) => (runCi ? `${FIXER}\n\n` : "");
 
-// The fixer finishes only with commits, so it gets no comment.md step.
-const commentStep = (runCi: boolean | undefined) =>
-  runCi ? "" : `6. Write to \`${commentDir}/comment.md\` only when there is nothing to change, such as a reply to a comment that asks a question. tf posts it on the pull request.\n`;
+// The fixer finishes only with commits or a blocker: a comment.md exit let it rest while main failed (#1663).
+const exitStep = (runCi: boolean | undefined) =>
+  runCi
+    ? `6. Never stop with no commits while main fails; find the cause and fix it forward. If another issue must land first, or a tool call you need is refused, write \`#N\` for that issue, or a title line and a body for tf to file, to \`${commentDir}/blocked-by.md\`. tf starts you again until a fix is committed.`
+    : `6. Write to \`${commentDir}/comment.md\` only when there is nothing to change, such as a reply to a comment that asks a question. tf posts it on the pull request.`;
 
 // What the "Main is green" gate blocks on, so the agent doesn't take them for main's failures (#1664).
 const beyondMainSection = (beyondMain: readonly string[]) =>
@@ -48,7 +50,8 @@ export const pullRequestAgentPrompt = (
 3. Lint and typecheck if the repository has them. Do not run the test suite; CI runs it. To check a spec, prefer \`tf test <spec>\`, which runs it on GitHub Actions, to a local run.
 4. Commit your work. Do not push: tf pushes your commits.
 5. Nobody will answer a question. When you hit one, such as a conflict with no clear resolution, decide yourself: pick the simplest choice that fits, and commit. Flag the decision with a \`.tf/review/{hash}/comment.toml\` file from AGENTS.md (\`level\` 0 most important to 4 least), committed with the change, with one line on why. Set \`source = "pr #${pr.number}"\` and \`created\` to the time you write it.
-${commentStep(pr.runCi)}${pr.runCi ? 6 : 7}. Decisions: before you finish, check your change against Kevin's decisions: the issue the pull request fixes, the AGENTS.md rules and the machine READMEs. Your hand-back needs a \`Decisions:\` section that names every decision the change touches and says whether it keeps or overrides it. An override needs a review file at \`level = 0\`, with one line on why. When it touches none, write \`None\`.${failedRunSection(failedRun, beyondMain)}
+${exitStep(pr.runCi)}
+7. Decisions: before you finish, check your change against Kevin's decisions: the issue the pull request fixes, the AGENTS.md rules and the machine READMEs. Your hand-back needs a \`Decisions:\` section that names every decision the change touches and says whether it keeps or overrides it. An override needs a review file at \`level = 0\`, with one line on why. When it touches none, write \`None\`.${failedRunSection(failedRun, beyondMain)}
 
 Comments on the pull request, oldest first:
 

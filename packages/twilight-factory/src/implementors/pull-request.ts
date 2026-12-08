@@ -39,7 +39,7 @@ export interface PullRequestAgentContext {
   github: GitHub;
   repo: string;
   cwd: string;
-  pr: PullRequestRef;
+  pr: PullRequestRef & { labels?: string[] };
   launch: AgentTarget["launch"];
   runCi?: boolean;
 }
@@ -47,27 +47,32 @@ export interface PullRequestAgentContext {
 // Only an issue's PR has a body tf wrote, so only that one follows its branch (#1188).
 const ISSUE_BRANCH = /^issue-(?<issue>\d+)$/;
 
-export const pullRequestAgent = ({ github, repo, cwd, pr, launch, runCi = false }: PullRequestAgentContext): AgentTarget => ({
-  github,
-  repo,
-  cwd,
-  number: pr.number,
-  branch: pr.head,
-  from: pr.head,
-  stateFile: PULL_REQUEST_STATE_FILE,
-  launch,
-  // A push to a merged PR's branch leaves the PR merged at its old head, so nobody would read those commits (#1806).
-  deliver: async dir => {
-    if (await gh.pullRequestMerged(github, repo, pr.number)) {
-      await git(dir, "update-ref", `refs/tf/undelivered/${pr.head}`, "HEAD");
-      return;
-    }
-    const issue = ISSUE_BRANCH.exec(pr.head)?.groups?.issue;
-    const body = issue ? await pullRequestBody(dir, Number(issue)) : undefined;
-    await push(dir, pr.head);
-    if (body !== undefined) { await gh.updatePullRequestBody(github, repo, pr.number, body); }
-  },
-  delivered: dir => pushed(dir, pr.head),
-  keepStateFile: false,
-  pushesEarly: async () => runCi,
-});
+// A run-ci PR fixes a failing main. Its agent is the fixer, so like an issue's it never rests on a comment (#1663).
+export const pullRequestAgent = ({ github, repo, cwd, pr, launch, runCi = false }: PullRequestAgentContext): AgentTarget => {
+  const issue = ISSUE_BRANCH.exec(pr.head)?.groups?.issue;
+  const fixer = runCi || (pr.labels?.includes(gh.RUN_CI_LABEL) ?? false);
+  return {
+    github,
+    repo,
+    cwd,
+    number: pr.number,
+    branch: pr.head,
+    from: pr.head,
+    stateFile: PULL_REQUEST_STATE_FILE,
+    launch,
+    // A push to a merged PR's branch leaves the PR merged at its old head, so nobody would read those commits (#1806).
+    deliver: async dir => {
+      if (await gh.pullRequestMerged(github, repo, pr.number)) {
+        await git(dir, "update-ref", `refs/tf/undelivered/${pr.head}`, "HEAD");
+        return;
+      }
+      const body = issue ? await pullRequestBody(dir, Number(issue)) : undefined;
+      await push(dir, pr.head);
+      if (body !== undefined) { await gh.updatePullRequestBody(github, repo, pr.number, body); }
+    },
+    delivered: dir => pushed(dir, pr.head),
+    keepStateFile: false,
+    pushesEarly: async () => fixer,
+    ...(fixer ? { restarts: true, ...(issue ? { blockedOn: Number(issue) } : {}) } : {}),
+  };
+};
