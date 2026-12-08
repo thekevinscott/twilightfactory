@@ -1,0 +1,9 @@
+target = "file"
+commit = "09983f35"
+file = "packages/twilight-factory/src/core.ts"
+line = 84
+column = 1
+level = 2
+comment = "Guess: the state build now reads main from the loop's main GH, not its own one-shot listing, and a held read waits for the loop's first state read. A GH poll set off by a new listener only reads the new types from the last poll's listing. Picked so main's runs are listed once (#1390) and `tf state --json` stops racing the loop's first reads."
+source = "pr #1593"
+created = 2026-12-08T12:39:47Z

@@ -48,9 +48,6 @@ export interface LoopReads {
   state: () => Promise<object>;
   status: () => Promise<string[]>;
   issue?: (number: number) => Promise<object>;
-  // The loop's first read of what a screen shows. The socket listens before it ends, and state and issue answer from
-  // what it holds, so they wait for it (#1667).
-  ready?: Promise<unknown>;
   prompt?: (kind: "issue" | "pr", number: number) => Promise<object>;
   // The rest read the checkout's one dirsql instance, which is the loop's (#1474).
   agentPrompt?: (name: string) => Promise<object>;
@@ -107,17 +104,18 @@ const latest = (build: () => Promise<object>, buildMs: number) => {
       });
     return building;
   };
+  const late: Warning = { kind: "deadline", text: "GitHub is slow: the last read passed its deadline" };
   return () => {
-    const fresh = rebuild();
     const shown = last;
+    // A dropped build is reported once, on the read after it, which starts no build; the next read builds afresh (#1352).
+    if (shown && missed) {
+      missed = undefined;
+      return Promise.resolve({ ...shown, warnings: [late, ...(shown.warnings ?? [])] });
+    }
+    const fresh = rebuild();
     if (!shown) { return fresh; }
     const quick = fresh.catch(() => undefined);
-    return Promise.race([quick, sleep(QUICK_MS, undefined, { ref: false })]).then(built => {
-      if (built) { return built; }
-      if (!missed) { return shown; }
-      const late: Warning = { kind: "deadline", text: "GitHub is slow: the last read passed its deadline" };
-      return { ...shown, warnings: [late, ...(shown.warnings ?? [])] };
-    });
+    return Promise.race([quick, sleep(QUICK_MS, undefined, { ref: false })]).then(built => built ?? shown);
   };
 };
 
@@ -135,16 +133,12 @@ export const serveActiveSession = (repo: string, reads?: LoopReads, { buildMs = 
   mkdirSync(path.dirname(file), { recursive: true });
   // systemd keeps the loop single, so a socket already there is left by a loop that died.
   rmSync(file, { force: true });
-  const afterReady = <Args extends unknown[]>(from: (...args: Args) => Promise<object>) => async (...args: Args) => {
-    await reads?.ready?.catch(() => undefined);
-    return from(...args);
-  };
-  const state = reads && latest(afterReady(reads.state), buildMs);
+  const state = reads && latest(reads.state, buildMs);
   const lines = reads && latest(async () => ({ lines: await reads.status() }), buildMs);
   const readsAt = new Map<string, (url: URL) => Promise<object>>(
     state && lines ? [["/state", url => withAnswerWarnings(repo, state, url.searchParams.get("session") ?? undefined)], ["/status", lines]] : [],
   );
-  const asked = reads?.issue && afterReady(reads.issue);
+  const asked = reads?.issue;
   if (asked) { readsAt.set("/issue", url => asked(Number(url.searchParams.get("number")))); }
   const param = (url: URL, name: string) => url.searchParams.get(name) ?? "";
   const prompt = reads?.prompt;
