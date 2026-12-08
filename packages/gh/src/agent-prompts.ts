@@ -2,7 +2,7 @@
 // what its client holds, so these send only what it doesn't hold yet (#1403).
 import type { Octokit } from "@octokit/rest";
 import { issuePullRequests } from "./fix-pull-requests.js";
-import { headRun, isRed, RUN_CI_LABEL, type Run, WORKFLOW } from "./index.js";
+import { headRun, isRed, RED_LABEL, RUN_CI_LABEL, type Run, WORKFLOW } from "./index.js";
 
 const split = (repo: string) => {
   const [owner = "", name = ""] = repo.split("/");
@@ -26,6 +26,8 @@ export interface IssueThread {
   title: string;
   body: string;
   comments: ThreadComment[];
+  // Labeled red: the fixer's issue (#1630).
+  red: boolean;
   // Its pull requests closed without merging, each with its comments (#1115).
   rejected: { url: string; comments: ThreadComment[] }[];
 }
@@ -37,7 +39,8 @@ export const issueThread = async (github: Octokit, repo: string, issue: number):
   ]);
   const closed = await issuePullRequests(github, repo, issue, { closed: true }).then(pulls => pulls.filter(pr => pr.closed && !pr.merged), () => []);
   const rejected = await Promise.all(closed.map(async pr => ({ url: pr.url, comments: await threadComments(github, repo, pr.number) })));
-  return { title: data.title, body: data.body ?? "", comments, rejected };
+  const red = (data.labels ?? []).some(label => (typeof label === "string" ? label : label.name) === RED_LABEL);
+  return { title: data.title, body: data.body ?? "", comments, red, rejected };
 };
 
 export interface PullRequestThread {
@@ -46,6 +49,8 @@ export interface PullRequestThread {
   head: string;
   base: string;
   comments: ThreadComment[];
+  // Labeled run-ci: the fixer's pull request (#1630).
+  runCi: boolean;
   // A run-ci pull request is judged by its own tests run (#893): its run at the head, when that failed or timed out.
   failedRun?: Run;
 }
@@ -60,6 +65,7 @@ export const pullRequestThread = async (github: Octokit, repo: string, number: n
     head: data.head.ref,
     base: data.base.ref,
     comments,
+    runCi,
     ...(run && isRed(run) ? { failedRun: run } : {}),
   };
 };
