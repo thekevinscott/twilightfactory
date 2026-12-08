@@ -54,7 +54,7 @@ test('After three tries on a conflicting push, tf resets the worktree to the rem
   const { cwd, dir, stateFile } = conflicting(3);
   const { github, posted } = commentingGitHub();
   const target = pullRequestAgent({ github, repo, cwd, pr, launch: async () => undefined });
-  expect(await agentStep(target, { labels: [], lastChange: undefined })).toBe('DELIVER');
+  expect(await agentStep(target, { lastChange: undefined })).toBe('DELIVER');
   expect(head(dir, 'HEAD')).toBe(head(dir, 'origin/issue-12'));
   expect(JSON.parse(readFileSync(stateFile, 'utf8'))).toEqual({ state: 'not-started', tries: 3 });
   expect(posted).toEqual([]);
@@ -65,12 +65,13 @@ test('After six tries on a conflicting push, tf resets the worktree and stops re
   const { github, posted, labels } = commentingGitHub();
   const launched: string[] = [];
   const target = pullRequestAgent({ github, repo, cwd, pr, launch: async worktree => { launched.push(worktree); } });
-  expect(await agentStep(target, { labels: [], lastChange: undefined })).toBe('DELIVER');
+  expect(await agentStep(target, { lastChange: undefined })).toBe('DELIVER');
   expect(head(dir, 'HEAD')).toBe(head(dir, 'origin/issue-12'));
-  expect(JSON.parse(readFileSync(stateFile, 'utf8'))).toEqual({ state: 'complete', tries: 6 });
-  // The reset leaves no commits to deliver; the complete label is what stops the agent without a comment.
-  expect(labels).toEqual(['complete']);
-  expect(await agentStep(target, { labels, lastChange: undefined })).toBe('WAIT');
+  // The reset leaves no commits to deliver; marking the run finished stops the agent without a comment, and #1463
+  // dropped the complete label that did it before.
+  expect(JSON.parse(readFileSync(stateFile, 'utf8'))).toEqual({ state: 'complete', tries: 6, finished: true });
+  expect(labels).toEqual([]);
+  expect(await agentStep(target, { lastChange: undefined })).toBe('WAIT');
   expect(launched).toEqual([]);
   expect(posted).toEqual([]);
 });

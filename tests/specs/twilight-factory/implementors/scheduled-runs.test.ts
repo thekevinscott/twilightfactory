@@ -34,7 +34,7 @@ const setup = (agent: { name: string; cron: string; label: string; runs?: number
     if (pathname === '/repos/owner/name/pulls') { return []; }
     return {};
   });
-  const context = { github: github.github, repo, cwd, launch: () => () => Promise.resolve() };
+  const context = { github: github.github, repo, cwd, pullRequests: { branch: async () => [], refresh: () => undefined }, launch: () => () => Promise.resolve() };
   const dir = path.join(cwd, '.worktrees', `agent-${agent.name}`);
   return { dir, github, step: () => scheduledStep(context, agent, NOW) };
 };
