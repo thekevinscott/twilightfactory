@@ -25,7 +25,7 @@ export const plainReads: Record<string, number[]> = {
   'query Conflicts': [1387],
   'query FixPullRequests': [1389],
   'query IssuePullRequests': [1391, 1392],
-  'query OpenPullRequestCloses': [1389, 1390],
+  'query OpenPullRequestCloses': [1389, 1390, 1391],
   'query PullRequestDetails': [1387, 1391],
 };
 
@@ -61,9 +61,12 @@ const github = (url: string) => {
 // event-streams.ts runs the gh CLI's `event` commands, gh's own event path. tf runs the CLI for nothing else.
 const ghCli = (headers: Parameters<Refuse>[1]) => String(headers['user-agent'] ?? '').startsWith('GitHub CLI');
 
+// Claude Code looks up the pull request of a session's branch itself; that read is Claude Code's, not tf's.
+const claudeCode = (headers: Parameters<Refuse>[1]) => String(headers['user-agent'] ?? '').startsWith('claude-code/');
+
 // #1396: a GitHub request that bypassed packages/gh's client carries no x-tf-path, and a plain read must be listed.
 export const offPath: Refuse = (request, headers) => {
-  if (!github(request.url)) { return; }
+  if (!github(request.url) || claudeCode(headers)) { return; }
   const path = headers['x-tf-path'] ?? (ghCli(headers) ? 'event' : undefined);
   if (path === undefined) { return 'no x-tf-path header: sent outside packages/gh'; }
   if (path === 'read' && !listed(request)) { return 'a plain read outside tests/request-paths.ts'; }

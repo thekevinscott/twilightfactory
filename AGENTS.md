@@ -25,6 +25,8 @@ just test -t 'It shows help'
 just test tests/specs/twilight-factory/basic.test.ts
 ```
 
+To run specs off this box, `tf test` takes the same args. tf's loop pushes HEAD to a throwaway `tf-test/` ref, runs them there with `pr-tests.yml`, prints each failure and deletes the ref. It exits 1 when anything failed. These runs never count as runs on `main`.
+
 Timing budgets live in `tests/budget/` and run only with `SUITE=budget just test`. CI runs them in a job of their own, alone on a runner, so the load of other specs doesn't move their numbers (#268).
 
 Lint and typecheck locally are fine.
@@ -81,13 +83,14 @@ The orchestrator is the main Claude Code session Kevin talks to. It files issues
 - It never makes a worktree, commits, pushes or opens a pull request.
 - Any change, however small, becomes an issue. With auto-pickup on, tf's agents pick it up as filed. Add `claim` only to start one while auto-pickup is off.
 - An agent's report is a claim, not a fact. Before filing or relaying it, check its premise against Kevin's decisions: his issues, this file and the machine READMEs. When it conflicts with one, assume the agent is wrong and restore his design (#1236).
+- When it restarts the fixer, it briefs it only on the failures the gate blocks on: those that fail on the fix PR's run and pass on main's last run. It works out that list before its first comment. A brief on all of main's failures widens the fix and breaks specs that pass on main (#1665).
 
 ## Subagents
 
 When Kevin asks for agents on several issues, start them all at once, one per issue. This overrides any global limit of one shell-working subagent at a time: here agents run only single tests, lint and typecheck.
 
 - Start them in parallel even when the issues touch the same file. Each keeps its diff to its own issue and rebases if another lands first.
-- Agents don't start subagents of their own.
+- Agents don't start subagents of their own, except the fixer: it splits main's failures across parallel subagents, which never run tests (#1643).
 
 ## Running tf
 

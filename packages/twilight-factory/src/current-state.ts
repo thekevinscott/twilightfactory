@@ -65,7 +65,7 @@ const oneShot = (github: GitHub, repo: string) => {
   return { first, stop: () => source.stop() };
 };
 
-const INPUT_WAIT = 60_000;
+const inputWait = () => Number(process.env.TF_INPUT_WAIT_MS) || 60_000;
 
 // The loop's main machine reads from one GH that outlives its ticks (#1390), so a tick costs no read of its own.
 // A failed poll rejects only until the first value; after it a tick reads the last value heard.
@@ -99,11 +99,12 @@ export const mainInputs = (github: GitHub, repo: string, interval: number, chang
   // A tick that never hears its input would hold the machine, and every tick after it, with nothing logged (#1486).
   const first: Input = async type => {
     watch(type);
-    const deadline = Date.now() + INPUT_WAIT;
+    const wait = inputWait();
+    const deadline = Date.now() + wait;
     while (!heard.has(type)) {
       if (failure !== undefined) { throw failure; }
       const left = deadline - Date.now();
-      if (left <= 0) { throw new Error(`no answer from GitHub for ${type} in ${INPUT_WAIT / 1000}s`); }
+      if (left <= 0) { throw new Error(`no answer from GitHub for ${type} in ${wait / 1000}s`); }
       await Promise.race([news(), sleep(left, undefined, { ref: false })]);
     }
     return heard.get(type) as gh.GHEvents[typeof type];
@@ -122,6 +123,18 @@ export const mainInputs = (github: GitHub, repo: string, interval: number, chang
 };
 
 export type MainInputs = ReturnType<typeof mainInputs>;
+
+// The head of main's last green run, which tf runs from when run_from is "green" (#1698). Read from main's own inputs,
+// so a new green run reruns what follows it.
+export const greenHead = async (
+  signedIn: () => Promise<{ token: string; repo: string }>,
+  inputsFor: (token: string, repo: string) => Promise<MainInputs>,
+) => {
+  const { token, repo } = await signedIn();
+  const { first } = await inputsFor(token, repo);
+  const green = await first("main.green_run");
+  return green?.headSha;
+};
 
 const decide = async (cwd: string, first: Input) => {
   // Asked with main.run so both pick from one listing of the runs, which takes GitHub about 2s (#1223).

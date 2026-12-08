@@ -22,7 +22,7 @@ const shownUrl = (term: ReturnType<typeof startClaude>) =>
     .map(line => URL_SHOWN.exec(line)?.[0])
     .find(Boolean);
 
-test('Opening the review shows only the URL of a local Vite server, which serves a blank page (#1208, #1400)', async ({ terminal }) => {
+test('Opening the review shows only the URL of a local Vite server, which serves the review site (#1208, #1400, #1446)', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const env = { ...proxyEnv('pr-pane/recent', log), GH_TOKEN: 'gho_mod' };
   const term = startClaude(terminal, { mod, env, cols: 160, cwd: repo().dir });
@@ -42,7 +42,5 @@ test('Opening the review shows only the URL of a local Vite server, which serves
 
   const page = await fetch(shownUrl(term) as string);
   expect(page.status).toBe(200);
-  const html = await page.text();
-  const body = /<body[^>]*>(?<inner>[\s\S]*)<\/body>/.exec(html)?.groups?.inner ?? '';
-  expect(body.replace(/<script[\s\S]*?<\/script>/g, '').replace(/<[^>]+>/g, '').trim()).toBe('');
+  expect(await page.text()).toContain('<title>tf review</title>');
 });

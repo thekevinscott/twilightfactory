@@ -80,21 +80,28 @@ const asked = (github: GitHub, repo: string, number: number) => gh.issueComments
 const issueMarks = async (github: GitHub, repo: string, cwd: string) => {
   const marks: IssueMarks = noMarks();
   const closers = new Map<number, number[]>();
-  const [merge, stateFiles, worktrees] = await Promise.all([
-    gh.openPullRequestNumbers(github, repo).catch(() => ({ open: [] as number[], drafts: [] as number[] })),
+  const [open, stateFiles, worktrees] = await Promise.all([
+    gh.openPullRequests(github, repo).catch(() => []),
     agentTable(cwd).then(({ rows }) => rows()).catch(() => []),
     agentIssues(cwd).catch(() => []),
   ]);
   // A worktree whose agent never wrote a state file still has an issue tf may have asked about.
   const agents = new Map(stateFiles.filter(({ kind }) => kind === "agent").map(row => [branchIssue(row.worktree), row]));
   const refusals = refusalsOf(stateFiles);
-  const details = await gh.pullRequestDetails(github, repo, [...merge.open, ...merge.drafts]).catch(() => []);
-  for (const pr of details) {
+  // Who closes what comes from a read of its own: the details query is keyed by the open list, so a held client finds
+  // none once that list changes past the loop's last build (#1640).
+  for (const pr of open) {
     for (const issue of pr.closes) {
       marks.inReview.add(issue);
       closers.set(issue, [...(closers.get(issue) ?? []), pr.number]);
+    }
+  }
+  const drafts = new Set(open.filter(({ draft }) => draft).map(({ number }) => number));
+  const details = await gh.pullRequestDetails(github, repo, open.map(({ number }) => number)).catch(() => []);
+  for (const pr of details) {
+    for (const issue of pr.closes) {
       // A draft's conflicts are never shown.
-      if (pr.conflicted && merge.open.includes(pr.number)) { marks.conflicted.add(issue); }
+      if (pr.conflicted && !drafts.has(pr.number)) { marks.conflicted.add(issue); }
       if (gh.isStuck(pr)) { marks.stuck.add(issue); }
     }
   }

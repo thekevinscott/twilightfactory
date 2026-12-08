@@ -24,7 +24,20 @@ export const latestFix = pulls =>
     .filter(pull => pull.merged_at && pull.labels.some(label => label.name === RUN_CI_LABEL))
     .sort((a, b) => b.merged_at.localeCompare(a.merged_at))[0] ?? null;
 
-const decideRunCi = ownRun => {
+// What decides which tests run. A run-ci pull request's own run uses its branch's copy of these, so one that
+// changes them could narrow the run that judges it (#1718).
+const TEST_HARNESS = ['.github/workflows/tests.yml', '.github/actions/setup-tests/', 'tests/docker/', 'tests/vitest.config.ts'];
+export const testHarnessChanges = paths =>
+  paths.filter(path => TEST_HARNESS.some(harness => (harness.endsWith('/') ? path.startsWith(harness) : path === harness)));
+
+const decideRunCi = (ownRun, harnessChanges) => {
+  if (harnessChanges.length > 0) {
+    return {
+      pass: false,
+      dispatch: false,
+      message: `${RUN_CI_LABEL}: this pull request changes what its own run tests (${harnessChanges.join(', ')}), so that run can't judge it`,
+    };
+  }
   if (ownRun === null) {
     return { pass: false, dispatch: true, message: `${RUN_CI_LABEL}: no ${WORKFLOW} run on this head; dispatched one, waiting on it` };
   }
@@ -40,8 +53,9 @@ const decideRunCi = ownRun => {
 // `fix` is the latest fix pull request and its own tests.yml run, given only when main's head is that pull request's code
 // and main has not run on it since: its green run already tested main's code, so main counts as green (#498).
 // A run-ci pull request passes only when its own run passed in full: no partial fixes (#1701).
-export const decide = ({ optedIn, ownRun = null, mainRun = null, fix = null }) => {
-  if (optedIn) { return decideRunCi(ownRun); }
+// `harnessChanges` is the files this pull request changes that decide which tests run.
+export const decide = ({ optedIn, ownRun = null, mainRun = null, fix = null, harnessChanges = [] }) => {
+  if (optedIn) { return decideRunCi(ownRun, harnessChanges); }
   if (mainRun === null || !isRed(mainRun)) {
     return { pass: true, dispatch: false, message: 'main is green' };
   }
@@ -99,7 +113,16 @@ const main = async () => {
     const mainRun = await lastMainRun();
     return decide({ optedIn, mainRun, fix: mainRun !== null && isRed(mainRun) ? await fixOnHead(mainRun) : null });
   };
-  const decideOwn = async () => decide({ optedIn, ownRun: (await runs(`head_sha=${HEAD_SHA}&per_page=1`))[0] ?? null });
+  const changedFiles = async () => {
+    const paths = [];
+    for (let page = 1; ; page += 1) {
+      const files = await api(`/pulls/${PR}/files?per_page=100&page=${page}`);
+      paths.push(...files.flatMap(file => [file.filename, file.previous_filename].filter(Boolean)));
+      if (files.length < 100) { return paths; }
+    }
+  };
+  const decideOwn = async () =>
+    decide({ optedIn, ownRun: (await runs(`head_sha=${HEAD_SHA}&per_page=1`))[0] ?? null, harnessChanges: testHarnessChanges(await changedFiles()) });
   const result = optedIn ? await decideOwn() : await decideMain();
 
   if (result.dispatch) {
