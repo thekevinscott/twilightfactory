@@ -1,8 +1,10 @@
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, onTestFinished, test } from 'vitest';
+import { reviewDiff } from '../../../../packages/twilight-factory/src/review-files.ts';
 
 // #1504: a review card about code shows the flagged commit's diff like GitHub: removed lines red, added green, line
 // numbers, the flagged line lit with the comment inline, and controls above and below a hunk that reveal more lines.
@@ -14,7 +16,7 @@ interface Line { kind: 'add' | 'del' | 'ctx'; old: number | null; new: number | 
 interface Hunk { oldStart: number; newStart: number; lines: Line[] }
 interface DiffFile { path: string; hunks: Hunk[]; lines: string[] }
 
-type Card = (review: Record<string, unknown>, files?: DiffFile[]) => string;
+type Card = (review: Record<string, unknown>, files?: DiffFile[], merge?: string | null) => string;
 type Expand = (file: DiffFile, hunk: number, way: 'up' | 'down') => DiffFile;
 const load = async () => ({
   card: ((await import(new URL('card.js', site).href).catch(() => ({}))) as { card?: Card }).card,
@@ -44,9 +46,9 @@ const HUNK: Hunk = {
 
 const FILE: DiffFile = { path: 'src/a.ts', hunks: [HUNK], lines: after };
 
-const serve = (cwd: string) => {
+const serve = (cwd: string, env: NodeJS.ProcessEnv) => {
   writeFileSync(path.join(cwd, '.twilightfactory.toml'), `[review.server]\nport = ${45_000 + Math.floor(Math.random() * 5000)}\n`);
-  const child: ChildProcess = spawn('node', [`${root}packages/twilight-factory/dist/cli.js`, 'review-server'], { cwd, stdio: ['ignore', 'pipe', 'pipe'] });
+  const child: ChildProcess = spawn('node', [`${root}packages/twilight-factory/dist/cli.js`, 'review-server'], { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
   onTestFinished(() => { child.kill('SIGKILL'); });
   return new Promise<string>((resolve, reject) => {
     let out = '';
@@ -58,9 +60,18 @@ const serve = (cwd: string) => {
   });
 };
 
-test("The review server answers a file flag with its commit's hunk at that line, numbered, and the file to expand into", async () => {
+const commitAs = (cwd: string, ...args: string[]) =>
+  execFileSync('git', ['-c', 'user.name=tf', '-c', 'user.email=tf@example.com', ...args], { cwd, encoding: 'utf8' }).trim();
+
+const flag = (cwd: string, hash: string, toml: string) => {
+  const dir = path.join(cwd, '.tf', 'review', hash);
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(path.join(dir, 'comment.toml'), toml);
+};
+
+test("A file flag's diff is its commit's hunk at that line, numbered, and the file to expand into", async () => {
   const cwd = gitRepo();
-  const git = (...args: string[]) => execFileSync('git', ['-c', 'user.name=tf', '-c', 'user.email=tf@example.com', ...args], { cwd, encoding: 'utf8' }).trim();
+  const git = (...args: string[]) => commitAs(cwd, ...args);
   mkdirSync(path.join(cwd, 'src'));
   writeFileSync(path.join(cwd, 'src', 'a.ts'), `${before.join('\n')}\n`);
   git('add', '.');
@@ -68,15 +79,69 @@ test("The review server answers a file flag with its commit's hunk at that line,
   writeFileSync(path.join(cwd, 'src', 'a.ts'), `${after.join('\n')}\n`);
   git('commit', '-q', '-am', 'after');
   const commit = git('rev-parse', 'HEAD');
-  const dir = path.join(cwd, '.tf', 'review', 'ffff');
-  mkdirSync(dir, { recursive: true });
-  writeFileSync(path.join(dir, 'comment.toml'), `target = "file"\ncommit = "${commit.slice(0, 8)}"\nfile = "src/a.ts"\nline = 15\nlevel = 3\ncomment = "A shortcut."\n`);
-  const url = await serve(cwd);
+  flag(cwd, 'ffff', `target = "file"\ncommit = "${commit.slice(0, 8)}"\nfile = "src/a.ts"\nline = 15\nlevel = 3\ncomment = "A shortcut."\n`);
+
+  expect(await reviewDiff(cwd, 'ffff')).toEqual({ files: [FILE], merge: null });
+}, 30_000);
+
+// Kevin, #1474: "if tf is down the frontend should be down too".
+test("With no loop running, the review server answers a flag's diff that tf isn't running", async () => {
+  const cwd = gitRepo();
+  flag(cwd, 'ffff', 'target = "pr"\nlevel = 3\ncomment = "A shortcut."\n');
+  const runtime = mkdtempSync(path.join(tmpdir(), 'tf-runtime-'));
+  const url = await serve(cwd, { ...process.env, XDG_RUNTIME_DIR: runtime });
 
   const answer = await fetch(`${url}api/reviews/ffff/diff`);
-  expect(answer.status).toBe(200);
-  expect(await answer.json()).toEqual({ files: [FILE] });
+  expect(answer.status).toBe(503);
+  expect(await answer.json()).toEqual({ error: "tf isn't running" });
 }, 30_000);
+
+test("A pr flag's diff is its pull request's merge, or only its own commit when nothing merged it", async () => {
+  const cwd = mkdtempSync(path.join(tmpdir(), 'tf-review-pr-diff-'));
+  const git = (...args: string[]) => commitAs(cwd, ...args);
+  git('init', '-q', '-b', 'main');
+  writeFileSync(path.join(cwd, 'a.ts'), 'a\n');
+  writeFileSync(path.join(cwd, 'b.ts'), 'b\n');
+  git('add', '.');
+  git('commit', '-q', '-m', 'Start');
+  git('checkout', '-q', '-b', 'issue-12');
+  writeFileSync(path.join(cwd, 'a.ts'), 'a2\n');
+  git('commit', '-q', '-am', 'Add the failing spec');
+  const first = git('rev-parse', 'HEAD');
+  writeFileSync(path.join(cwd, 'b.ts'), 'b2\n');
+  git('commit', '-q', '-am', 'Fix it');
+  git('checkout', '-q', '-b', 'issue-13');
+  writeFileSync(path.join(cwd, 'c.ts'), 'c\n');
+  git('add', '.');
+  git('commit', '-q', '-m', 'Unmerged');
+  const unmerged = git('rev-parse', 'HEAD');
+  git('checkout', '-q', 'main');
+  git('merge', '-q', '--no-ff', 'issue-12', '-m', 'Merge pull request #12 from someone/issue-12', '-m', 'Fix it');
+  const merge = git('rev-parse', 'HEAD');
+  flag(cwd, 'aaaa', `target = "pr"\ncommit = "${first}"\nlevel = 2\ncomment = "A guess."\n`);
+  flag(cwd, 'bbbb', `target = "pr"\ncommit = "${unmerged}"\nlevel = 2\ncomment = "A guess."\n`);
+
+  const whole = await reviewDiff(cwd, 'aaaa');
+  expect(whole.merge).toBe(merge);
+  expect(whole.files.map(file => file.path)).toEqual(['a.ts', 'b.ts']);
+
+  const own = await reviewDiff(cwd, 'bbbb');
+  expect(own.merge).toBeNull();
+  expect(own.files.map(file => file.path)).toEqual(['c.ts']);
+}, 30_000);
+
+test("A pr flag's card says when it shows only its own commit because no merge commit was found", async () => {
+  const { card } = await load();
+  expect(card).toBeTypeOf('function');
+  if (card === undefined) { return; }
+  const review = {
+    hash: 'aaaa', target: 'pr', commit: 'abcdef12', file: null, line: null, level: 2, html: '<p>A guess.</p>',
+    source: 'issue #1504', created: null, images: [], reviewed: false, reviewedBy: null, reviewedOn: null, pending: false,
+  };
+  const NOTE = /no merge commit/i;
+  expect(card(review, [FILE], null)).toMatch(NOTE);
+  expect(card(review, [FILE], 'fedcba98')).not.toMatch(NOTE);
+});
 
 test('A review card draws the diff with the flagged line lit, the comment inline, and expand controls that reveal more lines', async () => {
   const { card, expand } = await load();
