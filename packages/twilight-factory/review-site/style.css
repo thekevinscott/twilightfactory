@@ -288,4 +288,5 @@
   .card header a { color: inherit; text-decoration-color: var(--rule); }
 
   .card header a:hover { text-decoration-color: currentColor; }
+
 }

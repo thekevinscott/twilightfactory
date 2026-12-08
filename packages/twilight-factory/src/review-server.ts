@@ -7,6 +7,7 @@ import { createServer, type Plugin, type ServerOptions } from "vite";
 import { askLoop } from "./active-session.js";
 import { loadConfig } from "./config.js";
 import { githubRepo } from "./github-repo.js";
+import { chat, chatAsk } from "./review-chat.js";
 
 const MARK = "x-tf-review";
 const FIRST_PORT = 41_000;
@@ -110,6 +111,13 @@ const answer = async (checkout: string, req: IncomingMessage, res: ServerRespons
   return serveImage(checkout, res, hash, name);
 };
 
+const askClaude = async (checkout: string, req: IncomingMessage, res: ServerResponse) => {
+  const ask = await chatAsk(req).catch(() => undefined);
+  if (ask === undefined) { return json(res, 400, {}); }
+  const reply = await chat(checkout, ask).catch(() => undefined);
+  return reply ? json(res, 200, reply) : json(res, 502, { error: "Claude Code didn't answer" });
+};
+
 // `/api/reviews` lists the review files; `/api/reviews/<hash>/<image>` serves an image beside one;
 // `/api/reviews/<hash>/diff` is its commit's diff (#1504);
 // `/api/reviews/<hash>/pull-request` is a `target = "pr"` one's merged pull request (#1507);
@@ -119,6 +127,11 @@ const reviewApi = (checkout: string): Plugin => ({
   async configureServer(server) {
     server.middlewares.use("/api/reviews", (req: IncomingMessage, res: ServerResponse) => {
       answer(checkout, req, res).catch((error: unknown) => (error instanceof NoLoop ? json(res, 503, { error: "tf isn't running" }) : json(res, 500, {})));
+    });
+    // POST `/api/chat` asks Claude Code about the open card (#1628).
+    server.middlewares.use("/api/chat", (req: IncomingMessage, res: ServerResponse) => {
+      if (req.method !== "POST") { return json(res, 405, {}); }
+      askClaude(checkout, req, res);
     });
     // The page reloads its list on this event (#1482).
     await followReviews(checkout, () => server.ws.send({ type: "custom", event: "tf:reviews" }));
