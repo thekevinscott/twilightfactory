@@ -1,0 +1,9 @@
+target = "file"
+commit = "3c58639b"
+file = "packages/twilight-factory/src/train.ts"
+line = 1
+column = 1
+level = 2
+comment = "No train code exists yet, so this lands only the pure choice of train, unwired. Guesses: a new pull request joins the highest-numbered train unless its head failed, and new trains are numbered one past the highest."
+source = "issue #1731"
+created = 2026-12-08T17:30:30Z
