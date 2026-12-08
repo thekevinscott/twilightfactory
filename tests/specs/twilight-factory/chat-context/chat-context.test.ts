@@ -4,8 +4,14 @@ import { test } from 'curtaincall/vitest';
 
 const session = fileURLToPath(new URL('./session.mjs', import.meta.url));
 
-const chat = (terminal, ...tools: string[]) =>
-  terminal(['node', session, ...tools].join(' '), { cols: 300, env: { ...proxyEnv('chat-context/repo'), GH_TOKEN: 'gho_chat' } });
+// In a repo whose origin is the fixture's, not this checkout's, whose origin moved to thekevinbot/ (#1888).
+const chat = (terminal, ...tools: string[]) => {
+  const cwd = gitRepo();
+  return Object.assign(
+    terminal(['env', '-C', cwd, 'node', session, ...tools].join(' '), { cols: 300, env: { ...proxyEnv('chat-context/repo'), GH_TOKEN: 'gho_chat' } }),
+    { cwd },
+  );
+};
 
 test('It registers the tf tools', async ({ terminal }) => {
   const term = chat(terminal);
@@ -16,7 +22,7 @@ test('It tells the chat what tf is and which repository it runs on', async ({ te
   const term = chat(terminal);
   await expectTerminal(term.getByText('runs inside tf (twilight factory)')).toBeVisible();
   await expectTerminal(term.getByText('GitHub repository: thekevinscott/twilightfactory')).toBeVisible();
-  await expectTerminal(term.getByText(`Project directory: ${process.cwd()}`)).toBeVisible();
+  await expectTerminal(term.getByText(`Project directory: ${term.cwd}`)).toBeVisible();
 });
 
 test('It lists open and recently closed pull requests, one per line', async ({ terminal }) => {
