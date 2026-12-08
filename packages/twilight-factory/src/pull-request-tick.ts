@@ -86,7 +86,7 @@ const newComments = async (tick: Pick<PullRequestTick, "github" | "repo" | "comm
   return pushedAt === undefined || Date.parse(others) > Date.parse(pushedAt);
 };
 
-// The gate passes a run that fails only what main fails (#1048); an agent on that run would race its merge (#1200).
+// Start an agent only once the gate has judged the run, or it starts before the verdict (#1200).
 const gateHolds = async (github: GitHub, repo: string, pr: OpenPullRequest, runEnded: string, facts?: PullRequestFacts) => {
   const verdict = await gateVerdict(github, repo, pr.headSha, facts);
   return verdict?.conclusion === "failure" && Date.parse(verdict.completedAt) > Date.parse(runEnded);

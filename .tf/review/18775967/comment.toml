@@ -1,0 +1,9 @@
+target = "file"
+commit = "b37f75e9"
+file = ".github/scripts/main-is-green.mjs"
+line = 245
+column = 1
+level = 2
+comment = "Merge with #1664: kept the 'Failures beyond main' annotation for the run-ci agent prompt (and the runFailures/failuresOf helpers it needs), but the gate no longer passes on it. FIXER_BRIEF in pull-request-agent.ts and fixer-parallel.test.ts still tell the fixer the gate passes once nothing beyond main fails; left as is, since changing that spec needs its own issue."
+source = "pr #1702"
+created = 2026-12-08T21:49:33Z
