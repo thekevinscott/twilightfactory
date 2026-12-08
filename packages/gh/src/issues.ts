@@ -33,6 +33,9 @@ export const removeLabel = async (github: Octokit, repo: string, number: number,
 export const issueId = async (github: Octokit, repo: string, number: number): Promise<number> =>
   (await github.rest.issues.get({ ...split(repo), issue_number: number })).data.id;
 
+export const issueClosed = async (github: Octokit, repo: string, number: number): Promise<boolean> =>
+  (await github.rest.issues.get({ ...split(repo), issue_number: number })).data.state === "closed";
+
 export const addBlockedBy = async (github: Octokit, repo: string, number: number, blockerId: number): Promise<void> => {
   await github.request("POST /repos/{owner}/{repo}/issues/{issue_number}/dependencies/blocked_by", { ...split(repo), issue_number: number, issue_id: blockerId });
 };

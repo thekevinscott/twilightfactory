@@ -18,27 +18,25 @@
     </header>
     <nav class="deck" aria-label="review files">
       <button type="button" data-step="-1" aria-label="previous">&larr;</button>
-      <span id="position"></span>
       <button type="button" data-step="1" aria-label="next">&rarr;</button>
     </nav>
     <main id="reviews"><p class="empty">Loading…</p></main>
     <script type="module">
       import { card } from "./card.js";
-      import { order, position, step } from "./deck.js";
+      import { order, requeue, step } from "./deck.js";
 
       const NONE = 'No review files in .tf/review/.';
       const main = document.querySelector('#reviews');
-      const at = document.querySelector('#position');
       const back = document.querySelector('[data-step="-1"]');
       const forward = document.querySelector('[data-step="1"]');
 
       let reviews = [];
+      let skipped = [];
       let index = 0;
       let shown = null;
 
       const show = () => {
         shown = reviews[index]?.hash ?? null;
-        at.textContent = reviews.length > 0 ? position(index, reviews.length) : '';
         back.disabled = index === 0;
         forward.disabled = index >= reviews.length - 1;
         if (reviews.length === 0) {
@@ -54,7 +52,10 @@
       };
 
       const load = async () => {
-        reviews = order(await (await fetch('/api/reviews')).json());
+        const answer = await fetch('/api/reviews');
+        const body = await answer.json();
+        if (!answer.ok) { throw new Error(body.error ?? `the review list answered ${answer.status}`); }
+        reviews = order(body, skipped);
         const kept = reviews.findIndex(review => review.hash === shown);
         index = step(kept === -1 ? index : kept, 0, reviews.length);
         show();
@@ -77,7 +78,15 @@
         await load();
       });
 
-      const reload = () => load().catch(error => { main.textContent = String(error); });
+      main.addEventListener('click', event => {
+        const button = event.target.closest('[data-skip]');
+        if (!button) { return; }
+        skipped = requeue(skipped, button.dataset.skip);
+        reviews = order(reviews, skipped);
+        show();
+      });
+
+      const reload = () => load().catch(error => { main.textContent = error.message; });
       reload();
       import.meta.hot?.on('tf:reviews', reload);
     </script>

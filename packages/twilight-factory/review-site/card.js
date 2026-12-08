@@ -14,7 +14,8 @@ const place = review => {
 const status = review => {
   if (review.reviewed) { return `<p class="status">reviewed by ${escapeHtml(review.reviewedBy)} on ${when(review.reviewedOn)}</p>`; }
   if (review.pending) { return '<p class="status">marked reviewed; its PR merges into main</p>'; }
-  return `<button type="button" data-mark="${escapeHtml(review.hash)}">Mark reviewed</button>`;
+  const hash = escapeHtml(review.hash);
+  return `<p class="actions"><button type="button" data-mark="${hash}">Mark reviewed</button><button type="button" data-skip="${hash}">Skip</button></p>`;
 };
 
 const image = (review, name) =>
