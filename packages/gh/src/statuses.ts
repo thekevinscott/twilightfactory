@@ -8,6 +8,11 @@ export const TESTS_STATUS = "tf/tests";
 // Past it with the state still GO, the dispatch was lost.
 const DISPATCH_GRACE = 5 * 60 * 1000;
 
+// GitHub can list a commit's statuses a moment before the one just written shows, and tf's loop reruns main right away.
+// So a GO waits a little for its own mark, or the rerun dispatches again (#1706).
+const MARK_SHOWS_TRIES = 5;
+const MARK_SHOWS_EVERY = 500;
+
 const split = (repo: string) => {
   const [owner = "", name = ""] = repo.split("/");
   return { owner, repo: name };
@@ -36,13 +41,23 @@ const mark = async (github: Octokit, repo: string, sha: string, state: "pending"
 export const markTestsDispatched = (github: Octokit, repo: string, sha: string, kind: Kind): Promise<void> =>
   mark(github, repo, sha, "pending", `tf dispatched ${WORKFLOW} (${kind})`);
 
+type Mark = Awaited<ReturnType<typeof lastMark>>;
+
+const fresh = (status: Mark): boolean =>
+  status?.state === "pending" && Date.now() - new Date(status.created_at).getTime() < DISPATCH_GRACE;
+
+const markShows = async (github: Octokit, repo: string, sha: string) => {
+  for (let tries = 0; tries < MARK_SHOWS_TRIES; tries += 1) {
+    if (fresh(await lastMark(github, repo, sha))) { return; }
+    await new Promise(resolve => { setTimeout(resolve, MARK_SHOWS_EVERY); });
+  }
+};
+
 // Dispatches tests on main and marks `sha`, unless tf marked it within the grace: then it returns that mark's time.
 // A refused dispatch marks `sha` once per streak, as GitHub caps the statuses on one commit, and still rejects.
 export const dispatchOnce = async (github: Octokit, dispatcher: Octokit, repo: string, sha: string, kind: Kind): Promise<Date | undefined> => {
   const last = await lastMark(github, repo, sha);
-  if (last?.state === "pending" && Date.now() - new Date(last.created_at).getTime() < DISPATCH_GRACE) {
-    return new Date(last.created_at);
-  }
+  if (last && fresh(last)) { return new Date(last.created_at); }
   try {
     await startRun(dispatcher, repo, kind);
   } catch (error) {
@@ -50,5 +65,6 @@ export const dispatchOnce = async (github: Octokit, dispatcher: Octokit, repo: s
     throw error;
   }
   await markTestsDispatched(github, repo, sha, kind);
+  await markShows(github, repo, sha);
   return undefined;
 };
