@@ -1,0 +1,9 @@
+target = "file"
+commit = "c156b0ee"
+file = "packages/gh/src/main-watcher.ts"
+line = 78
+column = 5
+level = 3
+comment = "`main.dispatch_failed` reads main's head statuses on every poll, not only after a dispatch, and a failed read counts as no refusal. A refused dispatch shows in the pane at the next poll. The dispatch's own grace check in `dispatchOnce` still reads the statuses on each GO tick; it is an action guard, left out of #1469."
+source = "issue #1469"
+created = 2026-12-08T01:37:54Z

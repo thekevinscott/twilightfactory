@@ -192,6 +192,10 @@ export const agentStep = async (target: AgentTarget, { lastChange }: TargetInput
   return state;
 };
 
+// The other agent in a shared worktree, an issue's or its pull request's, is running there (#1489).
+export const otherAgentRunning = async (cwd: string, branch: string, stateFile: string) =>
+  (await readStateFile(path.join(await agentWorktree(cwd, branch), stateFile)))?.state === "working";
+
 // From its start until it has delivered or commented. A complete agent still counts while DELIVER or COMMENT is due,
 // so its parent keeps entering the agent machine until it has.
 export const agentWorking = async (target: Pick<AgentTarget, "cwd" | "branch" | "from" | "stateFile" | "delivered">) => {

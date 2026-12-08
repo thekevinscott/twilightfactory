@@ -123,6 +123,8 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
 
   // One issue machine per issue, from GitHub's events (#781). The timer stands for worktrees and agents' processes.
   let stopIssues: (() => void) | undefined;
+  // The issue-to-PR map on the issue machines' GH, which the scheduled machine reads too (#1158, #1468).
+  let pullRequestMap: gh.IssuePullRequestMap | undefined;
   const runIssues = async (every: number, refresh: number): Promise<void> => {
     const found = await signedIn().catch(() => undefined);
     if (stopped || !agentRequests) { return; }
@@ -140,10 +142,14 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
       stop: issue => agentRequests.stop(`issue #${issue}`),
       onError: failed,
     });
+    const map = gh.issuePullRequestMap(events, client, repo);
+    pullRequestMap = map;
     const timer = setInterval(() => void issues.tick(), refresh);
     stopIssues = () => {
       clearInterval(timer);
       issues.stop();
+      map.stop();
+      if (pullRequestMap === map) { pullRequestMap = undefined; }
       void events.stop();
     };
   };
@@ -197,9 +203,10 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
     agents: entity(whenSignedIn((token, repo) => agents.tend(token, repo))),
     // The scheduled machine, once per agent in agents/ (#1125).
     scheduled: entity(whenSignedIn(async (token, repo) => {
-      if (!agentRequests) { return; }
+      const pullRequests = pullRequestMap;
+      if (!(agentRequests && pullRequests)) { return; }
       const launch = (name: string) => requestAgent(agentRequests, { kind: "agent", name });
-      await tickScheduledAgents({ github: clientFor(token), repo, cwd, launch }, unlessRateLimit(error => screen.notify(`tf: scheduled agents: ${message(error)}`)));
+      await tickScheduledAgents({ github: clientFor(token), repo, cwd, launch, pullRequests }, unlessRateLimit(error => screen.notify(`tf: scheduled agents: ${message(error)}`)));
     })),
     // What a screen's state shows, read here so a screen's read sends nothing (#1391).
     state: entity(whenSignedIn(async (token, repo) => {

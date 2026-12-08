@@ -14,17 +14,20 @@ export interface IssueInput {
   autoPickup: boolean;
   // GitHub has the issue blocked by an open issue.
   blocked: boolean;
+  // Its pull request's agent works in the same worktree; one agent at a time there (#1489).
+  pullRequestAgentWorking: boolean;
 }
 
 export type IssueInputs = { [K in keyof IssueInput]: AsyncIterable<IssueInput[K]> };
 
-export const issueState = ({ issue, labels, subIssues, worktree, agentState, autoPickup, blocked }: IssueInput): IssueState => {
+export const issueState = ({ issue, labels, subIssues, worktree, agentState, autoPickup, blocked, pullRequestAgentWorking }: IssueInput): IssueState => {
   if (issue === "closed") {
     if (!worktree) { return "WAIT"; }
     return agentState === "working" ? "STOP_AGENT" : "CLEANUP";
   }
   if (subIssues.total > 0) { return subIssues.open > 0 ? "WAIT" : "CLOSE"; }
   if (blocked || labels.includes("icebox")) { return "WAIT"; }
+  if (pullRequestAgentWorking) { return "WAIT"; }
   return autoPickup || labels.includes("claim") ? "AGENT" : "WAIT";
 };
 

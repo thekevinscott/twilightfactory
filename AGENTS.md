@@ -79,7 +79,7 @@ Keep the chatter down. This applies to the orchestrator and to every agent.
 The orchestrator is the main Claude Code session Kevin talks to. It files issues and answers questions. All work goes through tf.
 
 - It never makes a worktree, commits, pushes or opens a pull request.
-- Any change, however small, becomes an issue labeled `claim`. tf's agents pick it up.
+- Any change, however small, becomes an issue. With auto-pickup on, tf's agents pick it up as filed. Add `claim` only to start one while auto-pickup is off.
 - An agent's report is a claim, not a fact. Before filing or relaying it, check its premise against Kevin's decisions: his issues, this file and the machine READMEs. When it conflicts with one, assume the agent is wrong and restore his design (#1236).
 
 ## Subagents

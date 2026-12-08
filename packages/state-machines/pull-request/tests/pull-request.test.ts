@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { type PullRequestInput, pullRequestMachine, pullRequestState } from "../src/index.js";
 
-const quiet: PullRequestInput = { agentWorking: false, autoMerge: true, conflicted: false, newComments: false, ownTestsFailed: false, stuck: false };
+const quiet: PullRequestInput = { agentWorking: false, autoMerge: true, conflicted: false, newComments: false, ownTestsFailed: false, stuck: false, issueAgentWorking: false };
 
 test.each<[string, Partial<PullRequestInput>, string]>([
   ["auto-merge is off", { autoMerge: false }, "SET_TO_AUTOMERGE"],
@@ -18,6 +18,9 @@ test.each<[string, Partial<PullRequestInput>, string]>([
   ["GitHub has blocked it for minutes with auto-merge on and its required checks passing", { stuck: true }, "STUCK"],
   ["it is stuck and has new comments", { stuck: true, newComments: true }, "DISABLE_AUTOMERGE"],
   ["it is stuck and an agent is working", { stuck: true, agentWorking: true }, "DISABLE_AUTOMERGE"],
+  ["its issue's agent works in its worktree and auto-merge is off", { issueAgentWorking: true, autoMerge: false }, "WAIT"],
+  ["its issue's agent works in its worktree and it has merge conflicts and new comments", { issueAgentWorking: true, autoMerge: false, conflicted: true, newComments: true }, "WAIT"],
+  ["its issue's agent works in its worktree and auto-merge is on", { issueAgentWorking: true }, "DISABLE_AUTOMERGE"],
 ])("The pull request machine: %s", (_, input, state) => {
   expect(pullRequestState({ ...quiet, ...input })).toBe(state);
 });
@@ -36,11 +39,11 @@ const collect = async <T>(states: AsyncIterable<T>) => {
 };
 
 test("The pull request machine follows its inputs: a new comment turns auto-merge off, then enters the agent machine (#1198)", async () => {
-  const machine = pullRequestMachine({ agentWorking: from(false), conflicted: from(false), ownTestsFailed: from(false), stuck: from(false), newComments: from(false, true), autoMerge: from(true, true, false) });
+  const machine = pullRequestMachine({ agentWorking: from(false), conflicted: from(false), ownTestsFailed: from(false), stuck: from(false), issueAgentWorking: from(false), newComments: from(false, true), autoMerge: from(true, true, false) });
   expect(await collect(machine)).toEqual(["WAIT", "DISABLE_AUTOMERGE", "AGENT"]);
 });
 
 test("The pull request machine follows its inputs: auto-merge goes off while an agent works and back on after", async () => {
-  const machine = pullRequestMachine({ autoMerge: from(true), conflicted: from(false), newComments: from(false), ownTestsFailed: from(false), stuck: from(false), agentWorking: from(false, true, false) });
+  const machine = pullRequestMachine({ autoMerge: from(true), conflicted: from(false), newComments: from(false), ownTestsFailed: from(false), stuck: from(false), issueAgentWorking: from(false), agentWorking: from(false, true, false) });
   expect(await collect(machine)).toEqual(["WAIT", "DISABLE_AUTOMERGE", "WAIT"]);
 });
