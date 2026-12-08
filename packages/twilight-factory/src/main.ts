@@ -100,7 +100,7 @@ program
   .argument('<args...>', "spec files, or vitest's -t and a test name, as `just test` takes them")
   .allowUnknownOption()
   .action(async (args: string[]) => {
-    const [{ askLoop }, { githubRepo }, { testReport }, { execFileSync }] = await Promise.all([
+    const [{ askLoop }, { githubRepo }, { testReport, testWithoutLoop }, { execFileSync }] = await Promise.all([
       import('./active-session.js'),
       import('./github-repo.js'),
       import('./test-run.js'),
@@ -109,17 +109,23 @@ program
     const sha = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
     const query = new URLSearchParams({ sha, args: JSON.stringify(args) });
     const answer = await askLoop(await githubRepo(process.cwd()), 'POST', `/test?${query}`).catch(() => undefined);
-    if (!answer) {
-      process.stderr.write("tf: tf's loop did not answer: start it with `tf run`\n");
-      process.exitCode = 2;
-      return;
-    }
-    if (answer.status !== 200) {
+    let result: { conclusion: string; url: string; failures: string[] };
+    // No loop, or one started before it served POST /test (#1873): run it here.
+    if (!answer || answer.status === 404) {
+      try {
+        result = await testWithoutLoop(process.cwd(), sha, args);
+      } catch (error) {
+        process.stderr.write(`tf: couldn't test: ${error instanceof Error ? error.message : String(error)}\n`);
+        process.exitCode = 2;
+        return;
+      }
+    } else if (answer.status === 200) {
+      result = answer.body as unknown as typeof result;
+    } else {
       process.stderr.write(`tf: couldn't test: ${String(answer.body.error)}\n`);
       process.exitCode = 2;
       return;
     }
-    const result = answer.body as unknown as { conclusion: string; url: string; failures: string[] };
     process.stdout.write(`${testReport(result)}\n`);
     process.exitCode = result.conclusion === 'success' ? 0 : 1;
   });

@@ -1,0 +1,7 @@
+target = "file"
+commit = "dcd34eeb"
+file = "packages/twilight-factory/src/pull-request-facts.ts"
+level = 3
+comment = "The gate's harness refusal is remembered per check run in the in-memory pull-request facts, not learned from a gh event: gh's check events carry no annotations. Wording stays in two places (gate script, HARNESS_REFUSAL in packages/gh), pinned by a spec, since the Actions script can't import the built package."
+source = "issue #1796"
+created = 2026-12-08T22:42:39Z

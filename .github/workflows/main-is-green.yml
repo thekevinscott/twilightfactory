@@ -13,6 +13,8 @@ permissions:
   checks: read
   contents: read
   pull-requests: read
+  # A passed run-ci head gets the "Train tests" status main requires under trains (#1869).
+  statuses: write
 
 jobs:
   main-is-green:

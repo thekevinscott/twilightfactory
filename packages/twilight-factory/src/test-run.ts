@@ -70,3 +70,24 @@ export const testRemotely = async ({ cwd, github, repo, events }: Remote, sha: s
 
 export const testReport = ({ conclusion, url, failures }: TestResult) =>
   [`tf test: ${conclusion === 'success' ? 'passed' : conclusion || 'failed'}: ${url}`, ...failures].join('\n');
+
+// For a loop that predates POST /test, or none: the command dispatches and watches the run itself (#1873).
+export const testWithoutLoop = async (cwd: string, sha: string, args: string[]): Promise<TestResult> => {
+  const [{ githubToken }, { githubRepo }, { timing }] = await Promise.all([import('./token.js'), import('./github-repo.js'), import('./config.js')]);
+  const token = await githubToken(({ userCode, verificationUri }) => {
+    process.stderr.write(`sign in to GitHub: enter ${userCode} at ${verificationUri}\n`);
+  });
+  const repo = await githubRepo(cwd);
+  const github = gh.client(token);
+  const events = new gh.GH({
+    github,
+    repo,
+    interval: (await timing(cwd)).watch,
+    onError: error => process.stderr.write(`tf: tests: ${error instanceof Error ? error.message : String(error)}\n`),
+  });
+  try {
+    return await testRemotely({ cwd, github, repo, events }, sha, args);
+  } finally {
+    void events.stop();
+  }
+};

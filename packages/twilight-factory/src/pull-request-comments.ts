@@ -1,7 +1,7 @@
 import * as gh from 'twilight-gh';
 import type { GitHub } from './implementors/action.js';
 import { targetLastChange } from './implementors/agent.js';
-import { commitDate, gateVerdict, headRun, type PullRequestFacts } from './pull-request-facts.js';
+import { commitDate, gateVerdict, harnessRefusal, headRun, type PullRequestFacts } from './pull-request-facts.js';
 import type { Comment, OpenPullRequest, PullRequestTick } from './pull-request-tick.js';
 
 // A bot that comments after each push would otherwise restart the agent after every delivery (#799).
@@ -70,7 +70,7 @@ const harnessRefused = async (github: GitHub, repo: string, pr: OpenPullRequest,
   if (!after(verdict.completedAt, await lastActed(github, repo, pr, known, facts))) {
     return false;
   }
-  return (await gh.harnessRefusal(github, repo, verdict.id)) !== undefined;
+  return (await harnessRefusal(github, repo, verdict.id, facts)) !== undefined;
 };
 
 // Same rule as main: only a failure or a job timeout counts, and a run still going does not. It must also have finished
