@@ -62,7 +62,6 @@ export interface IssuePullRequestMap {
 }
 
 // Which pull requests close which issues, from one query that reruns only after a pull request event (#1389).
-// <FLAG:3> No event fires on a push or on going ready, so a head sha or draft flag can lag until the next one.
 export const issuePullRequestMap = (events: GH, github: Octokit, repo: string): IssuePullRequestMap => {
   let version = 0;
   let last: { version: number; pulls: Promise<Map<number, Linked>> } | undefined;

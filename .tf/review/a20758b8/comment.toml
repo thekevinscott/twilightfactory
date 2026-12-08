@@ -1,0 +1,4 @@
+target = "commit"
+commit = "dd4ab471"
+level = 2
+comment = "the machine's unit test drops its hour cases for \"tests due\" cases, as #1300 asks."

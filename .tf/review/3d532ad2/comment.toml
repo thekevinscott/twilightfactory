@@ -1,0 +1,4 @@
+target = "commit"
+commit = "90509255"
+level = 3
+comment = "The loop's own queries keep their one a second, which caps its GraphQL volume (3,600 an hour in the journal) until #1377 cuts it. Its event reads, such as new comments, still wait behind its other queries."

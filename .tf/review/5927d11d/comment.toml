@@ -1,0 +1,4 @@
+target = "commit"
+commit = "3ac3f7f2"
+level = 2
+comment = "test changed to fit #1198. - Keeps #1198 too: comments are read before the auto-merge check, so the auto-merge and second-repo fixtures get an empty issues/<N>/comments.json. auto-merge/clean gets a Conflicts answer."

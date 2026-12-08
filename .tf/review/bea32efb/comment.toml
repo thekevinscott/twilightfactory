@@ -1,0 +1,4 @@
+target = "commit"
+commit = "6505c838"
+level = 3
+comment = "A loop unit made before this change stays loaded without the key until it is stopped; the next tf rebuild's stale check stops it."

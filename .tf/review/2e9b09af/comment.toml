@@ -1,0 +1,4 @@
+target = "commit"
+commit = "356d4fe7"
+level = 2
+comment = "the fixture already answers the reads the fix plans to make (pulls by head branch, one batched OpenPullRequestCloses query), a guess at their shape made before the fix."

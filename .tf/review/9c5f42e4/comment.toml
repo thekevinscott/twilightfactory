@@ -1,0 +1,4 @@
+target = "commit"
+commit = "bbbb945f"
+level = 1
+comment = "widens tf's agent guard: auth. Narrow to read-only run commands, no chaining, for agent-speed only."

@@ -1,0 +1,4 @@
+target = "commit"
+commit = "8b9e6a6f"
+level = 2
+comment = "fixture changed to fit #1251."

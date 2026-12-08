@@ -1,0 +1,4 @@
+target = "commit"
+commit = "d87130a1"
+level = 3
+comment = "A read the loop has not made yet (a worktree that appeared since its last read) shows that part empty until the next refresh."

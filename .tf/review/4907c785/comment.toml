@@ -1,0 +1,4 @@
+target = "commit"
+commit = "ca215553"
+level = 2
+comment = "state-build-deadline.test.ts changed: its read 2 expected a 500, now read 3 expects the last snapshot with the warning. - #1231 (a read answers with the last snapshot while a build is slow): keeps it, and drops the 5s wait for a fresh one. - #1159 (only the loop's client reads GitHub): keeps it. - No stored state: keeps it; the last read is held in memory as before."

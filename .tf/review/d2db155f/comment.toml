@@ -1,0 +1,4 @@
+target = "commit"
+commit = "fa0bab7f"
+level = 2
+comment = "It files findings rather than committing refactors, per the \"Shape\" comment on #281."

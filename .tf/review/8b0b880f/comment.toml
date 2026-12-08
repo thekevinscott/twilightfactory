@@ -1,0 +1,4 @@
+target = "commit"
+commit = "cca56456"
+level = 3
+comment = "daemon-reload runs on the user manager once per change of the drop-in, normally once per boot; set-property can't set Restart, so a drop-in was the only path."

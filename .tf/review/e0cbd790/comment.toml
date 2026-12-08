@@ -1,0 +1,4 @@
+target = "commit"
+commit = "a5623eb4"
+level = 3
+comment = "UV_THREADPOOL_SIZE is test-only headroom. The real fix is a dirsql watch that holds no pool thread. tf itself opens one checkout per process."

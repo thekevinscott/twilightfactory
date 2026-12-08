@@ -1,0 +1,4 @@
+target = "commit"
+commit = "027d9087"
+level = 2
+comment = "The issue's spec asked for GET /issues/N to answer closed; dropped, since #1388 removed that read after the issue was filed."

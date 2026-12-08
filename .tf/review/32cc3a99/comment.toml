@@ -1,0 +1,4 @@
+target = "commit"
+commit = "c2a1300f"
+level = 0
+comment = "This adds a `refusal` field to the approved agent state file, cleared on the agent's next start."

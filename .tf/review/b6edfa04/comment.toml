@@ -1,0 +1,4 @@
+target = "commit"
+commit = "0d7adf23"
+level = 3
+comment = "A failing worktree_setup does not stop the agent: it starts anyway and can install by hand, as agents do today."

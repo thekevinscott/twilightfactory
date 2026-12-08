@@ -1,0 +1,4 @@
+target = "commit"
+commit = "dc7b5783"
+level = 2
+comment = "The local file merges tables key by key, deeply, so a local host keeps a committed port; the issue says \"key by key\" without naming depth."

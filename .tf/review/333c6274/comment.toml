@@ -1,0 +1,4 @@
+target = "commit"
+commit = "7988f75f"
+level = 2
+comment = "test changed to fit #1281. - Keeps #1301: tests_due still decides whether a completed run's main is due."

@@ -1,0 +1,4 @@
+target = "commit"
+commit = "cc001215"
+level = 2
+comment = "The lint also refuses `.rest`, `.graphql`, `.paginate` and `.request` calls outside packages/gh, since an import ban alone would not catch the audited sites the issue says should fail."

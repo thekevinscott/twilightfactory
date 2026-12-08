@@ -1,0 +1,4 @@
+target = "commit"
+commit = "b6e1fc3a"
+level = 3
+comment = "Once main's inputs are heard, a failing poll no longer shows in main's status; it keeps the last values."

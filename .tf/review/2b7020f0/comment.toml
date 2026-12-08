@@ -1,0 +1,4 @@
+target = "commit"
+commit = "da56e8c7"
+level = 4
+comment = "05:00 UTC picked to follow qa (03:00) and speed (04:00)."

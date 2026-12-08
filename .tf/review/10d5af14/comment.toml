@@ -1,0 +1,4 @@
+target = "commit"
+commit = "ae3db8b7"
+level = 1
+comment = "tf force-pushes agent-<name> at the start of each delivery, since every run starts the branch fresh from main."

@@ -1,0 +1,4 @@
+target = "commit"
+commit = "5d8ef1c6"
+level = 4
+comment = "The one-minute window for hiding failed reads is a guess; past it a loop that never came back shows its error as before."

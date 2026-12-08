@@ -1,0 +1,4 @@
+target = "commit"
+commit = "48c8f034"
+level = 2
+comment = "spec changed to fit #1253."

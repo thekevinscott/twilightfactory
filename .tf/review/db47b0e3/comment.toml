@@ -1,0 +1,4 @@
+target = "commit"
+commit = "280078b2"
+level = 2
+comment = "spec changed to fit #1388; the close-before-event window is now covered only by gh's poll."

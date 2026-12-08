@@ -1,0 +1,4 @@
+target = "commit"
+commit = "2ed8efbe"
+level = 2
+comment = "📦 and the PR-column placement picked without Kevin."

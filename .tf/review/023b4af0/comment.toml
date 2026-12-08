@@ -1,0 +1,4 @@
+target = "commit"
+commit = "d8411758"
+level = 2
+comment = "Read-only now reads \"⚠ read-only: another session is active\", as a warning like the others, where it had no ⚠ before."

@@ -1,0 +1,4 @@
+target = "commit"
+commit = "985cd3ab"
+level = 3
+comment = "stale wording in signing-guard.mjs, follow-up if wanted."

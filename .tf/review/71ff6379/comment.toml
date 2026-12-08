@@ -1,0 +1,7 @@
+target = "file"
+commit = "02a1cf42"
+file = "lefthook.yml"
+line = 12
+column = 9
+level = 3
+comment = "Falls back to the branch's copy while origin/main has none; lefthook.yml itself is still read from the branch."

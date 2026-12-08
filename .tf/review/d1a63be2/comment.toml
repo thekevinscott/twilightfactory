@@ -1,0 +1,4 @@
+target = "commit"
+commit = "8cbbc5c9"
+level = 4
+comment = "`pnpm run typecheck` fails on main already, at mod/hooks/agent-requests.ts(54,44); this change adds no error."

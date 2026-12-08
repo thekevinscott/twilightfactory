@@ -1,0 +1,4 @@
+target = "commit"
+commit = "850f1a41"
+level = 2
+comment = "The issue's premise that both agents ran at once is wrong by their transcripts; I fixed the restart that did happen."

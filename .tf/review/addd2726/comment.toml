@@ -1,0 +1,7 @@
+target = "file"
+commit = "02a1cf42"
+file = "packages/gh/src/pull-request-head-watchers.ts"
+line = 133
+column = 4
+level = 2
+comment = "polling only run-ci pull requests is a guess at the cost Kevin accepts."

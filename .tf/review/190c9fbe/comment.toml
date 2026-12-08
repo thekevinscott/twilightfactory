@@ -1,0 +1,7 @@
+target = "file"
+commit = "02a1cf42"
+file = "packages/gh/src/client.ts"
+line = 218
+column = 4
+level = 3
+comment = "The loop's queries keep the one a second they had, which caps its GraphQL volume until #1377 cuts it."

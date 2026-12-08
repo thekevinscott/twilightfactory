@@ -1,0 +1,7 @@
+target = "file"
+commit = "02a1cf42"
+file = "tests/vitest.config.ts"
+line = 9
+column = 4
+level = 3
+comment = "test-only headroom; forked workers inherit it. The real fix is a watch that holds no pool thread."

@@ -1,0 +1,4 @@
+target = "commit"
+commit = "7fc996ca"
+level = 3
+comment = "The push-time gap stays: lefthook reads the pushed branch's lefthook.yml and tf sets no LEFTHOOK_CONFIG, so a branch without the pre-push entry still skips the check. The prompt keeps agents from removing it; GitHub's ruleset is the final guarantee."

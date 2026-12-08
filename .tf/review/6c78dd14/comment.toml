@@ -1,0 +1,4 @@
+target = "commit"
+commit = "9530e85f"
+level = 3
+comment = "A branch can still drop the pre-push command from its own lefthook.yml, or this exec from its own script; lefthook reads the worktree's config and tf sets no LEFTHOOK_CONFIG. GitHub's ruleset stays the final guarantee, as Kevin's comment on #1270 says."

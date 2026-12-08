@@ -1,0 +1,4 @@
+target = "commit"
+commit = "41555214"
+level = 2
+comment = "\"Stopped\" is modelled two ways, as a `working` state file with no pid and as `complete`; the issue does not say which state file Kevin's stopped agent had."

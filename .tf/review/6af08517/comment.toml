@@ -1,0 +1,4 @@
+target = "commit"
+commit = "dadaa1e8"
+level = 4
+comment = "scheduled-agents.test.ts still asserts 'example' is not scheduled; it now passes trivially. Left as is, since changing an existing spec needs an issue."

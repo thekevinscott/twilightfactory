@@ -1,0 +1,4 @@
+target = "commit"
+commit = "da08e282"
+level = 2
+comment = "Why #1272's spawn was refused is not known: the debug log that held the reason is gone, and a later start on #1272 worked. A hook or rule refusal is a guess at its kind."

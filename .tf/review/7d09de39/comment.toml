@@ -1,0 +1,4 @@
+target = "commit"
+commit = "cf8917ee"
+level = 3
+comment = "The red run used a local, uncommitted commits/HEAD.json in tests/fixtures/tf-mod/issue-agent-done; without it the loop never answers /state in this fixture, and tf-mod-agent-spawn-denied fails the same way on main. That breakage is the fixer's."

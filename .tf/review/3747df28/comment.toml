@@ -1,0 +1,4 @@
+target = "commit"
+commit = "65d3c3bd"
+level = 3
+comment = "Costs one GitHub read per issue agent start; a reply with no labels (only the specs' fake GitHub) falls back to the labels tf already has."

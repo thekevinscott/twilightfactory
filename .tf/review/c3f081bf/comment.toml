@@ -1,0 +1,4 @@
+target = "commit"
+commit = "e62f594f"
+level = 3
+comment = "No event fires on a push or on going ready, so the map's head sha and draft flag can lag until the next one."

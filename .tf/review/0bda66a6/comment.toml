@@ -1,0 +1,4 @@
+target = "commit"
+commit = "b6e1fc3a"
+level = 3
+comment = "commitsSince, fixPassed and openRedIssueBodies still read on the tick; they have no GH events yet."

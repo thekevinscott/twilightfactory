@@ -1,0 +1,4 @@
+target = "commit"
+commit = "363f97ad"
+level = 2
+comment = "Cause inferred from code, not from the #1308 journal: the in-memory labels tf writes after START_AGENT or COMMENT were the ones read before the action, which overwrote a claim removal that landed during it."

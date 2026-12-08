@@ -1,0 +1,4 @@
+target = "commit"
+commit = "0f153649"
+level = 3
+comment = "A read the loop doesn't hold yet, such as an issue's own GET, is sent once by the loop's client, not by `tf prompt`; it is held after."

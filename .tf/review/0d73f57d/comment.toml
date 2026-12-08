@@ -1,0 +1,4 @@
+target = "commit"
+commit = "eb216036"
+level = 3
+comment = "the mod guard has no spec of its own, as before; only the tf-worker hook is specced."

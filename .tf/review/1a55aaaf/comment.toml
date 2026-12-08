@@ -1,0 +1,4 @@
+target = "commit"
+commit = "3ac3f7f2"
+level = 2
+comment = "fixtures changed to fit #1198. - auto-merge.test.ts waits for the mutation on PR_node32. PR 31 now turns on too, since it has its comments fixture. The expected value does not change."

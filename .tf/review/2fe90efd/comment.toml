@@ -1,0 +1,4 @@
+target = "commit"
+commit = "08ff2597"
+level = 2
+comment = "Existing spec changed to fit #1319: timing constants only."

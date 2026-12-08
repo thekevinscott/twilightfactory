@@ -1,0 +1,4 @@
+target = "commit"
+commit = "eb216036"
+level = 1
+comment = "guard exception for agent-speed, read-only run commands only."

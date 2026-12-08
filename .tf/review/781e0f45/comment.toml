@@ -1,0 +1,7 @@
+target = "file"
+commit = "02a1cf42"
+file = "packages/twilight-factory/src/current-state.ts"
+line = 25
+column = 4
+level = 3
+comment = "A failed compare counts the moved head as one commit, so fixtures without one keep today's behaviour."

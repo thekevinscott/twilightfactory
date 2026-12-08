@@ -1,0 +1,4 @@
+target = "commit"
+commit = "7fc996ca"
+level = 1
+comment = "Agents now stop on a prompt for any edit to the hook setup; that is the point of #1286, but an agent that needs it waits until Kevin answers."

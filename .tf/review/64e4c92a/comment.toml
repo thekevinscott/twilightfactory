@@ -1,0 +1,4 @@
+target = "commit"
+commit = "0592591f"
+level = 4
+comment = "A failed /issue read now throws main's \"has not read GitHub yet\" text rather than \"did not answer\"."

@@ -1,0 +1,4 @@
+target = "commit"
+commit = "4defa5a7"
+level = 3
+comment = "serveActiveSession takes an optional { buildMs } so the spec runs in seconds; production uses the default."

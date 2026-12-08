@@ -1,0 +1,4 @@
+target = "commit"
+commit = "29d80dae"
+level = 2
+comment = "Changed main's exact shape in state/json, state/progress and run/loop-gh specs to add label and tone; no assertion weakened."

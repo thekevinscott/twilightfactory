@@ -1,0 +1,4 @@
+target = "commit"
+commit = "e441e9af"
+level = 2
+comment = "The subagent is a tf-worker, as for issue agents, since the scheduled README says these agents never touch GitHub."

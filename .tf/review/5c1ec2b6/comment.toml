@@ -1,0 +1,4 @@
+target = "commit"
+commit = "27bf0f1e"
+level = 1
+comment = "local history of issue-1308 was reset before any push."

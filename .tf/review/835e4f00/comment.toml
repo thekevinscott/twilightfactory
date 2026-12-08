@@ -1,0 +1,4 @@
+target = "commit"
+commit = "3ac3f7f2"
+level = 2
+comment = "wait raised. The behaviour asserted is unchanged."

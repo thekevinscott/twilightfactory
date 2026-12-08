@@ -1,0 +1,4 @@
+target = "commit"
+commit = "fb05b748"
+level = 3
+comment = "Background mutations still share the pool's writes line; GitHub asks for writes one at a time."

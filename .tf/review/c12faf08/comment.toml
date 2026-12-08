@@ -1,0 +1,4 @@
+target = "commit"
+commit = "b6e1fc3a"
+level = 3
+comment = "readState (tf state, tf status) still builds a GH per call; it is a command, not the main machine's tick."

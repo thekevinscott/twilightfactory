@@ -63,7 +63,6 @@ export const addComment = (known: Map<number, Comment[]>, { issue, id, body, cre
 const knownComments = async ({ github, repo, comments: known }: Pick<PullRequestTick, "github" | "repo" | "comments">, number: number) => {
   const cached = known?.get(number);
   if (cached) { return cached; }
-  // <FLAG:3> A comment whose event lands during this read is dropped until the list is read again.
   const read = await comments(github, repo, number);
   known?.set(number, read);
   return read;

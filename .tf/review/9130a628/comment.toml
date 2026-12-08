@@ -1,0 +1,4 @@
+target = "commit"
+commit = "c278ea9e"
+level = 2
+comment = "Dropped the #1358 spec with the code: it only passed through the direct read Kevin asked to remove."

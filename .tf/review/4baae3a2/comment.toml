@@ -1,0 +1,4 @@
+target = "commit"
+commit = "b7f4b4db"
+level = 2
+comment = "existing spec helper changed to fit #1272."

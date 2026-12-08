@@ -1,0 +1,4 @@
+target = "commit"
+commit = "465aaa51"
+level = 3
+comment = "Two readers of agents/*/agent.json remain: the loop reads the files directly (it needs label and disabled), the robot button reads dirsql's scheduled table, which has neither. A disabled sample shows in the list but never runs."

@@ -1,0 +1,4 @@
+target = "commit"
+commit = "11e41c89"
+level = 3
+comment = "The issue's second ask, showing a failed dispatch in the pane instead of \"tests due\", is left out; this fixes only the dispatch."

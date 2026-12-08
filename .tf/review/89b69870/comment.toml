@@ -1,0 +1,4 @@
+target = "commit"
+commit = "b0884458"
+level = 4
+comment = "The pane's a key in agents.ts still records 'denied'; swapping it for spawnDenied is #1285's change, not this PR's."

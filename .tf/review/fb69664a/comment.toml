@@ -1,0 +1,7 @@
+target = "file"
+commit = "02a1cf42"
+file = "packages/gh/src/index.ts"
+line = 105
+column = 4
+level = 2
+comment = "Ten minutes: GitHub takes a minute or two to settle a merge state after a check finishes, so a shorter wait flickers."

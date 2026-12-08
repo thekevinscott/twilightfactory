@@ -1,0 +1,7 @@
+target = "file"
+commit = "02a1cf42"
+file = ".lefthook/install-pre-push.sh"
+line = 22
+column = 3
+level = 3
+comment = "Skips the check only while origin/main has no copy of it."

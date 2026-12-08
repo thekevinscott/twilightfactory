@@ -1,0 +1,4 @@
+target = "commit"
+commit = "9c8c4506"
+level = 3
+comment = "Relies on origin/issue-N surviving the sweep's fetch; a repo with fetch.prune and delete-branch-on-merge loses it and would still comment. An issue reopened after its merge with no new comment now waits instead of commenting."

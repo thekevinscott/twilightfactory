@@ -1,0 +1,11 @@
+target = "file"
+commit = "68559677"
+file = "tests/specs/twilight-factory/flag-markers.test.ts"
+line = 14
+column = 1
+level = 2
+comment = """
+The inline markers in `lefthook.yml` (line 12) and `.lefthook/install-pre-push.sh` (line 22) stay: tf's hook refuses agent edits to the signed-commit check's files (#1286). Their text is in review files already, and the spec skips those two files. Deleting the two comment lines, and the spec's exclusion, needs Kevin.
+
+Commit-message flags are review files with `target = "commit"`, not `pr`: without GitHub there is no telling which commit body opened a PR. A marker counts only at a line or sentence start, so docs that name `<FLAG:0>` mid-sentence are skipped. Duplicate texts keep the oldest commit.
+"""

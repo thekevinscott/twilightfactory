@@ -215,7 +215,6 @@ const line = (key: string) => {
   return created;
 };
 
-// <FLAG:3> The loop's queries keep the one a second they had, which caps its GraphQL volume until #1377 cuts it.
 // A read someone waits on (`paced: false`) skips that line. A background client's queries keep a line of their own,
 // so the loop's sweep over every worktree doesn't hold up an agent's PR by half a minute (#1324).
 const lineOf = (pool: string, paced: boolean, background: boolean, sent: Sent) => {

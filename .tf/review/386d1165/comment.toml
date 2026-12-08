@@ -1,0 +1,4 @@
+target = "commit"
+commit = "f391dff3"
+level = 3
+comment = "Checkouts installed before this get the pre-push hook when lefthook next syncs its hooks (on any hook run after the config changes) or on `just install`."

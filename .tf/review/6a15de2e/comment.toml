@@ -1,0 +1,4 @@
+target = "commit"
+commit = "b2b321df"
+level = 2
+comment = "The check watcher polls check runs only for open pull requests labeled run-ci; its webhook covers all."

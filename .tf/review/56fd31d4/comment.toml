@@ -1,0 +1,4 @@
+target = "commit"
+commit = "af896659"
+level = 3
+comment = "`tf issue`, which the mod runs for each issue leaving the list (issue-list.tsx), still reads GitHub on its own client; that's a mod change left for a follow-up."

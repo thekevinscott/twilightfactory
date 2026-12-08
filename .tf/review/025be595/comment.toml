@@ -1,0 +1,4 @@
+target = "commit"
+commit = "22b5ea1f"
+level = 4
+comment = "spec-only PR: the fix landed before the spec, so red was shown by deleting the line, not on a clean checkout."

@@ -1,0 +1,4 @@
+target = "commit"
+commit = "c9198da7"
+level = 3
+comment = "Drilling into an issue the loop never read comments for shows no comments, and its pull request's diff only if held."

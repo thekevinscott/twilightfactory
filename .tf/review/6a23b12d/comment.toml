@@ -1,0 +1,4 @@
+target = "commit"
+commit = "9bc7a9e4"
+level = 2
+comment = "The reminder's wording, and that it goes only to reports for the main session, are my choices."

@@ -1,0 +1,4 @@
+target = "commit"
+commit = "c9b9d427"
+level = 2
+comment = "stuck after 10 minutes blocked, counted from the latest of auto-merge going on, the head commit and its last required check."

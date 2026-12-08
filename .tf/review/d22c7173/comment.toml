@@ -1,0 +1,4 @@
+target = "commit"
+commit = "c0b560fd"
+level = 2
+comment = "Stale shows as the first warning after the state rather than replacing it: the last known state is still worth seeing, and the warning marks it as not current."

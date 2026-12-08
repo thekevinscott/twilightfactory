@@ -1,0 +1,4 @@
+target = "commit"
+commit = "6fe73dce"
+level = 2
+comment = "The reset is 8s, where the issue suggests about 6s. That leaves a 2-3s no-calls window on a runner that is slow to start."

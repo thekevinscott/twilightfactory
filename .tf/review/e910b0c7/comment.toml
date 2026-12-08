@@ -1,0 +1,4 @@
+target = "commit"
+commit = "143cf594"
+level = 3
+comment = "The mod's read-failure and restarting labels stay the mod's own: they show when the API does not answer, so it can't carry them."

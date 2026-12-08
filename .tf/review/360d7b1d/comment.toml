@@ -1,0 +1,4 @@
+target = "commit"
+commit = "e62f594f"
+level = 2
+comment = "Left on per-item reads: implementors/issue.ts DELIVER (its rejected-PR check needs closed PRs older than the map's window, #1103), the Pi host's issue-agent.ts, state.ts, issue-machines.ts and issue-pull-request.ts."

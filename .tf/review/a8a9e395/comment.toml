@@ -1,0 +1,4 @@
+target = "commit"
+commit = "b2b321df"
+level = 3
+comment = "Specs that launch tf in replay may hit the new polls' reads without fixtures; GH reports those to onError, which the loop writes to stderr."

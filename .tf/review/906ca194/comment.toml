@@ -1,0 +1,4 @@
+target = "commit"
+commit = "da7548dd"
+level = 4
+comment = "Kept #1285's pattern alongside the new one for older Claude Code versions."

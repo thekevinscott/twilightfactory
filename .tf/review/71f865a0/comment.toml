@@ -1,0 +1,4 @@
+target = "commit"
+commit = "b3f041ee"
+level = 0
+comment = "adds STUCK to the pull-request machine; STUCK does nothing yet."

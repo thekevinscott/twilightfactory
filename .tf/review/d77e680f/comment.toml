@@ -1,0 +1,4 @@
+target = "commit"
+commit = "d8411758"
+level = 3
+comment = "A loop older than the mod sends no warnings: the mod still works out stale, behind and config then, but shows no read-only until the loop restarts on the new code."

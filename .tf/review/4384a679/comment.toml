@@ -1,0 +1,4 @@
+target = "commit"
+commit = "4abd45a8"
+level = 3
+comment = "The brief still asks QA to read and search issues on thekevinscott/twilightfactory; the guard keeps gh refused there, as the issue asks, so that step has no path yet."

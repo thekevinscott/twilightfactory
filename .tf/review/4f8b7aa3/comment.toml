@@ -1,0 +1,4 @@
+target = "commit"
+commit = "82043be4"
+level = 3
+comment = "One new run costs 1 + 2 per run + 1 per job in GitHub calls: about 60 for tests-speed's 5 runs, once a day."

@@ -1,0 +1,4 @@
+target = "commit"
+commit = "4defa5a7"
+level = 2
+comment = "30s deadline: builds took up to 13s legitimately (#1231), so this leaves room without letting a hang sit long."

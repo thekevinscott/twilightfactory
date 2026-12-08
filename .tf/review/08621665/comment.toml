@@ -1,0 +1,7 @@
+target = "file"
+commit = "02a1cf42"
+file = "packages/twilight-factory/src/scheduled-agents.ts"
+line = 126
+column = 4
+level = 2
+comment = "--force: agent-<name> is tf's alone, and a new run starts only once the last run's pull request has closed."

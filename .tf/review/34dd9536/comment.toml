@@ -1,0 +1,4 @@
+target = "commit"
+commit = "64fe7bcd"
+level = 3
+comment = "Bash detection is text-based: a write that hides the path (a variable, a script file) gets through, and a read with an unknown command asks."

@@ -1,0 +1,4 @@
+target = "commit"
+commit = "477f5992"
+level = 2
+comment = "a guess made without Kevin. - The issue leaves \"shows disabled agents as disabled, or hides them\" open: hides them, the simpler of the two."

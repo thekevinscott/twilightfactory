@@ -1,0 +1,4 @@
+target = "commit"
+commit = "b3f041ee"
+level = 3
+comment = "a required check that never reports leaves no required context, so a PR blocked on it counts as stuck too."

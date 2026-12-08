@@ -1,0 +1,4 @@
+target = "commit"
+commit = "82043be4"
+level = 0
+comment = "stored state: tf writes .state/runs/ in the agent's worktree each new run; it never reads it back, so it decides nothing."

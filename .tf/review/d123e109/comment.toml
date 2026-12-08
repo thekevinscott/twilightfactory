@@ -1,0 +1,4 @@
+target = "commit"
+commit = "a9c4764d"
+level = 3
+comment = "the issue then stays open with nothing telling Kevin the agent found nothing to do, beyond the PR body."

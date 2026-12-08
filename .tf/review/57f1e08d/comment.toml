@@ -1,0 +1,4 @@
+target = "commit"
+commit = "ae692403"
+level = 3
+comment = "The sweep's queue runs beside the main one, so tf can have two GraphQL calls in flight at once, and its rare PR close is no longer spaced against tf's other writes."

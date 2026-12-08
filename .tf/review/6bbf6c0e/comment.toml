@@ -1,0 +1,4 @@
+target = "commit"
+commit = "100c6aaf"
+level = 4
+comment = "With no run on main yet, tf skips the command: the machine starts a run then anyway."

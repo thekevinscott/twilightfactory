@@ -1,0 +1,4 @@
+target = "commit"
+commit = "a750e72a"
+level = 2
+comment = "The engine's missing-agent-type text is matched by its wording in Claude Code 2.1.334; any other refusal, including the engine's own (a Stop, a host limit), reads as a hook or rule."

@@ -1,0 +1,4 @@
+target = "commit"
+commit = "14c65abf"
+level = 2
+comment = "the 1.5s margin is my pick. - AGENTS.md, new spec files need no issue link: kept, no existing spec changes."

@@ -1,0 +1,4 @@
+target = "commit"
+commit = "c9198da7"
+level = 3
+comment = "A new worktree's comments and a running run's steps show only after the next gh event."

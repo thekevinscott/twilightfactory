@@ -1,0 +1,4 @@
+target = "commit"
+commit = "5d8ef1c6"
+level = 3
+comment = "A unit already loaded before this change keeps its old properties, so the first restart after this lands still waits for the mod's refresh."

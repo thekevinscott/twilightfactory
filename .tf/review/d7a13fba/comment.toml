@@ -1,0 +1,4 @@
+target = "commit"
+commit = "8841ed66"
+level = 4
+comment = "Spec only, no fix. The behaviour already holds on main, so the spec passes there."

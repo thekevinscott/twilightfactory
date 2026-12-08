@@ -1,0 +1,4 @@
+target = "commit"
+commit = "fa0bab7f"
+level = 2
+comment = "Nightly at 05:00 UTC, after qa (03:00) and speed (04:00); #281 left the schedule open."

@@ -1,0 +1,4 @@
+target = "commit"
+commit = "c278ea9e"
+level = 3
+comment = "main still has #1339's direct read (`open` in issue-machines.ts); left alone, as it is not this PR's."
