@@ -84,11 +84,13 @@ export const mainInputs = (github: GitHub, repo: string, interval: number, chang
   const offs = new Map<MainType | "main.red_fixes", () => void>();
   const watch = (type: MainType) => {
     if (offs.has(type)) { return; }
+    // A type's first value answers the read that asked for it, so only a later one is a change to rerun on.
     offs.set(type, source.on(type, ({ data }) => {
+      const known = heard.has(type);
       heard.set(type, data);
       failure = undefined;
       wake();
-      changed();
+      if (known) { changed(); }
     }));
     // A pull request that closes a red issue is the fix, so "Main is green" judges it by its own tests. Labeled as it is
     // heard, so a fix opened while tf was down still gets the label. It reads the red issues, so it waits for them (#1587).
