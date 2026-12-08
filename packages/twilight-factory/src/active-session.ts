@@ -49,7 +49,10 @@ export interface LoopReads {
   status: () => Promise<string[]>;
   issue?: (number: number) => Promise<object>;
   prompt?: (kind: "issue" | "pr", number: number) => Promise<object>;
-  // The checkout's one dirsql instance is the loop's, so the review site reads through it (#1474).
+  // The rest read the checkout's one dirsql instance, which is the loop's (#1474).
+  agentPrompt?: (name: string) => Promise<object>;
+  settings?: { list: () => Promise<object>; set: (key: string, value: unknown) => Promise<object> };
+  agents?: () => Promise<object[]>;
   reviews?: {
     list: () => Promise<object[]>;
     image: (hash: string, name: string) => Promise<string | undefined>;
@@ -129,12 +132,27 @@ export const serveActiveSession = (repo: string, reads?: LoopReads, { buildMs = 
   );
   const asked = reads?.issue;
   if (asked) { readsAt.set("/issue", url => asked(Number(url.searchParams.get("number")))); }
+  const param = (url: URL, name: string) => url.searchParams.get(name) ?? "";
   const prompt = reads?.prompt;
-  if (prompt) { readsAt.set("/prompt", url => prompt(url.searchParams.get("kind") === "pr" ? "pr" : "issue", Number(url.searchParams.get("number")))); }
-  const reviews = reads?.reviews;
+  const agentPrompt = reads?.agentPrompt;
+  if (prompt || agentPrompt) {
+    readsAt.set("/prompt", url => {
+      const kind = param(url, "kind");
+      if (kind === "agent" && agentPrompt) { return agentPrompt(param(url, "name")); }
+      if (kind === "agent" || !prompt) { return Promise.reject(new Error(`this loop serves no ${kind} prompts`)); }
+      return prompt(kind === "pr" ? "pr" : "issue", Number(param(url, "number")));
+    });
+  }
   const postsAt = new Map<string, (url: URL) => Promise<object>>();
+  const settings = reads?.settings;
+  if (settings) {
+    readsAt.set("/settings", settings.list);
+    postsAt.set("/settings", url => settings.set(param(url, "key"), JSON.parse(param(url, "value"))));
+  }
+  const agents = reads?.agents;
+  if (agents) { readsAt.set("/agents", async () => ({ agents: await agents() })); }
+  const reviews = reads?.reviews;
   if (reviews) {
-    const param = (url: URL, name: string) => url.searchParams.get(name) ?? "";
     readsAt.set("/reviews", async () => ({ reviews: await reviews.list() }));
     readsAt.set("/reviews/image", async url => ({ path: (await reviews.image(param(url, "hash"), param(url, "name"))) ?? null }));
     postsAt.set("/reviews/reviewed", url => reviews.mark(param(url, "hash")));
@@ -179,8 +197,12 @@ const NO_LOOP = "tf's loop did not answer: start it with `tf run`";
 const NO_READ = "tf's loop could not read GitHub";
 
 // The loop's answer to a read. It throws when no loop runs, or when the loop's read failed with nothing to answer with.
-export const fromLoop = async (cwd: string, pathname: "/state" | "/status" | `/state?${string}` | `/issue?${string}` | `/prompt?${string}`) => {
-  const answer = await askLoop(await githubRepo(cwd), "GET", pathname).catch(() => undefined);
+export const fromLoop = async (
+  cwd: string,
+  pathname: "/state" | "/status" | "/settings" | "/agents" | `/state?${string}` | `/issue?${string}` | `/prompt?${string}` | `/settings?${string}`,
+  method: "GET" | "POST" = "GET",
+) => {
+  const answer = await askLoop(await githubRepo(cwd), method, pathname).catch(() => undefined);
   if (!answer) { throw new Error(NO_LOOP); }
   if (answer.status !== 200) { throw new Error(NO_READ); }
   return answer.body;

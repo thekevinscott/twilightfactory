@@ -131,7 +131,7 @@ export const issueMachines = ({ events, github, repo, cwd, launch, stop: stopAge
       entry.commentsRead = true;
     }
     const { title, labels } = entry.issue;
-    const target = issueAgent({ github, repo, cwd, issue: { number, title, labels }, launch: launch(number) });
+    const target = issueAgent({ github, repo, cwd, issue: { number, title, labels }, launch: launch(number), closed: () => entry.issue?.state === "closed" });
     const input = { labels, lastChange: targetLastChange(entry.comments) };
     // The issue's state stays AGENT, so nothing but the minute's tick would step it again to start the agent (#1333).
     let state = await agentStep(target, input);

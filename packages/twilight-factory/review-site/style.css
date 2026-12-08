@@ -44,13 +44,6 @@
     text-shadow: 0 0 18px rgb(255 181 71 / 45%);
   }
 
-  .masthead p {
-    margin-block: 0.3rem 0; margin-inline: 0;
-    color: var(--muted);
-    font-family: var(--mono);
-    font-size: 0.85rem;
-  }
-
   .skyline {
     position: absolute;
     inset-block: auto 0; inset-inline: 0;
@@ -79,8 +72,6 @@
     font-family: var(--mono);
     color: var(--muted);
   }
-
-  #position { min-inline-size: 7ch; text-align: center; font-variant-numeric: tabular-nums; }
 
   .empty { color: var(--muted); font-family: var(--mono); }
 
@@ -228,6 +219,8 @@
     font-size: 0.8rem;
   }
 
+  .actions { display: flex; gap: 0.5rem; margin: 0; }
+
   button {
     padding-block: 0.35rem; padding-inline: 0.85rem;
     border: 1px solid rgb(255 181 71);
@@ -251,4 +244,22 @@
   .deck button { font-size: 1.1rem; min-inline-size: 3rem; }
 
   .deck button:disabled { cursor: default; opacity: 0.3; }
+
+  .subject {
+    flex-basis: 100%;
+    margin: 0;
+    font-size: 1.05rem;
+  }
+
+  .subject .kind {
+    margin-inline-end: 0.4rem;
+    color: var(--muted);
+    font-size: 0.7rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+
+  .card header a { color: inherit; text-decoration-color: var(--rule); }
+
+  .card header a:hover { text-decoration-color: currentColor; }
 }
