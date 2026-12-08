@@ -8,6 +8,7 @@ import { askLoop } from "./active-session.js";
 import { loadConfig } from "./config.js";
 import { githubRepo } from "./github-repo.js";
 import type { RepoEntry } from "./repo-files.js";
+import { chat, chatAsk } from "./review-chat.js";
 
 const MARK = "x-tf-review";
 const FIRST_PORT = 41_000;
@@ -111,6 +112,13 @@ const answer = async (checkout: string, req: IncomingMessage, res: ServerRespons
   return serveImage(checkout, res, hash, name);
 };
 
+const askClaude = async (checkout: string, req: IncomingMessage, res: ServerResponse) => {
+  const ask = await chatAsk(req).catch(() => undefined);
+  if (ask === undefined) { return json(res, 400, {}); }
+  const reply = await chat(checkout, ask).catch(() => undefined);
+  return reply ? json(res, 200, reply) : json(res, 502, { error: "Claude Code didn't answer" });
+};
+
 const FILES_PAGE = /^\/files(?:\/|$)/;
 
 // `/api/files/<path>` is a folder or file at main's head, drawn for the file browser (#1629).
@@ -143,6 +151,11 @@ const reviewApi = (checkout: string): Plugin => ({
     server.middlewares.use((req: IncomingMessage, _res: ServerResponse, next: () => void) => {
       if (FILES_PAGE.test(new URL(req.url ?? "/", "http://tf").pathname)) { req.url = "/files.html"; }
       next();
+    });
+    // POST `/api/chat` asks Claude Code about the open card (#1628).
+    server.middlewares.use("/api/chat", (req: IncomingMessage, res: ServerResponse) => {
+      if (req.method !== "POST") { return json(res, 405, {}); }
+      askClaude(checkout, req, res);
     });
     // The page reloads its list on this event (#1482).
     await followReviews(checkout, () => server.ws.send({ type: "custom", event: "tf:reviews" }));

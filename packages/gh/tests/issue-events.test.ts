@@ -197,3 +197,18 @@ test("a new issue that gains a blocked-by link fires edited, though GitHub did n
   await hub.stop();
   expect(seen.map(({ type, data }) => [type, (data as gh.Issue).number, (data as gh.Issue).blockedBy])).toEqual([["issues.edited", 1, 1]]);
 });
+
+// #1747: the blocked-by check is one request per poll, never one per issue.
+test("one poll makes at most one blocked-by request, however many new issues are open", async () => {
+  const { hub, state, requests } = setup();
+  const filed = new Date(Date.now() - 10 * 60_000).toISOString();
+  // Issue 6's update sets the cursor, so the five filed earlier drop out of later lists.
+  state.issues = [...[1, 2, 3, 4, 5].map(number => issue(number, { created_at: filed, updated_at: filed })), issue(6, { updated_at: now() })];
+  hub.on("issues", () => undefined);
+  const lists = () => requests.flatMap(({ url }, index) => (/\/issues\?/.test(url) ? [index] : []));
+  await vi.waitFor(() => expect(lists().length).toBeGreaterThanOrEqual(3));
+  await hub.stop();
+  const [, start, end] = lists();
+  const blockedBy = requests.slice(start, end).filter(({ url }) => /\/issues\/\d+$/.test(url) || url.endsWith("/graphql"));
+  expect(blockedBy.length).toBeLessThanOrEqual(1);
+});

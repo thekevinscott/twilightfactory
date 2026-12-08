@@ -4,6 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
 
 export const RUN_CI_LABEL = 'run-ci';
@@ -62,6 +63,17 @@ export const testHarnessChanges = paths =>
   paths.filter(path => TEST_HARNESS.some(harness => (harness.endsWith('/') ? path.startsWith(harness) : path === harness)));
 
 export const newFailures = (own, onMain) => (own === null || onMain === null ? null : own.filter(failure => !onMain.includes(failure)));
+
+// GitHub takes a few seconds to list a dispatched run. The dispatching gate run waits for it,
+// so the next gate run on the head, queued behind it, finds the run instead of dispatching another (#1677).
+export const waitForListed = async (list, sleep, tries = 30) => {
+  for (let attempt = 0; attempt < tries; attempt += 1) {
+    const run = await list();
+    if (run !== null) { return run; }
+    await sleep();
+  }
+  return null;
+};
 
 const decideRunCi = (ownRun, mainRun, beyondMain, harnessChanges) => {
   if (harnessChanges.length > 0) {
@@ -195,6 +207,10 @@ const main = async () => {
       method: 'POST',
       body: JSON.stringify({ ref: HEAD_REF, inputs: { kind: 'plain' } }),
     });
+    await waitForListed(
+      async () => (await runs(`head_sha=${HEAD_SHA}&per_page=1`))[0] ?? null,
+      () => delay(2000),
+    );
   }
   console.log(result.message);
   if (!result.pass) { process.exitCode = 1; }
