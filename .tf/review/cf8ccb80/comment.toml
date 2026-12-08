@@ -1,0 +1,9 @@
+target = "file"
+commit = "c73c1f05"
+file = "packages/twilight-factory/mod/hooks/status-row.tsx"
+line = 92
+column = 3
+level = 2
+comment = "The status row draws no ⚪ while checking, only the dot and text. Guessed from the stale ◯, c and r one cell left of their columns in run 48109254967's status-row-width failure; not run locally."
+source = "pr #1713"
+created = 2026-12-08T16:56:03Z

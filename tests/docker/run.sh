@@ -23,6 +23,10 @@ mkdir -p "$TEST_CACHE/xdg" "$TEST_CACHE/jiti"
 trap '$compose down --volumes --remove-orphans >/dev/null 2>&1' EXIT
 # The container has just from apt, so the runner needs none.
 # CI builds the image once, from a layer cache, and names it in TF_TEST_IMAGE.
-build=--build
-[ -z "${TF_TEST_IMAGE:-}" ] || build=
-$compose run --rm $build tests just _test-host "$@"
+# Locally the tag is the Dockerfile's hash, shared by every worktree, and built only when missing:
+# a rebuild with every layer cached still cost 40s to minutes per run (#1705).
+if [ -z "${TF_TEST_IMAGE:-}" ]; then
+  export TF_TEST_IMAGE=tf-tests:$(sha256sum tests/docker/Dockerfile | cut -c1-12)
+  docker image inspect "$TF_TEST_IMAGE" >/dev/null 2>&1 || docker build -t "$TF_TEST_IMAGE" tests/docker
+fi
+$compose run --rm tests just _test-host "$@"

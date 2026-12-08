@@ -1,0 +1,9 @@
+target = "file"
+commit = "fbcb0c0d"
+file = "tests/budget/idle-calls.test.ts"
+line = 80
+column = 1
+level = 2
+comment = "The idle fixture had no answer for the repo's recent comments, so each poll got a 404 with no ETag and cost a call (12 in the window). Real GitHub answers it with an ETag, so the fixture now does too. The budget and its assertion are unchanged."
+source = "issue #1711"
+created = 2026-12-08T16:30:35Z

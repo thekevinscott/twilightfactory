@@ -1,0 +1,9 @@
+target = "file"
+commit = "36a3303a"
+file = "packages/gh/src/issue-watchers.ts"
+line = 69
+column = 1
+level = 2
+comment = "GitHub bumps no updated_at on a new blocked-by link and its REST issue events don't list one (only the `issue_dependencies` webhook does), so the poll re-reads open, unblocked issues filed in the last 15 minutes. The window is a guess. A link added later to an older issue is still missed until something else touches it, such as a label."
+source = "issue #1741"
+created = 2026-12-08T17:26:30Z
