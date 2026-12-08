@@ -13,6 +13,7 @@ install:
     cd packages/state-machines/scheduled && pnpm install
     cd packages/gh && pnpm install
     cd packages/twilight-factory && pnpm install
+    cd packages/docs && pnpm install
     pnpm install
     node_modules/.bin/lefthook install --reset-hooks-path --force
     bash .lefthook/install-pre-push.sh

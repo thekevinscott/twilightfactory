@@ -206,8 +206,8 @@
       "plugins": ["./lint/github-calls.grit", "./lint/gh-cli.grit"]
     },
     {
-      // Pi loads extensions, and vitest loads configs and reporters, through a default export.
-      "includes": ["packages/twilight-factory/src/extension.ts", "packages/twilight-factory/src/agent-tools.ts", "**/vitest.config.ts", "tests/progress-reporter.ts"],
+      // Pi loads extensions, vitest loads configs and reporters, and VitePress loads its config, through a default export.
+      "includes": ["packages/twilight-factory/src/extension.ts", "packages/twilight-factory/src/agent-tools.ts", "**/vitest.config.ts", "tests/progress-reporter.ts", "packages/docs/.vitepress/config.ts"],
       "linter": { "rules": { "style": { "noDefaultExport": "off" } } }
     }
   ]
