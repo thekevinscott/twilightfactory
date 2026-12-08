@@ -85,6 +85,8 @@ interface Tracked {
   // Only a tick or the agent's end starts an agent, never an event's run, so a blocked-by link or icebox label that
   // lands seconds after the issue opens reaches the machine first (#1813).
   ticked: boolean;
+  // Labeling claim is a person asking for the agent now, so it starts without waiting for a tick (#1333).
+  claimed: boolean;
   run: () => Promise<void>;
 }
 
@@ -164,12 +166,16 @@ export const issueMachines = ({
     if (entry.state === undefined) {
       return;
     }
+    const start = entry.state === 'AGENT' && (ticked || entry.claimed);
+    if (start) {
+      entry.claimed = false;
+    }
     const actions = issueImplementor({
       github,
       repo,
       cwd,
       issue: number,
-      agent: entry.state === 'AGENT' && ticked ? agent(number, entry) : nothing,
+      agent: start ? agent(number, entry) : nothing,
       stopAgent: () => stopAgent(number),
     });
     await actions[entry.state]();
@@ -221,7 +227,16 @@ export const issueMachines = ({
       blocked: channel(),
       pullRequestAgentWorking: channel(),
     };
-    const entry: Tracked = { inputs, state: undefined, issue: undefined, comments: [], commentsRead: false, ticked: false, run: async () => undefined };
+    const entry: Tracked = {
+      inputs,
+      state: undefined,
+      issue: undefined,
+      comments: [],
+      commentsRead: false,
+      ticked: false,
+      claimed: false,
+      run: async () => undefined,
+    };
     entry.run = entity(() => step(number, entry));
     // Only an epic's sub-issues fire events.
     inputs.subIssues.push({ total: 0, open: 0 });
@@ -250,8 +265,11 @@ export const issueMachines = ({
   };
 
   const stops = [
-    events.on('issues', ({ data }) => {
+    events.on('issues', ({ type, data }) => {
       const entry = track(data.number);
+      if ((type === 'issues.labeled' || type === 'issues.unlabeled') && 'label' in data && data.label === 'claim') {
+        entry.claimed = type === 'issues.labeled';
+      }
       entry.issue = data;
       entry.inputs.issue.push(data.state);
       entry.inputs.labels.push(data.labels);
