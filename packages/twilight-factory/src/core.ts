@@ -171,7 +171,13 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
     ),
     train: entity(
       whenSignedIn((token, repo) =>
-        trainTick({ cwd, github: clientFor(token), repo, config }).catch(unlessRateLimit(error => screen.notify(`tf: train: ${message(error)}`))),
+        trainTick({
+          cwd,
+          github: clientFor(token),
+          repo,
+          config,
+          onRulesError: unlessRateLimit(error => screen.notify(`tf: train rules: ${message(error)}`)),
+        }).catch(unlessRateLimit(error => screen.notify(`tf: train: ${message(error)}`))),
       ),
     ),
     // What a screen's state shows, read here so a screen's read sends nothing (#1391).
