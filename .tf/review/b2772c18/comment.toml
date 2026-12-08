@@ -1,0 +1,6 @@
+target = "pr"
+commit = "d5e8d135"
+level = 2
+comment = "Re-applied c73c1f05 a third time. Run 48130745471, at d5e8d135 with both status-row changes reverted, still failed tf-mod-no-footer, so they were never its cause. status-row-width failed locally without c73c1f05 and passed with it. tf-mod-no-footer and the issue-table header test passed three local runs each with it and are left as CI-only flakes. Nothing in this PR touches their path."
+source = "pr #1777"
+created = 2026-12-08T18:47:40Z

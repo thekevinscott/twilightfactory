@@ -45,6 +45,9 @@ interface Watch {
   timer?: NodeJS.Timeout;
   polling?: Promise<void>;
   again?: boolean;
+  // Set while the next poll only catches up on types that gained a listener; `due` keeps the regular poll's time.
+  catchUp?: boolean;
+  due?: number;
   // GitHub's X-Poll-Interval from this poll's reads, in ms: the least wait it asks for before the next.
   asked: number;
 }
@@ -155,12 +158,12 @@ export class GH {
     return [...this.#handlers].some(([type, handlers]) => handlers.length > 0 && covers(type, own));
   }
 
-  #listened(watch: Watch) {
-    return watch.watcher.types.some(own => this.#heard(own));
-  }
+  readonly #listened = (watch: Watch) => watch.watcher.types.some(own => this.#heard(own));
 
-  // A poll under way read without the new listener's type, so another follows it at once.
+  // A poll under way read without the new listener's type, so another follows it at once. One about to start reads it.
   #pollSoon(watch: Watch) {
+    if (watch.polling === undefined && (watch.due ?? 0) <= Date.now()) { return; }
+    watch.catchUp = true;
     if (watch.polling !== undefined) {
       watch.again = true;
       return;
@@ -189,7 +192,8 @@ export class GH {
       });
     };
     const streamed = (pullRequest: number) => this.#streams?.flowing(pullRequest) ?? false;
-    return { github: this.#github, repo: this.#repo, since: watch.since, get, settle, listens: own => this.#heard(own), streamed };
+    const catchUp = via === "poll" && watch.catchUp === true && watch.since !== null;
+    return { github: this.#github, repo: this.#repo, since: watch.since, get, settle, listens: own => this.#heard(own), streamed, catchUp };
   }
 
   // The interval after a success; after failures, the interval doubled per failure up to `maxBackoff`; after a rate
@@ -265,14 +269,17 @@ export class GH {
   #schedule(watch: Watch, wait = watch.interval) {
     const { poll } = watch.watcher;
     if (this.#stopped || !poll) { return; }
+    if (!watch.catchUp) { watch.due = Date.now() + wait; }
     watch.timer = setTimeout(() => {
       watch.timer = undefined;
       let failed: unknown;
       watch.asked = 0;
+      const context = this.#context(watch, "poll");
+      watch.catchUp = false;
       watch.polling = (async () => {
         const started = new Date();
         try {
-          this.#enqueue("poll", await asEvent(() => poll(this.#context(watch, "poll"))));
+          this.#enqueue("poll", await asEvent(() => poll(context)));
           watch.since = started;
           watch.failures = 0;
         } catch (error) {
@@ -282,7 +289,8 @@ export class GH {
         }
       })().finally(() => {
         watch.polling = undefined;
-        const next = watch.again ? 0 : this.#wait(watch, failed);
+        if (!context.catchUp || failed !== undefined) { watch.due = Date.now() + this.#wait(watch, failed); }
+        const next = watch.again ? 0 : Math.max(0, (watch.due ?? 0) - Date.now());
         watch.again = false;
         if (this.#listened(watch)) { this.#schedule(watch, next); }
       });

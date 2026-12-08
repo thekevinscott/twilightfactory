@@ -1,0 +1,6 @@
+target = "pr"
+commit = "49ce8c9e"
+level = 3
+comment = "Gaps: the Claude Code mod's own code still loads from the main checkout, only the loop runs from green. A broken build in .worktrees/green crashes the child loop, and its crash rebuild runs after_pull in the main checkout, not in the green worktree. The 'main is N commits behind origin/main' warning is unchanged and still measures the main checkout."
+source = "issue #1698"
+created = 2026-12-08T15:55:41Z

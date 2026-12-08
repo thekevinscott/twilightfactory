@@ -1,0 +1,9 @@
+target = "file"
+commit = "1299bbd7"
+file = "packages/twilight-factory/mod/hooks/agent-requests.ts"
+line = 51
+column = 1
+level = 3
+comment = "Known gap: a resumed subagent keeps its first name (`issue #N`), so `agent: stop` for `pr #N` doesn't find it and the row shows it under the issue. dropPid now updates any state file naming it that is working, so its end still marks the PR's run complete."
+source = "issue #1687"
+created = 2026-12-08T15:11:21Z

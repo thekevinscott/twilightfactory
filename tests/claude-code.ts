@@ -68,7 +68,11 @@ export const loopJournal = () => {
   execFileSync('mkfifo', [file]);
   const stream = createWriteStream(file);
   onTestFinished(() => { stream.end(); });
-  const write = (line: string) => stream.write(`${line}\n`);
+  // The loop writes `changed:` once it has read the change, so the spec's loop reads GitHub before the mod hears it.
+  const write = (line: string) => {
+    if (/^(?:main|changed): /.test(line)) { githubChanged(file); }
+    return stream.write(`${line}\n`);
+  };
   // Says GitHub changed, then waits until `reads`, which counts a request each refresh makes, has grown; `times` over.
   const refreshes = async (reads: () => number, times: number, tries = 150): Promise<void> => {
     if (times === 0) { return; }
@@ -103,6 +107,8 @@ interface StartOptions {
   argv0?: string;
   // The name of the process Claude Code runs under, as a background job runs under `claude bg-pty-host`.
   parent?: string;
+  // How often the spec's loop polls GitHub, in ms, when it must see the fixture change.
+  loopWatch?: string;
 }
 
 const command = (mod: string, argv0?: string, parent?: string) => {
@@ -137,12 +143,12 @@ const spaced = <Term extends { write: (text: string) => void }>(term: Term) => {
 // repository, a loop of the spec's own answers the mod's `tf state` (#1159).
 export const startClaude = (
   terminal: TerminalFactory,
-  { mod, env, cols = 120, cwd = mkdtempSync(path.join(tmpdir(), 'tf-claude-cwd-')), argv0, parent }: StartOptions,
+  { mod, env, cols = 120, cwd = mkdtempSync(path.join(tmpdir(), 'tf-claude-cwd-')), argv0, parent, loopWatch }: StartOptions,
 ) => {
   // A runtime folder of its own, so the mod never asks a real tf loop. The stub systemd logs the session's unit, so
   // the loop lets the mod write as the one session in the repository.
   const systemd = env.TF_SYSTEMD_LOG ?? path.join(mkdtempSync(path.join(tmpdir(), 'tf-systemd-')), 'argv');
-  const shared = startLoop(cwd, { TF_SYSTEMD_LOG: systemd, ...env, PATH: `${stubBin()}:${env.PATH ?? process.env.PATH}` });
+  const shared = startLoop(cwd, { TF_SYSTEMD_LOG: systemd, ...env, PATH: `${stubBin()}:${env.PATH ?? process.env.PATH}` }, { watch: loopWatch });
   return spaced(
     terminal(['env', '-C', cwd, ...command(mod, argv0, parent)].join(' '), {
       cols,

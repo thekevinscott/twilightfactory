@@ -1,0 +1,9 @@
+target = "file"
+commit = "f5077a4e"
+file = "packages/gh/src/statuses.ts"
+line = 49
+column = 1
+level = 3
+comment = "Diagnosis from the code, not GitHub: `tf run` prints `main: GO` only on change, so one GO line can hide two GO ticks, and the 2s gap matches the writes line (dispatch, mark, dispatch a second apart each). The 403 fallback would not give a 2s gap. The fix waits up to 2.5s for GitHub to list the mark; a lag longer than that can still double-dispatch."
+source = "issue #1706"
+created = 2026-12-08T16:22:45Z
