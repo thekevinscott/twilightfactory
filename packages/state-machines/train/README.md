@@ -38,6 +38,8 @@ Actions:
 - **AUTO_MERGE**: turns auto-merge on for the train PR, merge commit.
 - **WAIT**: nothing. GitHub lands a passed train PR on its own; tf never moves main.
 
+When the machine waits on a failed train, tf asks the fix-train decision (`packages/twilight-factory/src/fix-train.ts`) about its riders (#1856). With more than one, it splits them into two fix trains, `train-fix-<lowest PR>`, each with its own pull request into main. Their riders count as suspects and leave the train, so the next tick rebuilds it without them. With one rider, that pull request is the culprit: the [pull-request machine](../pull-request/README.md) sends it back to its agent with the failed run. Each tick also rebuilds a fix train behind main, splits a failed one with more than one member, and deletes one whose members all left, as a culprit's push does, so they ride again.
+
 Decisions (the train epic and #1799):
 
 - Merge each feeder's head into `train` with `--no-ff`; never squash or rebase.

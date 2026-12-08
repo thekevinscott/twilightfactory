@@ -219,6 +219,7 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
         onAgentEnd: (number: number) => void pullRequest(number),
         comments: pullRequestComments,
         facts,
+        config,
       };
       const every = everyPullRequest;
       const numbers = [...eventPullRequests];

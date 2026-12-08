@@ -6,7 +6,7 @@ import { wanted } from './format';
 import { owns } from './issue';
 import { MENU_ROWS } from './menu';
 import { liveAgents } from './running';
-import { rowOf } from './table';
+import { closedToggleKey, rowOf } from './table';
 import type { Fading, Issue, Opened, Review, RunMenu, Running, ScheduledView, SearchView, SettingsView, Snapshot } from '../types';
 
 // The pane's state, shared by the features that draw into it.
@@ -44,12 +44,31 @@ export const agents = atom({ plugin: 'tf', key: 'agents' } as const, [] as Runni
 // The epics whose sub-issues the list shows, by number.
 export const expanded = atom({ plugin: 'tf', key: 'expanded' } as const, [] as number[], { shape: 'expanded-1' });
 
-// Each issue, followed by the sub-issues of an expanded epic, each carrying the number of the epic it sits under.
-export const treeRows = (issues: Issue[], open: number[]) =>
-  issues.flatMap(issue => [
-    { issue, epic: undefined as number | undefined },
-    ...(open.includes(issue.number) ? (issue.subIssues ?? []).map(sub => ({ issue: sub, epic: issue.number as number | undefined })) : []),
-  ]);
+// The expanded epics whose closed sub-issues the list shows too. Collapsing an epic drops it (#1834).
+export const closedShown = atom({ plugin: 'tf', key: 'closedShown' } as const, [] as number[], { shape: 'closed-shown-1' });
+
+export interface TreeRow {
+  issue: Issue;
+  epic: number | undefined;
+  // The row that toggles the epic's closed sub-issues; `issue` is the epic.
+  toggle?: true;
+}
+
+// Each issue, followed under an expanded epic by the row that toggles its closed sub-issues, when it has any, then its
+// sub-issues, each carrying the number of the epic it sits under.
+export const treeRows = (issues: Issue[], open: number[], withClosed: number[]): TreeRow[] =>
+  issues.flatMap(issue => {
+    const top: TreeRow = { issue, epic: undefined };
+    if (!open.includes(issue.number)) {
+      return [top];
+    }
+    const subs = issue.subIssues ?? [];
+    const closed = subs.filter(sub => sub.state === 'closed').length;
+    const shown = withClosed.includes(issue.number) ? subs : subs.filter(sub => sub.state !== 'closed');
+    return [top, ...(closed > 0 ? [{ issue, epic: issue.number, toggle: true as const }] : []), ...shown.map(sub => ({ issue: sub, epic: issue.number }))];
+  });
+
+export const treeRowKey = ({ issue, toggle }: TreeRow) => (toggle ? closedToggleKey(issue.number) : `#${issue.number}`);
 
 export const session = {
   // The repository's main checkout, where the mod's commands run.
@@ -133,12 +152,12 @@ export async function clearStarting($: EngineInterface, name: string) {
   $.ui.invalidate('ui.render');
 }
 
-// Rows the list or the issue view draws beyond what wanted counts: expanded sub-issues, fading rows, the command bar, the issue's agent, and room
+// Rows the list or the issue view draws beyond what wanted counts: expanded sub-issues and their toggles, fading rows, the command bar, the issue's agent, and room
 // under the status row for the open menu, settings or scheduled agents, which float over the list (#950, #1004).
 async function extraRows($: EngineInterface, number: number) {
   if (number === 0) {
     const shown = await read($, snapshot);
-    const subs = treeRows(shown.issues, await read($, expanded)).length - shown.issues.length;
+    const subs = treeRows(shown.issues, await read($, expanded), await read($, closedShown)).length - shown.issues.length;
     const faded = (await read($, fading)).issues.filter(({ issue }) => shown.issues.every(({ number: open }) => open !== issue.number)).length;
     // wanted counts the rule and header rows only with open issues listed; fading rows draw under them too.
     const header = shown.issues.length === 0 && faded > 0 ? 2 : 0;
