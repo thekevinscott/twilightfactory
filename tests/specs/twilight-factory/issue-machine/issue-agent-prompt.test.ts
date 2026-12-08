@@ -5,9 +5,11 @@ import { fakeGitHub, repo } from '../implementors/fakes.ts';
 // #805: the tf-worker agent has no GitHub access, so the issue agent's task carries the issue and its comments.
 
 test("The issue agent's task carries the issue's title, body and comments, and names no comment.md", async () => {
-  const { github } = fakeGitHub(({ url }) => (new URL(url).pathname.endsWith('/comments')
-    ? [{ body: 'Use the second approach', created_at: '2026-12-02T00:00:00Z' }]
-    : { title: 'Fix the thing', body: 'The thing is broken.' }));
+  const { github } = fakeGitHub(({ url }) =>
+    new URL(url).pathname.endsWith('/comments')
+      ? [{ body: 'Use the second approach', created_at: '2026-12-02T00:00:00Z' }]
+      : { title: 'Fix the thing', body: 'The thing is broken.' },
+  );
   const prompt = await issueAgentPrompt(github, repo, 12);
   expect(prompt).toContain('Work on issue #12: Fix the thing');
   expect(prompt).toContain('The thing is broken.');
@@ -37,11 +39,23 @@ test("The issue agent's task carries the issue's PRs closed unmerged and their c
   const { github } = fakeGitHub(({ url }) => {
     const { pathname } = new URL(url);
     if (pathname.endsWith('/graphql')) {
-      const pull = { number: 40, headRefName: 'issue-12', headRefOid: 'abc', merged: false, closed: true, isDraft: false, url: 'https://github.com/owner/name/pull/40' };
+      const pull = {
+        number: 40,
+        headRefName: 'issue-12',
+        headRefOid: 'abc',
+        merged: false,
+        closed: true,
+        isDraft: false,
+        url: 'https://github.com/owner/name/pull/40',
+      };
       return { data: { repository: { issue: { closedByPullRequestsReferences: { nodes: [pull] } } } } };
     }
-    if (pathname.endsWith('/issues/40/comments')) { return [{ body: 'Wrong approach, keep the old flag', created_at: '2026-12-03T00:00:00Z' }]; }
-    if (pathname.endsWith('/comments')) { return []; }
+    if (pathname.endsWith('/issues/40/comments')) {
+      return [{ body: 'Wrong approach, keep the old flag', created_at: '2026-12-03T00:00:00Z' }];
+    }
+    if (pathname.endsWith('/comments')) {
+      return [];
+    }
     return { title: 't', body: 'b' };
   });
   const prompt = await issueAgentPrompt(github, repo, 12);

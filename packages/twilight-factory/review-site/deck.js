@@ -1,6 +1,8 @@
 const behind = (reviews, hash) => {
   const at = reviews.findIndex(review => review.hash === hash && !review.reviewed);
-  if (at === -1) { return reviews; }
+  if (at === -1) {
+    return reviews;
+  }
   const rest = reviews.filter((_, index) => index !== at);
   const open = rest.filter(review => !review.reviewed).length;
   return [...rest.slice(0, open), reviews[at], ...rest.slice(open)];

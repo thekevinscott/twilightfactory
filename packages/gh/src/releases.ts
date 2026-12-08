@@ -1,5 +1,5 @@
-import type { Octokit } from "@octokit/rest";
-import { lastCompletedRun, type Run } from "./index.js";
+import type { Octokit } from '@octokit/rest';
+import { lastCompletedRun, type Run } from './index.js';
 
 export interface ReleaseCandidate {
   // The head of the newest completed tests run on main, which passed.
@@ -9,7 +9,7 @@ export interface ReleaseCandidate {
 }
 
 const split = (repo: string) => {
-  const [owner = "", name = ""] = repo.split("/");
+  const [owner = '', name = ''] = repo.split('/');
   return { owner, repo: name };
 };
 
@@ -17,7 +17,9 @@ const latestTag = async (github: Octokit, repo: string): Promise<string | null> 
   try {
     return (await github.rest.repos.getLatestRelease(split(repo))).data.tag_name;
   } catch (error) {
-    if ((error as { status?: number }).status === 404) { return null; }
+    if ((error as { status?: number }).status === 404) {
+      return null;
+    }
     throw error;
   }
 };
@@ -26,9 +28,13 @@ const latestTag = async (github: Octokit, repo: string): Promise<string | null> 
 // listing with a `main.completed_run` already heard.
 export const releaseCandidate = async (github: Octokit, repo: string, completed?: () => Promise<Run | null>): Promise<ReleaseCandidate | null> => {
   const run = await (completed ?? (() => lastCompletedRun(github, repo)))();
-  if (run?.conclusion !== "success") { return null; }
+  if (run?.conclusion !== 'success') {
+    return null;
+  }
   const tag = await latestTag(github, repo);
-  if (tag === null) { return { sha: run.headSha, since: null }; }
+  if (tag === null) {
+    return { sha: run.headSha, since: null };
+  }
   const { data } = await github.rest.repos.compareCommitsWithBasehead({ ...split(repo), basehead: `${tag}...${run.headSha}` });
   return {
     sha: run.headSha,

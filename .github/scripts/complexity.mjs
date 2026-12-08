@@ -30,11 +30,16 @@ export const report = list => {
 
 // A threshold of 1 makes Biome report every function that branches at all; the rest score 1 and add nothing to cut.
 const CONFIG = {
-  linter: { enabled: true, rules: { preset: 'none', complexity: { noExcessiveCognitiveComplexity: { level: 'error', options: { maxAllowedComplexity: 1 } } } } },
+  linter: {
+    enabled: true,
+    rules: { preset: 'none', complexity: { noExcessiveCognitiveComplexity: { level: 'error', options: { maxAllowedComplexity: 1 } } } },
+  },
 };
 
 const main = () => {
-  const files = spawnSync('git', ['ls-files', '--', ...process.argv.slice(2)], { encoding: 'utf8' }).stdout.split('\n').filter(isSource);
+  const files = spawnSync('git', ['ls-files', '--', ...process.argv.slice(2)], { encoding: 'utf8' })
+    .stdout.split('\n')
+    .filter(isSource);
   const dir = mkdtempSync(join(tmpdir(), 'complexity-'));
   writeFileSync(join(dir, 'biome.json'), JSON.stringify(CONFIG));
   const biome = spawnSync('node_modules/.bin/biome', ['lint', '--config-path', dir, '--reporter=json', '--max-diagnostics=none', ...files], {
@@ -42,7 +47,11 @@ const main = () => {
     maxBuffer: 64 * 1024 * 1024,
   });
   const lines = report(scores(JSON.parse(biome.stdout)));
-  for (const text of lines) { console.log(text); }
+  for (const text of lines) {
+    console.log(text);
+  }
 };
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) { main(); }
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+  main();
+}

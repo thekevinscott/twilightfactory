@@ -18,7 +18,13 @@ test('It does not label run-ci a pull request that closes no red issue', async (
   await requests.next(({ method, url }) => method === 'POST' && url.includes('/issues/41/labels'));
   const seen = requestLog(requests.log).length;
   await vi.waitFor(() => {
-    if (requestLog(requests.log).slice(seen).every(({ url }) => !url.includes('/pulls'))) { throw new Error('no poll since'); }
+    if (
+      requestLog(requests.log)
+        .slice(seen)
+        .every(({ url }) => !url.includes('/pulls'))
+    ) {
+      throw new Error('no poll since');
+    }
   });
   expect(requestLog(requests.log).filter(({ url }) => url.includes('/issues/42/labels'))).toEqual([]);
 });

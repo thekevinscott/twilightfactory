@@ -21,8 +21,12 @@ const setup = (extra: Partial<AgentTarget> = {}, answer?: (request: Request) => 
     branch: 'issue-12',
     from: 'main',
     stateFile: STATE_FILE,
-    launch: async worktree => { launched.push(worktree); },
-    deliver: async worktree => { delivered.push(worktree); },
+    launch: async worktree => {
+      launched.push(worktree);
+    },
+    deliver: async worktree => {
+      delivered.push(worktree);
+    },
     keepStateFile: true,
     ...extra,
   };
@@ -107,15 +111,13 @@ test('COMMENT on a target it does not close posts and marks the run finished, wi
 // agent again once nothing blocks it.
 test('COMMENT on a blocked agent links the issue it waits on, posts nothing and keeps the issue open', async () => {
   const { stateFile, readState, github, actions } = setup({ restarts: true }, ({ method, url }) =>
-    method === 'GET' && url.endsWith('/issues/7') ? { number: 7, id: 700 } : undefined);
+    method === 'GET' && url.endsWith('/issues/7') ? { number: 7, id: 700 } : undefined,
+  );
   await actions.CREATE_WORKTREE();
   writeFileSync(path.join(path.dirname(stateFile), 'comment.md'), 'Blocked on #7.');
   writeFileSync(path.join(path.dirname(stateFile), 'blocked-by.md'), '#7\n');
   await actions.COMMENT();
-  expect(paths(github.requests)).toEqual([
-    'GET /repos/owner/name/issues/7',
-    'POST /repos/owner/name/issues/12/dependencies/blocked_by',
-  ]);
+  expect(paths(github.requests)).toEqual(['GET /repos/owner/name/issues/7', 'POST /repos/owner/name/issues/12/dependencies/blocked_by']);
   expect(github.requests[1]?.body).toEqual({ issue_id: 700 });
   expect(readState()).toMatchObject({ state: 'not-started' });
   expect(readState().finished).toBeUndefined();
@@ -124,29 +126,35 @@ test('COMMENT on a blocked agent links the issue it waits on, posts nothing and 
 // #1571: GitHub refuses a link that already exists. That link is done, so the agent waits on its blocker, not on the error.
 test('COMMENT on a blocked agent whose link already exists posts nothing and waits on the blocker', async () => {
   const { stateFile, readState, github, actions } = setup({ restarts: true }, ({ method, url }) => {
-    if (method === 'GET' && url.endsWith('/issues/7')) { return { number: 7, id: 700 }; }
+    if (method === 'GET' && url.endsWith('/issues/7')) {
+      return { number: 7, id: 700 };
+    }
     if (method === 'POST' && url.endsWith('/dependencies/blocked_by')) {
-      return Response.json({
-        message: 'An error occurred while adding the blocking issue to the issue. Validation failed: Target issue has already been taken',
-      }, { status: 422 });
+      return Response.json(
+        {
+          message: 'An error occurred while adding the blocking issue to the issue. Validation failed: Target issue has already been taken',
+        },
+        { status: 422 },
+      );
     }
   });
   await actions.CREATE_WORKTREE();
   withState(stateFile, { state: 'complete', tries: 1 });
   writeFileSync(path.join(path.dirname(stateFile), 'blocked-by.md'), '#7\n');
   await actions.COMMENT();
-  expect(paths(github.requests)).toEqual([
-    'GET /repos/owner/name/issues/7',
-    'POST /repos/owner/name/issues/12/dependencies/blocked_by',
-  ]);
+  expect(paths(github.requests)).toEqual(['GET /repos/owner/name/issues/7', 'POST /repos/owner/name/issues/12/dependencies/blocked_by']);
   expect(readState()).toEqual({ state: 'not-started', tries: 1 });
 });
 
 // #1758: an agent can wait on several issues, one `#N` per line.
 test('COMMENT on an agent blocked by several issues links each and files none', async () => {
   const { stateFile, github, actions } = setup({ restarts: true }, ({ method, url }) => {
-    if (method === 'GET' && url.endsWith('/issues/1')) { return { number: 1, id: 100 }; }
-    if (method === 'GET' && url.endsWith('/issues/2')) { return { number: 2, id: 200 }; }
+    if (method === 'GET' && url.endsWith('/issues/1')) {
+      return { number: 1, id: 100 };
+    }
+    if (method === 'GET' && url.endsWith('/issues/2')) {
+      return { number: 2, id: 200 };
+    }
   });
   await actions.CREATE_WORKTREE();
   writeFileSync(path.join(path.dirname(stateFile), 'blocked-by.md'), '#1\n#2\n');
@@ -158,15 +166,13 @@ test('COMMENT on an agent blocked by several issues links each and files none', 
 
 test('COMMENT on an agent blocked by work with no issue yet files that issue and links it', async () => {
   const { stateFile, github, actions } = setup({ restarts: true }, ({ method, url }) =>
-    method === 'POST' && url.endsWith('/repos/owner/name/issues') ? { number: 30, id: 3000, html_url: 'https://github.com/owner/name/issues/30' } : undefined);
+    method === 'POST' && url.endsWith('/repos/owner/name/issues') ? { number: 30, id: 3000, html_url: 'https://github.com/owner/name/issues/30' } : undefined,
+  );
   await actions.CREATE_WORKTREE();
   writeFileSync(path.join(path.dirname(stateFile), 'comment.md'), 'Blocked: gh needs a blocked-by read first.');
   writeFileSync(path.join(path.dirname(stateFile), 'blocked-by.md'), '# gh reads blocked-by links\n\nThe issue machine needs them.\n');
   await actions.COMMENT();
-  expect(paths(github.requests)).toEqual([
-    'POST /repos/owner/name/issues',
-    'POST /repos/owner/name/issues/12/dependencies/blocked_by',
-  ]);
+  expect(paths(github.requests)).toEqual(['POST /repos/owner/name/issues', 'POST /repos/owner/name/issues/12/dependencies/blocked_by']);
   expect(github.requests[0]?.body).toMatchObject({ title: 'gh reads blocked-by links', body: 'The issue machine needs them.' });
   expect(github.requests[1]?.body).toEqual({ issue_id: 3000 });
 });

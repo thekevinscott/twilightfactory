@@ -78,8 +78,12 @@ const setup = () => {
     if (pathname === `/repos/${repo}/pulls/7`) {
       return json({ ...pullRequest, state: 'closed', closed_at: closedAt, merged_at: closedAt, merged: true });
     }
-    if (pathname === `/repos/${repo}/pulls`) { return json(searchParams.get('state') === 'open' ? [pullRequest] : []); }
-    if (pathname === `/repos/${repo}/issues`) { return json([]); }
+    if (pathname === `/repos/${repo}/pulls`) {
+      return json(searchParams.get('state') === 'open' ? [pullRequest] : []);
+    }
+    if (pathname === `/repos/${repo}/issues`) {
+      return json([]);
+    }
     return json({ message: 'Not Found' }, 404);
   });
   const send = (type: string) => {
@@ -93,9 +97,17 @@ test("A streamed close runs that pull request's machine, with no poll in between
   const { cwd, requests, calls, send } = setup();
   const ran: unknown[] = [];
   const closed = { onNotice: () => undefined, onBuilt: () => undefined };
-  const events = await pullRequestEvents(cwd, () => undefined, () => undefined, undefined, closed, { hub: noHub, watch: 60_000, poll: 60_000 }, number => {
-    ran.push(number);
-  });
+  const events = await pullRequestEvents(
+    cwd,
+    () => undefined,
+    () => undefined,
+    undefined,
+    closed,
+    { hub: noHub, watch: 60_000, poll: 60_000 },
+    number => {
+      ran.push(number);
+    },
+  );
   events.start();
   // Reads of every pull request, the list a poll finds a close in. A merged close also reads the open list, to check
   // the others for conflicts; that is a reaction to the event, not a poll.

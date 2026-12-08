@@ -24,7 +24,10 @@ const start = async (terminal: Parameters<typeof startClaude>[0]) => {
 const ringed = (term: ReturnType<typeof startClaude>) => () =>
   Array.from({ length: 40 }, (_, row) =>
     // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall's one way to read a cell's style.
-    Array.from({ length: 160 }, (__, col) => term._getCharAt(row, col)).filter(cell => cell.reverse).map(cell => cell.data).join(''),
+    Array.from({ length: 160 }, (__, col) => term._getCharAt(row, col))
+      .filter(cell => cell.reverse)
+      .map(cell => cell.data)
+      .join(''),
   );
 
 test('It shows the review and release buttons on the status row, beside the state of main', async ({ terminal }) => {
@@ -32,7 +35,7 @@ test('It shows the review and release buttons on the status row, beside the stat
   await expectTerminal(term.getByText(/review\s+release due/)).toBeVisible();
 });
 
-test('Enter on the review button opens the review site\'s URL, and back closes it', async ({ terminal }) => {
+test("Enter on the review button opens the review site's URL, and back closes it", async ({ terminal }) => {
   const { term } = await start(terminal);
   // ctrl+x tab gives the pane the keys and rings the first issue; Up rings the status, and right walks the row.
   term.write('\x18');
@@ -65,12 +68,19 @@ test('Enter on the release button asks first, and confirming cuts a GitHub Relea
   await expectTerminal(term.getByText('3 commits since v2026.11.01-aaaaaaa')).toBeVisible();
   expect(requestLog(log).filter(isRelease)).toEqual([]);
   // The dialog takes no keys for a moment after it shows: Down until the ring leaves Release, then back up to it.
-  await expect.poll(() => {
-    // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall's one way to read the whole screen.
-    const moved = term._getScreenText().includes('❯ 2. Cancel');
-    if (!moved) { term.write('\x1b[B'); }
-    return moved;
-  }, { interval: 200 }).toBe(true);
+  await expect
+    .poll(
+      () => {
+        // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall's one way to read the whole screen.
+        const moved = term._getScreenText().includes('❯ 2. Cancel');
+        if (!moved) {
+          term.write('\x1b[B');
+        }
+        return moved;
+      },
+      { interval: 200 },
+    )
+    .toBe(true);
   // An Enter after a quick Down and Up is dropped: let the Down land first.
   await new Promise(resolve => {
     setTimeout(resolve, 300);

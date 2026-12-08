@@ -9,11 +9,15 @@ import { stubBin } from '../../../claude-code.ts';
 
 const started: ChildProcess[] = [];
 afterEach(() => {
-  for (const child of started.splice(0)) { child.kill('SIGKILL'); }
+  for (const child of started.splice(0)) {
+    child.kill('SIGKILL');
+  }
 });
 
 const answered = async (ready: () => boolean, tries = 150): Promise<void> => {
-  if (tries === 0 || ready()) { return; }
+  if (tries === 0 || ready()) {
+    return;
+  }
   await sleep(100);
   return answered(ready, tries - 1);
 };
@@ -33,7 +37,11 @@ const loop = async (fixture: string) => {
   const env = { ...shared, ...proxyEnv(fixture, commandLog) };
   await answered(() => spawnSync(cli[0], [...cli.slice(1), 'active', '--json'], { cwd, env }).status === 0);
   // Not spawnSync: the proxy answers from this process, so a blocked event loop would stall the loop's reads.
-  const tf = (...args: string[]) => promisify(execFile)(cli[0], [...cli.slice(1), ...args], { cwd, env, encoding: 'utf8' }).then(({ stdout }) => stdout, () => undefined);
+  const tf = (...args: string[]) =>
+    promisify(execFile)(cli[0], [...cli.slice(1), ...args], { cwd, env, encoding: 'utf8' }).then(
+      ({ stdout }) => stdout,
+      () => undefined,
+    );
   return { tf, commandLog };
 };
 
@@ -48,6 +56,8 @@ test("tf state answers from the loop's gh without reading GitHub itself", async 
 
 test("tf status answers from the loop's gh without reading GitHub itself", async () => {
   const { tf, commandLog } = await loop('chat-context/repo');
-  await expect.poll(() => tf('status'), { timeout: 15_000 }).toContain('Open issues:\n  #55 "Fixture issue" [red] https://github.com/thekevinscott/twilightfactory/issues/55');
+  await expect
+    .poll(() => tf('status'), { timeout: 15_000 })
+    .toContain('Open issues:\n  #55 "Fixture issue" [red] https://github.com/thekevinscott/twilightfactory/issues/55');
   expect(requestLog(commandLog)).toEqual([]);
 }, 30_000);

@@ -61,9 +61,15 @@ const setup = () => {
     requests.push(url);
     const { pathname } = new URL(url);
     const detail = pathname.match(/\/pulls\/(?<number>\d+)$/)?.groups?.number;
-    if (detail) { return json(pullRequest(Number(detail))); }
-    if (pathname === `/repos/${repo}/pulls`) { return json([pullRequest(7), pullRequest(8)]); }
-    if (pathname === `/repos/${repo}/git/ref/heads/main`) { return json({ ref: 'refs/heads/main', object: { sha: 'main1', type: 'commit' } }); }
+    if (detail) {
+      return json(pullRequest(Number(detail)));
+    }
+    if (pathname === `/repos/${repo}/pulls`) {
+      return json([pullRequest(7), pullRequest(8)]);
+    }
+    if (pathname === `/repos/${repo}/git/ref/heads/main`) {
+      return json({ ref: 'refs/heads/main', object: { sha: 'main1', type: 'commit' } });
+    }
     return json({ message: 'Not Found' }, 404);
   };
   const hub = new gh.GH({

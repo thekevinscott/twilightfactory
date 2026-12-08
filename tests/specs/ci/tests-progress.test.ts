@@ -16,7 +16,9 @@ const recorder = (fail = false) => {
   const calls: Call[] = [];
   const fetch = (url: string, init: { method: string; body: string }) => {
     calls.push({ method: init.method, url, body: JSON.parse(init.body) });
-    if (fail) { return Promise.reject(new Error('network down')); }
+    if (fail) {
+      return Promise.reject(new Error('network down'));
+    }
     return Promise.resolve(new Response(JSON.stringify({ id: 77 }), { status: 201 }));
   };
   return { calls, fetch };
@@ -79,7 +81,15 @@ describe('Each test shard reports its progress as a check run (#1025)', () => {
   test('A failed API call logs one line and never throws', async () => {
     const { fetch } = recorder(true);
     const lines: string[] = [];
-    const poster = createPoster({ shard: '1/8', env, fetch, log: line => { lines.push(line); }, now: () => 0 });
+    const poster = createPoster({
+      shard: '1/8',
+      env,
+      fetch,
+      log: line => {
+        lines.push(line);
+      },
+      now: () => 0,
+    });
     await expect(poster.update(progress(0, 1))).resolves.toBeUndefined();
     await expect(poster.finish(progress(1, 1, [], true))).resolves.toBeUndefined();
     expect(lines).toHaveLength(2);
@@ -106,7 +116,9 @@ describe('Each test shard reports its progress as a check run (#1025)', () => {
 
     reporter.onTestModuleCollected(module as never);
     expect(read()).toEqual({ done: 0, total: 3, failed: [], finished: false, ok: true });
-    for (const each of cases) { reporter.onTestCaseResult(each as never); }
+    for (const each of cases) {
+      reporter.onTestCaseResult(each as never);
+    }
     expect(read()).toEqual({ done: 3, total: 3, failed: ['a > fails'], finished: false, ok: false });
     reporter.onTestRunEnd([], [], 'failed');
     expect(read()).toMatchObject({ done: 3, total: 3, finished: true, ok: false });

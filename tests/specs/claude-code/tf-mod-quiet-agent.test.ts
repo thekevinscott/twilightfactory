@@ -27,9 +27,17 @@ test('It asks a tf-worker subagent whose transcript went quiet whether it is sti
   const fifo = path.join(mkdtempSync(path.join(tmpdir(), 'tf-journal-')), 'journal');
   execFileSync('mkfifo', [fifo]);
   const journal = createWriteStream(fifo);
-  onTestFinished(() => { journal.end(); });
+  onTestFinished(() => {
+    journal.end();
+  });
   // The fixture's agent runs a minute-long command after its first answer, so its transcript stays quiet that long.
-  const env = { ...proxyEnv('tf-mod/agent-request-stop', log), GH_TOKEN: 'gho_mod', TF_JOURNAL: fifo, TF_HUNG_MS: '8000', CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1' };
+  const env = {
+    ...proxyEnv('tf-mod/agent-request-stop', log),
+    GH_TOKEN: 'gho_mod',
+    TF_JOURNAL: fifo,
+    TF_HUNG_MS: '8000',
+    CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
+  };
   const term = startClaude(terminal, { mod, env, cols: 160, cwd });
   journal.write(`agent: start ${JSON.stringify({ kind: 'issue', number: 91, dir, stateFile })}\n`);
   const readState = () => JSON.parse(readFileSync(stateFile, 'utf8'));
@@ -37,9 +45,12 @@ test('It asks a tf-worker subagent whose transcript went quiet whether it is sti
   await vi.waitFor(() => expect(readState()).toMatchObject({ state: 'working', pid: expect.any(Number) }), { timeout: 20_000 });
   await expectTerminal(term.getByText('tf: pinged the agent on issue #91')).toBeVisible({ timeout: 20_000 });
   expect(readState().pid).toEqual(expect.any(Number));
-  await vi.waitFor(() => {
-    const state = readState();
-    expect(state).toMatchObject({ state: 'working', tries: 1 });
-    expect(state.pid).toBeUndefined();
-  }, { timeout: 20_000 });
+  await vi.waitFor(
+    () => {
+      const state = readState();
+      expect(state).toMatchObject({ state: 'working', tries: 1 });
+      expect(state.pid).toBeUndefined();
+    },
+    { timeout: 20_000 },
+  );
 }, 60_000);

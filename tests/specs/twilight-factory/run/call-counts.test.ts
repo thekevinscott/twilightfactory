@@ -7,14 +7,18 @@ import { afterEach, expect, test } from 'vitest';
 
 const started: ChildProcess[] = [];
 afterEach(() => {
-  for (const child of started.splice(0)) { child.kill('SIGKILL'); }
+  for (const child of started.splice(0)) {
+    child.kill('SIGKILL');
+  }
 });
 
 const pkg = fileURLToPath(new URL('../../../../packages/twilight-factory', import.meta.url));
 
 const tfCopy = () => {
   const copy = mkdtempSync(path.join(tmpdir(), 'tf-code-'));
-  for (const entry of ['.dirsql.toml', 'dist', 'docs', 'package.json']) { cpSync(path.join(pkg, entry), path.join(copy, entry), { recursive: true }); }
+  for (const entry of ['.dirsql.toml', 'dist', 'docs', 'package.json']) {
+    cpSync(path.join(pkg, entry), path.join(copy, entry), { recursive: true });
+  }
   symlinkSync(path.join(pkg, 'node_modules'), path.join(copy, 'node_modules'));
   return copy;
 };
@@ -23,7 +27,9 @@ const tfRun = (cli: string, env: NodeJS.ProcessEnv) => {
   const child = spawn('node', [cli, 'run'], { cwd: gitRepo(), env, stdio: ['ignore', 'pipe', 'pipe'] });
   started.push(child);
   const out = { text: '' };
-  child.stdout.on('data', (chunk: Buffer) => { out.text += chunk.toString(); });
+  child.stdout.on('data', (chunk: Buffer) => {
+    out.text += chunk.toString();
+  });
   const exited = new Promise<number | null>(resolve => {
     child.on('exit', code => resolve(code));
   });
@@ -60,7 +66,10 @@ const rateLimited = (reset: number) => {
     const base = path.join(dir, endpoint);
     mkdirSync(path.dirname(base), { recursive: true });
     writeFileSync(`${base}.403.json`, JSON.stringify({ message: 'API rate limit exceeded for user ID 248217931.' }));
-    writeFileSync(`${base}.403.headers.json`, JSON.stringify({ 'x-ratelimit-limit': '5000', 'x-ratelimit-remaining': '0', 'x-ratelimit-reset': String(reset) }));
+    writeFileSync(
+      `${base}.403.headers.json`,
+      JSON.stringify({ 'x-ratelimit-limit': '5000', 'x-ratelimit-remaining': '0', 'x-ratelimit-reset': String(reset) }),
+    );
   }
   return dir;
 };

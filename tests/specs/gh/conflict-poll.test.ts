@@ -30,9 +30,15 @@ const setup = () => {
   const fetch = async (url: string) => {
     requests.push(url);
     const { pathname } = new URL(url);
-    if (pathname === `/repos/${repo}/pulls/7`) { return json(pullRequest()); }
-    if (pathname === `/repos/${repo}/pulls`) { return json([pullRequest()]); }
-    if (pathname === `/repos/${repo}/git/ref/heads/main`) { return json({ ref: 'refs/heads/main', object: { sha: state.main, type: 'commit' } }); }
+    if (pathname === `/repos/${repo}/pulls/7`) {
+      return json(pullRequest());
+    }
+    if (pathname === `/repos/${repo}/pulls`) {
+      return json([pullRequest()]);
+    }
+    if (pathname === `/repos/${repo}/git/ref/heads/main`) {
+      return json({ ref: 'refs/heads/main', object: { sha: state.main, type: 'commit' } });
+    }
     return json({ message: 'Not Found' }, 404);
   };
   const hub = new gh.GH({ github: gh.client('gho_conflict_poll', { request: { fetch } }), repo, interval: 20, onError: () => undefined });

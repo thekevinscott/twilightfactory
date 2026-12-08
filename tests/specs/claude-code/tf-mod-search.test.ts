@@ -16,13 +16,21 @@ type Term = ReturnType<typeof startClaude>;
 const ringHolds = (term: Term, pattern: RegExp) => () =>
   Array.from({ length: 40 }, (_, row) =>
     // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall's one way to read a cell's style.
-    Array.from({ length: COLS }, (__, col) => term._getCharAt(row, col)).filter(cell => cell.reverse).map(cell => cell.data).join(''),
+    Array.from({ length: COLS }, (__, col) => term._getCharAt(row, col))
+      .filter(cell => cell.reverse)
+      .map(cell => cell.data)
+      .join(''),
   ).some(text => pattern.test(text));
 
 const until = (check: () => boolean) =>
-  vi.waitFor(() => {
-    if (!check()) { throw new Error('not yet'); }
-  }, { timeout: 15_000 });
+  vi.waitFor(
+    () => {
+      if (!check()) {
+        throw new Error('not yet');
+      }
+    },
+    { timeout: 15_000 },
+  );
 
 test('/ opens a search field that narrows the list to matching issues, and Esc shows the full list again', async ({ terminal }) => {
   const { log } = await proxyRequests();

@@ -29,7 +29,7 @@ const repoWithMergedWorktree = () => {
 
 const NOTICE = '#85 merged: removed .worktrees/branch-85';
 
-test("A merge notice shows on the row of the issue its pull request closes, and not in the chat", async ({ terminal }) => {
+test('A merge notice shows on the row of the issue its pull request closes, and not in the chat', async ({ terminal }) => {
   const { term } = await startTf(terminal, {
     fixture: 'notices/merged',
     cwd: repoWithMergedWorktree(),

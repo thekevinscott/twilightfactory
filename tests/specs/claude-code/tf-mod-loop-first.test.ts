@@ -23,6 +23,7 @@ test("It starts tf's loop without waiting on tf's state", async ({ terminal }) =
   const systemd = path.join(mkdtempSync(path.join(tmpdir(), 'tf-systemd-')), 'argv');
   const env = { ...proxyEnv('pr-pane/recent', log), GH_TOKEN: 'gho_mod', TF_SYSTEMD_LOG: systemd };
   startClaude(terminal, { mod: silentTf(), env, cols: 160, cwd: gitRepo() });
-  await expect.poll(() => systemdCalls(systemd).map(call => call.find(arg => arg.startsWith('--unit=tf-run-'))), { timeout: 15_000 })
+  await expect
+    .poll(() => systemdCalls(systemd).map(call => call.find(arg => arg.startsWith('--unit=tf-run-'))), { timeout: 15_000 })
     .toContain('--unit=tf-run-thekevinscott-twilightfactory');
 });

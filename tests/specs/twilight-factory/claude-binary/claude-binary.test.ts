@@ -6,7 +6,9 @@ import { test } from 'curtaincall/vitest';
 
 // pi-claude-bridge logs its loaded config at startup when CLAUDE_BRIDGE_DEBUG=1.
 const bridgeConfig = (log: string) => {
-  const line = readFileSync(log, 'utf8').split('\n').find(l => l.includes('loadConfig:'))!;
+  const line = readFileSync(log, 'utf8')
+    .split('\n')
+    .find(l => l.includes('loadConfig:'))!;
   return JSON.parse(line.slice(line.indexOf('loadConfig:') + 'loadConfig:'.length));
 };
 

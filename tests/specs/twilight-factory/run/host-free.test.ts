@@ -9,7 +9,9 @@ const reached = (entry: string) => {
   const seen = new Set<string>();
   const packages = new Map<string, string>();
   const walk = (file: string) => {
-    if (seen.has(file)) { return; }
+    if (seen.has(file)) {
+      return;
+    }
     seen.add(file);
     const code = readFileSync(fileURLToPath(new URL(file, src)), 'utf8');
     for (const { groups } of code.matchAll(/(?:from\s*|import\(\s*)["'](?<spec>[^"']+)["']/g)) {
@@ -19,7 +21,9 @@ const reached = (entry: string) => {
         continue;
       }
       const next = spec.slice(2).replace(/\.js$/, '.ts');
-      if (existsSync(fileURLToPath(new URL(next, src)))) { walk(next); }
+      if (existsSync(fileURLToPath(new URL(next, src)))) {
+        walk(next);
+      }
     }
   };
   walk(entry);

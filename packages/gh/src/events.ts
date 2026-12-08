@@ -1,5 +1,5 @@
-import type { Octokit } from "@octokit/rest";
-import type { EmitterWebhookEvent, EmitterWebhookEventName } from "@octokit/webhooks";
+import type { Octokit } from '@octokit/rest';
+import type { EmitterWebhookEvent, EmitterWebhookEventName } from '@octokit/webhooks';
 
 // `key` must come from the resource itself (id plus updated_at, say), so webhook and poll agree on it.
 export interface Change<T = unknown> {
@@ -13,7 +13,7 @@ export interface Found<T = unknown> extends Change<T> {
 }
 
 export interface GitHubEvent<T = unknown> extends Found<T> {
-  via: "webhook" | "poll";
+  via: 'webhook' | 'poll';
 }
 
 // Handed to `poll` and to `webhook.changes`, so a webhook can fetch what its payload leaves out.

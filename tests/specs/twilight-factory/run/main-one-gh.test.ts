@@ -4,7 +4,9 @@ import { afterEach, expect, test } from 'vitest';
 
 const started: ChildProcess[] = [];
 afterEach(() => {
-  for (const child of started.splice(0)) { child.kill('SIGKILL'); }
+  for (const child of started.splice(0)) {
+    child.kill('SIGKILL');
+  }
 });
 
 const HOUR_MS = String(60 * 60 * 1000);
@@ -13,11 +15,20 @@ const HOUR_MS = String(60 * 60 * 1000);
 // them, polled at the watch interval, and each tick reads what it last heard.
 test("tf run's main machine lists main's runs once across many ticks", async () => {
   const { log } = await proxyRequests();
-  const env = { ...process.env, ...proxyEnv('pr-pane/recent', log), GH_TOKEN: 'gho_main_one_gh', TF_REFRESH_MS: '200', TF_WATCH_MS: HOUR_MS, TF_POLL_MS: HOUR_MS };
+  const env = {
+    ...process.env,
+    ...proxyEnv('pr-pane/recent', log),
+    GH_TOKEN: 'gho_main_one_gh',
+    TF_REFRESH_MS: '200',
+    TF_WATCH_MS: HOUR_MS,
+    TF_POLL_MS: HOUR_MS,
+  };
   const child = spawn(cli[0], [...cli.slice(1), 'run'], { cwd: gitRepo(), env, stdio: ['ignore', 'pipe', 'pipe'] });
   started.push(child);
   let output = '';
-  child.stdout.on('data', (chunk: Buffer) => { output += chunk.toString(); });
+  child.stdout.on('data', (chunk: Buffer) => {
+    output += chunk.toString();
+  });
   await expect.poll(() => output, { timeout: 15_000 }).toMatch(/^main: /m);
   await sleep(3000);
   const listings = requestLog(log).filter(({ url }) => {

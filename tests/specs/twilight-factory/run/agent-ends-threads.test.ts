@@ -9,7 +9,9 @@ import { alive } from '../../../../packages/twilight-factory/src/agent-worktree.
 
 const repos: string[] = [];
 afterEach(() => {
-  for (const repo of repos.splice(0)) { closeAgentTable(repo); }
+  for (const repo of repos.splice(0)) {
+    closeAgentTable(repo);
+  }
 });
 
 const HUNG = Symbol('hung');
@@ -27,7 +29,9 @@ test("Checking an agent worktree for a process answers while the loop watches ma
     return file;
   });
   (await agentTable(repo)).onEnd(() => undefined);
-  for (const file of files) { writeFileSync(file, '{"state":"complete"}'); }
+  for (const file of files) {
+    writeFileSync(file, '{"state":"complete"}');
+  }
   const worktree = mkdtempSync(path.join(tmpdir(), 'tf-worktree-'));
   expect(await Promise.race([alive(worktree), sleep(3000, HUNG)])).toBe(false);
 });

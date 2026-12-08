@@ -33,7 +33,9 @@ test('A resume request continues the previous agent with its context', async ({ 
   const fifo = path.join(mkdtempSync(path.join(tmpdir(), 'tf-journal-')), 'journal');
   execFileSync('mkfifo', [fifo]);
   const journal = createWriteStream(fifo);
-  onTestFinished(() => { journal.end(); });
+  onTestFinished(() => {
+    journal.end();
+  });
   const env = { ...proxyEnv('tf-mod/agent-request', log), GH_TOKEN: 'gho_mod', TF_JOURNAL: fifo, CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1' };
   startClaude(terminal, { mod, env, cols: 160, cwd });
   const readState = () => JSON.parse(readFileSync(stateFile, 'utf8'));

@@ -21,7 +21,10 @@ const holdsFocus = (term: Term, text: string) => () => {
 const ringed = (term: Term) => () =>
   Array.from({ length: 40 }, (_, row) =>
     // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall's one way to read a cell's style.
-    Array.from({ length: 160 }, (__, col) => term._getCharAt(row, col)).filter(cell => cell.reverse).map(cell => cell.data).join(''),
+    Array.from({ length: 160 }, (__, col) => term._getCharAt(row, col))
+      .filter(cell => cell.reverse)
+      .map(cell => cell.data)
+      .join(''),
   );
 
 // Passed on to Claude Code, left backgrounds the session and the pane goes with it (#947).

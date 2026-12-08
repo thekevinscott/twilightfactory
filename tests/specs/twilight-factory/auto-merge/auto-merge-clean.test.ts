@@ -6,9 +6,7 @@ import { test } from 'curtaincall/vitest';
 test('It merges a pull request that GitHub says is already clean, with no warning', async ({ terminal }) => {
   const requests = await proxyRequests();
   const { term } = await startTf(terminal, { fixture: 'auto-merge/clean', log: requests.log, env: { GH_TOKEN: 'gho_auto_merge', TF_POLL_MS: '50' } });
-  const merge = await requests.next(
-    ({ method, url, body }) => method === 'POST' && url.endsWith('/graphql') && String(body).includes('mergePullRequest('),
-  );
+  const merge = await requests.next(({ method, url, body }) => method === 'POST' && url.endsWith('/graphql') && String(body).includes('mergePullRequest('));
   expect(JSON.parse(merge.body as string).variables).toEqual({ pullRequestId: 'PR_node33', mergeMethod: 'MERGE' });
   // A warning would land as the merge answers. Two polls later it would be on screen.
   for (let poll = 0; poll < 2; poll += 1) {

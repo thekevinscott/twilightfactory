@@ -27,13 +27,16 @@ const failedRun = fakeGitHub(({ url }) => {
   if (url.includes('/check-runs/71/annotations')) {
     return [{ message: 'The job has exceeded the maximum execution time of 15m0s' }];
   }
-  if (url.includes('/check-runs/')) { return []; }
-  if (url.endsWith('/issues')) { return { number: 9, html_url: 'https://github.com/owner/name/issues/9' }; }
+  if (url.includes('/check-runs/')) {
+    return [];
+  }
+  if (url.endsWith('/issues')) {
+    return { number: 9, html_url: 'https://github.com/owner/name/issues/9' };
+  }
   return [];
 });
 
-const implementor = (github = fakeGitHub()) =>
-  systemImplementor({ github: github.github, dispatcher: github.github, repo, head: 'abcdef0123', lastRun: run });
+const implementor = (github = fakeGitHub()) => systemImplementor({ github: github.github, dispatcher: github.github, repo, head: 'abcdef0123', lastRun: run });
 
 test('It has an action for every state of the system machine', () => {
   expect(Object.keys(implementor()).toSorted()).toEqual(['FILE_ISSUE', 'GO', 'STOP']);
@@ -76,7 +79,9 @@ test('FILE_ISSUE files nothing when an open red issue already names the run (#83
     if (method === 'GET' && new URL(url).pathname === '/repos/owner/name/issues') {
       return [{ number: 827, labels: [{ name: 'red' }], title: 'main is red at abcdef0', body: `tests.yml run 7 on main failed at abcdef0123: ${run.url}` }];
     }
-    if (url.includes('/jobs')) { return { jobs: [] }; }
+    if (url.includes('/jobs')) {
+      return { jobs: [] };
+    }
     return [];
   });
   await implementor(github).FILE_ISSUE();
@@ -86,10 +91,21 @@ test('FILE_ISSUE files nothing when an open red issue already names the run (#83
 test('FILE_ISSUE still files when the open red issues name other runs (#830)', async () => {
   const github = fakeGitHub(({ method, url }) => {
     if (method === 'GET' && new URL(url).pathname === '/repos/owner/name/issues') {
-      return [{ number: 800, labels: [{ name: 'red' }], title: 'main is red at 1234567', body: 'tests.yml run 70 on main failed at 1234567: https://github.com/owner/name/actions/runs/70' }];
+      return [
+        {
+          number: 800,
+          labels: [{ name: 'red' }],
+          title: 'main is red at 1234567',
+          body: 'tests.yml run 70 on main failed at 1234567: https://github.com/owner/name/actions/runs/70',
+        },
+      ];
     }
-    if (method === 'POST' && url.endsWith('/issues')) { return { number: 9, html_url: 'https://github.com/owner/name/issues/9' }; }
-    if (url.includes('/jobs')) { return { jobs: [] }; }
+    if (method === 'POST' && url.endsWith('/issues')) {
+      return { number: 9, html_url: 'https://github.com/owner/name/issues/9' };
+    }
+    if (url.includes('/jobs')) {
+      return { jobs: [] };
+    }
     return [];
   });
   await implementor(github).FILE_ISSUE();
@@ -101,7 +117,9 @@ test('FILE_ISSUE files nothing when an open red issue names the run in another f
     if (method === 'GET' && new URL(url).pathname === '/repos/owner/name/issues') {
       return [{ number: 884, labels: [{ name: 'red' }], title: 'Main is red at abcdef0', body: `Failed run: ${run.url}` }];
     }
-    if (url.includes('/jobs')) { return { jobs: [] }; }
+    if (url.includes('/jobs')) {
+      return { jobs: [] };
+    }
     return [];
   });
   await implementor(github).FILE_ISSUE();
@@ -124,7 +142,9 @@ test('FILE_ISSUE closes its own issue when another filer opened one for the same
       filed = true;
       return { number: 9, html_url: 'https://github.com/owner/name/issues/9' };
     }
-    if (url.includes('/jobs')) { return { jobs: [] }; }
+    if (url.includes('/jobs')) {
+      return { jobs: [] };
+    }
     return [];
   });
   await implementor(github).FILE_ISSUE();
@@ -147,15 +167,23 @@ const laggingGitHub = (seeded: { number: number; title: string; body: string }[]
   };
   const patch = (number: number, body: Request['body']) => {
     const issue = issues.find(each => each.number === number);
-    if (issue && body?.state) { issue.state = String(body.state); }
+    if (issue && body?.state) {
+      issue.state = String(body.state);
+    }
     return issue ?? {};
   };
   const github = fakeGitHub(({ method, url, body }) => {
     const { pathname, searchParams } = new URL(url);
     const numbered = pathname.match(/^\/repos\/owner\/name\/issues\/(?<number>\d+)$/)?.groups?.number;
-    if (pathname === '/repos/owner/name/issues') { return method === 'GET' ? list(searchParams.has('labels')) : create(body); }
-    if (method === 'PATCH' && numbered) { return patch(Number(numbered), body); }
-    if (url.includes('/jobs')) { return { jobs: [] }; }
+    if (pathname === '/repos/owner/name/issues') {
+      return method === 'GET' ? list(searchParams.has('labels')) : create(body);
+    }
+    if (method === 'PATCH' && numbered) {
+      return patch(Number(numbered), body);
+    }
+    if (url.includes('/jobs')) {
+      return { jobs: [] };
+    }
     return [];
   });
   return { ...github, issues };
@@ -170,7 +198,10 @@ test('Two FILE_ISSUE passes in a row file one issue while the label-filtered lis
 
 test('A STOP pass closes all but the lowest of two open red issues that name the same run (#1075)', async () => {
   const named = { title: 'main is red at abcdef0', body: `tests.yml run 7 on main failed at abcdef0123: ${run.url}` };
-  const github = laggingGitHub([{ number: 1073, ...named }, { number: 1074, ...named }]);
+  const github = laggingGitHub([
+    { number: 1073, ...named },
+    { number: 1074, ...named },
+  ]);
   await implementor(github).STOP();
   expect(github.issues.find(({ number }) => number === 1074)?.state).toBe('closed');
   expect(github.issues.find(({ number }) => number === 1073)?.state).toBe('open');
@@ -183,17 +214,23 @@ test('Two FILE_ISSUE passes in a row file one issue while no issue list shows th
   const github = fakeGitHub(({ method, url, body }) => {
     const { pathname } = new URL(url);
     if (pathname === '/repos/owner/name/issues') {
-      if (method === 'GET') { return []; }
+      if (method === 'GET') {
+        return [];
+      }
       number += 1;
       return { number, html_url: `https://github.com/owner/name/issues/${number}` };
     }
     if (pathname.endsWith('/statuses') || pathname.includes('/statuses/')) {
-      if (method === 'GET') { return statuses.toReversed(); }
+      if (method === 'GET') {
+        return statuses.toReversed();
+      }
       const status = { ...body, created_at: new Date().toISOString() };
       statuses.push(status);
       return status;
     }
-    if (url.includes('/jobs')) { return { jobs: [] }; }
+    if (url.includes('/jobs')) {
+      return { jobs: [] };
+    }
     return [];
   });
   await implementor(github).FILE_ISSUE();

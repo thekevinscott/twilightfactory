@@ -30,7 +30,9 @@ test('d on a row where tf asked Kevin sends the session a prompt to explain the 
   term.write('\t');
   // Down until the ring reaches #90, wherever the pane sorts it.
   const reaches90 = () => {
-    if (holdsFocus(term, '#90 Open since last week')()) { return true; }
+    if (holdsFocus(term, '#90 Open since last week')()) {
+      return true;
+    }
     term.write('\x1b[B');
     return false;
   };
@@ -38,7 +40,9 @@ test('d on a row where tf asked Kevin sends the session a prompt to explain the 
   await expectTerminal(term.getByText(BAR)).toBeVisible();
   term.write('d');
   const discussed = () =>
-    requestLog(log).some(({ url, body }) => url.includes('/v1/messages') && body.includes('#90') && body.includes('https://github.com/thekevinscott/twilightfactory/issues/90'));
+    requestLog(log).some(
+      ({ url, body }) => url.includes('/v1/messages') && body.includes('#90') && body.includes('https://github.com/thekevinscott/twilightfactory/issues/90'),
+    );
   await expect.poll(discussed, { timeout: 15_000 }).toBe(true);
 }, 60_000);
 

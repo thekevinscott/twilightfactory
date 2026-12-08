@@ -35,7 +35,10 @@ test('An agent the mod starts signs its commits with the bot key from GIT_CONFIG
   const robot = path.join(dir, 'robot.pub');
   writeFileSync(robot, 'ssh-ed25519 AAAA robot\n');
   const kevinConfig = path.join(dir, 'gitconfig');
-  writeFileSync(kevinConfig, `[user]\n\tname = Kevin\n\temail = kevin@example.com\n\tsigningkey = KEVIN\n[gpg]\n\tprogram = ${kevinGpg}\n[commit]\n\tgpgsign = true\n`);
+  writeFileSync(
+    kevinConfig,
+    `[user]\n\tname = Kevin\n\temail = kevin@example.com\n\tsigningkey = KEVIN\n[gpg]\n\tprogram = ${kevinGpg}\n[commit]\n\tgpgsign = true\n`,
+  );
 
   const { log } = await proxyRequests();
   const cwd = gitRepo();

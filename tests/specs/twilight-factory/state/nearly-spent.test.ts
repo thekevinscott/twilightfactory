@@ -15,7 +15,9 @@ const nearlySpent = () => {
   const headers = { 'x-ratelimit-limit': '5000', 'x-ratelimit-remaining': '50', 'x-ratelimit-reset': String(reset) };
   const files = readdirSync(dir, { recursive: true, encoding: 'utf8' });
   for (const file of files) {
-    if (file.endsWith('.json')) { writeFileSync(path.join(dir, file.replace(/\.json$/, '.headers.json')), JSON.stringify(headers)); }
+    if (file.endsWith('.json')) {
+      writeFileSync(path.join(dir, file.replace(/\.json$/, '.headers.json')), JSON.stringify(headers));
+    }
   }
   return dir;
 };

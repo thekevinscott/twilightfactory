@@ -12,7 +12,9 @@ const RUN = 'https://example.com/runs/7';
 const worktree = (files: Record<string, string>) => {
   const dir = mkdtempSync(path.join(tmpdir(), 'tf-reported-'));
   mkdirSync(path.join(dir, '.state/issues'), { recursive: true });
-  for (const [name, text] of Object.entries(files)) { writeFileSync(path.join(dir, '.state/issues', name), text); }
+  for (const [name, text] of Object.entries(files)) {
+    writeFileSync(path.join(dir, '.state/issues', name), text);
+  }
   return dir;
 };
 
@@ -20,8 +22,12 @@ const openIssue = { number: 3, title: 'Help text is stale', html_url: 'https://e
 
 const setup = () =>
   fakeGitHub(({ method, url }) => {
-    if (method === 'GET' && new URL(url).pathname === '/repos/owner/name/issues') { return [openIssue]; }
-    if (method === 'POST') { return { number: 40, html_url: 'https://example.com/issues/40' }; }
+    if (method === 'GET' && new URL(url).pathname === '/repos/owner/name/issues') {
+      return [openIssue];
+    }
+    if (method === 'POST') {
+      return { number: 40, html_url: 'https://example.com/issues/40' };
+    }
     return {};
   });
 
@@ -36,7 +42,10 @@ test('It files each issue an agent reports, with its label and a link back to th
   });
   await fileReportedIssues(github.github, repo, dir, { label: 'qa', run: RUN });
   expect(created(github.requests)).toEqual([
-    { path: '/repos/owner/name/issues', body: { title: 'Start takes ten seconds', body: `\`tf\` waits on the network before it draws.\n\nReported by ${RUN}`, labels: ['qa'] } },
+    {
+      path: '/repos/owner/name/issues',
+      body: { title: 'Start takes ten seconds', body: `\`tf\` waits on the network before it draws.\n\nReported by ${RUN}`, labels: ['qa'] },
+    },
     { path: '/repos/owner/name/issues', body: { title: 'A typo in the README', body: `It says "teh".\n\nReported by ${RUN}`, labels: ['qa'] } },
   ]);
 });

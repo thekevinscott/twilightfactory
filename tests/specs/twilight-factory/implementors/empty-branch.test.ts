@@ -8,23 +8,34 @@ import { commitChange, checkout, fakeGitHub, git, type Request, repo } from './f
 
 const openPr = { number: 40, head: { ref: 'issue-12', sha: 'x' }, merged_at: null, state: 'open', draft: false, html_url: '' };
 
-const delivering = (pulls: unknown[]) => fakeGitHub(({ url, body }) => {
-  if (url.endsWith('/graphql')) {
-    const query = String(body?.query);
-    if (query.includes('RepositoryId')) { return { data: { repository: { id: 'R_1' } } }; }
-    if (query.includes('PullRequestCreate')) { return { data: { createPullRequest: { pullRequest: { url: 'https://github.com/owner/name/pull/40' } } } }; }
-    return { data: {} };
-  }
-  if (new URL(url).pathname.endsWith('/pulls')) { return pulls; }
-  if (url.endsWith('/pulls/40')) { return { node_id: 'PR_40', draft: false }; }
-  return {};
-});
+const delivering = (pulls: unknown[]) =>
+  fakeGitHub(({ url, body }) => {
+    if (url.endsWith('/graphql')) {
+      const query = String(body?.query);
+      if (query.includes('RepositoryId')) {
+        return { data: { repository: { id: 'R_1' } } };
+      }
+      if (query.includes('PullRequestCreate')) {
+        return { data: { createPullRequest: { pullRequest: { url: 'https://github.com/owner/name/pull/40' } } } };
+      }
+      return { data: {} };
+    }
+    if (new URL(url).pathname.endsWith('/pulls')) {
+      return pulls;
+    }
+    if (url.endsWith('/pulls/40')) {
+      return { node_id: 'PR_40', draft: false };
+    }
+    return {};
+  });
 
 // Every PR body tf wrote, whether it opened the PR or rewrote one.
 const bodies = (requests: Request[]) =>
   requests.flatMap(({ method, url, body }) => {
     const created = (body?.variables as { input?: { body?: string } } | undefined)?.input?.body;
-    if (created !== undefined) { return [created]; }
+    if (created !== undefined) {
+      return [created];
+    }
     return method === 'PATCH' && url.endsWith('/pulls/40') ? [String(body?.body)] : [];
   });
 
@@ -68,7 +79,13 @@ test("The PR's DELIVER drops Fixes from an issue's PR once the agent empties the
   const { cwd, dir } = branch();
   emptied(dir);
   const github = fakeGitHub();
-  const target = pullRequestAgent({ github: github.github, repo, cwd, pr: { number: 40, nodeId: 'PR_40', draft: false, head: 'issue-12' }, launch: async () => undefined });
+  const target = pullRequestAgent({
+    github: github.github,
+    repo,
+    cwd,
+    pr: { number: 40, nodeId: 'PR_40', draft: false, head: 'issue-12' },
+    launch: async () => undefined,
+  });
   await target.deliver(dir);
   expect(closesIssue(github.requests)).toBe(false);
 });

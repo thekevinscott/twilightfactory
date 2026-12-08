@@ -13,7 +13,13 @@ const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', impo
 const startWithSsh = async (terminal: Parameters<typeof startClaude>[0], loaded: boolean) => {
   const calls = path.join(mkdtempSync(path.join(tmpdir(), 'tf-systemd-')), 'argv');
   const { log } = await proxyRequests();
-  const env = { ...proxyEnv('pr-pane/recent', log), GH_TOKEN: 'gho_mod', GIT_SSH_COMMAND: 'ssh -i /robot', TF_SYSTEMD_LOG: calls, ...(loaded ? { TF_LOOP_LOADED: '1' } : {}) };
+  const env = {
+    ...proxyEnv('pr-pane/recent', log),
+    GH_TOKEN: 'gho_mod',
+    GIT_SSH_COMMAND: 'ssh -i /robot',
+    TF_SYSTEMD_LOG: calls,
+    ...(loaded ? { TF_LOOP_LOADED: '1' } : {}),
+  };
   startClaude(terminal, { mod, env, cwd: gitRepo() });
   const sequence = () =>
     systemdCalls(calls)
@@ -24,15 +30,19 @@ const startWithSsh = async (terminal: Parameters<typeof startClaude>[0], loaded:
 
 test("It gives tf's loop the session's SSH command when it makes the loop's unit, so the loop can pull main", async ({ terminal }) => {
   const { sequence } = await startWithSsh(terminal, false);
-  await expect.poll(sequence, { timeout: 15_000 }).toEqual(['set-environment GIT_SSH_COMMAND=ssh -i /robot', 'systemd-run', 'unset-environment GIT_SSH_COMMAND']);
+  await expect
+    .poll(sequence, { timeout: 15_000 })
+    .toEqual(['set-environment GIT_SSH_COMMAND=ssh -i /robot', 'systemd-run', 'unset-environment GIT_SSH_COMMAND']);
 });
 
 test("It gives tf's loop the session's SSH command when it starts a loaded unit again, so the loop can pull main", async ({ terminal }) => {
   const { sequence } = await startWithSsh(terminal, true);
-  await expect.poll(sequence, { timeout: 15_000 }).toEqual([
-    'set-environment GIT_SSH_COMMAND=ssh -i /robot',
-    'systemd-run',
-    'start tf-run-thekevinscott-twilightfactory.service',
-    'unset-environment GIT_SSH_COMMAND',
-  ]);
+  await expect
+    .poll(sequence, { timeout: 15_000 })
+    .toEqual([
+      'set-environment GIT_SSH_COMMAND=ssh -i /robot',
+      'systemd-run',
+      'start tf-run-thekevinscott-twilightfactory.service',
+      'unset-environment GIT_SSH_COMMAND',
+    ]);
 });

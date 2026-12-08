@@ -27,6 +27,11 @@
   },
   "overrides": [
     {
+      // Biome's markdown formatter breaks YAML frontmatter.
+      "includes": ["packages/docs/internals/*.md", "packages/twilight-factory/mod/worker/tf-worker.md"],
+      "formatter": { "enabled": false }
+    },
+    {
       "includes": ["**"],
       "linter": {
         "rules": {

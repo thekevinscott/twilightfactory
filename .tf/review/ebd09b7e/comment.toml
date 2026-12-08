@@ -1,0 +1,9 @@
+target = "file"
+commit = "1eca3b75"
+file = "packages/twilight-factory/src/pull-request-tick.ts"
+line = 227
+column = 1
+level = 2
+comment = "Backoff picked without Kevin: 30 min doubling per try, capped at 8 h, timed from the PR state file's mtime. Doubling keeps an unresolvable PR from getting an agent comment every half hour. The issue's second ask (a newly opened conflicting PR gets an agent next tick) is not addressed here: the existing path already starts one, and #1860's miss wasn't reproducible from the code."
+source = "issue #1865"
+created = 2026-12-08T22:38:50Z

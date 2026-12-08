@@ -1,0 +1,6 @@
+target = "commit"
+commit = "7aca0390"
+level = 3
+comment = "The pre-commit hook (#1831) formats every file a merge stages, so merging main put Biome's formatting of 43 of main's files into this PR, among them a blank line inside `mod/worker/tf-worker.md`'s frontmatter. Kept, since skipping the hook isn't allowed; every PR that merges main will carry the same churn until main is formatted or the hook skips merges."
+source = "pr #1845"
+created = 2026-12-08T22:35:26Z

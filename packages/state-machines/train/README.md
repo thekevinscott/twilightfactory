@@ -3,7 +3,8 @@
 With `merge = "train"` in `.twilightfactory.toml`, tf collects the open pull requests onto a `train` branch, and one pull request from `train` lands them on main once its CI passes (#1799, part of the train epic). tf runs this machine only in that mode.
 
 Inputs:
-- the open pull requests into main other than the train PR, the feeders: each one's head, whether that head is in main, and whether GitHub says it conflicts with main (GitHub, git)
+
+- the open pull requests into main other than the train PR and `run-ci` fix pull requests, which land on their own (#1863), the feeders: each one's head, whether that head is in main, and whether GitHub says it conflicts with main (GitHub, git)
 - the open pull request from `train` into main, or none (GitHub)
 - that pull request's required check on `train`'s head: pending, success or failure (GitHub)
 - whether `train` contains main's head, and its riders: the feeder heads merged into `train` since main (git)
@@ -32,11 +33,15 @@ flowchart TD
 ```
 
 Actions:
+
 - **BUILD**: checks out `train` from `origin/main` and merges each candidate feeder's current head into it with `--no-ff`, never squash or rebase. A head that doesn't merge cleanly is aborted and left out. It force-pushes `train`, then opens the train PR into main with auto-merge on (merge commit), or updates the open one. The PR body lists the riders and the left-out heads. It dispatches `tests.yml` on `train`, which runs only on dispatch.
 - **AUTO_MERGE**: turns auto-merge on for the train PR, merge commit.
 - **WAIT**: nothing. GitHub lands a passed train PR on its own; tf never moves main.
 
+When the machine waits on a failed train, tf asks the fix-train decision (`packages/twilight-factory/src/fix-train.ts`) about its riders (#1856). With more than one, it splits them into two fix trains, `train-fix-<lowest PR>`, each with its own pull request into main. Their riders count as suspects and leave the train, so the next tick rebuilds it without them. With one rider, that pull request is the culprit: the [pull-request machine](../pull-request/README.md) sends it back to its agent with the failed run. Each tick also rebuilds a fix train behind main, splits a failed one with more than one member, and deletes one whose members all left, as a culprit's push does, so they ride again.
+
 Decisions (the train epic and #1799):
+
 - Merge each feeder's head into `train` with `--no-ff`; never squash or rebase.
 - One train PR at a time, from `train` into main, with auto-merge on and a merge commit. GitHub lands it when the required check passes.
 - While the train PR's CI is in flight, `train` is not touched. New pull requests and new commits wait for the next train.

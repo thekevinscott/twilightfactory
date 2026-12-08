@@ -12,7 +12,9 @@ const repoWith = (config?: string) => {
   const repo = mkdtempSync(path.join(tmpdir(), 'tf-config-repo-'));
   git(repo, 'init', '-q', '-b', 'main');
   git(repo, 'remote', 'add', 'origin', 'https://github.com/thekevinscott/twilightfactory.git');
-  if (config !== undefined) { writeFileSync(path.join(repo, '.twilightfactory.toml'), config); }
+  if (config !== undefined) {
+    writeFileSync(path.join(repo, '.twilightfactory.toml'), config);
+  }
   mkdirSync(path.join(repo, 'src'));
   return path.join(repo, 'src');
 };
