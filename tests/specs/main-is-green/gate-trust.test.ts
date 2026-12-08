@@ -6,8 +6,13 @@ const read = (name: string) => readFileSync(new URL(`../../../.github/workflows/
 const gate = parse(read('main-is-green.yml'));
 
 describe('A pull request cannot edit the gate it is judged by', () => {
-  test('the gate runs from the base branch, not the pull request', () => {
-    expect(Object.keys(gate.on)).toEqual(['pull_request_target']);
+  // Both until main's copy listens to pull_request_target; a follow-up drops pull_request (#244).
+  test('the gate runs from the base branch, and from the pull request until main has that trigger', () => {
+    expect(Object.keys(gate.on).sort()).toEqual(['pull_request', 'pull_request_target']);
+  });
+
+  test('the gate carries no flag markers; flags are review files', () => {
+    expect(read('main-is-green.yml')).not.toMatch(/<FLAG/);
   });
 
   test('the gate never checks out the pull request head', () => {
@@ -16,9 +21,9 @@ describe('A pull request cannot edit the gate it is judged by', () => {
     expect(refs.filter(ref => /head|merge/.test(ref))).toEqual([]);
   });
 
-  test.each(['recheck-blocked.yml', 'recheck-run-ci.yml'])('%s finds the gate runs by their event', name => {
+  test.each(['recheck-blocked.yml', 'recheck-run-ci.yml'])('%s finds the gate runs of both events', name => {
     const workflow = read(name);
-    expect(workflow).toContain('event=pull_request_target');
-    expect(workflow).not.toMatch(/event=pull_request&/);
+    expect(workflow).toMatch(/for event in pull_request pull_request_target/);
+    expect(workflow).toContain('event=$event');
   });
 });
