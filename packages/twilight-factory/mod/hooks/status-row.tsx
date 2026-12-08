@@ -86,11 +86,7 @@ export function statusRow($: Render$, ui: Ui, shown: Snapshot, columns: number, 
   const settingsCells = GAP + cells(ROBOT) + GAP + cells(SETTINGS_ICON)
   // The icon and dot sit outside the button, as on the issue rows. The dot is full while tests run on main, and blank
   // while it passes (#991).
-  const parts = statusParts(shown)
-  // No emoji before tf's first state: the pane's first paint of a terminal-narrow emoji shifts the row a cell left, and
-  // later redraws leave that paint's cells behind (#719).
-  const icon = shown.main ? parts.icon : ''
-  const stateLabel = parts.text
+  const { icon, text: stateLabel } = statusParts(shown)
   // A passing main reads only its icon, which sits outside the button, so the ring would have nothing to draw (#1068).
   const fullState = stateLabel || 'passing'
   const dot = statusDot(shown, icon, now)
