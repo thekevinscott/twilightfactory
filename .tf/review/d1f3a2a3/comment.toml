@@ -1,0 +1,9 @@
+target = "file"
+commit = "4be0c3ec"
+file = "packages/twilight-factory/src/implementors/agent.ts"
+line = 1
+column = 1
+level = 3
+comment = "Both inputs read only `state == working` from the other agent's state file. Two agents started in the same tick, or a complete-but-undelivered agent, can still overlap briefly."
+source = "issue #1489"
+created = 2026-12-08T02:12:08Z

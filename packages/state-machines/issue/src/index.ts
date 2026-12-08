@@ -12,16 +12,19 @@ export interface IssueInput {
   agentState: string | undefined;
   // The `auto-pickup` setting: every open issue but an `icebox` one counts as claimed.
   autoPickup: boolean;
+  // Its pull request's agent works in the same worktree; one agent at a time there (#1489).
+  pullRequestAgentWorking: boolean;
 }
 
 export type IssueInputs = { [K in keyof IssueInput]: AsyncIterable<IssueInput[K]> };
 
-export const issueState = ({ issue, labels, subIssues, worktree, agentState, autoPickup }: IssueInput): IssueState => {
+export const issueState = ({ issue, labels, subIssues, worktree, agentState, autoPickup, pullRequestAgentWorking }: IssueInput): IssueState => {
   if (issue === "closed") {
     if (!worktree) { return "WAIT"; }
     return agentState === "working" ? "STOP_AGENT" : "CLEANUP";
   }
   if (subIssues.total > 0) { return subIssues.open > 0 ? "WAIT" : "CLOSE"; }
+  if (pullRequestAgentWorking) { return "WAIT"; }
   if (labels.includes("claim")) { return "AGENT"; }
   return autoPickup && !labels.includes("icebox") ? "AGENT" : "WAIT";
 };

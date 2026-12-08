@@ -10,8 +10,9 @@ import { agentTable } from "./agent-table.js";
 import { agentWorktree, branchIssue, issueBranch } from "./agent-worktree.js";
 import { entity } from "./entity.js";
 import { type GitHub, nothing } from "./implementors/action.js";
-import { agentStep, COMPLETE_LABEL, targetLastChange } from "./implementors/agent.js";
+import { agentStep, COMPLETE_LABEL, otherAgentRunning, targetLastChange } from "./implementors/agent.js";
 import { ISSUE_STATE_FILE, issueAgent, issueImplementor } from "./implementors/issue.js";
+import { PULL_REQUEST_STATE_FILE } from "./implementors/pull-request.js";
 import { readSetting } from "./settings.js";
 
 export interface IssueMachinesOptions {
@@ -148,6 +149,7 @@ export const issueMachines = ({ events, github, repo, cwd, launch, stop: stopAge
     entry.inputs.worktree.push(existsSync(dir));
     entry.inputs.agentState.push(await agentStateOf(stateFile));
     entry.inputs.autoPickup.push(await autoPickup);
+    entry.inputs.pullRequestAgentWorking.push(await otherAgentRunning(cwd, issueBranch(number), PULL_REQUEST_STATE_FILE));
     // Lets the machine take the pushes before the state is read.
     await settle();
     if (entry.state === undefined) { return; }
@@ -182,7 +184,7 @@ export const issueMachines = ({ events, github, repo, cwd, launch, stop: stopAge
   const track = (number: number) => {
     const known = tracked.get(number);
     if (known) { return known; }
-    const inputs: Channels = { issue: channel(), labels: channel(), subIssues: channel(), worktree: channel(), agentState: channel(), autoPickup: channel() };
+    const inputs: Channels = { issue: channel(), labels: channel(), subIssues: channel(), worktree: channel(), agentState: channel(), autoPickup: channel(), pullRequestAgentWorking: channel() };
     const entry: Tracked = { inputs, state: undefined, issue: undefined, comments: [], commentsRead: false, run: async () => undefined };
     entry.run = entity(() => step(number, entry));
     // Only an epic's sub-issues fire events.
@@ -195,6 +197,7 @@ export const issueMachines = ({ events, github, repo, cwd, launch, stop: stopAge
       worktree: inputs.worktree.values,
       agentState: inputs.agentState.values,
       autoPickup: inputs.autoPickup.values,
+      pullRequestAgentWorking: inputs.pullRequestAgentWorking.values,
     };
     void (async () => {
       for await (const state of issueMachine(values)) {
