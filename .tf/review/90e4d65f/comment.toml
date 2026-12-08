@@ -1,0 +1,6 @@
+target = "commit"
+commit = "c547659d"
+level = 2
+comment = "\"When all is well, commit nothing\" now reads \"unless you choose to update your notes\", since a notes-only commit opens a pull request; my guess at how the two fit."
+source = "issue #1451"
+created = 2026-12-08T01:21:09Z

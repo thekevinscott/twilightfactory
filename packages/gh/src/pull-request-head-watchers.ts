@@ -153,7 +153,6 @@ const checkChange = (number: number, check: ApiCheck): Found<PullRequestCheck> =
 
 // Finished check runs on open pull requests' heads. The poll reads one list per pull request, so it reads only those
 // labeled run-ci, the ones whose verdict tf acts on; the webhook covers every pull request.
-// <FLAG:2> polling only run-ci pull requests is a guess at the cost Kevin accepts.
 export const pullRequestCheckWatcher = () =>
   defineWatcher({
     types: ["pull_request_check.completed"],

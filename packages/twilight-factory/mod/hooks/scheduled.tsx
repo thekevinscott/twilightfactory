@@ -83,8 +83,6 @@ async function markDue($: EngineInterface, cwd: string, name: string) {
   const text = await $.fs.read(file).catch(() => '')
   if (text) {
     const { due: _, ...state } = JSON.parse(text) as { state?: string; due?: string }
-    // <FLAG:3> A run the state file says isn't complete is left alone; one whose pull request is still open is not
-    // visible here, so its next run starts once that pull request closes.
     if (state.state !== 'complete') {
       $.ui.toast(`tf: ${name} is already running`)
       return

@@ -10,7 +10,7 @@ import { checkout, commitChange, fakeGitHub, git, repo } from './fakes.ts';
 const root = fileURLToPath(new URL('../../../../', import.meta.url));
 
 test('The tf-worker brief asks for a Model trailer on every commit', () => {
-  const brief = readFileSync(`${root}.claude/agents/tf-worker.md`, 'utf8');
+  const brief = readFileSync(`${root}packages/twilight-factory/mod/worker/tf-worker.md`, 'utf8');
   expect(brief).toContain('`Model: <provider>/<model id>`');
 });
 

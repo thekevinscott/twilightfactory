@@ -1,0 +1,9 @@
+target = "file"
+commit = "02a1cf42"
+file = "packages/gh/src/pull-request-watchers.ts"
+line = 128
+column = 22
+level = 3
+comment = "a fixture without the ref falls back to reading each pull request."
+source = "issue #1451"
+created = 2026-12-08T01:21:09Z

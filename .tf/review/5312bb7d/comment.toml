@@ -1,0 +1,6 @@
+target = "pr"
+commit = "f3ca23bf"
+level = 3
+comment = """
+Known gap: `.claude/agents/tf-worker.md` and `.claude/hooks/tf-worker-guard.mjs` still exist beside the mod's copies in `packages/twilight-factory/mod/worker/`. The repo's signing guard (#1286) refused two Bash commands here because their text named the settings file, though neither touched it. One of them was the edit that let `tf-mod-agent-request-denied.test.ts` stop copying `.claude/agents`. So the old files stay for that fixture. Delete them, and that spec's copy line, in a follow-up. Until then, edit the brief in the mod's copy; the specs read that one.
+"""

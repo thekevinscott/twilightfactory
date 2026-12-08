@@ -1,0 +1,6 @@
+target = "commit"
+commit = "ed08b615"
+level = 3
+comment = "A branch that keeps a pre-push entry but changes it still gets past: lefthook's auto-sync on its next hook run replaces our hook with its own until the next `just install`. Same for a bare `lefthook install`. Dropping the entry (#1288) leaves our hook in place."
+source = "issue #1451"
+created = 2026-12-08T01:21:09Z

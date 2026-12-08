@@ -1,0 +1,6 @@
+target = "commit"
+commit = "a5901be8"
+level = 4
+comment = "`review_chunk_size` left in a repo's config now warns as an unknown key."
+source = "pr #1459"
+created = 2026-12-08T01:22:33Z

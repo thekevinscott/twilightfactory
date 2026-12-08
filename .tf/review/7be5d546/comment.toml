@@ -1,0 +1,6 @@
+target = "commit"
+commit = "265bca74"
+level = 4
+comment = "Dropped stopIssues = undefined to keep core.ts at biome's 300-line cap; only stop() calls stopListening."
+source = "issue #1451"
+created = 2026-12-08T01:21:09Z

@@ -49,6 +49,12 @@ export interface LoopReads {
   status: () => Promise<string[]>;
   issue?: (number: number) => Promise<object>;
   prompt?: (kind: "issue" | "pr", number: number) => Promise<object>;
+  // The checkout's one dirsql instance is the loop's, so the review site reads through it (#1474).
+  reviews?: {
+    list: () => Promise<object[]>;
+    image: (hash: string, name: string) => Promise<string | undefined>;
+    mark: (hash: string) => Promise<{ found: boolean; url?: string }>;
+  };
 }
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
@@ -121,6 +127,14 @@ export const serveActiveSession = (repo: string, reads?: LoopReads, { buildMs = 
   if (asked) { readsAt.set("/issue", url => asked(Number(url.searchParams.get("number")))); }
   const prompt = reads?.prompt;
   if (prompt) { readsAt.set("/prompt", url => prompt(url.searchParams.get("kind") === "pr" ? "pr" : "issue", Number(url.searchParams.get("number")))); }
+  const reviews = reads?.reviews;
+  const postsAt = new Map<string, (url: URL) => Promise<object>>();
+  if (reviews) {
+    const param = (url: URL, name: string) => url.searchParams.get(name) ?? "";
+    readsAt.set("/reviews", async () => ({ reviews: await reviews.list() }));
+    readsAt.set("/reviews/image", async url => ({ path: (await reviews.image(param(url, "hash"), param(url, "name"))) ?? null }));
+    postsAt.set("/reviews/reviewed", url => reviews.mark(param(url, "hash")));
+  }
   const server = createServer(async (req, res) => {
     const reply = (status: number, body: object) => {
       res.writeHead(status, { "content-type": "application/json" });
@@ -129,7 +143,7 @@ export const serveActiveSession = (repo: string, reads?: LoopReads, { buildMs = 
     const url = new URL(req.url ?? "/", "http://tf");
     // A failed read answers 500.
     const read = (from: () => Promise<object>) => from().then(body => reply(200, body), (error: unknown) => reply(500, { error: message(error) }));
-    const answer = req.method === "GET" ? readsAt.get(url.pathname) : undefined;
+    const answer = { GET: readsAt, POST: postsAt }[req.method ?? ""]?.get(url.pathname);
     if (answer) { return read(() => answer(url)); }
     const active = (await activeSession(repo).catch(() => undefined)) ?? null;
     if (req.method === "GET" && url.pathname === "/active") { return reply(200, { session: active }); }
@@ -152,18 +166,15 @@ export const askLoop = (repo: string, method: "GET" | "POST", pathname: string) 
     req.end();
   });
 
-// The mod gives up on a read after 30s (#836).
-const LOOP_WAIT_MS = 10_000;
-
 const NO_LOOP = "tf's loop did not answer: start it with `tf run`";
-// A loop that is up has no answer only before its first read of GitHub ends (#1352).
-const NOT_READ_YET = "tf's loop is running but has not read GitHub yet";
+// The loop answers at once from its last read; with none yet it answers once its first read ends or passes its
+// deadline (BUILD_MS). So a loop that is up is waited for, never timed out: a busy one is slow, not missing (#1462).
+const NO_READ = "tf's loop could not read GitHub";
 
-// The loop's answer to a read. It throws when no loop runs, or when the loop has nothing to answer with yet.
+// The loop's answer to a read. It throws when no loop runs, or when the loop's read failed with nothing to answer with.
 export const fromLoop = async (cwd: string, pathname: "/state" | "/status" | `/state?${string}` | `/issue?${string}` | `/prompt?${string}`) => {
-  const asked = askLoop(await githubRepo(cwd), "GET", pathname).catch(() => "down" as const);
-  const answer = await Promise.race([asked, sleep(LOOP_WAIT_MS, "slow" as const, { ref: false })]);
-  if (answer === "down") { throw new Error(NO_LOOP); }
-  if (answer === "slow" || answer.status !== 200) { throw new Error(NOT_READ_YET); }
+  const answer = await askLoop(await githubRepo(cwd), "GET", pathname).catch(() => undefined);
+  if (!answer) { throw new Error(NO_LOOP); }
+  if (answer.status !== 200) { throw new Error(NO_READ); }
   return answer.body;
 };

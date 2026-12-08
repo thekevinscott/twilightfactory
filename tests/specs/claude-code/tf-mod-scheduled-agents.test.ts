@@ -61,7 +61,6 @@ const withAgents = () => {
   git('add', 'agents');
   git('commit', '-q', '-m', 'agents');
   git('update-ref', 'refs/remotes/origin/main', 'HEAD');
-  cpSync(path.join(root, '.claude/agents'), path.join(cwd, '.claude/agents'), { recursive: true });
   cpSync(path.join(root, '.claude/hooks'), path.join(cwd, '.claude/hooks'), { recursive: true });
   return cwd;
 };

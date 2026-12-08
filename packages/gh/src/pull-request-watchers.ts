@@ -136,7 +136,7 @@ export const conflictWatcher = () => {
   };
 
   // Each pull request's head and base tip, or undefined when its base tip can't be read. Such a base leaves its pull
-  // requests due on every poll, as before (#1394). <FLAG:3> a fixture without the ref falls back to reading each one.
+  // requests due on every poll, as before (#1394).
   const positions = async (context: PollContext, open: ListItem[]) => {
     const refs = [...new Set(open.map(item => item.base.ref))];
     const tips = new Map<string, string | undefined>();
