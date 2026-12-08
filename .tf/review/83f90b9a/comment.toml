@@ -1,0 +1,9 @@
+target = "file"
+commit = "0067517f"
+file = "packages/twilight-factory/src/active-session.ts"
+line = 107
+column = 1
+level = 3
+comment = "The read after a dropped state build answers the last snapshot with its warning and starts no build, so #1352's spec and #1573's quick build both hold. With every build hanging, every other read builds."
+source = "pr #1593"
+created = 2026-12-08T13:56:48Z

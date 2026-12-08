@@ -49,7 +49,7 @@ test("The status row's text is the API's state label and warnings, and nothing e
   await expectTerminal(term.getByText('#7 Legible pane')).toBeVisible({ timeout: 15_000 });
 
   const row = rowOf(term, 'tests due');
-  const text = row.slice(row.indexOf('◯') + 1).replace(/\s+release\b.*$/, '').trim();
+  const text = row.slice(row.indexOf('◯') + 1).replace(/\s+review\b.*$/, '').trim();
   expect(text).toBe([response.main.label, ...response.warnings.map(({ text: warning }) => `⚠ ${warning}`)].join(' · '));
   expect(row).toContain('🔵');
 });

@@ -150,6 +150,10 @@ export const fakeRepo = (): { github: Octokit; state: FakeState; requests: Reque
   // Answers `i<number>: issueOrPullRequest(number: <number>) { ... comments(last: <count>) ... }` aliases.
   const graphql = (query: string) => {
     const repository: Record<string, unknown> = {};
+    if (query.includes("OpenPullRequestCloses")) {
+      const open = state.issues.filter(item => item.pull_request && item.state === "open");
+      repository.pullRequests = { nodes: open.map(({ number }) => ({ number, closingIssuesReferences: { nodes: [] } })) };
+    }
     for (const { groups } of query.matchAll(/i(?<number>\d+): issueOrPullRequest\(number: \d+\)[\s\S]*?comments\(last: (?<last>\d+)\)/g)) {
       const number = Number(groups?.number);
       repository[`i${number}`] = { comments: { nodes: (state.comments.get(number) ?? []).slice(-Number(groups?.last)) } };
