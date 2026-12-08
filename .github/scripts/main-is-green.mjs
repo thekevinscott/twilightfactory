@@ -62,6 +62,30 @@ const TEST_HARNESS = ['.github/workflows/tests.yml', '.github/actions/setup-test
 export const testHarnessChanges = paths =>
   paths.filter(path => TEST_HARNESS.some(harness => (harness.endsWith('/') ? path.startsWith(harness) : path === harness)));
 
+// A patch whose every edit moves a `uses:` action to another version of itself. That doesn't change what the run tests.
+const USES = /^\s*(?:-\s+)?uses:\s*[^@\s]+@\S+\s*$/;
+export const onlyActionBumps = patch => {
+  if (typeof patch !== 'string') { return false; }
+  const removed = [];
+  const added = [];
+  for (const line of patch.split('\n')) {
+    const [sign] = line;
+    if (line.startsWith('@@') || (sign !== '-' && sign !== '+')) { continue; }
+    const body = line.slice(1);
+    if (!USES.test(body)) { return false; }
+    (sign === '-' ? removed : added).push(body.replace(/@\S+/, '@'));
+  }
+  return removed.length > 0 && removed.length === added.length && removed.every((line, i) => line === added[i]);
+};
+
+// `files` as GitHub lists a pull request's files.
+export const harnessChangesOf = files =>
+  testHarnessChanges(
+    files
+      .filter(file => !(file.status === 'modified' && onlyActionBumps(file.patch)))
+      .flatMap(file => [file.filename, file.previous_filename].filter(Boolean)),
+  );
+
 export const newFailures = (own, onMain) => (own === null || onMain === null ? null : own.filter(failure => !onMain.includes(failure)));
 
 // GitHub takes a few seconds to list a dispatched run. The dispatching gate run waits for it,
@@ -183,15 +207,15 @@ const main = async () => {
     return runFailures(jobs, reports);
   };
   const changedFiles = async () => {
-    const paths = [];
+    const all = [];
     for (let page = 1; ; page += 1) {
       const files = await api(`/pulls/${PR}/files?per_page=100&page=${page}`);
-      paths.push(...files.flatMap(file => [file.filename, file.previous_filename].filter(Boolean)));
-      if (files.length < 100) { return paths; }
+      all.push(...files);
+      if (files.length < 100) { return all; }
     }
   };
   const decideOwn = async () => {
-    const harnessChanges = testHarnessChanges(await changedFiles());
+    const harnessChanges = harnessChangesOf(await changedFiles());
     const ownRun = (await runs(`head_sha=${HEAD_SHA}&per_page=1`))[0] ?? null;
     if (harnessChanges.length > 0 || ownRun?.status !== 'completed' || ownRun.conclusion === 'success') {
       return decide({ optedIn, ownRun, harnessChanges });

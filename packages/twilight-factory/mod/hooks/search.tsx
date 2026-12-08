@@ -1,17 +1,21 @@
-import { read, update } from 'claude-code'
+import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
-import { PANE, opened, resize, review, search, session } from './pane'
+import { PANE, resize, session } from './pane'
 import type { Ui } from './pane'
 import { scheduledOpen } from './scheduled'
 import { settingsOpen } from './settings'
-import type { Fading, Issue, Snapshot } from '../types'
+import type { Fading, Issue, Opened, Review, SearchView, Snapshot } from '../types'
 
 // A search field over the issue list, hidden until / opens it: typing narrows the list, Esc closes it (#1648).
 
 export const SEARCH = 'search'
 
 const LABEL = 'Search'
+
+const opened = atom({ plugin: 'tf', key: 'opened' } as const, { number: 0 } as Opened, { shape: 'opened-1' })
+const review = atom({ plugin: 'tf', key: 'review' } as const, { open: false, url: '' } as Review, { shape: 'review-1' })
+const search = atom({ plugin: 'tf', key: 'search' } as const, { open: false, text: '' } as SearchView, { shape: 'search-1' })
 
 const REFOCUS_MS = 50
 
