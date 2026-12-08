@@ -138,6 +138,11 @@
       "linter": { "rules": { "suspicious": { "noConsole": "off" }, "nursery": { "noProcessExit": "off" } } }
     },
     {
+      // Agents can't edit Claude Code's hooks, so these style rules wait for Kevin to fix them by hand (#1515).
+      "includes": [".claude/**/*.mjs"],
+      "linter": { "rules": { "style": { "useNamedCaptureGroup": "off" }, "nursery": { "noNegatedArrayPredicate": "off" } } }
+    },
+    {
       // A Claude Code mod: `claude-code` is the engine's own module, and its JSX is not React's or Solid's.
       "includes": ["packages/twilight-factory/mod/**"],
       "linter": {
