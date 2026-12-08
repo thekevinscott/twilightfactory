@@ -215,6 +215,8 @@
     font-size: 0.8rem;
   }
 
+  .actions { display: flex; gap: 0.5rem; margin: 0; }
+
   button {
     padding-block: 0.35rem; padding-inline: 0.85rem;
     border: 1px solid rgb(255 181 71);
