@@ -1,12 +1,12 @@
 // What an agent's task carries: tf's agents have no GitHub access (#805). The loop builds it for `tf prompt` from
 // what its client holds, so these send only what it doesn't hold yet (#1403).
-import type { Octokit } from "@octokit/rest";
-import { issuePullRequests } from "./fix-pull-requests.js";
-import { recentRepoComments } from "./issue-lists.js";
-import { headRun, isRed, RED_LABEL, RUN_CI_LABEL, type Run, WORKFLOW } from "./index.js";
+import type { Octokit } from '@octokit/rest';
+import { issuePullRequests } from './fix-pull-requests.js';
+import { recentRepoComments } from './issue-lists.js';
+import { headRun, isRed, RED_LABEL, RUN_CI_LABEL, type Run, WORKFLOW } from './index.js';
 
 const split = (repo: string) => {
-  const [owner = "", name = ""] = repo.split("/");
+  const [owner = '', name = ''] = repo.split('/');
   return { owner, repo: name };
 };
 
@@ -20,13 +20,16 @@ export interface ThreadComment {
 const threadComments = async (github: Octokit, repo: string, number: number, { bots = true } = {}): Promise<ThreadComment[]> => {
   const [own, recent] = await Promise.all([
     github.rest.issues.listComments({ ...split(repo), issue_number: number, per_page: 100 }).then(({ data }) => data),
-    recentRepoComments(github, repo).then(comments => comments.filter(({ issue_url }) => issue_url?.endsWith(`/issues/${number}`)), () => []),
+    recentRepoComments(github, repo).then(
+      comments => comments.filter(({ issue_url }) => issue_url?.endsWith(`/issues/${number}`)),
+      () => [],
+    ),
   ]);
   const held = new Set(own.map(({ id }) => id));
   return [...own, ...recent.filter(({ id }) => !held.has(id))]
-    .filter(({ user }) => bots || user?.type !== "Bot")
+    .filter(({ user }) => bots || user?.type !== 'Bot')
     .sort((a, b) => a.created_at.localeCompare(b.created_at))
-    .map(({ body, created_at }) => ({ body: body ?? "", createdAt: created_at }));
+    .map(({ body, created_at }) => ({ body: body ?? '', createdAt: created_at }));
 };
 
 // The comments people left on an issue or pull request, without bots'.
@@ -43,14 +46,14 @@ export interface IssueThread {
 }
 
 export const issueThread = async (github: Octokit, repo: string, issue: number): Promise<IssueThread> => {
-  const [{ data }, comments] = await Promise.all([
-    github.rest.issues.get({ ...split(repo), issue_number: issue }),
-    threadComments(github, repo, issue),
-  ]);
-  const closed = await issuePullRequests(github, repo, issue, { closed: true }).then(pulls => pulls.filter(pr => pr.closed && !pr.merged), () => []);
+  const [{ data }, comments] = await Promise.all([github.rest.issues.get({ ...split(repo), issue_number: issue }), threadComments(github, repo, issue)]);
+  const closed = await issuePullRequests(github, repo, issue, { closed: true }).then(
+    pulls => pulls.filter(pr => pr.closed && !pr.merged),
+    () => [],
+  );
   const rejected = await Promise.all(closed.map(async pr => ({ url: pr.url, comments: await threadComments(github, repo, pr.number) })));
-  const red = (data.labels ?? []).some(label => (typeof label === "string" ? label : label.name) === RED_LABEL);
-  return { title: data.title, body: data.body ?? "", comments, red, rejected };
+  const red = (data.labels ?? []).some(label => (typeof label === 'string' ? label : label.name) === RED_LABEL);
+  return { title: data.title, body: data.body ?? '', comments, red, rejected };
 };
 
 export interface PullRequestThread {
@@ -63,29 +66,13 @@ export interface PullRequestThread {
   runCi: boolean;
   // A run-ci pull request is judged by its own tests run (#893): its run at the head, when that failed or timed out.
   failedRun?: Run;
-  // What that run failed beyond main's last run, as the gate listed it (#1664).
-  beyondMain?: string[];
 }
-
-const GATE = "Main is green";
-const BEYOND_MAIN_TITLE = "Failures beyond main";
-
-// The list the newest "Main is green" check on a head wrote as an annotation; empty when it wrote none.
-export const gateBeyondMain = async (github: Octokit, repo: string, sha: string): Promise<string[]> => {
-  const { data } = await github.rest.checks.listForRef({ ...split(repo), ref: sha, check_name: GATE, per_page: 100 });
-  const newest = data.check_runs.reduce<{ id: number } | undefined>((last, check) => (last && last.id > check.id ? last : check), undefined);
-  if (!newest) { return []; }
-  const { data: annotations } = await github.rest.checks.listAnnotations({ ...split(repo), check_run_id: newest.id, per_page: 100 });
-  const listed = annotations.find(({ title }) => title === BEYOND_MAIN_TITLE)?.message ?? "";
-  return listed.split("\n").filter(Boolean);
-};
 
 export const pullRequestThread = async (github: Octokit, repo: string, number: number): Promise<PullRequestThread> => {
   const [{ data }, comments] = await Promise.all([github.rest.pulls.get({ ...split(repo), pull_number: number }), humanComments(github, repo, number)]);
   const runCi = (data.labels ?? []).some(({ name }) => name === RUN_CI_LABEL);
   const run = runCi ? await headRun(github, repo, data.head.sha, WORKFLOW) : null;
   const failedRun = run && isRed(run) ? run : undefined;
-  const beyondMain = failedRun ? await gateBeyondMain(github, repo, data.head.sha).catch(() => []) : [];
   return {
     number,
     url: data.html_url,
@@ -94,6 +81,5 @@ export const pullRequestThread = async (github: Octokit, repo: string, number: n
     comments,
     runCi,
     ...(failedRun ? { failedRun } : {}),
-    ...(beyondMain.length > 0 ? { beyondMain } : {}),
   };
 };
