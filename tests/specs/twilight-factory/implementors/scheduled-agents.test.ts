@@ -182,6 +182,24 @@ test('An open pull request from the last run holds the next run back', async () 
   expect(git(dir, 'log', '-1', '--format=%s')).toBe('Fix the README');
 });
 
+// #1539: each run starts from main, so its push must replace the last run's agent-<name>, not build on it.
+test("A new run's delivery replaces the last run's agent-<name> branch with only its own commits", async () => {
+  const { cwd, dir, origin, pulls, readState, withState, step } = setup();
+  await step(Date.parse('2026-12-05T04:00:00Z'));
+  git(dir, 'commit', '-q', '--allow-empty', '-m', 'First run');
+  withState({ ...readState(), state: 'complete', tries: 1 });
+  expect(await step(Date.parse('2026-12-05T05:00:00Z'))).toBe('AGENT');
+  expect(git(origin, 'log', '-1', '--format=%s', 'agent-qa')).toBe('First run');
+  pulls.push({ number: 40, state: 'closed', merged_at: '2026-12-05T06:00:00Z', head: { ref: 'agent-qa', sha: git(dir, 'rev-parse', 'HEAD') } });
+  git(cwd, 'commit', '-q', '--allow-empty', '-m', 'later');
+  git(cwd, 'push', '-q', 'origin', 'main');
+  expect(await step()).toBe('NEW_RUN');
+  git(dir, 'commit', '-q', '--allow-empty', '-m', 'Second run');
+  withState({ ...readState(), state: 'complete', tries: 1 });
+  expect(await step()).toBe('AGENT');
+  expect(git(origin, 'log', '--format=%s', 'main..agent-qa')).toBe('Second run');
+});
+
 test('A scheduled run asks the mod for a subagent named by its agent', async () => {
   const dir = mkdtempSync(path.join(tmpdir(), 'tf-request-'));
   const stateFile = path.join(dir, STATE_FILE);
