@@ -1,7 +1,7 @@
 target = "file"
 commit = "f8df75d8"
 file = "packages/gh/src/statuses.ts"
-line = 56
+line = 58
 column = 1
 level = 1
 comment = "tf now sets a `tf/red-issue` commit status (state failure) on a failed run's commit when it files that run's issue, and reads it before filing, since both issue lists can lag a new issue. It lives on GitHub, like the `tf/tests` mark, but it is a new mark tf writes; a mark that can't be read or set falls back to the issue lists."
