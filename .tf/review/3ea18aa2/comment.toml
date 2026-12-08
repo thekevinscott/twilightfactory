@@ -1,0 +1,9 @@
+target = "file"
+commit = "b2d48ce3"
+file = "tests/specs/docs/pages.test.ts"
+line = 1
+column = 1
+level = 2
+comment = "The issue asks that the deploy workflow 'runs on the paths it should'. It has no path filter: it runs after a passing Tests run on main (#1525, releases come from green commits), which site.test.ts already pins. This spec adds that it builds the tested commit from packages/docs and deploys that build."
+source = "issue #1532"
+created = 2026-12-08T03:56:36Z
