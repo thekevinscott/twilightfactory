@@ -1,7 +1,7 @@
 import * as gh from "twilight-gh";
 import { type Config, loadConfig, timing } from "./config.js";
 import type { ConflictReactions } from "./conflicts.js";
-import { currentState, type Input, type MainInputs, mainInputs } from "./current-state.js";
+import { currentState, greenHead, type Input, type MainInputs, mainInputs } from "./current-state.js";
 import { type AgentRequests, requestAgent } from "./agent-requests.js";
 import { closeAgentTable } from "./agent-table.js";
 import { entity, listen } from "./entity.js";
@@ -90,7 +90,7 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
     void mainSource?.inputs.then(old => old.stop(), () => undefined);
     const inputs = timing(cwd).then(({ watch }) => {
       if (stopped) { throw new Error("tf stopped"); }
-      return mainInputs(client, repo, watch, () => void Promise.all([machines.main(), machines.state()]));
+      return mainInputs(client, repo, watch, () => void Promise.all([machines.main(), machines.state(), events?.pull()]));
     });
     inputs.catch(() => { if (mainSource?.inputs === inputs) { mainSource = undefined; } });
     mainSource = { client, repo, inputs };
@@ -258,7 +258,7 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
           stopIssues?.();
         };
         return githubToken(signIn).then(token =>
-          pullRequestEvents(cwd, signIn, onError, conflicts, closed, { hub, watch: every, poll, github: clientFor(token) }, number => void pullRequest(number), comment => addComment(pullRequestComments, comment), facts));
+          pullRequestEvents(cwd, signIn, onError, conflicts, closed, { hub, watch: every, poll, github: clientFor(token), green: () => greenHead(signedIn, inputsFor) }, number => void pullRequest(number), comment => addComment(pullRequestComments, comment), facts));
       })
       .then(source => {
         if (source === undefined || stopListening === undefined) { return; }
