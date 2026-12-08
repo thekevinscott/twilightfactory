@@ -1,0 +1,9 @@
+target = "file"
+commit = "c397e2b7"
+file = "packages/twilight-factory/src/implementors/issue.ts"
+line = 79
+column = 1
+level = 3
+comment = "DELIVER reads the issue's state straight from GitHub before pushing, outside gh's events, to close the race where a close lands after the tick's read. A close between this read and the push can still slip through."
+source = "issue #1497"
+created = 2026-12-08T02:23:44Z

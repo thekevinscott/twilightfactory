@@ -19,22 +19,21 @@
     </header>
     <nav class="deck" aria-label="review files">
       <button type="button" data-step="-1" aria-label="previous">&larr;</button>
-      <span id="position"></span>
       <button type="button" data-step="1" aria-label="next">&rarr;</button>
     </nav>
     <main id="reviews"><p class="empty">Loading…</p></main>
     <script type="module">
       import { card } from "./card.js";
-      import { order, position, step } from "./deck.js";
+      import { order, requeue, step } from "./deck.js";
 
       const NONE = 'No review files in .tf/review/.';
       const main = document.querySelector('#reviews');
       const tally = document.querySelector('#tally');
-      const at = document.querySelector('#position');
       const back = document.querySelector('[data-step="-1"]');
       const forward = document.querySelector('[data-step="1"]');
 
       let reviews = [];
+      let skipped = [];
       let index = 0;
       let shown = null;
 
@@ -42,7 +41,6 @@
 
       const show = () => {
         shown = reviews[index]?.hash ?? null;
-        at.textContent = reviews.length > 0 ? position(index, reviews.length) : '';
         back.disabled = index === 0;
         forward.disabled = index >= reviews.length - 1;
         if (reviews.length === 0) {
@@ -61,7 +59,7 @@
         const answer = await fetch('/api/reviews');
         const body = await answer.json();
         if (!answer.ok) { throw new Error(body.error ?? `the review list answered ${answer.status}`); }
-        reviews = order(body);
+        reviews = order(body, skipped);
         tally.textContent = [
           count(review => !review.reviewed, 'open'),
           count(review => !review.reviewed && review.level === 0, 'at level 0'),
@@ -87,6 +85,14 @@
         button.disabled = true;
         await fetch(`/api/reviews/${encodeURIComponent(button.dataset.mark)}/reviewed`, { method: 'POST' });
         await load();
+      });
+
+      main.addEventListener('click', event => {
+        const button = event.target.closest('[data-skip]');
+        if (!button) { return; }
+        skipped = requeue(skipped, button.dataset.skip);
+        reviews = order(reviews, skipped);
+        show();
       });
 
       const reload = () => load().catch(error => { main.textContent = error.message; });

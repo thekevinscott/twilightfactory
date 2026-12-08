@@ -76,8 +76,10 @@ const restart = async (dir: string, branch: string) => {
 
 // CREATE_PR, or PUSH once the PR exists. The PR's body names the issue, so the issue closes when it merges, and follows
 // the branch on every push (#1188).
+// A close can land after the tick read the issue open; its agent's commits are never delivered (#1497).
 const deliver = (context: IssueAgentContext, branch: string) => async (dir: string) => {
   const { github, repo, issue } = context;
+  if (await gh.issueClosed(github, repo, issue.number)) { return; }
   const pulls = await branchPullRequests(context, branch);
   if (await rejected(dir, pulls)) {
     await restart(dir, branch);
