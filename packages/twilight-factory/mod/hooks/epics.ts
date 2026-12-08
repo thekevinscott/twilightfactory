@@ -16,8 +16,11 @@ export async function isExpanded($: EngineInterface, epic: number) {
 
 // e on an epic's row, or a click on the bar's e, opens or closes its sub-issues (#1030).
 export async function toggleEpic($: EngineInterface, epic: number) {
+  const ring = () => $.ui.focus({ requestId: PANE, key: `#${epic}` }).catch(() => undefined)
   await update($, expanded, all => (all.includes(epic) ? all.filter(n => n !== epic) : [...all, epic]))
+  // Ringed with the rows' change, as a slow resize under load left the ring off the epic past a second; again after
+  // it, as the pane's new height redraws it.
+  await ring()
   await resize($)
-  // The pane's new height redraws it, which can leave the ring off the epic under load.
-  await $.ui.focus({ requestId: PANE, key: `#${epic}` }).catch(() => undefined)
+  await ring()
 }
