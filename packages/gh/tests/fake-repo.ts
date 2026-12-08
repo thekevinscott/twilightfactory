@@ -74,6 +74,8 @@ export interface FakeState {
   subIssues: Map<number, number[]>;
   runs: FakeRun[];
   head: string;
+  // Issue numbers deleted from the repo: reading one answers 410.
+  gone: Set<number>;
   // Seconds, sent as X-Poll-Interval when set.
   pollInterval?: number;
 }
@@ -92,7 +94,7 @@ let fakes = 0;
 // A whole repo behind one fetch: issues (pull requests among them, as GitHub lists them), comments and sub-issues by GraphQL, pull
 // requests, tests.yml runs and HEAD. Answers 304 to an etag that still matches, as GitHub does.
 export const fakeRepo = (): { github: Octokit; state: FakeState; requests: Request[] } => {
-  const state: FakeState = { issues: [], comments: new Map(), subIssues: new Map(), runs: [], head: "abcdef0123" };
+  const state: FakeState = { issues: [], comments: new Map(), subIssues: new Map(), runs: [], head: "abcdef0123", gone: new Set() };
   const requests: Request[] = [];
 
   const issues = (params: URLSearchParams) => {
@@ -195,6 +197,11 @@ export const fakeRepo = (): { github: Octokit; state: FakeState; requests: Reque
 
   const fetch = async (url: string, init: RequestInit) => {
     const method = init.method ?? "GET";
+    const deleted = /\/issues\/(?<number>\d+)$/.exec(new URL(url).pathname)?.groups?.number;
+    if (deleted !== undefined && state.gone.has(Number(deleted))) {
+      requests.push({ method, url, status: 410 });
+      return new Response(JSON.stringify({ message: "This issue was deleted" }), { status: 410, headers: { "content-type": "application/json" } });
+    }
     const body = JSON.stringify(answer(method, url, init.body as string | undefined));
     const etag = `"${createHash("sha1").update(body).digest("hex")}"`;
     const headers: Record<string, string> = { "content-type": "application/json", etag };
