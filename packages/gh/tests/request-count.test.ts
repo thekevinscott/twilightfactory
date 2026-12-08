@@ -44,3 +44,25 @@ test("a poll honors X-Poll-Interval", async () => {
   await hub.stop();
   expect(requests).toHaveLength(1);
 });
+
+// #1615: a close re-reads the issues it may have unblocked inside the poll's one GraphQL query, not one REST read each.
+test("a close with three blocked issues open sends no per-issue REST read", async () => {
+  const { hub, state, requests } = setup();
+  const blocked = { blocked_by: 1, total_blocked_by: 1, blocking: 0, total_blocking: 0 };
+  state.issues = [issue(1, { updated_at: new Date().toISOString() }), ...[2, 3, 4].map(number => issue(number, { issue_dependencies_summary: blocked }))];
+  const seen: string[] = [];
+  hub.on("issues", ({ type, data }) => void seen.push(`${type} ${(data as { number: number }).number}`));
+  await vi.waitFor(() => expect(seen).toHaveLength(4));
+  await hub.idle();
+  const before = requests.length;
+  const at = new Date(Date.now() + 1000).toISOString();
+  state.issues = [
+    issue(1, { state: "closed", closed_at: at, updated_at: at }),
+    ...[2, 3, 4].map(number => issue(number, { issue_dependencies_summary: { ...blocked, blocked_by: 0 } })),
+  ];
+  await vi.waitFor(() => expect(seen.filter(entry => entry.startsWith("issues.edited"))).toHaveLength(3));
+  await hub.stop();
+  const after = requests.slice(before);
+  expect(after.filter(({ url }) => /\/issues\/\d+$/.test(new URL(url).pathname))).toEqual([]);
+  expect(after.filter(({ url }) => url.endsWith("/graphql"))).toHaveLength(1);
+});

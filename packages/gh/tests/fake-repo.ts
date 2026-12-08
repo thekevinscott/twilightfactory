@@ -147,7 +147,27 @@ export const fakeRepo = (): { github: Octokit; state: FakeState; requests: Reque
     mergeable_state: "clean",
   });
 
-  // Answers `i<number>: issueOrPullRequest(number: <number>) { ... comments(last: <count>) ... }` aliases.
+  const blockedNode = (number: number) => {
+    const item = byNumber(number);
+    if (item === undefined) { return null; }
+    return {
+      number: item.number,
+      title: item.title,
+      body: item.body ?? "",
+      state: item.state === "closed" ? "CLOSED" : "OPEN",
+      url: item.html_url,
+      author: item.user,
+      createdAt: item.created_at,
+      updatedAt: item.updated_at,
+      closedAt: item.closed_at,
+      labels: { nodes: item.labels },
+      comments: { totalCount: item.comments },
+      issueDependenciesSummary: { blockedBy: item.issue_dependencies_summary?.blocked_by ?? 0 },
+    };
+  };
+
+  // Answers `i<number>: issueOrPullRequest(number: <number>) { ... comments(last: <count>) ... }`, `s<number>` sub-issue and
+  // `b<number>` blocked-issue aliases.
   const graphql = (query: string) => {
     const repository: Record<string, unknown> = {};
     for (const { groups } of query.matchAll(/i(?<number>\d+): issueOrPullRequest\(number: \d+\)[\s\S]*?comments\(last: (?<last>\d+)\)/g)) {
@@ -162,6 +182,9 @@ export const fakeRepo = (): { github: Octokit; state: FakeState; requests: Reque
         subIssues: subNodes(number),
         parent: parent === undefined ? null : { number: parent, subIssues: subNodes(parent) },
       };
+    }
+    for (const { groups } of query.matchAll(/b(?<number>\d+): issue\(number: \d+\)/g)) {
+      repository[`b${groups?.number}`] = blockedNode(Number(groups?.number));
     }
     return { data: { repository } };
   };
