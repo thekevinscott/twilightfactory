@@ -57,7 +57,9 @@ const limiter = (pool: string) => {
   if (existing) {
     return existing;
   }
-  const created = new Bottleneck();
+  // With no maxConcurrent, Bottleneck hands every queued call its start time at once, so a priority never jumped the
+  // queue (#1888). One at a time keeps the rest queued; each job holds only its turn, and the call goes out after it.
+  const created = new Bottleneck({ maxConcurrent: 1 });
   limiters.set(pool, created);
   return created;
 };
@@ -167,7 +169,12 @@ const made = new WeakMap<Octokit, { pool: string; options: Options; pacing: Paci
 const queued = (pool: string, { paced, urgent }: { paced: boolean; urgent: boolean }, endpoint: Endpoint, send: (priority: number) => Promise<Response>) => {
   const priority = urgent ? 0 : 5;
   const together = `${pool}${paced ? '' : ' unpaced'}${urgent ? ' urgent' : ''}`;
-  return coalesced(together, endpoint, () => (paced ? limiter(pool).schedule({ priority }, () => send(priority)) : send(priority)));
+  return coalesced(together, endpoint, async () => {
+    if (paced) {
+      await limiter(pool).schedule({ priority }, async () => undefined);
+    }
+    return send(priority);
+  });
 };
 
 // The throttling plugin spaces writes and retries secondary limits, but on a primary limit it only retries the call
