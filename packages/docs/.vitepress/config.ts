@@ -10,6 +10,7 @@ export default defineConfig({
     nav: [
       { text: 'How it works', link: '/how-it-works' },
       { text: 'Internals', link: '/internals/' },
+      { text: 'Incidents', link: '/incidents' },
       { text: 'GitHub', link: github },
     ],
     sidebar: {
@@ -18,6 +19,7 @@ export default defineConfig({
         { text: 'Introduction', link: '/' },
         { text: 'How it works', link: '/how-it-works' },
         { text: 'Internals', link: '/internals/' },
+        { text: 'Incidents', link: '/incidents' },
       ],
     },
     socialLinks: [{ icon: 'github', link: github }],
