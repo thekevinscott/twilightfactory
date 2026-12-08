@@ -1,70 +1,13 @@
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, test } from 'vitest';
-import { type OpenPullRequest, ownTestsFailed, tickPullRequest, tickPullRequests } from '../../../../packages/twilight-factory/src/pull-request-tick.ts';
-import type { AgentRequest, AgentRequests } from '../../../../packages/twilight-factory/src/agent-requests.ts';
+import { ownTestsFailed, tickPullRequest, tickPullRequests } from '../../../../packages/twilight-factory/src/pull-request-tick.ts';
+import type { AgentRequest } from '../../../../packages/twilight-factory/src/agent-requests.ts';
 import { pullRequestAgentPrompt } from '../../../../packages/twilight-factory/src/pull-request-agent.ts';
-import { checkout, fakeGitHub, git, repo, type Request } from '../implementors/fakes.ts';
+import { git, repo, type Request } from '../implementors/fakes.ts';
+import { comment, github, mod, paths, pr, readState, withBranch } from './pull-request-tick-fakes.ts';
 
 // #782: tf ticks the pull request machine per open PR, runs its implementor, and on AGENT the agent machine with the PR's parameters.
-
-const pr = (extra: Partial<OpenPullRequest> = {}): OpenPullRequest => ({
-  number: 40,
-  nodeId: 'PR_40',
-  draft: false,
-  head: 'fix-thing',
-  base: 'main',
-  headSha: 'abc',
-  url: 'https://github.com/owner/name/pull/40',
-  autoMerge: true,
-  labels: [],
-  ...extra,
-});
-
-const comment = (body: string, createdAt: string) => ({ body, created_at: createdAt, createdAt });
-
-interface World {
-  mergeable?: string;
-  comments?: { body: string; created_at: string }[];
-  pushed?: string;
-  based?: string;
-  pulls?: object[];
-  runs?: object[];
-}
-
-const github = ({ mergeable = 'clean', comments = [], pushed = '2026-12-01T00:00:00Z', based = '2026-12-01T00:00:00Z', pulls = [], runs = [] }: World = {}) =>
-  fakeGitHub(({ url }: Request) => {
-    const { pathname } = new URL(url);
-    if (pathname.endsWith('/pulls')) { return pulls; }
-    if (pathname.endsWith('/reviews')) { return []; }
-    if (pathname.endsWith('/actions/workflows/tests.yml/runs')) { return { total_count: runs.length, workflow_runs: runs }; }
-    if (/\/pulls\/\d+$/.test(pathname)) { return { mergeable_state: mergeable }; }
-    if (pathname.endsWith('/comments')) { return comments; }
-    if (pathname.endsWith('/commits/main')) { return { commit: { committer: { date: based } } }; }
-    // The head's commit, and its check runs: "Main is green" failed on it after any run here finished (#1200).
-    if (pathname.includes('/commits/')) { return { commit: { committer: { date: pushed } }, check_runs: [{ name: 'Main is green', status: 'completed', conclusion: 'failure', completed_at: '2026-12-31T00:00:00Z' }] }; }
-    return {};
-  });
-
-const paths = (requests: Request[]) => requests.map(({ method, url }) => `${method} ${new URL(url).pathname}`);
-
-const withBranch = () => {
-  const { cwd, origin } = checkout();
-  git(cwd, 'push', '-q', 'origin', 'main:fix-thing');
-  return { cwd, origin, dir: path.join(cwd, '.worktrees', 'fix-thing') };
-};
-
-const readState = (dir: string) => JSON.parse(readFileSync(path.join(dir, '.state/pr/agent.json'), 'utf8'));
-
-// As the Claude Code mod does: it starts the subagent and marks the state file working, with the change it has seen.
-const mod = (started: AgentRequest[] = []): AgentRequests => ({
-  start: request => {
-    started.push(request);
-    const seen = request.seen === undefined ? {} : { seen: request.seen };
-    writeFileSync(request.stateFile, JSON.stringify({ ...JSON.parse(readFileSync(request.stateFile, 'utf8')), state: 'working', ...seen }));
-  },
-  stop: () => undefined,
-});
 
 test('A pull request without auto-merge gets it once nothing calls for an agent (#1198)', async () => {
   const fake = github();
@@ -109,10 +52,14 @@ const finishedAgent = (based: string) => {
   const fake = github({ mergeable: 'dirty', based });
   const started: AgentRequest[] = [];
   const tick = { github: fake.github, repo, cwd, requests: mod(started) };
-  return { tick, started, finish: async () => {
-    await tickPullRequest(tick, pr({ autoMerge: false }));
-    writeFileSync(path.join(dir, '.state/pr/agent.json'), JSON.stringify({ state: 'complete', tries: 1, seen: '2026-12-02T00:00:00Z', finished: true }));
-  } };
+  return {
+    tick,
+    started,
+    finish: async () => {
+      await tickPullRequest(tick, pr({ autoMerge: false }));
+      writeFileSync(path.join(dir, '.state/pr/agent.json'), JSON.stringify({ state: 'complete', tries: 1, seen: '2026-12-02T00:00:00Z', finished: true }));
+    },
+  };
 };
 
 test('A conflicted pull request whose agent finished gets another once main has moved since', async () => {
@@ -134,7 +81,9 @@ const agentAt = (state: object, commit = false) => {
   const { cwd, origin, dir } = withBranch();
   git(cwd, 'fetch', '-q', 'origin', 'fix-thing');
   git(cwd, 'worktree', 'add', '-q', dir, '-b', 'fix-thing', 'origin/fix-thing');
-  if (commit) { git(dir, 'commit', '-q', '--allow-empty', '-m', 'Resolve the conflict'); }
+  if (commit) {
+    git(dir, 'commit', '-q', '--allow-empty', '-m', 'Resolve the conflict');
+  }
   mkdirSync(path.join(dir, '.state/pr'), { recursive: true });
   writeFileSync(path.join(dir, '.state/pr/agent.json'), JSON.stringify(state));
   const fake = github();
@@ -143,7 +92,7 @@ const agentAt = (state: object, commit = false) => {
 
 const queries = (requests: Request[]) => requests.filter(({ url }) => url.endsWith('/graphql')).map(({ body }) => String(body?.query));
 
-test('A working agent turns off the pull request\'s auto-merge (#915)', async () => {
+test("A working agent turns off the pull request's auto-merge (#915)", async () => {
   const { fake, tick } = agentAt({ state: 'working', tries: 1, pid: process.pid });
   expect(await tickPullRequest(tick, pr())).toBe('DISABLE_AUTOMERGE');
   expect(queries(fake.requests)).toEqual([expect.stringContaining('disablePullRequestAutoMerge')]);
@@ -178,7 +127,7 @@ test('A complete agent that has not yet commented is still working (#915)', asyn
   expect(await tickPullRequest(tick, pr({ autoMerge: false }))).toBe('AGENT');
 });
 
-test('A comment newer than tf\'s last comment and push enters the agent machine', async () => {
+test("A comment newer than tf's last comment and push enters the agent machine", async () => {
   const fake = github({
     comments: [comment('tf said this\n\n<!-- tf:agent-comment -->', '2026-12-01T00:00:00Z'), comment('Please rename it', '2026-12-02T00:00:00Z')],
     pushed: '2026-12-01T12:00:00Z',
@@ -192,12 +141,14 @@ test('A comment that tf answered with a push leaves the pull request waiting', a
 });
 
 test('A comment that tf answered with a comment leaves the pull request waiting, without reading the head', async () => {
-  const fake = github({ comments: [comment('Please rename it', '2026-12-02T00:00:00Z'), comment('Done.\n\n<!-- tf:agent-comment -->', '2026-12-03T00:00:00Z')] });
+  const fake = github({
+    comments: [comment('Please rename it', '2026-12-02T00:00:00Z'), comment('Done.\n\n<!-- tf:agent-comment -->', '2026-12-03T00:00:00Z')],
+  });
   expect(await tickPullRequest({ github: fake.github, repo, cwd: '.' }, pr())).toBe('WAIT');
   expect(paths(fake.requests).some(line => line.includes('/commits/'))).toBe(false);
 });
 
-test('A bot\'s comment after tf\'s push leaves the pull request waiting (#799)', async () => {
+test("A bot's comment after tf's push leaves the pull request waiting (#799)", async () => {
   const fake = github({
     comments: [comment('Please rename it', '2026-12-02T00:00:00Z'), { ...comment('Coverage report', '2026-12-04T00:00:00Z'), user: { type: 'Bot' } }],
     pushed: '2026-12-03T00:00:00Z',
@@ -206,7 +157,13 @@ test('A bot\'s comment after tf\'s push leaves the pull request waiting (#799)',
 });
 
 // #893: a run-ci pull request is judged by its own tests run, so a failed one blocks it until an agent fixes it forward.
-const run = (status: string, conclusion: string | null, updatedAt = '2026-12-02T00:00:00Z') => ({ id: 1, status, conclusion, head_sha: 'abc', updated_at: updatedAt });
+const run = (status: string, conclusion: string | null, updatedAt = '2026-12-02T00:00:00Z') => ({
+  id: 1,
+  status,
+  conclusion,
+  head_sha: 'abc',
+  updated_at: updatedAt,
+});
 
 test('A run-ci pull request whose newest own tests run on its head failed enters the agent machine', async () => {
   const fake = github({ runs: [run('completed', 'failure')] });
@@ -257,8 +214,12 @@ const listed = (number: number, extra: object) => ({
 // #1233: a draft goes ready with auto-merge on, approved or not.
 test('Each open pull request is ticked, and a draft is set to auto-merge', async () => {
   const fake = github({ pulls: [listed(1, {}), listed(2, { draft: true }), listed(3, { auto_merge: { merge_method: 'merge' } })] });
-  await tickPullRequests({ github: fake.github, repo, cwd: '.' }, (_number, error) => { throw error; });
-  const enabled = fake.requests.filter(({ body }) => String(body?.query).includes('enablePullRequestAutoMerge')).map(({ body }) => (body?.variables as { pullRequestId: string } | undefined)?.pullRequestId);
+  await tickPullRequests({ github: fake.github, repo, cwd: '.' }, (_number, error) => {
+    throw error;
+  });
+  const enabled = fake.requests
+    .filter(({ body }) => String(body?.query).includes('enablePullRequestAutoMerge'))
+    .map(({ body }) => (body?.variables as { pullRequestId: string } | undefined)?.pullRequestId);
   expect(enabled).toEqual(['PR_1', 'PR_2']);
 });
 
@@ -274,17 +235,17 @@ test("The agent's prompt names the PR's branches and carries its comments", () =
 const failedRun = (updatedAt: string) => ({ id: 1, status: 'completed', conclusion: 'failure', head_sha: 'abc', updated_at: updatedAt });
 const tfComment = (createdAt: string) => comment('<!-- tf:agent-comment -->\nCould not fix it.', createdAt);
 
-test('A run-ci pull request whose failed run completed before tf\'s latest comment waits', async () => {
+test("A run-ci pull request whose failed run completed before tf's latest comment waits", async () => {
   const fake = github({ runs: [failedRun('2026-12-02T00:00:00Z')], comments: [tfComment('2026-12-03T00:00:00Z')] });
   expect(await ownTestsFailed(fake.github, repo, pr({ labels: ['run-ci'] }))).toBe(false);
 });
 
-test('A run-ci pull request whose failed run completed after tf\'s latest push and comment counts it', async () => {
+test("A run-ci pull request whose failed run completed after tf's latest push and comment counts it", async () => {
   const fake = github({ runs: [failedRun('2026-12-04T00:00:00Z')], comments: [tfComment('2026-12-03T00:00:00Z')] });
   expect(await ownTestsFailed(fake.github, repo, pr({ labels: ['run-ci'] }))).toBe(true);
 });
 
-test('A run-ci pull request whose failed run completed before tf\'s latest push waits', async () => {
+test("A run-ci pull request whose failed run completed before tf's latest push waits", async () => {
   const fake = github({ runs: [failedRun('2026-11-30T00:00:00Z')] });
   expect(await ownTestsFailed(fake.github, repo, pr({ labels: ['run-ci'] }))).toBe(false);
 });
