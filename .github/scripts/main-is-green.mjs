@@ -57,6 +57,12 @@ export const runFailures = (jobs, reports) => {
 
 export const newFailures = (own, onMain) => (own === null || onMain === null ? null : own.filter(failure => !onMain.includes(failure)));
 
+// tf reads this annotation off the gate's check run and lists it first in a run-ci pull request's agent prompt (#1664).
+export const BEYOND_MAIN_TITLE = 'Failures beyond main';
+const escapeData = text => text.replaceAll('%', '%25').replaceAll('\r', '%0D').replaceAll('\n', '%0A');
+export const beyondMainAnnotation = failures =>
+  failures?.length ? `::error title=${BEYOND_MAIN_TITLE}::${escapeData(failures.join('\n'))}` : null;
+
 const decideRunCi = (ownRun, mainRun, beyondMain) => {
   if (ownRun === null) {
     return { pass: false, dispatch: true, message: `${RUN_CI_LABEL}: no ${WORKFLOW} run on this head; dispatched one, waiting on it` };
@@ -161,7 +167,10 @@ const main = async () => {
     if (ownRun?.status !== 'completed' || ownRun.conclusion === 'success') { return decide({ optedIn, ownRun }); }
     const mainRun = await lastMainRun();
     if (mainRun === null || !isRed(mainRun)) { return decide({ optedIn, ownRun, mainRun }); }
-    return decide({ optedIn, ownRun, mainRun, newFailures: newFailures(await failuresOf(ownRun.id), await failuresOf(mainRun.id)) });
+    const beyondMain = newFailures(await failuresOf(ownRun.id), await failuresOf(mainRun.id));
+    const annotation = beyondMainAnnotation(beyondMain);
+    if (annotation !== null) { console.log(annotation); }
+    return decide({ optedIn, ownRun, mainRun, newFailures: beyondMain });
   };
   const result = optedIn ? await decideOwn() : await decideMain();
 

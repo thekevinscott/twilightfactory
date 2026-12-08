@@ -48,18 +48,36 @@ export interface PullRequestThread {
   comments: ThreadComment[];
   // A run-ci pull request is judged by its own tests run (#893): its run at the head, when that failed or timed out.
   failedRun?: Run;
+  // What that run failed beyond main's last run, as the gate listed it (#1664).
+  beyondMain?: string[];
 }
+
+const GATE = "Main is green";
+const BEYOND_MAIN_TITLE = "Failures beyond main";
+
+// The list the newest "Main is green" check on a head wrote as an annotation; empty when it wrote none.
+export const gateBeyondMain = async (github: Octokit, repo: string, sha: string): Promise<string[]> => {
+  const { data } = await github.rest.checks.listForRef({ ...split(repo), ref: sha, check_name: GATE, per_page: 100 });
+  const newest = data.check_runs.reduce<{ id: number } | undefined>((last, check) => (last && last.id > check.id ? last : check), undefined);
+  if (!newest) { return []; }
+  const { data: annotations } = await github.rest.checks.listAnnotations({ ...split(repo), check_run_id: newest.id, per_page: 100 });
+  const listed = annotations.find(({ title }) => title === BEYOND_MAIN_TITLE)?.message ?? "";
+  return listed.split("\n").filter(Boolean);
+};
 
 export const pullRequestThread = async (github: Octokit, repo: string, number: number): Promise<PullRequestThread> => {
   const [{ data }, comments] = await Promise.all([github.rest.pulls.get({ ...split(repo), pull_number: number }), humanComments(github, repo, number)]);
   const runCi = (data.labels ?? []).some(({ name }) => name === RUN_CI_LABEL);
   const run = runCi ? await headRun(github, repo, data.head.sha, WORKFLOW) : null;
+  const failedRun = run && isRed(run) ? run : undefined;
+  const beyondMain = failedRun ? await gateBeyondMain(github, repo, data.head.sha).catch(() => []) : [];
   return {
     number,
     url: data.html_url,
     head: data.head.ref,
     base: data.base.ref,
     comments,
-    ...(run && isRed(run) ? { failedRun: run } : {}),
+    ...(failedRun ? { failedRun } : {}),
+    ...(beyondMain.length > 0 ? { beyondMain } : {}),
   };
 };

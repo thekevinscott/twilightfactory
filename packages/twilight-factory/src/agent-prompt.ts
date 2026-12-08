@@ -16,9 +16,9 @@ const failedRunText = async (github: GitHub, repo: string, run: gh.Run) =>
   [`${gh.WORKFLOW} run ${run.id} failed at ${run.headSha}: ${run.url}`, `Conclusion: ${run.conclusion}`, ...(await failedJobsSection(github, repo, run.id))].join("\n\n");
 
 const pullRequestPrompt = async (github: GitHub, repo: string, number: number) => {
-  const { failedRun, comments, ...pr } = await gh.pullRequestThread(github, repo, number);
+  const { failedRun, beyondMain, comments, ...pr } = await gh.pullRequestThread(github, repo, number);
   const failed = failedRun ? await failedRunText(github, repo, failedRun) : undefined;
-  return { head: pr.head, prompt: pullRequestAgentPrompt(pr, comments, failed) };
+  return { head: pr.head, prompt: pullRequestAgentPrompt(pr, comments, failed, beyondMain) };
 };
 
 // The reason tf's last push of the agent's commits was refused, which DELIVER keeps in the state file (#1271).
