@@ -1,10 +1,9 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, test } from 'vitest';
-import { askedKevin } from '../../../../packages/twilight-factory/src/agent-owner.ts';
 import { agentImplementor } from '../../../../packages/twilight-factory/src/implementors/agent.ts';
 import { issueAgent, issueImplementor } from '../../../../packages/twilight-factory/src/implementors/issue.ts';
-import { changeMachine, checkout, fakeGitHub, git, repo } from './fakes.ts';
+import { commitChange, changeMachine, checkout, fakeGitHub, git, repo } from './fakes.ts';
 
 // #779: tf acts on each state of the issue machine (packages/state-machines/issue/README.md).
 
@@ -57,17 +56,21 @@ test('AGENT enters the agent machine', async () => {
 
 const commitIn = (cwd: string, dir: string) => {
   git(cwd, 'worktree', 'add', '-q', dir, '-b', 'issue-12');
-  git(dir, 'commit', '-q', '--allow-empty', '-m', 'Fix the thing');
+  commitChange(dir, '-m', 'Fix the thing');
 };
+
+// #1377: the branch's pull requests come from a REST read, which a 304 makes free.
+const restPulls = (pulls: unknown[]) => (pulls as { number: number; headRefName: string; headRefOid: string; merged: boolean; closed: boolean; isDraft: boolean }[])
+  .map(pr => ({ number: pr.number, head: { ref: pr.headRefName, sha: pr.headRefOid }, merged_at: pr.merged ? 'then' : null, state: pr.closed ? 'closed' : 'open', draft: pr.isDraft, html_url: '' }));
 
 const delivering = (pulls: unknown[]) => fakeGitHub(({ url, body }) => {
   if (url.endsWith('/graphql')) {
     const query = String(body?.query);
-    if (query.includes('IssuePullRequests')) { return { data: { repository: { issue: { closedByPullRequestsReferences: { nodes: pulls } } } } }; }
     if (query.includes('RepositoryId')) { return { data: { repository: { id: 'R_1' } } }; }
     if (query.includes('PullRequestCreate')) { return { data: { createPullRequest: { pullRequest: { url: 'https://github.com/owner/name/pull/40' } } } }; }
     return { data: {} };
   }
+  if (new URL(url).pathname.endsWith('/pulls')) { return restPulls(pulls); }
   if (url.endsWith('/pulls/40')) { return { node_id: 'PR_40', draft: false }; }
   return {};
 });
@@ -82,7 +85,7 @@ test("The issue's DELIVER pushes the branch and opens a PR that fixes the issue,
   const target = issueAgent({ github: github.github, repo, cwd, issue: { number: 12, title: 'The thing is broken', labels: ['claim'] }, launch: async () => undefined });
   await target.deliver(dir);
   expect(git(origin, 'log', '-1', '--format=%s', 'issue-12')).toBe('Fix the thing');
-  expect(graphql(github.requests)).toEqual(['IssuePullRequests', 'RepositoryId', 'PullRequestCreate', 'EnableAutoMerge']);
+  expect(graphql(github.requests)).toEqual(['RepositoryId', 'PullRequestCreate', 'EnableAutoMerge']);
   const created = github.requests.find(({ body }) => String(body?.query).includes('PullRequestCreate'));
   const { input } = (created?.body?.variables ?? {}) as { input: { headRefName: string; baseRefName: string; title: string; body: string } };
   expect(input).toMatchObject({ headRefName: 'issue-12', baseRefName: 'main', title: 'The thing is broken' });
@@ -108,14 +111,14 @@ test("The issue's DELIVER only pushes once its PR exists", async () => {
   const target = issueAgent({ github: github.github, repo, cwd, issue: { number: 12, title: 't', labels: ['claim'] }, launch: async () => undefined });
   await target.deliver(dir);
   expect(git(origin, 'log', '-1', '--format=%s', 'issue-12')).toBe('Fix the thing');
-  expect(graphql(github.requests)).toEqual(['IssuePullRequests']);
+  expect(graphql(github.requests)).toEqual([]);
 });
 
 // #1188: an agent that reworks the PR rewrites the body from the branch, so Kevin reviews the current summary.
 test("The issue's DELIVER rewrites the open PR's body from the branch", async () => {
   const { cwd, dir } = setup();
   git(cwd, 'worktree', 'add', '-q', dir, '-b', 'issue-12');
-  git(dir, 'commit', '-q', '--allow-empty', '-m', 'Fix the thing', '-m', 'The thing now returns early on empty input.');
+  commitChange(dir, '-m', 'Fix the thing', '-m', 'The thing now returns early on empty input.');
   const github = delivering([{ number: 40, headRefName: 'issue-12', headRefOid: 'x', merged: false, closed: false, isDraft: false }]);
   const target = issueAgent({ github: github.github, repo, cwd, issue: { number: 12, title: 't', labels: ['claim'] }, launch: async () => undefined });
   await target.deliver(dir);
@@ -127,7 +130,7 @@ test("The issue's DELIVER rewrites the open PR's body from the branch", async ()
 test("The issue's DELIVER takes the open PR's summary from the commits it pushes now", async () => {
   const { cwd, dir } = setup();
   git(cwd, 'worktree', 'add', '-q', dir, '-b', 'issue-12');
-  git(dir, 'commit', '-q', '--allow-empty', '-m', 'Fix the thing', '-m', 'The thing now returns early on empty input.');
+  commitChange(dir, '-m', 'Fix the thing', '-m', 'The thing now returns early on empty input.');
   git(dir, 'push', '-q', 'origin', 'issue-12');
   git(dir, 'commit', '-q', '--allow-empty', '-m', 'Rework the thing', '-m', 'The thing now throws on empty input.');
   const github = delivering([{ number: 40, headRefName: 'issue-12', headRefOid: 'x', merged: false, closed: false, isDraft: false }]);
@@ -146,7 +149,7 @@ test("The issue's DELIVER opens no new PR once the branch's PR closed unmerged",
   const github = delivering([closedUnmerged(git(dir, 'rev-parse', 'HEAD'))]);
   const target = issueAgent({ github: github.github, repo, cwd, issue: { number: 12, title: 't', labels: ['claim'] }, launch: async () => undefined });
   await target.deliver(dir);
-  expect(graphql(github.requests)).toEqual(['IssuePullRequests']);
+  expect(graphql(github.requests)).toEqual([]);
 });
 
 // #1115: with the issue still open, a PR closed unmerged gets a fresh attempt from origin/main, not a stuck issue.
@@ -177,7 +180,7 @@ test("The issue's DELIVER resets a branch whose PR closed unmerged to origin/mai
   expect(git(dir, 'rev-parse', 'HEAD')).toBe(git(dir, 'rev-parse', 'origin/main'));
   expect(git(origin, 'branch', '--list', 'issue-12')).toBe('');
   expect(JSON.parse(readFileSync(stateFile, 'utf8'))).toMatchObject({ state: 'not-started', tries: 1 });
-  expect(graphql(github.requests)).toEqual(['IssuePullRequests']);
+  expect(graphql(github.requests)).toEqual([]);
 });
 
 test("The issue's DELIVER opens a new PR from new commits after a PR closed unmerged", async () => {
@@ -189,7 +192,7 @@ test("The issue's DELIVER opens a new PR from new commits after a PR closed unme
   const github = delivering([closedUnmerged(rejected)]);
   const target = issueAgent({ github: github.github, repo, cwd, issue: { number: 12, title: 't', labels: ['claim'] }, launch: async () => undefined });
   await target.deliver(dir);
-  expect(graphql(github.requests)).toEqual(['IssuePullRequests', 'RepositoryId', 'PullRequestCreate', 'EnableAutoMerge']);
+  expect(graphql(github.requests)).toEqual(['RepositoryId', 'PullRequestCreate', 'EnableAutoMerge']);
   expect(git(origin, 'log', '-1', '--format=%s', 'issue-12')).toBe('Fix the thing another way');
 });
 
@@ -202,7 +205,7 @@ test("The issue's DELIVER opens a ready PR with auto-merge even when a commit sa
   const github = delivering([]);
   const target = issueAgent({ github: github.github, repo, cwd, issue: { number: 12, title: 't', labels: ['claim'] }, launch: async () => undefined });
   await target.deliver(dir);
-  expect(graphql(github.requests)).toEqual(['IssuePullRequests', 'RepositoryId', 'PullRequestCreate', 'EnableAutoMerge']);
+  expect(graphql(github.requests)).toEqual(['RepositoryId', 'PullRequestCreate', 'EnableAutoMerge']);
   const created = github.requests.find(({ body }) => String(body?.query).includes('PullRequestCreate'));
   const { input } = (created?.body?.variables ?? {}) as { input: { body: string; draft: boolean } };
   expect(input.draft).toBe(false);
@@ -215,7 +218,7 @@ test("The issue's DELIVER opens a ready PR with auto-merge even when a commit sa
 test("The issue's DELIVER opens the PR body with the first commit's body", async () => {
   const { cwd, dir } = setup();
   git(cwd, 'worktree', 'add', '-q', dir, '-b', 'issue-12');
-  git(dir, 'commit', '-q', '--allow-empty', '-m', 'Fix the thing', '-m', 'The thing crashed on empty input, so it now returns early.');
+  commitChange(dir, '-m', 'Fix the thing', '-m', 'The thing crashed on empty input, so it now returns early.');
   git(dir, 'commit', '-q', '--allow-empty', '-m', 'Tidy the thing', '-m', 'A later body.');
   const github = delivering([]);
   const target = issueAgent({ github: github.github, repo, cwd, issue: { number: 12, title: 't', labels: ['claim'] }, launch: async () => undefined });
@@ -274,23 +277,15 @@ test("The issue's DELIVER puts Before and After diagrams of a changed machine in
   expect(input.body).toContain('Fixes #12');
 });
 
-// #987: a fixer that ends with no fix leaves main failing, so its comment hands the red issue to Kevin.
-const commentAs = async (labels: string[]) => {
+// #1463: no issue rests and nobody is asked: a fixer or any issue agent that ends with no commits posts nothing and
+// starts again.
+test.each([['red', 'claim'], ['claim']])("The issue's COMMENT with labels %j posts nothing and starts the agent again", async (...labels) => {
   const { cwd, dir } = setup();
   const github = fakeGitHub();
   const actions = agentImplementor(issueAgent({ github: github.github, repo, cwd, issue: { number: 12, title: 'main is failing', labels }, launch: async () => undefined }));
   await actions.CREATE_WORKTREE();
   writeFileSync(path.join(dir, '.state/agent/comment.md'), "I couldn't find a failure to fix at d6e1750.");
   await actions.COMMENT();
-  return String(github.requests.find(({ url }) => url.endsWith('/issues/12/comments'))?.body?.body);
-};
-
-test("The issue's COMMENT on a red issue asks Kevin, with the fixer's comment", async () => {
-  const body = await commentAs(['red', 'claim']);
-  expect(body).toContain("I couldn't find a failure to fix at d6e1750.");
-  expect(askedKevin([body])).toBe(true);
-});
-
-test("The issue's COMMENT on an issue that isn't red doesn't ask Kevin", async () => {
-  expect(askedKevin([await commentAs(['claim'])])).toBe(false);
+  expect(github.requests).toEqual([]);
+  expect(JSON.parse(readFileSync(path.join(dir, '.state/agent/agent.json'), 'utf8'))).toMatchObject({ state: 'not-started' });
 });

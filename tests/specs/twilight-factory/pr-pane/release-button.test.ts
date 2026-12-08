@@ -34,12 +34,11 @@ const pane = async (terminal, fixture: string) => {
 };
 
 // The footer shows the worktree path, so the button is only ever looked for on the status row or by its due label.
-// Up takes the pane at the issue, Up again reaches the status row, Right twice moves past the review bar to the button at its end.
+// Up takes the pane at the issue, Up again reaches the status row, Right moves to the button at its end.
 const toRelease = async (term: Term) => {
-  await expectTerminal(term.getByText(/review\s+[▱▰]/)).toBeVisible();
+  await expectTerminal(term.getByText(/release/)).toBeVisible();
   term.keyUp();
   term.keyUp();
-  term.keyRight();
   term.keyRight();
   await vi.waitFor(() => {
     if (!cellAt(term, 'release due')?.reverse) { throw new Error('the release button is not highlighted'); }
@@ -58,13 +57,13 @@ test('A green main with code changes since the last release lights the release b
 
 test('Only tests, docs, markdown and workflow changes since the last release leave the button quiet', async ({ terminal }) => {
   const { term } = await pane(terminal, 'release-docs-only');
-  await expectTerminal(term.getByText(/tests running \(plain\)\s+review [▱▰]+ \d+\/\d+(?: full)?\s+release(?! due)/)).toBeVisible();
+  await expectTerminal(term.getByText(/tests running \(plain\)\s+release(?! due)/)).toBeVisible();
   await expectTerminal(term.getByText('release due')).notToBeVisible();
 });
 
 test('A red last completed run leaves the button quiet', async ({ terminal }) => {
   const { term } = await pane(terminal, 'release-red');
-  await expectTerminal(term.getByText(/tests running \(plain\)\s+review [▱▰]+ \d+\/\d+(?: full)?\s+release(?! due)/)).toBeVisible();
+  await expectTerminal(term.getByText(/tests running \(plain\)\s+release(?! due)/)).toBeVisible();
   await expectTerminal(term.getByText('release due')).notToBeVisible();
 });
 

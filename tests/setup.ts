@@ -6,8 +6,9 @@ import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal, Terminal } from 'curtaincall';
 import type { TerminalFactory } from 'curtaincall/vitest';
 import { launch, type Mode, type Proxy as TestProxy, startProxy } from 'test-proxy';
-import { afterAll, expect, onTestFinished } from 'vitest';
+import { afterAll, afterEach, expect, onTestFinished } from 'vitest';
 import { label } from '../packages/twilight-factory/src/status-row.ts';
+import { offPath } from './request-paths.ts';
 
 interface StartOptions {
   fixture: string;
@@ -65,8 +66,14 @@ const proxy = testPath === undefined || usesProxy(testPath)
   ? await startProxy({
     mode: (process.env.NETWORK ?? 'replay') as Mode,
     recordings: fileURLToPath(new URL('./docker/recordings', import.meta.url)),
+    refuse: offPath,
   })
   : noProxy;
+// #1396: a spec fails on any GitHub request that came around packages/gh, or read off the event path unlisted.
+afterEach(() => {
+  const refused = proxy === noProxy ? [] : proxy.refused();
+  if (refused.length > 0) { throw new Error(`the test proxy refused (tests/request-paths.ts):\n${refused.join('\n')}`); }
+});
 afterAll(() => (proxy === noProxy ? undefined : proxy.stop()));
 // An absolute path is a fixture folder the test built itself.
 const fixtures = (fixture: string) => (path.isAbsolute(fixture) ? fixture : fileURLToPath(new URL(`./fixtures/${fixture}`, import.meta.url)));

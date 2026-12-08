@@ -44,7 +44,7 @@ const selectNewest = async (terminal: Parameters<typeof startTf>[0], fixture: st
     fixture,
     log,
     cwd,
-    env: { GH_TOKEN: token, PI_CODING_AGENT_DIR: agentDir(), TF_REFRESH_MS: '200' },
+    env: { GH_TOKEN: token, PI_CODING_AGENT_DIR: agentDir(), TF_REFRESH_MS: '200', TF_WATCH_MS: '200' },
     cols: 120,
     rows: 40,
   });

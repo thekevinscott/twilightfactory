@@ -1,0 +1,9 @@
+target = "file"
+commit = "1ed43372"
+file = "packages/twilight-factory/review-site/index.html"
+line = 43
+column = 1
+level = 3
+comment = "The comment HTML from marked is not sanitized: it comes from committed files and the site is local."
+source = "pr #1460"
+created = 2026-12-08T01:25:39Z

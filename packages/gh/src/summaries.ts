@@ -64,9 +64,9 @@ export interface NewIssue {
   labels?: string[];
 }
 
-export const createIssue = async (github: Octokit, repo: string, issue: NewIssue): Promise<{ number: number; url: string }> => {
+export const createIssue = async (github: Octokit, repo: string, issue: NewIssue): Promise<{ number: number; id: number; url: string }> => {
   const { data } = await github.rest.issues.create({ ...split(repo), ...issue });
-  return { number: data.number, url: data.html_url };
+  return { number: data.number, id: data.id, url: data.html_url };
 };
 
 export const pullRequestLine =(pr: PullRequestSummary): string =>

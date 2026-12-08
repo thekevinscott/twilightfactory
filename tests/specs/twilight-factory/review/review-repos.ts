@@ -2,8 +2,6 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { vi } from 'vitest';
-import { expect as expectTerminal } from 'curtaincall';
 
 const OLD_SPEC = `import { expect, test } from 'vitest';
 
@@ -28,7 +26,7 @@ describe('Parsing', () => {
 });
 `;
 
-// Commit `reviewed` holds the old spec; a review record covers it; `head` adds tests and src on top.
+// Commit `reviewed` holds the old spec; `head` adds tests and src on top.
 export const repo = (extra: Record<string, string> = {}) => {
   const dir = mkdtempSync(path.join(tmpdir(), 'tf-review-'));
   const git = (...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();
@@ -43,9 +41,6 @@ export const repo = (extra: Record<string, string> = {}) => {
   git('add', '.');
   git('commit', '-q', '-m', 'old spec');
   const reviewed = git('rev-parse', 'HEAD');
-  write(`reviews/2026-11-01-${reviewed.slice(0, 7)}.md`, `---\ncommit: ${reviewed}\n---\n`);
-  git('add', '.');
-  git('commit', '-q', '-m', 'review');
   write('tests/specs/old.test.ts', OLD_SPEC + NEW_CASE);
   write('tests/specs/new.test.ts', NEW_SPEC);
   for (const [file, text] of Object.entries(extra)) { write(file, text); }
@@ -58,14 +53,3 @@ export const repo = (extra: Record<string, string> = {}) => {
   return { dir, reviewed, head };
 };
 
-// Commands typed during startup are held in the editor, so Enter is pressed until the review opens.
-export const openReview = async (terminal, cwd: string) => {
-  const { term } = await startTf(terminal, { fixture: 'review', cwd, cols: 140, rows: 40, env: { GH_TOKEN: 'gho_review' } });
-  await expectTerminal(term.getByText('claude-opus-5-5')).toBeVisible();
-  term.write('/review');
-  await vi.waitFor(() => {
-    term.keyEnter();
-    if (term.getByText('j/k scroll').cells.length === 0) { throw new Error('the review has not opened'); }
-  });
-  return term;
-};

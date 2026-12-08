@@ -1,0 +1,9 @@
+target = "file"
+commit = "e3df11fa"
+file = "packages/twilight-factory/mod/worker/tf-worker-guard.mjs"
+line = 1
+column = 1
+level = 2
+comment = "Chose the guard over delivering before the restart: delivering a dead run's commits would open a PR with half-done work, such as a lone red spec, and auto-merge it. The guard now refuses any reset that drops an unpushed commit, in the same run too. Gap: `git checkout -B`, `git branch -f` and `rebase -i` drops are not caught."
+source = "issue #1551"
+created = 2026-12-08T03:00:58Z

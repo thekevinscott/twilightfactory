@@ -1,5 +1,6 @@
 import type { Octokit } from "@octokit/rest";
 import { isRateLimit } from "./client.js";
+import { asEvent, outsideEvent } from "./request-path.js";
 import { eventStreams, type Streamed, type StreamedPullRequest } from "./event-streams.js";
 import type { Endpoint } from "./subscriptions.js";
 
@@ -87,7 +88,7 @@ export const endpointCache = ({ github, repo, onError = () => undefined, streams
     entry.state = state;
     entry.shown = shown;
     // biome-ignore lint/nursery/noUselessSpread: a callback may unsubscribe while the loop runs
-    for (const callback of [...entry.callbacks.keys()]) { callback(state); }
+    for (const callback of [...entry.callbacks.keys()]) { outsideEvent(() => callback(state)); }
   };
 
   const live = (entry: Entry) => entries.get(keyOf(entry.endpoint)) === entry;
@@ -96,7 +97,8 @@ export const endpointCache = ({ github, repo, onError = () => undefined, streams
   const read = (entry: Entry) => {
     entry.reading ??= (async () => {
       const [owner = "", name = ""] = (await repoName()).split("/");
-      const response = await (await github()).request(`GET ${entry.endpoint.route}`, { owner, repo: name, ...entry.endpoint.params });
+      const client = await github();
+      const response = await asEvent(() => client.request(`GET ${entry.endpoint.route}`, { owner, repo: name, ...entry.endpoint.params }));
       if (live(entry)) { set(entry, normalize(entry.endpoint, response.data)); }
     })()
       .then(
@@ -187,7 +189,7 @@ export const endpointCache = ({ github, repo, onError = () => undefined, streams
     const { state } = entry;
     if (!first && state) {
       queueMicrotask(() => {
-        if (entry.callbacks.has(listener)) { listener(state); }
+        if (entry.callbacks.has(listener)) { outsideEvent(() => listener(state)); }
       });
     }
     syncStreams();

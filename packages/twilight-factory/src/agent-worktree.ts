@@ -104,19 +104,3 @@ export const stopIn = async (dir: string) => {
     }
   }
 };
-
-// For hosts that can't see each other's agents, as two Claude Code sessions can't: the worktree is the claim (#648).
-// Of callers racing for it, git lets one make it; an existing one is taken over only once it has gone idle.
-// git makes the branch before the directory, so a loser may find either one there.
-export const claimWorktree = async (cwd: string, dir: string, branch: string) => {
-  if (existsSync(dir)) {
-    if (!(await idle(dir))) { return false; }
-    await markActive(dir);
-    return true;
-  }
-  const hadBranch = await branchExists(cwd, branch);
-  return ensureWorktree(cwd, dir, branch).catch(async (error: unknown) => {
-    if (existsSync(dir) || (!hadBranch && (await branchExists(cwd, branch)))) { return false; }
-    throw error;
-  });
-};

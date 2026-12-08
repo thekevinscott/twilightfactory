@@ -1,22 +1,21 @@
 import * as gh from "twilight-gh";
 import { type Config, loadConfig, timing } from "./config.js";
 import type { ConflictReactions } from "./conflicts.js";
-import { currentState } from "./current-state.js";
+import { currentState, type MainInputs, mainInputs } from "./current-state.js";
 import { type AgentRequests, requestAgent } from "./agent-requests.js";
 import { closeAgentTable } from "./agent-table.js";
 import { entity, listen } from "./entity.js";
 import { githubRepo } from "./github-repo.js";
 import { issueMachines } from "./issue-machines.js";
 import { type ClosedReactions, pullRequestEvents } from "./pull-request-events.js";
-import { stopAgentEndWatches, tickPullRequestNumber, tickPullRequests } from "./pull-request-tick.js";
+import { pullRequestFacts } from "./pull-request-facts.js";
+import { addComment, type Comment, stopAgentEndWatches, tickPullRequestNumber, tickPullRequests } from "./pull-request-tick.js";
 import { pausedLine, unlessRateLimit } from "./rate-limit.js";
-import { isFull, reviewBar, reviewSize, unreviewedLines } from "./review-bar.js";
 import { tickScheduledAgents } from "./scheduled-agents.js";
 import { githubToken, NoClientIdError, type Verification } from "./token.js";
 import { type IssueStatus, paneIssues } from "./pane-issues.js";
 
-// tf's loop with no screen of its own: the machines, what reruns them and the pull request passes.
-// A host draws what it reports. Pi's is extension.ts; `tf run` prints it (run.ts).
+// tf's loop with no screen of its own: the machines, what reruns them and the pull request passes. A host draws what it reports. Pi's is extension.ts; `tf run` prints it (run.ts).
 
 export interface Screen {
   // Nothing once signed in.
@@ -25,7 +24,6 @@ export interface Screen {
   warn: (warning: string | undefined) => void;
   issues: (issues: IssueStatus[]) => void;
   fail: (message: string) => void;
-  review: (bar: { text: string; full: boolean }) => void;
   notify: (text: string) => void;
 }
 
@@ -39,9 +37,11 @@ export interface Host {
   config?: () => Promise<Config>;
   screen: Screen;
   agents: Agents;
-  afterState?: (token: string, repo: string) => Promise<unknown>;
+  afterState?: (github: ReturnType<typeof gh.client>, repo: string) => Promise<unknown>;
   // START_AGENT and STOP_AGENT, which the Claude Code mod carries out (#805). Without them no issue or pull request machine starts agents.
   agentRequests?: AgentRequests;
+  // Reads what a screen's state shows, so the answers are held for it (#1391).
+  readState?: (github: { github: ReturnType<typeof gh.client>; repo: string }) => Promise<unknown>;
 }
 
 export interface Reactions {
@@ -51,12 +51,9 @@ export interface Reactions {
   onError: (error: unknown) => void;
 }
 
-// The rip cord: what a full review bar does is undecided (#178).
-const pullRipCord = (_lines: number) => undefined;
-
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
-export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, afterState, agentRequests }: Host) => {
+export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, afterState, agentRequests, readState }: Host) => {
   const signIn = (verification: Verification) => screen.signIn(verification);
   // The loop's one client: every machine and the event sources read through it (#1158).
   let shared: { token: string; github: ReturnType<typeof gh.client> } | undefined;
@@ -71,12 +68,36 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
     if (socket?.token !== token) { socket = { token, github: gh.client(token, {}, { paced: false }) }; }
     return socket.github;
   };
+  const helds = new Map<true | "first", NonNullable<typeof shared>>();
+  const heldClient = (token: string, mode: true | "first") => {
+    if (helds.get(mode)?.token !== token) { helds.set(mode, { token, github: gh.client(token, {}, { paced: false, held: mode }) }); }
+    return helds.get(mode)?.github as ReturnType<typeof gh.client>;
+  };
 
   const signedIn = async () => {
     const token = await githubToken(signIn);
     const repo = await githubRepo(cwd);
     screen.signIn(undefined);
     return { token, repo };
+  };
+
+  // The main machine's one GH, which reruns it on each change (#1390). A new sign-in or repo gets a new one.
+  let mainSource: MainInputs | undefined;
+  const inputsFor = async (token: string, repo: string) => {
+    const client = clientFor(token);
+    if (mainSource?.github === client && mainSource.repo === repo) { return mainSource; }
+    void mainSource?.stop();
+    const { watch } = await timing(cwd);
+    if (stopped) { throw new Error("tf stopped"); }
+    mainSource = mainInputs(client, repo, watch, () => void machines.main());
+    return mainSource;
+  };
+
+  // Each reason once, as a skip repeats on every tick of its grace.
+  let lastSkip: string | undefined;
+  const skipped = (reason: string) => {
+    if (reason !== lastSkip) { screen.notify(`tf: main: GO did not dispatch: ${reason}`); }
+    lastSkip = reason;
   };
 
   // The system machine, plus what hangs off its state: the red issues' fixes it labels, the release check.
@@ -93,12 +114,12 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
     // After the state, so the release check never holds it up.
     // A broken config holds tf back, as a broken app config does, rather than running on guessed settings.
     await config()
-      .then(loaded => currentState(token, repo, cwd, clientFor(token)).finally(() => screen.warn(loaded.warning)))
+      .then(async loaded => currentState(token, await inputsFor(token, repo), cwd, skipped).finally(() => screen.warn(loaded.warning)))
       .then(
         ({ state: next, running, fixing, lastRun, started, typical }) => screen.state(next, running, fixing, lastRun, { started, typical }),
         (error: unknown) => screen.state(gh.isRateLimit(error) ? pausedLine(error) : `error: ${message(error)}`),
       )
-      .then(() => afterState?.(token, repo));
+      .then(() => afterState?.(clientFor(token), repo));
   };
 
   // The other machines leave a failed sign-in to main, so the status shows it once.
@@ -109,9 +130,12 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
 
   // One issue machine per issue, from GitHub's events (#781). The timer stands for worktrees and agents' processes.
   let stopIssues: (() => void) | undefined;
-  const runIssues = async (every: number, refresh: number) => {
+  // The issue-to-PR map on the issue machines' GH, which the scheduled machine reads too (#1158, #1468).
+  let pullRequestMap: gh.IssuePullRequestMap | undefined;
+  const runIssues = async (every: number, refresh: number): Promise<void> => {
     const found = await signedIn().catch(() => undefined);
-    if (!found || stopped || !agentRequests) { return; }
+    if (stopped || !agentRequests) { return; }
+    if (!found) { const retry = setTimeout(() => void runIssues(every, refresh), refresh); stopIssues = () => clearTimeout(retry); return; }
     const { token, repo } = found;
     const failed = unlessRateLimit(error => screen.notify(`tf: issues: ${message(error)}`));
     const client = clientFor(token);
@@ -125,10 +149,14 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
       stop: issue => agentRequests.stop(`issue #${issue}`),
       onError: failed,
     });
+    const map = gh.issuePullRequestMap(events, client, repo);
+    pullRequestMap = map;
     const timer = setInterval(() => void issues.tick(), refresh);
     stopIssues = () => {
       clearInterval(timer);
       issues.stop();
+      map.stop();
+      if (pullRequestMap === map) { pullRequestMap = undefined; }
       void events.stop();
     };
   };
@@ -141,22 +169,15 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
     pullRequestWarnings.add(line);
   };
 
-  const showReview = async () => {
-    try {
-      const size = reviewSize(await loadConfig(cwd));
-      const lines = await unreviewedLines(cwd);
-      screen.review({ text: reviewBar(lines, size), full: isFull(lines, size) });
-      if (isFull(lines, size)) { pullRipCord(lines); }
-    } catch (error) {
-      screen.review({ text: `review: ${message(error).split("\n")[0]}`, full: true });
-    }
-  };
-
   // Pull requests whose events asked for their machine alone (#1112), and whether every open one's is due.
   const eventPullRequests = new Set<number>();
   let everyPullRequest = false;
+  // Each open pull request's comments, from one read and then gh's events.
+  const pullRequestComments = new Map<number, Comment[]>();
+  // Each open pull request's run, gate and commit dates, from one read and then gh's events (#1402).
+  const facts = pullRequestFacts();
   const runPullRequests = entity(whenSignedIn(async (token, repo) => {
-    const tick = { github: clientFor(token), repo, cwd, requests: agentRequests, onAgentEnd: (number: number) => void pullRequest(number) };
+    const tick = { github: clientFor(token), repo, cwd, requests: agentRequests, onAgentEnd: (number: number) => void pullRequest(number), comments: pullRequestComments, facts };
     const every = everyPullRequest;
     const numbers = [...eventPullRequests];
     everyPullRequest = false;
@@ -189,12 +210,15 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
     agents: entity(whenSignedIn((token, repo) => agents.tend(token, repo))),
     // The scheduled machine, once per agent in agents/ (#1125).
     scheduled: entity(whenSignedIn(async (token, repo) => {
-      if (!agentRequests) { return; }
+      const pullRequests = pullRequestMap;
+      if (!(agentRequests && pullRequests)) { return; }
       const launch = (name: string) => requestAgent(agentRequests, { kind: "agent", name });
-      await tickScheduledAgents({ github: clientFor(token), repo, cwd, launch }, unlessRateLimit(error => screen.notify(`tf: scheduled agents: ${message(error)}`)));
+      await tickScheduledAgents({ github: clientFor(token), repo, cwd, launch, pullRequests }, unlessRateLimit(error => screen.notify(`tf: scheduled agents: ${message(error)}`)));
     })),
-    // Reads only git, so it shows while signed out.
-    review: entity(showReview),
+    // What a screen's state shows, read here so a screen's read sends nothing (#1391).
+    state: entity(whenSignedIn(async (token, repo) => {
+      await readState?.({ github: socketClient(token), repo }).catch(unlessRateLimit(error => screen.notify(`tf: state: ${message(error)}`)));
+    })),
   };
 
   let stopped = false;
@@ -207,19 +231,20 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
         // Stopped while the config loaded.
         if (stopped) { return; }
         const hub = gh.subscriptions({ github, repo: () => githubRepo(cwd) });
-        const { main, pane: issues, pullRequests, agents: tendAgents, scheduled, review } = machines;
+        const { main, pane: issues, pullRequests, agents: tendAgents, scheduled, state } = machines;
         const stops = [
-          // `refresh` stands for the clock.
-          listen(hub, { endpoints: [gh.mainRunsEndpoint, gh.headEndpoint, gh.redIssuesEndpoint], watch: every, timer: refresh }, () => void main()),
+          // Main's own GH reruns it when its runs, head or red issues change; `refresh` stands for the clock.
+          listen(hub, { watch: every, timer: refresh }, () => void main()),
           // The open issue list holds open PRs too, so a new or updated issue or PR shows within seconds (#441).
           listen(hub, { endpoints: [gh.openIssuesEndpoint], watch: every }, () => void issues()),
           // The timer stands for the pull request agents' processes and worktrees.
           listen(hub, { endpoints: [gh.openPullsEndpoint], watch: every, timer: refresh }, () => void pullRequests()),
-          // Agents are processes in worktrees; the review bar reads git. No listener reaches either, so a timer does.
+          // Agents are processes in worktrees. No listener reaches them, so a timer does.
           listen(hub, { watch: every, timer: refresh }, () => void tendAgents()),
           // A cron and the agents' state files: the clock stands for both.
           listen(hub, { watch: every, timer: refresh }, () => void scheduled()),
-          listen(hub, { watch: every, timer: refresh }, () => void review()),
+          // Only gh events, no timer (#1391).
+          listen(hub, { endpoints: [gh.mainRunsEndpoint, gh.headEndpoint, gh.redIssuesEndpoint, gh.openIssuesEndpoint, gh.openPullsEndpoint, gh.recentCommentsEndpoint], watch: every }, () => void state()),
         ];
         void runIssues(every, refresh);
         stopListening = () => {
@@ -227,10 +252,9 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
           for (const stop of stops) { stop(); }
           hub.stop();
           stopIssues?.();
-          stopIssues = undefined;
         };
         return githubToken(signIn).then(token =>
-          pullRequestEvents(cwd, signIn, onError, conflicts, closed, { hub, watch: every, poll, github: clientFor(token) }, number => void pullRequest(number)));
+          pullRequestEvents(cwd, signIn, onError, conflicts, closed, { hub, watch: every, poll, github: clientFor(token) }, number => void pullRequest(number), comment => addComment(pullRequestComments, comment), facts));
       })
       .then(source => {
         if (source === undefined || stopListening === undefined) { return; }
@@ -249,6 +273,11 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
       const { token, repo } = await signedIn();
       return { github: socketClient(token), repo };
     },
+    // Sends nothing: answers from what the loop's own reads hold (#1391). With "first", sends only what they don't (#1403).
+    heldGitHub: async (mode: true | "first" = true) => {
+      const { token, repo } = await signedIn();
+      return { github: heldClient(token, mode), repo };
+    },
     // A restart reruns every machine once.
     show: () => Promise.all(Object.values(machines).map(rerun => rerun())),
     start,
@@ -258,6 +287,8 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
       stopListening = undefined;
       events?.stop();
       events = undefined;
+      void mainSource?.stop();
+      mainSource = undefined;
       closeAgentTable(cwd);
     },
   };

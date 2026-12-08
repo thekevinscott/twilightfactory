@@ -138,6 +138,11 @@
       "linter": { "rules": { "suspicious": { "noConsole": "off" }, "nursery": { "noProcessExit": "off" } } }
     },
     {
+      // Agents can't edit Claude Code's hooks, so these style rules wait for Kevin to fix them by hand (#1515).
+      "includes": [".claude/**/*.mjs"],
+      "linter": { "rules": { "style": { "useNamedCaptureGroup": "off" }, "nursery": { "noNegatedArrayPredicate": "off" } } }
+    },
+    {
       // A Claude Code mod: `claude-code` is the engine's own module, and its JSX is not React's or Solid's.
       "includes": ["packages/twilight-factory/mod/**"],
       "linter": {
@@ -151,8 +156,58 @@
       }
     },
     {
-      // Pi loads extensions, and vitest loads configs and reporters, through a default export.
-      "includes": ["packages/twilight-factory/src/extension.ts", "packages/twilight-factory/src/agent-tools.ts", "**/vitest.config.ts", "tests/progress-reporter.ts"],
+      // Every GitHub call goes through packages/gh, so one place paces, caches and counts them (#1379).
+      "includes": ["**", "!packages/gh/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": { "patterns": [{ "group": ["@octokit/*"], "message": "Call GitHub through a named function in packages/gh (#1379)." }] }
+            }
+          }
+        }
+      }
+    },
+    {
+      // Only tf's loop opens dirsql, so a checkout has one instance (#1474). Other processes ask the loop's API.
+      // Biome replaces a rule's options per override, so the @octokit pattern above repeats here.
+      "includes": [
+        "packages/**",
+        "!packages/gh/**",
+        "!packages/twilight-factory/src/dirsql.ts",
+        "!packages/twilight-factory/src/settings.ts",
+        "!packages/twilight-factory/src/scheduled-agents.ts",
+        "!packages/twilight-factory/src/agent-table.ts",
+        "!packages/twilight-factory/src/review-files.ts",
+        "!packages/twilight-factory/src/pi-database.ts",
+        "!packages/twilight-factory/src/transcripts.ts"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "dirsql": "Only tf's loop opens dirsql; ask the loop's API (#1474).",
+                  "./dirsql.js": "Only tf's loop opens dirsql; ask the loop's API (#1474)."
+                },
+                "patterns": [{ "group": ["@octokit/*"], "message": "Call GitHub through a named function in packages/gh (#1379)." }]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      // The same for tf's own code, by call.
+      "includes": ["packages/**", "!packages/gh/**", "!**/tests/**", "!**/*.test.ts"],
+      "plugins": ["./lint/github-calls.grit", "./lint/gh-cli.grit"]
+    },
+    {
+      // Pi loads extensions, vitest loads configs and reporters, and VitePress loads its config, through a default export.
+      "includes": ["packages/twilight-factory/src/extension.ts", "packages/twilight-factory/src/agent-tools.ts", "**/vitest.config.ts", "tests/progress-reporter.ts", "packages/docs/.vitepress/config.ts"],
       "linter": { "rules": { "style": { "noDefaultExport": "off" } } }
     }
   ]

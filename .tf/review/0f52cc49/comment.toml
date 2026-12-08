@@ -1,0 +1,6 @@
+target = "pr"
+commit = "e02cc754"
+level = 2
+comment = "New failure kind `unregistered` with the fixed label \"couldn't register tf-worker\", picked without Kevin. It replaces the bare tf-worker fallback, so the pane and agent.json name the real cause instead of Claude Code's \"Agent type not found\"."
+source = "issue #1485"
+created = 2026-12-08T02:03:55Z

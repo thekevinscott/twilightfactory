@@ -1,0 +1,9 @@
+target = "file"
+commit = "c156b0ee"
+file = "packages/gh/src/main-watcher.ts"
+line = 32
+column = 1
+level = 4
+comment = "Compare results are cached in memory per base...head pair (LRU of 100). A pair's count never changes, so the cache decides nothing a restart would change."
+source = "issue #1469"
+created = 2026-12-08T01:37:54Z

@@ -71,20 +71,20 @@ test('Left in the issue view goes back to the list and keeps the pane', async ({
   await leftKeeps(term, '#91 Open and in review');
 }, 60_000);
 
-test('Left in the review diff keeps the diff shown', async ({ terminal }) => {
+test('Left in the review keeps the review shown', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const env = { ...proxyEnv('pr-pane/recent', log), GH_TOKEN: 'gho_mod' };
   const term = startClaude(terminal, { mod, env, cols: 160, cwd: repo().dir });
   await expectTerminal(term.getByText(`Claude Code v${claudeVersion}`)).toBeVisible({ timeout: 15_000 });
-  await expectTerminal(term.getByText(/review [▱▰]+ \d+\/\d+/)).toBeVisible({ timeout: 15_000 });
+  await expectTerminal(term.getByText(/review +release/)).toBeVisible({ timeout: 15_000 });
   term.write('\x18');
   term.write('\t');
   await expect.poll(ringed(term)).toContainEqual(expect.stringMatching(/#91 /));
   term.write('\x1b[A');
   await expect.poll(ringed(term)).toContainEqual(expect.stringMatching(/tests running \(plain\)$/));
   term.write('\x1b[C');
-  await expect.poll(ringed(term)).toContainEqual(expect.stringMatching(/^review /));
+  await expect.poll(ringed(term)).toContainEqual(expect.stringMatching(/^review$/));
   term.write('\r');
-  await expectTerminal(term.getByText('diff --git a/reviews/')).toBeVisible({ timeout: 15_000 });
-  await leftKeeps(term, 'diff --git a/reviews/');
+  await expectTerminal(term.getByText(/http:\/\/localhost:\d+\//)).toBeVisible({ timeout: 15_000 });
+  await leftKeeps(term, /http:\/\/localhost:\d+\//);
 }, 60_000);

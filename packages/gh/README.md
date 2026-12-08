@@ -6,9 +6,16 @@ The GitHub calls twilightfactory needs, one function each, on Octokit. Every fun
 |---|---|
 | `startRun(github, repo, kind)` | dispatch `tests.yml` on main with `kind=plain\|measured` |
 | `fileIssue(github, repo, run)` | create an issue labelled `red` |
+| `issueThread(github, repo, issue)`, `pullRequestThread(github, repo, number)` | read what an agent's task carries: the target, its comments, an issue's pull requests closed unmerged and a run-ci pull request's failed run. tf's loop builds them for `tf prompt` with a `held: "first"` client, which sends only what the loop doesn't hold yet |
+| `pullRequestBody(github, repo, number)` | one pull request's body, and GitHub's HTML of it with attachment URLs signed. tf's loop reads it when the review site shows a `target = "pr"` card |
+| `recentRuns(github, repo, count)` | the last `count` `tests.yml` runs on main |
+| `runJobs(github, repo, runId)` | a run's jobs, latest attempt, with start and end times |
+| `jobLog(github, repo, jobId)` | a job's log, as text |
 | `takeCalls(token)` | no call: the calls this process's clients of `token` made since the last take that cost rate limit, by kind (`pr`, `issue`, `run`, `graphql`, `other`) |
 
 What main's machine reads comes from `GH` events (`main.*`, below). To confirm a fix, take the kind of `main.red_run` with `runKind` and call `startRun`.
+
+Every request a `client` sends carries `x-tf-path`: `write` for a REST write or a GraphQL mutation, `event` for one sent inside `asEvent` (the polls and webhook follow-ups of `GH`, `subscriptions`, `endpointCache` and the event streams), and `read` otherwise. Listeners those call run in `outsideEvent`, so their own requests are reads. tf's test proxy fails a spec on a GitHub request without it, or on a `read` not listed in `tests/request-paths.ts`, which holds the plain reads the audit found (#1387-#1394) and ends empty. The gh CLI can't set the header, so the proxy takes its requests (event-streams' `event` commands) as `event` (#1396).
 
 The workflow must set `run-name: Tests (${{ inputs.kind }})` so measured runs can be told apart.
 
@@ -30,22 +37,26 @@ Every event `on` supports:
 | `pull_request.opened` | `pull_request.opened` | pull request list, by `updated` | `interval` (60s) | `{ number, nodeId, title, url, draft, author, head, base }` |
 | `pull_request.edited` | `pull_request.edited` | pull request list, by `updated` | `interval` (60s) | the same |
 | `pull_request.closed` | `pull_request.closed` | pull request list, by `updated` | `interval` (60s) | the same plus `merged` |
-| `pull_request.conflicted` | `push` to the default branch; `pull_request` `closed` (merged), `opened`, `synchronize`, `reopened` | open pull requests, each fetched | `interval` (60s) | the same plus `headSha` |
+| `pull_request.conflicted` | `push` to the default branch; `pull_request` `closed` (merged), `opened`, `synchronize`, `reopened` | open pull requests, and each base branch's tip; a pull request is fetched only when its head or base tip moved since its last settled read | `interval` (60s) | the same plus `headSha` |
 | `pull_request.reviewed` | `pull_request_review.submitted` | none | none | the same plus `review: { id, state, author }` |
 | `pull_request.checked` | `check_suite.completed`, the pull request fetched | none | none | the same plus `checkSuite: { id, conclusion, headSha }` |
-| `main.run` | `workflow_run`, `push`, `issues` | `tests.yml` runs on main | `interval` (60s) | the newest run that tested (cancelled and skipped runs don't), or `null`; a job timeout reads as `timed_out` |
+| `main.run` | `workflow_run`, `push`, `issues`, `pull_request` `opened`, `edited`, `closed` | `tests.yml` runs on main | `interval` (60s) | the newest run that tested (cancelled and skipped runs don't), or `null`; a job timeout reads as `timed_out` |
 | `main.measured_run` | the same | the same | `interval` (60s) | the same among runs whose title has `(measured)` |
 | `main.red_run` | the same | the same | `interval` (60s) | the newest failed or timed-out run, or `null` |
 | `main.green_run` | the same | the same | `interval` (60s) | the newest passing run, or `null`; its `startedAt` and `updatedAt` give its duration |
 | `main.head` | the same | `/commits/HEAD` | `interval` (60s) | the sha of `HEAD` |
 | `main.red_issues` | the same | open issues labelled `red` | `interval` (60s) | their numbers |
+| `main.commits_since_run` | the same | `/compare` from `main.run`'s head to `main.head`, once per pair | `interval` (60s) | how many commits main is past a complete run, else 0 |
+| `main.fix_passed` | the same | as `fixPassed`, only while `main.run` failed and the head moved | `interval` (60s) | whether the head is the latest `run-ci` fix's code and its own run passed, else `false` |
+| `main.dispatch_failed` | the same | `main.head`'s statuses | `interval` (60s) | whether tf's last `tf/tests` mark there is an error |
+| `main.red_fixes` | the same | open pull requests and their closing issues, only while a `red` issue is open | `interval` (60s) | the numbers of those that close a `red` issue and lack `run-ci`, for `labelRunCi` |
 | `issues.opened` | the same actions of `issues` | issue list, `since` the newest `updated_at` seen | `interval` (60s) | `{ number, title, body, state, labels, author, url }` |
 | `issues.edited` | the same actions of `issues` | issue list, `since` the newest `updated_at` seen | `interval` (60s) | `{ number, title, body, state, labels, author, url }` |
 | `issues.closed` | the same actions of `issues` | issue list, `since` the newest `updated_at` seen | `interval` (60s) | `{ number, title, body, state, labels, author, url }` |
 | `issues.reopened` | the same actions of `issues` | issue list, `since` the newest `updated_at` seen | `interval` (60s) | `{ number, title, body, state, labels, author, url }` |
 | `issues.labeled` | the same actions of `issues` | the same | `interval` (60s) | the same plus `label` |
 | `issues.unlabeled` | the same actions of `issues` | the same | `interval` (60s) | the same plus `label` |
-| `issue_comment.created` | `issue_comment.created` | the same list; comments by GraphQL for entries whose count rose | `interval` (60s) | `{ issue, id, body, author, url, createdAt }` |
+| `issue_comment.created` | `issue_comment.created` | the same list; comments by GraphQL for entries whose count rose | `interval` (60s) | `{ issue, id, body, author, url, createdAt, bot }` |
 | `sub_issues.sub_issue_added` | the same actions of `sub_issues` | the same list; sub-issues by GraphQL, in the comments' query, for issues whose `updated_at` moved and the epics they were under | `interval` (60s) | `{ parent, sub, subIssues: { total, open } }`, the epic's counts after the change |
 | `sub_issues.sub_issue_removed` | the same actions of `sub_issues` | the same list; sub-issues by GraphQL, in the comments' query, for issues whose `updated_at` moved and the epics they were under | `interval` (60s) | `{ parent, sub, subIssues: { total, open } }`, the epic's counts after the change |
 | `sub_issues.sub_issue_closed` | none: the poll fires them when a sub-issue's state changes | the same | `interval` (60s) | the same |
@@ -53,6 +64,11 @@ Every event `on` supports:
 | `workflow_run.requested` | `workflow_run` on `tests.yml`, `main` | `tests.yml` runs on main | `interval` (60s) | `Run` |
 | `workflow_run.in_progress` | `workflow_run` on `tests.yml`, `main` | `tests.yml` runs on main | `interval` (60s) | `Run` |
 | `workflow_run.completed` | `workflow_run` on `tests.yml`, `main` | `tests.yml` runs on main | `interval` (60s) | `Run` |
+| `pull_request_head.pushed` | `push` to the default branch; `pull_request` `opened`, `synchronize`, `reopened`, `edited` | open pull requests; each new head or base commit read once | `interval` (60s) | `{ number, headSha, committedAt, base, baseSha, baseCommittedAt }` |
+| `pull_request_run.requested` | `workflow_run` on `tests.yml`, matched to open pull requests by head sha | `tests.yml` runs on any branch, the newest on each open pull request's head | `interval` (60s) | `{ number, run: Run }` |
+| `pull_request_run.in_progress` | the same | the same | `interval` (60s) | the same |
+| `pull_request_run.completed` | the same | the same | `interval` (60s) | the same |
+| `pull_request_check.completed` | `check_run.completed`, matched to open pull requests by head sha | check runs on the head of each open pull request labeled `run-ci` | `interval` (60s) | `{ number, headSha, check: { id, name, conclusion, completedAt } }` |
 
 A listener on a family (`pull_request`) hears every type under it. `on` returns the unsubscribe; a family nobody listens to is not polled, and its webhooks are ignored.
 
@@ -81,7 +97,7 @@ Types that share one read go in one definition, as opened, edited and closed do.
 - Queue: webhooks and polls feed one in-process queue ([p-queue](https://github.com/sindresorhus/p-queue), one handler at a time, in arrival order), so a webhook that never arrives is caught by the next poll.
 - Dedupe: an event fires once per `type` + `key`, whether by webhook or poll. The last 10,000 keys are kept in memory (`remember`), so a restart can fire a change again.
 - Webhooks: `receive(delivery)` takes one delivery, its signature checked by [@octokit/webhooks](https://github.com/octokit/webhooks.js) against `secret`. Without `secret`, events come from polls only and `receive` rejects. A webhook that needs more than its payload fetches it; the delivery is acknowledged first.
-- Event streams: with `streams: true`, `GH` follows each open pull request with the gh CLI (`gh event listen --subscription <id> --follow`, the CLI named by `gh`) while a `pull_request` type has a listener, and refreshes the set every `interval`. GitHub offers no stream for a whole repository. It subscribes with `gh event subscription create` to state changes, head changes, merge conflicts, completed check suites and submitted reviews. Create returns the active subscription when there is one, so nothing is stored and a restart reuses them. A subscription is deleted and made again an hour before its 24 hours run out, and deleted when its pull request closes, to free its place under the account's cap; `stop()` keeps them. A state change, a head change or a conflict reads the pull request and goes through the `pull_request` webhook path as `closed`, `reopened` or `synchronize`; a review goes through `pull_request_review.submitted` and a check suite through `check_suite.completed`, all with `via: "webhook"` and no secret. A pull request gh can't subscribe (not in the preview, or at the cap) is left to the polls and tried again after 15 minutes. A listener that exits is started again on the next refresh. Stream failures are dropped; the polls carry on either way. While a pull request's listener runs, the `pull_request.conflicted` poll reads it only to catch what the stream missed: once, then every 10 minutes. Pull requests without a listener are read on every poll.
+- Event streams: with `streams: true`, `GH` follows each open pull request with the gh CLI (`gh event listen --subscription <id> --follow`, the CLI named by `gh`) while a `pull_request` type has a listener, and refreshes the set every `interval`. GitHub offers no stream for a whole repository. It subscribes with `gh event subscription create` to state changes, head changes, merge conflicts, completed check suites and submitted reviews. Create returns the active subscription when there is one, so nothing is stored and a restart reuses them. A subscription is deleted and made again an hour before its 24 hours run out, and deleted when its pull request closes, to free its place under the account's cap; `stop()` keeps them. A state change, a head change or a conflict reads the pull request and goes through the `pull_request` webhook path as `closed`, `reopened` or `synchronize`; a review goes through `pull_request_review.submitted` and a check suite through `check_suite.completed`, all with `via: "webhook"` and no secret. A pull request gh can't subscribe (not in the preview, or at the cap) is left to the polls and tried again after 15 minutes. A listener that exits is started again on the next refresh. Stream failures are dropped; the polls carry on either way. The `pull_request.conflicted` poll reads a pull request only when its head or its base branch's tip moved since its last settled read, streamed or not (#1394).
 - `idle()` resolves once the polls and webhooks under way are handled. `stop()` stops polling and drains the queue.
 
 ### Pull requests

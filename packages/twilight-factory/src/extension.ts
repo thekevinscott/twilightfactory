@@ -14,7 +14,6 @@ import { chatNotices, noticeRouter } from "./notices.js";
 import { pullRequestPane } from "./pr-pane.js";
 import { releaseCheck } from "./release-confirm.js";
 import { unlessRateLimit } from "./rate-limit.js";
-import { openReview } from "./review-view.js";
 import { openRunMenu } from "./run-menu.js";
 import type { RunTiming } from "./status-row.js";
 import { piAgents } from "./subagents.js";
@@ -36,7 +35,6 @@ export default function tfExtension(pi: ExtensionAPI) {
     ctx =>
       void openRunMenu(ctx, kind => startManualRun(ctx, kind)),
     () => undefined,
-    ctx => void openReview(ctx),
     ctx => void releases.confirm(ctx, async (tag, sha) => {
         const url = await gh.createRelease(gh.client(await githubToken(signIn(ctx))), await githubRepo(ctx.cwd), tag, sha);
         void coreOf(ctx).machines.main();
@@ -55,7 +53,6 @@ export default function tfExtension(pi: ExtensionAPI) {
   const tendIssueAgents = (ctx: ExtensionContext, token: string, repo: string) =>
     dispatched.tend(ctx.cwd, gh.client(token), repo, unlessRateLimit(error => ctx.ui.notify(`tf: issue agent: ${message(error)}`, "warning")));
   const onBuilt = codeReload(pi);
-  pi.registerCommand("review", { description: "Review the diff on main since the last review", handler: (_args, ctx) => openReview(ctx) });
   registerFlakesCommand(pi);
   const agentLines = () => [
     ...dispatched.working().map(issue => `agent on #${issue}`),
@@ -74,7 +71,7 @@ export default function tfExtension(pi: ExtensionAPI) {
 
   const showState = (text: string, running?: gh.Kind, fixing?: number[], _lastRun?: number, timing?: RunTiming) => {
     state = text;
-    pane.status(text, running, fixing, undefined, timing);
+    pane.status(text, running, fixing, timing);
   };
 
   // tf's loop is core.ts; this draws what it reports in Pi and starts its agents.
@@ -91,13 +88,12 @@ export default function tfExtension(pi: ExtensionAPI) {
       warn: pane.warn,
       issues: pane.show,
       fail: pane.fail,
-      review: pane.review,
       notify: text => ctx.ui.notify(text, "warning"),
     },
     agents: {
       tend: (token, repo) => tendIssueAgents(ctx, token, repo),
     },
-    afterState: (token, repo) => releases.check(token, repo),
+    afterState: (client, repo) => releases.check(client, repo),
   });
   let core: ReturnType<typeof host> | undefined;
   const coreOf = (ctx: ExtensionContext) => {

@@ -1,0 +1,107 @@
+import { diffView, inline } from './diff.js';
+import { escapeHtml } from './html.js';
+
+const when = value => escapeHtml(String(value).replace('T', ' ').slice(0, 16));
+
+const field = (label, value) => (value ? `<div><dt>${label}</dt><dd>${value}</dd></div>` : '');
+
+const github = (review, path) => (review.repo ? `https://github.com/${review.repo}/${path}` : null);
+
+const link = (href, inner) => (href ? `<a href="${escapeHtml(href)}" target="_blank" rel="noreferrer">${inner}</a>` : inner);
+
+const short = sha => `<code>${escapeHtml(sha.slice(0, 7))}</code>`;
+
+const commitLink = (review, inner) => link(review.commit && github(review, `commit/${encodeURIComponent(review.commit)}`), inner);
+
+// `issue #N` and `pr #N` name a GitHub issue or pull request.
+const sourceLink = review => {
+  const match = /^(?<kind>issue|pr) #(?<number>\d+)$/.exec(review.source ?? '');
+  const href = match && github(review, `${match.groups.kind === 'pr' ? 'pull' : 'issues'}/${match.groups.number}`);
+  return link(href, escapeHtml(review.source));
+};
+
+const filePath = file => file.split('/').map(encodeURIComponent).join('/');
+
+const commitNamed = review => commitLink(review, review.subject ? escapeHtml(review.subject) : short(review.commit));
+
+const pullRequest = review => {
+  if (review.pr) {
+    const number = Number(review.pr.number);
+    return link(github(review, `pull/${number}`), `#${number} ${escapeHtml(review.pr.title)}`);
+  }
+  return review.commit ? `from commit ${commitNamed(review)}` : 'unknown';
+};
+
+const fileAt = review => {
+  const at = review.line ? [review.file, review.line].join(':') : review.file;
+  const anchor = review.line ? `#L${Number(review.line)}` : '';
+  const href = review.commit && github(review, `blob/${encodeURIComponent(review.commit)}/${filePath(review.file)}${anchor}`);
+  return link(href, `<code>${escapeHtml(at)}</code>`);
+};
+
+const TARGETS = {
+  pr: ['Pull request', pullRequest],
+  commit: ['Commit', review => (review.commit ? commitNamed(review) : 'unknown')],
+  file: ['File', review => (review.file ? fileAt(review) : 'unknown')],
+};
+
+const subject = review => {
+  const [kind, what] = Object.hasOwn(TARGETS, review.target ?? '') ? TARGETS[review.target] : [escapeHtml(review.target ?? 'Unknown target'), () => ''];
+  return `<p class="subject"><span class="kind">${kind}</span> ${what(review)}</p>`;
+};
+
+const status = review => {
+  if (review.reviewed) { return `<p class="status">reviewed by ${escapeHtml(review.reviewedBy)} on ${when(review.reviewedOn)}</p>`; }
+  if (review.pending) { return '<p class="status">marked reviewed; its PR merges into main</p>'; }
+  const hash = escapeHtml(review.hash);
+  return `<p class="actions"><button type="button" data-mark="${hash}">Mark reviewed</button><button type="button" data-skip="${hash}">Skip</button></p>`;
+};
+
+const imageUrl = (review, name) => `/api/reviews/${escapeHtml(encodeURIComponent(review.hash))}/${escapeHtml(encodeURIComponent(name))}`;
+
+const image = (review, name) => `<img src="${imageUrl(review, name)}" alt="${escapeHtml(name)}" />`;
+
+// An image named by a bare file name loads from the review's own folder.
+const local = (review, html) =>
+  html.replace(/(?<start><img\b[^>]*\bsrc=")(?<name>[^"/:?#]+)"/g, (...match) => {
+    const { start, name } = match.at(-1);
+    return `${start}${imageUrl(review, name)}"`;
+  });
+
+const pull = (review, merged) =>
+  (merged
+    ? `<section class="pull-request">
+  <h2><a href="${escapeHtml(merged.url)}">#${Number(merged.number)}</a> ${escapeHtml(merged.title ?? '')}</h2>
+  <div class="body">${local(review, merged.html)}</div>
+</section>`
+    : '');
+
+// A pr flag's diff is its merge; without one it is only the flagged commit's, and the card says so.
+const ownCommitOnly = (review, files, merge) =>
+  review.target === 'pr' && files.length > 0 && !merge
+    ? '<p class="note">No merge commit found for this pull request: showing only its flagged commit.</p>'
+    : '';
+
+// One flag as a work order: who filed it and where as the header, then its commit's diff, the comment inline at the
+// flagged line or as the body, and a pr flag's merged pull request. A non-array second argument is that pull request.
+export const card = (review, second, merge = null, mergedPr = null) => {
+  const [files, merged] = Array.isArray(second) ? [second, mergedPr] : [[], second ?? null];
+  const classes = ['card', `level-${Number(review.level)}`, review.reviewed && 'reviewed', review.pending && 'pending'].filter(Boolean).join(' ');
+  return `<article class="${classes}">
+  <header>
+    <span class="stamp" title="level ${Number(review.level)}">L${Number(review.level)}</span>
+    <dl>
+      ${field('source', review.source && sourceLink(review))}
+      ${field('filed', review.created && when(review.created))}
+      ${field('commit', review.commit && commitLink(review, short(review.commit)))}
+    </dl>
+    ${status(review)}
+    ${subject(review)}
+  </header>
+  ${ownCommitOnly(review, files, merge)}
+  ${diffView(review, files)}
+  ${inline(review, files) ? '' : `<div class="body">${local(review, review.html)}</div>`}
+  ${pull(review, merged)}
+  ${review.images.length > 0 ? `<div class="images">${review.images.map(name => image(review, name)).join('')}</div>` : ''}
+</article>`;
+};

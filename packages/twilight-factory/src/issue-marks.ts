@@ -28,8 +28,6 @@ export interface IssueMarks {
   inReview: Set<number>;
   // Issues whose agent finished with commits that tf has not opened a pull request for yet (#1316).
   delivering: Set<number>;
-  // The red fixer's phase per red issue.
-  phases: Map<number, string>;
   // Issues whose agents ran out of tries, so tf asked Kevin (#514).
   asking: Set<number>;
   // How the own tests.yml run went on the head of a run-ci pull request that closes the issue (#891).
@@ -44,7 +42,6 @@ export const noMarks = (): IssueMarks => ({
   stuck: new Set(),
   inReview: new Set(),
   delivering: new Set(),
-  phases: new Map(),
   asking: new Set(),
   ci: new Map(),
 });
@@ -55,10 +52,10 @@ const CI_STATES: Record<FixCi, RowState> = { running: "TESTING", failed: "TESTS_
 
 // One state per row, derived on every render, never stored. First match wins: an agent at work wins over a conflict it
 // is there to fix, and a conflict over a plain open PR.
-export const issueState = (issue: IssueStatus, { working, conflicted, stuck, inReview, delivering, phases, asking, ci }: IssueMarks): RowState => {
+export const issueState = (issue: IssueStatus, { working, conflicted, stuck, inReview, delivering, asking, ci }: IssueMarks): RowState => {
   if (issue.state !== "open") { return issue.stateReason === "not_planned" ? "CLOSED" : "MERGED"; }
   const { number } = issue;
-  if (phases.get(number) === "question" || asking.has(number)) { return "NEEDS_KEVIN"; }
+  if (asking.has(number)) { return "NEEDS_KEVIN"; }
   if (working.has(number)) { return "WORKING"; }
   if (conflicted.has(number)) { return "CONFLICTED"; }
   if (stuck.has(number)) { return "STUCK"; }

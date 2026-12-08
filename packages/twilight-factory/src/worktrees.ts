@@ -1,8 +1,8 @@
 import { execFile } from "node:child_process";
-import { readdir, readFile, readlink } from "node:fs/promises";
+import { readdir, readFile, readlink, rm } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
-import type { client } from "twilight-gh";
+import type { RecentPullRequest } from "twilight-gh";
 import { processAlive } from "./agent-requests.js";
 import { hungMs, idle, SCHEDULED_BRANCH_PREFIX } from "./agent-worktree.js";
 import { loadConfig } from "./config.js";
@@ -19,6 +19,8 @@ const gitFailed = (error: unknown) => `git failed: ${failure(error)}`;
 interface Worktree {
   path: string;
   branch?: string;
+  // Its `.git` is gone, so git commands in it reach the main checkout instead (#1422).
+  prunable?: boolean;
 }
 
 // The main checkout is always listed first.
@@ -27,7 +29,7 @@ export const worktrees = async (cwd: string): Promise<Worktree[]> =>
     const lines = block.split("\n");
     const worktree = lines.find(line => line.startsWith("worktree "))!.slice("worktree ".length);
     const branch = lines.find(line => line.startsWith("branch refs/heads/"))?.slice("branch refs/heads/".length);
-    return { path: worktree, branch };
+    return { path: worktree, branch, prunable: lines.some(line => line.startsWith("prunable")) };
   });
 
 const inside = (dir: string, target: string) => target === dir || target.startsWith(`${dir}/`);
@@ -60,8 +62,8 @@ const workingAgent = async (dir: string) => {
   }
 };
 
-const reasonToKeep = async (main: string, { path: dir, branch }: Worktree & { branch: string }) => {
-  if (await git(dir, "status", "--porcelain")) { return "uncommitted changes"; }
+const reasonToKeep = async (main: string, { path: dir, branch, prunable }: Worktree & { branch: string }) => {
+  if (!prunable && (await git(dir, "status", "--porcelain"))) { return "uncommitted changes"; }
   if ((await git(main, "rev-list", "--count", `refs/heads/${branch}`, "--not", "--remotes")) !== "0") { return "unpushed commits"; }
   let pid: number | undefined;
   try {
@@ -73,7 +75,7 @@ const reasonToKeep = async (main: string, { path: dir, branch }: Worktree & { br
   const agent = await workingAgent(dir);
   if (agent) { return `its agent is working (${agent})`; }
   // A Claude Code subagent runs in its parent's process, so between commands only its changes show it is there (#687).
-  if (!(await idle(dir))) { return `it changed in the last ${Math.round(hungMs() / 60_000)} min, so an agent may still be working in it`; }
+  if (!(prunable || (await idle(dir)))) { return `it changed in the last ${Math.round(hungMs() / 60_000)} min, so an agent may still be working in it`; }
 };
 
 const succeeds = (cwd: string, ...args: string[]) => git(cwd, ...args).then(() => true, () => false);
@@ -82,13 +84,6 @@ export interface ClosedPullRequest {
   number: number;
   merged: boolean;
 }
-
-export type RecentPullRequest = Awaited<ReturnType<typeof recentPullRequests>>[number];
-
-export const recentPullRequests = async (github: ReturnType<typeof client>, repo: string) => {
-  const [owner, name] = repo.split("/") as [string, string];
-  return (await github.rest.pulls.list({ owner, repo: name, state: "all", sort: "updated", direction: "desc", per_page: 100 })).data;
-};
 
 // The newest pull request per branch, from the 100 most recently updated; older ones fall back to git.
 export const closedBranches = (recent: RecentPullRequest[]) => {
@@ -117,7 +112,13 @@ const remove = async (main: string, worktree: Worktree & { branch: string }, mer
   const reason = await reasonToKeep(main, worktree);
   if (reason) { return `kept ${name}: ${reason}`; }
   try {
-    await git(main, "worktree", "remove", worktree.path);
+    if (worktree.prunable) {
+      // A removal cut short, as by a loop restart, leaves the directory without its `.git`; `git worktree remove` refuses that (#1422).
+      await rm(worktree.path, { recursive: true, force: true });
+      await git(main, "worktree", "prune");
+    } else {
+      await git(main, "worktree", "remove", worktree.path);
+    }
   } catch (error) {
     return `kept ${name}: ${gitFailed(error)}`;
   }

@@ -15,12 +15,12 @@ import { addNotice, issueRows, type Notice, shownRows, treeRows } from "./issue-
 import type { IssueView } from "./issue-view.js";
 import { mergedFade } from "./merged-fade.js";
 import { fitPane, focusedComponent } from "./pane-layout.js";
-import { type FixPhase, label, loud, type ReviewBar, type RunTiming, rule, statusRow } from "./status-row.js";
+import { label, type RunTiming, rule, statusRow } from "./status-row.js";
 import type { IssueStatus } from "./pane-issues.js";
 
-export type Selection = number | "status" | "agent" | "review" | "release";
+export type Selection = number | "status" | "agent" | "release";
 
-const onStatusRow = (s: Selection | undefined): s is "status" | "agent" | "review" | "release" => typeof s === "string";
+const onStatusRow = (s: Selection | undefined): s is "status" | "agent" | "release" => typeof s === "string";
 
 // tf's state, then the most recently closed issues, then the open ones, pinned to the top of Pi. Newest open is on the bottom row.
 // A blank header of the same height keeps chat, and tf's notices, from starting under it.
@@ -28,7 +28,6 @@ export const pullRequestPane = (
   open: (ctx: ExtensionContext, number: number, row: () => IssueView | undefined, notices: () => Notice[]) => Promise<void>,
   openStatus: (ctx: ExtensionContext) => void,
   openAgent: (ctx: ExtensionContext) => void,
-  openReview: (ctx: ExtensionContext) => void,
   openRelease: (ctx: ExtensionContext) => void,
   dispatch: (ctx: ExtensionContext, number: number) => void,
 ) => {
@@ -41,11 +40,9 @@ export const pullRequestPane = (
   let state = "…";
   let running: Kind | undefined;
   let fixing: number[] = [];
-  let phase: FixPhase | undefined;
   let timing: RunTiming | undefined;
   let error: string | undefined;
   let agent: string | undefined;
-  let review: ReviewBar | undefined;
   let releaseDue = false;
   let warning: string | undefined;
   let tui: TUI | undefined;
@@ -67,7 +64,7 @@ export const pullRequestPane = (
   const fades = mergedFade(() => tui?.requestRender(), () => (focused() && typeof selected === "number" ? selected : undefined));
   const shown = () => shownRows(treeRows(fades.rows(pulls), expanded), height(tui?.terminal.rows ?? 0) - 2);
   const rowStops = () => ["status" as const, ...(error === undefined ? shown().map(row => row.issue.number) : [])];
-  const statusCells = (): Selection[] => ["status", ...(agent === undefined ? [] : (["agent"] as const)), ...(review ? (["review"] as const) : []), "release"];
+  const statusCells = (): Selection[] => ["status", ...(agent === undefined ? [] : (["agent"] as const)), "release"];
   const selectable = (): Selection[] => [...statusCells(), ...(error === undefined ? shown().map(row => row.issue.number) : [])];
   const move = (step: number) => {
     const visible = rowStops();
@@ -128,8 +125,6 @@ export const pullRequestPane = (
       openStatus(context);
     } else if (selected === "agent") {
       openAgent(context);
-    } else if (selected === "review") {
-      openReview(context);
     } else if (selected === "release") {
       openRelease(context);
     } else {
@@ -158,7 +153,7 @@ export const pullRequestPane = (
         ? issueRows(treeRows(fades.rows(pulls), expanded), expanded, marks, fades.opacity, theme, height(terminalRows) - 2, highlight, width, notices)
         : [theme.fg("error", ` issues: ${error}`)];
     const warned = warning === undefined ? "" : theme.fg("warning", ` · ⚠ ${warning}`);
-    const status = statusRow(` ${loud(label(state, running, fixing, phase, timing), theme)}${warned}`, agent, review, releaseDue, theme, highlight, width);
+    const status = statusRow(` ${label(state, running, fixing, timing)}${warned}`, agent, releaseDue, theme, highlight, width);
     const bottom = rule(width, theme, focused(), typeof highlight === "number");
     return [status, ...lines, bottom].map(line => truncateToWidth(line, width));
   };
@@ -235,22 +230,16 @@ export const pullRequestPane = (
         },
       );
     },
-    status: (text: string, inProgress?: Kind, issues: number[] = [], fixPhase?: FixPhase, runTiming?: RunTiming) => {
+    status: (text: string, inProgress?: Kind, issues: number[] = [], runTiming?: RunTiming) => {
       state = text.split("\n")[0] ?? text;
       running = inProgress;
       timing = runTiming;
       fixing = issues;
-      phase = fixPhase;
       update();
     },
     agent: (name: string | undefined) => {
       agent = name;
       if (selected === "agent" && name === undefined) { selected = "status"; }
-      update();
-    },
-    review: (bar: ReviewBar | undefined) => {
-      review = bar;
-      if (selected === "review" && !bar) { selected = "status"; }
       update();
     },
     warn: (text: string | undefined) => { warning = text; update(); },
@@ -270,10 +259,6 @@ export const pullRequestPane = (
     conflicted: (numbers: number[], inReview: number[] = []) => {
       marks.conflicted = new Set(numbers);
       marks.inReview = new Set(inReview);
-      update();
-    },
-    phases: (next: Map<number, string>) => {
-      marks.phases = next;
       update();
     },
     notice: (numbers: number[], text: string) => { addNotice(notices, numbers, text); update(); },

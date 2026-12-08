@@ -14,3 +14,9 @@ RUN corepack enable \
   && chmod -R a+rX /opt/corepack
 # corepack made Node's default compile cache as root above; specs run as the host user.
 RUN chmod -R a+rwX /tmp/node-compile-cache
+# The review site's browser specs (#1513). Keep the version equal to playwright-core in the root package.json:
+# each release drives only its own browser build.
+ENV PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright
+RUN HOME=/root pnpm dlx playwright-core@1.65.2 install --with-deps --only-shell chromium \
+  && rm -rf /var/lib/apt/lists/* /root/.cache /root/.local \
+  && chmod -R a+rX /opt/ms-playwright

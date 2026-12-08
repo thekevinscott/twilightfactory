@@ -1,5 +1,5 @@
 // Why something the mod ran failed (#835). The mod draws a fixed label per kind, never the process's own text.
-export type Failure = 'crashed' | 'timed-out' | 'refused' | 'denied' | 'no-agent-type' | 'hook-refused'
+export type Failure = 'crashed' | 'timed-out' | 'refused' | 'denied' | 'no-agent-type' | 'unregistered' | 'hook-refused'
 
 // What `tf state --json` prints, as far as the mod draws it.
 export interface Issue {
@@ -18,7 +18,7 @@ export interface Issue {
   note?: string
   // The open pull requests that close it.
   pullRequests?: number[]
-  // tf asked Kevin on it: the fixer gave up, or an agent ran out of tries.
+  // tf asked Kevin on it: an agent ran out of tries.
   asking?: true
   subIssues?: Issue[]
 }
@@ -30,8 +30,6 @@ export interface Main {
   started?: string
   typical?: number
   fixing?: number[]
-  // "question" once tf asked Kevin on a red issue.
-  phase?: 'question'
   lastRun?: number
   // The running tests run's progress so far.
   progress?: RunProgress
@@ -54,15 +52,6 @@ export interface RunProgress {
   failed: string[]
 }
 
-export interface Review {
-  text: string
-  // The bar alone, for a row too narrow for text.
-  bare?: string
-  full: boolean
-  // The newest commit a review record covers; none before the first review.
-  from?: string
-}
-
 export interface Release {
   due: boolean
   sha?: string
@@ -75,7 +64,6 @@ export interface Snapshot {
   // When tf's loop built this snapshot; a read may answer with an earlier one (#1238).
   builtAt?: string
   main?: Main
-  review?: Review
   release?: Release
   issues: Issue[]
   // Set when the issues could not be read, so none of them left the open list.
@@ -90,8 +78,6 @@ export interface Snapshot {
   noticeDetail?: string
   // When tf's loop said it was exiting on new code; set until a read answers again (#1278).
   restarting?: number
-  // The red fixer's phase, shown on the red issues' rows.
-  phase?: string
   warning?: string
   warnings?: Warning[]
   // Commits main lacks from origin/main, set once tf should have pulled them.
@@ -124,6 +110,12 @@ export interface IssueDetail {
   pullRequest?: IssuePullRequest
   // The URL of the newest open or merged pull request that closes the issue.
   closingPullRequest?: string
+}
+
+// The review view: open until back, showing the review site's URL once its server answers (#1400).
+export interface Review {
+  open: boolean
+  url: string
 }
 
 export type Tab = 'issue' | 'pr' | 'diff' | 'agent'
@@ -180,6 +172,6 @@ export interface Running {
 
 declare module 'claude-code' {
   interface PluginState {
-    tf: { snapshot: Shaped<Snapshot>; opened: Shaped<Opened>; diff: Shaped<string[]>; diffPage: Shaped<number>; reviewing: Shaped<string>; reviewUrl: Shaped<string>; fading: Shaped<Fading>; menu: Shaped<RunMenu>; agents: Shaped<Running[]>; expanded: Shaped<number[]>; settings: Shaped<SettingsView>; scheduled: Shaped<ScheduledView> }
+    tf: { snapshot: Shaped<Snapshot>; opened: Shaped<Opened>; review: Shaped<Review>; fading: Shaped<Fading>; menu: Shaped<RunMenu>; agents: Shaped<Running[]>; expanded: Shaped<number[]>; settings: Shaped<SettingsView>; scheduled: Shaped<ScheduledView> }
   }
 }

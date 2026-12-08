@@ -6,7 +6,7 @@ import { wanted } from './format'
 import { owns } from './issue'
 import { MENU_ROWS } from './menu'
 import { liveAgents } from './running'
-import type { Fading, Issue, Opened, RunMenu, Running, ScheduledView, SettingsView, Snapshot } from '../types'
+import type { Fading, Issue, Opened, Review, RunMenu, Running, ScheduledView, SettingsView, Snapshot } from '../types'
 
 // The pane's state, shared by the features that draw into it.
 
@@ -20,16 +20,7 @@ export const snapshot = atom({ plugin: 'tf', key: 'snapshot' } as const, { issue
 
 export const opened = atom({ plugin: 'tf', key: 'opened' } as const, { number: 0 } as Opened, { shape: 'opened-1' })
 
-export const diff = atom({ plugin: 'tf', key: 'diff' } as const, [] as string[], { shape: 'diff-1' })
-
-// The review draws its diff a page at a time: a line is up to four nodes, and the host refuses a tree over 20000 (#870).
-export const DIFF_PAGE = 2000
-
-export const diffPage = atom({ plugin: 'tf', key: 'diffPage' } as const, 0, { shape: 'diff-page-1' })
-
-// The rows a page of the diff draws: back, a row to the page before or after where there is one, and the page's lines.
-export const diffRows = (lines: string[], page: number) =>
-  1 + (page > 0 ? 1 : 0) + Math.min(DIFF_PAGE, lines.length - page * DIFF_PAGE) + ((page + 1) * DIFF_PAGE < lines.length ? 1 : 0)
+export const review = atom({ plugin: 'tf', key: 'review' } as const, { open: false, url: '' } as Review, { shape: 'review-1' })
 
 export const fading = atom({ plugin: 'tf', key: 'fading' } as const, { now: 0, issues: [] } as Fading, { shape: 'fading-1' })
 
@@ -75,11 +66,26 @@ export const session = {
   bar: false,
   // The rows and controls whose action is under way, by key (busy.ts).
   busy: new Set<string>(),
+  // The agents tf asked for whose task is still on its way from GitHub, by name: the row shows them from the ask (#1334).
+  starting: new Map<string, Running>(),
 }
 
 export async function refreshAgents($: EngineInterface) {
-  const live = await liveAgents($)
+  const listed = await liveAgents($)
+  const live = [...listed, ...[...session.starting.values()].filter(({ description }) => listed.every(agent => agent.description !== description))]
   if (JSON.stringify(live) !== JSON.stringify(await read($, agents))) { await update($, agents, () => live) }
+}
+
+export async function markStarting($: EngineInterface, agent: Running) {
+  session.starting.set(agent.description, agent)
+  await refreshAgents($)
+  $.ui.invalidate('ui.render')
+}
+
+export async function clearStarting($: EngineInterface, name: string) {
+  session.starting.delete(name)
+  await refreshAgents($)
+  $.ui.invalidate('ui.render')
 }
 
 // Rows the list or the issue view draws beyond what wanted counts: expanded sub-issues, fading rows, the command bar, the issue's agent, and room
@@ -101,10 +107,10 @@ async function extraRows($: EngineInterface, number: number) {
   return (await $.agent.list()).some(owns(number)) ? 1 : 0
 }
 
-export async function resize($: EngineInterface, review?: string[], page?: number) {
-  const shownDiff = review ?? (await read($, diff))
+export async function resize($: EngineInterface) {
   const shownIssue = await read($, opened)
-  const next = shownDiff.length > 0 ? diffRows(shownDiff, page ?? (await read($, diffPage))) : wanted(await read($, snapshot), shownIssue) + (await extraRows($, shownIssue.number))
+  // The review is one row: back and the URL.
+  const next = (await read($, review)).open ? 1 : wanted(await read($, snapshot), shownIssue) + (await extraRows($, shownIssue.number))
   if (next === session.paneRows || (await $.ui.panes()).every(pane => pane.id !== PANE)) { return }
   session.paneRows = next
   await $.ui.open({ id: PANE, title: TITLE, rows: session.paneRows })

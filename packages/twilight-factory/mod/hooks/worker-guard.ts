@@ -1,5 +1,7 @@
 import type { AgentReportInput, AgentReportResult, EngineInterface, Register } from 'claude-code'
 
+import { isWorkerType } from './worker'
+
 // tf delivers its agents' work, so they may neither run gh nor push. Matched by name as well as type: an agent the
 // model starts for an issue is general-purpose, and tf-worker's own hook never runs on it (#1131).
 const TF_AGENT = /^(?:(?:issue|pr) #\d+|agent [\w.-]+)$/
@@ -9,16 +11,13 @@ const PUSH = /(?:^|[\s;&|(`])git(?:\s+-[cC]\s+\S+|\s+--?[\w-]+(?:=\S+)?)*\s+push
 // The QA agent stages situations on the sample repo itself (agents/qa/system.md, #1248); tf's own repo stays off limits.
 const QA_AGENT = 'agent qa'
 const onSampleRepo = (command: string) => command.includes('sample-repo') && !command.includes('thekevinscott/twilightfactory')
-// The speed agent reads main's tests runs (agents/speed/system.md, #1310): one read-only `gh run` per command, nothing chained.
-const SPEED_AGENT = 'agent speed'
-const readsRuns = (command: string) => /^\s*gh\s+run\s+(?:list|view|download)(?:\s[^;&|\n`$()<>]*)?$/.test(command)
-const REASON = 'tf-worker: no gh and no git push. Commit your work; tf pushes it. To say something, write comment.md next to the state file.'
+const REASON = 'tf-worker: no gh and no git push. Commit your work; tf pushes it. To say something on a pull request, write comment.md next to the state file; on an issue, commit a review file.'
 // A hook fires on every hand-back; a memory rule only when the orchestrator recalls it (#1244).
 const PREMISE = "tf: before you file or relay this report, check its premise against Kevin's decisions. Where they conflict, the agent is wrong."
 
 async function tfAgent($: EngineInterface, agentId: string) {
   const agent = (await $.agent.list()).find(({ id }) => id === agentId)
-  return agent && (agent.type === 'tf-worker' || TF_AGENT.test(agent.description)) ? agent : undefined
+  return agent && (isWorkerType(agent.type) || TF_AGENT.test(agent.description)) ? agent : undefined
 }
 
 export function workerGuard(on: Parameters<Register>[0]) {
@@ -27,7 +26,6 @@ export function workerGuard(on: Parameters<Register>[0]) {
     if (!agent) { return next(e) }
     const command = String((e.input as { command?: unknown } | undefined)?.command ?? '')
     if (agent.description === QA_AGENT && onSampleRepo(command)) { return next(e) }
-    if (agent.description === SPEED_AGENT && readsRuns(command)) { return next(e) }
     return GH.test(command) || PUSH.test(command) ? { decision: 'deny', reason: REASON } : next(e)
   })
 }

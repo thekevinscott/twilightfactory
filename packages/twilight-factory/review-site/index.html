@@ -2,7 +2,133 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>tf review</title>
+    <link rel="stylesheet" href="./style.css" />
   </head>
-  <body></body>
+  <body>
+    <header class="masthead">
+      <h1>twilight <b>factory</b> · review</h1>
+      <svg class="skyline" viewBox="0 0 1200 56" preserveAspectRatio="none" aria-hidden="true">
+        <path d="M0 56V40h60V28h22v12h48V18h14V6h10v12h14v22h70V30l30-12v12l30-12v12l30-12v22h90V22h18V2h10v20h18v18h120V32h40V14h12v18h60V36l26-10v10l26-10v10l26-10v30h90V24h16V10h10v14h16v32h100V34h50V20h14v14h60V56Z" />
+        <rect class="lamp" x="152" y="10" width="3" height="3" />
+        <rect class="lamp" x="426" y="6" width="3" height="3" />
+        <rect class="lamp" x="1003" y="14" width="3" height="3" />
+      </svg>
+    </header>
+    <nav class="deck" aria-label="review files">
+      <button type="button" data-step="-1" aria-label="previous">&larr;</button>
+      <button type="button" data-step="1" aria-label="next">&rarr;</button>
+    </nav>
+    <main id="reviews"><p class="empty">Loading…</p></main>
+    <script type="module">
+      import { card } from "./card.js";
+      import { order, requeue, step } from "./deck.js";
+      import { expand } from "./diff.js";
+
+      const NONE = 'No review files in .tf/review/.';
+      const main = document.querySelector('#reviews');
+      const back = document.querySelector('[data-step="-1"]');
+      const forward = document.querySelector('[data-step="1"]');
+
+      let reviews = [];
+      let skipped = [];
+      let index = 0;
+      let shown = null;
+      // Each card's diff by hash, with what has been expanded in it.
+      let diffs = new Map();
+      // Each pr card's merge commit, null when the diff is only its own commit.
+      let merges = new Map();
+      const asked = new Set();
+
+      const show = () => {
+        shown = reviews[index]?.hash ?? null;
+        back.disabled = index === 0;
+        forward.disabled = index >= reviews.length - 1;
+        if (reviews.length === 0) {
+          main.replaceChildren(Object.assign(document.createElement('p'), { className: 'empty', textContent: NONE }));
+          return;
+        }
+        const review = reviews[index];
+        main.innerHTML = card(review, diffs.get(review.hash), merges.get(review.hash), pullRequests.get(review.hash));
+        if (review.commit && !asked.has(review.hash)) { fetchDiff(review.hash); }
+        if (review.target === 'pr' && !pullRequests.has(review.hash)) { showPullRequest(review); }
+      };
+
+      const fetchDiff = async hash => {
+        asked.add(hash);
+        const answer = await fetch(`/api/reviews/${encodeURIComponent(hash)}/diff`).catch(() => undefined);
+        const body = answer?.ok ? await answer.json() : { files: [], merge: null };
+        diffs.set(hash, body.files);
+        merges.set(hash, body.merge);
+        if (reviews[index]?.hash === hash) { show(); }
+      };
+
+      // A pr card's merged pull request, read once per page load (#1507).
+      const pullRequests = new Map();
+      const showPullRequest = async review => {
+        pullRequests.set(review.hash, undefined);
+        const answer = await fetch(`/api/reviews/${encodeURIComponent(review.hash)}/pull-request`).catch(() => undefined);
+        if (!answer?.ok) { return; }
+        pullRequests.set(review.hash, await answer.json());
+        if (shown === review.hash) { show(); }
+      };
+
+      const move = delta => {
+        index = step(index, delta, reviews.length);
+        show();
+      };
+
+      const load = async () => {
+        const answer = await fetch('/api/reviews');
+        const body = await answer.json();
+        if (!answer.ok) { throw new Error(body.error ?? `the review list answered ${answer.status}`); }
+        reviews = order(body, skipped);
+        diffs = new Map();
+        merges = new Map();
+        asked.clear();
+        const kept = reviews.findIndex(review => review.hash === shown);
+        index = step(kept === -1 ? index : kept, 0, reviews.length);
+        show();
+      };
+
+      back.addEventListener('click', () => move(-1));
+      forward.addEventListener('click', () => move(1));
+
+      document.addEventListener('keydown', event => {
+        if (event.target.closest?.('input, textarea, select')) { return; }
+        if (event.key === 'ArrowLeft') { move(-1); }
+        if (event.key === 'ArrowRight') { move(1); }
+      });
+
+      main.addEventListener('click', event => {
+        const more = event.target.closest('[data-expand]');
+        const files = more && diffs.get(reviews[index]?.hash);
+        if (!files) { return; }
+        const which = Number(more.dataset.file);
+        diffs.set(reviews[index].hash, files.with(which, expand(files[which], Number(more.dataset.hunk), more.dataset.expand)));
+        show();
+      });
+
+      main.addEventListener('click', async event => {
+        const button = event.target.closest('[data-mark]');
+        if (!button) { return; }
+        button.disabled = true;
+        await fetch(`/api/reviews/${encodeURIComponent(button.dataset.mark)}/reviewed`, { method: 'POST' });
+        await load();
+      });
+
+      main.addEventListener('click', event => {
+        const button = event.target.closest('[data-skip]');
+        if (!button) { return; }
+        skipped = requeue(skipped, button.dataset.skip);
+        reviews = order(reviews, skipped);
+        show();
+      });
+
+      const reload = () => load().catch(error => { main.textContent = error.message; });
+      reload();
+      import.meta.hot?.on('tf:reviews', reload);
+    </script>
+  </body>
 </html>

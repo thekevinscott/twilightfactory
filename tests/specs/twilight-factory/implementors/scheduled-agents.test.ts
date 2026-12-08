@@ -38,6 +38,14 @@ const setup = () => {
     github: github.github,
     repo,
     cwd,
+    // #1468: the run's pull requests come from gh's issue-to-PR map, here the test's own list.
+    pullRequests: {
+      branch: async (branch: string) =>
+        (pulls as { number: number; state: string; merged_at: string | null; head: { ref: string; sha: string } }[])
+          .filter(({ head }) => head.ref === branch)
+          .map(pr => ({ number: pr.number, branch: pr.head.ref, headSha: pr.head.sha, merged: pr.merged_at !== null, draft: false, url: '', closed: pr.state === 'closed' })),
+      refresh: () => undefined,
+    },
     launch: (name: string) => async (worktree: string, file: string) => { launched.push({ name, dir: worktree, stateFile: file }); },
   };
   const dir = path.join(cwd, '.worktrees', 'agent-qa');
@@ -114,6 +122,45 @@ test('A finished run with commits opens a pull request from agent-<name>, with a
   expect(github.requests.some(({ body }) => String(body?.query).includes('EnableAutoMerge'))).toBe(true);
 });
 
+const report = (dir: string) => {
+  mkdirSync(path.join(dir, '.state/issues'), { recursive: true });
+  writeFileSync(path.join(dir, '.state/issues/stale.md'), '# Help text is stale\n\nIt names a gone command.\n');
+};
+
+const filedIssues = (requests: ReturnType<typeof fakeGitHub>['requests']) =>
+  posted(requests).filter(({ path: url }) => url === '/repos/owner/name/issues');
+
+test('A finished run with commits and reports opens its pull request and files its issues on the same step', async () => {
+  const { dir, github, readState, withState, step } = setup();
+  await step();
+  git(dir, 'commit', '-q', '--allow-empty', '-m', 'Fix the README');
+  report(dir);
+  withState({ ...readState(), state: 'complete', tries: 1 });
+  expect(await step()).toBe('AGENT');
+  expect(github.requests.some(({ body }) => String(body?.query).includes('PullRequestCreate'))).toBe(true);
+  const filed = filedIssues(github.requests);
+  expect(filed).toHaveLength(1);
+  expect(filed[0]).toMatchObject({ body: { title: 'Help text is stale', labels: ['qa'] } });
+  expect(existsSync(path.join(dir, '.state/issues/stale.md'))).toBe(false);
+});
+
+test('A finished run whose pull request closed unmerged still files its reports, and the next fire starts a new run', async () => {
+  const { dir, github, pulls, readState, withState, step } = setup();
+  await step(Date.parse('2026-12-05T04:00:00Z'));
+  git(dir, 'commit', '-q', '--allow-empty', '-m', 'Fix the README');
+  git(dir, 'push', '-q', 'origin', 'HEAD:refs/heads/agent-qa');
+  git(dir, 'fetch', '-q', 'origin', 'agent-qa:refs/remotes/origin/agent-qa');
+  pulls.push({ number: 40, state: 'closed', merged_at: null, head: { ref: 'agent-qa', sha: git(dir, 'rev-parse', 'HEAD') } });
+  report(dir);
+  withState({ ...readState(), state: 'complete', tries: 1 });
+  expect(await step(Date.parse('2026-12-05T05:00:00Z'))).toBe('AGENT');
+  const filed = filedIssues(github.requests);
+  expect(filed).toHaveLength(1);
+  expect(filed[0]).toMatchObject({ body: { title: 'Help text is stale', labels: ['qa'] } });
+  expect(existsSync(path.join(dir, '.state/issues/stale.md'))).toBe(false);
+  expect(await step()).toBe('NEW_RUN');
+});
+
 test('A fire since the last run starts a new run from the latest main', async () => {
   const { cwd, dir, readState, withState, step } = setup();
   await step(Date.parse('2026-12-05T04:00:00Z'));
@@ -133,6 +180,24 @@ test('An open pull request from the last run holds the next run back', async () 
   withState({ ...readState(), state: 'complete', tries: 1 });
   expect(await step()).not.toBe('NEW_RUN');
   expect(git(dir, 'log', '-1', '--format=%s')).toBe('Fix the README');
+});
+
+// #1539: each run starts from main, so its push must replace the last run's agent-<name>, not build on it.
+test("A new run's delivery replaces the last run's agent-<name> branch with only its own commits", async () => {
+  const { cwd, dir, origin, pulls, readState, withState, step } = setup();
+  await step(Date.parse('2026-12-05T04:00:00Z'));
+  git(dir, 'commit', '-q', '--allow-empty', '-m', 'First run');
+  withState({ ...readState(), state: 'complete', tries: 1 });
+  expect(await step(Date.parse('2026-12-05T05:00:00Z'))).toBe('AGENT');
+  expect(git(origin, 'log', '-1', '--format=%s', 'agent-qa')).toBe('First run');
+  pulls.push({ number: 40, state: 'closed', merged_at: '2026-12-05T06:00:00Z', head: { ref: 'agent-qa', sha: git(dir, 'rev-parse', 'HEAD') } });
+  git(cwd, 'commit', '-q', '--allow-empty', '-m', 'later');
+  git(cwd, 'push', '-q', 'origin', 'main');
+  expect(await step()).toBe('NEW_RUN');
+  git(dir, 'commit', '-q', '--allow-empty', '-m', 'Second run');
+  withState({ ...readState(), state: 'complete', tries: 1 });
+  expect(await step()).toBe('AGENT');
+  expect(git(origin, 'log', '--format=%s', 'main..agent-qa')).toBe('Second run');
 });
 
 test('A scheduled run asks the mod for a subagent named by its agent', async () => {

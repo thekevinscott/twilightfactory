@@ -48,7 +48,7 @@ const withSettings = (settings?: Record<string, unknown>) => {
 
 // Up from the first issue to the status, then right past review and release to the settings button.
 const openSettings = async (term: Term) => {
-  await expectTerminal(term.getByText(/review [▱▰]+/)).toBeVisible({ timeout: 15_000 });
+  await expectTerminal(term.getByText(/review +release/)).toBeVisible({ timeout: 15_000 });
   term.write('\x18');
   term.write('\t');
   await until(ringHolds(term, /#91 /));
@@ -71,7 +71,7 @@ const start = (terminal: Parameters<typeof startClaude>[0], cwd: string, log: st
 test('The status row ends in a settings button, right of release and the robot button (#1239)', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const term = start(terminal, withSettings(), log);
-  await expectTerminal(term.getByText(/tests running \(plain\) +review .* +release +🤖 +⚙/)).toBeVisible({ timeout: 15_000 });
+  await expectTerminal(term.getByText(/tests running \(plain\) +review +release +🤖 +⚙/)).toBeVisible({ timeout: 15_000 });
 }, 60_000);
 
 test('Enter on the settings button opens a popover of each setting over the list, and Esc in it closes it and rings ⚙', async ({ terminal }) => {
@@ -95,11 +95,27 @@ test('With no settings yet, the settings popover shows auto-pickup off, and Ente
   const cwd = withSettings();
   const term = start(terminal, cwd, log);
   await openSettings(term);
-  await expectTerminal(term.getByText(/auto-pickup +off/)).toBeVisible({ timeout: 15_000 });
-  await until(ringHolds(term, /^off$/));
+  await expectTerminal(term.getByText(/auto-pickup +◯━ off/)).toBeVisible({ timeout: 15_000 });
+  await until(ringHolds(term, /off$/));
   term.write('\r');
   await expect.poll(() => JSON.parse(readFileSync(path.join(cwd, '.twilightfactory/state.json'), 'utf8')), { timeout: 15_000 }).toEqual({ 'auto-pickup': true });
-  await expectTerminal(term.getByText(/auto-pickup +on/)).toBeVisible({ timeout: 15_000 });
+  await expectTerminal(term.getByText(/auto-pickup +━● on/)).toBeVisible({ timeout: 15_000 });
+}, 60_000);
+
+// #1452: what the popover draws between its borders on the row with the given text.
+const popoverRow = (term: Term, row: number, text: string) =>
+  // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall's one way to read a cell's style.
+  new RegExp(`│(?<inner>[^│]*${text}[^│]*)│`, 'u').exec(Array.from({ length: COLS }, (_, col) => term._getCharAt(row, col).data || ' ').join(''))?.groups?.inner;
+
+// #1452: the toggle row fills the popover, so the long issue title beneath does not show through, and its value is a
+// toggle at the right edge.
+test('The settings popover draws auto-pickup as a toggle at the right edge, over the row beneath', async ({ terminal }) => {
+  const { log } = await proxyRequests();
+  const term = start(terminal, withSettings({ 'auto-pickup': true }), log);
+  await openSettings(term);
+  await expectTerminal(term.getByText('auto-pickup')).toBeVisible({ timeout: 15_000 });
+  const row = rowOf(term, 'auto-pickup');
+  await vi.waitFor(() => expect(popoverRow(term, row ?? -1, 'auto-pickup')).toMatch(/^auto-pickup +━● on$/), { timeout: 15_000 });
 }, 60_000);
 
 // Left and right move the input's cursor: "drak" is fixed to "dark" in place.

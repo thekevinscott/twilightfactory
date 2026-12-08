@@ -1,0 +1,9 @@
+target = "file"
+commit = "9c3952d8"
+file = "packages/twilight-factory/src/implementors/issue.ts"
+line = 86
+column = 1
+level = 1
+comment = "After a PR closes unmerged, the agent's later commits are rebased onto origin/main. When that conflicts, tf keeps them under refs/tf/undelivered/<branch> and still resets the branch, rather than leaving the rebase for the agent. Picked without Kevin."
+source = "issue #1518"
+created = 2026-12-08T02:40:32Z

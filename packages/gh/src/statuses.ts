@@ -13,29 +13,42 @@ const split = (repo: string) => {
   return { owner, repo: name };
 };
 
-// When tf last dispatched tests on `sha`, if it ever did.
-export const testsDispatchedAt = async (github: Octokit, repo: string, sha: string): Promise<Date | undefined> => {
+// tf's newest tf/tests mark on `sha`: pending once a dispatch went through, error once GitHub refused one.
+const lastMark = async (github: Octokit, repo: string, sha: string) => {
   const { data } = await github.rest.repos.listCommitStatusesForRef({ ...split(repo), ref: sha, per_page: 100 });
-  const status = data.find(({ context }) => context === TESTS_STATUS);
-  return status ? new Date(status.created_at) : undefined;
+  return data.find(({ context }) => context === TESTS_STATUS);
 };
 
-export const markTestsDispatched = async (github: Octokit, repo: string, sha: string, kind: Kind): Promise<void> => {
-  await github.rest.repos.createCommitStatus({
-    ...split(repo),
-    sha,
-    state: "pending",
-    context: TESTS_STATUS,
-    description: `tf dispatched ${WORKFLOW} (${kind})`,
-  });
+// When tf last dispatched tests on `sha`, if it ever did and GitHub took it.
+export const testsDispatchedAt = async (github: Octokit, repo: string, sha: string): Promise<Date | undefined> => {
+  const status = await lastMark(github, repo, sha);
+  return status?.state === "pending" ? new Date(status.created_at) : undefined;
 };
 
-// Dispatches tests on main and marks `sha`, unless tf marked it within the grace.
-export const dispatchOnce = async (github: Octokit, dispatcher: Octokit, repo: string, sha: string, kind: Kind): Promise<void> => {
-  const marked = await testsDispatchedAt(github, repo, sha);
-  if (marked !== undefined && Date.now() - marked.getTime() < DISPATCH_GRACE) {
-    return;
+// Whether GitHub refused tf's last dispatch of tests on `sha`, for the pane (#1343).
+export const testsDispatchFailed = async (github: Octokit, repo: string, sha: string): Promise<boolean> =>
+  (await lastMark(github, repo, sha))?.state === "error";
+
+const mark = async (github: Octokit, repo: string, sha: string, state: "pending" | "error", description: string) => {
+  await github.rest.repos.createCommitStatus({ ...split(repo), sha, state, context: TESTS_STATUS, description });
+};
+
+export const markTestsDispatched = (github: Octokit, repo: string, sha: string, kind: Kind): Promise<void> =>
+  mark(github, repo, sha, "pending", `tf dispatched ${WORKFLOW} (${kind})`);
+
+// Dispatches tests on main and marks `sha`, unless tf marked it within the grace: then it returns that mark's time.
+// A refused dispatch marks `sha` once per streak, as GitHub caps the statuses on one commit, and still rejects.
+export const dispatchOnce = async (github: Octokit, dispatcher: Octokit, repo: string, sha: string, kind: Kind): Promise<Date | undefined> => {
+  const last = await lastMark(github, repo, sha);
+  if (last?.state === "pending" && Date.now() - new Date(last.created_at).getTime() < DISPATCH_GRACE) {
+    return new Date(last.created_at);
   }
-  await startRun(dispatcher, repo, kind);
+  try {
+    await startRun(dispatcher, repo, kind);
+  } catch (error) {
+    if (last?.state !== "error") { await mark(github, repo, sha, "error", `tf could not dispatch ${WORKFLOW}`).catch(() => undefined); }
+    throw error;
+  }
   await markTestsDispatched(github, repo, sha, kind);
+  return undefined;
 };

@@ -1,5 +1,5 @@
 import type { Octokit } from "@octokit/rest";
-import { type Kind, RED_LABEL, type Run, WORKFLOW } from "./runs.js";
+import { type Kind, RED_LABEL, RUN_CI_LABEL, type Run, WORKFLOW } from "./runs.js";
 
 const split = (repo: string) => {
   const [owner = "", name = ""] = repo.split("/");
@@ -12,6 +12,14 @@ export const commentOnIssue = async (github: Octokit, repo: string, number: numb
 
 export const issueComments = async (github: Octokit, repo: string, number: number): Promise<string[]> =>
   (await github.rest.issues.listComments({ ...split(repo), issue_number: number, per_page: 100 })).data.map(({ body }) => body ?? "");
+
+// The same read as `issueComments`, so a held client answers it from that one.
+export const authoredIssueComments = async (github: Octokit, repo: string, number: number): Promise<{ author: string; createdAt: string; body: string }[]> =>
+  (await github.rest.issues.listComments({ ...split(repo), issue_number: number, per_page: 100 })).data.map(comment => ({
+    author: comment.user?.login ?? "",
+    createdAt: comment.created_at,
+    body: comment.body ?? "",
+  }));
 
 export const datedIssueComments = async (github: Octokit, repo: string, number: number): Promise<{ body: string; createdAt: string }[]> =>
   (await github.paginate(github.rest.issues.listComments, { ...split(repo), issue_number: number, per_page: 100 })).map(comment => ({
@@ -33,25 +41,11 @@ export const closingIssues = async (github: Octokit, repo: string, number: numbe
   return result.repository.pullRequest?.closingIssuesReferences.nodes.map(issue => issue.number) ?? [];
 };
 
-// "Main is green" judges a pull request with this label by its own tests.yml run rather than main's.
-export const RUN_CI_LABEL = "run-ci";
 
-// A pull request that closes an open red issue fixes main, so it opts into its own run.
-// Reconciled on every refresh rather than on open, so a fix opened while tf was down still gets the label.
-// `red` is the list the state read already fetched; with none known there is nothing to label.
-export const labelRedFixes = async (github: Octokit, repo: string, red: number[]): Promise<number[]> => {
-  if (red.length === 0) { return []; }
-  const { data } = await github.rest.pulls.list({ ...split(repo), state: "open", per_page: 100 });
-  const labeled: number[] = [];
-  for (const { number, labels } of data) {
-    if (labels.some(label => label.name === RUN_CI_LABEL)) { continue; }
-    const closes = await closingIssues(github, repo, number);
-    if (closes.some(issue => red.includes(issue))) {
-      await github.rest.issues.addLabels({ ...split(repo), issue_number: number, labels: [RUN_CI_LABEL] });
-      labeled.push(number);
-    }
+export const labelRunCi = async (github: Octokit, repo: string, numbers: number[]): Promise<void> => {
+  for (const number of numbers) {
+    await github.rest.issues.addLabels({ ...split(repo), issue_number: number, labels: [RUN_CI_LABEL] });
   }
-  return labeled;
 };
 
 export interface PullRequestDetail {
@@ -96,7 +90,6 @@ const blockedSince = ({ isDraft, mergeStateStatus, autoMergeRequest, commits }: 
   return times.toSorted((a, b) => Date.parse(a) - Date.parse(b)).at(-1);
 };
 
-// <FLAG:2> Ten minutes: GitHub takes a minute or two to settle a merge state after a check finishes, so a shorter wait flickers.
 export const STUCK_AFTER_MS = 10 * 60_000;
 
 export const isStuck = ({ blockedSince: since }: PullRequestDetail, now = Date.now()) =>
@@ -166,31 +159,40 @@ export {
   openRedIssues,
   PR_WORKFLOW,
   RED_LABEL,
+  RUN_CI_LABEL,
   type Run,
   recentRuns,
   runKind,
   WORKFLOW,
 } from "./runs.js";
 export * from "./client.js";
+export * from "./request-path.js";
 export * from "./events.js";
 export * from "./gh.js";
 export * from "./pull-requests.js";
+export * from "./pull-request-reads.js";
 export * from "./summaries.js";
 export * from "./app.js";
 export * from "./releases.js";
 export * from "./jobs.js";
 export * from "./fix-pull-requests.js";
+export * from "./open-pull-requests.js";
 export * from "./statuses.js";
 export * from "./progress.js";
 export * from "./agent.js";
 export * from "./epics.js";
 export * from "./issues.js";
+export * from "./issue-lists.js";
 export * from "./fix.js";
 export * from "./flake.js";
 export * from "./mark-ready.js";
 export * from "./issue-pull-request.js";
+export * from "./issue-pull-request-map.js";
 export * from "./endpoint-cache.js";
 export * from "./subscriptions.js";
+export * from "./sign-in.js";
 export * from "./waits-on.js";
+export * from "./agent-prompts.js";
 export type { Issue, IssueComment, LabeledIssue } from "./issue-watchers.js";
+export type { PullRequestCheck, PullRequestHead, PullRequestRun } from "./pull-request-head-watchers.js";
 export type { SubIssueChange } from "./sub-issues.js";

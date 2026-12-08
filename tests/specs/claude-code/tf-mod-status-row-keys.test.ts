@@ -18,18 +18,18 @@ const ringed = (term: ReturnType<typeof startClaude>) => () =>
 test('Up from the first issue rings the status, and left and right walk the status row', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const term = startClaude(terminal, { mod, env: { ...proxyEnv('claude-code/issue-row-robot-long', log), GH_TOKEN: 'gho_mod' }, cols: COLS, cwd: gitRepo() });
-  await expectTerminal(term.getByText(/review [▱▰]+/)).toBeVisible({ timeout: 15_000 });
+  await expectTerminal(term.getByText(/review +release/)).toBeVisible({ timeout: 15_000 });
   term.write('\x18');
   term.write('\t');
   await expect.poll(ringed(term)).toContainEqual(expect.stringMatching(/#91 /));
   term.write('\x1b[A');
   await expect.poll(ringed(term)).toContainEqual(expect.stringMatching(/tests running \(plain\)$/));
   term.write('\x1b[C');
-  await expect.poll(ringed(term)).toContainEqual(expect.stringMatching(/^review /));
+  await expect.poll(ringed(term)).toContainEqual(expect.stringMatching(/^review$/));
   term.write('\x1b[C');
   await expect.poll(ringed(term)).toContainEqual(expect.stringMatching(/^release/));
   term.write('\x1b[D');
-  await expect.poll(ringed(term)).toContainEqual(expect.stringMatching(/^review /));
+  await expect.poll(ringed(term)).toContainEqual(expect.stringMatching(/^review$/));
   term.write('\x1b[D');
   await expect.poll(ringed(term)).toContainEqual(expect.stringMatching(/tests running \(plain\)$/));
 }, 60_000);

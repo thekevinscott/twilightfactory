@@ -5,7 +5,8 @@ Runs one scheduled agent: an agent defined in `agents/<name>/` that tf starts on
 An agent is a folder:
 
 - `agents/<name>/system.md`: the agent's brief.
-- `agents/<name>/agent.json`: its config. `name` is the folder's name. `cron` is a five-field cron expression, read in UTC. `label` goes on the issues it files. `"disabled": true` keeps tf from scheduling it.
+- `agents/<name>/agent.json`: its config. `name` is the folder's name. `cron` is a five-field cron expression, read in UTC. `label` goes on the issues it files. `"disabled": true` keeps tf from scheduling it. `runs`, optional, is how many of main's last `tests.yml` runs tf fetches into the worktree for it (#1395).
+- `agents/<name>/notes/`: optional. tf's prompt tells every agent the folder is there for its own long-running notes, committed with its work, and leaves the use to the agent (#1360).
 
 `tf run` runs this machine on every tick, once per agent (`src/scheduled-agents.ts`, #1125).
 
@@ -29,7 +30,7 @@ flowchart TD
 ```
 
 Actions:
-- **NEW_RUN**: checks out `.worktrees/agent-<name>` on `agent-<name>` from `origin/main`, creating it or resetting it, and writes the state file as `{ "state": "not-started", "tries": 0, "due": <the cron's latest fire> }`. The next tick enters the agent machine.
+- **NEW_RUN**: checks out `.worktrees/agent-<name>` on `agent-<name>` from `origin/main`, creating it or resetting it, fetches main's last `runs` tests runs into `.state/runs/` when `agent.json` asks for them, and writes the state file as `{ "state": "not-started", "tries": 0, "due": <the cron's latest fire> }`. The next tick enters the agent machine.
 - **AGENT**: runs the [agent machine](../agent/README.md) with the scheduled parameters. Its subagent is named `agent <name>`, and its brief is `system.md`, which the mod fetches with `tf prompt agent <name>`. Its commits go to `agent-<name>` with a force push, as each run starts the branch afresh from `main`.
 - **WAIT**: nothing.
 
@@ -39,6 +40,7 @@ Decisions:
 - An open pull request from the last run holds the next run back, so the pull-request machine and a new run never share the worktree.
 - tf's sweep of merged and closed branches leaves `agent-*` worktrees alone, or the state file would go with them and the agent would run again right away.
 - The agent never touches GitHub. It reports through tf: its commits become a pull request, and each file it writes to `.state/issues/` becomes an issue. When the run finishes, tf files them with `fileReportedIssues` (#1120), under `agent.json`'s `label` and naming the run; `comment.md` is never posted. A run with both opens the pull request and files the issues. A run with neither files nothing.
+- The agent has no `gh`, so tf reads the GitHub data it needs through `twilight-gh` before it starts (#1395): `runs.json`, and per run `<id>/jobs.json` and `<id>/<job id>.log`. A failed fetch leaves the state file as it was, so the next tick tries the new run again. tf never reads these files back.
 - Cron times are UTC, so a run doesn't move with the host's time zone.
 
 ## API

@@ -1,0 +1,5 @@
+packages:
+  - "."
+# esbuild ships its binary as an optional dependency; its postinstall only checks it.
+allowBuilds:
+  esbuild: false

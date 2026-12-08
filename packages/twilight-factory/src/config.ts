@@ -5,6 +5,8 @@ import { promisify } from "node:util";
 import type { z } from "zod";
 
 export const CONFIG_FILE = ".twilightfactory.toml";
+// Gitignored, for values of one machine, e.g. the review server's host (#1401).
+export const LOCAL_CONFIG_FILE = ".twilightfactory.local.toml";
 
 const schema = (zod: typeof z) =>
   zod.object({
@@ -12,19 +14,19 @@ const schema = (zod: typeof z) =>
     refresh_ms: zod.number().int().positive().optional(),
     // How often tf polls each GitHub input of its machines; a change reruns only the machines that read it (#448).
     watch_ms: zod.number().int().positive().optional(),
-    // The review bar's maximum: unreviewed lines that fill it.
-    review_chunk_size: zod.number().int().positive().default(1000),
     // A shell command run at the repo root each time tf fast-forwards main, e.g. to rebuild tf itself.
     after_pull: zod.string().optional(),
     // A shell command run in each agent worktree tf creates, before the agent starts, e.g. to install dependencies (#1265).
     worktree_setup: zod.string().optional(),
     // A shell command that reads main's tests state as JSON on stdin and prints true when tests on main are due (#1301).
     tests_due: zod.string().optional(),
+    // Passed through to Vite's `server` options for the review site, e.g. `host` (#1401).
+    review: zod.object({ server: zod.record(zod.string(), zod.unknown()).optional() }).optional(),
   });
 
 export type Config = z.infer<ReturnType<typeof schema>> & { warning?: string };
 
-const fail = (reason: string) => new Error(`${CONFIG_FILE}: ${reason}`);
+const fail = (reason: string, file = CONFIG_FILE) => new Error(`${file}: ${reason}`);
 
 const read = async (file: string): Promise<string | undefined> => {
   try {
@@ -35,18 +37,29 @@ const read = async (file: string): Promise<string | undefined> => {
   }
 };
 
+type Table = Record<string, unknown>;
+const isTable = (value: unknown): value is Table => typeof value === "object" && value !== null && !Array.isArray(value);
+
+const merge = (base: Table, over: Table): Table =>
+  Object.fromEntries([...Object.entries(base), ...Object.entries(over).map(([key, value]) => {
+    const under = base[key];
+    return [key, isTable(under) && isTable(value) ? merge(under, value) : value];
+  })]);
+
 // Parsers load lazily so the config never slows startup (#274).
 // Unknown keys only warn: a tf started before a PR added a key must still apply the keys it knows (#401).
 export const loadConfig = async (cwd: string): Promise<Config> => {
   const { stdout } = await promisify(execFile)("git", ["rev-parse", "--show-toplevel"], { cwd });
-  const text = await read(path.join(stdout.trim(), CONFIG_FILE));
+  const root = stdout.trim();
   const { parse, TomlError } = await import("smol-toml");
-  let table: Record<string, unknown>;
-  try {
-    table = parse(text ?? "");
-  } catch (error) {
-    throw error instanceof TomlError ? fail(`not valid TOML at line ${error.line}`) : error;
-  }
+  const tableOf = async (file: string): Promise<Table> => {
+    try {
+      return parse((await read(path.join(root, file))) ?? "");
+    } catch (error) {
+      throw error instanceof TomlError ? fail(`not valid TOML at line ${error.line}`, file) : error;
+    }
+  };
+  const table = merge(await tableOf(CONFIG_FILE), await tableOf(LOCAL_CONFIG_FILE));
   const known = schema((await import("zod")).z);
   const result = known.safeParse(table);
   if (!result.success) {

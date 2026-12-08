@@ -6,7 +6,7 @@ import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { promisify } from "node:util";
 import { githubRepo } from "./github-repo.js";
-import { answerWarnings } from "./main-label.js";
+import { answerWarnings, type Warning } from "./main-label.js";
 
 // One Claude Code session per repository writes: the oldest whose tf-session unit runs. tf's loop answers
 // for it over HTTP on a Unix socket, and derives it from systemd on every call, so a restart changes nothing.
@@ -47,20 +47,36 @@ export const activeSession = async (repo: string): Promise<string | undefined> =
 export interface LoopReads {
   state: () => Promise<object>;
   status: () => Promise<string[]>;
+  issue?: (number: number) => Promise<object>;
+  prompt?: (kind: "issue" | "pr", number: number) => Promise<object>;
+  // The rest read the checkout's one dirsql instance, which is the loop's (#1474).
+  agentPrompt?: (name: string) => Promise<object>;
+  settings?: { list: () => Promise<object>; set: (key: string, value: unknown) => Promise<object> };
+  agents?: () => Promise<object[]>;
+  reviews?: {
+    list: () => Promise<object[]>;
+    image: (hash: string, name: string) => Promise<string | undefined>;
+    mark: (hash: string) => Promise<{ found: boolean; url?: string }>;
+    // Answers once the review files change past `seen`, so the review site pushes them to its page (#1482).
+    changed: (seen: number) => Promise<number>;
+    // The flagged commit's diff, read from git (#1504).
+    diff: (hash: string) => Promise<object>;
+    // A `target = "pr"` review's merged pull request, read from GitHub only when its card shows (#1507).
+    pullRequest?: (hash: string) => Promise<object | undefined>;
+  };
 }
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
-// A snapshot reads GitHub and took up to 13s, past the mod's wait (#1231). A read waits this long for a fresh one,
-// then takes the last one built; the build in flight still finishes, for the next read.
-const FRESH_MS = 5000;
+// A build reads GitHub, whose queue can hold it past the mod's wait (#1231, #1352). A read answers at once with the
+// last one built and starts the next; only the first read waits for one.
 // A build that never finishes would be joined by every read forever (#1237). Past this it is dropped and reported.
 const BUILD_MS = 30_000;
 
 class DeadlinePassed extends Error {}
 
 const latest = (build: () => Promise<object>, buildMs: number) => {
-  let last: object | undefined;
+  let last: { builtAt: string; warnings?: object[] } | undefined;
   let missed: DeadlinePassed | undefined;
   let building: Promise<object> | undefined;
   const deadline = () =>
@@ -90,16 +106,10 @@ const latest = (build: () => Promise<object>, buildMs: number) => {
     const fresh = rebuild();
     const shown = last;
     if (!shown) { return fresh; }
-    const stale = missed;
-    const late = sleep(FRESH_MS, undefined, { ref: false }).then(() => {
-      if (stale) { throw stale; }
-      return shown;
-    });
-    const settled = fresh.catch((error: unknown) => {
-      if (error instanceof DeadlinePassed) { throw error; }
-      return shown;
-    });
-    return Promise.race([settled, late]);
+    fresh.catch(() => undefined);
+    if (!missed) { return Promise.resolve(shown); }
+    const late: Warning = { kind: "deadline", text: "GitHub is slow: the last read passed its deadline" };
+    return Promise.resolve({ ...shown, warnings: [late, ...(shown.warnings ?? [])] });
   };
 };
 
@@ -118,9 +128,41 @@ export const serveActiveSession = (repo: string, reads?: LoopReads, { buildMs = 
   // systemd keeps the loop single, so a socket already there is left by a loop that died.
   rmSync(file, { force: true });
   const state = reads && latest(reads.state, buildMs);
+  const lines = reads && latest(async () => ({ lines: await reads.status() }), buildMs);
   const readsAt = new Map<string, (url: URL) => Promise<object>>(
-    reads && state ? [["/state", url => withAnswerWarnings(repo, state, url.searchParams.get("session") ?? undefined)], ["/status", async () => ({ lines: await reads.status() })]] : [],
+    state && lines ? [["/state", url => withAnswerWarnings(repo, state, url.searchParams.get("session") ?? undefined)], ["/status", lines]] : [],
   );
+  const asked = reads?.issue;
+  if (asked) { readsAt.set("/issue", url => asked(Number(url.searchParams.get("number")))); }
+  const param = (url: URL, name: string) => url.searchParams.get(name) ?? "";
+  const prompt = reads?.prompt;
+  const agentPrompt = reads?.agentPrompt;
+  if (prompt || agentPrompt) {
+    readsAt.set("/prompt", url => {
+      const kind = param(url, "kind");
+      if (kind === "agent" && agentPrompt) { return agentPrompt(param(url, "name")); }
+      if (kind === "agent" || !prompt) { return Promise.reject(new Error(`this loop serves no ${kind} prompts`)); }
+      return prompt(kind === "pr" ? "pr" : "issue", Number(param(url, "number")));
+    });
+  }
+  const postsAt = new Map<string, (url: URL) => Promise<object>>();
+  const settings = reads?.settings;
+  if (settings) {
+    readsAt.set("/settings", settings.list);
+    postsAt.set("/settings", url => settings.set(param(url, "key"), JSON.parse(param(url, "value"))));
+  }
+  const agents = reads?.agents;
+  if (agents) { readsAt.set("/agents", async () => ({ agents: await agents() })); }
+  const reviews = reads?.reviews;
+  if (reviews) {
+    readsAt.set("/reviews", async () => ({ reviews: await reviews.list() }));
+    readsAt.set("/reviews/image", async url => ({ path: (await reviews.image(param(url, "hash"), param(url, "name"))) ?? null }));
+    postsAt.set("/reviews/reviewed", url => reviews.mark(param(url, "hash")));
+    readsAt.set("/reviews/diff", url => reviews.diff(param(url, "hash")));
+    readsAt.set("/reviews/changed", async url => ({ count: await reviews.changed(Number(url.searchParams.get("seen") ?? -1)) }));
+    const { pullRequest } = reviews;
+    if (pullRequest) { readsAt.set("/reviews/pull-request", async url => ({ pullRequest: (await pullRequest(param(url, "hash"))) ?? null })); }
+  }
   const server = createServer(async (req, res) => {
     const reply = (status: number, body: object) => {
       res.writeHead(status, { "content-type": "application/json" });
@@ -129,7 +171,7 @@ export const serveActiveSession = (repo: string, reads?: LoopReads, { buildMs = 
     const url = new URL(req.url ?? "/", "http://tf");
     // A failed read answers 500.
     const read = (from: () => Promise<object>) => from().then(body => reply(200, body), (error: unknown) => reply(500, { error: message(error) }));
-    const answer = req.method === "GET" ? readsAt.get(url.pathname) : undefined;
+    const answer = { GET: readsAt, POST: postsAt }[req.method ?? ""]?.get(url.pathname);
     if (answer) { return read(() => answer(url)); }
     const active = (await activeSession(repo).catch(() => undefined)) ?? null;
     if (req.method === "GET" && url.pathname === "/active") { return reply(200, { session: active }); }
@@ -152,12 +194,19 @@ export const askLoop = (repo: string, method: "GET" | "POST", pathname: string) 
     req.end();
   });
 
-// The mod gives up on a read after 30s (#836).
-const LOOP_WAIT_MS = 10_000;
+const NO_LOOP = "tf's loop did not answer: start it with `tf run`";
+// The loop answers at once from its last read; with none yet it answers once its first read ends or passes its
+// deadline (BUILD_MS). So a loop that is up is waited for, never timed out: a busy one is slow, not missing (#1462).
+const NO_READ = "tf's loop could not read GitHub";
 
-// The loop's answer to a read, or nothing when no loop runs, its read failed or it was slow.
-export const fromLoop = async (cwd: string, pathname: "/state" | "/status" | `/state?${string}`) => {
-  const asked = askLoop(await githubRepo(cwd), "GET", pathname).catch(() => undefined);
-  const answer = await Promise.race([asked, sleep(LOOP_WAIT_MS, undefined, { ref: false })]);
-  return answer?.status === 200 ? answer.body : undefined;
+// The loop's answer to a read. It throws when no loop runs, or when the loop's read failed with nothing to answer with.
+export const fromLoop = async (
+  cwd: string,
+  pathname: "/state" | "/status" | "/settings" | "/agents" | `/state?${string}` | `/issue?${string}` | `/prompt?${string}` | `/settings?${string}`,
+  method: "GET" | "POST" = "GET",
+) => {
+  const answer = await askLoop(await githubRepo(cwd), method, pathname).catch(() => undefined);
+  if (!answer) { throw new Error(NO_LOOP); }
+  if (answer.status !== 200) { throw new Error(NO_READ); }
+  return answer.body;
 };

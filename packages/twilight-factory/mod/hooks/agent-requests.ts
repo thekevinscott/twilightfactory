@@ -1,11 +1,13 @@
 import type { EngineInterface } from 'claude-code'
 
 import { run, spawn as spawnProcess } from './home'
-import { denied, FAILED, spawnDenied } from './failure'
+import { denied, FAILED, REFUSED_TOAST, spawnDenied } from './failure'
 import type { Failure } from '../types'
 import { cliPath } from './format'
 import { eachLine } from './notices'
+import { clearStarting, markStarting, refreshAgents } from './pane'
 import { claudePid, refusal } from './session'
+import { workerType } from './worker'
 
 // tf's START_AGENT and STOP_AGENT, printed by `tf run` (src/agent-requests.ts, #805). A scheduled agent has a name (#1125).
 type Start = ({ kind: 'issue' | 'pr'; number: number } | { kind: 'agent'; name: string }) & { dir: string; stateFile: string; seen?: string }
@@ -48,13 +50,30 @@ async function prompt($: EngineInterface, cwd: string, request: Start) {
 async function spawn($: EngineInterface, cwd: string, request: Start, name: string) {
   const task = await prompt($, cwd, request)
   if (task === undefined) { return }
-  const { deny, agentId } = await $.agent.spawn({ prompt: task, description: name, subagentType: 'tf-worker', cwd: request.dir })
+  const target = request.kind === 'agent' ? name : `#${request.number}`
+  const worker = await workerType($)
+  if (worker.error !== undefined) {
+    $.ui.toast(`tf: no agent on ${target}: ${FAILED.unregistered}`, REFUSED_TOAST)
+    await markRefused($, request.stateFile, 'unregistered', worker.error)
+    return
+  }
+  const { deny, agentId } = await $.agent.spawn({ prompt: task, description: name, subagentType: worker.agent, cwd: request.dir })
   if (deny) {
     const kind = spawnDenied($, name, deny)
-    $.ui.toast(`tf: no agent on #${request.number}: ${FAILED[kind]}`)
+    $.ui.toast(`tf: no agent on ${target}: ${FAILED[kind]}`, REFUSED_TOAST)
     await markRefused($, request.stateFile, kind, deny)
   }
   return agentId
+}
+
+// The task's read of GitHub can take seconds, so the row shows the agent from the ask on (#1334).
+async function spawnShown($: EngineInterface, cwd: string, request: Start, name: string) {
+  await markStarting($, { id: `starting:${name}`, description: name, cwd: request.dir })
+  try {
+    return await spawn($, cwd, request, name)
+  } finally {
+    await clearStarting($, name)
+  }
 }
 
 async function start($: EngineInterface, cwd: string, request: Start) {
@@ -62,14 +81,15 @@ async function start($: EngineInterface, cwd: string, request: Start) {
   const name = nameOf(request)
   if (await refusal($, cwd, 'agent')) { return }
   const [running] = await live($, name)
-  const agentId = running?.id ?? (await spawn($, cwd, request, name))
+  const agentId = running?.id ?? (await spawnShown($, cwd, request, name))
   if (!agentId) { return }
   await markWorking($, stateFile, agentId, seen)
   void watch($, agentId)
 }
 
 export async function markWorking($: EngineInterface, stateFile: string, agentId: string, seen?: string) {
-  const { refusal: _, ...state } = await readState($, stateFile)
+  // A new run has its own comment to post (#1463).
+  const { refusal: _, finished: __, ...state } = await readState($, stateFile)
   await writeState($, stateFile, { ...state, state: 'working', pid: Number(await claudePid($)), agent: agentId, ...(seen === undefined ? {} : { seen }) })
 }
 
@@ -87,6 +107,7 @@ async function stop($: EngineInterface, name: string) {
   for (const agent of agents) {
     await $.tool.call({ tool: 'TaskStop', task_id: agent.id }).catch(() => undefined)
   }
+  await refreshAgents($)
 }
 
 const TF_AGENT = /^(?:(?:issue|pr) #\d+|agent [\w.-]+)$/
@@ -185,6 +206,7 @@ export function agentRequest($: EngineInterface, cwd: string, line: string) {
 // When a tf-worker ends, its state file says complete if it answered. Otherwise it stays working with no pid, so tf
 // starts it again. A subagent the engine no longer lists is found by its transcript.
 export async function agentEnded($: EngineInterface, agentId: string, answered: boolean) {
+  void refreshAgents($).catch(() => undefined)
   const agent = (await $.agent.list()).find(({ id }) => id === agentId) ?? heard.get(agentId)
   if (!(agent?.cwd && agent.description && TF_AGENT.test(agent.description))) { return }
   await dropPid($, agentId, agent.cwd, agent.description, answered)

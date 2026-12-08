@@ -3,11 +3,12 @@ import type { EngineInterface } from 'claude-code'
 import { markRefused, markWorking } from './agent-requests'
 import { clearBusy, markBusy } from './busy'
 import { run } from './home'
-import { exited, FAILED, runOk, spawnDenied, thrown } from './failure'
+import { exited, FAILED, REFUSED_TOAST, runOk, spawnDenied, thrown } from './failure'
 import { cliPath } from './format'
 import { workingOn } from './issue'
 import { refusal } from './session'
 import { issueBranch, issueWorktree } from './worktree'
+import { workerType } from './worker'
 
 // The issue agents the mod starts as subagents of this session. Each gets tf's own task and the claim label, so tf adopts
 // it and delivers its commits: the agent never reaches GitHub itself (#1131).
@@ -46,12 +47,18 @@ async function spawnAgent($: EngineInterface, cwd: string, issue: number) {
     return
   }
   const description = `issue #${issue}`
-  const { deny, agentId } = await $.agent.spawn({ prompt: task.stdout, description, subagentType: 'tf-worker', cwd: dir })
   const stateFile = `${dir}/.state/agent/agent.json`
+  const worker = await workerType($)
+  if (worker.error !== undefined) {
+    await markRefused($, stateFile, 'unregistered', worker.error)
+    $.ui.toast(`tf: no agent on #${issue}: ${FAILED.unregistered}`, REFUSED_TOAST)
+    return
+  }
+  const { deny, agentId } = await $.agent.spawn({ prompt: task.stdout, description, subagentType: worker.agent, cwd: dir })
   if (deny) {
     const kind = spawnDenied($, description, deny)
     await markRefused($, stateFile, kind, deny)
-    $.ui.toast(`tf: no agent on #${issue}: ${FAILED[kind]}`)
+    $.ui.toast(`tf: no agent on #${issue}: ${FAILED[kind]}`, REFUSED_TOAST)
     return
   }
   // A state file left complete by an earlier agent would have tf deliver this one's first commit as finished (#1169).

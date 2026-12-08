@@ -22,14 +22,6 @@ const OVERRIDES = {
   extensionChangelogVersions: undefined,
 } as const;
 
-// dirsql writes a warning to the terminal for each table with no files yet. Opened after Pi draws, they land over its
-// footer and Pi never repaints those rows, so the checkout's one instance opens first.
-const openDatabase = async (cwd: string) => {
-  const [{ worktreesDir }, { database }] = await Promise.all([import("./agent-worktree.js"), import("./dirsql.js")]);
-  const root = await worktreesDir(cwd).then(path.dirname, () => undefined);
-  if (root) { await database(root).ready.catch(() => undefined); }
-};
-
 const program = new Command("tf").description(description).version(version);
 
 program
@@ -54,8 +46,8 @@ program
   .description("print one issue with its body and comments, changing nothing")
   .requiredOption("--json", "as JSON")
   .action(async (number: string) => {
-    const { issue } = await import("./state.js");
-    process.stdout.write(`${JSON.stringify(await issue(process.cwd(), Number(number)), null, 2)}\n`);
+    const { loopIssue } = await import("./state.js");
+    process.stdout.write(`${JSON.stringify(await loopIssue(process.cwd(), Number(number)), null, 2)}\n`);
   });
 
 program
@@ -74,11 +66,11 @@ program
 
 program.command("settings").description("print this checkout's settings, from .twilightfactory/state.json, changing nothing")
   .requiredOption("--json", "as JSON")
-  .action(async () => { process.stdout.write(`${JSON.stringify(await (await import("./settings.js")).listSettings(process.cwd()))}\n`); });
+  .action(async () => { process.stdout.write(`${JSON.stringify(await (await import("./state.js")).loopSettings(process.cwd()))}\n`); });
 
 program.command("agents").description("print each scheduled agent in agents/*/agent.json with its next cron fire, changing nothing")
   .requiredOption("--json", "as JSON")
-  .action(async () => { process.stdout.write(`${JSON.stringify(await (await import("./scheduled-agents.js")).listScheduledAgents(process.cwd()))}\n`); });
+  .action(async () => { process.stdout.write(`${JSON.stringify(await (await import("./state.js")).loopAgents(process.cwd()))}\n`); });
 
 program
   .command("set")
@@ -86,23 +78,8 @@ program
   .argument("<key>")
   .argument("<value>", "read as JSON, else taken as text")
   .action(async (key: string, value: string) => {
-    const { parseValue, writeSetting } = await import("./settings.js");
-    await writeSetting(process.cwd(), key, parseValue(value));
-  });
-
-program
-  .command("mark-reviewed")
-  .description("record main as reviewed up to <sha> in reviews/, on a branch of its own, and open a PR with auto-merge on")
-  .argument("<sha>", "the last commit the review covered")
-  .option("--comments <text>", "Kevin's comments, the record's body", "")
-  .action(async (sha: string, { comments }: { comments: string }) => {
-    const { markReviewed } = await import("./mark-reviewed.js");
-    try {
-      process.stdout.write(`${await markReviewed(process.cwd(), sha, comments)}\n`);
-    } catch (error) {
-      process.stderr.write(`tf: couldn't mark reviewed: ${error instanceof Error ? error.message : String(error)}\n`);
-      process.exitCode = 1;
-    }
+    const [{ parseValue }, { loopSetSetting }] = await Promise.all([import("./setting-value.js"), import("./state.js")]);
+    await loopSetSetting(process.cwd(), key, parseValue(value));
   });
 
 program.command("review-server").description("print the URL of this checkout's review site, starting its Vite server unless one runs")
@@ -113,17 +90,14 @@ program
   .description("print the task of the agent a start request asks for, changing nothing")
   .addArgument(new Argument("<kind>").choices(["issue", "pr", "agent"]))
   .argument("<target>", "the issue or pull request's number, or a scheduled agent's folder in agents/")
-  .action(async (kind: "issue" | "pr" | "agent", number: string) => {
-    const [gh, { agentPrompt }, { githubRepo }, { githubToken }] = await Promise.all([
-      import("twilight-gh"),
-      import("./agent-prompt.js"),
-      import("./github-repo.js"),
-      import("./token.js"),
-    ]);
-    const token = await githubToken(({ userCode, verificationUri }) => {
-      process.stderr.write(`sign in to GitHub: enter ${userCode} at ${verificationUri}\n`);
-    });
-    process.stdout.write(await agentPrompt(gh.client(token), await githubRepo(process.cwd()), kind, number, process.cwd()));
+  .action(async (kind: "issue" | "pr" | "agent", target: string) => {
+    if (kind === "agent") {
+      const { loopAgentPrompt } = await import("./state.js");
+      process.stdout.write(await loopAgentPrompt(process.cwd(), target));
+      return;
+    }
+    const { loopPrompt } = await import("./state.js");
+    process.stdout.write(await loopPrompt(process.cwd(), kind, Number(target)));
   });
 
 program
@@ -244,7 +218,8 @@ program
       },
       { default: tfExtension },
       { reloadable },
-    ] = await Promise.all([import("@earendil-works/pi-coding-agent"), import("./extension.js"), import("./hot-reload.js")]);
+      { openDatabase },
+    ] = await Promise.all([import("@earendil-works/pi-coding-agent"), import("./extension.js"), import("./hot-reload.js"), import("./pi-database.js")]);
     const extension = reloadable(tfExtension);
     const claudeExecutable = stageClaudeExecutable();
     if (claudeExecutable) { process.env.CLAUDE_BRIDGE_CLAUDE_EXECUTABLE ??= claudeExecutable; }

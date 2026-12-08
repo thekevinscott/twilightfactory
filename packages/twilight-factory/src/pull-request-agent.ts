@@ -1,6 +1,9 @@
 import { PULL_REQUEST_STATE_FILE } from "./implementors/pull-request.js";
 import type { Comment, OpenPullRequest } from "./pull-request-tick.js";
 
+// A merge can add a dependency the worktree never installed (#1426).
+export const REINSTALL = "If a merge changed a lockfile, run the `worktree_setup` command from `.twilightfactory.toml` again before you lint and typecheck, so new dependencies are installed.";
+
 const commentLines = (comments: readonly Comment[]) =>
   comments.length > 0 ? comments.map(({ body, createdAt }) => [`--- ${createdAt}`, body].join("\n")).join("\n\n") : "(none)";
 
@@ -20,13 +23,13 @@ export const pullRequestAgentPrompt = (
   failedRun?: string,
 ) => `You work on pull request #${pr.number} (${pr.url}). You are in its worktree, on its branch \`${pr.head}\`. Its base is \`${pr.base}\`.
 
-1. Run \`git fetch origin\`, then merge \`origin/${pr.head}\` into the branch, in case it moved since your last push: \`git merge origin/${pr.head}\`. Then merge \`origin/${pr.base}\` into the branch: \`git merge origin/${pr.base}\`. Always merge it, even when \`git merge-tree\` says it merges cleanly: GitHub can call a pull request conflicting that git merges without one, and only a new head makes it look again. Never rebase. Resolve each conflict so the pull request keeps its intent and the base keeps its changes.
+1. Run \`git fetch origin\`, then merge \`origin/${pr.head}\` into the branch, in case it moved since your last push: \`git merge origin/${pr.head}\`. Then merge \`origin/${pr.base}\` into the branch: \`git merge origin/${pr.base}\`. Always merge it, even when \`git merge-tree\` says it merges cleanly: GitHub can call a pull request conflicting that git merges without one, and only a new head makes it look again. Never rebase. Resolve each conflict so the pull request keeps its intent and the base keeps its changes. ${REINSTALL}
 2. Act on the comments below that ask for a change to the code.${failedRunStep(failedRun)}
 3. Lint and typecheck if the repository has them. Do not run the test suite; CI runs it.
 4. Commit your work. Do not push: tf pushes your commits.
-5. Nobody will answer a question. When you hit one, such as a conflict with no clear resolution, decide yourself: pick the simplest choice that fits, and commit. Mark the decision with a \`<FLAG:N>\` marker from AGENTS.md (0 most important to 4 least) in the commit message or the code, with one line on why.
+5. Nobody will answer a question. When you hit one, such as a conflict with no clear resolution, decide yourself: pick the simplest choice that fits, and commit. Flag the decision with a \`.tf/review/{hash}/comment.toml\` file from AGENTS.md (\`level\` 0 most important to 4 least), committed with the change, with one line on why. Set \`source = "pr #${pr.number}"\` and \`created\` to the time you write it.
 6. Write to \`${commentDir}/comment.md\` only when there is nothing to change, such as a reply to a comment that asks a question. tf posts it on the pull request.
-7. Decisions: before you finish, check your change against Kevin's decisions: the issue the pull request fixes, the AGENTS.md rules and the machine READMEs. Your hand-back needs a \`Decisions:\` section that names every decision the change touches and says whether it keeps or overrides it. An override needs \`<FLAG:0>\` in the commit message, with one line on why. When it touches none, write \`None\`.${failedRunSection(failedRun)}
+7. Decisions: before you finish, check your change against Kevin's decisions: the issue the pull request fixes, the AGENTS.md rules and the machine READMEs. Your hand-back needs a \`Decisions:\` section that names every decision the change touches and says whether it keeps or overrides it. An override needs a review file at \`level = 0\`, with one line on why. When it touches none, write \`None\`.${failedRunSection(failedRun)}
 
 Comments on the pull request, oldest first:
 

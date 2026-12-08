@@ -6,7 +6,7 @@ import { expect, test } from 'vitest';
 // #805: the tf-worker agent type holds the machine's contract, and its Bash hook refuses gh and git push.
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));
-const guard = `${root}.claude/hooks/tf-worker-guard.mjs`;
+const guard = `${root}packages/twilight-factory/mod/worker/tf-worker-guard.mjs`;
 
 const run = (command: string) =>
   spawnSync('node', [guard], { input: JSON.stringify({ tool_name: 'Bash', tool_input: { command } }), encoding: 'utf8' });
@@ -29,7 +29,7 @@ test.each(['git commit -m "push the fix"', 'git status', 'just lint', 'grep -r g
 });
 
 test('The agent type runs the guard on Bash and keeps to the coding tools', () => {
-  const agent = readFileSync(`${root}.claude/agents/tf-worker.md`, 'utf8');
+  const agent = readFileSync(`${root}packages/twilight-factory/mod/worker/tf-worker.md`, 'utf8');
   const [, frontmatter = '', brief = ''] = agent.split(/^---$/m);
   expect(frontmatter).toMatch(/^name: tf-worker$/m);
   expect(frontmatter).toMatch(/^tools: Read, Edit, Write, Glob, Grep, Bash$/m);
@@ -40,7 +40,7 @@ test('The agent type runs the guard on Bash and keeps to the coding tools', () =
 
 // #1207: no pull request waits on Kevin, so the brief never asks for an approval line or a draft.
 test("The brief never asks the agent to wait on Kevin's approval", () => {
-  const brief = readFileSync(`${root}.claude/agents/tf-worker.md`, 'utf8');
+  const brief = readFileSync(`${root}packages/twilight-factory/mod/worker/tf-worker.md`, 'utf8');
   expect(brief).not.toContain("Needs Kevin's approval");
   expect(brief).not.toMatch(/draft/i);
 });

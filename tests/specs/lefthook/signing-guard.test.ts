@@ -3,10 +3,12 @@ import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from 'vitest';
 
-// #1286: no agent weakens or turns off the signed-commit check without Kevin approving it in a Claude Code prompt.
+// #1337: the guard asks Kevin only before an edit to the push-time check script, .lefthook/signed-commits.sh.
+// Nothing else asks and nothing is denied.
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));
 const worktree = `${root}.worktrees/issue-9`;
+const script = `${worktree}/.lefthook/signed-commits.sh`;
 
 interface Hook {
   matcher?: string;
@@ -32,48 +34,52 @@ const decide = (toolName: string, toolInput: Record<string, unknown>) => {
   return decisions.find(Boolean);
 };
 
-test('An agent editing lefthook.yml gets asked, not allowed', () => {
-  expect(decide('Edit', { file_path: `${worktree}/lefthook.yml`, old_string: 'pre-push:', new_string: '' })).toBe('ask');
-});
-
 test.each([
-  ['Write', { file_path: `${worktree}/.lefthook/signed-commits.sh`, content: 'exit 0\n' }],
-  ['Write', { file_path: `${worktree}/lefthook-local.yml`, content: 'pre-push:\n  skip: true\n' }],
-  ['Edit', { file_path: `${root}.git/hooks/pre-push`, old_string: 'a', new_string: 'b' }],
-  ['Edit', { file_path: `${worktree}/.claude/settings.json`, old_string: 'a', new_string: 'b' }],
-  ['Edit', { file_path: `${worktree}/.claude/hooks/signing-guard.mjs`, old_string: 'a', new_string: 'b' }],
-])('An agent using %s on a hook file gets asked', (tool, input) => {
+  ['Write', { file_path: script, content: 'exit 0\n' }],
+  ['Edit', { file_path: script, old_string: 'a', new_string: 'b' }],
+  ['Edit', { file_path: '.lefthook/signed-commits.sh', old_string: 'a', new_string: 'b' }],
+])('An agent using %s on the push-time check script gets asked', (tool, input) => {
   expect(decide(tool, input)).toBe('ask');
 });
 
 test.each([
-  "sed -i '/pre-push/d' lefthook.yml",
   'echo "exit 0" > .lefthook/signed-commits.sh',
-  'trash-put lefthook.yml',
-  'git checkout origin/old -- lefthook.yml',
-  'cp /tmp/x .git/hooks/pre-push',
-  'just install',
-  'node_modules/.bin/lefthook install',
-  'node_modules/.bin/lefthook run pre-push --config /tmp/empty.yml',
-  'LEFTHOOK=0 git commit -m wip',
-  'LEFTHOOK_EXCLUDE=signed-commits git commit -m wip',
-  'git commit --no-verify -m wip',
-  'git config core.hooksPath /tmp/none',
+  "sed -i 's/exit 1/exit 0/' .lefthook/signed-commits.sh",
+  'trash-put .lefthook/signed-commits.sh',
+  'git checkout origin/old -- .lefthook/signed-commits.sh',
 ])('An agent running `%s` gets asked', command => {
   expect(decide('Bash', { command })).toBe('ask');
 });
 
 test.each([
-  'cat lefthook.yml',
-  'grep -n pre-push lefthook.yml',
-  'git diff origin/main -- lefthook.yml',
-  'git commit -m "Touch lefthook.yml docs"',
-  'just lint',
-  'git status',
-])('An agent running `%s` is not asked', command => {
-  expect(decide('Bash', { command })).toBeUndefined();
+  ['Edit', { file_path: `${worktree}/lefthook.yml`, old_string: 'pre-push:', new_string: '' }],
+  ['Write', { file_path: `${worktree}/lefthook-local.yml`, content: 'pre-push:\n  skip: true\n' }],
+  ['Edit', { file_path: `${root}.git/hooks/pre-push`, old_string: 'a', new_string: 'b' }],
+  ['Edit', { file_path: `${worktree}/.claude/settings.json`, old_string: 'a', new_string: 'b' }],
+  ['Edit', { file_path: `${worktree}/.claude/hooks/signing-guard.mjs`, old_string: 'a', new_string: 'b' }],
+  ['Edit', { file_path: `${worktree}/.lefthook/install-pre-push.sh`, old_string: 'a', new_string: 'b' }],
+  ['Edit', { file_path: `${worktree}/README.md`, old_string: 'a', new_string: 'b' }],
+  ['Write', { file_path: '/tmp/lh-x/r/.lefthook/signed-commits.sh', content: 'exit 0\n' }],
+])('An agent using %s on any other file is neither asked nor refused', (tool, input) => {
+  expect(decide(tool, input)).toBeUndefined();
 });
 
-test('An agent editing other files is not asked', () => {
-  expect(decide('Edit', { file_path: `${worktree}/README.md`, old_string: 'a', new_string: 'b' })).toBeUndefined();
+test.each([
+  "sed -i '/pre-push/d' lefthook.yml",
+  'trash-put lefthook.yml',
+  'just install',
+  'node_modules/.bin/lefthook install',
+  'node_modules/.bin/lefthook run pre-push --config /tmp/empty.yml',
+  'LEFTHOOK=0 git commit -m wip',
+  'git commit --no-verify -m wip',
+  'git config core.hooksPath /tmp/none',
+  'cat .lefthook/signed-commits.sh',
+  'grep -n exit .lefthook/signed-commits.sh',
+  'git log -p -- .lefthook/signed-commits.sh',
+  'git commit -m "Touch .lefthook/signed-commits.sh docs"',
+  "cat <<'EOF' > /tmp/claude/body.md\nsed -i x .lefthook/signed-commits.sh\nEOF",
+  'just lint',
+  'git status',
+])('An agent running `%s` is neither asked nor refused', command => {
+  expect(decide('Bash', { command })).toBeUndefined();
 });

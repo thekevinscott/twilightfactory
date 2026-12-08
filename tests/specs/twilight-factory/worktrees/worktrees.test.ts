@@ -1,5 +1,5 @@
 import { execFileSync, spawn } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect } from 'vitest';
@@ -48,6 +48,20 @@ test('It removes the worktree and branch of a merged pull request', async ({ ter
   const repo = repoWith('merged');
   await waitForStatus(await startIn(terminal, repo), '#44 merged: removed .worktrees/merged and branch merged');
   expect(existsSync(path.join(repo, '.worktrees/merged'))).toBe(false);
+  expect(hasBranch(repo, 'merged')).toBe(false);
+});
+
+// A removal cut short leaves the directory without its `.git`, which `git worktree remove` refuses (#1422).
+test('It removes what is left of a merged worktree that lost its .git', async ({ terminal }) => {
+  const repo = repoWith('merged');
+  writeFileSync(path.join(repo, '.gitignore'), '.worktrees/\n');
+  git(repo, 'add', '.gitignore');
+  git(repo, 'commit', '-q', '-m', 'ignore worktrees');
+  rmSync(path.join(repo, '.worktrees/merged/.git'));
+  writeFileSync(path.join(repo, '.worktrees/merged/leftover.txt'), 'left\n');
+  await waitForStatus(await startIn(terminal, repo), '#44 merged: removed .worktrees/merged and branch merged');
+  expect(existsSync(path.join(repo, '.worktrees/merged'))).toBe(false);
+  expect(git(repo, 'worktree', 'list')).not.toContain('merged');
   expect(hasBranch(repo, 'merged')).toBe(false);
 });
 
@@ -139,6 +153,22 @@ test('It leaves the checkout alone when it is not on main', async ({ terminal })
   await waitForStatus(await startIn(terminal, repo), 'tf: did not pull main: the checkout is on elsewhere');
 });
 
+test('It says it did not pull main when main tracks no branch', async ({ terminal }) => {
+  const repo = repoWith();
+  upstreamAhead(repo);
+  git(repo, 'config', '--unset', 'branch.main.merge');
+  await waitForStatus(await startIn(terminal, repo), 'tf: did not pull main: There is no tracking information for main');
+});
+
+test('It says why it did not pull main when the fetch fails', async ({ terminal }) => {
+  const repo = repoWith();
+  upstreamAhead(repo);
+  const missing = mkdtempSync(path.join(tmpdir(), 'tf-gone-'));
+  rmSync(missing, { recursive: true });
+  git(repo, 'remote', 'set-url', 'upstream', missing);
+  await waitForStatus(await startIn(terminal, repo), `tf: did not pull main: fatal: '${missing}' does not appear to be a git repository`);
+});
+
 test('It keeps the worktree of a merged pull request with uncommitted changes', async ({ terminal }) => {
   const repo = repoWith('dirty');
   writeFileSync(path.join(repo, '.worktrees/dirty/notes.txt'), 'work in progress\n');
@@ -182,4 +212,17 @@ test('It removes the worktree of a merged pull request whose agent stopped worki
   writeFileSync(path.join(state, '.gitignore'), '*\n');
   writeFileSync(path.join(state, 'agent/agent.json'), `${JSON.stringify({ state: 'complete', tries: 1, pid: process.pid })}\n`);
   await waitForStatus(await startIn(terminal, repo), '#44 merged: removed .worktrees/merged and branch merged');
+});
+
+// Its state file dates the last run; without it the agent would run again at once (scheduled README).
+test('It leaves a scheduled agent worktree alone when its pull request merged', async ({ terminal }) => {
+  const repo = repoWith('agent-qa', 'merged');
+  const state = path.join(repo, '.worktrees/agent-qa/.state');
+  mkdirSync(path.join(state, 'scheduled'), { recursive: true });
+  writeFileSync(path.join(state, '.gitignore'), '*\n');
+  writeFileSync(path.join(state, 'scheduled/agent.json'), `${JSON.stringify({ state: 'complete', tries: 1, due: '2026-12-07T05:00:00.000Z' })}\n`);
+  const term = await waitForStatus(await startIn(terminal, repo), '#44 merged: removed .worktrees/merged and branch merged');
+  expect(existsSync(path.join(state, 'scheduled/agent.json'))).toBe(true);
+  expect(hasBranch(repo, 'agent-qa')).toBe(true);
+  expect(term.getByText('agent-qa').cells).toEqual([]);
 });

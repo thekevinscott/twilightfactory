@@ -4,6 +4,7 @@ import { expect, test } from 'vitest';
 import { agentPrompt } from '../../../../packages/twilight-factory/src/agent-prompt.ts';
 import { agentStep } from '../../../../packages/twilight-factory/src/implementors/agent.ts';
 import { PULL_REQUEST_STATE_FILE, pullRequestAgent } from '../../../../packages/twilight-factory/src/implementors/pull-request.ts';
+import { ISSUE_STATE_FILE, issueAgent } from '../../../../packages/twilight-factory/src/implementors/issue.ts';
 import { checkout, fakeGitHub, git, type Request, repo } from './fakes.ts';
 
 // #1271: a push refused for any reason but a conflict, such as a pre-push hook, failed on every tick and never told
@@ -41,16 +42,53 @@ test('A refused push restarts the agent', async () => {
   const { cwd, dir, stateFile } = refused();
   const launched: string[] = [];
   const target = pullRequestAgent({ github: fakeGitHub().github, repo, cwd, pr, launch: async worktree => { launched.push(worktree); } });
-  expect(await agentStep(target, { labels: [], lastChange: undefined })).toBe('DELIVER');
+  expect(await agentStep(target, { lastChange: undefined })).toBe('DELIVER');
   expect(JSON.parse(readFileSync(stateFile, 'utf8'))).toMatchObject({ state: 'not-started', tries: 1 });
-  expect(await agentStep(target, { labels: [], lastChange: undefined })).toBe('START_AGENT');
+  expect(await agentStep(target, { lastChange: undefined })).toBe('START_AGENT');
   expect(launched).toEqual([dir]);
 });
 
 test("The restarted agent's prompt carries the refusal's reason", async () => {
   const { cwd } = refused();
   const target = pullRequestAgent({ github: fakeGitHub().github, repo, cwd, pr, launch: async () => undefined });
-  await agentStep(target, { labels: [], lastChange: undefined });
+  await agentStep(target, { lastChange: undefined });
   const prompt = await agentPrompt(github().github, repo, 'pr', 40, cwd);
   expect(prompt).toContain('lint: tab.ts is unformatted');
+});
+
+// #1383: an issue agent keeps its state file, so a push that goes through must drop the old reason, or the next
+// restart sends the agent after a refusal that no longer applies.
+const graphql = (query: string) => {
+  if (query.includes('RepositoryId')) { return { data: { repository: { id: 'R_1' } } }; }
+  if (query.includes('PullRequestCreate')) { return { data: { createPullRequest: { pullRequest: { url: 'https://github.com/owner/name/pull/40' } } } }; }
+  return { data: {} };
+};
+
+const delivering = () =>
+  fakeGitHub(({ url, body }: Request) => {
+    const { pathname } = new URL(url);
+    if (pathname.endsWith('/graphql')) { return graphql(String(body?.query)); }
+    if (pathname.endsWith('/pulls')) { return []; }
+    if (pathname.endsWith('/pulls/40')) { return { node_id: 'PR_40', draft: false }; }
+    if (pathname.endsWith('/issues/12')) { return { title: 'Fix the thing', body: 'The widget breaks.' }; }
+    if (pathname.endsWith('/comments')) { return []; }
+    return {};
+  });
+
+test('A delivered push drops the old refusal from the state file', async () => {
+  const { cwd } = checkout();
+  const dir = path.join(cwd, '.worktrees', 'issue-12');
+  git(cwd, 'worktree', 'add', '-q', dir, '-b', 'issue-12', 'main');
+  git(dir, 'commit', '-q', '--allow-empty', '-m', 'Fix the thing');
+  const stateFile = path.join(dir, ISSUE_STATE_FILE);
+  mkdirSync(path.dirname(stateFile), { recursive: true });
+  writeFileSync(stateFile, JSON.stringify({ state: 'complete', tries: 1, refused: 'lint: tab.ts is unformatted' }));
+  const { github: client } = delivering();
+  const target = issueAgent({ github: client, repo, cwd, issue: { number: 12, title: 'Fix the thing', labels: ['claim'] }, launch: async () => undefined });
+  expect(await agentStep(target, { lastChange: undefined })).toBe('DELIVER');
+  const state = JSON.parse(readFileSync(stateFile, 'utf8'));
+  expect(state).not.toHaveProperty('refused');
+  expect(state).toMatchObject({ state: 'complete', tries: 1 });
+  const prompt = await agentPrompt(client, repo, 'issue', 12, cwd);
+  expect(prompt).not.toContain('lint: tab.ts is unformatted');
 });

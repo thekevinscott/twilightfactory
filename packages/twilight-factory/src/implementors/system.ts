@@ -11,6 +11,8 @@ export interface SystemContext {
   repo: string;
   head: string;
   lastRun: gh.Run | null;
+  // Why a GO sent no dispatch (#1486).
+  skipped?: (reason: string) => void;
 }
 
 const runLine = (run: gh.Run) => `${gh.WORKFLOW} run ${run.id} on main failed`;
@@ -57,7 +59,10 @@ const dedupeRedIssues = async ({ github, repo, lastRun: run }: SystemContext) =>
 };
 
 export const systemImplementor = (context: SystemContext): Implementor<SystemState, Action> => ({
-  GO: () => gh.dispatchOnce(context.github, context.dispatcher, context.repo, context.head, "plain"),
+  GO: async () => {
+    const earlier = await gh.dispatchOnce(context.github, context.dispatcher, context.repo, context.head, "plain");
+    if (earlier) { context.skipped?.(`${gh.WORKFLOW} was dispatched on ${context.head.slice(0, 7)} at ${earlier.toISOString()}; waiting for GitHub to list its run`); }
+  },
   STOP: () => dedupeRedIssues(context),
   FILE_ISSUE: () => fileRedIssue(context),
 });

@@ -1,5 +1,0 @@
-{
-  "name": "speed",
-  "cron": "0 4 * * *",
-  "label": "speed"
-}

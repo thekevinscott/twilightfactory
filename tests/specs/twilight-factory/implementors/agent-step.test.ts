@@ -34,8 +34,7 @@ const setup = (extra: Partial<AgentTarget> = {}) => {
     writeFileSync(stateFile, JSON.stringify(state));
   };
   const readState = () => JSON.parse(readFileSync(stateFile, 'utf8'));
-  const step = ({ labels = [], lastChange }: { labels?: string[]; lastChange?: string } = {}) =>
-    agentStep(target, { labels, lastChange });
+  const step = ({ lastChange }: { lastChange?: string } = {}) => agentStep(target, { lastChange });
   return { cwd, dir, withState, readState, github, launched, delivered, step, target };
 };
 
@@ -87,16 +86,19 @@ test('A complete agent with no commits posts its comment.md on the target', asyn
   withState({ state: 'complete', tries: 1 });
   writeFileSync(path.join(dir, path.dirname(STATE_FILE), 'comment.md'), 'Which one did you mean?');
   expect(await step()).toBe('COMMENT');
-  expect(github.requests.map(({ method }) => method)).toEqual(['POST', 'POST']);
+  expect(github.requests.map(({ method }) => method)).toEqual(['POST']);
   expect(String(github.requests[0]?.body?.body)).toContain('Which one did you mean?');
 });
 
-test('A complete agent with no commits on a target labeled complete waits', async () => {
+// #1463: the state file, not a complete label, says the comment is posted.
+test('A complete agent with no commits whose comment is posted waits', async () => {
   const { step, withState, github } = setup();
   await step();
   withState({ state: 'complete', tries: 1 });
-  expect(await step({ labels: ['complete'] })).toBe('WAIT');
-  expect(github.requests).toEqual([]);
+  expect(await step()).toBe('COMMENT');
+  const posted = github.requests.length;
+  expect(await step()).toBe('WAIT');
+  expect(github.requests.length).toBe(posted);
 });
 
 test('A restarted agent with no commits of its own starts from the latest main, and posts nothing (#1164)', async () => {
@@ -108,7 +110,7 @@ test('A restarted agent with no commits of its own starts from the latest main, 
   git(cwd, 'commit', '-q', '--allow-empty', '-m', '#1156 lands');
   git(cwd, 'push', '-q', 'origin', 'main');
   const posted = github.requests.length;
-  expect(await step({ labels: ['complete'], lastChange: '2026-12-07T00:00:00Z' })).toBe('START_AGENT');
+  expect(await step({ lastChange: '2026-12-07T00:00:00Z' })).toBe('START_AGENT');
   expect(github.requests.slice(posted).filter(({ method }) => method === 'POST')).toEqual([]);
   expect(launched).toEqual([{ dir, seen: '2026-12-07T00:00:00Z' }]);
   expect(git(dir, 'rev-parse', 'HEAD')).toBe(git(cwd, 'rev-parse', 'main'));

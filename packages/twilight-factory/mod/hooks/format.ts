@@ -34,15 +34,6 @@ const cut = (text: string, first: number, rest: number) => {
 // The text cut to at most `width` cells.
 export const clip = (text: string, width: number) => cut(text, Math.max(0, width), Math.max(1, width))[0] ?? ''
 
-// A diff line wider than the pane, as rows that each repeat its gutter, so paging counts rows and colour holds (#883).
-export const wrapDiff = (diff: string[], columns: number) =>
-  diff.flatMap(line => {
-    if (cells(line) <= columns) { return [line] }
-    const gutter = diffColor(line) || line.startsWith(' ') ? line.slice(0, 1) : ''
-    const [head = '', ...tail] = cut(line, columns, Math.max(1, columns - gutter.length))
-    return [head, ...tail.map(piece => gutter + piece)]
-  })
-
 const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`
 
 // Elapsed against the last green run's duration; job counts sit still and then jump, as the shards finish together (#1023).
@@ -57,9 +48,8 @@ const TONES = { green: '🟢', blue: '🔵', orange: '🟠', red: '🔴' }
 // A loop running code older than the mod's sends no label (#658).
 const label = (main: Main) => {
   if (main.label !== undefined) { return [main.tone ? TONES[main.tone] : '', `${main.label}${main.running ? runProgress(main) : ''}`].filter(Boolean).join(' ') }
-  const { state, running, fixing = [], phase } = main
+  const { state, running, fixing = [] } = main
   if (state === 'STOP' && running) { return `🟢 tests running (${running})${runProgress(main)}` }
-  if (state === 'STOP' && fixing.length > 0 && phase === 'question') { return `🔴 stuck · fixer gave up on #${fixing.join(' #')} · waiting on Kevin` }
   if (state === 'STOP' && fixing.length > 0) { return `🟠 fixing #${fixing.join(' #')}` }
   if (state === 'STOP') { return '🟢' }
   if (state === 'GO') { return '🔵 tests due' }
@@ -145,9 +135,9 @@ export const rowIcon = (issue: Issue) => {
   return (issue.status && STATUS_ICONS[issue.status]) ?? issue.icon ?? (issue.state === 'closed' ? '✓' : '')
 }
 
-export const row = ({ number, title, progress }: Issue, phase: string | undefined) => {
+export const row = ({ number, title, progress }: Issue) => {
   const count = progress ? ` (${progress.done}/${progress.total})` : ''
-  return [`#${number} ${title}${count}`, phase].filter(Boolean).join(' ')
+  return `#${number} ${title}${count}`
 }
 
 export const byline = ({ author, labels }: IssueDetail) => [author, ...(labels.length > 0 ? [labels.join(', ')] : [])].join(' · ')

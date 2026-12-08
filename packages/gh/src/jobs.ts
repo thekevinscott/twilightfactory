@@ -64,7 +64,7 @@ const failingTests = (log: string): string[] => {
   return Array.from(found.values());
 };
 
-const jobLog = async (github: Octokit, repo: string, jobId: number): Promise<string> => {
+export const jobLog = async (github: Octokit, repo: string, jobId: number): Promise<string> => {
   const { data } = await github.rest.actions.downloadJobLogsForWorkflowRun({ ...split(repo), job_id: jobId });
   return String(data);
 };
@@ -103,5 +103,27 @@ export const failedJobAnnotations = async (github: Octokit, repo: string, runId:
   return Promise.all(jobs.map(async job => {
     const { data: annotations } = await github.rest.checks.listAnnotations({ ...split(repo), check_run_id: job.id, per_page: 100 });
     return { job: job.name, conclusion: job.conclusion ?? "", annotations: annotations.map(({ message }) => message ?? "").filter(Boolean) };
+  }));
+};
+
+export interface Job {
+  id: number;
+  name: string;
+  status: string;
+  conclusion: string;
+  startedAt: string;
+  completedAt: string;
+}
+
+// Every job of a run's latest attempt, with when it started and finished.
+export const runJobs = async (github: Octokit, repo: string, runId: number): Promise<Job[]> => {
+  const { data } = await github.rest.actions.listJobsForWorkflowRun({ ...split(repo), run_id: runId, filter: "latest", per_page: 100 });
+  return data.jobs.map(job => ({
+    id: job.id,
+    name: job.name,
+    status: job.status,
+    conclusion: job.conclusion ?? "",
+    startedAt: job.started_at,
+    completedAt: job.completed_at ?? "",
   }));
 };

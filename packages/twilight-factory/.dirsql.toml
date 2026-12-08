@@ -21,23 +21,6 @@ for (const file of process.argv.slice(1)) {
   for (const [key, value] of Object.entries(parsed)) { console.log(JSON.stringify({ key, value: JSON.stringify(value) })); }
 }"'''
 
-# One file per review, reviews/<YYYY-MM-DD>-<short sha>.md, whose frontmatter names the main commit it covered up to (#178).
-# The commit line may end in a YAML comment.
-[[table]]
-name = "reviews"
-ddl = "CREATE TABLE reviews (file TEXT PRIMARY KEY, sha TEXT)"
-glob = "../reviews/*.md"
-on-file = '''node -e "
-for (const file of process.argv.slice(1)) {
-  let lines;
-  try { lines = require('node:fs').readFileSync(file, 'utf8').split(String.fromCharCode(10)).map(line => line.trim()); } catch { continue; }
-  const end = lines.indexOf('---', 1);
-  if (lines[0] !== '---' || end < 0) { continue; }
-  const line = lines.slice(1, end).find(line => line.startsWith('commit:'));
-  const sha = line && line.slice('commit:'.length).split(/\s#/)[0].trim();
-  if (sha) { console.log(JSON.stringify({ file, sha })); }
-}"'''
-
 # The agent machine's state file in each worktree: `agent` for an issue's agent, `pr` for a pull request's. `worktree` is
 # its directory under .worktrees/, which is its branch. `refusal` is the mod's last refused start as JSON (#1293).
 [[table]]
@@ -60,10 +43,11 @@ for (const file of process.argv.slice(1)) {
 }"'''
 
 # Each scheduled agent's config, agents/<name>/agent.json (#1119): `name` is its folder's, `cron` read in UTC. `label`
-# falls back to the name; `disabled` is 1 for an agent that never runs (#1258).
+# falls back to the name; `disabled` is 1 for an agent that never runs (#1258). `runs` is how many of main's tests runs
+# tf fetches into its worktree, null for none (#1395).
 [[table]]
 name = "scheduled"
-ddl = "CREATE TABLE scheduled (name TEXT PRIMARY KEY, cron TEXT, label TEXT, disabled INTEGER)"
+ddl = "CREATE TABLE scheduled (name TEXT PRIMARY KEY, cron TEXT, label TEXT, disabled INTEGER, runs INTEGER)"
 glob = "../agents/*/agent.json"
 on-file = '''node -e "
 const path = require('node:path');
@@ -73,5 +57,48 @@ for (const file of process.argv.slice(1)) {
   if (typeof parsed?.cron !== 'string') { continue; }
   const name = path.basename(path.dirname(file));
   const label = typeof parsed.label === 'string' ? parsed.label : name;
-  console.log(JSON.stringify({ name, cron: parsed.cron, label, disabled: parsed.disabled === true ? 1 : 0 }));
+  const runs = Number.isInteger(parsed.runs) && parsed.runs > 0 ? parsed.runs : null;
+  console.log(JSON.stringify({ name, cron: parsed.cron, label, disabled: parsed.disabled === true ? 1 : 0, runs }));
+}"'''
+
+# One flag per folder, .tf/review/<hash>/comment.toml (#1445), for the review site (#1446). smol-toml resolves from tf's
+# package, found through the schema link in the hook's working directory. `reviewed_on` is null until marked.
+[[table]]
+name = "review_files"
+ddl = "CREATE TABLE review_files (hash TEXT PRIMARY KEY, target TEXT, sha TEXT, file TEXT, line INTEGER, level INTEGER, comment TEXT, source TEXT, created TEXT, reviewed_by TEXT, reviewed_on TEXT)"
+glob = "../.tf/review/*/comment.toml"
+on-file = '''node -e "
+const fs = require('node:fs');
+const path = require('node:path');
+const { parse } = require('node:module').createRequire(fs.realpathSync('dirsql.toml'))('smol-toml');
+for (const file of process.argv.slice(1)) {
+  let flag;
+  try { flag = parse(fs.readFileSync(file, 'utf8')); } catch { continue; }
+  if (typeof flag.comment !== 'string' || ![0, 1, 2, 3, 4].includes(flag.level)) { continue; }
+  const reviewed = flag.reviewed && typeof flag.reviewed === 'object' ? flag.reviewed : {};
+  console.log(JSON.stringify({
+    hash: path.basename(path.dirname(file)),
+    target: typeof flag.target === 'string' ? flag.target : null,
+    sha: typeof flag.commit === 'string' ? flag.commit : null,
+    file: typeof flag.file === 'string' ? flag.file : null,
+    line: Number.isInteger(flag.line) ? flag.line : null,
+    level: flag.level,
+    comment: flag.comment,
+    source: typeof flag.source === 'string' ? flag.source : null,
+    created: flag.created instanceof Date ? flag.created.toISOString() : null,
+    reviewed_by: typeof reviewed.by === 'string' ? reviewed.by : null,
+    reviewed_on: reviewed.on instanceof Date ? reviewed.on.toISOString() : null,
+  }));
+}"'''
+
+# The images beside each flag's comment.toml.
+[[table]]
+name = "review_images"
+ddl = "CREATE TABLE review_images (hash TEXT, name TEXT, PRIMARY KEY (hash, name))"
+glob = "../.tf/review/*/*"
+on-file = '''node -e "
+const path = require('node:path');
+for (const file of process.argv.slice(1)) {
+  if (!/[.](png|jpe?g|gif|webp|svg)$/i.test(file)) { continue; }
+  console.log(JSON.stringify({ hash: path.basename(path.dirname(file)), name: path.basename(file) }));
 }"'''

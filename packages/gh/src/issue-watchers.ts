@@ -11,6 +11,8 @@ export interface Issue {
   labels: string[];
   author: string;
   url: string;
+  // How many open issues GitHub has blocking it.
+  blockedBy: number;
 }
 
 export interface LabeledIssue extends Issue {
@@ -25,6 +27,8 @@ export interface IssueComment {
   author: string;
   url: string;
   createdAt: string;
+  // A GitHub App or other bot account wrote it.
+  bot?: boolean;
 }
 
 // The fields both a webhook payload and a list entry carry.
@@ -42,6 +46,7 @@ interface Entry {
   closed_at: string | null;
   pull_request?: unknown;
   sub_issues_summary?: { total: number; completed: number };
+  issue_dependencies_summary?: { blocked_by: number };
 }
 
 interface Seen {
@@ -68,10 +73,12 @@ const toIssue = (entry: Entry): Issue => ({
   labels: labelsOf(entry),
   author: entry.user?.login ?? "",
   url: entry.html_url,
+  blockedBy: entry.issue_dependencies_summary?.blocked_by ?? 0,
 });
 
-// An edit leaves no timestamp of its own, so the key is the edited content.
-const editOf = (entry: Entry) => createHash("sha1").update(JSON.stringify([entry.title, entry.body ?? ""])).digest("hex").slice(0, 12);
+// An edit leaves no timestamp of its own, so the key is the edited content. A new blocked-by link counts as one (#1463).
+const editOf = (entry: Entry) =>
+  createHash("sha1").update(JSON.stringify([entry.title, entry.body ?? "", entry.issue_dependencies_summary?.blocked_by ?? 0])).digest("hex").slice(0, 12);
 
 const seenOf = (entry: Entry): Seen => ({ state: entry.state, edit: editOf(entry), labels: labelsOf(entry), comments: entry.comments, updated: entry.updated_at });
 
@@ -104,13 +111,13 @@ interface CommentNode {
   body: string;
   url: string;
   createdAt: string;
-  author: { login: string } | null;
+  author: { kind?: string; login: string } | null;
 }
 
 // The newest `count` comments of each issue or pull request, and the sub-issues of each issue `asked`, in one query.
 const readChanged = async ({ github, repo }: PollContext, counts: Map<number, number>, asked: number[]) => {
   const [owner = "", name = ""] = repo.split("/");
-  const nodes = "nodes { databaseId body url createdAt author { login } }";
+  const nodes = "nodes { databaseId body url createdAt author { kind: __typename login } }";
   const fields = [...counts].map(([number, count]) => {
     const last = `comments(last: ${Math.min(count, MOST_COMMENTS)}) { ${nodes} }`;
     return `i${number}: issueOrPullRequest(number: ${number}) { ... on Issue { ${last} } ... on PullRequest { ${last} } }`;
@@ -127,7 +134,7 @@ const newComments = (repository: Record<string, unknown>, counts: Map<number, nu
     ((repository[`i${number}`] as { comments: { nodes: CommentNode[] } } | null | undefined)?.comments.nodes ?? []).map(node => ({
       type: "issue_comment.created",
       key: `${node.databaseId}`,
-      data: { issue: number, id: node.databaseId, body: node.body, author: node.author?.login ?? "", url: node.url, createdAt: node.createdAt },
+      data: { issue: number, id: node.databaseId, body: node.body, author: node.author?.login ?? "", url: node.url, createdAt: node.createdAt, bot: node.author?.kind === "Bot" },
     })),
   );
 
@@ -219,7 +226,7 @@ export const issueWatcher = () => {
           return [{
             type: "issue_comment.created",
             key: `${comment.id}`,
-            data: { issue: issue.number, id: comment.id, body: comment.body, author: comment.user?.login ?? "", url: comment.html_url, createdAt: comment.created_at },
+            data: { issue: issue.number, id: comment.id, body: comment.body, author: comment.user?.login ?? "", url: comment.html_url, createdAt: comment.created_at, bot: comment.user?.type === "Bot" },
           }];
         }
         const { payload } = webhook;

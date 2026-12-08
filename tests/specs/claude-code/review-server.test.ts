@@ -22,22 +22,23 @@ const shownUrl = (term: ReturnType<typeof startClaude>) =>
     .map(line => URL_SHOWN.exec(line)?.[0])
     .find(Boolean);
 
-test('Opening the review shows the URL of a local Vite server, which serves a blank page (#1208)', async ({ terminal }) => {
+test('Opening the review shows only the URL of a local Vite server, which serves a blank page (#1208, #1400)', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const env = { ...proxyEnv('pr-pane/recent', log), GH_TOKEN: 'gho_mod' };
   const term = startClaude(terminal, { mod, env, cols: 160, cwd: repo().dir });
   await expectTerminal(term.getByText(`Claude Code v${claudeVersion}`)).toBeVisible({ timeout: 15_000 });
-  await expectTerminal(term.getByText(/review [▱▰]+ \d+\/\d+/)).toBeVisible({ timeout: 15_000 });
+  await expectTerminal(term.getByText(/review +release/)).toBeVisible({ timeout: 15_000 });
   term.write('\x18');
   term.write('\t');
   await expect.poll(ringed(term)).toContainEqual(expect.stringMatching(/#91 /));
   term.write('\x1b[A');
   await expect.poll(ringed(term)).toContainEqual(expect.stringMatching(/tests running \(plain\)$/));
   term.write('\x1b[C');
-  await expect.poll(ringed(term)).toContainEqual(expect.stringMatching(/^review /));
+  await expect.poll(ringed(term)).toContainEqual(expect.stringMatching(/^review$/));
   term.write('\r');
-  await expectTerminal(term.getByText('diff --git a/src/add.ts b/src/add.ts')).toBeVisible({ timeout: 15_000 });
   await expect.poll(() => shownUrl(term), { timeout: 15_000 }).toBeDefined();
+  expect(term.getByText('diff --git').cells).toHaveLength(0);
+  expect(term.getByText('mark reviewed').cells).toHaveLength(0);
 
   const page = await fetch(shownUrl(term) as string);
   expect(page.status).toBe(200);

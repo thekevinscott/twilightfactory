@@ -1,0 +1,9 @@
+target = "file"
+commit = "1df55181"
+file = "packages/state-machines/agent/README.md"
+line = 1
+column = 1
+level = 0
+comment = "COMMENT stays in the agent machine for pull request and scheduled targets; #1463 last comment is about issues, and PR replies and scheduled report filing still need it. Only the issue path dropped comment.md."
+source = "issue #1463"
+created = 2026-12-08T01:33:44Z

@@ -3,18 +3,25 @@ import { closeSuperseded } from "./agent-owner.js";
 import { agentIssues } from "./agent-worktree.js";
 import { watchCode } from "./code-version.js";
 import { serveActiveSession } from "./active-session.js";
+import { agentPrompt } from "./agent-prompt.js";
 import { journalRequests } from "./agent-requests.js";
 import { timing } from "./config.js";
 import { tfCore } from "./core.js";
 import { githubRepo } from "./github-repo.js";
 import { PAUSED } from "./rate-limit.js";
-import { report, snapshot } from "./state.js";
+import { drillIssue, report, snapshot } from "./state.js";
+import { closedIssues } from "./pane-issues.js";
 import { githubToken } from "./token.js";
 import { afterPullRunning } from "./worktrees.js";
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 const HOUR = 60 * 60 * 1000;
+
+// Loaded on the review site's first read, so the loop starts without marked.
+const reviewFiles = () => import("./review-files.js");
+const settingsModule = () => import("./settings.js");
+const scheduledModule = () => import("./scheduled-agents.js");
 
 // The token's rate limit is shared with every agent, so the journal shows what tf's own share goes to (#1114).
 // The loop restarts on every merge, so the counts also print on exit and at the limit, or they'd never print (#1140).
@@ -66,6 +73,7 @@ export const run = (cwd: string) => {
   const core = tfCore({
     cwd,
     agentRequests: journalRequests(line => process.stdout.write(line)),
+    readState: signedIn => Promise.all([snapshot(cwd, signedIn), closedIssues(signedIn.github, signedIn.repo).catch(() => [])]),
     screen: {
       signIn: verification => print("sign in", verification && `enter ${verification.userCode} at ${verification.verificationUri}`),
       state: (text, running) => {
@@ -79,7 +87,6 @@ export const run = (cwd: string) => {
         changedIssues();
       },
       fail: text => print("issues", text),
-      review: ({ text }) => print("review", text),
       notify: text => process.stdout.write(`${text}\n`),
     },
     agents: {
@@ -88,11 +95,36 @@ export const run = (cwd: string) => {
           onError(error);
           return [];
         });
-        await Promise.all(found.map(({ issue }) => closeSuperseded(gh.client(token), repo, issue).catch(onError)));
+        await closeSuperseded(gh.client(token, {}, { background: true }), repo, found.map(({ issue }) => issue)).catch(onError);
       },
     },
   });
-  const reads = { state: async () => snapshot(cwd, await core.gitHub()), status: async () => report(cwd, await core.gitHub()) };
+  const reads = {
+    state: async () => snapshot(cwd, await core.heldGitHub()),
+    status: async () => report(cwd, await core.gitHub()),
+    issue: async (number: number) => drillIssue(await core.heldGitHub(), number),
+    prompt: async (kind: "issue" | "pr", number: number) => {
+      const { github, repo } = await core.heldGitHub("first");
+      return { prompt: await agentPrompt(github, repo, kind, number, cwd) };
+    },
+    agentPrompt: async (name: string) => ({ prompt: await (await scheduledModule()).scheduledAgentPrompt(cwd, name) }),
+    settings: {
+      list: async () => (await settingsModule()).listSettings(cwd),
+      set: async (key: string, value: unknown) => {
+        await (await settingsModule()).writeSetting(cwd, key, value);
+        return {};
+      },
+    },
+    agents: async () => (await scheduledModule()).listScheduledAgents(cwd),
+    reviews: {
+      list: async () => (await reviewFiles()).listReviewFiles(cwd),
+      image: async (hash: string, name: string) => (await reviewFiles()).reviewImagePath(cwd, hash, name),
+      mark: async (hash: string) => (await reviewFiles()).markReviewFileReviewed(cwd, hash),
+      changed: async (seen: number) => (await reviewFiles()).reviewChanges(cwd, seen),
+      diff: async (hash: string) => (await reviewFiles()).reviewDiff(cwd, hash),
+      pullRequest: async (hash: string) => (await reviewFiles()).reviewPullRequest(cwd, hash, await core.heldGitHub("first")),
+    },
+  };
   githubRepo(cwd).then(repo => serveActiveSession(repo, reads), onError);
   setInterval(() => void logCalls("last hour", onError), HOUR).unref();
   void core.show();

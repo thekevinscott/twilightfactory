@@ -9,7 +9,7 @@ Kevin never wants to be the bottleneck. Agents write code faster than he can rev
 - **Merge by default.** Pull requests merge without review and without waiting for tests. Bugs will merge. That is expected, and they get fixed after the fact.
 - **Main is often red, and that is fine.** A red `main` is not an emergency and not a sign that something is wrong with the process. It is the process working. Don't stop to raise the alarm, don't revert other people's work, and don't try to keep `main` green by hand.
 - **CI runs on `main`, after the fact, on a timer.** When a run goes red, tf files an issue labeled `red` and starts its fixer agent on it. The fixer finds the breaking change and fixes forward. There is no rollback.
-- **A red `main` belongs to the fixer alone.** No other agent and no orchestrator files issues for it, starts agents on it, or reports it to Kevin, unless the fixer asks for him (phase `question`). STOP with a red issue open is correct: the fixer is on it. If you find `main` broken while working on something else, keep to your own change; don't fix `main` in your PR.
+- **A red `main` belongs to the fixer alone.** No other agent and no orchestrator files issues for it, starts agents on it, or reports it to Kevin. The fixer never waits on him: one with no fix keeps working, or files and links a blocker. STOP with a red issue open is correct: the fixer is on it. If you find `main` broken while working on something else, keep to your own change; don't fix `main` in your PR.
 - **One gate: nothing merges while `main` is red.** Work stacks up and clears once the fix lands. The fix pull request is exempt.
 - **Tests are the spec.** Kevin sculpts the software through tests, not through code review. Tests check behaviour, speed and memory from the outside. Code quality matters only as far as it slows later agents down.
 - **Review applies going forward.** Kevin reviews in batches, when he chooses. His feedback becomes new issues, never a block on a merged change.
@@ -32,11 +32,11 @@ Four state machines decide every one of those steps. On each tick a machine read
 
 The [system machine](../../state-machines/system/README.md) (`packages/state-machines/system/README.md`) watches CI on `main`. It returns GO to dispatch a `tests.yml` run when `main` has new commits and the last run is over an hour old, and STOP while a run is in progress or nothing has changed. When the last run failed and nothing new has landed, it returns FILE_ISSUE, and tf files an issue labeled `red` and `claim`, unless a `red` issue is already open. Once a fix lands, a failed run with new commits on `main` goes back to GO, except when `main`'s head has the same tree as the last merged `run-ci` pull request and that pull request's own run passed. Then `main` counts as green without a re-run.
 
-The [issue machine](../../state-machines/issue/README.md) (`packages/state-machines/issue/README.md`) runs one issue from `claim` to a pull request or a comment. An open issue without `claim` waits. With `claim`, it starts an agent in `.worktrees/issue-<N>`. When that agent has commits, CREATE_PR opens a pull request with `Fixes #N` and auto-merge on. If the issue is labeled `red`, the pull request also gets the `run-ci` label, so the "Main is green" check judges it by its own `tests.yml` run and it can merge while `main` is failing. When the issue closes, the machine stops its agent and cleans up the worktree. An epic closes once its sub-issues have.
+The [issue machine](../../state-machines/issue/README.md) (`packages/state-machines/issue/README.md`) runs one issue from `claim` to a pull request or a comment. An open issue without `claim` waits, unless auto-pickup is on. One blocked by an open issue or labeled `icebox` always waits. With `claim`, or picked up, it starts an agent in `.worktrees/issue-<N>`. When that agent has commits, CREATE_PR opens a pull request with `Fixes #N` and auto-merge on. If the issue is labeled `red`, the pull request also gets the `run-ci` label, so the "Main is green" check judges it by its own `tests.yml` run and it can merge while `main` is failing. When the issue closes, the machine stops its agent and cleans up the worktree. An epic closes once its sub-issues have.
 
 The [pull-request machine](../../state-machines/pull-request/README.md) (`packages/state-machines/pull-request/README.md`) runs one open pull request. It turns auto-merge on if it is off. When the pull request has merge conflicts, or new comments since tf last pushed or commented on it, it starts an agent in the pull request's worktree, which merges `main` in, acts on the comments, and has tf push its commits. A pull request labeled `run-ci` goes through the same path. The "Main is green" check judges it by its own `tests.yml` run instead of the last run on `main`, so it can merge while `main` is failing. Otherwise the machine waits.
 
-The [agent machine](../../state-machines/agent/README.md) (`packages/state-machines/agent/README.md`) runs one agent in a worktree until it has delivered, and both the issue and pull-request machines enter it. It creates the worktree and a state file under `.state/`, starts a Claude Code subagent named `issue #N` or `pr #N`, and restarts it if its process dies or the target gets new comments or commits. When the agent finishes with commits, tf delivers them: CREATE_PR or a push for an issue, a push for a pull request. When it finishes with none, tf posts its `comment.md` on the target and labels it `complete`. Agents never touch GitHub themselves.
+The [agent machine](../../state-machines/agent/README.md) (`packages/state-machines/agent/README.md`) runs one agent in a worktree until it has delivered, and both the issue and pull-request machines enter it. It creates the worktree and a state file under `.state/`, starts a Claude Code subagent named `issue #N` or `pr #N`, and restarts it if its process dies or the target gets new comments or commits. When the agent finishes with commits, tf delivers them: CREATE_PR or a push for an issue, a push for a pull request. An issue's agent never comments: with nothing to change it commits a review file, whose pull request closes the issue. A blocked one names its blocker, and the issue gets a GitHub blocked-by link to it and stays open. One that finishes with neither starts again. A pull request's agent with no commits has its `comment.md` posted on the pull request. Agents never touch GitHub themselves.
 
 None of that is yours to manage. Don't dispatch runs on `main`, don't merge by hand, and don't clean up other worktrees. No pull request waits on Kevin, a change to the state machine or to stored state included: it opens ready with auto-merge on, and he reviews it after the merge.
 
@@ -46,25 +46,33 @@ None of that is yours to manage. Don't dispatch runs on `main`, don't merge by h
 - Write the failing test first and commit it alone, with its quoted failure under `Red:` in the commit body. Run only that test locally, once, before the fix; the hourly run on `main` is the green check. Lint and typecheck locally.
 - Commit; tf pushes your commits and opens the pull request ready, with auto-merge on. Agents never run `gh` or `git push`. That holds for state machine and stored-state changes too: nothing waits on Kevin's approval.
 - A change to an existing spec must follow the issue that asks for it. Never weaken an assertion to make a test pass.
-- Never work around a decision Kevin made, and that holds for the fixer too. If a fix seems to need it, keep his design and find another fix. If none exists, mark the override `<FLAG:0>` with one line on which decision it overrides.
+- Never work around a decision Kevin made, and that holds for the fixer too. If a fix seems to need it, keep his design and find another fix. If none exists, flag the override at `level = 0` with one line on which decision it overrides.
 - When Kevin raises a bug or request, file a GitHub issue with his words in it.
 - Keep what you tell Kevin short: one thing at a time, only what he needs to act on, no status he didn't ask for, no lists of options unless he asks.
 
 ## Flags
 
-Kevin reviews after the merge, so mark anything he might want to find later with `<FLAG:N>`. It reads the same in a PR body, a commit message or a code comment, followed by one line on why. N runs from 0, most important, to 4, least:
+Kevin reviews after the merge, so flag anything he might want to find later. A flag is a file, never a marker in code, a commit message or a PR body: one per flag at `.tf/review/{hash}/comment.toml`, committed with the change. `{hash}` is a short random hex name. Its fields:
 
-- `<FLAG:0>`: changes a state machine or stored state.
-- `<FLAG:1>`: could break tf or lose work if wrong: auth, git history, or what gets pushed or merged.
-- `<FLAG:2>`: a guess made without Kevin, or a test changed to fit an issue.
-- `<FLAG:3>`: a workaround, a shortcut or a known gap.
-- `<FLAG:4>`: minor, for the record.
+- `target`: what it is about: `pr`, `commit` or `file`.
+- `commit`: the commit it refers to. `line` and `column` are positions at that commit, so they stay meaningful as the file changes.
+- `file`, `line`, `column`: the path and position in it, when relevant.
+- `level`: the priority, below.
+- `comment`: markdown. Images it links sit in the same folder, beside `comment.toml`.
+- `source`: who wrote it: the implementing agent by its name, `issue #N` or `pr #N`, or a review, as `review` and the run it came from, such as `review 2026-12-07T12:00:00Z`.
+- `created`: when it was written, a TOML datetime.
 
-When in doubt, pick the lower number. A flag never blocks a merge. Find them with `git log --grep '<FLAG:'` and `grep -rn '<FLAG:' --exclude-dir=node_modules .`, or from a threshold up with a pattern like `<FLAG:[01]>`.
+- `level = 0`: changes a state machine or stored state.
+- `level = 1`: could break tf or lose work if wrong: auth, git history, or what gets pushed or merged.
+- `level = 2`: a guess made without Kevin, or a test changed to fit an issue.
+- `level = 3`: a workaround, a shortcut or a known gap.
+- `level = 4`: minor, for the record.
+
+When in doubt, pick the lower number. A flag never blocks a merge. Once reviewed, the file gains a `[reviewed]` table with `by` and `on`. `AGENTS.md` has an example and the searches that find them.
 
 ## The orchestrator
 
-The orchestrator is the Claude Code session Kevin talks to. It does no hands-on work: every change goes through tf as an issue.
+The orchestrator is the Claude Code session Kevin talks to. It does no hands-on work: every change goes through tf as an issue. With auto-pickup on, it files a plain issue and tf starts an agent on it. `claim` is only for starting one while auto-pickup is off.
 
 - When Kevin asks for something to work, it owns the outcome until it works. It diagnoses, files issues, starts agents and unsticks tf itself. It never hands back a diagnosis, a list of causes or a step for him to run.
 - An agent's report is a claim, not a fact. Before filing or relaying it, check its premise against Kevin's decisions: his issues, `AGENTS.md` and the machine READMEs. When it conflicts with one, assume the agent is wrong and restore his design.

@@ -2,8 +2,9 @@ import * as gh from "twilight-gh";
 import { type ConflictReactions, conflictPass } from "./conflicts.js";
 import { entity, listen } from "./entity.js";
 import { githubRepo } from "./github-repo.js";
+import { addCheck, addHead, addRun, type PullRequestFacts } from "./pull-request-facts.js";
 import { githubToken, type Verification } from "./token.js";
-import { closedBranches, pullMain, recentPullRequests, sweepWorktrees } from "./worktrees.js";
+import { closedBranches, pullMain, sweepWorktrees } from "./worktrees.js";
 
 type GitHub = ReturnType<typeof gh.client>;
 
@@ -18,7 +19,7 @@ const closedPullRequests = (cwd: string, github: GitHub, repo: string, { onNotic
   // Screen-only: a line is shown when it first appears, not again while later passes repeat it.
   let shown = new Set<string>();
   return entity(async () => {
-    const recent = await recentPullRequests(github, repo);
+    const recent = await gh.recentPullRequests(github, repo);
     const pulled = await pullMain(cwd);
     const notify = (fresh: string[]) => {
       for (const line of fresh) {
@@ -54,6 +55,10 @@ export const pullRequestEvents = async (
   { hub, watch, poll, github: shared }: Watches,
   // Runs the machine of the pull request an event names at once; with no number, every open one's.
   onPullRequest: (number?: number) => void,
+  // A new comment on an issue or pull request, which the pull request machine keeps instead of reading again (#1387).
+  onComment: (comment: gh.IssueComment) => void = () => undefined,
+  // Kept up from the events of each pull request's head, own run and checks; without it nothing listens to them (#1402).
+  facts?: PullRequestFacts,
 ) => {
   const github = shared ?? gh.client(await githubToken(onVerification));
   const repo = await githubRepo(cwd);
@@ -74,8 +79,22 @@ export const pullRequestEvents = async (
         events.on("pull_request.closed", machine),
         events.on("pull_request.reviewed", machine),
         events.on("pull_request.checked", machine),
-        events.on("issue_comment.created", () => onPullRequest()),
+        events.on("issue_comment.created", ({ data }) => {
+          onComment(data);
+          onPullRequest(data.issue);
+        }),
       );
+      if (facts) {
+        stops.push(
+          events.on("pull_request_head", ({ data }) => addHead(facts, data)),
+          events.on("pull_request_run", ({ data }) => {
+            if (addRun(facts, data) && data.run.status === "completed") { onPullRequest(data.number); }
+          }),
+          events.on("pull_request_check", ({ data }) => {
+            if (addCheck(facts, data)) { onPullRequest(data.number); }
+          }),
+        );
+      }
       stops.push(listen(hub, { endpoints: [gh.recentPullsEndpoint, gh.headEndpoint], watch }, closedPass));
       if (conflictsPass) {
         conflictsPass();

@@ -1,0 +1,9 @@
+target = "file"
+commit = "bd3ebf69"
+file = "tests/docker/Dockerfile"
+line = 20
+column = 1
+level = 3
+comment = "Playwright's version is pinned twice, in the root package.json and the Dockerfile's browser install; a bump must change both, and nothing checks they match."
+source = "issue #1513"
+created = 2026-12-08T02:41:16Z

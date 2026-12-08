@@ -10,26 +10,15 @@ import { PULL_REQUEST_STATE_FILE } from "./implementors/pull-request.js";
 import { issueAgentPrompt } from "./issue-machines.js";
 import { pullRequestAgentPrompt } from "./pull-request-agent.js";
 import { scheduledAgentPrompt } from "./scheduled-agents.js";
-import { comments } from "./pull-request-tick.js";
 
-const split = (repo: string) => {
-  const [owner = "", name = ""] = repo.split("/");
-  return { owner, repo: name };
-};
-
-// A run-ci PR is judged by its own tests run (#893); only a failure or a job timeout counts, as on main.
-const failedOwnRun = async (github: GitHub, repo: string, headSha: string) => {
-  const { data } = await github.rest.actions.listWorkflowRuns({ ...split(repo), workflow_id: gh.WORKFLOW, head_sha: headSha, per_page: 1 });
-  const [run] = data.workflow_runs;
-  if (run?.status !== "completed" || (run.conclusion !== "failure" && run.conclusion !== "timed_out")) { return; }
-  return [`${gh.WORKFLOW} run ${run.id} failed at ${headSha}: ${run.html_url}`, `Conclusion: ${run.conclusion}`, ...(await failedJobsSection(github, repo, run.id))].join("\n\n");
-};
+// A run-ci PR's own failed tests run (#893), with its failed jobs.
+const failedRunText = async (github: GitHub, repo: string, run: gh.Run) =>
+  [`${gh.WORKFLOW} run ${run.id} failed at ${run.headSha}: ${run.url}`, `Conclusion: ${run.conclusion}`, ...(await failedJobsSection(github, repo, run.id))].join("\n\n");
 
 const pullRequestPrompt = async (github: GitHub, repo: string, number: number) => {
-  const [{ data }, all] = await Promise.all([github.rest.pulls.get({ ...split(repo), pull_number: number }), comments(github, repo, number)]);
-  const runCi = (data.labels ?? []).some(({ name }) => name === gh.RUN_CI_LABEL);
-  const failedRun = runCi ? await failedOwnRun(github, repo, data.head.sha) : undefined;
-  return { head: data.head.ref, prompt: pullRequestAgentPrompt({ number, url: data.html_url, head: data.head.ref, base: data.base.ref }, all, failedRun) };
+  const { failedRun, comments, ...pr } = await gh.pullRequestThread(github, repo, number);
+  const failed = failedRun ? await failedRunText(github, repo, failedRun) : undefined;
+  return { head: pr.head, prompt: pullRequestAgentPrompt(pr, comments, failed) };
 };
 
 // The reason tf's last push of the agent's commits was refused, which DELIVER keeps in the state file (#1271).
