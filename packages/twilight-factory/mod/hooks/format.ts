@@ -85,7 +85,7 @@ const ownWarnings = (snapshot: Snapshot) => {
 export const status = (snapshot: Snapshot) => {
   const { main, error, failure } = snapshot
   const loop = restarting(snapshot) ? ['tf restarting: its code changed'] : []
-  const state = (failure && `tf ${FAILED[failure]}`) ?? error ?? [main ? label(main) : '⚪ checking', ...loop].join(' · ')
+  const state = (failure && `tf ${FAILED[failure]}`) ?? error ?? [main ? label(main) : 'checking', ...loop].join(' · ')
   const notes = snapshot.warnings?.map(({ text }) => text) ?? ownWarnings(snapshot)
   return [state, ...notes.map(text => `⚠ ${text}`)].join(' · ')
 }

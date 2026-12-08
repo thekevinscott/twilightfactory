@@ -1,0 +1,9 @@
+target = "file"
+commit = "58ab372b"
+file = "packages/twilight-factory/mod/hooks/format.ts"
+line = 88
+column = 1
+level = 2
+comment = "The pane's `checking` status no longer draws ⚪. In a terminal that draws emoji one cell wide, the change from ⚪ checking to 🟢 left stray cells on the status row (tf-mod-status-row-width, #719); with no emoji in the first frame the later one lands in place. Picked without Kevin."
+source = "issue #1587"
+created = 2026-12-08T16:57:17Z
