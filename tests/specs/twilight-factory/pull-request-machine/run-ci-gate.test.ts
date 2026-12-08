@@ -22,10 +22,18 @@ const gate = (conclusion: string, completedAt: string) => ({ name: 'Main is gree
 const github = (checkRuns: object[]) =>
   fakeGitHub(({ url }: Request) => {
     const { pathname } = new URL(url);
-    if (pathname.endsWith('/actions/workflows/tests.yml/runs')) { return { total_count: 1, workflow_runs: [failedRun] }; }
-    if (pathname.endsWith('/check-runs')) { return { total_count: checkRuns.length, check_runs: checkRuns }; }
-    if (pathname.endsWith('/comments')) { return []; }
-    if (pathname.includes('/commits/')) { return { commit: { committer: { date: '2026-12-01T00:00:00Z' } } }; }
+    if (pathname.endsWith('/actions/workflows/tests.yml/runs')) {
+      return { total_count: 1, workflow_runs: [failedRun] };
+    }
+    if (pathname.endsWith('/check-runs')) {
+      return { total_count: checkRuns.length, check_runs: checkRuns };
+    }
+    if (pathname.endsWith('/comments')) {
+      return [];
+    }
+    if (pathname.includes('/commits/')) {
+      return { commit: { committer: { date: '2026-12-01T00:00:00Z' } } };
+    }
     return {};
   });
 

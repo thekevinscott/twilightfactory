@@ -38,8 +38,7 @@ test("A run-ci PR's agent that ends with no commits posts nothing and starts aga
 });
 
 test("A run-ci PR's blocked agent links its blocker on the issue the PR fixes", async () => {
-  const { github, stateFile, actions } = setup(({ method, url }) =>
-    method === 'GET' && url.endsWith('/issues/7') ? { number: 7, id: 700 } : undefined);
+  const { github, stateFile, actions } = setup(({ method, url }) => (method === 'GET' && url.endsWith('/issues/7') ? { number: 7, id: 700 } : undefined));
   await actions.CREATE_WORKTREE();
   mkdirSync(path.dirname(stateFile), { recursive: true });
   writeFileSync(path.join(path.dirname(stateFile), 'blocked-by.md'), '#7\n');

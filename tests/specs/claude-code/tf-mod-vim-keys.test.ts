@@ -26,7 +26,9 @@ const expanded = async (terminal: Parameters<typeof startClaude>[0]) => {
   term.write('\x18');
   term.write('\t');
   await vi.waitFor(() => {
-    if (!holdsFocus(term, '#120 Nest the pane')()) { throw new Error('#120 does not hold the ring'); }
+    if (!holdsFocus(term, '#120 Nest the pane')()) {
+      throw new Error('#120 does not hold the ring');
+    }
   });
   term.write('e');
   await expectTerminal(term.getByText('#121 First child task')).toBeVisible();
