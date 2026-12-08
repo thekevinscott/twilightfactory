@@ -1,0 +1,9 @@
+target = "file"
+commit = "9ff384c8"
+file = "packages/twilight-factory/mod/hooks/pane.ts"
+line = 1
+column = 1
+level = 2
+comment = "The list scrolls itself, a window of the rows that fit the terminal, rather than drawing every row and leaving it to Claude Code's scroller: thousands of rows pass the host's 20000-node cap (#870, #1437). Arrows, j/k, g/G and up from the prompt all walk the full list now."
+source = "issue #1647"
+created = 2026-12-08T13:14:24Z
