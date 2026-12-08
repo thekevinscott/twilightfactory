@@ -21,6 +21,8 @@ test.each<[string, Partial<PullRequestInput>, string]>([
   ["its issue's agent works in its worktree and auto-merge is off", { issueAgentWorking: true, autoMerge: false }, "WAIT"],
   ["its issue's agent works in its worktree and it has merge conflicts and new comments", { issueAgentWorking: true, autoMerge: false, conflicted: true, newComments: true }, "WAIT"],
   ["its issue's agent works in its worktree and auto-merge is on", { issueAgentWorking: true }, "DISABLE_AUTOMERGE"],
+  ["merge is \"train\" and auto-merge is off", { train: true, autoMerge: false }, "WAIT"],
+  ["merge is \"train\", auto-merge is off and it has merge conflicts", { train: true, autoMerge: false, conflicted: true }, "AGENT"],
 ])("The pull request machine: %s", (_, input, state) => {
   expect(pullRequestState({ ...quiet, ...input })).toBe(state);
 });
