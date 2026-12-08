@@ -105,6 +105,7 @@ tf runs a set of state machines. On each tick a machine reads its inputs (GitHub
 - [pull-request](packages/state-machines/pull-request/README.md): one PR: auto-merge, conflicts, new comments.
 - [agent](packages/state-machines/agent/README.md): one agent in a worktree; issue, pull-request and scheduled enter it.
 - [scheduled](packages/state-machines/scheduled/README.md): one agent in `agents/<name>/`, started on its cron.
+- [train](packages/state-machines/train/README.md): with `merge = "train"`, builds the `train` branch and keeps its pull request into main.
 
 These move to the READMEs of the packages under `packages/state-machines/` (#770).
 
