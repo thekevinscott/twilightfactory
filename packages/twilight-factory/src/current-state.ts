@@ -1,6 +1,7 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import * as gh from "twilight-gh";
 import { systemState } from "twilight-system-machine";
+import { loadConfig } from "./config.js";
 import { systemImplementor } from "./implementors/system.js";
 import { type TestsDueFailure, testsDue as runTestsDue } from "./tests-due.js";
 import { appConfigFile } from "./token.js";
@@ -141,7 +142,8 @@ const decide = async (cwd: string, first: Input) => {
   const asked = run === null ? { due: true } : await askDue(cwd, run, () => first("main.commits_since_run"));
   const testsDue = asked.due;
   const fixPassed = red && head !== run.headSha ? await first("main.fix_passed") : false;
-  const state = systemState({ lastRun: run, head, redIssueOpen: fixing.length > 0, fixPassed, testsDue });
+  const train = red ? (await loadConfig(cwd).catch(() => undefined))?.merge === "train" : false;
+  const state = systemState({ lastRun: run, head, redIssueOpen: fixing.length > 0, fixPassed, testsDue, train });
   const flags = await warningsFor(first, state, head, asked.failure);
   const shown: MainState =
     run && inProgress

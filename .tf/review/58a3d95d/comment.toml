@@ -1,0 +1,6 @@
+target = "pr"
+commit = "df81bc56"
+level = 2
+comment = "Only the FILE_ISSUE path is gated behind `merge = \"train\"`. The `red` label path, the fixer's prompts and the fixer exceptions in the docs stay, since the default still uses them until the cutover issue switches it; removing them now would change what tf does. They should go with the cutover. The non-train value is named `main`, picked without Kevin."
+source = "issue #1736"
+created = 2026-12-08T17:20:55Z

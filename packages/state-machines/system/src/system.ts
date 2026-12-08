@@ -18,18 +18,20 @@ export interface SystemInput {
   fixPassed: boolean;
   // Whether a green run is old enough to test main again; tf computes it, so the machine stays pure.
   testsDue: boolean;
+  // `merge = "train"`: a failed run blocks only its own train, so no red issue is filed (#1736).
+  train: boolean;
 }
 
 export type SystemInputs = { [K in keyof SystemInput]: AsyncIterable<SystemInput[K]> };
 
-export const systemState = ({ lastRun, head, redIssueOpen, fixPassed, testsDue }: SystemInput): SystemState => {
+export const systemState = ({ lastRun, head, redIssueOpen, fixPassed, testsDue, train }: SystemInput): SystemState => {
   if (lastRun === null) { return "GO"; }
   if (lastRun.status !== "completed") { return "STOP"; }
   // GitHub reports a job timeout as `cancelled`, so anything but success is red.
   const newCommits = lastRun.headSha !== head;
   if (lastRun.conclusion !== "success") {
     if (newCommits) { return fixPassed ? "STOP" : "GO"; }
-    return redIssueOpen ? "STOP" : "FILE_ISSUE";
+    return redIssueOpen || train ? "STOP" : "FILE_ISSUE";
   }
   if (!testsDue) { return "STOP"; }
   return newCommits ? "GO" : "STOP";

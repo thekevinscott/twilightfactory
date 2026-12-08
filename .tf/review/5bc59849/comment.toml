@@ -1,0 +1,6 @@
+target = "pr"
+commit = "df81bc56"
+level = 0
+comment = "The system machine gains a `train` input: under `merge = \"train\"` a failed run with no new commits STOPs instead of FILE_ISSUE. Default unchanged."
+source = "issue #1736"
+created = 2026-12-08T17:20:55Z

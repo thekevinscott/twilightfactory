@@ -8,6 +8,7 @@ Inputs:
 - open issues labeled `red` (GitHub)
 - whether `main`'s head has the latest fix's code and that fix's own run passed (GitHub)
 - whether tests are due (tf: the `tests_due` command in `.twilightfactory.toml`, by default the last run is over an hour old, #1301)
+- whether `merge = "train"` is set in `.twilightfactory.toml` (#1736)
 
 ## v2
 
@@ -26,7 +27,9 @@ flowchart TD
     FC -- yes --> FP{Head is the latest fix's<br/>code, and its run passed?}
     FP -- yes --> S
     FP -- no --> G
-    FC -- no --> I{Red issue<br/>open?}
+    FC -- no --> TR{Trains on?}
+    TR -- yes --> S
+    TR -- no --> I{Red issue<br/>open?}
     I -- yes --> S
     I -- no --> FI[FILE_ISSUE]
     F -- no --> H{Tests due?}
@@ -52,6 +55,8 @@ Decisions (Kevin, 11-24):
 - (Kevin, 12-07) The machine takes "tests due" as an input instead of checking for a run under an hour old itself. tf computes it the same way for now; #1299's config will supply it (#1300).
 - (Kevin, 12-03) A failed run with new commits STOPs instead of GO when `main`'s head has the same tree as the most recently merged `run-ci` PR and that PR's own `tests.yml` run passed. Main counts as green and is not re-run: "Doesn't the green merged fix suffice?" Once another PR merges, the trees differ and it goes to GO (#498).
 
+- (12-08, from #1736) Under `merge = "train"`, a failed run with no new commits STOPs instead of FILE_ISSUE: a failing run blocks only its own train, and bisection finds the culprit. The default stays as above until the cutover switches it (#1726, #1736).
+
 ## Package
 
 `twilight-system-machine`, built on [`twilight-state-machine`](../state-machine/README.md). It only decides; tf acts on the state.
@@ -59,8 +64,8 @@ Decisions (Kevin, 11-24):
 ```typescript
 import { type SystemState, systemMachine, systemState } from 'twilight-system-machine';
 
-systemState({ lastRun, head, redIssueOpen, fixPassed, testsDue }); // 'GO' | 'STOP' | 'FILE_ISSUE'
-systemMachine({ lastRun, head, redIssueOpen, fixPassed, testsDue }); // the same over async iterables
+systemState({ lastRun, head, redIssueOpen, fixPassed, testsDue, train }); // 'GO' | 'STOP' | 'FILE_ISSUE'
+systemMachine({ lastRun, head, redIssueOpen, fixPassed, testsDue, train }); // the same over async iterables
 ```
 
 - `lastRun`: the last `tests.yml` run on `main` (`status`, `conclusion`, `createdAt`, `headSha`), or `null` if there is none.
@@ -68,3 +73,4 @@ systemMachine({ lastRun, head, redIssueOpen, fixPassed, testsDue }); // the same
 - `redIssueOpen`: whether an issue labeled `red` is open.
 - `fixPassed`: whether `main`'s head has the same tree as the most recently merged `run-ci` PR's head, and that PR's newest `tests.yml` run succeeded (`gh.fixPassed`).
 - `testsDue`: whether a green run is old enough to test `main` again. tf sets it from the `tests_due` command in `.twilightfactory.toml`, which by default says so once the last run is over an hour old (#1301).
+- `train`: whether `.twilightfactory.toml` sets `merge = "train"`. Then a failed run files no issue (#1736).
