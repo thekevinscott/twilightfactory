@@ -1,0 +1,9 @@
+target = "file"
+commit = "b9ceed77"
+file = "packages/twilight-factory/src/train.ts"
+line = 51
+column = 1
+level = 3
+comment = "The pull-request tick's `feeder` uses the train tick's rule, so a draft is not a feeder: it still goes ready with auto-merge on, which the required \"Train tests\" check holds. Still open: nothing calls `setUpTrainRules`, and a `run-ci` fix PR under trains is a feeder that can't land alone."
+source = "issue #1856"
+created = 2026-12-08T22:30:35Z
