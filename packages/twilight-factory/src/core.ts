@@ -2,7 +2,7 @@ import * as gh from "twilight-gh";
 import { type Config, loadConfig, timing } from "./config.js";
 import type { ConflictReactions } from "./conflicts.js";
 import { currentState, type MainInputs, mainInputs } from "./current-state.js";
-import { type AgentRequests, requestAgent } from "./agent-requests.js";
+import { type AgentRequests, requestAgent, resumeIf } from "./agent-requests.js";
 import { closeAgentTable } from "./agent-table.js";
 import { entity, listen } from "./entity.js";
 import { githubRepo } from "./github-repo.js";
@@ -145,7 +145,7 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
       github: client,
       repo,
       cwd,
-      launch: issue => requestAgent(agentRequests, { kind: "issue", number: issue }),
+      launch: (issue, labels) => requestAgent(agentRequests, { kind: "issue", number: issue, ...resumeIf(labels.includes(gh.RED_LABEL)) }),
       stop: issue => agentRequests.stop(`issue #${issue}`),
       onError: failed,
     });
