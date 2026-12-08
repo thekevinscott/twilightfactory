@@ -6,8 +6,8 @@ import type { Selection } from "./pr-pane.js";
 const labels: Record<string, [dot: string, text: string]> = {
   "…": ["⚪", "checking"],
   GO: ["🔵", "tests due"],
-  // tf files the red issue, whose agent fixes main.
-  FILE_ISSUE: ["🟠", "fixing"],
+  // No failing-main issue is open yet, so nothing is fixing main (#1576).
+  FILE_ISSUE: ["🔴", "failing"],
   SIGN_IN: ["🟡", "sign in to GitHub"],
 };
 

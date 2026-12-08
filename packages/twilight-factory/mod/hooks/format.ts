@@ -53,7 +53,7 @@ const label = (main: Main) => {
   if (state === 'STOP' && fixing.length > 0) { return `🟠 fixing #${fixing.join(' #')}` }
   if (state === 'STOP') { return '🟢' }
   if (state === 'GO') { return '🔵 tests due' }
-  if (state === 'FILE_ISSUE') { return '🟠 fixing' }
+  if (state === 'FILE_ISSUE') { return '🔴 failing' }
   return state
 }
 

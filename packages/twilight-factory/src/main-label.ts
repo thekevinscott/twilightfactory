@@ -10,7 +10,8 @@ export const mainLabel = ({ state, running, fixing = [], dispatchFailed }: MainS
   if (state === "STOP") { return { label: "passing", tone: "green" }; }
   if (state === "GO" && dispatchFailed) { return { label: "tests dispatch failed", tone: "red" }; }
   if (state === "GO") { return { label: "tests due", tone: "blue" }; }
-  if (state === "FILE_ISSUE") { return { label: "fixing", tone: "orange" }; }
+  // No failing-main issue is open yet, so nothing is fixing main (#1576).
+  if (state === "FILE_ISSUE") { return { label: "failing", tone: "red" }; }
   return { label: state };
 };
 
