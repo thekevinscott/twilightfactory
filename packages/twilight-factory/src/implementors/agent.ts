@@ -89,11 +89,11 @@ export const agentImplementor = (target: AgentTarget, seen?: string): Implemento
   const finish = async (stateFile: string) => {
     await writeState(stateFile, { ...(await readState(stateFile).catch(() => ({}))), finished: true });
   };
-  // `#N` names an open issue; anything else is one to file: its first line the title, the rest the body.
-  const blockerId = async (text: string) => {
-    const named = /^#?(?<n>\d+)$/.exec(text.trim())?.groups?.n;
-    if (named) { return gh.issueId(github, repo, Number(named)); }
-    return (await gh.createIssue(github, repo, parseReport(text))).id;
+  // One `#N` per line names open issues (#1758); anything else is one to file: its first line the title, the rest the body.
+  const blockerIds = async (text: string) => {
+    const named = text.split("\n").map(line => line.trim()).filter(Boolean).map(line => /^#?(?<n>\d+)$/.exec(line)?.groups?.n);
+    if (named.every(n => n !== undefined)) { return Promise.all(named.map(n => gh.issueId(github, repo, Number(n)))); }
+    return [(await gh.createIssue(github, repo, parseReport(text))).id];
   };
   const retry = async (dir: string, stateFile: string, error: MergeConflict | PushRefused) => {
     const { refused: _, ...state } = await readState(stateFile);
@@ -154,7 +154,8 @@ export const agentImplementor = (target: AgentTarget, seen?: string): Implemento
         return;
       }
       const blockedBy = (await readFile(blocker, "utf8").catch(() => "")).trim();
-      if (blockedBy !== "") { await gh.addBlockedBy(github, repo, number, await blockerId(blockedBy)); }
+      const blockers = blockedBy === "" ? [] : await blockerIds(blockedBy);
+      for (const id of blockers) { await gh.addBlockedBy(github, repo, number, id); }
       // A blocked issue waits, then starts its agent again; an unblocked one starts it now.
       const { finished: _, ...state } = await readState(stateFile);
       await writeState(stateFile, { ...state, state: "not-started" });
