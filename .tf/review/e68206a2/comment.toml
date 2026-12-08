@@ -1,7 +1,7 @@
 target = "file"
-commit = "d4ede61b"
+commit = "a53eba40"
 file = "packages/twilight-factory/src/current-state.ts"
-line = 72
+line = 80
 column = 1
 level = 2
 comment = "Guessed cause: the token pool's paced queue (Bottleneck minTime once under a fifth of the limit) held main's reads behind agents' reads; not confirmed from logs. Main's inputs now use an `urgentClient` on the same pool (same rate limit, ETags and held answers), whose calls go first and don't join queued calls in flight."
