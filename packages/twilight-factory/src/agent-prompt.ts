@@ -3,6 +3,7 @@ import path from 'node:path';
 import * as gh from 'twilight-gh';
 import type { AgentKind } from './agent-requests.js';
 import { agentWorktree, issueBranch } from './agent-worktree.js';
+import { loadConfig } from './config.js';
 import { failedJobsSection } from './failed-jobs.js';
 import type { GitHub } from './implementors/action.js';
 import { ISSUE_STATE_FILE } from './implementors/issue.js';
@@ -10,6 +11,7 @@ import { PULL_REQUEST_STATE_FILE } from './implementors/pull-request.js';
 import { issueAgentPrompt } from './issue-agent-prompt.js';
 import { pullRequestAgentPrompt } from './pull-request-agent.js';
 import { scheduledAgentPrompt } from './scheduled-agents.js';
+import { trainCulprits } from './train.js';
 
 export const FAILED_RUN_LOG = path.join(path.dirname(PULL_REQUEST_STATE_FILE), 'failed-run.log');
 
@@ -35,11 +37,21 @@ const failedRunText = async (github: GitHub, repo: string, run: gh.Run, worktree
     ...(await failedJobsSection(github, repo, run.id)),
   ].join('\n\n');
 
+// Under merge = "train", the failed train run that names this pull request its culprit (#1856).
+const culpritRun = async (github: GitHub, repo: string, number: number, cwd: string | undefined): Promise<gh.Run | undefined> => {
+  if (cwd === undefined || (await loadConfig(cwd).catch(() => undefined))?.merge !== 'train') {
+    return;
+  }
+  return (await trainCulprits({ cwd, github, repo })).get(number);
+};
+
 const pullRequestPrompt = async (github: GitHub, repo: string, number: number, cwd?: string) => {
-  const { failedRun, beyondMain, comments, ...pr } = await gh.pullRequestThread(github, repo, number);
+  const { failedRun, comments, ...pr } = await gh.pullRequestThread(github, repo, number);
   const worktree = cwd === undefined ? undefined : await agentWorktree(cwd, pr.head);
-  const failed = failedRun ? await failedRunText(github, repo, failedRun, worktree) : undefined;
-  return { head: pr.head, prompt: pullRequestAgentPrompt(pr, comments, failed, beyondMain) };
+  const trainRun = failedRun ? undefined : await culpritRun(github, repo, number, cwd);
+  const run = failedRun ?? trainRun;
+  const failed = run ? await failedRunText(github, repo, run, worktree) : undefined;
+  return { head: pr.head, prompt: pullRequestAgentPrompt(pr, comments, failed, trainRun !== undefined) };
 };
 
 // The reason tf's last push of the agent's commits was refused, which DELIVER keeps in the state file (#1271).

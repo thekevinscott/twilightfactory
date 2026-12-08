@@ -128,6 +128,7 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
     facts,
   } = pullRequestRuns({
     cwd,
+    config,
     requests: agentRequests,
     clientFor,
     whenSignedIn,

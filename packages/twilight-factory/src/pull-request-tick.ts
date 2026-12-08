@@ -8,11 +8,15 @@ import { type Action, type GitHub, nothing, pushed } from './implementors/action
 import { agentStep, agentWorking, otherAgentRunning, targetLastChange } from './implementors/agent.js';
 import { ISSUE_STATE_FILE } from './implementors/issue.js';
 import { PULL_REQUEST_STATE_FILE, type PullRequestRef, pullRequestImplementor, pullRequestAgent } from './implementors/pull-request.js';
+import type { Config } from './config.js';
+import { isFeeder } from './train.js';
 import { worktrees } from './worktrees.js';
 import { baseDate, keepHeads, type PullRequestFacts } from './pull-request-facts.js';
 import { knownComments, latest, newComments, ownTestsFailed } from './pull-request-comments.js';
+import { culpritRun, type TrainView, trainViewOf } from './pull-request-train.js';
 
 export { addComment, comments, ownTestsFailed } from './pull-request-comments.js';
+export type { TrainView } from './pull-request-train.js';
 export { addCheck, addHead, addRun, type PullRequestFacts, pullRequestFacts } from './pull-request-facts.js';
 
 export interface OpenPullRequest extends PullRequestRef {
@@ -42,6 +46,9 @@ export interface PullRequestTick {
   comments?: Map<number, Comment[]>;
   // Each pull request's run, gate and commit dates, kept up from gh's events (#1402). Without it, each tick reads them.
   facts?: PullRequestFacts;
+  config?: () => Promise<Config>;
+  // Read once per tick over the open pull requests, and only under merge = "train".
+  trainView?: () => Promise<TrainView>;
 }
 
 const once = <T>(read: () => Promise<T>) => {
@@ -78,7 +85,7 @@ const stuckIn =
 
 // Read in the machine's order and only as far as it looks, which spares GitHub's rate limit.
 export const pullRequestInput = async (
-  tick: Pick<PullRequestTick, 'github' | 'repo' | 'cwd' | 'comments' | 'facts'>,
+  tick: Pick<PullRequestTick, 'github' | 'repo' | 'cwd' | 'comments' | 'facts' | 'config' | 'trainView'>,
   pr: OpenPullRequest,
   isConflicted?: Conflicted,
   isStuck?: Stuck,
@@ -90,7 +97,9 @@ export const pullRequestInput = async (
   // A draft counts as auto-merge off, so SET_TO_AUTOMERGE marks it ready (#1233).
   const autoMerge = pr.autoMerge && !pr.draft;
   const issueAgentWorking = await otherAgentRunning(cwd, pr.head, ISSUE_STATE_FILE);
-  const none = { autoMerge, conflicted: false, newComments: false, ownTestsFailed: false, culprit: false, stuck: false, issueAgentWorking };
+  const view = await (tick.trainView ?? trainViewOf(tick))();
+  const feeder = view.train && isFeeder(pr);
+  const none = { autoMerge, conflicted: false, newComments: false, ownTestsFailed: false, culprit: false, stuck: false, issueAgentWorking, feeder };
   if (await prAgentWorking(cwd, pr)) {
     return { ...none, agentWorking: true };
   }
@@ -103,6 +112,9 @@ export const pullRequestInput = async (
   if (await ownTestsFailed(github, repo, pr, tick.comments, tick.facts)) {
     return { ...none, agentWorking: false, ownTestsFailed: true };
   }
+  if (await culpritRun(tick, pr, view)) {
+    return { ...none, agentWorking: false, culprit: true };
+  }
   return { ...none, agentWorking: false, stuck: autoMerge && (await blocked()) };
 };
 
@@ -110,14 +122,16 @@ const baseLastCommit = (github: GitHub, repo: string, pr: OpenPullRequest, facts
 
 // One step of the agent machine with the PR's parameters. While the PR conflicts, its base moving counts as a change,
 // or a finished agent that changed nothing never runs again (#850).
-const agentOf = (tick: PullRequestTick, pr: OpenPullRequest, conflicting: boolean): Action => {
+const agentOf = (tick: PullRequestTick, pr: OpenPullRequest, conflicting: boolean, culprit: boolean): Action => {
   const { github, repo, cwd, requests, comments: known } = tick;
   if (!requests) {
     return nothing;
   }
   return async () => {
     const all = await knownComments(tick, pr.number);
-    const changes = [targetLastChange(all), conflicting ? await baseLastCommit(github, repo, pr, tick.facts) : undefined].filter(at => at !== undefined);
+    // A culprit verdict asks for a run, though no comment came (#1805).
+    const named = culprit && tick.trainView ? (await culpritRun(tick, pr, await tick.trainView()))?.updatedAt : undefined;
+    const changes = [targetLastChange(all), conflicting ? await baseLastCommit(github, repo, pr, tick.facts) : undefined, named].filter(at => at !== undefined);
     const launch = requestAgent(requests, { kind: 'pr', number: pr.number, ...resumeIf(pr.labels.includes(gh.RUN_CI_LABEL)) });
     const target = pullRequestAgent({ github, repo, cwd, pr, launch, runCi: pr.labels.includes(gh.RUN_CI_LABEL) });
     const state = await agentStep(target, { lastChange: latest(changes) });
@@ -170,11 +184,12 @@ export const stopAgentEndWatches = () => {
   endWatches.clear();
 };
 
-export const tickPullRequest = async (tick: PullRequestTick, pr: OpenPullRequest, isConflicted?: Conflicted, isStuck?: Stuck) => {
+export const tickPullRequest = async (given: PullRequestTick, pr: OpenPullRequest, isConflicted?: Conflicted, isStuck?: Stuck) => {
+  const tick = { ...given, trainView: given.trainView ?? once(trainViewOf(given)) };
   const { github, repo } = tick;
   const input = await pullRequestInput(tick, pr, isConflicted, isStuck);
   const state = pullRequestState(input);
-  await pullRequestImplementor({ github, repo, pr, agent: agentOf(tick, pr, input.conflicted) })[state]();
+  await pullRequestImplementor({ github, repo, pr, agent: agentOf(tick, pr, input.conflicted, input.culprit) })[state]();
   await watchEnd(tick, pr);
   return state;
 };
@@ -246,7 +261,8 @@ const tickClosedPullRequests = async (tick: PullRequestTick, open: OpenPullReque
 
 // Which open pull requests conflict and which GitHub blocks come from one query, asked only once a machine looks at them.
 // Only the blocked ones cost the details query.
-export const tickPullRequests = async (tick: PullRequestTick, onError: (number: number, error: unknown) => void) => {
+export const tickPullRequests = async (given: PullRequestTick, onError: (number: number, error: unknown) => void) => {
+  const tick = { ...given, trainView: given.trainView ?? once(trainViewOf(given)) };
   const open = await openPullRequests(tick.github, tick.repo);
   const known = tick.comments ?? new Map<number, Comment[]>();
   for (const number of known.keys()) {
