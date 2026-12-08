@@ -44,6 +44,7 @@ Every event `on` supports:
 | `main.measured_run` | the same | the same | `interval` (60s) | the same among runs whose title has `(measured)` |
 | `main.red_run` | the same | the same | `interval` (60s) | the newest failed or timed-out run, or `null` |
 | `main.green_run` | the same | the same | `interval` (60s) | the newest passing run, or `null`; its `startedAt` and `updatedAt` give its duration |
+| `main.completed_run` | the same | the same | `interval` (60s) | the newest complete run that tested, or `null`; `releaseCandidate` takes it |
 | `main.head` | the same | `/commits/HEAD` | `interval` (60s) | the sha of `HEAD` |
 | `main.red_issues` | the same | open issues labelled `red` | `interval` (60s) | their numbers |
 | `main.commits_since_run` | the same | `/compare` from `main.run`'s head to `main.head`, once per pair | `interval` (60s) | how many commits main is past a complete run, else 0 |

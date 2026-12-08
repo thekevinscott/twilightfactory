@@ -125,13 +125,18 @@ test("issues carry how many open issues block them, and a change in that fires e
   const seen: gh.GitHubEvent[] = [];
   hub.on("issues", event => void seen.push(event));
   await requested(2);
-  expect(seen.map(({ data }) => (data as gh.Issue).blockedBy)).toEqual([0, 1]);
+  // The first poll lists the open issues newest first, as GitHub does, so the check goes by number.
+  expect(Object.fromEntries(seen.map(({ data }) => [(data as gh.Issue).number, (data as gh.Issue).blockedBy]))).toEqual({ 1: 0, 2: 1 });
   seen.length = 0;
   const at = now();
   state.issues = [issue(1, { updated_at: at, issue_dependencies_summary: { blocked_by: 1, total_blocked_by: 1, blocking: 0, total_blocking: 0 } }), issue(2)];
-  await vi.waitFor(() => expect(seen).toHaveLength(1));
+  // Issue 2 lost its blocker, which the list since the cursor shows too.
+  await vi.waitFor(() => expect(seen).toHaveLength(2));
   await hub.stop();
-  expect(seen[0]).toMatchObject({ type: "issues.edited", data: { number: 1, blockedBy: 1 } });
+  expect(seen.map(({ type, data }) => [type, (data as gh.Issue).number, (data as gh.Issue).blockedBy]).toSorted()).toEqual([
+    ["issues.edited", 1, 1],
+    ["issues.edited", 2, 0],
+  ]);
 });
 
 // #1581: GitHub doesn't touch a blocked issue when its blocker closes, so the list since the last poll never shows it.
