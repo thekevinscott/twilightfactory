@@ -126,7 +126,7 @@ Every GitHub read and write goes through `packages/gh`. See [its README](package
 
 ## Answer your own questions
 
-tf exists so work doesn't wait on a human. When you hit a question, answer it yourself: derive it from the code, GitHub, git and the docs, pick the simplest choice that fits, and commit. Nobody will answer a question, so don't stop to ask, and never ask Kevin whether to proceed. Flag the decision with a review file (see Flags below), one line on why. An agent's `comment.md` is only for when there is nothing to change.
+tf exists so work doesn't wait on a human. When you hit a question, answer it yourself: derive it from the code, GitHub, git and the docs, pick the simplest choice that fits, and commit. Nobody will answer a question, so don't stop to ask, and never ask Kevin whether to proceed. Flag the decision with a review file (see Flags below), one line on why. An issue's agent never comments: with nothing to change it commits a review file that says why, and its pull request closes the issue. A pull request's agent writes `comment.md` only when there is nothing to change.
 
 Never work around a decision Kevin made, and that holds for the fixer too. If a fix seems to need it, keep his design and find another fix. If none exists, flag the override at `level = 0` with one line on which decision it overrides.
 

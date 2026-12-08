@@ -35,10 +35,8 @@ export interface AgentTarget {
   deliver: (dir: string) => Promise<void>;
   delivered: (dir: string) => Promise<boolean>;
   keepStateFile: boolean;
-  // Added to a COMMENT, for a target that an agent ending with no commits leaves to Kevin.
-  commentFooter?: string;
-  // COMMENT closes the target, unless its agent is blocked.
-  closes?: boolean;
+  // COMMENT posts nothing: it links the agent's blocker, or starts the agent again, as an issue never rests (#1463).
+  restarts?: boolean;
   // COMMENT for a target with nothing to post on: a scheduled agent files the issues it reported instead.
   comment?: (dir: string) => Promise<void>;
 }
@@ -119,18 +117,17 @@ export const agentImplementor = (target: AgentTarget, seen?: string): Implemento
         await finish(stateFile);
         return;
       }
-      const body = await readFile(comment, "utf8").catch(() => "The agent finished with no commits and nothing to say.");
-      await gh.commentOnIssue(github, repo, number, [body.trim(), target.commentFooter, COMMENT_MARKER].filter(Boolean).join("\n\n"));
-      await finish(stateFile);
-      const blockedBy = (await readFile(blocker, "utf8").catch(() => "")).trim();
-      if (blockedBy !== "") {
-        await gh.addBlockedBy(github, repo, number, await blockerId(blockedBy));
-        // The issue waits while blocked, then starts its agent again.
-        const { finished: _, ...state } = await readState(stateFile);
-        await writeState(stateFile, { ...state, state: "not-started" });
+      if (!target.restarts) {
+        const body = await readFile(comment, "utf8").catch(() => "The agent finished with no commits and nothing to say.");
+        await gh.commentOnIssue(github, repo, number, [body.trim(), COMMENT_MARKER].join("\n\n"));
+        await finish(stateFile);
         return;
       }
-      if (target.closes) { await gh.closeIssue(github, repo, number); }
+      const blockedBy = (await readFile(blocker, "utf8").catch(() => "")).trim();
+      if (blockedBy !== "") { await gh.addBlockedBy(github, repo, number, await blockerId(blockedBy)); }
+      // A blocked issue waits, then starts its agent again; an unblocked one starts it now.
+      const { finished: _, ...state } = await readState(stateFile);
+      await writeState(stateFile, { ...state, state: "not-started" });
     },
     DELIVER: async () => {
       const { dir, stateFile } = await where();
