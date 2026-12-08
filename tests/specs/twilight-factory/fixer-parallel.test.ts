@@ -51,12 +51,14 @@ const runCiPullRequest = () =>
 
 const splitsAcrossSubagents = /group[^.]*failures[^.]*by cause[^.]*subagent[^.]*at once/i;
 const mergesOnlyInFull = /merges only once[^.]*run passes in full/i;
+const noPartialProgress = /fails nothing beyond main|partial progress/i;
 const subagentsTestOnActions = /subagent[^.]*`tf test`[^.]*never[^.]*local/i;
 
 test("The fixer's task on a red issue splits main's failures across parallel subagents", async () => {
   const prompt = await issueAgentPrompt(issue(['red', 'claim']), repo, 12);
   expect(prompt).toMatch(splitsAcrossSubagents);
   expect(prompt).toMatch(mergesOnlyInFull);
+  expect(prompt).not.toMatch(noPartialProgress);
   expect(prompt).toMatch(subagentsTestOnActions);
 });
 
@@ -64,6 +66,7 @@ test("The fixer's task on a failed run-ci pull request splits the failures acros
   const prompt = await agentPrompt(runCiPullRequest(), repo, 'pr', 40);
   expect(prompt).toMatch(splitsAcrossSubagents);
   expect(prompt).toMatch(mergesOnlyInFull);
+  expect(prompt).not.toMatch(noPartialProgress);
   expect(prompt).toMatch(subagentsTestOnActions);
 });
 

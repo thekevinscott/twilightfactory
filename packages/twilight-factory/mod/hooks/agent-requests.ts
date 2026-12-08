@@ -91,9 +91,25 @@ async function spawnShown($: EngineInterface, cwd: string, request: Start, name:
   }
 }
 
+// Names whose start is under way. A slow task read outlasts the loop's wait for `working`, and its next tick asks
+// again before the first subagent is listed (#1854).
+const starting = new Set<string>();
+
 async function start($: EngineInterface, cwd: string, request: Start) {
-  const { stateFile, seen } = request;
   const name = nameOf(request);
+  if (starting.has(name)) {
+    return;
+  }
+  starting.add(name);
+  try {
+    await startOnce($, cwd, request, name);
+  } finally {
+    starting.delete(name);
+  }
+}
+
+async function startOnce($: EngineInterface, cwd: string, request: Start, name: string) {
+  const { stateFile, seen } = request;
   if (await refusal($, cwd, 'agent')) {
     return;
   }

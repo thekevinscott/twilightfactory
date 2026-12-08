@@ -3,13 +3,13 @@ import { throttling } from '@octokit/plugin-throttling';
 import Bottleneck from 'bottleneck';
 import { LRUCache } from 'lru-cache';
 import { Octokit } from '@octokit/rest';
+import { type Calls, counted, takePoolCalls } from './calls.js';
 import { holder } from './held.js';
 import { inLine, lineOf } from './lines.js';
 import { PATH_HEADER, pathOf } from './request-path.js';
-import { type Calls, counted, takePoolCalls } from './calls.js';
+import { type Fetch, timed } from './timed-fetch.js';
 
-export type { Calls } from './calls.js';
-export { takePoolCalls } from './calls.js';
+export { type Calls, takePoolCalls } from './calls.js';
 
 type Options = ConstructorParameters<typeof Octokit>[0];
 
@@ -148,51 +148,6 @@ const coalesced = (pool: string, { method, url, headers }: Endpoint, send: () =>
   return started;
 };
 
-type Fetch = typeof globalThis.fetch;
-
-const NO_BODY = new Set([101, 204, 205, 304]);
-
-const timedOut = (signal: AbortSignal) =>
-  new Promise<never>((_, reject) => {
-    if (signal.aborted) {
-      reject(signal.reason);
-    }
-    signal.addEventListener('abort', () => reject(signal.reason), { once: true });
-  });
-
-// The whole answer, read before `signal` aborts.
-const readWithin = async (fetch: Fetch, input: Parameters<Fetch>[0], init: RequestInit, signal: AbortSignal) => {
-  const response = await Promise.race([fetch(input, { ...init, signal }), timedOut(signal)]);
-  try {
-    const body = NO_BODY.has(response.status) ? null : await Promise.race([response.arrayBuffer(), timedOut(signal)]);
-    const answer = new Response(body, { status: response.status, statusText: response.statusText, headers: response.headers });
-    Object.defineProperty(answer, 'url', { value: response.url });
-    return answer;
-  } catch (error) {
-    response.body?.cancel().catch(() => undefined);
-    throw error;
-  }
-};
-
-// GitHub sometimes stalls an answer, before its headers or mid-body, and undici waits five minutes for each (#836). So
-// each try gets `ms` for the whole answer, and a read that stalls is asked once more; a write is never sent twice.
-// Every try also ends once `spent` aborts, so stalls in a row can't add up past the caller's wait (#838).
-const timed =
-  (fetch: Fetch, ms: number, spent?: AbortSignal): Fetch =>
-  async (input, init = {}) => {
-    spent?.throwIfAborted();
-    const tryOnce = (deadline: AbortSignal) =>
-      readWithin(fetch, input, init, AbortSignal.any([deadline, ...(spent ? [spent] : []), ...(init.signal ? [init.signal] : [])]));
-    const first = AbortSignal.timeout(ms);
-    const retry = (init.method ?? 'GET').toUpperCase() === 'GET';
-    return tryOnce(first).catch((error: unknown) => {
-      if (!(retry && first.aborted) || init.signal?.aborted || spent?.aborted) {
-        throw error;
-      }
-      return tryOnce(AbortSignal.timeout(ms));
-    });
-  };
-
 // The throttling plugin spaces GraphQL queries a second apart in its writes' line, so every write and every read
 // waited behind all the queries the loop had queued: minutes, at the loop's volume (#1378). tf keeps its own lines.
 // Writes, mutations included, still go one at a time a second apart, as GitHub asks.
@@ -203,7 +158,17 @@ interface Pacing {
   budget?: number;
   background?: boolean;
   held?: boolean | 'first';
+  urgent?: boolean;
 }
+
+const made = new WeakMap<Octokit, { pool: string; options: Options; pacing: Pacing }>();
+
+// Bottleneck runs a lower priority first; 5 is its default.
+const queued = (pool: string, { paced, urgent }: { paced: boolean; urgent: boolean }, endpoint: Endpoint, send: (priority: number) => Promise<Response>) => {
+  const priority = urgent ? 0 : 5;
+  const together = `${pool}${paced ? '' : ' unpaced'}${urgent ? ' urgent' : ''}`;
+  return coalesced(together, endpoint, () => (paced ? limiter(pool).schedule({ priority }, () => send(priority)) : send(priority)));
+};
 
 // The throttling plugin spaces writes and retries secondary limits, but on a primary limit it only retries the call
 // that hit it; new calls would still go out. So the pool refuses them itself until the reset.
@@ -213,7 +178,13 @@ interface Pacing {
 // client's requests together, counted from its creation. Such a client fails a secondary limit rather than wait to retry (#838).
 // A `held` client sends nothing: it answers a read with the pool's last answer to it, and rejects the rest. With
 // `held: "first"` it sends only what the pool doesn't hold yet (#1403).
-export const pooled = (pool: string, options: Options = {}, { paced = true, timeout, budget, background = false, held = false }: Pacing = {}): Octokit => {
+// An `urgent` client's calls go ahead of the rest in the pool's queues and lines: main's state reads and the red issue they
+// file waited out a queue of agents' reads past the tick (#1848). It joins no call in flight, which may still be queued.
+export const pooled = (
+  pool: string,
+  options: Options = {},
+  { paced = true, timeout, budget, background = false, held = false, urgent = false }: Pacing = {},
+): Octokit => {
   const fetch = options.request?.fetch as Fetch | undefined;
   const spent = budget === undefined ? undefined : AbortSignal.timeout(budget);
   const octokit = new Throttled({
@@ -250,9 +221,7 @@ export const pooled = (pool: string, options: Options = {}, { paced = true, time
           return counted(pool, endpoint.url, request(requestOptions));
         });
       };
-      const send = () => inLine(spaced, sendNow);
-      const endpoint = octokit.request.endpoint(requestOptions);
-      const response = paced ? await coalesced(pool, endpoint, () => limiter(pool).schedule(send)) : await coalesced(`${pool} unpaced`, endpoint, send);
+      const response = await queued(pool, { paced, urgent }, octokit.request.endpoint(requestOptions), priority => inLine(spaced, sendNow, priority));
       if (paced) {
         pace(pool, response.headers);
       }
@@ -270,7 +239,14 @@ export const pooled = (pool: string, options: Options = {}, { paced = true, time
       throw new RateLimitError(new Date(reset), { cause: error });
     }
   });
+  made.set(octokit, { pool, options, pacing: { paced, timeout, budget, background, held } });
   return octokit;
+};
+
+// The same client, its calls put first.
+export const urgentClient = (github: Octokit): Octokit => {
+  const from = made.get(github);
+  return from ? pooled(from.pool, from.options, { ...from.pacing, urgent: true }) : github;
 };
 
 const tokenPool = (token: string) => `token:${createHash('sha256').update(token).digest('hex').slice(0, 16)}`;

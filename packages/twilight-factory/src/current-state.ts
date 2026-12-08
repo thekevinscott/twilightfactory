@@ -75,7 +75,9 @@ const inputWait = () => Number(process.env.TF_INPUT_WAIT_MS) || 60_000;
 
 // The loop's main machine reads from one GH that outlives its ticks (#1390), so a tick costs no read of its own.
 // A failed poll rejects only until the first value; after it a tick reads the last value heard.
-export const mainInputs = (github: GitHub, repo: string, interval: number, changed: () => void) => {
+// Its calls, the red issue it files included, go ahead of the agents' in the token's pool (#1848).
+export const mainInputs = (shared: GitHub, repo: string, interval: number, changed: () => void) => {
+  const github = gh.urgentClient(shared);
   const heard = new Map<MainType, unknown>();
   let failure: unknown;
   let waiting: (() => void)[] = [];
