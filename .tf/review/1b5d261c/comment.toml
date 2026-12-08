@@ -1,0 +1,9 @@
+target = "file"
+commit = "63149520"
+file = ".github/scripts/pr-tests.mjs"
+line = 133
+column = 1
+level = 3
+comment = "With lint gone from setup-tests, pr-tests' `lint only` job for docs-only diffs now just installs and runs nothing. Left in place; its selection and spec (`no specs still lints in one job`) are untouched."
+source = "issue #1831"
+created = 2026-12-08T21:56:34Z
