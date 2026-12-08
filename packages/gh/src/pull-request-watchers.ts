@@ -107,6 +107,17 @@ export const pullRequestWatcher = () => {
   });
 };
 
+// A branch's live tip, or undefined when it can't be read. A rate limit is still an error. A pull request's base.sha is
+// where GitHub last computed it against, which can lag the branch.
+export const tip = async ({ get }: PollContext, branch: string): Promise<string | undefined> => {
+  try {
+    return (await get<{ object: { sha: string } }>("GET /repos/{owner}/{repo}/git/ref/heads/{branch}", { branch })).object.sha;
+  } catch (error) {
+    if (isRateLimit(error)) { throw error; }
+    return undefined;
+  }
+};
+
 // The list endpoint and webhook payloads omit mergeability, so a candidate is fetched, and that read always costs (#1139).
 // Keyed by head, so a pull request fires once per push and an agent working on it is not started again.
 // Mergeability changes only when the head or the base branch moves, so a poll reads a pull request only when either
@@ -124,18 +135,8 @@ export const conflictWatcher = () => {
     return [{ type: "pull_request.conflicted", key: `${number}:${item.head.sha}`, data: { ...pullRequest(item), headSha: item.head.sha } }];
   };
 
-  // A base whose tip can't be read leaves its pull requests due on every poll, as before (#1394). A rate limit is
-  // still an error. <FLAG:3> a fixture without the ref falls back to reading each pull request.
-  const tip = async ({ get }: PollContext, branch: string): Promise<string | undefined> => {
-    try {
-      return (await get<{ object: { sha: string } }>("GET /repos/{owner}/{repo}/git/ref/heads/{branch}", { branch })).object.sha;
-    } catch (error) {
-      if (isRateLimit(error)) { throw error; }
-      return undefined;
-    }
-  };
-
-  // Each pull request's head and base tip, or undefined when its base tip can't be read.
+  // Each pull request's head and base tip, or undefined when its base tip can't be read. Such a base leaves its pull
+  // requests due on every poll, as before (#1394). <FLAG:3> a fixture without the ref falls back to reading each one.
   const positions = async (context: PollContext, open: ListItem[]) => {
     const refs = [...new Set(open.map(item => item.base.ref))];
     const tips = new Map<string, string | undefined>();

@@ -1,0 +1,9 @@
+target = "file"
+commit = "122b16c0"
+file = "packages/gh/src/pull-request-head-watchers.ts"
+line = 87
+column = 1
+level = 3
+comment = "A base whose tip can't be read (missing ref, fixture without it) falls back to the pull request's base.sha, so it can still lag as before #1467 rather than dropping the event."
+source = "issue #1467"
+created = 2026-12-08T01:30:07Z
