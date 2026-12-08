@@ -1,0 +1,9 @@
+target = "file"
+commit = "2bb76404"
+file = "packages/twilight-factory/src/current-state.ts"
+line = 74
+column = 1
+level = 2
+comment = "Guessed cause, no logs to prove it: the loop's rerun after a GO read GitHub's status list without the tf/tests mark, past the 2.5s markShows wait. The fix holds the GO up to 30s (picked without Kevin) until main's run input lists the new run."
+source = "issue #1887"
+created = 2026-12-08T23:14:11Z

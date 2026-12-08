@@ -25,7 +25,9 @@ const closes = (log: string, part: string) =>
 
 const loops: ChildProcess[] = [];
 afterEach(() => {
-  for (const child of loops.splice(0)) { child.kill('SIGKILL'); }
+  for (const child of loops.splice(0)) {
+    child.kill('SIGKILL');
+  }
 });
 
 // Pull request #92 closes #91 (#1057).
@@ -48,7 +50,12 @@ test("x closes the issue and its pull request while tf's loop runs", async ({ te
   const cwd = gitRepo();
   const systemd = path.join(mkdtempSync(path.join(tmpdir(), 'tf-systemd-')), 'argv');
   writeFileSync(systemd, '');
-  const env = { ...proxyEnv('claude-code/issue-view-open-pr', log), GH_TOKEN: 'gho_mod', TF_SYSTEMD_LOG: systemd, XDG_RUNTIME_DIR: mkdtempSync(path.join(tmpdir(), 'tf-runtime-')) };
+  const env = {
+    ...proxyEnv('claude-code/issue-view-open-pr', log),
+    GH_TOKEN: 'gho_mod',
+    TF_SYSTEMD_LOG: systemd,
+    XDG_RUNTIME_DIR: mkdtempSync(path.join(tmpdir(), 'tf-runtime-')),
+  };
   const loopEnv = { ...process.env, ...env, PATH: `${stubBin()}:${process.env.PATH}` };
   loops.push(spawn(cli[0], [...cli.slice(1), 'run'], { cwd, env: loopEnv, stdio: 'ignore' }));
   await expect.poll(() => spawnSync(cli[0], [...cli.slice(1), 'active', '--json'], { cwd, env: loopEnv }).status, { timeout: 15_000 }).toBe(0);

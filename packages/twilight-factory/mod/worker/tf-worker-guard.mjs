@@ -2,12 +2,12 @@
 // It may not rewrite a commit already on origin/<branch> (reset, amend, rebase): tf's push would fail non-fast-forward (#1041).
 // Nor reset away a commit not on origin yet: a dead run's commits are kept for its restart to build on (#1551).
 // A commit that stages a spec, or adds one earlier in the same command, must say under Red: that the agent watched it fail (#924). The answer is trusted; nothing runs.
-import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { execFileSync } from 'node:child_process';
+import { existsSync, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 
-const { tool_input: input, cwd: hookCwd } = JSON.parse(readFileSync(0, "utf8"));
-const command = String(input?.command ?? "");
+const { tool_input: input, cwd: hookCwd } = JSON.parse(readFileSync(0, 'utf8'));
+const command = String(input?.command ?? '');
 const cwd = hookCwd ?? process.cwd();
 
 // Only where gh runs: a commit message or file content may mention it (#1256).
@@ -20,69 +20,69 @@ const fileFlag = /(?:^|\s)(?:-[a-zA-Z]*F|--file)(?:=|\s*)(?<value>"[^"]*"|'[^']*
 const spec = /^tests\/specs\/.*\.test\.ts$/;
 // The QA agent stages situations on the sample repo itself (agents/qa/system.md, #1248); tf's own repo stays off limits.
 const qaWorktree = /[\\/]\.worktrees[\\/]agent-qa(?:[\\/]|$)/;
-const sampleRepo = command.includes("sample-repo") && !command.includes("thekevinscott/twilightfactory");
+const sampleRepo = command.includes('sample-repo') && !command.includes('thekevinscott/twilightfactory');
 
 const deny = message => {
   process.stderr.write(`${message}\n`);
   process.exitCode = 2;
 };
 
-const unquote = value => value.replace(/^(?<q>["'])(?<inner>[\s\S]*)\k<q>$/, "$<inner>");
+const unquote = value => value.replace(/^(?<q>["'])(?<inner>[\s\S]*)\k<q>$/, '$<inner>');
 
 const git = (dir, args) => {
   try {
-    return execFileSync("git", ["-C", dir, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+    return execFileSync('git', ['-C', dir, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
   } catch {
-    return "";
+    return '';
   }
 };
 
 const succeeds = (dir, args) => {
   try {
-    execFileSync("git", ["-C", dir, ...args], { stdio: "ignore" });
+    execFileSync('git', ['-C', dir, ...args], { stdio: 'ignore' });
     return true;
   } catch {
     return false;
   }
 };
 
-const commitOf = (dir, name) => git(dir, ["rev-parse", "--verify", "-q", `${name}^{commit}`]).trim();
+const commitOf = (dir, name) => git(dir, ['rev-parse', '--verify', '-q', `${name}^{commit}`]).trim();
 
 // The commits after target are rewritten; "" rewrites them all.
 const rewritesPushed = (dir, target) => {
-  const branch = git(dir, ["symbolic-ref", "--short", "-q", "HEAD"]).trim();
+  const branch = git(dir, ['symbolic-ref', '--short', '-q', 'HEAD']).trim();
   const remote = branch && commitOf(dir, `refs/remotes/origin/${branch}`);
   if (!remote) {
     return;
   }
-  const shared = git(dir, ["merge-base", "HEAD", remote]).trim();
-  return shared && !(target && succeeds(dir, ["merge-base", "--is-ancestor", shared, target])) ? branch : undefined;
+  const shared = git(dir, ['merge-base', 'HEAD', remote]).trim();
+  return shared && !(target && succeeds(dir, ['merge-base', '--is-ancestor', shared, target])) ? branch : undefined;
 };
 
 const rewriteTarget = (dir, sub, rest) => {
   const args = rest.trim().split(/\s+/).filter(Boolean);
-  if (sub === "commit") {
-    return args.includes("--amend") ? commitOf(dir, "HEAD^") : undefined;
+  if (sub === 'commit') {
+    return args.includes('--amend') ? commitOf(dir, 'HEAD^') : undefined;
   }
-  if (sub === "reset") {
-    const revs = args.filter(arg => !arg.startsWith("-"));
-    return args.includes("--") || revs.length !== 1 ? undefined : commitOf(dir, revs[0]) || undefined;
+  if (sub === 'reset') {
+    const revs = args.filter(arg => !arg.startsWith('-'));
+    return args.includes('--') || revs.length !== 1 ? undefined : commitOf(dir, revs[0]) || undefined;
   }
   if (args.some(arg => /^--(?:abort|quit|continue|skip|edit-todo|show-current-patch)$/.test(arg))) {
     return;
   }
-  if (args.includes("--root")) {
-    return "";
+  if (args.includes('--root')) {
+    return '';
   }
   const optionValue = /^(?:--onto|-[xsX]|--exec|--strategy|--strategy-option)$/;
-  const upstream = args.find((arg, i) => !(arg.startsWith("-") || optionValue.test(args[i - 1] ?? "")));
-  const base = commitOf(dir, upstream ?? "@{upstream}") || commitOf(dir, "refs/remotes/origin/main");
-  return base ? git(dir, ["merge-base", "HEAD", base]).trim() : undefined;
+  const upstream = args.find((arg, i) => !(arg.startsWith('-') || optionValue.test(args[i - 1] ?? '')));
+  const base = commitOf(dir, upstream ?? '@{upstream}') || commitOf(dir, 'refs/remotes/origin/main');
+  return base ? git(dir, ['merge-base', 'HEAD', base]).trim() : undefined;
 };
 
 // A reset to target drops the commits after it; those on no origin branch are lost.
 const dropsUnpushed = (dir, sub, target) =>
-  sub === "reset" && target !== undefined && git(dir, ["rev-list", "-n1", "HEAD", `^${target}`, "--not", "--remotes=origin"]).trim() !== "";
+  sub === 'reset' && target !== undefined && git(dir, ['rev-list', '-n1', 'HEAD', `^${target}`, '--not', '--remotes=origin']).trim() !== '';
 
 const rewrite = /(?:^|[\s;&|(`])git(?<options>(?:\s+-[cC]\s+\S+|\s+--?[\w-]+(?:=\S+)?)*)\s+(?<sub>reset|rebase|commit)(?<rest>[^;&|\n)]*)/g;
 
@@ -102,10 +102,10 @@ const rewrites = () => {
 };
 
 const stagedSpec = (dir, all, added) => {
-  const staged = git(dir, ["diff", "--cached", "--name-only", "--diff-filter=AM"]);
-  const tracked = all || added ? git(dir, ["diff", "--name-only", "--diff-filter=M"]) : "";
-  const untracked = added ? git(dir, ["ls-files", "--others", "--exclude-standard"]) : "";
-  return `${staged}\n${tracked}\n${untracked}`.split("\n").some(file => spec.test(file));
+  const staged = git(dir, ['diff', '--cached', '--name-only', '--diff-filter=AM']);
+  const tracked = all || added ? git(dir, ['diff', '--name-only', '--diff-filter=M']) : '';
+  const untracked = added ? git(dir, ['ls-files', '--others', '--exclude-standard']) : '';
+  return `${staged}\n${tracked}\n${untracked}`.split('\n').some(file => spec.test(file));
 };
 
 const commitMessage = dir => {
@@ -118,21 +118,21 @@ const commitMessage = dir => {
   }
   for (const match of command.matchAll(fileFlag)) {
     const file = resolve(dir, unquote(match.groups.value));
-    if (match.groups.value !== "-" && existsSync(file)) {
-      parts.push(readFileSync(file, "utf8"));
+    if (match.groups.value !== '-' && existsSync(file)) {
+      parts.push(readFileSync(file, 'utf8'));
     }
   }
-  return parts.length > 0 ? parts.join("\n") : undefined;
+  return parts.length > 0 ? parts.join('\n') : undefined;
 };
 
 // Heredoc bodies and quoted strings are content; only an unquoted heredoc or a double-quoted string can still run $(...) (#1522).
 // An escaped \` or \$ is literal text, such as a quoted push error (#1555).
-const substitutions = text => (text.replace(/\\[\s\S]/g, "").match(/\$\([^)]*\)|`[^`]*`/g) ?? []).join(" ");
+const substitutions = text => (text.replace(/\\[\s\S]/g, '').match(/\$\([^)]*\)|`[^`]*`/g) ?? []).join(' ');
 
 const runnable = text => {
   const unheredoc = text.replace(heredoc, (match, quote, _tag, body) => {
-    const head = match.slice(0, match.indexOf("\n"));
-    const expanded = quote ? "" : substitutions(body);
+    const head = match.slice(0, match.indexOf('\n'));
+    const expanded = quote ? '' : substitutions(body);
     return `${head} ${expanded}\n`;
   });
   return unheredoc.replace(/\\[\s\S]|'[^']*'?|"(?:[^"\\]|\\[\s\S])*"?/g, token => {
@@ -148,14 +148,16 @@ const committing = command.match(commit);
 const { branch: pushedBranch, unpushed } = rewrites();
 
 if ((gh.test(ran) || push.test(ran)) && !(qaWorktree.test(cwd) && sampleRepo)) {
-  deny("tf-worker: no gh and no git push. Commit your work; tf pushes it. To say something on a pull request, write comment.md next to the state file; on an issue, commit a review file.");
+  deny(
+    'tf-worker: no gh and no git push. Commit your work; tf pushes it. To say something on a pull request, write comment.md next to the state file; on an issue, commit a review file.',
+  );
 } else if (pushedBranch) {
   deny(
     `tf-worker: that rewrites a commit already pushed to origin/${pushedBranch}, so tf's push would fail. Leave pushed commits as they are and add a new commit.`,
   );
 } else if (unpushed) {
   deny(
-    "tf-worker: that reset drops a commit not pushed yet, and tf delivers the commits on this branch. Keep them and add a new commit; to undo one, use git revert.",
+    'tf-worker: that reset drops a commit not pushed yet, and tf delivers the commits on this branch. Keep them and add a new commit; to undo one, use git revert.',
   );
 } else if (committing) {
   const at = committing.groups.options.match(/\s-C\s+(?<dir>\S+)/);

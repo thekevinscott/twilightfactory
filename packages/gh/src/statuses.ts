@@ -1,8 +1,8 @@
-import type { Octokit } from "@octokit/rest";
-import { type Kind, startRun, WORKFLOW } from "./index.js";
+import type { Octokit } from '@octokit/rest';
+import { type Kind, startRun, WORKFLOW } from './index.js';
 
 // tf sets this on main's head right after it dispatches tests there.
-export const TESTS_STATUS = "tf/tests";
+export const TESTS_STATUS = 'tf/tests';
 
 // GitHub can take a few seconds to list a dispatched run, so a head marked this recently is not dispatched again.
 // Past it with the state still GO, the dispatch was lost.
@@ -14,7 +14,7 @@ const MARK_SHOWS_TRIES = 5;
 const MARK_SHOWS_EVERY = 500;
 
 const split = (repo: string) => {
-  const [owner = "", name = ""] = repo.split("/");
+  const [owner = '', name = ''] = repo.split('/');
   return { owner, repo: name };
 };
 
@@ -27,29 +27,32 @@ const lastMark = async (github: Octokit, repo: string, sha: string) => {
 // When tf last dispatched tests on `sha`, if it ever did and GitHub took it.
 export const testsDispatchedAt = async (github: Octokit, repo: string, sha: string): Promise<Date | undefined> => {
   const status = await lastMark(github, repo, sha);
-  return status?.state === "pending" ? new Date(status.created_at) : undefined;
+  return status?.state === 'pending' ? new Date(status.created_at) : undefined;
 };
 
 // Whether GitHub refused tf's last dispatch of tests on `sha`, for the pane (#1343).
 export const testsDispatchFailed = async (github: Octokit, repo: string, sha: string): Promise<boolean> =>
-  (await lastMark(github, repo, sha))?.state === "error";
+  (await lastMark(github, repo, sha))?.state === 'error';
 
-const mark = async (github: Octokit, repo: string, sha: string, state: "pending" | "error", description: string) => {
+const mark = async (github: Octokit, repo: string, sha: string, state: 'pending' | 'error', description: string) => {
   await github.rest.repos.createCommitStatus({ ...split(repo), sha, state, context: TESTS_STATUS, description });
 };
 
 export const markTestsDispatched = (github: Octokit, repo: string, sha: string, kind: Kind): Promise<void> =>
-  mark(github, repo, sha, "pending", `tf dispatched ${WORKFLOW} (${kind})`);
+  mark(github, repo, sha, 'pending', `tf dispatched ${WORKFLOW} (${kind})`);
 
 type Mark = Awaited<ReturnType<typeof lastMark>>;
 
-const fresh = (status: Mark): boolean =>
-  status?.state === "pending" && Date.now() - new Date(status.created_at).getTime() < DISPATCH_GRACE;
+const fresh = (status: Mark): boolean => status?.state === 'pending' && Date.now() - new Date(status.created_at).getTime() < DISPATCH_GRACE;
 
 const markShows = async (github: Octokit, repo: string, sha: string) => {
   for (let tries = 0; tries < MARK_SHOWS_TRIES; tries += 1) {
-    if (fresh(await lastMark(github, repo, sha))) { return; }
-    await new Promise(resolve => { setTimeout(resolve, MARK_SHOWS_EVERY); });
+    if (fresh(await lastMark(github, repo, sha))) {
+      return;
+    }
+    await new Promise(resolve => {
+      setTimeout(resolve, MARK_SHOWS_EVERY);
+    });
   }
 };
 
@@ -57,11 +60,15 @@ const markShows = async (github: Octokit, repo: string, sha: string) => {
 // A refused dispatch marks `sha` once per streak, as GitHub caps the statuses on one commit, and still rejects.
 export const dispatchOnce = async (github: Octokit, dispatcher: Octokit, repo: string, sha: string, kind: Kind): Promise<Date | undefined> => {
   const last = await lastMark(github, repo, sha);
-  if (last && fresh(last)) { return new Date(last.created_at); }
+  if (last && fresh(last)) {
+    return new Date(last.created_at);
+  }
   try {
     await startRun(dispatcher, repo, kind);
   } catch (error) {
-    if (last?.state !== "error") { await mark(github, repo, sha, "error", `tf could not dispatch ${WORKFLOW}`).catch(() => undefined); }
+    if (last?.state !== 'error') {
+      await mark(github, repo, sha, 'error', `tf could not dispatch ${WORKFLOW}`).catch(() => undefined);
+    }
     throw error;
   }
   await markTestsDispatched(github, repo, sha, kind);
@@ -71,7 +78,7 @@ export const dispatchOnce = async (github: Octokit, dispatcher: Octokit, repo: s
 
 // tf sets this on a failed run's commit when it files that run's red issue. GitHub's issue lists can lag a new issue
 // by seconds, and a commit's statuses don't, so the next pass sees the issue (#1775).
-export const RED_ISSUE_STATUS = "tf/red-issue";
+export const RED_ISSUE_STATUS = 'tf/red-issue';
 
 const redIssueMark = (runId: number) => new RegExp(`^tf filed #(\\d+) for run ${runId}$`);
 
@@ -79,7 +86,7 @@ export const markRedIssue = async (github: Octokit, repo: string, sha: string, r
   await github.rest.repos.createCommitStatus({
     ...split(repo),
     sha,
-    state: "failure",
+    state: 'failure',
     context: RED_ISSUE_STATUS,
     description: `tf filed #${issue.number} for run ${runId}`,
     target_url: issue.url,
@@ -89,11 +96,14 @@ export const markRedIssue = async (github: Octokit, repo: string, sha: string, r
 // The issues tf marked as filed for run `runId` on `sha`, that are still open.
 export const markedRedIssues = async (github: Octokit, repo: string, sha: string, runId: number): Promise<number[]> => {
   const { data } = await github.rest.repos.listCommitStatusesForRef({ ...split(repo), ref: sha, per_page: 100 });
-  const numbers = [...new Set(data
-    .filter(({ context }) => context === RED_ISSUE_STATUS)
-    .map(({ description }) => Number(description?.match(redIssueMark(runId))?.[1]))
-    .filter(number => number > 0))];
-  const open = await Promise.all(numbers.map(async number =>
-    (await github.rest.issues.get({ ...split(repo), issue_number: number })).data.state !== "closed"));
+  const numbers = [
+    ...new Set(
+      data
+        .filter(({ context }) => context === RED_ISSUE_STATUS)
+        .map(({ description }) => Number(description?.match(redIssueMark(runId))?.[1]))
+        .filter(number => number > 0),
+    ),
+  ];
+  const open = await Promise.all(numbers.map(async number => (await github.rest.issues.get({ ...split(repo), issue_number: number })).data.state !== 'closed'));
   return numbers.filter((_, index) => open[index]);
 };

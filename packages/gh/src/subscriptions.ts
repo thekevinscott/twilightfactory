@@ -1,6 +1,6 @@
-import { createHash } from "node:crypto";
-import type { Octokit } from "@octokit/rest";
-import { asEvent, outsideEvent } from "./request-path.js";
+import { createHash } from 'node:crypto';
+import type { Octokit } from '@octokit/rest';
+import { asEvent, outsideEvent } from './request-path.js';
 
 // A GET a machine reads as input. The params must be the ones the machine's own read sends, in the same order, so the
 // poll and the read share one URL and so one ETag.
@@ -13,13 +13,13 @@ const get = (path: string, params: Record<string, unknown> = {}): Endpoint => ({
 
 // The inputs tf's machines read, as `packages/gh` reads them. Literals, not RED_LABEL and WORKFLOW: index.ts imports
 // this file, so its constants are not set yet when this one runs.
-export const openIssuesEndpoint = get("/issues", { state: "open", per_page: 100 });
-export const redIssuesEndpoint = get("/issues", { labels: "red", state: "open", per_page: 100 });
-export const openPullsEndpoint = get("/pulls", { state: "open", per_page: 100 });
-export const recentPullsEndpoint = get("/pulls", { state: "all", sort: "updated", direction: "desc", per_page: 100 });
-export const mainRunsEndpoint = get("/actions/workflows/{workflow_id}/runs", { workflow_id: "tests.yml", branch: "main", per_page: 100 });
-export const headEndpoint = get("/commits/{ref}", { ref: "HEAD" });
-export const recentCommentsEndpoint = get("/issues/comments", { sort: "created", direction: "desc", per_page: 100 });
+export const openIssuesEndpoint = get('/issues', { state: 'open', per_page: 100 });
+export const redIssuesEndpoint = get('/issues', { labels: 'red', state: 'open', per_page: 100 });
+export const openPullsEndpoint = get('/pulls', { state: 'open', per_page: 100 });
+export const recentPullsEndpoint = get('/pulls', { state: 'all', sort: 'updated', direction: 'desc', per_page: 100 });
+export const mainRunsEndpoint = get('/actions/workflows/{workflow_id}/runs', { workflow_id: 'tests.yml', branch: 'main', per_page: 100 });
+export const headEndpoint = get('/commits/{ref}', { ref: 'HEAD' });
+export const recentCommentsEndpoint = get('/issues/comments', { sort: 'created', direction: 'desc', per_page: 100 });
 
 export type Listener = () => void;
 
@@ -43,7 +43,7 @@ interface Watched {
 const keyOf = ({ route, params = {} }: Endpoint) => JSON.stringify([route, params]);
 
 const fingerprint = (headers: Record<string, unknown>, data: unknown) =>
-  typeof headers.etag === "string" ? headers.etag : createHash("sha256").update(JSON.stringify(data)).digest("hex");
+  typeof headers.etag === 'string' ? headers.etag : createHash('sha256').update(JSON.stringify(data)).digest('hex');
 
 // One poll per endpoint, however many machines watch it (#448). It decides nothing and stores no input: a change only
 // tells each listener to rerun, and the machine reads its inputs fresh. With a pool per token in `client`, an unchanged
@@ -51,19 +51,23 @@ const fingerprint = (headers: Record<string, unknown>, data: unknown) =>
 // before; a failed read forgets the last answer, so the next good one is heard.
 export const subscriptions = ({ github, repo, onError = () => undefined }: SubscriptionsOptions) => {
   const watched = new Map<string, Watched>();
-  const repoName = typeof repo === "string" ? async () => repo : repo;
+  const repoName = typeof repo === 'string' ? async () => repo : repo;
 
   const read = (entry: Watched): Promise<void> => {
     entry.reading ??= (async () => {
       try {
-        const [owner = "", name = ""] = (await repoName()).split("/");
+        const [owner = '', name = ''] = (await repoName()).split('/');
         const client = await github();
         const response = await asEvent(() => client.request(`GET ${entry.endpoint.route}`, { owner, repo: name, ...entry.endpoint.params }));
         const next = fingerprint(response.headers, response.data);
-        if (next === entry.seen) { return; }
+        if (next === entry.seen) {
+          return;
+        }
         entry.seen = next;
         // biome-ignore lint/nursery/noUselessSpread: a listener may unsubscribe while the loop runs
-        for (const listener of [...entry.listeners.keys()]) { outsideEvent(listener); }
+        for (const listener of [...entry.listeners.keys()]) {
+          outsideEvent(listener);
+        }
       } catch (error) {
         entry.seen = undefined;
         onError(error);
@@ -76,12 +80,19 @@ export const subscriptions = ({ github, repo, onError = () => undefined }: Subsc
 
   const schedule = (entry: Watched) => {
     clearTimeout(entry.timer);
-    if (entry.listeners.size === 0) { return; }
-    entry.timer = setTimeout(() => {
-      void read(entry).then(() => {
-        if (watched.get(keyOf(entry.endpoint)) === entry) { schedule(entry); }
-      });
-    }, Math.min(...entry.listeners.values()));
+    if (entry.listeners.size === 0) {
+      return;
+    }
+    entry.timer = setTimeout(
+      () => {
+        void read(entry).then(() => {
+          if (watched.get(keyOf(entry.endpoint)) === entry) {
+            schedule(entry);
+          }
+        });
+      },
+      Math.min(...entry.listeners.values()),
+    );
   };
 
   return {
@@ -93,10 +104,14 @@ export const subscriptions = ({ github, repo, onError = () => undefined }: Subsc
       watched.set(key, entry);
       const before = entry.listeners.size === 0 ? Number.POSITIVE_INFINITY : Math.min(...entry.listeners.values());
       entry.listeners.set(listener, Math.min(every, entry.listeners.get(listener) ?? Number.POSITIVE_INFINITY));
-      if (every < before) { schedule(entry); }
+      if (every < before) {
+        schedule(entry);
+      }
       return () => {
         entry.listeners.delete(listener);
-        if (entry.listeners.size > 0) { return; }
+        if (entry.listeners.size > 0) {
+          return;
+        }
         clearTimeout(entry.timer);
         watched.delete(key);
       };
@@ -105,16 +120,22 @@ export const subscriptions = ({ github, repo, onError = () => undefined }: Subsc
     // A webhook says something under `route` changed: read every endpoint on it now and restart its poll.
     ping: (route: string) => {
       for (const entry of watched.values()) {
-        if (entry.endpoint.route !== route) { continue; }
+        if (entry.endpoint.route !== route) {
+          continue;
+        }
         clearTimeout(entry.timer);
         void read(entry).then(() => {
-          if (watched.get(keyOf(entry.endpoint)) === entry) { schedule(entry); }
+          if (watched.get(keyOf(entry.endpoint)) === entry) {
+            schedule(entry);
+          }
         });
       }
     },
 
     stop: () => {
-      for (const entry of watched.values()) { clearTimeout(entry.timer); }
+      for (const entry of watched.values()) {
+        clearTimeout(entry.timer);
+      }
       watched.clear();
     },
   };

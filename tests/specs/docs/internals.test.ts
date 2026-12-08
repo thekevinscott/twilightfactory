@@ -56,7 +56,7 @@ test('The docs site has an internals page per spec, grouped by its folder, listi
     const file = path.join(out, 'internals', `${page}.html`);
     expect(existsSync(file), page).toBe(true);
     const html = readFileSync(file, 'utf8');
-    const positions = names.map((name) => html.indexOf(name));
+    const positions = names.map(name => html.indexOf(name));
     for (const [i, at] of positions.entries()) {
       expect(at, names[i]).toBeGreaterThan(-1);
     }

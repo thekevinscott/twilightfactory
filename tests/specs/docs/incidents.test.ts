@@ -31,10 +31,10 @@ const sections = (markdown: string): Map<string, string> => {
 };
 
 const specFiles = (): string[] =>
-  ['tests', 'packages'].flatMap((dir) =>
+  ['tests', 'packages'].flatMap(dir =>
     readdirSync(path.join(root, dir), { recursive: true, encoding: 'utf8' })
-      .filter((file) => file.endsWith('.test.ts') && !file.split(path.sep).includes('node_modules'))
-      .map((file) => `${dir}/${file.split(path.sep).join('/')}`),
+      .filter(file => file.endsWith('.test.ts') && !file.split(path.sep).includes('node_modules'))
+      .map(file => `${dir}/${file.split(path.sep).join('/')}`),
   );
 
 const tagged = (): Map<string, string[]> => {
@@ -59,7 +59,7 @@ test('The docs incidents page has an entry per incident: its id, when it was obs
     for (const text of [...specs, ...mentions]) {
       expect(body, id).toContain(text);
     }
-    const description = (body ?? '').split('\n').find((line) => /^[A-Z]/.test(line.trim()));
+    const description = (body ?? '').split('\n').find(line => /^[A-Z]/.test(line.trim()));
     expect(description, id).toBeDefined();
   }
 });

@@ -1,48 +1,51 @@
-import { expect, test } from "vitest";
-import * as gh from "../src/index.js";
+import { expect, test } from 'vitest';
+import * as gh from '../src/index.js';
 
-interface Request { url: string; body: { query: string; variables: unknown } }
+interface Request {
+  url: string;
+  body: { query: string; variables: unknown };
+}
 
 const fake = (answer: unknown) => {
   const requests: Request[] = [];
   const fetch = async (url: string, init: RequestInit) => {
     requests.push({ url, body: JSON.parse(init.body as string) });
-    return new Response(JSON.stringify({ data: { repository: { issue: answer } } }), { status: 200, headers: { "content-type": "application/json" } });
+    return new Response(JSON.stringify({ data: { repository: { issue: answer } } }), { status: 200, headers: { 'content-type': 'application/json' } });
   };
-  return { github: gh.client("token", { request: { fetch } }), requests };
+  return { github: gh.client('token', { request: { fetch } }), requests };
 };
 
-const node = (number: number, state = "OPEN") => ({ number, state });
+const node = (number: number, state = 'OPEN') => ({ number, state });
 const issue = (body: string, blockedBy: number[], siblings: { number: number; state: string }[] | null) => ({
   body,
   blockedBy: { nodes: blockedBy.map(number => ({ number })) },
   parent: siblings === null ? null : { subIssues: { nodes: siblings } },
 });
 
-test("waitsOn counts the open siblings a sub-issue is blocked by", async () => {
-  const { github, requests } = fake(issue("", [2, 3, 4, 50], [node(1), node(2), node(3, "CLOSED"), node(4), node(5)]));
-  expect(await gh.waitsOn(github, "owner/name", 1)).toBe(2);
+test('waitsOn counts the open siblings a sub-issue is blocked by', async () => {
+  const { github, requests } = fake(issue('', [2, 3, 4, 50], [node(1), node(2), node(3, 'CLOSED'), node(4), node(5)]));
+  expect(await gh.waitsOn(github, 'owner/name', 1)).toBe(2);
   expect(requests).toHaveLength(1);
-  expect(requests[0]!.body.variables).toEqual({ owner: "owner", repo: "name", number: 1 });
+  expect(requests[0]!.body.variables).toEqual({ owner: 'owner', repo: 'name', number: 1 });
 });
 
 test("waitsOn counts the open siblings a sub-issue's body says it depends on", async () => {
-  const body = "Depends on #2 and #3.\n\ndepends on #4, #5\n\nSee #6.";
-  const { github } = fake(issue(body, [], [node(1), node(2), node(3), node(4, "CLOSED"), node(5), node(6), node(70)]));
-  expect(await gh.waitsOn(github, "owner/name", 1)).toBe(3);
+  const body = 'Depends on #2 and #3.\n\ndepends on #4, #5\n\nSee #6.';
+  const { github } = fake(issue(body, [], [node(1), node(2), node(3), node(4, 'CLOSED'), node(5), node(6), node(70)]));
+  expect(await gh.waitsOn(github, 'owner/name', 1)).toBe(3);
 });
 
-test("waitsOn counts a sibling once when both the relation and the body name it", async () => {
-  const { github } = fake(issue("Depends on #2", [2], [node(1), node(2)]));
-  expect(await gh.waitsOn(github, "owner/name", 1)).toBe(1);
+test('waitsOn counts a sibling once when both the relation and the body name it', async () => {
+  const { github } = fake(issue('Depends on #2', [2], [node(1), node(2)]));
+  expect(await gh.waitsOn(github, 'owner/name', 1)).toBe(1);
 });
 
 test("waitsOn ignores dependencies outside the sub-issue's epic", async () => {
-  const { github } = fake(issue("Depends on #9", [8], [node(1), node(2)]));
-  expect(await gh.waitsOn(github, "owner/name", 1)).toBe(0);
+  const { github } = fake(issue('Depends on #9', [8], [node(1), node(2)]));
+  expect(await gh.waitsOn(github, 'owner/name', 1)).toBe(0);
 });
 
-test("waitsOn is 0 for an issue with no parent", async () => {
-  const { github } = fake(issue("Depends on #2", [2], null));
-  expect(await gh.waitsOn(github, "owner/name", 1)).toBe(0);
+test('waitsOn is 0 for an issue with no parent', async () => {
+  const { github } = fake(issue('Depends on #2', [2], null));
+  expect(await gh.waitsOn(github, 'owner/name', 1)).toBe(0);
 });

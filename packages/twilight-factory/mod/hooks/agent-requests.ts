@@ -2,12 +2,12 @@ import type { EngineInterface } from 'claude-code';
 
 import { run, spawn as spawnProcess } from './home';
 import { denied, FAILED, REFUSED_TOAST, spawnDenied } from './failure';
-import type { Failure } from '../types';
 import { cliPath } from './format';
 import { eachLine } from './notices';
 import { clearStarting, markStarting, refreshAgents } from './pane';
 import { claudePid, refusal } from './session';
 import { workerType } from './worker';
+import { dropPid, endedEarly, markRefused, markWorking, parse, readState } from './state-file';
 
 // tf's START_AGENT and STOP_AGENT, printed by `tf run` (src/agent-requests.ts, #805). A scheduled agent has a name (#1125).
 type Start = ({ kind: 'issue' | 'pr'; number: number; resume?: true } | { kind: 'agent'; name: string }) & { dir: string; stateFile: string; seen?: string };
@@ -18,22 +18,6 @@ const nameOf = (request: Start) => (request.kind === 'agent' ? `agent ${request.
 const START = /^agent: start (?<json>\{.*\})$/;
 const STOP = /^agent: stop (?<json>\{.*\})$/;
 const LIVE = new Set(['pending', 'running', 'waiting']);
-
-const parse = <T>(json: string | undefined): T | undefined => {
-  try {
-    return json === undefined ? undefined : JSON.parse(json);
-  } catch {
-    return undefined;
-  }
-};
-
-async function readState($: EngineInterface, file: string) {
-  return parse<Record<string, unknown>>(await $.fs.read(file).catch(() => undefined)) ?? {};
-}
-
-async function writeState($: EngineInterface, file: string, state: object) {
-  await $.fs.write(file, `${JSON.stringify(state)}\n`);
-}
 
 async function live($: EngineInterface, name: string) {
   return (await $.agent.list()).filter(agent => agent.kind === 'local_agent' && agent.description === name && LIVE.has(agent.status));
@@ -143,23 +127,6 @@ async function startOnce($: EngineInterface, cwd: string, request: Start, name: 
   void watch($, agentId);
 }
 
-export async function markWorking($: EngineInterface, stateFile: string, agentId: string, seen?: string) {
-  // A new run has its own comment to post (#1463).
-  const { refusal: _, finished: __, ...state } = await readState($, stateFile);
-  await writeState($, stateFile, { ...state, state: 'working', pid: Number(await claudePid($)), agent: agentId, ...(seen === undefined ? {} : { seen }) });
-}
-
-// Why Claude Code refused the start, for `tf state --json`; the pane shows only the kind's label (#835, #1293). A worktree
-// the mod made has no state file yet, so it gets tf's own first one, with `.state/` kept out of the agent's commits.
-export async function markRefused($: EngineInterface, stateFile: string, kind: Failure, text: string) {
-  const known = await $.fs.exists(stateFile);
-  if (!known) {
-    await $.fs.write(stateFile.replace(/[^/]+\/[^/]+$/, '.gitignore'), '*\n');
-  }
-  const state = known ? await readState($, stateFile) : { state: 'not-started', tries: 0 };
-  await writeState($, stateFile, { ...state, refusal: { kind, text } });
-}
-
 async function stop($: EngineInterface, name: string) {
   const agents = await live($, name);
   for (const agent of agents) {
@@ -169,9 +136,6 @@ async function stop($: EngineInterface, name: string) {
 }
 
 const TF_AGENT = /^(?:(?:issue|pr) #\d+|agent [\w.-]+)$/;
-// Each kind's state file, by the first word of its subagent's name.
-const STATE_FOLDER: Record<string, string> = { issue: 'agent', pr: 'pr', agent: 'scheduled' };
-const FOLDERS = Object.values(STATE_FOLDER);
 const HUNG_MS = 20 * 60_000;
 
 // What `tf transcripts` last printed for each subagent: when its transcript was last written, and where it works.
@@ -183,8 +147,6 @@ interface Heard {
 }
 const heard = new Map<string, Heard>();
 const watched = new Set<string>();
-// A subagent that ended before start marked its state file working, and whether it answered: a quick answer beats markWorking.
-const endedEarly = new Map<string, boolean>();
 const asked = new Set<string>();
 
 // Liveness is the subagent's own transcript, which Claude Code writes on every request, answer and tool result. One
@@ -303,33 +265,4 @@ export async function agentEnded($: EngineInterface, agentId: string, answered: 
     return;
   }
   await dropPid($, agentId, agent.cwd, agent.description, answered);
-}
-
-// A file that names another subagent belongs to a later start and is left alone; given `pid`, so is one that isn't
-// working under it. A resumed subagent keeps its first name, so another kind's file it works for counts while working.
-async function dropPid($: EngineInterface, agentId: string, cwd: string, description: string, answered: boolean, pid?: number) {
-  const own = STATE_FOLDER[description.split(' ')[0] ?? ''] ?? 'agent';
-  let found = false;
-  for (const folder of FOLDERS) {
-    found = (await dropFrom($, `${cwd}/.state/${folder}/agent.json`, agentId, folder === own, answered, pid)) || found;
-  }
-  if (!found && pid === undefined) {
-    endedEarly.set(agentId, answered);
-  }
-}
-
-async function dropFrom($: EngineInterface, stateFile: string, agentId: string, own: boolean, answered: boolean, pid?: number) {
-  const state = await readState($, stateFile);
-  if (state.agent !== agentId) {
-    return false;
-  }
-  if (!own && state.state !== 'working') {
-    return false;
-  }
-  if (pid !== undefined && !(state.state === 'working' && state.pid === pid)) {
-    return true;
-  }
-  const { pid: _pid, ...rest } = state;
-  await writeState($, stateFile, answered ? { ...state, state: 'complete' } : rest);
-  return true;
 }

@@ -31,10 +31,11 @@ const alive = (pid: number) => {
   return state !== undefined && state !== 'Z';
 };
 
-const childrenOf = (parent: number) => readdirSync('/proc')
-  .filter(name => /^\d+$/.test(name))
-  .map(Number)
-  .filter(pid => stat(pid)[1] === String(parent));
+const childrenOf = (parent: number) =>
+  readdirSync('/proc')
+    .filter(name => /^\d+$/.test(name))
+    .map(Number)
+    .filter(pid => stat(pid)[1] === String(parent));
 
 const commandOf = (pid: number) => {
   try {
@@ -61,11 +62,16 @@ const startTfWithAgent = async (terminal: Parameters<typeof startTf>[0]) => {
   const shellPid = (term as unknown as { _child: { pid: number } })._child.pid;
   let tf = 0;
   let runner = 0;
-  await vi.waitFor(() => {
-    [tf = 0] = childrenOf(shellPid);
-    runner = childrenOf(tf).find(pid => commandOf(pid).includes('subagent-runner')) ?? 0;
-    if (runner === 0) { throw new Error('tf has started no runner yet'); }
-  }, { timeout: 15_000 });
+  await vi.waitFor(
+    () => {
+      [tf = 0] = childrenOf(shellPid);
+      runner = childrenOf(tf).find(pid => commandOf(pid).includes('subagent-runner')) ?? 0;
+      if (runner === 0) {
+        throw new Error('tf has started no runner yet');
+      }
+    },
+    { timeout: 15_000 },
+  );
   return { term, tf, runner };
 };
 

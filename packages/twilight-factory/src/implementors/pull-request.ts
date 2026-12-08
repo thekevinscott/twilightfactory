@@ -20,6 +20,7 @@ export interface PullRequestRef {
   nodeId: string;
   draft: boolean;
   head: string;
+  merged?: boolean;
 }
 
 export interface PullRequestContext {
@@ -33,8 +34,22 @@ export interface PullRequestContext {
   cwd?: string;
 }
 
-// The commits it made that its merged or closed PR lacks are kept, as DELIVER keeps them after a merge (#1806).
-const stopPullRequestAgent = async (cwd: string, pr: PullRequestRef, stop: (name: string) => void) => {
+// Only an issue's PR has a body tf wrote, so only that one follows its branch (#1188).
+const ISSUE_BRANCH = /^issue-(?<issue>\d+)$/;
+
+// A push to a merged PR's branch leaves the PR merged at its old head, so nobody would read those commits (#1806). They
+// go to a PR of their own into main instead (#1883).
+const deliverAfterMerge = async (github: GitHub, repo: string, dir: string, pr: PullRequestRef, issue: string | undefined) => {
+  const branch = `after-pr-${pr.number}`;
+  const subjects = await git(dir, 'log', '--no-merges', '--format=- %s', `origin/${pr.head}..HEAD`).catch(() => '');
+  const body = [`Commits #${pr.number}'s agent made after it merged.`, subjects, issue ? `Refs #${issue}` : ''].filter(Boolean).join('\n\n');
+  await push(dir, branch);
+  await gh.openPullRequest(github, repo, { head: branch, base: 'main', title: `Follow up #${pr.number}`, body });
+};
+
+// The commits it made that its merged or closed PR lacks are kept. A merged PR's also go to a PR of their own into
+// main, as DELIVER sends them (#1886). It is marked stopped first, so a failed delivery is not retried every tick.
+const stopPullRequestAgent = async (github: GitHub, repo: string, cwd: string, pr: PullRequestRef, stop: (name: string) => void) => {
   const dir = await agentWorktree(cwd, pr.head);
   stop(`pr #${pr.number}`);
   const ahead = await git(dir, 'rev-list', '--count', `origin/${pr.head}..HEAD`).then(Number, () => 1);
@@ -44,9 +59,12 @@ const stopPullRequestAgent = async (cwd: string, pr: PullRequestRef, stop: (name
   const file = path.join(dir, PULL_REQUEST_STATE_FILE);
   const state = JSON.parse(await readFile(file, 'utf8')) as object;
   await writeFile(file, `${JSON.stringify({ ...state, state: 'stopped' })}\n`);
+  if (ahead > 0 && pr.merged) {
+    await deliverAfterMerge(github, repo, dir, pr, ISSUE_BRANCH.exec(pr.head)?.groups?.issue);
+  }
 };
 
-export const pullRequestImplementor = ({ github, pr, agent, stopAgent, cwd = '.' }: PullRequestContext): Implementor<PullRequestState, Action> => ({
+export const pullRequestImplementor = ({ github, repo, pr, agent, stopAgent, cwd = '.' }: PullRequestContext): Implementor<PullRequestState, Action> => ({
   DISABLE_AUTOMERGE: async () => {
     await gh.disableAutoMerge(github, pr);
   },
@@ -60,7 +78,7 @@ export const pullRequestImplementor = ({ github, pr, agent, stopAgent, cwd = '.'
   AGENT: agent,
   STOP_AGENT: async () => {
     if (stopAgent) {
-      await stopPullRequestAgent(cwd, pr, stopAgent);
+      await stopPullRequestAgent(github, repo, cwd, pr, stopAgent);
     }
   },
   // The pane shows it; whether an agent should start on it is #1274's follow-up.
@@ -77,9 +95,6 @@ export interface PullRequestAgentContext {
   runCi?: boolean;
 }
 
-// Only an issue's PR has a body tf wrote, so only that one follows its branch (#1188).
-const ISSUE_BRANCH = /^issue-(?<issue>\d+)$/;
-
 // A run-ci PR fixes a failing main. Its agent is the fixer, so like an issue's it never rests on a comment (#1663).
 export const pullRequestAgent = ({ github, repo, cwd, pr, launch, runCi = false }: PullRequestAgentContext): AgentTarget => {
   const issue = ISSUE_BRANCH.exec(pr.head)?.groups?.issue;
@@ -93,10 +108,9 @@ export const pullRequestAgent = ({ github, repo, cwd, pr, launch, runCi = false 
     from: pr.head,
     stateFile: PULL_REQUEST_STATE_FILE,
     launch,
-    // A push to a merged PR's branch leaves the PR merged at its old head, so nobody would read those commits (#1806).
     deliver: async dir => {
       if (await gh.pullRequestMerged(github, repo, pr.number)) {
-        await git(dir, 'update-ref', `refs/tf/undelivered/${pr.head}`, 'HEAD');
+        await deliverAfterMerge(github, repo, dir, pr, issue);
         return;
       }
       const body = issue ? await pullRequestBody(dir, Number(issue)) : undefined;

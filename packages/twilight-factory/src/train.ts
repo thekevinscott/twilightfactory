@@ -14,6 +14,8 @@ import { regularTrainPulls } from './train-suspects.js';
 type GitHub = ReturnType<typeof gh.client>;
 
 export const TRAIN_BRANCH = 'train';
+// The check train-tests.yml reports on a train's pull request, which main's ruleset requires under trains.
+export const TRAIN_CHECK = 'Train tests';
 const MAIN = 'refs/remotes/origin/main';
 const TRAIN = `refs/remotes/origin/${TRAIN_BRANCH}`;
 
@@ -48,7 +50,9 @@ const fetchRefs = async (cwd: string, pulls: number[]) => {
 
 const isTrainHead = (head: string) => head === TRAIN_BRANCH || head.startsWith(FIX_TRAIN_PREFIX);
 
-export const isFeeder = (pull: Pick<gh.OpenPull, 'base' | 'draft' | 'head'>) => pull.base === 'main' && !pull.draft && !isTrainHead(pull.head);
+// A run-ci fix lands on its own once its run passes (#1701, #1863), so it never rides a train.
+export const isFeeder = (pull: Pick<gh.OpenPull, 'base' | 'draft' | 'head' | 'labels'>) =>
+  pull.base === 'main' && !pull.draft && !isTrainHead(pull.head) && !pull.labels.includes(gh.RUN_CI_LABEL);
 
 const isTrain = (pull: gh.OpenPull) => pull.base === 'main' && isTrainHead(pull.head);
 
@@ -209,13 +213,17 @@ export const trainCulprits = async ({ cwd, github, repo }: Context): Promise<Map
 
 export interface TrainTick extends Context {
   config?: () => Promise<Config>;
+  // A failure to set up main's train rules, reported without stopping the tick.
+  onRulesError?: (error: unknown) => void;
 }
 
-export const trainTick = async ({ cwd, github, repo, config = () => loadConfig(cwd) }: TrainTick): Promise<void> => {
+export const trainTick = async ({ cwd, github, repo, config = () => loadConfig(cwd), onRulesError = () => undefined }: TrainTick): Promise<void> => {
   // A broken config leaves tf on the default, merging into main.
   if ((await config().catch(() => undefined))?.merge !== 'train') {
     return;
   }
+  // Without the rules, a pull request can land on main beside the train (#1877).
+  await gh.setUpTrainRules(github, repo, TRAIN_CHECK).catch(onRulesError);
   const pulls = await gh.openPulls(github, repo);
   const open = pulls.find(pull => pull.head === TRAIN_BRANCH && pull.base === 'main');
   const listed = pulls.filter(isFeeder);

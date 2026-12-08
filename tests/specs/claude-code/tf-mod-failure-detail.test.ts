@@ -37,7 +37,10 @@ const start = async (terminal: Parameters<typeof startClaude>[0], pkg: string, e
 const rowOf = (term: Awaited<ReturnType<typeof start>>, text: string) => term.getByText(text).cells[0]?.row ?? -1;
 
 test("It shows a tf crash's error line under the status row, without its stack", async ({ terminal }) => {
-  const term = await start(terminal, tfWith(() => crashing));
+  const term = await start(
+    terminal,
+    tfWith(() => crashing),
+  );
   await expectTerminal(term.getByText('tf crashed')).toBeVisible({ timeout: 15_000 });
   await expectTerminal(term.getByText("Cannot find package 'main-state-machine'")).toBeVisible({ timeout: 15_000 });
   await expectTerminal(term.getByText('ERROR')).toBeVisible();
@@ -49,7 +52,10 @@ test("It shows a tf crash's error line under the status row, without its stack",
 
 test("It cuts a long failure's detail to its rows", async ({ terminal }) => {
   const long = `Error: ${'x'.repeat(2000)} TAIL_OF_THE_ERROR`;
-  const term = await start(terminal, tfWith(() => `process.stderr.write(${JSON.stringify(long)});\nprocess.exit(1);\n`));
+  const term = await start(
+    terminal,
+    tfWith(() => `process.stderr.write(${JSON.stringify(long)});\nprocess.exit(1);\n`),
+  );
   await expectTerminal(term.getByText('tf crashed')).toBeVisible({ timeout: 15_000 });
   await expectTerminal(term.getByText('ERROR')).toBeVisible({ timeout: 15_000 });
   await expectTerminal(term.getByText('TAIL_OF_THE_ERROR')).notToBeVisible();

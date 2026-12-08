@@ -28,10 +28,13 @@ test('An issue filed from the chat shows in the pane right away', async ({ termi
   term.write('/model fake/fake');
   await expectTerminal(term.getByText('/model fake/fake')).toBeVisible();
   // The first Enter can go to the command's autocomplete; Enter in an empty editor does nothing.
-  await vi.waitFor(async () => {
-    term.write('\r');
-    await expectTerminal(term.getByText('Model: fake')).toBeVisible({ timeout: 1000 });
-  }, { timeout: 10_000 });
+  await vi.waitFor(
+    async () => {
+      term.write('\r');
+      await expectTerminal(term.getByText('Model: fake')).toBeVisible({ timeout: 1000 });
+    },
+    { timeout: 10_000 },
+  );
   term.write('file an issue: the status row flickers');
   await expectTerminal(term.getByText('file an issue: the status row flickers')).toBeVisible();
   term.write('\r');

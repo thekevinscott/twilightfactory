@@ -18,7 +18,9 @@ const log = [
   ' ❯ tests/specs/fails.test.ts:4:13',
   '',
   '##[error]Process completed with exit code 1.',
-].map(line => `2026-12-08T12:01:00.0000000Z ${line}`).join('\n');
+]
+  .map(line => `2026-12-08T12:01:00.0000000Z ${line}`)
+  .join('\n');
 
 // #1650: an agent tests its commits on GitHub Actions through tf. The loop pushes them to a throwaway ref, dispatches
 // pr-tests.yml with the named specs, hears the run end through its gh watch, and deletes the ref.
@@ -35,19 +37,21 @@ test('tf test prints each failing test and its message from the run it dispatche
   write(path.join(repo, 'actions', 'workflows', 'pr-tests.yml', 'dispatches.json'), { workflow_run_id: 4242 });
   write(path.join(repo, 'actions', 'workflows', 'pr-tests.yml', 'runs.json'), {
     total_count: 1,
-    workflow_runs: [{
-      id: 4242,
-      status: 'completed',
-      conclusion: 'failure',
-      head_branch: 'tf-test/anything',
-      head_sha: sha,
-      path: '.github/workflows/pr-tests.yml',
-      created_at: now,
-      updated_at: now,
-      run_started_at: now,
-      display_title: 'PR tests (tf-test/anything)',
-      html_url: 'https://github.com/thekevinscott/twilightfactory/actions/runs/4242',
-    }],
+    workflow_runs: [
+      {
+        id: 4242,
+        status: 'completed',
+        conclusion: 'failure',
+        head_branch: 'tf-test/anything',
+        head_sha: sha,
+        path: '.github/workflows/pr-tests.yml',
+        created_at: now,
+        updated_at: now,
+        run_started_at: now,
+        display_title: 'PR tests (tf-test/anything)',
+        html_url: 'https://github.com/thekevinscott/twilightfactory/actions/runs/4242',
+      },
+    ],
   });
   write(path.join(repo, 'actions', 'runs', '4242', 'jobs.json'), {
     total_count: 1,
@@ -57,8 +61,10 @@ test('tf test prints each failing test and its message from the run it dispatche
 
   const { log: commands } = await proxyRequests();
   const env = startLoop(cwd, { ...process.env, ...proxyEnv(fixture, commands), GH_TOKEN: 'gho_tf_test' });
-  const result = await promisify(execFile)(cli[0], [...cli.slice(1), 'test', 'tests/specs/fails.test.ts'], { cwd, env, encoding: 'utf8' })
-    .then(({ stdout }) => ({ code: 0, stdout }), (error: { code: number; stdout: string }) => ({ code: error.code, stdout: error.stdout }));
+  const result = await promisify(execFile)(cli[0], [...cli.slice(1), 'test', 'tests/specs/fails.test.ts'], { cwd, env, encoding: 'utf8' }).then(
+    ({ stdout }) => ({ code: 0, stdout }),
+    (error: { code: number; stdout: string }) => ({ code: error.code, stdout: error.stdout }),
+  );
 
   expect(result.stdout).toContain('tests/specs/fails.test.ts > it fails on purpose');
   expect(result.stdout).toContain('AssertionError: expected 1 to be 2');

@@ -1,7 +1,7 @@
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
 
-const pane = async (terminal) => (await startTf(terminal, { fixture: 'pr-pane/recent', env: { GH_TOKEN: 'gho_pane' }, cols: 120, rows: 40 })).term;
+const pane = async terminal => (await startTf(terminal, { fixture: 'pr-pane/recent', env: { GH_TOKEN: 'gho_pane' }, cols: 120, rows: 40 })).term;
 
 test('It marks open issues nobody has claimed with a dim ● instead of a word', async ({ terminal }) => {
   const term = await pane(terminal);

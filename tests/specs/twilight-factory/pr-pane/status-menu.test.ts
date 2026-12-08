@@ -9,8 +9,7 @@ type Term = Awaited<ReturnType<typeof startTf>>['term'];
 
 const ROW_COUNT = 2;
 
-const isDispatch = ({ method, url }: { method: string; url: string }) =>
-  method === 'POST' && url.endsWith('/actions/workflows/tests.yml/dispatches');
+const isDispatch = ({ method, url }: { method: string; url: string }) => method === 'POST' && url.endsWith('/actions/workflows/tests.yml/dispatches');
 
 const reversed = (term: Term, text: string | RegExp) => {
   const [cell] = term.getByText(text).cells;
@@ -19,7 +18,7 @@ const reversed = (term: Term, text: string | RegExp) => {
 };
 
 // The fixture's last run is in progress, so tf itself dispatches nothing.
-const pane = async (terminal) => {
+const pane = async terminal => {
   const requests = await proxyRequests();
   const { term } = await startTf(terminal, {
     fixture: 'pr-pane/status-menu',

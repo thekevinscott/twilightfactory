@@ -8,7 +8,9 @@ import { checkout, fakeGitHub, repo } from './implementors/fakes.ts';
 // change, so tf started a second agent on #1125 once the first finished, instead of delivering its commits.
 // #1463: there is no complete label left to drop.
 
-afterEach(() => { process.exitCode = undefined; });
+afterEach(() => {
+  process.exitCode = undefined;
+});
 
 test('Claiming an issue whose agent the pane already started posts no comment and touches no label but claim', async () => {
   const { cwd } = checkout();

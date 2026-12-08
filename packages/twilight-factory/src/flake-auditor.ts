@@ -1,9 +1,9 @@
-import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import * as gh from "twilight-gh";
-import { TOOLS } from "./agent-tools.js";
-import { registerAgent, startAgent } from "./subagents.js";
+import type { ExtensionAPI } from '@earendil-works/pi-coding-agent';
+import * as gh from 'twilight-gh';
+import { TOOLS } from './agent-tools.js';
+import { registerAgent, startAgent } from './subagents.js';
 
-export const FLAKE_AUDITOR = "flake-auditor";
+export const FLAKE_AUDITOR = 'flake-auditor';
 
 // An agent, not a state of the main machine: a flake is fixed at its root, never filed by the machine (#520, #485).
 const systemPrompt = `You audit this repository's tests for flaky ones and fix each at its root. A flaky test fails on some runs and passes on others with the same code: a race, a timing budget too tight for a loaded runner, a wait on the wrong thing, shared state between tests, an unpinned clock or port.
@@ -21,26 +21,25 @@ const task = () =>
 
 export const registerFlakeAuditor = (pi: ExtensionAPI): { dispose: () => void } =>
   registerAgent(pi, FLAKE_AUDITOR, {
-    description: "Finds flaky tests in the specs and the tests.yml history on main, and fixes the root cause of each.",
+    description: 'Finds flaky tests in the specs and the tests.yml history on main, and fixes the root cause of each.',
     systemPrompt,
   });
 
 // Starts in the main checkout, which it only reads: each fix gets a worktree of its own.
-export const startFlakeAuditor = (pi: ExtensionAPI, cwd: string): Promise<string | undefined> =>
-  startAgent(pi, FLAKE_AUDITOR, cwd, task());
+export const startFlakeAuditor = (pi: ExtensionAPI, cwd: string): Promise<string | undefined> => startAgent(pi, FLAKE_AUDITOR, cwd, task());
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 // Kevin starts an audit by hand, so tf's machines are unchanged (#520).
 export const registerFlakesCommand = (pi: ExtensionAPI) =>
-  pi.registerCommand("flakes", {
-    description: "Start an agent that finds flaky tests and fixes the root cause of each",
+  pi.registerCommand('flakes', {
+    description: 'Start an agent that finds flaky tests and fixes the root cause of each',
     handler: async (_args, ctx) => {
       try {
         await startFlakeAuditor(pi, ctx.cwd);
-        ctx.ui.notify("tf: started the flake auditor", "info");
+        ctx.ui.notify('tf: started the flake auditor', 'info');
       } catch (error) {
-        ctx.ui.notify(`tf: couldn't start the flake auditor: ${message(error)}`, "warning");
+        ctx.ui.notify(`tf: couldn't start the flake auditor: ${message(error)}`, 'warning');
       }
     },
   });

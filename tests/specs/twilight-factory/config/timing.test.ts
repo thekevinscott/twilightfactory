@@ -29,7 +29,9 @@ test('refresh_ms sets how often tf refreshes its status', async ({ terminal }) =
   // head's statuses, one per tick.
   let marks = 0;
   await requests.next(({ method, url }) => {
-    if (method === 'GET' && url.includes('/commits/bbb/statuses')) { marks += 1; }
+    if (method === 'GET' && url.includes('/commits/bbb/statuses')) {
+      marks += 1;
+    }
     return marks === 10;
   });
 });

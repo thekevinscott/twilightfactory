@@ -13,7 +13,9 @@ const setup = (state: object = { state: 'not-started', tries: 1 }) => {
   mkdirSync(path.dirname(stateFile), { recursive: true });
   writeFileSync(stateFile, JSON.stringify(state));
   const lines: string[] = [];
-  const requests = journalRequests(line => { lines.push(line); });
+  const requests = journalRequests(line => {
+    lines.push(line);
+  });
   return { dir, stateFile, lines, requests };
 };
 

@@ -15,7 +15,10 @@ const agentDir = () => {
   return dir;
 };
 
-interface Message { role: string; content: string | { type: string; text?: string }[] }
+interface Message {
+  role: string;
+  content: string | { type: string; text?: string }[];
+}
 const text = ({ content }: Message) => (typeof content === 'string' ? content : content.map(part => part.text ?? '').join(''));
 const messages = ({ body }: { body: string }): Message[] => JSON.parse(body).messages;
 
@@ -51,7 +54,9 @@ const selectNewest = async (terminal: Parameters<typeof startTf>[0], fixture: st
   await expectTerminal(term.getByText(/#91\s+●/)).toBeVisible({ timeout: 15_000 });
   term.keyUp();
   await vi.waitFor(() => {
-    if (highlighted(term).join() !== '#91') { throw new Error('#91 is not selected'); }
+    if (highlighted(term).join() !== '#91') {
+      throw new Error('#91 is not selected');
+    }
   });
   return term;
 };
@@ -119,7 +124,7 @@ test('On start, tf starts a new agent in an issue worktree it finds with no agen
 }, 45_000);
 
 // Open PR #95 from issue-91 fixes #91, and its pr-tests.yml run 12 at its head failed.
-test('When the agent\'s PR goes red, tf starts a new agent with that run', async ({ terminal }) => {
+test("When the agent's PR goes red, tf starts a new agent with that run", async ({ terminal }) => {
   const requests = await proxyRequests();
   const term = await selectNewest(terminal, 'issue-agent/pr-run-red', requests.log, 'gho_issue_agent_pr_red');
   term.write('a');
@@ -142,9 +147,14 @@ test('After three new agents without a green PR, tf comments on the issue and st
   expect(agentTurns(requests.log)).toHaveLength(4);
   const isRuns = ({ url }: { url: string }) => url.includes('/actions/workflows/tests.yml/runs');
   const refreshes = requestLog(requests.log).filter(isRuns).length;
-  await vi.waitFor(() => {
-    if (requestLog(requests.log).filter(isRuns).length < refreshes + 10) { throw new Error('too few refreshes'); }
-  }, { timeout: 10_000 });
+  await vi.waitFor(
+    () => {
+      if (requestLog(requests.log).filter(isRuns).length < refreshes + 10) {
+        throw new Error('too few refreshes');
+      }
+    },
+    { timeout: 10_000 },
+  );
   expect(agentTurns(requests.log)).toHaveLength(4);
   expect(requestLog(requests.log).filter(isAsk)).toHaveLength(1);
 }, 90_000);

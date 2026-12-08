@@ -1,3 +1,4 @@
+// biome-ignore-all lint/style/noExcessiveLinesPerFile: over the limit on main since #1867; split it in its own change.
 import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -6,6 +7,7 @@ import type { AgentStateFile } from 'twilight-agent-machine';
 import * as gh from 'twilight-gh';
 import { type IssueInput, type IssueInputs, type IssueState, issueMachine } from 'twilight-issue-machine';
 import type { Launch } from './agent-requests.js';
+import { type Config, loadConfig } from './config.js';
 import { agentTable } from './agent-table.js';
 import { agentWorktree, branchIssue, issueBranch } from './agent-worktree.js';
 import { entity } from './entity.js';
@@ -13,8 +15,9 @@ import { type GitHub, nothing } from './implementors/action.js';
 import { agentStep, targetLastChange } from './implementors/agent.js';
 import { ISSUE_STATE_FILE, issueAgent, issueImplementor } from './implementors/issue.js';
 import { pullRequestAgentWorking } from './implementors/pull-request.js';
-import { FIXER, FIXER_BRIEF, REINSTALL } from './pull-request-agent.js';
 import { readSetting } from './settings.js';
+
+export { issueAgentPrompt } from './issue-agent-prompt.js';
 
 export interface IssueMachinesOptions {
   events: Pick<gh.GH, 'on'>;
@@ -26,52 +29,8 @@ export interface IssueMachinesOptions {
   // Stops it (AgentRequests.stop). Without it, STOP_AGENT only marks the state file.
   stop?: (issue: number) => void;
   onError: (error: unknown) => void;
+  config?: () => Promise<Config>;
 }
-
-// The tf-worker agent has no GitHub access (packages/twilight-factory/mod/worker/tf-worker.md), so its task carries the issue and its comments.
-export const issueAgentPrompt = async (github: GitHub, repo: string, issue: number) => {
-  const data = await gh.issueThread(github, repo, issue);
-  const thread = (list: gh.ThreadComment[]) => list.map(({ body, createdAt }) => [`--- ${createdAt}`, body].join('\n')).join('\n\n') || '(none)';
-  // A fresh attempt after Kevin closed a PR unmerged starts from what he said there (#1115).
-  const rejected = data.rejected.map(pr => [`--- ${pr.url}`, '', 'Its comments, oldest first:', '', thread(pr.comments)].join('\n'));
-  const rejections =
-    rejected.length === 0
-      ? []
-      : [
-          '',
-          'These pull requests for the issue were closed without merging. Their commits are not on your branch and must not come back; take what was said on them into account:',
-          '',
-          ...rejected,
-        ];
-  return [
-    ...(data.red ? [FIXER, ''] : []),
-    `Work on issue #${issue}: ${data.title} (https://github.com/${repo}/issues/${issue})`,
-    '',
-    `You are in the issue's worktree, on branch \`${issueBranch(issue)}\`. Commit your work there; tf pushes it and opens the pull request.`,
-    `If \`origin/${issueBranch(issue)}\` exists, run \`git fetch origin\` and merge it in first: \`git merge origin/${issueBranch(issue)}\`. Resolve any conflict so both sides keep their changes. ${REINSTALL}`,
-    `Nobody will answer a question. When you hit one, decide yourself: pick the simplest choice that fits, and commit. Flag the decision with a \`.tf/review/{hash}/comment.toml\` file from AGENTS.md (\`level\` 0 most important to 4 least), committed with the change, with one line on why. Set \`source = "issue #${issue}"\` and \`created\` to the time you write it.`,
-    ...(data.red
-      ? []
-      : [
-          'tf never posts on the issue for you. When there is nothing to change, commit only a review file that says why, with `target = "pr"`; its pull request closes the issue when it merges.',
-        ]),
-    `If the issue can't be done until another lands, write the other issue as \`#N\`, one per line if several, to \`${path.join(path.dirname(ISSUE_STATE_FILE), 'blocked-by.md')}\` and finish without committing; when no issue covers it yet, write a title line and a body there instead, and tf files it. tf links it as blocking this issue, keeps this one open and starts a new agent once nothing blocks it.`,
-    'Finish with commits or a blocker: an agent that ends with neither is started again.',
-    "Give your first commit message a body of one or two plain sentences on what changed and why, without restating the title. tf opens the pull request's body with it.",
-    "Decisions: before you finish, check your change against Kevin's decisions: the issue, the AGENTS.md rules and the machine READMEs. Your hand-back and your first commit's body, before `Red:`, each need a `Decisions:` section that names every decision the change touches and says whether it keeps or overrides it. An override needs a review file at `level = 0` with one line on why. When it touches none, write `None`.",
-    "Red/green: your first commit holds only the new or changed spec. Run only that spec, watch it fail on its assertion (not a setup or import error), and end that commit's body with a `Red:` section that names the spec and quotes the failure. Commit the fix after it, and don't run the spec again: the hourly run on main is the green check. For work with no behaviour to test, say why in one line under `Red:` instead. For any other spec you run, prefer `tf test`, which runs it on GitHub Actions with the same args, to a local run.",
-    ...(data.red ? [`Main's tests run failed; the issue below has its failures. Fix them forward. ${FIXER_BRIEF}`] : []),
-    '',
-    'The issue:',
-    '',
-    data.body,
-    '',
-    'Its comments, oldest first:',
-    '',
-    thread(data.comments),
-    ...rejections,
-  ].join('\n');
-};
 
 // One machine input, fed by pushes.
 const channel = <T>() => {
@@ -126,6 +85,8 @@ interface Tracked {
   // Only a tick or the agent's end starts an agent, never an event's run, so a blocked-by link or icebox label that
   // lands seconds after the issue opens reaches the machine first (#1813).
   ticked: boolean;
+  // Labeling claim is a person asking for the agent now, so it starts without waiting for a tick (#1333).
+  claimed: boolean;
   run: () => Promise<void>;
 }
 
@@ -138,7 +99,16 @@ const agentStateOf = (file: string) =>
 // tf's side of the issue machine: one machine per issue, its inputs from GitHub's events and the issue's worktree.
 // A new state runs its action, except an agent's start; so does `tick`, which stands for the worktree and the agent's
 // process, which no event reaches.
-export const issueMachines = ({ events, github, repo, cwd, launch, stop: stopAgent = () => undefined, onError }: IssueMachinesOptions) => {
+export const issueMachines = ({
+  events,
+  github,
+  repo,
+  cwd,
+  launch,
+  stop: stopAgent = () => undefined,
+  onError,
+  config = () => loadConfig(cwd),
+}: IssueMachinesOptions) => {
   const tracked = new Map<number, Tracked>();
   const epicOf = new Map<number, number>();
   // Read once per tick, shared by every issue.
@@ -158,6 +128,8 @@ export const issueMachines = ({ events, github, repo, cwd, launch, stop: stopAge
       entry.commentsRead = true;
     }
     const { title, labels } = entry.issue;
+    // A broken config leaves tf on the default, merging into main, as the pull-request and train ticks do.
+    const merge = (await config().catch(() => undefined))?.merge;
     const target = issueAgent({
       github,
       repo,
@@ -165,6 +137,7 @@ export const issueMachines = ({ events, github, repo, cwd, launch, stop: stopAge
       issue: { number, title, labels },
       launch: launch(number, labels),
       closed: () => entry.issue?.state === 'closed',
+      merge,
     });
     const input = { labels, lastChange: targetLastChange(entry.comments) };
     // The issue's state stays AGENT, so nothing but the minute's tick would step it again to start the agent (#1333).
@@ -193,12 +166,16 @@ export const issueMachines = ({ events, github, repo, cwd, launch, stop: stopAge
     if (entry.state === undefined) {
       return;
     }
+    const start = entry.state === 'AGENT' && (ticked || entry.claimed);
+    if (start) {
+      entry.claimed = false;
+    }
     const actions = issueImplementor({
       github,
       repo,
       cwd,
       issue: number,
-      agent: entry.state === 'AGENT' && ticked ? agent(number, entry) : nothing,
+      agent: start ? agent(number, entry) : nothing,
       stopAgent: () => stopAgent(number),
     });
     await actions[entry.state]();
@@ -250,7 +227,16 @@ export const issueMachines = ({ events, github, repo, cwd, launch, stop: stopAge
       blocked: channel(),
       pullRequestAgentWorking: channel(),
     };
-    const entry: Tracked = { inputs, state: undefined, issue: undefined, comments: [], commentsRead: false, ticked: false, run: async () => undefined };
+    const entry: Tracked = {
+      inputs,
+      state: undefined,
+      issue: undefined,
+      comments: [],
+      commentsRead: false,
+      ticked: false,
+      claimed: false,
+      run: async () => undefined,
+    };
     entry.run = entity(() => step(number, entry));
     // Only an epic's sub-issues fire events.
     inputs.subIssues.push({ total: 0, open: 0 });
@@ -279,8 +265,11 @@ export const issueMachines = ({ events, github, repo, cwd, launch, stop: stopAge
   };
 
   const stops = [
-    events.on('issues', ({ data }) => {
+    events.on('issues', ({ type, data }) => {
       const entry = track(data.number);
+      if ((type === 'issues.labeled' || type === 'issues.unlabeled') && 'label' in data && data.label === 'claim') {
+        entry.claimed = type === 'issues.labeled';
+      }
       entry.issue = data;
       entry.inputs.issue.push(data.state);
       entry.inputs.labels.push(data.labels);

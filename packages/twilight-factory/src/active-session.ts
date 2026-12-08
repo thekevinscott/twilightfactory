@@ -4,10 +4,10 @@ import { createServer, type RequestListener, request, type Server } from 'node:h
 import { connect } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { setTimeout as sleep } from 'node:timers/promises';
 import { promisify } from 'node:util';
 import { githubRepo } from './github-repo.js';
-import { answerWarnings, type Warning } from './main-label.js';
+import { answerWarnings } from './main-label.js';
+import { BUILD_MS, latest } from './latest-build.js';
 
 // One Claude Code session per repository writes: the oldest whose tf-session unit runs. tf's loop answers
 // for it over HTTP on a Unix socket, and derives it from systemd on every call, so a restart changes nothing.
@@ -74,61 +74,6 @@ export interface LoopReads {
 }
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
-
-// A build reads GitHub, whose queue can hold it past the mod's wait (#1231, #1352). A read starts the next build and
-// answers with it if it is quick, else with the last one built; only the first read waits for one. Answering the last
-// one at once showed a closed issue open until the pane's next read (#1573).
-const QUICK_MS = 500;
-// A build that never finishes would be joined by every read forever (#1237). Past this it is dropped and reported.
-const BUILD_MS = 30_000;
-
-class DeadlinePassed extends Error {}
-
-const latest = (build: () => Promise<object>, buildMs: number) => {
-  let last: { builtAt: string; warnings?: object[] } | undefined;
-  let missed: DeadlinePassed | undefined;
-  let building: Promise<object> | undefined;
-  const deadline = () =>
-    sleep(buildMs, undefined, { ref: false }).then(() => {
-      throw new DeadlinePassed(`the state build passed its ${buildMs}ms deadline`);
-    });
-  const rebuild = () => {
-    // builtAt lets the pane tell an earlier snapshot from a fresh one (#1238).
-    building ??= Promise.race([build(), deadline()])
-      .then(
-        value => {
-          last = { ...value, builtAt: new Date().toISOString() };
-          missed = undefined;
-          return last;
-        },
-        (error: unknown) => {
-          if (error instanceof DeadlinePassed) {
-            missed = error;
-          }
-          throw error;
-        },
-      )
-      .finally(() => {
-        building = undefined;
-      });
-    return building;
-  };
-  const late: Warning = { kind: 'deadline', text: 'GitHub is slow: the last read passed its deadline' };
-  return () => {
-    const shown = last;
-    // A dropped build is reported once, on the read after it, which starts no build; the next read builds afresh (#1352).
-    if (shown && missed) {
-      missed = undefined;
-      return Promise.resolve({ ...shown, warnings: [late, ...(shown.warnings ?? [])] });
-    }
-    const fresh = rebuild();
-    if (!shown) {
-      return fresh;
-    }
-    const quick = fresh.catch(() => undefined);
-    return Promise.race([quick, sleep(QUICK_MS, undefined, { ref: false })]).then(built => built ?? shown);
-  };
-};
 
 // The snapshot with the warnings only its answer knows ahead of the ones it was built with.
 const withAnswerWarnings = async (repo: string, answer: () => Promise<object>, asking: string | undefined) => {

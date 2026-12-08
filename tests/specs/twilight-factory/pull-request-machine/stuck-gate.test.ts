@@ -43,8 +43,12 @@ const github = (checks: object[]) =>
         },
       };
     }
-    if (/\/pulls\/\d+$/.test(pathname)) { return { mergeable_state: 'blocked' }; }
-    if (pathname.endsWith('/comments')) { return []; }
+    if (/\/pulls\/\d+$/.test(pathname)) {
+      return { mergeable_state: 'blocked' };
+    }
+    if (pathname.endsWith('/comments')) {
+      return [];
+    }
     return {};
   });
 

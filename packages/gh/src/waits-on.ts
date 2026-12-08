@@ -1,7 +1,7 @@
-import type { Octokit } from "@octokit/rest";
+import type { Octokit } from '@octokit/rest';
 
 const split = (repo: string) => {
-  const [owner = "", name = ""] = repo.split("/");
+  const [owner = '', name = ''] = repo.split('/');
   return { owner, repo: name };
 };
 
@@ -27,13 +27,17 @@ interface WaitsOnIssue {
 // "Depends on #2", "depends on #2 and #3", "Depends on #2, #3".
 export const dependsOn = (body: string): number[] =>
   [...body.matchAll(/depends on(?<list>(?:\s*(?:,|and)?\s*#\d+)+)/gi)].flatMap(({ groups }) =>
-    [...(groups?.list ?? "").matchAll(/#(?<n>\d+)/g)].map(({ groups: found }) => Number(found?.n)),
+    [...(groups?.list ?? '').matchAll(/#(?<n>\d+)/g)].map(({ groups: found }) => Number(found?.n)),
   );
 
 // How many open siblings under the same epic the issue waits on: GitHub's blocked-by relation plus "Depends on #N" in its body.
 export const waitsOn = async (github: Octokit, repo: string, number: number): Promise<number> => {
-  const { repository: { issue } } = await github.graphql<{ repository: { issue: WaitsOnIssue | null } }>(waitsOnQuery, { ...split(repo), number });
-  if (!issue?.parent) { return 0; }
+  const {
+    repository: { issue },
+  } = await github.graphql<{ repository: { issue: WaitsOnIssue | null } }>(waitsOnQuery, { ...split(repo), number });
+  if (!issue?.parent) {
+    return 0;
+  }
   const named = new Set([...issue.blockedBy.nodes.map(node => node.number), ...dependsOn(issue.body)]);
-  return issue.parent.subIssues.nodes.filter(sibling => sibling.number !== number && sibling.state === "OPEN" && named.has(sibling.number)).length;
+  return issue.parent.subIssues.nodes.filter(sibling => sibling.number !== number && sibling.state === 'OPEN' && named.has(sibling.number)).length;
 };

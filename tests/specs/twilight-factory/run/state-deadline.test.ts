@@ -7,7 +7,9 @@ import { askLoop, serveActiveSession } from '../../../../packages/twilight-facto
 
 const servers: { close: () => void }[] = [];
 afterEach(() => {
-  for (const server of servers.splice(0)) { server.close(); }
+  for (const server of servers.splice(0)) {
+    server.close();
+  }
 });
 
 // #1231: a snapshot built per read took 13s at times, past the mod's 10s wait, and the pane said tf crashed.
@@ -17,10 +19,21 @@ test("tf's loop answers a state read with its last snapshot while a new one is s
   let builds = 0;
   const state = () => {
     builds += 1;
-    return builds === 1 ? Promise.resolve({ build: 1 }) : new Promise<object>(() => { /* a build that hangs */ });
+    return builds === 1
+      ? Promise.resolve({ build: 1 })
+      : new Promise<object>(() => {
+          /* a build that hangs */
+        });
   };
   servers.push(serveActiveSession(repo, { state, status: async () => [] }));
-  await expect.poll(() => askLoop(repo, 'GET', '/state').then(({ body }) => body, () => undefined)).toMatchObject({ build: 1 });
+  await expect
+    .poll(() =>
+      askLoop(repo, 'GET', '/state').then(
+        ({ body }) => body,
+        () => undefined,
+      ),
+    )
+    .toMatchObject({ build: 1 });
   const answer = await Promise.race([askLoop(repo, 'GET', '/state').then(({ body }) => body), sleep(8000, 'no answer within 8s')]);
   expect(answer).toEqual({ build: 1, builtAt: expect.any(String), warnings: [] });
 }, 20_000);

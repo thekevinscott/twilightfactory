@@ -32,15 +32,35 @@ const log = [
   '',
   ...Array.from({ length: 12 }, (_, index) => failedTest(index + 1)).flat(),
   '##[error]Process completed with exit code 1.',
-].map(stamp).join('\n');
+]
+  .map(stamp)
+  .join('\n');
 
 const github = fakeGitHub(({ url }) => {
   if (url.includes('/actions/runs/7/jobs')) {
-    return { jobs: [{ id: 70, name: 'tests (1/8)', conclusion: 'failure', steps: [{ name: 'Run tests/docker/run.sh replay --shard=1/8', conclusion: 'failure' }, { name: 'Upload', conclusion: 'success' }] }] };
+    return {
+      jobs: [
+        {
+          id: 70,
+          name: 'tests (1/8)',
+          conclusion: 'failure',
+          steps: [
+            { name: 'Run tests/docker/run.sh replay --shard=1/8', conclusion: 'failure' },
+            { name: 'Upload', conclusion: 'success' },
+          ],
+        },
+      ],
+    };
   }
-  if (url.includes('/jobs/70/logs')) { return log; }
-  if (url.includes('/check-runs/70/annotations')) { return [{ message: 'Process completed with exit code 1.' }]; }
-  if (url.endsWith('/issues')) { return { number: 9, html_url: 'https://github.com/owner/name/issues/9' }; }
+  if (url.includes('/jobs/70/logs')) {
+    return log;
+  }
+  if (url.includes('/check-runs/70/annotations')) {
+    return [{ message: 'Process completed with exit code 1.' }];
+  }
+  if (url.endsWith('/issues')) {
+    return { number: 9, html_url: 'https://github.com/owner/name/issues/9' };
+  }
   return [];
 });
 

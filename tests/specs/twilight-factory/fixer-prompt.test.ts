@@ -18,6 +18,9 @@ const fixerGitHub = () =>
     if (pathname.endsWith('/runs')) {
       return { total_count: 0, workflow_runs: [] };
     }
+    if (pathname.endsWith('/check-runs')) {
+      return { total_count: 0, check_runs: [] };
+    }
     if (pathname.includes('/pulls/')) {
       return { html_url: 'https://github.com/owner/name/pull/40', head: { ref: 'issue-12', sha: 'abc' }, base: { ref: 'main' }, labels: [{ name: 'run-ci' }] };
     }

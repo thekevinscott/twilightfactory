@@ -20,7 +20,7 @@ test('A main tick whose dispatch never answers logs a main: error within the bou
     ...proxyEnv('run/dispatch-hangs', requests.log),
     GH_TOKEN: 'gho_main_tick_bound',
     TF_MAIN_TICK_MS: '2000',
-    TF_GITHUB_STALL_MS: '2000',
+    TF_GITHUB_STALL_MS: '1000',
     TF_REFRESH_MS: '200',
     TF_WATCH_MS: HOUR_MS,
     TF_POLL_MS: HOUR_MS,

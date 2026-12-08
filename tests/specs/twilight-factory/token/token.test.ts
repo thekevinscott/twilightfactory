@@ -5,7 +5,10 @@ import { expect } from 'vitest';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
 
-const tokensSent = (log: string) => requestLog(log).map(request => request.authorization).filter(Boolean);
+const tokensSent = (log: string) =>
+  requestLog(log)
+    .map(request => request.authorization)
+    .filter(Boolean);
 
 const newConfig = () => mkdtempSync(path.join(tmpdir(), 'tf-config-'));
 const ghLoggedOut = () => mkdtempSync(path.join(tmpdir(), 'tf-gh-'));

@@ -6,8 +6,14 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
+import { harnessChangesOf } from './test-harness.mjs';
+
+export { harnessChangesOf, onlyActionBumps, testHarnessChanges } from './test-harness.mjs';
 
 export const RUN_CI_LABEL = 'run-ci';
+// The check main requires under the train ruleset. train-tests.yml reports it only for train heads,
+// so the gate reports it for a run-ci head whose own run passed (#1869).
+export const TRAIN_CHECK = 'Train tests';
 const WORKFLOW = 'tests.yml';
 // GitHub reports a job that hit `timeout-minutes` as cancelled, same as a manual cancel; only this annotation tells them apart.
 const TIMEOUT_ANNOTATION = 'The job has exceeded the maximum execution time';
@@ -61,40 +67,6 @@ export const runFailures = (jobs, reports) => {
   return failures;
 };
 
-// What decides which tests run. A run-ci pull request's own run uses its branch's copy of these, so one that
-// changes them could narrow the run that judges it (#1718).
-const TEST_HARNESS = ['.github/workflows/tests.yml', '.github/actions/setup-tests/', 'tests/docker/', 'tests/vitest.config.ts'];
-export const testHarnessChanges = paths =>
-  paths.filter(path => TEST_HARNESS.some(harness => (harness.endsWith('/') ? path.startsWith(harness) : path === harness)));
-
-// A patch whose every edit moves a `uses:` action to another version of itself. That doesn't change what the run tests.
-const USES = /^\s*(?:-\s+)?uses:\s*[^@\s]+@\S+\s*$/;
-export const onlyActionBumps = patch => {
-  if (typeof patch !== 'string') {
-    return false;
-  }
-  const removed = [];
-  const added = [];
-  for (const line of patch.split('\n')) {
-    const [sign] = line;
-    if (line.startsWith('@@') || (sign !== '-' && sign !== '+')) {
-      continue;
-    }
-    const body = line.slice(1);
-    if (!USES.test(body)) {
-      return false;
-    }
-    (sign === '-' ? removed : added).push(body.replace(/@\S+/, '@'));
-  }
-  return removed.length > 0 && removed.length === added.length && removed.every((line, i) => line === added[i]);
-};
-
-// `files` as GitHub lists a pull request's files.
-export const harnessChangesOf = files =>
-  testHarnessChanges(
-    files.filter(file => !(file.status === 'modified' && onlyActionBumps(file.patch))).flatMap(file => [file.filename, file.previous_filename].filter(Boolean)),
-  );
-
 export const newFailures = (own, onMain) => (own === null || onMain === null ? null : own.filter(failure => !onMain.includes(failure)));
 
 // tf reads this annotation off the gate's check run and lists it first in a run-ci pull request's agent prompt (#1664).
@@ -120,6 +92,7 @@ const decideRunCi = (ownRun, harnessChanges) => {
     return {
       pass: false,
       dispatch: false,
+      // tf matches "changes what its own run tests" (HARNESS_REFUSAL in packages/gh); a spec pins both (#1796).
       message: `${RUN_CI_LABEL}: this pull request changes what its own run tests (${harnessChanges.join(', ')}), so that run can't judge it`,
     };
   }
@@ -298,6 +271,12 @@ export const gate = async ({ env, fetch, sleep, now }) => {
       () => sleep(2000),
     );
   }
+  if (optedIn && result.pass) {
+    await api(`/statuses/${HEAD_SHA}`, {
+      method: 'POST',
+      body: JSON.stringify({ state: 'success', context: TRAIN_CHECK, description: result.message.slice(0, 140) }),
+    });
+  }
   return result;
 };
 
@@ -306,7 +285,8 @@ const main = async () => {
   if (result === null) {
     return;
   }
-  console.log(result.message);
+  // An error annotation puts the reason on the check run, where tf reads it (#1794).
+  console.log(result.pass ? result.message : `::error::${result.message}`);
   if (!result.pass) {
     process.exitCode = 1;
   }

@@ -8,7 +8,7 @@ import { failedJobsSection } from './failed-jobs.js';
 import type { GitHub } from './implementors/action.js';
 import { ISSUE_STATE_FILE } from './implementors/issue.js';
 import { PULL_REQUEST_STATE_FILE } from './implementors/pull-request.js';
-import { issueAgentPrompt } from './issue-machines.js';
+import { issueAgentPrompt } from './issue-agent-prompt.js';
 import { pullRequestAgentPrompt } from './pull-request-agent.js';
 import { scheduledAgentPrompt } from './scheduled-agents.js';
 import { trainCulprits } from './train.js';
@@ -46,12 +46,12 @@ const culpritRun = async (github: GitHub, repo: string, number: number, cwd: str
 };
 
 const pullRequestPrompt = async (github: GitHub, repo: string, number: number, cwd?: string) => {
-  const { failedRun, comments, ...pr } = await gh.pullRequestThread(github, repo, number);
+  const { failedRun, harnessRefusal, comments, ...pr } = await gh.pullRequestThread(github, repo, number);
   const worktree = cwd === undefined ? undefined : await agentWorktree(cwd, pr.head);
   const trainRun = failedRun ? undefined : await culpritRun(github, repo, number, cwd);
   const run = failedRun ?? trainRun;
   const failed = run ? await failedRunText(github, repo, run, worktree) : undefined;
-  return { head: pr.head, prompt: pullRequestAgentPrompt(pr, comments, failed, trainRun !== undefined) };
+  return { head: pr.head, prompt: pullRequestAgentPrompt(pr, comments, failed, trainRun !== undefined, harnessRefusal) };
 };
 
 // The reason tf's last push of the agent's commits was refused, which DELIVER keeps in the state file (#1271).

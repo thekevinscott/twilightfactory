@@ -5,7 +5,12 @@ import { expect, test } from 'vitest';
 
 const site = new URL('../../../../packages/twilight-factory/review-site/', import.meta.url);
 
-interface Review { hash: string; level: number; reviewed: boolean; pending?: boolean }
+interface Review {
+  hash: string;
+  level: number;
+  reviewed: boolean;
+  pending?: boolean;
+}
 interface Deck {
   order?: (reviews: Review[], skipped?: string[]) => Review[];
 }
@@ -29,7 +34,9 @@ test('Skip puts an unreviewed card behind the other unreviewed ones and leaves t
   const card = await loadCard();
   expect(order).toBeTypeOf('function');
   expect(card).toBeTypeOf('function');
-  if (order === undefined || card === undefined) { return; }
+  if (order === undefined || card === undefined) {
+    return;
+  }
 
   const reviews = [review('a', 0, true), review('b', 3), review('c', 1), review('e', 1)];
   expect(order(reviews, ['c']).map(r => r.hash)).toEqual(['e', 'b', 'c', 'a']);
