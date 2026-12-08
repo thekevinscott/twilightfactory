@@ -27,8 +27,8 @@
   },
   "overrides": [
     {
-      // Biome's markdown formatter breaks YAML frontmatter.
-      "includes": ["packages/docs/internals/*.md", "packages/twilight-factory/mod/worker/tf-worker.md"],
+      // Biome's markdown formatter breaks YAML frontmatter; an agent file with a blank line after `---` is dropped by Claude Code (#1882).
+      "includes": ["packages/docs/internals/*.md", "packages/twilight-factory/mod/**/*.md"],
       "formatter": { "enabled": false }
     },
     {
