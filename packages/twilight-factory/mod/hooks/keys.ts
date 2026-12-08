@@ -8,7 +8,7 @@ import { cliPath } from './format'
 import { epicAt, toggleEpic } from './epics'
 import { startable } from './issue'
 import { openIssue } from './issue-list'
-import { PANE, TITLE, session } from './pane'
+import { PANE, TITLE, ringCell, session } from './pane'
 import { refusal } from './session'
 import { scheduledOpen } from './scheduled'
 import { settingsOpen } from './settings'
@@ -35,7 +35,8 @@ export function upKey(on: Parameters<Register>[0]) {
     const newest = issues.find(issue => issue.state !== 'closed')
     const { isPlaced } = await $.ui.open({ id: PANE, title: TITLE, focus: true })
     if (!isPlaced) { return next(e) }
-    void $.ui.focus({ requestId: PANE, key: newest ? `#${newest.number}` : 'status' })
+    if (newest) { ringCell($, `#${newest.number}`) }
+    else { void $.ui.focus({ requestId: PANE, key: 'status' }) }
     return {}
   })
 }
@@ -161,7 +162,7 @@ export async function expandKey($: EngineInterface, ringed: string | undefined) 
 // The cell it moved to, if the key was taken; not awaited, as for vimKey.
 export function arrowKey($: EngineInterface, drawn: string[], table: string[][], ringed: string | undefined, key: Arrow) {
   const target = statusRowMove(drawn, ringed, key, table[0]) ?? tableMove(table, ringed, key)
-  if (target && target !== ringed) { void $.ui.focus({ requestId: PANE, key: target }).catch(() => undefined) }
+  if (target && target !== ringed) { ringCell($, target) }
   return target
 }
 
@@ -178,6 +179,6 @@ export async function vimKey($: EngineInterface, ringed: string | undefined, { k
   if ((await read($, opened)).number !== 0 || (await read($, review)).open || (await popoverOpen($))) { return }
   const target = MOVES[key === 'g' && shift ? 'G' : key]?.(session.rows, session.rows.indexOf(rowOf(ringed ?? '')))
   if (target === undefined || target === ringed) { return }
-  void $.ui.focus({ requestId: PANE, key: target }).catch(() => undefined)
+  ringCell($, target)
   return target
 }

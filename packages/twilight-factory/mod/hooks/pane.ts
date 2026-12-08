@@ -6,6 +6,7 @@ import { wanted } from './format'
 import { owns } from './issue'
 import { MENU_ROWS } from './menu'
 import { liveAgents } from './running'
+import { rowOf } from './table'
 import type { Fading, Issue, Opened, Review, RunMenu, Running, ScheduledView, SettingsView, Snapshot } from '../types'
 
 // The pane's state, shared by the features that draw into it.
@@ -58,8 +59,14 @@ export const session = {
   duration: FADE_MS,
   // A spinner frame pinned by TF_SPIN_FRAME, so specs read the same row on every draw.
   spinFrame: undefined as number | undefined,
-  // The list's rows as last drawn, top to bottom, by key: j, k, g and G walk them.
+  // The list's rows, top to bottom, by key, drawn or scrolled out: j, k, g and G walk them.
   rows: [] as string[],
+  // The list draws only the rows that fit, from this one down, and scrolls to keep the ring among them (#1647).
+  top: 0,
+  // A row the ring moved to before it was drawn, focused once it is.
+  reveal: undefined as string | undefined,
+  // The list's rows the pane draws now, by key.
+  drawn: [] as string[],
   // The key event doesn't say which row holds the ring, so the focus hook, the key moves and a row's press record it.
   ringed: undefined as string | undefined,
   // Whether the list draws the command bar under its rows.
@@ -68,6 +75,33 @@ export const session = {
   busy: new Set<string>(),
   // The agents tf asked for whose task is still on its way from GitHub, by name: the row shows them from the ask (#1334).
   starting: new Map<string, Running>(),
+}
+
+// The first row of `total` to draw in `room`, moved from `top` only as far as keeps row `at` drawn.
+const listTop = (top: number, at: number, room: number, total: number) => {
+  const kept = at < 0 ? top : Math.min(at, Math.max(top, at - room + 1))
+  return Math.max(0, Math.min(kept, total - room))
+}
+
+// The cells of the list's rows the pane draws, given every row's cells, scrolled to keep the ring among them, and the
+// cell ringCell moved the ring to, once it is drawn.
+export function scrollList(table: string[][], room: number) {
+  session.top = listTop(session.top, table.findIndex(cells => cells.includes(session.ringed ?? '')), room, table.length)
+  const listed = table.slice(session.top, session.top + room).flat()
+  const revealed = session.reveal !== undefined && listed.includes(session.reveal) ? session.reveal : undefined
+  if (revealed) { session.reveal = undefined }
+  return { listed, revealed }
+}
+
+// Puts the ring on a list cell. One scrolled out of the list is drawn first, and the render rings it (#1647).
+export function ringCell($: EngineInterface, key: string) {
+  if (session.rows.indexOf(rowOf(key)) < 0 || session.drawn.includes(rowOf(key))) {
+    void $.ui.focus({ requestId: PANE, key }).catch(() => undefined)
+    return
+  }
+  session.ringed = key
+  session.reveal = key
+  $.ui.invalidate('ui.render')
 }
 
 export async function refreshAgents($: EngineInterface) {

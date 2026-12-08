@@ -13,7 +13,7 @@ import { arrowKey, enterKey, rowActionKeys, upKey, vimKey } from './keys'
 import { findHome } from './home'
 import { originRepo, startLoop } from './loop'
 import { followNotices } from './notices'
-import { PANE, TITLE, refreshAgents, resize, session } from './pane'
+import { PANE, TITLE, refreshAgents, resize, scrollList, session } from './pane'
 import type { Render$, Ui } from './pane'
 import { popoverKeys, popovers } from './popovers'
 import { about } from './prompts'
@@ -285,9 +285,10 @@ export const register: Register = on => {
     const commands = await ringedCommands($, shown, e.props.isFocused ? session.ringed : undefined)
     const room = Math.max(1, (e.viewport?.rows ?? 24) - 5 - failureRowCount(shown) - (session.bar ? 1 : 0))
     const [live, faded, open] = [await read($, agents), await read($, fading), await read($, expanded)]
-    table = rowKeys(shown, faded, open, room)
-    const back = follow([...STATUS_KEYS, ...table.flat(), ...(popover?.keys ?? [])])
-    if (back) { $.clock.after(REFOCUS_MS, () => void $.ui.focus({ requestId: PANE, key: back }).catch(() => undefined)) }
+    table = rowKeys(shown, faded, open)
+    const { listed, revealed } = scrollList(table, room)
+    const ring = follow([...STATUS_KEYS, ...listed, ...(popover?.keys ?? [])]) ?? revealed
+    if (ring) { $.clock.after(REFOCUS_MS, () => void $.ui.focus({ requestId: PANE, key: ring }).catch(() => undefined)) }
     const { Box } = ui
     return (
       <Box flexDirection="column" flexGrow={1} minHeight={columnHeight(e.props.placement, e.props.scroll.bodyRows, popover?.rows)}>
