@@ -58,6 +58,10 @@ export interface IssuePullRequestMap {
   pullRequests: (issue: number, options?: { closed?: boolean }) => Promise<IssuePullRequest[]>;
   // The issues a pull request closes when it merges.
   closes: (pullRequest: number) => Promise<number[]>;
+  // Every pull request from the branch, open or closed, newest first (#1468).
+  branch: (name: string) => Promise<IssuePullRequest[]>;
+  // Reads again on the next ask, for a push or a pull request tf made itself, which no event may report yet.
+  refresh: () => void;
   stop: () => void;
 }
 
@@ -88,6 +92,12 @@ export const issuePullRequestMap = (events: GH, github: Octokit, repo: string): 
         .map(({ closes: _, ...pr }) => pr)
         .toSorted((a, b) => b.number - a.number),
     closes: async pullRequest => (await pulls()).get(pullRequest)?.closes ?? [],
+    branch: async name =>
+      [...(await pulls()).values()]
+        .filter(pr => pr.branch === name)
+        .map(({ closes: _, ...pr }) => pr)
+        .toSorted((a, b) => b.number - a.number),
+    refresh: stale,
     stop: () => {
       const subscribed = stops ?? [];
       stops = undefined;
