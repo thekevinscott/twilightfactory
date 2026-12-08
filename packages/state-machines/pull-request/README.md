@@ -45,7 +45,7 @@ flowchart TD
 
 No pull request waits on Kevin. A draft counts as set to auto-merge off, so SET_TO_AUTOMERGE marks it ready and turns auto-merge on (#1233).
 
-A merged or closed pull request has no more work, so tf stops an agent still working on it within one tick (#1836). It leaves the open list, so tf finds that agent by its worktree's `.state/pr/agent.json`, and only such a worktree costs a read of its branch's pull requests. Commits the agent made that the pull request lacks are kept under `refs/tf/undelivered/<branch>`, as a delivery after a merge keeps them (#1806).
+A merged or closed pull request has no more work, so tf stops an agent still working on it within one tick (#1836). It leaves the open list, so tf takes its number and branch from gh's `pull_request.closed` event and finds the agent by that branch's `.state/pr/agent.json`, with no GitHub read (#1850). A close made while tf was down is missed. Commits the agent made that the pull request lacks are kept under `refs/tf/undelivered/<branch>`, as a delivery after a merge keeps them (#1806).
 
 "tf last acted" is the latest push or comment tf made on the PR.
 
