@@ -1,0 +1,9 @@
+target = "file"
+commit = "fffe1add"
+file = "packages/twilight-factory/mod/hooks/epics.ts"
+line = 18
+column = 1
+level = 2
+comment = "Guessed cause of tf-mod-epics' Left-on-sub-issue failure: toggleEpic rang the epic after a slow resize, pulling the ring back from rows the spec's arrows had already moved it to. It now rings the epic only if no key moved the ring meanwhile. Not reproduced locally (specs not run)."
+source = "issue #1773"
+created = 2026-12-08T18:11:09Z
