@@ -7,6 +7,7 @@ import type { Implementor } from "twilight-state-machine";
 import { agentWorktree, dropWorktree, issueBranch } from "../agent-worktree.js";
 import { type Action, type GitHub, git, nothing, push, pushed } from "./action.js";
 import type { AgentTarget } from "./agent.js";
+import { loadConfig } from "../config.js";
 import { pullRequestBody } from "./pull-request-body.js";
 
 export const ISSUE_STATE_FILE = ".state/agent/agent.json";
@@ -123,7 +124,9 @@ const deliver = (context: IssueAgentContext, branch: string) => async (dir: stri
   const url = await gh.createPullRequest(github, repo, { head: branch, base: "main", title: issue.title, body });
   const number = Number(url.split("/").at(-1));
   await gh.autoMerge(github, repo, number);
-  if (issue.labels.includes(gh.RED_LABEL)) { await gh.addLabel(github, repo, number, gh.RUN_CI_LABEL); }
+  if (!issue.labels.includes(gh.RED_LABEL)) { return; }
+  const train = (await loadConfig(context.cwd).catch(() => undefined))?.merge === "train";
+  if (!train) { await gh.addLabel(github, repo, number, gh.RUN_CI_LABEL); }
 };
 
 export const issueAgent = (context: IssueAgentContext): AgentTarget => {

@@ -1,0 +1,9 @@
+target = "file"
+commit = "95074799"
+file = ".github/scripts/main-is-green.mjs"
+line = 1
+column = 1
+level = 3
+comment = "The gate reads `merge` from .twilightfactory.toml with a line regex, not a TOML parser: it runs with no dependencies installed. Top-level keys only; it stops at the first table."
+source = "issue #1737"
+created = 2026-12-08T17:28:43Z

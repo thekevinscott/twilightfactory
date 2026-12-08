@@ -1,0 +1,6 @@
+target = "pr"
+commit = "95074799"
+level = 1
+comment = "run-ci, recheck-run-ci.yml and the gate's run-ci branch are not deleted: the issue also says the default must not change, and deleting them now would leave red fixes unable to merge while main fails. Under `merge = \"train\"` the gate ignores run-ci and tf stops adding it; the deletion belongs with the cutover issue."
+source = "issue #1737"
+created = 2026-12-08T17:28:43Z

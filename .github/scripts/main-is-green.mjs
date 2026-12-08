@@ -1,5 +1,6 @@
 // The "Main is green" gate. A pull request labeled run-ci passes or fails with its own
 // tests.yml run on its head; any other pull request passes or fails with main.
+// With `merge = "train"`, run-ci means nothing: every pull request passes or fails with main (#1737).
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -81,7 +82,8 @@ const decideRunCi = (ownRun, mainRun, beyondMain) => {
 // `fix` is the latest fix pull request and its own tests.yml run, given only when main's head is that pull request's code
 // and main has not run on it since: its green run already tested main's code, so main counts as green (#498).
 // `newFailures` is what the run on the head failed beyond main's last run, or null when that is unknown (#1048).
-export const decide = ({ optedIn, ownRun = null, mainRun = null, fix = null, newFailures: beyondMain = null }) => {
+export const decide = ({ train = false, optedIn: labeled, ownRun = null, mainRun = null, fix = null, newFailures: beyondMain = null }) => {
+  const optedIn = labeled && !train;
   if (optedIn) { return decideRunCi(ownRun, mainRun, beyondMain); }
   if (mainRun === null || !isRed(mainRun)) {
     return { pass: true, dispatch: false, message: 'main is green' };
@@ -90,6 +92,17 @@ export const decide = ({ optedIn, ownRun = null, mainRun = null, fix = null, new
     return { pass: true, dispatch: false, message: `main's code passed in fix #${fix.number}: ${fix.run.html_url}` };
   }
   return { pass: false, dispatch: false, message: `main is red (${mainRun.conclusion}): ${mainRun.html_url}` };
+};
+
+// The top-level `merge` key of .twilightfactory.toml, "merge" when unset. The gate runs with no dependencies installed,
+// so it reads that one key by line instead of with a TOML parser.
+export const mergeSetting = toml => {
+  for (const line of toml.split('\n')) {
+    if (/^\s*\[/.test(line)) { break; }
+    const value = /^\s*merge\s*=\s*"(?<value>[^"]*)"/.exec(line)?.groups.value;
+    if (value !== undefined) { return value; }
+  }
+  return 'merge';
 };
 
 const main = async () => {
@@ -113,7 +126,9 @@ const main = async () => {
 
   // Read the labels fresh: a re-run replays the original event payload.
   const labels = await api(`/issues/${PR}/labels`);
-  const optedIn = labels.some(label => label.name === RUN_CI_LABEL);
+  const config = '.twilightfactory.toml';
+  const train = existsSync(config) && mergeSetting(readFileSync(config, 'utf8')) === 'train';
+  const optedIn = !train && labels.some(label => label.name === RUN_CI_LABEL);
   const runs = async query => (await api(`/actions/workflows/${WORKFLOW}/runs?${query}`)).workflow_runs;
   const hitTimeout = async runId => {
     const { jobs } = await api(`/actions/runs/${runId}/jobs?per_page=100`);
