@@ -1,5 +1,5 @@
-const ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
-const escapeHtml = value => String(value).replace(/[&<>"']/g, char => ESCAPES[char]);
+import { diffView, inline } from './diff.js';
+import { escapeHtml } from './html.js';
 
 const when = value => escapeHtml(String(value).replace('T', ' ').slice(0, 16));
 
@@ -76,8 +76,16 @@ const pull = (review, merged) =>
 </section>`
     : '');
 
-// One flag as a work order: who filed it and where as the header, the comment as the body.
-export const card = (review, merged) => {
+// A pr flag's diff is its merge; without one it is only the flagged commit's, and the card says so.
+const ownCommitOnly = (review, files, merge) =>
+  review.target === 'pr' && files.length > 0 && !merge
+    ? '<p class="note">No merge commit found for this pull request: showing only its flagged commit.</p>'
+    : '';
+
+// One flag as a work order: who filed it and where as the header, then its commit's diff, the comment inline at the
+// flagged line or as the body, and a pr flag's merged pull request. A non-array second argument is that pull request.
+export const card = (review, second, merge = null, mergedPr = null) => {
+  const [files, merged] = Array.isArray(second) ? [second, mergedPr] : [[], second ?? null];
   const classes = ['card', `level-${Number(review.level)}`, review.reviewed && 'reviewed', review.pending && 'pending'].filter(Boolean).join(' ');
   return `<article class="${classes}">
   <header>
@@ -90,7 +98,9 @@ export const card = (review, merged) => {
     ${status(review)}
     ${subject(review)}
   </header>
-  <div class="body">${local(review, review.html)}</div>
+  ${ownCommitOnly(review, files, merge)}
+  ${diffView(review, files)}
+  ${inline(review, files) ? '' : `<div class="body">${local(review, review.html)}</div>`}
   ${pull(review, merged)}
   ${review.images.length > 0 ? `<div class="images">${review.images.map(name => image(review, name)).join('')}</div>` : ''}
 </article>`;

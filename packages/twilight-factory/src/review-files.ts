@@ -3,6 +3,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir, userInfo } from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
+import { parsePatch, type StructuredPatchHunk } from "diff";
 import { marked } from "marked";
 import type { DirSQL } from "dirsql";
 import { parse, stringify, TomlDate } from "smol-toml";
@@ -54,7 +55,7 @@ const markedBranches = async (cwd: string) => {
 
 const subjectOf = (cwd: string, sha: string) => git(cwd, ["log", "-1", "--format=%s", sha, "--"]).catch(() => null);
 
-const MERGE_FORMAT = `${["%P", "%s", "%b"].join("%x1f")}%x1e`;
+const MERGE_FORMAT = `${["%H", "%P", "%s", "%b"].join("%x1f")}%x1e`;
 
 const MERGED = /^Merge pull request #(?<number>\d+) /;
 
@@ -63,14 +64,14 @@ const isAncestor = (cwd: string, sha: string, of: string) =>
 
 // GitHub's merge commit names the PR in its subject and carries its title as the body's first line, so this needs no
 // GitHub read. The PR is the oldest such merge whose first parent lacked the commit.
-const mergedBy = async (cwd: string, sha: string) => {
-  const log = await git(cwd, ["log", "--merges", "--ancestry-path", "--reverse", `--format=${MERGE_FORMAT}`, `${sha}..HEAD`]).catch(() => "");
+const mergedBy = async (cwd: string, commit: string) => {
+  const log = await git(cwd, ["log", "--merges", "--ancestry-path", "--reverse", `--format=${MERGE_FORMAT}`, `${commit}..HEAD`]).catch(() => "");
   for (const entry of log.split("\x1e")) {
-    const [parents = "", subject = "", body = ""] = entry.trim().split("\x1f");
+    const [sha = "", parents = "", subject = "", body = ""] = entry.trim().split("\x1f");
     const number = MERGED.exec(subject)?.groups?.number;
     const [first = ""] = parents.split(" ");
-    if (number !== undefined && !(await isAncestor(cwd, sha, first))) {
-      return { number: Number(number), title: body.trim().split("\n")[0] ?? "" };
+    if (number !== undefined && !(await isAncestor(cwd, commit, first))) {
+      return { number: Number(number), title: body.trim().split("\n")[0] ?? "", sha };
     }
   }
   return null;
@@ -78,8 +79,8 @@ const mergedBy = async (cwd: string, sha: string) => {
 
 const commitTarget = async (cwd: string, target: string | null, sha: string | null) => {
   if (sha === null || !/^[0-9a-f]{4,40}$/i.test(sha)) { return { subject: null, pr: null }; }
-  const [subject, pr] = await Promise.all([subjectOf(cwd, sha), target === "pr" ? mergedBy(cwd, sha) : null]);
-  return { subject: subject || null, pr };
+  const [subject, merged] = await Promise.all([subjectOf(cwd, sha), target === "pr" ? mergedBy(cwd, sha) : null]);
+  return { subject: subject || null, pr: merged && { number: merged.number, title: merged.title } };
 };
 
 // Unreviewed first, then most important.
@@ -111,6 +112,90 @@ export const listReviewFiles = async (cwd: string): Promise<ReviewFile[]> => {
     subject: described[index]?.subject ?? null,
     pr: described[index]?.pr ?? null,
   }));
+};
+
+export interface DiffLine { kind: "add" | "del" | "ctx"; old: number | null; new: number | null; text: string }
+export interface DiffHunk { oldStart: number; newStart: number; lines: DiffLine[] }
+// `lines` is the file at the commit, so the page can reveal the unchanged lines around a hunk.
+export interface DiffFile { path: string; hunks: DiffHunk[]; lines: string[] }
+
+const AROUND = 3;
+const KINDS: Record<string, DiffLine["kind"]> = { "+": "add", "-": "del", " ": "ctx" };
+
+// jsdiff already moves an empty side's start to the line after it, so each start is the first line's number.
+const numbered = (hunk: StructuredPatchHunk): DiffHunk => {
+  let old = hunk.oldStart;
+  let now = hunk.newStart;
+  const lines = hunk.lines.flatMap(text => {
+    const kind = KINDS[text[0] ?? ""];
+    if (kind === undefined) { return []; }
+    const line = { kind, old: kind === "add" ? null : old, new: kind === "del" ? null : now, text: text.slice(1) };
+    if (kind !== "add") { old += 1; }
+    if (kind !== "del") { now += 1; }
+    return [line];
+  });
+  return { oldStart: hunk.oldStart, newStart: hunk.newStart, lines };
+};
+
+const NO_FILE = "/dev/null";
+
+// Untrimmed: a diff's last line or a file's first can be whitespace.
+const raw = async (cwd: string, args: string[]) =>
+  (await promisify(execFile)("git", args, { cwd, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 })).stdout;
+
+const contents = async (cwd: string, commit: string, file: string) => {
+  const text = await raw(cwd, ["show", `${commit}:${file}`]).catch(() => undefined);
+  return text === undefined ? [] : text.replace(/\n$/, "").split("\n");
+};
+
+const covers = (hunk: StructuredPatchHunk, line: number) => hunk.newStart <= line && line < hunk.newStart + hunk.newLines;
+
+// The unchanged lines around `line`, numbered on the old side past the hunks above it.
+const around = (lines: string[], hunks: StructuredPatchHunk[], line: number): DiffHunk => {
+  const shift = hunks.filter(hunk => hunk.newStart + hunk.newLines <= line).reduce((sum, hunk) => sum + hunk.newLines - hunk.oldLines, 0);
+  const first = Math.max(1, line - AROUND);
+  const last = Math.min(lines.length, line + AROUND);
+  return {
+    oldStart: first - shift,
+    newStart: first,
+    lines: Array.from({ length: last - first + 1 }, (_, i) => ({ kind: "ctx" as const, old: first + i - shift, new: first + i, text: lines[first + i - 1] ?? "" })),
+  };
+};
+
+// A merge shows against its first parent, so it reads as the whole pull request.
+const changedFiles = async (cwd: string, commit: string, only: string | undefined) => {
+  const patch = await raw(cwd, [
+    "show", "--format=", "--no-color", "--no-ext-diff", "--no-renames", "--no-prefix", "--diff-merges=first-parent", commit,
+    ...(only === undefined ? [] : ["--", only]),
+  ]).catch(() => undefined);
+  return patch === undefined ? undefined : parsePatch(patch).flatMap(file => {
+    const name = file.newFileName === NO_FILE ? file.oldFileName : file.newFileName;
+    return name === undefined ? [] : [{ path: name, hunks: file.hunks }];
+  });
+};
+
+// A `file` flag gets the hunk at its line in that file, or the lines around it when the commit left them alone. A `pr`
+// flag gets its pull request's merge against main's side of it; `merge` is null when none merged the commit, and the
+// diff is the commit's own. A `commit` flag gets its commit.
+export const reviewDiff = async (cwd: string, hash: string): Promise<{ files: DiffFile[]; merge: string | null }> => {
+  const [row] = await database(cwd).query("SELECT target, sha, file, line FROM review_files WHERE hash = ?", [hash]);
+  const commit = row?.sha as string | null | undefined;
+  if (!commit) { return { files: [], merge: null }; }
+  const merge = row?.target === "pr" ? ((await mergedBy(cwd, commit))?.sha ?? null) : null;
+  const shown = merge ?? commit;
+  const only = row?.target === "file" ? ((row.file as string | null) ?? undefined) : undefined;
+  const line = only === undefined ? null : (row?.line as number | null);
+  const changed = await changedFiles(cwd, shown, only);
+  if (changed === undefined) { return { files: [], merge }; }
+  if (only !== undefined && line !== null) {
+    const lines = await contents(cwd, shown, only);
+    if (lines.length === 0) { return { files: [], merge }; }
+    const hunks = changed[0]?.hunks ?? [];
+    const at = hunks.filter(hunk => covers(hunk, line));
+    return { files: [{ path: only, hunks: at.length > 0 ? at.map(numbered) : [around(lines, hunks, line)], lines }], merge };
+  }
+  const files = await Promise.all(changed.map(async file => ({ path: file.path, hunks: file.hunks.map(numbered), lines: await contents(cwd, shown, file.path) })));
+  return { files, merge };
 };
 
 const REVIEW_TABLES = new Set(["review_files", "review_images"]);

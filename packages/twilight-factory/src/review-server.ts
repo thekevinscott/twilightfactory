@@ -59,6 +59,8 @@ const list = async (checkout: string) => (await fromLoop(checkout, "GET", "/revi
 const imagePath = async (checkout: string, hash: string, name: string) =>
   ((await fromLoop(checkout, "GET", `/reviews/image?${query({ hash, name })}`)).path as string | null) ?? undefined;
 
+const diff = (checkout: string, hash: string) => fromLoop(checkout, "GET", `/reviews/diff?${query({ hash })}`);
+
 const mark = async (checkout: string, hash: string) =>
   (await fromLoop(checkout, "POST", `/reviews/reviewed?${query({ hash })}`)) as { found: boolean; url?: string };
 
@@ -100,6 +102,7 @@ const answer = async (checkout: string, req: IncomingMessage, res: ServerRespons
   }
   if (req.method !== "GET") { return json(res, 405, {}); }
   if (hash === "") { return json(res, 200, await list(checkout)); }
+  if (name === "diff") { return json(res, 200, await diff(checkout, hash)); }
   if (name === "pull-request") {
     const found = await pullRequest(checkout, hash);
     return found ? json(res, 200, found) : json(res, 404, {});
@@ -108,6 +111,7 @@ const answer = async (checkout: string, req: IncomingMessage, res: ServerRespons
 };
 
 // `/api/reviews` lists the review files; `/api/reviews/<hash>/<image>` serves an image beside one;
+// `/api/reviews/<hash>/diff` is its commit's diff (#1504);
 // `/api/reviews/<hash>/pull-request` is a `target = "pr"` one's merged pull request (#1507);
 // POST `/api/reviews/<hash>/reviewed` marks one reviewed through a PR of its own (#1446, #1460).
 const reviewApi = (checkout: string): Plugin => ({
