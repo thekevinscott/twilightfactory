@@ -5,6 +5,7 @@ Inputs:
 - its local worktree, `.worktrees/issue-<N>` (git)
 - `.state/agent/agent.json` in the worktree
 - the `auto-pickup` setting in `.twilightfactory/state.json`
+- whether its pull request's agent is working: `.state/pr/agent.json` in the same worktree says `working`
 
 ```mermaid
 flowchart TD
@@ -18,12 +19,16 @@ flowchart TD
     EP -- yes --> SI{Has open<br/>sub-issues?}
     SI -- yes --> WT
     SI -- no --> CL[CLOSE]
-    EP -- no --> IB{Labeled claim?}
+    EP -- no --> PA{Its pull request's<br/>agent working?}
+    PA -- yes --> WT
+    PA -- no --> IB{Labeled claim?}
     IB -- no --> AP{auto-pickup on and<br/>not labeled icebox?}
     AP -- no --> WT
     AP -- yes --> AG
     IB -- yes --> AG[[agent.md: issue]]
 ```
+
+An issue and its pull request share one worktree, so one agent works there at a time (#1489). While the pull request's agent works, the issue waits: a new comment on the issue restarts its agent once the pull request's agent is done. The [pull-request machine](../pull-request/README.md) waits the same way while the issue's agent works.
 
 With `auto-pickup` on, every open issue counts as claimed except one labeled `icebox`. Off, which is the default, only `claim` starts an agent.
 
@@ -38,7 +43,7 @@ Actions:
 
 `twilight-issue-machine`, on [the generic machine](../state-machine/README.md). It only decides; tf acts on the state.
 
-- `issueState(input)`: the pure decision, from an `IssueInput` to an `IssueState`: `WAIT`, `STOP_AGENT`, `CLEANUP`, `CLOSE` or `AGENT`.
+- `issueState(input)`: the pure decision; `pullRequestAgentWorking` is the pull request's agent working in the issue's worktree, from an `IssueInput` to an `IssueState`: `WAIT`, `STOP_AGENT`, `CLEANUP`, `CLOSE` or `AGENT`.
 - `issueMachine(inputs)`: the machine, one async iterable per field of `IssueInput`.
 
 `AGENT` is the `agent.md: issue` arm: tf runs the [agent machine](../agent/README.md) with the issue's parameters, whose DELIVER is CREATE_PR. An issue is an epic when it has any sub-issues.

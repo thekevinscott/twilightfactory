@@ -14,11 +14,15 @@ export interface PullRequestInput {
   ownTestsFailed: boolean;
   // Not a draft, auto-merge on, required checks passing, yet GitHub has reported it BLOCKED for minutes (#1274).
   stuck: boolean;
+  // Its issue's agent works in the same worktree; one agent at a time there (#1489).
+  issueAgentWorking: boolean;
 }
 
 export type PullRequestInputs = { [K in keyof PullRequestInput]: AsyncIterable<PullRequestInput[K]> };
 
 export const pullRequestState = (input: PullRequestInput): PullRequestState => {
+  // Its agent working first keeps the worktree; the issue's agent waits for it.
+  if (input.issueAgentWorking && !input.agentWorking) { return input.autoMerge ? "DISABLE_AUTOMERGE" : "WAIT"; }
   const needsAgent = input.agentWorking || input.conflicted || input.newComments || input.ownTestsFailed;
   // Auto-merge goes off before the agent starts, or the PR can merge under it (#1198).
   if (needsAgent) { return input.autoMerge ? "DISABLE_AUTOMERGE" : "AGENT"; }
