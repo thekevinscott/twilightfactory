@@ -68,8 +68,10 @@ export interface LoopReads {
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
-// A build reads GitHub, whose queue can hold it past the mod's wait (#1231, #1352). A read answers at once with the
-// last one built and starts the next; only the first read waits for one.
+// A build reads GitHub, whose queue can hold it past the mod's wait (#1231, #1352). A read starts the next build and
+// answers with it if it is quick, else with the last one built; only the first read waits for one. Answering the last
+// one at once showed a closed issue open until the pane's next read (#1573).
+const QUICK_MS = 500;
 // A build that never finishes would be joined by every read forever (#1237). Past this it is dropped and reported.
 const BUILD_MS = 30_000;
 
@@ -106,10 +108,13 @@ const latest = (build: () => Promise<object>, buildMs: number) => {
     const fresh = rebuild();
     const shown = last;
     if (!shown) { return fresh; }
-    fresh.catch(() => undefined);
-    if (!missed) { return Promise.resolve(shown); }
-    const late: Warning = { kind: "deadline", text: "GitHub is slow: the last read passed its deadline" };
-    return Promise.resolve({ ...shown, warnings: [late, ...(shown.warnings ?? [])] });
+    const quick = fresh.catch(() => undefined);
+    return Promise.race([quick, sleep(QUICK_MS, undefined, { ref: false })]).then(built => {
+      if (built) { return built; }
+      if (!missed) { return shown; }
+      const late: Warning = { kind: "deadline", text: "GitHub is slow: the last read passed its deadline" };
+      return { ...shown, warnings: [late, ...(shown.warnings ?? [])] };
+    });
   };
 };
 
