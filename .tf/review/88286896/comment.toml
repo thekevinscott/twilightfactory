@@ -1,0 +1,9 @@
+target = "file"
+commit = "1299bbd7"
+file = "tests/specs/claude-code/tf-mod-agent-resume.test.ts"
+line = 23
+column = 1
+level = 3
+comment = "Not watched red: every tf-mod Claude Code spec, including the existing tf-mod-agent-requests one, timed out at 60s in the local container, so CI is this spec's first run. The tf-side spec for the red label was watched failing."
+source = "issue #1687"
+created = 2026-12-08T15:11:21Z

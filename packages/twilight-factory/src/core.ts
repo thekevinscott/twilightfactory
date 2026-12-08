@@ -2,7 +2,7 @@ import * as gh from "twilight-gh";
 import { type Config, loadConfig, timing } from "./config.js";
 import type { ConflictReactions } from "./conflicts.js";
 import { currentState, greenHead, type Input, type MainInputs, mainInputs } from "./current-state.js";
-import { type AgentRequests, requestAgent } from "./agent-requests.js";
+import { type AgentRequests, requestAgent, resumeIf } from "./agent-requests.js";
 import { closeAgentTable } from "./agent-table.js";
 import { entity, listen } from "./entity.js";
 import { githubRepo } from "./github-repo.js";
@@ -152,7 +152,7 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
       github: client,
       repo,
       cwd,
-      launch: issue => requestAgent(agentRequests, { kind: "issue", number: issue }),
+      launch: (issue, labels) => requestAgent(agentRequests, { kind: "issue", number: issue, ...resumeIf(labels.includes(gh.RED_LABEL)) }),
       stop: issue => agentRequests.stop(`issue #${issue}`),
       onError: failed,
     });
@@ -189,21 +189,14 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
     const numbers = [...eventPullRequests];
     everyPullRequest = false;
     eventPullRequests.clear();
-    if (every) {
-      await tickPullRequests(tick, pullRequestFailed).catch(unlessRateLimit(error => screen.notify(`tf: pull requests: ${message(error)}`)));
-      return;
-    }
+    if (every) { await tickPullRequests(tick, pullRequestFailed).catch(unlessRateLimit(error => screen.notify(`tf: pull requests: ${message(error)}`))); return; }
     for (const number of numbers) {
       await tickPullRequestNumber(tick, number).catch((error: unknown) => pullRequestFailed(number, error));
     }
   }));
   // One run at a time, so an event's run never overlaps the tick over every open pull request.
   const pullRequest = (number?: number) => {
-    if (number === undefined) {
-      everyPullRequest = true;
-    } else {
-      eventPullRequests.add(number);
-    }
+    if (number === undefined) { everyPullRequest = true; } else { eventPullRequests.add(number); }
     return runPullRequests();
   };
 
