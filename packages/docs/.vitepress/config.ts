@@ -1,6 +1,5 @@
 import { defineConfig } from 'vitepress';
-
-const github = 'https://github.com/thekevinscott/twilightfactory';
+import { github, sidebar, specs } from './internals';
 
 export default defineConfig({
   title: 'Twilight Factory',
@@ -10,12 +9,17 @@ export default defineConfig({
     search: { provider: 'local' },
     nav: [
       { text: 'How it works', link: '/how-it-works' },
+      { text: 'Internals', link: '/internals/' },
       { text: 'GitHub', link: github },
     ],
-    sidebar: [
-      { text: 'Introduction', link: '/' },
-      { text: 'How it works', link: '/how-it-works' },
-    ],
+    sidebar: {
+      '/internals/': [{ text: 'Internals', link: '/internals/' }, ...sidebar(specs())],
+      '/': [
+        { text: 'Introduction', link: '/' },
+        { text: 'How it works', link: '/how-it-works' },
+        { text: 'Internals', link: '/internals/' },
+      ],
+    },
     socialLinks: [{ icon: 'github', link: github }],
   },
 });
