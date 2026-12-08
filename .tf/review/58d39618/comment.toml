@@ -1,0 +1,6 @@
+target = "pr"
+commit = "233821a6"
+level = 3
+comment = "Issue #1843 (title `1799`, body `#1800` to `#1806`, one per line) is not a task. A blocked agent wrote its blockers to blocked-by.md and tf filed the text as an issue instead of linking them, the same as #1822. On main since 0bf36afd (#1758), `blockerIds` in packages/twilight-factory/src/implementors/agent.ts reads that exact text as eight links, so nothing to change here. It recurred after that fix landed, so the tf loop that filed it likely ran an older build; worth checking that the loop service restarts onto new code."
+source = "issue #1843"
+created = 2026-12-08T22:05:11Z
