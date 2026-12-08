@@ -1,0 +1,9 @@
+target = "file"
+commit = "b3e51b0d"
+file = "packages/twilight-factory/src/pull-request-events.ts"
+line = 37
+column = 1
+level = 2
+comment = "Picked a new loop notice, `pulled main: already up to date`, printed once after a failed pull when the next pull has nothing new, so the mod can clear the label. It also shows in the chat. No spec drives the loop side; the mod spec writes the line itself."
+source = "issue #1826"
+created = 2026-12-08T21:52:15Z

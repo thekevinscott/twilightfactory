@@ -1,0 +1,9 @@
+target = "file"
+commit = "b9ceed77"
+file = "packages/twilight-factory/src/train.ts"
+line = 253
+column = 3
+level = 2
+comment = "A failed train splits in the tick, on the fix-train decision (`fixTrainState`), when the train machine returns WAIT on a failure. I didn't add a SPLIT state to the train machine, so no machine changed."
+source = "issue #1856"
+created = 2026-12-08T22:30:35Z

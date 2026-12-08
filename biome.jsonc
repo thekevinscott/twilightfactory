@@ -6,8 +6,10 @@
     // mod-types is Claude Code's generated declarations, copied as is.
     "includes": ["**", "!tests/fixtures", "!**/dist", "!.deps", "!.pnpm-store", "!packages/twilight-factory/mod-types"]
   },
-  // Off until concurrent branches land: reformatting every file would conflict with all of them.
-  "formatter": { "enabled": false },
+  // The pre-commit hook formats each staged file, so a file takes this format the first time it is touched (#1831).
+  // Line width and quotes follow the code already here, which keeps that first diff small.
+  "formatter": { "enabled": true, "indentStyle": "space", "indentWidth": 2, "lineWidth": 160 },
+  "javascript": { "formatter": { "quoteStyle": "single", "arrowParentheses": "asNeeded" } },
   "assist": { "enabled": false },
   "linter": {
     "enabled": true,
@@ -25,6 +27,30 @@
   },
   "overrides": [
     {
+      // Over 300 lines once the commit hook formats them (#1831); #1849 splits them and drops this.
+      "includes": [
+        ".github/scripts/main-is-green.mjs",
+        "packages/gh/src/client.ts",
+        "packages/gh/src/gh.ts",
+        "packages/gh/src/issue-watchers.ts",
+        "packages/test-proxy/src/index.ts",
+        "packages/twilight-factory/mod/hooks/agent-requests.ts",
+        "packages/twilight-factory/src/active-session.ts",
+        "packages/twilight-factory/src/core.ts",
+        "packages/twilight-factory/src/issue-machines.ts",
+        "packages/twilight-factory/src/main.ts",
+        "packages/twilight-factory/src/pull-request-tick.ts",
+        "packages/twilight-factory/src/review-files.ts",
+        "packages/twilight-factory/src/state.ts",
+        "packages/twilight-factory/src/worktrees.ts",
+        "packages/twilight-factory/review-site/style.css",
+        "tests/specs/twilight-factory/implementors/issue.test.ts",
+        "tests/specs/twilight-factory/issue-machine/issue-machine.test.ts",
+        "tests/specs/twilight-factory/pull-request-machine/pull-request-tick.test.ts"
+      ],
+      "linter": { "rules": { "style": { "noExcessiveLinesPerFile": "off" } } }
+    },
+    {
       "includes": ["**"],
       "linter": {
         "rules": {
@@ -33,6 +59,7 @@
             "noExcessiveLinesPerFunction": "off",
             // `void promise` marks a deliberately unawaited call.
             "noVoid": "off",
+            // Positional params match the call sites across packages; objects for all of them is a refactor.
             "useMaxParams": "off"
           },
           "correctness": {
@@ -65,6 +92,7 @@
             "noNonNullAssertion": "off",
             // The CLI is configured through env vars by design.
             "noProcessEnv": "off",
+            // Ternaries are the codebase's way to pick a value in an expression.
             "noTernary": "off",
             // Early `continue` guards read better than nesting the loop body.
             "noContinue": "off",
@@ -82,6 +110,7 @@
             "useAwait": "off"
           },
           "nursery": {
+            // Splitting long functions is a refactor, not a lint fix.
             "noExcessiveStatementsPerFunction": "off",
             // Flags state written after an await in tf's refresh loop; reordering it changes behavior.
             "useAtomicUpdates": "off",
@@ -113,7 +142,19 @@
       // Helpers are assigned to globalThis in tests/setup.ts and typed with `declare global`.
       "includes": ["tests/**"],
       "javascript": {
-        "globals": ["cli", "gitRepo", "proxyEnv", "proxySession", "startTf", "waitForStatus", "requestLog", "proxyRequests", "startLoop", "loopLog", "githubChanged"]
+        "globals": [
+          "cli",
+          "gitRepo",
+          "proxyEnv",
+          "proxySession",
+          "startTf",
+          "waitForStatus",
+          "requestLog",
+          "proxyRequests",
+          "startLoop",
+          "loopLog",
+          "githubChanged"
+        ]
       }
     },
     {
@@ -207,7 +248,14 @@
     },
     {
       // Pi loads extensions, vitest loads configs and reporters, and VitePress loads its config, through a default export.
-      "includes": ["packages/twilight-factory/src/extension.ts", "packages/twilight-factory/src/agent-tools.ts", "**/vitest.config.ts", "tests/progress-reporter.ts", "tests/duration-sequencer.ts", "packages/docs/.vitepress/config.ts"],
+      "includes": [
+        "packages/twilight-factory/src/extension.ts",
+        "packages/twilight-factory/src/agent-tools.ts",
+        "**/vitest.config.ts",
+        "tests/progress-reporter.ts",
+        "tests/duration-sequencer.ts",
+        "packages/docs/.vitepress/config.ts"
+      ],
       "linter": { "rules": { "style": { "noDefaultExport": "off" } } }
     }
   ]

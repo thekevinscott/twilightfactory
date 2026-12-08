@@ -1,0 +1,9 @@
+target = "file"
+commit = "bd9cc10c"
+file = "packages/twilight-factory/mod/hooks/pane.ts"
+line = 47
+column = 1
+level = 2
+comment = "Picked without Kevin: the toggle row shows only when the epic has closed sub-issues, labelled `show N closed` / `hide N closed`, and Enter toggles it."
+source = "issue #1834"
+created = 2026-12-08T22:06:11Z
