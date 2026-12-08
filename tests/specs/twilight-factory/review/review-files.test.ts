@@ -79,6 +79,8 @@ test('Marking a review file reviewed pushes [reviewed] by and on on a branch fro
   const bare = mkdtempSync(path.join(tmpdir(), 'tf-review-origin-'));
   execFileSync('git', ['init', '-q', '--bare', bare]);
   git(cwd, 'config', 'remote.origin.pushurl', bare);
+  // A real checkout commits its config and ignores tf's settings folder; here serve writes the one and tf the other.
+  writeFileSync(path.join(cwd, '.git', 'info', 'exclude'), '.twilightfactory.toml\n.twilightfactory/\n');
   const { log } = await proxyRequests();
   const url = await serve(cwd, 45_000 + Math.floor(Math.random() * 5000), log);
 
