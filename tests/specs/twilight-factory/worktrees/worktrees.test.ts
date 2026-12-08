@@ -72,6 +72,17 @@ test('It removes the worktree and branch of a pull request closed without mergin
   expect(hasBranch(repo, 'unmerged')).toBe(false);
 });
 
+// The branch of a pull request closed unmerged goes with `git branch -D`, so this is all that keeps an undelivered commit (#1518).
+test('It keeps the worktree and branch of a pull request closed without merging that hold a commit no remote has', async ({ terminal }) => {
+  const repo = repoWith('unmerged');
+  git(path.join(repo, '.worktrees/unmerged'), 'commit', '-q', '--allow-empty', '-m', 'after close');
+  const head = git(repo, 'rev-parse', 'unmerged');
+  await waitForStatus(await startIn(terminal, repo), '#41 closed: kept .worktrees/unmerged: unpushed commits');
+  expect(existsSync(path.join(repo, '.worktrees/unmerged'))).toBe(true);
+  expect(hasBranch(repo, 'unmerged')).toBe(true);
+  expect(git(repo, 'rev-parse', 'unmerged')).toBe(head);
+});
+
 test('It removes at startup a worktree whose pushed branch is merged into main', async ({ terminal }) => {
   const repo = repoWith('old');
   git(repo, 'update-ref', 'refs/remotes/origin/old', 'old');
@@ -134,16 +145,36 @@ test('It shows the error line when after_pull fails', async ({ terminal }) => {
   await waitForStatus(await startIn(terminal, repo), 'tf: after_pull failed: a.ts: error TS2304');
 });
 
-test('It leaves main alone when it has uncommitted changes', async ({ terminal }) => {
+// A local edit in the checkout must not freeze tf's own code (#1742).
+test('It pulls main past an uncommitted edit and keeps the edit', async ({ terminal }) => {
+  const repo = repoWith();
+  writeFileSync(path.join(repo, 'tracked.txt'), 'one\n');
+  git(repo, 'add', 'tracked.txt');
+  git(repo, 'commit', '-q', '-m', 'tracked');
+  const sha = upstreamAhead(repo);
+  writeFileSync(path.join(repo, 'tracked.txt'), 'two\n');
+  await waitForStatus(await startIn(terminal, repo), `tf: pulled main to ${sha}`);
+  expect(git(repo, 'rev-parse', '--short', 'main')).toBe(sha);
+  expect(readFileSync(path.join(repo, 'tracked.txt'), 'utf8')).toBe('two\n');
+});
+
+test('It leaves main and the edit alone when origin/main changes the edited file', async ({ terminal }) => {
   const repo = repoWith();
   writeFileSync(path.join(repo, 'tracked.txt'), 'one\n');
   git(repo, 'add', 'tracked.txt');
   git(repo, 'commit', '-q', '-m', 'tracked');
   const before = git(repo, 'rev-parse', 'main');
   upstreamAhead(repo);
+  const bare = git(repo, 'remote', 'get-url', 'upstream');
+  const clone = mkdtempSync(path.join(tmpdir(), 'tf-clone-'));
+  git(clone, 'clone', '-q', bare, '.');
+  writeFileSync(path.join(clone, 'tracked.txt'), 'upstream\n');
+  git(clone, 'commit', '-q', '-am', 'change tracked');
+  git(clone, 'push', '-q', 'origin', 'main');
   writeFileSync(path.join(repo, 'tracked.txt'), 'two\n');
-  await waitForStatus(await startIn(terminal, repo), 'tf: did not pull main: uncommitted changes');
+  await waitForStatus(await startIn(terminal, repo), 'tf: did not pull main: error: Your local changes to the following files would be overwritten by merge:');
   expect(git(repo, 'rev-parse', 'main')).toBe(before);
+  expect(readFileSync(path.join(repo, 'tracked.txt'), 'utf8')).toBe('two\n');
 });
 
 test('It leaves the checkout alone when it is not on main', async ({ terminal }) => {

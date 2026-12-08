@@ -23,10 +23,10 @@ export interface MainState {
 }
 
 // The tests_due command decides on every tick (#1301).
-const askDue = async (cwd: string, run: gh.Run, newCommits: Promise<number>) => {
+const askDue = async (cwd: string, run: gh.Run, newCommits: () => Promise<number>) => {
   if (run.status !== "completed") { return { due: false }; }
   const lastRun = { startedAt: run.startedAt ?? run.createdAt, endedAt: run.updatedAt ?? null, conclusion: run.conclusion ?? null };
-  return runTestsDue(cwd, { inProgress: false, lastRun, newCommits: await newCommits });
+  return runTestsDue(cwd, { inProgress: false, lastRun, newCommits: await newCommits() });
 };
 
 // What the row flags beside the state: a failed tests_due command, and a dispatch GitHub refused (#1343).
@@ -38,12 +38,13 @@ const warningsFor = async (first: Input, state: string, head: string, failure?: 
 type MainType =
   | "main.run"
   | "main.green_run"
+  | "main.completed_run"
   | "main.head"
   | "main.red_issues"
   | "main.commits_since_run"
   | "main.fix_passed"
   | "main.dispatch_failed";
-type Input = <K extends MainType>(type: K) => Promise<gh.GHEvents[K]>;
+export type Input = <K extends MainType>(type: K) => Promise<gh.GHEvents[K]>;
 
 // Each input is the first event of its type. A failed read rejects, so the status shows the error.
 const oneShot = (github: GitHub, repo: string) => {
@@ -64,7 +65,7 @@ const oneShot = (github: GitHub, repo: string) => {
   return { first, stop: () => source.stop() };
 };
 
-const INPUT_WAIT = 60_000;
+const inputWait = () => Number(process.env.TF_INPUT_WAIT_MS) || 60_000;
 
 // The loop's main machine reads from one GH that outlives its ticks (#1390), so a tick costs no read of its own.
 // A failed poll rejects only until the first value; after it a tick reads the last value heard.
@@ -80,27 +81,30 @@ export const mainInputs = (github: GitHub, repo: string, interval: number, chang
   const news = () => new Promise<void>(resolve => { waiting.push(resolve); });
   const source = new gh.GH({ github, repo, interval, onError: error => { failure = error; wake(); } });
   // Watched from a tick's first ask, so a read no tick has needed can't fail or stall the ones it does (#1326, #1486).
-  const offs = new Map<MainType, () => void>();
+  const offs = new Map<MainType | "main.red_fixes", () => void>();
   const watch = (type: MainType) => {
     if (offs.has(type)) { return; }
+    // A type's first value answers the read that asked for it, so only a later one is a change to rerun on.
     offs.set(type, source.on(type, ({ data }) => {
+      const known = heard.has(type);
       heard.set(type, data);
       failure = undefined;
       wake();
-      changed();
+      if (known) { changed(); }
     }));
+    // A pull request that closes a red issue is the fix, so "Main is green" judges it by its own tests. Labeled as it is
+    // heard, so a fix opened while tf was down still gets the label. It reads the red issues, so it waits for them (#1587).
+    if (type === "main.red_issues") { offs.set("main.red_fixes", source.on("main.red_fixes", ({ data }) => gh.labelRunCi(github, repo, data))); }
   };
-  // A pull request that closes a red issue is the fix, so "Main is green" judges it by its own tests. Labeled as it is
-  // heard, so a fix opened while tf was down still gets the label.
-  const offFixes = source.on("main.red_fixes", ({ data }) => gh.labelRunCi(github, repo, data));
   // A tick that never hears its input would hold the machine, and every tick after it, with nothing logged (#1486).
   const first: Input = async type => {
     watch(type);
-    const deadline = Date.now() + INPUT_WAIT;
+    const wait = inputWait();
+    const deadline = Date.now() + wait;
     while (!heard.has(type)) {
       if (failure !== undefined) { throw failure; }
       const left = deadline - Date.now();
-      if (left <= 0) { throw new Error(`no answer from GitHub for ${type} in ${INPUT_WAIT / 1000}s`); }
+      if (left <= 0) { throw new Error(`no answer from GitHub for ${type} in ${wait / 1000}s`); }
       await Promise.race([news(), sleep(left, undefined, { ref: false })]);
     }
     return heard.get(type) as gh.GHEvents[typeof type];
@@ -111,7 +115,6 @@ export const mainInputs = (github: GitHub, repo: string, interval: number, chang
     first,
     stop: async () => {
       for (const off of offs.values()) { off(); }
-      offFixes();
       failure = new Error("main's inputs stopped");
       wake();
       await source.stop();
@@ -120,6 +123,18 @@ export const mainInputs = (github: GitHub, repo: string, interval: number, chang
 };
 
 export type MainInputs = ReturnType<typeof mainInputs>;
+
+// The head of main's last green run, which tf runs from when run_from is "green" (#1698). Read from main's own inputs,
+// so a new green run reruns what follows it.
+export const greenHead = async (
+  signedIn: () => Promise<{ token: string; repo: string }>,
+  inputsFor: (token: string, repo: string) => Promise<MainInputs>,
+) => {
+  const { token, repo } = await signedIn();
+  const { first } = await inputsFor(token, repo);
+  const green = await first("main.green_run");
+  return green?.headSha;
+};
 
 const decide = async (cwd: string, first: Input) => {
   // Asked with main.run so both pick from one listing of the runs, which takes GitHub about 2s (#1223).
@@ -136,7 +151,7 @@ const decide = async (cwd: string, first: Input) => {
     inProgress ? greenRun : null,
   ]);
   // With no run to measure from, the machine goes anyway (#1301).
-  const asked = run === null ? { due: true } : await askDue(cwd, run, first("main.commits_since_run"));
+  const asked = run === null ? { due: true } : await askDue(cwd, run, () => first("main.commits_since_run"));
   const testsDue = asked.due;
   const fixPassed = red && head !== run.headSha ? await first("main.fix_passed") : false;
   const state = systemState({ lastRun: run, head, redIssueOpen: fixing.length > 0, fixPassed, testsDue });
@@ -148,7 +163,12 @@ const decide = async (cwd: string, first: Input) => {
   return { state, run, fixing, shown, head };
 };
 
-export const readState = async (github: GitHub, repo: string, cwd: string): Promise<MainState & { run: gh.Run | null }> => {
+// With the loop's own main inputs, main's state reads what its main machine heard, so a screen's read lists nothing (#1390).
+export const readState = async (github: GitHub, repo: string, cwd: string, main?: Input): Promise<MainState & { run: gh.Run | null }> => {
+  if (main) {
+    const { shown, run } = await decide(cwd, main);
+    return { ...shown, run };
+  }
   const source = oneShot(github, repo);
   try {
     const { shown, run } = await decide(cwd, source.first);

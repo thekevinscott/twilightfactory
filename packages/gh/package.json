@@ -59,6 +59,7 @@
       "files": [
         "src/**/*.ts",
         "tests/**/*.ts",
+        "../../tests/incidents.ts",
         "tsconfig.json",
         "tests/tsconfig.json"
       ],

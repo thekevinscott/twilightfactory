@@ -1,0 +1,9 @@
+target = "file"
+commit = "1741c2a2"
+file = "packages/twilight-factory/src/agent-worktree.ts"
+line = 54
+column = 1
+level = 3
+comment = "Worktree adds and drops now share the in-process queue that main's pull and the worktree sweep use, so a new worktree can wait out an after_pull build. It covers only tf's own process: a worktree made by another process at the same moment can still hit .git/config's lock, and there is no retry."
+source = "issue #1748"
+created = 2026-12-08T17:33:28Z

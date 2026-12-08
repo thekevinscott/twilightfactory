@@ -1,5 +1,5 @@
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -83,13 +83,18 @@ const sessions = new Map<string, { id: string; fixture: string }>();
 // The spec's session id to its loop's, and the runtime folders a loop already serves.
 const loops = new Map<string, string>();
 const served = new Set<string>();
+// Each spec loop's restart, by its spec's session and by the journal file its mod follows.
+const restarts = new Map<string, () => void>();
 
 const proxyEnv = (fixture: string, log?: string) => {
   const dir = fixtures(fixture);
   const { id, env } = proxy.session(dir, log);
   sessions.set(env.HTTPS_PROXY ?? '', { id, fixture: dir });
   const loop = loops.get(id);
-  if (loop !== undefined) { proxy.session(dir, loop); }
+  if (loop !== undefined) {
+    proxy.session(dir, loop);
+    githubChanged(id);
+  }
   return env;
 };
 
@@ -162,9 +167,10 @@ const HOUR_MS = String(60 * 60 * 1000);
 
 // Only tf's loop reads GitHub, so `tf state` and `tf status` need one to ask (#1159). This is `tf run` in `cwd` on the
 // fixture of `env`'s proxy session, logging in a session of its own: the spec's log keeps only what the commands send,
-// and `loopLog` names the loop's. Its machines watch hourly, so they run once. Returns `env` with the runtime folder
+// and `loopLog` names the loop's. Its machines watch hourly, so they run once, unless `watch` says how often the loop
+// polls GitHub, for a spec whose loop must see its fixture change. Returns `env` with the runtime folder
 // the commands find the loop's socket in, once the socket listens. Outside a repository there is no loop to start.
-const startLoop = <Env extends Record<string, string | undefined>>(cwd: string, env: Env) => {
+const startLoop = <Env extends Record<string, string | undefined>>(cwd: string, env: Env, { watch = HOUR_MS } = {}) => {
   // Never the machine's own, where a real loop may listen.
   const own = env.XDG_RUNTIME_DIR === process.env.XDG_RUNTIME_DIR ? undefined : env.XDG_RUNTIME_DIR;
   const runtime = own ?? mkdtempSync(path.join(tmpdir(), 'tf-runtime-'));
@@ -174,16 +180,36 @@ const startLoop = <Env extends Record<string, string | undefined>>(cwd: string, 
   served.add(runtime);
   const session = proxy.session(spec.fixture);
   if (!loops.has(spec.id)) { loops.set(spec.id, session.id); }
-  const loopEnv = { ...process.env, ...shared, ...session.env, TF_WATCH_MS: HOUR_MS, TF_REFRESH_MS: HOUR_MS, TF_POLL_MS: HOUR_MS };
-  const loop = spawn(cli[0], [...cli.slice(1), 'run'], { cwd, env: loopEnv, stdio: 'ignore' });
+  const loopEnv = { ...process.env, ...shared, ...session.env, TF_WATCH_MS: watch, TF_REFRESH_MS: HOUR_MS, TF_POLL_MS: HOUR_MS };
+  const sockets = path.join(runtime, 'twilightfactory');
+  const begin = () => spawn(cli[0], [...cli.slice(1), 'run'], { cwd, env: loopEnv, stdio: 'ignore' });
+  const running = [begin()];
   onTestFinished(() => {
-    loop.kill('SIGKILL');
+    for (const loop of running) { loop.kill('SIGKILL'); }
   });
   // Synchronous, so a sync caller can wait too. The socket needs only git, not the proxy this blocks.
   const wait = 'for _ in $(seq 150); do ls "$1"/*.sock >/dev/null 2>&1 && exit 0; sleep 0.1; done; exit 1';
-  spawnSync('sh', ['-c', wait, 'sh', path.join(runtime, 'twilightfactory')]);
+  spawnSync('sh', ['-c', wait, 'sh', sockets]);
+  // The loop reads the state only when its own hourly watch sees GitHub change, and a screen's read sends nothing
+  // (#1391). So a spec that changes GitHub starts a new loop, which reads the fixture the spec switched to. The old one
+  // lives on a while, so a read the mod already sent it still gets its answer.
+  const restart = () => {
+    const old = running.at(-1);
+    for (const file of readdirSync(sockets)) {
+      if (file.endsWith('.sock')) { rmSync(path.join(sockets, file)); }
+    }
+    running.push(begin());
+    spawnSync('sh', ['-c', wait, 'sh', sockets]);
+    setTimeout(() => old?.kill('SIGKILL'), 10_000).unref();
+  };
+  restarts.set(spec.id, restart);
+  if (env.TF_JOURNAL !== undefined) { restarts.set(env.TF_JOURNAL, restart); }
   return shared;
 };
+
+// A spec says GitHub changed: by a new fixture for its session, or a `changed:` line in the journal its mod follows.
+// Returns once the loop that saw the change answers.
+const githubChanged = (key: string) => restarts.get(key)?.();
 
 const loopLog = (log: string) => loops.get(log) ?? log;
 
@@ -193,7 +219,7 @@ const proxyRequests = async () => {
   return { log: session.id, next: session.next };
 };
 
-const helpers = { cli, gitRepo, proxyEnv, proxySession, startTf, waitForStatus, requestLog, proxyRequests, startLoop, loopLog };
+const helpers = { cli, gitRepo, proxyEnv, proxySession, startTf, waitForStatus, requestLog, proxyRequests, startLoop, loopLog, githubChanged };
 Object.assign(globalThis, helpers);
 
 declare global {
@@ -207,4 +233,5 @@ declare global {
   var proxyRequests: typeof helpers.proxyRequests;
   var startLoop: typeof helpers.startLoop;
   var loopLog: typeof helpers.loopLog;
+  var githubChanged: typeof helpers.githubChanged;
 }
