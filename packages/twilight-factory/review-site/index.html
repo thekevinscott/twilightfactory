@@ -49,7 +49,19 @@
           main.replaceChildren(Object.assign(document.createElement('p'), { className: 'empty', textContent: NONE }));
           return;
         }
-        main.innerHTML = card(reviews[index]);
+        const review = reviews[index];
+        main.innerHTML = card(review, pullRequests.get(review.hash));
+        if (review.target === 'pr' && !pullRequests.has(review.hash)) { showPullRequest(review); }
+      };
+
+      // A pr card's merged pull request, read once per page load (#1507).
+      const pullRequests = new Map();
+      const showPullRequest = async review => {
+        pullRequests.set(review.hash, undefined);
+        const answer = await fetch(`/api/reviews/${encodeURIComponent(review.hash)}/pull-request`).catch(() => undefined);
+        if (!answer?.ok) { return; }
+        pullRequests.set(review.hash, await answer.json());
+        if (shown === review.hash) { show(); }
       };
 
       const move = delta => {

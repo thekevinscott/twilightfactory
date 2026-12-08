@@ -7,7 +7,8 @@ import { createServer, type Plugin, type ServerOptions } from "vite";
 import { askLoop } from "./active-session.js";
 import { loadConfig } from "./config.js";
 import { githubRepo } from "./github-repo.js";
-import { listReviewFiles, markReviewFileReviewed, reviewImagePath } from "./review-files.js";
+import { listReviewFiles, markReviewFileReviewed, reviewImagePath, reviewPullRequest } from "./review-files.js";
+import { signedIn } from "./state.js";
 
 const MARK = "x-tf-review";
 const FIRST_PORT = 41_000;
@@ -64,6 +65,11 @@ const mark = async (checkout: string, hash: string) =>
   ((await fromLoop(checkout, "POST", `/reviews/reviewed?${query({ hash })}`)) as { found: boolean; url?: string } | undefined)
   ?? markReviewFileReviewed(checkout, hash);
 
+const pullRequest = async (checkout: string, hash: string) => {
+  const answer = await fromLoop(checkout, "GET", `/reviews/pull-request?${query({ hash })}`);
+  return answer ? ((answer.pullRequest as object | null) ?? undefined) : reviewPullRequest(checkout, hash, await signedIn(checkout));
+};
+
 const RETRY_MS = 1000;
 
 // Only the loop watches the review files (#1474). Undefined when no loop answers.
@@ -99,10 +105,15 @@ const answer = async (checkout: string, req: IncomingMessage, res: ServerRespons
   }
   if (req.method !== "GET") { return json(res, 405, {}); }
   if (hash === "") { return json(res, 200, await list(checkout)); }
+  if (name === "pull-request") {
+    const found = await pullRequest(checkout, hash);
+    return found ? json(res, 200, found) : json(res, 404, {});
+  }
   return serveImage(checkout, res, hash, name);
 };
 
 // `/api/reviews` lists the review files; `/api/reviews/<hash>/<image>` serves an image beside one;
+// `/api/reviews/<hash>/pull-request` is a `target = "pr"` one's merged pull request (#1507);
 // POST `/api/reviews/<hash>/reviewed` marks one reviewed through a PR of its own (#1446, #1460).
 const reviewApi = (checkout: string): Plugin => ({
   name: "tf-review-api",

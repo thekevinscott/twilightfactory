@@ -113,6 +113,25 @@ export const reviewImagePath = async (cwd: string, hash: string, name: string) =
   return rows.length > 0 ? path.join(cwd, REVIEW_FILES_DIR, hash, name) : undefined;
 };
 
+// The pull request that merged the review's commit: the first `Merge pull request #N` on the way to origin/main.
+const mergedBy = async (cwd: string, commit: string) => {
+  const subjects = await git(cwd, ["log", "--ancestry-path", "--merges", "--topo-order", "--reverse", "--format=%s", `${commit}..origin/main`]).catch(() => "");
+  const number = /^Merge pull request #(?<number>\d+) /m.exec(subjects)?.groups?.number;
+  return number === undefined ? undefined : Number(number);
+};
+
+export interface ReviewPullRequest { number: number; url: string; title: string; html: string }
+
+// Undefined unless the review targets a pull request that main has merged.
+export const reviewPullRequest = async (cwd: string, hash: string, { github, repo }: { github: ReturnType<typeof gh.client>; repo: string }): Promise<ReviewPullRequest | undefined> => {
+  const [row] = await database(cwd).query("SELECT target, sha FROM review_files WHERE hash = ?", [hash]);
+  if (row?.target !== "pr" || typeof row.sha !== "string" || row.sha === "") { return; }
+  const number = await mergedBy(cwd, row.sha);
+  if (number === undefined) { return; }
+  const { url, title, body, bodyHtml } = await gh.pullRequestBody(github, repo, number);
+  return { number, url, title, html: bodyHtml ?? marked.parse(body, { async: false }) };
+};
+
 const reviewer = async (cwd: string) => (await git(cwd, ["config", "user.name"]).catch(() => "")) || userInfo().username;
 
 const day = (now: Date) =>

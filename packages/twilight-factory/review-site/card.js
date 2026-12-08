@@ -17,11 +17,27 @@ const status = review => {
   return `<button type="button" data-mark="${escapeHtml(review.hash)}">Mark reviewed</button>`;
 };
 
-const image = (review, name) =>
-  `<img src="/api/reviews/${escapeHtml(encodeURIComponent(review.hash))}/${escapeHtml(encodeURIComponent(name))}" alt="${escapeHtml(name)}" />`;
+const imageUrl = (review, name) => `/api/reviews/${escapeHtml(encodeURIComponent(review.hash))}/${escapeHtml(encodeURIComponent(name))}`;
+
+const image = (review, name) => `<img src="${imageUrl(review, name)}" alt="${escapeHtml(name)}" />`;
+
+// An image named by a bare file name loads from the review's own folder.
+const local = (review, html) =>
+  html.replace(/(?<start><img\b[^>]*\bsrc=")(?<name>[^"/:?#]+)"/g, (...match) => {
+    const { start, name } = match.at(-1);
+    return `${start}${imageUrl(review, name)}"`;
+  });
+
+const pull = (review, pullRequest) =>
+  (pullRequest
+    ? `<section class="pull-request">
+  <h2><a href="${escapeHtml(pullRequest.url)}">#${Number(pullRequest.number)}</a> ${escapeHtml(pullRequest.title ?? '')}</h2>
+  <div class="body">${local(review, pullRequest.html)}</div>
+</section>`
+    : '');
 
 // One flag as a work order: who filed it and where as the header, the comment as the body.
-export const card = review => {
+export const card = (review, pullRequest) => {
   const classes = ['card', `level-${Number(review.level)}`, review.reviewed && 'reviewed', review.pending && 'pending'].filter(Boolean).join(' ');
   return `<article class="${classes}">
   <header>
@@ -35,7 +51,8 @@ export const card = review => {
     </dl>
     ${status(review)}
   </header>
-  <div class="body">${review.html}</div>
+  <div class="body">${local(review, review.html)}</div>
+  ${pull(review, pullRequest)}
   ${review.images.length > 0 ? `<div class="images">${review.images.map(name => image(review, name)).join('')}</div>` : ''}
 </article>`;
 };

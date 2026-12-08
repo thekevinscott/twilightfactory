@@ -1,0 +1,9 @@
+target = "file"
+commit = "46d3be9e"
+file = "packages/twilight-factory/src/review-files.ts"
+line = 117
+column = 1
+level = 2
+comment = "A pr card finds its pull request from git: the first `Merge pull request #N` merge between the review's commit and origin/main. A review on an unmerged branch, or a squash merge, shows no PR body. GitHub's `body_html` is used when sent, since it signs private user-attachments URLs so the browser loads them without the bot's token; marked renders `body` otherwise."
+source = "issue #1507"
+created = 2026-12-08T02:37:39Z

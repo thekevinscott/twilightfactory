@@ -56,6 +56,8 @@ export interface LoopReads {
     mark: (hash: string) => Promise<{ found: boolean; url?: string }>;
     // Answers once the review files change past `seen`, so the review site pushes them to its page (#1482).
     changed: (seen: number) => Promise<number>;
+    // A `target = "pr"` review's merged pull request, read from GitHub only when its card shows (#1507).
+    pullRequest?: (hash: string) => Promise<object | undefined>;
   };
 }
 
@@ -137,6 +139,8 @@ export const serveActiveSession = (repo: string, reads?: LoopReads, { buildMs = 
     readsAt.set("/reviews/image", async url => ({ path: (await reviews.image(param(url, "hash"), param(url, "name"))) ?? null }));
     postsAt.set("/reviews/reviewed", url => reviews.mark(param(url, "hash")));
     readsAt.set("/reviews/changed", async url => ({ count: await reviews.changed(Number(url.searchParams.get("seen") ?? -1)) }));
+    const { pullRequest } = reviews;
+    if (pullRequest) { readsAt.set("/reviews/pull-request", async url => ({ pullRequest: (await pullRequest(param(url, "hash"))) ?? null })); }
   }
   const server = createServer(async (req, res) => {
     const reply = (status: number, body: object) => {
