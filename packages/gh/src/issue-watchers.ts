@@ -55,7 +55,9 @@ interface Seen {
   labels: string[];
   comments: number;
   updated: string;
+  created: string;
   blocked: number;
+  issue: boolean;
 }
 
 const PER_PAGE = 100;
@@ -63,6 +65,8 @@ const PER_PAGE = 100;
 const SKEW = 60_000;
 // GraphQL's limit on `last`.
 const MOST_COMMENTS = 100;
+// How long after its filing an issue may still gain a blocked-by link that the list since the cursor won't show.
+const NEW_ISSUE = 15 * 60_000;
 
 const labelsOf = (entry: Entry) => entry.labels.map(label => (typeof label === "string" ? label : (label.name ?? ""))).toSorted();
 
@@ -87,7 +91,9 @@ const seenOf = (entry: Entry): Seen => ({
   labels: labelsOf(entry),
   comments: entry.comments,
   updated: entry.updated_at,
+  created: entry.created_at,
   blocked: entry.issue_dependencies_summary?.blocked_by ?? 0,
+  issue: entry.pull_request === undefined,
 });
 
 // Keys a webhook and a poll agree on, so one change fires once whichever sees it first.
@@ -186,18 +192,27 @@ export const issueWatcher = () => {
     return [...newComments(repository, commented), ...tracker.read(repository, asked)];
   };
 
-  // GitHub leaves a blocked issue's updated_at alone when its blocker closes, so the list since the cursor misses it.
-  // A close re-reads each open issue last seen blocked (#1581).
-  const unblocked = async (context: PollContext, listed: Set<number>): Promise<Found[]> => {
-    const blocked = [...last].filter(([number, seen]) => !listed.has(number) && seen.state === "open" && seen.blocked > 0).map(([number]) => number);
+  const reread = async (context: PollContext, numbers: number[]): Promise<Found[]> => {
     const found: Found[] = [];
-    for (const number of blocked) {
+    for (const number of numbers) {
       const entry = await context.get<Entry>("GET /repos/{owner}/{repo}/issues/{issue_number}", { issue_number: number });
       found.push(...issueChanges(entry, last.get(number)));
       last.set(number, seenOf(entry));
     }
     return found;
   };
+
+  const openUnlisted = (listed: Set<number>, which: (seen: Seen) => boolean) =>
+    [...last].filter(([number, seen]) => seen.issue && !listed.has(number) && seen.state === "open" && which(seen)).map(([number]) => number);
+
+  // GitHub leaves a blocked issue's updated_at alone when its blocker closes, so the list since the cursor misses it.
+  // A close re-reads each open issue last seen blocked (#1581).
+  const unblocked = (context: PollContext, listed: Set<number>) => reread(context, openUnlisted(listed, seen => seen.blocked > 0));
+
+  // Nor does a new blocked-by link touch it, so each poll re-reads the open issues filed lately and seen unblocked (#1741).
+  // An unchanged one answers 304.
+  const newlyBlocked = (context: PollContext, listed: Set<number>) =>
+    reread(context, openUnlisted(listed, seen => seen.blocked === 0 && Date.now() - Date.parse(seen.created) < NEW_ISSUE));
 
   const first = async (context: PollContext): Promise<Found[]> => {
     last.clear();
@@ -227,7 +242,9 @@ export const issueWatcher = () => {
       if (!entry.pull_request) { found.push(...issueChanges(entry, before)); }
     }
     cursor = [cursor, ...entries.map(({ updated_at }) => updated_at)].toSorted().at(-1) ?? cursor;
-    if (closing) { found.push(...(await unblocked(context, new Set(entries.map(({ number }) => number))))); }
+    const listed = new Set(entries.map(({ number }) => number));
+    if (closing) { found.push(...(await unblocked(context, listed))); }
+    found.push(...(await newlyBlocked(context, listed)));
     return [...found, ...(await commentsAndSubIssues(context, counts, changed))];
   };
 
