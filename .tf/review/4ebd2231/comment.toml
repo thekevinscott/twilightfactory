@@ -1,0 +1,9 @@
+target = "file"
+commit = "125ef661"
+file = "packages/twilight-factory/src/review-server.ts"
+line = 1
+column = 1
+level = 3
+comment = "The review server long-polls the loop's new `/reviews/changed` for change counts. When no loop answers, or the loop restarts, it watches its own dirsql instance for the rest of its life, as its reads already fall back to one."
+source = "issue #1482"
+created = 2026-12-08T02:17:24Z

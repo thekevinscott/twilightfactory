@@ -7,7 +7,7 @@ import { createServer, type Plugin, type ServerOptions } from "vite";
 import { askLoop } from "./active-session.js";
 import { loadConfig } from "./config.js";
 import { githubRepo } from "./github-repo.js";
-import { listReviewFiles, markReviewFileReviewed, reviewImagePath } from "./review-files.js";
+import { listReviewFiles, markReviewFileReviewed, reviewChanges, reviewImagePath } from "./review-files.js";
 
 const MARK = "x-tf-review";
 const FIRST_PORT = 41_000;
@@ -64,6 +64,22 @@ const mark = async (checkout: string, hash: string) =>
   ((await fromLoop(checkout, "POST", `/reviews/reviewed?${query({ hash })}`)) as { found: boolean; url?: string } | undefined)
   ?? markReviewFileReviewed(checkout, hash);
 
+const changed = async (checkout: string, seen: number) => {
+  const answer = await fromLoop(checkout, "GET", `/reviews/changed?${query({ seen: String(seen) })}`).catch(() => undefined);
+  return answer ? (answer.count as number) : reviewChanges(checkout, seen);
+};
+
+// Waits for the watch to start before the server listens, so a change made once the URL prints reaches the page.
+const followReviews = async (checkout: string, send: () => void) => {
+  const follow = (seen: number) => {
+    changed(checkout, seen).then(next => {
+      send();
+      follow(next);
+    }, () => undefined);
+  };
+  follow(await changed(checkout, -1));
+};
+
 const serveImage = async (checkout: string, res: ServerResponse, hash: string, name: string) => {
   const image = await imagePath(checkout, hash, name);
   if (image === undefined) { return json(res, 404, {}); }
@@ -86,10 +102,12 @@ const answer = async (checkout: string, req: IncomingMessage, res: ServerRespons
 // POST `/api/reviews/<hash>/reviewed` marks one reviewed through a PR of its own (#1446, #1460).
 const reviewApi = (checkout: string): Plugin => ({
   name: "tf-review-api",
-  configureServer(server) {
+  async configureServer(server) {
     server.middlewares.use("/api/reviews", (req: IncomingMessage, res: ServerResponse) => {
       answer(checkout, req, res).catch(() => json(res, 500, {}));
     });
+    // The page reloads its list on this event (#1482).
+    await followReviews(checkout, () => server.ws.send({ type: "custom", event: "tf:reviews" }));
   },
 });
 

@@ -56,7 +56,9 @@
         main.replaceChildren(...(reviews.length > 0 ? reviews.map(card) : [text('p', 'No review files in .tf/review/.')]));
       };
 
-      load().catch(error => { main.textContent = String(error); });
+      const show = () => load().catch(error => { main.textContent = String(error); });
+      show();
+      import.meta.hot?.on('tf:reviews', show);
     </script>
   </body>
 </html>
