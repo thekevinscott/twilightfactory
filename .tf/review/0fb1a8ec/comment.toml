@@ -1,0 +1,6 @@
+target = "pr"
+commit = "fbcb0c0d"
+level = 4
+comment = "Nothing left to change for run 47982730265 at 81d715a. This issue's first agent fixed its failures in #1593, merged as 86136b21. Main's next failing run, 48083033917, went to #1692 and was fixed in #1703. Any failure still open shows up in a newer run and gets its own issue."
+source = "issue #1587"
+created = 2026-12-08T16:34:06Z
