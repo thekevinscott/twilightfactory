@@ -59,6 +59,8 @@ Kevin reviews after the merge, so flag anything he might want to find later. A f
 - `file`, `line`, `column`: the path and position in it, when relevant.
 - `level`: the priority, below.
 - `comment`: markdown. Images it links sit in the same folder, beside `comment.toml`.
+- `source`: who wrote it: the implementing agent by its name, `issue #N` or `pr #N`, or a review, as `review` and the run it came from, such as `review 2026-12-07T12:00:00Z`.
+- `created`: when it was written, a TOML datetime.
 
 - `level = 0`: changes a state machine or stored state.
 - `level = 1`: could break tf or lose work if wrong: auth, git history, or what gets pushed or merged.
