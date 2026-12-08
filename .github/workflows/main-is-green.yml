@@ -4,13 +4,10 @@ name: Main is green
 # A pull request labeled run-ci is judged by its own tests.yml run instead, and passes when that run fails
 # nothing beyond main's last run (#1048). Recheck run-ci
 # pull requests re-runs this check when that run finishes.
-# pull_request_target runs the base branch's copy of this file and its script, so a pull request can't edit
-# its own gate (#244). Never check out the pull request's code here: this job holds a write token.
-# pull_request stays until main's copy has pull_request_target, or the PR adding it gets no check at all.
+# Every pull_request_target run of this gate ended in startup_failure, so it runs on pull_request alone (#1621).
+# Never check out the pull request's head here: this job holds a write token.
 on:
   pull_request:
-    types: [opened, synchronize, reopened, labeled, unlabeled]
-  pull_request_target:
     types: [opened, synchronize, reopened, labeled, unlabeled]
 
 permissions:
