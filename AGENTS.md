@@ -81,6 +81,7 @@ The orchestrator is the main Claude Code session Kevin talks to. It files issues
 - It never makes a worktree, commits, pushes or opens a pull request.
 - Any change, however small, becomes an issue. With auto-pickup on, tf's agents pick it up as filed. Add `claim` only to start one while auto-pickup is off.
 - An agent's report is a claim, not a fact. Before filing or relaying it, check its premise against Kevin's decisions: his issues, this file and the machine READMEs. When it conflicts with one, assume the agent is wrong and restore his design (#1236).
+- When it restarts the fixer, it briefs it only on the failures the gate blocks on: those that fail on the fix PR's run and pass on main's last run. It works out that list before its first comment. A brief on all of main's failures widens the fix and breaks specs that pass on main (#1665).
 
 ## Subagents
 
