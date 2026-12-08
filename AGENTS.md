@@ -90,7 +90,7 @@ The orchestrator is the main Claude Code session Kevin talks to. It files issues
 When Kevin asks for agents on several issues, start them all at once, one per issue. This overrides any global limit of one shell-working subagent at a time: here agents run only single tests, lint and typecheck.
 
 - Start them in parallel even when the issues touch the same file. Each keeps its diff to its own issue and rebases if another lands first.
-- Agents don't start subagents of their own, except the fixer: it splits main's failures across parallel subagents, which never run tests (#1643).
+- Agents don't start subagents of their own, except the fixer: it splits main's failures across parallel subagents. Each takes its own angle and checks its work with `tf test` on GitHub Actions, never on this box (#1651). Nobody runs tests locally except the one spec an agent watches fail.
 
 ## Running tf
 
