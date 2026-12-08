@@ -99,7 +99,8 @@ test('An issue labeled claim later gets its agent then', async () => {
   machines.stop();
 });
 
-test("A complete agent with no commits has its comment posted on the issue", async () => {
+// #1463: nothing to change closes the issue; no complete label.
+test("A complete agent with no commits has its comment posted on the issue, which it closes", async () => {
   const { cwd, source, machines, writes, dir, launched } = setup();
   git(cwd, 'worktree', 'add', '-q', dir(12), '-b', 'issue-12', 'origin/main');
   const stateFile = path.join(dir(12), '.state/agent/agent.json');
@@ -108,8 +109,24 @@ test("A complete agent with no commits has its comment posted on the issue", asy
   writeFileSync(path.join(dir(12), '.state/agent/comment.md'), 'Nothing to change.');
   source.emit('issues.opened', issue(12, ['claim']));
   await machines.tick();
-  expect(writes()).toEqual(['POST /repos/owner/name/issues/12/comments', 'POST /repos/owner/name/issues/12/labels']);
+  expect(writes()).toEqual(['POST /repos/owner/name/issues/12/comments', 'PATCH /repos/owner/name/issues/12']);
+  await machines.tick();
+  expect(writes()).toHaveLength(2);
   expect(launched).toEqual([]);
+  machines.stop();
+});
+
+// #1463: an issue is unworkable only when an open issue blocks it, or it is labeled icebox.
+test('A claimed issue blocked by an open issue gets no agent until nothing blocks it', async () => {
+  const { source, machines, launched } = setup();
+  source.emit('issues.opened', { ...issue(12, ['claim']), blockedBy: 1 });
+  await machines.tick();
+  await machines.tick();
+  expect(launched).toEqual([]);
+  source.emit('issues.edited', { ...issue(12, ['claim']), blockedBy: 0 });
+  await machines.tick();
+  await machines.tick();
+  expect(launched).toEqual(['.state/agent/agent.json']);
   machines.stop();
 });
 
@@ -118,8 +135,8 @@ test("A new comment from someone else after the agent's run starts the agent aga
   git(cwd, 'worktree', 'add', '-q', dir(12), '-b', 'issue-12', 'origin/main');
   const stateFile = path.join(dir(12), '.state/agent/agent.json');
   mkdirSync(path.dirname(stateFile), { recursive: true });
-  writeFileSync(stateFile, JSON.stringify({ state: 'complete', tries: 1, seen: '2026-12-01T00:00:00Z' }));
-  source.emit('issues.opened', issue(12, ['claim', 'complete']));
+  writeFileSync(stateFile, JSON.stringify({ state: 'complete', tries: 1, seen: '2026-12-01T00:00:00Z', finished: true }));
+  source.emit('issues.opened', issue(12, ['claim']));
   source.emit('issue_comment.created', { issue: 12, id: 1, body: 'Its answer\n\n<!-- tf:agent-comment -->', author: 'thekevinbot', url: '', createdAt: '2026-12-02T00:00:00Z' });
   await machines.tick();
   expect(launched).toEqual([]);
@@ -140,8 +157,8 @@ test("A comment made before tf started, after the agent's run, starts the agent 
   git(cwd, 'worktree', 'add', '-q', dir(12), '-b', 'issue-12', 'origin/main');
   const stateFile = path.join(dir(12), '.state/agent/agent.json');
   mkdirSync(path.dirname(stateFile), { recursive: true });
-  writeFileSync(stateFile, JSON.stringify({ state: 'complete', tries: 1, seen: '2026-12-01T00:00:00Z' }));
-  source.emit('issues.opened', issue(12, ['claim', 'complete']));
+  writeFileSync(stateFile, JSON.stringify({ state: 'complete', tries: 1, seen: '2026-12-01T00:00:00Z', finished: true }));
+  source.emit('issues.opened', issue(12, ['claim']));
   await machines.tick();
   expect(launched).toEqual(['.state/agent/agent.json']);
   machines.stop();

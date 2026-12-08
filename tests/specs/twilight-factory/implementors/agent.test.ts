@@ -2,15 +2,15 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, test } from 'vitest';
 import { type AgentTarget, agentImplementor } from '../../../../packages/twilight-factory/src/implementors/agent.ts';
-import { checkout, fakeGitHub, git, repo } from './fakes.ts';
+import { checkout, fakeGitHub, git, type Request, repo } from './fakes.ts';
 
 // #779: tf acts on each state of the agent machine (packages/state-machines/agent/README.md).
 
 const STATE_FILE = '.state/agent/agent.json';
 
-const setup = (extra: Partial<AgentTarget> = {}) => {
+const setup = (extra: Partial<AgentTarget> = {}, answer?: (request: Request) => unknown) => {
   const { cwd } = checkout();
-  const github = fakeGitHub();
+  const github = fakeGitHub(answer);
   const launched: string[] = [];
   const delivered: string[] = [];
   const target: AgentTarget = {
@@ -67,26 +67,75 @@ test('CREATE_WORKTREE writes the state file into a worktree that already exists'
   expect(readState()).toEqual({ state: 'not-started', tries: 0 });
 });
 
-test('START_AGENT removes the complete label and the old comment, counts the try and launches the agent', async () => {
+test('START_AGENT removes the old comment and blocker, counts the try and launches the agent', async () => {
   const { dir, stateFile, readState, github, launched, actions } = setup();
   await actions.CREATE_WORKTREE();
-  withState(stateFile, { state: 'complete', tries: 2, seen: '2026-12-01T00:00:00Z' });
+  withState(stateFile, { state: 'complete', tries: 2, seen: '2026-12-01T00:00:00Z', finished: true });
   writeFileSync(path.join(path.dirname(stateFile), 'comment.md'), 'old');
+  writeFileSync(path.join(path.dirname(stateFile), 'blocked-by.md'), '#7');
   await actions.START_AGENT();
-  expect(paths(github.requests)).toEqual(['DELETE /repos/owner/name/issues/12/labels/complete']);
+  // #1463: no complete label to remove.
+  expect(github.requests).toEqual([]);
   expect(existsSync(path.join(path.dirname(stateFile), 'comment.md'))).toBe(false);
-  expect(readState()).toMatchObject({ tries: 3 });
+  expect(existsSync(path.join(path.dirname(stateFile), 'blocked-by.md'))).toBe(false);
+  expect(readState()).toEqual({ state: 'complete', tries: 3, seen: '2026-12-01T00:00:00Z' });
   expect(launched).toEqual([dir]);
 });
 
-test('COMMENT posts comment.md on the target and labels it complete', async () => {
-  const { stateFile, github, actions } = setup();
+// #1463: an agent that finds nothing to change has its comment posted and the issue closed; no complete label.
+test('COMMENT posts comment.md on the issue, closes it and marks the run finished', async () => {
+  const { stateFile, readState, github, actions } = setup({ closes: true });
+  await actions.CREATE_WORKTREE();
+  writeFileSync(path.join(path.dirname(stateFile), 'comment.md'), 'Nothing to change: #1380 already does it.');
+  await actions.COMMENT();
+  expect(paths(github.requests)).toEqual(['POST /repos/owner/name/issues/12/comments', 'PATCH /repos/owner/name/issues/12']);
+  expect(String(github.requests[0]?.body?.body)).toContain('Nothing to change');
+  expect(github.requests[1]?.body).toMatchObject({ state: 'closed' });
+  expect(readState()).toMatchObject({ finished: true });
+});
+
+test('COMMENT on a target it does not close posts and marks the run finished, with no label', async () => {
+  const { stateFile, readState, github, actions } = setup();
   await actions.CREATE_WORKTREE();
   writeFileSync(path.join(path.dirname(stateFile), 'comment.md'), 'Which one did you mean?');
   await actions.COMMENT();
-  expect(paths(github.requests)).toEqual(['POST /repos/owner/name/issues/12/comments', 'POST /repos/owner/name/issues/12/labels']);
-  expect(String(github.requests[0]?.body?.body)).toContain('Which one did you mean?');
-  expect(github.requests[1]?.body?.labels).toEqual(['complete']);
+  expect(paths(github.requests)).toEqual(['POST /repos/owner/name/issues/12/comments']);
+  expect(readState()).toMatchObject({ finished: true });
+});
+
+// #1463: a blocked agent names the issue it waits on; tf links it as blocking, leaves the issue open, and starts the
+// agent again once nothing blocks it.
+test('COMMENT on a blocked agent links the issue it waits on and keeps the issue open', async () => {
+  const { stateFile, readState, github, actions } = setup({ closes: true }, ({ method, url }) =>
+    method === 'GET' && url.endsWith('/issues/7') ? { number: 7, id: 700 } : undefined);
+  await actions.CREATE_WORKTREE();
+  writeFileSync(path.join(path.dirname(stateFile), 'comment.md'), 'Blocked on #7.');
+  writeFileSync(path.join(path.dirname(stateFile), 'blocked-by.md'), '#7\n');
+  await actions.COMMENT();
+  expect(paths(github.requests)).toEqual([
+    'POST /repos/owner/name/issues/12/comments',
+    'GET /repos/owner/name/issues/7',
+    'POST /repos/owner/name/issues/12/dependencies/blocked_by',
+  ]);
+  expect(github.requests[2]?.body).toEqual({ issue_id: 700 });
+  expect(readState()).toMatchObject({ state: 'not-started' });
+  expect(readState().finished).toBeUndefined();
+});
+
+test('COMMENT on an agent blocked by work with no issue yet files that issue and links it', async () => {
+  const { stateFile, github, actions } = setup({ closes: true }, ({ method, url }) =>
+    method === 'POST' && url.endsWith('/repos/owner/name/issues') ? { number: 30, id: 3000, html_url: 'https://github.com/owner/name/issues/30' } : undefined);
+  await actions.CREATE_WORKTREE();
+  writeFileSync(path.join(path.dirname(stateFile), 'comment.md'), 'Blocked: gh needs a blocked-by read first.');
+  writeFileSync(path.join(path.dirname(stateFile), 'blocked-by.md'), '# gh reads blocked-by links\n\nThe issue machine needs them.\n');
+  await actions.COMMENT();
+  expect(paths(github.requests)).toEqual([
+    'POST /repos/owner/name/issues/12/comments',
+    'POST /repos/owner/name/issues',
+    'POST /repos/owner/name/issues/12/dependencies/blocked_by',
+  ]);
+  expect(github.requests[1]?.body).toMatchObject({ title: 'gh reads blocked-by links', body: 'The issue machine needs them.' });
+  expect(github.requests[2]?.body).toEqual({ issue_id: 3000 });
 });
 
 test('DELIVER runs the parent deliver and keeps the state file when the parent says so', async () => {
