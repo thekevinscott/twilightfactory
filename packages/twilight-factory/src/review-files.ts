@@ -9,6 +9,7 @@ import type { DirSQL } from "dirsql";
 import { parse, stringify, TomlDate } from "smol-toml";
 import * as gh from "twilight-gh";
 import { database } from "./dirsql.js";
+import { githubRepo } from "./github-repo.js";
 import { signedIn } from "./state.js";
 
 // One flag per folder: `.tf/review/<hash>/comment.toml`, images beside it (#1445).
@@ -30,6 +31,12 @@ export interface ReviewFile {
   reviewedOn: string | null;
   // Marked on a branch whose PR has not reached this checkout yet.
   pending: boolean;
+  // `owner/name` on GitHub, so the site links there.
+  repo: string | null;
+  // The commit's subject line, when this checkout has the commit.
+  subject: string | null;
+  // The pull request whose merge brought the commit into this checkout's HEAD.
+  pr: { number: number; title: string } | null;
 }
 
 const git = async (cwd: string, args: string[], options: { env?: NodeJS.ProcessEnv; input?: string } = {}) => {
@@ -46,6 +53,36 @@ const markedBranches = async (cwd: string) => {
   return new Set(refs.split("\n").filter(Boolean));
 };
 
+const subjectOf = (cwd: string, sha: string) => git(cwd, ["log", "-1", "--format=%s", sha, "--"]).catch(() => null);
+
+const MERGE_FORMAT = `${["%P", "%s", "%b"].join("%x1f")}%x1e`;
+
+const MERGED = /^Merge pull request #(?<number>\d+) /;
+
+const isAncestor = (cwd: string, sha: string, of: string) =>
+  git(cwd, ["merge-base", "--is-ancestor", sha, of]).then(() => true, () => false);
+
+// GitHub's merge commit names the PR in its subject and carries its title as the body's first line, so this needs no
+// GitHub read. The PR is the oldest such merge whose first parent lacked the commit.
+const mergedBy = async (cwd: string, sha: string) => {
+  const log = await git(cwd, ["log", "--merges", "--ancestry-path", "--reverse", `--format=${MERGE_FORMAT}`, `${sha}..HEAD`]).catch(() => "");
+  for (const entry of log.split("\x1e")) {
+    const [parents = "", subject = "", body = ""] = entry.trim().split("\x1f");
+    const number = MERGED.exec(subject)?.groups?.number;
+    const [first = ""] = parents.split(" ");
+    if (number !== undefined && !(await isAncestor(cwd, sha, first))) {
+      return { number: Number(number), title: body.trim().split("\n")[0] ?? "" };
+    }
+  }
+  return null;
+};
+
+const commitTarget = async (cwd: string, target: string | null, sha: string | null) => {
+  if (sha === null || !/^[0-9a-f]{4,40}$/i.test(sha)) { return { subject: null, pr: null }; }
+  const [subject, pr] = await Promise.all([subjectOf(cwd, sha), target === "pr" ? mergedBy(cwd, sha) : null]);
+  return { subject: subject || null, pr };
+};
+
 // Unreviewed first, then most important.
 export const listReviewFiles = async (cwd: string): Promise<ReviewFile[]> => {
   const db = database(cwd);
@@ -54,7 +91,9 @@ export const listReviewFiles = async (cwd: string): Promise<ReviewFile[]> => {
   );
   const images = await db.query("SELECT hash, name FROM review_images ORDER BY name");
   const pending = await markedBranches(cwd);
-  return rows.map(row => ({
+  const repo = await githubRepo(cwd).catch(() => null);
+  const described = await Promise.all(rows.map(row => commitTarget(cwd, row.target as string | null, row.sha as string | null)));
+  return rows.map((row, index) => ({
     hash: row.hash as string,
     target: row.target as string | null,
     commit: row.sha as string | null,
@@ -69,6 +108,9 @@ export const listReviewFiles = async (cwd: string): Promise<ReviewFile[]> => {
     reviewedBy: row.reviewed_by as string | null,
     reviewedOn: row.reviewed_on as string | null,
     pending: row.reviewed_on === null && pending.has(branch(row.hash as string)),
+    repo,
+    subject: described[index]?.subject ?? null,
+    pr: described[index]?.pr ?? null,
   }));
 };
 
