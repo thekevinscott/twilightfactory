@@ -20,7 +20,9 @@ const events = () => {
     },
     emit: (type: string, data: unknown) => {
       for (const [listened, handler] of handlers) {
-        if (type === listened || type.startsWith(`${listened}.`)) { handler({ type, key: '', data, via: 'poll' }); }
+        if (type === listened || type.startsWith(`${listened}.`)) {
+          handler({ type, key: '', data, via: 'poll' });
+        }
       }
     },
   };
@@ -66,16 +68,28 @@ test("A pull request agent's finished commits are pushed by its own machine, whi
     onError: () => undefined,
   });
   source.emit('issues.opened', {
-    number: 12, title: 'Issue 12', body: '', state: 'open', labels: ['claim', 'red'], author: 'kevin', url: `https://github.com/${repo}/issues/12`,
+    number: 12,
+    title: 'Issue 12',
+    body: '',
+    state: 'open',
+    labels: ['claim', 'red'],
+    author: 'kevin',
+    url: `https://github.com/${repo}/issues/12`,
   });
-  for (let tick = 0; tick < 3; tick += 1) { await machines.tick(); }
+  for (let tick = 0; tick < 3; tick += 1) {
+    await machines.tick();
+  }
   machines.stop();
   expect(git(origin, 'rev-parse', 'issue-12')).toBe(before);
 
   const prSide = fakeGitHub(({ url }: Request) => {
     const { pathname } = new URL(url);
-    if (/\/pulls\/\d+$/.test(pathname)) { return { mergeable_state: 'blocked' }; }
-    if (pathname.endsWith('/comments')) { return []; }
+    if (/\/pulls\/\d+$/.test(pathname)) {
+      return { mergeable_state: 'blocked' };
+    }
+    if (pathname.endsWith('/comments')) {
+      return [];
+    }
     return {};
   });
   await tickPullRequest({ github: prSide.github, repo, cwd, requests: { start: () => undefined, stop: () => undefined } }, pr);

@@ -23,8 +23,12 @@ const pr: OpenPullRequest = {
 const github = () =>
   fakeGitHub(({ url }: Request) => {
     const { pathname } = new URL(url);
-    if (/\/pulls\/\d+$/.test(pathname)) { return { mergeable_state: 'blocked' }; }
-    if (pathname.endsWith('/comments')) { return [{ body: 'The agent finished with no commits and nothing to say.\n\n<!-- tf:agent-comment -->', created_at: '2026-12-01T00:10:00Z' }]; }
+    if (/\/pulls\/\d+$/.test(pathname)) {
+      return { mergeable_state: 'blocked' };
+    }
+    if (pathname.endsWith('/comments')) {
+      return [{ body: 'The agent finished with no commits and nothing to say.\n\n<!-- tf:agent-comment -->', created_at: '2026-12-01T00:10:00Z' }];
+    }
     if (pathname.endsWith('/actions/workflows/tests.yml/runs')) {
       return { total_count: 1, workflow_runs: [{ id: 1, status: 'completed', conclusion: 'failure', head_sha: 'abc', updated_at: '2026-12-01T00:30:00Z' }] };
     }
@@ -37,7 +41,7 @@ const github = () =>
     return {};
   });
 
-test("A run-ci pull request whose finished agent was pushed starts a new agent once its own run and its gate fail", async () => {
+test('A run-ci pull request whose finished agent was pushed starts a new agent once its own run and its gate fail', async () => {
   const { cwd } = checkout();
   git(cwd, 'push', '-q', 'origin', 'main:fix-thing');
   git(cwd, 'fetch', '-q', 'origin', 'fix-thing');
