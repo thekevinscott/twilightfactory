@@ -1,0 +1,9 @@
+target = "file"
+commit = "83622e2d"
+file = "packages/twilight-factory/src/train.ts"
+line = 40
+column = 1
+level = 2
+comment = "Feeders are open non-draft PRs into main, other than `train` and `train-fix-*`. Leaving drafts out was my call."
+source = "issue #1818"
+created = 2026-12-08T21:57:14Z

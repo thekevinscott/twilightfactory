@@ -138,8 +138,8 @@ export const pullRequestDetails = async (github: Octokit, repo: string, numbers:
     });
 };
 
-export const startRun = async (github: Octokit, repo: string, kind: Kind): Promise<void> => {
-  await github.rest.actions.createWorkflowDispatch({ ...split(repo), workflow_id: WORKFLOW, ref: "main", inputs: { kind } });
+export const startRun = async (github: Octokit, repo: string, kind: Kind, ref = "main"): Promise<void> => {
+  await github.rest.actions.createWorkflowDispatch({ ...split(repo), workflow_id: WORKFLOW, ref, inputs: { kind } });
 };
 
 export const fileIssue = async (github: Octokit, repo: string, run: Run): Promise<void> => {

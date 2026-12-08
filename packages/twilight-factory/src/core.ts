@@ -14,6 +14,7 @@ import { addComment, type Comment, stopAgentEndWatches, tickPullRequestNumber, t
 import { pausedLine, unlessRateLimit } from "./rate-limit.js";
 import { tickScheduledAgents } from "./scheduled-agents.js";
 import { testWatch } from "./test-run.js";
+import { trainTick } from "./train.js";
 import { githubToken, NoClientIdError, type Verification } from "./token.js";
 import { type IssueStatus, paneIssues } from "./pane-issues.js";
 // tf's loop with no screen of its own: the machines, what reruns them and the pull request passes. A host draws what it reports. Pi's is extension.ts; `tf run` prints it (run.ts).
@@ -211,6 +212,8 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
       const failing = () => inputsFor(token, repo).then(({ first }) => first("main.red_issues")).then(issues => issues.length > 0);
       await tickScheduledAgents({ github: clientFor(token), repo, cwd, launch, pullRequests, failing }, unlessRateLimit(error => screen.notify(`tf: scheduled agents: ${message(error)}`)));
     })),
+    train: entity(whenSignedIn((token, repo) =>
+      trainTick({ cwd, github: clientFor(token), repo, config }).catch(unlessRateLimit(error => screen.notify(`tf: train: ${message(error)}`))))),
     // What a screen's state shows, read here so a screen's read sends nothing (#1391).
     state: entity(whenSignedIn(async (token, repo) => {
       await readState?.({ github: socketClient(token), repo, main: (await inputsFor(token, repo)).first }).catch(unlessRateLimit(error => screen.notify(`tf: state: ${message(error)}`))).finally(stateRead.resolve);
@@ -227,7 +230,7 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
         // Stopped while the config loaded.
         if (stopped) { return; }
         const hub = gh.subscriptions({ github, repo: () => githubRepo(cwd) });
-        const { main, pane: issues, pullRequests, agents: tendAgents, scheduled, state } = machines;
+        const { main, pane: issues, pullRequests, agents: tendAgents, scheduled, train, state } = machines;
         const stops = [
           // Main's own GH reruns it when its runs, head or red issues change; `refresh` stands for the clock.
           listen(hub, { watch: every, timer: refresh }, () => void main()),
@@ -237,6 +240,8 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
           listen(hub, { endpoints: [gh.openPullsEndpoint], watch: every, timer: refresh }, () => void pullRequests()),
           // Agents are processes in worktrees. No listener reaches them, so a timer does.
           listen(hub, { watch: every, timer: refresh }, () => void tendAgents()),
+          // The timer stands for git: main's head and the train branch.
+          listen(hub, { endpoints: [gh.openPullsEndpoint], watch: every, timer: refresh }, () => void train()),
           // A cron and the agents' state files: the clock stands for both.
           listen(hub, { watch: every, timer: refresh }, () => void scheduled()),
           // Only gh events, no timer (#1391). Main's GH reruns it on main's changes.

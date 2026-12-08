@@ -97,6 +97,7 @@ after_pull = "pnpm --dir packages/twilight-factory run build"  # run at the repo
 worktree_setup = "just install"  # run in each agent worktree tf creates, before the agent starts
 tests_due = '"$TF_TESTS_DUE" 60m'  # decides when tests on main are due
 run_from = "main"                # "green" runs tf's loop from main's last green commit
+merge = "main"                   # "train" lands pull requests through the train branch (state-machines/train)
 
 [review.server]                  # passed through to Vite's server options for the review site
 host = "myhost"                  # binds this host and shows http://myhost:<port>/ (default 127.0.0.1)

@@ -32,7 +32,7 @@ flowchart TD
 ```
 
 Actions:
-- **BUILD**: checks out `train` from `origin/main` and merges each candidate feeder's current head into it with `--no-ff`, never squash or rebase. A head that doesn't merge cleanly is aborted and left out. It force-pushes `train`, then opens the train PR into main with auto-merge on (merge commit), or updates the open one. The PR body lists the riders and the left-out heads.
+- **BUILD**: checks out `train` from `origin/main` and merges each candidate feeder's current head into it with `--no-ff`, never squash or rebase. A head that doesn't merge cleanly is aborted and left out. It force-pushes `train`, then opens the train PR into main with auto-merge on (merge commit), or updates the open one. The PR body lists the riders and the left-out heads. It dispatches `tests.yml` on `train`, which runs only on dispatch.
 - **AUTO_MERGE**: turns auto-merge on for the train PR, merge commit.
 - **WAIT**: nothing. GitHub lands a passed train PR on its own; tf never moves main.
 
