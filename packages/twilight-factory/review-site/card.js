@@ -5,10 +5,49 @@ const when = value => escapeHtml(String(value).replace('T', ' ').slice(0, 16));
 
 const field = (label, value) => (value ? `<div><dt>${label}</dt><dd>${value}</dd></div>` : '');
 
-const place = review => {
-  if (!review.file) { return ''; }
+const github = (review, path) => (review.repo ? `https://github.com/${review.repo}/${path}` : null);
+
+const link = (href, inner) => (href ? `<a href="${escapeHtml(href)}" target="_blank" rel="noreferrer">${inner}</a>` : inner);
+
+const short = sha => `<code>${escapeHtml(sha.slice(0, 7))}</code>`;
+
+const commitLink = (review, inner) => link(review.commit && github(review, `commit/${encodeURIComponent(review.commit)}`), inner);
+
+// `issue #N` and `pr #N` name a GitHub issue or pull request.
+const sourceLink = review => {
+  const match = /^(?<kind>issue|pr) #(?<number>\d+)$/.exec(review.source ?? '');
+  const href = match && github(review, `${match.groups.kind === 'pr' ? 'pull' : 'issues'}/${match.groups.number}`);
+  return link(href, escapeHtml(review.source));
+};
+
+const filePath = file => file.split('/').map(encodeURIComponent).join('/');
+
+const commitNamed = review => commitLink(review, review.subject ? escapeHtml(review.subject) : short(review.commit));
+
+const pullRequest = review => {
+  if (review.pr) {
+    const number = Number(review.pr.number);
+    return link(github(review, `pull/${number}`), `#${number} ${escapeHtml(review.pr.title)}`);
+  }
+  return review.commit ? `from commit ${commitNamed(review)}` : 'unknown';
+};
+
+const fileAt = review => {
   const at = review.line ? [review.file, review.line].join(':') : review.file;
-  return `<code>${escapeHtml(at)}</code>`;
+  const anchor = review.line ? `#L${Number(review.line)}` : '';
+  const href = review.commit && github(review, `blob/${encodeURIComponent(review.commit)}/${filePath(review.file)}${anchor}`);
+  return link(href, `<code>${escapeHtml(at)}</code>`);
+};
+
+const TARGETS = {
+  pr: ['Pull request', pullRequest],
+  commit: ['Commit', review => (review.commit ? commitNamed(review) : 'unknown')],
+  file: ['File', review => (review.file ? fileAt(review) : 'unknown')],
+};
+
+const subject = review => {
+  const [kind, what] = Object.hasOwn(TARGETS, review.target ?? '') ? TARGETS[review.target] : [escapeHtml(review.target ?? 'Unknown target'), () => ''];
+  return `<p class="subject"><span class="kind">${kind}</span> ${what(review)}</p>`;
 };
 
 const status = review => {
@@ -27,13 +66,12 @@ export const card = review => {
   <header>
     <span class="stamp" title="level ${Number(review.level)}">L${Number(review.level)}</span>
     <dl>
-      ${field('source', review.source && escapeHtml(review.source))}
+      ${field('source', review.source && sourceLink(review))}
       ${field('filed', review.created && when(review.created))}
-      ${field('target', review.target && escapeHtml(review.target))}
-      ${field('at', place(review))}
-      ${field('commit', review.commit && `<code>${escapeHtml(review.commit.slice(0, 7))}</code>`)}
+      ${field('commit', review.commit && commitLink(review, short(review.commit)))}
     </dl>
     ${status(review)}
+    ${subject(review)}
   </header>
   <div class="body">${review.html}</div>
   ${review.images.length > 0 ? `<div class="images">${review.images.map(name => image(review, name)).join('')}</div>` : ''}
