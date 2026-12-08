@@ -1,0 +1,167 @@
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { expect, test } from 'vitest';
+import { agentPrompt } from '../../../../packages/twilight-factory/src/agent-prompt.ts';
+import type { AgentRequest, AgentRequests } from '../../../../packages/twilight-factory/src/agent-requests.ts';
+import { type OpenPullRequest, tickPullRequest } from '../../../../packages/twilight-factory/src/pull-request-tick.ts';
+import { trainTick } from '../../../../packages/twilight-factory/src/train.ts';
+import { fakeGitHub, type Request, repo } from '../implementors/fakes.ts';
+
+// #1856: under merge = "train", a failed train with more than one pull request splits into fix trains, and a failed
+// train with one sends that pull request back to its agent with the failure.
+
+const git = (cwd: string, ...args: string[]) =>
+  execFileSync('git', ['-c', 'user.name=tf', '-c', 'user.email=tf@example.com', '-c', 'commit.gpgsign=false', ...args], { cwd, encoding: 'utf8' }).trim();
+
+const commit = (cwd: string, file: string) => {
+  writeFileSync(path.join(cwd, file), `${file}\n`);
+  git(cwd, 'add', file);
+  git(cwd, 'commit', '-q', '-m', `edit ${file}`);
+  return git(cwd, 'rev-parse', 'HEAD');
+};
+
+// An origin with main, each pull request's branch and pull/<n>/head ref, and `train` built from main with all of
+// them; and tf's checkout of it under merge = "train".
+const repos = (pulls: number[]) => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'tf-failed-train-'));
+  const origin = path.join(dir, 'origin.git');
+  const author = path.join(dir, 'author');
+  const checkout = path.join(dir, 'checkout');
+  git(dir, 'init', '-q', '--bare', '-b', 'main', origin);
+  git(dir, 'clone', '-q', origin, author);
+  commit(author, 'base.txt');
+  git(author, 'push', '-q', 'origin', 'HEAD:main');
+  const heads = pulls.map(number => {
+    git(author, 'checkout', '-q', '-B', `issue-${number}`, 'origin/main');
+    const head = commit(author, `pr-${number}.txt`);
+    git(author, 'push', '-q', 'origin', `HEAD:refs/pull/${number}/head`, `HEAD:refs/heads/issue-${number}`);
+    return { number, head };
+  });
+  git(author, 'checkout', '-q', '-B', 'train', 'origin/main');
+  for (const { number, head } of heads) {
+    git(author, 'merge', '-q', '--no-ff', '-m', `Train: pull request #${number}`, head);
+  }
+  git(author, 'push', '-q', 'origin', 'HEAD:train');
+  const train = git(author, 'rev-parse', 'HEAD');
+  git(dir, 'clone', '-q', origin, checkout);
+  writeFileSync(path.join(checkout, '.twilightfactory.toml'), 'merge = "train"\n');
+  return { origin, checkout, heads, train };
+};
+
+const TRAIN_PR = 40;
+
+const pull = (number: number, ref: string, sha: string, autoMerge: boolean) => ({
+  number,
+  node_id: `PR_${number}`,
+  draft: false,
+  head: { ref, sha },
+  base: { ref: 'main' },
+  html_url: `https://github.com/${repo}/pull/${number}`,
+  auto_merge: autoMerge ? { merge_method: 'merge' } : null,
+  labels: [],
+});
+
+const failedRun = (sha: string) => ({
+  id: 900,
+  status: 'completed',
+  conclusion: 'failure',
+  created_at: '2026-12-08T10:00:00Z',
+  run_started_at: '2026-12-08T10:00:00Z',
+  updated_at: '2026-12-08T10:30:00Z',
+  head_sha: sha,
+  display_title: 'Tests (plain)',
+  html_url: `https://github.com/${repo}/actions/runs/900`,
+});
+
+interface Head {
+  number: number;
+  head: string;
+}
+
+const graphql = (heads: Head[], query: string) =>
+  query.includes('Conflicts')
+    ? { data: { repository: { pullRequests: { nodes: heads.map(({ number }) => ({ number, mergeable: 'MERGEABLE', mergeStateStatus: 'CLEAN' })) } } } }
+    : { data: {} };
+
+const pullList = (heads: Head[], trainHead: string, method: string) =>
+  method === 'GET'
+    ? [...heads.map(({ number, head }) => pull(number, `issue-${number}`, head, false)), pull(TRAIN_PR, 'train', trainHead, true)]
+    : { number: 50, node_id: 'PR_50', html_url: `https://github.com/${repo}/pull/50`, draft: false };
+
+const onePull = (heads: Head[], trainHead: string, number: number) => {
+  if (number === TRAIN_PR) {
+    return { ...pull(TRAIN_PR, 'train', trainHead, true), body: 'A train.', mergeable_state: 'clean' };
+  }
+  const feeder = heads.find(each => each.number === number);
+  return feeder ? { ...pull(feeder.number, `issue-${feeder.number}`, feeder.head, false), body: '', mergeable_state: 'clean' } : undefined;
+};
+
+const rest = (pathname: string) => {
+  if (pathname.endsWith('/comments') || pathname.endsWith('/reviews')) {
+    return [];
+  }
+  return pathname.includes('/commits/') ? { commit: { committer: { date: '2026-12-08T09:00:00Z' } }, check_runs: [] } : {};
+};
+
+// GitHub as it stands after the train's tests run failed: the feeders without auto-merge, the train PR with it.
+const answering = (heads: Head[], trainHead: string) =>
+  fakeGitHub(({ method, url, body }: Request) => {
+    const { pathname, searchParams } = new URL(url);
+    if (pathname.endsWith('/graphql')) {
+      return graphql(heads, String(body?.query));
+    }
+    if (pathname.endsWith('/actions/workflows/tests.yml/runs')) {
+      return { total_count: 1, workflow_runs: searchParams.get('head_sha') === trainHead ? [failedRun(trainHead)] : [] };
+    }
+    if (pathname.endsWith('/pulls')) {
+      return pullList(heads, trainHead, method);
+    }
+    const one = onePull(heads, trainHead, Number(/\/pulls\/(?<n>\d+)$/.exec(pathname)?.groups?.n));
+    if (one) {
+      return one;
+    }
+    return rest(pathname);
+  });
+
+test('Under merge = train, one tick on a failed two-member train creates two train-fix-* branches', async () => {
+  const { origin, checkout, heads, train } = repos([12, 15]);
+  const github = answering(heads, train);
+  await trainTick({ cwd: checkout, github: github.github, repo });
+  const branches = git(origin, 'for-each-ref', '--format=%(refname:short)', 'refs/heads/train-fix-*').split('\n').filter(Boolean);
+  expect(branches.toSorted()).toEqual(['train-fix-12', 'train-fix-15']);
+});
+
+// As the Claude Code mod does: it starts the subagent and marks the state file working.
+const mod = (started: AgentRequest[]): AgentRequests => ({
+  start: request => {
+    started.push(request);
+    writeFileSync(request.stateFile, JSON.stringify({ ...JSON.parse(readFileSync(request.stateFile, 'utf8')), state: 'working' }));
+  },
+  stop: () => undefined,
+});
+
+test("Under merge = train, a failed one-member train starts its pull request's agent, whose task carries the failure", async () => {
+  const { checkout, heads, train } = repos([12]);
+  const [{ head }] = heads as [{ number: number; head: string }];
+  const github = answering(heads, train);
+  const started: AgentRequest[] = [];
+  const tick = { github: github.github, repo, cwd: checkout, requests: mod(started) };
+  const pr: OpenPullRequest = {
+    number: 12,
+    nodeId: 'PR_12',
+    draft: false,
+    head: 'issue-12',
+    base: 'main',
+    headSha: head,
+    url: `https://github.com/${repo}/pull/12`,
+    autoMerge: false,
+    labels: [],
+  };
+  expect(await tickPullRequest(tick, pr)).toBe('AGENT');
+  await tickPullRequest(tick, pr);
+  expect(started.map(request => [request.kind, request.number])).toEqual([['pr', 12]]);
+  const prompt = await agentPrompt(github.github, repo, 'pr', 12, checkout);
+  expect(prompt).toContain(`https://github.com/${repo}/actions/runs/900`);
+});
