@@ -1,5 +1,6 @@
-import { type ChildProcess, spawn } from 'node:child_process';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -21,11 +22,11 @@ const review = (cwd: string, hash: string, toml: string, images: Record<string, 
 };
 
 const flag = (level: number, comment: string, reviewed = '') =>
-  `target = "pr"\ncommit = "abc1234"\nlevel = ${level}\ncomment = """\n${comment}\n"""\n${reviewed}`;
+  `target = "pr"\ncommit = "abc1234"\nlevel = ${level}\ncomment = """\n${comment}\n"""\nsource = "issue #1445"\ncreated = 2026-12-07T11:30:00Z\n${reviewed}`;
 
-const serve = (cwd: string, port: number) => {
+const serve = (cwd: string, port: number, env: Record<string, string | undefined> = {}) => {
   writeFileSync(path.join(cwd, '.twilightfactory.toml'), `[review.server]\nport = ${port}\n`);
-  const child: ChildProcess = spawn('node', [cli, 'review-server'], { cwd, stdio: ['ignore', 'pipe', 'pipe'] });
+  const child: ChildProcess = spawn('node', [cli, 'review-server'], { cwd, env: { ...process.env, ...env }, stdio: ['ignore', 'pipe', 'pipe'] });
   onTestFinished(() => { child.kill('SIGKILL'); });
   return new Promise<string>((resolve, reject) => {
     let out = '';
@@ -37,7 +38,7 @@ const serve = (cwd: string, port: number) => {
   });
 };
 
-interface Listed { hash: string; level: number; html: string; images: string[]; reviewed: boolean }
+interface Listed { hash: string; level: number; html: string; images: string[]; reviewed: boolean; source: string | null; created: string | null; pending: boolean }
 
 const list = async (url: string) => (await (await fetch(`${url}api/reviews`)).json()) as Listed[];
 
@@ -53,6 +54,7 @@ test('The review site lists review files unreviewed first, by level, with the co
   const rows = (await answer.json()) as Listed[];
   expect(rows.map(({ hash, reviewed }) => [hash, reviewed])).toEqual([['cccc', false], ['aaaa', false], ['bbbb', true]]);
   expect(rows[1]?.html).toContain('<strong>guess</strong>');
+  expect(rows[1]).toMatchObject({ source: 'issue #1445', created: '2026-12-07T11:30:00.000Z' });
   expect(rows[0]?.images).toEqual(['shot.png']);
   expect(rows[1]?.images).toEqual([]);
 
@@ -61,19 +63,41 @@ test('The review site lists review files unreviewed first, by level, with the co
   expect(Buffer.from(await image.arrayBuffer())).toEqual(PNG);
 }, 30_000);
 
-test('Marking a review file reviewed writes [reviewed] by and on into it', async () => {
+// #1460: marking must leave the checkout clean, since tf pulls main there. The [reviewed] write goes on a branch from
+// origin/main, pushed, with a PR that has auto-merge on.
+test('Marking a review file reviewed pushes [reviewed] by and on on a branch from main and opens a PR with auto-merge on', async () => {
   const cwd = gitRepo();
+  const git = (dir: string, ...args: string[]) => execFileSync('git', ['-c', 'user.name=tf', '-c', 'user.email=tf@example.com', ...args], { cwd: dir, encoding: 'utf8' }).trim();
   review(cwd, 'dddd', flag(1, 'Could lose work.'));
-  const url = await serve(cwd, 45_000 + Math.floor(Math.random() * 5000));
+  git(cwd, 'add', '.tf');
+  git(cwd, 'commit', '-q', '-m', 'flag');
+  git(cwd, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
+  const main = git(cwd, 'rev-parse', 'HEAD');
+  const bare = mkdtempSync(path.join(tmpdir(), 'tf-review-origin-'));
+  execFileSync('git', ['init', '-q', '--bare', bare]);
+  git(cwd, 'config', 'remote.origin.pushurl', bare);
+  const { log } = await proxyRequests();
+  const url = await serve(cwd, 45_000 + Math.floor(Math.random() * 5000), { ...proxyEnv('review/review-files', log), GH_TOKEN: 'gho_review' });
 
   const answer = await fetch(`${url}api/reviews/dddd/reviewed`, { method: 'POST' });
   expect(answer.status).toBe(200);
+  expect(await answer.json()).toMatchObject({ url: 'https://github.com/thekevinscott/twilightfactory/pull/901' });
 
-  const written = parse(readFileSync(path.join(cwd, '.tf', 'review', 'dddd', 'comment.toml'), 'utf8')) as Record<string, unknown>;
+  expect(git(cwd, 'status', '--porcelain')).toBe('');
+  expect(git(bare, 'rev-parse', 'review-dddd^')).toBe(main);
+  expect(git(bare, 'diff', '--name-only', main, 'review-dddd')).toBe('.tf/review/dddd/comment.toml');
+  const written = parse(git(bare, 'show', 'review-dddd:.tf/review/dddd/comment.toml')) as Record<string, unknown>;
   expect(written.comment).toBe('Could lose work.\n');
   const reviewed = written.reviewed as Record<string, unknown>;
   expect(typeof reviewed.by).toBe('string');
   expect(reviewed.by).not.toBe('');
   expect(reviewed.on).toBeInstanceOf(Date);
-  await expect.poll(async () => (await list(url)).find(({ hash }) => hash === 'dddd')?.reviewed, { timeout: 10_000 }).toBe(true);
+
+  const requests = requestLog(log);
+  const created = requests.find(({ method, url: sent }) => method === 'POST' && sent.endsWith('/repos/thekevinscott/twilightfactory/pulls'));
+  expect(JSON.parse(created?.body ?? '{}')).toMatchObject({ head: 'review-dddd', base: 'main' });
+  const autoMerge = requests.find(({ body }) => body.includes('EnableAutoMerge'));
+  expect(JSON.parse(autoMerge?.body ?? '{}').variables).toMatchObject({ pullRequestId: 'PR_kwDOreview901', mergeMethod: 'MERGE' });
+
+  expect((await list(url)).find(({ hash }) => hash === 'dddd')).toMatchObject({ reviewed: false, pending: true });
 }, 30_000);
