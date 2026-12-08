@@ -85,6 +85,7 @@ const running = async (context: ScheduledContext, dir: string, branch: string, s
 const fetchRuns = async ({ github, repo }: ScheduledContext, dir: string, count: number) => {
   const root = path.join(dir, RUNS_DIR);
   await rm(root, { recursive: true, force: true });
+  await mkdir(root, { recursive: true });
   const runs = await gh.recentRuns(github, repo, count);
   for (const run of runs) {
     const jobs = await gh.runJobs(github, repo, run.id);
