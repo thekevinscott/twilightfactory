@@ -1,0 +1,9 @@
+target = "file"
+commit = "6179889d"
+file = "packages/gh/src/issue-watchers.ts"
+line = 191
+column = 3
+level = 3
+comment = "A close re-reads every open issue last seen blocked, one REST call each, not only those the closed issue blocks: the issue list carries no blocking links, and this needs no new GraphQL query. Costly only with many blocked issues open at once."
+source = "issue #1581"
+created = 2026-12-08T03:55:01Z
