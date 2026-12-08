@@ -1,6 +1,6 @@
 import type { EngineInterface } from 'claude-code'
 
-import { markRefused, markWorking } from './agent-requests'
+import { markRefused, markWorking, readState } from './agent-requests'
 import { clearBusy, markBusy } from './busy'
 import { run } from './home'
 import { exited, FAILED, REFUSED_TOAST, runOk, spawnDenied, thrown } from './failure'
@@ -17,6 +17,19 @@ import { workerType } from './worker'
 async function undelivered($: EngineInterface, dir: string) {
   const { exitCode, stdout } = await run($, ['git', 'rev-list', '--count', 'HEAD', '--not', '--remotes=origin'], { cwd: dir })
   return exitCode === 0 && Number(stdout.trim()) > 0
+}
+
+// Finished agents restarted with no press meant for them (#1461), so a finished one takes a second press within the window.
+// A restart on purpose stays (#1250).
+const CONFIRM_MS = 5000
+let pressed: { issue: number; at: number } | undefined
+
+async function confirmed($: EngineInterface, dir: string, issue: number) {
+  if ((await readState($, `${dir}/.state/agent/agent.json`)).state !== 'complete') { return true }
+  const now = await $.clock.now()
+  const again = pressed?.issue === issue && now - pressed.at < CONFIRM_MS
+  pressed = again ? undefined : { issue, at: now }
+  return again
 }
 
 // A worktree left by an earlier start with no agent in it gets the new agent (#941).
@@ -38,6 +51,9 @@ async function spawnAgent($: EngineInterface, cwd: string, issue: number) {
   } else if (await undelivered($, dir)) {
     $.ui.toast(`tf: no agent on #${issue}: unpushed commits`)
     return
+  } else if (!(await confirmed($, dir, issue))) {
+    $.ui.toast(`tf: #${issue} is done: press a again for a new agent`)
+    return
   }
   const cli = cliPath($.plugin.root)
   const argv = ['node', cli, 'prompt', 'issue', String(issue)]
@@ -47,8 +63,14 @@ async function spawnAgent($: EngineInterface, cwd: string, issue: number) {
     return
   }
   const description = `issue #${issue}`
-  const { deny, agentId } = await $.agent.spawn({ prompt: task.stdout, description, subagentType: await workerType($), cwd: dir })
   const stateFile = `${dir}/.state/agent/agent.json`
+  const worker = await workerType($)
+  if (worker.error !== undefined) {
+    await markRefused($, stateFile, 'unregistered', worker.error)
+    $.ui.toast(`tf: no agent on #${issue}: ${FAILED.unregistered}`, REFUSED_TOAST)
+    return
+  }
+  const { deny, agentId } = await $.agent.spawn({ prompt: task.stdout, description, subagentType: worker.agent, cwd: dir })
   if (deny) {
     const kind = spawnDenied($, description, deny)
     await markRefused($, stateFile, kind, deny)
