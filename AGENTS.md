@@ -58,7 +58,7 @@ Agents don't wait on CI, and they don't touch GitHub: tf's mod refuses them `gh`
 When a tests run on `main` goes red, tf's fixer handles it. Nobody else does.
 
 - The system machine reads FILE_ISSUE and tf files the issue labeled `red` and `claim`. Its issue machine starts the fixer on it, which finds the breaking change and fixes forward (`packages/state-machines/system/README.md`).
-- No other agent and no orchestrator files issues for a red `main`, starts agents on it, or reports it to Kevin. The one exception is the fixer asking for him: phase `question`, when tf has commented on the red issue that Kevin is needed.
+- No other agent and no orchestrator files issues for a red `main`, starts agents on it, or reports it to Kevin. The fixer never waits on him: one with no fix keeps working, or files and links a blocker.
 - STOP with a red issue open is correct, not a bug: the fixer is on it.
 - If you find `main` broken while working on something else, keep to your own change. Don't fix `main` in your PR.
 

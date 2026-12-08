@@ -48,9 +48,8 @@ const TONES = { green: '🟢', blue: '🔵', orange: '🟠', red: '🔴' }
 // A loop running code older than the mod's sends no label (#658).
 const label = (main: Main) => {
   if (main.label !== undefined) { return [main.tone ? TONES[main.tone] : '', `${main.label}${main.running ? runProgress(main) : ''}`].filter(Boolean).join(' ') }
-  const { state, running, fixing = [], phase } = main
+  const { state, running, fixing = [] } = main
   if (state === 'STOP' && running) { return `🟢 tests running (${running})${runProgress(main)}` }
-  if (state === 'STOP' && fixing.length > 0 && phase === 'question') { return `🔴 stuck · fixer gave up on #${fixing.join(' #')} · waiting on Kevin` }
   if (state === 'STOP' && fixing.length > 0) { return `🟠 fixing #${fixing.join(' #')}` }
   if (state === 'STOP') { return '🟢' }
   if (state === 'GO') { return '🔵 tests due' }
@@ -136,9 +135,9 @@ export const rowIcon = (issue: Issue) => {
   return (issue.status && STATUS_ICONS[issue.status]) ?? issue.icon ?? (issue.state === 'closed' ? '✓' : '')
 }
 
-export const row = ({ number, title, progress }: Issue, phase: string | undefined) => {
+export const row = ({ number, title, progress }: Issue) => {
   const count = progress ? ` (${progress.done}/${progress.total})` : ''
-  return [`#${number} ${title}${count}`, phase].filter(Boolean).join(' ')
+  return `#${number} ${title}${count}`
 }
 
 export const byline = ({ author, labels }: IssueDetail) => [author, ...(labels.length > 0 ? [labels.join(', ')] : [])].join(' · ')

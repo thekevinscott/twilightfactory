@@ -18,7 +18,7 @@ export interface Issue {
   note?: string
   // The open pull requests that close it.
   pullRequests?: number[]
-  // tf asked Kevin on it: the fixer gave up, or an agent ran out of tries.
+  // tf asked Kevin on it: an agent ran out of tries.
   asking?: true
   subIssues?: Issue[]
 }
@@ -30,8 +30,6 @@ export interface Main {
   started?: string
   typical?: number
   fixing?: number[]
-  // "question" once tf asked Kevin on a red issue.
-  phase?: 'question'
   lastRun?: number
   // The running tests run's progress so far.
   progress?: RunProgress
@@ -80,8 +78,6 @@ export interface Snapshot {
   noticeDetail?: string
   // When tf's loop said it was exiting on new code; set until a read answers again (#1278).
   restarting?: number
-  // The red fixer's phase, shown on the red issues' rows.
-  phase?: string
   warning?: string
   warnings?: Warning[]
   // Commits main lacks from origin/main, set once tf should have pulled them.

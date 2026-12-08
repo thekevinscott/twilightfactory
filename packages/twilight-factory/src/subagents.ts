@@ -95,7 +95,7 @@ export const startAgent = (
   onDone: () => void = () => undefined,
 ): Promise<string | undefined> =>
   // No intercom bridge: no contact_supervisor and no instructions to ask the chat. Agents answer their own questions
-  // from the code, GitHub and AGENTS.md; only the fixer's question phase reaches Kevin (#512, #1207).
+  // from the code, GitHub and AGENTS.md (#512, #1207).
   call(pi, name, { agent: name, task, cwd, intercomBridge: { mode: "off" } }, onDone);
 
 export const piAgents = (pi: ExtensionAPI): StartAgent => (name, cwd, task, onDone) => startAgent(pi, name, cwd, task, onDone);

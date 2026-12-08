@@ -33,7 +33,6 @@ const statusDot = ({ main }: Snapshot, icon: string, now: number) => {
 // Theme names, so the dot follows Claude Code's light and dark themes (#992).
 const dotStyle = ({ main, failure, error }: Snapshot): Style => {
   if (session.busy.has('status')) { return { color: 'warning' } }
-  if (main?.phase === 'question' && (main.fixing?.length ?? 0) > 0) { return { color: 'warning' } }
   if (failure || error || main?.state === 'FILE_ISSUE' || (main?.fixing?.length ?? 0) > 0) { return { color: 'error' } }
   return main?.running ? { color: 'success' } : { dimColor: true }
 }

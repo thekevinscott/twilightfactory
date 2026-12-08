@@ -15,7 +15,7 @@ import { addNotice, issueRows, type Notice, shownRows, treeRows } from "./issue-
 import type { IssueView } from "./issue-view.js";
 import { mergedFade } from "./merged-fade.js";
 import { fitPane, focusedComponent } from "./pane-layout.js";
-import { type FixPhase, label, loud, type RunTiming, rule, statusRow } from "./status-row.js";
+import { label, type RunTiming, rule, statusRow } from "./status-row.js";
 import type { IssueStatus } from "./pane-issues.js";
 
 export type Selection = number | "status" | "agent" | "release";
@@ -40,7 +40,6 @@ export const pullRequestPane = (
   let state = "…";
   let running: Kind | undefined;
   let fixing: number[] = [];
-  let phase: FixPhase | undefined;
   let timing: RunTiming | undefined;
   let error: string | undefined;
   let agent: string | undefined;
@@ -154,7 +153,7 @@ export const pullRequestPane = (
         ? issueRows(treeRows(fades.rows(pulls), expanded), expanded, marks, fades.opacity, theme, height(terminalRows) - 2, highlight, width, notices)
         : [theme.fg("error", ` issues: ${error}`)];
     const warned = warning === undefined ? "" : theme.fg("warning", ` · ⚠ ${warning}`);
-    const status = statusRow(` ${loud(label(state, running, fixing, phase, timing), theme)}${warned}`, agent, releaseDue, theme, highlight, width);
+    const status = statusRow(` ${label(state, running, fixing, timing)}${warned}`, agent, releaseDue, theme, highlight, width);
     const bottom = rule(width, theme, focused(), typeof highlight === "number");
     return [status, ...lines, bottom].map(line => truncateToWidth(line, width));
   };
@@ -231,12 +230,11 @@ export const pullRequestPane = (
         },
       );
     },
-    status: (text: string, inProgress?: Kind, issues: number[] = [], fixPhase?: FixPhase, runTiming?: RunTiming) => {
+    status: (text: string, inProgress?: Kind, issues: number[] = [], runTiming?: RunTiming) => {
       state = text.split("\n")[0] ?? text;
       running = inProgress;
       timing = runTiming;
       fixing = issues;
-      phase = fixPhase;
       update();
     },
     agent: (name: string | undefined) => {
@@ -261,10 +259,6 @@ export const pullRequestPane = (
     conflicted: (numbers: number[], inReview: number[] = []) => {
       marks.conflicted = new Set(numbers);
       marks.inReview = new Set(inReview);
-      update();
-    },
-    phases: (next: Map<number, string>) => {
-      marks.phases = next;
       update();
     },
     notice: (numbers: number[], text: string) => { addNotice(notices, numbers, text); update(); },

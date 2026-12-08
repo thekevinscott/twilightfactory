@@ -71,7 +71,7 @@ export default function tfExtension(pi: ExtensionAPI) {
 
   const showState = (text: string, running?: gh.Kind, fixing?: number[], _lastRun?: number, timing?: RunTiming) => {
     state = text;
-    pane.status(text, running, fixing, undefined, timing);
+    pane.status(text, running, fixing, timing);
   };
 
   // tf's loop is core.ts; this draws what it reports in Pi and starts its agents.
