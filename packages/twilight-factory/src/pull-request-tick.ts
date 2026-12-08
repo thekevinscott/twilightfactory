@@ -9,7 +9,7 @@ import { ISSUE_STATE_FILE } from './implementors/issue.js';
 import { PULL_REQUEST_STATE_FILE, type PullRequestRef, pullRequestImplementor, pullRequestAgent } from './implementors/pull-request.js';
 import { type Config, loadConfig } from './config.js';
 import { isFeeder, trainCulprits } from './train.js';
-import { baseDate, commitDate, gateVerdict, headRun, keepHeads, type PullRequestFacts } from './pull-request-facts.js';
+import { baseDate, commitDate, gateVerdict, harnessRefusal, headRun, keepHeads, type PullRequestFacts } from './pull-request-facts.js';
 
 export { stopAgentEndWatches } from './agent-end-watches.js';
 export { addCheck, addHead, addRun, type PullRequestFacts, pullRequestFacts } from './pull-request-facts.js';
@@ -145,7 +145,7 @@ const harnessRefused = async (github: GitHub, repo: string, pr: OpenPullRequest,
   if (!after(verdict.completedAt, await lastActed(github, repo, pr, known, facts))) {
     return false;
   }
-  return (await gh.harnessRefusal(github, repo, verdict.id)) !== undefined;
+  return (await harnessRefusal(github, repo, verdict.id, facts)) !== undefined;
 };
 
 // Same rule as main: only a failure or a job timeout counts, and a run still going does not. It must also have finished
