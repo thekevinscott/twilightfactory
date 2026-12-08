@@ -102,7 +102,8 @@ export const run = (cwd: string) => {
   const reads = {
     state: async () => snapshot(cwd, await core.heldGitHub()),
     status: async () => report(cwd, await core.gitHub()),
-    issue: async (number: number) => drillIssue(await core.heldGitHub(), number),
+    // Sends the issue's own read when the loop holds none, so the view shows its body and comments.
+    issue: async (number: number) => drillIssue(await core.heldGitHub("first"), number),
     prompt: async (kind: "issue" | "pr", number: number) => {
       const { github, repo } = await core.heldGitHub("first");
       return { prompt: await agentPrompt(github, repo, kind, number, cwd) };

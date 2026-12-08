@@ -1,5 +1,5 @@
 import type { Octokit } from "@octokit/rest";
-import { lastCompletedRun } from "./index.js";
+import { lastCompletedRun, type Run } from "./index.js";
 
 export interface ReleaseCandidate {
   // The head of the newest completed tests run on main, which passed.
@@ -22,9 +22,10 @@ const latestTag = async (github: Octokit, repo: string): Promise<string | null> 
   }
 };
 
-// Null while main is red or untested: nothing past a green commit is ever released.
-export const releaseCandidate = async (github: Octokit, repo: string): Promise<ReleaseCandidate | null> => {
-  const run = await lastCompletedRun(github, repo);
+// Null while main is red or untested: nothing past a green commit is ever released. `completed` stands in for the
+// listing with a `main.completed_run` already heard.
+export const releaseCandidate = async (github: Octokit, repo: string, completed?: () => Promise<Run | null>): Promise<ReleaseCandidate | null> => {
+  const run = await (completed ?? (() => lastCompletedRun(github, repo)))();
   if (run?.conclusion !== "success") { return null; }
   const tag = await latestTag(github, repo);
   if (tag === null) { return { sha: run.headSha, since: null }; }
