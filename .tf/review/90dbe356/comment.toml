@@ -1,0 +1,9 @@
+target = "file"
+commit = "08503fa9"
+file = "packages/twilight-factory/src/active-session.ts"
+line = 74
+column = 1
+level = 2
+comment = "500ms wait for a fresh state build picked without Kevin: long enough for a build from held reads, short enough to keep #1352's answer within a second."
+source = "issue #1573"
+created = 2026-12-08T03:52:37Z

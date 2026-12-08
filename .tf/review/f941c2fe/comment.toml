@@ -1,0 +1,9 @@
+target = "file"
+commit = "08503fa9"
+file = "packages/twilight-factory/src/run.ts"
+line = 36
+column = 1
+level = 3
+comment = "Known gap: the `changed:` fold (#1139) still holds a change that comes within 12 watches of the last one for up to 60s. Left as is so a burst still costs a few mod rereads; the 90s stale answer was the larger wait."
+source = "issue #1573"
+created = 2026-12-08T03:52:37Z
