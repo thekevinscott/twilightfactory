@@ -13,6 +13,7 @@ An agent is a folder:
 Each agent works in `.worktrees/agent-<name>` on branch `agent-<name>`, with its state file at `.state/scheduled/agent.json`. The worktree stays between runs, so the state file is how tf knows when the agent last ran. Nothing else is stored.
 
 Inputs:
+
 - `agents/<name>/agent.json` (git)
 - whether a run is going: the state file exists, and the run is not complete, or its pull request is still open, or it made no commits and something is left in `.state/issues/` (GitHub)
 - the state file's `due`, the fire the last run answered; none when the agent never ran
@@ -34,11 +35,13 @@ flowchart TD
 ```
 
 Actions:
+
 - **NEW_RUN**: checks out `.worktrees/agent-<name>` on `agent-<name>` from `origin/main`, creating it or resetting it, fetches main's last `runs` runs of `workflow`, `tests.yml` by default, into `.state/runs/` when `agent.json` asks for them, and writes the state file as `{ "state": "not-started", "tries": 0, "due": <the cron's latest fire> }`. The next tick enters the agent machine.
 - **AGENT**: runs the [agent machine](../agent/README.md) with the scheduled parameters. Its subagent is named `agent <name>`, and its brief is `system.md`, which the mod fetches with `tf prompt agent <name>`. Its commits go to `agent-<name>` with a force push, as each run starts the branch afresh from `main`.
 - **WAIT**: nothing.
 
 Decisions:
+
 - A new agent, or one whose state file has no `due`, counts as due and runs once right away: with nothing stored there is no earlier run to measure from.
 - A fire while a run is still going does not start a second run. Once the run finishes, the fires it missed start one run, not one each.
 - An open pull request from the last run holds the next run back, so the pull-request machine and a new run never share the worktree.

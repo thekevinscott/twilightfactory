@@ -9,11 +9,15 @@ import { stubBin } from '../../../claude-code.ts';
 
 const started: ChildProcess[] = [];
 afterEach(() => {
-  for (const child of started.splice(0)) { child.kill('SIGKILL'); }
+  for (const child of started.splice(0)) {
+    child.kill('SIGKILL');
+  }
 });
 
 const answered = async (ready: () => boolean, tries = 150): Promise<void> => {
-  if (tries === 0 || ready()) { return; }
+  if (tries === 0 || ready()) {
+    return;
+  }
   await sleep(100);
   return answered(ready, tries - 1);
 };
@@ -22,7 +26,7 @@ const slow = { TF_WATCH_MS: '600000', TF_REFRESH_MS: '600000', TF_POLL_MS: '6000
 
 // #1403: the mod runs `tf prompt` on every agent start. It asks the loop, which builds the prompt from what its gh
 // holds, so the command itself sends nothing to GitHub.
-test("tf prompt sends nothing to GitHub of its own", async () => {
+test('tf prompt sends nothing to GitHub of its own', async () => {
   const { log: loopLog } = await proxyRequests();
   const { log: commandLog } = await proxyRequests();
   const cwd = gitRepo();

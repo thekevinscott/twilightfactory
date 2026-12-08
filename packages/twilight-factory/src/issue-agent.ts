@@ -1,15 +1,15 @@
-import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
-import * as gh from "twilight-gh";
-import { existsSync } from "node:fs";
-import type { StartAgent } from "./agent-host.js";
-import { type AgentPhase, agentOwner, closeSuperseded, pullRequestFollowUp } from "./agent-owner.js";
-import { agentIssues, agentWorktree, ensureWorktree, issueBranch } from "./agent-worktree.js";
-import { githubRepo } from "./github-repo.js";
-import type { IssueAgent } from "./issue-view.js";
-import { embedAgent, openAgent, registerAgent } from "./subagents.js";
-import { githubToken } from "./token.js";
+import type { ExtensionAPI, ExtensionContext } from '@earendil-works/pi-coding-agent';
+import * as gh from 'twilight-gh';
+import { existsSync } from 'node:fs';
+import type { StartAgent } from './agent-host.js';
+import { type AgentPhase, agentOwner, closeSuperseded, pullRequestFollowUp } from './agent-owner.js';
+import { agentIssues, agentWorktree, ensureWorktree, issueBranch } from './agent-worktree.js';
+import { githubRepo } from './github-repo.js';
+import type { IssueAgent } from './issue-view.js';
+import { embedAgent, openAgent, registerAgent } from './subagents.js';
+import { githubToken } from './token.js';
 
-export const ISSUE_AGENT = "issue-agent";
+export const ISSUE_AGENT = 'issue-agent';
 
 const systemPrompt = `You work one GitHub issue through to a pull request that fixes it.
 
@@ -20,7 +20,7 @@ const systemPrompt = `You work one GitHub issue through to a pull request that f
 5. Stop there. tf watches the PR. If its ${gh.PR_WORKFLOW} run goes red, or you stop before the PR is open, tf starts a new agent in this worktree and tells it what happened.`;
 
 export const registerIssueAgent = (pi: ExtensionAPI): { dispose: () => void } =>
-  registerAgent(pi, ISSUE_AGENT, { description: "Works one issue through to a pull request that fixes it.", systemPrompt });
+  registerAgent(pi, ISSUE_AGENT, { description: 'Works one issue through to a pull request that fixes it.', systemPrompt });
 
 type GitHub = ReturnType<typeof gh.client>;
 
@@ -39,35 +39,43 @@ export const issueAgents = (startAgent: StartAgent, onAnyChange: () => void) => 
   const listeners = new Set<() => void>();
   const onChange = () => {
     onAnyChange();
-    for (const listener of listeners) { listener(); }
+    for (const listener of listeners) {
+      listener();
+    }
   };
   const show = (issue: number, dir: string, phase: AgentPhase) => {
     const changed = shown.get(issue)?.phase !== phase;
     shown.set(issue, { dir, phase });
-    if (changed) { onChange(); }
+    if (changed) {
+      onChange();
+    }
   };
   const owner = agentOwner(startAgent, ISSUE_AGENT, dir => {
     for (const entry of shown.values()) {
-      if (entry.dir === dir && entry.phase === "fixing") { entry.phase = "waiting"; }
+      if (entry.dir === dir && entry.phase === 'fixing') {
+        entry.phase = 'waiting';
+      }
     }
     onChange();
   });
   const tendIssue = async (github: GitHub, repo: string, issue: number, dir: string) => {
     await closeSuperseded(github, repo, [issue]);
     if (await owner.atWork(dir)) {
-      show(issue, dir, "fixing");
+      show(issue, dir, 'fixing');
       return;
     }
     const followUp = await pullRequestFollowUp(github, repo, [issue], gh.PR_WORKFLOW, noPullRequest(issue));
     if (followUp === undefined || (await gh.iceboxed(github, repo, [issue]))) {
-      show(issue, dir, "waiting");
+      show(issue, dir, 'waiting');
       return;
     }
-    const phase = await owner.takeOver(github, repo, [issue], "agent", async () => {
-      show(issue, dir, "fixing");
+    const phase = await owner.takeOver(github, repo, [issue], 'agent', async () => {
+      show(issue, dir, 'fixing');
       await owner.launch(dir, takeOver(repo, issue, followUp));
     });
-    if (phase === "question") { show(issue, dir, phase); }
+    if (phase === 'question') {
+      show(issue, dir, phase);
+    }
   };
   return {
     onChange: (listener: () => void) => {
@@ -76,7 +84,7 @@ export const issueAgents = (startAgent: StartAgent, onAnyChange: () => void) => 
         listeners.delete(listener);
       };
     },
-    working: () => [...shown].filter(([, { dir, phase }]) => phase === "fixing" || owner.starting(dir)).map(([issue]) => issue),
+    working: () => [...shown].filter(([, { dir, phase }]) => phase === 'fixing' || owner.starting(dir)).map(([issue]) => issue),
     // Undefined while the issue has no agent; a merged PR, which makes it "completed", is the caller's to know.
     phase: (issue: number): AgentPhase | undefined => shown.get(issue)?.phase,
     runId: (issue: number) => {
@@ -84,16 +92,20 @@ export const issueAgents = (startAgent: StartAgent, onAnyChange: () => void) => 
       return entry && owner.runId(entry.dir);
     },
     // Issues whose agent is stopped on a question for Kevin.
-    asking: () => [...shown].filter(([, { phase }]) => phase === "question").map(([issue]) => issue),
+    asking: () => [...shown].filter(([, { phase }]) => phase === 'question').map(([issue]) => issue),
     // An issue whose worktree exists already has an agent, at work or about to be replaced; one with an open or merged
     // fix PR is already fixed, or being fixed elsewhere. Resolves true when it started one.
     dispatch: async (cwd: string, github: GitHub, repo: string, issue: number) =>
       (await owner.once(issueBranch(issue), async () => {
         const dir = await agentWorktree(cwd, issueBranch(issue));
-        if (existsSync(dir)) { return false; }
-        if ((await gh.issuePullRequests(github, repo, issue)).length > 0) { return false; }
+        if (existsSync(dir)) {
+          return false;
+        }
+        if ((await gh.issuePullRequests(github, repo, issue)).length > 0) {
+          return false;
+        }
         await ensureWorktree(cwd, dir, issueBranch(issue));
-        show(issue, dir, "fixing");
+        show(issue, dir, 'fixing');
         await owner.launch(dir, task(repo, issue));
         return true;
       })) ?? false,
@@ -104,10 +116,14 @@ export const issueAgents = (startAgent: StartAgent, onAnyChange: () => void) => 
       });
       const before = shown.size;
       for (const [issue, { dir }] of shown) {
-        if (!(owner.starting(dir) || found.some(entry => entry.issue === issue))) { shown.delete(issue); }
+        if (!(owner.starting(dir) || found.some(entry => entry.issue === issue))) {
+          shown.delete(issue);
+        }
       }
       // So a row whose worktree is gone drops its 🙋 (#514).
-      if (shown.size < before) { onChange(); }
+      if (shown.size < before) {
+        onChange();
+      }
       await Promise.all(found.map(({ issue, dir }) => owner.once(issueBranch(issue), () => tendIssue(github, repo, issue, dir)).catch(onError)));
     },
   };
@@ -124,7 +140,7 @@ export const drilldownAgent = (
   return {
     phase: () => {
       const phase = agents.phase(issue);
-      return phase === "waiting" && merged ? "completed" : phase;
+      return phase === 'waiting' && merged ? 'completed' : phase;
     },
     pullRequest: async () => {
       const pr = await gh.fixPullRequest(gh.client(await githubToken(() => undefined)), await githubRepo(ctx.cwd), [issue]);
@@ -134,13 +150,13 @@ export const drilldownAgent = (
     dispatch,
     open: async () => {
       const id = agents.runId(issue);
-      if (id === undefined) { return; }
-      await openAgent(pi, ctx, id).catch((error: unknown) =>
-        ctx.ui.notify(`tf: ${error instanceof Error ? error.message : String(error)}`, "warning"),
-      );
+      if (id === undefined) {
+        return;
+      }
+      await openAgent(pi, ctx, id).catch((error: unknown) => ctx.ui.notify(`tf: ${error instanceof Error ? error.message : String(error)}`, 'warning'));
     },
     // The run, while the agent works on the issue.
-    active: () => (agents.phase(issue) === "fixing" ? agents.runId(issue) : undefined),
+    active: () => (agents.phase(issue) === 'fixing' ? agents.runId(issue) : undefined),
     embed: (id, screen) => embedAgent(pi, id, screen),
     onChange: agents.onChange,
   };

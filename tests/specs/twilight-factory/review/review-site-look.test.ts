@@ -39,7 +39,9 @@ const rules = (css: string, selector: string) =>
 test('A level 0 card carries a marker distinct from a level 4 card, and a reviewed card is drawn dimmed', async () => {
   const card = await loadCard();
   expect(card).toBeTypeOf('function');
-  if (card === undefined) { return; }
+  if (card === undefined) {
+    return;
+  }
 
   const urgent = card(flag(0));
   const minor = card(flag(4));

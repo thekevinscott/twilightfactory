@@ -1,13 +1,13 @@
-import { mkdir } from "node:fs/promises";
-import path from "node:path";
-import type { DirSQL, RowEvent } from "dirsql";
-import { worktreesDir } from "./agent-worktree.js";
-import { database } from "./dirsql.js";
+import { mkdir } from 'node:fs/promises';
+import path from 'node:path';
+import type { DirSQL, RowEvent } from 'dirsql';
+import { worktreesDir } from './agent-worktree.js';
+import { database } from './dirsql.js';
 
 export interface AgentRow {
   // The worktree's directory name under .worktrees/, which is its branch.
   worktree: string;
-  kind: "agent" | "pr";
+  kind: 'agent' | 'pr';
   state: string | null;
   pid: number | null;
   // JSON of { kind, text }: why Claude Code refused the last start, until the next one (#1293).
@@ -16,7 +16,7 @@ export interface AgentRow {
 
 type Ended = (row: AgentRow) => void;
 
-const completed = ({ action, row }: RowEvent) => (action === "insert" || action === "update") && row?.state === "complete";
+const completed = ({ action, row }: RowEvent) => (action === 'insert' || action === 'update') && row?.state === 'complete';
 
 // The checkout's one watch, started on first use and never stopped: return() on dirsql's stream waits for its next
 // event, and each stopped one kept polling (#1227). Closing a table drops its listeners, not the watch (#1236).
@@ -30,11 +30,17 @@ const listeners = (db: DirSQL) => {
     ends = all;
     void (async () => {
       for await (const event of db.watch()) {
-        if (!completed(event)) { continue; }
-        for (const ended of all) { ended(event.row as unknown as AgentRow); }
+        if (!completed(event)) {
+          continue;
+        }
+        for (const ended of all) {
+          ended(event.row as unknown as AgentRow);
+        }
       }
     })().catch(() => {
-      if (watches.get(db) === all) { watches.delete(db); }
+      if (watches.get(db) === all) {
+        watches.delete(db);
+      }
     });
   }
   return ends;
@@ -49,10 +55,10 @@ const open = async (cwd: string) => {
   const all = listeners(db);
   const mine = new Set<Ended>();
   return {
-    rows: async () => (await db.query("SELECT worktree, kind, state, pid, refusal FROM agents")) as unknown as AgentRow[],
+    rows: async () => (await db.query('SELECT worktree, kind, state, pid, refusal FROM agents')) as unknown as AgentRow[],
     // Each time an agent's state file turns complete, so tf delivers without waiting for its next tick (#1186).
     onEnd: (ended: Ended) => {
-      const listener: Ended = (row) => ended(row);
+      const listener: Ended = row => ended(row);
       mine.add(listener);
       all.add(listener);
       return () => {
@@ -61,7 +67,9 @@ const open = async (cwd: string) => {
       };
     },
     close: () => {
-      for (const listener of mine) { all.delete(listener); }
+      for (const listener of mine) {
+        all.delete(listener);
+      }
       mine.clear();
     },
   };
@@ -85,5 +93,8 @@ export const agentTable = (cwd: string) => {
 
 // Drops the listeners added through cwd's table; the table and its watch stay for the life of the process.
 export const closeAgentTable = (cwd: string) => {
-  void tables.get(cwd)?.then(({ close }) => close(), () => undefined);
+  void tables.get(cwd)?.then(
+    ({ close }) => close(),
+    () => undefined,
+  );
 };

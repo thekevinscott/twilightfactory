@@ -1,35 +1,47 @@
-import { expect, test } from "vitest";
-import { type Feeder, type Train, type TrainInput, trainMachine, trainState } from "../src/index.js";
+import { expect, test } from 'vitest';
+import { type Feeder, type Train, type TrainInput, trainMachine, trainState } from '../src/index.js';
 
 const feeder = (head: string, more: Partial<Feeder> = {}): Feeder => ({ head, merged: false, conflicting: false, ...more });
 
-const riding: Train = { ci: "success", behind: false, autoMerge: true, riders: ["a"], leftOut: [] };
+const riding: Train = { ci: 'success', behind: false, autoMerge: true, riders: ['a'], leftOut: [] };
 
-const base: TrainInput = { feeders: [feeder("a")], train: riding };
+const base: TrainInput = { feeders: [feeder('a')], train: riding };
 
 test.each<[string, Partial<TrainInput>, string]>([
-  ["no train PR and no open PRs", { feeders: [], train: null }, "WAIT"],
-  ["no train PR and an open PR builds the train", { train: null }, "BUILD"],
-  ["after the train PR merges, the next train is built from main", { feeders: [feeder("a", { merged: true }), feeder("b")], train: null }, "BUILD"],
-  ["no train PR and only PRs already on main", { feeders: [feeder("a", { merged: true })], train: null }, "WAIT"],
-  ["no train PR and only PRs that conflict with main", { feeders: [feeder("a", { conflicting: true })], train: null }, "WAIT"],
-  ["the train's CI is in flight", { train: { ...riding, ci: "pending" } }, "WAIT"],
-  ["a new PR waits while the train's CI is in flight", { feeders: [feeder("a"), feeder("b")], train: { ...riding, ci: "pending" } }, "WAIT"],
-  ["a rider's new commit waits while the train's CI is in flight", { feeders: [feeder("a2")], train: { ...riding, ci: "pending" } }, "WAIT"],
-  ["a train behind main waits while its CI is in flight", { train: { ...riding, ci: "pending", behind: true } }, "WAIT"],
-  ["a train behind main is rebuilt from main", { train: { ...riding, behind: true } }, "BUILD"],
-  ["a failed train behind main is rebuilt from main", { train: { ...riding, ci: "failure", behind: true } }, "BUILD"],
-  ["a train PR without auto-merge gets it", { train: { ...riding, autoMerge: false } }, "AUTO_MERGE"],
-  ["a passed train lands on its own", {}, "WAIT"],
-  ["a passed train lands before a new PR rides", { feeders: [feeder("a"), feeder("b")] }, "WAIT"],
-  ["a failed train with nothing new waits", { train: { ...riding, ci: "failure" } }, "WAIT"],
-  ["a failed train with a new PR is rebuilt", { feeders: [feeder("a"), feeder("b")], train: { ...riding, ci: "failure" } }, "BUILD"],
-  ["a failed train with a rider's new commit is rebuilt", { feeders: [feeder("a2")], train: { ...riding, ci: "failure" } }, "BUILD"],
-  ["a failed train whose rider closed is rebuilt", { feeders: [], train: { ...riding, ci: "failure" } }, "BUILD"],
-  ["a failed train does not retry a PR the last build left out", { feeders: [feeder("a"), feeder("b")], train: { ...riding, ci: "failure", leftOut: ["b"] } }, "WAIT"],
-  ["a failed train retries a left-out PR once its head moves", { feeders: [feeder("a"), feeder("b2")], train: { ...riding, ci: "failure", leftOut: ["b"] } }, "BUILD"],
-  ["a failed train ignores a PR that conflicts with main", { feeders: [feeder("a"), feeder("b", { conflicting: true })], train: { ...riding, ci: "failure" } }, "WAIT"],
-])("It follows the design: %s", (_, input, state) => {
+  ['no train PR and no open PRs', { feeders: [], train: null }, 'WAIT'],
+  ['no train PR and an open PR builds the train', { train: null }, 'BUILD'],
+  ['after the train PR merges, the next train is built from main', { feeders: [feeder('a', { merged: true }), feeder('b')], train: null }, 'BUILD'],
+  ['no train PR and only PRs already on main', { feeders: [feeder('a', { merged: true })], train: null }, 'WAIT'],
+  ['no train PR and only PRs that conflict with main', { feeders: [feeder('a', { conflicting: true })], train: null }, 'WAIT'],
+  ["the train's CI is in flight", { train: { ...riding, ci: 'pending' } }, 'WAIT'],
+  ["a new PR waits while the train's CI is in flight", { feeders: [feeder('a'), feeder('b')], train: { ...riding, ci: 'pending' } }, 'WAIT'],
+  ["a rider's new commit waits while the train's CI is in flight", { feeders: [feeder('a2')], train: { ...riding, ci: 'pending' } }, 'WAIT'],
+  ['a train behind main waits while its CI is in flight', { train: { ...riding, ci: 'pending', behind: true } }, 'WAIT'],
+  ['a train behind main is rebuilt from main', { train: { ...riding, behind: true } }, 'BUILD'],
+  ['a failed train behind main is rebuilt from main', { train: { ...riding, ci: 'failure', behind: true } }, 'BUILD'],
+  ['a train PR without auto-merge gets it', { train: { ...riding, autoMerge: false } }, 'AUTO_MERGE'],
+  ['a passed train lands on its own', {}, 'WAIT'],
+  ['a passed train lands before a new PR rides', { feeders: [feeder('a'), feeder('b')] }, 'WAIT'],
+  ['a failed train with nothing new waits', { train: { ...riding, ci: 'failure' } }, 'WAIT'],
+  ['a failed train with a new PR is rebuilt', { feeders: [feeder('a'), feeder('b')], train: { ...riding, ci: 'failure' } }, 'BUILD'],
+  ["a failed train with a rider's new commit is rebuilt", { feeders: [feeder('a2')], train: { ...riding, ci: 'failure' } }, 'BUILD'],
+  ['a failed train whose rider closed is rebuilt', { feeders: [], train: { ...riding, ci: 'failure' } }, 'BUILD'],
+  [
+    'a failed train does not retry a PR the last build left out',
+    { feeders: [feeder('a'), feeder('b')], train: { ...riding, ci: 'failure', leftOut: ['b'] } },
+    'WAIT',
+  ],
+  [
+    'a failed train retries a left-out PR once its head moves',
+    { feeders: [feeder('a'), feeder('b2')], train: { ...riding, ci: 'failure', leftOut: ['b'] } },
+    'BUILD',
+  ],
+  [
+    'a failed train ignores a PR that conflicts with main',
+    { feeders: [feeder('a'), feeder('b', { conflicting: true })], train: { ...riding, ci: 'failure' } },
+    'WAIT',
+  ],
+])('It follows the design: %s', (_, input, state) => {
   expect(trainState({ ...base, ...input })).toBe(state);
 });
 
@@ -39,17 +51,21 @@ const once = async function* once<T>(value: T) {
 
 const from = async function* from<T>(...values: T[]) {
   for (const value of values) {
-    await new Promise(resolve => { setTimeout(resolve, 0); });
+    await new Promise(resolve => {
+      setTimeout(resolve, 0);
+    });
     yield value;
   }
 };
 
-test("It is a machine over async inputs", async () => {
+test('It is a machine over async inputs', async () => {
   const seen: string[] = [];
   const states = trainMachine({
-    feeders: once([feeder("a")]),
-    train: from<Train | null>(null, { ...riding, ci: "pending" }, riding),
+    feeders: once([feeder('a')]),
+    train: from<Train | null>(null, { ...riding, ci: 'pending' }, riding),
   });
-  for await (const state of states) { seen.push(state); }
-  expect(seen).toEqual(["BUILD", "WAIT", "WAIT"]);
+  for await (const state of states) {
+    seen.push(state);
+  }
+  expect(seen).toEqual(['BUILD', 'WAIT', 'WAIT']);
 });

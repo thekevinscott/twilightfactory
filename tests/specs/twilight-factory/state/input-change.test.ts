@@ -16,7 +16,15 @@ const fixture = () => {
 
 // The proxy reads fixtures on each request, so rewriting the runs is the run on main passing.
 const finish = (dir: string) => {
-  const run = { id: 7, status: 'completed', conclusion: 'success', created_at: new Date().toISOString(), head_sha: 'aaa', display_title: 'Tests (plain)', html_url: 'https://github.com/thekevinscott/twilightfactory/actions/runs/7' };
+  const run = {
+    id: 7,
+    status: 'completed',
+    conclusion: 'success',
+    created_at: new Date().toISOString(),
+    head_sha: 'aaa',
+    display_title: 'Tests (plain)',
+    html_url: 'https://github.com/thekevinscott/twilightfactory/actions/runs/7',
+  };
   writeFileSync(path.join(dir, RUNS), JSON.stringify({ total_count: 1, workflow_runs: [run] }));
 };
 

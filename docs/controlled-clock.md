@@ -41,14 +41,14 @@ The 50s measured in the issue has mostly gone already. `tf-mod-bg-job` and `tf-m
 
 What is left that a fake clock could reach, all in Node processes:
 
-| Spec | Real wait | Kind |
-| --- | --- | --- |
-| `rate-limit/rate-limit.test.ts` | ~8s | until the reset |
-| `rate-limit/pacing.test.ts` | 3s | absence |
-| `rate-limit/conditional.test.ts` | 3s | absence |
-| `run/state-no-reads.test.ts` | 4s | absence |
-| `run/main-one-gh.test.ts`, `run/main-tick-reads.test.ts`, `run/changed-burst.test.ts` | 3s each | absence |
-| `run/changed.test.ts`, `run/state-build-deadline.test.ts` | 1-1.5s | absence |
+| Spec                                                                                  | Real wait | Kind            |
+| ------------------------------------------------------------------------------------- | --------- | --------------- |
+| `rate-limit/rate-limit.test.ts`                                                       | ~8s       | until the reset |
+| `rate-limit/pacing.test.ts`                                                           | 3s        | absence         |
+| `rate-limit/conditional.test.ts`                                                      | 3s        | absence         |
+| `run/state-no-reads.test.ts`                                                          | 4s        | absence         |
+| `run/main-one-gh.test.ts`, `run/main-tick-reads.test.ts`, `run/changed-burst.test.ts` | 3s each   | absence         |
+| `run/changed.test.ts`, `run/state-build-deadline.test.ts`                             | 1-1.5s    | absence         |
 
 About 30s in total, spread over specs that run in parallel, so the wall-clock gain on CI is a few seconds. Only
 `rate-limit.test.ts` waits for time itself to pass; every other row is an absence check, where the settle wait stays.

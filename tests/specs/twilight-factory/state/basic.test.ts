@@ -4,7 +4,7 @@ import path from 'node:path';
 import { test } from 'curtaincall/vitest';
 import { expect } from 'vitest';
 
-const statusLine = (term) => term.getViewableBuffer()[0].join('');
+const statusLine = term => term.getViewableBuffer()[0].join('');
 
 const shows = async (terminal, fixture: string, status: RegExp, env: Record<string, string> = { GH_TOKEN: 'gho_footer' }) =>
   waitForStatus((await startTf(terminal, { fixture, env })).term, status);

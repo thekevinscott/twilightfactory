@@ -19,7 +19,9 @@ const review = (cwd: string, hash: string, toml: string, images: Record<string, 
   const dir = path.join(cwd, '.tf', 'review', hash);
   mkdirSync(dir, { recursive: true });
   writeFileSync(path.join(dir, 'comment.toml'), toml);
-  for (const [name, bytes] of Object.entries(images)) { writeFileSync(path.join(dir, name), bytes); }
+  for (const [name, bytes] of Object.entries(images)) {
+    writeFileSync(path.join(dir, name), bytes);
+  }
 };
 
 const flag = (level: number, comment: string, reviewed = '') =>
@@ -29,18 +31,31 @@ const serve = (cwd: string, port: number, log: string) => {
   writeFileSync(path.join(cwd, '.twilightfactory.toml'), `[review.server]\nport = ${port}\n`);
   const env = startLoop(cwd, { ...process.env, ...proxyEnv('review/review-files', log), GH_TOKEN: 'gho_review' });
   const child: ChildProcess = spawn('node', [cli, 'review-server'], { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
-  onTestFinished(() => { child.kill('SIGKILL'); });
+  onTestFinished(() => {
+    child.kill('SIGKILL');
+  });
   return new Promise<string>((resolve, reject) => {
     let out = '';
     child.stdout?.on('data', chunk => {
       out += String(chunk);
-      if (out.includes('\n')) { resolve(out.split('\n')[0] ?? ''); }
+      if (out.includes('\n')) {
+        resolve(out.split('\n')[0] ?? '');
+      }
     });
     child.on('exit', code => reject(new Error(`review-server exited ${code} before printing a URL`)));
   });
 };
 
-interface Listed { hash: string; level: number; html: string; images: string[]; reviewed: boolean; source: string | null; created: string | null; pending: boolean }
+interface Listed {
+  hash: string;
+  level: number;
+  html: string;
+  images: string[];
+  reviewed: boolean;
+  source: string | null;
+  created: string | null;
+  pending: boolean;
+}
 
 const list = async (url: string) => (await (await fetch(`${url}api/reviews`)).json()) as Listed[];
 
@@ -55,7 +70,11 @@ test('The review site lists review files unreviewed first, by level, with the co
   const answer = await fetch(`${url}api/reviews`);
   expect(answer.headers.get('content-type')).toContain('application/json');
   const rows = (await answer.json()) as Listed[];
-  expect(rows.map(({ hash, reviewed }) => [hash, reviewed])).toEqual([['cccc', false], ['aaaa', false], ['bbbb', true]]);
+  expect(rows.map(({ hash, reviewed }) => [hash, reviewed])).toEqual([
+    ['cccc', false],
+    ['aaaa', false],
+    ['bbbb', true],
+  ]);
   expect(rows[1]?.html).toContain('<strong>guess</strong>');
   expect(rows[1]).toMatchObject({ source: 'issue #1445', created: '2026-12-07T11:30:00.000Z' });
   expect(rows[0]?.images).toEqual(['shot.png']);
@@ -70,7 +89,8 @@ test('The review site lists review files unreviewed first, by level, with the co
 // origin/main, pushed, with a PR that has auto-merge on.
 test('Marking a review file reviewed pushes [reviewed] by and on on a branch from main and opens a PR with auto-merge on', async () => {
   const cwd = gitRepo();
-  const git = (dir: string, ...args: string[]) => execFileSync('git', ['-c', 'user.name=tf', '-c', 'user.email=tf@example.com', ...args], { cwd: dir, encoding: 'utf8' }).trim();
+  const git = (dir: string, ...args: string[]) =>
+    execFileSync('git', ['-c', 'user.name=tf', '-c', 'user.email=tf@example.com', ...args], { cwd: dir, encoding: 'utf8' }).trim();
   // The server's config and tf's per-checkout folder are this spec's setup, not the mark's doing.
   writeFileSync(path.join(cwd, '.git', 'info', 'exclude'), '.twilightfactory.toml\n.twilightfactory/\n');
   review(cwd, 'dddd', flag(1, 'Could lose work.'));

@@ -4,7 +4,9 @@ import { afterEach, expect, test } from 'vitest';
 
 const started: ChildProcess[] = [];
 afterEach(() => {
-  for (const child of started.splice(0)) { child.kill('SIGKILL'); }
+  for (const child of started.splice(0)) {
+    child.kill('SIGKILL');
+  }
 });
 
 // The Claude Code mod follows `tf run`'s journal and refreshes on each `changed:` line, so the loop says when GitHub moved (#670).
@@ -14,7 +16,9 @@ test('tf run prints changed: issues each time GitHub answers a different open is
   const child = spawn(cli[0], [...cli.slice(1), 'run'], { cwd: gitRepo(), env, stdio: ['ignore', 'pipe', 'pipe'] });
   started.push(child);
   let output = '';
-  child.stdout.on('data', (chunk: Buffer) => { output += chunk.toString(); });
+  child.stdout.on('data', (chunk: Buffer) => {
+    output += chunk.toString();
+  });
   const changes = () => output.match(/^changed: issues$/gm)?.length ?? 0;
   await expect.poll(changes, { timeout: 15_000 }).toBeGreaterThan(0);
   await sleep(1000);

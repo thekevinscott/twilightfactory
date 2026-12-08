@@ -28,8 +28,16 @@ test('The dot spins on a row whose pull request has an agent at work, though the
   const fifo = path.join(mkdtempSync(path.join(tmpdir(), 'tf-journal-')), 'journal');
   execFileSync('mkfifo', [fifo]);
   const journal = createWriteStream(fifo);
-  onTestFinished(() => { journal.end(); });
-  const env = { ...proxyEnv('claude-code/spin-pr-agent', log), GH_TOKEN: 'gho_mod', TF_JOURNAL: fifo, TF_SPIN_FRAME: '0', CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1' };
+  onTestFinished(() => {
+    journal.end();
+  });
+  const env = {
+    ...proxyEnv('claude-code/spin-pr-agent', log),
+    GH_TOKEN: 'gho_mod',
+    TF_JOURNAL: fifo,
+    TF_SPIN_FRAME: '0',
+    CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
+  };
   const term = startClaude(terminal, { mod, env, cols: 160, cwd });
   await expectTerminal(term.getByText(/#91 Open and in review/)).toBeVisible({ timeout: 15_000 });
   journal.write(`agent: start ${JSON.stringify({ kind: 'pr', number: 92, dir, stateFile })}\n`);

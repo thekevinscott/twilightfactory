@@ -76,19 +76,21 @@ const unit = (name: string) => (call: string[]) => call.some(arg => arg.startsWi
 
 test("It starts tf's loop as a systemd user unit named for the repository, stopped once no unit wants it", async ({ terminal }) => {
   const { calls, cwd } = await startLogged(terminal);
-  await expect.poll(() => calls().find(unit('tf-run-')), { timeout: 15_000 }).toEqual([
-    '--user',
-    '--collect',
-    '--unit=tf-run-thekevinscott-twilightfactory',
-    '--property=StopWhenUnneeded=yes',
-    '--property=Restart=on-success',
-    '--property=RestartSec=1',
-    `--working-directory=${cwd}`,
-    '--setenv=GH_TOKEN',
-    'node',
-    path.join(path.dirname(mod), 'dist/cli.js'),
-    'run',
-  ]);
+  await expect
+    .poll(() => calls().find(unit('tf-run-')), { timeout: 15_000 })
+    .toEqual([
+      '--user',
+      '--collect',
+      '--unit=tf-run-thekevinscott-twilightfactory',
+      '--property=StopWhenUnneeded=yes',
+      '--property=Restart=on-success',
+      '--property=RestartSec=1',
+      `--working-directory=${cwd}`,
+      '--setenv=GH_TOKEN',
+      'node',
+      path.join(path.dirname(mod), 'dist/cli.js'),
+      'run',
+    ]);
 });
 
 // The focus ring draws its row in reverse video.
@@ -138,7 +140,9 @@ test("It heads each issue with the icon of its state in tf's issue machine", asy
   await expectTerminal(term.getByText(/◯ #90 Open since last week/)).toBeVisible();
 });
 
-test('It starts a unit that lives as long as this Claude Code process and wants the loop, so the loop stops after the last session exits', async ({ terminal }) => {
+test('It starts a unit that lives as long as this Claude Code process and wants the loop, so the loop stops after the last session exits', async ({
+  terminal,
+}) => {
   const { calls } = await startLogged(terminal);
   await expect.poll(() => calls().find(unit('tf-run-')), { timeout: 15_000 }).toBeDefined();
   const session = calls().find(unit('tf-session-')) ?? [];
@@ -163,7 +167,12 @@ test('It starts a unit that lives as long as this Claude Code process and wants 
 test('It starts no spec reviewer on a merged pull request that edits a spec', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const journal = loopJournal();
-  startClaude(terminal, { mod, env: { ...proxyEnv('tf-mod/merged-spec-edit', log), GH_TOKEN: 'gho_mod', TF_JOURNAL: journal.file }, cols: 160, cwd: gitRepo() });
+  startClaude(terminal, {
+    mod,
+    env: { ...proxyEnv('tf-mod/merged-spec-edit', log), GH_TOKEN: 'gho_mod', TF_JOURNAL: journal.file },
+    cols: 160,
+    cwd: gitRepo(),
+  });
   const stateReads = () => requestLog(loopLog(log)).filter(({ method, url }) => method === 'GET' && url.includes('/actions/workflows/tests.yml/runs')).length;
   await expect.poll(stateReads, { timeout: 30_000 }).toBeGreaterThan(0);
   await journal.refreshes(stateReads, 3);

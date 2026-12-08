@@ -41,19 +41,21 @@ const details = ({ mergeStateStatus = 'BLOCKED', enabledAt = minutesAgo(60), con
         labels: { nodes: [] },
         closingIssuesReferences: { nodes: [{ number: 39 }] },
         commits: {
-          nodes: [{
-            commit: {
-              committedDate: minutesAgo(90),
-              statusCheckRollup: {
-                contexts: {
-                  nodes: [
-                    { __typename: 'CheckRun', name: 'Main is green', conclusion, completedAt: minutesAgo(30), isRequired: true },
-                    { __typename: 'CheckRun', name: 'lint', conclusion: 'FAILURE', completedAt: minutesAgo(30), isRequired: false },
-                  ],
+          nodes: [
+            {
+              commit: {
+                committedDate: minutesAgo(90),
+                statusCheckRollup: {
+                  contexts: {
+                    nodes: [
+                      { __typename: 'CheckRun', name: 'Main is green', conclusion, completedAt: minutesAgo(30), isRequired: true },
+                      { __typename: 'CheckRun', name: 'lint', conclusion: 'FAILURE', completedAt: minutesAgo(30), isRequired: false },
+                    ],
+                  },
                 },
               },
             },
-          }],
+          ],
         },
       },
     },
@@ -63,9 +65,15 @@ const details = ({ mergeStateStatus = 'BLOCKED', enabledAt = minutesAgo(60), con
 const github = (blocked: Blocked = {}) =>
   fakeGitHub(({ url }: Request) => {
     const { pathname } = new URL(url);
-    if (pathname.endsWith('/graphql')) { return details(blocked); }
-    if (/\/pulls\/\d+$/.test(pathname)) { return { mergeable_state: 'blocked' }; }
-    if (pathname.endsWith('/comments')) { return []; }
+    if (pathname.endsWith('/graphql')) {
+      return details(blocked);
+    }
+    if (/\/pulls\/\d+$/.test(pathname)) {
+      return { mergeable_state: 'blocked' };
+    }
+    if (pathname.endsWith('/comments')) {
+      return [];
+    }
     return {};
   });
 

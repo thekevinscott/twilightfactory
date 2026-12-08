@@ -1,4 +1,4 @@
-import * as gh from "twilight-gh";
+import * as gh from 'twilight-gh';
 
 type Octokit = ReturnType<typeof gh.client>;
 
@@ -8,7 +8,7 @@ export interface IssueStatus {
   number: number;
   title: string;
   url: string;
-  state: "open" | "closed";
+  state: 'open' | 'closed';
   stateReason?: string; // GitHub's: `completed`, `not_planned`, ...
   progress?: { done: number; total: number };
   subIssues?: IssueStatus[];
@@ -24,16 +24,17 @@ const issueStatus = (issue: ApiIssue | gh.SubIssue): IssueStatus => ({
   number: issue.number,
   title: issue.title,
   url: issue.html_url,
-  state: issue.closed_at === null ? "open" : "closed",
+  state: issue.closed_at === null ? 'open' : 'closed',
   stateReason: issue.state_reason ?? undefined,
 });
-const iceboxed = (issue: ApiIssue): boolean =>
-  issue.labels.some(label => (typeof label === "string" ? label : label.name) === gh.ICEBOX_LABEL);
+const iceboxed = (issue: ApiIssue): boolean => issue.labels.some(label => (typeof label === 'string' ? label : label.name) === gh.ICEBOX_LABEL);
 const shown = (issue: ApiIssue): boolean => !(issue.pull_request || iceboxed(issue));
 
 const withSubIssues = async (github: Octokit, repo: string, issue: ApiIssue): Promise<IssueStatus> => {
   const summary = issue.sub_issues_summary;
-  if (!summary?.total) { return issueStatus(issue); }
+  if (!summary?.total) {
+    return issueStatus(issue);
+  }
   const data = await gh.subIssueList(github, repo, issue.number);
   return {
     ...issueStatus(issue),
@@ -54,9 +55,7 @@ export const listedIssue = async (github: Octokit, repo: string, number: number)
 // The issue list carries each epic's sub-issue counts, so only epics cost a request.
 export const paneIssues = async (github: Octokit, repo: string): Promise<IssueStatus[]> => {
   const open = await openList(github, repo);
-  const issues = await Promise.all(
-    open.filter(issue => shown(issue) && issue.closed_at === null).map(issue => withSubIssues(github, repo, issue)),
-  );
+  const issues = await Promise.all(open.filter(issue => shown(issue) && issue.closed_at === null).map(issue => withSubIssues(github, repo, issue)));
   const nested = new Set(issues.flatMap(issue => issue.subIssues ?? []).map(sub => sub.number));
   return issues.filter(issue => !nested.has(issue.number));
 };
@@ -82,7 +81,7 @@ export interface TfNote {
 const TF_MARKER = /^<!-- tf:.*-->$/;
 
 export const tfNotes = async (github: Octokit, repo: string): Promise<TfNote[]> =>
-  (await gh.recentRepoComments(github, repo)).flatMap(({ issue_url: url, body = "", created_at: at }) => {
+  (await gh.recentRepoComments(github, repo)).flatMap(({ issue_url: url, body = '', created_at: at }) => {
     const lines = body.split(/\r?\n/).map(line => line.trim());
-    return lines.some(line => TF_MARKER.test(line)) ? [{ number: Number(url.split("/").at(-1)), text: lines.find(Boolean) ?? "", at }] : [];
+    return lines.some(line => TF_MARKER.test(line)) ? [{ number: Number(url.split('/').at(-1)), text: lines.find(Boolean) ?? '', at }] : [];
   });

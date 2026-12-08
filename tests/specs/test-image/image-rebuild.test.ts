@@ -40,6 +40,6 @@ test('A second run.sh call with no Dockerfile change does not rebuild the test i
   run();
 
   const calls = readFileSync(join(dir, 'calls'), 'utf8').split('\n').filter(Boolean);
-  expect(calls.some((call) => / run /.test(call))).toBe(true);
-  expect(calls.filter((call) => /^build|--build/.test(call))).toEqual([]);
+  expect(calls.some(call => / run /.test(call))).toBe(true);
+  expect(calls.filter(call => /^build|--build/.test(call))).toEqual([]);
 });

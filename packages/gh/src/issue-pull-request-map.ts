@@ -1,9 +1,9 @@
-import type { Octokit } from "@octokit/rest";
-import type { IssuePullRequest } from "./fix-pull-requests.js";
-import type { GH } from "./gh.js";
+import type { Octokit } from '@octokit/rest';
+import type { IssuePullRequest } from './fix-pull-requests.js';
+import type { GH } from './gh.js';
 
 const split = (repo: string) => {
-  const [owner = "", name = ""] = repo.split("/");
+  const [owner = '', name = ''] = repo.split('/');
   return { owner, repo: name };
 };
 
@@ -18,7 +18,7 @@ interface Node {
   closingIssuesReferences: { nodes: { number: number }[] };
 }
 
-const fields = "number url headRefName headRefOid merged closed isDraft closingIssuesReferences(first: 20) { nodes { number } }";
+const fields = 'number url headRefName headRefOid merged closed isDraft closingIssuesReferences(first: 20) { nodes { number } }';
 
 // Every open pull request, and the recently updated ones so a merge or close is in it too.
 const query = `query IssuePullRequestMap($owner: String!, $repo: String!) {
@@ -46,12 +46,14 @@ const linked = (node: Node): Linked => ({
 const read = async (github: Octokit, repo: string): Promise<Map<number, Linked>> => {
   const result = await github.graphql<{ repository: { open: { nodes: Node[] }; recent: { nodes: Node[] } } }>(query, split(repo));
   const pulls = new Map<number, Linked>();
-  for (const node of [...result.repository.recent.nodes, ...result.repository.open.nodes]) { pulls.set(node.number, linked(node)); }
+  for (const node of [...result.repository.recent.nodes, ...result.repository.open.nodes]) {
+    pulls.set(node.number, linked(node));
+  }
   return pulls;
 };
 
 // Opened, edited (a new `Fixes #N`) and closed change who closes what.
-const CHANGES = ["pull_request.opened", "pull_request.edited", "pull_request.closed"] as const;
+const CHANGES = ['pull_request.opened', 'pull_request.edited', 'pull_request.closed'] as const;
 
 export interface IssuePullRequestMap {
   // Like `issuePullRequests`: newest first, and one closed unmerged only when `closed` asks for it.
@@ -69,7 +71,9 @@ export interface IssuePullRequestMap {
 export const issuePullRequestMap = (events: GH, github: Octokit, repo: string): IssuePullRequestMap => {
   let version = 0;
   let last: { version: number; pulls: Promise<Map<number, Linked>> } | undefined;
-  const stale = () => { version += 1; };
+  const stale = () => {
+    version += 1;
+  };
   // Subscribed on the first ask, so a map nobody reads polls nothing.
   let stops: (() => void)[] | undefined;
   const pulls = () => {
@@ -80,7 +84,9 @@ export const issuePullRequestMap = (events: GH, github: Octokit, repo: string): 
       last = entry;
       // A failed read is not kept, so the next ask tries again.
       pending.catch(() => {
-        if (last === entry) { last = undefined; }
+        if (last === entry) {
+          last = undefined;
+        }
       });
     }
     return last.pulls;
@@ -101,7 +107,9 @@ export const issuePullRequestMap = (events: GH, github: Octokit, repo: string): 
     stop: () => {
       const subscribed = stops ?? [];
       stops = undefined;
-      for (const stop of subscribed) { stop(); }
+      for (const stop of subscribed) {
+        stop();
+      }
     },
   };
 };

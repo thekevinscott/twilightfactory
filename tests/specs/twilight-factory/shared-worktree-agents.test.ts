@@ -33,9 +33,15 @@ const pr = (autoMerge: boolean): OpenPullRequest => ({
 const conflicted = () =>
   fakeGitHub(({ url }: Request) => {
     const { pathname } = new URL(url);
-    if (/\/pulls\/\d+$/.test(pathname)) { return { mergeable_state: 'dirty' }; }
-    if (pathname.endsWith('/comments')) { return []; }
-    if (pathname.includes('/commits/')) { return { commit: { committer: { date: '2026-12-01T00:00:00Z' } } }; }
+    if (/\/pulls\/\d+$/.test(pathname)) {
+      return { mergeable_state: 'dirty' };
+    }
+    if (pathname.endsWith('/comments')) {
+      return [];
+    }
+    if (pathname.includes('/commits/')) {
+      return { commit: { committer: { date: '2026-12-01T00:00:00Z' } } };
+    }
     return {};
   });
 
@@ -46,7 +52,12 @@ const tickWhileIssueAgentWorks = async (autoMerge: boolean) => {
   working(cwd, 'issue-12', '.state/agent/agent.json');
   const fake = conflicted();
   const started: AgentRequest[] = [];
-  const requests: AgentRequests = { start: request => { started.push(request); }, stop: () => undefined };
+  const requests: AgentRequests = {
+    start: request => {
+      started.push(request);
+    },
+    stop: () => undefined,
+  };
   const state = await tickPullRequest({ github: fake.github, repo, cwd, requests }, pr(autoMerge));
   return { state, started, queries: graphql(fake.requests) };
 };
@@ -76,7 +87,9 @@ const events = () => {
     },
     emit: (type: string, data: unknown) => {
       for (const [listened, handler] of handlers) {
-        if (type === listened || type.startsWith(`${listened}.`)) { handler({ type, key: '', data, via: 'poll' }); }
+        if (type === listened || type.startsWith(`${listened}.`)) {
+          handler({ type, key: '', data, via: 'poll' });
+        }
       }
     },
   };
@@ -94,13 +107,25 @@ test('A claimed issue starts no agent while its pull request agent works in the 
     github,
     repo,
     cwd,
-    launch: () => async (_worktree, stateFile) => { launched.push(stateFile); },
-    onError: error => { errors.push(error); },
+    launch: () => async (_worktree, stateFile) => {
+      launched.push(stateFile);
+    },
+    onError: error => {
+      errors.push(error);
+    },
   });
   source.emit('issues.opened', {
-    number: 12, title: 'Issue 12', body: '', state: 'open', labels: ['claim'], author: 'kevin', url: `https://github.com/${repo}/issues/12`,
+    number: 12,
+    title: 'Issue 12',
+    body: '',
+    state: 'open',
+    labels: ['claim'],
+    author: 'kevin',
+    url: `https://github.com/${repo}/issues/12`,
   });
-  for (let tick = 0; tick < 3; tick += 1) { await machines.tick(); }
+  for (let tick = 0; tick < 3; tick += 1) {
+    await machines.tick();
+  }
   expect(existsSync(path.join(cwd, '.worktrees/issue-12/.state/agent/agent.json'))).toBe(false);
   expect(launched).toEqual([]);
   expect(requests.filter(({ method }) => method !== 'GET')).toEqual([]);

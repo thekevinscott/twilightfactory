@@ -1,4 +1,4 @@
-import type { Octokit } from "@octokit/rest";
+import type { Octokit } from '@octokit/rest';
 
 const markReadyMutation = `
 mutation MarkPullRequestReady($pullRequestId: ID!) {

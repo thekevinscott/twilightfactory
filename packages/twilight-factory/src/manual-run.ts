@@ -1,5 +1,5 @@
-import { setTimeout as sleep } from "node:timers/promises";
-import * as gh from "twilight-gh";
+import { setTimeout as sleep } from 'node:timers/promises';
+import * as gh from 'twilight-gh';
 
 // How often, and for how long, tf looks for a run it dispatched from the status menu: up to a minute.
 const LISTED_POLL_MS = 2000;
@@ -26,7 +26,7 @@ const showWhenListed = async (runs: Runs, before: number | undefined, show: () =
 // Dispatched like tf's own runs, so the state machine sees an ordinary run.
 export const manualRun = async (token: string, app: gh.AppConfig | undefined, repo: string, kind: gh.Kind, show: () => void, alive: () => boolean) => {
   const source = new gh.GH({ github: gh.client(token), repo, interval: LISTED_POLL_MS, onError: () => undefined });
-  const runs = gh.stream(source, "main.run");
+  const runs = gh.stream(source, 'main.run');
   try {
     // A failed first read only makes the first listed run count as new.
     const before = (await within(runs, LISTED_POLL_MS))?.value?.id;

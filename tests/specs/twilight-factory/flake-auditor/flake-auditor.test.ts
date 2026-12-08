@@ -29,11 +29,16 @@ test('/flakes starts the flake auditor, which reads the history of tests runs on
   await expectTerminal(term.getByText('claude-opus-5-5')).toBeVisible();
   term.write('/flakes');
   // Commands typed during startup are held in the editor, so Enter is pressed until the auditor asks its model.
-  await vi.waitFor(() => {
-    if (requestLog(requests.log).some(asksTheModel)) { return; }
-    term.keyEnter();
-    throw new Error('the flake auditor has not started');
-  }, { timeout: 15_000, interval: 500 });
+  await vi.waitFor(
+    () => {
+      if (requestLog(requests.log).some(asksTheModel)) {
+        return;
+      }
+      term.keyEnter();
+      throw new Error('the flake auditor has not started');
+    },
+    { timeout: 15_000, interval: 500 },
+  );
   await vi.waitFor(() => expect(requestLog(requests.log).filter(asksTheModel).length).toBeGreaterThanOrEqual(2), { timeout: 30_000, interval: 200 });
   const [first, afterRuns] = requestLog(requests.log).filter(asksTheModel);
   expect(String(first?.body)).toContain('flaky');

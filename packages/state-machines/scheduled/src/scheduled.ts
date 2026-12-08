@@ -1,11 +1,11 @@
-import { CronExpressionParser } from "cron-parser";
-import { machine } from "twilight-state-machine";
+import { CronExpressionParser } from 'cron-parser';
+import { machine } from 'twilight-state-machine';
 
-export type ScheduledState = "NEW_RUN" | "AGENT" | "WAIT";
+export type ScheduledState = 'NEW_RUN' | 'AGENT' | 'WAIT';
 
 // The agent machine's state file, plus `due`: the cron fire this run answers.
 export interface ScheduledStateFile {
-  state: "not-started" | "working" | "complete";
+  state: 'not-started' | 'working' | 'complete';
   tries: number;
   pid?: number;
   seen?: string;
@@ -31,17 +31,27 @@ export type ScheduledInputs = { [K in keyof ScheduledInput]: AsyncIterable<Sched
 
 // prev() is strictly before currentDate, so a fire at exactly `now` counts.
 export const latestFire = (cron: string, now: number): string =>
-  CronExpressionParser.parse(cron, { currentDate: new Date(now + 1), tz: "UTC" }).prev().toISOString() ?? "";
+  CronExpressionParser.parse(cron, { currentDate: new Date(now + 1), tz: 'UTC' })
+    .prev()
+    .toISOString() ?? '';
 
 // The cron's first fire after `now`, as an ISO string.
 export const nextFire = (cron: string, now: number): string =>
-  CronExpressionParser.parse(cron, { currentDate: new Date(now), tz: "UTC" }).next().toISOString() ?? "";
+  CronExpressionParser.parse(cron, { currentDate: new Date(now), tz: 'UTC' })
+    .next()
+    .toISOString() ?? '';
 
 export const scheduledState = ({ cron, running, due, now, failing, runWhileFailing }: ScheduledInput): ScheduledState => {
-  if (running) { return "AGENT"; }
-  if (failing && !runWhileFailing) { return "WAIT"; }
-  if (due === undefined) { return "NEW_RUN"; }
-  return Date.parse(latestFire(cron, now)) > Date.parse(due) ? "NEW_RUN" : "WAIT";
+  if (running) {
+    return 'AGENT';
+  }
+  if (failing && !runWhileFailing) {
+    return 'WAIT';
+  }
+  if (due === undefined) {
+    return 'NEW_RUN';
+  }
+  return Date.parse(latestFire(cron, now)) > Date.parse(due) ? 'NEW_RUN' : 'WAIT';
 };
 
 export const scheduledMachine = (inputs: ScheduledInputs): AsyncGenerator<ScheduledState, void, undefined> => machine(inputs, scheduledState);

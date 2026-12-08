@@ -14,13 +14,19 @@ const behindRepo = (ahead: number, minutes: number) => {
   const dir = mkdtempSync(path.join(tmpdir(), 'tf-mod-behind-'));
   const date = new Date(Date.now() - minutes * 60_000).toISOString();
   const git = (...args: string[]) =>
-    execFileSync('git', ['-c', 'user.name=tf', '-c', 'user.email=tf@example.com', ...args], { cwd: dir, encoding: 'utf8', env: { ...process.env, GIT_COMMITTER_DATE: date } }).trim();
+    execFileSync('git', ['-c', 'user.name=tf', '-c', 'user.email=tf@example.com', ...args], {
+      cwd: dir,
+      encoding: 'utf8',
+      env: { ...process.env, GIT_COMMITTER_DATE: date },
+    }).trim();
   git('init', '-q', '-b', 'main');
   git('config', 'protocol.https.allow', 'never');
   git('remote', 'add', 'origin', 'https://github.com/thekevinscott/twilightfactory.git');
   git('commit', '-q', '--allow-empty', '-m', 'init');
   const main = git('rev-parse', 'HEAD');
-  for (let i = 0; i < ahead; i += 1) { git('commit', '-q', '--allow-empty', '-m', `merged ${i}`); }
+  for (let i = 0; i < ahead; i += 1) {
+    git('commit', '-q', '--allow-empty', '-m', `merged ${i}`);
+  }
   git('update-ref', 'refs/remotes/origin/main', 'HEAD');
   git('reset', '-q', '--hard', main);
   return dir;

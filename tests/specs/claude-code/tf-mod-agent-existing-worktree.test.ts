@@ -16,7 +16,7 @@ const holdsFocus = (term: ReturnType<typeof startClaude>, text: string) => () =>
 };
 
 // #941: an earlier start left .worktrees/issue-91 and branch issue-91 behind, with no agent in it.
-test("Starting an agent on an issue whose worktree already exists starts it there", async ({ terminal }) => {
+test('Starting an agent on an issue whose worktree already exists starts it there', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const cwd = gitRepo();
   execFileSync('git', ['worktree', 'add', '-q', path.join(cwd, '.worktrees/issue-91'), '-b', 'issue-91', 'origin/main'], { cwd, stdio: 'ignore' });
@@ -26,7 +26,9 @@ test("Starting an agent on an issue whose worktree already exists starts it ther
   term.write('\x18');
   term.write('\t');
   await vi.waitFor(() => {
-    if (!holdsFocus(term, '#91 Open and in review')()) { throw new Error('#91 does not hold the focus'); }
+    if (!holdsFocus(term, '#91 Open and in review')()) {
+      throw new Error('#91 does not hold the focus');
+    }
   });
   term.write('\r');
   await expectTerminal(term.getByText('start agent')).toBeVisible({ timeout: 15_000 });

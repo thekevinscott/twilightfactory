@@ -8,7 +8,9 @@ import { checkout, fakeGitHub, repo } from './implementors/fakes.ts';
 // #1164: re-claiming a finished issue must start a new agent, which only a change on the target does. A comment is one.
 // #1463: with no complete label, the agent's state file says it finished.
 
-afterEach(() => { process.exitCode = undefined; });
+afterEach(() => {
+  process.exitCode = undefined;
+});
 
 const claimWith = async (state: object | undefined) => {
   const { cwd } = checkout();
@@ -36,9 +38,19 @@ test('Claiming an issue no agent finished posts no comment', async () => {
 
 // #1668: a failing-main fix whose agent finished with its PR still open has nothing new on the issue; its PR's agent is
 // the one to start again, and a comment on the PR does that.
-const openPullRequest = { data: { repository: { issue: { closedByPullRequestsReferences: { nodes: [
-  { number: 40, url: 'https://github.com/o/r/pull/40', headRefName: 'issue-12', headRefOid: 'abc', merged: false, closed: false, isDraft: false },
-] } } } } };
+const openPullRequest = {
+  data: {
+    repository: {
+      issue: {
+        closedByPullRequestsReferences: {
+          nodes: [
+            { number: 40, url: 'https://github.com/o/r/pull/40', headRefName: 'issue-12', headRefOid: 'abc', merged: false, closed: false, isDraft: false },
+          ],
+        },
+      },
+    },
+  },
+};
 
 const claimWithPullRequest = async (state: object) => {
   const { cwd } = checkout();
@@ -46,7 +58,9 @@ const claimWithPullRequest = async (state: object) => {
   mkdirSync(path.dirname(file), { recursive: true });
   writeFileSync(file, JSON.stringify(state));
   const { github, requests } = fakeGitHub(({ method, url }) => {
-    if (url.endsWith('/graphql')) { return openPullRequest; }
+    if (url.endsWith('/graphql')) {
+      return openPullRequest;
+    }
     return method === 'POST' && url.endsWith('/labels') ? [{ name: 'claim' }] : {};
   });
   await claimIssue(cwd, 12, async () => ({ github, repo }));

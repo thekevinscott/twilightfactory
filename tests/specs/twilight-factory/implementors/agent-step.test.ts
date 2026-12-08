@@ -21,8 +21,12 @@ const setup = (extra: Partial<AgentTarget> = {}) => {
     branch: 'issue-12',
     from: 'main',
     stateFile: STATE_FILE,
-    launch: async (worktree, _stateFile, seen) => { launched.push({ dir: worktree, seen }); },
-    deliver: async worktree => { delivered.push(worktree); },
+    launch: async (worktree, _stateFile, seen) => {
+      launched.push({ dir: worktree, seen });
+    },
+    deliver: async worktree => {
+      delivered.push(worktree);
+    },
     delivered: async () => false,
     keepStateFile: true,
     ...extra,

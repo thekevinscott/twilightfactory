@@ -1,7 +1,7 @@
-import type { Octokit } from "@octokit/rest";
+import type { Octokit } from '@octokit/rest';
 
 const split = (repo: string) => {
-  const [owner = "", name = ""] = repo.split("/");
+  const [owner = '', name = ''] = repo.split('/');
   return { owner, repo: name };
 };
 
@@ -13,38 +13,39 @@ export interface FailedJob {
   failingTests?: string[];
 }
 
-const STEP_FAILED = new Set(["failure", "timed_out", "cancelled"]);
+const STEP_FAILED = new Set(['failure', 'timed_out', 'cancelled']);
 
 // A test step is one named for tests that the failure skipped; tf's tests.yml runs `just test` after setup.
 const skippedTests = (steps: { name: string; conclusion: string | null }[], failedAt: number) =>
-  steps.slice(failedAt + 1).some(step => step.conclusion === "skipped" && /\btest\b/i.test(step.name));
+  steps.slice(failedAt + 1).some(step => step.conclusion === 'skipped' && /\btest\b/i.test(step.name));
 
 const TIMESTAMP = /^\d{4}-\d\d-\d\dT[\d:.]+Z /;
 // biome-ignore lint/suspicious/noControlCharactersInRegex: strips ANSI colour codes from job logs.
 const ANSI = /\x1b\[[0-9;]*m/g;
 const ERROR_LINE = /^(?:##\[error\]|\w*Error:|error:|fatal:)/i;
-const EXIT_CODE = "##[error]Process completed with exit code";
+const EXIT_CODE = '##[error]Process completed with exit code';
 
 // The first error-looking line in the failed step's section, before GitHub's generic exit-code line.
 const errorLine = (log: string, step: string): string | undefined => {
-  const lines = log.split("\n").map(line => line.replace(TIMESTAMP, "").replace(ANSI, "").trim());
+  const lines = log.split('\n').map(line => line.replace(TIMESTAMP, '').replace(ANSI, '').trim());
   const start = Math.max(0, lines.indexOf(`##[group]${step}`));
   const section = lines.slice(start);
-  return section.find(line => ERROR_LINE.test(line) && !line.startsWith(EXIT_CODE))
-    ?? section.find(line => line.startsWith(EXIT_CODE))?.replace("##[error]", "");
+  return (
+    section.find(line => ERROR_LINE.test(line) && !line.startsWith(EXIT_CODE)) ?? section.find(line => line.startsWith(EXIT_CODE))?.replace('##[error]', '')
+  );
 };
 
 const FAIL = /^FAIL\s+(?<name>\S+ > .+)$/;
 const MAX_FAILING_TESTS = 10;
 const MAX_MESSAGE_LINES = 6;
 
-const endsMessage = (line: string) => FAIL.test(line) || line.startsWith("⎯") || line.startsWith("##[");
+const endsMessage = (line: string) => FAIL.test(line) || line.startsWith('⎯') || line.startsWith('##[');
 
 // The lines after a `FAIL` line: its error, up to its `❯ file:line` location.
 const failureMessage = (after: string[]): string[] => {
   const end = after.findIndex(endsMessage);
   const section = end < 0 ? after : after.slice(0, end);
-  const location = section.find(line => line.startsWith("❯"));
+  const location = section.find(line => line.startsWith('❯'));
   const before = location ? section.slice(0, section.indexOf(location)) : section;
   const message = before.filter(Boolean).slice(0, MAX_MESSAGE_LINES);
   return location ? [...message, location] : message;
@@ -52,13 +53,13 @@ const failureMessage = (after: string[]): string[] => {
 
 // Vitest's summary names each failing test as `FAIL file > name`, then its error.
 const failingTests = (log: string): string[] => {
-  const lines = log.split("\n").map(line => line.replace(TIMESTAMP, "").replace(ANSI, "").trim());
+  const lines = log.split('\n').map(line => line.replace(TIMESTAMP, '').replace(ANSI, '').trim());
   const found = new Map<string, string>();
   for (const [index, line] of lines.entries()) {
     const name = FAIL.exec(line)?.groups?.name;
     if (name && !found.has(name) && found.size < MAX_FAILING_TESTS) {
       const message = failureMessage(lines.slice(index + 1));
-      found.set(name, [name, ...message.map(text => `  ${text}`)].join("\n"));
+      found.set(name, [name, ...message.map(text => `  ${text}`)].join('\n'));
     }
   }
   return Array.from(found.values());
@@ -71,23 +72,27 @@ export const jobLog = async (github: Octokit, repo: string, jobId: number): Prom
 
 // Every failed job of a run, with the line that says why its tests never ran, or its failing tests.
 export const failedJobs = async (github: Octokit, repo: string, runId: number): Promise<FailedJob[]> => {
-  const { data } = await github.rest.actions.listJobsForWorkflowRun({ ...split(repo), run_id: runId, filter: "latest", per_page: 100 });
+  const { data } = await github.rest.actions.listJobsForWorkflowRun({ ...split(repo), run_id: runId, filter: 'latest', per_page: 100 });
   const jobs = data.jobs.filter(job => job.conclusion !== null && STEP_FAILED.has(job.conclusion));
-  return Promise.all(jobs.map(async job => {
-    const steps = (job.steps ?? []).map(({ name, conclusion }) => ({ name, conclusion }));
-    const failedAt = steps.findIndex(({ conclusion }) => conclusion !== null && STEP_FAILED.has(conclusion));
-    const failedStep = steps[failedAt]?.name ?? "unknown";
-    const failed: FailedJob = { name: job.name, step: failedStep, testsRan: true };
-    const log = await jobLog(github, repo, job.id).catch(() => "");
-    if (failedAt < 0 || !skippedTests(steps, failedAt)) {
-      const tests = failingTests(log);
-      if (tests.length > 0) { failed.failingTests = tests; }
+  return Promise.all(
+    jobs.map(async job => {
+      const steps = (job.steps ?? []).map(({ name, conclusion }) => ({ name, conclusion }));
+      const failedAt = steps.findIndex(({ conclusion }) => conclusion !== null && STEP_FAILED.has(conclusion));
+      const failedStep = steps[failedAt]?.name ?? 'unknown';
+      const failed: FailedJob = { name: job.name, step: failedStep, testsRan: true };
+      const log = await jobLog(github, repo, job.id).catch(() => '');
+      if (failedAt < 0 || !skippedTests(steps, failedAt)) {
+        const tests = failingTests(log);
+        if (tests.length > 0) {
+          failed.failingTests = tests;
+        }
+        return failed;
+      }
+      failed.testsRan = false;
+      failed.error = errorLine(log, failedStep);
       return failed;
-    }
-    failed.testsRan = false;
-    failed.error = errorLine(log, failedStep);
-    return failed;
-  }));
+    }),
+  );
 };
 
 export interface JobAnnotations {
@@ -98,12 +103,14 @@ export interface JobAnnotations {
 
 // A failed job's annotations tell a test failure from a timeout, a cancel or a lost runner.
 export const failedJobAnnotations = async (github: Octokit, repo: string, runId: number): Promise<JobAnnotations[]> => {
-  const { data } = await github.rest.actions.listJobsForWorkflowRun({ ...split(repo), run_id: runId, filter: "latest", per_page: 100 });
+  const { data } = await github.rest.actions.listJobsForWorkflowRun({ ...split(repo), run_id: runId, filter: 'latest', per_page: 100 });
   const jobs = data.jobs.filter(job => job.conclusion !== null && STEP_FAILED.has(job.conclusion));
-  return Promise.all(jobs.map(async job => {
-    const { data: annotations } = await github.rest.checks.listAnnotations({ ...split(repo), check_run_id: job.id, per_page: 100 });
-    return { job: job.name, conclusion: job.conclusion ?? "", annotations: annotations.map(({ message }) => message ?? "").filter(Boolean) };
-  }));
+  return Promise.all(
+    jobs.map(async job => {
+      const { data: annotations } = await github.rest.checks.listAnnotations({ ...split(repo), check_run_id: job.id, per_page: 100 });
+      return { job: job.name, conclusion: job.conclusion ?? '', annotations: annotations.map(({ message }) => message ?? '').filter(Boolean) };
+    }),
+  );
 };
 
 export interface Job {
@@ -117,13 +124,13 @@ export interface Job {
 
 // Every job of a run's latest attempt, with when it started and finished.
 export const runJobs = async (github: Octokit, repo: string, runId: number): Promise<Job[]> => {
-  const { data } = await github.rest.actions.listJobsForWorkflowRun({ ...split(repo), run_id: runId, filter: "latest", per_page: 100 });
+  const { data } = await github.rest.actions.listJobsForWorkflowRun({ ...split(repo), run_id: runId, filter: 'latest', per_page: 100 });
   return data.jobs.map(job => ({
     id: job.id,
     name: job.name,
     status: job.status,
-    conclusion: job.conclusion ?? "",
+    conclusion: job.conclusion ?? '',
     startedAt: job.started_at,
-    completedAt: job.completed_at ?? "",
+    completedAt: job.completed_at ?? '',
   }));
 };

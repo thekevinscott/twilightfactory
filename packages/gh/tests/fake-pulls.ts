@@ -1,11 +1,11 @@
-import { Webhooks } from "@octokit/webhooks";
-import { expect, vi } from "vitest";
-import * as gh from "../src/index.js";
+import { Webhooks } from '@octokit/webhooks';
+import { expect, vi } from 'vitest';
+import * as gh from '../src/index.js';
 
-export const repo = "owner/name";
-export const secret = "shh";
-export const longAgo = "2020-01-01T00:00:00Z";
-export const listUrl = "https://api.github.com/repos/owner/name/pulls?state=all&sort=updated&direction=desc&per_page=100&page=1";
+export const repo = 'owner/name';
+export const secret = 'shh';
+export const longAgo = '2020-01-01T00:00:00Z';
+export const listUrl = 'https://api.github.com/repos/owner/name/pulls?state=all&sort=updated&direction=desc&per_page=100&page=1';
 
 export interface Pull {
   number: number;
@@ -30,9 +30,9 @@ export const pull = (number: number, extra: Partial<Pull> = {}): Pull => ({
   body: null,
   html_url: `https://github.com/owner/name/pull/${number}`,
   draft: false,
-  user: { login: "someone" },
+  user: { login: 'someone' },
   head: { ref: `branch-${number}` },
-  base: { ref: "main" },
+  base: { ref: 'main' },
   created_at: longAgo,
   updated_at: longAgo,
   closed_at: null,
@@ -62,15 +62,17 @@ const fakeGitHub = () => {
   const state = { pulls: [] as Pull[] };
   const requests: { url: string; ifNoneMatch: string | null }[] = [];
   const fetch = async (url: string, init: RequestInit) => {
-    const ifNoneMatch = new Headers(init.headers).get("if-none-match");
+    const ifNoneMatch = new Headers(init.headers).get('if-none-match');
     requests.push({ url, ifNoneMatch });
-    const page = Number(new URL(url).searchParams.get("page") ?? 1);
+    const page = Number(new URL(url).searchParams.get('page') ?? 1);
     const body = JSON.stringify(page === 1 ? state.pulls : []);
     // biome-ignore lint/suspicious/noBitwiseOperators: `| 0` keeps the hash a 32-bit int; Math.trunc would not wrap
     // biome-ignore lint/nursery/useMathTrunc: same line, same reason
     const etag = `"${body.length}-${page}-${[...body].reduce((sum, char) => (sum * 31 + char.charCodeAt(0)) | 0, 0)}"`;
-    if (ifNoneMatch === etag) { return new Response(null, { status: 304, headers: { etag } }); }
-    return new Response(body, { status: 200, headers: { "content-type": "application/json", etag } });
+    if (ifNoneMatch === etag) {
+      return new Response(null, { status: 304, headers: { etag } });
+    }
+    return new Response(body, { status: 200, headers: { 'content-type': 'application/json', etag } });
   };
   fakes += 1;
   return { github: gh.client(`token-${fakes}`, { request: { fetch } }), state, requests };
@@ -91,5 +93,5 @@ export const setup = (options: Partial<gh.GHOptions> = {}) => {
 
 export const delivery = async (action: string, pr: Pull, id = `${action}-${pr.number}-${Math.random()}`) => {
   const payload = JSON.stringify({ action, number: pr.number, pull_request: { ...pr, merged: pr.merged_at !== null } });
-  return { id, name: "pull_request", payload, signature: await new Webhooks({ secret }).sign(payload) };
+  return { id, name: 'pull_request', payload, signature: await new Webhooks({ secret }).sign(payload) };
 };

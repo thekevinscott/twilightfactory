@@ -13,19 +13,25 @@ const port = () => 45_000 + Math.floor(Math.random() * 5000);
 
 const repoWith = (files: Record<string, string>) => {
   const repo = gitRepo();
-  for (const [name, text] of Object.entries(files)) { writeFileSync(path.join(repo, name), text); }
+  for (const [name, text] of Object.entries(files)) {
+    writeFileSync(path.join(repo, name), text);
+  }
   return repo;
 };
 
 // The first line `tf review-server` prints. The process lives on while it serves, so it ends with the test.
 const firstLine = (cwd: string) => {
   const child: ChildProcess = spawn('node', [cli, 'review-server'], { cwd, stdio: ['ignore', 'pipe', 'pipe'] });
-  onTestFinished(() => { child.kill('SIGKILL'); });
+  onTestFinished(() => {
+    child.kill('SIGKILL');
+  });
   return new Promise<string>((resolve, reject) => {
     let out = '';
     child.stdout?.on('data', chunk => {
       out += String(chunk);
-      if (out.includes('\n')) { resolve(out.split('\n')[0] ?? ''); }
+      if (out.includes('\n')) {
+        resolve(out.split('\n')[0] ?? '');
+      }
     });
     child.on('exit', code => reject(new Error(`review-server exited ${code} before printing a URL`)));
   });

@@ -14,12 +14,16 @@ const ATTACHMENT = 'https://github.com/user-attachments/assets/0f5e-before';
 
 const serve = (cwd: string, env: Record<string, string | undefined>) => {
   const child: ChildProcess = spawn(process.execPath, [cli[1] ?? '', 'review-server'], { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
-  onTestFinished(() => { child.kill('SIGKILL'); });
+  onTestFinished(() => {
+    child.kill('SIGKILL');
+  });
   return new Promise<string>((resolve, reject) => {
     let out = '';
     child.stdout?.on('data', chunk => {
       out += String(chunk);
-      if (out.includes('\n')) { resolve(out.split('\n')[0] ?? ''); }
+      if (out.includes('\n')) {
+        resolve(out.split('\n')[0] ?? '');
+      }
     });
     child.on('exit', code => reject(new Error(`review-server exited ${code} before printing a URL`)));
   });
@@ -63,7 +67,9 @@ test("The review server answers a pr card's pull request body as HTML, its GitHu
 test("A pr card shows its pull request's body, and images named from the review's folder load from there", async () => {
   const card = await loadCard();
   expect(card).toBeTypeOf('function');
-  if (card === undefined) { return; }
+  if (card === undefined) {
+    return;
+  }
 
   const review = {
     hash: 'ffff',

@@ -10,7 +10,7 @@ import { checkout, fakeGitHub, git, repo } from './fakes.ts';
 
 const pr = { number: 40, nodeId: 'PR_40', draft: false, head: 'issue-12' };
 
-test('An offline push in DELIVER keeps the agent\'s commits and its try count', async () => {
+test("An offline push in DELIVER keeps the agent's commits and its try count", async () => {
   const { cwd } = checkout();
   const dir = path.join(cwd, '.worktrees', 'issue-12');
   git(cwd, 'worktree', 'add', '-q', dir, '-b', 'issue-12', 'main');
@@ -25,7 +25,15 @@ test('An offline push in DELIVER keeps the agent\'s commits and its try count', 
   const state = JSON.stringify({ state: 'complete', tries: 3 });
   writeFileSync(stateFile, state);
   const launched: string[] = [];
-  const target = pullRequestAgent({ github: fakeGitHub().github, repo, cwd, pr, launch: async worktree => { launched.push(worktree); } });
+  const target = pullRequestAgent({
+    github: fakeGitHub().github,
+    repo,
+    cwd,
+    pr,
+    launch: async worktree => {
+      launched.push(worktree);
+    },
+  });
   await expect(agentStep(target, { lastChange: undefined })).rejects.toThrow();
   expect(readFileSync(stateFile, 'utf8')).toBe(state);
   expect(git(dir, 'rev-parse', 'HEAD')).toBe(head);

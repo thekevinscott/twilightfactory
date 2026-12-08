@@ -31,16 +31,23 @@ export const plainReads: Record<string, number[]> = {
 
 const listedReads = Object.keys(plainReads);
 
-const routes = listedReads.filter(entry => entry.startsWith('GET ')).map(entry => {
-  // GitHub takes a workflow's file name for {workflow_id}, as tf's tests.yml reads do (#1431).
-  const pattern = entry.slice('GET '.length).replace(/\{(?!workflow_id\})\w+_(?:number|id)\}/g, '\\d+').replace(/\{[^}]+\}/g, '[^/]+');
-  return new RegExp(`^${pattern}$`);
-});
+const routes = listedReads
+  .filter(entry => entry.startsWith('GET '))
+  .map(entry => {
+    // GitHub takes a workflow's file name for {workflow_id}, as tf's tests.yml reads do (#1431).
+    const pattern = entry
+      .slice('GET '.length)
+      .replace(/\{(?!workflow_id\})\w+_(?:number|id)\}/g, '\\d+')
+      .replace(/\{[^}]+\}/g, '[^/]+');
+    return new RegExp(`^${pattern}$`);
+  });
 
 const queryName = (body: string) => {
   try {
     const { query, operationName } = JSON.parse(body) as { query?: unknown; operationName?: unknown };
-    if (typeof operationName === 'string') { return operationName; }
+    if (typeof operationName === 'string') {
+      return operationName;
+    }
     return typeof query === 'string' ? /^\s*query\s+(?<name>\w+)/.exec(query)?.groups?.name : undefined;
   } catch {
     // Not JSON, so no operation name.
@@ -49,7 +56,9 @@ const queryName = (body: string) => {
 
 const listed = ({ method, url, body }: Parameters<Refuse>[0]) => {
   const { pathname } = new URL(url);
-  if (pathname === '/graphql') { return listedReads.includes(`query ${queryName(body) ?? ''}`); }
+  if (pathname === '/graphql') {
+    return listedReads.includes(`query ${queryName(body) ?? ''}`);
+  }
   return method === 'GET' && routes.some(route => route.test(pathname));
 };
 
@@ -66,8 +75,14 @@ const claudeCode = (headers: Parameters<Refuse>[1]) => String(headers['user-agen
 
 // #1396: a GitHub request that bypassed packages/gh's client carries no x-tf-path, and a plain read must be listed.
 export const offPath: Refuse = (request, headers) => {
-  if (!github(request.url) || claudeCode(headers)) { return; }
+  if (!github(request.url) || claudeCode(headers)) {
+    return;
+  }
   const path = headers['x-tf-path'] ?? (ghCli(headers) ? 'event' : undefined);
-  if (path === undefined) { return 'no x-tf-path header: sent outside packages/gh'; }
-  if (path === 'read' && !listed(request)) { return 'a plain read outside tests/request-paths.ts'; }
+  if (path === undefined) {
+    return 'no x-tf-path header: sent outside packages/gh';
+  }
+  if (path === 'read' && !listed(request)) {
+    return 'a plain read outside tests/request-paths.ts';
+  }
 };
