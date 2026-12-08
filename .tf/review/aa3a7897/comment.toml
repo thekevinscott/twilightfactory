@@ -1,0 +1,6 @@
+target = "pr"
+commit = "fffe1add"
+level = 3
+comment = "tf-mod-discuss-key's 'd discuss' bar not showing in run 48125491290 is left undiagnosed: the issue's screen dump shows only Claude Code's banner, too little to tell a missing bar from a missing pane. No code change for it."
+source = "issue #1773"
+created = 2026-12-08T18:11:09Z

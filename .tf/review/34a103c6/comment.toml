@@ -1,0 +1,9 @@
+target = "file"
+commit = "b2d48ce3"
+file = "tests/specs/docs/pages.test.ts"
+line = 1
+column = 1
+level = 2
+comment = "No internals spec here: the internals section (#1526) isn't on main yet, so a spec for it would only turn main red. #1526 should land its own spec. Also, the site shrank to index and how-it-works (#1546, #1547), so there are no per-page specs for context.md; these specs pin the two pages that exist."
+source = "issue #1532"
+created = 2026-12-08T03:56:36Z

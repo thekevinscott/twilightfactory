@@ -3,6 +3,7 @@ import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
 import { expect } from 'vitest';
 import { claudeVersion, loopJournal, startClaude } from '../../claude-code.ts';
+import { expectOnScreen } from '../../screen.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 
@@ -23,6 +24,6 @@ test("It keeps tf's state out of Claude Code's footer across a refresh", async (
   // The mod reads GitHub when the loop's journal says it changed (#749).
   await journal.refreshes(() => requestLog(loopLog(log)).filter(({ url }) => url.includes(RUNS)).length, 2);
   const text = screen(term);
-  expect(text.match(/tests running \(plain\)/g)).toHaveLength(1);
+  expectOnScreen(text, /tests running \(plain\)/g, 1);
   expect(text).not.toMatch(/tf: tf/);
 });

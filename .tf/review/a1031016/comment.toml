@@ -1,0 +1,9 @@
+target = "file"
+commit = "2948c51b"
+file = "packages/twilight-factory/src/close.ts"
+line = 8
+column = 1
+level = 2
+comment = "tf close finds PRs by branch `issue-<N>` only, not by closing references (`Fixes #N` on another branch); those still need naming. A failed branch lookup fails the close and leaves the issue open, which also means close-fails.test.ts now stops at the lookup before it tries #92."
+source = "issue #1624"
+created = 2026-12-08T12:18:21Z
