@@ -71,6 +71,8 @@ test('The review site lists review files unreviewed first, by level, with the co
 test('Marking a review file reviewed pushes [reviewed] by and on on a branch from main and opens a PR with auto-merge on', async () => {
   const cwd = gitRepo();
   const git = (dir: string, ...args: string[]) => execFileSync('git', ['-c', 'user.name=tf', '-c', 'user.email=tf@example.com', ...args], { cwd: dir, encoding: 'utf8' }).trim();
+  // The server's config and tf's per-checkout folder are this spec's setup, not the mark's doing.
+  writeFileSync(path.join(cwd, '.git', 'info', 'exclude'), '.twilightfactory.toml\n.twilightfactory/\n');
   review(cwd, 'dddd', flag(1, 'Could lose work.'));
   git(cwd, 'add', '.tf');
   git(cwd, 'commit', '-q', '-m', 'flag');
