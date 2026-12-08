@@ -4,7 +4,9 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createServer, type Plugin, type ServerOptions } from "vite";
+import { askLoop } from "./active-session.js";
 import { loadConfig } from "./config.js";
+import { githubRepo } from "./github-repo.js";
 import { listReviewFiles, markReviewFileReviewed, reviewImagePath } from "./review-files.js";
 
 const MARK = "x-tf-review";
@@ -40,8 +42,30 @@ const json = (res: ServerResponse, status: number, body: unknown) => {
   res.end(JSON.stringify(body));
 };
 
+// tf's loop holds the checkout's one dirsql instance (#1474). Undefined when no loop answers, so the server reads alone.
+const fromLoop = async (checkout: string, method: "GET" | "POST", pathname: string) => {
+  const repo = await githubRepo(checkout).catch(() => undefined);
+  const answer = repo === undefined ? undefined : await askLoop(repo, method, pathname).catch(() => undefined);
+  if (answer === undefined) { return; }
+  if (answer.status !== 200) { throw new Error(`tf's loop answered ${answer.status} to ${method} ${pathname}`); }
+  return answer.body;
+};
+
+const query = (params: Record<string, string>) => new URLSearchParams(params).toString();
+
+const list = async (checkout: string) => ((await fromLoop(checkout, "GET", "/reviews"))?.reviews as object[] | undefined) ?? listReviewFiles(checkout);
+
+const imagePath = async (checkout: string, hash: string, name: string) => {
+  const answer = await fromLoop(checkout, "GET", `/reviews/image?${query({ hash, name })}`);
+  return answer ? ((answer.path as string | null) ?? undefined) : reviewImagePath(checkout, hash, name);
+};
+
+const mark = async (checkout: string, hash: string) =>
+  ((await fromLoop(checkout, "POST", `/reviews/reviewed?${query({ hash })}`)) as { found: boolean; url?: string } | undefined)
+  ?? markReviewFileReviewed(checkout, hash);
+
 const serveImage = async (checkout: string, res: ServerResponse, hash: string, name: string) => {
-  const image = await reviewImagePath(checkout, hash, name);
+  const image = await imagePath(checkout, hash, name);
   if (image === undefined) { return json(res, 404, {}); }
   res.writeHead(200, { "content-type": IMAGE_TYPES[path.extname(name).slice(1).toLowerCase()] ?? "application/octet-stream" });
   createReadStream(image).pipe(res);
@@ -50,11 +74,11 @@ const serveImage = async (checkout: string, res: ServerResponse, hash: string, n
 const answer = async (checkout: string, req: IncomingMessage, res: ServerResponse) => {
   const [hash = "", name = ""] = new URL(req.url ?? "/", "http://tf").pathname.split("/").filter(Boolean).map(decodeURIComponent);
   if (req.method === "POST" && name === "reviewed") {
-    const { found, url } = await markReviewFileReviewed(checkout, hash);
+    const { found, url } = await mark(checkout, hash);
     return json(res, found ? 200 : 404, { hash, url });
   }
   if (req.method !== "GET") { return json(res, 405, {}); }
-  if (hash === "") { return json(res, 200, await listReviewFiles(checkout)); }
+  if (hash === "") { return json(res, 200, await list(checkout)); }
   return serveImage(checkout, res, hash, name);
 };
 

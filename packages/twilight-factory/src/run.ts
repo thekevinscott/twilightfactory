@@ -18,6 +18,9 @@ const message = (error: unknown) => (error instanceof Error ? error.message : St
 
 const HOUR = 60 * 60 * 1000;
 
+// Loaded on the review site's first read, so the loop starts without marked.
+const reviewFiles = () => import("./review-files.js");
+
 // The token's rate limit is shared with every agent, so the journal shows what tf's own share goes to (#1114).
 // The loop restarts on every merge, so the counts also print on exit and at the limit, or they'd never print (#1140).
 const logCalls = (when: string, onError: (error: unknown) => void) =>
@@ -101,6 +104,11 @@ export const run = (cwd: string) => {
     prompt: async (kind: "issue" | "pr", number: number) => {
       const { github, repo } = await core.heldGitHub("first");
       return { prompt: await agentPrompt(github, repo, kind, number, cwd) };
+    },
+    reviews: {
+      list: async () => (await reviewFiles()).listReviewFiles(cwd),
+      image: async (hash: string, name: string) => (await reviewFiles()).reviewImagePath(cwd, hash, name),
+      mark: async (hash: string) => (await reviewFiles()).markReviewFileReviewed(cwd, hash),
     },
   };
   githubRepo(cwd).then(repo => serveActiveSession(repo, reads), onError);
