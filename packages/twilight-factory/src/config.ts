@@ -20,6 +20,8 @@ const schema = (zod: typeof z) =>
     worktree_setup: zod.string().optional(),
     // A shell command that reads main's tests state as JSON on stdin and prints true when tests on main are due (#1301).
     tests_due: zod.string().optional(),
+    // "train" tests open pull requests together on a train/<n> branch and lands a green one by fast-forward (#1739). Unset merges as before.
+    merge: zod.enum(["train"]).optional(),
     // Passed through to Vite's `server` options for the review site, e.g. `host` (#1401).
     review: zod.object({ server: zod.record(zod.string(), zod.unknown()).optional() }).optional(),
   });

@@ -1,0 +1,9 @@
+target = "file"
+commit = "6cc23e39"
+file = "packages/twilight-factory/src/train.ts"
+line = 50
+column = 1
+level = 1
+comment = "landTrain moves main with a plain push of train/<n> to main. Git refuses a non-fast-forward, but branch protection on main may refuse any direct push; untested against GitHub."
+source = "issue #1739"
+created = 2026-12-08T17:33:31Z

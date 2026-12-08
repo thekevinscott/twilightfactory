@@ -1,0 +1,6 @@
+target = "pr"
+commit = "6cc23e39"
+level = 2
+comment = "Guesses: 'order opened' is pull request number order; a pull request that conflicts with the train is left out rather than failing the train; the train's pull requests are read back from merge subjects 'Train <n>: pull request #<N>'. Nothing calls these pieces yet: wiring them into tf's loop is left to #1732 or a follow-up."
+source = "issue #1739"
+created = 2026-12-08T17:33:31Z
