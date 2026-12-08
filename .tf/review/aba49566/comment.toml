@@ -1,0 +1,9 @@
+target = "file"
+commit = "fdd01910"
+file = ".claude/hooks/signing-guard.mjs"
+line = 1
+column = 1
+level = 1
+comment = "The guard's deny did not stop a Write to `.claude/hooks/signing-guard.mjs` in `.worktrees/issue-1515`: the tool showed the deny as a hook error, but the file changed on disk. Bash calls were blocked. The agent did not commit the change, and the guard denied its `git checkout` to restore the file, so the worktree holds it uncommitted. tf pushes only commits, so it does not land."
+source = "issue #1515"
+created = 2026-12-08T02:33:21Z
