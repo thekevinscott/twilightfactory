@@ -1,0 +1,11 @@
+target = "pr"
+commit = "d68d09cc"
+level = 3
+comment = """
+Specs from run 47982730265 that still fail locally after this PR, left for the next fixer:
+
+- tests/specs/claude-code/tf-mod-status-row-width.test.ts: with the status emoji drawn narrow, the ring's redraw of the plain review button lands a column right of its first draw and leaves a stray r (rreview). The old review meter changed after the first draw, which hid this. Dimming review until tf answers did not help.
+- tests/specs/twilight-factory/issue-agent/markers.test.ts and dispatch.test.ts: Pi's issue-agent specs time out waiting for the tf:resumed comment.
+"""
+source = "issue #1587"
+created = 2026-12-08T15:59:39Z
