@@ -73,6 +73,25 @@ test("dispatchClient falls back to the user token on a repo the app's installati
   ]);
 });
 
+test("dispatchClient's fallback to the user token settles once the installation token is already minted (#1570)", async () => {
+  const { fetch: base, requests } = fakeGitHub();
+  const fetch = async (url: string, init: RequestInit) => {
+    const response = await base(url, init);
+    const denied = url.endsWith("/dispatches") && new Headers(init.headers).get("authorization") === "token ghs_installation";
+    return denied ? Response.json({ message: "Resource not accessible by integration" }, { status: 403 }) : response;
+  };
+  const dispatcher = gh.dispatchClient("gho_user", app, { request: { fetch } });
+  await dispatcher.request("GET /repos/{owner}/{repo}/actions/workflows/{workflow_id}", { owner: "owner", repo: "name", workflow_id: "tests.yml" });
+  const pending = new Promise(resolve => { setTimeout(resolve, 3000, "still pending"); });
+  expect(await Promise.race([gh.startRun(dispatcher, repo, "plain").then(() => "settled"), pending])).toBe("settled");
+  expect(requests.map(({ method, url, authorization }) => `${method} ${url} ${authorization.split(" ")[1]?.slice(0, 4)}`)).toEqual([
+    `POST ${api}/app/installations/456/access_tokens eyJh`,
+    `GET ${api}/repos/${repo}/actions/workflows/tests.yml ghs_`,
+    `POST ${api}/repos/${repo}/actions/workflows/tests.yml/dispatches ghs_`,
+    `POST ${api}/repos/${repo}/actions/workflows/tests.yml/dispatches gho_`,
+  ]);
+});
+
 const configDir = () => mkdtempSync(path.join(tmpdir(), "tf-app-"));
 
 test("readAppConfig is undefined when there is no config file", async () => {
