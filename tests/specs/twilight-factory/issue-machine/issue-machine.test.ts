@@ -99,8 +99,8 @@ test('An issue labeled claim later gets its agent then', async () => {
   machines.stop();
 });
 
-// #1463: nothing to change closes the issue; no complete label.
-test("A complete agent with no commits has its comment posted on the issue, which it closes", async () => {
+// #1463: an agent never comments on an issue, and no issue rests: one that ends with no commits starts again.
+test('A complete agent with no commits posts nothing on the issue and starts again', async () => {
   const { cwd, source, machines, writes, dir, launched } = setup();
   git(cwd, 'worktree', 'add', '-q', dir(12), '-b', 'issue-12', 'origin/main');
   const stateFile = path.join(dir(12), '.state/agent/agent.json');
@@ -109,10 +109,9 @@ test("A complete agent with no commits has its comment posted on the issue, whic
   writeFileSync(path.join(dir(12), '.state/agent/comment.md'), 'Nothing to change.');
   source.emit('issues.opened', issue(12, ['claim']));
   await machines.tick();
-  expect(writes()).toEqual(['POST /repos/owner/name/issues/12/comments', 'PATCH /repos/owner/name/issues/12']);
   await machines.tick();
-  expect(writes()).toHaveLength(2);
-  expect(launched).toEqual([]);
+  expect(writes()).toEqual([]);
+  expect(launched).toEqual(['.state/agent/agent.json']);
   machines.stop();
 });
 

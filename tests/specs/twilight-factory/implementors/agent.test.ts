@@ -82,16 +82,16 @@ test('START_AGENT removes the old comment and blocker, counts the try and launch
   expect(launched).toEqual([dir]);
 });
 
-// #1463: an agent that finds nothing to change has its comment posted and the issue closed; no complete label.
-test('COMMENT posts comment.md on the issue, closes it and marks the run finished', async () => {
-  const { stateFile, readState, github, actions } = setup({ closes: true });
+// #1463: an agent never comments on an issue. One with nothing to change commits a review file instead, so an issue
+// agent that ends with no commits and no blocker starts again: no issue rests.
+test('COMMENT on an issue posts nothing and starts its agent again', async () => {
+  const { stateFile, readState, github, actions } = setup({ restarts: true });
   await actions.CREATE_WORKTREE();
+  withState(stateFile, { state: 'complete', tries: 1 });
   writeFileSync(path.join(path.dirname(stateFile), 'comment.md'), 'Nothing to change: #1380 already does it.');
   await actions.COMMENT();
-  expect(paths(github.requests)).toEqual(['POST /repos/owner/name/issues/12/comments', 'PATCH /repos/owner/name/issues/12']);
-  expect(String(github.requests[0]?.body?.body)).toContain('Nothing to change');
-  expect(github.requests[1]?.body).toMatchObject({ state: 'closed' });
-  expect(readState()).toMatchObject({ finished: true });
+  expect(github.requests).toEqual([]);
+  expect(readState()).toEqual({ state: 'not-started', tries: 1 });
 });
 
 test('COMMENT on a target it does not close posts and marks the run finished, with no label', async () => {
@@ -105,37 +105,35 @@ test('COMMENT on a target it does not close posts and marks the run finished, wi
 
 // #1463: a blocked agent names the issue it waits on; tf links it as blocking, leaves the issue open, and starts the
 // agent again once nothing blocks it.
-test('COMMENT on a blocked agent links the issue it waits on and keeps the issue open', async () => {
-  const { stateFile, readState, github, actions } = setup({ closes: true }, ({ method, url }) =>
+test('COMMENT on a blocked agent links the issue it waits on, posts nothing and keeps the issue open', async () => {
+  const { stateFile, readState, github, actions } = setup({ restarts: true }, ({ method, url }) =>
     method === 'GET' && url.endsWith('/issues/7') ? { number: 7, id: 700 } : undefined);
   await actions.CREATE_WORKTREE();
   writeFileSync(path.join(path.dirname(stateFile), 'comment.md'), 'Blocked on #7.');
   writeFileSync(path.join(path.dirname(stateFile), 'blocked-by.md'), '#7\n');
   await actions.COMMENT();
   expect(paths(github.requests)).toEqual([
-    'POST /repos/owner/name/issues/12/comments',
     'GET /repos/owner/name/issues/7',
     'POST /repos/owner/name/issues/12/dependencies/blocked_by',
   ]);
-  expect(github.requests[2]?.body).toEqual({ issue_id: 700 });
+  expect(github.requests[1]?.body).toEqual({ issue_id: 700 });
   expect(readState()).toMatchObject({ state: 'not-started' });
   expect(readState().finished).toBeUndefined();
 });
 
 test('COMMENT on an agent blocked by work with no issue yet files that issue and links it', async () => {
-  const { stateFile, github, actions } = setup({ closes: true }, ({ method, url }) =>
+  const { stateFile, github, actions } = setup({ restarts: true }, ({ method, url }) =>
     method === 'POST' && url.endsWith('/repos/owner/name/issues') ? { number: 30, id: 3000, html_url: 'https://github.com/owner/name/issues/30' } : undefined);
   await actions.CREATE_WORKTREE();
   writeFileSync(path.join(path.dirname(stateFile), 'comment.md'), 'Blocked: gh needs a blocked-by read first.');
   writeFileSync(path.join(path.dirname(stateFile), 'blocked-by.md'), '# gh reads blocked-by links\n\nThe issue machine needs them.\n');
   await actions.COMMENT();
   expect(paths(github.requests)).toEqual([
-    'POST /repos/owner/name/issues/12/comments',
     'POST /repos/owner/name/issues',
     'POST /repos/owner/name/issues/12/dependencies/blocked_by',
   ]);
-  expect(github.requests[1]?.body).toMatchObject({ title: 'gh reads blocked-by links', body: 'The issue machine needs them.' });
-  expect(github.requests[2]?.body).toEqual({ issue_id: 3000 });
+  expect(github.requests[0]?.body).toMatchObject({ title: 'gh reads blocked-by links', body: 'The issue machine needs them.' });
+  expect(github.requests[1]?.body).toEqual({ issue_id: 3000 });
 });
 
 test('DELIVER runs the parent deliver and keeps the state file when the parent says so', async () => {
