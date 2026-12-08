@@ -1,0 +1,9 @@
+target = "file"
+commit = "25ac5482"
+file = "tests/specs/claude-code/tf-mod-search.test.ts"
+line = 39
+column = 1
+level = 2
+comment = "Fixer changed existing specs to fit what the code does: the search ring check now allows the focused field's reverse-video cursor cell (`/^Search ?$/`); tf-mod-agent-resume waits for a request other than the first, since `next` returns the first match already seen; main-tick-bound sets TF_GITHUB_STALL_MS to 1s so the stalled dispatch frees its write line (#1842) inside the spec's 10s poll."
+source = "issue #1847"
+created = 2026-12-08T22:40:53Z
