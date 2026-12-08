@@ -104,17 +104,18 @@ const latest = (build: () => Promise<object>, buildMs: number) => {
       });
     return building;
   };
+  const late: Warning = { kind: "deadline", text: "GitHub is slow: the last read passed its deadline" };
   return () => {
-    const fresh = rebuild();
     const shown = last;
+    // A dropped build is reported once, on the read after it, which starts no build; the next read builds afresh (#1352).
+    if (shown && missed) {
+      missed = undefined;
+      return Promise.resolve({ ...shown, warnings: [late, ...(shown.warnings ?? [])] });
+    }
+    const fresh = rebuild();
     if (!shown) { return fresh; }
     const quick = fresh.catch(() => undefined);
-    return Promise.race([quick, sleep(QUICK_MS, undefined, { ref: false })]).then(built => {
-      if (built) { return built; }
-      if (!missed) { return shown; }
-      const late: Warning = { kind: "deadline", text: "GitHub is slow: the last read passed its deadline" };
-      return { ...shown, warnings: [late, ...(shown.warnings ?? [])] };
-    });
+    return Promise.race([quick, sleep(QUICK_MS, undefined, { ref: false })]).then(built => built ?? shown);
   };
 };
 

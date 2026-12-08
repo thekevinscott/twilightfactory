@@ -68,7 +68,11 @@ export const loopJournal = () => {
   execFileSync('mkfifo', [file]);
   const stream = createWriteStream(file);
   onTestFinished(() => { stream.end(); });
-  const write = (line: string) => stream.write(`${line}\n`);
+  // The loop writes `changed:` once it has read the change, so the spec's loop reads GitHub before the mod hears it.
+  const write = (line: string) => {
+    if (/^(?:main|changed): /.test(line)) { githubChanged(file); }
+    return stream.write(`${line}\n`);
+  };
   // Says GitHub changed, then waits until `reads`, which counts a request each refresh makes, has grown; `times` over.
   const refreshes = async (reads: () => number, times: number, tries = 150): Promise<void> => {
     if (times === 0) { return; }

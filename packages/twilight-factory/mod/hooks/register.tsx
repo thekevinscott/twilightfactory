@@ -288,7 +288,8 @@ export const register: Register = on => {
     table = rowKeys(shown, faded, open)
     const { listed, revealed } = scrollList(table, room)
     const ring = follow([...STATUS_KEYS, ...listed, ...(popover?.keys ?? [])]) ?? revealed
-    if (ring) { $.clock.after(REFOCUS_MS, () => void $.ui.focus({ requestId: PANE, key: ring }).catch(() => undefined)) }
+    // A key in the beat before it fires has moved the ring on, so it stays where that key put it.
+    if (ring) { $.clock.after(REFOCUS_MS, () => (session.ringed === ring ? void $.ui.focus({ requestId: PANE, key: ring }).catch(() => undefined) : undefined)) }
     const { Box } = ui
     return (
       <Box flexDirection="column" flexGrow={1} minHeight={columnHeight(e.props.placement, e.props.scroll.bodyRows, popover?.rows)}>

@@ -1,0 +1,9 @@
+target = "file"
+commit = "e8359daa"
+file = "tests/specs/claude-code/tf-mod-api-legible.test.ts"
+line = 52
+column = 1
+level = 2
+comment = "Changed the legible specs to cut the status row's text at the review button, not release: #1447 kept a plain review button right after the state, so the state text is the same assertion."
+source = "pr #1593"
+created = 2026-12-08T13:19:07Z

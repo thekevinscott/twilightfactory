@@ -77,6 +77,7 @@ const fixture = () => {
   });
   answer(`${REPO}/issues`, ISSUES.map(issue));
   answer(`${REPO}/issues?labels=red`, []);
+  answer(`${REPO}/issues/comments`, []);
   for (const number of [...ISSUES, ...PULLS.map(({ number: pr }) => pr)]) { answer(`${REPO}/issues/${number}/comments`, []); }
   answer(`${REPO}/pulls`, PULLS.map(pull));
   for (const { number, issue: closes } of PULLS) {

@@ -52,9 +52,17 @@ export function rowActionKeys(on: Parameters<Register>[0]) {
 
 // a on the list's row `ringed` starts an agent on that issue, as tf's own pane does, or on an epic adds claim, so tf
 // runs its sub-issues (#1134). Whether the key was taken.
+// The key goes on unanswered after 50 ms, which a loaded machine spends on a few $ calls in a row, so the reads run at
+// once and the agent list is not awaited.
 export async function agentKey($: EngineInterface, ringed: string | undefined) {
-  if ((await read($, opened)).number !== 0 || (await read($, review)).open || (await popoverOpen($))) { return false }
-  const { repo, issues } = await read($, snapshot)
+  const [shownIssue, shownReview, settingsShown, scheduledShown, { repo, issues }] = await Promise.all([
+    read($, opened),
+    read($, review),
+    settingsOpen($),
+    scheduledOpen($),
+    read($, snapshot),
+  ])
+  if (shownIssue.number !== 0 || shownReview.open || settingsShown || scheduledShown) { return false }
   const issue = [...issues, ...issues.flatMap(top => top.subIssues ?? [])].find(({ number }) => `#${number}` === rowOf(ringed ?? ''))
   if (!issue) { return false }
   if (issue.state === 'open' && (issue.subIssues ?? []).length > 0) {
@@ -62,12 +70,16 @@ export async function agentKey($: EngineInterface, ringed: string | undefined) {
     return true
   }
   // Taken even when no agent starts, or the a goes on to the prompt (#938).
+  void startOrSay($, repo, issues, issue).catch(() => undefined)
+  return true
+}
+
+async function startOrSay($: EngineInterface, repo: string | undefined, issues: Issue[], issue: Issue) {
   if (repo && session.cwd && startable(issues, issue.number, await $.agent.list())) {
-    void startAgent($, session.cwd, issue.number)
+    await startAgent($, session.cwd, issue.number)
   } else if ((issue.pullRequests ?? []).length > 0) {
     $.ui.toast(`tf: no agent: a pull request closes #${issue.number}`)
   }
-  return true
 }
 
 // x on the list's row `ringed` closes that issue and the open pull requests that close it (#1057). Whether the key was taken.

@@ -35,11 +35,15 @@ const closeDuplicates = async (github: GitHub, repo: string, named: number[]) =>
 const issuesNaming = async (github: GitHub, repo: string, run: gh.Run) =>
   (await gh.openRedIssueBodies(github, repo)).filter(namesRun(run)).map(issue => issue.number);
 
+// A mark that can't be read or set, such as a proxy without the fixture, leaves the issue lists to decide.
+const marked = (github: GitHub, repo: string, run: gh.Run) =>
+  gh.markedRedIssues(github, repo, run.headSha, run.id).catch(() => [] as number[]);
+
 const fileRedIssue = async ({ github, repo, lastRun: run }: SystemContext) => {
   if (!run) { return; }
   const failedJobs = await failedJobsSection(github, repo, run.id);
   // Read last, right before filing: the machine's own read of the red issues can predate an issue filed for this run (#830).
-  const named = await issuesNaming(github, repo, run);
+  const named = [...new Set([...(await issuesNaming(github, repo, run)), ...(await marked(github, repo, run))])];
   if (named.length > 0) {
     await closeDuplicates(github, repo, named);
     return;
@@ -49,8 +53,9 @@ const fileRedIssue = async ({ github, repo, lastRun: run }: SystemContext) => {
     `Conclusion: ${run.conclusion}`,
     ...failedJobs,
   ].join("\n\n");
-  const { number } = await gh.createIssue(github, repo, { title: `main is red at ${run.headSha.slice(0, 7)}`, body, labels: [gh.RED_LABEL, "claim"] });
-  await closeDuplicates(github, repo, [...new Set([number, ...(await issuesNaming(github, repo, run))])]);
+  const issue = await gh.createIssue(github, repo, { title: `main is red at ${run.headSha.slice(0, 7)}`, body, labels: [gh.RED_LABEL, "claim"] });
+  await gh.markRedIssue(github, repo, run.headSha, run.id, issue).catch(() => undefined);
+  await closeDuplicates(github, repo, [...new Set([issue.number, ...(await issuesNaming(github, repo, run)), ...(await marked(github, repo, run))])]);
 };
 
 const dedupeRedIssues = async ({ github, repo, lastRun: run }: SystemContext) => {
