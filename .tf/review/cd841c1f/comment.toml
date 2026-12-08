@@ -1,0 +1,6 @@
+target = "pr"
+commit = "ff1760d2"
+level = 0
+comment = "Changes the system machine: with `merge = \"train\"` it tests the open train's head instead of main, through a new `systemDecision` that also names the ref. A failed train reuses main's rules (GO on new commits, else FILE_ISSUE unless a red issue is open); that part is a guess pending the epic's red-train issue."
+source = "issue #1728"
+created = 2026-12-08T17:20:05Z

@@ -1,2 +1,2 @@
-export type { Run, SystemInput, SystemInputs, SystemState } from "./system.js";
-export { systemMachine, systemState } from "./system.js";
+export type { Run, SystemDecision, SystemInput, SystemInputs, SystemState, Train } from "./system.js";
+export { systemDecision, systemMachine, systemState } from "./system.js";

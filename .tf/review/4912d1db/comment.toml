@@ -1,0 +1,9 @@
+target = "file"
+commit = "ff1760d2"
+file = "packages/twilight-factory/src/current-state.ts"
+line = 144
+column = 1
+level = 3
+comment = "Machine only, per AGENTS.md's small-machine-change rule. tf still calls `systemState` for main: the `merge` config key, the train branch/run fetchers in `packages/gh` and dispatching on the train's ref are not wired yet."
+source = "issue #1728"
+created = 2026-12-08T17:20:05Z

@@ -8,6 +8,11 @@ Inputs:
 - open issues labeled `red` (GitHub)
 - whether `main`'s head has the latest fix's code and that fix's own run passed (GitHub)
 - whether tests are due (tf: the `tests_due` command in `.twilightfactory.toml`, by default the last run is over an hour old, #1301)
+- `merge` in `.twilightfactory.toml`, and with `merge = "train"` the open train: its branch, head and last `tests.yml` run (#1728)
+
+## Trains
+
+With `merge = "train"` (#1726), main only ever holds green trains, so it needs no runs of its own. The machine tests the open train instead: it runs the same chart below with the train's last run and head in place of main's, and GO dispatches `tests.yml` on the train's branch. With no open train, or one with nothing beyond main, it STOPs. Without the setting, nothing changes: the machine tests `main`.
 
 ## v2
 
@@ -50,6 +55,7 @@ Decisions (Kevin, 11-24):
 - (Kevin, 11-25) RECHECK_PRS removed entirely. "Upon fixing main, PRs should automatically have their actions rerun. Don't worry about edge cases." Done by a GitHub Actions workflow when a tests run on main passes, outside the machine. Any future change to this machine needs Kevin's explicit approval.
 - (Kevin, 12-03) A failed run with new commits on `main` goes to GO, before the red issue check. The fix PR closes the red issue when it merges, so without this the next tick filed a duplicate issue instead of testing the fix (#791).
 - (Kevin, 12-07) The machine takes "tests due" as an input instead of checking for a run under an hour old itself. tf computes it the same way for now; #1299's config will supply it (#1300).
+- (Kevin, #1728) With `merge = "train"`, tests run on the open train's head when it has commits not yet tested, on the same `tests_due` schedule; main itself no longer needs runs.
 - (Kevin, 12-03) A failed run with new commits STOPs instead of GO when `main`'s head has the same tree as the most recently merged `run-ci` PR and that PR's own `tests.yml` run passed. Main counts as green and is not re-run: "Doesn't the green merged fix suffice?" Once another PR merges, the trees differ and it goes to GO (#498).
 
 ## Package
@@ -57,9 +63,10 @@ Decisions (Kevin, 11-24):
 `twilight-system-machine`, built on [`twilight-state-machine`](../state-machine/README.md). It only decides; tf acts on the state.
 
 ```typescript
-import { type SystemState, systemMachine, systemState } from 'twilight-system-machine';
+import { type SystemState, systemDecision, systemMachine, systemState } from 'twilight-system-machine';
 
 systemState({ lastRun, head, redIssueOpen, fixPassed, testsDue }); // 'GO' | 'STOP' | 'FILE_ISSUE'
+systemDecision({ lastRun, head, redIssueOpen, fixPassed, testsDue, merge, train }); // { state, ref }: ref is the branch GO tests
 systemMachine({ lastRun, head, redIssueOpen, fixPassed, testsDue }); // the same over async iterables
 ```
 
@@ -68,3 +75,5 @@ systemMachine({ lastRun, head, redIssueOpen, fixPassed, testsDue }); // the same
 - `redIssueOpen`: whether an issue labeled `red` is open.
 - `fixPassed`: whether `main`'s head has the same tree as the most recently merged `run-ci` PR's head, and that PR's newest `tests.yml` run succeeded (`gh.fixPassed`).
 - `testsDue`: whether a green run is old enough to test `main` again. tf sets it from the `tests_due` command in `.twilightfactory.toml`, which by default says so once the last run is over an hour old (#1301).
+- `merge`: `"main"` (the default) or `"train"`.
+- `train`: the open train (`branch`, `head`, `lastRun`), or `null` when none is open. Read only with `merge = "train"`.
