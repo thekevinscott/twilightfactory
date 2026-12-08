@@ -12,13 +12,15 @@ export interface Request {
   body: Record<string, unknown> | undefined;
 }
 
-// Answers every request from `answer`, or with an empty object, and records it.
+// Answers every request from `answer`, or with an empty object, and records it. A Response answer goes back as it is.
 export const fakeGitHub = (answer: (request: Request) => unknown = () => ({})) => {
   const requests: Request[] = [];
   const fetch = async (url: string, init: { method?: string; body?: string }) => {
     const request = { method: init.method ?? 'GET', url, body: init.body ? JSON.parse(init.body) : undefined };
     requests.push(request);
-    return Response.json(answer(request) ?? {}, { status: request.method === 'GET' ? 200 : 201 });
+    const answered = answer(request);
+    if (answered instanceof Response) { return answered; }
+    return Response.json(answered ?? {}, { status: request.method === 'GET' ? 200 : 201 });
   };
   return { github: gh.client('token', { request: { fetch } }, { paced: false }), requests };
 };
