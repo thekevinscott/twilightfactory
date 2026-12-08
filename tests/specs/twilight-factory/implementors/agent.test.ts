@@ -142,6 +142,25 @@ test('COMMENT on a blocked agent whose link already exists posts nothing and wai
   expect(readState()).toEqual({ state: 'not-started', tries: 1 });
 });
 
+// #1656: one `#N` per line names several open blockers; tf links each and files nothing.
+test('COMMENT on an agent blocked by two issues links both and files no issue', async () => {
+  const { stateFile, github, actions } = setup({ restarts: true }, ({ method, url }) => {
+    if (method === 'GET' && url.endsWith('/issues/10')) { return { number: 10, id: 1000 }; }
+    if (method === 'GET' && url.endsWith('/issues/11')) { return { number: 11, id: 1100 }; }
+  });
+  await actions.CREATE_WORKTREE();
+  writeFileSync(path.join(path.dirname(stateFile), 'blocked-by.md'), '#10\n#11\n');
+  await actions.COMMENT();
+  expect(paths(github.requests)).toEqual([
+    'GET /repos/owner/name/issues/10',
+    'POST /repos/owner/name/issues/12/dependencies/blocked_by',
+    'GET /repos/owner/name/issues/11',
+    'POST /repos/owner/name/issues/12/dependencies/blocked_by',
+  ]);
+  expect(github.requests[1]?.body).toEqual({ issue_id: 1000 });
+  expect(github.requests[3]?.body).toEqual({ issue_id: 1100 });
+});
+
 test('COMMENT on an agent blocked by work with no issue yet files that issue and links it', async () => {
   const { stateFile, github, actions } = setup({ restarts: true }, ({ method, url }) =>
     method === 'POST' && url.endsWith('/repos/owner/name/issues') ? { number: 30, id: 3000, html_url: 'https://github.com/owner/name/issues/30' } : undefined);
