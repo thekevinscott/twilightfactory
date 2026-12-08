@@ -14,9 +14,9 @@ test('It has never run', ({ terminal }) => shows(terminal, 'state/tests-due', /�
 test('It shows the green dot, with the kind of run as a detail, while a run is in progress', ({ terminal }) =>
   shows(terminal, 'state/waiting', /🟢\s+tests running \(plain\)/));
 
-// tf files the issue and starts the fixer at once, so a failed run already reads as fixing.
-test('It shows fixing, and never the word red, when the last run failed', async ({ terminal }) => {
-  const term = await shows(terminal, 'state/red', /🟠\s+fixing/);
+// #1576: no failing-main issue is open yet, so nothing is fixing main.
+test('It shows failing, and never the word red, when the last run failed and no issue is open', async ({ terminal }) => {
+  const term = await shows(terminal, 'state/red', /🔴\s+failing/);
   expect(statusLine(term)).not.toMatch(/\bred\b/);
 });
 
@@ -28,7 +28,7 @@ test('It shows fixing and names the issue while the fix PR is open and no fixer 
 
 test('It does not show fixing when the last run was cancelled', ({ terminal }) => shows(terminal, 'state/cancelled', /🔵\s+tests due/));
 
-test('It shows fixing when the last run timed out', ({ terminal }) => shows(terminal, 'state/timed-out', /🟠\s+fixing/));
+test('It shows failing when the last run timed out and no issue is open', ({ terminal }) => shows(terminal, 'state/timed-out', /🔴\s+failing/));
 
 test('It shows a yellow dot while waiting for GitHub sign-in', ({ terminal }) =>
   shows(terminal, 'token/sign-in-pending', /🟡\s+sign in to GitHub/, {
