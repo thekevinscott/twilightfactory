@@ -92,15 +92,20 @@ const gateHolds = async (github: GitHub, repo: string, pr: OpenPullRequest, runE
   return verdict?.conclusion === "failure" && Date.parse(verdict.completedAt) > Date.parse(runEnded);
 };
 
-// Same rule as main: only a failure or a job timeout counts, and a run still going does not. It must also have finished
-// after tf last acted, the rule newComments uses, or an agent that gave up with a comment restarts on the same run (#974).
-export const ownTestsFailed = async (github: GitHub, repo: string, pr: OpenPullRequest, known?: Map<number, Comment[]>, facts?: PullRequestFacts) => {
-  if (!pr.labels.includes(gh.RUN_CI_LABEL)) { return false; }
+// Same rule as main: only a failure or a job timeout counts, and a run still going does not.
+const failedRunOf = async (github: GitHub, repo: string, pr: OpenPullRequest, facts?: PullRequestFacts) => {
+  if (!pr.labels.includes(gh.RUN_CI_LABEL)) { return; }
   const run = await headRun(github, repo, pr.headSha, facts);
-  if (run?.status !== "completed" || (run.conclusion !== "failure" && run.conclusion !== "timed_out")) { return false; }
-  const all = await knownComments({ github, repo, comments: known }, pr.number);
-  const acted = latest([tfCommented(all), await headPushed(github, repo, pr, facts)].filter(at => at !== undefined));
-  if (acted !== undefined && Date.parse(run.updatedAt) <= Date.parse(acted)) { return false; }
+  return run?.status === "completed" && (run.conclusion === "failure" || run.conclusion === "timed_out") ? run : undefined;
+};
+
+// It must have finished after tf's latest push (#974). A tf comment no longer counts: the fixer works until main is
+// green, so one that gave up starts again on the same run (#1620).
+export const ownTestsFailed = async (github: GitHub, repo: string, pr: OpenPullRequest, _known?: Map<number, Comment[]>, facts?: PullRequestFacts) => {
+  const run = await failedRunOf(github, repo, pr, facts);
+  if (!run) { return false; }
+  const pushedAt = await headPushed(github, repo, pr, facts);
+  if (pushedAt !== undefined && Date.parse(run.updatedAt) <= Date.parse(pushedAt)) { return false; }
   return gateHolds(github, repo, pr, run.updatedAt, facts);
 };
 
@@ -147,15 +152,18 @@ export const pullRequestInput = async (
 const baseLastCommit = (github: GitHub, repo: string, pr: OpenPullRequest, facts?: PullRequestFacts) => baseDate(github, repo, pr.base, facts);
 
 // One step of the agent machine with the PR's parameters. While the PR conflicts, its base moving counts as a change,
-// or a finished agent that changed nothing never runs again (#850).
+// or a finished agent that changed nothing never runs again (#850). A run-ci PR's failed run counts too, and its agent
+// that ends with no commits starts again instead of commenting: the fixer works until main is green (#1620).
 const agentOf = (tick: PullRequestTick, pr: OpenPullRequest, conflicting: boolean): Action => {
   const { github, repo, cwd, requests, comments: known } = tick;
   if (!requests) { return nothing; }
   return async () => {
     const all = await knownComments(tick, pr.number);
-    const changes = [targetLastChange(all), conflicting ? await baseLastCommit(github, repo, pr, tick.facts) : undefined].filter(at => at !== undefined);
+    const failed = await failedRunOf(github, repo, pr, tick.facts);
+    const base = conflicting ? await baseLastCommit(github, repo, pr, tick.facts) : undefined;
+    const changes = [targetLastChange(all), base, failed?.updatedAt].filter(at => at !== undefined);
     const launch = requestAgent(requests, { kind: "pr", number: pr.number });
-    const target = pullRequestAgent({ github, repo, cwd, pr, launch });
+    const target = pullRequestAgent({ github, repo, cwd, pr, launch, restarts: failed !== undefined });
     const state = await agentStep(target, { lastChange: latest(changes) });
     // tf's own comment counts as acting before its event arrives, so the next tick reads the comments again.
     if (state === "COMMENT") { known?.delete(pr.number); }

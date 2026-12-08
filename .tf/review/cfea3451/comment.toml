@@ -1,0 +1,6 @@
+target = "pr"
+commit = "2ca1c2a3"
+level = 0
+comment = "Changes the pull-request and agent machines and overrides #974: a run-ci PR's failed run now counts after tf's latest push only, not its comments, and its agent that ends with no commits restarts instead of commenting, with no limit, as #1620 asks. A run-ci PR that can't be fixed now restarts its agent forever."
+source = "issue #1620"
+created = 2026-12-08T12:11:49Z

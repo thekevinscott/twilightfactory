@@ -14,6 +14,12 @@ const failedRunStep = (failedRun: string | undefined) =>
     ? "\n   The pull request's own tests run failed; it is below. Find the cause in the code and fix it forward, so the next run passes. Never weaken or skip a test to make it pass."
     : "";
 
+// A failed run means a run-ci PR, the fixer's, which works until main is green: tf posts nothing and starts it again (#1620).
+const finishStep = (failedRun: string | undefined) =>
+  failedRun
+    ? "6. Failures that also fail on main are yours to fix: this pull request fixes main, and its work ends only when main is green. Never finish without a commit; tf posts nothing and starts you again."
+    : `6. Write to \`${commentDir}/comment.md\` only when there is nothing to change, such as a reply to a comment that asks a question. tf posts it on the pull request.`;
+
 const failedRunSection = (failedRun: string | undefined) => (failedRun ? `\n\nThe failed tests run:\n\n${failedRun}` : "");
 
 // Agents have no GitHub access, so the prompt carries the comments and any failed run, and tf pushes the commits and posts comment.md.
@@ -28,7 +34,7 @@ export const pullRequestAgentPrompt = (
 3. Lint and typecheck if the repository has them. Do not run the test suite; CI runs it.
 4. Commit your work. Do not push: tf pushes your commits.
 5. Nobody will answer a question. When you hit one, such as a conflict with no clear resolution, decide yourself: pick the simplest choice that fits, and commit. Flag the decision with a \`.tf/review/{hash}/comment.toml\` file from AGENTS.md (\`level\` 0 most important to 4 least), committed with the change, with one line on why. Set \`source = "pr #${pr.number}"\` and \`created\` to the time you write it.
-6. Write to \`${commentDir}/comment.md\` only when there is nothing to change, such as a reply to a comment that asks a question. tf posts it on the pull request.
+${finishStep(failedRun)}
 7. Decisions: before you finish, check your change against Kevin's decisions: the issue the pull request fixes, the AGENTS.md rules and the machine READMEs. Your hand-back needs a \`Decisions:\` section that names every decision the change touches and says whether it keeps or overrides it. An override needs a review file at \`level = 0\`, with one line on why. When it touches none, write \`None\`.${failedRunSection(failedRun)}
 
 Comments on the pull request, oldest first:

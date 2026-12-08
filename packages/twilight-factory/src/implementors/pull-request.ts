@@ -41,12 +41,13 @@ export interface PullRequestAgentContext {
   cwd: string;
   pr: PullRequestRef;
   launch: AgentTarget["launch"];
+  restarts?: boolean;
 }
 
 // Only an issue's PR has a body tf wrote, so only that one follows its branch (#1188).
 const ISSUE_BRANCH = /^issue-(?<issue>\d+)$/;
 
-export const pullRequestAgent = ({ github, repo, cwd, pr, launch }: PullRequestAgentContext): AgentTarget => ({
+export const pullRequestAgent = ({ github, repo, cwd, pr, launch, restarts }: PullRequestAgentContext): AgentTarget => ({
   github,
   repo,
   cwd,
@@ -63,4 +64,5 @@ export const pullRequestAgent = ({ github, repo, cwd, pr, launch }: PullRequestA
   },
   delivered: dir => pushed(dir, pr.head),
   keepStateFile: false,
+  restarts,
 });
