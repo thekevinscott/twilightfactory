@@ -11,6 +11,7 @@ import { openIssue } from './issue-list'
 import { PANE, TITLE, session } from './pane'
 import { refusal } from './session'
 import { scheduledOpen } from './scheduled'
+import { SEARCH } from './search'
 import { settingsOpen } from './settings'
 import { statusRowMove } from './status-row'
 import { kindOf, rowOf, tableMove } from './table'
@@ -187,6 +188,7 @@ const MOVES: Record<string, (rows: string[], at: number) => string | undefined> 
 // j and k move the list's ring down and up a row, g and G to its first and last. The row it moved to, if the key was taken.
 // Not awaited: the ring is drawn before the focus call resolves, so a key sent on seeing it would read the old row.
 export async function vimKey($: EngineInterface, ringed: string | undefined, { key, shift }: { key: string; shift?: true }) {
+  if (ringed === SEARCH) { return }
   if ((await read($, opened)).number !== 0 || (await read($, review)).open || (await popoverOpen($))) { return }
   const target = MOVES[key === 'g' && shift ? 'G' : key]?.(session.rows, session.rows.indexOf(rowOf(ringed ?? '')))
   if (target === undefined || target === ringed) { return }
