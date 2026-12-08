@@ -39,7 +39,7 @@ test('It keeps the status text in its column when the terminal draws the status 
   await expect.poll(ringed(term)).toContainEqual(expect.stringMatching(/tests running \(plain\)$/));
   expect(column(term, 'tests running')).toBe(column(term, '#90 Open'));
   term.write('\x1b[C');
-  await expect.poll(ringed(term)).toContainEqual(expect.stringMatching(/^review /));
-  expect(rowOf(term, /tests running/)()).toMatch(/tests running \(plain\) +review /);
+  await expect.poll(ringed(term)).toContainEqual(expect.stringMatching(/^review$/));
+  expect(rowOf(term, /tests running/)()).toMatch(/tests running \(plain\) +review\b/);
   expect(column(term, 'tests running')).toBe(column(term, '#90 Open'));
 }, 60_000);
