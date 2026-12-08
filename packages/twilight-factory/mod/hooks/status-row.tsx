@@ -24,6 +24,8 @@ const GAP = 2
 
 const REVIEW = 'review'
 
+const WIDE_BLANK = '\u3000'
+
 const statusDot = ({ main }: Snapshot, icon: string, now: number) => {
   if (session.busy.has('status')) { return spinFrame(now, session.spinFrame) }
   if (main?.running) { return FULL }
@@ -87,9 +89,10 @@ export function statusRow($: Render$, ui: Ui, shown: Snapshot, columns: number, 
   // The icon and dot sit outside the button, as on the issue rows. The dot is full while tests run on main, and blank
   // while it passes (#991).
   const parts = statusParts(shown)
-  // No emoji before tf's first state: the pane's first paint of a terminal-narrow emoji shifts the row a cell left, and
-  // later redraws leave that paint's cells behind (#719).
-  const icon = shown.main ? parts.icon : ''
+  // Before tf's first state, an ideographic space: wide in every terminal, where the pane's first paint of a
+  // terminal-narrow emoji shifts the row a cell left and later redraws leave that paint's cells behind (#719). A blank
+  // box instead garbles the row once the first state's emoji fills it (#1773).
+  const icon = shown.main ? parts.icon : WIDE_BLANK
   const stateLabel = parts.text
   // A passing main reads only its icon, which sits outside the button, so the ring would have nothing to draw (#1068).
   const fullState = stateLabel || 'passing'
