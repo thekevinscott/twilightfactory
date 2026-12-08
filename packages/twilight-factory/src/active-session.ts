@@ -52,6 +52,8 @@ export interface LoopReads {
   // The rest read the checkout's one dirsql instance, which is the loop's (#1474).
   agentPrompt?: (name: string) => Promise<object>;
   settings?: { list: () => Promise<object>; set: (key: string, value: unknown) => Promise<object> };
+  // `tf test`: runs the specs `args` name on GitHub Actions at `sha` and answers once the run ends (#1650).
+  test?: (sha: string, args: string[]) => Promise<object>;
   agents?: () => Promise<object[]>;
   reviews?: {
     list: () => Promise<object[]>;
@@ -156,6 +158,8 @@ export const serveActiveSession = (repo: string, reads?: LoopReads, { buildMs = 
     readsAt.set("/settings", settings.list);
     postsAt.set("/settings", url => settings.set(param(url, "key"), JSON.parse(param(url, "value"))));
   }
+  const remoteTest = reads?.test;
+  if (remoteTest) { postsAt.set("/test", url => remoteTest(param(url, "sha"), JSON.parse(param(url, "args") || "[]"))); }
   const agents = reads?.agents;
   if (agents) { readsAt.set("/agents", async () => ({ agents: await agents() })); }
   const reviews = reads?.reviews;

@@ -11,6 +11,7 @@ The GitHub calls twilightfactory needs, one function each, on Octokit. Every fun
 | `recentRuns(github, repo, count)` | the last `count` `tests.yml` runs on main |
 | `runJobs(github, repo, runId)` | a run's jobs, latest attempt, with start and end times |
 | `jobLog(github, repo, jobId)` | a job's log, as text |
+| `dispatchTests(github, repo, ref, args)` | dispatch `pr-tests.yml` on a `tf-test/` ref with vitest `args`, for `tf test`; the run's id when GitHub returns it |
 | `takeCalls(token)` | no call: the calls this process's clients of `token` made since the last take that cost rate limit, by kind (`pr`, `issue`, `run`, `graphql`, `other`) |
 
 What main's machine reads comes from `GH` events (`main.*`, below). To confirm a fix, take the kind of `main.red_run` with `runKind` and call `startRun`.
@@ -69,6 +70,7 @@ Every event `on` supports:
 | `pull_request_run.in_progress` | the same | the same | `interval` (60s) | the same |
 | `pull_request_run.completed` | the same | the same | `interval` (60s) | the same |
 | `pull_request_check.completed` | `check_run.completed`, matched to open pull requests by head sha | check runs on the head of each open pull request labeled `run-ci` | `interval` (60s) | `{ number, headSha, check: { id, name, conclusion, completedAt } }` |
+| `test_run.completed` | `workflow_run` on `pr-tests.yml`, a `tf-test/` branch | `pr-tests.yml` runs on `tf-test/` branches that ended in the last hour; a run's failed jobs and logs read once | `interval` (60s) | `Run` plus `branch` and `failures`, each failing test with its message |
 
 A listener on a family (`pull_request`) hears every type under it. `on` returns the unsubscribe; a family nobody listens to is not polled, and its webhooks are ignored.
 

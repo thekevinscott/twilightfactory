@@ -12,6 +12,7 @@ import { pullRequestFacts } from "./pull-request-facts.js";
 import { addComment, type Comment, stopAgentEndWatches, tickPullRequestNumber, tickPullRequests } from "./pull-request-tick.js";
 import { pausedLine, unlessRateLimit } from "./rate-limit.js";
 import { tickScheduledAgents } from "./scheduled-agents.js";
+import { testWatch } from "./test-run.js";
 import { githubToken, NoClientIdError, type Verification } from "./token.js";
 import { type IssueStatus, paneIssues } from "./pane-issues.js";
 
@@ -93,6 +94,7 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
     return mainSource;
   };
 
+  const tests = testWatch(unlessRateLimit(error => screen.notify(`tf: tests: ${message(error)}`)));
   // Each reason once, as a skip repeats on every tick of its grace.
   let lastSkip: string | undefined;
   const skipped = (reason: string) => {
@@ -278,6 +280,7 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
       const { token, repo } = await signedIn();
       return { github: heldClient(token, mode), repo };
     },
+    testEvents: async () => tests.events(await signedIn().then(({ token, repo }) => ({ github: clientFor(token), repo })), (await timing(cwd)).watch),
     // A restart reruns every machine once.
     show: () => Promise.all(Object.values(machines).map(rerun => rerun())),
     start,
@@ -289,6 +292,7 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
       events = undefined;
       void mainSource?.stop();
       mainSource = undefined;
+      tests.stop();
       closeAgentTable(cwd);
     },
   };

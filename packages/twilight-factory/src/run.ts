@@ -116,6 +116,10 @@ export const run = (cwd: string) => {
       },
     },
     agents: async () => (await scheduledModule()).listScheduledAgents(cwd),
+    test: async (sha: string, args: string[]) => {
+      const [{ testRemotely }, { github, repo }, events] = await Promise.all([import("./test-run.js"), core.gitHub(), core.testEvents()]);
+      return testRemotely({ cwd, github, repo, events }, sha, args);
+    },
     reviews: {
       list: async () => (await reviewFiles()).listReviewFiles(cwd),
       image: async (hash: string, name: string) => (await reviewFiles()).reviewImagePath(cwd, hash, name),
