@@ -14,6 +14,8 @@ export interface SystemContext {
   lastRun: gh.Run | null;
   // Why a GO sent no dispatch (#1486).
   skipped?: (reason: string) => void;
+  // Resolves once main's run input lists a run newer than lastRun, so the loop's rerun right after a GO sees it (#1887).
+  listed?: () => Promise<void>;
   // Milliseconds an action may take before it fails, so a request that never answers can't hold the machine (#1680).
   deadline?: number;
 }
@@ -76,7 +78,9 @@ const actions = (context: SystemContext): Implementor<SystemState, Action> => ({
     const earlier = await gh.dispatchOnce(context.github, context.dispatcher, context.repo, context.head, 'plain');
     if (earlier) {
       context.skipped?.(`${gh.WORKFLOW} was dispatched on ${context.head.slice(0, 7)} at ${earlier.toISOString()}; waiting for GitHub to list its run`);
+      return;
     }
+    await context.listed?.();
   },
   STOP: () => dedupeRedIssues(context),
   FILE_ISSUE: () => fileRedIssue(context),
