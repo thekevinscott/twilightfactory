@@ -34,6 +34,9 @@ export const checkout = () => {
   git(origin, 'init', '-q', '--bare', '-b', 'main');
   const cwd = mkdtempSync(path.join(tmpdir(), 'tf-checkout-'));
   git(cwd, 'init', '-q', '-b', 'main');
+  // tf's own rebases and commits need an identity, which the test container has none of.
+  git(cwd, 'config', 'user.name', 'tf');
+  git(cwd, 'config', 'user.email', 'tf@example.com');
   git(cwd, 'commit', '-q', '--allow-empty', '-m', 'init');
   git(cwd, 'remote', 'add', 'origin', origin);
   git(cwd, 'push', '-q', 'origin', 'main');
