@@ -1,7 +1,7 @@
 import * as gh from 'twilight-gh';
 import type { GitHub } from './implementors/action.js';
 
-export const GATE = 'Main is green';
+export const { GATE } = gh;
 
 export interface KnownRun {
   id?: number;
@@ -55,7 +55,7 @@ export const addCheck = (facts: PullRequestFacts, { headSha, check }: gh.PullReq
   if (check.name !== GATE || !later(check.completedAt, facts.gates.get(headSha)?.completedAt)) {
     return false;
   }
-  facts.gates.set(headSha, { conclusion: check.conclusion, completedAt: check.completedAt });
+  facts.gates.set(headSha, { id: check.id, conclusion: check.conclusion, completedAt: check.completedAt });
   return true;
 };
 
