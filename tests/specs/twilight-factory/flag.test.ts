@@ -3,12 +3,12 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from 'vitest';
 
-// #1445: a flag is a review file, .tf/review/{hash}/comment.toml, never an inline marker.
+// #1445, #1454: a flag is a review file, .tf/review/{hash}/comment.toml, never an inline marker.
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));
 const { parse } = createRequire(`${root}packages/twilight-factory/package.json`)('smol-toml') as typeof import('smol-toml');
 
-const fields = ['target', 'commit', 'file', 'line', 'column', 'level', 'comment'];
+const fields = ['target', 'commit', 'file', 'line', 'column', 'level', 'comment', 'source', 'created'];
 
 test.each(['AGENTS.md', 'packages/twilight-factory/docs/context.md'])('%s documents flags as review files', file => {
   const text = readFileSync(`${root}${file}`, 'utf8');
@@ -38,6 +38,8 @@ const problems = (review: Record<string, unknown>): string[] => {
     typeof review.target === 'string' || 'target is not a string',
     /^[0-9a-f]{7,40}$/.test(String(review.commit)) || 'commit is not a commit hash',
     typeof review.comment === 'string' || 'comment is not a string',
+    (typeof review.source === 'string' && review.source !== '') || 'source is not a string',
+    review.created instanceof Date || 'created is not a date',
     [0, 1, 2, 3, 4].includes(review.level as number) || 'level is not 0 to 4',
     review.target !== 'file' || typeof review.file === 'string' || 'a file target has no file',
     !('line' in review) || positive(review.line) || 'line is not a positive integer',
