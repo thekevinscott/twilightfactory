@@ -41,7 +41,7 @@ const openClosesQuery = `query OpenPullRequestCloses($owner: String!, $repo: Str
 }`;
 
 // GraphQL has no 304, so the closing references are asked again only when the open list changes. Editing a pull
-// request bumps its updated_at, which changes the list. <FLAG:3> a memo like client.ts's ETag answers, lost on restart.
+// request bumps its updated_at, which changes the list.
 const closesOf = new LRUCache<string, { list: string; closes: Map<number, number[]> }>({ max: 20 });
 
 // The open pull requests, newest first, with the issues each closes: one REST read and, when it changed, one query.

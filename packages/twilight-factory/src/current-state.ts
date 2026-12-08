@@ -23,7 +23,6 @@ export interface MainState {
 
 // The tests_due command decides on every tick (#1301).
 const askDue = async (cwd: string, run: gh.Run, newCommits: Promise<number>) => {
-  // <FLAG:3> A run in progress STOPs before the machine asks whether tests are due, so neither head nor tests_due is read.
   if (run.status !== "completed") { return { due: false }; }
   const lastRun = { startedAt: run.startedAt ?? run.createdAt, endedAt: run.updatedAt ?? null, conclusion: run.conclusion ?? null };
   return runTestsDue(cwd, { inProgress: false, lastRun, newCommits: await newCommits });
@@ -76,7 +75,6 @@ const WATCHED: MainType[] = [
 
 // The loop's main machine reads from one GH that outlives its ticks (#1390), so a tick costs no read of its own.
 // A failed poll rejects only until the first value; after it a tick reads the last value heard.
-// <FLAG:3> Once heard, a failing poll no longer shows in main's status; the machine's actions still report theirs.
 export const mainInputs = (github: GitHub, repo: string, interval: number, changed: () => void) => {
   const heard = new Map<MainType, unknown>();
   let failure: unknown;

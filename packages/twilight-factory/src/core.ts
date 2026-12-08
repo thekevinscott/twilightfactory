@@ -229,7 +229,7 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
           listen(hub, { watch: every, timer: refresh }, () => void tendAgents()),
           // A cron and the agents' state files: the clock stands for both.
           listen(hub, { watch: every, timer: refresh }, () => void scheduled()),
-          // Only gh events, no timer (#1391). <FLAG:3> A new worktree's comments and a running run's steps wait for the next event.
+          // Only gh events, no timer (#1391).
           listen(hub, { endpoints: [gh.mainRunsEndpoint, gh.headEndpoint, gh.redIssuesEndpoint, gh.openIssuesEndpoint, gh.openPullsEndpoint, gh.recentCommentsEndpoint], watch: every }, () => void state()),
         ];
         void runIssues(every, refresh);

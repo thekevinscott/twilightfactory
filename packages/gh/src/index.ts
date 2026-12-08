@@ -90,7 +90,6 @@ const blockedSince = ({ isDraft, mergeStateStatus, autoMergeRequest, commits }: 
   return times.toSorted((a, b) => Date.parse(a) - Date.parse(b)).at(-1);
 };
 
-// <FLAG:2> Ten minutes: GitHub takes a minute or two to settle a merge state after a check finishes, so a shorter wait flickers.
 export const STUCK_AFTER_MS = 10 * 60_000;
 
 export const isStuck = ({ blockedSince: since }: PullRequestDetail, now = Date.now()) =>
@@ -183,6 +182,7 @@ export * from "./progress.js";
 export * from "./agent.js";
 export * from "./epics.js";
 export * from "./issues.js";
+export * from "./issue-lists.js";
 export * from "./fix.js";
 export * from "./flake.js";
 export * from "./mark-ready.js";

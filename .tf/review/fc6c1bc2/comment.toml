@@ -1,0 +1,6 @@
+target = "commit"
+commit = "a5901be8"
+level = 2
+comment = "The `reviews/` records at the repo root are deleted; nothing reads them now, and git history keeps them."
+source = "pr #1459"
+created = 2026-12-08T01:22:33Z

@@ -1,0 +1,9 @@
+target = "file"
+commit = "1ed43372"
+file = "packages/twilight-factory/package.json"
+line = 23
+column = 1
+level = 4
+comment = "Adds the `marked` dependency to render the comment's markdown."
+source = "pr #1460"
+created = 2026-12-08T01:25:39Z

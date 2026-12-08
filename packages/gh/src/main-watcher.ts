@@ -48,7 +48,6 @@ const read = async ({ github, repo, listens }: PollContext): Promise<Partial<Mai
   const run = once(() => pick(tested));
   const head = once(() => headSha(github, repo));
   const redIssues = once(() => openRedIssues(github, repo));
-  // <FLAG:3> A failed compare counts the moved head as one commit, so fixtures without one keep today's behaviour.
   const commits = async () => {
     const [last, sha] = await Promise.all([run(), head()]);
     if (last === null || last.status !== "completed") { return 0; }

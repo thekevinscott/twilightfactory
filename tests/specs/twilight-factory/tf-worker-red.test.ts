@@ -8,7 +8,7 @@ import { expect, test } from 'vitest';
 // #924: tf-worker's guard asks whether a staged spec was seen to fail before it lets the commit through.
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));
-const guard = `${root}.claude/hooks/tf-worker-guard.mjs`;
+const guard = `${root}packages/twilight-factory/mod/worker/tf-worker-guard.mjs`;
 
 const repo = (...files: string[]) => {
   const dir = mkdtempSync(join(tmpdir(), 'tf-worker-red-'));

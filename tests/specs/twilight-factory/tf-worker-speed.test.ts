@@ -9,7 +9,7 @@ import { expect, test } from 'vitest';
 // its guard refuses every gh, read-only `gh run` included (#1310 let those through).
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));
-const guard = `${root}.claude/hooks/tf-worker-guard.mjs`;
+const guard = `${root}packages/twilight-factory/mod/worker/tf-worker-guard.mjs`;
 
 const worktree = (name: string) => {
   const dir = join(mkdtempSync(join(tmpdir(), 'tf-worker-speed-')), '.worktrees', name);

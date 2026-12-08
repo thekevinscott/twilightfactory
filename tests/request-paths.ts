@@ -2,7 +2,6 @@ import type { Refuse } from 'test-proxy';
 
 // The plain reads tf makes today, by route or GraphQL query, with the audit issues whose call sites make them
 // (#1387-#1394). Each audit fix drops its number, an entry with none left goes, and the list ends empty.
-// <FLAG:2> Call sites are taken from the files the audit names; agent-owner.ts is read as #1389's (its open branch).
 export const plainReads: Record<string, number[]> = {
   'GET /repos/{owner}/{repo}/actions/jobs/{job_id}/logs': [1392],
   'GET /repos/{owner}/{repo}/actions/runs/{run_id}/jobs': [1390, 1391, 1392],
@@ -59,7 +58,6 @@ const github = (url: string) => {
 };
 
 // event-streams.ts runs the gh CLI's `event` commands, gh's own event path. tf runs the CLI for nothing else.
-// <FLAG:3> The CLI can't add x-tf-path, so its user agent stands for `event`; a new CLI call would pass too (#1397).
 const ghCli = (headers: Parameters<Refuse>[1]) => String(headers['user-agent'] ?? '').startsWith('GitHub CLI');
 
 // #1396: a GitHub request that bypassed packages/gh's client carries no x-tf-path, and a plain read must be listed.

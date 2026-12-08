@@ -125,7 +125,7 @@ export const conflictWatcher = () => {
   };
 
   // A base whose tip can't be read leaves its pull requests due on every poll, as before (#1394). A rate limit is
-  // still an error. <FLAG:3> a fixture without the ref falls back to reading each pull request.
+  // still an error.
   const tip = async ({ get }: PollContext, branch: string): Promise<string | undefined> => {
     try {
       return (await get<{ object: { sha: string } }>("GET /repos/{owner}/{repo}/git/ref/heads/{branch}", { branch })).object.sha;
