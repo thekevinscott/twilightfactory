@@ -1,6 +1,9 @@
+import { readFile, stat } from 'node:fs/promises';
+import path from 'node:path';
 import * as gh from 'twilight-gh';
 import { type PullRequestInput, type PullRequestState, pullRequestState } from 'twilight-pull-request-machine';
 import { type AgentRequests, requestAgent, resumeIf } from './agent-requests.js';
+import { agentWorktree } from './agent-worktree.js';
 import { watchEnd } from './agent-end-watches.js';
 import { stopClosedAgents } from './closed-pull-requests.js';
 import { type Action, type GitHub, nothing, pushed } from './implementors/action.js';
@@ -119,6 +122,28 @@ export const pullRequestInput = async (
 
 const baseLastCommit = (github: GitHub, repo: string, pr: OpenPullRequest, facts?: PullRequestFacts) => baseDate(github, repo, pr.base, facts);
 
+// A finished agent's merge can fail, as when a hook refused its commit, while main stands still for hours. So while the
+// PR conflicts, the backoff ending after its agent finished with nothing counts as a change too, doubling with each try
+// so a PR that can't be resolved isn't commented on every half hour (#1865).
+const RETRY_MS = 30 * 60 * 1000;
+const MAX_RETRY_MS = 8 * 60 * 60 * 1000;
+
+const retryDue = async (cwd: string, pr: OpenPullRequest) => {
+  const file = path.join(await agentWorktree(cwd, pr.head), PULL_REQUEST_STATE_FILE);
+  const [info, state] = await Promise.all([
+    stat(file).catch(() => undefined),
+    readFile(file, 'utf8').then(
+      text => JSON.parse(text) as { state?: string; tries?: number; finished?: boolean },
+      () => undefined,
+    ),
+  ]);
+  if (!info || state?.state !== 'complete' || !state.finished) {
+    return;
+  }
+  const at = info.mtimeMs + Math.min(RETRY_MS * 2 ** Math.max(0, (state.tries ?? 1) - 1), MAX_RETRY_MS);
+  return at <= Date.now() ? new Date(at).toISOString() : undefined;
+};
+
 // One step of the agent machine with the PR's parameters. While the PR conflicts, its base moving counts as a change,
 // or a finished agent that changed nothing never runs again (#850).
 const agentOf = (tick: PullRequestTick, pr: OpenPullRequest, conflicting: boolean, culprit: boolean): Action => {
@@ -130,7 +155,12 @@ const agentOf = (tick: PullRequestTick, pr: OpenPullRequest, conflicting: boolea
     const all = await knownComments(tick, pr.number);
     // A culprit verdict asks for a run, though no comment came (#1805).
     const named = culprit && tick.trainView ? (await culpritRun(tick, pr, await tick.trainView()))?.updatedAt : undefined;
-    const changes = [targetLastChange(all), conflicting ? await baseLastCommit(github, repo, pr, tick.facts) : undefined, named].filter(at => at !== undefined);
+    const changes = [
+      targetLastChange(all),
+      conflicting ? await baseLastCommit(github, repo, pr, tick.facts) : undefined,
+      conflicting ? await retryDue(cwd, pr) : undefined,
+      named,
+    ].filter(at => at !== undefined);
     const launch = requestAgent(requests, { kind: 'pr', number: pr.number, ...resumeIf(pr.labels.includes(gh.RUN_CI_LABEL)) });
     const target = pullRequestAgent({ github, repo, cwd, pr, launch, runCi: pr.labels.includes(gh.RUN_CI_LABEL) });
     const state = await agentStep(target, { lastChange: latest(changes) });

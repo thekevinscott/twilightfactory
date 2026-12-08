@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, utimesSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, test } from 'vitest';
 import { ownTestsFailed, tickPullRequest, tickPullRequests } from '../../../../packages/twilight-factory/src/pull-request-tick.ts';
@@ -74,6 +74,18 @@ test('A conflicted pull request whose agent finished waits while main has not mo
   await finish();
   await tickPullRequest(tick, pr({ autoMerge: false }));
   expect(started).toEqual([]);
+});
+
+// #1865: a finished agent's merge can fail, as when a hook refused its commit, and main can stand still for hours, so
+// one that finished with nothing while the PR still conflicts gets another once a backoff has passed.
+test('A conflicted pull request whose agent finished with nothing gets another after a backoff, though main has not moved', async () => {
+  const { tick, started, finish } = finishedAgent('2026-12-01T00:00:00Z');
+  await finish();
+  const stateFile = path.join(tick.cwd, '.worktrees', 'fix-thing', '.state/pr/agent.json');
+  const dayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
+  utimesSync(stateFile, dayAgo, dayAgo);
+  expect(await tickPullRequest(tick, pr({ autoMerge: false }))).toBe('AGENT');
+  expect(started.map(request => [request.kind, request.number])).toEqual([['pr', 40]]);
 });
 
 // #915: an agent works on the PR from its start until it has delivered or commented, and auto-merge stays off meanwhile.
