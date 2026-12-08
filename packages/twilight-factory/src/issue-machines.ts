@@ -109,6 +109,9 @@ interface Tracked {
   comments: { body: string; createdAt: string }[];
   // Read from GitHub once, so comments made while tf was down count; events add the rest.
   commentsRead: boolean;
+  // Only a tick or the agent's end starts an agent, never an event's run, so a blocked-by link or icebox label that
+  // lands seconds after the issue opens reaches the machine first (#1813).
+  ticked: boolean;
   run: () => Promise<void>;
 }
 
@@ -116,8 +119,8 @@ const agentStateOf = (file: string) =>
   readFile(file, "utf8").then(text => (JSON.parse(text) as AgentStateFile).state as string, () => undefined);
 
 // tf's side of the issue machine: one machine per issue, its inputs from GitHub's events and the issue's worktree.
-// A new state runs its action; so does `tick`, which stands for the worktree and the agent's process, which no event
-// reaches.
+// A new state runs its action, except an agent's start; so does `tick`, which stands for the worktree and the agent's
+// process, which no event reaches.
 export const issueMachines = ({ events, github, repo, cwd, launch, stop: stopAgent = () => undefined, onError }: IssueMachinesOptions) => {
   const tracked = new Map<number, Tracked>();
   const epicOf = new Map<number, number>();
@@ -145,6 +148,8 @@ export const issueMachines = ({ events, github, repo, cwd, launch, stop: stopAge
   };
 
   const step = async (number: number, entry: Tracked) => {
+    const { ticked } = entry;
+    entry.ticked = false;
     const dir = await agentWorktree(cwd, issueBranch(number));
     const stateFile = path.join(dir, ISSUE_STATE_FILE);
     entry.inputs.worktree.push(existsSync(dir));
@@ -159,7 +164,7 @@ export const issueMachines = ({ events, github, repo, cwd, launch, stop: stopAge
       repo,
       cwd,
       issue: number,
-      agent: entry.state === "AGENT" ? agent(number, entry) : nothing,
+      agent: entry.state === "AGENT" && ticked ? agent(number, entry) : nothing,
       stopAgent: () => stopAgent(number),
     });
     await actions[entry.state]();
@@ -168,7 +173,12 @@ export const issueMachines = ({ events, github, repo, cwd, launch, stop: stopAge
   // Runs the issue's machine once its agent's state file says complete. Without the table, the tick still delivers.
   let stopEnds: (() => void) | undefined;
   let stopped = false;
-  const rerun = (number: number) => tracked.get(number)?.run().catch(onError);
+  const rerun = (number: number) => {
+    const entry = tracked.get(number);
+    if (!entry) { return; }
+    entry.ticked = true;
+    return entry.run().catch(onError);
+  };
   agentTable(cwd).then(({ onEnd }) => {
     if (stopped) { return; }
     stopEnds = onEnd(({ worktree, kind }) => {
@@ -195,7 +205,7 @@ export const issueMachines = ({ events, github, repo, cwd, launch, stop: stopAge
       blocked: channel(),
       pullRequestAgentWorking: channel(),
     };
-    const entry: Tracked = { inputs, state: undefined, issue: undefined, comments: [], commentsRead: false, run: async () => undefined };
+    const entry: Tracked = { inputs, state: undefined, issue: undefined, comments: [], commentsRead: false, ticked: false, run: async () => undefined };
     entry.run = entity(() => step(number, entry));
     // Only an epic's sub-issues fire events.
     inputs.subIssues.push({ total: 0, open: 0 });
@@ -251,7 +261,10 @@ export const issueMachines = ({ events, github, repo, cwd, launch, stop: stopAge
     },
     tick: () => {
       autoPickup = readAutoPickup();
-      return Promise.all([...tracked.values()].map(entry => entry.run().catch(onError))).then(() => undefined);
+      return Promise.all([...tracked.values()].map(entry => {
+        entry.ticked = true;
+        return entry.run().catch(onError);
+      })).then(() => undefined);
     },
     stop: () => {
       stopped = true;
