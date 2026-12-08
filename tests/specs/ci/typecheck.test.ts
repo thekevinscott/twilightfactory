@@ -22,7 +22,11 @@ for (const workflow of ['tests.yml', 'pr-tests.yml']) {
   test(`${workflow} does not typecheck`, () => {
     const jobs: Record<string, Job & { needs?: string | string[] }> = parse(read(`.github/workflows/${workflow}`)).jobs;
     expect(Object.keys(jobs)).not.toContain('typecheck');
-    expect(Object.entries(jobs).filter(([, job]) => typechecks(job.steps)).map(([name]) => name)).toEqual([]);
+    expect(
+      Object.entries(jobs)
+        .filter(([, job]) => typechecks(job.steps))
+        .map(([name]) => name),
+    ).toEqual([]);
     expect(Object.values(jobs).flatMap(job => [job.needs ?? []].flat())).not.toContain('typecheck');
   });
 }

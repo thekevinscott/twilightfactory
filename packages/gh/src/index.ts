@@ -164,6 +164,7 @@ export {
   duration,
   headRun,
   isRed,
+  GATE,
   type Kind,
   lastBranchRun,
   lastCompletedRun,

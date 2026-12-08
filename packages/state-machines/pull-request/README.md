@@ -30,7 +30,7 @@ flowchart TD
     MC -- yes --> AWM
     MC -- no --> NC{New comments since<br/>tf last acted on it?}
     NC -- yes --> AWM
-    NC -- no --> RF{Labeled run-ci and its newest<br/>own tests run failed since<br/>tf last acted on it?}
+    NC -- no --> RF{Labeled run-ci and its newest<br/>own tests run failed, or the gate<br/>refused its harness change,<br/>since tf last acted on it?}
     RF -- yes --> AWM
     RF -- no --> CU{A fix train named it the<br/>culprit since tf last acted on it?}
     CU -- yes --> AWM
@@ -55,6 +55,8 @@ Auto-merge is on only while no agent is working, so the PR can't merge under an 
 
 A `run-ci` PR is judged by its own `tests.yml` run on its head, so a failed one blocks it until a new head passes in full. Failing only what main fails is not enough: no partial fixes (#1701). An agent fixes it forward; its push starts a new run (#893). A failed run counts only if it finished after tf last acted, so an agent that can't fix it and finishes with nothing isn't started again on the same run. A `run-ci` PR's agent is the fixer, so it never finishes with nothing: the [agent machine](../agent/README.md) starts it again until it commits, and it never rests on a comment while main fails (#1663). It also counts only once "Main is green" has failed the PR after that run finished, so an agent doesn't start before the gate has judged the run (#1200).
 
+"Main is green" refuses a `run-ci` PR that changes the test harness before it dispatches the PR's run, so that head never gets one (#1718). That refusal counts like a failed run: when the head has no `tests.yml` run and the gate's newest verdict on it failed after tf last acted, with the harness reason in its annotation, an agent starts. Its prompt carries the gate's reason and asks it to move the harness change out of the PR (#1794).
+
 A fix train whose run fails with one pull request in it names that pull request the culprit (#1798). tf starts the pull request's agent the way it does for a conflict, and the agent's task carries the failing tests and their messages from the train's run, so the agent can check its fix with `tf test`. A verdict counts only if it came after tf last acted, so once the agent pushes, the pull request is no longer a suspect and rides the regular train (#1805).
 
 With `merge = "train"`, a train lands each feeder pull request, not GitHub's per-PR auto-merge. tf never sets a feeder to auto-merge, and never calls one stuck for lacking the train check. Conflicts and comments still start its agent, with auto-merge turned off first if it was on (#1802).
@@ -74,5 +76,5 @@ Actions:
 
 `twilight-pull-request-machine`, on the [generic machine](../state-machine/README.md). It only decides; tf acts on the state.
 
-- `pullRequestState({ agentWorking, autoMerge, conflicted, newComments, ownTestsFailed, culprit, stuck, issueAgentWorking, feeder, closed })` returns `DISABLE_AUTOMERGE`, `SET_TO_AUTOMERGE`, `AGENT`, `STOP_AGENT`, `STUCK` or `WAIT`. `newComments` means since tf last acted on the PR. `ownTestsFailed` means it is labeled `run-ci` and its newest `tests.yml` run on its head failed or timed out after tf last acted on the PR, and "Main is green" failed on its head after that run finished. `culprit` means a fix train with it as its one failing pull request named it the culprit after tf last acted on it. `stuck` follows the rule above. `issueAgentWorking` means the issue's agent is working in the PR's worktree. `feeder`, optional, means `merge = "train"` is set and the PR is not a train. `closed`, optional, means it has merged or closed. `AGENT` enters the [agent machine](../agent/README.md) with the PR's parameters.
+- `pullRequestState({ agentWorking, autoMerge, conflicted, newComments, ownTestsFailed, culprit, stuck, issueAgentWorking, feeder, closed })` returns `DISABLE_AUTOMERGE`, `SET_TO_AUTOMERGE`, `AGENT`, `STOP_AGENT`, `STUCK` or `WAIT`. `newComments` means since tf last acted on the PR. `ownTestsFailed` means it is labeled `run-ci` and its newest `tests.yml` run on its head failed or timed out after tf last acted on the PR, and "Main is green" failed on its head after that run finished; or the head has no run and "Main is green" refused it for a harness change after tf last acted. `culprit` means a fix train with it as its one failing pull request named it the culprit after tf last acted on it. `stuck` follows the rule above. `issueAgentWorking` means the issue's agent is working in the PR's worktree. `feeder`, optional, means `merge = "train"` is set and the PR is not a train. `closed`, optional, means it has merged or closed. `AGENT` enters the [agent machine](../agent/README.md) with the PR's parameters.
 - `pullRequestMachine(inputs)` runs it over an async iterable per input.
