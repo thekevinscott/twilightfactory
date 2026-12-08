@@ -23,13 +23,28 @@ test("A new run of an agent that names a workflow gets that workflow's runs", as
   const { cwd } = checkout();
   const github = fakeGitHub(({ url }) => {
     const { pathname } = new URL(url);
-    if (pathname === '/repos/owner/name/actions/workflows/flaky.yml/runs') { return { total_count: 1, workflow_runs: [RUN] }; }
-    if (pathname === '/repos/owner/name/actions/workflows/tests.yml/runs') { return { total_count: 0, workflow_runs: [] }; }
-    if (pathname === '/repos/owner/name/actions/runs/9/jobs') { return { total_count: 0, jobs: [] }; }
-    if (pathname === '/repos/owner/name/pulls') { return []; }
+    if (pathname === '/repos/owner/name/actions/workflows/flaky.yml/runs') {
+      return { total_count: 1, workflow_runs: [RUN] };
+    }
+    if (pathname === '/repos/owner/name/actions/workflows/tests.yml/runs') {
+      return { total_count: 0, workflow_runs: [] };
+    }
+    if (pathname === '/repos/owner/name/actions/runs/9/jobs') {
+      return { total_count: 0, jobs: [] };
+    }
+    if (pathname === '/repos/owner/name/pulls') {
+      return [];
+    }
     return {};
   });
-  const context = { github: github.github, repo, cwd, pullRequests: { branch: async () => [], refresh: () => undefined }, launch: () => () => Promise.resolve() };
+  const context = {
+    github: github.github,
+    repo,
+    cwd,
+    pullRequests: { branch: async () => [], refresh: () => undefined },
+    launch: () => () => Promise.resolve(),
+    failing: async () => false,
+  };
   expect(await scheduledStep(context, FLAKY, NOW)).toBe('NEW_RUN');
   const runs = JSON.parse(readFileSync(path.join(cwd, '.worktrees', 'agent-tests-flaky', '.state/runs/runs.json'), 'utf8'));
   expect(runs).toMatchObject([{ id: 9, displayTitle: 'Flaky (10)' }]);

@@ -23,9 +23,12 @@ test('A scheduled agent whose step fails leaves the other scheduled agents to ru
     cwd,
     pullRequests: { branch: async () => [], refresh: () => undefined },
     launch: () => async () => undefined,
+    failing: async () => false,
   };
   const errors: unknown[] = [];
-  await tickScheduledAgents(context, error => { errors.push(error); });
+  await tickScheduledAgents(context, error => {
+    errors.push(error);
+  });
   const stateFile = path.join(cwd, '.worktrees', 'agent-good', '.state/scheduled/agent.json');
   expect(existsSync(stateFile)).toBe(true);
   expect(JSON.parse(readFileSync(stateFile, 'utf8'))).toMatchObject({ state: 'not-started', due: expect.any(String) });
