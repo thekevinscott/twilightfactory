@@ -19,6 +19,7 @@ import { popoverKeys, popovers } from './popovers'
 import { about } from './prompts'
 import { closeReview } from './review'
 import { reviewView } from './review-view'
+import { SEARCH, searchField, searchKeys, searchOpen, searched } from './search'
 import { isSpare, offInBackground } from './session'
 import type { Arrow } from './table'
 import { isSettingInput, settingsMove } from './settings'
@@ -92,6 +93,7 @@ export const register: Register = on => {
   upKey(on)
   backKeys(on)
   popoverKeys(on)
+  searchKeys(on)
   workerGuard(on)
 
   on('session.start', async ($, e, next) => {
@@ -252,12 +254,12 @@ export const register: Register = on => {
   // The pane never passes left or right on: Claude Code takes left to background the session, and the pane goes with it (#947).
   // In a settings input they move its cursor.
   on('ui.key', { component: 'Pane', requestId: PANE, key: 'right' }, async ($, e, next) => {
-    if (modal.length > 0 && isSettingInput(session.ringed)) { return next(e) }
+    if ((modal.length > 0 && isSettingInput(session.ringed)) || session.ringed === SEARCH) { return next(e) }
     moved(arrow($, modal, drawn, table, 'right'))
     return {}
   })
   on('ui.key', { component: 'Pane', requestId: PANE, key: 'left' }, async ($, e, next) => {
-    if (modal.length > 0 && isSettingInput(session.ringed)) { return next(e) }
+    if ((modal.length > 0 && isSettingInput(session.ringed)) || session.ringed === SEARCH) { return next(e) }
     moved(arrow($, modal, drawn, table, 'left'))
     return {}
   })
@@ -283,16 +285,18 @@ export const register: Register = on => {
     const popover = await popovers($, ui, e.props.bodyColumns)
     modal = popover?.modal ?? []
     const commands = await ringedCommands($, shown, e.props.isFocused ? session.ringed : undefined)
-    const room = Math.max(1, (e.viewport?.rows ?? 24) - 5 - failureRowCount(shown) - (session.bar ? 1 : 0))
-    const [live, faded, open] = [await read($, agents), await read($, fading), await read($, expanded)]
-    table = rowKeys(shown, faded, open, room)
+    const [live, open, searching] = [await read($, agents), await read($, expanded), await searchOpen($)]
+    const room = Math.max(1, (e.viewport?.rows ?? 24) - 5 - failureRowCount(shown) - (session.bar ? 1 : 0) - Number(searching))
+    const { shown: listed, faded } = await searched($, shown, await read($, fading))
+    table = [...(searching ? [[SEARCH]] : []), ...rowKeys(listed, faded, open, room)]
     const back = follow([...STATUS_KEYS, ...table.flat(), ...(popover?.keys ?? [])])
     if (back) { $.clock.after(REFOCUS_MS, () => void $.ui.focus({ requestId: PANE, key: back }).catch(() => undefined)) }
     const { Box } = ui
     return (
       <Box flexDirection="column" flexGrow={1} minHeight={columnHeight(e.props.placement, e.props.scroll.bodyRows, popover?.rows)}>
         {statusRow($, ui, shown, e.props.bodyColumns, faded.now)}
-        {issueRows($, ui, shown, faded, open, room, live, e.props.bodyColumns)}
+        {await searchField($, ui)}
+        {issueRows($, ui, listed, faded, open, room, live, e.props.bodyColumns)}
         {failureRows(ui, shown)}
         <Box flexGrow={1} />
         {commandBar($, ui, commands)}
