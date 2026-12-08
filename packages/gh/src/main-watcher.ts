@@ -84,7 +84,8 @@ const read = async (context: PollContext, reads: ReturnType<typeof shared>, want
     "main.fix_passed": fixed,
     // Only a GO state shows it, which the watcher can't tell, so a failed read shows no flag rather than failing the poll.
     "main.dispatch_failed": async () => testsDispatchFailed(github, repo, await head()).catch(() => false),
-    "main.red_fixes": async () => redFixes(github, repo, await redIssues()),
+    // Only labels the fixes, so its failed read must not fail the poll that main's state reads from.
+    "main.red_fixes": async () => redFixes(github, repo, await redIssues()).catch(() => []),
   };
   const types = (Object.keys(values) as (keyof MainValues)[]).filter(wanted);
   const found = await Promise.all(types.map(type => values[type]()));
