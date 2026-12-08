@@ -29,6 +29,8 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 24
+          # The seed has no lockfile, and setup-node's pnpm cache fails without one.
+          package-manager-cache: false
       - run: pnpm install --no-frozen-lockfile
       - name: Test
         run: pnpm test --reporter=default --reporter=json --outputFile.json=test-results/shard-1.json
