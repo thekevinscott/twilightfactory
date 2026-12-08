@@ -80,8 +80,6 @@
     color: var(--muted);
   }
 
-  #position { min-inline-size: 7ch; text-align: center; font-variant-numeric: tabular-nums; }
-
   .empty { color: var(--muted); font-family: var(--mono); }
 
   .card {
