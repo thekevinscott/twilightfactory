@@ -82,10 +82,12 @@ const ownWarnings = (snapshot: Snapshot) => {
 
 // The loop's warnings, read-only and stale included, come from tf's API (#1281). Restarting and a failed read are the
 // mod's own: they show while the API doesn't answer.
+// Checking has no emoji: Claude Code's first paint of a row writes it out in full, so where the terminal draws an
+// emoji narrow, everything after it lands a column left and later diffs leave stray cells there (#719, #1587).
 export const status = (snapshot: Snapshot) => {
   const { main, error, failure } = snapshot
   const loop = restarting(snapshot) ? ['tf restarting: its code changed'] : []
-  const state = (failure && `tf ${FAILED[failure]}`) ?? error ?? [main ? label(main) : '⚪ checking', ...loop].join(' · ')
+  const state = (failure && `tf ${FAILED[failure]}`) ?? error ?? [main ? label(main) : 'checking', ...loop].join(' · ')
   const notes = snapshot.warnings?.map(({ text }) => text) ?? ownWarnings(snapshot)
   return [state, ...notes.map(text => `⚠ ${text}`)].join(' · ')
 }

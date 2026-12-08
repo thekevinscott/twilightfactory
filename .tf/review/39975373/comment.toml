@@ -1,0 +1,9 @@
+target = "file"
+commit = "fbcb0c0d"
+file = "packages/twilight-factory/mod/hooks/format.ts"
+line = 88
+column = 1
+level = 2
+comment = "The mod's status row now reads `checking` with no ⚪ before main is known. A guess: it keeps the first paint free of an emoji, so a terminal that draws emoji narrow doesn't leave review and the text a column off (tf-mod-status-row-width)."
+source = "issue #1587"
+created = 2026-12-08T17:15:02Z
