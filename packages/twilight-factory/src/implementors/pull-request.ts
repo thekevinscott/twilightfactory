@@ -15,6 +15,21 @@ export const PULL_REQUEST_STATE_FILE = '.state/pr/agent.json';
 export const pullRequestAgentWorking = (cwd: string, branch: string) =>
   agentWorking({ cwd, branch, from: branch, stateFile: PULL_REQUEST_STATE_FILE, delivered: dir => pushed(dir, branch) }).catch(() => false);
 
+// Finished on its own after its PR merged, so no tick of the open PR delivers its commits (#1894). STOP_AGENT does, and
+// marks it stopped, so it counts once.
+export const pullRequestAgentUndelivered = async (cwd: string, branch: string) => {
+  const dir = await agentWorktree(cwd, branch);
+  const state = await readFile(path.join(dir, PULL_REQUEST_STATE_FILE), 'utf8').then(
+    text => JSON.parse(text) as { state?: string; finished?: boolean },
+    () => undefined,
+  );
+  if (state?.state !== 'complete' || state.finished) {
+    return false;
+  }
+  // Commits already in main, as when delivered by hand, need no follow-up.
+  return (await git(dir, 'rev-list', '--count', `origin/${branch}..HEAD`, '^origin/main').then(Number, () => 0)) > 0;
+};
+
 export interface PullRequestRef {
   number: number;
   nodeId: string;
