@@ -43,8 +43,8 @@ None of that is yours to manage. Don't dispatch runs on `main`, don't merge by h
 ## What you own
 
 - Work in your own worktree, never in the main checkout. For issue N it is always `.worktrees/issue-<N>` on branch `issue-<N>` (`git worktree add .worktrees/issue-<N> -b issue-<N> origin/main`).
-- Split independent work across subagents of your own and run them in parallel. Subagents never run tests, not even single ones: they write code, lint and typecheck. You run your one spec yourself; the box has run out of memory before.
-- Write the failing test first and commit it alone, with its quoted failure under `Red:` in the commit body. Run only that test locally, once, before the fix; the hourly run on `main` is the green check. Lint and typecheck locally.
+- Split independent work across subagents of your own and run them in parallel. Subagents never run tests on this box, not even single ones: they write code, lint and typecheck, and run any spec on Actions with `tf test`. You run your one red spec yourself; the box has run out of memory before.
+- Write the failing test first and commit it alone, with its quoted failure under `Red:` in the commit body. Running only that test locally, once, before the fix is fine; the hourly run on `main` is the green check. Run any other spec on GitHub Actions with `tf test`, which takes vitest's args, rather than locally. A fixer that splits main's failures across subagents has each of them test that way. This is a recommendation; nothing blocks a local run. Lint and typecheck locally.
 - Commit; tf pushes your commits and opens the pull request ready, with auto-merge on. Agents never run `gh` or `git push`. That holds for state machine and stored-state changes too: nothing waits on Kevin's approval.
 - A change to an existing spec must follow the issue that asks for it. Never weaken an assertion to make a test pass.
 - Never work around a decision Kevin made, and that holds for the fixer too. If a fix seems to need it, keep his design and find another fix. If none exists, flag the override at `level = 0` with one line on which decision it overrides.

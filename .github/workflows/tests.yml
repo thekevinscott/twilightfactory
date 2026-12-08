@@ -43,7 +43,7 @@ jobs:
           node-version: 24
       - uses: ./.github/actions/setup-tests
       # Each spec file's duration on main's last run, so the shards split by time, not count (#1590).
-      - uses: actions/cache/restore@v4
+      - uses: actions/cache/restore@v5
         with:
           path: .cache/test-durations
           key: test-durations-${{ github.run_id }}
@@ -135,7 +135,7 @@ jobs:
       - if: github.ref == 'refs/heads/main'
         run: node .github/scripts/test-durations.mjs .cache/test-durations/durations.json test-results/*.json
       - if: github.ref == 'refs/heads/main'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v5
         with:
           path: .cache/test-durations
           key: test-durations-${{ github.run_id }}-${{ github.run_attempt }}

@@ -1,0 +1,9 @@
+target = "file"
+commit = "88136d40"
+file = "packages/twilight-factory/src/agent-worktree.ts"
+line = 54
+column = 1
+level = 3
+comment = "Setting a new branch's upstream retries on .git/config's lock every 100ms for up to 5s, picked without Kevin. It runs inside tf's worktree queue, so a long-held lock holds up the queue that long. The journal's failures at 16:34 may also have been the loop running a green commit from before #1748 (#1698)."
+source = "issue #1815"
+created = 2026-12-08T21:41:32Z

@@ -16,7 +16,7 @@ Every feature and fix starts with a failing test.
 
 Work with no behaviour to test, such as docs or a refactor covered by existing specs, says so in one line under `Red:` instead. This is soft: nothing blocks a PR without it.
 
-Step 2 is the only time to run tests locally. Never run the full suite locally: CI is the source of truth, and speed and memory numbers are only accurate there.
+Step 2 is the one local run we recommend. Run any other spec on GitHub Actions with `tf test` (#1650), below. It is a recommendation, not a rule: nothing blocks a local run. One local spec run can take minutes, and a fixer that ran fifteen in a row spent most of its hour on them (#1692). Never run the full suite locally: CI is the source of truth, and speed and memory numbers are only accurate there.
 
 Run one test by its name with vitest's `-t` filter, or one file by its path:
 
@@ -25,7 +25,7 @@ just test -t 'It shows help'
 just test tests/specs/twilight-factory/basic.test.ts
 ```
 
-To run specs off this box, `tf test` takes the same args. tf's loop pushes HEAD to a throwaway `tf-test/` ref, runs them there with `pr-tests.yml`, prints each failure and deletes the ref. It exits 1 when anything failed. These runs never count as runs on `main`.
+To run specs off this box, which we recommend, `tf test` takes the same args. tf's loop pushes HEAD to a throwaway `tf-test/` ref, runs them there with `pr-tests.yml`, prints each failure and deletes the ref. It exits 1 when anything failed. These runs never count as runs on `main`.
 
 Timing budgets live in `tests/budget/` and run only with `SUITE=budget just test`. CI runs them in a job of their own, alone on a runner, so the load of other specs doesn't move their numbers (#268).
 
@@ -91,7 +91,7 @@ When Kevin asks for agents on several issues, start them all at once, one per is
 
 - Start them in parallel even when the issues touch the same file. Each keeps its diff to its own issue and rebases if another lands first.
 - An agent may and should start subagents of its own. When its work splits into independent parts, it runs them in parallel, one subagent per part. The fixer splits main's failures this way (#1643).
-- Its subagents never run tests, not even single ones: they write code, lint and typecheck. The agent itself runs its one spec and manages that load. The box has run out of memory before.
+- Its subagents never run tests on this box, not even single ones: they write code, lint and typecheck, and run any spec on Actions with `tf test`. The agent itself runs its one red spec locally. The box has run out of memory before.
 
 ## Running tf
 
@@ -106,6 +106,7 @@ tf runs a set of state machines. On each tick a machine reads its inputs (GitHub
 - [pull-request](packages/state-machines/pull-request/README.md): one PR: auto-merge, conflicts, new comments.
 - [agent](packages/state-machines/agent/README.md): one agent in a worktree; issue, pull-request and scheduled enter it.
 - [scheduled](packages/state-machines/scheduled/README.md): one agent in `agents/<name>/`, started on its cron.
+- [train](packages/state-machines/train/README.md): with `merge = "train"`, builds the `train` branch and keeps its pull request into main.
 
 These move to the READMEs of the packages under `packages/state-machines/` (#770).
 

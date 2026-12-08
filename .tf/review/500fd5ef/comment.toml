@@ -1,0 +1,6 @@
+target = "pr"
+commit = "067cd575"
+level = 2
+comment = "Picked without Kevin: measures stay separate (no combined score), shown as `tf throughput` (a per-day CLI table, or `--json`), last 7 UTC days by default. All from git merges on main. Time main spends failing and issue-filed-to-merged need GitHub reads and are not covered; the pane or review site view and a combined score are left for follow-up issues."
+source = "issue #1646"
+created = 2026-12-08T19:23:03Z
