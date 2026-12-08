@@ -45,7 +45,7 @@ flowchart TD
 
 No pull request waits on Kevin. A draft counts as set to auto-merge off, so SET_TO_AUTOMERGE marks it ready and turns auto-merge on (#1233).
 
-A merged or closed pull request has no more work, so tf stops an agent still working on it within one tick (#1836). It leaves the open list, so on each tick tf takes its number and branch from the recent pull request list the worktree sweep reads, and finds the agent by that branch's `.state/pr/agent.json`, with no per-branch read. A close made while tf was down counts too (#1859). Commits the agent made that the pull request lacks are kept under `refs/tf/undelivered/<branch>`. An agent that still finishes with commits after the merge has them delivered as a new pull request into `main` (#1883).
+A merged or closed pull request has no more work, so tf stops an agent still working on it within one tick (#1836). It leaves the open list, so on each tick tf takes its number and branch from the recent pull request list the worktree sweep reads, and finds the agent by that branch's `.state/pr/agent.json`, with no per-branch read. A close made while tf was down counts too (#1859). Commits the agent made that the pull request lacks are kept under `refs/tf/undelivered/<branch>`. After a merge they also go to a new pull request into `main`, whether tf stopped the agent (#1886) or it still finished with them (#1883).
 
 "tf last acted" is the latest push or comment tf made on the PR.
 
@@ -69,7 +69,7 @@ Actions:
 - **DISABLE_AUTOMERGE**: turns off the PR's auto-merge.
 - **PUSH** (the agent's DELIVER): pushes the agent's commits to the PR's branch.
 - The agent's COMMENT goes on the PR.
-- **STOP_AGENT**: asks the Claude Code mod to stop the pull request's subagent (`pr #N`), keeps its undelivered commits under `refs/tf/undelivered/<branch>` and sets `state` to `stopped`.
+- **STOP_AGENT**: asks the Claude Code mod to stop the pull request's subagent (`pr #N`), keeps its undelivered commits under `refs/tf/undelivered/<branch>` and sets `state` to `stopped`. When the pull request merged, it then pushes those commits to `after-pr-<N>` and opens a `Follow up #<N>` pull request into `main` with them (#1886).
 - **STUCK**: nothing yet; the pane shows it.
 
 ## Package
