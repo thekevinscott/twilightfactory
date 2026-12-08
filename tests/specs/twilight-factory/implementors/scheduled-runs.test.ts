@@ -25,11 +25,11 @@ const RUN = {
 };
 const JOB = { id: 70, name: 'budget', status: 'completed', conclusion: 'success', started_at: '2026-12-07T01:00:00Z', completed_at: '2026-12-07T01:05:00Z' };
 
-const setup = (agent: { name: string; cron: string; label: string; runs?: number }) => {
+const setup = (agent: { name: string; cron: string; label: string; runs?: number }, workflowRuns: unknown[] = [RUN]) => {
   const { cwd } = checkout();
   const github = fakeGitHub(({ url }) => {
     const { pathname } = new URL(url);
-    if (pathname === '/repos/owner/name/actions/workflows/tests.yml/runs') { return { total_count: 1, workflow_runs: [RUN] }; }
+    if (pathname === '/repos/owner/name/actions/workflows/tests.yml/runs') { return { total_count: workflowRuns.length, workflow_runs: workflowRuns }; }
     if (pathname === '/repos/owner/name/actions/runs/7/jobs') { return { total_count: 1, jobs: [JOB] }; }
     if (pathname === '/repos/owner/name/actions/jobs/70/logs') { return 'tf start-up in ms: first status 300, ready 450'; }
     if (pathname === '/repos/owner/name/pulls') { return []; }
@@ -48,6 +48,14 @@ test('A new run of an agent that asks for runs gets main\'s last tests runs, the
   const jobs = JSON.parse(readFileSync(path.join(dir, '.state/runs/7/jobs.json'), 'utf8'));
   expect(jobs).toMatchObject([{ id: 70, name: 'budget', startedAt: JOB.started_at, completedAt: JOB.completed_at }]);
   expect(readFileSync(path.join(dir, '.state/runs/7/70.log'), 'utf8')).toContain('tf start-up in ms:');
+});
+
+// #1564: with no runs on main, runs.json is an empty list and the run still starts.
+test('A new run of an agent that asks for runs starts when main has none', async () => {
+  const { dir, step } = setup(SPEED, []);
+  expect(await step()).toBe('NEW_RUN');
+  expect(JSON.parse(readFileSync(path.join(dir, '.state/runs/runs.json'), 'utf8'))).toEqual([]);
+  expect(JSON.parse(readFileSync(path.join(dir, '.state/scheduled/agent.json'), 'utf8'))).toMatchObject({ state: 'not-started' });
 });
 
 test('A new run whose runs read fails leaves the state file as it was and is tried again on the next tick', async () => {
