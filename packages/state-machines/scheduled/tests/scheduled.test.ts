@@ -10,6 +10,8 @@ const base: ScheduledInput = {
   running: false,
   due: "2026-12-06T12:00:00.000Z",
   now,
+  failing: false,
+  runWhileFailing: false,
 };
 
 test.each<[string, Partial<ScheduledInput>, string]>([
@@ -21,6 +23,10 @@ test.each<[string, Partial<ScheduledInput>, string]>([
   ["fires missed while a run went on start one run, not one per fire", { due: "2026-12-06T08:00:00.000Z" }, "NEW_RUN"],
   ["a fire exactly now is due", { now: Date.parse("2026-12-06T13:00:00Z") }, "NEW_RUN"],
   ["a daily cron waits until the next day", { cron: "0 9 * * *", due: "2026-12-06T09:00:00.000Z" }, "WAIT"],
+  ["a fire while main is failing waits until main is green", { due: "2026-12-06T11:00:00.000Z", failing: true }, "WAIT"],
+  ["an agent that never ran waits while main is failing", { due: undefined, failing: true }, "WAIT"],
+  ["an agent set to run while main is failing starts its run", { due: "2026-12-06T11:00:00.000Z", failing: true, runWhileFailing: true }, "NEW_RUN"],
+  ["a run that is going stays with the agent machine while main is failing", { running: true, failing: true }, "AGENT"],
 ])("It follows the design: %s", (_, input, state) => {
   expect(scheduledState({ ...base, ...input })).toBe(state);
 });
@@ -46,6 +52,8 @@ test("It is a machine over async inputs", async () => {
     running: once(false),
     due: once(base.due),
     now: once(now),
+    failing: once(false),
+    runWhileFailing: once(false),
   });
   for await (const state of states) { seen.push(state); }
   expect(seen).toEqual(["WAIT"]);
