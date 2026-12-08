@@ -1,0 +1,6 @@
+target = "commit"
+commit = "045073ad"
+level = 3
+comment = "A pull request's own tests.yml run, the \"Main is green\" check and commit dates still come from packages/gh reads, not events: gh's `workflow_run` watcher covers main only, and no event carries check runs or commit dates."
+source = "issue #1451"
+created = 2026-12-08T01:21:09Z

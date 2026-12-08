@@ -2,3 +2,5 @@ target = "pr"
 commit = "55196499"
 level = 2
 comment = "Kevin's trigger is a weaker model's commits once the stronger one is back, but neither the fallback chain (#1357) nor model attribution (#1359) has landed. Picked a daily cron over the last day's merges as the stand-in; narrow it to attributed commits once #1359 lands."
+source = "issue #1451"
+created = 2026-12-08T01:21:09Z

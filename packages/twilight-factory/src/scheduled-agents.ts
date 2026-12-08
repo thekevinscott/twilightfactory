@@ -123,7 +123,6 @@ const newRun = async (context: ScheduledContext, agent: ScheduledAgent, dir: str
 const reportedRun = (agent: ScheduledAgent, due: string | undefined) => `the scheduled agent \`${agent.name}\`, on its run due ${due ?? "now"}`;
 
 // Each run starts from main, so the branch holds only this run's commits and a force push drops the last run's.
-// <FLAG:2> --force: agent-<name> is tf's alone, and a new run starts only once the last run's pull request has closed.
 const deliver = (context: ScheduledContext, agent: ScheduledAgent, branch: string, due: string | undefined) => async (dir: string) => {
   const { github, repo } = context;
   await git(dir, "push", "-q", "--force", "origin", `HEAD:refs/heads/${branch}`);
