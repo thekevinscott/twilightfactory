@@ -1,0 +1,9 @@
+target = "file"
+commit = "32ee0417"
+file = "packages/twilight-factory/src/fix-train.ts"
+line = 1
+column = 1
+level = 0
+comment = "New derived state: `train-fix-<lowest PR>` branches on origin. Each fix train's members are the open PR heads merged into its branch; nothing else is stored. Force-pushed on every rebuild or split."
+source = "issue #1803"
+created = 2026-12-08T21:40:33Z

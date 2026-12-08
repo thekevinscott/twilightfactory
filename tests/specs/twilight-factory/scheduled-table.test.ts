@@ -35,3 +35,13 @@ test('The robot popover hides a disabled agent, as the loop never runs it', asyn
   expect((await listScheduledAgents(dir)).map(({ name }) => name)).toEqual(['on']);
   expect((await scheduledAgents(dir)).map(({ name }) => name)).toEqual(['on']);
 });
+
+// #1625: an agent runs while main is failing only when its agent.json says so.
+test('An agent runs while main is failing only when its agent.json sets runWhileFailing', async () => {
+  const dir = withAgents({ set: { cron: '0 3 * * *', runWhileFailing: true }, unset: { cron: '0 3 * * *' } });
+  const agents = await scheduledAgents(dir);
+  expect(agents.map(({ name, runWhileFailing }) => ({ name, runWhileFailing }))).toEqual([
+    { name: 'set', runWhileFailing: true },
+    { name: 'unset', runWhileFailing: undefined },
+  ]);
+});

@@ -18,7 +18,6 @@ import { githubToken, NoClientIdError, type Verification } from "./token.js";
 import { type IssueStatus, paneIssues } from "./pane-issues.js";
 
 // tf's loop with no screen of its own: the machines, what reruns them and the pull request passes. A host draws what it reports. Pi's is extension.ts; `tf run` prints it (run.ts).
-
 export interface Screen {
   // Nothing once signed in.
   signIn: (verification: Verification | undefined) => void;
@@ -28,12 +27,10 @@ export interface Screen {
   fail: (message: string) => void;
   notify: (text: string) => void;
 }
-
 // The agents stay with the host until tf starts them itself (#544).
 export interface Agents {
   tend: (token: string, repo: string) => Promise<void>;
 }
-
 export interface Host {
   cwd: string;
   config?: () => Promise<Config>;
@@ -45,14 +42,12 @@ export interface Host {
   // Reads what a screen's state shows, so the answers are held for it (#1391).
   readState?: (github: { github: ReturnType<typeof gh.client>; repo: string; main: Input }) => Promise<unknown>;
 }
-
 export interface Reactions {
   // Absent when the host shows no conflicts.
   conflicts?: ConflictReactions;
   closed: ClosedReactions;
   onError: (error: unknown) => void;
 }
-
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, afterState, agentRequests, readState }: Host) => {
@@ -213,7 +208,9 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
       const pullRequests = pullRequestMap;
       if (!(agentRequests && pullRequests)) { return; }
       const launch = (name: string) => requestAgent(agentRequests, { kind: "agent", name });
-      await tickScheduledAgents({ github: clientFor(token), repo, cwd, launch, pullRequests }, unlessRateLimit(error => screen.notify(`tf: scheduled agents: ${message(error)}`)));
+      // An open red issue marks main's tests as failing.
+      const failing = () => inputsFor(token, repo).then(({ first }) => first("main.red_issues")).then(issues => issues.length > 0);
+      await tickScheduledAgents({ github: clientFor(token), repo, cwd, launch, pullRequests, failing }, unlessRateLimit(error => screen.notify(`tf: scheduled agents: ${message(error)}`)));
     })),
     // What a screen's state shows, read here so a screen's read sends nothing (#1391).
     state: entity(whenSignedIn(async (token, repo) => {
