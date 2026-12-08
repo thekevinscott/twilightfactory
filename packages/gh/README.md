@@ -12,6 +12,7 @@ The GitHub calls twilightfactory needs, one function each, on Octokit. Every fun
 | `runJobs(github, repo, runId)` | a run's jobs, latest attempt, with start and end times |
 | `jobLog(github, repo, jobId)` | a job's log, as text |
 | `dispatchTests(github, repo, ref, args)` | dispatch `pr-tests.yml` on a `tf-test/` ref with vitest `args`, for `tf test`; the run's id when GitHub returns it |
+| `setUpTrainRules(github, repo, check)` | set main up for trains: require a pull request and `check`, up to date with main; allow merge commits; keep head branches after a merge, so `train` survives a landing. Keeps main's other required checks and review rules. Through `dispatchClient`, the app needs Administration: read and write |
 | `takeCalls(token)` | no call: the calls this process's clients of `token` made since the last take that cost rate limit, by kind (`pr`, `issue`, `run`, `graphql`, `other`) |
 
 What main's machine reads comes from `GH` events (`main.*`, below). To confirm a fix, take the kind of `main.red_run` with `runKind` and call `startRun`.
