@@ -57,9 +57,14 @@ export const runFailures = (jobs, reports) => {
 
 export const newFailures = (own, onMain) => (own === null || onMain === null ? null : own.filter(failure => !onMain.includes(failure)));
 
-const decideRunCi = (ownRun, mainRun, beyondMain) => {
+// The gate runs on two events; only this one dispatches, or a head gets two runs (#1669).
+export const DISPATCHING_EVENT = 'pull_request_target';
+
+const decideRunCi = (ownRun, mainRun, beyondMain, dispatches) => {
   if (ownRun === null) {
-    return { pass: false, dispatch: true, message: `${RUN_CI_LABEL}: no ${WORKFLOW} run on this head; dispatched one, waiting on it` };
+    return dispatches
+      ? { pass: false, dispatch: true, message: `${RUN_CI_LABEL}: no ${WORKFLOW} run on this head; dispatched one, waiting on it` }
+      : { pass: false, dispatch: false, message: `${RUN_CI_LABEL}: no ${WORKFLOW} run on this head; the ${DISPATCHING_EVENT} check dispatches one` };
   }
   if (ownRun.status !== 'completed') {
     return { pass: false, dispatch: false, message: `${RUN_CI_LABEL}: waiting on ${ownRun.html_url}` };
@@ -81,8 +86,8 @@ const decideRunCi = (ownRun, mainRun, beyondMain) => {
 // `fix` is the latest fix pull request and its own tests.yml run, given only when main's head is that pull request's code
 // and main has not run on it since: its green run already tested main's code, so main counts as green (#498).
 // `newFailures` is what the run on the head failed beyond main's last run, or null when that is unknown (#1048).
-export const decide = ({ optedIn, ownRun = null, mainRun = null, fix = null, newFailures: beyondMain = null }) => {
-  if (optedIn) { return decideRunCi(ownRun, mainRun, beyondMain); }
+export const decide = ({ optedIn, ownRun = null, mainRun = null, fix = null, newFailures: beyondMain = null, dispatches = true }) => {
+  if (optedIn) { return decideRunCi(ownRun, mainRun, beyondMain, dispatches); }
   if (mainRun === null || !isRed(mainRun)) {
     return { pass: true, dispatch: false, message: 'main is green' };
   }
@@ -93,7 +98,8 @@ export const decide = ({ optedIn, ownRun = null, mainRun = null, fix = null, new
 };
 
 const main = async () => {
-  const { GH_TOKEN, REPO, PR, HEAD_SHA, HEAD_REF } = process.env;
+  const { GH_TOKEN, REPO, PR, HEAD_SHA, HEAD_REF, EVENT } = process.env;
+  const dispatches = EVENT === DISPATCHING_EVENT;
   const api = async (path, init = {}) => {
     const response = await fetch(`https://api.github.com/repos/${REPO}${path}`, {
       ...init,
@@ -158,7 +164,7 @@ const main = async () => {
   };
   const decideOwn = async () => {
     const ownRun = (await runs(`head_sha=${HEAD_SHA}&per_page=1`))[0] ?? null;
-    if (ownRun?.status !== 'completed' || ownRun.conclusion === 'success') { return decide({ optedIn, ownRun }); }
+    if (ownRun?.status !== 'completed' || ownRun.conclusion === 'success') { return decide({ optedIn, ownRun, dispatches }); }
     const mainRun = await lastMainRun();
     if (mainRun === null || !isRed(mainRun)) { return decide({ optedIn, ownRun, mainRun }); }
     return decide({ optedIn, ownRun, mainRun, newFailures: newFailures(await failuresOf(ownRun.id), await failuresOf(mainRun.id)) });

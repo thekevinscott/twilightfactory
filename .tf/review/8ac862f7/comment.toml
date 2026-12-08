@@ -1,0 +1,9 @@
+target = "file"
+commit = "c81b36b6"
+file = ".github/scripts/main-is-green.mjs"
+line = 61
+column = 1
+level = 2
+comment = "tf only dispatches tests.yml on main, so the two runs were the gate's own pull_request and pull_request_target copies each dispatching. Picked pull_request_target as the one that dispatches; open PRs still on the old script dispatch twice until they merge main."
+source = "issue #1669"
+created = 2026-12-08T14:08:47Z
