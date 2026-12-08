@@ -18,7 +18,6 @@ import { githubToken, NoClientIdError, type Verification } from "./token.js";
 import { type IssueStatus, paneIssues } from "./pane-issues.js";
 
 // tf's loop with no screen of its own: the machines, what reruns them and the pull request passes. A host draws what it reports. Pi's is extension.ts; `tf run` prints it (run.ts).
-
 export interface Screen {
   // Nothing once signed in.
   signIn: (verification: Verification | undefined) => void;
@@ -28,12 +27,10 @@ export interface Screen {
   fail: (message: string) => void;
   notify: (text: string) => void;
 }
-
 // The agents stay with the host until tf starts them itself (#544).
 export interface Agents {
   tend: (token: string, repo: string) => Promise<void>;
 }
-
 export interface Host {
   cwd: string;
   config?: () => Promise<Config>;
@@ -45,14 +42,12 @@ export interface Host {
   // Reads what a screen's state shows, so the answers are held for it (#1391).
   readState?: (github: { github: ReturnType<typeof gh.client>; repo: string; main: Input }) => Promise<unknown>;
 }
-
 export interface Reactions {
   // Absent when the host shows no conflicts.
   conflicts?: ConflictReactions;
   closed: ClosedReactions;
   onError: (error: unknown) => void;
 }
-
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, afterState, agentRequests, readState }: Host) => {

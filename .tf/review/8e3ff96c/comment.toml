@@ -1,0 +1,9 @@
+target = "file"
+commit = "dea3153d"
+file = "packages/twilight-factory/src/core.ts"
+line = 1
+column = 1
+level = 3
+comment = "main's core.ts was 305 lines and failed noExcessiveLinesPerFile, which blocked the merge commit's pre-commit hook. Dropped five blank lines to fit; the file still wants a real split."
+source = "pr #1679"
+created = 2026-12-08T19:20:13Z
