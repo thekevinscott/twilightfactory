@@ -153,6 +153,22 @@ test('It leaves the checkout alone when it is not on main', async ({ terminal })
   await waitForStatus(await startIn(terminal, repo), 'tf: did not pull main: the checkout is on elsewhere');
 });
 
+test('It says it did not pull main when main tracks no branch', async ({ terminal }) => {
+  const repo = repoWith();
+  upstreamAhead(repo);
+  git(repo, 'config', '--unset', 'branch.main.merge');
+  await waitForStatus(await startIn(terminal, repo), 'tf: did not pull main: There is no tracking information for main');
+});
+
+test('It says why it did not pull main when the fetch fails', async ({ terminal }) => {
+  const repo = repoWith();
+  upstreamAhead(repo);
+  const missing = mkdtempSync(path.join(tmpdir(), 'tf-gone-'));
+  rmSync(missing, { recursive: true });
+  git(repo, 'remote', 'set-url', 'upstream', missing);
+  await waitForStatus(await startIn(terminal, repo), `tf: did not pull main: fatal: '${missing}' does not appear to be a git repository`);
+});
+
 test('It keeps the worktree of a merged pull request with uncommitted changes', async ({ terminal }) => {
   const repo = repoWith('dirty');
   writeFileSync(path.join(repo, '.worktrees/dirty/notes.txt'), 'work in progress\n');
