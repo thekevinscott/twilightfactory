@@ -1,8 +1,9 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import * as gh from 'twilight-gh';
 import { expect, test } from 'vitest';
-import { scheduledAgents, scheduledStep } from '../../../../packages/twilight-factory/src/scheduled-agents.ts';
+import { SCHEDULED_STATE_FILE, scheduledAgents, scheduledStep } from '../../../../packages/twilight-factory/src/scheduled-agents.ts';
 import { checkout, fakeGitHub, repo } from './fakes.ts';
 
 // #1395: agents get GitHub data from tf, never the gh CLI. An agent whose agent.json asks for `runs` finds main's last
@@ -47,6 +48,26 @@ test('A new run of an agent that asks for runs gets main\'s last tests runs, the
   const jobs = JSON.parse(readFileSync(path.join(dir, '.state/runs/7/jobs.json'), 'utf8'));
   expect(jobs).toMatchObject([{ id: 70, name: 'budget', startedAt: JOB.started_at, completedAt: JOB.completed_at }]);
   expect(readFileSync(path.join(dir, '.state/runs/7/70.log'), 'utf8')).toContain('tf start-up in ms:');
+});
+
+test('A new run whose runs read fails leaves the state file as it was and is tried again on the next tick', async () => {
+  const { cwd } = checkout();
+  let failing = true;
+  const fetch = async (url: string) => {
+    const { pathname } = new URL(url);
+    if (pathname === '/repos/owner/name/actions/workflows/tests.yml/runs') {
+      return failing ? Response.json({ message: 'Server Error' }, { status: 500 }) : Response.json({ total_count: 1, workflow_runs: [RUN] });
+    }
+    if (pathname === '/repos/owner/name/actions/runs/7/jobs') { return Response.json({ total_count: 1, jobs: [JOB] }); }
+    return Response.json(pathname === '/repos/owner/name/pulls' ? [] : {});
+  };
+  const github = gh.client('token', { request: { fetch } }, { paced: false });
+  const context = { github, repo, cwd, pullRequests: { branch: async () => [], refresh: () => undefined }, launch: () => () => Promise.resolve() };
+  const stateFile = path.join(cwd, '.worktrees', `agent-${SPEED.name}`, SCHEDULED_STATE_FILE);
+  await expect(scheduledStep(context, SPEED, NOW)).rejects.toThrow();
+  expect(existsSync(stateFile)).toBe(false);
+  failing = false;
+  expect(await scheduledStep(context, SPEED, NOW)).toBe('NEW_RUN');
 });
 
 test('A new run of an agent that asks for no runs reads none', async () => {
