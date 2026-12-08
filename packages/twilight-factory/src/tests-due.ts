@@ -29,7 +29,7 @@ export const testsDue = async (cwd: string, input: TestsDueInput): Promise<{ due
       const answer = stdout.trim();
       if (!error && (answer === "true" || answer === "false")) { resolve({ due: answer === "true" }); return; }
       // A command killed by the timeout or a signal has no exit code.
-      const code = error?.code ?? 0;
+      const code = error ? error.code : 0;
       const exitCode = typeof code === "number" ? code : null;
       resolve({ due: false, failure: { exitCode, output: [stdout, stderr].map(text => text.trim()).filter(Boolean).join("\n") } });
     });

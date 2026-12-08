@@ -47,6 +47,8 @@ export interface IssueAgentContext {
   launch: AgentTarget["launch"];
   // The issue's state from gh's latest event, read when delivering.
   closed?: () => boolean;
+  // `merge` in .twilightfactory.toml; with "train", a train lands the PR, not auto-merge (#1802).
+  merge?: "main" | "train";
 }
 
 const branchPullRequests = ({ github, repo }: IssueAgentContext, branch: string) => gh.branchPullRequests(github, repo, branch);
@@ -122,7 +124,7 @@ const deliver = (context: IssueAgentContext, branch: string) => async (dir: stri
   }
   const url = await gh.createPullRequest(github, repo, { head: branch, base: "main", title: issue.title, body });
   const number = Number(url.split("/").at(-1));
-  await gh.autoMerge(github, repo, number);
+  if (context.merge !== "train") { await gh.autoMerge(github, repo, number); }
   if (issue.labels.includes(gh.RED_LABEL)) { await gh.addLabel(github, repo, number, gh.RUN_CI_LABEL); }
 };
 

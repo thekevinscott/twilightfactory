@@ -1,0 +1,9 @@
+target = "file"
+commit = "f3043f1f"
+file = "packages/gh/src/agent-prompts.ts"
+line = 17
+column = 1
+level = 3
+comment = "The prompt merges in the pull request's comments from the loop's held recent-comments list instead of re-reading its own thread: sends nothing new, but only covers comments among the repository's newest 100."
+source = "issue #1797"
+created = 2026-12-08T21:42:01Z
