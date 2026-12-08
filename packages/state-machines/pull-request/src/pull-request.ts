@@ -16,6 +16,8 @@ export interface PullRequestInput {
   stuck: boolean;
   // Its issue's agent works in the same worktree; one agent at a time there (#1489).
   issueAgentWorking: boolean;
+  // `merge = "train"`: pull requests ride a train branch, so none is set to auto-merge (#1727).
+  train?: boolean;
 }
 
 export type PullRequestInputs = { [K in keyof PullRequestInput]: AsyncIterable<PullRequestInput[K]> };
@@ -26,7 +28,7 @@ export const pullRequestState = (input: PullRequestInput): PullRequestState => {
   const needsAgent = input.agentWorking || input.conflicted || input.newComments || input.ownTestsFailed;
   // Auto-merge goes off before the agent starts, or the PR can merge under it (#1198).
   if (needsAgent) { return input.autoMerge ? "DISABLE_AUTOMERGE" : "AGENT"; }
-  if (!input.autoMerge) { return "SET_TO_AUTOMERGE"; }
+  if (!input.autoMerge) { return input.train ? "WAIT" : "SET_TO_AUTOMERGE"; }
   return input.stuck ? "STUCK" : "WAIT";
 };
 

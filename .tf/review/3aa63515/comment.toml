@@ -1,0 +1,9 @@
+target = "file"
+commit = "83a9fbae"
+file = "packages/twilight-factory/src/train.ts"
+line = 1
+column = 1
+level = 1
+comment = "With `merge = \"train\"`, tf pushes `train/<n>` from the main checkout on each full refresh. Merges are built with `git merge-tree --write-tree` and `commit-tree` (no worktree); they sign only if `commit.gpgSign` is set. A PR head that conflicts with the train is skipped silently; ordering is by PR number. Guesses made without Kevin."
+source = "issue #1727"
+created = 2026-12-08T17:29:31Z

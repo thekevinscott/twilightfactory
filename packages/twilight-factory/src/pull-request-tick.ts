@@ -2,10 +2,12 @@ import * as gh from "twilight-gh";
 import { type PullRequestInput, type PullRequestState, pullRequestState } from "twilight-pull-request-machine";
 import { type AgentRequests, requestAgent } from "./agent-requests.js";
 import { agentTable } from "./agent-table.js";
+import { loadConfig } from "./config.js";
 import { type Action, type GitHub, nothing, pushed } from "./implementors/action.js";
 import { agentStep, agentWorking, otherAgentRunning, targetLastChange } from "./implementors/agent.js";
 import { ISSUE_STATE_FILE } from "./implementors/issue.js";
 import { PULL_REQUEST_STATE_FILE, type PullRequestRef, pullRequestImplementor, pullRequestAgent } from "./implementors/pull-request.js";
+import { buildTrain } from "./train.js";
 import { baseDate, commitDate, gateVerdict, headRun, keepHeads, type PullRequestFacts } from "./pull-request-facts.js";
 
 export { addCheck, addHead, addRun, type PullRequestFacts, pullRequestFacts } from "./pull-request-facts.js";
@@ -37,6 +39,8 @@ export interface PullRequestTick {
   comments?: Map<number, Comment[]>;
   // Each pull request's run, gate and commit dates, kept up from gh's events (#1402). Without it, each tick reads them.
   facts?: PullRequestFacts;
+  // `merge = "train"` in the config. Without it, each tick reads the config.
+  train?: boolean;
 }
 
 const once = <T>(read: () => Promise<T>) => {
@@ -122,9 +126,13 @@ const stuck = async (github: GitHub, repo: string, number: number) =>
 const stuckIn = (github: GitHub, repo: string, states: MergeStates, number: number): Stuck => async () =>
   (await states()).blocked.has(number) && (await stuck(github, repo, number));
 
+// A broken config keeps today's auto-merge, as it keeps the default timing.
+const trainOn = async ({ cwd, train }: Pick<PullRequestTick, "cwd" | "train">) =>
+  train ?? (await loadConfig(cwd).catch(() => undefined))?.merge === "train";
+
 // Read in the machine's order and only as far as it looks, which spares GitHub's rate limit.
 export const pullRequestInput = async (
-  tick: Pick<PullRequestTick, "github" | "repo" | "cwd" | "comments" | "facts">,
+  tick: Pick<PullRequestTick, "github" | "repo" | "cwd" | "comments" | "facts" | "train">,
   pr: OpenPullRequest,
   isConflicted?: Conflicted,
   isStuck?: Stuck,
@@ -136,7 +144,8 @@ export const pullRequestInput = async (
   // A draft counts as auto-merge off, so SET_TO_AUTOMERGE marks it ready (#1233).
   const autoMerge = pr.autoMerge && !pr.draft;
   const issueAgentWorking = await otherAgentRunning(cwd, pr.head, ISSUE_STATE_FILE);
-  const none = { autoMerge, conflicted: false, newComments: false, ownTestsFailed: false, stuck: false, issueAgentWorking };
+  const train = await trainOn(tick);
+  const none = { autoMerge, conflicted: false, newComments: false, ownTestsFailed: false, stuck: false, issueAgentWorking, train };
   if (await prAgentWorking(cwd, pr)) { return { ...none, agentWorking: true }; }
   if (await conflicted()) { return { ...none, agentWorking: false, conflicted: true }; }
   if (await newComments(tick, pr)) { return { ...none, agentWorking: false, newComments: true }; }
@@ -207,12 +216,13 @@ export const tickPullRequestNumber = async (tick: PullRequestTick, number: numbe
   const pr = (await openPullRequests(tick.github, tick.repo)).find(open => open.number === number);
   if (!pr) { return; }
   const states = mergeStatesOnce(tick.github, tick.repo);
-  return tickPullRequest(tick, pr, conflictingIn(states, number), stuckIn(tick.github, tick.repo, states, number));
+  return tickPullRequest({ ...tick, train: await trainOn(tick) }, pr, conflictingIn(states, number), stuckIn(tick.github, tick.repo, states, number));
 };
 
 // Which open pull requests conflict and which GitHub blocks come from one query, asked only once a machine looks at them.
 // Only the blocked ones cost the details query.
-export const tickPullRequests = async (tick: PullRequestTick, onError: (number: number, error: unknown) => void) => {
+export const tickPullRequests = async (given: PullRequestTick, onError: (number: number, error: unknown) => void) => {
+  const tick = { ...given, train: await trainOn(given) };
   const open = await openPullRequests(tick.github, tick.repo);
   const known = tick.comments ?? new Map<number, Comment[]>();
   for (const number of known.keys()) {
@@ -235,5 +245,6 @@ export const tickPullRequests = async (tick: PullRequestTick, onError: (number: 
       },
     );
   }
+  if (tick.train) { await buildTrain(tick.cwd, open); }
   return ticked;
 };

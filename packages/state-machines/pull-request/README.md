@@ -8,6 +8,7 @@ Inputs:
 - whether an agent is working on the PR: from its start until it has delivered or commented
 - whether its issue's agent is working: `.state/agent/agent.json` in the same worktree says `working`
 - its merge state, auto-merge request and required checks (GitHub)
+- whether `.twilightfactory.toml` sets `merge = "train"`
 
 ```mermaid
 flowchart TD
@@ -26,13 +27,17 @@ flowchart TD
     NC -- no --> RF{Labeled run-ci and its newest<br/>own tests run failed since<br/>tf last acted on it?}
     RF -- yes --> AWM
     RF -- no --> AM{Set to auto-merge?}
-    AM -- no --> SAM[SET_TO_AUTOMERGE]
+    AM -- no --> TR{merge = train?}
+    TR -- no --> SAM[SET_TO_AUTOMERGE]
+    TR -- yes --> WT
     AM -- yes --> ST{Blocked for minutes with its<br/>required checks passing?}
     ST -- yes --> STK[STUCK]
     ST -- no --> WT[WAIT]
 ```
 
 No pull request waits on Kevin. A draft counts as set to auto-merge off, so SET_TO_AUTOMERGE marks it ready and turns auto-merge on (#1233).
+
+With `merge = "train"`, tf never turns auto-merge on: each open, non-draft pull request rides a train branch instead (#1726). On every refresh tf keeps one open train, `train/<n>`, the highest-numbered on origin, cut from main as `train/1` when there is none. It merges each pull request's head the train lacks onto the train's head, oldest pull request first, and pushes it. A head that conflicts with the train stays off it. The train is read from git alone: branch names and merge commits (#1727). Without the setting, tf behaves as before.
 
 "tf last acted" is the latest push or comment tf made on the PR.
 
@@ -55,5 +60,5 @@ Actions:
 
 `twilight-pull-request-machine`, on the [generic machine](../state-machine/README.md). It only decides; tf acts on the state.
 
-- `pullRequestState({ agentWorking, autoMerge, conflicted, newComments, ownTestsFailed, stuck, issueAgentWorking })` returns `DISABLE_AUTOMERGE`, `SET_TO_AUTOMERGE`, `AGENT`, `STUCK` or `WAIT`. `newComments` means since tf last acted on the PR. `ownTestsFailed` means it is labeled `run-ci` and its newest `tests.yml` run on its head failed or timed out after tf last acted on the PR, and "Main is green" failed on its head after that run finished. `stuck` follows the rule above. `issueAgentWorking` means the issue's agent is working in the PR's worktree. `AGENT` enters the [agent machine](../agent/README.md) with the PR's parameters.
+- `pullRequestState({ agentWorking, autoMerge, conflicted, newComments, ownTestsFailed, stuck, issueAgentWorking, train })` returns `DISABLE_AUTOMERGE`, `SET_TO_AUTOMERGE`, `AGENT`, `STUCK` or `WAIT`. `newComments` means since tf last acted on the PR. `ownTestsFailed` means it is labeled `run-ci` and its newest `tests.yml` run on its head failed or timed out after tf last acted on the PR, and "Main is green" failed on its head after that run finished. `stuck` follows the rule above. `issueAgentWorking` means the issue's agent is working in the PR's worktree. `train` means `merge = "train"`; it is optional and off by default. `AGENT` enters the [agent machine](../agent/README.md) with the PR's parameters.
 - `pullRequestMachine(inputs)` runs it over an async iterable per input.

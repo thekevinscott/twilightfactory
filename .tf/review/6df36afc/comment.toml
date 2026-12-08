@@ -1,0 +1,9 @@
+target = "file"
+commit = "83a9fbae"
+file = "packages/state-machines/pull-request/src/pull-request.ts"
+line = 29
+column = 1
+level = 0
+comment = "The pull request machine gains an optional `train` input: with `merge = \"train\"`, a PR with auto-merge off waits instead of SET_TO_AUTOMERGE. Optional so the default stays as today."
+source = "issue #1727"
+created = 2026-12-08T17:29:31Z
