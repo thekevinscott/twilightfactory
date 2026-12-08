@@ -53,3 +53,10 @@ test('The brief tells the agent to split independent work across subagents', () 
   expect(brief).toMatch(/in parallel/i);
   expect(brief).not.toContain("don't start subagents");
 });
+
+// #1642 (comment 2026-12-08): subagents never run tests, not even single ones; they write code, lint and typecheck.
+test('The brief tells subagents never to run tests', () => {
+  const brief = readFileSync(`${root}packages/twilight-factory/mod/worker/tf-worker.md`, 'utf8');
+  expect(brief).toMatch(/subagents never run tests/i);
+  expect(brief).not.toMatch(/single tests, lint and typecheck only/i);
+});
