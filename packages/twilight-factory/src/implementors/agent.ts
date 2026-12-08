@@ -8,7 +8,7 @@ import type { Implementor } from "twilight-state-machine";
 import { agentWorktree, ensureWorktree } from "../agent-worktree.js";
 import { loadConfig } from "../config.js";
 import { type Launch, processAlive } from "../agent-requests.js";
-import { type Action, type GitHub, git, MergeConflict, nothing, pushed } from "./action.js";
+import { type Action, type GitHub, git, MergeConflict, nothing, pushAsIs, pushed } from "./action.js";
 import { parseReport } from "../reported-issues.js";
 import { PushRefused } from "./push-refused.js";
 
@@ -35,6 +35,9 @@ export interface AgentTarget {
   deliver: (dir: string) => Promise<void>;
   delivered: (dir: string) => Promise<boolean>;
   keepStateFile: boolean;
+  // A run-ci pull request for a failing main: its agent's commits are pushed as they land, so its tests run starts
+  // right away (#1666).
+  pushesEarly?: () => Promise<boolean>;
   // COMMENT posts nothing: it links the agent's blocker, or starts the agent again, as an issue never rests (#1463).
   restarts?: boolean;
   // COMMENT for a target with nothing to post on: a scheduled agent files the issues it reported instead.
@@ -139,6 +142,10 @@ export const agentImplementor = (target: AgentTarget, seen?: string): Implemento
       });
     },
     WAIT: nothing,
+    PUSH: async () => {
+      const { dir } = await where();
+      await pushAsIs(dir, target.branch);
+    },
     // Finished even with no comment.md, or the machine would post again on every tick.
     COMMENT: async () => {
       const { dir, stateFile, comment, blocker } = await where();
@@ -208,15 +215,18 @@ const merged = async (dir: string, { number, branch, from }: Pick<AgentTarget, "
 export const agentStep = async (target: AgentTarget, { lastChange }: TargetInput): Promise<AgentState> => {
   const dir = await agentWorktree(target.cwd, target.branch);
   const stateFile = await readStateFile(path.join(dir, target.stateFile));
-  const ahead = stateFile?.state === "complete" && (await commitsAhead(dir, target));
+  const alive = processAlive(stateFile?.pid);
+  const early = stateFile?.state === "working" && alive && (await target.pushesEarly?.()) === true;
+  const ahead = (stateFile?.state === "complete" || early) && (await commitsAhead(dir, target));
   const landed = stateFile?.state === "complete" && !ahead && (await merged(dir, target));
   const state = agentState({
     stateFile,
-    alive: processAlive(stateFile?.pid),
+    alive,
     lastChange,
     hasCommits: ahead || landed,
-    // Only asked when it matters, as the issue's check reads GitHub.
-    delivered: landed || (ahead && (await target.delivered(dir))),
+    // Only asked when it matters, as the issue's check reads GitHub. A working agent's push is all PUSH does.
+    delivered: landed || (ahead && (early ? await pushed(dir, target.branch) : await target.delivered(dir))),
+    pushesEarly: early,
   });
   await agentImplementor(target, lastChange)[state]();
   return state;
