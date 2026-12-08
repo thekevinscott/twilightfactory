@@ -1,0 +1,9 @@
+target = "file"
+commit = "f02ccb56"
+file = "packages/twilight-factory/src/train-suspects.ts"
+line = 21
+column = 1
+level = 2
+comment = "Guesses: a pull request is a suspect when any of its commits off main is in an origin/train-fix-* branch, so a push on top keeps it out; a resolved split is the fix branch deleted or its commits on main. A force-push that rewrites those commits lets it back in early. Nothing in tf builds `train` on main yet, so nothing calls regularTrainPulls; the #1798 issue that builds `train` should filter its pull requests through it."
+source = "issue #1804"
+created = 2026-12-08T21:39:57Z
