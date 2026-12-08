@@ -12,9 +12,22 @@ import { reviewDiff } from '../../../../packages/twilight-factory/src/review-fil
 const root = fileURLToPath(new URL('../../../../', import.meta.url));
 const site = new URL('../../../../packages/twilight-factory/review-site/', import.meta.url);
 
-interface Line { kind: 'add' | 'del' | 'ctx'; old: number | null; new: number | null; text: string }
-interface Hunk { oldStart: number; newStart: number; lines: Line[] }
-interface DiffFile { path: string; hunks: Hunk[]; lines: string[] }
+interface Line {
+  kind: 'add' | 'del' | 'ctx';
+  old: number | null;
+  new: number | null;
+  text: string;
+}
+interface Hunk {
+  oldStart: number;
+  newStart: number;
+  lines: Line[];
+}
+interface DiffFile {
+  path: string;
+  hunks: Hunk[];
+  lines: string[];
+}
 
 type Card = (review: Record<string, unknown>, files?: DiffFile[], merge?: string | null) => string;
 type Expand = (file: DiffFile, hunk: number, way: 'up' | 'down') => DiffFile;
@@ -49,12 +62,16 @@ const FILE: DiffFile = { path: 'src/a.ts', hunks: [HUNK], lines: after };
 const serve = (cwd: string, env: NodeJS.ProcessEnv) => {
   writeFileSync(path.join(cwd, '.twilightfactory.toml'), `[review.server]\nport = ${45_000 + Math.floor(Math.random() * 5000)}\n`);
   const child: ChildProcess = spawn('node', [`${root}packages/twilight-factory/dist/cli.js`, 'review-server'], { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
-  onTestFinished(() => { child.kill('SIGKILL'); });
+  onTestFinished(() => {
+    child.kill('SIGKILL');
+  });
   return new Promise<string>((resolve, reject) => {
     let out = '';
     child.stdout?.on('data', chunk => {
       out += String(chunk);
-      if (out.includes('\n')) { resolve(out.split('\n')[0] ?? ''); }
+      if (out.includes('\n')) {
+        resolve(out.split('\n')[0] ?? '');
+      }
     });
     child.on('exit', code => reject(new Error(`review-server exited ${code} before printing a URL`)));
   });
@@ -133,10 +150,24 @@ test("A pr flag's diff is its pull request's merge, or only its own commit when 
 test("A pr flag's card says when it shows only its own commit because no merge commit was found", async () => {
   const { card } = await load();
   expect(card).toBeTypeOf('function');
-  if (card === undefined) { return; }
+  if (card === undefined) {
+    return;
+  }
   const review = {
-    hash: 'aaaa', target: 'pr', commit: 'abcdef12', file: null, line: null, level: 2, html: '<p>A guess.</p>',
-    source: 'issue #1504', created: null, images: [], reviewed: false, reviewedBy: null, reviewedOn: null, pending: false,
+    hash: 'aaaa',
+    target: 'pr',
+    commit: 'abcdef12',
+    file: null,
+    line: null,
+    level: 2,
+    html: '<p>A guess.</p>',
+    source: 'issue #1504',
+    created: null,
+    images: [],
+    reviewed: false,
+    reviewedBy: null,
+    reviewedOn: null,
+    pending: false,
   };
   const NOTE = /no merge commit/i;
   expect(card(review, [FILE], null)).toMatch(NOTE);
@@ -147,11 +178,25 @@ test('A review card draws the diff with the flagged line lit, the comment inline
   const { card, expand } = await load();
   expect(card).toBeTypeOf('function');
   expect(expand).toBeTypeOf('function');
-  if (card === undefined || expand === undefined) { return; }
+  if (card === undefined || expand === undefined) {
+    return;
+  }
 
   const review = {
-    hash: 'ffff', target: 'file', commit: 'abcdef12', file: 'src/a.ts', line: 15, level: 3, html: '<p>A shortcut.</p>',
-    source: 'issue #1504', created: null, images: [], reviewed: false, reviewedBy: null, reviewedOn: null, pending: false,
+    hash: 'ffff',
+    target: 'file',
+    commit: 'abcdef12',
+    file: 'src/a.ts',
+    line: 15,
+    level: 3,
+    html: '<p>A shortcut.</p>',
+    source: 'issue #1504',
+    created: null,
+    images: [],
+    reviewed: false,
+    reviewedBy: null,
+    reviewedOn: null,
+    pending: false,
   };
   const drawn = card(review, [FILE]);
   expect(drawn).toMatch(/<tr class="del"[^>]*>[\s\S]*?line 15/);

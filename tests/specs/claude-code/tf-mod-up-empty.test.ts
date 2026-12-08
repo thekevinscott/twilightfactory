@@ -12,7 +12,10 @@ const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', impo
 const ringed = (term: ReturnType<typeof startClaude>) => () =>
   Array.from({ length: 40 }, (_, row) =>
     // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall's one way to read a cell's style.
-    Array.from({ length: COLS }, (__, col) => term._getCharAt(row, col)).filter(cell => cell.reverse).map(cell => cell.data).join(''),
+    Array.from({ length: COLS }, (__, col) => term._getCharAt(row, col))
+      .filter(cell => cell.reverse)
+      .map(cell => cell.data)
+      .join(''),
   ).filter(text => text.trim() !== '');
 
 // #1082: with no open issues, Up from an empty prompt still gives the pane the keys, on the status row.

@@ -13,11 +13,15 @@ const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', impo
 
 const loops: ChildProcess[] = [];
 afterEach(() => {
-  for (const child of loops.splice(0)) { child.kill('SIGKILL'); }
+  for (const child of loops.splice(0)) {
+    child.kill('SIGKILL');
+  }
 });
 
 const answered = async (ready: () => boolean, tries = 150): Promise<void> => {
-  if (tries === 0 || ready()) { return; }
+  if (tries === 0 || ready()) {
+    return;
+  }
   await sleep(100);
   return answered(ready, tries - 1);
 };
@@ -29,7 +33,12 @@ const startWithLoop = async (terminal: Parameters<typeof startClaude>[0], others
   writeFileSync(systemd, others.map(pid => `--user\n--unit=tf-session-thekevinscott-twilightfactory-${pid}\n\n`).join(''));
   const { log } = await proxyRequests();
   const cwd = gitRepo();
-  const env = { ...proxyEnv('pr-pane/recent', log), GH_TOKEN: 'gho_mod', TF_SYSTEMD_LOG: systemd, XDG_RUNTIME_DIR: mkdtempSync(path.join(tmpdir(), 'tf-runtime-')) };
+  const env = {
+    ...proxyEnv('pr-pane/recent', log),
+    GH_TOKEN: 'gho_mod',
+    TF_SYSTEMD_LOG: systemd,
+    XDG_RUNTIME_DIR: mkdtempSync(path.join(tmpdir(), 'tf-runtime-')),
+  };
   const loopEnv = { ...process.env, ...env, PATH: `${stubBin()}:${process.env.PATH}` };
   loops.push(spawn(cli[0], [...cli.slice(1), 'run'], { cwd, env: loopEnv, stdio: 'ignore' }));
   await answered(() => spawnSync(cli[0], [...cli.slice(1), 'active', '--json'], { cwd, env: loopEnv }).status === 0);

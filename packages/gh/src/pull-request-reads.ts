@@ -1,7 +1,7 @@
-import type { Octokit } from "@octokit/rest";
+import type { Octokit } from '@octokit/rest';
 
 const split = (repo: string) => {
-  const [owner = "", name = ""] = repo.split("/");
+  const [owner = '', name = ''] = repo.split('/');
   return { owner, repo: name };
 };
 
@@ -19,7 +19,7 @@ export interface OpenPull {
 
 // The same URL as openPullsEndpoint, so this read and the hub's poll share one ETag.
 export const openPulls = async (github: Octokit, repo: string): Promise<OpenPull[]> =>
-  (await github.rest.pulls.list({ ...split(repo), state: "open", per_page: 100 })).data.map(item => ({
+  (await github.rest.pulls.list({ ...split(repo), state: 'open', per_page: 100 })).data.map(item => ({
     number: item.number,
     nodeId: item.node_id,
     draft: item.draft ?? false,
@@ -31,11 +31,11 @@ export const openPulls = async (github: Octokit, repo: string): Promise<OpenPull
     labels: item.labels.map(({ name }) => name),
   }));
 
-export type RecentPullRequest = Awaited<ReturnType<Octokit["rest"]["pulls"]["list"]>>["data"][number];
+export type RecentPullRequest = Awaited<ReturnType<Octokit['rest']['pulls']['list']>>['data'][number];
 
 // The 100 most recently updated pull requests, open or closed.
 export const recentPullRequests = async (github: Octokit, repo: string): Promise<RecentPullRequest[]> =>
-  (await github.rest.pulls.list({ ...split(repo), state: "all", sort: "updated", direction: "desc", per_page: 100 })).data;
+  (await github.rest.pulls.list({ ...split(repo), state: 'all', sort: 'updated', direction: 'desc', per_page: 100 })).data;
 
 // One pull request's `mergeable_state`. Its answer embeds the repository, so its ETag rarely holds (#1139).
 export const mergeableState = async (github: Octokit, repo: string, number: number): Promise<string> =>
@@ -54,9 +54,9 @@ export interface PullComment {
 export const pullRequestComments = async (github: Octokit, repo: string, number: number): Promise<PullComment[]> =>
   (await github.rest.issues.listComments({ ...split(repo), issue_number: number, per_page: 100 })).data.map(({ id, body, created_at, user }) => ({
     id,
-    body: body ?? "",
+    body: body ?? '',
     createdAt: created_at,
-    bot: user?.type === "Bot",
+    bot: user?.type === 'Bot',
   }));
 
 export const commitDate = async (github: Octokit, repo: string, ref: string): Promise<string | undefined> =>
@@ -85,16 +85,22 @@ export const latestCheck = async (github: Octokit, repo: string, sha: string, na
   const { data } = await github.rest.checks.listForRef({ ...split(repo), ref: sha, check_name: name, per_page: 100 });
   return data.check_runs
     .filter(check => check.name === name && check.completed_at !== null)
-    .map(({ conclusion, completed_at }) => ({ conclusion, completedAt: completed_at ?? "" }))
+    .map(({ conclusion, completed_at }) => ({ conclusion, completedAt: completed_at ?? '' }))
     .toSorted((a, b) => Date.parse(a.completedAt) - Date.parse(b.completedAt))
     .at(-1);
 };
 
-export interface PullRequestBody { number: number; url: string; title: string; body: string; bodyHtml: string | null }
+export interface PullRequestBody {
+  number: number;
+  url: string;
+  title: string;
+  body: string;
+  bodyHtml: string | null;
+}
 
 // GitHub's own HTML, when it sends it, signs the URLs of private attachments, so a browser loads them without a token.
 export const pullRequestBody = async (github: Octokit, repo: string, number: number): Promise<PullRequestBody> => {
-  const { data } = await github.rest.pulls.get({ ...split(repo), pull_number: number, mediaType: { format: "full" } });
+  const { data } = await github.rest.pulls.get({ ...split(repo), pull_number: number, mediaType: { format: 'full' } });
   const html = (data as { body_html?: unknown }).body_html;
-  return { number, url: data.html_url, title: data.title, body: data.body ?? "", bodyHtml: typeof html === "string" ? html : null };
+  return { number, url: data.html_url, title: data.title, body: data.body ?? '', bodyHtml: typeof html === 'string' ? html : null };
 };

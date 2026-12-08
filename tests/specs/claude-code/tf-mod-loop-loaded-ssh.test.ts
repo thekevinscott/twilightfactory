@@ -14,7 +14,14 @@ test("It gives a loaded loop unit the session's SSH command, so systemd's restar
   const { log } = await proxyRequests();
   const systemd = path.join(mkdtempSync(path.join(tmpdir(), 'tf-systemd-')), 'argv');
   const runtime = mkdtempSync(path.join(tmpdir(), 'tf-runtime-'));
-  const env = { ...proxyEnv('pr-pane/recent', log), GH_TOKEN: 'gho_mod', GIT_SSH_COMMAND: 'ssh -i /robot', TF_SYSTEMD_LOG: systemd, TF_LOOP_LOADED: '1', XDG_RUNTIME_DIR: runtime };
+  const env = {
+    ...proxyEnv('pr-pane/recent', log),
+    GH_TOKEN: 'gho_mod',
+    GIT_SSH_COMMAND: 'ssh -i /robot',
+    TF_SYSTEMD_LOG: systemd,
+    TF_LOOP_LOADED: '1',
+    XDG_RUNTIME_DIR: runtime,
+  };
   startClaude(terminal, { mod, env, cols: 160, cwd: gitRepo() });
   const start = ['--user', 'start', 'tf-run-thekevinscott-twilightfactory.service'];
   await expect.poll(() => systemdCalls(systemd), { timeout: 15_000 }).toContainEqual(start);

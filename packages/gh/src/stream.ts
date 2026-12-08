@@ -1,5 +1,5 @@
-import type { GH } from "./gh.js";
-import type { GHEvents } from "./gh-events.js";
+import type { GH } from './gh.js';
+import type { GHEvents } from './gh-events.js';
 
 // A listener as an async iterable of each event's data, for a machine input. `return` (a `break`) unsubscribes.
 export const stream = <K extends keyof GHEvents>(source: GH, type: K): AsyncIterableIterator<GHEvents[K]> => {
@@ -19,9 +19,15 @@ export const stream = <K extends keyof GHEvents>(source: GH, type: K): AsyncIter
   const iterator: AsyncIterableIterator<GHEvents[K]> = {
     [Symbol.asyncIterator]: () => iterator,
     next: () => {
-      if (buffered.length > 0) { return Promise.resolve({ value: buffered.shift() as GHEvents[K], done: false }); }
-      if (done) { return Promise.resolve(end); }
-      return new Promise(resolve => { waiting = resolve; });
+      if (buffered.length > 0) {
+        return Promise.resolve({ value: buffered.shift() as GHEvents[K], done: false });
+      }
+      if (done) {
+        return Promise.resolve(end);
+      }
+      return new Promise(resolve => {
+        waiting = resolve;
+      });
     },
     return: () => {
       done = true;

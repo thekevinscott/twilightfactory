@@ -17,7 +17,7 @@ const holdsFocus = (term: Term, text: string) => () => {
 
 // The pr-pane/epics fixture: epic #120 with sub-issues #121 and #122 (open) and #123 (closed), then plain issue #90.
 // Under an expanded epic, the first row shows or hides its closed sub-issues; collapsing the epic forgets it (#1834).
-test('An epic\'s first row toggles its closed sub-issues, and collapsing the epic hides them again', async ({ terminal }) => {
+test("An epic's first row toggles its closed sub-issues, and collapsing the epic hides them again", async ({ terminal }) => {
   const { log } = await proxyRequests();
   const env = { ...proxyEnv('pr-pane/epics', log), GH_TOKEN: 'gho_epics' };
   const term = startClaude(terminal, { mod, env, cols: 160, cwd: gitRepo() });
@@ -26,7 +26,9 @@ test('An epic\'s first row toggles its closed sub-issues, and collapsing the epi
   term.write('\x18');
   term.write('\t');
   await vi.waitFor(() => {
-    if (!holdsFocus(term, '#120 Nest the pane')()) { throw new Error('#120 does not hold the ring'); }
+    if (!holdsFocus(term, '#120 Nest the pane')()) {
+      throw new Error('#120 does not hold the ring');
+    }
   });
   term.write('e');
   await expectTerminal(term.getByText('#121 First child task')).toBeVisible();

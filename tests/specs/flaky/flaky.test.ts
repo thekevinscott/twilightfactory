@@ -19,9 +19,7 @@ const reports = [
 
 describe('The flaky report', () => {
   test('It finds the specs that pass on some runs and fail on others, with counts and distinct failures', () => {
-    expect(flakes(reports)).toEqual([
-      { file: 'tests/specs/a.test.ts', name: 'flaky', passed: 1, failed: 2, failures: ['Timed out in 5000ms'] },
-    ]);
+    expect(flakes(reports)).toEqual([{ file: 'tests/specs/a.test.ts', name: 'flaky', passed: 1, failed: 2, failures: ['Timed out in 5000ms'] }]);
   });
 
   test('It names each flake with its pass and fail counts', () => {

@@ -1,26 +1,29 @@
-import { PULL_REQUEST_STATE_FILE } from "./implementors/pull-request.js";
-import type { Comment, OpenPullRequest } from "./pull-request-tick.js";
+import { PULL_REQUEST_STATE_FILE } from './implementors/pull-request.js';
+import type { Comment, OpenPullRequest } from './pull-request-tick.js';
 
 // A merge can add a dependency the worktree never installed (#1426).
-export const REINSTALL = "If a merge changed a lockfile, run the `worktree_setup` command from `.twilightfactory.toml` again before you lint and typecheck, so new dependencies are installed.";
+export const REINSTALL =
+  'If a merge changed a lockfile, run the `worktree_setup` command from `.twilightfactory.toml` again before you lint and typecheck, so new dependencies are installed.';
 
 // The red issue's agent and its run-ci pull request's agent: on #1593 the fixer read "don't fix main in your PR" as its own rule and quit (#1630).
-export const FIXER = "You are the fixer. Every failure in main's last tests run is yours to fix, whether or not your branch caused it. AGENTS.md's \"don't fix main in your PR\" is for the other agents, not you. Finish only with commits.";
+export const FIXER =
+  "You are the fixer. Every failure in main's last tests run is yours to fix, whether or not your branch caused it. AGENTS.md's \"don't fix main in your PR\" is for the other agents, not you. Finish only with commits.";
 
 const commentLines = (comments: readonly Comment[]) =>
-  comments.length > 0 ? comments.map(({ body, createdAt }) => [`--- ${createdAt}`, body].join("\n")).join("\n\n") : "(none)";
+  comments.length > 0 ? comments.map(({ body, createdAt }) => [`--- ${createdAt}`, body].join('\n')).join('\n\n') : '(none)';
 
-const commentDir = PULL_REQUEST_STATE_FILE.replace(/\/[^/]+$/, "");
+const commentDir = PULL_REQUEST_STATE_FILE.replace(/\/[^/]+$/, '');
 
 // Kevin wants main fixed in minutes, not one agent's hour (#1643).
-export const FIXER_BRIEF = "Group the failures by cause or area and give each group to its own subagent at once, then merge their commits. Your subagents each take their own angle: each writes code, lints, typechecks and runs its specs with `tf test`, which runs them on GitHub Actions and takes vitest's args; subagents never run tests locally. Brief them so, and run yours the same way, not on this box. Finish, and let tf push, as soon as your branch fails nothing beyond main's last run: the gate passes, the fix merges with partial progress, and the rest gets the next round.";
+export const FIXER_BRIEF =
+  "Group the failures by cause or area and give each group to its own subagent at once, then merge their commits. Your subagents each take their own angle: each writes code, lints, typechecks and runs its specs with `tf test`, which runs them on GitHub Actions and takes vitest's args; subagents never run tests locally. Brief them so, and run yours the same way, not on this box. Finish, and let tf push, as soon as your branch fails nothing beyond main's last run: the gate passes, the fix merges with partial progress, and the rest gets the next round.";
 
 const failedRunStep = (failedRun: string | undefined) =>
   failedRun
     ? `\n   The pull request's own tests run failed; it is below. Find the cause in the code and fix it forward, so the next run passes. Never weaken or skip a test to make it pass. ${FIXER_BRIEF}`
-    : "";
+    : '';
 
-const fixerOpening = (runCi: boolean | undefined) => (runCi ? `${FIXER}\n\n` : "");
+const fixerOpening = (runCi: boolean | undefined) => (runCi ? `${FIXER}\n\n` : '');
 
 // The fixer finishes only with commits or a blocker: a comment.md exit let it rest while main failed (#1663).
 const exitStep = (runCi: boolean | undefined) =>
@@ -31,15 +34,15 @@ const exitStep = (runCi: boolean | undefined) =>
 // What the "Main is green" gate blocks on, so the agent doesn't take them for main's failures (#1664).
 const beyondMainSection = (beyondMain: readonly string[]) =>
   beyondMain.length > 0
-    ? `\n\nThe failures in this run that main's last run doesn't have. The "Main is green" check blocks on these; fix them first:\n\n\`\`\`\n${beyondMain.join("\n")}\n\`\`\``
-    : "";
+    ? `\n\nThe failures in this run that main's last run doesn't have. The "Main is green" check blocks on these; fix them first:\n\n\`\`\`\n${beyondMain.join('\n')}\n\`\`\``
+    : '';
 
 const failedRunSection = (failedRun: string | undefined, beyondMain: readonly string[]) =>
-  failedRun ? `${beyondMainSection(beyondMain)}\n\nThe failed tests run:\n\n${failedRun}` : "";
+  failedRun ? `${beyondMainSection(beyondMain)}\n\nThe failed tests run:\n\n${failedRun}` : '';
 
 // Agents have no GitHub access, so the prompt carries the comments and any failed run, and tf pushes the commits and posts comment.md.
 export const pullRequestAgentPrompt = (
-  pr: Pick<OpenPullRequest, "number" | "url" | "head" | "base"> & { runCi?: boolean },
+  pr: Pick<OpenPullRequest, 'number' | 'url' | 'head' | 'base'> & { runCi?: boolean },
   comments: readonly Comment[],
   failedRun?: string,
   beyondMain: readonly string[] = [],

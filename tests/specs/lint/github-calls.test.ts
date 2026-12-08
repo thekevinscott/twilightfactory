@@ -16,7 +16,11 @@ const lint = (path: string, source: string): Diagnostic[] => {
   try {
     let out: string;
     try {
-      out = execFileSync('node_modules/.bin/biome', ['lint', '--reporter=json', '--max-diagnostics=none', path], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+      out = execFileSync('node_modules/.bin/biome', ['lint', '--reporter=json', '--max-diagnostics=none', path], {
+        cwd: root,
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'ignore'],
+      });
     } catch (error) {
       out = (error as { stdout: string }).stdout;
     }

@@ -12,7 +12,12 @@ const isRelease = ({ method, url }: { method: string; url: string }) => method =
 
 test('tf release refuses a commit that is no longer the release on offer, and cuts nothing', async () => {
   const { log } = await proxyRequests();
-  const env = { ...process.env, ...proxyEnv('pr-pane/release-due', log), GH_TOKEN: 'gho_release', XDG_CONFIG_HOME: mkdtempSync(path.join(tmpdir(), 'tf-config-')) };
+  const env = {
+    ...process.env,
+    ...proxyEnv('pr-pane/release-due', log),
+    GH_TOKEN: 'gho_release',
+    XDG_CONFIG_HOME: mkdtempSync(path.join(tmpdir(), 'tf-config-')),
+  };
   const run = promisify(execFile)(cli[0], [...cli.slice(1), 'release', STALE], { cwd: gitRepo(), env, encoding: 'utf8' });
   await expect(run).rejects.toMatchObject({ code: 1, stderr: expect.stringContaining("tf: couldn't release: no release due at aaaaaaa") });
   expect(requestLog(log).filter(isRelease)).toEqual([]);

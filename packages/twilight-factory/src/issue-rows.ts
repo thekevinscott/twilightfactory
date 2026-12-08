@@ -1,10 +1,10 @@
-import type { Theme } from "@earendil-works/pi-coding-agent";
-import { truncateToWidth } from "@earendil-works/pi-tui";
-import { type IssueMarks, issueState, STATE_ICONS } from "./issue-marks.js";
-import { fadeColor } from "./merged-fade.js";
-import type { IssueStatus } from "./pane-issues.js";
+import type { Theme } from '@earendil-works/pi-coding-agent';
+import { truncateToWidth } from '@earendil-works/pi-tui';
+import { type IssueMarks, issueState, STATE_ICONS } from './issue-marks.js';
+import { fadeColor } from './merged-fade.js';
+import type { IssueStatus } from './pane-issues.js';
 
-const SUB_INDENT = "   ";
+const SUB_INDENT = '   ';
 
 // tf's notes about an issue or a pull request that closes it, kept for the session.
 export interface Notice {
@@ -15,12 +15,14 @@ export interface Notice {
 export const addNotice = (notices: Map<number, Notice[]>, numbers: number[], text: string) => {
   const notice = { time: new Date(), text };
   const unique = new Set(numbers);
-  for (const number of unique) { notices.set(number, [...(notices.get(number) ?? []), notice]); }
+  for (const number of unique) {
+    notices.set(number, [...(notices.get(number) ?? []), notice]);
+  }
 };
 
 const latestNotice = (notices: Map<number, Notice[]>, number: number, theme: Theme) => {
   const latest = notices.get(number)?.at(-1);
-  return latest ? theme.fg("dim", `  ${latest.text}`) : "";
+  return latest ? theme.fg('dim', `  ${latest.text}`) : '';
 };
 
 // A sub-issue row carries the number of the epic it sits under.
@@ -30,22 +32,21 @@ export interface Row {
 }
 
 export const treeRows = (pulls: IssueStatus[], expanded: Set<number>): Row[] =>
-  pulls.flatMap(issue => [
-    { issue },
-    ...(expanded.has(issue.number) ? (issue.subIssues ?? []).map(sub => ({ issue: sub, epic: issue.number })) : []),
-  ]);
+  pulls.flatMap(issue => [{ issue }, ...(expanded.has(issue.number) ? (issue.subIssues ?? []).map(sub => ({ issue: sub, epic: issue.number })) : [])]);
 
 // Overflow drops rows from the top, so the newest open issues, next to the input box, stay in view.
 export const shownRows = (all: Row[], max: number) => (all.length > max ? all.slice(-(max - 1)) : all);
 
 export const issueIcon = (issue: IssueStatus, marks: IssueMarks, theme: Theme) => {
   const state = issueState(issue, marks);
-  return state === "UNCLAIMED" ? theme.fg("dim", STATE_ICONS[state]) : STATE_ICONS[state];
+  return state === 'UNCLAIMED' ? theme.fg('dim', STATE_ICONS[state]) : STATE_ICONS[state];
 };
 
 const titleText = (pr: IssueStatus, fade: number | undefined, theme: Theme) => {
-  if (fade !== undefined) { return fadeColor(pr.title, fade); }
-  return pr.state === "closed" ? theme.fg("dim", pr.title) : pr.title;
+  if (fade !== undefined) {
+    return fadeColor(pr.title, fade);
+  }
+  return pr.state === 'closed' ? theme.fg('dim', pr.title) : pr.title;
 };
 
 export const issueRows = (
@@ -61,14 +62,14 @@ export const issueRows = (
 ): string[] => {
   const numberWidth = Math.max(...all.map(({ issue, epic }) => `#${issue.number}`.length + (epic === undefined ? 0 : SUB_INDENT.length)));
   const shown = shownRows(all, max);
-  const more = shown.length < all.length ? [theme.fg("dim", ` +${all.length - shown.length} more`)] : [];
+  const more = shown.length < all.length ? [theme.fg('dim', ` +${all.length - shown.length} more`)] : [];
   const lines = shown.map(({ issue: pr, epic }) => {
-    const indent = epic === undefined ? "" : SUB_INDENT;
-    const number = theme.fg("dim", `${indent}#${pr.number}`.padEnd(numberWidth));
+    const indent = epic === undefined ? '' : SUB_INDENT;
+    const number = theme.fg('dim', `${indent}#${pr.number}`.padEnd(numberWidth));
     const icon = issueIcon(pr, marks, theme);
     const title = titleText(pr, opacity(pr.number), theme);
-    const tree = pr.progress ? `${expanded.has(pr.number) ? "▾" : "▸"} ` : "";
-    const progress = pr.progress ? theme.fg("dim", `  ${pr.progress.done}/${pr.progress.total}`) : "";
+    const tree = pr.progress ? `${expanded.has(pr.number) ? '▾' : '▸'} ` : '';
+    const progress = pr.progress ? theme.fg('dim', `  ${pr.progress.done}/${pr.progress.total}`) : '';
     const line = ` ${number}  ${icon}  ${tree}${title}${progress}${latestNotice(notices, pr.number, theme)}`;
     return pr.number === selected ? theme.inverse(truncateToWidth(line, width, undefined, true)) : line;
   });

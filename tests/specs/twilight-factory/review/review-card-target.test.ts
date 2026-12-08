@@ -39,7 +39,9 @@ const flag = (extra: Record<string, unknown>) => ({
 test('A review card names its pull request, commit or file and links each to GitHub, with source and commit linked too', async () => {
   const card = await loadCard();
   expect(card).toBeTypeOf('function');
-  if (card === undefined) { return; }
+  if (card === undefined) {
+    return;
+  }
 
   const pr = card(flag({ target: 'pr', pr: { number: 1490, title: 'Card says what it targets' }, subject: 'Add the spec' }));
   expect(pr).toContain(`href="https://github.com/${REPO}/pull/1490"`);
@@ -64,7 +66,10 @@ const git = (cwd: string, ...args: string[]) =>
 const review = (cwd: string, hash: string, target: string, commit: string) => {
   const dir = path.join(cwd, '.tf', 'review', hash);
   mkdirSync(dir, { recursive: true });
-  writeFileSync(path.join(dir, 'comment.toml'), `target = "${target}"\ncommit = "${commit}"\nlevel = 2\ncomment = "A guess."\nsource = "issue #1"\ncreated = 2026-12-07T11:30:00Z\n`);
+  writeFileSync(
+    path.join(dir, 'comment.toml'),
+    `target = "${target}"\ncommit = "${commit}"\nlevel = 2\ncomment = "A guess."\nsource = "issue #1"\ncreated = 2026-12-07T11:30:00Z\n`,
+  );
 };
 
 test('Listed review files carry the repository, the commit subject and the pull request that merged the commit', async () => {

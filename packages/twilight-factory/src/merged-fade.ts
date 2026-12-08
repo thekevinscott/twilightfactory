@@ -1,4 +1,4 @@
-import type { IssueStatus } from "./pane-issues.js";
+import type { IssueStatus } from './pane-issues.js';
 
 const MERGED = [0xa3, 0x71, 0xf7];
 // The terminal's background is unknown; this gray reads as gone on a dark one.
@@ -9,7 +9,7 @@ const FADE_MS = 4000;
 
 const envMs = (value: string | undefined, fallback: number) => {
   const ms = Number(value);
-  return value === undefined || value === "" || !Number.isFinite(ms) || ms < 0 ? fallback : ms;
+  return value === undefined || value === '' || !Number.isFinite(ms) || ms < 0 ? fallback : ms;
 };
 
 export const fadeColor = (text: string, opacity: number) => {
@@ -17,8 +17,7 @@ export const fadeColor = (text: string, opacity: number) => {
   return `\x1b[38;2;${r};${g};${b}m${text}\x1b[39m`;
 };
 
-const numbers = (issues: IssueStatus[]) =>
-  new Set(issues.flatMap(issue => [issue.number, ...(issue.subIssues ?? []).map(sub => sub.number)]));
+const numbers = (issues: IssueStatus[]) => new Set(issues.flatMap(issue => [issue.number, ...(issue.subIssues ?? []).map(sub => sub.number)]));
 
 // An issue that leaves the open list stays as a purple row, holds at full colour, then fades and goes.
 // The held (selected) row stays at full purple.
@@ -50,10 +49,14 @@ export const mergedFade = (redraw: () => void, held: () => number | undefined) =
       const still = numbers(next);
       const now = Date.now();
       for (const number of fading.keys()) {
-        if (still.has(number)) { fading.delete(number); }
+        if (still.has(number)) {
+          fading.delete(number);
+        }
       }
       for (const issue of previous) {
-        if (!still.has(issue.number)) { fading.set(issue.number, { issue: { ...issue, state: "closed" }, start: now }); }
+        if (!still.has(issue.number)) {
+          fading.set(issue.number, { issue: { ...issue, state: 'closed' }, start: now });
+        }
       }
       if (fading.size > 0 && timer === undefined) {
         timer = setInterval(tick, TICK_MS);
@@ -65,7 +68,9 @@ export const mergedFade = (redraw: () => void, held: () => number | undefined) =
       fading.size === 0 ? pulls : [...pulls, ...[...fading.values()].map(({ issue }) => issue)].sort((a, b) => a.number - b.number),
     opacity: (number: number) => {
       const entry = fading.get(number);
-      if (entry === undefined) { return; }
+      if (entry === undefined) {
+        return;
+      }
       return number === held() ? 1 : Math.min(1, Math.max(0, 1 - (Date.now() - entry.start - hold) / duration));
     },
   };

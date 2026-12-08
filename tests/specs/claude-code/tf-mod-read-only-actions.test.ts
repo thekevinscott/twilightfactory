@@ -24,7 +24,9 @@ const openIssue = async (term: Awaited<ReturnType<typeof startReadOnly>>['term']
   term.write('\x18');
   term.write('\t');
   await vi.waitFor(() => {
-    if (!holdsFocus(term, row)()) { throw new Error(`${row} does not hold the focus`); }
+    if (!holdsFocus(term, row)()) {
+      throw new Error(`${row} does not hold the focus`);
+    }
   });
   term.write('\r');
 };

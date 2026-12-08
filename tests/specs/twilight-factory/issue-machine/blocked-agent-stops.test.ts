@@ -18,14 +18,23 @@ const events = () => {
     },
     emit: (type: string, data: unknown) => {
       for (const [listened, handler] of handlers) {
-        if (type === listened || type.startsWith(`${listened}.`)) { handler({ type, key: '', data, via: 'poll' }); }
+        if (type === listened || type.startsWith(`${listened}.`)) {
+          handler({ type, key: '', data, via: 'poll' });
+        }
       }
     },
   };
 };
 
-const issue = (number: number, labels: string[] = []) =>
-  ({ number, title: `Issue ${number}`, body: '', state: 'open', labels, author: 'kevin', url: `https://github.com/${repo}/issues/${number}` });
+const issue = (number: number, labels: string[] = []) => ({
+  number,
+  title: `Issue ${number}`,
+  body: '',
+  state: 'open',
+  labels,
+  author: 'kevin',
+  url: `https://github.com/${repo}/issues/${number}`,
+});
 
 test.each<[string, (emit: (type: string, data: unknown) => void) => void]>([
   ['blocked by an open issue', emit => emit('issues.edited', { ...issue(12, ['claim']), blockedBy: 1 })],
@@ -44,8 +53,12 @@ test.each<[string, (emit: (type: string, data: unknown) => void) => void]>([
       const state = JSON.parse(readFileSync(stateFile, 'utf8'));
       writeFileSync(stateFile, JSON.stringify({ ...state, state: 'working', pid: process.pid, seen }));
     },
-    stop: number => { stopped.push(number); },
-    onError: error => { errors.push(error); },
+    stop: number => {
+      stopped.push(number);
+    },
+    onError: error => {
+      errors.push(error);
+    },
   });
   source.emit('issues.opened', issue(12, ['claim']));
   await machines.tick();

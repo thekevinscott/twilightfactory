@@ -29,11 +29,7 @@ const TESTED_PACKAGES = [/^packages\/gh\//, /^packages\/state-machines\/[^/]+\//
 const OUTSIDE_SUITE = [/^packages\/[^/]+\/tests\//, /^packages\/[^/]+\/src\/.*\.test\.ts$/];
 
 // Spec files in the vitest include. An added or changed one runs repeatedly, so a timing flake shows before merge.
-const SPEC_FILE = [
-  /^tests\/.*\.test\.ts$/,
-  /^packages\/(?:gh|test-proxy)\/tests\/.*\.test\.ts$/,
-  /^packages\/state-machines\/[^/]+\/tests\/.*\.test\.ts$/,
-];
+const SPEC_FILE = [/^tests\/.*\.test\.ts$/, /^packages\/(?:gh|test-proxy)\/tests\/.*\.test\.ts$/, /^packages\/state-machines\/[^/]+\/tests\/.*\.test\.ts$/];
 
 const FULL = Symbol('full');
 const NOTHING = Symbol('nothing');
@@ -45,13 +41,17 @@ const folderOf = path => `${path.slice(0, path.lastIndexOf('/'))}/`;
 
 const byName = (specs, prefix, name) => {
   const file = `${prefix}${name}.test.ts`;
-  if (specs.includes(file)) { return file; }
+  if (specs.includes(file)) {
+    return file;
+  }
   const folder = `${prefix}${name}/`;
   return specs.some(spec => spec.startsWith(folder)) ? folder : null;
 };
 
 const specFile = ({ status, path }) => {
-  if (status === 'D') { return [NOTHING, 'deleted']; }
+  if (status === 'D') {
+    return [NOTHING, 'deleted'];
+  }
   return path.endsWith('.test.ts') ? [path, 'changed spec'] : [folderOf(path), 'helper in a spec folder'];
 };
 
@@ -72,20 +72,40 @@ const packageTests = path => {
 
 const classify = (change, specs) => {
   const { path } = change;
-  if (MAPPED[path]) { return [MAPPED[path], 'mapped']; }
-  if (packageTests(path) && path.startsWith(packageTests(path))) { return [packageTests(path), 'package test']; }
-  if (SHARED.some(pattern => pattern.test(path))) { return [FULL, 'shared by every spec']; }
-  if (LINT_ONLY.some(pattern => pattern.test(path))) { return [NOTHING, 'covered by lint only']; }
-  if (OUTSIDE_SUITE.some(pattern => pattern.test(path))) { return [NOTHING, 'package test outside the spec suite']; }
-  if (path.startsWith('tests/specs/')) { return specFile(change); }
-  if (path.startsWith(BUDGET_DIR)) { return [BUDGET, 'timing budget']; }
+  if (MAPPED[path]) {
+    return [MAPPED[path], 'mapped'];
+  }
+  if (packageTests(path) && path.startsWith(packageTests(path))) {
+    return [packageTests(path), 'package test'];
+  }
+  if (SHARED.some(pattern => pattern.test(path))) {
+    return [FULL, 'shared by every spec'];
+  }
+  if (LINT_ONLY.some(pattern => pattern.test(path))) {
+    return [NOTHING, 'covered by lint only'];
+  }
+  if (OUTSIDE_SUITE.some(pattern => pattern.test(path))) {
+    return [NOTHING, 'package test outside the spec suite'];
+  }
+  if (path.startsWith('tests/specs/')) {
+    return specFile(change);
+  }
+  if (path.startsWith(BUDGET_DIR)) {
+    return [BUDGET, 'timing budget'];
+  }
 
   const fixtureMatch = path.match(/^tests\/fixtures\/(?<name>[^/]+)\//);
-  if (fixtureMatch) { return fixture(specs, fixtureMatch.groups.name); }
+  if (fixtureMatch) {
+    return fixture(specs, fixtureMatch.groups.name);
+  }
   const packageMatch = path.match(/^packages\/(?<pkg>[^/]+)\/src\/(?<name>[^/]+)\.ts$/);
-  if (packageMatch) { return source(specs, `tests/specs/${packageMatch.groups.pkg}/`, packageMatch.groups.name); }
+  if (packageMatch) {
+    return source(specs, `tests/specs/${packageMatch.groups.pkg}/`, packageMatch.groups.name);
+  }
   const scriptMatch = path.match(/^\.github\/scripts\/(?<name>[^/]+)\.mjs$/);
-  if (scriptMatch) { return source(specs, 'tests/specs/', scriptMatch.groups.name); }
+  if (scriptMatch) {
+    return source(specs, 'tests/specs/', scriptMatch.groups.name);
+  }
 
   return [FULL, 'matches no rule'];
 };
@@ -120,8 +140,7 @@ const SHARDS = 4;
 // Every spec the diff selects runs this many times, in parallel jobs, so a flake fails here instead of on main (#347).
 const PASSES = 2;
 
-const passes = jobs =>
-  Array.from({ length: PASSES }, (_, pass) => jobs.map(job => ({ ...job, name: `${job.name}, pass ${pass + 1}/${PASSES}` }))).flat();
+const passes = jobs => Array.from({ length: PASSES }, (_, pass) => jobs.map(job => ({ ...job, name: `${job.name}, pass ${pass + 1}/${PASSES}` }))).flat();
 
 export const shards = ({ mode, specs, budget = false }) => {
   const budgets = budget ? [{ name: 'budget', args: '', suite: 'budget' }] : [];
@@ -129,14 +148,22 @@ export const shards = ({ mode, specs, budget = false }) => {
     return passes([...Array.from({ length: SHARDS }, (_, i) => ({ name: `full ${i + 1}/${SHARDS}`, args: `--shard=${i + 1}/${SHARDS}` })), ...budgets]);
   }
   const subset = specs.length > 0 ? [{ name: 'subset', args: specs.join(' ') }] : [];
-  if (mode === 'subset') { return passes([...subset, ...budgets]); }
+  if (mode === 'subset') {
+    return passes([...subset, ...budgets]);
+  }
   return [{ name: 'lint only', args: '' }];
 };
 
 const label = target => {
-  if (target === FULL) { return 'full suite'; }
-  if (target === NOTHING) { return 'no specs'; }
-  if (target === BUDGET) { return 'timing budgets'; }
+  if (target === FULL) {
+    return 'full suite';
+  }
+  if (target === NOTHING) {
+    return 'no specs';
+  }
+  if (target === BUDGET) {
+    return 'timing budgets';
+  }
   return target;
 };
 
@@ -159,14 +186,20 @@ const main = () => {
     console.log(`${path} -> ${label(target)} (${why})${plus}`);
   }
   console.log(`Mode: ${mode}`);
-  for (const spec of chosen) { console.log(`  ${spec}`); }
+  for (const spec of chosen) {
+    console.log(`  ${spec}`);
+  }
   console.log(`Budgets: ${budget ? 'yes' : 'no'}`);
   console.log(`Repeat: ${repeat.length > 0 ? '' : 'none'}`);
-  for (const spec of repeat) { console.log(`  ${spec}`); }
+  for (const spec of repeat) {
+    console.log(`  ${spec}`);
+  }
   if (process.env.GITHUB_OUTPUT) {
     const matrix = JSON.stringify({ include: shards({ mode, specs: chosen, budget }) });
     appendFileSync(process.env.GITHUB_OUTPUT, `mode=${mode}\nrepeat=${repeat.join(' ')}\nmatrix=${matrix}\n`);
   }
 };
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) { main(); }
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+  main();
+}

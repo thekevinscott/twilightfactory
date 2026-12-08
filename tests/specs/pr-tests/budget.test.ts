@@ -3,7 +3,11 @@ import { select, shards } from '../../../.github/scripts/pr-tests.mjs';
 
 const specs = ['tests/specs/gh/gh.test.ts', 'tests/specs/twilight-factory/basic.test.ts'];
 
-const pick = (...paths: string[]) => select(paths.map(path => ({ status: 'M', path })), specs);
+const pick = (...paths: string[]) =>
+  select(
+    paths.map(path => ({ status: 'M', path })),
+    specs,
+  );
 
 // tests/budget holds the timing budgets, which only run with SUITE=budget, alone on a runner (#268).
 describe('Timing budgets', () => {

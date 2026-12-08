@@ -13,9 +13,11 @@ export const waterfall = async <T>(
     try {
       return { model, result: await start(model) };
     } catch (error) {
-      if (!cannotRun(error)) { throw error; }
+      if (!cannotRun(error)) {
+        throw error;
+      }
       failures.push(reason(error));
     }
   }
-  throw new Error(`no model could run: ${failures.join("; ")}`);
+  throw new Error(`no model could run: ${failures.join('; ')}`);
 };

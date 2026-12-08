@@ -25,7 +25,10 @@ const rateLimited = (reset: number) => {
     const base = path.join(dir, endpoint);
     mkdirSync(path.dirname(base), { recursive: true });
     writeFileSync(`${base}.403.json`, JSON.stringify({ message: 'API rate limit exceeded for user ID 248217931.' }));
-    writeFileSync(`${base}.403.headers.json`, JSON.stringify({ 'x-ratelimit-limit': '5000', 'x-ratelimit-remaining': '0', 'x-ratelimit-reset': String(reset) }));
+    writeFileSync(
+      `${base}.403.headers.json`,
+      JSON.stringify({ 'x-ratelimit-limit': '5000', 'x-ratelimit-remaining': '0', 'x-ratelimit-reset': String(reset) }),
+    );
   }
   const lift = () => {
     for (const endpoint of LIMITED) {

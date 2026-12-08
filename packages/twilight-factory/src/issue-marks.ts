@@ -1,19 +1,19 @@
-import type { IssueStatus } from "./pane-issues.js";
+import type { IssueStatus } from './pane-issues.js';
 
 // One icon per state, so each reads on sight (#439). Most rows are unclaimed, so theirs is a quiet filled circle,
 // drawn dim and padded to the two cells an emoji takes so titles stay in one column (#499).
 export const ISSUE_ICONS = {
-  working: "🟡",
-  question: "🙋",
-  conflicted: "🩹",
-  inReview: "🏷️",
-  testing: "⏳",
-  testsFailed: "❌",
-  merging: "🚀",
-  delivering: "📦",
-  unclaimed: "● ",
-  done: "✅",
-  notPlanned: "🚫",
+  working: '🟡',
+  question: '🙋',
+  conflicted: '🩹',
+  inReview: '🏷️',
+  testing: '⏳',
+  testsFailed: '❌',
+  merging: '🚀',
+  delivering: '📦',
+  unclaimed: '● ',
+  done: '✅',
+  notPlanned: '🚫',
 } as const;
 
 // What tf knows about the issues beyond GitHub's open or closed, read on every render.
@@ -34,7 +34,7 @@ export interface IssueMarks {
   ci: Map<number, FixCi>;
 }
 
-export type FixCi = "running" | "failed" | "passed";
+export type FixCi = 'running' | 'failed' | 'passed';
 
 export const noMarks = (): IssueMarks => ({
   working: new Set(),
@@ -46,24 +46,52 @@ export const noMarks = (): IssueMarks => ({
   ci: new Map(),
 });
 
-type RowState = "MERGED" | "CLOSED" | "NEEDS_KEVIN" | "WORKING" | "CONFLICTED" | "STUCK" | "TESTING" | "TESTS_FAILED" | "MERGING" | "PR" | "DELIVERING" | "UNCLAIMED";
+type RowState =
+  | 'MERGED'
+  | 'CLOSED'
+  | 'NEEDS_KEVIN'
+  | 'WORKING'
+  | 'CONFLICTED'
+  | 'STUCK'
+  | 'TESTING'
+  | 'TESTS_FAILED'
+  | 'MERGING'
+  | 'PR'
+  | 'DELIVERING'
+  | 'UNCLAIMED';
 
-const CI_STATES: Record<FixCi, RowState> = { running: "TESTING", failed: "TESTS_FAILED", passed: "MERGING" };
+const CI_STATES: Record<FixCi, RowState> = { running: 'TESTING', failed: 'TESTS_FAILED', passed: 'MERGING' };
 
 // One state per row, derived on every render, never stored. First match wins: an agent at work wins over a conflict it
 // is there to fix, and a conflict over a plain open PR.
 export const issueState = (issue: IssueStatus, { working, conflicted, stuck, inReview, delivering, asking, ci }: IssueMarks): RowState => {
-  if (issue.state !== "open") { return issue.stateReason === "not_planned" ? "CLOSED" : "MERGED"; }
+  if (issue.state !== 'open') {
+    return issue.stateReason === 'not_planned' ? 'CLOSED' : 'MERGED';
+  }
   const { number } = issue;
-  if (asking.has(number)) { return "NEEDS_KEVIN"; }
-  if (working.has(number)) { return "WORKING"; }
-  if (conflicted.has(number)) { return "CONFLICTED"; }
-  if (stuck.has(number)) { return "STUCK"; }
+  if (asking.has(number)) {
+    return 'NEEDS_KEVIN';
+  }
+  if (working.has(number)) {
+    return 'WORKING';
+  }
+  if (conflicted.has(number)) {
+    return 'CONFLICTED';
+  }
+  if (stuck.has(number)) {
+    return 'STUCK';
+  }
   const fix = ci.get(number);
-  if (fix) { return CI_STATES[fix]; }
-  if (inReview.has(number)) { return "PR"; }
-  if (delivering.has(number)) { return "DELIVERING"; }
-  return "UNCLAIMED";
+  if (fix) {
+    return CI_STATES[fix];
+  }
+  if (inReview.has(number)) {
+    return 'PR';
+  }
+  if (delivering.has(number)) {
+    return 'DELIVERING';
+  }
+  return 'UNCLAIMED';
 };
 
 export const STATE_ICONS: Record<RowState, string> = {

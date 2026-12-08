@@ -10,8 +10,7 @@ const env = { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTE
 
 const run = (cwd: string, cmd: string, ...args: string[]) => spawnSync(cmd, args, { cwd, env, encoding: 'utf8' });
 
-const git = (cwd: string, ...args: string[]) =>
-  run(cwd, 'git', '-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', ...args);
+const git = (cwd: string, ...args: string[]) => run(cwd, 'git', '-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', ...args);
 
 // A branch that drops the pre-push entry from lefthook.yml still gets main's signed-commit check on push (#1288).
 test('After install, a push from a branch without the pre-push entry in lefthook.yml still rejects an unsigned commit', () => {
@@ -65,18 +64,15 @@ test('After install, a lefthook hook sync from a branch does not replace the sig
   run(work, 'bash', join(root, '.lefthook/install-pre-push.sh'));
 
   git(work, 'checkout', '-q', '-b', 'issue');
-  writeFileSync(
-    join(work, 'lefthook.yml'),
-    'pre-commit:\n  commands:\n    ok:\n      run: "true"\npre-push:\n  commands:\n    ok:\n      run: "true"\n',
-  );
+  writeFileSync(join(work, 'lefthook.yml'), 'pre-commit:\n  commands:\n    ok:\n      run: "true"\npre-push:\n  commands:\n    ok:\n      run: "true"\n');
   // lefthook skips its sync while lefthook.yml is no newer than its last install, to the second.
   const later = new Date(Date.now() + 5000);
   utimesSync(join(work, 'lefthook.yml'), later, later);
-  const commit = spawnSync(
-    'git',
-    ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', 'commit', '-am', 'loosen pre-push'],
-    { cwd: work, env: withLefthook, encoding: 'utf8' },
-  );
+  const commit = spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', 'commit', '-am', 'loosen pre-push'], {
+    cwd: work,
+    env: withLefthook,
+    encoding: 'utf8',
+  });
   expect(commit.status).toBe(0);
   const head = git(work, 'rev-parse', 'HEAD').stdout.trim();
 

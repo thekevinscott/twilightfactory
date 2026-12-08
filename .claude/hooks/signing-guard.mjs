@@ -1,9 +1,9 @@
 // PreToolUse: only a change to the push-time signed-commit check script asks Kevin (#1337).
 // Everything else goes through: #1288 runs the check on push whatever lefthook.yml says.
-import { readFileSync } from "node:fs";
-import { resolve, sep } from "node:path";
+import { readFileSync } from 'node:fs';
+import { resolve, sep } from 'node:path';
 
-const { tool_name: tool, tool_input: input, cwd: hookCwd } = JSON.parse(readFileSync(0, "utf8"));
+const { tool_name: tool, tool_input: input, cwd: hookCwd } = JSON.parse(readFileSync(0, 'utf8'));
 const cwd = hookCwd ?? process.cwd();
 const project = resolve(process.env.CLAUDE_PROJECT_DIR ?? cwd);
 
@@ -18,34 +18,32 @@ const reads = segment => {
     .trim()
     .split(/\s+/)
     .filter(word => !/^\w+=/.test(word));
-  if (words[0] === "sed") {
+  if (words[0] === 'sed') {
     return !words.some(word => /^(?:-[a-zA-Z]*i|--in-place)/.test(word));
   }
-  if (words[0] === "git") {
-    const sub = words.slice(1).find((word, i, rest) => !(word.startsWith("-") || /^-[cC]$/.test(rest[i - 1] ?? "")));
-    return readOnlyGit.test(sub ?? "");
+  if (words[0] === 'git') {
+    const sub = words.slice(1).find((word, i, rest) => !(word.startsWith('-') || /^-[cC]$/.test(rest[i - 1] ?? '')));
+    return readOnlyGit.test(sub ?? '');
   }
-  return readOnly.test(words[0] ?? "");
+  return readOnly.test(words[0] ?? '');
 };
 
 const writesCheckScript = raw => {
-  const command = raw.replace(heredocBody, "$1");
+  const command = raw.replace(heredocBody, '$1');
   for (const { groups } of command.matchAll(redirect)) {
-    if (checkScript.test(` ${groups.target.replace(/^['"]|['"]$/g, "")}`)) {
+    if (checkScript.test(` ${groups.target.replace(/^['"]|['"]$/g, '')}`)) {
       return true;
     }
   }
-  return command
-    .split(/&&|\|\||[;|\n`]|\$\(/)
-    .some(segment => checkScript.test(segment) && !reads(segment));
+  return command.split(/&&|\|\||[;|\n`]|\$\(/).some(segment => checkScript.test(segment) && !reads(segment));
 };
 
 const asks = () => {
-  if (tool === "Bash") {
-    return writesCheckScript(String(input?.command ?? ""));
+  if (tool === 'Bash') {
+    return writesCheckScript(String(input?.command ?? ''));
   }
   const file = input?.file_path ?? input?.notebook_path;
-  if (typeof file !== "string") {
+  if (typeof file !== 'string') {
     return false;
   }
   const path = resolve(cwd, file);
@@ -56,9 +54,9 @@ if (asks()) {
   process.stdout.write(
     JSON.stringify({
       hookSpecificOutput: {
-        hookEventName: "PreToolUse",
-        permissionDecision: "ask",
-        permissionDecisionReason: "This edits the push-time signed-commit check (#1337). Kevin approves it here.",
+        hookEventName: 'PreToolUse',
+        permissionDecision: 'ask',
+        permissionDecisionReason: 'This edits the push-time signed-commit check (#1337). Kevin approves it here.',
       },
     }),
   );

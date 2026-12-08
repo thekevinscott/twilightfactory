@@ -3,7 +3,7 @@ import { test } from 'curtaincall/vitest';
 
 // The pr-pane/needs-kevin fixture: draft pull request #61 opens with "Needs Kevin's approval" and closes #55;
 // draft pull request #62 closes #56 and asks for nothing.
-const start = async (terminal) => {
+const start = async terminal => {
   const { term } = await startTf(terminal, {
     fixture: 'pr-pane/needs-kevin',
     env: { GH_TOKEN: 'gho_needs_kevin', TF_POLL_MS: '50' },

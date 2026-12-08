@@ -38,10 +38,18 @@ const run = (status: string, conclusion: string) => ({
 const github = () =>
   fakeGitHub(({ url }: Request) => {
     const { pathname } = new URL(url);
-    if (pathname.endsWith('/actions/workflows/tests.yml/runs')) { return { total_count: 1, workflow_runs: [{ id: 7, status: 'in_progress', conclusion: null, head_sha: 'abc', updated_at: '2026-12-01T23:30:00Z' }] }; }
-    if (pathname.endsWith('/check-runs')) { return { total_count: 0, check_runs: [] }; }
-    if (pathname.endsWith('/comments')) { return []; }
-    if (pathname.includes('/commits/')) { return { commit: { committer: { date: '2026-12-01T00:00:00Z' } } }; }
+    if (pathname.endsWith('/actions/workflows/tests.yml/runs')) {
+      return { total_count: 1, workflow_runs: [{ id: 7, status: 'in_progress', conclusion: null, head_sha: 'abc', updated_at: '2026-12-01T23:30:00Z' }] };
+    }
+    if (pathname.endsWith('/check-runs')) {
+      return { total_count: 0, check_runs: [] };
+    }
+    if (pathname.endsWith('/comments')) {
+      return [];
+    }
+    if (pathname.includes('/commits/')) {
+      return { commit: { committer: { date: '2026-12-01T00:00:00Z' } } };
+    }
     return {};
   });
 

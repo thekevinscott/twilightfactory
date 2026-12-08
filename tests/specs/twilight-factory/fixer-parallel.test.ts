@@ -8,21 +8,43 @@ import { fakeGitHub, type Request, repo } from './implementors/fakes.ts';
 // #1651: each subagent checks its own work with `tf test` on GitHub Actions, never on this box.
 
 const issue = (labels: string[]) =>
-  fakeGitHub(({ url }: Request) => (new URL(url).pathname.endsWith('/comments')
-    ? []
-    : { title: 'main is red at abc1234', body: 'tests.yml run 7 on main failed', labels: labels.map(name => ({ name })) })).github;
+  fakeGitHub(({ url }: Request) =>
+    new URL(url).pathname.endsWith('/comments')
+      ? []
+      : { title: 'main is red at abc1234', body: 'tests.yml run 7 on main failed', labels: labels.map(name => ({ name })) },
+  ).github;
 
-const run = { id: 7, status: 'completed', conclusion: 'failure', created_at: '2026-12-01T00:00:00Z', head_sha: 'abc', display_title: 'Tests', html_url: 'https://github.com/owner/name/actions/runs/7' };
+const run = {
+  id: 7,
+  status: 'completed',
+  conclusion: 'failure',
+  created_at: '2026-12-01T00:00:00Z',
+  head_sha: 'abc',
+  display_title: 'Tests',
+  html_url: 'https://github.com/owner/name/actions/runs/7',
+};
 
 const runCiPullRequest = () =>
   fakeGitHub(({ url }: Request) => {
     const { pathname } = new URL(url);
     if (pathname.endsWith('/pulls/40')) {
-      return { number: 40, html_url: 'https://github.com/owner/name/pull/40', head: { ref: 'issue-12', sha: 'abc' }, base: { ref: 'main' }, labels: [{ name: 'run-ci' }] };
+      return {
+        number: 40,
+        html_url: 'https://github.com/owner/name/pull/40',
+        head: { ref: 'issue-12', sha: 'abc' },
+        base: { ref: 'main' },
+        labels: [{ name: 'run-ci' }],
+      };
     }
-    if (pathname.endsWith('/comments')) { return []; }
-    if (pathname.endsWith('/actions/workflows/tests.yml/runs')) { return { total_count: 1, workflow_runs: [run] }; }
-    if (pathname.endsWith('/actions/runs/7/jobs')) { return { total_count: 0, jobs: [] }; }
+    if (pathname.endsWith('/comments')) {
+      return [];
+    }
+    if (pathname.endsWith('/actions/workflows/tests.yml/runs')) {
+      return { total_count: 1, workflow_runs: [run] };
+    }
+    if (pathname.endsWith('/actions/runs/7/jobs')) {
+      return { total_count: 0, jobs: [] };
+    }
     return {};
   }).github;
 
@@ -44,7 +66,7 @@ test("The fixer's task on a failed run-ci pull request splits the failures acros
   expect(prompt).toMatch(subagentsTestOnActions);
 });
 
-test("An issue that is not red gets no fixer brief", async () => {
+test('An issue that is not red gets no fixer brief', async () => {
   const prompt = await issueAgentPrompt(issue(['claim']), repo, 12);
   expect(prompt).not.toMatch(splitsAcrossSubagents);
 });

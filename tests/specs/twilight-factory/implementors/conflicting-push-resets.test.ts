@@ -40,9 +40,17 @@ const commentingGitHub = () => {
   const posted: string[] = [];
   const labels: string[] = [];
   const { github } = fakeGitHub(({ method, url, body }) => {
-    if (method === 'POST' && url.endsWith('/labels')) { labels.push(...((body?.labels ?? []) as string[])); return []; }
-    if (!url.includes('/comments')) { return {}; }
-    if (method === 'POST') { posted.push(String(body?.body)); return {}; }
+    if (method === 'POST' && url.endsWith('/labels')) {
+      labels.push(...((body?.labels ?? []) as string[]));
+      return [];
+    }
+    if (!url.includes('/comments')) {
+      return {};
+    }
+    if (method === 'POST') {
+      posted.push(String(body?.body));
+      return {};
+    }
     return posted.map(text => ({ body: text }));
   });
   return { github, posted, labels };
@@ -64,7 +72,15 @@ test('After six tries on a conflicting push, tf resets the worktree and stops re
   const { cwd, dir, stateFile } = conflicting(6);
   const { github, posted, labels } = commentingGitHub();
   const launched: string[] = [];
-  const target = pullRequestAgent({ github, repo, cwd, pr, launch: async worktree => { launched.push(worktree); } });
+  const target = pullRequestAgent({
+    github,
+    repo,
+    cwd,
+    pr,
+    launch: async worktree => {
+      launched.push(worktree);
+    },
+  });
   expect(await agentStep(target, { lastChange: undefined })).toBe('DELIVER');
   expect(head(dir, 'HEAD')).toBe(head(dir, 'origin/issue-12'));
   // The reset leaves no commits to deliver; marking the run finished stops the agent without a comment, and #1463

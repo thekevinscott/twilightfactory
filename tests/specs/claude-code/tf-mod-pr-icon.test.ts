@@ -7,9 +7,19 @@ import { startClaude } from '../../claude-code.ts';
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 
 type Term = ReturnType<typeof startClaude>;
-interface Cell { getChars: () => string; isDim: () => number; getFgColor: () => number; getFgColorMode: () => number }
-interface Line { length: number; getCell: (col: number) => Cell | undefined }
-interface Screen { buffer: { active: { getLine: (row: number) => Line | undefined } } }
+interface Cell {
+  getChars: () => string;
+  isDim: () => number;
+  getFgColor: () => number;
+  getFgColorMode: () => number;
+}
+interface Line {
+  length: number;
+  getCell: (col: number) => Cell | undefined;
+}
+interface Screen {
+  buffer: { active: { getLine: (row: number) => Line | undefined } };
+}
 
 // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall exposes xterm's buffer on its private emulator only.
 const screenLine = (term: Term, row: number) => (term as unknown as { _screen: Screen })._screen.buffer.active.getLine(row);
@@ -18,7 +28,9 @@ const screenLine = (term: Term, row: number) => (term as unknown as { _screen: S
 const cellOf = (term: Term, text: string) => {
   const [at] = term.getByText(text).cells;
   const line = at === undefined ? undefined : screenLine(term, at.row);
-  if (at === undefined || line === undefined) { return; }
+  if (at === undefined || line === undefined) {
+    return;
+  }
   const chars = Array.from({ length: line.length }, (_, col) => {
     const drawn = line.getCell(col)?.getChars() ?? '';
     return drawn.length === 1 ? drawn : ' ';

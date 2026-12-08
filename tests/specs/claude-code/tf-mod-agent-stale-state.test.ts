@@ -18,7 +18,7 @@ const holdsFocus = (term: ReturnType<typeof startClaude>, text: string) => () =>
 
 // #1169: an earlier agent on #91 ended with no commits and left its state file complete. A new agent started there must
 // mark it working, or tf takes the new agent's first commit for a finished delivery.
-test("Starting an agent where an earlier one ended complete marks the state file working", async ({ terminal }) => {
+test('Starting an agent where an earlier one ended complete marks the state file working', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const cwd = gitRepo();
   const dir = path.join(cwd, '.worktrees/issue-91');
@@ -32,7 +32,9 @@ test("Starting an agent where an earlier one ended complete marks the state file
   term.write('\x18');
   term.write('\t');
   await vi.waitFor(() => {
-    if (!holdsFocus(term, '#91 Open and in review')()) { throw new Error('#91 does not hold the focus'); }
+    if (!holdsFocus(term, '#91 Open and in review')()) {
+      throw new Error('#91 does not hold the focus');
+    }
   });
   term.write('\r');
   await expectTerminal(term.getByText('start agent')).toBeVisible({ timeout: 15_000 });

@@ -7,9 +7,7 @@ import { pathToFileURL } from 'node:url';
 export const DURATIONS_FILE = '.cache/test-durations/durations.json';
 
 export const durations = (reports, root) =>
-  Object.fromEntries(
-    reports.flatMap(shard => shard.testResults.map(file => [relative(root, file.name), Math.max(0, file.endTime - file.startTime)])),
-  );
+  Object.fromEntries(reports.flatMap(shard => shard.testResults.map(file => [relative(root, file.name), Math.max(0, file.endTime - file.startTime)])));
 
 // Longest first into the least loaded shard. Ties break by name and shard index, so every shard computes the same packing.
 export const pack = (files, times, count) => {
@@ -37,4 +35,6 @@ const main = () => {
   console.log(`${Object.keys(map).length} spec durations written to ${out}`);
 };
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) { main(); }
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+  main();
+}

@@ -8,7 +8,9 @@ import { afterEach, expect, test, vi } from 'vitest';
 
 const started: ChildProcess[] = [];
 afterEach(() => {
-  for (const child of started.splice(0)) { child.kill('SIGKILL'); }
+  for (const child of started.splice(0)) {
+    child.kill('SIGKILL');
+  }
 });
 
 const HOUR_MS = String(60 * 60 * 1000);
@@ -27,10 +29,17 @@ const ticks = async (fixture: string, token: string) => {
   const child = spawn(cli[0], [...cli.slice(1), 'run'], { cwd: gitRepo(), env, stdio: ['ignore', 'pipe', 'pipe'] });
   started.push(child);
   let output = '';
-  child.stdout.on('data', (chunk: Buffer) => { output += chunk.toString(); });
-  await vi.waitFor(() => {
-    if (!/^main: /m.test(output)) { throw new Error('no main state yet'); }
-  }, { timeout: 15_000 });
+  child.stdout.on('data', (chunk: Buffer) => {
+    output += chunk.toString();
+  });
+  await vi.waitFor(
+    () => {
+      if (!/^main: /m.test(output)) {
+        throw new Error('no main state yet');
+      }
+    },
+    { timeout: 15_000 },
+  );
   await sleep(3000);
   return requestLog(log);
 };
@@ -40,7 +49,17 @@ const ticks = async (fixture: string, token: string) => {
 test("tf run's main machine compares the last run's head with main's once across many ticks", async () => {
   const dir = copy('run/go-plain');
   const createdAt = new Date(Date.now() - 30 * 60 * 1000).toISOString();
-  const run = { id: 8, status: 'completed', conclusion: 'success', created_at: createdAt, run_started_at: createdAt, updated_at: createdAt, head_sha: 'aaa', display_title: 'Tests (plain)', html_url: 'https://github.com/thekevinscott/twilightfactory/actions/runs/8' };
+  const run = {
+    id: 8,
+    status: 'completed',
+    conclusion: 'success',
+    created_at: createdAt,
+    run_started_at: createdAt,
+    updated_at: createdAt,
+    head_sha: 'aaa',
+    display_title: 'Tests (plain)',
+    html_url: 'https://github.com/thekevinscott/twilightfactory/actions/runs/8',
+  };
   writeFileSync(path.join(dir, REPO, 'actions/workflows/tests.yml/runs.json'), JSON.stringify({ total_count: 1, workflow_runs: [run] }));
   mkdirSync(path.join(dir, REPO, 'compare'));
   writeFileSync(path.join(dir, REPO, 'compare/aaa...bbb.json'), JSON.stringify({ ahead_by: 1, status: 'ahead' }));

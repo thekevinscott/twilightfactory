@@ -7,9 +7,15 @@ import { fakeGitHub, type Request, repo } from './fakes.ts';
 const github = () =>
   fakeGitHub(({ url }: Request) => {
     const { pathname } = new URL(url);
-    if (pathname.endsWith('/issues/12')) { return { title: 'Fix the thing', body: 'The widget breaks.' }; }
-    if (pathname.endsWith('/pulls/40')) { return { number: 40, html_url: 'https://github.com/owner/name/pull/40', head: { ref: 'fix-thing' }, base: { ref: 'main' } }; }
-    if (pathname.endsWith('/comments')) { return []; }
+    if (pathname.endsWith('/issues/12')) {
+      return { title: 'Fix the thing', body: 'The widget breaks.' };
+    }
+    if (pathname.endsWith('/pulls/40')) {
+      return { number: 40, html_url: 'https://github.com/owner/name/pull/40', head: { ref: 'fix-thing' }, base: { ref: 'main' } };
+    }
+    if (pathname.endsWith('/comments')) {
+      return [];
+    }
     return {};
   });
 
