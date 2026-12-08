@@ -33,6 +33,10 @@ export const removeLabel = async (github: Octokit, repo: string, number: number,
 export const issueId = async (github: Octokit, repo: string, number: number): Promise<number> =>
   (await github.rest.issues.get({ ...split(repo), issue_number: number })).data.id;
 
+// GitHub refuses a link that already exists with a 422, which is already the state asked for (#1571).
 export const addBlockedBy = async (github: Octokit, repo: string, number: number, blockerId: number): Promise<void> => {
-  await github.request("POST /repos/{owner}/{repo}/issues/{issue_number}/dependencies/blocked_by", { ...split(repo), issue_number: number, issue_id: blockerId });
+  await github.request("POST /repos/{owner}/{repo}/issues/{issue_number}/dependencies/blocked_by", { ...split(repo), issue_number: number, issue_id: blockerId })
+    .catch((error: { status?: number; message?: string }) => {
+      if (error.status !== 422 || !error.message?.includes("already been taken")) { throw error; }
+    });
 };

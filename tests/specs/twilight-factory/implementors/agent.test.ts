@@ -121,6 +121,27 @@ test('COMMENT on a blocked agent links the issue it waits on, posts nothing and 
   expect(readState().finished).toBeUndefined();
 });
 
+// #1571: GitHub refuses a link that already exists. That link is done, so the agent waits on its blocker, not on the error.
+test('COMMENT on a blocked agent whose link already exists posts nothing and waits on the blocker', async () => {
+  const { stateFile, readState, github, actions } = setup({ restarts: true }, ({ method, url }) => {
+    if (method === 'GET' && url.endsWith('/issues/7')) { return { number: 7, id: 700 }; }
+    if (method === 'POST' && url.endsWith('/dependencies/blocked_by')) {
+      return Response.json({
+        message: 'An error occurred while adding the blocking issue to the issue. Validation failed: Target issue has already been taken',
+      }, { status: 422 });
+    }
+  });
+  await actions.CREATE_WORKTREE();
+  withState(stateFile, { state: 'complete', tries: 1 });
+  writeFileSync(path.join(path.dirname(stateFile), 'blocked-by.md'), '#7\n');
+  await actions.COMMENT();
+  expect(paths(github.requests)).toEqual([
+    'GET /repos/owner/name/issues/7',
+    'POST /repos/owner/name/issues/12/dependencies/blocked_by',
+  ]);
+  expect(readState()).toEqual({ state: 'not-started', tries: 1 });
+});
+
 test('COMMENT on an agent blocked by work with no issue yet files that issue and links it', async () => {
   const { stateFile, github, actions } = setup({ restarts: true }, ({ method, url }) =>
     method === 'POST' && url.endsWith('/repos/owner/name/issues') ? { number: 30, id: 3000, html_url: 'https://github.com/owner/name/issues/30' } : undefined);
