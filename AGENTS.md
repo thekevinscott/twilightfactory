@@ -87,7 +87,8 @@ The orchestrator is the main Claude Code session Kevin talks to. It files issues
 When Kevin asks for agents on several issues, start them all at once, one per issue. This overrides any global limit of one shell-working subagent at a time: here agents run only single tests, lint and typecheck.
 
 - Start them in parallel even when the issues touch the same file. Each keeps its diff to its own issue and rebases if another lands first.
-- Agents don't start subagents of their own.
+- An agent may and should start subagents of its own. When its work splits into independent parts, it runs them in parallel, one subagent per part.
+- Its subagents keep the same guard on local load: single tests, lint and typecheck only, never the full suite. The box has run out of memory before.
 
 ## Running tf
 

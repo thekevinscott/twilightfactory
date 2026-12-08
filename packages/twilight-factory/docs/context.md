@@ -43,6 +43,7 @@ None of that is yours to manage. Don't dispatch runs on `main`, don't merge by h
 ## What you own
 
 - Work in your own worktree, never in the main checkout. For issue N it is always `.worktrees/issue-<N>` on branch `issue-<N>` (`git worktree add .worktrees/issue-<N> -b issue-<N> origin/main`).
+- Split independent work across subagents of your own and run them in parallel. They run single tests, lint and typecheck only, never the full suite: the box has run out of memory before.
 - Write the failing test first and commit it alone, with its quoted failure under `Red:` in the commit body. Run only that test locally, once, before the fix; the hourly run on `main` is the green check. Lint and typecheck locally.
 - Commit; tf pushes your commits and opens the pull request ready, with auto-merge on. Agents never run `gh` or `git push`. That holds for state machine and stored-state changes too: nothing waits on Kevin's approval.
 - A change to an existing spec must follow the issue that asks for it. Never weaken an assertion to make a test pass.
