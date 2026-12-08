@@ -55,6 +55,7 @@ interface Seen {
   labels: string[];
   comments: number;
   updated: string;
+  blocked: number;
 }
 
 const PER_PAGE = 100;
@@ -80,7 +81,14 @@ const toIssue = (entry: Entry): Issue => ({
 const editOf = (entry: Entry) =>
   createHash("sha1").update(JSON.stringify([entry.title, entry.body ?? "", entry.issue_dependencies_summary?.blocked_by ?? 0])).digest("hex").slice(0, 12);
 
-const seenOf = (entry: Entry): Seen => ({ state: entry.state, edit: editOf(entry), labels: labelsOf(entry), comments: entry.comments, updated: entry.updated_at });
+const seenOf = (entry: Entry): Seen => ({
+  state: entry.state,
+  edit: editOf(entry),
+  labels: labelsOf(entry),
+  comments: entry.comments,
+  updated: entry.updated_at,
+  blocked: entry.issue_dependencies_summary?.blocked_by ?? 0,
+});
 
 // Keys a webhook and a poll agree on, so one change fires once whichever sees it first.
 const opened = (entry: Entry): Found<Issue> => ({ type: "issues.opened", key: `${entry.number}`, data: toIssue(entry) });
@@ -105,6 +113,8 @@ const issueChanges = (entry: Entry, before: Seen | undefined): Found[] => {
     ...before.labels.filter(label => !labels.has(label)).map(label => labeling("issues.unlabeled", entry, label)),
   ];
 };
+
+const closes = (entry: Entry, before: Seen | undefined) => !entry.pull_request && before?.state === "open" && entry.state === "closed";
 
 interface CommentNode {
   databaseId: number;
@@ -176,6 +186,19 @@ export const issueWatcher = () => {
     return [...newComments(repository, commented), ...tracker.read(repository, asked)];
   };
 
+  // GitHub leaves a blocked issue's updated_at alone when its blocker closes, so the list since the cursor misses it.
+  // A close re-reads each open issue last seen blocked (#1581).
+  const unblocked = async (context: PollContext, listed: Set<number>): Promise<Found[]> => {
+    const blocked = [...last].filter(([number, seen]) => !listed.has(number) && seen.state === "open" && seen.blocked > 0).map(([number]) => number);
+    const found: Found[] = [];
+    for (const number of blocked) {
+      const entry = await context.get<Entry>("GET /repos/{owner}/{repo}/issues/{issue_number}", { issue_number: number });
+      found.push(...issueChanges(entry, last.get(number)));
+      last.set(number, seenOf(entry));
+    }
+    return found;
+  };
+
   const first = async (context: PollContext): Promise<Found[]> => {
     last.clear();
     tracker.clear();
@@ -194,14 +217,17 @@ export const issueWatcher = () => {
     const found: Found[] = [];
     const counts = new Map<number, number>();
     const changed = entries.filter(entry => !entry.pull_request && last.get(entry.number)?.updated !== entry.updated_at).map(({ number }) => number);
+    let closing = false;
     for (const entry of entries) {
       const before = previous(entry);
+      closing ||= closes(entry, before);
       last.set(entry.number, seenOf(entry));
       const rose = entry.comments - (before?.comments ?? 0);
       if (rose > 0) { counts.set(entry.number, rose); }
       if (!entry.pull_request) { found.push(...issueChanges(entry, before)); }
     }
     cursor = [cursor, ...entries.map(({ updated_at }) => updated_at)].toSorted().at(-1) ?? cursor;
+    if (closing) { found.push(...(await unblocked(context, new Set(entries.map(({ number }) => number))))); }
     return [...found, ...(await commentsAndSubIssues(context, counts, changed))];
   };
 
