@@ -7,12 +7,13 @@ export interface AgentStateFile {
   tries: number;
   pid?: number;
   seen?: string;
+  // tf posted the run's comment, or gave up on delivering its commits.
+  finished?: boolean;
 }
 
 export interface AgentInput {
   stateFile: AgentStateFile | undefined;
   alive: boolean;
-  labels: readonly string[];
   lastChange: string | undefined;
   hasCommits: boolean;
   delivered: boolean;
@@ -29,7 +30,7 @@ export const agentState = (input: AgentInput): AgentState => {
   if (stateFile.state === "not-started") { return "START_AGENT"; }
   if (stateFile.state === "working") { return input.alive ? "WAIT" : "START_AGENT"; }
   if (changedSince(input.lastChange, stateFile.seen)) { return "START_AGENT"; }
-  if (!input.hasCommits) { return input.labels.includes("complete") ? "WAIT" : "COMMENT"; }
+  if (!input.hasCommits) { return stateFile.finished ? "WAIT" : "COMMENT"; }
   return input.delivered ? "WAIT" : "DELIVER";
 };
 

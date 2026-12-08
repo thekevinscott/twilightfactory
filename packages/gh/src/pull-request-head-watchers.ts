@@ -1,6 +1,6 @@
 import type { Found, PollContext } from "./events.js";
 import { defineWatcher } from "./events.js";
-import { PER_PAGE } from "./pull-request-watchers.js";
+import { PER_PAGE, tip } from "./pull-request-watchers.js";
 import { type ApiRun, RUN_CI_LABEL, type Run, toRun, WORKFLOW } from "./runs.js";
 import { actionOf } from "./workflow-run-watcher.js";
 
@@ -44,7 +44,31 @@ const openPulls = ({ get }: PollContext) => get<OpenItem[]>("GET /repos/{owner}/
 
 const onHead = (open: OpenItem[], sha: string) => open.filter(item => item.head.sha === sha).map(({ number }) => number);
 
-// Each open pull request's head and base, with the commits' dates. A commit never changes, so each sha is read once.
+interface Pushed {
+  branch: string;
+  sha: string;
+}
+
+// One read per distinct base; a pushed branch's tip comes from the push.
+const baseTips = async (context: PollContext, open: OpenItem[], pushed?: Pushed) => {
+  const tips = new Map<string, string | undefined>();
+  if (pushed) { tips.set(pushed.branch, pushed.sha); }
+  const refs = new Set(open.map(({ base }) => base.ref));
+  for (const ref of refs) {
+    if (!tips.has(ref)) { tips.set(ref, await tip(context, ref)); }
+  }
+  return tips;
+};
+
+const forget = (dates: Map<string, unknown>, kept: Set<string>) => {
+  for (const sha of dates.keys()) {
+    if (!kept.has(sha)) { dates.delete(sha); }
+  }
+};
+
+// Each open pull request's head and its base branch's tip, with the commits' dates. A commit never changes, so each sha
+// is read once. The base is the branch's tip, not the pull request's base.sha, which can lag a push (#1467); a base
+// whose tip can't be read falls back to base.sha.
 export const pullRequestHeadWatcher = () => {
   const dates = new Map<string, string | undefined>();
   const dateOf = async ({ get }: PollContext, sha: string) => {
@@ -54,25 +78,23 @@ export const pullRequestHeadWatcher = () => {
     }
     return dates.get(sha);
   };
-  const heads = async (context: PollContext, only?: number): Promise<Found<PullRequestHead>[]> => {
-    const open = await openPulls(context);
+  const heads = async (context: PollContext, only?: number, pushed?: Pushed): Promise<Found<PullRequestHead>[]> => {
+    const open = (await openPulls(context)).filter(({ number }) => only === undefined || number === only);
+    const tips = await baseTips(context, open, pushed);
     const found: Found<PullRequestHead>[] = [];
+    const kept = new Set<string>();
     for (const { number, head, base } of open) {
-      if (only !== undefined && number !== only) { continue; }
+      const baseSha = tips.get(base.ref) ?? base.sha;
+      kept.add(head.sha).add(baseSha);
       const committedAt = await dateOf(context, head.sha);
-      const baseCommittedAt = await dateOf(context, base.sha);
+      const baseCommittedAt = await dateOf(context, baseSha);
       found.push({
         type: "pull_request_head.pushed",
-        key: `${number}:${head.sha}:${base.sha}`,
-        data: { number, headSha: head.sha, committedAt, base: base.ref, baseSha: base.sha, baseCommittedAt },
+        key: `${number}:${head.sha}:${baseSha}`,
+        data: { number, headSha: head.sha, committedAt, base: base.ref, baseSha, baseCommittedAt },
       });
     }
-    if (only === undefined) {
-      const kept = new Set(open.flatMap(({ head, base }) => [head.sha, base.sha]));
-      for (const sha of dates.keys()) {
-        if (!kept.has(sha)) { dates.delete(sha); }
-      }
-    }
+    if (only === undefined) { forget(dates, kept); }
     return found;
   };
   return defineWatcher({
@@ -81,8 +103,9 @@ export const pullRequestHeadWatcher = () => {
       event: ["push", "pull_request.opened", "pull_request.synchronize", "pull_request.reopened", "pull_request.edited"],
       changes: (webhook, context) => {
         if (webhook.name === "push") {
-          const { ref, repository } = webhook.payload;
-          return ref === `refs/heads/${repository.default_branch}` ? heads(context) : [];
+          const { ref, after, repository } = webhook.payload;
+          const branch = repository.default_branch;
+          return ref === `refs/heads/${branch}` ? heads(context, undefined, { branch, sha: after }) : [];
         }
         return heads(context, webhook.payload.pull_request.number);
       },

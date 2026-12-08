@@ -54,7 +54,7 @@ describe('The QA sample repo seed', () => {
 
   test("seeds tf's labels", () => {
     const labels: { name: string }[] = JSON.parse(read('labels.json'));
-    expect(labels.map(label => label.name).sort()).toEqual(['claim', 'complete', 'icebox', 'red', 'run-ci']);
+    expect(labels.map(label => label.name).sort()).toEqual(['claim', 'icebox', 'red', 'run-ci']);
   });
 
   test("apply.sh copies tf's own gate script, so the sample never runs a stale copy", () => {

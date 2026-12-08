@@ -30,12 +30,10 @@ const finishedRepo = () => {
   return { cwd, stateFile };
 };
 
-// #1461: finished agents on two complete issues started again, 0.2s apart, with no start request from tf's loop and no
-// key Kevin meant to press. The mod's own start is the only one that drops complete, so it now takes a second press
-// on a finished issue. #1250's restart on purpose stays: the second a starts it.
-test('a on an issue whose agent finished starts nothing until a is pressed again', async ({ terminal }) => {
+// #1463: an open issue always gets an agent, so a finished one has no "done" to guard. One press starts it (#1250).
+test('a on an issue whose agent finished starts a new agent on one press', async ({ terminal }) => {
   const { log } = await proxyRequests();
-  const { cwd, stateFile } = finishedRepo();
+  const { cwd } = finishedRepo();
   const env = { ...proxyEnv('claude-code/issue-view-complete', log), GH_TOKEN: 'gho_mod', CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1' };
   const term = startClaude(terminal, { mod, env, cols: 160, cwd });
   await expectTerminal(term.getByText(/#91 /)).toBeVisible({ timeout: 15_000 });
@@ -43,14 +41,10 @@ test('a on an issue whose agent finished starts nothing until a is pressed again
   term.write('\t');
   await expect.poll(holdsFocus(term, '#91 Open and in review')).toBe(true);
   term.write('a');
-  await expectTerminal(term.getByText('tf: #91 is done: press a again for a new agent')).toBeVisible({ timeout: 15_000 });
-  expect(claims(log, 91)).toBe(false);
-  expect(JSON.parse(readFileSync(stateFile, 'utf8'))).toMatchObject({ state: 'complete' });
-  term.write('a');
   await expect.poll(() => claims(log, 91), { timeout: 15_000 }).toBe(true);
 }, 60_000);
 
-// The issue asked for this one: a session reset (/clear) leaves a finished agent alone.
+// A session reset (/clear) leaves a finished agent alone (#1461).
 test('After /clear the mod starts no agent on an issue whose agent finished', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const { cwd, stateFile } = finishedRepo();
