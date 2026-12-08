@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
-import { latestFire, type ScheduledInput, scheduledMachine, scheduledState } from "../src/index.js";
+import { latestFire, nextFire, type ScheduledInput, scheduledMachine, scheduledState } from "../src/index.js";
 
 const now = Date.parse("2026-12-06T12:30:00Z");
 const hourly = "0 * * * *";
@@ -27,6 +27,18 @@ test.each<[string, Partial<ScheduledInput>, string]>([
 
 test("It gives the fire a new run answers", () => {
   expect(latestFire(hourly, now)).toBe("2026-12-06T12:00:00.000Z");
+});
+
+test("It reads the cron in UTC whatever the host's time zone", () => {
+  const tz = process.env.TZ;
+  process.env.TZ = "Asia/Kolkata";
+  try {
+    const at = Date.parse("2026-12-06T12:30:00Z");
+    expect(latestFire("0 9 * * *", at)).toBe("2026-12-06T09:00:00.000Z");
+    expect(nextFire("0 9 * * *", at)).toBe("2026-12-07T09:00:00.000Z");
+  } finally {
+    if (tz === undefined) { delete process.env.TZ; } else { process.env.TZ = tz; }
+  }
 });
 
 test("It reads an agent's cron from its agent.json", () => {

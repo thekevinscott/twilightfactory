@@ -1,0 +1,6 @@
+target = "pr"
+commit = "81d715a0"
+level = 3
+comment = "Spec only: tf already keeps ticking past a failing pull request, so the spec passes on main. It was checked against two mutated loops instead (stop at first failure; swallow rate limits), and failed both. The `tf: pull request #N:` status line the issue mentions is still unchecked; the issue's spec didn't ask for it."
+source = "issue #1597"
+created = 2026-12-08T05:14:02Z

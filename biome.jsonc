@@ -113,7 +113,7 @@
       // Helpers are assigned to globalThis in tests/setup.ts and typed with `declare global`.
       "includes": ["tests/**"],
       "javascript": {
-        "globals": ["cli", "gitRepo", "proxyEnv", "proxySession", "startTf", "waitForStatus", "requestLog", "proxyRequests", "startLoop", "loopLog"]
+        "globals": ["cli", "gitRepo", "proxyEnv", "proxySession", "startTf", "waitForStatus", "requestLog", "proxyRequests", "startLoop", "loopLog", "githubChanged"]
       }
     },
     {
@@ -207,7 +207,7 @@
     },
     {
       // Pi loads extensions, vitest loads configs and reporters, and VitePress loads its config, through a default export.
-      "includes": ["packages/twilight-factory/src/extension.ts", "packages/twilight-factory/src/agent-tools.ts", "**/vitest.config.ts", "tests/progress-reporter.ts", "packages/docs/.vitepress/config.ts"],
+      "includes": ["packages/twilight-factory/src/extension.ts", "packages/twilight-factory/src/agent-tools.ts", "**/vitest.config.ts", "tests/progress-reporter.ts", "tests/duration-sequencer.ts", "packages/docs/.vitepress/config.ts"],
       "linter": { "rules": { "style": { "noDefaultExport": "off" } } }
     }
   ]

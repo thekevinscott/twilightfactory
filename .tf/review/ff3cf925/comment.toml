@@ -1,0 +1,9 @@
+target = "file"
+commit = "b041a100"
+file = "packages/twilight-factory/mod/hooks/keys.ts"
+line = 54
+column = 1
+level = 2
+comment = "Guessed cause of tf-mod-dot-colors' spinning-dot failure in run 48134730402, not reproduced (it passes locally): a's hook made six $ calls in a row, and Claude Code passes a key on to the prompt after 50 ms, so under CI load the a landed in the prompt. The reads now run at once and the agent list is checked after the key is taken."
+source = "pr #1777"
+created = 2026-12-08T19:04:07Z

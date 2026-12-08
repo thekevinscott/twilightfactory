@@ -16,21 +16,21 @@ const ANSI = /\x1b\[[0-9;]*m/g;
 // A failed test run can log far more than a model should read; its end holds the summary.
 const LOG_LINES = 400;
 
-const failedSection = (log: string, step: string) => {
+const failedSection = (log: string, step: string, limit: number) => {
   const lines = log.split("\n").map(line => line.replace(TIMESTAMP, "").replace(ANSI, ""));
   const start = Math.max(0, lines.indexOf(`##[group]${step}`));
-  return lines.slice(start).slice(-LOG_LINES).join("\n");
+  return lines.slice(start).slice(-limit).join("\n");
 };
 
-// Like `gh run view --log-failed`: each failed job's log from its failed step on.
-export const failedRunLogs = async (github: Octokit, repo: string, runId: number): Promise<string> => {
+// Like `gh run view --log-failed`: each failed job's log from its failed step on, its last `lines` lines.
+export const failedRunLogs = async (github: Octokit, repo: string, runId: number, { lines = LOG_LINES } = {}): Promise<string> => {
   const { data } = await github.rest.actions.listJobsForWorkflowRun({ ...split(repo), run_id: runId, filter: "latest", per_page: 100 });
   const failed = data.jobs.filter(job => job.conclusion !== null && FAILED.has(job.conclusion));
   if (failed.length === 0) { return `No failed jobs in run ${runId}.`; }
   const logs = await Promise.all(failed.map(async job => {
     const step = job.steps?.find(({ conclusion }) => conclusion !== null && FAILED.has(conclusion))?.name ?? "unknown";
     const { data: log } = await github.rest.actions.downloadJobLogsForWorkflowRun({ ...split(repo), job_id: job.id });
-    return `## ${job.name}: failed in step ${step}\n${failedSection(String(log), step)}`;
+    return `## ${job.name}: failed in step ${step}\n${failedSection(String(log), step, lines)}`;
   }));
   return logs.join("\n\n");
 };

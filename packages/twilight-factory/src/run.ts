@@ -20,6 +20,7 @@ const HOUR = 60 * 60 * 1000;
 
 // Loaded on the review site's first read, so the loop starts without marked.
 const reviewFiles = () => import("./review-files.js");
+const repoFiles = () => import("./repo-files.js");
 const settingsModule = () => import("./settings.js");
 const scheduledModule = () => import("./scheduled-agents.js");
 
@@ -102,7 +103,8 @@ export const run = (cwd: string) => {
   const reads = {
     state: async () => snapshot(cwd, await core.heldGitHub()),
     status: async () => report(cwd, await core.gitHub()),
-    issue: async (number: number) => drillIssue(await core.heldGitHub(), number),
+    // Sends the issue's own read when the loop holds none, so the view shows its body and comments.
+    issue: async (number: number) => drillIssue(await core.heldGitHub("first"), number),
     prompt: async (kind: "issue" | "pr", number: number) => {
       const { github, repo } = await core.heldGitHub("first");
       return { prompt: await agentPrompt(github, repo, kind, number, cwd) };
@@ -116,6 +118,10 @@ export const run = (cwd: string) => {
       },
     },
     agents: async () => (await scheduledModule()).listScheduledAgents(cwd),
+    test: async (sha: string, args: string[]) => {
+      const [{ testRemotely }, { github, repo }, events] = await Promise.all([import("./test-run.js"), core.gitHub(), core.testEvents()]);
+      return testRemotely({ cwd, github, repo, events }, sha, args);
+    },
     reviews: {
       list: async () => (await reviewFiles()).listReviewFiles(cwd),
       image: async (hash: string, name: string) => (await reviewFiles()).reviewImagePath(cwd, hash, name),
@@ -124,6 +130,7 @@ export const run = (cwd: string) => {
       diff: async (hash: string) => (await reviewFiles()).reviewDiff(cwd, hash),
       pullRequest: async (hash: string) => (await reviewFiles()).reviewPullRequest(cwd, hash, await core.heldGitHub("first")),
     },
+    files: async (file: string) => (await repoFiles()).repoEntry(cwd, file),
   };
   githubRepo(cwd).then(repo => serveActiveSession(repo, reads), onError);
   setInterval(() => void logCalls("last hour", onError), HOUR).unref();

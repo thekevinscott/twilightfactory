@@ -1,0 +1,9 @@
+target = "file"
+commit = "93180fb2"
+file = "tests/request-paths.ts"
+line = 64
+column = 1
+level = 3
+comment = "The test proxy no longer refuses requests whose user agent is Claude Code's own (its branch pull request lookup). Guessed that #1396's audit covers tf's requests only."
+source = "issue #1692"
+created = 2026-12-08T16:05:27Z

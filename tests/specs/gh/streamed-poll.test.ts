@@ -84,10 +84,10 @@ const setup = () => {
 test('It reads neither a streamed pull request nor one without a stream again while nothing moves', async () => {
   const { hub, calls, reads, lists } = setup();
   await vi.waitFor(() => expect(calls()).toContain(listen));
-  const before = { 7: reads(7), 8: reads(8) };
+  // The stream can start before the first poll has read each pull request, so the count waits for that poll.
+  await vi.waitFor(() => expect({ 7: reads(7), 8: reads(8) }).toEqual({ 7: 1, 8: 1 }));
   const polled = lists() + 3;
   await vi.waitFor(() => expect(lists()).toBeGreaterThanOrEqual(polled));
   await hub.stop();
-  expect(before).toEqual({ 7: 1, 8: 1 });
-  expect({ 7: reads(7), 8: reads(8) }).toEqual(before);
+  expect({ 7: reads(7), 8: reads(8) }).toEqual({ 7: 1, 8: 1 });
 });

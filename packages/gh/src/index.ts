@@ -84,8 +84,11 @@ const blockedSince = ({ isDraft, mergeStateStatus, autoMergeRequest, commits }: 
   const enabledAt = autoMergeRequest?.enabledAt;
   if (isDraft || mergeStateStatus !== "BLOCKED" || !enabledAt) { return; }
   const head = commits?.nodes[0]?.commit;
-  const required = (head?.statusCheckRollup?.contexts.nodes ?? []).filter(({ isRequired }) => isRequired);
-  if (!required.every(passed)) { return; }
+  const checks = head?.statusCheckRollup?.contexts.nodes ?? [];
+  // GitHub doesn't flag a check a ruleset requires; then every check stands in for the gate (#1707).
+  const flagged = checks.filter(({ isRequired }) => isRequired);
+  const required = flagged.length > 0 ? flagged : checks;
+  if (required.length === 0 || !required.every(passed)) { return; }
   const times = [enabledAt, head?.committedDate, ...required.map(checkedAt)].filter((at): at is string => typeof at === "string");
   return times.toSorted((a, b) => Date.parse(a) - Date.parse(b)).at(-1);
 };
@@ -175,6 +178,7 @@ export * from "./summaries.js";
 export * from "./app.js";
 export * from "./releases.js";
 export * from "./jobs.js";
+export * from "./test-run-watcher.js";
 export * from "./fix-pull-requests.js";
 export * from "./open-pull-requests.js";
 export * from "./statuses.js";
@@ -196,3 +200,4 @@ export * from "./agent-prompts.js";
 export type { Issue, IssueComment, LabeledIssue } from "./issue-watchers.js";
 export type { PullRequestCheck, PullRequestHead, PullRequestRun } from "./pull-request-head-watchers.js";
 export type { SubIssueChange } from "./sub-issues.js";
+export * from "./green-branch.js";

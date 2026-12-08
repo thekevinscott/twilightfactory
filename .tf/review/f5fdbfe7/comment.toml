@@ -1,0 +1,9 @@
+target = "file"
+commit = "af294ab3"
+file = "tests/docker/run.sh"
+line = 26
+column = 1
+level = 3
+comment = "Local test images are tagged by the Dockerfile's hash only, so a newer `node:24-trixie-slim` base is not picked up until the Dockerfile changes. Old per-worktree `<worktree>-tests` images are left for `docker image prune`."
+source = "issue #1705"
+created = 2026-12-08T16:19:13Z

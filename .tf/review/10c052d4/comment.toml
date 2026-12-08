@@ -1,0 +1,9 @@
+target = "file"
+commit = "f5126f08"
+file = "tests/specs/twilight-factory/pull-request-machine/pull-request-tick.test.ts"
+line = 104
+column = 1
+level = 2
+comment = "Spec changed to fit #1463: two pull-request-tick tests set the gone `complete` label; they now set `finished: true` in the agent's state file instead. Assertions unchanged."
+source = "pr #1593"
+created = 2026-12-08T12:42:50Z
