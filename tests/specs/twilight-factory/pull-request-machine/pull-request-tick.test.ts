@@ -269,13 +269,14 @@ test("The agent's prompt names the PR's branches and carries its comments", () =
   expect(prompt).toContain('.state/pr/comment.md');
 });
 
-// #974: a run-ci PR's failed run counts only if it finished after tf last acted, so a tf comment stops the agent loop.
+// #974: a run-ci PR's failed run counts only if it finished after tf's latest push. #1620: a tf comment no longer stops
+// the fixer, which works until main is green.
 const failedRun = (updatedAt: string) => ({ id: 1, status: 'completed', conclusion: 'failure', head_sha: 'abc', updated_at: updatedAt });
 const tfComment = (createdAt: string) => comment('<!-- tf:agent-comment -->\nCould not fix it.', createdAt);
 
-test('A run-ci pull request whose failed run completed before tf\'s latest comment waits', async () => {
+test('A run-ci pull request whose failed run completed before tf\'s latest comment still counts it (#1620)', async () => {
   const fake = github({ runs: [failedRun('2026-12-02T00:00:00Z')], comments: [tfComment('2026-12-03T00:00:00Z')] });
-  expect(await ownTestsFailed(fake.github, repo, pr({ labels: ['run-ci'] }))).toBe(false);
+  expect(await ownTestsFailed(fake.github, repo, pr({ labels: ['run-ci'] }))).toBe(true);
 });
 
 test('A run-ci pull request whose failed run completed after tf\'s latest push and comment counts it', async () => {
