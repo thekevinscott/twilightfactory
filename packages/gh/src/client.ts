@@ -4,7 +4,8 @@ import Bottleneck from "bottleneck";
 import { LRUCache } from "lru-cache";
 import { Octokit } from "@octokit/rest";
 import { holder } from "./held.js";
-import { isWrite, PATH_HEADER, pathOf, type Sent } from "./request-path.js";
+import { inLine, lineOf } from "./lines.js";
+import { PATH_HEADER, pathOf } from "./request-path.js";
 
 type Options = ConstructorParameters<typeof Octokit>[0];
 
@@ -205,24 +206,6 @@ const timed = (fetch: Fetch, ms: number, spent?: AbortSignal): Fetch => async (i
 // waited behind all the queries the loop had queued: minutes, at the loop's volume (#1378). tf keeps its own lines.
 // Writes, mutations included, still go one at a time a second apart, as GitHub asks.
 const unlimited = new Bottleneck.Group();
-const lines = new Map<string, Bottleneck>();
-
-const line = (key: string) => {
-  const existing = lines.get(key);
-  if (existing) { return existing; }
-  const created = new Bottleneck({ maxConcurrent: 1, minTime: 1000 });
-  lines.set(key, created);
-  return created;
-};
-
-// A read someone waits on (`paced: false`) skips that line. A background client's queries keep a line of their own,
-// so the loop's sweep over every worktree doesn't hold up an agent's PR by half a minute (#1324).
-const lineOf = (pool: string, paced: boolean, background: boolean, sent: Sent) => {
-  if (isWrite(sent)) { return line(`${pool} writes`); }
-  if (sent.url !== "/graphql" || !paced) { return; }
-  return line(background ? `${pool} background queries` : `${pool} queries`);
-};
-
 interface Pacing { paced?: boolean; timeout?: number; budget?: number; background?: boolean; held?: boolean | "first" }
 
 // The throttling plugin spaces writes and retries secondary limits, but on a primary limit it only retries the call
@@ -266,7 +249,7 @@ export const pooled = (pool: string, options: Options = {}, { paced = true, time
           return counted(pool, endpoint.url, request(requestOptions));
         });
       };
-      const send = () => (spaced ? spaced.schedule(sendNow) : sendNow());
+      const send = () => inLine(spaced, sendNow);
       const endpoint = octokit.request.endpoint(requestOptions);
       const response = paced ? await coalesced(pool, endpoint, () => limiter(pool).schedule(send)) : await coalesced(`${pool} unpaced`, endpoint, send);
       if (paced) { pace(pool, response.headers); }

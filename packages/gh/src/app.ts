@@ -62,8 +62,10 @@ export const dispatchClient = (
       return await request(requestOptions);
     } catch (error) {
       if ((error as { status?: number }).status !== 403) { throw error; }
-      const { authorization: _, ...headers } = requestOptions.headers;
-      return client(token, options).request({ ...requestOptions, headers });
+      // `request` carries this client's own hook, which would send the call as the app again, without end (#1570).
+      const { request: _hook, ...sent } = requestOptions;
+      const { authorization: _, ...headers } = sent.headers;
+      return client(token, options).request({ ...sent, headers });
     }
   });
   return octokit;
