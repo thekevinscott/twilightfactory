@@ -9,6 +9,7 @@ const complete: AgentInput = {
   lastChange: seen,
   hasCommits: false,
   delivered: false,
+  stalled: false,
 };
 
 test.each<[string, Partial<AgentInput>, AgentState]>([
@@ -24,6 +25,11 @@ test.each<[string, Partial<AgentInput>, AgentState]>([
   ["complete, commits, delivered", { hasCommits: true, delivered: true }, "WAIT"],
   ["complete, commits not delivered, target changed since seen", { lastChange: "2026-12-01T11:00:00Z", hasCommits: true }, "DELIVER"],
   ["complete, no change on the target at all", { lastChange: undefined, hasCommits: true, delivered: true }, "WAIT"],
+  ["complete, its comment posted, stalled on a failing main", { stateFile: { state: "complete", tries: 1, seen, finished: true }, stalled: true }, "START_AGENT"],
+  ["complete, commits delivered, stalled on a failing main", { hasCommits: true, delivered: true, stalled: true }, "START_AGENT"],
+  ["complete, commits not delivered, stalled on a failing main", { hasCommits: true, stalled: true }, "DELIVER"],
+  ["complete, no commits, its comment not posted, stalled on a failing main", { stalled: true }, "COMMENT"],
+  ["working, agent alive, stalled on a failing main", { stateFile: { state: "working", tries: 1, pid: 42, seen }, alive: true, stalled: true }, "WAIT"],
 ])("The agent machine decides: %s", (_, input, state) => {
   expect(agentState({ ...complete, ...input })).toBe(state);
 });
@@ -46,6 +52,7 @@ test("The agent machine follows its inputs: the agent dying starts it again", as
     lastChange: from<string | undefined>(seen),
     hasCommits: from(false),
     delivered: from(false),
+    stalled: from(false),
   });
   const emitted: AgentState[] = [];
   for await (const state of states) { emitted.push(state); }
