@@ -1,9 +1,0 @@
-target = "file"
-commit = "855db75a"
-file = "packages/gh/src/issue-entry.ts"
-line = 38
-column = 1
-level = 2
-comment = "The blocked re-read uses GraphQL's `Issue.issueDependenciesSummary { blockedBy }`, taken from GitHub's schema from memory and not checked against the live API; the fake repo answers it, so only a real GitHub run would catch a wrong name."
-source = "issue #1615"
-created = 2026-12-08T06:08:02Z

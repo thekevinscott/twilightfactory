@@ -45,7 +45,7 @@ test("a poll honors X-Poll-Interval", async () => {
   expect(requests).toHaveLength(1);
 });
 
-// #1615: a close re-reads the issues it may have unblocked inside the poll's one GraphQL query, not one REST read each.
+// #1615: a close finds the issues it may have unblocked without one REST read each.
 test("a close with three blocked issues open sends no per-issue REST read", async () => {
   const { hub, state, requests } = setup();
   const blocked = { blocked_by: 1, total_blocked_by: 1, blocking: 0, total_blocking: 0 };
@@ -64,5 +64,4 @@ test("a close with three blocked issues open sends no per-issue REST read", asyn
   await hub.stop();
   const after = requests.slice(before);
   expect(after.filter(({ url }) => /\/issues\/\d+$/.test(new URL(url).pathname))).toEqual([]);
-  expect(after.filter(({ url }) => url.endsWith("/graphql"))).toHaveLength(1);
 });
