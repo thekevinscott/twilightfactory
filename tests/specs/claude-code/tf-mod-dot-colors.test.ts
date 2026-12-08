@@ -28,7 +28,8 @@ const dotColor = (term: Term, text: string | RegExp) => () => {
   return cell === undefined ? undefined : term._getCharAt(cell.row, cell.col - 2).fg;
 };
 
-test('It colors the dot of an issue that needs Kevin as a warning, and the status dot of a stuck main waiting on Kevin as a warning', async ({ terminal }) => {
+// The fixer never waits on Kevin, so main's status dot has no waiting colour (#1481).
+test('It colors the dot of an issue that needs Kevin as a warning', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const env = { ...proxyEnv('tf-mod/needs-kevin', log), GH_TOKEN: 'gho_mod', COLORTERM: 'truecolor' };
   const cwd = gitRepo();
@@ -36,7 +37,6 @@ test('It colors the dot of an issue that needs Kevin as a warning, and the statu
   const term = startClaude(terminal, { mod, env, cols: 160, cwd });
   await expectTerminal(term.getByText(/🙋 +● #90 Open since last week/)).toBeVisible({ timeout: 15_000 });
   await expect.poll(dotColor(term, '#90 Open since last week')).toBe(WARNING);
-  await expect.poll(dotColor(term, /stuck · fixer gave up on #93/)).toBe(WARNING);
 }, 60_000);
 
 test('It colors the full status dot while tests run on main as a success', async ({ terminal }) => {

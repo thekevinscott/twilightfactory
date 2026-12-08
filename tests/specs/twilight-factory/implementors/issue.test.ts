@@ -278,10 +278,10 @@ test("The issue's DELIVER puts Before and After diagrams of a changed machine in
   expect(input.body).toContain('Fixes #12');
 });
 
-// #987: a fixer that ends with no fix leaves main failing, so its comment hands the red issue to Kevin.
+// #1481: a fixer that ends with no fix keeps to its own comment; tf never hands the red issue to Kevin.
 const commentAs = async (labels: string[]) => {
   const { cwd, dir } = setup();
-  const github = fakeGitHub();
+  const github = fakeGitHub(({ url }) => (url.endsWith('/labels') ? [] : {}));
   const actions = agentImplementor(issueAgent({ github: github.github, repo, cwd, issue: { number: 12, title: 'main is failing', labels }, launch: async () => undefined }));
   await actions.CREATE_WORKTREE();
   writeFileSync(path.join(dir, '.state/agent/comment.md'), "I couldn't find a failure to fix at d6e1750.");
@@ -289,10 +289,10 @@ const commentAs = async (labels: string[]) => {
   return String(github.requests.find(({ url }) => url.endsWith('/issues/12/comments'))?.body?.body);
 };
 
-test("The issue's COMMENT on a red issue asks Kevin, with the fixer's comment", async () => {
+test("The issue's COMMENT on a red issue posts the fixer's comment and doesn't ask Kevin", async () => {
   const body = await commentAs(['red', 'claim']);
   expect(body).toContain("I couldn't find a failure to fix at d6e1750.");
-  expect(askedKevin([body])).toBe(true);
+  expect([askedKevin([body]), body.includes('Kevin, this needs you')]).toEqual([false, false]);
 });
 
 test("The issue's COMMENT on an issue that isn't red doesn't ask Kevin", async () => {

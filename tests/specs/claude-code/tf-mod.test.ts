@@ -172,17 +172,18 @@ test('It starts no spec reviewer on a merged pull request that edits a spec', as
   expect(requestLog(log).filter(({ method, url }) => method === 'POST' && url.includes('/comments'))).toEqual([]);
 }, 60_000);
 
-// tf comments on an issue when it asks Kevin: on #90, whose agent's worktree is there with no agent in it, and on
-// red issue #93, whose fixer gave up.
-test('It shows the question icon on the issues tf asked Kevin about', async ({ terminal }) => {
+// tf comments on an issue when it asks Kevin: on #90, whose agent's worktree is there with no agent in it. Red issue
+// #93 carries the same comment, but its fixer never waits on Kevin (#1481).
+test('It shows the question icon on the issues tf asked Kevin about, and never on a red issue', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const env = { ...proxyEnv('tf-mod/needs-kevin', log), GH_TOKEN: 'gho_mod' };
   const cwd = gitRepo();
   execFileSync('git', ['worktree', 'add', '-q', '-b', 'issue-90', '.worktrees/issue-90'], { cwd, stdio: 'ignore' });
   const term = startClaude(terminal, { mod, env, cols: 160, cwd });
   await expectTerminal(term.getByText(/🙋 +● #90 Open since last week/)).toBeVisible({ timeout: 15_000 });
-  await expectTerminal(term.getByText(/🙋 +● #93 Main fails at aaa/)).toBeVisible();
   await expectTerminal(term.getByText(/🏷️ +● #91 Open and in review/)).toBeVisible();
+  await expectTerminal(term.getByText(/#93 Main fails at aaa/)).toBeVisible();
+  expect(term.getByText(/🙋 +● #93 Main fails at aaa/).cells).toEqual([]);
 });
 
 test("It shows tf's notices that name no issue in the chat, and leaves the rest out", async ({ terminal }) => {
