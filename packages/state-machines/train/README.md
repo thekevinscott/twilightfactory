@@ -4,7 +4,7 @@ With `merge = "train"` in `.twilightfactory.toml`, tf collects the open pull req
 
 Inputs:
 
-- the open pull requests into main other than the train PR, the feeders: each one's head, whether that head is in main, and whether GitHub says it conflicts with main (GitHub, git)
+- the open pull requests into main other than the train PR and `run-ci` fix pull requests, which land on their own (#1863), the feeders: each one's head, whether that head is in main, and whether GitHub says it conflicts with main (GitHub, git)
 - the open pull request from `train` into main, or none (GitHub)
 - that pull request's required check on `train`'s head: pending, success or failure (GitHub)
 - whether `train` contains main's head, and its riders: the feeder heads merged into `train` since main (git)

@@ -48,7 +48,9 @@ const fetchRefs = async (cwd: string, pulls: number[]) => {
 
 const isTrainHead = (head: string) => head === TRAIN_BRANCH || head.startsWith(FIX_TRAIN_PREFIX);
 
-export const isFeeder = (pull: Pick<gh.OpenPull, 'base' | 'draft' | 'head'>) => pull.base === 'main' && !pull.draft && !isTrainHead(pull.head);
+// A run-ci fix lands on its own once its run passes (#1701, #1863), so it never rides a train.
+export const isFeeder = (pull: Pick<gh.OpenPull, 'base' | 'draft' | 'head' | 'labels'>) =>
+  pull.base === 'main' && !pull.draft && !isTrainHead(pull.head) && !pull.labels.includes(gh.RUN_CI_LABEL);
 
 const isTrain = (pull: gh.OpenPull) => pull.base === 'main' && isTrainHead(pull.head);
 
