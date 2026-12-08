@@ -50,7 +50,8 @@ const serveImage = async (checkout: string, res: ServerResponse, hash: string, n
 const answer = async (checkout: string, req: IncomingMessage, res: ServerResponse) => {
   const [hash = "", name = ""] = new URL(req.url ?? "/", "http://tf").pathname.split("/").filter(Boolean).map(decodeURIComponent);
   if (req.method === "POST" && name === "reviewed") {
-    return json(res, (await markReviewFileReviewed(checkout, hash)) ? 200 : 404, { hash });
+    const { found, url } = await markReviewFileReviewed(checkout, hash);
+    return json(res, found ? 200 : 404, { hash, url });
   }
   if (req.method !== "GET") { return json(res, 405, {}); }
   if (hash === "") { return json(res, 200, await listReviewFiles(checkout)); }
@@ -58,7 +59,7 @@ const answer = async (checkout: string, req: IncomingMessage, res: ServerRespons
 };
 
 // `/api/reviews` lists the review files; `/api/reviews/<hash>/<image>` serves an image beside one;
-// POST `/api/reviews/<hash>/reviewed` marks one reviewed (#1446).
+// POST `/api/reviews/<hash>/reviewed` marks one reviewed through a PR of its own (#1446, #1460).
 const reviewApi = (checkout: string): Plugin => ({
   name: "tf-review-api",
   configureServer(server) {

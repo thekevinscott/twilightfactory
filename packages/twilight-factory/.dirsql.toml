@@ -65,7 +65,7 @@ for (const file of process.argv.slice(1)) {
 # package, found through the schema link in the hook's working directory. `reviewed_on` is null until marked.
 [[table]]
 name = "review_files"
-ddl = "CREATE TABLE review_files (hash TEXT PRIMARY KEY, target TEXT, sha TEXT, file TEXT, line INTEGER, level INTEGER, comment TEXT, reviewed_by TEXT, reviewed_on TEXT)"
+ddl = "CREATE TABLE review_files (hash TEXT PRIMARY KEY, target TEXT, sha TEXT, file TEXT, line INTEGER, level INTEGER, comment TEXT, source TEXT, created TEXT, reviewed_by TEXT, reviewed_on TEXT)"
 glob = "../.tf/review/*/comment.toml"
 on-file = '''node -e "
 const fs = require('node:fs');
@@ -84,6 +84,8 @@ for (const file of process.argv.slice(1)) {
     line: Number.isInteger(flag.line) ? flag.line : null,
     level: flag.level,
     comment: flag.comment,
+    source: typeof flag.source === 'string' ? flag.source : null,
+    created: flag.created instanceof Date ? flag.created.toISOString() : null,
     reviewed_by: typeof reviewed.by === 'string' ? reviewed.by : null,
     reviewed_on: reviewed.on instanceof Date ? reviewed.on.toISOString() : null,
   }));
