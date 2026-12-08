@@ -10,7 +10,7 @@ const commentLines = (comments: readonly Comment[]) =>
 const commentDir = PULL_REQUEST_STATE_FILE.replace(/\/[^/]+$/, "");
 
 // Kevin wants main fixed in minutes, not one agent's hour (#1643).
-export const FIXER_BRIEF = "Group the failures by cause or area and give each group to its own subagent at once, then merge their commits. Your subagents never run tests locally: each writes code, lints, typechecks and runs its specs on GitHub Actions with `tf test`, which takes vitest's args. Run yours the same way, not on this box. Finish, and let tf push, as soon as your branch fails nothing beyond main's last run: the gate passes, the fix merges with partial progress, and the rest gets the next round.";
+export const FIXER_BRIEF = "Group the failures by cause or area and give each group to its own subagent at once, then merge their commits. Your subagents each take their own angle: each writes code, lints, typechecks and runs its specs with `tf test`, which runs them on GitHub Actions and takes vitest's args; subagents never run tests locally. Brief them so, and run yours the same way, not on this box. Finish, and let tf push, as soon as your branch fails nothing beyond main's last run: the gate passes, the fix merges with partial progress, and the rest gets the next round.";
 
 const failedRunStep = (failedRun: string | undefined) =>
   failedRun

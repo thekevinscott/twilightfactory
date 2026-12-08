@@ -5,6 +5,7 @@ import { fakeGitHub, type Request, repo } from './implementors/fakes.ts';
 
 // #1643: the fixer splits main's failures across parallel subagents, and finishes once its branch fails nothing beyond
 // main's last run, so partial progress merges and the rest gets the next round.
+// #1651: each subagent checks its own work with `tf test` on GitHub Actions, never on this box.
 
 const issue = (labels: string[]) =>
   fakeGitHub(({ url }: Request) => (new URL(url).pathname.endsWith('/comments')
@@ -27,20 +28,20 @@ const runCiPullRequest = () =>
 
 const splitsAcrossSubagents = /group[^.]*failures[^.]*by cause[^.]*subagent[^.]*at once/i;
 const finishesOnceNoWorse = /fails nothing beyond main's last run/i;
-const onlyFixerRunsTests = /subagents never run tests[^.]*/i;
+const subagentsTestOnActions = /subagent[^.]*`tf test`[^.]*never[^.]*local/i;
 
 test("The fixer's task on a red issue splits main's failures across parallel subagents", async () => {
   const prompt = await issueAgentPrompt(issue(['red', 'claim']), repo, 12);
   expect(prompt).toMatch(splitsAcrossSubagents);
   expect(prompt).toMatch(finishesOnceNoWorse);
-  expect(prompt).toMatch(onlyFixerRunsTests);
+  expect(prompt).toMatch(subagentsTestOnActions);
 });
 
 test("The fixer's task on a failed run-ci pull request splits the failures across parallel subagents", async () => {
   const prompt = await agentPrompt(runCiPullRequest(), repo, 'pr', 40);
   expect(prompt).toMatch(splitsAcrossSubagents);
   expect(prompt).toMatch(finishesOnceNoWorse);
-  expect(prompt).toMatch(onlyFixerRunsTests);
+  expect(prompt).toMatch(subagentsTestOnActions);
 });
 
 test("An issue that is not red gets no fixer brief", async () => {
