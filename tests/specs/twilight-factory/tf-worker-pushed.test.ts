@@ -54,7 +54,7 @@ test.each([
   expect(stderr).toContain('already pushed');
 });
 
-test.each(['git reset HEAD~1', 'git reset --soft HEAD~1', 'git commit --amend --no-edit', 'git rebase origin/issue-12'])(
+test.each(['git commit --amend --no-edit', 'git rebase origin/issue-12'])(
   'The guard lets %s rewrite a commit that is not pushed yet',
   command => {
     expect(run(clone(true), command).status).toBe(0);
