@@ -1,8 +1,16 @@
 @layer review {
+  /* A top row for the status bar, when the page has one, then the chat and the pane side by side (#2181). */
   body {
     --chat: 24rem;
-    display: flex;
-    align-items: flex-start;
+    /* biome-ignore lint/nursery/noZeroLengthUnit: it goes into calc(), which needs a unit */
+    --status: 0px;
+    display: grid;
+    grid-template-columns: var(--chat) minmax(0, 1fr);
+    align-items: start;
+  }
+
+  body:has(> .status-bar) {
+    --status: 2.25rem;
   }
 
   body.chat-collapsed {
@@ -10,7 +18,6 @@
   }
 
   .pane {
-    flex: 1;
     min-inline-size: 0;
   }
 
@@ -20,11 +27,9 @@
 
   .chat {
     position: sticky;
-    inset-block-start: 0;
+    inset-block-start: var(--status);
     display: flex;
-    flex: none;
-    inline-size: var(--chat);
-    block-size: 100vh;
+    block-size: calc(100vh - var(--status));
     border-inline-end: 1px solid var(--rule);
     background: var(--night);
   }

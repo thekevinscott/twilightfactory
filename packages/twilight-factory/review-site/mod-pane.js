@@ -124,15 +124,15 @@ export const issueList = (snapshot, open, withClosed) => {
   return `<hr class="rule" />${header}${body.join('')}`;
 };
 
-// Polls tf's snapshot into `section`; a click on an epic's disclosure or its closed toggle opens or shuts it, kept in
-// this page alone as the pane keeps it in its session. The robot and gear open their views outside what a poll redraws.
-export const mountPane = (section, { pollMs = 3000 } = {}) => {
+// Polls tf's snapshot into `section`, and its status row into `statusCell`, the page's top row (#2181). A click on an
+// epic's disclosure or its closed toggle opens or shuts it, kept in this page alone as the pane keeps it in its session.
+// The robot and gear open their views outside what a poll redraws.
+export const mountPane = (section, { statusCell, pollMs = 3000 }) => {
   const open = new Set();
   const withClosed = new Set();
   let snapshot = { issues: [] };
-  section.innerHTML =
-    '<div class="pane-status"></div><p class="pane-notice dim" aria-live="polite"></p><div class="pane-popover" hidden></div><div class="pane-list"></div>';
-  const [statusCell, notice, popover, list] = section.children;
+  section.innerHTML = '<p class="pane-notice dim" aria-live="polite"></p><div class="pane-popover" hidden></div><div class="pane-list"></div>';
+  const [notice, popover, list] = section.children;
   let views;
   const draw = () => {
     statusCell.innerHTML = statusRow(snapshot, views?.opened());

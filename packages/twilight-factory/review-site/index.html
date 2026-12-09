@@ -11,6 +11,7 @@
     <link rel="stylesheet" href="./mod-pane.css" />
   </head>
   <body>
+    <header class="status-bar"></header>
     <aside class="chat" aria-label="chat">
       <div class="chat-body">
         <h2>chat</h2>
@@ -191,7 +192,7 @@
       });
 
       mountChat(document.querySelector('.chat'), () => reviews[index]);
-      mountPane(document.querySelector('.mod-pane'));
+      mountPane(document.querySelector('.mod-pane'), { statusCell: document.querySelector('.status-bar') });
 
       const reload = () => load().catch(error => { main.textContent = error.message; });
       reload();
