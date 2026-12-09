@@ -1,4 +1,5 @@
 import { marked } from 'marked';
+import { canStart, owns } from '../mod/hooks/live-marks.ts';
 import { escapeHtml } from './html.js';
 
 const START_AGENT = 'start agent';
@@ -13,18 +14,14 @@ const comment = ({ author, createdAt, body }) => {
   return `<section class="comment"><h3>${escapeHtml(by)}</h3>${markdown(body)}</section>`;
 };
 
-// The mod's check (mod/hooks/issue.tsx), on the loop's pane snapshot rows: an open issue that is no epic, with no
-// pull request that closes it and no agent at work on it (#938, #1028, #1276).
-const startable = (issues, number) => {
-  const issue = [...issues, ...issues.flatMap(top => top.subIssues ?? [])].find(listed => listed.number === number);
-  const epic = (issue?.subIssues ?? []).length > 0;
-  return issue?.state === 'open' && !epic && (issue.pullRequests ?? []).length === 0 && issue.status !== 'WORKING';
-};
-
 // One issue as the mod's issue view shows it in the tf pane, with its back and start agent buttons (#2105, #2119, #2120).
-export const issueView = (detail, issues) => {
+// Start agent shows by the mod's check (mod/hooks/issue.tsx), on the session's live agents the loop serves,
+// or the row's own WORKING status (#1276, #2144).
+export const issueView = (detail, issues, live = []) => {
   const buttons = [`<button type="button" class="back" data-back>${ESC_HINT}</button>`];
-  if (startable(issues, detail.number)) {
+  const listed = [...issues, ...issues.flatMap(top => top.subIssues ?? [])].find(row => row.number === detail.number);
+  const working = listed?.status === 'WORKING' || live.some(owns(detail.number));
+  if (canStart(issues, detail.number, working)) {
     buttons.push(`<button type="button" class="start" data-start>${START_AGENT}</button>`);
   }
   const heading = `#${detail.number} ${detail.title}`;

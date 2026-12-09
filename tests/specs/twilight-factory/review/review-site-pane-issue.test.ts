@@ -1,6 +1,7 @@
 /**
  * The review site opens an issue inside its tf pane, the right column, from the issue's list row, the way the mod's
- * issue view takes over its pane; back returns to the list. The standalone `/issues/<N>` page is gone (#2119).
+ * issue view takes over its pane; back returns to the list. The standalone `/issues/<N>` page is gone (#2119). Its
+ * start agent button follows the session's live agents, as the mod's does (#2144).
  */
 import { type ChildProcess, spawn } from 'node:child_process';
 import { existsSync, writeFileSync } from 'node:fs';
@@ -56,15 +57,18 @@ const detail = (number: number) => ({
   comments: [],
 });
 
-// The loop is stubbed at the browser, so the page reads exactly this snapshot and these issues.
-const openSite = async () => {
+// The session's live agents the loop serves beside the state: #5's issue agent, in its worktree.
+const LIVE = [{ description: 'issue #5', cwd: '/repo/.worktrees/issue-5' }];
+
+// The loop is stubbed at the browser, so the page reads exactly this snapshot, these live agents and these issues.
+const openSite = async (live: object[] = LIVE) => {
   const cwd = gitRepo();
   writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
   const url = await serve(cwd);
   const page: Page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
   onTestFinished(() => page.close());
   await page.route('**/api/pane*', route =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ state: SNAPSHOT, settings: {}, agents: [] }) }),
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ state: SNAPSHOT, settings: {}, agents: [], live }) }),
   );
   await page.route('**/api/issue?*', route => {
     const number = Number(new URL(route.request().url()).searchParams.get('number'));
@@ -106,6 +110,19 @@ test('Enter on an issue row opens the issue in the tf pane, and Esc returns to t
   await page.keyboard.press('Escape');
   await pane(page).locator('.issue-row[data-number="5"]').waitFor({ timeout: WAIT_MS });
   expect(await pane(page).locator('.issue-view').count()).toBe(0);
+}, 60_000);
+
+/**
+ * Start agent shows on an issue tf marks working when no live agent of the session is on it, as the mod's check reads
+ * Claude Code's agent list rather than tf's mark (#1276, #2144).
+ */
+test("The issue view offers start agent when the session has no agent on the issue, whatever tf's mark", async () => {
+  const page = await openSite([]);
+  await pane(page).locator('.issue-row[data-number="5"] .title').click();
+  const heading = pane(page).locator('.issue-view h2');
+  await heading.waitFor({ timeout: WAIT_MS });
+  expect(await heading.textContent()).toBe('#5 Agent at it');
+  expect(await pane(page).locator('.issue-view [data-start]').textContent()).toBe('start agent');
 }, 60_000);
 
 /**
