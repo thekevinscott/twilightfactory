@@ -1,4 +1,4 @@
-import { getService, IEditorService, IWebviewService, initialize } from '@codingame/monaco-vscode-api';
+import { getService, IEditorService, ITextModelService, IWebviewService, initialize } from '@codingame/monaco-vscode-api';
 import { Emitter, Event } from '@codingame/monaco-vscode-api/vscode/vs/base/common/event';
 import { StringSHA1 } from '@codingame/monaco-vscode-api/vscode/vs/base/common/hash';
 import { Disposable } from '@codingame/monaco-vscode-api/vscode/vs/base/common/lifecycle';
@@ -206,12 +206,20 @@ const start = async container => {
   }
 
   const editors = await getService(IEditorService);
+  const textModels = await getService(ITextModelService);
+  // The markdown preview caches a render by the text's version, which starts over when a closed file reopens, so main's
+  // new text showed the old render. Each opened file's text stays alive instead, and reloads when main moves it (#2267).
+  const held = new Set();
   let following = Disposable.None;
   // The URL names the open file, and its selected lines as GitHub does: #L3 or #L3-L5.
   editors.onDidActiveEditorChange(() => {
     const uri = editors.activeEditor?.resource;
     if (!(uri && inRepo(uri))) {
       return;
+    }
+    if (!held.has(uri.path)) {
+      held.add(uri.path);
+      textModels.createModelReference(uri).catch(() => held.delete(uri.path));
     }
     const address = `/files/${encode(repoPath(uri))}`;
     if (address !== location.pathname) {
