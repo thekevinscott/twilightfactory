@@ -19,18 +19,24 @@ export interface FixTrainInput {
   current: boolean;
   // The newest tests run on the branch's head. Cancelled is neither passed nor failed (#2232).
   run: 'none' | 'running' | 'passed' | 'failed' | 'cancelled';
+  // A train run waits for a runner, or tf started one this tick (#2330).
+  runnersFull?: boolean;
 }
 
 // WAIT covers a green one too: its pull request's auto-merge lands it.
-export const fixTrainState = ({ pulls, current, run }: FixTrainInput): FixTrainState => {
+// REBUILD and SPLIT start train runs, so they wait while the runners are full (#2330). CULPRIT starts none.
+export const fixTrainState = ({ pulls, current, run, runnersFull = false }: FixTrainInput): FixTrainState => {
   // A cancelled run never passes the required check, so it is rebuilt to run again (#2232).
   if (!current || run === 'cancelled') {
-    return 'REBUILD';
+    return runnersFull ? 'WAIT' : 'REBUILD';
   }
   if (run !== 'failed') {
     return 'WAIT';
   }
-  return pulls.length > 1 ? 'SPLIT' : 'CULPRIT';
+  if (pulls.length === 1) {
+    return 'CULPRIT';
+  }
+  return runnersFull ? 'WAIT' : 'SPLIT';
 };
 
 const ascending = (pulls: number[]) => pulls.toSorted((a, b) => a - b);
@@ -108,7 +114,16 @@ export const fixTrainCurrent = async (cwd: string, branch: string): Promise<bool
 
 type GitHub = ReturnType<typeof gh.client>;
 
-// Opens the branch's pull request into main with auto-merge on; a branch that has one keeps it, as a force-push updates it.
+// A branch that already has an open pull request keeps it; the force-push updates its head, and its body is rewritten
+// to name the new members (#2233).
+const relistFixTrain = async (github: GitHub, repo: string, branch: string, body: string) => {
+  const open = (await gh.branchPullRequests(github, repo, branch)).filter(({ closed }) => !closed);
+  for (const { number } of open) {
+    await gh.updatePullRequestBody(github, repo, number, body);
+  }
+};
+
+// Opens the branch's pull request into main with auto-merge on.
 export const openFixTrain = async (github: GitHub, repo: string, branch: string, pulls: number[], why = 'split from a failed train') => {
   const list = ascending(pulls)
     .map(pull => `- #${pull}`)
@@ -124,6 +139,8 @@ export const openFixTrain = async (github: GitHub, repo: string, branch: string,
     });
   if (opened) {
     await gh.enableAutoMerge(github, { nodeId: opened.nodeId, draft: false });
+  } else {
+    await relistFixTrain(github, repo, branch, body);
   }
 };
 

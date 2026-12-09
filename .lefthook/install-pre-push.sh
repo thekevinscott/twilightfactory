@@ -18,7 +18,8 @@ for old in "$lefthook_hooks/pre-push" "$lefthook_hooks/pre-push.old"; do
   fi
 done
 mkdir -p "$hooks"
-find "$hooks" -maxdepth 1 -type l -delete
+# Also clears regular files: a lefthook install run while hooks-tf is core.hooksPath writes its hooks here (#2309).
+find "$hooks" -mindepth 1 -maxdepth 1 ! -type d ! -name pre-push -delete
 for hook in "$lefthook_hooks"/*; do
   name=$(basename "$hook")
   case "$name" in

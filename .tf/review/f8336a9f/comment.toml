@@ -1,0 +1,13 @@
+target = "file"
+commit = "4ede5f47"
+file = "packages/gh/src/issue-watchers.ts"
+level = 3
+comment = """
+The pane still nests a blocked issue under its blocker, but tf no longer reads GitHub once per blocked issue to learn which issue blocks it. The issue poll now reads that for every blocked issue in the one query it already sends, and the pane takes the numbers from the issue events (#2183). This undoes the exception #2170 flagged.
+
+Flagged for three known gaps. Until the loop's first issue poll lands after a start, blocked issues show at the top level for a moment. An issue whose blocker changes while its count of open blockers stays the same (one closes and another is linked between two polls) keeps its old parent until its count moves again. And a change that arrives only by webhook names no blockers, so the row keeps the last ones the poll named. The loop keeps the latest numbers in memory, rebuilt from the first poll on every restart, so nothing is stored.
+
+Check that blocked rows nest under the right issue after a restart and after a blocker closes.
+"""
+source = "issue #2183"
+created = 2026-12-09T16:57:34Z
