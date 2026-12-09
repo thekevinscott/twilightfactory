@@ -6,6 +6,18 @@ const WIDTH = 'tf-review-chat-width';
 const CHAT_SNAP = 0.05;
 const PANE_SNAP = 0.2;
 
+// Undefined for a send that went through; else the error the server gave, or its status when it gave none.
+const whyFailed = async answer => {
+  if (answer.ok) {
+    return;
+  }
+  const error = await answer
+    .json()
+    .then(body => body?.error)
+    .catch(() => undefined);
+  return typeof error === 'string' && error !== '' ? `${error[0].toUpperCase()}${error.slice(1)}.` : `Sending failed: HTTP ${answer.status}.`;
+};
+
 export const mountChat = aside => {
   const border = document.querySelector('[data-chat-resize]');
   const log = aside.querySelector('.chat-log');
@@ -76,12 +88,11 @@ export const mountChat = aside => {
     }
     box.value = '';
     send.disabled = true;
-    const answer = await fetch('/api/chat', {
+    failure = await fetch('/api/chat', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ message }),
-    }).catch(() => undefined);
-    failure = answer?.ok ? undefined : 'No Claude Code session runs tf here.';
+    }).then(whyFailed, () => "The review site's server did not answer.");
     render();
     send.disabled = false;
   });
