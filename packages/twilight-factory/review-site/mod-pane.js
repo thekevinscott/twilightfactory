@@ -113,7 +113,7 @@ const issueRow = ({ issue, epic }, open, ring) => {
   const rowClass = ['issue-row', epic === undefined ? '' : 'sub', tone(style)].filter(Boolean).join(' ');
   const title = span('title', row(issue), style);
   return [
-    `<div class="${rowClass}${ringClass(ring, key)}" data-number="${issue.number}" data-ring="${key}">`,
+    `<div class="${rowClass}${ringClass(ring, key)}" data-number="${issue.number}" data-ring="${key}" tabindex="0">`,
     disclosure,
     lead(issueEmoji(issue), issueDot(issue), style, issueDotStyle(issue, style)),
     epic === undefined ? '' : `<span class="indent">${SUB_INDENT}</span>`,
