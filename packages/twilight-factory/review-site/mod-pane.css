@@ -59,16 +59,11 @@
     text-overflow: ellipsis;
   }
 
-  .mod-pane .review-cell {
-    display: flex;
-    flex: 1 0 auto;
-    justify-content: center;
-    padding-inline: calc(2 * var(--cell));
-  }
-
   .mod-pane .right-cell {
     display: flex;
     flex: none;
+    margin-inline-start: auto;
+    padding-inline-start: calc(2 * var(--cell));
     gap: calc(2 * var(--cell));
   }
 
@@ -162,13 +157,34 @@
     outline: 1px solid rgb(255 181 71);
   }
 
-  .mod-pane .pane-notice {
+  .mod-pane .toast {
     margin: 0;
     white-space: normal;
   }
 
-  .mod-pane .pane-notice:empty {
-    display: none;
+  .mod-pane .pane-search:not([hidden]) {
+    display: flex;
+    margin-block: 0.3rem;
+  }
+
+  .mod-pane .pane-search label {
+    display: flex;
+    flex: 1;
+    gap: 1ch;
+  }
+
+  .mod-pane .pane-search input {
+    flex: 1;
+    background: none;
+    border: 1px solid var(--rule);
+    color: var(--ink);
+    font: inherit;
+  }
+
+  .mod-pane .run-menu {
+    margin: 0;
+    padding: 0;
+    list-style: none;
   }
 
   .mod-pane .pane-popover {
@@ -217,5 +233,21 @@
 
   .mod-pane .scheduled-agent .next {
     color: var(--muted);
+  }
+}
+
+@layer review {
+  /* The pane's ring: the row or cell its keys act on (#2104). */
+  .mod-pane:focus {
+    outline: none;
+  }
+
+  .mod-pane .ringed {
+    border-radius: 2px;
+    background: rgb(136 136 136 / 22%);
+  }
+
+  .mod-pane .command-bar {
+    margin-block-start: 0.2rem;
   }
 }

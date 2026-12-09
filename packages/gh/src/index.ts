@@ -170,6 +170,7 @@ export {
   TRAIN_WORKFLOW,
   trainRuns,
   runKind,
+  tested,
   WORKFLOW,
 } from './runs.js';
 export * from './client.js';

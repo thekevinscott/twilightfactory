@@ -1,6 +1,6 @@
 /**
  * The chat on the review site is a docked column (#1934), on the left like Claude Code's (#2100). The page's content
- * sits beside it, so nothing, not even a wide code block, runs behind the chat.
+ * sits beside it, so nothing, not even a wide code block, runs behind the chat or its draggable border (#2174).
  */
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -63,25 +63,36 @@ const openSite = async () => {
   return page;
 };
 
+// Drags the chat's border to `x`, as Kevin would with the mouse (#2174).
+const drag = async (page: Page, x: number) => {
+  const handle = await page.getByRole('separator', { name: 'Resize chat' }).boundingBox();
+  const y = (handle?.y ?? 0) + (handle?.height ?? 0) / 2;
+  await page.mouse.move((handle?.x ?? 0) + (handle?.width ?? 0) / 2, y);
+  await page.mouse.down();
+  await page.mouse.move(x, y, { steps: 8 });
+  await page.mouse.up();
+};
+
 const leftEdge = async (page: Page, selector: string) => {
   const box = await page.locator(selector).boundingBox();
   return box ? box.x : Number.NEGATIVE_INFINITY;
 };
 
-/** A flag with a 600-character code line is the widest content; the check holds with the chat open and collapsed. */
-test('The chat docks as a column beside the page, so no content sits behind it, open or collapsed', async () => {
+/** A flag with a 600-character code line is the widest content; the check holds with the chat open and dragged shut (#2174). */
+test('The chat docks as a column beside the page, so no content sits behind it, open or shut', async () => {
   const page = await openSite();
   await page.locator('article.card', { hasText: 'A wide one.' }).waitFor({ timeout: WAIT_MS });
   const chat = page.getByRole('complementary', { name: 'chat' });
+  const border = page.getByRole('separator', { name: 'Resize chat' });
 
   const behind: string[] = [];
-  for (const state of ['open', 'collapsed']) {
-    if (state === 'collapsed') {
-      await chat.getByRole('button', { name: 'Collapse chat' }).click();
+  for (const state of ['open', 'shut']) {
+    if (state === 'shut') {
+      await drag(page, 10);
       await chat.getByRole('textbox').waitFor({ state: 'hidden', timeout: WAIT_MS });
     }
-    const column = await chat.boundingBox();
-    const end = column ? column.x + column.width : Number.POSITIVE_INFINITY;
+    const edge = await border.boundingBox();
+    const end = edge ? edge.x + edge.width : Number.POSITIVE_INFINITY;
     for (const selector of ['.masthead', '.deck', 'main', 'article.card']) {
       const left = await leftEdge(page, selector);
       if (left < end) {

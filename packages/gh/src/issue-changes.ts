@@ -71,15 +71,23 @@ export const toIssue = (entry: Entry): Issue => ({
   blockedBy: entry.issue_dependencies_summary?.blocked_by ?? 0,
 });
 
-// An edit leaves no timestamp of its own, so the key is the edited content. A new blocked-by link counts as one (#1463).
+// An edit leaves no timestamp of its own, so the key is the edited content.
 export const editOf = (entry: Entry) =>
   createHash('sha1')
-    .update(JSON.stringify([entry.title, entry.body ?? '', entry.issue_dependencies_summary?.blocked_by ?? 0]))
+    .update(JSON.stringify([entry.title, entry.body ?? '']))
     .digest('hex')
     .slice(0, 12);
 
-// The edit key with the blocker count GitHub had before, so a match means only the count moved.
-const textOf = (entry: Entry, blocked: number) => editOf({ ...entry, issue_dependencies_summary: { blocked_by: blocked } });
+// The count as one list reported it is replaced by the one the open list reported (#2167).
+export const withBlocked = (entry: Entry, blocked: number): Entry => ({ ...entry, issue_dependencies_summary: { blocked_by: blocked } });
+
+// A change in how many open issues block it fires as an edit (#1463). Only a poll sees one, and a count can come back
+// to one it had before, so `move` numbers each and none is dropped as already sent (#2167).
+export const blockedMove = (entry: Entry, move: number): Found<Issue> => ({
+  type: 'issues.edited',
+  key: `${entry.number}:blocked:${entry.issue_dependencies_summary?.blocked_by ?? 0}:${move}`,
+  data: toIssue(entry),
+});
 
 export const seenOf = (entry: Entry): Seen => ({
   state: entry.state,
@@ -95,9 +103,6 @@ export const opened = (entry: Entry): Found<Issue> => ({ type: 'issues.opened', 
 const closed = (entry: Entry): Found<Issue> => ({ type: 'issues.closed', key: `${entry.number}:${entry.closed_at}`, data: toIssue(entry) });
 const reopened = (entry: Entry): Found<Issue> => ({ type: 'issues.reopened', key: `${entry.number}:${entry.updated_at}`, data: toIssue(entry) });
 const edited = (entry: Entry): Found<Issue> => ({ type: 'issues.edited', key: `${entry.number}:${editOf(entry)}`, data: toIssue(entry) });
-// No webhook carries a move in the blocker count, and a poll sees each move once, so its key holds when the poll saw
-// it: blocked, unblocked and blocked again repeat their content, and the dedupe would drop the repeats (#2168).
-const blockerMoved = (entry: Entry): Found<Issue> => ({ ...edited(entry), key: `${entry.number}:${editOf(entry)}:${Date.now()}` });
 export const BY_ACTION = { opened, edited, closed, reopened };
 export const labeling = (type: 'issues.labeled' | 'issues.unlabeled', entry: Entry, label: string): Found<LabeledIssue> => ({
   type,
@@ -114,7 +119,7 @@ export const issueChanges = (entry: Entry, before: Seen | undefined): Found[] =>
   const earlier = new Set(before.labels);
   return [
     ...(before.state === now.state ? [] : [now.state === 'closed' ? closed(entry) : reopened(entry)]),
-    ...(before.edit === now.edit ? [] : [textOf(entry, before.blocked) === before.edit ? blockerMoved(entry) : edited(entry)]),
+    ...(before.edit === now.edit ? [] : [edited(entry)]),
     ...now.labels.filter(label => !earlier.has(label)).map(label => labeling('issues.labeled', entry, label)),
     ...before.labels.filter(label => !labels.has(label)).map(label => labeling('issues.unlabeled', entry, label)),
   ];
