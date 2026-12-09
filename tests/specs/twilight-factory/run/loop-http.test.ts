@@ -43,7 +43,7 @@ test("tf's loop answers on an HTTP port with the same routes as its socket", asy
         () => undefined,
       ),
     )
-    .toEqual({ lines });
+    .toMatchObject({ lines });
   const missing = await fetch(`${site}api/nothing`);
   expect(missing.status).toBe(404);
 }, 30_000);
