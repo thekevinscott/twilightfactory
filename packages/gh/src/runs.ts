@@ -130,6 +130,30 @@ export const recentRuns = async (github: Octokit, repo: string, count = 10, work
   return settled;
 };
 
+export const TRAIN_WORKFLOW = 'train-tests.yml';
+
+const isTrainBranch = (branch: string) => branch === 'train' || branch.startsWith('train-fix-');
+
+// The last finished runs of a train or fix train, newest first. Feeders' runs of the workflow skip every job (#1800).
+export const trainRuns = async (github: Octokit, repo: string, count: number, workflow = TRAIN_WORKFLOW): Promise<(Run & { headBranch: string })[]> => {
+  const { data } = await github.rest.actions.listWorkflowRuns({ ...split(repo), workflow_id: workflow, status: 'completed', per_page: 100 });
+  const found: (Run & { headBranch: string })[] = [];
+  for (const run of data.workflow_runs) {
+    const headBranch = run.head_branch ?? '';
+    if (found.length === count) {
+      break;
+    }
+    if (!isTrainBranch(headBranch)) {
+      continue;
+    }
+    const settled = await settle(github, repo, toRun(run));
+    if (settled.status === 'completed' && tested(settled)) {
+      found.push({ ...settled, headBranch });
+    }
+  }
+  return found;
+};
+
 export const lastCompletedRun = (github: Octokit, repo: string): Promise<Run | null> => newest(github, repo, run => run.status === 'completed' && tested(run));
 
 export const lastBranchRun = (github: Octokit, repo: string, branch: string, workflow = WORKFLOW): Promise<Run | null> =>

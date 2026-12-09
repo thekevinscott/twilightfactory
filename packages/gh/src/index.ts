@@ -167,6 +167,8 @@ export {
   RED_LABEL,
   type Run,
   recentRuns,
+  TRAIN_WORKFLOW,
+  trainRuns,
   runKind,
   WORKFLOW,
 } from './runs.js';
