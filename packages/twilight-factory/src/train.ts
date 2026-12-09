@@ -217,7 +217,7 @@ export const trainTick = async ({ cwd, github, repo, config = () => loadConfig(c
   if (state === 'AUTO_MERGE' && open) {
     await gh.enableAutoMerge(github, { nodeId: open.nodeId, draft: open.draft });
   }
-  if (state === 'WAIT' && open && train?.ci === 'failure' && !train.behind) {
+  if (state === 'WAIT' && open && train?.ci === 'failure') {
     await unloadFailedTrain({ cwd, github, repo }, open.headSha, train.riders, listed);
   }
 };

@@ -51,7 +51,9 @@ export const trainState = ({ feeders, train }: TrainInput): TrainState => {
   if (train.ci === 'pending') {
     return 'WAIT';
   }
-  if (train.behind) {
+  // A failed train with riders splits, or holds its culprit, before main moving can rebuild it: a failed run is never
+  // retried (#1961, #2273).
+  if (train.behind && !(train.ci === 'failure' && train.riders.length > 0)) {
     return 'BUILD';
   }
   if (!train.autoMerge) {

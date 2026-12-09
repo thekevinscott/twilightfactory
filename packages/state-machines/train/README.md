@@ -22,7 +22,9 @@ flowchart TD
     P -- yes --> R{Its CI<br/>in flight?}
     R -- yes --> W
     R -- no --> BH{Train behind main?}
-    BH -- yes --> B
+    BH -- yes --> FR{CI failed with riders?}
+    FR -- no --> B
+    FR -- yes --> AM
     BH -- no --> AM{Auto-merge on?}
     AM -- no --> A[AUTO_MERGE]
     AM -- yes --> OK{CI passed?}
@@ -49,6 +51,7 @@ Decisions (the train epic and #1799):
 - While the train PR's CI is in flight, `train` is not touched. New pull requests and new commits wait for the next train.
 - After the train PR merges, the next tick has no train PR and builds the next train from main.
 - A train PR behind main, tested on an old main, is rebuilt from main and reruns before it can land.
+- (#2273) A failed train with riders is not rebuilt because main moved. It splits, or holds its one rider as the culprit, first, as it would on a current main: a failed run is never retried (#1961).
 - (#1978) One test run per train head: the "Train tests" run on its pull request, which is the run tf reads.
 - Everything is derived from git and GitHub; nothing is stored.
 - (Claude, #1799) A failed train is rebuilt only when it would change: its riders closed or got new commits, or a feeder came that the last build didn't leave out. Otherwise it waits, so a broken train is not rebuilt every tick.
