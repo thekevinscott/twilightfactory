@@ -22,4 +22,7 @@ export const loopSetSetting = async (cwd: string, key: string, value: unknown) =
 
 export const loopAgents = async (cwd: string) => (await fromLoop(cwd, '/agents')).agents as object[];
 
+// Run now goes through the loop's route, as the review site's pane does (#2108), so the mod keeps no copy of it (#2118).
+export const loopRunAgent = (cwd: string, name: string) => fromLoop(cwd, `/agents/run?${new URLSearchParams({ name })}`, 'POST');
+
 export const loopReport = async (cwd: string) => (await fromLoop(cwd, '/status')).lines as string[];

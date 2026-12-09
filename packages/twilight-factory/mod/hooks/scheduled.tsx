@@ -2,9 +2,8 @@ import { atom, read, update } from 'claude-code';
 import type { EngineInterface, Register } from 'claude-code';
 
 import { clearBusy, markBusy } from './busy';
-import { FAILED, runJson, thrown } from './failure';
+import { FAILED, runJson } from './failure';
 import { cliPath } from './format';
-import { run } from './home';
 import { PANE, resize, scheduledRows, session } from './pane';
 import type { Ui } from './pane';
 import { refusal } from './session';
@@ -17,7 +16,6 @@ const scheduled = atom({ plugin: 'tf', key: 'scheduled' } as const, { open: fals
 
 const REFOCUS_MS = 50;
 const WIDTH = 48;
-const LIVE = new Set(['pending', 'running', 'waiting']);
 
 export const ROBOT = '🤖';
 
@@ -72,28 +70,6 @@ export function scheduledKeys(on: Parameters<Register>[0]) {
   });
 }
 
-// The scheduled machine starts a run when the state file has no `due`, and tf's loop delivers it as a cron run (#1253).
-// No worktree or no state file means the agent never ran, which is due already.
-async function markDue($: EngineInterface, cwd: string, name: string) {
-  const description = `agent ${name}`;
-  if ((await $.agent.list()).some(agent => agent.description === description && LIVE.has(agent.status))) {
-    $.ui.toast(`tf: ${name} is already running`);
-    return;
-  }
-  const top = (await run($, ['git', 'rev-parse', '--show-toplevel'], { cwd })).stdout.trim();
-  const file = `${top}/.worktrees/agent-${name}/.state/scheduled/agent.json`;
-  const text = await $.fs.read(file).catch(() => '');
-  if (text) {
-    const { due: _, ...state } = JSON.parse(text) as { state?: string; due?: string };
-    if (state.state !== 'complete') {
-      $.ui.toast(`tf: ${name} is already running`);
-      return;
-    }
-    await $.fs.write(file, `${JSON.stringify(state)}\n`);
-  }
-  $.ui.toast(`tf: ${name} runs on tf's next tick`);
-}
-
 async function requestRun($: EngineInterface, agent: ScheduledAgent) {
   const busy = `agent ${agent.name}`;
   markBusy($, busy);
@@ -103,9 +79,11 @@ async function requestRun($: EngineInterface, agent: ScheduledAgent) {
       $.ui.toast(`tf: ${agent.name} not started: ${FAILED[refused]}`);
       return;
     }
-    await markDue($, session.cwd ?? '.', agent.name).catch((error: unknown) =>
-      $.ui.toast(`tf: ${agent.name} not started: ${FAILED[thrown($, ['git'], error)]}`),
-    );
+    // The loop clears the agent's `due`, as for the review site's pane (#2108), so its scheduled machine runs it (#2118).
+    const { value, failure } = await runJson<{ message: string }>($, ['node', cliPath($.plugin.root), 'run-agent', agent.name, '--json'], {
+      cwd: session.cwd,
+    });
+    $.ui.toast(value ? `tf: ${value.message}` : `tf: ${agent.name} not started: ${FAILED[failure ?? 'crashed']}`);
   } finally {
     clearBusy($, busy);
   }

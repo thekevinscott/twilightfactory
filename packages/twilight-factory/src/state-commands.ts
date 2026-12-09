@@ -50,4 +50,12 @@ export const registerStateCommands = (program: Command) => {
     .action(async () => {
       process.stdout.write(`${JSON.stringify(await (await import('./loop-asks.js')).loopAgents(process.cwd()))}\n`);
     });
+
+  program
+    .command('run-agent <name>')
+    .description("ask tf's loop to run the scheduled agent in agents/<name>/ on its next tick")
+    .requiredOption('--json', 'as JSON')
+    .action(async (name: string) => {
+      process.stdout.write(`${JSON.stringify(await (await import('./loop-asks.js')).loopRunAgent(process.cwd(), name))}\n`);
+    });
 };
