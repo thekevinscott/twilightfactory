@@ -32,6 +32,8 @@ const fixture = (answers: Record<string, unknown> = {}) => {
   const all = {
     [`${API}/issues.json`]: [],
     [`${API}/pulls.json`]: [],
+    // Main's head: the loop reads it each tick, and without an answer no agent's step runs.
+    [`${API}/commits/HEAD.json`]: { sha: 'abc' },
     [`${API}/actions/workflows/tests.yml/runs.json`]: { total_count: 0, workflow_runs: [] },
     ...answers,
   };

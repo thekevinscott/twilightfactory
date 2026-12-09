@@ -115,6 +115,7 @@ const fixture = () => {
     [`${API}/issues?state=closed.json`]: ISSUES,
     [`${API}/pulls.json`]: [],
     [`${API}/pulls?state=all.json`]: PULLS,
+    [`${API}/commits/HEAD.json`]: { sha: 'abc' },
     [`${API}/actions/workflows/tests.yml/runs.json`]: { total_count: 0, workflow_runs: [] },
   };
   for (const [file, answer] of Object.entries(answers)) {
