@@ -1,7 +1,8 @@
 /**
  * The review site opens an issue inside its tf pane, the right column, from the issue's list row, the way the mod's
  * issue view takes over its pane; back returns to the list. The standalone `/issues/<N>` page is gone (#2119). A click
- * on a row only rings it, as in the mod, and Enter opens it (#2245).
+ * on a row only rings it, as in the mod, and Enter opens it (#2245). The list sits on the pane's `mod` tab, at `/mod/`
+ * (#2182).
  */
 import { type ChildProcess, spawn } from 'node:child_process';
 import { existsSync, writeFileSync } from 'node:fs';
@@ -71,7 +72,7 @@ const openSite = async () => {
     const number = Number(new URL(route.request().url()).searchParams.get('number'));
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(detail(number)) });
   });
-  await page.goto(url);
+  await page.goto(new URL('mod/', url).href);
   await page.locator('.mod-pane .issue-row[data-number="6"]').waitFor({ timeout: WAIT_MS });
   return page;
 };
