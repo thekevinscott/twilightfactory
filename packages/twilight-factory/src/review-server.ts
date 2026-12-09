@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import type { AddressInfo } from 'node:net';
 import { type IncomingMessage, ServerResponse } from 'node:http';
 import { fileURLToPath } from 'node:url';
 import { createServer, type Plugin, type ProxyOptions, type ServerOptions } from 'vite';
@@ -49,9 +50,12 @@ const filesPage: Plugin = {
 
 // The URL tf prints carries the loop's key in its path, so it stays a base other paths join onto. A page load trades
 // it for a cookie the proxy passes on with every write; an /api call under it carries it as that cookie (#2148).
+// The redirect leaves the plain address in the bar, so the cookie outlives the browser's session for the page
+// reopened from it (#2223). 400 days is the longest a browser keeps one.
+const KEY_MAX_AGE = 400 * 24 * 60 * 60;
 const KEYED = /^\/k\/(?<key>[0-9a-f]+)(?<rest>\/.*)$/;
 
-const keyCookie = (port: number): Plugin => ({
+const keyCookie = (port: () => number): Plugin => ({
   name: 'tf-key-cookie',
   configureServer(server) {
     server.middlewares.use((req: IncomingMessage, res: ServerResponse, next: () => void) => {
@@ -60,13 +64,13 @@ const keyCookie = (port: number): Plugin => ({
       if (key === undefined || rest === undefined) {
         return next();
       }
-      const cookie = `tf-review-${port}=${key}`;
+      const cookie = `tf-review-${port()}=${key}`;
       if (rest.startsWith('/api/')) {
         req.url = rest + url.search;
         req.headers.cookie = req.headers.cookie ? `${req.headers.cookie}; ${cookie}` : cookie;
         return next();
       }
-      res.writeHead(302, { 'set-cookie': `${cookie}; Path=/; HttpOnly; SameSite=Strict`, location: rest + url.search });
+      res.writeHead(302, { 'set-cookie': `${cookie}; Path=/; Max-Age=${KEY_MAX_AGE}; HttpOnly; SameSite=Strict`, location: rest + url.search });
       res.end();
     });
   },
@@ -136,17 +140,18 @@ const followReviews = async (repo: string, send: () => void) => {
 export const reviewServer = async (checkout: string) => {
   // A broken config shows in tf's status; the review still opens on the defaults.
   const options: ServerOptions = (await loadConfig(checkout).catch(() => undefined))?.review?.server ?? {};
-  const port = options.port ?? reviewPort(checkout);
-  const url = `http://${urlHost(options.host)}:${port}/`;
+  let port = options.port ?? reviewPort(checkout);
+  const url = () => `http://${urlHost(options.host)}:${port}/`;
   const repo = await githubRepo(checkout).catch(() => undefined);
-  if (!(await serving(url))) {
+  // Port 0 takes whatever port the system has free, so there is no earlier server of this checkout to find (#2342).
+  if (port === 0 || !(await serving(url()))) {
     const server = await createServer({
       configFile: false,
       root: fileURLToPath(new URL('../review-site', import.meta.url)),
       tsconfig: 'tsconfig.json',
       logLevel: 'silent',
       clearScreen: false,
-      plugins: repo === undefined ? [filesPage, noRepo] : [keyCookie(port), filesPage],
+      plugins: repo === undefined ? [filesPage, noRepo] : [keyCookie(() => port), filesPage],
       server: {
         proxy: repo === undefined ? {} : { '/api': toLoop(repo) },
         // "localhost" can bind ::1 alone, while clients that resolve localhost to 127.0.0.1 get refused (#1216).
@@ -161,7 +166,8 @@ export const reviewServer = async (checkout: string) => {
       await followReviews(repo, () => server.ws.send({ type: 'custom', event: 'tf:reviews' }));
     }
     await server.listen();
+    port = (server.httpServer?.address() as AddressInfo | null)?.port ?? port;
   }
   const key = await loopKey(repo);
-  process.stdout.write(key === undefined ? `${url}\n` : `${url}k/${key}/\n`);
+  process.stdout.write(key === undefined ? `${url()}\n` : `${url()}k/${key}/\n`);
 };
