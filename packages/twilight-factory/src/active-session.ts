@@ -1,6 +1,7 @@
 import { execFile } from 'node:child_process';
+import { createHmac, timingSafeEqual } from 'node:crypto';
 import { mkdirSync, readFileSync, rmSync, statSync } from 'node:fs';
-import { createServer, type RequestListener, request, type Server } from 'node:http';
+import { createServer, type IncomingMessage, type RequestListener, request, type Server } from 'node:http';
 import { connect } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -12,6 +13,7 @@ import { BUILD_MS, latest } from './latest-build.js';
 import { LOOP_HOST, listenPort, portFor } from './loop-port.js';
 import { answerReviewSite } from './review-api.js';
 import type { LoopReads } from './loop-reads.js';
+import { githubToken } from './token.js';
 
 // One Claude Code session per repository writes: the oldest whose tf-session unit runs. tf's loop answers
 // for it over HTTP on a Unix socket, and derives it from systemd on every call, so a restart changes nothing.
@@ -52,6 +54,27 @@ export const activeSession = async (repo: string): Promise<string | undefined> =
 };
 
 export type { LoopReads } from './loop-reads.js';
+
+// The review site's key to the loop's writes. From the token the loop already holds, so a restart keeps it and
+// nothing is stored; only the loop's socket, which only its user can open, gives it out (#2148).
+const reviewKey = async (repo: string) =>
+  createHmac('sha256', await githubToken(() => undefined))
+    .update(`tf review site ${repo}`)
+    .digest('hex');
+
+const cookies = (header: string | undefined) => (header ?? '').split(';').map(pair => pair.slice(pair.indexOf('=') + 1).trim());
+
+const sameKey = (a: string, b: string) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
+
+// A write on the port needs the key in a cookie, and a page on another origin may not send it.
+const mayWrite = async (repo: string, req: IncomingMessage) => {
+  const { origin } = req.headers;
+  if (origin && URL.parse(origin)?.host !== req.headers.host) {
+    return false;
+  }
+  const key = await reviewKey(repo).catch(() => undefined);
+  return key !== undefined && cookies(req.headers.cookie).some(value => sameKey(value, key));
+};
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
@@ -226,8 +249,25 @@ export const serveActiveSession = (repo: string, reads?: LoopReads, { buildMs = 
     }
     return url.searchParams.get('session') === active ? reply(200, { honored: true }) : reply(403, { readOnly: true, session: active });
   };
-  const socket = listenOwn(file, handler);
-  const port = listenPort(portFor(file), handler, OWN_SOCKET_MS);
+  // Only the socket gives the key, and the port takes a write only with it (#2148).
+  const gated =
+    (fromSocket: boolean): RequestListener =>
+    async (req, res) => {
+      const { pathname } = new URL(req.url ?? '/', 'http://tf');
+      const reply = (status: number, body: object) => res.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(body));
+      if (fromSocket && req.method === 'GET' && pathname === '/key') {
+        return reviewKey(repo).then(
+          key => reply(200, { key }),
+          (error: unknown) => reply(500, { error: message(error) }),
+        );
+      }
+      if (!fromSocket && req.method !== 'GET' && !(await mayWrite(repo, req))) {
+        return reply(403, { error: 'open the review site from the URL tf prints to act on it' });
+      }
+      return handler(req, res);
+    };
+  const socket = listenOwn(file, gated(true));
+  const port = listenPort(portFor(file), gated(false), OWN_SOCKET_MS);
   return {
     close: () => {
       socket.close();
