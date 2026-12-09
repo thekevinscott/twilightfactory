@@ -1,0 +1,231 @@
+/**
+ * How much memory tf's loop holds, counting the processes it spawns (#2236). The live loop reached 609 MB with one `gh event listen` child of about 18 MB per open pull request, and this box has run out of memory before.
+ */
+import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
+import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { afterEach, expect, test } from 'vitest';
+
+// The loop's resident memory plus its children's, at its peak over several refreshes (#2236). Set on 2026-12-09 from a
+// local run's 179 MB (loop 156 MB, 22 children 24 MB); ratchet it from the numbers CI logs.
+const CEILING_MB = 250;
+
+const REFRESH_MS = 5000;
+const WARM_UP_MS = 2 * REFRESH_MS;
+const MEASURED_MS = 3 * REFRESH_MS;
+const SAMPLE_MS = 250;
+
+const OWNER = 'thekevinscott';
+const NAME = 'twilightfactory';
+const REPO = `api.github.com/repos/${OWNER}/${NAME}`;
+const GRAPHQL = 'api.github.com/graphql';
+
+// About the live loop's 22 open pull requests, each closing a claimed issue whose agent delivered.
+const ISSUES = Array.from({ length: 22 }, (_, n) => 101 + n);
+const PULLS = ISSUES.map(issue => ({ number: issue + 100, issue }));
+
+const started: ChildProcess[] = [];
+afterEach(() => {
+  for (const child of started.splice(0)) {
+    child.kill('SIGKILL');
+  }
+});
+
+// A stand-in for the gh CLI on PATH: each subscription succeeds and each listener stays up, as the live loop's do.
+const fakeGh = `#!/usr/bin/env bash
+case "$1 $2 $3" in
+  "event subscription create") echo '{"id":"sub_'"$RANDOM"'","expiresAt":"2099-01-01T00:00:00Z"}' ;;
+  "event listen "*) exec tail -f /dev/null ;;
+esac
+`;
+
+const ghOnPath = () => {
+  const bin = mkdtempSync(path.join(tmpdir(), 'tf-memory-bin-'));
+  writeFileSync(path.join(bin, 'gh'), fakeGh);
+  chmodSync(path.join(bin, 'gh'), 0o755);
+  return `${bin}:${process.env.PATH}`;
+};
+
+const fixture = () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'tf-memory-'));
+  let tag = 0;
+  const answer = (file: string, body: unknown) => {
+    const base = path.join(dir, file);
+    mkdirSync(path.dirname(base), { recursive: true });
+    writeFileSync(`${base}.json`, JSON.stringify(body));
+    tag += 1;
+    writeFileSync(`${base}.headers.json`, JSON.stringify({ etag: `"memory-${tag}"` }));
+  };
+  const when = '2026-12-01T00:00:00Z';
+  const issue = (number: number) => ({
+    id: number,
+    number,
+    title: `Issue ${number}`,
+    body: '',
+    state: 'open',
+    labels: [{ name: 'claim' }],
+    user: { login: 'kevin' },
+    html_url: `https://github.com/${OWNER}/${NAME}/issues/${number}`,
+    comments: 0,
+    created_at: when,
+    updated_at: when,
+    closed_at: null,
+  });
+  const pull = ({ number, issue: closes }: (typeof PULLS)[number]) => ({
+    id: 1000 + number,
+    number,
+    node_id: `PR_${number}`,
+    title: `Issue ${closes}`,
+    body: `Fixes #${closes}`,
+    state: 'open',
+    draft: false,
+    merged_at: null,
+    closed_at: null,
+    html_url: `https://github.com/${OWNER}/${NAME}/pull/${number}`,
+    head: { ref: `issue-${closes}`, sha: `head${closes}` },
+    base: { ref: 'main', sha: 'aaa' },
+    auto_merge: { merge_method: 'merge' },
+    labels: [],
+    user: { login: 'tf' },
+    created_at: when,
+    updated_at: when,
+  });
+  answer(`${REPO}/issues`, ISSUES.map(issue));
+  answer(`${REPO}/issues?labels=red`, []);
+  answer(`${REPO}/issues/comments`, []);
+  for (const number of [...ISSUES, ...PULLS.map(({ number: pr }) => pr)]) {
+    answer(`${REPO}/issues/${number}/comments`, []);
+  }
+  answer(`${REPO}/pulls`, PULLS.map(pull));
+  for (const { number, issue: closes } of PULLS) {
+    answer(`${REPO}/pulls?head=${OWNER}:issue-${closes}`, [pull({ number, issue: closes })]);
+    answer(`${REPO}/pulls/${number}`, { ...pull({ number, issue: closes }), mergeable_state: 'blocked' });
+    answer(`${REPO}/commits/head${closes}`, { sha: `head${closes}`, commit: { committer: { date: when } } });
+  }
+  answer(`${REPO}/commits/HEAD`, { sha: 'aaa', commit: { committer: { date: when } } });
+  answer(`${REPO}/actions/workflows/tests.yml`, { id: 1, name: 'Tests', path: '.github/workflows/tests.yml', state: 'active' });
+  answer(`${REPO}/actions/workflows/tests.yml/runs`, {
+    total_count: 1,
+    workflow_runs: [
+      {
+        id: 7,
+        status: 'completed',
+        conclusion: 'success',
+        created_at: '2099-01-01T00:00:00Z',
+        updated_at: '2099-01-01T00:00:00Z',
+        head_sha: 'aaa',
+        display_title: 'Tests (plain)',
+        html_url: `https://github.com/${OWNER}/${NAME}/actions/runs/7`,
+      },
+    ],
+  });
+  for (const number of ISSUES) {
+    const nodes = PULLS.filter(({ issue: closes }) => closes === number).map(({ number: pr }) => ({
+      number: pr,
+      url: `https://github.com/${OWNER}/${NAME}/pull/${pr}`,
+      headRefName: `issue-${number}`,
+      headRefOid: `head${number}`,
+      merged: false,
+      closed: false,
+      isDraft: false,
+    }));
+    answer(`${GRAPHQL}#IssuePullRequests?number=${number}`, { data: { repository: { issue: { closedByPullRequestsReferences: { nodes } } } } });
+  }
+  const nodes = PULLS.map(({ number, issue: closes }) => ({
+    number,
+    isDraft: false,
+    mergeable: 'MERGEABLE',
+    mergeStateStatus: 'BLOCKED',
+    closingIssuesReferences: { nodes: [{ number: closes }] },
+  }));
+  answer(`${GRAPHQL}#Conflicts`, { data: { repository: { pullRequests: { nodes } } } });
+  answer(`${GRAPHQL}#OpenPullRequestCloses`, { data: { repository: { pullRequests: { nodes } } } });
+  answer(`${GRAPHQL}#PullRequestDetails`, { data: { repository: {} } });
+  return dir;
+};
+
+// Each issue's worktree, a commit ahead of main and pushed, its agent complete.
+const repoWithAgents = () => {
+  const cwd = gitRepo();
+  const git = (dir: string, ...args: string[]) =>
+    execFileSync('git', ['-c', 'user.name=tf', '-c', 'user.email=tf@example.com', ...args], { cwd: dir, stdio: 'ignore' });
+  for (const number of ISSUES) {
+    const branch = `issue-${number}`;
+    const dir = path.join(cwd, '.worktrees', branch);
+    git(cwd, 'worktree', 'add', '-q', '-b', branch, dir, 'origin/main');
+    git(dir, 'commit', '-q', '--allow-empty', '-m', `fix #${number}`);
+    git(dir, 'update-ref', `refs/remotes/origin/${branch}`, 'HEAD');
+    mkdirSync(path.join(dir, '.state', 'agent'), { recursive: true });
+    writeFileSync(path.join(dir, '.state', '.gitignore'), '*\n');
+    writeFileSync(path.join(dir, '.state', 'agent', 'agent.json'), `${JSON.stringify({ state: 'complete', tries: 1 })}\n`);
+  }
+  return cwd;
+};
+
+// The loop and every process under it, with each one's resident set, read from /proc.
+const tree = (root: number) => {
+  const parents = new Map<number, number>();
+  const resident = new Map<number, number>();
+  for (const entry of readdirSync('/proc')) {
+    const pid = Number(entry);
+    if (!Number.isInteger(pid)) {
+      continue;
+    }
+    try {
+      const status = readFileSync(`/proc/${pid}/status`, 'utf8');
+      parents.set(pid, Number(/^PPid:\s+(?<ppid>\d+)/m.exec(status)?.groups?.ppid));
+      resident.set(pid, Number(/^VmRSS:\s+(?<kb>\d+)/m.exec(status)?.groups?.kb ?? 0));
+    } catch {
+      // Exited while being read.
+    }
+  }
+  const pids = new Set([root]);
+  for (let grew = true; grew; ) {
+    grew = false;
+    for (const [pid, ppid] of parents) {
+      if (pids.has(ppid) && !pids.has(pid)) {
+        pids.add(pid);
+        grew = true;
+      }
+    }
+  }
+  const kb = (pid: number) => resident.get(pid) ?? 0;
+  return { loopKb: kb(root), childrenKb: [...pids].filter(pid => pid !== root).reduce((sum, pid) => sum + kb(pid), 0), children: pids.size - 1 };
+};
+
+const mb = (kb: number) => Math.round(kb / 1024);
+
+/** Runs the real loop against 22 claimed issues with delivered agents and open pull requests, with a gh listener per pull request as the live loop has, and samples the resident memory of the loop and every process under it (#2236). The peak is logged so the ceiling can be ratcheted down. The stand-in listeners hold about 1 MB each where the real gh holds about 18 MB, so the loop itself is most of what this measures. */
+test(`tf's loop and its children stay under ${CEILING_MB} MB resident with ${PULLS.length} open pull requests`, { timeout: 90_000 }, async () => {
+  const cwd = repoWithAgents();
+  const requests = await proxyRequests();
+  const env = {
+    ...process.env,
+    ...proxyEnv(fixture(), requests.log),
+    PATH: ghOnPath(),
+    GH_TOKEN: 'gho_memory',
+    XDG_RUNTIME_DIR: runtimeDir(),
+    TF_REFRESH_MS: String(REFRESH_MS),
+    TF_WATCH_MS: String(REFRESH_MS / 4),
+    TF_POLL_MS: String(REFRESH_MS),
+  };
+  const loop = spawn(cli[0], [...cli.slice(1), 'run'], { cwd, env, stdio: 'ignore' });
+  started.push(loop);
+  const pid = loop.pid ?? 0;
+  await sleep(WARM_UP_MS);
+  let peak = { loopKb: 0, childrenKb: 0, children: 0 };
+  for (let waited = 0; waited < MEASURED_MS; waited += SAMPLE_MS) {
+    const now = tree(pid);
+    if (now.loopKb + now.childrenKb > peak.loopKb + peak.childrenKb) {
+      peak = now;
+    }
+    await sleep(SAMPLE_MS);
+  }
+  const total = mb(peak.loopKb + peak.childrenKb);
+  const numbers = `loop ${mb(peak.loopKb)} MB + ${peak.children} children ${mb(peak.childrenKb)} MB = ${total} MB (ceiling ${CEILING_MB} MB)`;
+  // biome-ignore lint/suspicious/noConsole: the CI log keeps the numbers, so the ceiling can be ratcheted from them.
+  console.log(`peak resident memory over ${MEASURED_MS / REFRESH_MS} refreshes: ${numbers}`);
+  expect(total, numbers).toBeLessThanOrEqual(CEILING_MB);
+});

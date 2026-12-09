@@ -136,6 +136,7 @@ export const issueMachines = ({
       cwd,
       issue: { number, title, labels },
       launch: launch(number),
+      held: () => entry.state !== 'AGENT',
       closed: () => entry.issue?.state === 'closed',
       merge,
     });
