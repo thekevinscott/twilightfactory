@@ -1,3 +1,4 @@
+/** An issue row shows delivering between an agent's finish and its pull request (#1316). */
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -8,8 +9,10 @@ import { startClaude } from '../../claude-code.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 
-// #1316: #91's agent finished with a commit and tf has not opened its pull request yet. The row says so, rather than
-// showing neither an agent nor a pull request.
+/**
+ * #91's agent finished with a commit and tf has not opened its pull request yet. The row says so, rather than showing
+ * neither an agent nor a pull request (#1316).
+ */
 test('An issue whose finished agent left commits with no pull request yet shows delivering', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const cwd = gitRepo();

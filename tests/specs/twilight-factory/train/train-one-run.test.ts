@@ -1,3 +1,6 @@
+/**
+ * A train head gets one test run, the "Train tests" run on its pull request, and tf reads that run (#1978).
+ */
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -5,8 +8,6 @@ import path from 'node:path';
 import { expect, test } from 'vitest';
 import { trainTick } from '../../../../packages/twilight-factory/src/train.ts';
 import { fakeGitHub, type Request, repo } from '../implementors/fakes.ts';
-
-// #1978: a train head gets one test run, the "Train tests" run on its pull request, and tf reads that run.
 
 const git = (cwd: string, ...args: string[]) =>
   execFileSync('git', ['-c', 'user.name=tf', '-c', 'user.email=tf@example.com', '-c', 'commit.gpgsign=false', ...args], { cwd, encoding: 'utf8' }).trim();
@@ -117,6 +118,7 @@ const answering = (heads: Head[], train: string) =>
     return runs(pathname, searchParams.get('head_sha'), train) ?? {};
   });
 
+/** tf opens the train's pull request and dispatches no tests.yml run of its own. */
 test('Building a train dispatches no tests.yml run: its pull request runs "Train tests"', async () => {
   const { checkout, heads } = repos([12, 15], false);
   const github = answering(heads, '');
@@ -125,6 +127,7 @@ test('Building a train dispatches no tests.yml run: its pull request runs "Train
   expect(github.requests.filter(({ url }) => new URL(url).pathname.endsWith('/dispatches')).map(({ url }) => new URL(url).pathname)).toEqual([]);
 });
 
+/** tf judges a train by its "Train tests" run alone, so a passing tests.yml run on the same head doesn't land it. */
 test('A train whose "Train tests" run failed splits, though a tests.yml run on its head passed', async () => {
   const { origin, checkout, heads, train } = repos([12, 15], true);
   const github = answering(heads, train);

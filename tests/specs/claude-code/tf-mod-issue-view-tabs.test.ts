@@ -1,3 +1,7 @@
+/**
+ * The issue view gets one tab per thing tied to the issue: its pull request, the diff, and an agent log only when an
+ * agent exists (#939).
+ */
 import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
@@ -12,7 +16,10 @@ const holdsFocus = (term: ReturnType<typeof startClaude>, text: string) => () =>
   return cells.length > 0 && cells.every(({ row, col }) => term._getCharAt(row, col).reverse);
 };
 
-// Issue #91 in the claude-code/issue-tabs fixture has pull request #95 open on its branch, and no agent.
+/**
+ * Issue #91 in the claude-code/issue-tabs fixture has pull request #95 and no agent. Number keys switch tabs, and each tab
+ * shows only its own content.
+ */
 test('The issue view has tabs for its pull request and the diff, and none for an agent it lacks (#939)', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const term = startClaude(terminal, { mod, env: { ...proxyEnv('claude-code/issue-tabs', log), GH_TOKEN: 'gho_mod' }, cols: 160, cwd: gitRepo() });

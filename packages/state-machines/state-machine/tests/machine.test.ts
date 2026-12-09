@@ -1,3 +1,6 @@
+/**
+ * Specs for machine(), the generic engine every tf state machine runs on (#771). It turns async inputs into a stream of states and keeps no state of its own.
+ */
 import { expect, test } from 'vitest';
 import { machine } from '../src/index.js';
 
@@ -53,11 +56,13 @@ const pushed = <T>() => {
   };
 };
 
+/** A machine waits for a first value from each input, so its run never sees a half-filled input. */
 test('It emits the run of the first input state once every input has a value', async () => {
   const states = machine({ a: from(1), b: from('x') }, ({ a, b }) => `${a}${b}`);
   expect(await collect(states)).toEqual(['1x']);
 });
 
+/** Every change on any input reruns the decision with the latest values of all inputs. */
 test('It emits a new state each time an input changes', async () => {
   const left = pushed<number>();
   const right = pushed<number>();
@@ -75,6 +80,7 @@ test('It emits a new state each time an input changes', async () => {
   expect(await states.next()).toEqual({ done: true, value: undefined });
 });
 
+/** Repeated values don't rerun the decision, so a poll that sees nothing new emits nothing. */
 test('It does not run when an input yields the value it already had', async () => {
   let runs = 0;
   const states = machine({ a: from(1, 1, 2, 2) }, ({ a }) => {
@@ -85,6 +91,7 @@ test('It does not run when an input yields the value it already had', async () =
   expect(runs).toBe(2);
 });
 
+/** The run gets only the current input, with no memory of earlier runs, so a restart of tf changes nothing. */
 test('It keeps no state between runs: the run sees only the input state', async () => {
   const seen: unknown[] = [];
   const states = machine({ a: from(1, 2) }, (input, ...rest) => {
@@ -98,11 +105,13 @@ test('It keeps no state between runs: the run sees only the input state', async 
   ]);
 });
 
+/** One input with no value holds the machine silent, even when the others have values. */
 test('It emits nothing while an input has no value yet', async () => {
   const states = machine({ a: from(1, 2), b: from<number>() }, ({ a, b }) => a + b);
   expect(await collect(states)).toEqual([]);
 });
 
+/** A consumer that stops reading closes every input, so no poll keeps running behind it. */
 test('It stops its inputs when the consumer stops', async () => {
   const left = pushed<number>();
   const right = pushed<number>();
@@ -116,6 +125,7 @@ test('It stops its inputs when the consumer stops', async () => {
   expect([left.returned(), right.returned()]).toEqual([true, true]);
 });
 
+/** Machines compose: one machine's states feed another as an input, as the issue machine enters the agent machine. */
 test('A machine is an input of another machine', async () => {
   const prefix = pushed<string>();
   prefix.push('n=');

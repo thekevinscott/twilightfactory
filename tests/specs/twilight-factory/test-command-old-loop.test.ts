@@ -1,3 +1,4 @@
+/** `tf test` against a loop that predates its `POST /test` call (#1873). */
 import { execFile, execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -16,7 +17,10 @@ const log = [' FAIL  tests/specs/fails.test.ts > it fails on purpose', 'Assertio
   .map(line => `2026-12-08T12:01:00.0000000Z ${line}`)
   .join('\n');
 
-// #1873: a loop started before #1650 answers "no such call: POST /test", so `tf test` runs the specs itself.
+/**
+ * A loop started before #1650 answers "no such call: POST /test". `tf test` then dispatches the run, prints the failures and deletes
+ * its ref itself, so an agent isn't stuck until the loop restarts (#1873).
+ */
 test('tf test runs the specs on Actions itself when the running loop does not serve POST /test', async () => {
   const cwd = gitRepo();
   const bare = mkdtempSync(path.join(tmpdir(), 'tf-origin-'));

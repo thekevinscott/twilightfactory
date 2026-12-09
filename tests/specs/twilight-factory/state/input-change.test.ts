@@ -1,3 +1,4 @@
+/** The main machine reruns when its inputs change, not only on its refresh timer (#448). */
 import { cpSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -28,7 +29,7 @@ const finish = (dir: string) => {
   writeFileSync(path.join(dir, RUNS), JSON.stringify({ total_count: 1, workflow_runs: [run] }));
 };
 
-// The refresh stays at its default of a minute, past the test timeout, so only main's input listener can rerun it (#448).
+/** The refresh stays at its default of a minute, past the test timeout, so only main's input listener can rerun it (#448). The proxy reads fixtures on each request, so rewriting the runs file is the run finishing. */
 test('The main machine reruns as soon as a run on main finishes, not at the next refresh', async ({ terminal }) => {
   const dir = fixture();
   const { term } = await startTf(terminal, { fixture: dir, env: { GH_TOKEN: 'gho_input_change', TF_WATCH_MS: '500' }, cols: 100, rows: 30 });

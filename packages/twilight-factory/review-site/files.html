@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>tf files</title>
     <link rel="stylesheet" href="/style.css" />
+    <link rel="stylesheet" href="/page.css" />
     <link rel="stylesheet" href="/files.css" />
   </head>
   <body>
@@ -18,55 +19,7 @@
         <rect class="lamp" x="1003" y="14" width="3" height="3" />
       </svg>
     </header>
-    <main id="files" class="browser"><p class="empty">Loading…</p></main>
-    <script type="module">
-      import { crumbs, fileView, folderView, relink } from '/files.js';
-
-      const main = document.querySelector('#files');
-      const path = location.pathname.replace(/^\/files\/?/, '').split('/').filter(Boolean).map(decodeURIComponent).join('/');
-      const LINE = /^#L\d+$/;
-
-      let shown = null;
-      // A link to a line opens a markdown file on its source, where the lines are.
-      let mode = LINE.test(location.hash) ? 'source' : 'preview';
-
-      const select = () => {
-        for (const row of main.querySelectorAll('tr.selected')) { row.classList.remove('selected'); }
-        const row = LINE.test(location.hash) ? main.querySelector(location.hash) : null;
-        if (!row) { return; }
-        row.classList.add('selected');
-        row.scrollIntoView({ block: 'center' });
-      };
-
-      const draw = () => {
-        const view = shown.kind === 'tree' ? folderView(shown) : fileView(shown, mode);
-        main.innerHTML = `<nav class="crumbs" aria-label="path">${crumbs(shown.repo, shown.path)}</nav>${view}`;
-        relink(main, shown.kind === 'tree' ? shown.path : shown.path.split('/').slice(0, -1).join('/'));
-        select();
-      };
-
-      const load = async () => {
-        const answer = await fetch(`/api/files/${path.split('/').map(encodeURIComponent).join('/')}`);
-        const body = await answer.json();
-        if (answer.status === 404) { throw new Error(`main has no ${path || 'files'}.`); }
-        if (!answer.ok) { throw new Error(body.error ?? `the file browser answered ${answer.status}`); }
-        shown = body;
-        document.title = `${path || body.repo} · tf files`;
-        draw();
-      };
-
-      main.addEventListener('click', event => {
-        const button = event.target.closest('[data-mode]');
-        if (!button) { return; }
-        ({ mode } = button.dataset);
-        draw();
-      });
-
-      globalThis.addEventListener('hashchange', select);
-
-      load().catch(error => {
-        main.replaceChildren(Object.assign(document.createElement('p'), { className: 'empty', textContent: error.message }));
-      });
-    </script>
+    <main id="workbench"><p class="empty">Loading…</p></main>
+    <script type="module" src="/files.js"></script>
   </body>
 </html>

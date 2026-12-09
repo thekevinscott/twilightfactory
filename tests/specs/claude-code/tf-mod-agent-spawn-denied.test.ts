@@ -1,3 +1,4 @@
+/** What the pane says when a hook refuses the agent the a key starts (#1285). */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -15,8 +16,11 @@ const holdsFocus = (term: ReturnType<typeof startClaude>, text: string) => () =>
   return cells.length > 0 && cells.every(({ row, col }) => term._getCharAt(row, col).reverse);
 };
 
-// #1285: Claude Code refused the agent on #1272 and the pane said only "denied". A PreToolUse hook that denies the
-// Agent tool refuses the mod's spawn, and the pane names that kind of refusal with a fixed label, not the hook's text (#835).
+/**
+ * Claude Code refused the agent on #1272 and the pane said only "denied". A PreToolUse hook that denies the Agent tool
+ * refuses the mod's spawn, and the pane names that kind of refusal with a fixed label, not the hook's text (#1285,
+ * #835).
+ */
 test('a refused by a hook says a hook refused it', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const cwd = gitRepo();

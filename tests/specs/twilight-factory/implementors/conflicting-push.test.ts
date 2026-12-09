@@ -1,11 +1,12 @@
+/**
+ * A rejected push whose merge of the remote branch conflicted retried every tick, forever (#1040). tf now restarts the agent to resolve the conflict.
+ */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, test } from 'vitest';
 import { agentStep } from '../../../../packages/twilight-factory/src/implementors/agent.ts';
 import { PULL_REQUEST_STATE_FILE, pullRequestAgent } from '../../../../packages/twilight-factory/src/implementors/pull-request.ts';
 import { checkout, fakeGitHub, git, repo } from './fakes.ts';
-
-// #1040: a rejected push whose merge of the remote branch conflicts retried every tick, forever. tf restarts the agent to resolve it.
 
 const pr = { number: 40, nodeId: 'PR_40', draft: false, head: 'issue-12' };
 
@@ -34,6 +35,7 @@ const conflicting = () => {
   return { cwd, dir, stateFile };
 };
 
+/** tf aborts the failed merge so the worktree is clean, then the next tick starts the agent to redo the work on top of the remote branch. */
 test('A push whose merge of the remote branch conflicts restarts the agent on a clean worktree', async () => {
   const { cwd, dir, stateFile } = conflicting();
   const launched: string[] = [];

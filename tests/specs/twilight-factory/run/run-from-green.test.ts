@@ -1,3 +1,4 @@
+/** The retired `run_from` setting has no effect on `tf run` (#1698). */
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -21,7 +22,7 @@ const tfRun = (repo: string) =>
     env: { ...process.env, GH_TOKEN: 'gho_run_from', XDG_RUNTIME_DIR: runtimeDir() },
   });
 
-// tf runs from main now that main only moves on a passing train (#1810).
+/** tf runs from main now that main only moves on a passing train (#1810). An old config that still says `run_from = "green"` must not hand the loop to a stale build in `.worktrees/green`. */
 test('With run_from = "green" left in the config, tf run never hands off to a build in .worktrees/green', () => {
   const ran = tfRun(repoWithGreenBuild('run_from = "green"\n'));
   expect(ran.stdout).not.toContain('green build');

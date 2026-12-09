@@ -1,3 +1,4 @@
+/** The status row warns when main lags origin/main, which means tf's pulls are failing (#706). */
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -40,11 +41,16 @@ const start = async (terminal: Parameters<typeof startClaude>[0], cwd: string) =
   return term;
 };
 
+/** Commits made a while ago that main still lacks mean tf could not pull, which Kevin should see (#706). */
 test('It shows on the status row that main is behind origin/main once tf has had time to pull it', async ({ terminal }) => {
   const term = await start(terminal, behindRepo(3, 30));
   await expectTerminal(term.getByText(/tests running \(plain\) · ⚠ main is 3 commits behind origin\/main/)).toBeVisible({ timeout: 15_000 });
 });
 
+/**
+ * Fresh commits on origin/main are normal for a minute, so the warning waits until tf has had time to pull them
+ * (#706).
+ */
 test("It doesn't flag main behind origin/main while tf may still be pulling it", async ({ terminal }) => {
   const term = await start(terminal, behindRepo(1, 0));
   await expectTerminal(term.getByText(/tests running \(plain\)/)).toBeVisible({ timeout: 15_000 });

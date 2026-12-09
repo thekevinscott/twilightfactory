@@ -1,12 +1,13 @@
+/**
+ * An agent ran `git reset HEAD~1` over a commit tf had already pushed and committed it again, so tf's push failed non-fast-forward.
+ * tf-worker's guard refuses to rewrite a commit that is on origin (#1041).
+ */
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from 'vitest';
-
-// #1041: an agent ran `git reset HEAD~1` over a commit tf had already pushed and committed it again, so tf's push
-// failed non-fast-forward. tf-worker's guard refuses to rewrite a commit that is on origin.
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));
 const guard = `${root}packages/twilight-factory/mod/worker/tf-worker-guard.mjs`;
@@ -41,6 +42,7 @@ const clone = (local: boolean) => {
 const run = (cwd: string, command: string) =>
   spawnSync('node', [guard], { cwd, input: JSON.stringify({ tool_name: 'Bash', cwd, tool_input: { command } }), encoding: 'utf8' });
 
+/** Reset, amend and rebase over a pushed commit are refused, with a message that says the commit is already pushed. */
 test.each([
   'git reset HEAD~1',
   'git reset --soft HEAD~1',
@@ -56,10 +58,12 @@ test.each([
   expect(stderr).toContain('already pushed');
 });
 
+/** A commit that only exists locally can still be amended or rebased. */
 test.each(['git commit --amend --no-edit', 'git rebase origin/issue-12'])('The guard lets %s rewrite a commit that is not pushed yet', command => {
   expect(run(clone(true), command).status).toBe(0);
 });
 
+/** Commands that don't move the branch below what's pushed pass: unstaging, a reset to the pushed tip, aborting a rebase, a new commit. */
 test.each([
   'git reset',
   'git reset HEAD pushed.ts',
@@ -72,6 +76,7 @@ test.each([
   expect(run(clone(false), command).status).toBe(0);
 });
 
+/** A branch with no upstream has nothing on origin to break, so any rewrite there is fine. */
 test('The guard lets an agent rewrite a branch that was never pushed', () => {
   const dir = clone(false);
   git(dir, 'checkout', '-qb', 'issue-13');

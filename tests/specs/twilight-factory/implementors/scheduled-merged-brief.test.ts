@@ -1,3 +1,8 @@
+/**
+ * An agent whose agent.json sets `merged` finds a brief of what merged into main since its last run in its worktree
+ * when its run starts (#1925). Each pull request comes with its body, linked issue, size, files, flags and diff, ranked
+ * so the riskiest come first.
+ */
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -5,9 +10,6 @@ import path from 'node:path';
 import { expect, test } from 'vitest';
 import { scheduledAgents, scheduledStep } from '../../../../packages/twilight-factory/src/scheduled-agents.ts';
 import { fakeGitHub, repo } from './fakes.ts';
-
-// #1925: an agent whose agent.json sets `merged` finds a brief of what merged into main since its last run in its
-// worktree when its run starts: each pull request with its body, linked issue, size, files, flags and diff, ranked.
 
 const REVIEW = { name: 'review', cron: '0 4 * * *', label: 'review', merged: true as const };
 const FIRST = Date.parse('2026-12-07T04:00:00Z');
@@ -122,6 +124,7 @@ const setup = () => {
   return { dir, brief, complete, later, step: (now: number) => scheduledStep(context, REVIEW, now) };
 };
 
+/** The brief holds each pull request merged in the window, and none from before it. */
 test('A new run of an agent that sets merged gets a brief of each pull request merged since its last run', async () => {
   const { dir, brief, step } = setup();
   expect(await step(FIRST)).toBe('NEW_RUN');
@@ -140,6 +143,7 @@ test('A new run of an agent that sets merged gets a brief of each pull request m
   expect(existsSync(path.join(dir, '.state/merged/13.diff'))).toBe(true);
 });
 
+/** A pull request's flags read most important first, so the level 0 ones aren't missed. */
 test("The brief lists a pull request's flags highest level first", async () => {
   const { brief, step } = setup();
   await step(FIRST);
@@ -148,6 +152,9 @@ test("The brief lists a pull request's flags highest level first", async () => {
   expect(text.indexOf('High flag on eleven.')).toBeLessThan(text.indexOf('Low flag on eleven.'));
 });
 
+/**
+ * A pull request that skipped the train is marked, since no batch tested it, and docs-only changes sink to the bottom.
+ */
 test('The brief marks a pull request that landed without a train, and ranks docs-only changes last', async () => {
   const { brief, step } = setup();
   await step(FIRST);
@@ -159,6 +166,7 @@ test('The brief marks a pull request that landed without a train, and ranks docs
   expect(text.indexOf('## #11')).toBeLessThan(text.indexOf('## #12'));
 });
 
+/** The window starts where the last run was due, so no merge falls between two runs. */
 test("The next run's brief starts where the last run's fire was due", async () => {
   const { brief, complete, later, step } = setup();
   await step(FIRST);
@@ -171,6 +179,7 @@ test("The next run's brief starts where the last run's fire was due", async () =
   expect(text).not.toContain('## #13');
 });
 
+/** Both settings come from the agent's own agent.json. */
 test('It reads merged and model from agent.json', async () => {
   const root = mkdtempSync(path.join(tmpdir(), 'tf-agents-'));
   mkdirSync(path.join(root, 'agents', 'review'), { recursive: true });

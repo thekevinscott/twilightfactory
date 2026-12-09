@@ -1,3 +1,6 @@
+/**
+ * tf finds its agent runners in /proc and writes no record of them under $TMPDIR (#443).
+ */
 import { type ChildProcess, spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { mkdtempSync, readdirSync } from 'node:fs';
@@ -43,6 +46,7 @@ afterEach(() => {
   }
 });
 
+/** A child node process starts one agent with TMPDIR pointed at an empty folder, and a sleep stands in for the runner. The folder must still be empty after the start. */
 test('It keeps no record on disk of the agents it starts', async () => {
   const temp = mkdtempSync(path.join(tmpdir(), 'tf-temp-'));
   const tf = spawn('node', ['--input-type=module', '-e', script], {

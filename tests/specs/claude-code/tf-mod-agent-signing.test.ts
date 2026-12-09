@@ -1,3 +1,4 @@
+/** Agents the mod starts sign commits with the bot's key, never Kevin's (#197). */
 import { execFileSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -23,9 +24,11 @@ const script = (file: string, body: string) => {
   return file;
 };
 
-// #197: agents signed with Kevin's own GPG key, and its passphrase prompt opened in the pane. Kevin's global config
-// signs with gpg; the bot identity's GIT_CONFIG_* sign with its SSH key. Each signer logs its arguments.
-// The fake model has the agent commit, then wait a minute.
+/**
+ * Agents signed with Kevin's own GPG key, and its passphrase prompt opened in the pane. Kevin's global config signs
+ * with gpg; the bot identity's GIT_CONFIG_* sign with its SSH key. Each signer logs its arguments, and the fake model
+ * has the agent commit, then wait a minute (#197).
+ */
 test('An agent the mod starts signs its commits with the bot key from GIT_CONFIG_*, never Kevin’s', async ({ terminal }) => {
   const dir = mkdtempSync(path.join(tmpdir(), 'tf-signing-'));
   const kevinLog = path.join(dir, 'kevin.log');

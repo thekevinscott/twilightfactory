@@ -1,0 +1,6 @@
+target = "pr"
+commit = "9b7f14d9"
+level = 0
+comment = "This pull request's merge of main also fixes two lint findings that are main's, not its own. Trains landed `packages/twilight-factory/src/train.ts` at 302 lines and `packages/twilight-factory/review-site/style.css` unformatted, and formatting style.css puts it at 419 lines, both over Biome's 300-line limit. A merge stages every file main changed, so the pre-commit hook refused the merge, and skipping the hook is refused too. So it drops two blank lines from train.ts and formats style.css with a file-wide ignore of the line limit. Flagged because it overrides the rule to keep main's breakage out of your own pull request. Check that style.css gets split and its ignore removed, and that trains stop landing files the hook would refuse, or every branch merging main hits this."
+source = "pr #1973"
+created = 2026-12-09T02:09:44Z

@@ -1,3 +1,4 @@
+/** tf's loop answers state reads without waiting on a slow build (#1231). */
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -12,7 +13,7 @@ afterEach(() => {
   }
 });
 
-// #1231: a snapshot built per read took 13s at times, past the mod's 10s wait, and the pane said tf crashed.
+/** A snapshot built per read took 13s at times, past the mod's 10s wait, and the pane said tf crashed (#1231). With the second build hung, the read still answers with the first snapshot within 8s. */
 test("tf's loop answers a state read with its last snapshot while a new one is slow to build", async () => {
   process.env.XDG_RUNTIME_DIR = mkdtempSync(path.join(tmpdir(), 'tf-runtime-'));
   const repo = 'thekevinscott/state-deadline';

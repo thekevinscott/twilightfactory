@@ -1,3 +1,4 @@
+/** An event for a pull request runs that pull request's machine at once, with no poll in between (#1112). */
 import { appendFileSync, chmodSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -5,8 +6,6 @@ import { afterEach, expect, test, vi } from 'vitest';
 import type * as gh from 'twilight-gh';
 import { pullRequestEvents } from '../../../../packages/twilight-factory/src/pull-request-events.ts';
 import { checkout, git } from '../implementors/fakes.ts';
-
-// #1112: an event for a pull request runs that pull request's machine at once, with no poll in between.
 
 const repo = 'owner/name';
 const api = `https://api.github.com/repos/${repo}`;
@@ -93,6 +92,10 @@ const setup = () => {
   return { cwd, requests, calls, send };
 };
 
+/**
+ * A close streamed through gh's listener reaches pull request 7's machine without another read of the list, so tf
+ * reacts in seconds, not at the next poll.
+ */
 test("A streamed close runs that pull request's machine, with no poll in between", async () => {
   const { cwd, requests, calls, send } = setup();
   const ran: unknown[] = [];

@@ -1,3 +1,6 @@
+/**
+ * Warnings from tf show on the status row: a GitHub rate limit pause, and problems in tf's config (#594).
+ */
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -41,6 +44,10 @@ const start = async (terminal: Parameters<typeof startClaude>[0], fixture: strin
   return term;
 };
 
+/**
+ * Every endpoint tf reads answers with the primary rate limit. The row shows the pause and the reset time, so Kevin knows
+ * when tf resumes.
+ */
 test("It shows tf's pause on a GitHub rate limit in the status row", async ({ terminal }) => {
   const reset = Math.ceil(Date.now() / 1000) + 3600;
   const hhmm = new Date(reset * 1000).toISOString().slice(11, 16);
@@ -48,6 +55,7 @@ test("It shows tf's pause on a GitHub rate limit in the status row", async ({ te
   await expectTerminal(term.getByText(`⏸ GitHub rate limit · resets ${hhmm}`)).toBeVisible({ timeout: 15_000 });
 });
 
+/** An unknown key in .twilightfactory.toml shows as a ⚠ beside main's state rather than failing silently. */
 test("It shows a warning from tf's config after the state of main", async ({ terminal }) => {
   const cwd = gitRepo();
   writeFileSync(path.join(cwd, '.twilightfactory.toml'), 'colour = "blue"\n');

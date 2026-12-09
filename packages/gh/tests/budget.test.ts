@@ -1,3 +1,4 @@
+/** Specs for the time budget that tf state's GitHub requests share, so a slow GitHub can't stall a read past the mod's limit (#838). */
 import { randomUUID } from 'node:crypto';
 import { expect, test } from 'vitest';
 import * as gh from '../src/index.js';
@@ -13,6 +14,7 @@ const stalls = () => {
   return { calls, fetch };
 };
 
+/** Requests in a row get one 20s budget between them, not 8s and a retry each, so a stalled GitHub fails the read in time. */
 test('requests in a row that all stall share one budget instead of 2 tries each (#838)', { timeout: 5000 }, async () => {
   const github = stalls();
   const client = gh.client(randomUUID(), { request: { fetch: github.fetch } }, { paced: false, timeout: 200, budget: 300 });
@@ -24,6 +26,7 @@ test('requests in a row that all stall share one budget instead of 2 tries each 
   expect(github.calls).toEqual(['https://api.github.com/a', 'https://api.github.com/a']);
 });
 
+/** Waiting out a secondary rate limit would blow the budget, so a client with a timeout fails at once. */
 test('a client with a timeout fails a secondary rate limit at once instead of waiting to retry it (#838)', { timeout: 5000 }, async () => {
   const calls: string[] = [];
   const fetch = async (url: string) => {

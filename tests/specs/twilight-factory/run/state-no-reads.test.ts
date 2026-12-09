@@ -1,3 +1,6 @@
+/**
+ * Screen reads of tf's state cost no GitHub calls (#1391). The mod asks the loop for the state every 90s per session and on every notice, so each read answers from what the loop's client already holds.
+ */
 import { type ChildProcess, execFile, spawn, spawnSync } from 'node:child_process';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -60,8 +63,7 @@ const loopWithScreen = async (timers: Record<string, string>) => {
 
 const slow = { TF_WATCH_MS: '600000', TF_REFRESH_MS: '600000', TF_POLL_MS: '600000' };
 
-// #1391: the mod asks the loop for the state every 90s per session and on every notice. A read answers from what the
-// loop's gh already holds, so it sends nothing to GitHub. The loop's own timers are pushed out of the way.
+/** The loop's own timers are pushed out of the way. Two more state reads after it settles add no requests to the loop's log (#1391). */
 test('tf state sends nothing to GitHub from the loop when a screen asks', async () => {
   const { loopLog, listed } = await loopWithScreen(slow);
   await expect.poll(listed, { timeout: 15_000 }).toEqual([91, 90]);
@@ -76,9 +78,7 @@ test('tf state sends nothing to GitHub from the loop when a screen asks', async 
   ).toEqual([]);
 }, 60_000);
 
-// #1391: the loop reads what a screen shows when a gh event fires, not on its refresh timer. The repository's newest
-// comments are read only for the state, so they count its reads. gh's first polls fire events that reread the state
-// once more, so the count starts once those have settled (#1667).
+/** The loop reads what a screen shows when a GitHub event fires, not on its refresh timer (#1391). The repository's newest comments are read only for the state, so they count its reads, from after the first polls' events settle (#1667). */
 test('the loop does not reread the state on its refresh timer', async () => {
   const { loopLog, listed } = await loopWithScreen({ ...slow, TF_REFRESH_MS: '500' });
   await expect.poll(listed, { timeout: 15_000 }).toEqual([91, 90]);
@@ -88,7 +88,7 @@ test('the loop does not reread the state on its refresh timer', async () => {
   expect(notes()).toBe(before);
 }, 60_000);
 
-// #1391: `tf issue`, which the mod runs for each issue that leaves its list, answers from what the loop holds too.
+/** `tf issue`, which the mod runs for each issue that leaves its list, answers from what the loop holds too (#1391). */
 test('tf issue sends nothing to GitHub of its own', async () => {
   const { commandLog, tf, listed } = await loopWithScreen(slow);
   await expect.poll(listed, { timeout: 15_000 }).toEqual([91, 90]);

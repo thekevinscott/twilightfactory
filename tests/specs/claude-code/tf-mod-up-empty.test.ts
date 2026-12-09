@@ -1,3 +1,6 @@
+/**
+ * Up from an empty prompt reaches the pane even when there are no open issues (#1082).
+ */
 import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
@@ -18,7 +21,10 @@ const ringed = (term: ReturnType<typeof startClaude>) => () =>
       .join(''),
   ).filter(text => text.trim() !== '');
 
-// #1082: with no open issues, Up from an empty prompt still gives the pane the keys, on the status row.
+/**
+ * With no open issues, Up from an empty prompt still gives the pane the keys, on the status row (#1082). Before, there was
+ * no row to land on and the keys stayed in the prompt.
+ */
 test('Up from an empty prompt with no open issues rings the status row', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const env = { ...proxyEnv('claude-code/up-empty', log), GH_TOKEN: 'gho_mod' };

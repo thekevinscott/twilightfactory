@@ -1,3 +1,4 @@
+/** Reads that reach tf's loop before it has read GitHub once (#1667). */
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -12,8 +13,7 @@ afterEach(() => {
   }
 });
 
-// #1667: the socket listens before the loop's first read, and a state built from what it holds then failed with
-// "not held", so `tf state` right after the loop started said it could not read GitHub.
+/** The socket listens before the loop's first read, and a state built then failed with "not held", so `tf state` right after start said it could not read GitHub (#1667). State and issue reads now wait for the first read. */
 test("a state read that arrives before the loop's first read waits for it", async () => {
   process.env.XDG_RUNTIME_DIR = mkdtempSync(path.join(tmpdir(), 'tf-runtime-'));
   const repo = 'thekevinscott/state-before-first-read';

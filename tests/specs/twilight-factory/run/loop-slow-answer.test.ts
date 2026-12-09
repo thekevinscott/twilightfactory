@@ -1,3 +1,4 @@
+/** `tf state` against a running loop that answers slowly (#1462). */
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
@@ -13,7 +14,7 @@ afterEach(() => {
   }
 });
 
-// #1462: a loop that had read GitHub for hours but answered past 10s showed "has not read GitHub yet".
+/** A loop that had read GitHub for hours but answered past 10s showed "has not read GitHub yet" (#1462). A slow answer must still be shown, with no error. */
 test('tf state waits for a running loop that answers slowly and shows its answer, with no error', async () => {
   process.env.XDG_RUNTIME_DIR = mkdtempSync(path.join(tmpdir(), 'tf-runtime-'));
   const repo = 'thekevinscott/loop-slow-answer';

@@ -1,3 +1,6 @@
+/**
+ * Left then right on a plain issue row leaves the pane and its focus where they were (#928).
+ */
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall';
@@ -14,7 +17,10 @@ const holdsFocus = (term: ReturnType<typeof startClaude>, text: string) => () =>
   return cells.length > 0 && cells.every(({ row, col }) => term._getCharAt(row, col).reverse);
 };
 
-// The pr-pane/epics fixture: epic #120, then plain issue #90.
+/**
+ * The pr-pane/epics fixture: epic #120, then plain issue #90. A plain row has nothing to fold, so the two keys do nothing,
+ * and up still moves from #90 to #120.
+ */
 test('Left then right on a plain issue row keeps the pane open with the ring on it', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const env = { ...proxyEnv('pr-pane/epics', log), GH_TOKEN: 'gho_epics' };

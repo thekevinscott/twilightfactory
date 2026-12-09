@@ -1,3 +1,6 @@
+/**
+ * Where the reason for a refused agent start goes: tf state --json, not the pane (#1293).
+ */
 import { execFile } from 'node:child_process';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -18,8 +21,10 @@ const holdsFocus = (term: ReturnType<typeof startClaude>, text: string) => () =>
   return cells.length > 0 && cells.every(({ row, col }) => term._getCharAt(row, col).reverse);
 };
 
-// #1293: a refused start kept its reason only in Claude Code's debug log. `tf state --json` now carries the last
-// refusal's kind and text on the issue, while the pane still draws only a fixed label (#835).
+/**
+ * A refused start kept its reason only in Claude Code's debug log. `tf state --json` now carries the last
+ * refusal's kind and text on the issue, while the pane still draws only a fixed label (#1293, #835).
+ */
 test("A refused agent start's reason is in tf state --json and not in the pane", async ({ terminal }) => {
   const { log } = await proxyRequests();
   const cwd = gitRepo();

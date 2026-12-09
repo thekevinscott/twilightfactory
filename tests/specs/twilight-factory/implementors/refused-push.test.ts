@@ -1,3 +1,6 @@
+/**
+ * A push refused for any reason but a conflict, such as a pre-push hook, failed on every tick and never told the agent (#1271). tf now restarts the agent with the refusal's reason.
+ */
 import { chmodSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, test } from 'vitest';
@@ -6,9 +9,6 @@ import { agentStep } from '../../../../packages/twilight-factory/src/implementor
 import { PULL_REQUEST_STATE_FILE, pullRequestAgent } from '../../../../packages/twilight-factory/src/implementors/pull-request.ts';
 import { ISSUE_STATE_FILE, issueAgent } from '../../../../packages/twilight-factory/src/implementors/issue.ts';
 import { checkout, fakeGitHub, git, type Request, repo } from './fakes.ts';
-
-// #1271: a push refused for any reason but a conflict, such as a pre-push hook, failed on every tick and never told
-// the agent. tf restarts the agent with the refusal's reason.
 
 const pr = { number: 40, nodeId: 'PR_40', draft: false, head: 'issue-12' };
 
@@ -42,6 +42,7 @@ const github = () =>
     return {};
   });
 
+/** A refused push resets the state to not-started, so the next tick starts the agent to fix whatever the hook rejected. */
 test('A refused push restarts the agent', async () => {
   const { cwd, dir, stateFile } = refused();
   const launched: string[] = [];
@@ -60,6 +61,7 @@ test('A refused push restarts the agent', async () => {
   expect(launched).toEqual([dir]);
 });
 
+/** The agent can't fix what it can't see, so the hook's output goes into its prompt. */
 test("The restarted agent's prompt carries the refusal's reason", async () => {
   const { cwd } = refused();
   const target = pullRequestAgent({ github: fakeGitHub().github, repo, cwd, pr, launch: async () => undefined });
@@ -68,8 +70,6 @@ test("The restarted agent's prompt carries the refusal's reason", async () => {
   expect(prompt).toContain('lint: tab.ts is unformatted');
 });
 
-// #1383: an issue agent keeps its state file, so a push that goes through must drop the old reason, or the next
-// restart sends the agent after a refusal that no longer applies.
 const graphql = (query: string) => {
   if (query.includes('RepositoryId')) {
     return { data: { repository: { id: 'R_1' } } };
@@ -101,6 +101,7 @@ const delivering = () =>
     return {};
   });
 
+/** An issue agent keeps its state file, so a push that goes through must drop the old reason (#1383). Otherwise the next restart sends the agent after a refusal that no longer applies. */
 test('A delivered push drops the old refusal from the state file', async () => {
   const { cwd } = checkout();
   const dir = path.join(cwd, '.worktrees', 'issue-12');

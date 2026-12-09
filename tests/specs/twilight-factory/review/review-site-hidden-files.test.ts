@@ -1,8 +1,9 @@
+/**
+ * A card's diff hides hidden files, any path with a segment that starts with `.`, such as a flag's
+ * `comment.toml` under `.tf/review/` (#1932). A "show hidden files" toggle at the top of the page brings them back.
+ */
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
-
-// #1932: a card's diff hides hidden files, any path with a segment that starts with `.`, such as a flag's
-// `.tf/review/*/comment.toml`. A "show hidden files" toggle at the top of the page brings them back.
 
 const site = new URL('../../../../packages/twilight-factory/review-site/', import.meta.url);
 
@@ -24,6 +25,7 @@ const file = (path: string) => ({
 const review = { hash: 'abc', level: 2, target: 'commit', commit: 'deadbeef', html: '<p>x</p>', images: [], reviewed: false, pending: false };
 const files = [file('.tf/review/03650666/comment.toml'), file('src/a.ts'), file('src/.hidden/b.ts')];
 
+/** Hidden paths drop out of a card's diff until the toggle is on, then come back. */
 test('A card hides hidden files in its diff unless asked to show them', async () => {
   const card = await loadCard();
   expect(card).toBeTypeOf('function');
@@ -43,6 +45,7 @@ test('A card hides hidden files in its diff unless asked to show them', async ()
   expect(shown).toContain('src/.hidden/b.ts');
 });
 
+/** The toggle sits at the top of the page, where it is found before the cards. */
 test('The review page has a show hidden files toggle at the top', () => {
   const page = readFileSync(new URL('index.html', site), 'utf8');
   const main = page.indexOf('<main');
