@@ -1,7 +1,8 @@
 /**
  * A long chat must not hold up the rest of the review page (#2247). On 2026-12-09 the pane's first row took 17 to 19 s
  * to appear while the page replayed a long session's transcript, though the pane's own data came back in 0.5 s. The
- * pane's list and the first review card draw within about 2 s of load, however long the chat is. The page opens on the review tab, so the mod tab's row is drawn but hidden (#2182).
+ * pane's list and the first review card draw within about 2 s of load, however long the chat is. The page opens on the
+ * review tab, so the mod tab's row is drawn but hidden (#2182).
  */
 import { type ChildProcess, spawn } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
