@@ -220,11 +220,17 @@ const startLoop = <Env extends Record<string, string | undefined>>(cwd: string, 
   // Synchronous, so a sync caller can wait too. The socket needs only git, not the proxy this blocks.
   const wait = 'for _ in $(seq 150); do ls "$1"/*.sock >/dev/null 2>&1 && exit 0; sleep 0.1; done; exit 1';
   spawnSync('sh', ['-c', wait, 'sh', sockets]);
+  // Until the process is stopped, gone or a zombie.
+  const paused = 'for _ in $(seq 150); do case "$(sed "s/.*) //" /proc/$1/stat 2>/dev/null)" in ""|T*|Z*) exit 0;; esac; sleep 0.02; done; exit 1';
   // The loop reads the state only when its own hourly watch sees GitHub change, and a screen's read sends nothing
   // (#1391). So a spec that changes GitHub starts a new loop, which reads the fixture the spec switched to. The old one
-  // lives on a while, so a read the mod already sent it still gets its answer.
+  // is paused until the new one listens, or it takes its deleted socket back and the new one exits (#1635, #2180). It
+  // lives on a while after, so a read the mod already sent it still gets its answer: killed, the pane says the loop
+  // did not answer.
   const restart = () => {
     const old = running.at(-1);
+    old?.kill('SIGSTOP');
+    spawnSync('sh', ['-c', paused, 'sh', String(old?.pid ?? '')]);
     for (const file of readdirSync(sockets)) {
       if (file.endsWith('.sock')) {
         rmSync(path.join(sockets, file));
@@ -232,6 +238,7 @@ const startLoop = <Env extends Record<string, string | undefined>>(cwd: string, 
     }
     running.push(begin());
     spawnSync('sh', ['-c', wait, 'sh', sockets]);
+    old?.kill('SIGCONT');
     setTimeout(() => old?.kill('SIGKILL'), 10_000).unref();
   };
   restarts.set(spec.id, restart);
