@@ -93,7 +93,9 @@ const done = async (main: string, branch: string, pr: ClosedPullRequest | undefi
     return { label: `#${pr.number} ${pr.merged ? 'merged' : 'closed'}`, merged: pr.merged };
   }
   const pushed = await succeeds(main, 'rev-parse', '--verify', '--quiet', `refs/remotes/origin/${branch}`);
-  if (pushed && (await succeeds(main, 'merge-base', '--is-ancestor', `refs/heads/${branch}`, 'refs/remotes/origin/main'))) {
+  const inMain = (ref: string) => succeeds(main, 'merge-base', '--is-ancestor', ref, 'refs/remotes/origin/main');
+  // A fresh local branch is always in main, so origin's must be too: someone else may have pushed to it (#2010).
+  if (pushed && (await inMain(`refs/heads/${branch}`)) && (await inMain(`refs/remotes/origin/${branch}`))) {
     return { label: `${branch} merged into main`, merged: true };
   }
 };
