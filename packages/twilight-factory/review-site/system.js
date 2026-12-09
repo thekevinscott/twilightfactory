@@ -33,7 +33,7 @@ const lane = ({ branch, number, url, state, riders }) => {
 export const systemView = ({ lanes, apart }) => {
   const shown = lanes.length > 0 ? lanes.map(lane) : [empty(NO_TRAIN)];
   if (apart.length > 0) {
-    shown.push(`<section class="apart"><h2>On no train</h2>${cells(apart)}</section>`);
+    shown.push(`<section class="apart"><h2>Queued</h2>${cells(apart)}</section>`);
   }
   return shown.join('');
 };
