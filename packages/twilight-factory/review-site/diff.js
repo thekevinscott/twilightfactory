@@ -93,16 +93,16 @@ const fileBody = (review, file, fileIndex) =>
     ? `<article class="markdown">${file.markdown}</article>`
     : `<table>${file.hunks.map((_, hunkIndex) => hunkRows(review, file, fileIndex, hunkIndex)).join('')}</table>`;
 
-// The flagged commit's diff, GitHub style: one table per file, old and new line numbers beside each line.
+// The flagged commit's diff, GitHub style: one collapsible table per file, old and new line numbers beside each line.
 // Hidden files, such as flags under .tf/review/, show only on request; each keeps its index for the expand controls.
 export const diffView = (review, files = [], { showHidden = false } = {}) =>
   files
     .map((file, fileIndex) =>
       visible(file, showHidden)
-        ? `<section class="diff">
-    <h3><code>${escapeHtml(file.path)}</code>${toggle(file, fileIndex)}</h3>
+        ? `<details class="diff" open>
+    <summary data-file="${fileIndex}"><span class="chevron" aria-hidden="true"></span><code>${escapeHtml(file.path)}</code>${toggle(file, fileIndex)}</summary>
     ${fileBody(review, file, fileIndex)}
-  </section>`
+  </details>`
         : '',
     )
     .join('');
