@@ -1,0 +1,9 @@
+target = "file"
+commit = "6e705dda"
+file = "tests/specs/claude-code/tf-mod-epics.test.ts"
+line = 157
+column = 3
+level = 3
+comment = "A train holding only pull request #2027 failed on one test: the pane's ring staying on its row when a newer issue joins the list (run 48230445091). That pull request only adds lines to the tests-speed agent's notes, so it cannot have caused it, and the same test passed on Actions at the new head (run 48231601779). No code changed; the pull request goes back on the train as it was. Flagged because this test looks flaky, and a flaky test can make tf split trains and blame a pull request that did nothing wrong. Check whether this test fails on other trains too."
+source = "pr #2027"
+created = 2026-12-09T04:53:13Z
