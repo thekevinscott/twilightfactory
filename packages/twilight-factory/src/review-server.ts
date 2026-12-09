@@ -146,6 +146,8 @@ export const reviewServer = async (checkout: string) => {
     const server = await createServer({
       configFile: false,
       root: fileURLToPath(new URL('../review-site', import.meta.url)),
+      // The files tab's VS Code, built ahead, so the dev server doesn't bundle it on the first click (#2215).
+      publicDir: fileURLToPath(new URL('../review-dist', import.meta.url)),
       tsconfig: 'tsconfig.json',
       logLevel: 'silent',
       clearScreen: false,
