@@ -106,7 +106,7 @@ export async function closedStatuses($: EngineInterface, previous: Issue[], curr
   return new Map(await Promise.all(gone(previous, current, known).map(statusOf)));
 }
 
-// An issue that leaves the open list stays as a purple row, ✅ when fixed and 🚫 when closed without a fix, holds at full
+// An issue that leaves the open list stays as a purple row, marked merged when fixed and closed when closed without a fix, holds at full
 // colour, then fades and goes. A lagging read of GitHub can list it open again meanwhile; its fading row wins until the fade ends (#715).
 export async function trackClosed($: EngineInterface, previous: Issue[], current: Issue[], statuses: Map<number, string>) {
   const now = await $.clock.now();
