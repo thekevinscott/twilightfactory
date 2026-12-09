@@ -88,7 +88,7 @@ const ownCommitOnly = (review, files, merge) =>
 
 // One flag as a work order: who filed it and where as the header, then its commit's diff, the comment inline at the
 // flagged line or as the body, and a pr flag's merged pull request. A non-array second argument is that pull request.
-export const card = (review, second, merge = null, mergedPr = null) => {
+export const card = (review, second, merge = null, mergedPr = null, options = {}) => {
   const [files, merged] = Array.isArray(second) ? [second, mergedPr] : [[], second ?? null];
   const classes = ['card', `level-${Number(review.level)}`, review.reviewed && 'reviewed', review.pending && 'pending'].filter(Boolean).join(' ');
   return `<article class="${classes}">
@@ -103,8 +103,8 @@ export const card = (review, second, merge = null, mergedPr = null) => {
     ${subject(review)}
   </header>
   ${ownCommitOnly(review, files, merge)}
-  ${diffView(review, files)}
-  ${inline(review, files) ? '' : `<div class="body">${local(review, review.html)}</div>`}
+  ${diffView(review, files, options)}
+  ${inline(review, files, options) ? '' : `<div class="body">${local(review, review.html)}</div>`}
   ${pull(review, merged)}
   ${review.images.length > 0 ? `<div class="images">${review.images.map(name => image(review, name)).join('')}</div>` : ''}
 </article>`;
