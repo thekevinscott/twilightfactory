@@ -55,22 +55,26 @@ const filesPage: Plugin = {
   },
 };
 
-// The URL tf prints carries the loop's key. The page trades it for a cookie the proxy passes on with every write,
-// so only whoever opened that URL can act through the site (#2148).
+// The URL tf prints carries the loop's key in its path, so it stays a base other paths join onto. A page load trades
+// it for a cookie the proxy passes on with every write; an /api call under it carries it as that cookie (#2148).
+const KEYED = /^\/k\/(?<key>[0-9a-f]+)(?<rest>\/.*)$/;
+
 const keyCookie = (port: number): Plugin => ({
   name: 'tf-key-cookie',
   configureServer(server) {
     server.middlewares.use((req: IncomingMessage, res: ServerResponse, next: () => void) => {
       const url = new URL(req.url ?? '/', 'http://tf');
-      const key = url.searchParams.get('key');
-      if (key === null || url.pathname.startsWith('/api/')) {
+      const { key, rest } = KEYED.exec(url.pathname)?.groups ?? {};
+      if (key === undefined || rest === undefined) {
         return next();
       }
-      url.searchParams.delete('key');
-      res.writeHead(302, {
-        'set-cookie': `tf-review-${port}=${encodeURIComponent(key)}; Path=/; HttpOnly; SameSite=Strict`,
-        location: url.pathname + url.search,
-      });
+      const cookie = `tf-review-${port}=${key}`;
+      if (rest.startsWith('/api/')) {
+        req.url = rest + url.search;
+        req.headers.cookie = req.headers.cookie ? `${req.headers.cookie}; ${cookie}` : cookie;
+        return next();
+      }
+      res.writeHead(302, { 'set-cookie': `${cookie}; Path=/; HttpOnly; SameSite=Strict`, location: rest + url.search });
       res.end();
     });
   },
@@ -166,5 +170,5 @@ export const reviewServer = async (checkout: string) => {
     await server.listen();
   }
   const key = await loopKey(repo);
-  process.stdout.write(key === undefined ? `${url}\n` : `${url}?key=${key}\n`);
+  process.stdout.write(key === undefined ? `${url}\n` : `${url}k/${key}/\n`);
 };
