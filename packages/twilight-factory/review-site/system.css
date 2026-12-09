@@ -1,0 +1,110 @@
+@layer review {
+  .system {
+    display: grid;
+    gap: 1.25rem;
+  }
+
+  .lane,
+  .apart {
+    background: var(--paper);
+    border: 1px solid var(--rule);
+    border-radius: 6px;
+    overflow: hidden;
+  }
+
+  .lane header {
+    display: flex;
+    align-items: baseline;
+    gap: 0.6rem;
+    padding-block: 0.5rem;
+    padding-inline: 1rem;
+    border-block-end: 1px solid var(--rule);
+    font: 0.9rem var(--mono);
+  }
+
+  .lane .branch {
+    color: rgb(255 181 71);
+    text-decoration: none;
+  }
+
+  .lane .pull {
+    color: var(--muted);
+  }
+
+  .lane .state {
+    margin-inline-start: auto;
+    padding-inline: 0.5rem;
+    border-radius: 3px;
+    background: rgb(167 150 255 / 18%);
+  }
+
+  .lane[data-state="passed"] .state {
+    background: rgb(80 200 120 / 30%);
+  }
+
+  .lane[data-state="failed"] .state {
+    background: rgb(255 90 90 / 35%);
+  }
+
+  .lane[data-state="testing"] .state {
+    background: rgb(255 181 71 / 30%);
+  }
+
+  .lane .empty {
+    padding-inline: 1rem;
+  }
+
+  .apart h2 {
+    margin: 0;
+    padding-block: 0.5rem;
+    padding-inline: 1rem;
+    border-block-end: 1px solid var(--rule);
+    color: var(--muted);
+    font: 0.9rem var(--mono);
+  }
+
+  .riders {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin: 0;
+    padding-block: 0.75rem;
+    padding-inline: 1rem;
+    list-style: none;
+  }
+
+  .cell {
+    display: grid;
+    gap: 0.15rem;
+    max-inline-size: 18rem;
+    padding-block: 0.35rem;
+    padding-inline: 0.6rem;
+    border: 1px solid var(--rule);
+    border-radius: 4px;
+    font-size: 0.8rem;
+  }
+
+  .cell a {
+    color: var(--ink);
+    text-decoration: none;
+  }
+
+  .cell .number {
+    font-family: var(--mono);
+    color: rgb(255 181 71);
+  }
+
+  .cell .reason,
+  .cell .mark {
+    color: var(--muted);
+    font: 0.75rem var(--mono);
+  }
+
+  .cell.culprit {
+    border-color: rgb(255 90 90);
+  }
+
+  .cell.culprit .mark {
+    color: rgb(255 120 120);
+  }
+}

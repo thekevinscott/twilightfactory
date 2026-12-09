@@ -10,7 +10,7 @@ import { workerType } from './worker';
 import { dropPid, endedEarly, markRefused, markWorking, parse } from './state-file';
 
 // tf's START_AGENT and STOP_AGENT, printed by `tf run` (src/agent-requests.ts, #805). A scheduled agent has a name (#1125).
-type Start = ({ kind: 'issue' | 'pr'; number: number } | { kind: 'agent'; name: string }) & { dir: string; stateFile: string; seen?: string };
+type Start = ({ kind: 'issue' | 'pr'; number: number } | { kind: 'agent'; name: string; model?: string }) & { dir: string; stateFile: string; seen?: string };
 
 const targetOf = (request: Start) => (request.kind === 'agent' ? request.name : String(request.number));
 const nameOf = (request: Start) => (request.kind === 'agent' ? `agent ${request.name}` : `${request.kind} #${request.number}`);
@@ -43,7 +43,8 @@ async function spawn($: EngineInterface, cwd: string, request: Start, name: stri
     await markRefused($, request.stateFile, 'unregistered', worker.error);
     return;
   }
-  const { deny, agentId } = await $.agent.spawn({ prompt: task, description: name, subagentType: worker.agent, cwd: request.dir });
+  const model = request.kind === 'agent' ? request.model : undefined;
+  const { deny, agentId } = await $.agent.spawn({ prompt: task, description: name, subagentType: worker.agent, cwd: request.dir, ...(model ? { model } : {}) });
   if (deny) {
     const kind = spawnDenied($, name, deny);
     $.ui.toast(`tf: no agent on ${target}: ${FAILED[kind]}`, REFUSED_TOAST);
