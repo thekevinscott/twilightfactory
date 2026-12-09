@@ -26,30 +26,14 @@
         <nav class="pages"><a href="/">review</a><a href="/files/">files</a><a href="/system/" aria-current="page">system</a></nav>
       </header>
       <main id="system" class="system" aria-label="system canvas"></main>
+      <script type="module" src="/system-page.js"></script>
     </section>
     <script type="module">
-      import { mountCanvas, systemView } from '/system.js';
-
-      const canvas = mountCanvas(document.querySelector('#system'));
-      // The loop answers from what it holds, so a poll sends nothing to GitHub.
-      const POLL_MS = 3000;
-
-      const show = text => canvas.replaceChildren(Object.assign(document.createElement('p'), { className: 'empty', textContent: text }));
-
-      const load = async () => {
-        const answer = await fetch('/api/system');
-        const body = await answer.json();
-        if (!answer.ok) { throw new Error(body.error ?? `the system view answered ${answer.status}`); }
-        canvas.innerHTML = systemView(body);
-      };
-
-      const poll = () => load().catch(error => show(error.message)).finally(() => setTimeout(poll, POLL_MS));
-      poll();
-    </script>
-    <script type="module">
       import { mountChat } from '/chat.js';
+      import { mountTabs } from '/tabs.js';
 
       mountChat(document.querySelector('.chat'));
+      mountTabs();
     </script>
   </body>
 </html>
