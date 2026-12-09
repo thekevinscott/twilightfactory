@@ -1,4 +1,6 @@
 import { escapeHtml } from '/html.js';
+import { failureRows } from '/failure-rows.js';
+import { linkTo, repoUrl } from '/links.js';
 
 // tf's mod pane drawn from the loop's snapshot, as mod/hooks/status-row.tsx, issue-list.tsx and columns.tsx draw it in
 // the terminal (#2103). The mod's helpers import Claude Code's engine, so the labels are kept here in step with them.
@@ -183,6 +185,15 @@ const pullRequestLabel = issue => {
   return issue.status === 'STUCK' ? `#${issue.pullRequests[0]} stuck` : `#${issue.pullRequests[0]}`;
 };
 
+// The site has no pull request page, so the cell links to it on GitHub.
+const prCell = (snapshot, issue, style) => {
+  const text = pullRequestLabel(issue);
+  const base = hasPullRequest(issue) ? repoUrl(snapshot, issue) : undefined;
+  const inner = base ? linkTo(`${base}/pull/${issue.pullRequests[0]}`, escapeHtml(text)) : escapeHtml(text);
+  const cellStyle = hasPullRequest(issue) ? style : { dimColor: Boolean(text) };
+  return `<span class="${['pr', tone(cellStyle)].filter(Boolean).join(' ')}">${inner}</span>`;
+};
+
 const isEpicRow = (issue, epic) => epic === undefined && (issue.subIssues?.length ?? 0) > 0;
 
 // The list's rows, top to bottom: an open epic's toggle for its closed sub-issues, then the sub-issues it shows.
@@ -216,16 +227,14 @@ const closedToggle = (epic, shown) => {
   ].join('');
 };
 
-const issueRow = ({ issue, epic }, open) => {
+const issueRow = (snapshot, { issue, epic }, open) => {
   const style = { dimColor: issue.state === 'closed' };
-  const pr = pullRequestLabel(issue);
   const disclosureClass = ['plain', 'disclosure', tone(style)].filter(Boolean).join(' ');
   const disclosure = isEpicRow(issue, epic)
     ? `<button type="button" class="${disclosureClass}" data-epic="${issue.number}">${open.has(issue.number) ? '▾' : '▸'}</button>`
     : '<span class="disclosure"></span>';
   const count = issue.progress ? ` (${issue.progress.done}/${issue.progress.total})` : '';
   const note = issue.note ? span('note', `  ${issue.note}`, { dimColor: true }) : '';
-  const prCell = span('pr', pr, hasPullRequest(issue) ? style : { dimColor: Boolean(pr) });
   const title = span('title', `#${issue.number} ${issue.title}${count}`, style);
   return [
     `<div class="${['issue-row', epic === undefined ? '' : 'sub', tone(style)].filter(Boolean).join(' ')}" data-number="${issue.number}">`,
@@ -233,7 +242,7 @@ const issueRow = ({ issue, epic }, open) => {
     lead(unclaimed(issue) ? '' : rowIcon(issue), unclaimed(issue) ? EMPTY : FULL, style, dotStyle(issue, style)),
     epic === undefined ? '' : `<span class="indent">${SUB_INDENT}</span>`,
     `<span class="text">${title}${note}</span>`,
-    prCell,
+    prCell(snapshot, issue, style),
     '</div>',
   ].join('');
 };
@@ -244,11 +253,11 @@ export const issueList = (snapshot, open, withClosed) => {
     return '';
   }
   const header = '<div class="list-header"><span class="issue-header dim">Issue</span><span class="pr-header dim">PR</span></div>';
-  const body = rows.map(each => (each.toggle ? closedToggle(each.issue, withClosed.has(each.issue.number)) : issueRow(each, open)));
+  const body = rows.map(each => (each.toggle ? closedToggle(each.issue, withClosed.has(each.issue.number)) : issueRow(snapshot, each, open)));
   return `<hr class="rule" />${header}${body.join('')}`;
 };
 
-export const paneView = (snapshot, open, withClosed) => `${statusRow(snapshot)}${issueList(snapshot, open, withClosed)}`;
+export const paneView = (snapshot, open, withClosed) => `${statusRow(snapshot)}${issueList(snapshot, open, withClosed)}${failureRows(snapshot)}`;
 
 // Polls tf's snapshot into `section`; a click on an epic's disclosure or its closed toggle opens or shuts it, kept in
 // this page alone as the pane keeps it in its session.
