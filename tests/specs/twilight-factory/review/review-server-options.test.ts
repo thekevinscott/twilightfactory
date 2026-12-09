@@ -4,6 +4,7 @@
  */
 import { type ChildProcess, execFile, spawn } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
+import { type AddressInfo, createServer } from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
@@ -13,7 +14,14 @@ const cli = fileURLToPath(new URL('../../../../packages/twilight-factory/dist/cl
 
 // Any 127.x address is loopback on Linux, so it stands in for a host like `myhost` that only one machine resolves.
 const HOST = '127.0.0.2';
-const port = () => 45_000 + Math.floor(Math.random() * 5000);
+// A port the system had free on HOST a moment ago, rather than a random one that may be in use (#2342).
+const port = () =>
+  new Promise<number>(resolve => {
+    const probe = createServer().listen(0, HOST, () => {
+      const { port: free } = probe.address() as AddressInfo;
+      probe.close(() => resolve(free));
+    });
+  });
 
 const repoWith = (files: Record<string, string>) => {
   const repo = gitRepo();
@@ -46,7 +54,7 @@ const firstLine = (cwd: string) => {
  * can reach.
  */
 test('The review server listens on the host and port set under [review.server] and prints that URL', async () => {
-  const at = port();
+  const at = await port();
   const cwd = repoWith({ '.twilightfactory.toml': `[review.server]\nhost = "${HOST}"\nport = ${at}\n` });
   const url = await firstLine(cwd);
   expect(url).toBe(`http://${HOST}:${at}/`);
@@ -69,7 +77,7 @@ test('With port 0 under [review.server], the review server listens on a free por
  * one.
  */
 test('A second review server finds the first on the configured host and prints its URL', async () => {
-  const at = port();
+  const at = await port();
   const cwd = repoWith({ '.twilightfactory.toml': `[review.server]\nhost = "${HOST}"\nport = ${at}\n` });
   await firstLine(cwd);
   const { stdout } = await promisify(execFile)('node', [cli, 'review-server'], { cwd, timeout: 15_000 });
@@ -81,7 +89,7 @@ test('A second review server finds the first on the configured host and prints i
  * port.
  */
 test('.twilightfactory.local.toml is read over the committed file key by key', async () => {
-  const at = port();
+  const at = await port();
   const cwd = repoWith({
     '.twilightfactory.toml': `[review.server]\nhost = "127.0.0.3"\nport = ${at}\n`,
     '.twilightfactory.local.toml': `[review.server]\nhost = "${HOST}"\n`,
