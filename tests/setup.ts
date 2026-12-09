@@ -1,5 +1,5 @@
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
-import { existsSync, linkSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync } from 'node:fs';
+import { existsSync, linkSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -7,6 +7,7 @@ import { expect as expectTerminal, Terminal } from 'curtaincall';
 import type { TerminalFactory } from 'curtaincall/vitest';
 import { launch, type Mode, type Proxy as TestProxy, startProxy } from 'test-proxy';
 import { afterAll, afterEach, expect, onTestFinished } from 'vitest';
+import { portFor } from '../packages/twilight-factory/src/loop-port.ts';
 import { label } from '../packages/twilight-factory/src/status-row.ts';
 import { offPath } from './request-paths.ts';
 
@@ -212,26 +213,43 @@ const startLoop = <Env extends Record<string, string | undefined>>(cwd: string, 
   const sockets = path.join(runtime, 'twilightfactory');
   // Synchronous, so a sync caller can wait too. The socket needs only git, not the proxy this blocks.
   const wait = 'for _ in $(seq 150); do ls "$1"/*.sock >/dev/null 2>&1 && exit 0; sleep 0.1; done; exit 1';
-  // Each loop listens in a runtime folder of its own. Once it does, its socket is hard-linked and renamed over the
-  // commands' one, so a read finds the old loop or the new one, never no file (#2415).
-  const begin = () => {
-    const loopRuntime = runtimeDir();
+  // Waits until the port has `$2` listeners, such as `-ge 2`: loops share it while one hands it to the next (#2415).
+  const listeners =
+    '[ -r /proc/net/tcp ] || exit 0; for _ in $(seq 150); do n=$(grep -c " 0100007F:$1 00000000:0000 0A " /proc/net/tcp); [ "$n" $2 ] && exit 0; sleep 0.1; done; exit 1';
+  // The first loop's socket names the port the review site reads, and each later loop serves that port too.
+  let port: number | undefined;
+  // A new loop listens in a runtime folder of its own, beside the old one, and shares its port. Once both answer, its
+  // socket is hard-linked and renamed over the commands' one and the old loop's own, so a read finds the old loop or
+  // the new one, never no file. The old loop sees its socket taken and lets go of the port (#2415).
+  const begin = (previous?: string) => {
+    const loopRuntime = previous === undefined ? runtime : runtimeDir();
     const listening = path.join(loopRuntime, 'twilightfactory');
-    const loop = spawn(cli[0], [...cli.slice(1), 'run'], { cwd, env: { ...loopEnv, XDG_RUNTIME_DIR: loopRuntime }, stdio: 'ignore' });
+    const portEnv = port === undefined ? {} : { TF_LOOP_PORT: String(port) };
+    const loop = spawn(cli[0], [...cli.slice(1), 'run'], { cwd, env: { ...loopEnv, ...portEnv, XDG_RUNTIME_DIR: loopRuntime }, stdio: 'ignore' });
     spawnSync('sh', ['-c', wait, 'sh', listening]);
-    mkdirSync(sockets, { recursive: true });
-    const files = existsSync(listening) ? readdirSync(listening).filter(name => name.endsWith('.sock')) : [];
-    for (const file of files) {
-      const staged = path.join(sockets, `${file}.next`);
-      rmSync(staged, { force: true });
-      linkSync(path.join(listening, file), staged);
-      renameSync(staged, path.join(sockets, file));
+    const [file] = existsSync(listening) ? readdirSync(listening).filter(name => name.endsWith('.sock')) : [];
+    if (file === undefined) {
+      return { loop, socket: undefined };
     }
-    return loop;
+    const socket = path.join(listening, file);
+    port ??= portFor(socket);
+    const hex = port.toString(16).toUpperCase().padStart(4, '0');
+    spawnSync('sh', ['-c', listeners, 'sh', hex, `-ge ${previous === undefined ? 1 : 2}`]);
+    const targets = new Set([path.join(sockets, file), previous ?? socket]).difference(new Set([socket]));
+    for (const target of targets) {
+      const staged = `${target}.next`;
+      rmSync(staged, { force: true });
+      linkSync(socket, staged);
+      renameSync(staged, target);
+    }
+    if (previous !== undefined) {
+      spawnSync('sh', ['-c', listeners, 'sh', hex, '-le 1']);
+    }
+    return { loop, socket };
   };
   const running = [begin()];
   onTestFinished(() => {
-    for (const loop of running) {
+    for (const { loop } of running) {
       loop.kill('SIGKILL');
     }
   });
@@ -240,8 +258,8 @@ const startLoop = <Env extends Record<string, string | undefined>>(cwd: string, 
   // lives on a while, so a read the mod already sent it still gets its answer.
   const restart = () => {
     const old = running.at(-1);
-    running.push(begin());
-    setTimeout(() => old?.kill('SIGKILL'), 10_000).unref();
+    running.push(begin(old?.socket));
+    setTimeout(() => old?.loop.kill('SIGKILL'), 10_000).unref();
   };
   restarts.set(spec.id, restart);
   if (env.TF_JOURNAL !== undefined) {

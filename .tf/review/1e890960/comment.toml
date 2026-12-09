@@ -1,0 +1,17 @@
+target = "file"
+commit = "88775e9e"
+file = "packages/twilight-factory/src/active-session.ts"
+line = 113
+column = 1
+level = 1
+comment = """
+tf's loop changes in three ways so the test harness can swap loops with no gap on the review site's port (#2415):
+
+- On Linux, the loop's localhost port is now shared between loops of the same user, rather than held by one while the other retries every 5 seconds.
+- A loop whose socket another live loop has taken over now lets go of the port at once. It notices by watching the socket's folder. If that loop dies, it takes the socket and port back.
+- A new setting, TF_LOOP_PORT, sets which port a loop serves. Only the test harness sets it.
+
+Flagged because it changes how the loop holds the port the review site uses. If two repositories' sockets happen to hash to the same port, both loops now share it, and the review site could get answers from the wrong repository. Before, the second loop just never got the port. Check that the review site still reaches its loop after a restart of tf.
+"""
+source = "issue #2415"
+created = 2026-12-09T23:43:08Z

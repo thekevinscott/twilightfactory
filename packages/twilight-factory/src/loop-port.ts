@@ -8,7 +8,8 @@ const LOOP_PORTS = 10_000;
 // From the socket's path, so whoever finds the socket finds the port, and each runtime dir has its own.
 export const portFor = (socket: string) => FIRST_LOOP_PORT + (createHash('sha256').update(socket).digest().readUInt32BE(0) % LOOP_PORTS);
 
-// Binds the loop's port, trying again while another process holds it, such as the loop this one took over from.
+// Binds the loop's port, trying again while another process holds it, such as the loop this one took over from. On
+// Linux a loop of the same user shares it instead, so a new loop answers before the old one lets go (#2415).
 export const listenPort = (port: number, handler: RequestListener, retryMs: number) => {
   let server: Server | undefined;
   let retry: NodeJS.Timeout | undefined;
@@ -21,7 +22,7 @@ export const listenPort = (port: number, handler: RequestListener, retryMs: numb
         retry = setTimeout(bind, retryMs).unref();
       }
     });
-    next.listen(port, LOOP_HOST);
+    next.listen({ port, host: LOOP_HOST, reusePort: process.platform === 'linux' });
   };
   bind();
   return {
