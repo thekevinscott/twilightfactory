@@ -157,13 +157,34 @@
     outline: 1px solid rgb(255 181 71);
   }
 
-  .mod-pane .pane-notice {
+  .mod-pane .toast {
     margin: 0;
     white-space: normal;
   }
 
-  .mod-pane .pane-notice:empty {
-    display: none;
+  .mod-pane .pane-search:not([hidden]) {
+    display: flex;
+    margin-block: 0.3rem;
+  }
+
+  .mod-pane .pane-search label {
+    display: flex;
+    flex: 1;
+    gap: 1ch;
+  }
+
+  .mod-pane .pane-search input {
+    flex: 1;
+    background: none;
+    border: 1px solid var(--rule);
+    color: var(--ink);
+    font: inherit;
+  }
+
+  .mod-pane .run-menu {
+    margin: 0;
+    padding: 0;
+    list-style: none;
   }
 
   .mod-pane .pane-popover {
