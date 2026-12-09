@@ -15,8 +15,6 @@ const settings = atom({ plugin: 'tf', key: 'settings' } as const, { open: false 
 
 const REFOCUS_MS = 50;
 
-export const SETTINGS_ICON = '⚙';
-
 const NONE = 'No settings yet.';
 
 const ESC_HINT = 'Esc close';

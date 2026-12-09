@@ -1,19 +1,20 @@
 import { atom, read, update } from 'claude-code';
 import type { EngineInterface, Register, UiPressArgument } from 'claude-code';
 
-import { DISCLOSURE_CELLS, EMPTY, FULL, LEAD_CELLS, lead } from './columns';
-import type { Style } from './columns';
+import { DISCLOSURE_CELLS, LEAD_CELLS, lead } from './columns';
 import { spinFrame } from './fade';
-import { cells, clip, fitTo, progressText, statusParts } from './format';
+import { cells, clip, fitTo } from './format';
 import { MENU, menuItems, runChoice } from './menu';
+import { PASSING, REVIEW, ROBOT, SEPARATOR, SETTINGS_ICON, mainDot, mainDotStyle, progressText, releaseLabel as idleRelease, statusParts } from './pane-look';
+import type { Style } from './pane-look';
 import { PANE, TITLE, resize, session } from './pane';
 import type { Render$, Ui } from './pane';
 import { cut } from './release';
 import { kindOf } from './table';
 import type { Arrow } from './table';
 import { openReview } from './review';
-import { ROBOT, openScheduled, scheduledOpen } from './scheduled';
-import { SETTINGS_ICON, openSettings, settingsOpen } from './settings';
+import { openScheduled, scheduledOpen } from './scheduled';
+import { openSettings, settingsOpen } from './settings';
 import type { Opened, Release, Review, RunMenu, Snapshot } from '../types';
 
 const menu = atom({ plugin: 'tf', key: 'menu' } as const, { open: false } as RunMenu, { shape: 'menu-1' });
@@ -22,37 +23,11 @@ const opened = atom({ plugin: 'tf', key: 'opened' } as const, { number: 0 } as O
 
 const GAP = 2;
 
-const REVIEW = 'review';
+const statusDot = (shown: Snapshot, icon: string, now: number) => (session.busy.has('status') ? spinFrame(now, session.spinFrame) : mainDot(shown, icon));
 
-const statusDot = ({ main }: Snapshot, icon: string, now: number) => {
-  if (session.busy.has('status')) {
-    return spinFrame(now, session.spinFrame);
-  }
-  if (main?.running) {
-    return FULL;
-  }
-  return icon === '🟢' ? '' : EMPTY;
-};
+const dotStyle = (shown: Snapshot): Style => (session.busy.has('status') ? { color: 'warning' } : mainDotStyle(shown));
 
-// Theme names, so the dot follows Claude Code's light and dark themes (#992).
-const dotStyle = ({ main, failure, error }: Snapshot): Style => {
-  if (session.busy.has('status')) {
-    return { color: 'warning' };
-  }
-  if (failure || error || main?.failing || (main?.fixing?.length ?? 0) > 0) {
-    return { color: 'error' };
-  }
-  return main?.running ? { color: 'success' } : { dimColor: true };
-};
-
-const releaseLabel = ({ due }: Release) => {
-  if (session.busy.has('release')) {
-    return { text: 'releasing…', style: { color: 'warning' } };
-  }
-  return due ? { text: 'release due', style: { bold: true, color: 'warning' } } : { text: 'release', style: { dimColor: true } };
-};
-
-const SEPARATOR = ' · ';
+const releaseLabel = (release: Release) => (session.busy.has('release') ? { text: 'releasing…', style: { color: 'warning' } } : idleRelease(release));
 
 // A running tests run's bar and count after the state, then how many failed and the first failed name, cut to `room`.
 const runProgress = ({ main }: Snapshot, room: number) => {
@@ -107,15 +82,13 @@ export function statusRow($: Render$, ui: Ui, shown: Snapshot, columns: number, 
   const pressScheduled = () => void openScheduled($);
   const { text: releaseText, style: releaseStyle } = releaseLabel(release);
   const settingsCells = GAP + cells(ROBOT) + GAP + cells(SETTINGS_ICON);
-  // The icon and dot sit outside the button, as on the issue rows. The dot is full while tests run on main, and blank
-  // while it passes (#991).
+  // The icon and dot sit outside the button, as on the issue rows.
   const parts = statusParts(shown);
   // No emoji before tf's first state: the pane's first paint of a terminal-narrow emoji shifts the row a cell left, and
   // later redraws leave that paint's cells behind (#719).
   const icon = shown.main ? parts.icon : '';
   const stateLabel = parts.text;
-  // A passing main reads only its icon, which sits outside the button, so the ring would have nothing to draw (#1068).
-  const fullState = stateLabel || 'passing';
+  const fullState = stateLabel || PASSING;
   const dot = statusDot(shown, icon, now);
   const rest = GAP + cells(REVIEW) + GAP + cells(releaseText) + settingsCells;
   const progress = runProgress(shown, columns - LEAD_CELLS - cells(fullState) - rest);
