@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { type IncomingMessage, ServerResponse } from 'node:http';
 import { fileURLToPath } from 'node:url';
 import { createServer, type Plugin, type ProxyOptions, type ServerOptions } from 'vite';
-import { loopUrl } from './active-session.js';
+import { askLoop, loopUrl } from './active-session.js';
 import { loadConfig } from './config.js';
 import { githubRepo } from './github-repo.js';
 
@@ -74,10 +74,11 @@ const toLoop = (repo: string): ProxyOptions => ({
 
 const RETRY_MS = 1000;
 
-// Only the loop watches the review files (#1474). Undefined when no loop answers.
+// Only the loop watches the review files (#1474). Undefined when no loop answers. Over the socket, since fetch
+// would send a localhost URL through any HTTP proxy the environment names.
 const changed = async (repo: string, seen: number) => {
-  const answer = await fetch(new URL(`reviews/changed?seen=${seen}`, loopUrl(repo))).catch(() => undefined);
-  return answer?.ok ? ((await answer.json()) as { count: number }).count : undefined;
+  const answer = await askLoop(repo, 'GET', `/reviews/changed?seen=${seen}`).catch(() => undefined);
+  return answer?.status === 200 ? (answer.body.count as number) : undefined;
 };
 
 // Waits for the loop's first count before the server listens, so a change made once the URL prints reaches the page.
