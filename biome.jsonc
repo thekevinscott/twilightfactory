@@ -27,6 +27,11 @@
   },
   "overrides": [
     {
+      // Biome's CSS format puts each declaration on its own line, so a stylesheet's length tracks its rules, not its complexity.
+      "includes": ["**/*.css"],
+      "linter": { "rules": { "style": { "noExcessiveLinesPerFile": "off" } } }
+    },
+    {
       // Biome's markdown formatter breaks YAML frontmatter; an agent file with a blank line after `---` is dropped by Claude Code (#1882).
       "includes": ["packages/docs/internals/*.md", "packages/twilight-factory/mod/**/*.md"],
       "formatter": { "enabled": false }

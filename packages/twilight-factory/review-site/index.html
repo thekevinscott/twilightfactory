@@ -10,7 +10,7 @@
   <body>
     <header class="masthead">
       <h1>twilight <b>factory</b> · review</h1>
-      <nav class="pages"><a href="/" aria-current="page">review</a><a href="/files/">files</a></nav>
+      <nav class="pages"><a href="/" aria-current="page">review</a><a href="/files/">files</a><a href="/system/">system</a></nav>
       <svg class="skyline" viewBox="0 0 1200 56" preserveAspectRatio="none" aria-hidden="true">
         <path d="M0 56V40h60V28h22v12h48V18h14V6h10v12h14v22h70V30l30-12v12l30-12v12l30-12v22h90V22h18V2h10v20h18v18h120V32h40V14h12v18h60V36l26-10v10l26-10v10l26-10v30h90V24h16V10h10v14h16v32h100V34h50V20h14v14h60V56Z" />
         <rect class="lamp" x="152" y="10" width="3" height="3" />
@@ -18,6 +18,7 @@
         <rect class="lamp" x="1003" y="14" width="3" height="3" />
       </svg>
     </header>
+    <label class="show-hidden"><input type="checkbox" data-show-hidden /> show hidden files</label>
     <nav class="deck" aria-label="review files">
       <button type="button" data-step="-1" aria-label="previous">&larr;</button>
       <button type="button" data-step="1" aria-label="next">&rarr;</button>
@@ -44,6 +45,7 @@
       const main = document.querySelector('#reviews');
       const back = document.querySelector('[data-step="-1"]');
       const forward = document.querySelector('[data-step="1"]');
+      const showHidden = document.querySelector('[data-show-hidden]');
 
       let reviews = [];
       let skipped = [];
@@ -55,8 +57,13 @@
       let merges = new Map();
       const asked = new Set();
 
+      // The URL's fragment names the card on screen (#1947).
+      const fragment = () => decodeURIComponent(location.hash.slice(1));
+      const address = hash => `#${encodeURIComponent(hash)}`;
+
       const show = () => {
         shown = reviews[index]?.hash ?? null;
+        if (shown !== null && fragment() !== shown) { history.replaceState(null, '', address(shown)); }
         back.disabled = index === 0;
         forward.disabled = index >= reviews.length - 1;
         if (reviews.length === 0) {
@@ -64,7 +71,7 @@
           return;
         }
         const review = reviews[index];
-        main.innerHTML = card(review, diffs.get(review.hash), merges.get(review.hash), pullRequests.get(review.hash));
+        main.innerHTML = card(review, diffs.get(review.hash), merges.get(review.hash), pullRequests.get(review.hash), { showHidden: showHidden.checked });
         if (review.commit && !asked.has(review.hash)) { fetchDiff(review.hash); }
         if (review.target === 'pr' && !pullRequests.has(review.hash)) { showPullRequest(review); }
       };
@@ -90,8 +97,20 @@
 
       const move = delta => {
         index = step(index, delta, reviews.length);
+        const hash = reviews[index]?.hash;
+        if (hash !== undefined && hash !== fragment()) { history.pushState(null, '', address(hash)); }
         show();
       };
+
+      const follow = () => {
+        const at = reviews.findIndex(review => review.hash === fragment());
+        if (at !== -1 && at !== index) {
+          index = at;
+          show();
+        }
+      };
+      globalThis.addEventListener('popstate', follow);
+      globalThis.addEventListener('hashchange', follow);
 
       const load = async () => {
         const answer = await fetch('/api/reviews');
@@ -101,13 +120,14 @@
         diffs = new Map();
         merges = new Map();
         asked.clear();
-        const kept = reviews.findIndex(review => review.hash === shown);
+        const kept = reviews.findIndex(review => review.hash === (shown ?? fragment()));
         index = step(kept === -1 ? index : kept, 0, reviews.length);
         show();
       };
 
       back.addEventListener('click', () => move(-1));
       forward.addEventListener('click', () => move(1));
+      showHidden.addEventListener('change', show);
 
       document.addEventListener('keydown', event => {
         if (event.target.closest?.('input, textarea, select')) { return; }

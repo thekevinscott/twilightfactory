@@ -41,7 +41,7 @@ export const FIX_TRAIN_PREFIX = 'train-fix-';
 
 export const fixTrainBranch = (pulls: number[]) => `${FIX_TRAIN_PREFIX}${Math.min(...pulls)}`;
 
-const git = async (cwd: string, ...args: string[]) =>
+export const git = async (cwd: string, ...args: string[]) =>
   (await promisify(execFile)('git', args, { cwd, env: { ...process.env, GIT_TERMINAL_PROMPT: '0' } })).stdout.trim();
 
 const isAncestor = (cwd: string, ancestor: string, descendant: string) =>

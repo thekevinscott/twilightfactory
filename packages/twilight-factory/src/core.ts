@@ -70,7 +70,7 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
       .then(async loaded => {
         // Before the state: a GO draws it and then waits for its run, which held the warning back past the draw.
         screen.warn(loaded.warning);
-        return currentState(token, await inputsFor(token, repo), skipped, draw);
+        return currentState(token, await inputsFor(token, repo), skipped, draw, loaded.merge === 'train');
       })
       .then(draw, (error: unknown) => screen.state(gh.isRateLimit(error) ? pausedLine(error) : `error: ${message(error)}`))
       .then(() => afterState?.(clientFor(token), repo));
@@ -160,7 +160,7 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
         if (!(agentRequests && pullRequests)) {
           return;
         }
-        const launch = (name: string) => requestAgent(agentRequests, { kind: 'agent', name });
+        const launch = (name: string, model?: string) => requestAgent(agentRequests, { kind: 'agent', name, ...(model ? { model } : {}) });
         // An open red issue marks main's tests as failing.
         const failing = () =>
           inputsFor(token, repo)
