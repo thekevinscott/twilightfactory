@@ -1,3 +1,4 @@
+/** tf's core, loop and state reach no Pi module, so they run without the Pi screen (#542). */
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from 'vitest';
@@ -30,6 +31,7 @@ const reached = (entry: string) => {
   return [...packages].filter(([spec]) => spec.startsWith('@earendil-works/')).map(([spec, file]) => `${file} imports ${spec}`);
 };
 
+/** Walks each entry's relative imports, static or dynamic, and lists any `@earendil-works/` package reached. A Pi import there would tie the headless loop to a host it doesn't have. */
 test.each(['core.ts', 'run.ts', 'state.ts'])('%s reaches no Pi module', entry => {
   expect(reached(entry)).toEqual([]);
 });

@@ -1,3 +1,6 @@
+/**
+ * The session's SSH command goes on the loop's unit itself, so it survives systemd's restarts (#1328).
+ */
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -8,7 +11,10 @@ import { startClaude, systemdCalls } from '../../claude-code.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 
-// systemd starts the loop again on new code after the mod has unset the user manager's copy (#1328).
+/**
+ * systemd starts the loop again on new code after the mod has unset the user manager's copy (#1328). Only a `--setenv` on
+ * the unit carries the key through that.
+ */
 test("It puts the session's SSH command on tf's loop's unit, so the loop keeps it when systemd starts it again on new code", async ({ terminal }) => {
   const calls = path.join(mkdtempSync(path.join(tmpdir(), 'tf-systemd-')), 'argv');
   const { log } = await proxyRequests();

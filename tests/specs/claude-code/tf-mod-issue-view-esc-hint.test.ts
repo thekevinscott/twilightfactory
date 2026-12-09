@@ -1,3 +1,4 @@
+/** The issue view's layout: an Esc hint in place of a back row, and the ring on its first action (#657). */
 import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
@@ -13,6 +14,10 @@ const holdsFocus = (term: ReturnType<typeof startClaude>, text: string) => () =>
   return cells.length > 0 && cells.every(({ row, col }) => term._getCharAt(row, col).reverse);
 };
 
+/**
+ * A back row took a ring stop for what Esc already does, so the view hints Esc and puts the ring on start agent
+ * (#657).
+ */
 test('The issue view has no back row: it hints Esc back and opens with the ring on start agent', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const term = startClaude(terminal, { mod, env: { ...proxyEnv('claude-code/issue-view', log), GH_TOKEN: 'gho_mod' }, cols: 160, cwd: gitRepo() });

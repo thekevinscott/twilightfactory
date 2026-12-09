@@ -1,3 +1,6 @@
+/**
+ * main's reads jump the GitHub client's queue. With few calls left, the pool spaces calls out, and many agents' reads fill its queue (#1848).
+ */
 import * as gh from 'twilight-gh';
 import { afterEach, expect, test, vi } from 'vitest';
 import { mainInputs, readState } from '../../../../packages/twilight-factory/src/current-state.ts';
@@ -10,8 +13,7 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-// #1848: with few calls left, the pool spaces its calls out, and many agents' reads fill its queue. A failed run on main
-// must still read as failing within one tick.
+/** 100 calls are left over 30s, one every 300ms, and 100 other reads are queued ahead. main's urgent client must still read the failed run within one tick (#1848). */
 test("A failed run on main reads as failing within one tick while the client's queue is busy with other reads", async () => {
   vi.stubEnv('TF_INPUT_WAIT_MS', '5000');
   const session = proxySession('run/red-main');

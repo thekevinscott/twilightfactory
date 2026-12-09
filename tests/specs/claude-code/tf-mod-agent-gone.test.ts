@@ -1,3 +1,6 @@
+/**
+ * How tf decides an issue's agent is still alive: by its subagent's transcript, not the session's agent list (#1056, #1060).
+ */
 import { execFileSync } from 'node:child_process';
 import { cpSync, createWriteStream, globSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -7,13 +10,13 @@ import { test } from 'curtaincall/vitest';
 import { expect, onTestFinished, vi } from 'vitest';
 import { startClaude } from '../../claude-code.ts';
 
-// #1056, #1060: "Agent process alive?" follows the subagent's own transcript, not the session's list of agents. A
-// working state file loses its pid once the transcript of the subagent it names has been quiet for TF_HUNG_MS, and
-// keeps it while that transcript is fresh, whether or not the session lists the subagent.
-
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 const root = fileURLToPath(new URL('../../../', import.meta.url));
 
+/**
+ * "Agent process alive?" follows the subagent's own transcript. A quiet transcript drops the pid so tf restarts the agent;
+ * a fresh one keeps it, whether or not the session lists the subagent (#1056, #1060).
+ */
 test("A working state file loses its pid once its subagent's transcript is quiet past TF_HUNG_MS, and keeps it while the transcript is fresh, listed or not", async ({
   terminal,
 }) => {

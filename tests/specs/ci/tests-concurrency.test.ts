@@ -1,3 +1,6 @@
+/**
+ * How a new tests run treats one already running on the same branch (#1780).
+ */
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import { parse } from 'yaml';
@@ -20,12 +23,14 @@ const cancels = (ref: string): boolean => {
   return op === '==' ? ref === other : ref !== other;
 };
 
+/** A new push to a branch makes its old run useless, so the old one stops and frees a runner. */
 test('A tests run on a pull request branch cancels the in-progress run for that branch', () => {
   // biome-ignore lint/suspicious/noTemplateCurlyInString: a GitHub Actions expression, not a JS template.
   expect(concurrency.group).toBe('tests-${{ github.ref }}');
   expect(cancels('refs/heads/issue-1773')).toBe(true);
 });
 
+/** Every head of main gets its own run, since tf tests each one; a newer push must not cancel an older run. */
 test('A tests run on main never cancels the in-progress run on main', () => {
   expect(cancels('refs/heads/main')).toBe(false);
 });

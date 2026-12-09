@@ -1,3 +1,7 @@
+/**
+ * The `/flakes` command, which starts an agent that reads `tests.yml`'s history on `main` to find flaky tests (#520). A fake model
+ * served from the fixture stands in for Claude.
+ */
 import { cpSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -15,8 +19,10 @@ const agentDir = () => {
 
 const asksTheModel = ({ url }: { url: string }) => url.startsWith('https://llm.fixture/');
 
-// The fake model's first turn lists tests.yml's history on main with tf's tool, its second stops (#520).
-// Each turn's request carries the result of the turn before.
+/**
+ * The fake model's first turn lists the runs with tf's tool and its second stops. Each turn's request carries the result of the turn
+ * before, so the second request holds the run list (#520).
+ */
 test('/flakes starts the flake auditor, which reads the history of tests runs on main', async ({ terminal }) => {
   const requests = await proxyRequests();
   const { term } = await startTf(terminal, {

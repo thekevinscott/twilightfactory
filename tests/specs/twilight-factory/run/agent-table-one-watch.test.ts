@@ -1,3 +1,4 @@
+/** tf keeps one dirsql watch on agent state files for the life of the process (#1236). */
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -18,7 +19,7 @@ const open = (cwd: string) => {
   return agentTable(cwd);
 };
 
-// #1236: one dirsql watch for the life of the process; closing a listener drops its subscription, not the watch.
+/** Closing a listener drops its subscription, not the watch (#1236). A table opened and closed three times still delivers the next agent's end, through the first watch. */
 test('Agent ends reach a listener through one dirsql watch, however often the agent table opens and closes', async () => {
   const root = mkdtempSync(path.join(tmpdir(), 'tf-one-watch-'));
   execFileSync('git', ['init', '-q'], { cwd: root });

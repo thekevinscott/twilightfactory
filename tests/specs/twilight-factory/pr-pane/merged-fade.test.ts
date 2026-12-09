@@ -1,3 +1,7 @@
+/**
+ * Issue rows whose pull request merged turn purple, hold, then fade out, so Kevin sees what landed before it leaves
+ * the list (#367).
+ */
 import { vi } from 'vitest';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
@@ -35,6 +39,7 @@ const highlighted = (term: Term, title: string) =>
     }
   });
 
+/** Both merged rows show ✅ and then leave the pane, while the issue that stays open is untouched. */
 test('Merged issue rows turn purple, then disappear once they have faded', async ({ terminal }) => {
   const { term, merge } = await pane(terminal);
   merge();
@@ -45,6 +50,7 @@ test('Merged issue rows turn purple, then disappear once they have faded', async
   await expectTerminal(term.getByText(/#39\s+●\s+Stays open/)).toBeVisible();
 }, 30_000);
 
+/** A row under the highlight doesn't fade from under Kevin. It fades once he moves off it. */
 test('A selected merged row stays at full purple while selected, and fades out once the selection moves off', async ({ terminal }) => {
   const { term, merge } = await pane(terminal);
   term.keyUp();
@@ -60,7 +66,7 @@ test('A selected merged row stays at full purple while selected, and fades out o
   await expectTerminal(term.getByText('Merges second')).notToBeVisible({ timeout: (HOLD_MS + FADE_MS) * 3 });
 }, 40_000);
 
-// #457: a merged row holds at full purple before it starts to fade.
+/** A merged row holds at full purple before it starts to fade, so a merge is not gone before Kevin can see it (#457). */
 test('A merged issue row holds at full purple, then fades out', async ({ terminal }) => {
   const hold = 1500;
   const fade = 300;

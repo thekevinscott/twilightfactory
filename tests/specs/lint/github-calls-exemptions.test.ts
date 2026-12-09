@@ -1,3 +1,6 @@
+/**
+ * The lint rule against raw GitHub calls has no exempt files (#1466).
+ */
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from 'vitest';
@@ -24,6 +27,7 @@ const githubCalls = config.overrides
   .flatMap(({ plugins = [] }) => plugins)
   .find((plugin): plugin is Plugin => typeof plugin !== 'string' && plugin.path.endsWith('github-calls.grit'));
 
+/** Every GitHub call goes through packages/gh. An exempt path would let a direct call back in unseen. */
 test('Lint checks every tf source file for raw GitHub calls, with no file exempt', () => {
   expect(githubCalls?.includes ?? ['**']).toEqual(['**']);
 });

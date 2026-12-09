@@ -1,3 +1,6 @@
+/**
+ * How long a GitHub call waits behind the loop's paced GraphQL queue, with GitHub answering at once so the time is tf's own (#1378).
+ */
 import { randomUUID } from 'node:crypto';
 import { expect, test } from 'vitest';
 import * as gh from '../../packages/gh/src/index.ts';
@@ -20,6 +23,7 @@ const timed = async (send: () => Promise<unknown>) => {
   return Math.round(performance.now() - started);
 };
 
+/** A write such as turning auto-merge on must not wait in line behind the loop's reads. One took four minutes before (#1375). */
 test(`a write behind ${QUEUED} queued GraphQL queries of the loop answers within ${WAIT_MS}ms`, { timeout: 30_000 }, async () => {
   const token = randomUUID();
   const loop = gh.client(token, { request: { fetch: answering() } });
@@ -31,6 +35,7 @@ test(`a write behind ${QUEUED} queued GraphQL queries of the loop answers within
   expect(elapsed, "ms for a write behind the loop's queries").toBeLessThanOrEqual(WAIT_MS);
 });
 
+/** The `/state` socket uses its own unpaced client on the same token, so it answers within its deadline while the loop is busy (#1375). */
 test(`/state's client answers ${QUEUED} GraphQL queries behind ${QUEUED} queued ones of the loop within ${WAIT_MS}ms`, { timeout: 30_000 }, async () => {
   const token = randomUUID();
   const loop = gh.client(token, { request: { fetch: answering() } });

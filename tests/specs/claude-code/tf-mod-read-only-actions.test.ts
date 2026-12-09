@@ -1,3 +1,7 @@
+/**
+ * What Kevin starts by hand from the pane or a command; a session that isn't the active one says so and writes nothing
+ * (#625).
+ */
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -5,8 +9,6 @@ import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
 import { expect, vi } from 'vitest';
 import { startReadOnly } from '../../claude-code.ts';
-
-// What Kevin starts by hand from the pane or a command; a session that isn't the active one says so and writes nothing (#625).
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 
@@ -33,6 +35,9 @@ const openIssue = async (term: Awaited<ReturnType<typeof startReadOnly>>['term']
 
 const toModel = (log: string, text: string) => requestLog(log).filter(({ url, body }) => url.includes('/v1/messages') && body.includes(text));
 
+/**
+ * Pressing `a` on issue #91 shows the fixed read-only label and adds no worktree or model call.
+ */
 test("A read-only session starts no agent from the issue's start agent button", async ({ terminal }) => {
   const { term, log, cwd } = await startReadOnly(terminal, { mod, fixture: 'claude-code/issue-view' });
   await openIssue(term, '#91 Open and in review');

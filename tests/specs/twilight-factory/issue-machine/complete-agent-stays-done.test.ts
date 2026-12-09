@@ -1,11 +1,12 @@
+/**
+ * An issue's agent that ends with no commits and no blocker gets nothing posted and no label, and starts again, so no
+ * issue rests (#1463). This replaced #1450, which posted the agent's comment and labeled the issue complete.
+ */
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, test } from 'vitest';
 import { issueMachines } from '../../../../packages/twilight-factory/src/issue-machines.ts';
 import { checkout, fakeGitHub, repo } from '../implementors/fakes.ts';
-
-// #1450 had a finished agent's comment posted and its issue labeled complete. #1463 drops both: an issue's agent that
-// ends with no commits and no blocker gets nothing posted and no label, and starts again, so no issue rests.
 
 type Handler = (event: { type: string; key: string; data: unknown; via: 'poll' }) => unknown;
 
@@ -36,6 +37,10 @@ const issue = (number: number, labels: string[] = []) => ({
   url: `https://github.com/${repo}/issues/${number}`,
 });
 
+/**
+ * An issue's agent never comments, so a comment.md it leaves behind is ignored and tf writes nothing to GitHub. The
+ * agent restarts once, with its tries count raised, rather than on every tick.
+ */
 test('A complete agent with no commits posts nothing, labels nothing and starts again', async () => {
   const { cwd } = checkout();
   const source = events();

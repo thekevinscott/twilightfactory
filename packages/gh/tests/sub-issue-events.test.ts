@@ -1,3 +1,4 @@
+/** Specs for sub_issues events, which the issue machine uses to close an epic once all its sub-issues have closed (#793). */
 import { Webhooks } from '@octokit/webhooks';
 import { expect, test, vi } from 'vitest';
 import type * as gh from '../src/index.js';
@@ -16,6 +17,7 @@ const described = (seen: gh.GitHubEvent[]) =>
     return `${type} ${parent}/${sub} ${subIssues.open}/${subIssues.total}`;
   });
 
+/** A restarted tf has no memory, so the first poll replays each epic's sub-issues with the epic's open and total counts. */
 test("the first poll fires each sub-issue of an open epic as added, with the epic's counts", async () => {
   const { hub, state, requested } = setup();
   state.issues = [issue(1), issue(2), issue(3, { state: 'closed', closed_at: now() }), issue(4)];
@@ -41,6 +43,7 @@ const watching = async (subIssues: number[]) => {
   return { hub, state, seen };
 };
 
+/** The counts carried by the event are those after the change, so the machine needs no second read. */
 test("adding a sub-issue fires added, with the epic's counts after it", async () => {
   const { hub, state, seen } = await watching([]);
   const at = now();
@@ -51,6 +54,7 @@ test("adding a sub-issue fires added, with the epic's counts after it", async ()
   expect(described(seen)).toEqual(['sub_issues.sub_issue_added 1/3 1/1']);
 });
 
+/** Closing every sub-issue brings the epic's open count to zero, which is what closes the epic. */
 test("closing and reopening a sub-issue fire, so the epic's open count reaches zero", async () => {
   const { hub, state, seen } = await watching([2, 3]);
   const closing = now();
@@ -68,6 +72,7 @@ test("closing and reopening a sub-issue fire, so the epic's open count reaches z
   expect(described(seen)).toEqual(['sub_issues.sub_issue_closed 1/2 0/2', 'sub_issues.sub_issue_closed 1/3 0/2', 'sub_issues.sub_issue_reopened 1/3 1/2']);
 }, 10_000);
 
+/** A removed sub-issue no longer lists its epic, so the event names the epic it was last seen under. */
 test('removing a sub-issue fires removed, from the epic it was last seen under', async () => {
   const { hub, state, seen } = await watching([2, 3]);
   const at = now();
@@ -78,6 +83,7 @@ test('removing a sub-issue fires removed, from the epic it was last seen under',
   expect(described(seen)).toEqual(['sub_issues.sub_issue_removed 1/3 1/1']);
 });
 
+/** Comments and sub-issues ride one query per poll, to save rate limit. */
 test('comments and sub-issues of one poll share one GraphQL query', async () => {
   const { hub, state, requests, requested } = setup();
   state.issues = [issue(1), issue(2)];
@@ -94,6 +100,7 @@ test('comments and sub-issues of one poll share one GraphQL query', async () => 
   expect(requests.filter(({ url }) => url.endsWith('/graphql')).length - before).toBe(1);
 });
 
+/** An epic on a quiet repo must poll for free, with every read a 304. */
 test('an unchanged repo with an epic costs zero rate-limited calls per poll', async () => {
   const { hub, state, requests } = setup();
   state.issues = [issue(1), issue(2), issue(3, { state: 'closed', closed_at: now() })];
@@ -107,6 +114,7 @@ test('an unchanged repo with an epic costs zero rate-limited calls per poll', as
   expect(requests.slice(settled).filter(({ status }) => status !== 304)).toEqual([]);
 });
 
+/** A webhook and the poll that sees the same change must fire once, or the epic check would run twice. */
 test('a sub_issues webhook and the poll that follows it fire once', async () => {
   const { hub, state, requested } = setup({ secret });
   state.issues = [issue(1), issue(2)];

@@ -1,8 +1,7 @@
+/** No pull request waits on Kevin, so an open draft goes ready with auto-merge on, approved or not (#1233). */
 import { expect, test } from 'vitest';
 import { type OpenPullRequest, tickPullRequest, tickPullRequests } from '../../../../packages/twilight-factory/src/pull-request-tick.ts';
 import { fakeGitHub, repo, type Request } from '../implementors/fakes.ts';
-
-// #1233: no pull request waits on Kevin, so an open draft goes ready with auto-merge on, approved or not.
 
 const draft = (): OpenPullRequest => ({
   number: 41,
@@ -44,6 +43,7 @@ const github = () =>
 
 const mutations = (requests: Request[]) => requests.filter(({ url }) => url.endsWith('/graphql')).map(({ body }) => String(body?.query));
 
+/** A draft can't auto-merge, so it is marked ready first and auto-merge goes on after. */
 test('A draft with no review is marked ready, then set to auto-merge', async () => {
   const fake = github();
   expect(await tickPullRequest({ github: fake.github, repo, cwd: '.' }, draft())).toBe('SET_TO_AUTOMERGE');
@@ -52,12 +52,14 @@ test('A draft with no review is marked ready, then set to auto-merge', async () 
   expect(autoMerge).toMatch(/enablePullRequestAutoMerge/);
 });
 
+/** Reviews no longer decide anything, so tf spends no request on them. */
 test('A draft is never read for reviews', async () => {
   const fake = github();
   await tickPullRequest({ github: fake.github, repo, cwd: '.' }, draft());
   expect(fake.requests.filter(({ url }) => url.includes('/reviews'))).toEqual([]);
 });
 
+/** Drafts are part of the open pull requests tf ticks, not skipped. */
 test('tf ticks open drafts, so each is marked ready and set to auto-merge', async () => {
   const fake = github();
   await tickPullRequests({ github: fake.github, repo, cwd: '.' }, (_number, error) => {

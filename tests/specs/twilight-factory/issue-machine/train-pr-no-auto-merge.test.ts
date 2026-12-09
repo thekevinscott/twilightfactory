@@ -1,3 +1,4 @@
+/** Under merge = "train", a train lands the issue's pull request, so tf's loop opens it without auto-merge (#1864). */
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -5,8 +6,6 @@ import { expect, test, vi } from 'vitest';
 import * as gh from 'twilight-gh';
 import { issueMachines } from '../../../../packages/twilight-factory/src/issue-machines.ts';
 import { checkout, git, type Request, repo } from '../implementors/fakes.ts';
-
-// #1864: under merge = "train", a train lands the issue's pull request, so tf's loop opens it without auto-merge.
 
 const answer = ({ url, body }: Request) => {
   if (/\/pulls(?:\?|$)/.test(url)) {
@@ -31,6 +30,10 @@ const answer = ({ url, body }: Request) => {
   return { data: {} };
 };
 
+/**
+ * The loop never passed the merge setting to an issue's delivery, so it turned auto-merge on under trains too. That let
+ * a pull request land beside the train, untested with its batch.
+ */
 test('Under merge = train, delivering an issue opens its pull request without auto-merge', { timeout: 60_000 }, async () => {
   const { cwd } = checkout();
   writeFileSync(path.join(cwd, '.twilightfactory.toml'), 'merge = "train"\n');

@@ -1,3 +1,4 @@
+/** The e key expands and collapses epics in the pane (#1030). */
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall';
@@ -38,6 +39,7 @@ const onEpic = async (terminal: Parameters<typeof startClaude>[0], env: Record<s
   return { term };
 };
 
+/** One key both ways, with the bar naming the next action, so Kevin can see what e will do (#1030). */
 test("e on an epic's row expands and collapses it, and the bar names the key", async ({ terminal }) => {
   const { term } = await onEpic(terminal);
   await expectTerminal(term.getByText('e expand')).toBeVisible();
@@ -52,6 +54,9 @@ test("e on an epic's row expands and collapses it, and the bar names the key", a
   await expectTerminal(term.getByText('e expand')).toBeVisible();
 }, 60_000);
 
+/**
+ * The disclosure cell is drawn, not a stop for the ring; landing there would leave the bar with no row's keys (#1030).
+ */
 test("Left on an epic's row keeps the ring on the epic, never on its disclosure cell", async ({ terminal }) => {
   const { term } = await onEpic(terminal);
   term.write('\x1b[D');
@@ -60,6 +65,7 @@ test("Left on an epic's row keeps the ring on the epic, never on its disclosure 
   expect(anyFocus(term, '▸')).toBe(false);
 }, 60_000);
 
+/** e has nothing to expand on a plain issue, so the bar does not offer it and the key is a no-op (#1030). */
 test('A row that is no epic leaves e off the bar, and e there does nothing', async ({ terminal }) => {
   const { term } = await onEpic(terminal);
   term.write('\x1b[B');
@@ -72,13 +78,17 @@ test('A row that is no epic leaves e off the bar, and e there does nothing', asy
   expect(holdsFocus(term, '#90 A plain issue')()).toBe(true);
 }, 60_000);
 
+/** e took over expanding, so Enter keeps its usual job and opens the epic's view (#1030). */
 test("Enter on an epic's row opens the epic", async ({ terminal }) => {
   const { term } = await onEpic(terminal);
   term.write('\r');
   await expectTerminal(term.getByText('Esc back')).toBeVisible({ timeout: 15_000 });
 }, 60_000);
 
-// Claude Code reports clicks only in fullscreen.
+/**
+ * The bar's labels are buttons too, so the mouse can do what the key does. Claude Code reports clicks only in
+ * fullscreen (#1030).
+ */
 test("A click on the bar's e expand expands the epic", async ({ terminal }) => {
   const { term } = await onEpic(terminal, { CLAUDE_CODE_NO_FLICKER: '1' });
   await expectTerminal(term.getByText('e expand')).toBeVisible();

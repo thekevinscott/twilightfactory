@@ -1,3 +1,4 @@
+/** New issues reach the pane through a cheap ETag watch on the issue list, not the slow full refresh (#441). */
 import { cpSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -30,7 +31,10 @@ const fileIssue = (dir: string, number: number) => {
   writeFileSync(path.join(dir, `${ISSUES}.headers.json`), JSON.stringify({ etag: '"issues-2"' }));
 };
 
-// The refresh stays at its default of a minute, past the test timeout, so only the watch can show the new issue (#441).
+/**
+ * The refresh stays at its default of a minute, past the test timeout, so only the watch can show the new issue
+ * (#441).
+ */
 test('A newly filed issue shows in the pane within seconds, not at the next refresh', async ({ terminal }) => {
   const dir = fixture();
   const { term } = await startTf(terminal, { fixture: dir, env: { GH_TOKEN: 'gho_issue_watch' }, cols: 100, rows: 30 });

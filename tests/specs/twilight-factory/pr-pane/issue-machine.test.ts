@@ -1,3 +1,7 @@
+/**
+ * Issue rows for issues whose closing pull request is a draft, which show the open-pull-request 🏷️ like any other
+ * (#463, #1233).
+ */
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
 
@@ -13,12 +17,13 @@ const start = async terminal => {
   return term;
 };
 
-// #1233: no pull request waits on Kevin, so an approval line on a draft no longer asks for him.
+/** No pull request waits on Kevin (#1233), so an approval line on a draft no longer asks for him with 🙋. */
 test("An issue whose draft pull request asks for Kevin's approval shows 🏷️, not 🙋", async ({ terminal }) => {
   const term = await start(terminal);
   await expectTerminal(term.getByText(/#55\s+🏷️\s+Its draft waits on Kevin/)).toBeVisible({ timeout: 15_000 });
 }, 30_000);
 
+/** A draft is a pull request in progress, so its issue is no longer shown as untouched. */
 test('An issue whose closing pull request is a draft shows 🏷️, not ●', async ({ terminal }) => {
   const term = await start(terminal);
   await expectTerminal(term.getByText(/#56\s+🏷️\s+Its draft is in progress/)).toBeVisible({ timeout: 15_000 });

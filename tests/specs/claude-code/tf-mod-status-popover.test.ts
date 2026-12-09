@@ -1,3 +1,6 @@
+/**
+ * The status row's menu opens as a popover over the list instead of pushing it down (#950).
+ */
 import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
@@ -34,6 +37,7 @@ const settle = () =>
 
 const rowOf = (term: ReturnType<typeof startClaude>, text: string | RegExp) => term.getByText(text).cells[0]?.row;
 
+/** The #90 row keeps its row when the menu opens, so the list doesn't jump under Kevin's eyes. */
 test('The status row menu opens as a popover over the list, and the rows under it stay where they are', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const term = startClaude(terminal, { mod, env: { ...proxyEnv('pr-pane/status-menu', log), GH_TOKEN: 'gho_mod' }, cols: 160, cwd: gitRepo() });

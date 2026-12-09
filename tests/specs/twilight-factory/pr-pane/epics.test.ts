@@ -1,3 +1,7 @@
+/**
+ * Epics in the pane: collapsed by default with their progress, opened with Right and Left, and drilled into with
+ * Enter. Sub-issues nest under their epic so a big epic doesn't flood the list (#309).
+ */
 import { expect, vi } from 'vitest';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
@@ -33,6 +37,10 @@ const expanded = async terminal => {
   return term;
 };
 
+/**
+ * A collapsed epic shows its count of closed sub-issues, and its children stay off the top level so the list stays
+ * short.
+ */
 test('An epic starts collapsed with its progress, and its sub-issues are not top-level rows', async ({ terminal }) => {
   const term = await onEpic(terminal);
   await expectTerminal(term.getByText(/#90\s+●\s+A plain issue/)).toBeVisible();
@@ -41,6 +49,7 @@ test('An epic starts collapsed with its progress, and its sub-issues are not top
   await expectTerminal(term.getByText('#123')).notToBeVisible();
 });
 
+/** Expanded children sit one row below the epic and further right, and the highlight stays on the epic. */
 test('Right expands an epic to show its sub-issues indented under it', async ({ terminal }) => {
   const term = await expanded(terminal);
   await expectTerminal(term.getByText(/#122\s+●\s+Second child task/)).toBeVisible();
@@ -52,6 +61,7 @@ test('Right expands an epic to show its sub-issues indented under it', async ({ 
   expect(highlighted(term)).toEqual(['#120']);
 });
 
+/** Left undoes Right, with the highlight left on the epic. */
 test('Left collapses an expanded epic', async ({ terminal }) => {
   const term = await expanded(terminal);
   term.keyLeft();
@@ -59,6 +69,7 @@ test('Left collapses an expanded epic', async ({ terminal }) => {
   expect(highlighted(term)).toEqual(['#120']);
 });
 
+/** Left from a child moves the highlight to its epic without collapsing it, so the way back up is one key. */
 test('Left on a sub-issue jumps to its epic', async ({ terminal }) => {
   const term = await expanded(terminal);
   term.keyDown();
@@ -69,6 +80,7 @@ test('Left on a sub-issue jumps to its epic', async ({ terminal }) => {
   await expectTerminal(term.getByText('#122')).toBeVisible();
 });
 
+/** Enter and Right do different things: Enter opens the epic, and the tree is unchanged after Esc. */
 test('Enter on a collapsed epic opens its drilldown and does not expand it', async ({ terminal }) => {
   const term = await onEpic(terminal);
   term.keyEnter();
@@ -79,6 +91,7 @@ test('Enter on a collapsed epic opens its drilldown and does not expand it', asy
   await expectTerminal(term.getByText('#121')).notToBeVisible();
 });
 
+/** Opening and closing the drilldown leaves an expanded epic expanded. */
 test('Enter on an expanded epic opens its drilldown and does not collapse it', async ({ terminal }) => {
   const term = await expanded(terminal);
   term.keyEnter();
@@ -88,6 +101,7 @@ test('Enter on an expanded epic opens its drilldown and does not collapse it', a
   await expectTerminal(term.getByText('#121')).toBeVisible();
 });
 
+/** Enter on a child opens the child's own view, not its epic's. */
 test('Enter on a sub-issue opens that issue', async ({ terminal }) => {
   const term = await expanded(terminal);
   term.keyDown();

@@ -1,3 +1,6 @@
+/**
+ * `install-pre-push.sh` installs a pre-push hook that runs main's signed-commit check no matter what a branch's lefthook.yml says. Each spec runs it in a throwaway clone with a bare remote (#1288).
+ */
 import { spawnSync } from 'node:child_process';
 import { copyFileSync, mkdirSync, mkdtempSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -12,7 +15,7 @@ const run = (cwd: string, cmd: string, ...args: string[]) => spawnSync(cmd, args
 
 const git = (cwd: string, ...args: string[]) => run(cwd, 'git', '-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', ...args);
 
-// A branch that drops the pre-push entry from lefthook.yml still gets main's signed-commit check on push (#1288).
+/** A branch that drops the pre-push entry from lefthook.yml still gets main's signed-commit check on push (#1288). */
 test('After install, a push from a branch without the pre-push entry in lefthook.yml still rejects an unsigned commit', () => {
   const dir = mkdtempSync(join(tmpdir(), 'install-pre-push-'));
   const remote = join(dir, 'remote.git');
@@ -41,7 +44,7 @@ test('After install, a push from a branch without the pre-push entry in lefthook
   expect(push.stderr).toContain(head);
 });
 
-// Any lefthook run syncs hooks when lefthook.yml changes; that sync must not replace the hook above (#1306).
+/** Any lefthook run syncs hooks when lefthook.yml changes. That sync must not replace the installed hook with a branch's looser one (#1306). */
 test('After install, a lefthook hook sync from a branch does not replace the signed-commit check on push', () => {
   const dir = mkdtempSync(join(tmpdir(), 'install-pre-push-'));
   const remote = join(dir, 'remote.git');

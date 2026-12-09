@@ -1,7 +1,6 @@
+/** The review site's cards look like factory tickets, lit by level, with reviewed ones faded back (#1473). */
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
-
-// #1473: the review site's cards look like factory tickets, lit by level, with reviewed ones faded back.
 
 const site = new URL('../../../../packages/twilight-factory/review-site/', import.meta.url);
 const read = (name: string) => readFileSync(new URL(name, site), 'utf8');
@@ -36,6 +35,10 @@ const rules = (css: string, selector: string) =>
     .map(({ groups }) => groups?.body?.trim())
     .join(';');
 
+/**
+ * Level 0 flags need to stand out in a long feed, so each level gets its own class and style. A reviewed card fades
+ * through opacity rather than disappearing.
+ */
 test('A level 0 card carries a marker distinct from a level 4 card, and a reviewed card is drawn dimmed', async () => {
   const card = await loadCard();
   expect(card).toBeTypeOf('function');

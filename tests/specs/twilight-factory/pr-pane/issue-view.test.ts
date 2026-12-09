@@ -1,3 +1,7 @@
+/**
+ * The full-window view of one issue, opened with Enter from the pane, so Kevin can read an issue without leaving tf
+ * (#169).
+ */
 import { expect, vi } from 'vitest';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
@@ -10,7 +14,7 @@ const highlighted = (term: Term, number: string) => {
   return cell !== undefined && term._getCharAt(cell.row, cell.col).reverse;
 };
 
-// Issue #91 in the pr-pane/issue-view fixture has labels, a long markdown body and one comment.
+/** Issue #91 in the pr-pane/issue-view fixture has labels, a long markdown body and one comment. */
 const openIssue = async terminal => {
   const { term } = await startTf(terminal, { fixture: 'pr-pane/issue-view', env: { GH_TOKEN: 'gho_issue' }, cols: 120, rows: 40 });
   await expectTerminal(term.getByText(/#90\s+●/)).toBeVisible();
@@ -25,6 +29,7 @@ const openIssue = async terminal => {
   return term;
 };
 
+/** The view shows the title, labels and body with markdown rendered, and covers the chat behind it. */
 test('Enter on an issue shows it over the whole window', async ({ terminal }) => {
   const term = await openIssue(terminal);
   await expectTerminal(term.getByText(/#91\s+●\s+Open and in review/)).toBeVisible();
@@ -35,6 +40,7 @@ test('Enter on an issue shows it over the whole window', async ({ terminal }) =>
   await expectTerminal(term.getByText('Open since last week')).notToBeVisible();
 });
 
+/** A body longer than the window scrolls with Page Down and Up, down to the comments and back to the top. */
 test('The issue scrolls with the keyboard down to its comments', async ({ terminal }) => {
   const term = await openIssue(terminal);
   await expectTerminal(term.getByText('Last line of the body')).notToBeVisible();
@@ -51,6 +57,7 @@ test('The issue scrolls with the keyboard down to its comments', async ({ termin
   await expectTerminal(term.getByText('What happens')).toBeVisible();
 });
 
+/** Leaving the view keeps Kevin's place in the list, so he can step to the next issue. */
 test('Esc goes back to the pane with the same row selected', async ({ terminal }) => {
   const term = await openIssue(terminal);
   term.keyEscape();

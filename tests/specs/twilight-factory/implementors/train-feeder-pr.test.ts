@@ -1,9 +1,10 @@
+/**
+ * With merge = "train", a train lands the issue's PR, not GitHub's per-PR auto-merge (#1802).
+ */
 import path from 'node:path';
 import { expect, test } from 'vitest';
 import { issueAgent } from '../../../../packages/twilight-factory/src/implementors/issue.ts';
 import { checkout, commitChange, fakeGitHub, git, repo } from './fakes.ts';
-
-// #1802: with merge = "train", a train lands the issue's PR, not GitHub's per-PR auto-merge.
 
 const delivering = () =>
   fakeGitHub(({ url, body }) => {
@@ -29,6 +30,7 @@ const delivering = () =>
 const graphql = (requests: { url: string; body: Record<string, unknown> | undefined }[]) =>
   requests.filter(({ url }) => url.endsWith('/graphql')).map(({ body }) => String(body?.query).match(/(?:query|mutation) (?<name>\w+)/)?.groups?.name);
 
+/** Auto-merge on a feeder would let it land alone and skip the batch's tests. The PR still opens ready and still says `Fixes #N`. */
 test("The issue's DELIVER opens a ready PR that fixes the issue without auto-merge under merge = train", async () => {
   const { cwd } = checkout();
   const dir = path.join(cwd, '.worktrees', 'issue-12');

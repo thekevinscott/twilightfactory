@@ -1,3 +1,6 @@
+/**
+ * gh turns issues webhook deliveries into issue events, so tf acts on a new label or edit without waiting for the next poll (#1612).
+ */
 import { createHmac } from 'node:crypto';
 import * as gh from 'twilight-gh';
 import { expect, test } from 'vitest';
@@ -36,6 +39,7 @@ const issue = {
 };
 const repository = { full_name: repo, default_branch: 'main' };
 
+/** Each action the issue machine reacts to fires its own event, marked as from the webhook. */
 test.each([
   ['opened', 'issues.opened'],
   ['edited', 'issues.edited'],
@@ -50,6 +54,7 @@ test.each([
   expect(seen.map(event => [event.type, event.via, (event.data as gh.Issue).number])).toEqual([[type, 'webhook', 5]]);
 });
 
+/** GitHub sends actions tf doesn't use, such as assigned. One must not crash the receiver or fire a wrong event. */
 test('An issues webhook delivery with an unknown action fires nothing and does not throw', async () => {
   const { events, seen } = setup();
   await expect(deliver(events, { action: 'assigned', issue, assignee: { login: 'thekevinbot' }, repository })).resolves.toBeUndefined();
