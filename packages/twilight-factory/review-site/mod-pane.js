@@ -62,6 +62,9 @@ const ringClass = (ring, key) => (ring === key ? ' ringed' : '');
 
 const viewButton = (view, name, inner, opened) => button(view, inner, ` aria-label="${name}" aria-expanded="${opened === view}"`);
 
+// Main's word shows in an HTML tooltip on hover or focus rather than in the row (#2185).
+const statusDot = (dot, word) => `<span class="status-dot" tabindex="0">${dot}<span class="tooltip" role="tooltip">${escapeHtml(word)}</span></span>`;
+
 export const statusRow = (snapshot, opened, ring) => {
   const parts = statusParts(snapshot);
   const icon = snapshot.main ? parts.icon : '';
@@ -70,8 +73,8 @@ export const statusRow = (snapshot, opened, ring) => {
   return [
     `<div class="status-row${ringClass(ring, 'status')}" data-ring="status">`,
     '<span class="state-cell"><span class="disclosure"></span>',
-    lead(icon, mainDot(snapshot, icon), {}, mainDotStyle(snapshot)),
-    button('status', span('state', parts.text || PASSING)),
+    span('emoji', icon),
+    statusDot(span('dot', mainDot(snapshot, icon), mainDotStyle(snapshot)), parts.text || PASSING),
     runProgress(snapshot),
     '</span>',
     '<span class="right-cell">',
