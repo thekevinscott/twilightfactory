@@ -161,7 +161,7 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
           return;
         }
         const launch = (name: string, model?: string) => requestAgent(agentRequests, { kind: 'agent', name, ...(model ? { model } : {}) });
-        const failing = () => inputsFor(token, repo).then(({ first }) => mainFailing(first));
+        const failing = async () => mainFailing((await inputsFor(token, repo)).first, (await config()).merge === 'train');
         await tickScheduledAgents(
           { github: clientFor(token), repo, cwd, launch, pullRequests, failing },
           unlessRateLimit(error => screen.notify(`tf: scheduled agents: ${message(error)}`)),

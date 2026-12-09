@@ -1,0 +1,6 @@
+target = "pr"
+commit = "e0f8efce"
+level = 3
+comment = "When a new agent answers within moments of starting, tf now always marks its run complete. Before, the mod could lose that quick answer and leave the run marked working, which made the agent-requests spec fail some of the time (#1991). Flagged because the race could not be forced from outside, so there is no failing spec first; the fix rests on reading the code, not on a reproduced failure. Check that the agent-requests spec stops failing on trains. If it still fails, the cause is elsewhere."
+source = "issue #1991"
+created = 2026-12-09T02:34:43Z
