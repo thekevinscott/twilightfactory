@@ -17,12 +17,13 @@ import {
   splitTrain,
 } from '../../../../packages/twilight-factory/src/fix-train.ts';
 
-const failed: FixTrainInput = { pulls: [12, 15], current: true, run: 'failed' };
+const failed: FixTrainInput = { pulls: [12, 15], current: true, run: 'failed', answered: false };
 
 /**
  * The fix-train machine's states. A fix train behind main is rebuilt once its run has ended, since its result no longer
  * says anything about main; one whose run is in progress keeps it, so another fix train landing doesn't cancel it
- * (#2320). A failed current one splits, or names its culprit when only one pull request is left.
+ * (#2320). A failed current one splits, or names its culprit when only one pull request is left. A failed one of one
+ * pull request stays the culprit behind main until its agent answers the run, so a failed run is never retried (#2231).
  * A rebuild or a split starts a train run, so either waits while the runners are full (#2330).
  */
 test.each<[string, Partial<FixTrainInput>, string]>([
@@ -33,6 +34,9 @@ test.each<[string, Partial<FixTrainInput>, string]>([
   ['it has no run yet on the current main', { run: 'none' }, 'WAIT'],
   ['it passed, but behind main', { run: 'passed', current: false }, 'REBUILD'],
   ['it failed, but behind main', { current: false }, 'REBUILD'],
+  ['it failed with one pull request, then main moved', { pulls: [12], current: false }, 'CULPRIT'],
+  ['it failed with one pull request whose agent answered, then main moved', { pulls: [12], current: false, answered: true }, 'REBUILD'],
+  ['it failed with one pull request whose agent answered on the current main', { pulls: [12], answered: true }, 'CULPRIT'],
   ['its run is in progress behind main', { run: 'running', current: false }, 'WAIT'],
   ['it is behind main while the runners are full (#2330)', { current: false, runnersFull: true }, 'WAIT'],
   ['it failed with more than one pull request while the runners are full (#2330)', { runnersFull: true }, 'WAIT'],
