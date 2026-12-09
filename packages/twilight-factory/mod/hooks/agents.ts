@@ -1,12 +1,14 @@
 import type { EngineInterface } from 'claude-code';
 
+import type { Issue } from '../types';
+
 import { markRefused, markWorking } from './state-file';
 import { clearBusy, markBusy } from './busy';
 import { run } from './home';
 import { session } from './pane';
 import { exited, FAILED, REFUSED_TOAST, runOk, spawnDenied, thrown } from './failure';
 import { cliPath } from './format';
-import { workingOn } from './issue';
+import { startable, workingOn } from './issue';
 import { refusal } from './session';
 import { issueBranch, issueWorktree } from './worktree';
 import { workerType } from './worker';
@@ -84,13 +86,20 @@ export async function startAgent($: EngineInterface, cwd: string, issue: number)
   }
 }
 
-const asked = new Set<number>();
+// The list as an issue row's a saw it: whether that issue can take an agent is checked on the session's hooks.
+export interface RowAsk {
+  repo: string | undefined;
+  issues: Issue[];
+  pullRequests: number[];
+}
+
+const asked = new Map<number, RowAsk | undefined>();
 let wake: (() => void) | undefined;
 
 // Starts an agent on the session's own hooks, from a key or a press. A key's hook that runs past its 50 ms has its key
-// go on, and Claude Code cuts off the work it started: no agent and no toast (#2041).
-export function askStart(issue: number) {
-  asked.add(issue);
+// go on, and Claude Code cuts off the work it started: no agent and no toast (#2041, #2092).
+export function askStart(issue: number, row?: RowAsk) {
+  asked.set(issue, row);
   wake?.();
 }
 
@@ -102,14 +111,24 @@ const nextAsk = () =>
     }
   });
 
+async function startAsked($: EngineInterface, cwd: string, issue: number, row: RowAsk | undefined) {
+  if (row && !(row.repo && startable(row.issues, issue, await $.agent.list()))) {
+    if (row.pullRequests.length > 0) {
+      $.ui.toast(`tf: no agent: a pull request closes #${issue}`);
+    }
+    return;
+  }
+  await startAgent($, cwd, issue);
+}
+
 // Run from session.start for the session's life, so each start runs on its hooks rather than the asker's.
 export async function serveStarts($: EngineInterface, cwd: string) {
   await nextAsk();
-  for (const issue of asked) {
+  for (const [issue, row] of asked) {
     asked.delete(issue);
     // The a key and the start agent button can both see one press.
     if (!session.busy.has(`#${issue}`)) {
-      void startAgent($, cwd, issue);
+      void startAsked($, cwd, issue, row).catch(() => undefined);
     }
   }
   void serveStarts($, cwd);
