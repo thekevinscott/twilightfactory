@@ -23,6 +23,7 @@ import { popoverKeys, popovers } from './popovers';
 import { about } from './prompts';
 import { SEARCH, searchField, searchKeys, searchOpen, searched } from './search';
 import { isSpare, offInBackground } from './session';
+import { relayAgain, relayChat } from './session-chat';
 import type { Arrow } from './table';
 import { isSettingInput, settingsMove } from './settings';
 import { STATUS_KEYS, statusRow } from './status-row';
@@ -188,14 +189,16 @@ export const register: Register = on => {
     $.clock.every(envMs(await $.env.get('TF_REFRESH_MS'), REFRESH_MS) || REFRESH_MS, () => void refresh('tick'));
     $.clock.every(AGENTS_MS, () => void refreshAgents($).catch(() => undefined));
     void followTranscripts($).catch(() => undefined);
+    void relayChat($).catch(() => undefined);
     await resumeFading($);
     return next(e);
   });
 
-  on('session.load', async (_$, e, next) => {
+  on('session.load', async ($, e, next) => {
     const loaded = await next(e);
     if (loaded.id) {
       void reread?.();
+      void relayAgain($).catch(() => undefined);
     }
     return loaded;
   });
