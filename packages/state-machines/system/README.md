@@ -55,6 +55,10 @@ Decisions (Kevin, 11-24):
 - (Kevin, 12-07) The machine takes "tests due" as an input instead of checking for a run under an hour old itself. tf computes it the same way for now; #1299's config will supply it (#1300).
 - (Kevin, 12-03) A failed run with new commits STOPs instead of GO when `main`'s head has the same tree as the most recently merged `run-ci` PR and that PR's own `tests.yml` run passed. Main counts as green and is not re-run: "Doesn't the green merged fix suffice?" Once another PR merges, the trees differ and it goes to GO (#498).
 
+## Under trains
+
+With `merge = "train"`, `main` moves only when a train's own `tests.yml` run passes (see [train](../train/README.md)), so a failing `main` is rare. This machine still tests `main` on its timer and files the `red` issue when a run fails, such as on a flake or a test that passed on `train` and fails on `main`. It reads only runs on `main`: runs on `train` and `train-fix-*` never count. A failed train is not a red `main`. The train splits, and its culprit goes back to its pull request's agent (#1798).
+
 ## Package
 
 `twilight-system-machine`, built on [`twilight-state-machine`](../state-machine/README.md). It only decides; tf acts on the state.

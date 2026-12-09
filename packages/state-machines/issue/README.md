@@ -34,6 +34,8 @@ flowchart TD
 
 An issue is unworkable only when an open issue blocks it or it is labeled `icebox` (#1463). Neither `claim` nor `auto-pickup` starts an agent on it, and an agent already working on it is stopped, its worktree and commits kept, so it starts again once nothing blocks the issue (#1829). With `auto-pickup` on, every other open issue counts as claimed. Off, which is the default, only `claim` starts an agent.
 
+With `merge = "train"`, the pull request CREATE_PR opens lands on a train, not on its own. When a failed train names it the culprit, the [pull-request machine](../pull-request/README.md) starts its agent in this same worktree (#1798).
+
 An issue and its pull request share one worktree, so one agent works there at a time (#1489). While the pull request's agent works, the issue waits: a new comment on the issue restarts its agent once the pull request's agent is done. The [pull-request machine](../pull-request/README.md) waits the same way while the issue's agent works.
 
 Actions:

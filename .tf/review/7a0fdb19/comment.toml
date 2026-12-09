@@ -1,0 +1,9 @@
+target = "file"
+commit = "afd0a428"
+file = "AGENTS.md"
+line = 51
+column = 1
+level = 1
+comment = "Once feeders lose auto-merge, a `run-ci` fix PR is a feeder too, and the train PR has no `run-ci` label, so \"Main is green\" blocks the train while main is red. The fix can then never land. The docs keep the fix PR exempt by its own run, as before; how it lands under trains needs a decision."
+source = "issue #1807"
+created = 2026-12-08T22:16:29Z

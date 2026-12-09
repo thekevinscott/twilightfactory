@@ -47,6 +47,8 @@ flowchart TD
 
 An agent working on a `run-ci` pull request, the fixer's for a failing `main`, has each commit pushed as it lands, so the pull request's tests run starts right away instead of when the agent finishes (#1666). Auto-merge stays off while it works (#913).
 
+Under `merge = "train"`, a pull request named the culprit of a failed train starts its agent like a conflict does. The agent's task carries the train's failing tests, and its push takes the pull request back onto the regular train (#1805).
+
 A pull request's agent that finished with nothing while the pull request still conflicts starts again once a backoff has passed since it finished, even if its base hasn't moved: its merge may have failed, as when a hook refused its commit (#1865). The backoff is 30 minutes, doubling with each try up to 8 hours, from the state file's last write, so an agent that can't resolve the conflict doesn't comment every half hour.
 
 A finished agent's commits are delivered before a change on the target starts it again, so a restart never throws away committed work (#1548).
