@@ -22,7 +22,7 @@ test('It stops a tf-worker subagent idle for longer than TF_HUNG_MS, leaving the
   const { log, next } = await proxyRequests();
   const cwd = gitRepo();
   cpSync(path.join(root, '.claude/hooks'), path.join(cwd, '.claude/hooks'), { recursive: true });
-  writeFileSync(path.join(cwd, '.claude/settings.json'), JSON.stringify({ permissions: { defaultMode: 'default', allow: ['Bash(node:*)'] } }));
+  writeFileSync(path.join(cwd, '.claude/settings.json'), JSON.stringify({ permissions: { defaultMode: 'default', allow: [] } }));
   const dir = path.join(cwd, '.worktrees/issue-91');
   execFileSync('git', ['worktree', 'add', '-q', dir, '-b', 'issue-91', 'origin/main'], { cwd });
   const stateFile = path.join(dir, '.state/agent/agent.json');
@@ -34,7 +34,7 @@ test('It stops a tf-worker subagent idle for longer than TF_HUNG_MS, leaving the
   onTestFinished(() => {
     journal.end();
   });
-  // The fixture's agent runs a minute-long command after its first answer, so it makes no request for that long.
+  // The fixture's model has the agent list files once, then never answers, so its transcript goes quiet. A shell command would need a permission check that can ask under load (#2046).
   const env = {
     ...proxyEnv('tf-mod/agent-request-stop', log),
     GH_TOKEN: 'gho_mod',
