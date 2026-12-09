@@ -8,8 +8,8 @@ import { releaseButton } from '/pane-release.js';
 import { closedSince, FADE_MS, fadeColor, HOLD_MS, SPIN_MS, spinFrame } from '/pane-motion.js';
 
 // Polls tf's snapshot into `section` and gives it the mod pane's keys (#2104): Up from the chat's empty prompt takes them,
-// Escape gives them back. A click or Enter opens a row's issue in place of the list, as the mod's issue view takes over
-// its pane, and back or Escape returns to the list with that row ringed (#2119). The command bar's buttons do the ringed
+// Escape gives them back. A click rings a row, as in the mod (#2245). Enter opens its issue in place of the list, as the
+// mod's issue view takes over its pane, and back or Escape returns to the list with that row ringed (#2119). The command bar's buttons do the ringed
 // row's keys. The ring and the open epics live in this page alone, as the pane keeps them in its session. The robot and
 // gear open their views outside what a poll redraws, and the keys leave those views' inputs alone. A row that just
 // closed stays a moment and fades, as the mod keeps its fade (#2123). / searches the list, the status button opens the run
@@ -263,10 +263,6 @@ export const mountPane = (section, { pollMs = 3000 } = {}) => {
     }
     const at = target.closest('[data-ring]');
     if (!at || at.classList.contains('status-row')) {
-      return;
-    }
-    if (at.classList.contains('issue-row')) {
-      show(Number(at.dataset.number));
       return;
     }
     ringAt(at.dataset.ring);

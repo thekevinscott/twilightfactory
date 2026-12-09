@@ -108,6 +108,7 @@ export interface IssueDetail {
   url: string;
   author: string;
   labels: string[];
+  state?: 'open' | 'closed';
   // GitHub's: `completed`, `not_planned`, ...
   stateReason?: string;
   body: string;
