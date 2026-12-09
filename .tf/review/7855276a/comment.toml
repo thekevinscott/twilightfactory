@@ -1,0 +1,6 @@
+target = "pr"
+commit = "9b7f14d9"
+level = 2
+comment = "Picked CodinGame's monaco-vscode-api (VS Code's workbench published as npm packages) over openvscode-server or @vscode/test-web. Both of those run VS Code from a download on a server of their own and mount a folder on disk read-write; this one bundles through the review site's own Vite server, and a read-only file system provider reads main's head over /api/files. Pinned to 41.0.0 because its packages move in lockstep."
+source = "issue #1965"
+created = 2026-12-09T01:47:01Z

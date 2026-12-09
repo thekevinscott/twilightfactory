@@ -1,7 +1,7 @@
 /**
- * A file browser on the review site, like GitHub's Code tab: folders and files at main's head with a breadcrumb, a
- * folder's README below its list, highlighted source with numbered, linkable lines, and markdown rendered with a toggle
- * to its source (#1629).
+ * A file browser on the review site for main's head: highlighted source with numbered, linkable lines, and markdown
+ * rendered with a toggle to its source (#1629). It is one VS Code view, like a codespace: a folder tree that expands in
+ * place beside the open file, with no page load while browsing, and the URL tracks the open file (#1965).
  */
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -9,7 +9,8 @@ import path from 'node:path';
 import { type Browser, chromium, type Page } from 'playwright-core';
 import { afterAll, beforeAll, expect, onTestFinished, test } from 'vitest';
 
-const WAIT_MS = 15_000;
+// The first page builds VS Code's modules, so it waits longer than the other review specs.
+const WAIT_MS = 60_000;
 
 const FILES: Record<string, string> = {
   'README.md': '# Demo repo\n\nTop readme.\n',
@@ -67,74 +68,99 @@ const openSite = async () => {
   return { url, page };
 };
 
-const entries = async (page: Page, first: string) => {
-  await page.locator('.entries').getByRole('link', { name: first, exact: true }).waitFor({ timeout: WAIT_MS });
-  return page.locator('.entries a').allInnerTexts();
-};
+// VS Code's explorer: one row per folder or file, with its depth.
+const tree = (page: Page) =>
+  page
+    .locator('.explorer-folders-view [role="treeitem"]')
+    .evaluateAll(rows => rows.map(item => `${item.getAttribute('aria-level')} ${item.getAttribute('aria-label')}`));
+
+const row = (page: Page, name: string) => page.locator('.explorer-folders-view').getByRole('treeitem', { name, exact: true });
+
+// The editor draws each line in a div of its own, placed by its top, with spaces as no-break spaces.
+const editorText = (page: Page) =>
+  page.locator('.monaco-editor .view-line').evaluateAll(lines =>
+    lines
+      .map(line => ({ top: Number.parseFloat((line as HTMLElement).style.top), text: (line.textContent ?? '').replaceAll('\u00a0', ' ') }))
+      .sort((a, b) => a.top - b.top)
+      .map(line => line.text),
+  );
+
+// A page load drops this mark.
+const stay = (page: Page) => page.evaluate(() => Object.assign(globalThis, { tfStayed: true }));
+const stayed = (page: Page) => page.evaluate(() => (globalThis as { tfStayed?: boolean }).tfStayed === true);
 
 /**
  * The browser shows main's head, not the working tree, so an uncommitted draft never appears. Folders sort before
- * files, as on GitHub.
+ * files, as on GitHub, and browsing never loads a new page.
  */
-test("The files page lists main's folders with a breadcrumb and README, and opens a file with numbered, highlighted lines", async () => {
+test("The files page is one view: main's folder tree expands in place, and a file opens beside it, highlighted", async () => {
   const { page } = await openSite();
   await page.getByRole('link', { name: 'files' }).click();
 
-  expect(await entries(page, 'docs')).toEqual(['docs', 'src', 'README.md']);
-  expect(await page.locator('.readme h1').textContent()).toBe('Demo repo');
+  await row(page, 'docs').waitFor({ timeout: WAIT_MS });
+  expect(await tree(page)).toEqual(['1 docs', '1 src', '1 README.md']);
+  await stay(page);
 
-  await page.locator('.entries').getByRole('link', { name: 'docs', exact: true }).click();
-  expect(await entries(page, 'guide.md')).toEqual(['guide.md', 'README.md']);
-  expect(new URL(page.url()).pathname).toBe('/files/docs');
-  expect(await page.locator('nav.crumbs').textContent()).toContain('docs');
-  const readme = page.locator('.readme h1', { hasText: 'Docs folder' });
-  await readme.waitFor({ timeout: WAIT_MS });
-  const list = await page.locator('.entries').boundingBox();
-  const below = await readme.boundingBox();
-  expect(below?.y ?? 0).toBeGreaterThan((list?.y ?? 0) + (list?.height ?? 0) - 1);
+  await row(page, 'docs').click();
+  await row(page, 'guide.md').waitFor({ timeout: WAIT_MS });
+  await row(page, 'src').click();
+  await row(page, 'main.ts').waitFor({ timeout: WAIT_MS });
+  expect(await tree(page)).toEqual(['1 docs', '2 guide.md', '2 README.md', '1 src', '2 main.ts', '1 README.md']);
 
-  await page.locator('nav.crumbs').getByRole('link', { name: 'twilightfactory', exact: true }).click();
-  await page.locator('.entries').getByRole('link', { name: 'src', exact: true }).click();
-  expect(await entries(page, 'main.ts')).toEqual(['main.ts']);
-  await page.locator('.entries').getByRole('link', { name: 'main.ts', exact: true }).click();
-
-  await page.locator('table.source tr#L4').waitFor({ timeout: WAIT_MS });
+  await row(page, 'main.ts').click();
+  await page.locator('.monaco-editor .view-lines', { hasText: 'return greeting;' }).waitFor({ timeout: WAIT_MS });
   expect(new URL(page.url()).pathname).toBe('/files/src/main.ts');
-  expect(await page.locator('table.source td.num').allInnerTexts()).toEqual(['1', '2', '3', '4']);
-  expect(await page.locator('table.source tr#L3 td.code').textContent()).toBe('  return greeting;');
-  expect(await page.locator('table.source td.code span').count()).toBeGreaterThan(0);
-  expect(await page.locator('nav.crumbs').textContent()).toMatch(/src\s*\/\s*main\.ts/);
-}, 45_000);
+  expect(await editorText(page)).toEqual(['const greeting = "hi";', 'export function hello() {', '  return greeting;', '}', '']);
+  expect(await page.locator('.monaco-editor .line-numbers').allInnerTexts()).toEqual(['1', '2', '3', '4', '5']);
+  const colors = await page.locator('.monaco-editor .view-lines span span').evaluateAll(spans => new Set(spans.map(span => getComputedStyle(span).color)).size);
+  expect(colors).toBeGreaterThan(1);
 
-/** A `#L` link can be shared, so opening one in a fresh page marks that line and only that line. */
-test('A line number links to its line with #L, and opening that link marks the line', async () => {
+  expect(await stayed(page)).toBe(true);
+}, 120_000);
+
+/** A `#L` link can be shared, so opening one selects that line, and selecting a line puts it in the URL. */
+test('A link to a file with #L opens it with that line selected, and selecting a line puts it in the URL', async () => {
   const { url, page } = await openSite();
-  await page.goto(new URL('files/src/main.ts', url).href);
-  await page.locator('table.source tr#L3').waitFor({ timeout: WAIT_MS });
+  await page.goto(new URL('files/src/main.ts#L2', url).href);
 
-  await page.locator('table.source tr#L3 td.num a').click();
-  expect(new URL(page.url()).hash).toBe('#L3');
-  await page.locator('table.source tr#L3.selected').waitFor({ timeout: WAIT_MS });
+  await page.locator('.monaco-editor .view-lines', { hasText: 'return greeting;' }).waitFor({ timeout: WAIT_MS });
+  await page.locator('.monaco-editor .line-numbers.active-line-number', { hasText: '2' }).waitFor({ timeout: WAIT_MS });
+  expect(await row(page, 'main.ts').getAttribute('aria-level')).toBe('2');
 
-  const other = await browser.newPage();
-  onTestFinished(() => other.close());
-  await other.goto(new URL('files/src/main.ts#L2', url).href);
-  await other.locator('table.source tr#L2.selected').waitFor({ timeout: WAIT_MS });
-  expect(await other.locator('table.source tr.selected').count()).toBe(1);
-}, 45_000);
+  // VS Code's margin draws over the line number and takes its clicks.
+  const number = await page.locator('.monaco-editor .line-numbers', { hasText: '3' }).boundingBox();
+  await page.mouse.click((number?.x ?? 0) + (number?.width ?? 0) / 2, (number?.y ?? 0) + (number?.height ?? 0) / 2);
+  await expect.poll(() => new URL(page.url()).hash, { timeout: WAIT_MS }).toBe('#L3');
+  expect(new URL(page.url()).pathname).toBe('/files/src/main.ts');
+}, 120_000);
 
-/** Markdown reads best rendered, but Kevin sometimes needs the raw text, so one toggle switches between the two. */
-test('A markdown file renders, and a toggle shows its source', async () => {
+/** Markdown reads best rendered, but Kevin sometimes needs the raw text, so its source opens in its place. */
+test('A markdown file opens rendered, its source opens in its place, and the URL follows the open file', async () => {
   const { url, page } = await openSite();
   await page.goto(new URL('files/docs/guide.md', url).href);
+  await stay(page);
 
-  await page.locator('.markdown h1', { hasText: 'Guide' }).waitFor({ timeout: WAIT_MS });
-  expect(await page.locator('.markdown em').textContent()).toBe('words');
+  const rendered = async () => {
+    for (const frame of page.frames()) {
+      if (
+        (await frame
+          .locator('h1', { hasText: 'Guide' })
+          .count()
+          .catch(() => 0)) > 0
+      ) {
+        return frame.locator('em').textContent();
+      }
+    }
+  };
+  await expect.poll(rendered, { timeout: WAIT_MS }).toBe('words');
 
-  await page.getByRole('button', { name: 'Source' }).click();
-  await page.locator('table.source tr#L1').waitFor({ timeout: WAIT_MS });
-  expect(await page.locator('table.source tr#L1 td.code').textContent()).toBe('# Guide');
+  await page.getByRole('button', { name: 'Reopen as source file' }).click();
+  await page.locator('.monaco-editor .view-lines', { hasText: '# Guide' }).waitFor({ timeout: WAIT_MS });
+  expect(new URL(page.url()).pathname).toBe('/files/docs/guide.md');
 
-  await page.getByRole('button', { name: 'Preview' }).click();
-  await page.locator('.markdown h1', { hasText: 'Guide' }).waitFor({ timeout: WAIT_MS });
-}, 45_000);
+  await row(page, 'src').click();
+  await row(page, 'main.ts').click();
+  await page.locator('.monaco-editor .view-lines', { hasText: 'return greeting;' }).waitFor({ timeout: WAIT_MS });
+  expect(new URL(page.url()).pathname).toBe('/files/src/main.ts');
+  expect(await stayed(page)).toBe(true);
+}, 120_000);
