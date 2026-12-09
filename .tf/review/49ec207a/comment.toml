@@ -1,0 +1,9 @@
+target = "file"
+commit = "dd382736"
+file = "packages/twilight-factory/review-site/mod-pane.js"
+line = 1
+column = 1
+level = 2
+comment = "The review site's pane now reads the loop's one pane read and shows a robot and a spinning dot on a row whose agent is at work, and keeps a row that just closed for a few seconds, purple then fading, as the mod does (#2123). Flagged because the browser can't see the session's running agents the way the mod does, so it treats a row the loop marks as working (its agent's process alive) as an agent at work. That differs from the mod in two corners: a working row always shows the robot instead of the yellow dot, and a pull-request agent spins the dot only when the loop marks its issue as working. If that is wrong, a row in the browser shows activity a little differently from the terminal. Check that a row with an agent at work looks the same in both."
+source = "issue #2123"
+created = 2026-12-09T15:21:47Z
