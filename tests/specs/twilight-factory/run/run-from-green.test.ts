@@ -14,7 +14,12 @@ const repoWithGreenBuild = (config: string) => {
 };
 
 const tfRun = (repo: string) =>
-  spawnSync(cli[0] ?? 'node', [...cli.slice(1), 'run'], { cwd: repo, encoding: 'utf8', timeout: 5000, env: { ...process.env, GH_TOKEN: 'gho_run_from' } });
+  spawnSync(cli[0] ?? 'node', [...cli.slice(1), 'run'], {
+    cwd: repo,
+    encoding: 'utf8',
+    timeout: 5000,
+    env: { ...process.env, GH_TOKEN: 'gho_run_from', XDG_RUNTIME_DIR: runtimeDir() },
+  });
 
 // tf runs from main now that main only moves on a passing train (#1810).
 test('With run_from = "green" left in the config, tf run never hands off to a build in .worktrees/green', () => {

@@ -12,7 +12,7 @@ afterEach(() => {
 // The Claude Code mod follows `tf run`'s journal and refreshes on each `changed:` line, so the loop says when GitHub moved (#670).
 test('tf run prints changed: issues each time GitHub answers a different open issue list', async () => {
   const { log } = await proxyRequests();
-  const env = { ...process.env, ...proxyEnv('pr-pane/fading', log), GH_TOKEN: 'gho_run', TF_WATCH_MS: '200' };
+  const env = { ...process.env, ...proxyEnv('pr-pane/fading', log), GH_TOKEN: 'gho_run', TF_WATCH_MS: '200', XDG_RUNTIME_DIR: runtimeDir() };
   const child = spawn(cli[0], [...cli.slice(1), 'run'], { cwd: gitRepo(), env, stdio: ['ignore', 'pipe', 'pipe'] });
   started.push(child);
   let output = '';

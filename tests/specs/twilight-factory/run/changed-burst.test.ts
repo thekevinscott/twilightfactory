@@ -13,7 +13,7 @@ afterEach(() => {
 // A burst of issue changes, filed and labeled at once, must cost a few rereads, not one per change.
 test('tf run folds a burst of open issue list changes into a few changed: issues lines', async () => {
   const { log } = await proxyRequests();
-  const env = { ...process.env, ...proxyEnv('pr-pane/fading', log), GH_TOKEN: 'gho_run_burst', TF_WATCH_MS: '200' };
+  const env = { ...process.env, ...proxyEnv('pr-pane/fading', log), GH_TOKEN: 'gho_run_burst', TF_WATCH_MS: '200', XDG_RUNTIME_DIR: runtimeDir() };
   const child = spawn(cli[0], [...cli.slice(1), 'run'], { cwd: gitRepo(), env, stdio: ['ignore', 'pipe', 'pipe'] });
   started.push(child);
   let output = '';

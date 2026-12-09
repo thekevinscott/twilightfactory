@@ -22,6 +22,7 @@ test("tf run's main machine lists main's runs once across many ticks", async () 
     TF_REFRESH_MS: '200',
     TF_WATCH_MS: HOUR_MS,
     TF_POLL_MS: HOUR_MS,
+    XDG_RUNTIME_DIR: runtimeDir(),
   };
   const child = spawn(cli[0], [...cli.slice(1), 'run'], { cwd: gitRepo(), env, stdio: ['ignore', 'pipe', 'pipe'] });
   started.push(child);

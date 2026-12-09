@@ -134,7 +134,8 @@
           "proxyRequests",
           "startLoop",
           "loopLog",
-          "githubChanged"
+          "githubChanged",
+          "runtimeDir"
         ]
       }
     },
