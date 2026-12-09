@@ -1,5 +1,5 @@
 /**
- * Each test shard posts its progress as a GitHub check run, so a run shows how far it got and which tests failed before it ends (#1025).
+ * The tests job posts its progress as a GitHub check run, so a run shows how far it got and which tests failed before it ends (#1025). The suite runs in one job since #2357.
  */
 import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -31,17 +31,17 @@ const env = { GITHUB_TOKEN: 'token', GITHUB_SHA: 'abc123', GITHUB_REPOSITORY: 'o
 const progress = (done: number, total: number, failed: string[] = [], finished = false) => ({ done, total, failed, finished, ok: failed.length === 0 });
 
 /** The poster script and the vitest reporter that feeds it, plus their wiring in tests.yml. */
-describe('Each test shard reports its progress as a check run (#1025)', () => {
-  /** The first update opens one check run per shard, on the commit being tested. */
-  test('It creates a check run named for the shard on the commit under test', async () => {
+describe('The tests job reports its progress as a check run (#1025)', () => {
+  /** The first update opens one check run, `tests progress`, on the commit being tested. One job runs the suite, so the name carries no shard (#2357). */
+  test('It creates one check run named tests progress on the commit under test', async () => {
     const { calls, fetch } = recorder();
-    const poster = createPoster({ shard: '3/8', env, fetch, log: () => undefined, now: () => 0 });
+    const poster = createPoster({ env, fetch, log: () => undefined, now: () => 0 });
     await poster.update(progress(0, 10));
     expect(calls).toEqual([
       {
         method: 'POST',
         url: 'https://api.github.com/repos/owner/repo/check-runs',
-        body: { name: 'tests progress (3/8)', head_sha: 'abc123', status: 'in_progress', output: { title: '0/10', summary: '' } },
+        body: { name: 'tests progress', head_sha: 'abc123', status: 'in_progress', output: { title: '0/10', summary: '' } },
       },
     ]);
   });
@@ -50,7 +50,7 @@ describe('Each test shard reports its progress as a check run (#1025)', () => {
   test('It updates the title and lists failed tests, at most once every 5 seconds', async () => {
     const { calls, fetch } = recorder();
     let clock = 0;
-    const poster = createPoster({ shard: '1/8', env, fetch, log: () => undefined, now: () => clock });
+    const poster = createPoster({ env, fetch, log: () => undefined, now: () => clock });
     await poster.update(progress(0, 10));
     clock = 4999;
     await poster.update(progress(2, 10));
@@ -64,34 +64,33 @@ describe('Each test shard reports its progress as a check run (#1025)', () => {
     });
   });
 
-  /** The final update always goes out, so a check run never sits in progress after its shard ends. */
-  test('It completes the check run when the shard ends, whatever the throttle says', async () => {
+  /** The final update always goes out, so a check run never sits in progress after its job ends. */
+  test('It completes the check run when the job ends, whatever the throttle says', async () => {
     const { calls, fetch } = recorder();
-    const poster = createPoster({ shard: '1/8', env, fetch, log: () => undefined, now: () => 0 });
+    const poster = createPoster({ env, fetch, log: () => undefined, now: () => 0 });
     await poster.update(progress(0, 2));
     await poster.finish(progress(2, 2, ['a > fails'], true));
     expect(calls[1]?.body).toMatchObject({ status: 'completed', conclusion: 'failure', output: { title: '2/2', summary: 'a > fails' } });
 
     const green = recorder();
-    const passing = createPoster({ shard: '1/8', env, fetch: green.fetch, log: () => undefined, now: () => 0 });
+    const passing = createPoster({ env, fetch: green.fetch, log: () => undefined, now: () => 0 });
     await passing.finish(progress(2, 2, [], true));
     expect(green.calls.at(-1)?.body).toMatchObject({ status: 'completed', conclusion: 'success' });
   });
 
-  /** A shard that crashed before vitest finished must not leave a passing check behind. */
-  test('A shard that ended without finishing its run completes as a failure', async () => {
+  /** A job that crashed before vitest finished must not leave a passing check behind. */
+  test('A job that ended without finishing its run completes as a failure', async () => {
     const { calls, fetch } = recorder();
-    const poster = createPoster({ shard: '1/8', env, fetch, log: () => undefined, now: () => 0 });
+    const poster = createPoster({ env, fetch, log: () => undefined, now: () => 0 });
     await poster.finish(progress(1, 5));
     expect(calls.at(-1)?.body).toMatchObject({ status: 'completed', conclusion: 'failure' });
   });
 
-  /** Progress is a side channel: a GitHub error must not fail the shard or spill a stack trace into its log. */
+  /** Progress is a side channel: a GitHub error must not fail the job or spill a stack trace into its log. */
   test('A failed API call logs one line and never throws', async () => {
     const { fetch } = recorder(true);
     const lines: string[] = [];
     const poster = createPoster({
-      shard: '1/8',
       env,
       fetch,
       log: line => {
@@ -109,7 +108,7 @@ describe('Each test shard reports its progress as a check run (#1025)', () => {
   test('Outside CI, with no token or commit, it does nothing', async () => {
     const { calls, fetch } = recorder();
     for (const partial of [{}, { GITHUB_SHA: 'abc123' }, { GITHUB_TOKEN: 'token' }]) {
-      const poster = createPoster({ shard: '1/8', env: partial, fetch, log: () => undefined, now: () => 0 });
+      const poster = createPoster({ env: partial, fetch, log: () => undefined, now: () => 0 });
       await poster.update(progress(0, 1));
       await poster.finish(progress(1, 1, [], true));
     }
@@ -135,14 +134,14 @@ describe('Each test shard reports its progress as a check run (#1025)', () => {
     expect(read()).toMatchObject({ done: 3, total: 3, finished: true, ok: false });
   });
 
-  /** The check-runs API needs `checks: write`, and each shard must pass its index to the poster. */
-  test('tests.yml wires the reporter and the poster into every shard, with checks: write', () => {
+  /** The check-runs API needs `checks: write`, and the one tests job runs the poster with no shard index (#2357). */
+  test('tests.yml wires the reporter and the poster into the tests job, with checks: write', () => {
     const workflow = parse(readFileSync(new URL('../../../.github/workflows/tests.yml', import.meta.url), 'utf8'));
     const job = workflow.jobs.tests;
     expect(job.permissions).toMatchObject({ contents: 'read', checks: 'write' });
     const step = job.steps.find((each: { run?: string }) => each.run?.includes('tests/docker/run.sh'));
     expect(step.run).toContain('--reporter=./tests/progress-reporter.ts');
-    expect(step.run).toMatch(/\.github\/scripts\/tests-progress\.mjs \$\{\{ matrix\.shard \}\}\/8\b/);
+    expect(step.run).toMatch(/\.github\/scripts\/tests-progress\.mjs tests-progress\/progress\.json/);
     expect(step.env?.GITHUB_TOKEN).toMatch(/^\$\{\{ github\.token \}\}$/);
   });
 });
