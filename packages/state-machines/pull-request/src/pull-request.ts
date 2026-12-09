@@ -18,6 +18,8 @@ export interface PullRequestInput {
   issueAgentWorking: boolean;
   // With merge = "train", a pull request a train lands; tf never sets it to auto-merge (#1802).
   feeder?: boolean;
+  // The train's own pull request, or a fix train's. The train machine rebuilds them, so no agent pushes there (#2005).
+  train?: boolean;
   // Merged or closed. Its agent would otherwise keep working on a pull request nobody reads (#1836).
   closed?: boolean;
 }
@@ -27,6 +29,9 @@ export type PullRequestInputs = { [K in keyof PullRequestInput]: AsyncIterable<P
 export const pullRequestState = (input: PullRequestInput): PullRequestState => {
   if (input.closed) {
     return input.agentWorking ? 'STOP_AGENT' : 'WAIT';
+  }
+  if (input.train) {
+    return 'WAIT';
   }
   // Its agent working first keeps the worktree; the issue's agent waits for it.
   if (input.issueAgentWorking && !input.agentWorking) {
