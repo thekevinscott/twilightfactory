@@ -248,3 +248,35 @@ test('one poll makes at most one blocked-by request, however many new issues are
   const blockedBy = requests.slice(start, end).filter(({ url }) => /\/issues\/\d+$/.test(url) || url.endsWith('/graphql'));
   expect(blockedBy.length).toBeLessThanOrEqual(1);
 });
+
+/**
+ * The pane nests a blocked issue under its blocker, so it needs the numbers of an issue's open blockers, not only their count. The
+ * issue events carry them, read for every blocked issue in one GraphQL query per poll, never one request per issue (#2183).
+ */
+test('issue events name their open blockers, read in one query per poll', async () => {
+  const { hub, state, requests, requested } = setup();
+  const blockedBy = (count: number) => ({ blocked_by: count, total_blocked_by: count + 1, blocking: 0, total_blocking: 0 });
+  const filed = new Date(Date.now() - 1000).toISOString();
+  state.issues = [
+    issue(1, { created_at: filed, updated_at: filed }),
+    issue(2, { created_at: filed, updated_at: filed, issue_dependencies_summary: blockedBy(1) }),
+    issue(3, { created_at: filed, updated_at: filed, issue_dependencies_summary: blockedBy(1) }),
+    issue(4, { state: 'closed', closed_at: longAgoClosed }),
+    issue(5, { updated_at: now() }),
+  ];
+  state.blockers.set(2, [1, 4]);
+  state.blockers.set(3, [1]);
+  const seen: gh.GitHubEvent[] = [];
+  hub.on('issues', event => void seen.push(event));
+  await requested(2);
+  const blockers = () => Object.fromEntries(seen.map(({ data }) => [(data as gh.Issue).number, (data as gh.Issue).blockers]));
+  expect(blockers()).toEqual({ 1: [], 2: [1], 3: [1], 5: [] });
+  seen.length = 0;
+  state.blockers.set(1, [5]);
+  state.issues[0] = issue(1, { created_at: filed, updated_at: filed, issue_dependencies_summary: blockedBy(1) });
+  await vi.waitFor(() => expect(seen).toHaveLength(1));
+  await hub.stop();
+  expect(blockers()).toEqual({ 1: [5] });
+  expect(requests.filter(({ url }) => url.includes('/dependencies/'))).toEqual([]);
+  expect(requests.filter(({ url }) => url.endsWith('/graphql'))).toHaveLength(2);
+});
