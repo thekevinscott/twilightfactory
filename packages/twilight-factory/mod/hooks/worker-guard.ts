@@ -11,7 +11,7 @@ const GH = /(?:^|[;&|\n]|\$\()\s*(?:\w+=\S*\s+)*gh(?:\s|$)/;
 const PUSH = /(?:^|[\s;&|(`])git(?:\s+-[cC]\s+\S+|\s+--?[\w-]+(?:=\S+)?)*\s+push(?:\s|$)/;
 const TESTS = /(?:^|[;&|\n(`]|\$\()\s*(?:\w+=\S*\s+)*(?:just\s+test|(?:pnpm|pnpx|npx)\s+(?:exec\s+)?(?:vitest|test)|vitest)(?:\s|$)/;
 // The pre-commit hook is the only lint check (#1833). Quoted text and heredoc bodies are content, not flags (#1256).
-const HEREDOC = /(?<head><<-?\s*(?<quote>["']?)(?<tag>\w+)\k<quote>[^\n]*)\n[\s\S]*?\n\s*\k<tag>\s*(?:\n|$)/g;
+const HEREDOC = /(?<head><<-?\s*(?<quote>["']?)(?<tag>\w+)\k<quote>[^\n]*)\n(?<body>[\s\S]*?)\n\s*\k<tag>\s*(?:\n|$)/g;
 const QUOTED = /\\[\s\S]|'[^']*'?|"(?:[^"\\]|\\[\s\S])*"?/g;
 const NO_VERIFY = /(?:^|[\s;&|(`])git(?:\s+-[cC]\s+\S+|\s+--?[\w-]+(?:=\S+)?)*\s+commit[^;&|\n)]*?\s(?:--no-verify|-[a-zA-Z]*n[a-zA-Z]*)(?=[\s;&|)]|$)/;
 const LEFTHOOK_OFF = /(?:^|[\s;&|(`])LEFTHOOK=(?:0|false)(?=[\s;&|)]|$)/;
@@ -20,6 +20,21 @@ const unquoted = (command: string) =>
     .replace(/(?<=LEFTHOOK=)(?<quote>["'])(?<value>0|false)\k<quote>/g, '$<value>')
     .replace(HEREDOC, '$<head>\n')
     .replace(QUOTED, "''");
+// Only an unquoted heredoc or a double-quoted string still runs its $(...) or backticks; an escaped \` is text (#2011).
+const substitutions = (text: string) => (text.replace(/\\[\s\S]/g, '').match(/\$\([^)]*\)|`[^`]*`/g) ?? []).join(' ');
+const quotedText = (token: string) => {
+  if (token.startsWith("'")) {
+    return "''";
+  }
+  return token.startsWith('"') ? `"${substitutions(token)}"` : token;
+};
+const runnable = (command: string) =>
+  command
+    .replace(HEREDOC, (...match) => {
+      const { head, quote, body } = match.at(-1) as Record<string, string>;
+      return `${head} ${quote ? '' : substitutions(body ?? '')}\n`;
+    })
+    .replace(QUOTED, quotedText);
 const skipsHook = (command: string) => {
   const ran = unquoted(command);
   return NO_VERIFY.test(ran) || LEFTHOOK_OFF.test(ran);
@@ -61,12 +76,13 @@ async function refusal($: EngineInterface, found: { agent: Agent; subagent: bool
   if (skipsHook(command)) {
     return NO_SKIP;
   }
-  if (!(GH.test(command) || PUSH.test(command))) {
+  const ran = runnable(command);
+  if (!(GH.test(ran) || PUSH.test(ran))) {
     return;
   }
   const git = async (args: string[]) => {
-    const ran = await $.process.run(['git', ...args]).catch(() => undefined);
-    return ran?.exitCode === 0 ? ran.stdout : undefined;
+    const result = await $.process.run(['git', ...args]).catch(() => undefined);
+    return result?.exitCode === 0 ? result.stdout : undefined;
   };
   return found.agent.description === QA_AGENT && (await onSampleRepo(command, found.agent.cwd, git)) ? undefined : REASON;
 }
