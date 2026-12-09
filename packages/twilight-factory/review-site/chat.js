@@ -21,16 +21,28 @@ export const mountChat = aside => {
     log.replaceChildren(...messages.map(({ role, text }) => Object.assign(document.createElement('p'), { className: `message ${role}`, textContent: text })));
     log.scrollTop = log.scrollHeight;
   };
+  // A long session streams hundreds of turns at once; drawing the log per turn held the page for seconds (#2247).
+  let drawing = false;
+  const draw = () => {
+    if (drawing) {
+      return;
+    }
+    drawing = true;
+    requestAnimationFrame(() => {
+      drawing = false;
+      render();
+    });
+  };
 
   const transcript = new EventSource('/api/chat/stream');
   transcript.addEventListener('reset', () => {
     turns = new Map();
-    render();
+    draw();
   });
   transcript.addEventListener('turn', event => {
     const turn = JSON.parse(event.data);
     turns.set(turn.at, turn);
-    render();
+    draw();
   });
 
   const size = width => {
