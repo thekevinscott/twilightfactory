@@ -1,14 +1,12 @@
 import type { AgentReportInput, AgentReportResult, EngineInterface, Register } from 'claude-code';
 
+import { runsGhOrPush } from '../worker/runs-gh.mjs';
 import { onSampleRepo } from '../worker/sample-repo.mjs';
 import { isWorkerType } from './worker';
 
 // tf delivers its agents' work, so they may neither run gh nor push. Matched by name as well as type: an agent the
 // model starts for an issue is general-purpose, and tf-worker's own hook never runs on it (#1131).
 export const TF_AGENT = /^(?:(?:issue|pr) #\d+|agent [\w.-]+)$/;
-// Only where gh runs: a commit message or file content may mention it (#1256).
-const GH = /(?:^|[;&|\n]|\$\()\s*(?:\w+=\S*\s+)*gh(?:\s|$)/;
-const PUSH = /(?:^|[\s;&|(`])git(?:\s+-[cC]\s+\S+|\s+--?[\w-]+(?:=\S+)?)*\s+push(?:\s|$)/;
 const TESTS = /(?:^|[;&|\n(`]|\$\()\s*(?:\w+=\S*\s+)*(?:just\s+test|(?:pnpm|pnpx|npx)\s+(?:exec\s+)?(?:vitest|test)|vitest)(?:\s|$)/;
 // The pre-commit hook is the only lint check (#1833). Quoted text and heredoc bodies are content, not flags (#1256).
 const HEREDOC = /(?<head><<-?\s*(?<quote>["']?)(?<tag>\w+)\k<quote>[^\n]*)\n(?<body>[\s\S]*?)\n\s*\k<tag>\s*(?:\n|$)/g;
@@ -20,21 +18,6 @@ const unquoted = (command: string) =>
     .replace(/(?<=LEFTHOOK=)(?<quote>["'])(?<value>0|false)\k<quote>/g, '$<value>')
     .replace(HEREDOC, '$<head>\n')
     .replace(QUOTED, "''");
-// Only an unquoted heredoc or a double-quoted string still runs its $(...) or backticks; an escaped \` is text (#2011).
-const substitutions = (text: string) => (text.replace(/\\[\s\S]/g, '').match(/\$\([^)]*\)|`[^`]*`/g) ?? []).join(' ');
-const quotedText = (token: string) => {
-  if (token.startsWith("'")) {
-    return "''";
-  }
-  return token.startsWith('"') ? `"${substitutions(token)}"` : token;
-};
-const runnable = (command: string) =>
-  command
-    .replace(HEREDOC, (...match) => {
-      const { head, quote, body } = match.at(-1) as Record<string, string>;
-      return `${head} ${quote ? '' : substitutions(body ?? '')}\n`;
-    })
-    .replace(QUOTED, quotedText);
 const skipsHook = (command: string) => {
   const ran = unquoted(command);
   return NO_VERIFY.test(ran) || LEFTHOOK_OFF.test(ran);
@@ -76,8 +59,7 @@ async function refusal($: EngineInterface, found: { agent: Agent; subagent: bool
   if (skipsHook(command)) {
     return NO_SKIP;
   }
-  const ran = runnable(command);
-  if (!(GH.test(ran) || PUSH.test(ran))) {
+  if (!runsGhOrPush(command)) {
     return;
   }
   const git = async (args: string[]) => {
