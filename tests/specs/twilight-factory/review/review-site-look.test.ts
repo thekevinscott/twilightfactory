@@ -59,7 +59,8 @@ test('A level 0 card carries a marker distinct from a level 4 card, and a review
 
   const html = read('index.html');
   expect(html).toContain('href="./style.css"');
-  expect(html).toMatch(/import \{ card \} from "\.\/card\.js"/);
+  expect(html).toContain('src="./review-page.js"');
+  expect(read('review-page.js')).toMatch(/import \{ card \} from '\.\/card\.js'/);
 
   const css = read('style.css');
   expect(rules(css, '.level-0')).not.toBe('');
