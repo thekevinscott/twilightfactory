@@ -5,15 +5,13 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { runsGhOrPush } from './runs-gh.mjs';
 import { onSampleRepo } from './sample-repo.mjs';
 
 const { tool_input: input, cwd: hookCwd } = JSON.parse(readFileSync(0, 'utf8'));
 const command = String(input?.command ?? '');
 const cwd = hookCwd ?? process.cwd();
 
-// Only where gh runs: a commit message or file content may mention it (#1256).
-const gh = /(?:^|[;&|\n]|\$\()\s*(?:\w+=\S*\s+)*gh(?:\s|$)/;
-const push = /(?:^|[\s;&|(`])git(?:\s+-[cC]\s+\S+|\s+--?[\w-]+(?:=\S+)?)*\s+push(?:\s|$)/;
 const commit = /(?:^|[\s;&|(`])git(?<options>(?:\s+-[cC]\s+\S+|\s+--?[\w-]+(?:=\S+)?)*)\s+commit(?:\s|$)/;
 const heredoc = /<<-?\s*(?<quote>["']?)(?<tag>\w+)\k<quote>[^\n]*\n(?<body>[\s\S]*?)\n\s*\k<tag>\s*(?:\n|$)/g;
 const messageFlag = /(?:^|\s)(?:-[a-zA-Z]*m|--message)(?:=|\s*)(?<value>"(?:[^"\\]|\\.)*"|'[^']*'|[^\s;&|]+)/g;
@@ -125,25 +123,6 @@ const commitMessage = dir => {
   return parts.length > 0 ? parts.join('\n') : undefined;
 };
 
-// Heredoc bodies and quoted strings are content; only an unquoted heredoc or a double-quoted string can still run $(...) (#1522).
-// An escaped \` or \$ is literal text, such as a quoted push error (#1555).
-const substitutions = text => (text.replace(/\\[\s\S]/g, '').match(/\$\([^)]*\)|`[^`]*`/g) ?? []).join(' ');
-
-const runnable = text => {
-  const unheredoc = text.replace(heredoc, (match, quote, _tag, body) => {
-    const head = match.slice(0, match.indexOf('\n'));
-    const expanded = quote ? '' : substitutions(body);
-    return `${head} ${expanded}\n`;
-  });
-  return unheredoc.replace(/\\[\s\S]|'[^']*'?|"(?:[^"\\]|\\[\s\S])*"?/g, token => {
-    if (token.startsWith("'")) {
-      return "''";
-    }
-    return token.startsWith('"') ? `"${substitutions(token)}"` : token;
-  });
-};
-
-const ran = runnable(command);
 const committing = command.match(commit);
 const { branch: pushedBranch, unpushed } = rewrites();
 
@@ -152,7 +131,7 @@ const gitOut = async args => {
   return result.status === 0 ? result.stdout : undefined;
 };
 
-if ((gh.test(ran) || push.test(ran)) && !(qaWorktree.test(cwd) && (await onSampleRepo(command, cwd, gitOut)))) {
+if (runsGhOrPush(command) && !(qaWorktree.test(cwd) && (await onSampleRepo(command, cwd, gitOut)))) {
   deny(
     'tf-worker: no gh and no git push. Commit your work; tf pushes it. To say something on a pull request, write comment.md next to the state file; on an issue, commit a review file.',
   );
