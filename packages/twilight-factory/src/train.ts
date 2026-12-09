@@ -38,6 +38,8 @@ const hasRef = (cwd: string, ref: string) =>
 
 interface Pull extends Feeder {
   number: number;
+  // Its head branch, recorded in its train merge so tf throughput can name its issue (#1937).
+  branch: string;
 }
 
 // Main, train and the fix trains in one fetch, so a deleted fix train drops out of the suspects; then the open heads.
@@ -98,7 +100,7 @@ const build = async ({ cwd, github, repo }: Context, candidates: Pull[], open: g
   try {
     const as = await identity(dir);
     for (const pull of candidates) {
-      const failure = await git(dir, ...as, 'merge', '-q', '--no-ff', '-m', `Train: pull request #${pull.number}`, pull.head).then(
+      const failure = await git(dir, ...as, 'merge', '-q', '--no-ff', '-m', `Train: pull request #${pull.number} from ${pull.branch}`, pull.head).then(
         () => undefined,
         (error: unknown) => error,
       );
@@ -244,8 +246,9 @@ export const trainTick = async ({ cwd, github, repo, config = () => loadConfig(c
   const feeders: Pull[] = await Promise.all(
     listed
       .filter(({ number }) => regular.has(number))
-      .map(async ({ number, headSha }) => ({
+      .map(async ({ number, head, headSha }) => ({
         number,
+        branch: head,
         head: headSha,
         merged: await isAncestor(cwd, headSha, MAIN),
         conflicting: conflicting.has(number),
