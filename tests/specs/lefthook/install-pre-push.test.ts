@@ -2,7 +2,7 @@
  * `install-pre-push.sh` installs a pre-push hook that runs main's signed-commit check no matter what a branch's lefthook.yml says. Each spec runs it in a throwaway clone with a bare remote (#1288).
  */
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, mkdirSync, mkdtempSync, utimesSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, readlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -82,4 +82,22 @@ test('After install, a lefthook hook sync from a branch does not replace the sig
   const push = spawnSync('git', ['push', 'origin', 'issue'], { cwd: work, env: withLefthook, encoding: 'utf8' });
   expect(push.status).not.toBe(0);
   expect(push.stderr).toContain(head);
+});
+
+/** A `lefthook install` run while hooks-tf is core.hooksPath writes a regular pre-commit file there. The next install must replace it with the link to lefthook's hook, not fail on it (#2309). */
+test('Install replaces a regular pre-commit file in hooks-tf with a link to lefthook pre-commit hook', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'install-pre-push-'));
+  const work = join(dir, 'work');
+  git(dir, 'init', '-b', 'main', work);
+  const hooks = join(work, '.git/hooks');
+  const hooksTf = join(work, '.git/hooks-tf');
+  writeFileSync(join(hooks, 'pre-commit'), '#!/bin/sh\nexit 0\n');
+  mkdirSync(hooksTf);
+  writeFileSync(join(hooksTf, 'pre-commit'), '#!/bin/sh\nexit 0\n');
+
+  const install = run(work, 'bash', join(root, '.lefthook/install-pre-push.sh'));
+
+  expect(install.stderr).toBe('');
+  expect(install.status).toBe(0);
+  expect(readlinkSync(join(hooksTf, 'pre-commit'))).toBe(join(hooks, 'pre-commit'));
 });
