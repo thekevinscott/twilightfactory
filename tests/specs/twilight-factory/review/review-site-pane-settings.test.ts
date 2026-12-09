@@ -1,7 +1,8 @@
 /**
- * The review site's pane page carries the mod pane's settings and scheduled-agents views (#2108), and their toggles act
- * through tf's loop as the mod's do: a setting flips in `.twilightfactory/state.json`, and asking a scheduled agent to
- * run now clears its `due`, so the loop starts it on its next tick.
+ * The review site's mod pane opens its settings and scheduled-agents views from its status row, as the mod opens them
+ * (#2108, moved off a page of their own by #2117). Their toggles act through tf's loop as the mod's do: a setting flips
+ * in `.twilightfactory/state.json`, and asking a scheduled agent to run now clears its `due`, so the loop starts it on its
+ * next tick.
  */
 import { type ChildProcess, spawn } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -68,10 +69,11 @@ const until = async (check: () => boolean) => {
 };
 
 /**
- * The settings view lists auto-pickup as a switch that writes through the loop, and the scheduled view lists the agent
- * with its next run in UTC and, once confirmed, marks it to run on the loop's next tick.
+ * The status row's settings button lists auto-pickup as a switch that writes through the loop, and its robot lists the
+ * scheduled agent with its next run in UTC and, once confirmed, marks it to run on the loop's next tick. There is no
+ * separate pane page, since the mod has none (#2117).
  */
-test("The pane page's settings and scheduled views act through tf's loop as the mod pane's do", async () => {
+test("The mod pane's settings and scheduled views open from its status row and act through tf's loop", async () => {
   const cwd = setUp();
   const { log } = await proxyRequests();
   const env = startLoop(cwd, { ...process.env, ...proxyEnv('review/review-files', log), GH_TOKEN: 'gho_review' });
@@ -80,19 +82,19 @@ test("The pane page's settings and scheduled views act through tf's loop as the 
   onTestFinished(() => page.close());
   await page.goto(url);
 
-  await page.locator('nav.pages').getByRole('link', { name: 'pane', exact: true }).click();
-  expect(new URL(page.url()).pathname).toBe('/pane/');
+  expect(await page.locator('nav.pages a').allInnerTexts()).toEqual(['review', 'files', 'system']);
+  const pane = page.locator('section.pane[aria-label="tf"] .mod-pane');
 
-  await page.getByRole('button', { name: 'settings' }).click();
-  const autoPickup = page.getByRole('switch', { name: 'auto-pickup' });
+  await pane.locator('.status-row').getByRole('button', { name: 'settings' }).click();
+  const autoPickup = pane.getByRole('switch', { name: 'auto-pickup' });
   await autoPickup.waitFor({ timeout: WAIT_MS });
   expect(await autoPickup.getAttribute('aria-checked')).toBe('false');
   await autoPickup.click();
-  await page.getByRole('switch', { name: 'auto-pickup', checked: true }).waitFor({ timeout: WAIT_MS });
+  await pane.getByRole('switch', { name: 'auto-pickup', checked: true }).waitFor({ timeout: WAIT_MS });
   expect(readJson(path.join(cwd, '.twilightfactory', 'state.json'))['auto-pickup']).toBe(true);
 
-  await page.getByRole('button', { name: 'scheduled agents' }).click();
-  const row = page.locator('.scheduled-agent', { hasText: 'nightly' });
+  await pane.locator('.status-row').getByRole('button', { name: 'scheduled agents' }).click();
+  const row = pane.locator('.scheduled-agent', { hasText: 'nightly' });
   await row.waitFor({ timeout: WAIT_MS });
   expect(await row.locator('.next').textContent()).toMatch(/^\d{4}-\d{2}-\d{2} 03:00 UTC$/);
 
@@ -102,7 +104,7 @@ test("The pane page's settings and scheduled views act through tf's loop as the 
     void dialog.accept();
   });
   await row.click();
-  await page.getByText("nightly runs on tf's next tick").waitFor({ timeout: WAIT_MS });
+  await pane.getByText("nightly runs on tf's next tick").waitFor({ timeout: WAIT_MS });
   expect(asked).toEqual(['Run nightly now?']);
   expect(await until(() => !('due' in readJson(path.join(cwd, STATE_FILE))))).toBe(true);
   expect(readJson(path.join(cwd, STATE_FILE)).state).toBe('complete');
