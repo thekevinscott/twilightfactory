@@ -57,6 +57,8 @@
       // Each pr card's merge commit, null when the diff is only its own commit.
       let merges = new Map();
       const asked = new Set();
+      // Files collapsed in each card, as hash:file, so a redraw keeps them shut.
+      const folded = new Set();
 
       // The URL's fragment names the card on screen (#1947).
       const fragment = () => decodeURIComponent(location.hash.slice(1));
@@ -73,6 +75,9 @@
         }
         const review = reviews[index];
         main.innerHTML = card(review, diffs.get(review.hash), merges.get(review.hash), pullRequests.get(review.hash), { showHidden: showHidden.checked });
+        for (const file of main.querySelectorAll('details.diff')) {
+          if (folded.has(`${review.hash}:${file.querySelector('summary').dataset.file}`)) { file.open = false; }
+        }
         if (review.commit && !asked.has(review.hash)) { fetchDiff(review.hash); }
         if (review.target === 'pr' && !pullRequests.has(review.hash)) { showPullRequest(review); }
       };
@@ -145,10 +150,18 @@
         show();
       });
 
+      main.addEventListener('toggle', event => {
+        const summary = event.target.matches?.('details.diff') && event.target.querySelector('summary');
+        if (!summary) { return; }
+        const key = `${reviews[index]?.hash}:${summary.dataset.file}`;
+        if (event.target.open) { folded.delete(key); } else { folded.add(key); }
+      }, true);
+
       main.addEventListener('click', event => {
         const button = event.target.closest('[data-view]');
         const files = button && diffs.get(reviews[index]?.hash);
         if (!files) { return; }
+        event.preventDefault();
         const which = Number(button.dataset.file);
         diffs.set(reviews[index].hash, files.with(which, { ...files[which], view: button.dataset.view }));
         show();
