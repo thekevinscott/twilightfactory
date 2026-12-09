@@ -39,6 +39,18 @@ test.each<[string, Partial<AgentInput>, AgentState]>([
   expect(agentState({ ...complete, ...input })).toBe(state);
 });
 
+/**
+ * An issue's agent that finished with commits while a comment landed on the issue starts again before tf delivers them,
+ * so the comment reaches an agent before the pull request can merge and close the issue (#2012). A pull request's agent
+ * still delivers first (#1548).
+ */
+test.each<[string, boolean, AgentState]>([
+  ['an issue starts its agent again', true, 'START_AGENT'],
+  ['a pull request delivers first', false, 'DELIVER'],
+])('A target changed before delivery: %s', (_, restartBeforeDelivery, state) => {
+  expect(agentState({ ...complete, lastChange: '2026-12-01T11:00:00Z', hasCommits: true, restartBeforeDelivery })).toBe(state);
+});
+
 const from = async function* from<T>(...values: T[]) {
   for (const value of values) {
     await Promise.resolve();

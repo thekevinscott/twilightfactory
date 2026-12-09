@@ -251,6 +251,7 @@ export const agentStep = async (target: AgentTarget, { lastChange }: TargetInput
     hasCommits: ahead || landed,
     // Only asked when it matters, as the issue's check reads GitHub.
     delivered: landed || (ahead && (await target.delivered(dir))),
+    restartBeforeDelivery: target.restarts,
   });
   await agentImplementor(target, lastChange)[state]();
   return state;
