@@ -1,0 +1,38 @@
+import type { ChatAsk } from './review-chat.js';
+
+// What the loop reads with its own client, so `tf state` and `tf status` cost no reads of their own (#1158).
+export interface LoopReads {
+  state: () => Promise<object>;
+  status: () => Promise<string[]>;
+  issue?: (number: number) => Promise<object>;
+  // The loop's first read. The socket listens before it ends, so state and issue wait for it (#1667).
+  ready?: Promise<unknown>;
+  prompt?: (kind: 'issue' | 'pr', number: number) => Promise<object>;
+  // The rest read the checkout's one dirsql instance, which is the loop's (#1474).
+  agentPrompt?: (name: string) => Promise<object>;
+  settings?: { list: () => Promise<object>; set: (key: string, value: unknown) => Promise<object> };
+  // `tf test`: runs the specs `args` name on GitHub Actions at `sha` and answers once the run ends (#1650).
+  test?: (sha: string, args: string[]) => Promise<object>;
+  agents?: () => Promise<object[]>;
+  // Clears a scheduled agent's `due`, so the loop runs it on its next tick (#2108).
+  runAgent?: (name: string) => Promise<object>;
+  reviews?: {
+    list: () => Promise<object[]>;
+    image: (hash: string, name: string) => Promise<string | undefined>;
+    mark: (hash: string) => Promise<{ found: boolean; url?: string }>;
+    // Answers once the review files change past `seen`, so the review site pushes them to its page (#1482).
+    changed: (seen: number) => Promise<number>;
+    // The flagged commit's diff, read from git (#1504).
+    diff: (hash: string) => Promise<object>;
+    // A `target = "pr"` review's merged pull request, read from GitHub only when its card shows (#1507).
+    pullRequest?: (hash: string) => Promise<object | undefined>;
+  };
+  // A folder or file at main's head, for the review site's files page (#1629, #1965).
+  files?: (path: string) => Promise<object | undefined>;
+  // Claude Code in the checkout, for the review page's chat (#1628).
+  chat?: (ask: ChatAsk) => Promise<object>;
+  // The trains and the pull requests riding them, for the review site's system tab (#1926).
+  system?: () => Promise<object>;
+  // The review site's issue page starts an agent by claiming the issue, so tf's machines start it (#2105).
+  start?: (number: number) => Promise<object>;
+}
