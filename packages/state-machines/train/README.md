@@ -34,7 +34,7 @@ flowchart TD
 
 Actions:
 
-- **BUILD**: checks out `train` from `origin/main` and merges each candidate feeder's current head into it with `--no-ff`, never squash or rebase. A head that doesn't merge cleanly is aborted and left out. It force-pushes `train`, then opens the train PR into main with auto-merge on (merge commit), or updates the open one. The PR body lists the riders and the left-out heads. A build that merges nothing closes the open train PR instead, so an empty train never sits open with nothing to test and the next candidate opens a new one (#2065). The push runs "Train tests" (`train-tests.yml`) on the train PR; tf dispatches no run of its own, so each train head is tested once, by the run the required check reads (#1978).
+- **BUILD**: checks out `train` from `origin/main` and merges each candidate feeder's current head into it with `--no-ff`, never squash or rebase. A head that doesn't merge cleanly is aborted and left out. It force-pushes `train`, then opens the train PR into main with auto-merge on (merge commit), or updates the open one. The PR body lists the riders and the left-out heads. A build that merges nothing and leaves nothing out closes the open train PR instead, so an empty train never sits open with nothing to test and the next candidate opens a new one (#2065). The push runs "Train tests" (`train-tests.yml`) on the train PR; tf dispatches no run of its own, so each train head is tested once, by the run the required check reads (#1978).
 - **AUTO_MERGE**: turns auto-merge on for the train PR, merge commit.
 - **WAIT**: nothing. GitHub lands a passed train PR on its own; tf never moves main.
 
