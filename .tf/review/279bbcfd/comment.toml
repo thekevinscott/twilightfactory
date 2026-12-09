@@ -1,6 +1,0 @@
-target = "pr"
-commit = "f950da9b"
-level = 3
-comment = "On the review site, the pane's review button now opens the review deck inside the pane, with back, previous and next, and Mark reviewed (#2106). The page's existing deck beside it is left as it was, so for now the site shows the deck in two places. Flagged because keeping both was my choice: the issue only asks for the pane's copy, and removing the old one belongs to the rest of the epic. The pane's deck has no arrow keys, show-hidden-files or full-diff state kept across cards; the old deck still has those. Check whether the old deck should go once the epic lands."
-source = "issue #2106"
-created = 2026-12-09T15:21:55Z

@@ -31,4 +31,6 @@ export interface LoopReads {
   system?: () => Promise<object>;
   // The review site's issue view starts an agent by claiming the issue, so tf's machines start it (#2105).
   start?: (number: number) => Promise<object>;
+  // The review site's pane closes an issue and the pull requests it names, as the mod's x does (#2104).
+  close?: (number: number, pullRequests: number[]) => Promise<object>;
 }

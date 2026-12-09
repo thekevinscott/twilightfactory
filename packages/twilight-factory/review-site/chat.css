@@ -5,10 +5,6 @@
     align-items: flex-start;
   }
 
-  body.chat-collapsed {
-    --chat: calc(2.75rem + 1px);
-  }
-
   .pane {
     flex: 1;
     min-inline-size: 0;
@@ -25,20 +21,38 @@
     flex: none;
     inline-size: var(--chat);
     block-size: 100vh;
-    border-inline-end: 1px solid var(--rule);
     background: var(--night);
   }
 
-  .chat-toggle {
-    align-self: flex-start;
+  .chat-resize {
+    position: sticky;
+    inset-block-start: 0;
     flex: none;
-    inline-size: 2.75rem;
+    inline-size: 0.5rem;
+    block-size: 100vh;
     margin: 0;
-    padding-block: 0.6rem;
-    padding-inline: 0;
     border: 0;
-    border-radius: 0;
-    font-size: 1.2rem;
+    border-inline-start: 1px solid var(--rule);
+    cursor: col-resize;
+    touch-action: none;
+  }
+
+  .chat-resize:hover,
+  body.chat-dragging .chat-resize {
+    background: var(--rule);
+  }
+
+  body.chat-dragging {
+    cursor: col-resize;
+  }
+
+  body.chat-shut .chat,
+  body.pane-shut .pane {
+    display: none;
+  }
+
+  body.pane-shut .chat {
+    flex: 1;
   }
 
   .chat-body {
@@ -47,11 +61,7 @@
     flex-direction: column;
     min-inline-size: 0;
     padding-block: 0.6rem 1rem;
-    padding-inline: 1rem 0;
-  }
-
-  .chat-body[hidden] {
-    display: none;
+    padding-inline: 1rem;
   }
 
   .chat h2 {
