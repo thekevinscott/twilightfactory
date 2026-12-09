@@ -124,12 +124,14 @@ test('The review site has no standalone issue page', () => {
 
 /**
  * A failed issue read shows the mod's fixed label, as the mod's issue view does, never the loop's error text (#835,
- * #2285).
+ * #2285). A click rings the row and Enter opens it (#2245).
  */
 test('A failed issue read shows a fixed label, not the loop error text', async () => {
   const page = await openSite();
   await page.route('**/api/issue?*', route => route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ error: 'boom' }) }));
   await pane(page).locator('.issue-row[data-number="6"] .title').click();
+  await pane(page).locator('.issue-row.ringed[data-number="6"]').waitFor({ timeout: WAIT_MS });
+  await page.keyboard.press('Enter');
   const failed = pane(page).locator('.issue-view .empty');
   await failed.filter({ hasNotText: 'Loading' }).waitFor({ timeout: WAIT_MS });
   expect(await failed.textContent()).toBe('tf crashed');
