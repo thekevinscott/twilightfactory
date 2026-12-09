@@ -48,7 +48,7 @@ test('A write GitHub stalls fails without being sent again', async () => {
   const { session, github } = connect(
     fixtureFolder({
       [`${api}/issues/1/comments.201.json`]: JSON.stringify({ id: 1 }),
-      [`${api}/issues/1/comments.delay.json`]: HELD_MS,
+      [`${api}/issues/1/comments.201.delay.json`]: HELD_MS,
     }),
     'gho_stall_write',
   );

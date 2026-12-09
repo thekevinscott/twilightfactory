@@ -1,0 +1,9 @@
+target = "file"
+commit = "ba68933e"
+file = "tests/specs/gh/poll-backoff.test.ts"
+line = 36
+column = 1
+level = 3
+comment = "New specs check from outside how often tf polls GitHub when it fails or asks for a slower pace, and that a stalled read is asked again (#2378). Flagged because they count requests inside short time windows (1.7s for polling, a 1s stall timeout), with bounds I picked: two to six reads where tf without backoff would make about seventeen. On a loaded runner a count could drift past a bound and fail a train. If one does, widen the window rather than the bound. Check that these specs don't show up as flaky."
+source = "issue #2378"
+created = 2026-12-09T12:00:00Z
