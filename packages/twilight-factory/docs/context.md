@@ -67,6 +67,17 @@ Kevin reviews after the merge, so flag anything he might want to find later. A f
 - `source`: who wrote it: the implementing agent by its name, `issue #N` or `pr #N`, or a review, as `review` and the run it came from, such as `review 2026-12-07T12:00:00Z`.
 - `created`: when it was written, a TOML datetime.
 
+Write `comment` for Kevin, who knows the design but not the code. Use plain words, with no state or input names. Say:
+
+1. what tf now does differently, as he would see it;
+2. why the change was made: the issue and its reason;
+3. why it is flagged: which rule or decision it touches, and what could go wrong if it is wrong;
+4. what he should check, or "nothing, for the record" when there is nothing to check.
+
+Bad: "Pull-request machine change: an optional `feeder` input sends a feeder with no agent work to WAIT, so no SET_TO_AUTOMERGE and no STUCK under trains."
+
+Good: "Under trains, tf no longer turns on auto-merge for a pull request or marks it stuck. The train lands it instead (#1802). Flagged because it changes the pull-request machine. If it is wrong, a pull request left off every train would sit open without anything noticing. Check that every open pull request rides a train."
+
 - `level = 0`: changes a state machine or stored state.
 - `level = 1`: could break tf or lose work if wrong: auth, git history, or what gets pushed or merged.
 - `level = 2`: a guess made without Kevin, or a test changed to fit an issue.
