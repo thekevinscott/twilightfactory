@@ -59,7 +59,7 @@ test('tf run waits for after_pull to finish before it exits on its new code', as
   const build = `echo '// half' >> ${path.join(copy, 'dist/status-row.js')}; sleep 6; echo '// rest' >> ${path.join(copy, 'dist/core.js')}`;
   const repo = repoBehind(build);
   const requests = await proxyRequests();
-  const env = { ...process.env, ...proxyEnv('worktrees/closed', requests.log), GH_TOKEN: 'gho_worktrees', TF_POLL_MS: '50' };
+  const env = { ...process.env, ...proxyEnv('worktrees/closed', requests.log), GH_TOKEN: 'gho_worktrees', TF_POLL_MS: '50', XDG_RUNTIME_DIR: runtimeDir() };
   const child = spawn('node', [path.join(copy, 'dist/cli.js'), 'run'], { cwd: repo, env, stdio: ['ignore', 'pipe', 'pipe'] });
   started.push(child);
   let output = '';

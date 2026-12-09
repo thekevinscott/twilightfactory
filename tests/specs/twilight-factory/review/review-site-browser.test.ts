@@ -151,3 +151,27 @@ test('With the review page open, a new review file shows up without a reload', a
 
   await showing(page, 'Shows by itself.');
 }, 45_000);
+
+// #1947: the URL's fragment names the card on screen, so a reload, a shared link and back/forward land on it.
+test("The page's URL fragment follows the card on screen, and opening a fragment shows its card", async () => {
+  const { page } = await openSite(FLAGS);
+  await showing(page, 'Changes a machine.');
+  expect(new URL(page.url()).hash).toBe('#aaaa');
+
+  await page.keyboard.press('ArrowRight');
+  await showing(page, 'A guess made alone.');
+  expect(new URL(page.url()).hash).toBe('#bbbb');
+  await page.getByRole('button', { name: 'next' }).click();
+  await showing(page, 'For the record.');
+  expect(new URL(page.url()).hash).toBe('#cccc');
+
+  await page.goBack();
+  await showing(page, 'A guess made alone.');
+  expect(new URL(page.url()).hash).toBe('#bbbb');
+  await page.goForward();
+  await showing(page, 'For the record.');
+
+  await page.reload();
+  await showing(page, 'For the record.');
+  expect(new URL(page.url()).hash).toBe('#cccc');
+}, 45_000);

@@ -51,3 +51,31 @@ test('tf throughput prints a row per day', async () => {
 
   expect(await throughput(cwd, '--since', '2026-12-07')).toMatch(/^2026-12-07\s+2\s+2\s+12\s+30m\b/m);
 });
+
+// #1937: under trains, main's first-parent merges are trains; each feeder lands as a `Train: pull request` merge on it.
+test('tf throughput counts each pull request a train lands as one merge', async () => {
+  const cwd = gitRepo();
+  const at = '2026-12-07T10:00:00Z';
+  const env = { ...process.env, GIT_AUTHOR_DATE: at, GIT_COMMITTER_DATE: at };
+  const git = (...args: string[]) => execFileSync('git', ['-c', 'user.name=tf', '-c', 'user.email=tf@example.com', ...args], { cwd, env, stdio: 'ignore' });
+  for (const branch of ['issue-5', 'issue-6']) {
+    git('checkout', '-q', '-b', branch, 'main');
+    writeFileSync(path.join(cwd, `${branch}.txt`), 'line\n');
+    git('add', '.');
+    git('commit', '-q', '-m', branch);
+  }
+  git('checkout', '-q', '-b', 'train', 'main');
+  git('merge', '-q', '--no-ff', '-m', 'Train: pull request #7 from issue-5', 'issue-5');
+  git('merge', '-q', '--no-ff', '-m', 'Train: pull request #8 from issue-6', 'issue-6');
+  git('checkout', '-q', 'main');
+  git('merge', '-q', '--no-ff', '-m', 'Merge pull request #9 from thekevinbot/train', 'train');
+  git('update-ref', 'refs/remotes/origin/main', 'HEAD');
+
+  const report = JSON.parse(await throughput(cwd, '--since', '2026-12-07', '--json'));
+
+  expect(report.days).toMatchObject([{ day: '2026-12-07', merges: 2, issues: 2, lines: 2 }]);
+  expect(report.merges.map(({ pullRequest, issue }: { pullRequest: number; issue?: number }) => [pullRequest, issue])).toEqual([
+    [7, 5],
+    [8, 6],
+  ]);
+});

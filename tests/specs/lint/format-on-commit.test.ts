@@ -3,6 +3,7 @@
  */
 import { spawnSync } from 'node:child_process';
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { matchesGlob } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from 'vitest';
 import { parse } from 'yaml';
@@ -21,6 +22,22 @@ test('The pre-commit hook formats staged files and stages the result', () => {
     const result = spawnSync('bash', ['-c', String(preCommit?.run).replace('{staged_files}', path)], { cwd: root, encoding: 'utf8' });
     expect(result.status).toBe(0);
     expect(read(path)).toBe('export const probe = (a: number) => a + 1;\n');
+  } finally {
+    rmSync(`${root}${path}`, { force: true });
+  }
+});
+
+/** Staged CSS and HTML go through Biome like the rest (#1949). */
+test('The pre-commit hook formats staged CSS', () => {
+  for (const file of ['style.css', 'index.html']) {
+    expect(matchesGlob(file, String(preCommit?.glob))).toBe(true);
+  }
+  const path = `packages/twilight-factory/review-site/format-probe-${process.pid}.css`;
+  writeFileSync(`${root}${path}`, '@layer probe{a{color:red}}\n');
+  try {
+    const result = spawnSync('bash', ['-c', String(preCommit?.run).replace('{staged_files}', path)], { cwd: root, encoding: 'utf8' });
+    expect(result.status).toBe(0);
+    expect(read(path)).toBe('@layer probe {\n  a {\n    color: red;\n  }\n}\n');
   } finally {
     rmSync(`${root}${path}`, { force: true });
   }

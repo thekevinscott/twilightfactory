@@ -124,7 +124,9 @@ test('The docs index explains merge by default and links how it works and the st
   const text = await page.locator('.vp-doc').innerText();
   for (const principle of [
     'Merge by default.',
-    'CI runs once on each new head of main.',
+    'Main moves only on a green batch.',
+    'A failed batch splits.',
+    'The culprit goes back to its agent.',
     'One gate.',
     'Tests are the spec.',
     'Review applies going forward.',
@@ -134,7 +136,7 @@ test('The docs index explains merge by default and links how it works and the st
   }
   const links = await hrefs(page, '.vp-doc a');
   expect(links).toContain(`${site}/how-it-works.html`);
-  for (const machine of ['system', 'issue', 'pull-request', 'agent']) {
+  for (const machine of ['system', 'issue', 'pull-request', 'agent', 'train']) {
     expect(links).toContain(readme(machine));
   }
   await page.close();
@@ -151,8 +153,9 @@ test('The how-it-works page describes the loop, links each state machine README,
   const text = await page.locator('.vp-doc').innerText();
   expect(text).toContain('tf is a deterministic loop.');
   expect(text).toContain('tf stores no state.');
+  expect(text).toContain("Under trains, tf doesn't test main on its own.");
   const links = await hrefs(page, '.vp-doc a');
-  for (const machine of ['system', 'issue', 'pull-request', 'agent', 'scheduled']) {
+  for (const machine of ['system', 'issue', 'pull-request', 'agent', 'scheduled', 'train']) {
     expect(links).toContain(readme(machine));
   }
   await page.close();

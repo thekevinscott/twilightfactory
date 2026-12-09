@@ -31,7 +31,7 @@ const tfCopy = () => {
 test('tf run exits once its code on disk changes, so it is started again on the new code', async () => {
   const copy = tfCopy();
   const requests = await proxyRequests();
-  const env = { ...process.env, ...proxyEnv('pr-pane/recent', requests.log), GH_TOKEN: 'gho_run' };
+  const env = { ...process.env, ...proxyEnv('pr-pane/recent', requests.log), GH_TOKEN: 'gho_run', XDG_RUNTIME_DIR: runtimeDir() };
   const child = spawn('node', [path.join(copy, 'dist/cli.js'), 'run'], { cwd: gitRepo(), env, stdio: ['ignore', 'pipe', 'pipe'] });
   started.push(child);
   let output = '';

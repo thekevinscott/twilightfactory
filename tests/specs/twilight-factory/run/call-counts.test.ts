@@ -43,7 +43,12 @@ const counts = (when: string) => new RegExp(`^github calls: ${when}: pr \\d+, is
 test('tf run prints its GitHub call counts when it exits on new code', async () => {
   const copy = tfCopy();
   const requests = await proxyRequests();
-  const { out, exited } = tfRun(path.join(copy, 'dist/cli.js'), { ...process.env, ...proxyEnv('pr-pane/recent', requests.log), GH_TOKEN: 'gho_counts_exit' });
+  const { out, exited } = tfRun(path.join(copy, 'dist/cli.js'), {
+    ...process.env,
+    ...proxyEnv('pr-pane/recent', requests.log),
+    GH_TOKEN: 'gho_counts_exit',
+    XDG_RUNTIME_DIR: runtimeDir(),
+  });
   await expect.poll(() => out.text, { timeout: 15_000 }).toMatch(/^main: /m);
   appendFileSync(path.join(copy, 'dist/status-row.js'), '\n// rebuilt\n');
   expect(await exited).toBe(0);
@@ -80,7 +85,7 @@ test('tf run prints its GitHub call counts when it hits the rate limit', async (
   const reset = Math.ceil(Date.now() / 1000) + 600;
   const requests = await proxyRequests();
   const cli = path.join(pkg, 'dist/cli.js');
-  const { out } = tfRun(cli, { ...process.env, ...proxyEnv(rateLimited(reset), requests.log), GH_TOKEN: 'gho_counts_limit' });
+  const { out } = tfRun(cli, { ...process.env, ...proxyEnv(rateLimited(reset), requests.log), GH_TOKEN: 'gho_counts_limit', XDG_RUNTIME_DIR: runtimeDir() });
   await expect.poll(() => out.text, { timeout: 15_000 }).toMatch(/^main: ⏸ GitHub rate limit/m);
   await expect.poll(() => out.text, { timeout: 5000 }).toMatch(counts('at rate limit'));
 }, 30_000);

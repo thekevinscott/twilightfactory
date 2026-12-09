@@ -6,9 +6,19 @@ Nothing in tf waits on review. Pull requests merge without it, and you never hol
 
 ## What to review
 
-Review the commits that reached `main` since your last run, a day ago: `git log --first-parent --since='25 hours ago' -p origin/main` lists them with their diffs. The hour of overlap is on purpose; a finding that is already filed gets skipped by title.
+tf writes you a brief when your run starts: `.state/merged/brief.md`. It lists each pull request that reached `main` since your last run, with its body, the issue it closes (title and body), its size, the files it touched and the review flags it added under `.tf/review/`, highest level first. Agents write those flags at their riskiest calls, so read them. Each pull request's diff sits beside the brief, in `.state/merged/<number>.diff`.
 
-Kevin wants you most for changes a weaker model made while the stronger one was unavailable: "Qwen pushes 5 fixes, we'll want to make sure once Opus comes back that it reviews those changes." Once commits say which model wrote them (#1359), review those first, and in full.
+The brief is ranked, and that is where to start:
+
+1. Flags at level 0 or 1, state machine and stored state changes, changed or deleted specs, and pull requests that landed without a train (an admin merge or a direct push, so no batch tested them).
+2. The rest, largest first.
+3. Docs-only changes last.
+
+The brief only ranks where to start. Kevin, on #1925: "but it can choose to review anything it wants". Read any code you choose, beyond the brief, when a change points you there: a caller it broke, a pattern it copied, a module that looks wrong.
+
+Kevin, on #1925: "it should also use sub agents freely". Split the review across your own subagents, such as one per pull request or one per area, and run them in parallel. Give each its part of the brief and these rules. They write no files; you write the findings.
+
+Kevin wants you most for changes a weaker model made while the stronger one was unavailable: "Qwen pushes 5 fixes, we'll want to make sure once Opus comes back that it reviews those changes." Each commit names its model in a `Model:` trailer; review those from a weaker model in full.
 
 Read each change against what it was for: the issue its pull request names, `AGENTS.md`, and the README of any state machine it touches. Those hold Kevin's decisions, and the code must keep them.
 

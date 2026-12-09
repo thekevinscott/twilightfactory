@@ -117,7 +117,7 @@ test('The review page has a chat column on the right that collapses, expands, an
   expect(rail && rail.width < 64).toBe(true);
 
   await page.reload();
-  await showing(page, 'Changes a machine.');
+  await showing(page, 'A guess made alone.');
   await chat.getByRole('button', { name: 'Expand chat' }).waitFor({ timeout: WAIT_MS });
   expect(await box.isVisible()).toBe(false);
 

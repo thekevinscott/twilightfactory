@@ -51,8 +51,13 @@ export const expand = (file, index, way) => {
 
 const flagged = (review, file, line) => review.target === 'file' && review.file === file.path && review.line !== null && line.new === review.line;
 
+const hidden = path => path.split('/').some(part => part.startsWith('.'));
+
+const visible = (file, showHidden) => showHidden || !hidden(file.path);
+
 // True when the card's comment sits inline in its diff instead of in the body.
-export const inline = (review, files = []) => files.some(file => file.hunks.some(hunk => hunk.lines.some(line => flagged(review, file, line))));
+export const inline = (review, files = [], { showHidden = false } = {}) =>
+  files.some(file => visible(file, showHidden) && file.hunks.some(hunk => hunk.lines.some(line => flagged(review, file, line))));
 
 const SIGNS = { add: '+', del: '-', ctx: ' ' };
 
@@ -73,12 +78,15 @@ const hunkRows = (review, file, fileIndex, hunkIndex) =>
   ].join('');
 
 // The flagged commit's diff, GitHub style: one table per file, old and new line numbers beside each line.
-export const diffView = (review, files = []) =>
+// Hidden files, such as flags under .tf/review/, show only on request; each keeps its index for the expand controls.
+export const diffView = (review, files = [], { showHidden = false } = {}) =>
   files
-    .map(
-      (file, fileIndex) => `<section class="diff">
+    .map((file, fileIndex) =>
+      visible(file, showHidden)
+        ? `<section class="diff">
     <h3><code>${escapeHtml(file.path)}</code></h3>
     <table>${file.hunks.map((_, hunkIndex) => hunkRows(review, file, fileIndex, hunkIndex)).join('')}</table>
-  </section>`,
+  </section>`
+        : '',
     )
     .join('');

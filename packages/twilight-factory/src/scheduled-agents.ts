@@ -7,6 +7,7 @@ import { agentWorktree, ensureWorktree, scheduledBranch } from './agent-worktree
 import { database } from './dirsql.js';
 import { type GitHub, git, pushed } from './implementors/action.js';
 import { type AgentTarget, agentStep } from './implementors/agent.js';
+import { writeMergedBrief } from './merged-brief.js';
 import { fileReportedIssues, REPORTED_ISSUES_DIR } from './reported-issues.js';
 
 // An agent in agents/<name>/ that tf starts on its cron (packages/state-machines/scheduled/README.md).
@@ -20,6 +21,10 @@ export interface ScheduledAgent {
   workflow?: string | undefined;
   // Runs while main's tests are failing; by default its fire waits until main is green (#1625).
   runWhileFailing?: true | undefined;
+  // A brief of what merged into main since the last run, in .state/merged/ (#1925).
+  merged?: true | undefined;
+  // The model its subagent runs on, whatever the other agents use (#1925).
+  model?: string | undefined;
 }
 
 export const SCHEDULED_STATE_FILE = '.state/scheduled/agent.json';
@@ -32,7 +37,9 @@ const readJson = <T>(file: string) =>
   );
 
 export const scheduledAgents = async (cwd: string): Promise<ScheduledAgent[]> => {
-  const rows = await database(cwd).query('SELECT name, cron, label, runs, workflow, while_failing FROM scheduled WHERE disabled = 0 ORDER BY name');
+  const rows = await database(cwd).query(
+    'SELECT name, cron, label, runs, workflow, while_failing, merged, model FROM scheduled WHERE disabled = 0 ORDER BY name',
+  );
   return rows.map(row => ({
     name: String(row.name),
     cron: String(row.cron),
@@ -40,6 +47,8 @@ export const scheduledAgents = async (cwd: string): Promise<ScheduledAgent[]> =>
     runs: typeof row.runs === 'number' ? row.runs : undefined,
     workflow: typeof row.workflow === 'string' ? row.workflow : undefined,
     runWhileFailing: row.while_failing === 1 ? true : undefined,
+    merged: row.merged === 1 ? true : undefined,
+    model: typeof row.model === 'string' ? row.model : undefined,
   }));
 };
 
@@ -65,8 +74,8 @@ export interface ScheduledContext {
   github: GitHub;
   repo: string;
   cwd: string;
-  // Starts the agent's run: requestAgent with `agent <name>`.
-  launch: (name: string) => Launch;
+  // Starts the agent's run: requestAgent with `agent <name>`, on agent.json's model when it names one.
+  launch: (name: string, model?: string) => Launch;
   // gh's issue-to-PR map, which reads again only after a pull request event (#1468).
   pullRequests: Pick<gh.IssuePullRequestMap, 'branch' | 'refresh'>;
   // Whether main's tests are failing (#1625).
@@ -115,7 +124,10 @@ const fetchRuns = async ({ github, repo }: ScheduledContext, dir: string, count:
   await writeFile(path.join(root, 'runs.json'), `${JSON.stringify(runs, null, 2)}\n`);
 };
 
-const newRun = async (context: ScheduledContext, agent: ScheduledAgent, dir: string, branch: string, due: string) => {
+const DAY_AND_AN_HOUR_MS = 25 * 60 * 60_000;
+
+// `last` is the fire the previous run answered; with none, the brief covers the day before this fire.
+const newRun = async (context: ScheduledContext, agent: ScheduledAgent, dir: string, branch: string, due: string, last: string | undefined) => {
   const { cwd } = context;
   await git(cwd, 'fetch', '-q', 'origin', 'main').catch(() => undefined);
   await ensureWorktree(cwd, dir, branch, 'main');
@@ -126,6 +138,9 @@ const newRun = async (context: ScheduledContext, agent: ScheduledAgent, dir: str
   // Before the state file, so a failed fetch leaves it as it was and the next tick tries the new run again.
   if (agent.runs) {
     await fetchRuns(context, dir, agent.runs, agent.workflow);
+  }
+  if (agent.merged) {
+    await writeMergedBrief(context.github, context.repo, dir, last ?? new Date(Date.parse(due) - DAY_AND_AN_HOUR_MS).toISOString());
   }
   await writeFile(path.join(dir, SCHEDULED_STATE_FILE), `${JSON.stringify({ state: 'not-started', tries: 0, due })}\n`);
 };
@@ -160,7 +175,7 @@ export const scheduledTarget = (context: ScheduledContext, agent: ScheduledAgent
     branch,
     from: 'main',
     stateFile: SCHEDULED_STATE_FILE,
-    launch: context.launch(agent.name),
+    launch: context.launch(agent.name, agent.model),
     deliver: deliver(context, agent, branch, due),
     delivered: async dir => (await pushed(dir, branch)) && (await runPulls(context, dir, branch)).length > 0,
     keepStateFile: true,
@@ -177,7 +192,7 @@ export const scheduledStep = async (context: ScheduledContext, agent: ScheduledA
   const failing = !(isRunning || agent.runWhileFailing) && (await context.failing());
   const state = scheduledState({ cron: agent.cron, running: isRunning, due: stateFile?.due, now, failing, runWhileFailing: agent.runWhileFailing === true });
   if (state === 'NEW_RUN') {
-    await newRun(context, agent, dir, branch, latestFire(agent.cron, now));
+    await newRun(context, agent, dir, branch, latestFire(agent.cron, now), stateFile?.due);
   }
   if (state !== 'AGENT') {
     return state;
