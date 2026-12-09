@@ -1,0 +1,9 @@
+target = "file"
+commit = "4e305280"
+file = "tests/specs/claude-code/tf-mod-issue-agent.test.ts"
+line = 43
+column = 3
+level = 3
+comment = "This pull request's train failed on one spec: pressing Enter on an issue's agent did not open its session within 15 seconds (run 48229381862). The pull request only changes how CI loads its test image, and the spec passed on its own at the same code (run 48230019313), so nothing was changed for it. Flagged because it looks like a timing flake: on the failed screen the main session was still busy with a 15-second shell command when the check gave up. If it is a flake, it can fail other trains and send an innocent pull request back to its agent. Check whether this spec fails on other trains."
+source = "pr #2030"
+created = 2026-12-09T04:40:43Z
