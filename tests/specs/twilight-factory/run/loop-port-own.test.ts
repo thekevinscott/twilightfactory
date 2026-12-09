@@ -2,11 +2,12 @@
  * Each repository's loop keeps its localhost port to itself. The review site reads a loop over the port its socket's
  * path names, so two loops on one port would answer it for the wrong repository (#2415).
  */
+import { spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync } from 'node:fs';
 import { request } from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { expect, test } from 'vitest';
+import { expect, onTestFinished, test } from 'vitest';
 import { portFor } from '../../../../packages/twilight-factory/src/loop-port.ts';
 
 const socketIn = (runtime: string, repo: string) => path.join(runtime, 'twilightfactory', `${repo.replaceAll(/[^A-Za-z0-9]+/g, '-')}.sock`);
@@ -33,14 +34,26 @@ const collidingRuntimes = (a: string, b: string) => {
 
 // Asks the loop over its socket, so its port has been bound or refused by the time this resolves.
 const answered = (socketPath: string) =>
-  new Promise<number>((resolve, reject) => {
+  new Promise<boolean>(resolve => {
     request({ socketPath, path: '/settings' }, res => {
       res.resume();
-      resolve(res.statusCode ?? 0);
+      resolve(true);
     })
-      .on('error', reject)
+      .on('error', () => resolve(false))
       .end();
   });
+
+// A plain `tf run`, as a real repository's, not the harness's startLoop, which sets its loops up to share a port.
+const runLoop = (repo: string, runtime: string) => {
+  const loop = spawn(cli[0], [...cli.slice(1), 'run'], {
+    cwd: gitRepo(repo),
+    env: { ...process.env, ...proxyEnv('chat-context/repo'), GH_TOKEN: 'gho_loop_port', XDG_RUNTIME_DIR: runtime },
+    stdio: 'ignore',
+  });
+  onTestFinished(() => {
+    loop.kill('SIGKILL');
+  });
+};
 
 const listeners = (port: number) => {
   const local = ` 0100007F:${port.toString(16).toUpperCase().padStart(4, '0')} 00000000:0000 0A `;
@@ -50,13 +63,14 @@ const listeners = (port: number) => {
 };
 
 /** Two `tf run` loops for different repositories whose sockets name the same port: the second never listens beside the first, so the port only ever answers for one repository (#2415). */
-test('Loops of two repositories never share a port', async () => {
+test('Loops of two repositories never share a port', { timeout: 45_000 }, async () => {
   const a = 'thekevinscott/twilightfactory';
   const b = 'thekevinscott/other';
   const { first, second, port } = collidingRuntimes(a, b);
-  startLoop(gitRepo(a), { ...process.env, ...proxyEnv('chat-context/repo'), GH_TOKEN: 'gho_port_a', XDG_RUNTIME_DIR: first });
-  startLoop(gitRepo(b), { ...process.env, ...proxyEnv('chat-context/repo'), GH_TOKEN: 'gho_port_b', XDG_RUNTIME_DIR: second });
-  await answered(socketIn(first, a));
-  await answered(socketIn(second, b));
+  runLoop(a, first);
+  await expect.poll(() => answered(socketIn(first, a)), { timeout: 15_000 }).toBe(true);
+  await expect.poll(() => listeners(port), { timeout: 15_000 }).toBe(1);
+  runLoop(b, second);
+  await expect.poll(() => answered(socketIn(second, b)), { timeout: 15_000 }).toBe(true);
   expect(listeners(port)).toBe(1);
 });
