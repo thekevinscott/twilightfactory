@@ -1,0 +1,6 @@
+target = "pr"
+commit = "4bb3fe78"
+level = 4
+comment = "Nothing to change: the chat already keeps your place when a new turn arrives while you read older turns, and follows new turns when you sit at the bottom. Both landed on main earlier: the red spec `tests/specs/twilight-factory/review/review-site-chat-scroll.test.ts` (f2013830) and the fix in the chat's turn drawing (`packages/twilight-factory/review-site/chat-turns.js`, 7a5cbdbf, with #2220's paging). The issue stayed open because that pull request did not close it. This pull request closes it. Nothing to check, for the record."
+source = "issue #2269"
+created = 2026-12-09T19:15:30Z
