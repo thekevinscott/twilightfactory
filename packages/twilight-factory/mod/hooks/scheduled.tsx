@@ -19,8 +19,6 @@ const REFOCUS_MS = 50;
 const WIDTH = 48;
 const LIVE = new Set(['pending', 'running', 'waiting']);
 
-export const ROBOT = '🤖';
-
 const BACK = 'scheduled-back';
 const ESC_HINT = 'Esc close';
 const NONE = 'No scheduled agents.';
