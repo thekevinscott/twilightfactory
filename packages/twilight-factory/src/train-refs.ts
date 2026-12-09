@@ -31,12 +31,26 @@ export const hasRef = (cwd: string, ref: string) =>
 
 // Main, train and the fix trains in one fetch, so a deleted fix train drops out of the suspects; then the open heads.
 // Queued with tf's other git writes, so it never races the pull of main on a ref lock (#2239).
-export const fetchRefs = (cwd: string, pulls: number[]) =>
+// GitHub can list a pull request before its head ref exists (#2238): on a failed fetch, each head is fetched alone and
+// the ones missing are left out, for a later tick.
+export const fetchRefs = (cwd: string, pulls: number[]): Promise<Set<number>> =>
   serially(async () => {
     await git(cwd, 'fetch', '-q', '--prune', 'origin', `+refs/heads/main:${MAIN}`, `+refs/heads/${TRAIN_BRANCH}*:${TRAIN}*`);
-    if (pulls.length > 0) {
-      await git(cwd, 'fetch', '-q', 'origin', ...pulls.map(number => `refs/pull/${number}/head`));
+    const fetch = (numbers: number[]) =>
+      git(cwd, 'fetch', '-q', 'origin', ...numbers.map(number => `refs/pull/${number}/head`)).then(
+        () => true,
+        () => false,
+      );
+    if (pulls.length === 0 || (await fetch(pulls))) {
+      return new Set(pulls);
     }
+    const fetched = new Set<number>();
+    for (const number of pulls) {
+      if (await fetch([number])) {
+        fetched.add(number);
+      }
+    }
+    return fetched;
   });
 
 const isTrainHead = (head: string) => head === TRAIN_BRANCH || head.startsWith(FIX_TRAIN_PREFIX);
@@ -51,6 +65,9 @@ export const runOf = (run: gh.Run | null): FixTrainInput['run'] => {
   }
   if (run.status !== 'completed') {
     return 'running';
+  }
+  if (!gh.tested(run)) {
+    return 'cancelled';
   }
   return gh.isRed(run) ? 'failed' : 'passed';
 };

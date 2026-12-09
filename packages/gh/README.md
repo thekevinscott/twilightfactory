@@ -119,7 +119,7 @@ Shaped like the webhooks of the same name, so a consumer never knows they come f
 - Later polls read issues `since` the newest `updated_at` seen. On an idle repo that URL and its etag stay the same, so every poll is a 304 and costs no rate limit (`tests/request-count.test.ts`).
 - Comments are fetched only for issues and pull requests whose comment count rose, in one GraphQL query per poll.
 - Sub-issues join that query for each issue whose `updated_at` moved, plus the epic it was last seen under, so an idle repo still costs nothing. The first poll reads every open epic's and fires each sub-issue as added. Keys are `<parent>:<sub>:<sub updated_at>`.
-- GitHub leaves an issue untouched when it gains a blocked-by link or its blocker closes. So each poll also reads the open issue list the first poll read, one request per 100 open issues and a 304 while nothing changed, and fires `issues.edited` where an issue's count of open blockers changed (#1581, #1741, #1747).
+- GitHub leaves an issue untouched when it gains a blocked-by link or its blocker closes. So each poll also reads the open issue list the first poll read, one request per 100 open issues and a 304 while nothing changed, and fires `issues.edited` where an issue's count of open blockers changed (#1581, #1741, #1747). That count is the only one tf reports: the list since the last poll can lag it and still show an issue unblocked. Each change fires, even one back to a count the issue had before (#2167).
 - A response's `X-Poll-Interval` sets the least wait before the watcher's next poll. A low `X-RateLimit-Remaining` slows every call on the token (`client`).
 
 ### Main
