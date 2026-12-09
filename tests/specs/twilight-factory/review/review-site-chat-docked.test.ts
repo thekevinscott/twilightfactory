@@ -82,7 +82,7 @@ test('The chat docks as a column beside the page, so no content sits behind it, 
     }
     const column = await chat.boundingBox();
     const end = column ? column.x + column.width : Number.POSITIVE_INFINITY;
-    for (const selector of ['.masthead', '.deck', 'main', 'article.card']) {
+    for (const selector of ['.pages', '.deck', 'main', 'article.card']) {
       const left = await leftEdge(page, selector);
       if (left < end) {
         behind.push(`${state}: ${selector} starts at ${left}, the chat ends at ${end}`);

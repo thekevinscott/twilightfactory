@@ -2,7 +2,7 @@
  * The review site draws tf's mod pane in its right column (#2103), part of the epic that makes the site a browser copy
  * of Claude Code with the pane. The status row and the issue list read tf's snapshot and show what the terminal pane
  * shows: the same columns, labels, order, colours and epic expansion. The pane sits beside the chat, not inside it,
- * and the chat keeps its own width (#2122).
+ * and the chat keeps its own width (#2122). The pane opens on its `mod` tab, at `/mod/` (#2182).
  */
 import { type ChildProcess, spawn } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
@@ -69,7 +69,7 @@ const openSite = async () => {
   const page: Page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
   onTestFinished(() => page.close());
   await page.route('**/api/state*', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(SNAPSHOT) }));
-  await page.goto(url);
+  await page.goto(new URL('mod/', url).href);
   return page;
 };
 
