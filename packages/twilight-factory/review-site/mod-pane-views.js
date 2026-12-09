@@ -1,6 +1,7 @@
 import { escapeHtml } from '/html.js';
 
-// The mod pane's settings (settings.tsx) and scheduled-agents (scheduled.tsx) views, acting through tf's loop (#2108).
+// The mod pane's settings (settings.tsx) and scheduled-agents (scheduled.tsx) views, acting through tf's loop (#2108),
+// opened from the status row (#2117).
 
 const NO_SETTINGS = 'No settings yet.';
 const NO_AGENTS = 'No scheduled agents.';
@@ -52,7 +53,8 @@ const parsed = text => {
   }
 };
 
-export const mountPane = ({ popover, notice, buttons }) => {
+// Opens one view at a time below the status row, as the mod opens its popovers; `changed` redraws the row's buttons.
+export const mountViews = ({ popover, notice, changed }) => {
   let open;
   const say = text => {
     notice.textContent = text;
@@ -69,25 +71,18 @@ export const mountPane = ({ popover, notice, buttons }) => {
     open = undefined;
     popover.hidden = true;
     popover.replaceChildren();
-    for (const button of buttons) {
-      button.setAttribute('aria-expanded', 'false');
-    }
+    changed();
   };
-  const select = button => {
-    const { view } = button.dataset;
+  const select = view => {
     if (open === view) {
       return close();
     }
-    close();
     open = view;
-    button.setAttribute('aria-expanded', 'true');
     popover.hidden = false;
     show(empty('loading…'));
+    changed();
     load();
   };
-  for (const button of buttons) {
-    button.addEventListener('click', () => select(button));
-  }
   const save = (key, value) =>
     ask('POST', `/settings?key=${encodeURIComponent(key)}&value=${encodeURIComponent(JSON.stringify(value))}`)
       .catch(error => say(`tf: couldn't set ${key}: ${error.message}`))
@@ -124,4 +119,5 @@ export const mountPane = ({ popover, notice, buttons }) => {
       close();
     }
   });
+  return { select, opened: () => open };
 };
