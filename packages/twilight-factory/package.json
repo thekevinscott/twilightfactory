@@ -13,6 +13,7 @@
   },
   "scripts": {
     "build": "wireit",
+    "build:workbench": "wireit",
     "typecheck": "wireit"
   },
   "dependencies": {
@@ -72,6 +73,7 @@
     "dist/",
     "docs/",
     "mod/",
+    "review-dist/",
     "review-site/"
   ],
   "wireit": {
@@ -86,7 +88,8 @@
         "../state-machines/pull-request:build",
         "../state-machines/scheduled:build",
         "../state-machines/system:build",
-        "../state-machines/train:build"
+        "../state-machines/train:build",
+        "build:workbench"
       ],
       "files": [
         "src/**/*.ts",
@@ -94,6 +97,19 @@
       ],
       "output": [
         "dist/**"
+      ],
+      "packageLocks": [
+        "pnpm-lock.yaml"
+      ]
+    },
+    "build:workbench": {
+      "command": "vite build --config review-workbench.config.js",
+      "files": [
+        "review-site/files.js",
+        "review-workbench.config.js"
+      ],
+      "output": [
+        "review-dist/**"
       ],
       "packageLocks": [
         "pnpm-lock.yaml"
