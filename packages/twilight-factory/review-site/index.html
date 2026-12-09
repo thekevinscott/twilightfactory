@@ -3,12 +3,16 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!-- Every tab's URL serves this page, so its relative paths resolve from the root. -->
+    <base href="/" />
     <title>tf review</title>
     <link rel="stylesheet" href="./style.css" />
     <link rel="stylesheet" href="./page.css" />
     <link rel="stylesheet" href="./chat.css" />
     <link rel="stylesheet" href="./markdown.css" />
     <link rel="stylesheet" href="./mod-pane.css" />
+    <link rel="stylesheet" href="./files.css" />
+    <link rel="stylesheet" href="./system.css" />
   </head>
   <body>
     <aside class="chat" aria-label="chat">
@@ -23,17 +27,25 @@
     </aside>
     <hr class="chat-resize" data-chat-resize aria-label="Resize chat" aria-orientation="vertical" />
     <section class="pane" aria-label="tf">
-      <header class="masthead">
-        <nav class="pages"><a href="/" aria-current="page">review</a><a href="/files/">files</a><a href="/system/">system</a></nav>
-      </header>
-      <section class="mod-pane" aria-label="twilight factory"></section>
-      <label class="show-hidden"><input type="checkbox" data-show-hidden /> show hidden files</label>
-      <nav class="deck" aria-label="review files">
-        <button type="button" data-step="-1" aria-label="previous">&larr;</button>
-        <button type="button" data-step="1" aria-label="next">&rarr;</button>
-      </nav>
-      <p class="mark-error" role="alert" hidden></p>
-      <main id="reviews"><p class="empty">Loading…</p></main>
+      <nav class="pages" aria-label="tabs"><a href="/mod/" data-tab="mod">mod</a><a href="/" data-tab="review">review</a><a href="/files/" data-tab="files">files</a><a href="/system/" data-tab="system">system</a></nav>
+      <div class="tab" data-tab="mod" hidden>
+        <section class="mod-pane" aria-label="twilight factory"></section>
+      </div>
+      <div class="tab" data-tab="review" hidden>
+        <label class="show-hidden"><input type="checkbox" data-show-hidden /> show hidden files</label>
+        <nav class="deck" aria-label="review files">
+          <button type="button" data-step="-1" aria-label="previous">&larr;</button>
+          <button type="button" data-step="1" aria-label="next">&rarr;</button>
+        </nav>
+        <p class="mark-error" role="alert" hidden></p>
+        <main id="reviews"><p class="empty">Loading…</p></main>
+      </div>
+      <div class="tab" data-tab="files" hidden>
+        <main id="workbench"><p class="empty">Loading…</p></main>
+      </div>
+      <div class="tab" data-tab="system" hidden>
+        <main id="system" class="system" aria-label="system canvas"></main>
+      </div>
     </section>
     <script type="module">
       import { card } from "./card.js";
@@ -41,6 +53,7 @@
       import { expand } from "./diff.js";
       import { mountChat } from "./chat.js";
       import { mountPane } from "./pane-keys.js";
+      import { mountSystem } from "./system.js";
 
       const NONE = 'No review files in .tf/review/.';
       const main = document.querySelector('#reviews');
@@ -49,7 +62,16 @@
       const showHidden = document.querySelector('[data-show-hidden]');
       const markError = document.querySelector('.mark-error');
 
+      // The pane's tab is the URL's: /mod/, / for review, /files/<path> and /system/ (#2182).
+      const tabOf = pathname => {
+        if (/^\/mod\/?$/.test(pathname)) { return 'mod'; }
+        if (/^\/files(?:\/|$)/.test(pathname)) { return 'files'; }
+        return /^\/system\/?$/.test(pathname) ? 'system' : 'review';
+      };
+      let tab = tabOf(location.pathname);
+
       let reviews = [];
+      let loaded = false;
       let index = 0;
       let shown = null;
       // Each card's diff by hash, with what has been expanded in it.
@@ -68,7 +90,7 @@
 
       const show = () => {
         shown = reviews[index]?.hash ?? null;
-        if (shown !== null && fragment() !== shown) { history.replaceState(null, '', address(shown)); }
+        if (tab === 'review' && shown !== null && fragment() !== shown) { history.replaceState(null, '', address(shown)); }
         back.disabled = index === 0;
         forward.disabled = index >= reviews.length - 1;
         if (reviews.length === 0) {
@@ -125,6 +147,7 @@
         const body = await answer.json();
         if (!answer.ok) { throw new Error(body.error ?? `the review list answered ${answer.status}`); }
         reviews = order(body);
+        loaded = true;
         diffs = new Map();
         merges = new Map();
         asked.clear();
@@ -138,7 +161,7 @@
       showHidden.addEventListener('change', show);
 
       document.addEventListener('keydown', event => {
-        if (event.target.closest?.('input, textarea, select')) { return; }
+        if (tab !== 'review' || event.target.closest?.('input, textarea, select')) { return; }
         if (event.key === 'ArrowLeft') { move(-1); }
         if (event.key === 'ArrowRight') { move(1); }
       });
@@ -196,6 +219,45 @@
 
       mountChat(document.querySelector('.chat'));
       mountPane(document.querySelector('.mod-pane'));
+
+      // Files and system start on their first visit, so the review tab doesn't load VS Code.
+      const starts = {
+        files: () => import('./files.js'),
+        system: () => mountSystem(document.querySelector('#system')),
+      };
+      const started = new Set();
+      // Where each tab was left, so going back to it returns there. Screen-only.
+      const left = { mod: '/mod/', review: '/', files: '/files/', system: '/system/' };
+      const tabs = document.querySelector('nav[aria-label="tabs"]');
+
+      const open = name => {
+        tab = name;
+        for (const panel of document.querySelectorAll('.tab')) { panel.hidden = panel.dataset.tab !== name; }
+        for (const link of tabs.querySelectorAll('a')) {
+          if (link.dataset.tab === name) { link.setAttribute('aria-current', 'page'); } else { link.removeAttribute('aria-current'); }
+        }
+        if (!started.has(name)) {
+          started.add(name);
+          starts[name]?.();
+        }
+        if (name === 'review' && loaded) { show(); }
+        // VS Code lays out on resize, and its container had no size while hidden.
+        if (name === 'files') { globalThis.dispatchEvent(new Event('resize')); }
+      };
+
+      tabs.addEventListener('click', event => {
+        const link = event.target.closest('a[data-tab]');
+        if (!link || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) { return; }
+        event.preventDefault();
+        if (link.dataset.tab === tab) { return; }
+        left[tab] = location.pathname + location.hash;
+        history.pushState(null, '', left[link.dataset.tab]);
+        open(link.dataset.tab);
+      });
+      globalThis.addEventListener('popstate', () => {
+        if (tabOf(location.pathname) !== tab) { open(tabOf(location.pathname)); }
+      });
+      open(tab);
 
       const reload = () => load().catch(error => { main.textContent = error.message; });
       reload();

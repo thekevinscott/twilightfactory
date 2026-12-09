@@ -173,7 +173,8 @@ const start = async container => {
   // The URL names the open file, and its selected lines as GitHub does: #L3 or #L3-L5.
   editors.onDidActiveEditorChange(() => {
     const uri = editors.activeEditor?.resource;
-    if (!(uri && inRepo(uri))) {
+    // The files tab owns the URL only while it is open.
+    if (!(uri && inRepo(uri) && location.pathname.startsWith('/files'))) {
       return;
     }
     const address = `/files/${encode(repoPath(uri))}`;
