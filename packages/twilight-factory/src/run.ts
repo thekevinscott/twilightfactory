@@ -9,6 +9,7 @@ import { timing } from './config.js';
 import { tfCore } from './core.js';
 import { githubRepo } from './github-repo.js';
 import { PAUSED } from './rate-limit.js';
+import type { ChatAsk } from './review-chat.js';
 import { drillIssue, report, snapshot, trainsOn } from './state.js';
 import { closedIssues } from './pane-issues.js';
 import { githubToken } from './token.js';
@@ -145,7 +146,15 @@ export const run = (cwd: string) => {
       diff: async (hash: string) => (await reviewFiles()).reviewDiff(cwd, hash),
       pullRequest: async (hash: string) => (await reviewFiles()).reviewPullRequest(cwd, hash, await core.heldGitHub('first')),
     },
-    files: async (file: string) => (await repoFiles()).repoEntry(cwd, file),
+    files: async (file: string) => {
+      const entry = await (await repoFiles()).repoEntry(cwd, file);
+      if (entry === undefined) {
+        return;
+      }
+      const repo = await githubRepo(cwd);
+      return { repo: repo.split('/').at(-1), ...entry };
+    },
+    chat: async (ask: ChatAsk) => (await import('./review-chat.js')).chat(cwd, ask),
     system: async () => {
       const { github, repo } = await core.heldGitHub('first');
       return (await import('./system-view.js')).systemView(cwd, github, repo);

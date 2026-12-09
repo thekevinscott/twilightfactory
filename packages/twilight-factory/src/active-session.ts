@@ -8,9 +8,13 @@ import { promisify } from 'node:util';
 import { githubRepo } from './github-repo.js';
 import { answerWarnings } from './main-label.js';
 import { BUILD_MS, latest } from './latest-build.js';
+import { LOOP_HOST, listenPort, portFor } from './loop-port.js';
+import { answerReviewSite } from './review-api.js';
+import type { ChatAsk } from './review-chat.js';
 
 // One Claude Code session per repository writes: the oldest whose tf-session unit runs. tf's loop answers
 // for it over HTTP on a Unix socket, and derives it from systemd on every call, so a restart changes nothing.
+// The loop serves the same handler on a localhost port too, which the review site's Vite server proxies to (#1959).
 
 // Calls the mod makes before it changes anything.
 const WRITES = new Set(['agent', 'release', 'dispatch', 'review', 'close', 'claim']);
@@ -18,6 +22,8 @@ const WRITES = new Set(['agent', 'release', 'dispatch', 'review', 'close', 'clai
 const unitName = (repo: string) => repo.replaceAll(/[^A-Za-z0-9]+/g, '-');
 
 export const socketPath = (repo: string) => path.join(process.env.XDG_RUNTIME_DIR || tmpdir(), 'twilightfactory', `${unitName(repo)}.sock`);
+
+export const loopUrl = (repo: string) => `http://${LOOP_HOST}:${portFor(socketPath(repo))}/`;
 
 // Field 22 of /proc/<pid>/stat. Split after the command name, which may hold spaces, the list starts at field 3.
 const startTime = (pid: string) => {
@@ -69,23 +75,13 @@ export interface LoopReads {
     // A `target = "pr"` review's merged pull request, read from GitHub only when its card shows (#1507).
     pullRequest?: (hash: string) => Promise<object | undefined>;
   };
-  // A folder or file at main's head, for the review site's file browser (#1629).
+  // A folder or file at main's head, for the review site's files page (#1629, #1965).
   files?: (path: string) => Promise<object | undefined>;
+  // Claude Code in the checkout, for the review page's chat (#1628).
+  chat?: (ask: ChatAsk) => Promise<object>;
   // The trains and the pull requests riding them, for the review site's system tab (#1926).
   system?: () => Promise<object>;
 }
-
-// The review site's file browser and system tab.
-const siteReads = (reads: LoopReads | undefined, readsAt: Map<string, (url: URL) => Promise<object>>) => {
-  const files = reads?.files;
-  if (files) {
-    readsAt.set('/files', async url => ({ entry: (await files(url.searchParams.get('path') ?? '')) ?? null }));
-  }
-  const system = reads?.system;
-  if (system) {
-    readsAt.set('/system', system);
-  }
-};
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
@@ -212,17 +208,13 @@ export const serveActiveSession = (repo: string, reads?: LoopReads, { buildMs = 
   }
   const reviews = reads?.reviews;
   if (reviews) {
-    readsAt.set('/reviews', async () => ({ reviews: await reviews.list() }));
-    readsAt.set('/reviews/image', async url => ({ path: (await reviews.image(param(url, 'hash'), param(url, 'name'))) ?? null }));
-    postsAt.set('/reviews/reviewed', url => reviews.mark(param(url, 'hash')));
-    readsAt.set('/reviews/diff', url => reviews.diff(param(url, 'hash')));
+    readsAt.set('/reviews', reviews.list);
     readsAt.set('/reviews/changed', async url => ({ count: await reviews.changed(Number(url.searchParams.get('seen') ?? -1)) }));
-    const { pullRequest } = reviews;
-    if (pullRequest) {
-      readsAt.set('/reviews/pull-request', async url => ({ pullRequest: (await pullRequest(param(url, 'hash'))) ?? null }));
-    }
   }
-  siteReads(reads, readsAt);
+  const system = reads?.system;
+  if (system) {
+    readsAt.set('/system', system);
+  }
   const handler: RequestListener = async (req, res) => {
     const reply = (status: number, body: object) => {
       res.writeHead(status, { 'content-type': 'application/json' });
@@ -239,6 +231,13 @@ export const serveActiveSession = (repo: string, reads?: LoopReads, { buildMs = 
     if (answer) {
       return read(() => answer(url));
     }
+    const answered = await answerReviewSite(reads, req, res, url).catch((error: unknown) => {
+      reply(500, { error: message(error) });
+      return true;
+    });
+    if (answered) {
+      return;
+    }
     const active = (await activeSession(repo).catch(() => undefined)) ?? null;
     if (req.method === 'GET' && url.pathname === '/active') {
       return reply(200, { session: active });
@@ -249,7 +248,14 @@ export const serveActiveSession = (repo: string, reads?: LoopReads, { buildMs = 
     }
     return url.searchParams.get('session') === active ? reply(200, { honored: true }) : reply(403, { readOnly: true, session: active });
   };
-  return listenOwn(file, handler);
+  const socket = listenOwn(file, handler);
+  const port = listenPort(portFor(file), handler, OWN_SOCKET_MS);
+  return {
+    close: () => {
+      socket.close();
+      port.close();
+    },
+  };
 };
 
 export const askLoop = (repo: string, method: 'GET' | 'POST', pathname: string) =>
