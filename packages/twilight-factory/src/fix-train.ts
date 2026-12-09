@@ -19,17 +19,23 @@ export interface FixTrainInput {
   current: boolean;
   // The newest tests run on the branch's head.
   run: 'none' | 'running' | 'passed' | 'failed';
+  // tf commented on its lone member after the failed run, as its agent's comment.md is posted.
+  answered: boolean;
 }
 
-// WAIT covers a green one too: its pull request's auto-merge lands it.
-export const fixTrainState = ({ pulls, current, run }: FixTrainInput): FixTrainState => {
+// WAIT covers a green one too: its pull request's auto-merge lands it. A failed one of one pull request stays the
+// culprit behind main until its agent answered, so main moving right after the failure retries nothing (#2231).
+export const fixTrainState = ({ pulls, current, run, answered }: FixTrainInput): FixTrainState => {
+  if (run === 'failed' && pulls.length === 1 && (current || !answered)) {
+    return 'CULPRIT';
+  }
   if (!current) {
     return 'REBUILD';
   }
   if (run !== 'failed') {
     return 'WAIT';
   }
-  return pulls.length > 1 ? 'SPLIT' : 'CULPRIT';
+  return 'SPLIT';
 };
 
 const ascending = (pulls: number[]) => pulls.toSorted((a, b) => a - b);

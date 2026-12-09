@@ -5,8 +5,9 @@ import * as gh from 'twilight-gh';
 import { type Feeder, type Train, trainState } from 'twilight-train-machine';
 import { type Config, loadConfig } from './config.js';
 import { buildFixTrain, fixTrainState, identity, splitFailedTrain, TRAIN_WORKFLOW } from './fix-train.js';
+import { fixTrainInput } from './fix-train-input.js';
 import { heldBranches, heldCulprits, holdCulprit, releaseHeld } from './held-culprit.js';
-import { fetchRefs, git, hasRef, isAncestor, isFeeder, isTrain, lines, MAIN, membersOf, runOf, TRAIN, TRAIN_BRANCH, TRAIN_CHECK } from './train-refs.js';
+import { fetchRefs, git, hasRef, isAncestor, isFeeder, isTrain, lines, MAIN, membersOf, TRAIN, TRAIN_BRANCH, TRAIN_CHECK } from './train-refs.js';
 import { regularTrainPulls } from './train-suspects.js';
 
 // One tick of the train machine under merge = "train" (packages/state-machines/train/README.md).
@@ -123,8 +124,8 @@ const tickFixTrain = async ({ cwd, github, repo }: Context, open: gh.OpenPull, l
     await git(cwd, 'push', '-q', 'origin', '--delete', open.head);
     return;
   }
-  const run = runOf(await gh.headRun(github, repo, open.headSha, TRAIN_WORKFLOW));
-  const state = fixTrainState({ pulls, current: await isAncestor(cwd, MAIN, ref), run });
+  const { input } = await fixTrainInput(cwd, github, repo, ref, pulls, open.headSha);
+  const state = fixTrainState(input);
   if (state === 'REBUILD') {
     await buildFixTrain(cwd, pulls);
   }
@@ -153,8 +154,8 @@ export const trainCulprits = async ({ cwd, github, repo }: Context): Promise<Map
     if (members.length !== 1 || only === undefined) {
       continue;
     }
-    const run = await gh.headRun(github, repo, open.headSha, TRAIN_WORKFLOW);
-    if (run && fixTrainState({ pulls: members, current: await isAncestor(cwd, MAIN, ref), run: runOf(run) }) === 'CULPRIT') {
+    const { input, run } = await fixTrainInput(cwd, github, repo, ref, members, open.headSha);
+    if (run && fixTrainState(input) === 'CULPRIT') {
       culprits.set(only, run);
     }
   }
