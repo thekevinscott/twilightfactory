@@ -1,5 +1,6 @@
 import { commandBar, discussPrompt, epicOf, isEpic, issueAt, rowOf, startable } from '/command-bar.js';
 import { hasPullRequest, issueList, listRows, statusRow } from '/mod-pane.js';
+import { htmlWriter } from '/html.js';
 import { mountViews } from '/mod-pane-views.js';
 import { issueSlot } from '/pane-issue.js';
 import { closedSince, FADE_MS, fadeColor, HOLD_MS, SPIN_MS, spinFrame } from '/pane-motion.js';
@@ -26,7 +27,13 @@ export const mountPane = (section, { pollMs = 3000 } = {}) => {
     '<div class="pane-status"></div><p class="pane-notice dim" aria-live="polite"></p><div class="pane-popover" hidden></div><div class="pane-list"></div>';
   const [row, notice, popover, list] = section.children;
   let views;
+  const put = htmlWriter();
   const rows = () => listRows(snapshot.issues ?? [], open, withClosed);
+  const spin = now => {
+    for (const dot of section.querySelectorAll('[data-spin]')) {
+      dot.textContent = spinFrame(now);
+    }
+  };
   // The tick moves spinning dots and fading colours in place, so a click never lands on a row redrawn under it.
   const tick = () => {
     const now = Date.now();
@@ -36,9 +43,7 @@ export const mountPane = (section, { pollMs = 3000 } = {}) => {
       draw();
       return;
     }
-    for (const dot of section.querySelectorAll('[data-spin]')) {
-      dot.textContent = spinFrame(now);
-    }
+    spin(now);
     const starts = new Map(justClosed.map(({ issue, start }) => [String(issue.number), start]));
     for (const each of section.querySelectorAll('[data-fade]')) {
       each.style.color = fadeColor(starts.get(each.dataset.fade) ?? now, now);
@@ -46,13 +51,17 @@ export const mountPane = (section, { pollMs = 3000 } = {}) => {
   };
   const drawList = () => {
     if (shown.opened() === undefined) {
-      list.innerHTML = issueList(snapshot, open, withClosed, ring, justClosed, Date.now()) + commandBar(snapshot, open, withClosed, ring);
+      // Drawn at a fixed time unless a row fades, so the spinning dots alone don't make each poll a change.
+      const at = justClosed.length > 0 ? Date.now() : 0;
+      if (put(list, issueList(snapshot, open, withClosed, ring, justClosed, at) + commandBar(snapshot, open, withClosed, ring))) {
+        spin(Date.now());
+      }
       return;
     }
-    shown.paint(list, snapshot.issues ?? []);
+    shown.paint(html => put(list, html), list, snapshot.issues ?? []);
   };
   const draw = () => {
-    row.innerHTML = statusRow(snapshot, views?.opened(), ring);
+    put(row, statusRow(snapshot, views?.opened(), ring));
     drawList();
     const moving = justClosed.length > 0 || section.querySelector('[data-spin]') !== null;
     if (moving && ticking === undefined) {
