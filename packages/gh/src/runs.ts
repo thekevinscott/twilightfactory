@@ -92,6 +92,9 @@ export const duration = ({ startedAt, updatedAt }: Run) => {
 export const isRed = (run: Run) => run.status === 'completed' && (run.conclusion === 'failure' || run.conclusion === 'timed_out');
 
 // Cancelled, skipped and similar runs never finished testing, so tf acts as if they never happened.
+// Created but no job started: on a run tf just started, the runners are full (#2330).
+export const waitingForRunner = (run: Pick<Run, 'status'>) => ['queued', 'pending', 'requested'].includes(run.status);
+
 export const tested = (run: Run) => run.status !== 'completed' || run.conclusion === 'success' || isRed(run);
 
 // Picks from one listing, settling each candidate once however many picks read it.

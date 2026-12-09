@@ -1,0 +1,14 @@
+target = "pr"
+commit = "e1c80492"
+level = 2
+comment = """
+`port = 0` under `[review.server]` now means "any free port": the review server lets the system pick one and prints that URL. Each such `tf review-server` starts its own server instead of finding one already up. The review specs now all ask for port 0 instead of a random port (#2342).
+
+Why: each review spec picked a random port from 45000 to 50000. That range sits inside the ports Linux hands to outgoing connections. On a busy train runner, a spec's port could already be held by a connection, so the server exited 1 before printing a URL. Two specs could also pick the same port, and the second then opened the first one's site, which shows the wrong repo and goes dead when the first spec ends. Both look like the locator timeouts in the issue.
+
+Flagged because I could not read the failed train logs, so I could not confirm this caused every timeout in the issue. It does explain the "exited 1" failure, and it is a real clash either way. If some failures were plain load, these specs will still fail sometimes. Two smaller gaps are left alone: the loop's own port is still a hash of its socket path (20000-29999), so two loops in one run can still pick the same one, and `tests/specs/docs/pages.test.ts` still picks a random port.
+
+Check: after this lands, whether review-site specs still show up in failed train runs.
+"""
+source = "issue #2342"
+created = 2026-12-09T19:42:53Z

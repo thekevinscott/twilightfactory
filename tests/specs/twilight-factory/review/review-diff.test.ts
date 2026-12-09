@@ -61,7 +61,7 @@ const HUNK: Hunk = {
 const FILE: DiffFile = { path: 'src/a.ts', hunks: [HUNK], lines: after };
 
 const serve = (cwd: string, env: NodeJS.ProcessEnv) => {
-  writeFileSync(path.join(cwd, '.twilightfactory.toml'), `[review.server]\nport = ${45_000 + Math.floor(Math.random() * 5000)}\n`);
+  writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
   const child: ChildProcess = spawn('node', [`${root}packages/twilight-factory/dist/cli.js`, 'review-server'], { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
   onTestFinished(() => {
     child.kill('SIGKILL');
