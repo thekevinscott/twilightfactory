@@ -69,7 +69,7 @@ const openSite = async (flags: Record<string, string>) => {
   const bare = mkdtempSync(path.join(tmpdir(), 'tf-review-origin-'));
   execFileSync('git', ['init', '-q', '--bare', bare]);
   git(cwd, 'config', 'remote.origin.pushurl', bare);
-  writeFileSync(path.join(cwd, '.twilightfactory.toml'), `[review.server]\nport = ${45_000 + Math.floor(Math.random() * 5000)}\n`);
+  writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
   const { log } = await proxyRequests();
   const env = startLoop(cwd, { ...process.env, ...proxyEnv('review/review-files', log), GH_TOKEN: 'gho_review' });
   const url = await serve(cwd, env);
