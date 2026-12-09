@@ -123,9 +123,13 @@ export const openFixTrain = async (github: GitHub, repo: string, branch: string,
   }
 };
 
-// A failed train with more than one pull request becomes two fix trains, each with its own pull request into main.
+// A failed train becomes two fix trains, each with its own pull request into main; one pull request becomes one, so its
+// head stays off train while the rest ride (#1961).
 export const splitFailedTrain = async (cwd: string, github: GitHub, repo: string, pulls: number[]) => {
   for (const half of splitTrain(pulls)) {
+    if (half.length === 0) {
+      continue;
+    }
     const branch = await buildFixTrain(cwd, half);
     await openFixTrain(github, repo, branch, half);
   }

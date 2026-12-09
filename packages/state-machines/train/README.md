@@ -40,7 +40,7 @@ Actions:
 
 Before the machine runs, each tick makes main's ruleset require the "Train tests" check up to date and allow merge commits, so no pull request lands on main beside the train (#1877). A ruleset already set up that way is left alone. A failure is shown in tf's pane and the tick goes on.
 
-When the machine waits on a failed train, tf asks the fix-train decision (`packages/twilight-factory/src/fix-train.ts`) about its riders (#1856). With more than one, it splits them into two fix trains, `train-fix-<lowest PR>`, each with its own pull request into main. Their riders count as suspects and leave the train, so the next tick rebuilds it without them. With one rider, that pull request is the culprit: the [pull-request machine](../pull-request/README.md) sends it back to its agent with the failed run. Each tick also rebuilds a fix train behind main, splits a failed one with more than one member, and deletes one whose members all left, as a culprit's push does, so they ride again.
+When the machine waits on a failed train, tf asks the fix-train decision (`packages/twilight-factory/src/fix-train.ts`) about its riders (#1856). With more than one, it splits them into two fix trains, `train-fix-<lowest PR>`, each with its own pull request into main. Their riders count as suspects and leave the train, so the next tick rebuilds it without them. With one rider, that pull request is the culprit: the [pull-request machine](../pull-request/README.md) sends it back to its agent with the failed run, and it moves to a fix train of its own, so the next tick rebuilds the train without it (#1961). Each tick also rebuilds a fix train behind main, splits a failed one with more than one member, and deletes one whose members all left, as a culprit's push does, so they ride again.
 
 Decisions (the train epic and #1799):
 
@@ -51,7 +51,8 @@ Decisions (the train epic and #1799):
 - A train PR behind main, tested on an old main, is rebuilt from main and reruns before it can land.
 - Everything is derived from git and GitHub; nothing is stored.
 - (Claude, #1799) A failed train is rebuilt only when it would change: a rider closed or got new commits, or a feeder came that the last build didn't leave out. Otherwise it waits, so a broken train is not rebuilt every tick.
-- (#1954) A failed train with riders is not rebuilt for new feeders. It splits, or names its one rider the culprit, first; its riders leave as fix trains take them or as a culprit's agent pushes, and only then is it rebuilt with the new feeders. A new feeder rebuilds a failed train only when it has no riders.
+- (#1954) A failed train with riders is not rebuilt for new feeders. It splits, or names its one rider the culprit, first; its riders leave as fix trains take them, and only then is it rebuilt with the new feeders. A new feeder rebuilds a failed train only when it has no riders.
+- (#1961) A failed head holds back only itself. A lone culprit goes to a fix train of its own, as split halves do, so the waiting pull requests ride the next train without it. It rides again once its agent pushes, or once its fix train passes and lands it.
 - (Claude, #1799) A feeder GitHub marks as conflicting with main is not a candidate. Its own pull-request agent resolves the conflict first. With no candidates there is nothing to open a train PR with, so the machine waits.
 
 ## Package

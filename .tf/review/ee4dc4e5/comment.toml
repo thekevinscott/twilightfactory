@@ -1,0 +1,9 @@
+target = "file"
+commit = "4ec992d2"
+file = "packages/twilight-factory/src/train.ts"
+line = 269
+column = 1
+level = 0
+comment = "A failed one-rider train now moves its culprit to a one-member fix train, so train rebuilds without it. That fix train runs the tests again: a flaky culprit that passes there lands, which is a retry of sorts."
+source = "issue #1961"
+created = 2026-12-09T01:57:18Z

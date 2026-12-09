@@ -260,11 +260,12 @@ export const trainTick = async ({ cwd, github, repo, config = () => loadConfig(c
   if (state === 'AUTO_MERGE' && open) {
     await gh.enableAutoMerge(github, { nodeId: open.nodeId, draft: open.draft });
   }
-  // The train machine waits on a failed train that nothing changed; fixTrainState splits one with several riders.
-  if (state === 'WAIT' && train?.ci === 'failure') {
+  // The train machine waits on a failed train that nothing changed. Its riders move to fix trains, so the next tick
+  // rebuilds train without them; a lone rider was already named the culprit from this run.
+  if (state === 'WAIT' && train?.ci === 'failure' && !train.behind) {
     const riding = new Set(train.riders);
     const onBoard = listed.filter(({ headSha }) => riding.has(headSha)).map(({ number }) => number);
-    if (fixTrainState({ pulls: onBoard, current: !train.behind, run: 'failed' }) === 'SPLIT') {
+    if (onBoard.length > 0) {
       await splitFailedTrain(cwd, github, repo, onBoard);
     }
   }
