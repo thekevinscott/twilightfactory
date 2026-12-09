@@ -1,0 +1,14 @@
+target = "pr"
+commit = "baeb526e"
+level = 3
+comment = """
+The train with only this pull request failed one spec, `tf-mod-no-footer`: after a refresh the pane said tf's loop did not answer (run 48341617044). I changed no code for it. This pull request only gates writes that come in on the loop's port; the pane reads through the loop's socket, and those reads pass straight through as before. The same spec passed on Actions at this branch merged with main (run 48342723610).
+
+Why: the train named this pull request the culprit, so it came back to me.
+
+Flagged because I judged it a flake rather than fixing it. If I am wrong, the pane can lose the loop for a moment after a refresh, and the spec fails again on later trains.
+
+Check whether `tf-mod-no-footer` fails on other trains with the same "did not answer" screen.
+"""
+source = "pr #2157"
+created = 2026-12-09T15:58:35Z
