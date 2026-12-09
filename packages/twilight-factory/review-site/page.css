@@ -17,8 +17,7 @@
 
   .masthead h1 b {
     font-weight: 700;
-    color: rgb(255 181 71);
-    text-shadow: 0 0 18px rgb(255 181 71 / 45%);
+    color: var(--claude);
   }
 
   .skyline {
@@ -32,7 +31,7 @@
   }
 
   .skyline .lamp {
-    fill: rgb(255 181 71);
+    fill: var(--claude);
   }
 
   .show-hidden {
@@ -113,7 +112,7 @@
   }
 
   .pages a[aria-current="page"] {
-    color: rgb(255 181 71);
+    color: var(--claude);
   }
 
   .deck button {

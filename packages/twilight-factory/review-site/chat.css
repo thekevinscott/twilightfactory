@@ -9,12 +9,12 @@
     --chat: calc(2.75rem + 1px);
   }
 
-  .page {
+  .pane {
     flex: 1;
     min-inline-size: 0;
   }
 
-  .page main {
+  .pane main {
     grid-template-columns: minmax(0, 1fr);
   }
 
@@ -25,7 +25,7 @@
     flex: none;
     inline-size: var(--chat);
     block-size: 100vh;
-    border-inline-start: 1px solid var(--rule);
+    border-inline-end: 1px solid var(--rule);
     background: var(--night);
   }
 
@@ -47,7 +47,7 @@
     flex-direction: column;
     min-inline-size: 0;
     padding-block: 0.6rem 1rem;
-    padding-inline: 0 1rem;
+    padding-inline: 1rem 0;
   }
 
   .chat-body[hidden] {
@@ -75,41 +75,57 @@
     margin: 0;
     padding-block: 0.5rem;
     padding-inline: 0.75rem;
-    border: 1px solid var(--rule);
-    border-radius: 6px;
-    background: var(--paper);
+    border: 0;
     font-size: 0.88rem;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
   }
 
   .message.user {
-    align-self: flex-end;
-    max-inline-size: 85%;
-    border-color: rgb(255 181 71 / 45%);
+    color: var(--muted);
+  }
+
+  .message.user::before {
+    content: "> ";
+  }
+
+  .message.assistant::before {
+    content: "⏺ ";
+    color: var(--ink);
   }
 
   .message.error {
     color: rgb(255 90 61);
   }
 
-  .chat form {
+  .prompt {
     display: grid;
-    gap: 0.5rem;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0.25rem 0.6rem;
     margin-block-start: 0.75rem;
+    padding-block: 0.4rem;
+    padding-inline: 0.75rem;
+    border: 1px solid var(--prompt);
+    border-radius: 8px;
   }
 
-  .chat textarea {
-    inline-size: 100%;
-    padding: 0.5rem;
-    border: 1px solid var(--rule);
-    border-radius: 4px;
-    background: rgb(5 4 14 / 70%);
+  .prompt .caret {
     color: var(--ink);
-    font: 0.88rem / 1.4 var(--sans);
+    font: 0.88rem / 1.4 var(--mono);
   }
 
-  .chat form button {
+  .prompt textarea {
+    inline-size: 100%;
+    padding: 0;
+    border: 0;
+    outline: none;
+    background: transparent;
+    color: var(--ink);
+    font: 0.88rem / 1.4 var(--mono);
+  }
+
+  .prompt button {
+    grid-column: 2;
     justify-self: end;
   }
 }
