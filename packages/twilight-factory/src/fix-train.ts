@@ -19,10 +19,16 @@ export interface FixTrainInput {
   current: boolean;
   // The newest tests run on the branch's head. Cancelled is neither passed nor failed (#2232).
   run: 'none' | 'running' | 'passed' | 'failed' | 'cancelled';
+  // tf commented on its lone member after the failed run, as its agent's comment.md is posted.
+  answered: boolean;
 }
 
-// WAIT covers a green one too: its pull request's auto-merge lands it.
-export const fixTrainState = ({ pulls, current, run }: FixTrainInput): FixTrainState => {
+// WAIT covers a green one too: its pull request's auto-merge lands it. A failed one of one pull request stays the
+// culprit behind main until its agent answered, so main moving right after the failure retries nothing (#2231).
+export const fixTrainState = ({ pulls, current, run, answered }: FixTrainInput): FixTrainState => {
+  if (run === 'failed' && pulls.length === 1 && (current || !answered)) {
+    return 'CULPRIT';
+  }
   // A cancelled run never passes the required check, so it is rebuilt to run again (#2232).
   if (!current || run === 'cancelled') {
     return 'REBUILD';
@@ -30,7 +36,7 @@ export const fixTrainState = ({ pulls, current, run }: FixTrainInput): FixTrainS
   if (run !== 'failed') {
     return 'WAIT';
   }
-  return pulls.length > 1 ? 'SPLIT' : 'CULPRIT';
+  return 'SPLIT';
 };
 
 const ascending = (pulls: number[]) => pulls.toSorted((a, b) => a - b);
