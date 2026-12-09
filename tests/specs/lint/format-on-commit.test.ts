@@ -1,3 +1,6 @@
+/**
+ * Formatting and lint run in the pre-commit hook, not in CI (#1831).
+ */
 import { spawnSync } from 'node:child_process';
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -9,7 +12,7 @@ const read = (file: string) => readFileSync(`${root}${file}`, 'utf8');
 
 const preCommit = parse(read('lefthook.yml'))['pre-commit']?.commands?.biome;
 
-// One fixed format, so two branches' edits to a file differ only where their code does (#1831).
+/** One fixed format, so two branches' edits to a file differ only where their code does (#1831). The hook writes its fixes and re-stages them. */
 test('The pre-commit hook formats staged files and stages the result', () => {
   expect(preCommit?.stage_fixed).toBe(true);
   const path = `packages/twilight-factory/src/format-probe-${process.pid}.ts`;
@@ -23,7 +26,7 @@ test('The pre-commit hook formats staged files and stages the result', () => {
   }
 });
 
-// The hook formats and lints every commit, so CI runs tests only (#1831).
+/** The hook formats and lints every commit, so CI spends its time on tests only (#1831). */
 test('CI runs no lint', () => {
   for (const file of ['.github/actions/setup-tests/action.yml', '.github/workflows/pr-tests.yml', '.github/workflows/tests.yml']) {
     expect(read(file)).not.toMatch(/just lint|biome/);

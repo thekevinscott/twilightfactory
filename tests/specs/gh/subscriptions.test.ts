@@ -1,3 +1,6 @@
+/**
+ * gh's shared subscriptions: every machine watching one endpoint shares a single poll with ETags, to save the rate limit all of tf and its agents share (#448).
+ */
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -25,6 +28,7 @@ const fixture = () => {
 const hub = (session: ReturnType<typeof proxySession>, token: string) =>
   gh.subscriptions({ github: async () => gh.client(token, { request: { fetch: session.fetch } }), repo });
 
+/** Two subscribers to one endpoint cost one poll, and an unchanged 304 calls no one. */
 test('Machines watching the same endpoint share one poll, and each hears every change', async () => {
   const { session, reads, change } = fixture();
   const watched = hub(session, 'gho_subscriptions_shared');
@@ -43,6 +47,7 @@ test('Machines watching the same endpoint share one poll, and each hears every c
   watched.stop();
 });
 
+/** The poll runs at the shortest interval asked for, and goes back to the slower one when that subscriber leaves. */
 test('The endpoint polls as often as its most eager subscriber asks, and slows when that one leaves', async () => {
   const { session, reads } = fixture();
   const watched = hub(session, 'gho_subscriptions_eager');
@@ -58,6 +63,7 @@ test('The endpoint polls as often as its most eager subscriber asks, and slows w
   watched.stop();
 });
 
+/** A webhook only says something changed; the ping reads the endpoint now so tf acts at once. */
 test('A webhook ping reads the endpoint at once instead of waiting for its poll', async () => {
   const { session, reads, change } = fixture();
   const watched = hub(session, 'gho_subscriptions_ping');
@@ -72,6 +78,7 @@ test('A webhook ping reads the endpoint at once instead of waiting for its poll'
   watched.stop();
 });
 
+/** Two reads in flight for the same endpoint and token become one request. */
 test('Concurrent reads of the same endpoint through one token share a single request', async () => {
   const { session, reads } = fixture();
   const read = () =>

@@ -1,3 +1,6 @@
+/**
+ * The docs site as a reader sees it, in a browser against the built site, so a refactor can't drop a page or its content unnoticed (#1532).
+ */
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -5,9 +8,6 @@ import { fileURLToPath } from 'node:url';
 import { type Browser, chromium, type Page } from 'playwright-core';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { parse } from 'yaml';
-
-// #1532: the docs site as a reader sees it, in a browser against the built site, so a refactor can't drop a page or
-// its content unnoticed.
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));
 const docs = path.join(root, 'packages/docs');
@@ -64,6 +64,7 @@ const internal = (href: string) => {
   return url.origin === site ? url.pathname : undefined;
 };
 
+/** Crawls every internal link from the index and fails on any 4xx page or asset. The per-spec internals pages are left to internals.test.ts (#1526), since crawling them all outlasts the timeout. */
 test('Every page linked from the docs site, starting at its index, loads with no missing page or asset', async () => {
   const seen = new Set<string>();
   const queue = ['/'];
@@ -94,6 +95,7 @@ test('Every page linked from the docs site, starting at its index, loads with no
   expect([...seen].sort()).toEqual(['/', '/how-it-works.html', '/incidents.html', '/internals/']);
 }, 60_000);
 
+/** The nav and sidebar are how a reader finds each page, so their entries and order are fixed. */
 test('The docs nav links how it works, internals, incidents and GitHub, and the sidebar lists the introduction and those pages', async () => {
   const { page } = await open('/');
   const nav = await page.locator('.VPNavBarMenu a').evaluateAll(links => links.map(link => [link.textContent?.trim(), (link as HTMLAnchorElement).href]));
@@ -113,6 +115,7 @@ test('The docs nav links how it works, internals, incidents and GitHub, and the 
   await page.close();
 }, 30_000);
 
+/** The index is the first thing a reader sees, so it must state tf's principles and point to the state machine docs. */
 test('The docs index explains merge by default and links how it works and the state machines', async () => {
   const { page } = await open('/');
   expect(await page.title()).toBe('Twilight Factory');
@@ -137,6 +140,7 @@ test('The docs index explains merge by default and links how it works and the st
   await page.close();
 }, 30_000);
 
+/** The how-it-works page must cover the loop and stored state, and link every machine's README as the source of truth. */
 test('The how-it-works page describes the loop, links each state machine README, and says tf stores no state', async () => {
   const { page } = await open('/how-it-works.html');
   expect(await page.title()).toBe('How it works | Twilight Factory');
@@ -154,6 +158,7 @@ test('The how-it-works page describes the loop, links each state machine README,
   await page.close();
 }, 30_000);
 
+/** The deploy must ship the exact commit that passed, not whatever main points to when the workflow starts. */
 test('The docs workflow builds the commit a passing Tests run tested and deploys that build', () => {
   const workflow = parse(readFileSync(path.join(root, '.github/workflows/docs.yml'), 'utf8'));
   const [job] = Object.values(workflow.jobs) as { steps: { uses?: string; with?: Record<string, string>; run?: string; 'working-directory'?: string }[] }[];

@@ -1,3 +1,6 @@
+/**
+ * CI keeps each package's build and wireit fingerprint across runs, so a run rebuilds only the packages whose sources changed. A cold tsc build took 10.6s of each job's start (#274).
+ */
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import { parse } from 'yaml';
@@ -9,6 +12,7 @@ const read = (file: string) => readFileSync(new URL(`../../../${file}`, import.m
 // fingerprint across runs lets wireit skip every package whose sources did not change.
 const paths = ['packages/*/dist', 'packages/*/.wireit', 'packages/state-machines/*/dist', 'packages/state-machines/*/.wireit'];
 
+/** Every shard starts from main's last build, so wireit skips the packages that did not change. */
 test('CI restores the packages built by the last run on main before the tests', () => {
   const { steps } = parse(read('.github/actions/setup-tests/action.yml')).runs;
   const restore = steps.find(
@@ -18,6 +22,7 @@ test('CI restores the packages built by the last run on main before the tests', 
   expect(restore.with['restore-keys']).toBe('build-');
 });
 
+/** Only main writes the cache, after its tests, so a branch never overwrites the build other runs start from. */
 test('Main saves the built packages after the tests', () => {
   const { steps } = parse(read('.github/workflows/tests.yml')).jobs.tests;
   const run = steps.findIndex((step: { run?: string }) => step.run?.includes('tests/docker/run.sh'));
