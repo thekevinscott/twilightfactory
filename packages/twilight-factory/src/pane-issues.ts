@@ -39,18 +39,17 @@ const issueStatus = (issue: ApiIssue | gh.SubIssue): IssueStatus => ({
 const iceboxed = (issue: ApiIssue): boolean => issue.labels.some(label => (typeof label === 'string' ? label : label.name) === gh.ICEBOX_LABEL);
 const shown = (issue: ApiIssue): boolean => !(issue.pull_request || iceboxed(issue));
 
-// An unblocked issue costs no request.
-const openBlockers = async (github: Octokit, repo: string, issue: ApiIssue): Promise<Pick<IssueStatus, 'blockedBy'>> => {
-  if (blockedBy(issue) === 0) {
-    return {};
-  }
-  const blockers = await gh.blockerList(github, repo, issue.number);
-  return { blockedBy: blockers.filter(blocker => blocker.state === 'open').map(blocker => blocker.number) };
+// Each issue's open blockers, from gh's issue events (#2183): undefined where none has named them.
+export type Blockers = (issue: number) => number[] | undefined;
+
+const openBlockers = (issue: ApiIssue, blockers: Blockers): Pick<IssueStatus, 'blockedBy'> => {
+  const named = blockedBy(issue) === 0 ? undefined : blockers(issue.number);
+  return named === undefined ? {} : { blockedBy: named };
 };
 
-const withSubIssues = async (github: Octokit, repo: string, issue: ApiIssue): Promise<IssueStatus> => {
+const withSubIssues = async (github: Octokit, repo: string, issue: ApiIssue, blockers: Blockers): Promise<IssueStatus> => {
   const summary = issue.sub_issues_summary;
-  const blocked = await openBlockers(github, repo, issue);
+  const blocked = openBlockers(issue, blockers);
   if (!summary?.total) {
     return { ...issueStatus(issue), ...blocked };
   }
@@ -73,9 +72,9 @@ export const listedIssue = async (github: Octokit, repo: string, number: number)
 };
 
 // The issue list carries each epic's sub-issue counts, so only epics cost a request.
-export const paneIssues = async (github: Octokit, repo: string): Promise<IssueStatus[]> => {
+export const paneIssues = async (github: Octokit, repo: string, blockers: Blockers = () => undefined): Promise<IssueStatus[]> => {
   const open = await openList(github, repo);
-  const issues = await Promise.all(open.filter(issue => shown(issue) && issue.closed_at === null).map(issue => withSubIssues(github, repo, issue)));
+  const issues = await Promise.all(open.filter(issue => shown(issue) && issue.closed_at === null).map(issue => withSubIssues(github, repo, issue, blockers)));
   const nested = new Set(issues.flatMap(issue => issue.subIssues ?? []).map(sub => sub.number));
   return issues.filter(issue => !nested.has(issue.number));
 };
