@@ -1,3 +1,4 @@
+/** Creating several worktrees at once (#1748). */
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -27,7 +28,7 @@ const repoWithOrigin = () => {
   return repo;
 };
 
-// #1748: worktrees made at once raced on .git/config's lock, and a branch was left with no upstream.
+/** Worktrees made at once raced on `.git/config`'s lock, and a branch was left with no upstream (#1748). The race depends on timing, so the test runs 50 rounds of three. */
 test('tf starting agents on three new issues at once creates all three worktrees, each branch tracking its upstream', async () => {
   // The race depends on timing, so many rounds of three make it show up on a run without the fix.
   for (let round = 0; round < 50; round += 1) {

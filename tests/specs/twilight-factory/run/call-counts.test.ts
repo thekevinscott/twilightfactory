@@ -1,3 +1,4 @@
+/** `tf run` prints how many GitHub calls it made, by kind, so a reader can see where the rate limit went (#1140). */
 import { type ChildProcess, spawn } from 'node:child_process';
 import { appendFileSync, cpSync, mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -38,7 +39,7 @@ const tfRun = (cli: string, env: NodeJS.ProcessEnv) => {
 
 const counts = (when: string) => new RegExp(`^github calls: ${when}: pr \\d+, issue \\d+, run \\d+, graphql \\d+, other \\d+$`, 'm');
 
-// The loop restarts on every merge, so an hourly count alone never prints (#1140).
+/** The loop restarts on every merge, so an hourly count alone never prints (#1140). The count prints on exit instead. */
 test('tf run prints its GitHub call counts when it exits on new code', async () => {
   const copy = tfCopy();
   const requests = await proxyRequests();
@@ -74,6 +75,7 @@ const rateLimited = (reset: number) => {
   return dir;
 };
 
+/** Every endpoint answers 403 with no calls left. The counts print right then, when they explain the most. */
 test('tf run prints its GitHub call counts when it hits the rate limit', async () => {
   const reset = Math.ceil(Date.now() / 1000) + 600;
   const requests = await proxyRequests();

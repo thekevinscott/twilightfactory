@@ -1,3 +1,6 @@
+/**
+ * `tf run` lets after_pull finish before it exits on new code (#1174). Each test runs a copy of tf's build, against a repo whose upstream is a local bare repo one commit ahead.
+ */
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
 import { cpSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -49,7 +52,7 @@ const repoBehind = (afterPull: string) => {
   return repo;
 };
 
-// Exiting mid-build killed after_pull under systemd and left a dist the restarted loop crashed on forever (#1174).
+/** Exiting mid-build killed after_pull under systemd and left a dist the restarted loop crashed on forever (#1174). The build here writes one file, waits 6s, then writes the next, and tf must log after_pull before its exit line. */
 test('tf run waits for after_pull to finish before it exits on its new code', async () => {
   const copy = tfCopy();
   // A build that writes one package, holds still a while, then writes the next.

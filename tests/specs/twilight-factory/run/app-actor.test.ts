@@ -1,3 +1,6 @@
+/**
+ * Who tf acts as when it starts runs on GitHub: a configured GitHub App, or the user's token (#101). The proxy never checks the app key's signature, so each test makes a throwaway one.
+ */
 import { generateKeyPairSync } from 'node:crypto';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -24,6 +27,7 @@ const appConfig = ({ key = true } = {}) => {
   return config;
 };
 
+/** The dispatch carries the app's installation token, while reads keep the user's token. Runs then show the app as their actor. */
 test('It starts runs as the GitHub App when one is configured', async ({ terminal }) => {
   const requests = await proxyRequests();
   await startTf(terminal, { fixture: 'run/go-plain-app', log: requests.log, env: { GH_TOKEN: 'gho_run', XDG_CONFIG_HOME: appConfig() } });
@@ -33,6 +37,7 @@ test('It starts runs as the GitHub App when one is configured', async ({ termina
   expect(reads.map(request => request.authorization)).toEqual(reads.map(() => 'token gho_run'));
 });
 
+/** With no app config, the dispatch falls back to the user's token, so tf works out of the box. */
 test('It starts runs with the user token when no app is configured', async ({ terminal }) => {
   const requests = await proxyRequests();
   const config = mkdtempSync(path.join(tmpdir(), 'tf-config-'));
@@ -41,6 +46,7 @@ test('It starts runs with the user token when no app is configured', async ({ te
   expect(dispatch.authorization).toBe('token gho_run');
 });
 
+/** A config with no key shows the error and dispatches nothing. A silent fallback would start runs as the wrong actor. */
 test('It shows an error instead of falling back when the app config is broken', async ({ terminal }) => {
   const requests = await proxyRequests();
   const { term } = await startTf(terminal, {

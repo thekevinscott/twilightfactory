@@ -1,3 +1,6 @@
+/**
+ * tf pulls main when a fetch marks several heads for merge (#732). Overlapping fetches leave that in FETCH_HEAD, and `git pull --ff-only` then fails each time.
+ */
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -29,6 +32,7 @@ const behindWithSeveralHeads = () => {
   return { repo, sha: git(clone, 'rev-parse', '--short', 'HEAD') };
 };
 
+/** A second merge entry on main makes every fetch mark two heads. tf must still fast-forward main to its upstream. */
 test('It fast-forwards main when a fetch marks several heads for merge', async ({ terminal }) => {
   const { repo, sha } = behindWithSeveralHeads();
   const { term } = await startTf(terminal, { fixture: 'worktrees/none', cwd: repo, cols: 160, env: { GH_TOKEN: 'gho_worktrees', TF_POLL_MS: '50' } });

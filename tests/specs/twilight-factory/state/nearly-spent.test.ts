@@ -1,3 +1,6 @@
+/**
+ * `tf state` near the GitHub rate limit (#724). Every answer says 50 calls are left for the hour, which the loop would pace to about one a minute.
+ */
 import { execFile } from 'node:child_process';
 import { cpSync, mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -22,7 +25,7 @@ const nearlySpent = () => {
   return dir;
 };
 
-// The Claude Code mod gives `tf state` 30s; a paced read outlasts that and the mod shows nothing (#724).
+/** The Claude Code mod gives `tf state` 30s. A paced read outlasts that and the mod shows nothing (#724). */
 test('It answers with few GitHub calls left instead of pacing them', async () => {
   const cwd = gitRepo();
   const env = startLoop(cwd, { ...process.env, ...proxyEnv(nearlySpent()), GH_TOKEN: 'gho_state_spent' });
