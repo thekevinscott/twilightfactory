@@ -1,0 +1,9 @@
+target = "file"
+commit = "e79efec6"
+file = "biome.jsonc"
+line = 169
+column = 1
+level = 3
+comment = "The lint no longer caps the review site's stylesheets by length. Main's style.css landed unformatted; merging main into this pull request staged it, the pre-commit hook formatted it to 419 lines and then refused it for passing the 300-line cap. Main's tf train.ts was also at 302 lines, so two comments there were trimmed to fit. Flagged because it lifts a lint rule outside this pull request's issue (#1975) just to get the merge committed. Check whether the stylesheet should be split instead."
+source = "pr #1976"
+created = 2026-12-09T02:09:23Z

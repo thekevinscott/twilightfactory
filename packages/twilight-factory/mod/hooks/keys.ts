@@ -233,12 +233,10 @@ const MOVES: Record<string, (rows: string[], at: number) => string | undefined> 
 };
 
 // j and k move the list's ring down and up a row, g and G to its first and last. The row it moved to, if the key was taken.
-// Not awaited: the ring is drawn before the focus call resolves, so a key sent on seeing it would read the old row.
-export async function vimKey($: EngineInterface, ringed: string | undefined, { key, shift }: { key: string; shift?: true }) {
-  if (ringed === SEARCH) {
-    return;
-  }
-  if ((await read($, opened)).number !== 0 || (await read($, review)).open || (await popoverOpen($))) {
+// `listed` says the pane draws the list with no popover over it, as last drawn: a $ read here would cost the key its
+// 50 ms under load, and the key would go on unanswered with the ring left behind (#1977).
+export function vimKey($: EngineInterface, ringed: string | undefined, listed: boolean, { key, shift }: { key: string; shift?: true }) {
+  if (ringed === SEARCH || !listed) {
     return;
   }
   const target = MOVES[key === 'g' && shift ? 'G' : key]?.(session.rows, session.rows.indexOf(rowOf(ringed ?? '')));
