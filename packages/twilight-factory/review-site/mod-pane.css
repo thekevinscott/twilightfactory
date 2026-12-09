@@ -120,4 +120,26 @@
     color: rgb(177 185 249);
     opacity: 1;
   }
+
+  /* The deck's card is prose, not terminal cells. */
+  .mod-pane .review-deck {
+    white-space: normal;
+  }
+
+  .mod-pane .deck-bar {
+    display: flex;
+    align-items: baseline;
+    gap: calc(4 * var(--cell));
+    margin-block-end: 0.5rem;
+  }
+
+  .mod-pane .deck-nav {
+    display: flex;
+    gap: calc(2 * var(--cell));
+  }
+
+  .mod-pane .deck-nav button:disabled {
+    opacity: 0.35;
+    cursor: default;
+  }
 }

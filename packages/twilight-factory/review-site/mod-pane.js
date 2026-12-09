@@ -1,4 +1,5 @@
 import { escapeHtml } from '/html.js';
+import { reviewPanel } from '/review-deck.js';
 
 // tf's mod pane drawn from the loop's snapshot, as mod/hooks/status-row.tsx, issue-list.tsx and columns.tsx draw it in
 // the terminal (#2103). The mod's helpers import Claude Code's engine, so the labels are kept here in step with them.
@@ -251,14 +252,15 @@ export const issueList = (snapshot, open, withClosed) => {
 export const paneView = (snapshot, open, withClosed) => `${statusRow(snapshot)}${issueList(snapshot, open, withClosed)}`;
 
 // Polls tf's snapshot into `section`; a click on an epic's disclosure or its closed toggle opens or shuts it, kept in
-// this page alone as the pane keeps it in its session.
+// this page alone as the pane keeps it in its session. Review opens the deck in its place, and back returns.
 export const mountPane = (section, { pollMs = 3000 } = {}) => {
   const open = new Set();
   const withClosed = new Set();
   let snapshot = { issues: [] };
   const draw = () => {
-    section.innerHTML = paneView(snapshot, open, withClosed);
+    section.innerHTML = review.shown() ? review.html() : paneView(snapshot, open, withClosed);
   };
+  const review = reviewPanel(draw);
   const flip = (set, number) => {
     if (!set.delete(number)) {
       set.add(number);
@@ -266,6 +268,9 @@ export const mountPane = (section, { pollMs = 3000 } = {}) => {
     draw();
   };
   section.addEventListener('click', event => {
+    if (review.click(event.target)) {
+      return;
+    }
     const epic = event.target.closest('[data-epic]');
     if (epic) {
       flip(open, Number(epic.dataset.epic));
@@ -279,7 +284,9 @@ export const mountPane = (section, { pollMs = 3000 } = {}) => {
     const answer = await fetch('/api/state').catch(() => undefined);
     const body = answer ? await answer.json().catch(() => undefined) : undefined;
     snapshot = answer?.ok && body ? body : { issues: snapshot.issues, error: body?.error ?? "tf isn't running" };
-    draw();
+    if (!review.shown()) {
+      draw();
+    }
   };
   const poll = () => load().finally(() => setTimeout(poll, pollMs));
   draw();
