@@ -67,6 +67,33 @@ const toLoop = (repo: string): ProxyOptions => ({
   },
 });
 
+const RETRY_MS = 1000;
+
+// Only the loop watches the review files (#1474). Undefined when no loop answers.
+const changed = async (repo: string, seen: number) => {
+  const answer = await fetch(new URL(`reviews/changed?seen=${seen}`, loopUrl(repo))).catch(() => undefined);
+  return answer?.ok ? ((await answer.json()) as { count: number }).count : undefined;
+};
+
+// Waits for the loop's first count before the server listens, so a change made once the URL prints reaches the page.
+const followReviews = async (repo: string, send: () => void) => {
+  const follow = (seen: number) => {
+    changed(repo, seen).then(
+      next => {
+        if (next === undefined) {
+          return setTimeout(() => follow(seen), RETRY_MS);
+        }
+        if (seen !== -1) {
+          send();
+        }
+        follow(next);
+      },
+      () => undefined,
+    );
+  };
+  follow((await changed(repo, -1)) ?? -1);
+};
+
 // Prints the review site's URL: at once when a server for this checkout already answers, else once it has
 // started one, which then runs until this process ends.
 export const reviewServer = async (checkout: string) => {
@@ -92,6 +119,9 @@ export const reviewServer = async (checkout: string) => {
         headers: { ...options.headers, [MARK]: '1' },
       },
     });
+    if (repo !== undefined) {
+      await followReviews(repo, () => server.ws.send({ type: 'custom', event: 'tf:reviews' }));
+    }
     await server.listen();
   }
   process.stdout.write(`${url}\n`);

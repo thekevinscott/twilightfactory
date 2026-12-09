@@ -143,16 +143,8 @@
       mountChat(document.querySelector('.chat'), () => reviews[index]);
 
       const reload = () => load().catch(error => { main.textContent = error.message; });
-      // tf's loop answers once the review files change past `seen` (#1482).
-      const follow = async seen => {
-        const answer = await fetch(`/api/reviews/changed?seen=${seen}`).catch(() => undefined);
-        if (!answer?.ok) { setTimeout(() => follow(seen), 1000); return; }
-        const { count } = await answer.json();
-        if (seen !== -1) { reload(); }
-        follow(count);
-      };
-      follow(-1);
       reload();
+      import.meta.hot?.on('tf:reviews', reload);
     </script>
   </body>
 </html>
