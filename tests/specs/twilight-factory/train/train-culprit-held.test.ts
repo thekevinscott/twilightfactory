@@ -54,7 +54,7 @@ const repos = (pulls: number[], riders: number[]) => {
   git(author, 'push', '-q', 'origin', 'HEAD:train');
   git(dir, 'clone', '-q', origin, checkout);
   writeFileSync(path.join(checkout, '.twilightfactory.toml'), 'merge = "train"\n');
-  return { origin, checkout, heads, train: git(author, 'rev-parse', 'HEAD') };
+  return { origin, author, checkout, heads, train: git(author, 'rev-parse', 'HEAD') };
 };
 
 const listedPull = (number: number, ref: string, sha: string, autoMerge: boolean) => ({
@@ -137,4 +137,20 @@ test("Under merge = train, a failed one-rider train's culprit is held off train 
   expect(opened).toEqual([]);
   const culprits = await trainCulprits({ cwd: checkout, github: github.github, repo });
   expect(culprits.get(12)?.id).toBe(7);
+});
+
+// #1992: a culprit that failed only on flaky specs gets no commit from its agent, which writes only a comment. Main
+// moving on puts it back on a train, tested with the new main rather than at the head that failed.
+test('Under merge = train, a held culprit whose agent pushed nothing rides a later train once main gains a commit', async () => {
+  const { origin, author, checkout, heads, train } = repos([12, 15], [12]);
+  const github = answering(heads, train);
+  await trainTick({ cwd: checkout, github: github.github, repo });
+  await trainTick({ cwd: checkout, github: github.github, repo });
+  git(author, 'checkout', '-q', '-B', 'main', 'origin/main');
+  commit(author, 'later.txt');
+  git(author, 'push', '-q', 'origin', 'HEAD:main');
+  // One tick: GitHub here reports the old failed run for any train head, so later ticks would split the rebuilt train.
+  await trainTick({ cwd: checkout, github: github.github, repo });
+  const [culprit] = heads;
+  expect(contains(origin, culprit.head, 'refs/heads/train')).toBe(true);
 });
