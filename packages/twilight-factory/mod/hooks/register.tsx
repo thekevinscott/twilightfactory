@@ -16,7 +16,7 @@ import { arrowKey, enterKey, rowActionKeys, upKey, vimKey } from './keys';
 import { findHome } from './home';
 import { originRepo, startLoop } from './loop';
 import { followNotices } from './notices';
-import { PANE, TITLE, refreshAgents, resize, ringOnceDrawn, scrollList, session } from './pane';
+import { PANE, TITLE, cellOf, refreshAgents, resize, ringAfter, ringMoved, scrollList, session } from './pane';
 import { popoverKeys, popovers } from './popovers';
 import { about } from './prompts';
 import { SEARCH, searchField, searchKeys, searchOpen, searched } from './search';
@@ -233,7 +233,7 @@ export const register: Register = on => {
   });
 
   // When what the pane draws changes, Claude Code keeps the ring at its index and raises no ui.focus (#693). A row
-  // still drawn gets the ring back once that frame is drawn (#718, #2026); one gone is
+  // still drawn gets the ring back once that frame is drawn (#718, #2079); one gone is
   // followed to its index.
   let drawn: string[] = [];
   // The list's focusable cells, by row, as last drawn.
@@ -260,7 +260,8 @@ export const register: Register = on => {
   };
   // The command bar follows the ring.
   on('ui.focus', { component: 'Pane', requestId: PANE }, async ($, e, next) => {
-    session.ringed = e.element;
+    session.ringed = cellOf(e.element);
+    ringMoved(session.ringed);
     const focused = await next(e);
     $.ui.invalidate('ui.render');
     return focused;
@@ -269,6 +270,7 @@ export const register: Register = on => {
   const moved = (row: string | false | undefined) => {
     if (row) {
       session.ringed = row;
+      ringMoved(row);
       session.keyMoves += 1;
     }
     return Boolean(row);
@@ -332,10 +334,14 @@ export const register: Register = on => {
     const { shown: listed, faded } = await searched($, shown, await read($, fading));
     const { table: keys, cells, revealed } = scrollList(rowKeys(listed, faded, open, withClosed), room, searching ? [SEARCH] : []);
     table = keys;
-    const ring = follow([...STATUS_KEYS, ...cells, ...(popover?.keys ?? [])]) ?? revealed;
-    // A key in the beat before it fires has moved the ring on, so it stays where that key put it.
-    if (ring) {
-      $.clock.after(REFOCUS_MS, () => void ringOnceDrawn($, ring, () => session.ringed === ring));
+    const refocus = ringAfter(
+      $,
+      follow([...STATUS_KEYS, ...cells, ...(popover?.keys ?? [])]),
+      revealed,
+      cells.filter(cell => cell !== SEARCH),
+    );
+    if (refocus) {
+      $.clock.after(REFOCUS_MS, refocus);
     }
     const { Box } = ui;
     return (
