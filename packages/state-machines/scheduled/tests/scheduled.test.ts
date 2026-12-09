@@ -13,6 +13,8 @@ const base: ScheduledInput = {
   now,
   failing: false,
   runWhileFailing: false,
+  active: true,
+  requested: false,
 };
 
 /**
@@ -31,6 +33,10 @@ test.each<[string, Partial<ScheduledInput>, string]>([
   ['an agent that never ran waits while main is failing', { due: undefined, failing: true }, 'WAIT'],
   ['an agent set to run while main is failing starts its run', { due: '2026-12-06T11:00:00.000Z', failing: true, runWhileFailing: true }, 'NEW_RUN'],
   ['a run that is going stays with the agent machine while main is failing', { running: true, failing: true }, 'AGENT'],
+  ['an inactive agent waits through a fire (#2347)', { due: '2026-12-06T11:00:00.000Z', active: false }, 'WAIT'],
+  ['an inactive agent that never ran waits (#2347)', { due: undefined, active: false }, 'WAIT'],
+  ['an inactive agent asked to run now starts its run (#2347)', { due: undefined, active: false, requested: true }, 'NEW_RUN'],
+  ['a run that is going stays with the agent machine when the agent is inactive (#2347)', { running: true, active: false }, 'AGENT'],
 ])('It follows the design: %s', (_, input, state) => {
   expect(scheduledState({ ...base, ...input })).toBe(state);
 });

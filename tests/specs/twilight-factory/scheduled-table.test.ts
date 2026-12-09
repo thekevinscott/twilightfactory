@@ -49,3 +49,18 @@ test('An agent runs while main is failing only when its agent.json sets runWhile
     { name: 'unset', runWhileFailing: undefined },
   ]);
 });
+
+/** `tf agents` and the robot popover list an inactive agent as off rather than hide it, so Kevin sees what he can turn on (#2347). */
+test('An agent is active unless its agent.json sets active to false, and the list says which', async () => {
+  const dir = withAgents({ off: { cron: '0 3 * * *', active: false }, on: { cron: '0 4 * * *', active: true }, bare: { cron: '0 5 * * *' } });
+  expect((await listScheduledAgents(dir)).map(({ name, active }) => ({ name, active }))).toEqual([
+    { name: 'bare', active: true },
+    { name: 'off', active: false },
+    { name: 'on', active: true },
+  ]);
+  expect((await scheduledAgents(dir)).map(({ name, active }) => ({ name, active }))).toEqual([
+    { name: 'bare', active: undefined },
+    { name: 'off', active: false },
+    { name: 'on', active: undefined },
+  ]);
+});
