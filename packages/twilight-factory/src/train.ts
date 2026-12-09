@@ -260,7 +260,7 @@ export const trainTick = async ({ cwd, github, repo, config = () => loadConfig(c
   if (state === 'AUTO_MERGE' && open) {
     await gh.enableAutoMerge(github, { nodeId: open.nodeId, draft: open.draft });
   }
-  // The train machine waits on a failed train that nothing changed; fixTrainState splits one with several riders.
+  // The train machine waits on a failed train while any rider is on board; fixTrainState splits the ones still there.
   if (state === 'WAIT' && train?.ci === 'failure') {
     const riding = new Set(train.riders);
     const onBoard = listed.filter(({ headSha }) => riding.has(headSha)).map(({ number }) => number);
