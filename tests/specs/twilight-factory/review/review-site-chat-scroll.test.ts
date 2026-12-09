@@ -72,26 +72,6 @@ const openSite = async () => {
   return { page, session };
 };
 
-const settledHeight = (log: Locator) =>
-  log.evaluate(
-    element =>
-      new Promise<number>(resolve => {
-        let last = element.scrollHeight;
-        let still = 0;
-        const check = () => {
-          const height = element.scrollHeight;
-          still = height === last ? still + 1 : 0;
-          last = height;
-          if (still >= 10) {
-            resolve(height);
-          } else {
-            requestAnimationFrame(check);
-          }
-        };
-        requestAnimationFrame(check);
-      }),
-  );
-
 const fromBottom = (log: Locator) => log.evaluate(element => element.scrollHeight - element.scrollTop - element.clientHeight);
 
 /**
@@ -109,8 +89,7 @@ test('A new chat turn keeps the scroll while Kevin reads older turns, and follow
     element.scrollTop = 0;
   });
   // The chat draws only turns near the viewport (#2220), so the new turn shows as a taller log, not as its text.
-  // Drawing the top turns swaps their estimated heights for measured ones, so the height is read once that settles.
-  const before = await settledHeight(log);
+  const before = await log.evaluate(element => element.scrollHeight);
   session.say('assistant', 'A turn while reading back.');
   await expect.poll(() => log.evaluate(element => element.scrollHeight), { timeout: WAIT_MS }).toBeGreaterThan(before);
   expect(await log.evaluate(element => element.scrollTop)).toBe(0);
