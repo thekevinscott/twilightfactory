@@ -29,7 +29,18 @@ test("tf run's main machine lists main's runs once across many ticks", async () 
   child.stdout.on('data', (chunk: Buffer) => {
     output += chunk.toString();
   });
-  await expect.poll(() => output, { timeout: 15_000 }).toMatch(/^main: /m);
+  let errors = '';
+  child.stderr.on('data', (chunk: Buffer) => {
+    errors += chunk.toString();
+  });
+  // A loop that never draws main says why on stderr, and its requests show how far it got (#1897).
+  await expect
+    .poll(() => output, { timeout: 15_000 })
+    .toMatch(/^main: /m)
+    .catch((error: unknown) => {
+      const requests = requestLog(log).map(({ url }) => url);
+      throw new Error(`${String(error)}\nstderr:\n${errors}\nrequests:\n${requests.join('\n')}`);
+    });
   await sleep(3000);
   const listings = requestLog(log).filter(({ url }) => {
     const parsed = new URL(url);

@@ -18,18 +18,28 @@ export async function isExpanded($: EngineInterface, epic: number) {
 
 // e on an epic's row, or a click on the bar's e, opens or closes its sub-issues (#1030).
 export async function toggleEpic($: EngineInterface, epic: number) {
-  const { ringed } = session;
+  const { keyMoves } = session;
   const open = await update($, expanded, all => (all.includes(epic) ? all.filter(n => n !== epic) : [...all, epic]));
   if (!open.includes(epic)) {
     await update($, closedShown, all => all.filter(n => n !== epic));
   }
   await resize($);
-  // The pane's new height redraws it, which can leave the ring off the epic under load. A key sent during a slow
-  // resize has moved the ring on, so it stays where that key put it.
-  if (session.ringed !== ringed) {
-    return;
+  void ringEpic($, `#${epic}`, keyMoves);
+}
+
+const RING_TRIES = 20;
+const RING_RETRY_MS = 100;
+
+// The pane's new height redraws it, and under load the engine's own move on that redraw comes first and denies ours,
+// so a ring denied or moved off is tried again. A key sent meanwhile has moved the ring on, so it stays where that key put it.
+async function ringEpic($: EngineInterface, key: string, keyMoves: number) {
+  for (let tries = 0; tries < RING_TRIES && session.keyMoves === keyMoves; tries += 1) {
+    const { deny } = await $.ui.focus({ requestId: PANE, key }).catch((error: unknown) => ({ deny: String(error) }));
+    await $.clock.sleep(RING_RETRY_MS);
+    if (deny === undefined && session.ringed === key) {
+      return;
+    }
   }
-  await $.ui.focus({ requestId: PANE, key: `#${epic}` }).catch(() => undefined);
 }
 
 // Enter on the row under an expanded epic shows or hides its closed sub-issues (#1834).

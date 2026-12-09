@@ -31,6 +31,29 @@ const holdsFocus = (term: Term, text: string) => () => {
   return cells.length > 0 && cells.every(({ row, col }) => term._getCharAt(row, col).reverse);
 };
 
+// The rows drawn in reverse video, and the screen, so a ring off its row says where it went (#1897).
+const ringReport = (term: Term) => {
+  // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall's one way to read the screen.
+  const lines = term._getScreenText().split('\n');
+  const ringed = lines.flatMap((line, row) => {
+    const text = [...line]
+      // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall's one way to read a cell's style.
+      .map((char, col) => (term._getCharAt(row, col).reverse ? char : ' '))
+      .join('')
+      .trim();
+    return text ? [`${row}: ${text}`] : [];
+  });
+  return `reversed:\n${ringed.join('\n')}\nscreen:\n${lines.join('\n')}`;
+};
+
+// The ring holds `text`'s row by curtaincall's default poll, or the failure prints where it is.
+const ringStaysOn = (term: Term, text: string) =>
+  vi.waitFor(() => {
+    if (!holdsFocus(term, text)()) {
+      throw new Error(`${text} does not hold the ring\n${ringReport(term)}`);
+    }
+  });
+
 // ctrl+x tab gives the pane the keys, on its first row: the epic.
 const onEpic = async (terminal: Parameters<typeof startClaude>[0]) => {
   const term = await start(terminal);
@@ -70,7 +93,7 @@ test("e on an epic's row expands it to show its sub-issues indented under it", a
   const [child] = term.getByText('#121').cells;
   expect(child?.col).toBeGreaterThan(epic?.col ?? Number.POSITIVE_INFINITY);
   expect(child?.row).toBe((epic?.row ?? -3) + 2);
-  await expect.poll(holdsFocus(term, '#120 Nest the pane')).toBe(true);
+  await ringStaysOn(term, '#120 Nest the pane');
 });
 
 test("e on an expanded epic's row collapses it", async ({ terminal }) => {
