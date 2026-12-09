@@ -2,7 +2,7 @@ import { atom, read, update } from 'claude-code';
 import type { EngineInterface, UiPressArgument } from 'claude-code';
 
 import { DISCLOSURE_CELLS, LEAD_CELLS, lead } from './columns';
-import { TICK_MS, hex, spinFrame } from './fade';
+import { TICK_MS, fadeColor, spinFrame } from './fade';
 import { owns, startable } from './issue';
 import { runJson } from './failure';
 import { cliPath } from './format';
@@ -249,7 +249,7 @@ export function issueRows(
   const rows = listed(shown.issues.map(atWork(live)), faded);
   const color = (issue: Issue) => {
     const start = starts.get(issue.number);
-    return start === undefined ? undefined : hex(Math.min(1, Math.max(0, 1 - (faded.now - start - session.hold) / session.duration)));
+    return start === undefined ? undefined : fadeColor(start, faded.now, session.hold, session.duration);
   };
   // The emoji and dot sit outside the button, so the focus ring paints only the text.
   const all = treeRows(rows, open, withClosed);
