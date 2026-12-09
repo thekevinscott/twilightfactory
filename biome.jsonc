@@ -3,8 +3,8 @@
   "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
   "files": {
     // Fixtures are recorded API responses; lint would rewrite the recordings. CI installs into .pnpm-store in the checkout.
-    // mod-types is Claude Code's generated declarations, copied as is.
-    "includes": ["**", "!tests/fixtures", "!**/dist", "!.deps", "!.pnpm-store", "!packages/twilight-factory/mod-types"]
+    // mod-types is Claude Code's generated declarations, copied as is. mod/vendor holds packages copied as published.
+    "includes": ["**", "!tests/fixtures", "!**/dist", "!.deps", "!.pnpm-store", "!packages/twilight-factory/mod-types", "!packages/twilight-factory/mod/vendor"]
   },
   // The pre-commit hook formats each staged file, so a file takes this format the first time it is touched (#1831).
   // Line width and quotes follow the code already here, which keeps that first diff small.

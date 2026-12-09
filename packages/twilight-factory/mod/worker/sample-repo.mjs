@@ -1,13 +1,14 @@
 // Whether every gh and git push in a command acts on the sample repo, judged by where each one acts: the remote a push
 // writes to and the repo gh acts on, never by what else the line mentions (#2013). Anything it can't place is refused.
-// No imports: the mod's guard loads it as well as tf-worker's. A directory is the -C chain git resolves itself.
+// unbash is vendored: the tf-worker guard runs this file with bare node from Claude Code's copy of the mod (#2024).
+import { forEachChild, parse } from '../vendor/unbash/parser.js';
 
 const SAMPLE = /^(?:[\w+.-]+:\/\/(?:[^@/]+@)?github\.com\/|[\w.-]+@github\.com:|github\.com\/)?thekevinbot\/sample-repo(?:\.git)?\/?(?:[/?#].*)?$/i;
 // gh takes a pull request's or issue's URL in place of -R.
 const GITHUB_URL = /(?:[\w+.-]+:\/\/(?:[^@/\s]+@)?|[\w.-]+@)?github\.com[/:][^\s'"]*/gi;
-const HEREDOC = /<<-?\s*(?<quote>["']?)(?<tag>\w+)\k<quote>[^\n]*\n(?<body>[\s\S]*?)\n\s*\k<tag>\s*(?:\n|$)/g;
-const TOKEN = /'[^']*'?|"(?:[^"\\]|\\[\s\S])*"?|\\[\s\S]|\$\(|[<>]\(|`|[;&|\n()]|[^\S\n]+|(?<![^\s;&|()])#[^\n]*|[^\s'"\\;&|()`#$<>]+|[\s\S]/g;
-const SUBSTITUTION = /^(?:\$\(|[<>]\(|`)$/;
+// Substitutions run commands the words don't show; the rest change a command's words after the guard reads them.
+const RUNS = new Set(['CommandExpansion', 'ProcessSubstitution']);
+const EXPANDS = new Set(['SimpleExpansion', 'ParameterExpansion', 'ArithmeticExpansion', 'BraceExpansion', 'Glob', 'ExtendedGlob']);
 const API_VALUE = new Set([
   '-X',
   '--method',
@@ -32,51 +33,31 @@ const REPO_VALUE = new Set(['-R', '--repo']);
 
 const isSample = spec => SAMPLE.test(spec);
 
-const doubleQuoted = token => token.slice(1, token.endsWith('"') && token.length > 1 ? -1 : undefined).replace(/\\(?<c>[$`"\\\n])/g, '$<c>');
+const hides = (node, types) => {
+  let found = types.has(node.type);
+  forEachChild(node, child => {
+    found ||= hides(child, types);
+  });
+  return found;
+};
 
-// The text a token adds to its word, or undefined when it could run a command the words don't show.
-function text(token) {
-  if (SUBSTITUTION.test(token)) {
+const wordOf = arg => (arg.type === 'Assignment' ? arg.text : arg.value);
+
+// The words of each simple command in the line, in order, or undefined when an expansion hides what runs.
+function commands(command) {
+  const script = parse(command);
+  if (script.errors?.length || hides(script, RUNS)) {
     return;
   }
-  if (token.startsWith("'")) {
-    return token.slice(1, token.endsWith("'") && token.length > 1 ? -1 : undefined);
-  }
-  if (token.startsWith('"')) {
-    return /\$\(|`/.test(token.replace(/\\[\s\S]/g, '')) ? undefined : doubleQuoted(token);
-  }
-  return token.startsWith('\\') ? token.slice(1).replace('\n', '') : token;
-}
-
-function step(state, token) {
-  if (/^[;&|\n()]$/.test(token)) {
-    state.segments.push([]);
-    state.word = undefined;
-  } else if (/^\s+$/.test(token) || (token.startsWith('#') && state.word === undefined)) {
-    state.word = undefined;
-  } else {
-    const added = text(token);
-    state.unsafe ||= added === undefined;
-    const words = state.segments.at(-1);
-    if (state.word === undefined) {
-      words.push('');
+  const found = [];
+  const visit = node => {
+    if (node.type === 'Command') {
+      found.push([...node.prefix.filter(arg => arg.type === 'Assignment'), ...(node.name ? [node.name] : []), ...node.args]);
     }
-    state.word = `${words.pop()}${added ?? ''}`;
-    words.push(state.word);
-  }
-}
-
-// The words of each simple command in the line, or undefined when a substitution hides what runs.
-function commands(command) {
-  const state = { segments: [[]], word: undefined, unsafe: false };
-  const line = command.replace(HEREDOC, (match, quote, _tag, body) => {
-    state.unsafe ||= !quote && /\$\(|`/.test(body);
-    return `${match.slice(0, match.indexOf('\n'))}\n`;
-  });
-  for (const [token] of line.matchAll(TOKEN)) {
-    step(state, token);
-  }
-  return state.unsafe ? undefined : state.segments.filter(words => words.length > 0);
+    forEachChild(node, visit);
+  };
+  visit(script);
+  return found.some(args => args.some(arg => hides(arg, EXPANDS))) ? undefined : found.map(args => args.map(wordOf));
 }
 
 const at = (dir, args) => [...dir.flatMap(path => ['-C', path]), ...args];
