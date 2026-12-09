@@ -123,8 +123,7 @@ const tickFixTrain = async ({ cwd, github, repo }: Context, open: gh.OpenPull, l
   }
 };
 
-// The pull request alone in a failed train or fix train tested on the current main, with that run; fixTrainState's
-// CULPRIT. The pull-request machine sends it back to its agent (#1805).
+// The lone pull request of a failed train tested on the current main, with that run: the culprit, sent to its agent (#1805).
 export const trainCulprits = async ({ cwd, github, repo }: Context): Promise<Map<number, gh.Run>> => {
   const pulls = await gh.openPulls(github, repo);
   const trains = pulls.filter(isTrain);
