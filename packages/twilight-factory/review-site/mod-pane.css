@@ -51,6 +51,37 @@
     min-inline-size: 0;
   }
 
+  /* Main's status word, browser only (#2185). The row is its containing block, so the state cell's overflow doesn't clip it. */
+  .mod-pane .status-row {
+    position: relative;
+  }
+
+  .mod-pane .status-dot {
+    flex: none;
+    cursor: default;
+  }
+
+  .mod-pane .status-dot:focus-visible {
+    outline: 1px solid var(--muted);
+  }
+
+  .mod-pane .tooltip {
+    display: none;
+    position: absolute;
+    z-index: 1;
+    padding-block: 0.1rem;
+    padding-inline: 0.4rem;
+    border: 1px solid var(--rule);
+    border-radius: 4px;
+    background: var(--night);
+    color: var(--ink);
+  }
+
+  .mod-pane .status-dot:hover .tooltip,
+  .mod-pane .status-dot:focus-visible .tooltip {
+    display: block;
+  }
+
   .mod-pane .state-cell {
     display: flex;
     flex: 0 1 auto;
