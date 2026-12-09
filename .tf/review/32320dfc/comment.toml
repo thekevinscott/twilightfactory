@@ -1,0 +1,9 @@
+target = "file"
+commit = "65bd29c9"
+file = "packages/twilight-factory/mod/hooks/worker-guard.ts"
+line = 76
+column = 1
+level = 2
+comment = "tf's agents can now write notes, docs and commit messages that name a push or a gh call, in a heredoc or in quotes, without the mod refusing them (#2011). Flagged because the issue asked to check the plain stripped text, and I did a little more: a $(...) or backtick call inside double quotes or an unquoted heredoc still counts as run, as in the older worker hook. Stripping it all would have let an agent push through `echo \"$(git push)\"`. If this is wrong, some harmless text with $(...) in it gets refused. Nothing to check, for the record."
+source = "issue #2011"
+created = 2026-12-09T03:32:55Z
