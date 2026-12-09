@@ -76,6 +76,13 @@
     font: 0.85rem var(--mono);
   }
 
+  .pane > .pages {
+    margin: 0;
+    padding-block: 0.6rem;
+    padding-inline: 1.25rem;
+    border-block-end: 1px solid var(--rule);
+  }
+
   .pages a {
     color: var(--muted);
     text-decoration: none;
