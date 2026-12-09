@@ -33,8 +33,8 @@ export type TrainInputs = { [K in keyof TrainInput]: AsyncIterable<TrainInput[K]
 
 const candidates = (feeders: Feeder[]): Feeder[] => feeders.filter(f => !(f.merged || f.conflicting));
 
-// A failed train with riders is rebuilt only once they have all left: split off, pushed or closed. Until then it
-// splits, or names its lone rider the culprit, first (#1954, #1975).
+// A failed train with riders is rebuilt only once they have all left: split off, held, pushed or closed. Until then
+// fix trains take them first (#1954, #1961, #1975).
 const stale = (feeders: Feeder[], { riders, leftOut }: Train): boolean => {
   const heads = new Set(feeders.map(f => f.head));
   if (riders.length > 0) {

@@ -9,7 +9,7 @@ import { timing } from './config.js';
 import { tfCore } from './core.js';
 import { githubRepo } from './github-repo.js';
 import { PAUSED } from './rate-limit.js';
-import { drillIssue, report, snapshot } from './state.js';
+import { drillIssue, report, snapshot, trainsOn } from './state.js';
 import { closedIssues } from './pane-issues.js';
 import { githubToken } from './token.js';
 import { afterPullRunning } from './worktrees.js';
@@ -117,7 +117,7 @@ export const run = (cwd: string) => {
   });
   const reads = {
     state: async () => snapshot(cwd, await core.heldGitHub()),
-    status: async () => report(await core.gitHub()),
+    status: async () => report(await core.gitHub(), await trainsOn(cwd)),
     // Sends the issue's own read when the loop holds none, so the view shows its body and comments.
     issue: async (number: number) => drillIssue(await core.heldGitHub('first'), number),
     prompt: async (kind: 'issue' | 'pr', number: number) => {
@@ -146,6 +146,10 @@ export const run = (cwd: string) => {
       pullRequest: async (hash: string) => (await reviewFiles()).reviewPullRequest(cwd, hash, await core.heldGitHub('first')),
     },
     files: async (file: string) => (await repoFiles()).repoEntry(cwd, file),
+    system: async () => {
+      const { github, repo } = await core.heldGitHub('first');
+      return (await import('./system-view.js')).systemView(cwd, github, repo);
+    },
   };
   // A second loop for the repository would unlink the running one's socket and act on GitHub beside it (#1635).
   const serving = githubRepo(cwd).then(async repo => {
