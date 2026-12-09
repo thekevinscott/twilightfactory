@@ -13,13 +13,18 @@ const comment = ({ author, createdAt, body }) => {
   return `<section class="comment"><h3>${escapeHtml(by)}</h3>${markdown(body)}</section>`;
 };
 
-// As the mod's: an open issue with no pull request that closes it, since tf starts the agents on those (#938).
-const startable = ({ state, closingPullRequest, pullRequest }) => state === 'open' && !closingPullRequest && !pullRequest;
+// The mod's check (mod/hooks/issue.tsx), on the loop's pane snapshot rows: an open issue that is no epic, with no
+// pull request that closes it and no agent at work on it (#938, #1028, #1276).
+const startable = (issues, number) => {
+  const issue = [...issues, ...issues.flatMap(top => top.subIssues ?? [])].find(listed => listed.number === number);
+  const epic = (issue?.subIssues ?? []).length > 0;
+  return issue?.state === 'open' && !epic && (issue.pullRequests ?? []).length === 0 && issue.status !== 'WORKING';
+};
 
-// One issue as the mod's issue tab shows it, with its back and start agent buttons (#2105).
-export const issueView = detail => {
+// One issue as the mod's issue tab shows it, with its back and start agent buttons (#2105, #2120).
+export const issueView = (detail, issues) => {
   const buttons = [`<button type="button" class="back" data-back>${ESC_HINT}</button>`];
-  if (startable(detail)) {
+  if (startable(issues, detail.number)) {
     buttons.push(`<button type="button" class="start" data-start>${START_AGENT}</button>`);
   }
   const heading = `#${detail.number} ${detail.title}`;
