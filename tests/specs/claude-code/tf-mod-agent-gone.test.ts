@@ -23,7 +23,7 @@ test("A working state file loses its pid once its subagent's transcript is quiet
   const { log, next } = await proxyRequests();
   const cwd = gitRepo();
   cpSync(path.join(root, '.claude/hooks'), path.join(cwd, '.claude/hooks'), { recursive: true });
-  writeFileSync(path.join(cwd, '.claude/settings.json'), JSON.stringify({ permissions: { defaultMode: 'default', allow: ['Bash(node:*)'] } }));
+  writeFileSync(path.join(cwd, '.claude/settings.json'), JSON.stringify({ permissions: { defaultMode: 'default', allow: [] } }));
   const worktree = (issue: number) => {
     const dir = path.join(cwd, `.worktrees/issue-${issue}`);
     execFileSync('git', ['worktree', 'add', '-q', dir, '-b', `issue-${issue}`, 'origin/main'], { cwd });
@@ -41,7 +41,7 @@ test("A working state file loses its pid once its subagent's transcript is quiet
   onTestFinished(() => {
     journal.end();
   });
-  // The fixture's agent runs a minute-long command after its first answer, so it stays live through the spec.
+  // The fixture's model has the agent list files once, then never answers, so the agent stays live through the spec. A shell command would need a permission check that can ask under load (#2046).
   const env = { ...proxyEnv('tf-mod/agent-request-stop', log), GH_TOKEN: 'gho_mod', TF_JOURNAL: fifo, CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1' };
   startClaude(terminal, { mod, env, cols: 160, cwd });
   journal.write(`agent: start ${JSON.stringify({ kind: 'issue', number: 91, dir: live.dir, stateFile: live.stateFile })}\n`);

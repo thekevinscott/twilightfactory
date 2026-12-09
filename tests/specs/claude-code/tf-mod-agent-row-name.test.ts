@@ -12,7 +12,7 @@ const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', impo
 
 /**
  * Claude Code's agent list showed every tf agent by its type, `tf:tf-worker`, so nothing said which issue it was on.
- * The fixture's model has the agent wait a minute, so it is still in the list while the spec looks (#1719).
+ * The fixture's model never answers the agent, so it is still in the list while the spec looks (#1719, #2046).
  */
 test("An agent tf starts on an issue shows in Claude Code's agent list as issue #N, not tf:tf-worker", async ({ terminal }) => {
   const { log } = await proxyRequests();
@@ -20,7 +20,7 @@ test("An agent tf starts on an issue shows in Claude Code's agent list as issue 
   const journal = loopJournal();
   const env = { ...proxyEnv('tf-mod/agent-shown-at-once', log), GH_TOKEN: 'gho_mod', TF_JOURNAL: journal.file, CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1' };
   mkdirSync(path.join(cwd, '.claude'), { recursive: true });
-  writeFileSync(path.join(cwd, '.claude/settings.json'), JSON.stringify({ permissions: { defaultMode: 'default', allow: ['Bash(node:*)'] } }));
+  writeFileSync(path.join(cwd, '.claude/settings.json'), JSON.stringify({ permissions: { defaultMode: 'default', allow: [] } }));
   const term = startClaude(terminal, { mod, env, cols: 160, cwd });
   await expectTerminal(term.getByText(/#91 Open and in review/)).toBeVisible({ timeout: 20_000 });
   const dir = path.join(cwd, '.worktrees/issue-91');
