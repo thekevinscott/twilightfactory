@@ -88,8 +88,10 @@ test('A new chat turn keeps the scroll while Kevin reads older turns, and follow
   await log.evaluate(element => {
     element.scrollTop = 0;
   });
+  // The chat draws only turns near the viewport (#2220), so the new turn shows as a taller log, not as its text.
+  const before = await log.evaluate(element => element.scrollHeight);
   session.say('assistant', 'A turn while reading back.');
-  await chat.getByText('A turn while reading back.').waitFor({ timeout: WAIT_MS });
+  await expect.poll(() => log.evaluate(element => element.scrollHeight), { timeout: WAIT_MS }).toBeGreaterThan(before);
   expect(await log.evaluate(element => element.scrollTop)).toBe(0);
 
   await log.evaluate(element => {
