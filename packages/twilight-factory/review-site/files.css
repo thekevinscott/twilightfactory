@@ -41,7 +41,7 @@
 
   .source .num a:hover { color: var(--ink); }
 
-  .source .code { padding-block: 0; padding-inline: 0.6rem 1rem; white-space: pre; }
+  .source .code { padding-block: 0; padding-inline: 0.6rem 1rem; text-align: start; white-space: pre; }
 
   .source tr.selected { background: rgb(255 181 71 / 16%); }
 
