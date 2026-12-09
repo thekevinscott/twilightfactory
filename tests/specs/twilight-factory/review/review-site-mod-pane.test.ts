@@ -62,11 +62,25 @@ const SNAPSHOT = {
   ],
 };
 
+// Every issue number the page ever drew as a fading row, from before the first poll draws anything.
+const watchFading = (page: Page) =>
+  page.addInitScript(() => {
+    const seen = new Set<string>();
+    (globalThis as unknown as { fadingSeen: Set<string> }).fadingSeen = seen;
+    new MutationObserver(() => {
+      for (const row of document.querySelectorAll<HTMLElement>('.mod-pane .issue-row.fading')) {
+        seen.add(row.dataset.number ?? '');
+      }
+    }).observe(document, { subtree: true, childList: true, attributes: true });
+  });
+
+const fadingSeen = (page: Page) => page.evaluate(() => [...(globalThis as unknown as { fadingSeen: Set<string> }).fadingSeen]);
+
 // The loop is stubbed at the browser, so the page reads exactly these snapshots: each read of /pane answers the next
 // one, and the last one from then on.
-const openSite = async (states: object[] = [SNAPSHOT]) => {
+const openSite = async (states: object[] = [SNAPSHOT], issue: object = { number: 6, state: 'closed', stateReason: 'not_planned' }) => {
   const cwd = gitRepo();
-  writeFileSync(path.join(cwd, '.twilightfactory.toml'), `[review.server]\nport = ${45_000 + Math.floor(Math.random() * 5000)}\n`);
+  writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
   const url = await serve(cwd);
   const page: Page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
   onTestFinished(() => page.close());
@@ -76,9 +90,8 @@ const openSite = async (states: object[] = [SNAPSHOT]) => {
     reads += 1;
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ state, settings: {}, agents: [] }) });
   });
-  await page.route('**/api/issue*', route =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ number: 6, state: 'closed', stateReason: 'not_planned' }) }),
-  );
+  await page.route('**/api/issue*', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(issue) }));
+  await watchFading(page);
   await page.goto(new URL('mod/', url).href);
   return page;
 };
@@ -174,6 +187,37 @@ test('The review site keeps a row that just closed, then drops it', async () => 
   expect(await row.getAttribute('class')).toContain('fading');
   expect(await rowNumbers(page)).toEqual(['9', '8', '6', '5']);
   await expect.poll(() => rowNumbers(page), { timeout: 20_000 }).toEqual(['9', '8', '5']);
+}, 60_000);
+
+const OPEN_SIX = { number: 6, state: 'open' };
+
+/**
+ * An issue that leaves the top of the list while still open, because it got `icebox`, never fades out as merged or
+ * closed: it just goes (#2248).
+ */
+test('The review site drops an iceboxed issue without fading it out as closed', async () => {
+  const iceboxed = { ...SNAPSHOT, issues: SNAPSHOT.issues.filter(({ number }) => number !== 6) };
+  const page = await openSite([SNAPSHOT, iceboxed], OPEN_SIX);
+  await page.locator('.mod-pane .issue-row[data-number="9"]').waitFor({ timeout: WAIT_MS });
+  await expect.poll(() => rowNumbers(page), { timeout: WAIT_MS }).toEqual(['9', '8', '5']);
+  expect(await fadingSeen(page)).toEqual([]);
+}, 60_000);
+
+/**
+ * An issue that moves under an epic leaves the top of the list but stays open. It shows under the epic and never fades
+ * out as merged or closed (#2248).
+ */
+test('The review site shows an issue moved under an epic there, without fading it out as closed', async () => {
+  const six = SNAPSHOT.issues.find(({ number }) => number === 6);
+  const epic = SNAPSHOT.issues.find(({ number }) => number === 9);
+  const others = SNAPSHOT.issues.filter(({ number }) => number !== 6 && number !== 9);
+  const nested = { ...SNAPSHOT, issues: [{ ...epic, subIssues: [six, ...(epic?.subIssues ?? [])] }, ...others] };
+  const page = await openSite([SNAPSHOT, nested], OPEN_SIX);
+  await expect.poll(() => rowNumbers(page), { timeout: WAIT_MS }).toEqual(['9', '8', '5']);
+  await page.locator('.mod-pane .issue-row[data-number="9"] .disclosure').click();
+  expect(await rowNumbers(page)).toContain('6');
+  expect(await page.locator('.mod-pane .issue-row[data-number="6"]').getAttribute('class')).toContain('sub');
+  expect(await fadingSeen(page)).toEqual([]);
 }, 60_000);
 
 /**

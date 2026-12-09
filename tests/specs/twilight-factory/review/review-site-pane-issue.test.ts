@@ -60,7 +60,7 @@ const detail = (number: number) => ({
 // The loop is stubbed at the browser, so the page reads exactly this snapshot and these issues.
 const openSite = async () => {
   const cwd = gitRepo();
-  writeFileSync(path.join(cwd, '.twilightfactory.toml'), `[review.server]\nport = ${45_000 + Math.floor(Math.random() * 5000)}\n`);
+  writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
   const url = await serve(cwd);
   const page: Page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
   onTestFinished(() => page.close());
@@ -109,7 +109,42 @@ test('Enter on an issue row opens the issue in the tf pane, and Esc returns to t
   expect(await pane(page).locator('.issue-view').count()).toBe(0);
 }, 60_000);
 
+/**
+ * A start agent press the loop refuses keeps the issue on screen with the failure beside it, and the pane's next
+ * poll doesn't clear it, so the message can be read (#2250).
+ */
+test('A failed agent start stays on screen beside the issue', async () => {
+  const page = await openSite();
+  await page.route('**/api/issues/6/start', route => route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ error: 'boom' }) }));
+  await pane(page).locator('.issue-row[data-number="6"] .title').click();
+  await pane(page).locator('.issue-view [data-start]').waitFor({ timeout: WAIT_MS });
+  await pane(page).locator('.issue-view [data-start]').click();
+  await expect.poll(() => pane(page).locator('.issue-view').textContent(), { timeout: WAIT_MS }).toContain('boom');
+
+  // A poll rereads the issue and redraws before it schedules the next, so the next pane read comes after that redraw.
+  await page.waitForResponse('**/api/issue?*', { timeout: WAIT_MS });
+  await page.waitForRequest('**/api/pane*', { timeout: WAIT_MS });
+  const view = pane(page).locator('.issue-view');
+  expect(await view.locator('h2').textContent()).toBe('#6 Nobody yet');
+  expect(await view.locator('strong').textContent()).toBe('6');
+  expect(await view.textContent()).toContain('no agent: boom');
+}, 60_000);
+
 /** The issue view lives only in the pane now, so the site ships no separate issue page. */
 test('The review site has no standalone issue page', () => {
   expect(existsSync(new URL('issue.html', site))).toBe(false);
 });
+
+/**
+ * A failed issue read shows the mod's fixed label, as the mod's issue view does, never the loop's error text (#835,
+ * #2285).
+ */
+test('A failed issue read shows a fixed label, not the loop error text', async () => {
+  const page = await openSite();
+  await page.route('**/api/issue?*', route => route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ error: 'boom' }) }));
+  await pane(page).locator('.issue-row[data-number="6"] .title').click();
+  const failed = pane(page).locator('.issue-view .empty');
+  await failed.filter({ hasNotText: 'Loading' }).waitFor({ timeout: WAIT_MS });
+  expect(await failed.textContent()).toBe('tf crashed');
+  expect(await page.content()).not.toContain('boom');
+}, 60_000);

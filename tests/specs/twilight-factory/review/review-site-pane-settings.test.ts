@@ -42,7 +42,7 @@ const STATE_FILE = '.worktrees/agent-nightly/.state/scheduled/agent.json';
 // A checkout with one scheduled agent that ran already and is due again next year.
 const setUp = () => {
   const cwd = gitRepo();
-  writeFileSync(path.join(cwd, '.twilightfactory.toml'), `[review.server]\nport = ${45_000 + Math.floor(Math.random() * 5000)}\n`);
+  writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
   mkdirSync(path.join(cwd, 'agents', 'nightly'), { recursive: true });
   writeFileSync(path.join(cwd, 'agents', 'nightly', 'agent.json'), JSON.stringify({ name: 'nightly', cron: '0 3 * * *' }));
   mkdirSync(path.dirname(path.join(cwd, STATE_FILE)), { recursive: true });
