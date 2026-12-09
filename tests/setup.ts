@@ -1,5 +1,5 @@
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, linkSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -210,28 +210,37 @@ const startLoop = <Env extends Record<string, string | undefined>>(cwd: string, 
   }
   const loopEnv = { ...process.env, ...shared, ...session.env, TF_WATCH_MS: watch, TF_REFRESH_MS: HOUR_MS, TF_POLL_MS: HOUR_MS };
   const sockets = path.join(runtime, 'twilightfactory');
-  const begin = () => spawn(cli[0], [...cli.slice(1), 'run'], { cwd, env: loopEnv, stdio: 'ignore' });
+  // Synchronous, so a sync caller can wait too. The socket needs only git, not the proxy this blocks.
+  const wait = 'for _ in $(seq 150); do ls "$1"/*.sock >/dev/null 2>&1 && exit 0; sleep 0.1; done; exit 1';
+  // Each loop listens in a runtime folder of its own. Once it does, its socket is hard-linked and renamed over the
+  // commands' one, so a read finds the old loop or the new one, never no file (#2415).
+  const begin = () => {
+    const loopRuntime = runtimeDir();
+    const listening = path.join(loopRuntime, 'twilightfactory');
+    const loop = spawn(cli[0], [...cli.slice(1), 'run'], { cwd, env: { ...loopEnv, XDG_RUNTIME_DIR: loopRuntime }, stdio: 'ignore' });
+    spawnSync('sh', ['-c', wait, 'sh', listening]);
+    mkdirSync(sockets, { recursive: true });
+    const files = existsSync(listening) ? readdirSync(listening).filter(name => name.endsWith('.sock')) : [];
+    for (const file of files) {
+      const staged = path.join(sockets, `${file}.next`);
+      rmSync(staged, { force: true });
+      linkSync(path.join(listening, file), staged);
+      renameSync(staged, path.join(sockets, file));
+    }
+    return loop;
+  };
   const running = [begin()];
   onTestFinished(() => {
     for (const loop of running) {
       loop.kill('SIGKILL');
     }
   });
-  // Synchronous, so a sync caller can wait too. The socket needs only git, not the proxy this blocks.
-  const wait = 'for _ in $(seq 150); do ls "$1"/*.sock >/dev/null 2>&1 && exit 0; sleep 0.1; done; exit 1';
-  spawnSync('sh', ['-c', wait, 'sh', sockets]);
   // The loop reads the state only when its own hourly watch sees GitHub change, and a screen's read sends nothing
   // (#1391). So a spec that changes GitHub starts a new loop, which reads the fixture the spec switched to. The old one
   // lives on a while, so a read the mod already sent it still gets its answer.
   const restart = () => {
     const old = running.at(-1);
-    for (const file of readdirSync(sockets)) {
-      if (file.endsWith('.sock')) {
-        rmSync(path.join(sockets, file));
-      }
-    }
     running.push(begin());
-    spawnSync('sh', ['-c', wait, 'sh', sockets]);
     setTimeout(() => old?.kill('SIGKILL'), 10_000).unref();
   };
   restarts.set(spec.id, restart);
