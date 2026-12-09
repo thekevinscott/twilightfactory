@@ -14,7 +14,7 @@ const link = 'https://github.com/thekevinscott/twilightfactory/blob/main/package
 const expected: Record<string, { observed: string; specs: string[]; mentions: string[] }> = {
   '2026-12-07-main-hung-on-first-go': {
     observed: '2026-12-07T16:51:00-05:00',
-    specs: ['packages/gh/tests/app.test.ts'],
+    specs: ['packages/gh/tests/app.test.ts', 'tests/specs/gh/app-dispatch.test.ts'],
     mentions: ['#1574', '#1683'],
   },
   '2026-12-08-fix-agent-not-restarted': {
