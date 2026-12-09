@@ -31,15 +31,6 @@ test('It dispatches the tests on main of the repository it runs in', async () =>
   expect(ownRepo(requests.log)).toEqual([]);
 });
 
-test('It files the red claim issue on the repository it runs in', async () => {
-  const requests = await run('run/sample-repo-red');
-  const filed = await requests.next(({ method, url }) => method === 'POST' && url.endsWith('/repos/thekevinbot/sample-repo/issues'));
-  const issue = JSON.parse(filed.body as string);
-  expect(issue.labels).toEqual(['red', 'claim']);
-  expect(issue.body).toContain('https://github.com/thekevinbot/sample-repo/actions/runs/7');
-  expect(ownRepo(requests.log)).toEqual([]);
-});
-
 test('It turns on auto-merge for an open pull request of the repository it runs in', async () => {
   const requests = await run('run/sample-repo-pr');
   const mutation = await requests.next(

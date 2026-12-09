@@ -1,5 +1,5 @@
 import { type ChildProcess, spawn } from 'node:child_process';
-import { cpSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -44,9 +44,9 @@ const ticks = async (fixture: string, token: string) => {
   return requestLog(log);
 };
 
-// #1469: a passed run on aaa, 30 minutes old, with main's head at bbb one commit past it. Not due, so tf waits; the
-// commits since the run are read once, not on every tick.
-test("tf run's main machine compares the last run's head with main's once across many ticks", async () => {
+// #1469, #1809: a passed run on aaa, 30 minutes old, with main's head at bbb. bbb is due its one run, which tf tells
+// from the run's head and main's alone: it reads main's head once across many ticks and compares no commits.
+test("tf run's main machine reads main's head once across many ticks, and compares no commits", async () => {
   const dir = copy('run/go-plain');
   const createdAt = new Date(Date.now() - 30 * 60 * 1000).toISOString();
   const run = {
@@ -61,11 +61,11 @@ test("tf run's main machine compares the last run's head with main's once across
     html_url: 'https://github.com/thekevinscott/twilightfactory/actions/runs/8',
   };
   writeFileSync(path.join(dir, REPO, 'actions/workflows/tests.yml/runs.json'), JSON.stringify({ total_count: 1, workflow_runs: [run] }));
-  mkdirSync(path.join(dir, REPO, 'compare'));
-  writeFileSync(path.join(dir, REPO, 'compare/aaa...bbb.json'), JSON.stringify({ ahead_by: 1, status: 'ahead' }));
   writeFileSync(path.join(dir, REPO, 'issues.json'), '[]');
-  const requests = await ticks(dir, 'gho_main_tick_compare');
-  expect(requests.filter(({ url }) => new URL(url).pathname.includes('/compare/'))).toHaveLength(1);
+  const requests = await ticks(dir, 'gho_main_tick_head');
+  const paths = requests.map(({ url }) => new URL(url).pathname);
+  expect(paths.filter(pathname => pathname.endsWith('/commits/HEAD'))).toHaveLength(1);
+  expect(paths.filter(pathname => pathname.includes('/compare/'))).toEqual([]);
 }, 30_000);
 
 // #1469: main failed on aaa and its head moved to bbb, which has the tree of fix #5, whose own run passed. Whether the
