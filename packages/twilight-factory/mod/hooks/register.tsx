@@ -16,7 +16,7 @@ import { arrowKey, enterKey, rowActionKeys, upKey, vimKey } from './keys';
 import { findHome } from './home';
 import { originRepo, startLoop } from './loop';
 import { followNotices } from './notices';
-import { PANE, TITLE, refreshAgents, resize, scrollList, session } from './pane';
+import { PANE, TITLE, refreshAgents, resize, ringOnceDrawn, scrollList, session } from './pane';
 import { popoverKeys, popovers } from './popovers';
 import { about } from './prompts';
 import { SEARCH, searchField, searchKeys, searchOpen, searched } from './search';
@@ -136,7 +136,7 @@ export const register: Register = on => {
       // A failed read keeps the issues last shown, and while the loop restarts on new code it shows no failure (#1278).
       const failed = (last: Snapshot) => (restarting(last) ? last : { ...last, failure, failureDetail: detail });
       await update($, snapshot, last => (value ? { ...value, noticeDetail: last.noticeDetail } : failed(last)));
-      if (listed && statuses) {
+      if (statuses) {
         await trackClosed($, previous, listed, statuses);
       }
       await resize($);
@@ -233,7 +233,7 @@ export const register: Register = on => {
   });
 
   // When what the pane draws changes, Claude Code keeps the ring at its index and raises no ui.focus (#693). A row
-  // still drawn gets the ring back a beat later, as the render runs before the frame is drawn (#718); one gone is
+  // still drawn gets the ring back once that frame is drawn (#718, #2026); one gone is
   // followed to its index.
   let drawn: string[] = [];
   // The list's focusable cells, by row, as last drawn.
@@ -335,7 +335,7 @@ export const register: Register = on => {
     const ring = follow([...STATUS_KEYS, ...cells, ...(popover?.keys ?? [])]) ?? revealed;
     // A key in the beat before it fires has moved the ring on, so it stays where that key put it.
     if (ring) {
-      $.clock.after(REFOCUS_MS, () => (session.ringed === ring ? void $.ui.focus({ requestId: PANE, key: ring }).catch(() => undefined) : undefined));
+      $.clock.after(REFOCUS_MS, () => void ringOnceDrawn($, ring, () => session.ringed === ring));
     }
     const { Box } = ui;
     return (

@@ -1,0 +1,6 @@
+target = "pr"
+commit = "e67c8c83"
+level = 2
+comment = "The spec that opens an issue's agent session no longer has its fake model run a shell command; its later model requests just never answer, so the agent stays running with no command in play (#2039). Claude Code checks each shell command's permission with a parse that gives up after 50 ms, tries once more, and then asks. On a loaded runner it asked, and the spec's Enter answered that question instead of opening the agent. Flagged because the cause comes from reading Claude Code 2.1.334's bundled code, not from a reproduced failure, and five other specs still allow `Bash(node:*)` with the same kind of command, so they can hit the same question under load. Check that this spec stops failing trains, and file the others if they flake the same way."
+source = "issue #2039"
+created = 2026-12-09T04:53:34Z

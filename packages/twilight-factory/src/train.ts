@@ -183,6 +183,10 @@ export const trainTick = async ({ cwd, github, repo, config = () => loadConfig(c
   const fixTrains = pulls.filter(pull => isTrain(pull) && pull.head !== TRAIN_BRANCH);
   // Released before the build, so a culprit freed by main moving on rides the train rebuilt for that main.
   await releaseHeld(cwd, await heldBranches(cwd, new Set(fixTrains.map(({ head }) => head))), ref => membersOf(cwd, ref, listed));
+  // Also before the build: a fix train its culprit's push emptied is deleted here, so that culprit rides this tick's train (#2051).
+  for (const pull of fixTrains) {
+    await tickFixTrain({ cwd, github, repo }, pull, listed);
+  }
   const regular = new Set(
     await regularTrainPulls(
       cwd,
@@ -212,9 +216,6 @@ export const trainTick = async ({ cwd, github, repo, config = () => loadConfig(c
   }
   if (state === 'WAIT' && open && train?.ci === 'failure' && !train.behind) {
     await unloadFailedTrain({ cwd, github, repo }, open.headSha, train.riders, listed);
-  }
-  for (const pull of fixTrains) {
-    await tickFixTrain({ cwd, github, repo }, pull, listed);
   }
 };
 

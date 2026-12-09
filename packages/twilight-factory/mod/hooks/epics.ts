@@ -1,7 +1,7 @@
 import { atom, read, update } from 'claude-code';
 import type { EngineInterface } from 'claude-code';
 
-import { PANE, resize, session } from './pane';
+import { PANE, resize, ringOnceDrawn, session } from './pane';
 import { closedToggleKey } from './table';
 import type { Issue } from '../types';
 
@@ -24,22 +24,7 @@ export async function toggleEpic($: EngineInterface, epic: number) {
     await update($, closedShown, all => all.filter(n => n !== epic));
   }
   await resize($);
-  void ringEpic($, `#${epic}`, keyMoves);
-}
-
-const RING_TRIES = 20;
-const RING_RETRY_MS = 100;
-
-// The pane's new height redraws it, and under load the engine's own move on that redraw comes first and denies ours,
-// so a ring denied or moved off is tried again. A key sent meanwhile has moved the ring on, so it stays where that key put it.
-async function ringEpic($: EngineInterface, key: string, keyMoves: number) {
-  for (let tries = 0; tries < RING_TRIES && session.keyMoves === keyMoves; tries += 1) {
-    const { deny } = await $.ui.focus({ requestId: PANE, key }).catch((error: unknown) => ({ deny: String(error) }));
-    await $.clock.sleep(RING_RETRY_MS);
-    if (deny === undefined && session.ringed === key) {
-      return;
-    }
-  }
+  void ringOnceDrawn($, `#${epic}`, () => session.keyMoves === keyMoves);
 }
 
 // Enter on the row under an expanded epic shows or hides its closed sub-issues (#1834).

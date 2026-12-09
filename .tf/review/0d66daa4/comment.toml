@@ -1,0 +1,9 @@
+target = "file"
+commit = "d1ca4aab"
+file = "packages/twilight-factory/mod/hooks/register.tsx"
+line = 338
+column = 1
+level = 3
+comment = "When a newer issue joins the list above the ring, tf now keeps putting the ring back on its row until Claude Code takes it, for up to two seconds, instead of trying once 50 ms after the redraw and ignoring a refusal (#2026). It shares this with the epic's own ring after e, which already worked that way. Flagged because the cause is inferred, not reproduced: under load Claude Code's own ring move on the redraw comes after tf's 50 ms beat and refuses tf's, as the epic code had already found. If Claude Code instead accepts tf's move and only then draws the frame that shifts the ring, this does not help and the spec stays flaky; the spec now prints which row holds the ring when it fails, so the next failure says which. Check that tf-mod-epics stops failing on trains."
+source = "issue #2026"
+created = 2026-12-09T04:07:54Z

@@ -2,9 +2,10 @@
 // It may not rewrite a commit already on origin/<branch> (reset, amend, rebase): tf's push would fail non-fast-forward (#1041).
 // Nor reset away a commit not on origin yet: a dead run's commits are kept for its restart to build on (#1551).
 // A commit that stages a spec, or adds one earlier in the same command, must say under Red: that the agent watched it fail (#924). The answer is trusted; nothing runs.
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { onSampleRepo } from './sample-repo.mjs';
 
 const { tool_input: input, cwd: hookCwd } = JSON.parse(readFileSync(0, 'utf8'));
 const command = String(input?.command ?? '');
@@ -20,7 +21,6 @@ const fileFlag = /(?:^|\s)(?:-[a-zA-Z]*F|--file)(?:=|\s*)(?<value>"[^"]*"|'[^']*
 const spec = /^tests\/specs\/.*\.test\.ts$/;
 // The QA agent stages situations on the sample repo itself (agents/qa/system.md, #1248); tf's own repo stays off limits.
 const qaWorktree = /[\\/]\.worktrees[\\/]agent-qa(?:[\\/]|$)/;
-const sampleRepo = command.includes('sample-repo') && !command.includes('thekevinscott/twilightfactory');
 
 const deny = message => {
   process.stderr.write(`${message}\n`);
@@ -147,7 +147,12 @@ const ran = runnable(command);
 const committing = command.match(commit);
 const { branch: pushedBranch, unpushed } = rewrites();
 
-if ((gh.test(ran) || push.test(ran)) && !(qaWorktree.test(cwd) && sampleRepo)) {
+const gitOut = async args => {
+  const result = spawnSync('git', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+  return result.status === 0 ? result.stdout : undefined;
+};
+
+if ((gh.test(ran) || push.test(ran)) && !(qaWorktree.test(cwd) && (await onSampleRepo(command, cwd, gitOut)))) {
   deny(
     'tf-worker: no gh and no git push. Commit your work; tf pushes it. To say something on a pull request, write comment.md next to the state file; on an issue, commit a review file.',
   );

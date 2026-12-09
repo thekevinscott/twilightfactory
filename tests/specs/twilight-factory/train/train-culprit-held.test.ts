@@ -70,42 +70,53 @@ const listedPull = (number: number, ref: string, sha: string, autoMerge: boolean
 
 type Heads = { number: number; head: string }[];
 
-// GitHub with the feeders and the open train PR #40, whose run on train's head failed.
-const answering = (heads: Heads, train: string) => {
+const failedRun = (train: string) => ({
+  total_count: 1,
+  workflow_runs: [
+    {
+      id: 7,
+      status: 'completed',
+      conclusion: 'failure',
+      head_sha: train,
+      created_at: '2026-12-02T00:00:00Z',
+      updated_at: '2026-12-02T00:10:00Z',
+      display_title: 'Tests',
+      html_url: `https://github.com/${repo}/actions/runs/7`,
+    },
+  ],
+});
+
+// GitHub with the feeders and the open train PR #40, whose run on train's head failed. Given origin, PR #40 follows
+// origin's train, closes as GitHub closes it once train holds nothing beyond main, and only the failed head has a run.
+// Without origin, every train head answers with the failed run.
+const answering = (heads: Heads, train: string, origin?: string) => {
   let opened = 40;
+  const trainHead = () => (origin ? git(origin, 'rev-parse', 'refs/heads/train') : train);
+  const trainOpen = () => !(origin && contains(origin, 'refs/heads/train', 'refs/heads/main'));
+  const runs = (sha: string | null) => (origin && sha !== train ? { total_count: 0, workflow_runs: [] } : failedRun(train));
+  const listed = () => {
+    const feeders = heads.map(({ number, head }) => listedPull(number, `issue-${number}`, head, false));
+    return trainOpen() ? [...feeders, listedPull(40, 'train', trainHead(), true)] : feeders;
+  };
   return fakeGitHub(({ method, url, body }: Request) => {
-    const { pathname } = new URL(url);
+    const { pathname, searchParams } = new URL(url);
     if (url.endsWith('/graphql')) {
       return String(body?.query).includes('Conflicts')
         ? { data: { repository: { pullRequests: { nodes: heads.map(({ number }) => ({ number, mergeable: 'MERGEABLE', mergeStateStatus: 'CLEAN' })) } } } }
         : { data: {} };
     }
     if (pathname.endsWith('/pulls') && method === 'GET') {
-      return [...heads.map(({ number, head }) => listedPull(number, `issue-${number}`, head, false)), listedPull(40, 'train', train, true)];
+      return listed();
     }
     if (pathname.endsWith('/pulls')) {
       opened += 1;
       return { number: opened, node_id: `PR_${opened}`, html_url: `https://github.com/${repo}/pull/${opened}`, draft: false };
     }
     if (pathname.endsWith('/pulls/40')) {
-      return { ...listedPull(40, 'train', train, true), body: 'A train.' };
+      return { ...listedPull(40, 'train', trainHead(), true), body: 'A train.' };
     }
     if (pathname.endsWith('/actions/workflows/train-tests.yml/runs')) {
-      return {
-        total_count: 1,
-        workflow_runs: [
-          {
-            id: 7,
-            status: 'completed',
-            conclusion: 'failure',
-            head_sha: train,
-            created_at: '2026-12-02T00:00:00Z',
-            updated_at: '2026-12-02T00:10:00Z',
-            display_title: 'Tests',
-            html_url: `https://github.com/${repo}/actions/runs/7`,
-          },
-        ],
-      };
+      return runs(searchParams.get('head_sha'));
     }
     return {};
   });
@@ -154,5 +165,27 @@ test('Under merge = train, a held culprit whose agent pushed nothing rides a lat
   // One tick: GitHub here reports the old failed run for any train head, so later ticks would split the rebuilt train.
   await trainTick({ cwd: checkout, github: github.github, repo });
   const [culprit] = heads;
+  expect(contains(origin, culprit.head, 'refs/heads/train')).toBe(true);
+});
+
+/**
+ * The usual way out for a culprit: its agent pushes a fix. That push alone frees it, so the fix rides the next train
+ * even on a quiet repo where main never moves (#2052).
+ */
+test('Under merge = train, a held culprit whose agent pushes a fix is released and rides the next train', async () => {
+  // #12 alone: a second pull request would ride the train built without #12, and #12 would wait for that one to land.
+  const { origin, author, checkout, heads, train } = repos([12], [12]);
+  const github = answering(heads, train, origin);
+  await trainTick({ cwd: checkout, github: github.github, repo });
+  await trainTick({ cwd: checkout, github: github.github, repo });
+  const [culprit] = heads;
+  expect(git(origin, 'for-each-ref', '--format=%(refname)', 'refs/heads/train-fix-12')).toBe('refs/heads/train-fix-12');
+  git(author, 'checkout', '-q', '-B', 'issue-12', culprit.head);
+  culprit.head = commit(author, 'fix-12.txt');
+  git(author, 'push', '-q', '--force', 'origin', 'HEAD:refs/pull/12/head');
+  await trainTick({ cwd: checkout, github: github.github, repo });
+  expect(git(origin, 'for-each-ref', 'refs/heads/train-fix-12')).toBe('');
+  const culprits = await trainCulprits({ cwd: checkout, github: github.github, repo });
+  expect(culprits.has(12)).toBe(false);
   expect(contains(origin, culprit.head, 'refs/heads/train')).toBe(true);
 });

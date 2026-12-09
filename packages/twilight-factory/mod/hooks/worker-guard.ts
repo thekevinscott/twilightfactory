@@ -1,5 +1,6 @@
 import type { AgentReportInput, AgentReportResult, EngineInterface, Register } from 'claude-code';
 
+import { onSampleRepo } from '../worker/sample-repo.mjs';
 import { isWorkerType } from './worker';
 
 // tf delivers its agents' work, so they may neither run gh nor push. Matched by name as well as type: an agent the
@@ -40,7 +41,6 @@ const skipsHook = (command: string) => {
 };
 // The QA agent stages situations on the sample repo itself (agents/qa/system.md, #1248); tf's own repo stays off limits.
 const QA_AGENT = 'agent qa';
-const onSampleRepo = (command: string) => command.includes('sample-repo') && !command.includes('thekevinscott/twilightfactory');
 const REASON =
   'tf-worker: no gh and no git push. Commit your work; tf pushes it. To say something on a pull request, write comment.md next to the state file; on an issue, commit a review file.';
 // A hook fires on every hand-back; a memory rule only when the orchestrator recalls it (#1244).
@@ -69,18 +69,22 @@ async function tfAncestry($: EngineInterface, agentId: string) {
   }
 }
 
-function refusal(found: { agent: Agent; subagent: boolean }, command: string) {
+async function refusal($: EngineInterface, found: { agent: Agent; subagent: boolean }, command: string) {
   if (found.subagent && TESTS.test(command)) {
     return NO_TESTS;
   }
   if (skipsHook(command)) {
     return NO_SKIP;
   }
-  if (found.agent.description === QA_AGENT && onSampleRepo(command)) {
+  const ran = runnable(command);
+  if (!(GH.test(ran) || PUSH.test(ran))) {
     return;
   }
-  const ran = runnable(command);
-  return GH.test(ran) || PUSH.test(ran) ? REASON : undefined;
+  const git = async (args: string[]) => {
+    const result = await $.process.run(['git', ...args]).catch(() => undefined);
+    return result?.exitCode === 0 ? result.stdout : undefined;
+  };
+  return found.agent.description === QA_AGENT && (await onSampleRepo(command, found.agent.cwd, git)) ? undefined : REASON;
 }
 
 export function workerGuard(on: Parameters<Register>[0]) {
@@ -90,7 +94,7 @@ export function workerGuard(on: Parameters<Register>[0]) {
       return next(e);
     }
     const command = String((e.input as { command?: unknown } | undefined)?.command ?? '');
-    const reason = refusal(found, command);
+    const reason = await refusal($, found, command);
     return reason ? { decision: 'deny', reason } : next(e);
   });
 }
