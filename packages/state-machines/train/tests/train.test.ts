@@ -2,7 +2,9 @@
 import { expect, test } from 'vitest';
 import { type Feeder, type Train, type TrainInput, trainMachine, trainState } from '../src/index.js';
 
-const feeder = (head: string, more: Partial<Feeder> = {}): Feeder => ({ head, merged: false, conflicting: false, ...more });
+const feeder = (head: string, more: Partial<Feeder> = {}): Feeder => ({ head, merged: false, conflicting: false, waited: 0, ...more });
+
+const minutes = (n: number) => n * 60_000;
 
 const riding: Train = { ci: 'success', behind: false, autoMerge: true, riders: ['a'], leftOut: [] };
 
@@ -10,6 +12,7 @@ const base: TrainInput = { feeders: [feeder('a')], train: riding };
 
 /**
  * One case per branch of the design. A train in flight is never rebuilt, and a failed train rebuilds only when something changed, so it doesn't retest the same failure.
+ * Pull requests that pile up behind a train in flight start another train once three wait or one has waited over 30 minutes (#2217).
  */
 test.each<[string, Partial<TrainInput>, string]>([
   ['no train PR and no open PRs', { feeders: [], train: null }, 'WAIT'],
@@ -21,6 +24,35 @@ test.each<[string, Partial<TrainInput>, string]>([
   ["a new PR waits while the train's CI is in flight", { feeders: [feeder('a'), feeder('b')], train: { ...riding, ci: 'pending' } }, 'WAIT'],
   ["a rider's new commit waits while the train's CI is in flight", { feeders: [feeder('a2')], train: { ...riding, ci: 'pending' } }, 'WAIT'],
   ['a train behind main waits while its CI is in flight', { train: { ...riding, ci: 'pending', behind: true } }, 'WAIT'],
+  ["two new PRs wait while the train's CI is in flight", { feeders: [feeder('a'), feeder('b'), feeder('c')], train: { ...riding, ci: 'pending' } }, 'WAIT'],
+  [
+    "three new PRs start another train while the train's CI is in flight (#2217)",
+    { feeders: [feeder('a'), feeder('b'), feeder('c'), feeder('d')], train: { ...riding, ci: 'pending' } },
+    'NEXT',
+  ],
+  [
+    'a new PR that has waited over 30 minutes starts another train (#2217)',
+    { feeders: [feeder('a'), feeder('b', { waited: minutes(31) })], train: { ...riding, ci: 'pending' } },
+    'NEXT',
+  ],
+  [
+    'a rider that has waited over 30 minutes is already on the train in flight',
+    { feeders: [feeder('a', { waited: minutes(31) })], train: { ...riding, ci: 'pending' } },
+    'WAIT',
+  ],
+  [
+    'PRs on main or conflicting with it do not count toward another train',
+    {
+      feeders: [feeder('a'), feeder('b'), feeder('c', { merged: true }), feeder('d', { conflicting: true, waited: minutes(31) })],
+      train: { ...riding, ci: 'pending' },
+    },
+    'WAIT',
+  ],
+  [
+    'a failed train does not start another train for waiting PRs',
+    { feeders: [feeder('a'), feeder('b'), feeder('c'), feeder('d')], train: { ...riding, ci: 'failure' } },
+    'WAIT',
+  ],
   ['a train behind main is rebuilt from main', { train: { ...riding, behind: true } }, 'BUILD'],
   ['a failed train behind main is rebuilt from main', { train: { ...riding, ci: 'failure', behind: true } }, 'BUILD'],
   ['a train PR without auto-merge gets it', { train: { ...riding, autoMerge: false } }, 'AUTO_MERGE'],

@@ -41,13 +41,13 @@ export const releaseHeld = async (cwd: string, branches: string[], members: Memb
 };
 
 // A held culprit stays the culprit, with the failed run, until its agent pushes or main moves on.
-export const heldCulprits = async (cwd: string, github: GitHub, repo: string, branches: string[], members: Members) => {
+export const heldCulprits = async (cwd: string, github: GitHub, repo: string, branches: string[], members: Members, onOldMain = false) => {
   const culprits = new Map<number, gh.Run>();
   for (const branch of branches) {
     const ref = `${REMOTE}${branch}`;
     const pulls = await members(ref);
     const [only] = pulls;
-    if (pulls.length !== 1 || only === undefined || !(await onMain(cwd, ref))) {
+    if (pulls.length !== 1 || only === undefined || !(onOldMain || (await onMain(cwd, ref)))) {
       continue;
     }
     const run = await gh.headRun(github, repo, await git(cwd, 'rev-parse', ref), TRAIN_WORKFLOW);

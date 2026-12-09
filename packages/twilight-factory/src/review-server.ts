@@ -49,6 +49,9 @@ const filesPage: Plugin = {
 
 // The URL tf prints carries the loop's key in its path, so it stays a base other paths join onto. A page load trades
 // it for a cookie the proxy passes on with every write; an /api call under it carries it as that cookie (#2148).
+// The redirect leaves the plain address in the bar, so the cookie outlives the browser's session for the page
+// reopened from it (#2223). 400 days is the longest a browser keeps one.
+const KEY_MAX_AGE = 400 * 24 * 60 * 60;
 const KEYED = /^\/k\/(?<key>[0-9a-f]+)(?<rest>\/.*)$/;
 
 const keyCookie = (port: number): Plugin => ({
@@ -66,7 +69,7 @@ const keyCookie = (port: number): Plugin => ({
         req.headers.cookie = req.headers.cookie ? `${req.headers.cookie}; ${cookie}` : cookie;
         return next();
       }
-      res.writeHead(302, { 'set-cookie': `${cookie}; Path=/; HttpOnly; SameSite=Strict`, location: rest + url.search });
+      res.writeHead(302, { 'set-cookie': `${cookie}; Path=/; Max-Age=${KEY_MAX_AGE}; HttpOnly; SameSite=Strict`, location: rest + url.search });
       res.end();
     });
   },

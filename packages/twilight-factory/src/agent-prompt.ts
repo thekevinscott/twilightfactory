@@ -37,12 +37,13 @@ const failedRunText = async (github: GitHub, repo: string, run: gh.Run, worktree
     ...(await failedJobsSection(github, repo, run.id)),
   ].join('\n\n');
 
-// Under merge = "train", the failed train run that names this pull request its culprit (#1856).
+// Under merge = "train", the failed train run that names this pull request its culprit (#1856), even once main has moved
+// on since the tick that named it (#2211).
 const culpritRun = async (github: GitHub, repo: string, number: number, cwd: string | undefined): Promise<gh.Run | undefined> => {
   if (cwd === undefined || (await loadConfig(cwd).catch(() => undefined))?.merge !== 'train') {
     return;
   }
-  return (await trainCulprits({ cwd, github, repo })).get(number);
+  return (await trainCulprits({ cwd, github, repo }, { onOldMain: true })).get(number);
 };
 
 const pullRequestPrompt = async (github: GitHub, repo: string, number: number, cwd?: string) => {
