@@ -92,7 +92,7 @@ const progressText = ({ done, total }) => {
 // A theme name from the mod's Text props, as a class.
 const tone = ({ color, dimColor } = {}) => [color ? `tone-${color}` : '', dimColor ? 'dim' : ''].filter(Boolean).join(' ');
 
-const span = (name, text, style) => `<span class="${[name, tone(style)].filter(Boolean).join(' ')}">${escapeHtml(text)}</span>`;
+export const span = (name, text, style) => `<span class="${[name, tone(style)].filter(Boolean).join(' ')}">${escapeHtml(text)}</span>`;
 
 const lead = (emoji, dot, style = {}, dotTone = style) => span('emoji', emoji, style) + span('dot', dot, dotTone);
 
@@ -126,13 +126,15 @@ const runProgress = ({ main }) => {
 
 const button = (action, inner) => `<button type="button" class="plain" data-action="${action}">${inner}</button>`;
 
-export const statusRow = snapshot => {
+const ringClass = (ring, key) => (ring === key ? ' ringed' : '');
+
+export const statusRow = (snapshot, ring) => {
   const parts = statusParts(snapshot);
   const icon = snapshot.main ? parts.icon : '';
   const release = snapshot.release ?? { due: false };
   const releaseLabel = release.due ? span('', 'release due', { color: 'warning' }) : span('', 'release', { dimColor: true });
   return [
-    '<div class="status-row">',
+    `<div class="status-row${ringClass(ring, 'status')}" data-ring="status">`,
     '<span class="state-cell"><span class="disclosure"></span>',
     lead(icon, statusDot(snapshot, icon), {}, statusDotStyle(snapshot)),
     button('status', span('state', parts.text || 'passing')),
@@ -171,7 +173,7 @@ const dotStyle = (issue, style) => {
   return DOT_COLORS[rowIcon(issue)] ?? style;
 };
 
-const hasPullRequest = issue => issue.state === 'open' && (issue.pullRequests?.length ?? 0) > 0;
+export const hasPullRequest = issue => issue.state === 'open' && (issue.pullRequests?.length ?? 0) > 0;
 
 const pullRequestLabel = issue => {
   if (issue.state === 'open' && issue.status === 'DELIVERING' && !hasPullRequest(issue)) {
@@ -204,10 +206,11 @@ export const treeRows = (issues, open, withClosed) =>
       );
     });
 
-const closedToggle = (epic, shown) => {
+const closedToggle = (epic, shown, ring) => {
   const closed = (epic.subIssues ?? []).filter(sub => sub.state === 'closed').length;
+  const key = `closed:${epic.number}`;
   return [
-    '<div class="toggle-row">',
+    `<div class="toggle-row${ringClass(ring, key)}" data-ring="${key}">`,
     span('disclosure', ''),
     lead('', ''),
     `<span class="indent">${SUB_INDENT}</span>`,
@@ -216,7 +219,7 @@ const closedToggle = (epic, shown) => {
   ].join('');
 };
 
-const issueRow = ({ issue, epic }, open) => {
+const issueRow = ({ issue, epic }, open, ring) => {
   const style = { dimColor: issue.state === 'closed' };
   const pr = pullRequestLabel(issue);
   const disclosureClass = ['plain', 'disclosure', tone(style)].filter(Boolean).join(' ');
@@ -225,10 +228,14 @@ const issueRow = ({ issue, epic }, open) => {
     : '<span class="disclosure"></span>';
   const count = issue.progress ? ` (${issue.progress.done}/${issue.progress.total})` : '';
   const note = issue.note ? span('note', `  ${issue.note}`, { dimColor: true }) : '';
-  const prCell = span('pr', pr, hasPullRequest(issue) ? style : { dimColor: Boolean(pr) });
+  const key = `#${issue.number}`;
+  const prKey = `${key}:pr`;
+  const prClass = ['pr', tone(hasPullRequest(issue) ? style : { dimColor: Boolean(pr) })].filter(Boolean).join(' ');
+  const prCell = `<span class="${prClass}${ringClass(ring, prKey)}" data-ring="${prKey}">${escapeHtml(pr)}</span>`;
+  const rowClass = ['issue-row', epic === undefined ? '' : 'sub', tone(style)].filter(Boolean).join(' ');
   const title = span('title', `#${issue.number} ${issue.title}${count}`, style);
   return [
-    `<div class="${['issue-row', epic === undefined ? '' : 'sub', tone(style)].filter(Boolean).join(' ')}" data-number="${issue.number}">`,
+    `<div class="${rowClass}${ringClass(ring, key)}" data-number="${issue.number}" data-ring="${key}">`,
     disclosure,
     lead(unclaimed(issue) ? '' : rowIcon(issue), unclaimed(issue) ? EMPTY : FULL, style, dotStyle(issue, style)),
     epic === undefined ? '' : `<span class="indent">${SUB_INDENT}</span>`,
@@ -238,50 +245,14 @@ const issueRow = ({ issue, epic }, open) => {
   ].join('');
 };
 
-export const issueList = (snapshot, open, withClosed) => {
+export const issueList = (snapshot, open, withClosed, ring) => {
   const rows = treeRows(snapshot.issues ?? [], open, withClosed);
   if (rows.length === 0) {
     return '';
   }
   const header = '<div class="list-header"><span class="issue-header dim">Issue</span><span class="pr-header dim">PR</span></div>';
-  const body = rows.map(each => (each.toggle ? closedToggle(each.issue, withClosed.has(each.issue.number)) : issueRow(each, open)));
+  const body = rows.map(each => (each.toggle ? closedToggle(each.issue, withClosed.has(each.issue.number), ring) : issueRow(each, open, ring)));
   return `<hr class="rule" />${header}${body.join('')}`;
 };
 
-export const paneView = (snapshot, open, withClosed) => `${statusRow(snapshot)}${issueList(snapshot, open, withClosed)}`;
-
-// Polls tf's snapshot into `section`; a click on an epic's disclosure or its closed toggle opens or shuts it, kept in
-// this page alone as the pane keeps it in its session.
-export const mountPane = (section, { pollMs = 3000 } = {}) => {
-  const open = new Set();
-  const withClosed = new Set();
-  let snapshot = { issues: [] };
-  const draw = () => {
-    section.innerHTML = paneView(snapshot, open, withClosed);
-  };
-  const flip = (set, number) => {
-    if (!set.delete(number)) {
-      set.add(number);
-    }
-    draw();
-  };
-  section.addEventListener('click', event => {
-    const epic = event.target.closest('[data-epic]');
-    if (epic) {
-      flip(open, Number(epic.dataset.epic));
-    }
-    const closed = event.target.closest('[data-closed]');
-    if (closed) {
-      flip(withClosed, Number(closed.dataset.closed));
-    }
-  });
-  const load = async () => {
-    const answer = await fetch('/api/state').catch(() => undefined);
-    const body = answer ? await answer.json().catch(() => undefined) : undefined;
-    snapshot = answer?.ok && body ? body : { issues: snapshot.issues, error: body?.error ?? "tf isn't running" };
-    draw();
-  };
-  const poll = () => load().finally(() => setTimeout(poll, pollMs));
-  draw();
-  poll();
-};
+export const paneView = (snapshot, open, withClosed, ring) => `${statusRow(snapshot, ring)}${issueList(snapshot, open, withClosed, ring)}`;

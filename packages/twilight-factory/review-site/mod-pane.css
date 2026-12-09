@@ -121,3 +121,20 @@
     opacity: 1;
   }
 }
+
+@layer review {
+  /* The pane's ring: the row or cell its keys act on (#2104). */
+  .mod-pane:focus {
+    outline: none;
+  }
+
+  .mod-pane .ringed {
+    border-radius: 2px;
+    background: rgb(136 136 136 / 22%);
+  }
+
+  .mod-pane .command-bar,
+  .mod-pane .pane-note {
+    margin-block-start: 0.2rem;
+  }
+}

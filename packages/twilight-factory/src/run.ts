@@ -160,6 +160,10 @@ export const run = (cwd: string) => {
       await (await import('./claim.js')).claim(cwd, number, async () => core.gitHub());
       return { number };
     },
+    close: async (number: number, pullRequests: number[]) => {
+      await (await import('./close.js')).closeIssue(cwd, number, pullRequests, async () => core.gitHub());
+      return { number };
+    },
     system: async () => {
       const { github, repo } = await core.heldGitHub('first');
       return (await import('./system-view.js')).systemView(cwd, github, repo);
