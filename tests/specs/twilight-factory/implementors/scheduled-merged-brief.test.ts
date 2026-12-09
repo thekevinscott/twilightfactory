@@ -38,7 +38,7 @@ const history = () => {
     for (const [file, text] of Object.entries(files)) {
       write(file, text);
     }
-    git(cwd, 'add', '.');
+    git(cwd, 'add', ...Object.keys(files));
     git(cwd, 'commit', '-q', '-m', `Work on ${name}`);
   };
   const merge = (into: string, from: string, message: string) => {
