@@ -180,6 +180,7 @@ test("Under merge = train, a failed one-member fix train behind main starts its 
   const started: AgentRequest[] = [];
   const tick = { github: github.github, repo, cwd: checkout, requests: mod(started) };
   expect(await tickPullRequest(tick, culprit(head))).toBe('AGENT');
+  await tickPullRequest(tick, culprit(head));
   expect(started.map(request => [request.kind, request.number])).toEqual([['pr', 12]]);
 });
 
