@@ -2,8 +2,7 @@
 
 `tf`: Claude Code with the twilight factory mod. Run it in a repo's main
 checkout. About once a minute it reads GitHub and acts: it
-dispatches tests on `main` when they are due, files a `red` issue for an agent
-to fix when a run fails, turns on auto-merge for every open pull request, and starts agents for
+dispatches tests on each new head of `main`, turns on auto-merge for every open pull request, and starts agents for
 conflicts and spec changes. `tf context` explains the process it serves.
 
 ## Build
@@ -52,8 +51,8 @@ token`, then `$XDG_CONFIG_HOME/twilightfactory/github-token` (default
 ## What tf does
 
 Each time one of its inputs changes, and every `refresh_ms`, the state machine
-(`packages/state-machines/system/README.md` at the repo root) decides whether to dispatch `tests.yml` on `main`,
-file a `red` issue, or wait. Separately, tf watches pull requests:
+(`packages/state-machines/system/README.md` at the repo root) decides whether to dispatch `tests.yml` on `main`
+or wait. Separately, tf watches pull requests:
 
 - a newly opened pull request gets auto-merge (merge commit);
 - a conflicted one, or one with new comments, gets an agent in its worktree (`packages/state-machines/pull-request/README.md`);
@@ -65,7 +64,7 @@ file a `red` issue, or wait. Separately, tf watches pull requests:
 
 Above the editor:
 
-- the status row: the state of `main` (tests due, running, fixing, stuck),
+- the status row: the state of `main` (tests due, running, failing, fixing, stuck),
   and the release button;
 - the pane of open issues and pull requests, with the issues agents are
   working on marked. Arrow keys move, Enter opens, Escape leaves. From the
@@ -74,7 +73,7 @@ Above the editor:
 
 `/flakes` starts the flake auditor: an agent that reads the `tests.yml`
 history on `main` and the specs, finds flaky tests, and fixes the root cause
-of each in its own issue and pull request. It leaves a red `main` to the fixer.
+of each in its own issue and pull request. It leaves a red `main` alone.
 
 ## Where state comes from
 

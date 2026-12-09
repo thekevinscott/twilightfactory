@@ -2,8 +2,7 @@
 
 tf is a deterministic loop. About once a minute it reads GitHub and acts:
 
-- dispatches tests on `main` when they are due;
-- on a failing run, files an issue and starts the fixer on it, which fixes forward;
+- dispatches tests on each new head of `main`;
 - turns on auto-merge for every new pull request;
 - starts an agent on a pull request that conflicts or has new comments;
 - cleans up worktrees of merged branches.

@@ -64,8 +64,8 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
     }
     // After the state, so the release check never holds it up.
     // A broken config holds tf back, as a broken app config does, rather than running on guessed settings.
-    const draw = ({ state: next, running, fixing, lastRun, started, typical }: Awaited<ReturnType<typeof currentState>>) =>
-      screen.state(next, running, fixing, lastRun, { started, typical });
+    const draw = ({ state: next, running, fixing, lastRun, started, typical, failing }: Awaited<ReturnType<typeof currentState>>) =>
+      screen.state(failing && !fixing?.length ? 'failing' : next, running, fixing, lastRun, { started, typical });
     await config()
       .then(async loaded => {
         // Before the state: a GO draws it and then waits for its run, which held the warning back past the draw.
