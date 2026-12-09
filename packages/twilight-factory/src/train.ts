@@ -134,7 +134,8 @@ const tickFixTrain = async ({ cwd, github, repo }: Context, open: gh.OpenPull, l
 };
 
 // The lone pull request of a failed train tested on the current main, with that run: the culprit, sent to its agent (#1805).
-export const trainCulprits = async ({ cwd, github, repo }: Context): Promise<Map<number, gh.Run>> => {
+// The agent's task reads it again when the agent starts, after main may have moved on, so it takes `onOldMain` (#2211).
+export const trainCulprits = async ({ cwd, github, repo }: Context, { onOldMain = false } = {}): Promise<Map<number, gh.Run>> => {
   const pulls = await gh.openPulls(github, repo);
   const trains = pulls.filter(isTrain);
   const culprits = new Map<number, gh.Run>();
@@ -154,13 +155,14 @@ export const trainCulprits = async ({ cwd, github, repo }: Context): Promise<Map
       continue;
     }
     const run = await gh.headRun(github, repo, open.headSha, TRAIN_WORKFLOW);
-    if (run && fixTrainState({ pulls: members, current: await isAncestor(cwd, MAIN, ref), run: runOf(run) }) === 'CULPRIT') {
+    const current = onOldMain || (await isAncestor(cwd, MAIN, ref));
+    if (run && fixTrainState({ pulls: members, current, run: runOf(run) }) === 'CULPRIT') {
       culprits.set(only, run);
     }
   }
   const held = await heldBranches(cwd, new Set(trains.map(({ head }) => head)));
   const members = (ref: string) => membersOf(cwd, ref, listed);
-  return new Map([...culprits, ...(await heldCulprits(cwd, github, repo, held, members))]);
+  return new Map([...culprits, ...(await heldCulprits(cwd, github, repo, held, members, onOldMain))]);
 };
 
 export interface TrainTick extends Context {
