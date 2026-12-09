@@ -62,11 +62,14 @@ const ringClass = (ring, key) => (ring === key ? ' ringed' : '');
 
 const viewButton = (view, name, inner, opened) => button(view, inner, ` aria-label="${name}" aria-expanded="${opened === view}"`);
 
-export const statusRow = (snapshot, opened, ring) => {
+// While the loop cuts a release the button reads as the mod's busy label does (mod/hooks/status-row.tsx).
+const releasingLabel = { text: 'releasing…', style: { color: 'warning' } };
+
+export const statusRow = (snapshot, opened, ring, releasing = false) => {
   const parts = statusParts(snapshot);
   const icon = snapshot.main ? parts.icon : '';
   const release = snapshot.release ?? { due: false };
-  const { text: releaseText, style: releaseStyle } = releaseLabel(release);
+  const { text: releaseText, style: releaseStyle } = releasing ? releasingLabel : releaseLabel(release);
   return [
     `<div class="status-row${ringClass(ring, 'status')}" data-ring="status">`,
     '<span class="state-cell"><span class="disclosure"></span>',
