@@ -34,7 +34,7 @@ test('It stops a tf-worker subagent idle for longer than TF_HUNG_MS, leaving the
   onTestFinished(() => {
     journal.end();
   });
-  // The fixture's model never answers, so the agent makes no further request. A shell command would need a permission check that can ask under load (#2046).
+  // The fixture's model has the agent list files once, then never answers, so its transcript goes quiet. A shell command would need a permission check that can ask under load (#2046).
   const env = {
     ...proxyEnv('tf-mod/agent-request-stop', log),
     GH_TOKEN: 'gho_mod',
