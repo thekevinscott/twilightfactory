@@ -19,13 +19,13 @@
           <button type="submit">Send</button>
         </form>
       </div>
-      <button type="button" class="chat-toggle" data-chat-toggle aria-label="Collapse chat" aria-expanded="true">&lsaquo;</button>
     </aside>
+    <hr class="chat-resize" data-chat-resize aria-label="Resize chat" aria-orientation="vertical" />
     <section class="pane" aria-label="tf">
       <header class="masthead">
         <nav class="pages"><a href="/">review</a><a href="/files/">files</a><a href="/system/" aria-current="page">system</a></nav>
       </header>
-      <main id="system" class="system"><p class="empty">Loading…</p></main>
+      <main id="system" class="system" aria-label="system canvas"></main>
       <script type="module" src="/system-page.js"></script>
     </section>
     <script type="module">

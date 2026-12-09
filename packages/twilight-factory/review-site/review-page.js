@@ -1,7 +1,7 @@
 import { card } from './card.js';
 import { order, step } from './deck.js';
 import { expand } from './diff.js';
-import { mountPane } from './mod-pane-mount.js';
+import { mountPane } from './pane-keys.js';
 
 const NONE = 'No review files in .tf/review/.';
 const main = document.querySelector('#reviews');

@@ -66,5 +66,11 @@ export const answerReviewSite = async (reads: LoopReads | undefined, req: Incomi
     json(res, 200, await reads.start(issue));
     return true;
   }
+  // POST `/issues/<N>/close?pullRequests=<a>,<b>` is the pane's x (#2104).
+  if (top === 'issues' && rest.length === 2 && name === 'close' && Number.isInteger(issue) && issue > 0 && reads?.close && method === 'POST') {
+    const pullRequests = (url.searchParams.get('pullRequests') ?? '').split(',').filter(Boolean).map(Number).filter(Number.isInteger);
+    json(res, 200, await reads.close(issue, pullRequests));
+    return true;
+  }
   return false;
 };
