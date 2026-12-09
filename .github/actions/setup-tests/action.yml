@@ -10,15 +10,6 @@ runs:
         repository: thekevinscott/curtaincall
         ref: 38824c8e5e50fe0fb218c029eaa02682c20665b5 # main, after PR 57
         path: .deps/curtaincall
-    - uses: docker/setup-buildx-action@v4
-    # Layers come from the Actions cache; only main writes it, so branches don't evict each other.
-    - uses: docker/build-push-action@v7
-      with:
-        context: tests/docker
-        tags: tf-tests
-        load: true
-        cache-from: type=gha,scope=tf-tests
-        cache-to: ${{ github.ref == 'refs/heads/main' && 'type=gha,mode=max,scope=tf-tests' || '' }}
     # tf's compile cache and jiti's transform cache from the last run on main (#274).
     # Entries are checked against the source, so a stale cache only costs misses.
     - uses: actions/cache/restore@v5
@@ -26,6 +17,40 @@ runs:
         path: .cache/tests
         key: tests-cache-${{ github.run_id }}
         restore-keys: tests-cache-
+    # The image as main last saved it for this Dockerfile. Booting buildx and exporting even a fully
+    # cached image cost each job 25-45s (#2028), so buildx runs only on a miss.
+    - id: test-image
+      uses: actions/cache/restore@v5
+      with:
+        path: ${{ runner.temp }}/test-image
+        key: test-image-${{ hashFiles('tests/docker/Dockerfile') }}
+    - if: steps.test-image.outputs.cache-hit == 'true'
+      shell: bash
+      run: |
+        docker load -i "$RUNNER_TEMP/test-image/image.tar"
+        rm -f "$RUNNER_TEMP/test-image/image.tar"
+    - if: steps.test-image.outputs.cache-hit != 'true'
+      uses: docker/setup-buildx-action@v4
+    # Layers come from the Actions cache; only main writes it, so branches don't evict each other.
+    - if: steps.test-image.outputs.cache-hit != 'true'
+      uses: docker/build-push-action@v7
+      with:
+        context: tests/docker
+        tags: tf-tests
+        load: true
+        cache-from: type=gha,scope=tf-tests
+        cache-to: ${{ github.ref == 'refs/heads/main' && 'type=gha,mode=max,scope=tf-tests' || '' }}
+    - if: steps.test-image.outputs.cache-hit != 'true' && github.ref == 'refs/heads/main'
+      shell: bash
+      run: |
+        mkdir -p "$RUNNER_TEMP/test-image"
+        docker save -o "$RUNNER_TEMP/test-image/image.tar" tf-tests
+    # Every job of main's run tries; the first save wins and the rest only warn.
+    - if: steps.test-image.outputs.cache-hit != 'true' && github.ref == 'refs/heads/main'
+      uses: actions/cache/save@v5
+      with:
+        path: ${{ runner.temp }}/test-image
+        key: test-image-${{ hashFiles('tests/docker/Dockerfile') }}
     # The packages as built by the last run on main, with wireit's fingerprints, so `just test` rebuilds
     # only the packages whose sources changed: a cold build is 10.6s of each job (#274).
     - uses: actions/cache/restore@v5
