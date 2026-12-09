@@ -57,6 +57,7 @@
 
   main {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 1.1rem;
     max-inline-size: 62rem;
     margin-block: 2rem 4rem; margin-inline: auto;
@@ -261,7 +262,7 @@
 
   .diff .num { inline-size: 1%; padding-block: 0; padding-inline: 0.6rem; color: var(--muted); text-align: end; }
 
-  .diff .code { padding-block: 0; padding-inline: 0.4rem; white-space: pre; }
+  .diff .code { padding-block: 0; padding-inline: 0.4rem; text-align: start; white-space: pre; }
 
   .diff .sign { display: inline-block; inline-size: 1.5ch; }
 
