@@ -1,6 +1,6 @@
 import type { Found, PollContext } from './events.js';
 import { defineWatcher } from './events.js';
-import { BY_ACTION, type Entry, type IssueComment, issueChanges, labeling, opened, type Seen, seenOf } from './issue-changes.js';
+import { BY_ACTION, type Entry, type Issue, type IssueComment, issueChanges, labeling, opened, type Seen, seenOf } from './issue-changes.js';
 import { SUB_ISSUE_TYPES, subIssuesField, subIssueTracker, subIssueWebhook } from './sub-issues.js';
 
 export type { Issue, IssueComment, LabeledIssue } from './issue-changes.js';
@@ -8,8 +8,9 @@ export type { Issue, IssueComment, LabeledIssue } from './issue-changes.js';
 const PER_PAGE = 100;
 // GitHub stamps whole seconds, lists some updates late, and this machine's clock drifts; dedupe absorbs the overlap.
 const SKEW = 60_000;
-// GraphQL's limit on `last`.
+// GraphQL's limit on `last` and `first`.
 const MOST_COMMENTS = 100;
+const MOST_BLOCKERS = 100;
 
 interface CommentNode {
   databaseId: number;
@@ -19,8 +20,11 @@ interface CommentNode {
   author: { kind?: string; login: string } | null;
 }
 
-// The newest `count` comments of each issue or pull request, and the sub-issues of each issue `asked`, in one query.
-const readChanged = async ({ github, repo }: PollContext, counts: Map<number, number>, asked: number[]) => {
+const blockersField = (number: number) => `b${number}: issue(number: ${number}) { blockedBy(first: ${MOST_BLOCKERS}) { nodes { number state } } }`;
+
+// The newest `count` comments of each issue or pull request, the sub-issues of each issue `asked` and the blockers of
+// each issue `blocked`, in one query.
+const readChanged = async ({ github, repo }: PollContext, counts: Map<number, number>, asked: number[], blocked: number[]) => {
   const [owner = '', name = ''] = repo.split('/');
   const nodes = 'nodes { databaseId body url createdAt author { kind: __typename login } }';
   const fields = [...counts].map(([number, count]) => {
@@ -28,7 +32,7 @@ const readChanged = async ({ github, repo }: PollContext, counts: Map<number, nu
     return `i${number}: issueOrPullRequest(number: ${number}) { ... on Issue { ${last} } ... on PullRequest { ${last} } }`;
   });
   const result = await github.graphql<{ repository: Record<string, unknown> }>(
-    `query Changed($owner: String!, $repo: String!) { repository(owner: $owner, name: $repo) { ${[...fields, ...asked.map(subIssuesField)].join(' ')} } }`,
+    `query Changed($owner: String!, $repo: String!) { repository(owner: $owner, name: $repo) { ${[...fields, ...asked.map(subIssuesField), ...blocked.map(blockersField)].join(' ')} } }`,
     { owner, repo: name },
   );
   return result.repository;
@@ -50,6 +54,29 @@ const newComments = (repository: Record<string, unknown>, counts: Map<number, nu
       },
     })),
   );
+
+const issueData = (found: Found[]) => found.flatMap(({ type, data }) => (type.startsWith('issues.') ? [data as Issue] : []));
+
+// Issues GitHub counts as blocked, whose blockers the poll's query reads.
+const blockedOf = (found: Found[]) => [
+  ...new Set(
+    issueData(found)
+      .filter(issue => issue.state === 'open' && issue.blockedBy > 0)
+      .map(({ number }) => number),
+  ),
+];
+
+const withBlockers = (found: Found[], repository: Record<string, unknown>) => {
+  for (const issue of issueData(found)) {
+    const read = repository[`b${issue.number}`] as { blockedBy: { nodes: { number: number; state: string }[] } } | null | undefined;
+    if (issue.blockedBy === 0) {
+      issue.blockers = [];
+    } else if (read) {
+      issue.blockers = read.blockedBy.nodes.filter(node => node.state === 'OPEN').map(node => node.number);
+    }
+  }
+  return found;
+};
 
 const pages = async ({ get }: PollContext, params: Record<string, unknown>): Promise<Entry[]> => {
   const entries: Entry[] = [];
@@ -85,14 +112,16 @@ export const issueWatcher = () => {
 
   const listensSubIssues = (context: PollContext) => SUB_ISSUE_TYPES.some(type => context.listens(type));
 
-  const commentsAndSubIssues = async (context: PollContext, counts: Map<number, number>, changed: number[]) => {
+  // The issue changes `found`, with their blockers, and the comments and sub-issue changes they lead to.
+  const withReads = async (context: PollContext, found: Found[], counts: Map<number, number>, changed: number[]) => {
     const asked = listensSubIssues(context) ? tracker.asks(changed) : [];
     const commented = context.listens('issue_comment.created') ? counts : new Map<number, number>();
-    if (asked.length === 0 && commented.size === 0) {
-      return [];
+    const blocked = blockedOf(found);
+    if (asked.length === 0 && commented.size === 0 && blocked.length === 0) {
+      return withBlockers(found, {});
     }
-    const repository = await readChanged(context, commented, asked);
-    return [...newComments(repository, commented), ...tracker.read(repository, asked)];
+    const repository = await readChanged(context, commented, asked, blocked);
+    return [...withBlockers(found, repository), ...newComments(repository, commented), ...tracker.read(repository, asked)];
   };
 
   const readOpen = (context: PollContext) => pages(context, { state: 'open', sort: 'updated', direction: 'desc' });
@@ -132,7 +161,7 @@ export const issueWatcher = () => {
         .at(-1) ?? new Date(started - SKEW).toISOString();
     const issues = open.filter(entry => !entry.pull_request);
     const epics = issues.filter(entry => (entry.sub_issues_summary?.total ?? 0) > 0).map(({ number }) => number);
-    return [...(context.listens('issues.opened') ? issues.map(opened) : []), ...(await commentsAndSubIssues(context, new Map(), epics))];
+    return withReads(context, context.listens('issues.opened') ? issues.map(opened) : [], new Map(), epics);
   };
 
   // What a poll saw is kept only once it returns, so a read that throws retries the whole window (#1616).
@@ -160,7 +189,7 @@ export const issueWatcher = () => {
       }
     }
     found.push(...(await blockedChanges(context, next)));
-    const all = [...found, ...(await commentsAndSubIssues(context, counts, changed))];
+    const all = await withReads(context, found, counts, changed);
     for (const [number, seen] of next) {
       last.set(number, seen);
     }

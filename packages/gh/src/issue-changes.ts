@@ -11,6 +11,8 @@ export interface Issue {
   url: string;
   // How many open issues GitHub has blocking it.
   blockedBy: number;
+  // Which open issues block it. A poll reads them; a webhook leaves them out unless none do (#2183).
+  blockers?: number[];
 }
 
 export interface LabeledIssue extends Issue {
