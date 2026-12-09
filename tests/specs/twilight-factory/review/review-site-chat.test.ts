@@ -1,5 +1,5 @@
 /**
- * The review page has a chat column on the right that collapses to a rail, expands again, and keeps its messages across
+ * The review page has a chat column on the left (#2100) that collapses to a rail, expands again, and keeps its messages across
  * cards and reloads. It talks to Claude Code in the checkout and tells it which card is open (#1628).
  */
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
@@ -83,7 +83,7 @@ const showing = (page: Page, text: string) => page.locator('article.card', { has
  * Kevin asks about a card in the chat, so each message carries the open card's text, and later messages resume the same
  * Claude session. The column's collapsed state and its history survive a reload.
  */
-test('The review page has a chat column on the right that collapses, expands, and keeps its messages across cards and reloads', async () => {
+test('The review page has a chat column on the left that collapses, expands, and keeps its messages across cards and reloads', async () => {
   const { page, claude } = await openSite();
   await showing(page, 'Changes a machine.');
 
@@ -92,7 +92,7 @@ test('The review page has a chat column on the right that collapses, expands, an
   await box.waitFor({ timeout: WAIT_MS });
   const column = await chat.boundingBox();
   const card = await page.locator('article.card').boundingBox();
-  expect(column && card && column.x >= card.x + card.width).toBe(true);
+  expect(column && card && card.x >= column.x + column.width).toBe(true);
 
   await box.fill('Why level 0?');
   await chat.getByRole('button', { name: 'Send' }).click();

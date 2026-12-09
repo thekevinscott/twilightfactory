@@ -69,7 +69,7 @@ test("It cuts a long failure's detail to its rows", async ({ terminal }) => {
 test("It clears a failure's detail once tf's state reads again", async ({ terminal }) => {
   const pkg = tfWith(
     dir =>
-      `import { existsSync } from 'node:fs';\nif (process.argv[2] === 'state' && existsSync(${JSON.stringify(path.join(dir, 'broken'))})) { throw new Error('boom mid-rebuild'); }\nimport(${JSON.stringify(realCli)});\n`,
+      `import { existsSync } from 'node:fs';\nif (process.argv[2] === 'pane' && existsSync(${JSON.stringify(path.join(dir, 'broken'))})) { throw new Error('boom mid-rebuild'); }\nimport(${JSON.stringify(realCli)});\n`,
   );
   writeFileSync(path.join(pkg, 'broken'), '');
   const term = await start(terminal, pkg, { TF_REFRESH_MS: '500' });

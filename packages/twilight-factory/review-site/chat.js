@@ -35,7 +35,7 @@ export const mountChat = (aside, openReview) => {
     aside.querySelector('.chat-body').hidden = collapsed;
     toggle.setAttribute('aria-label', collapsed ? 'Expand chat' : 'Collapse chat');
     toggle.setAttribute('aria-expanded', String(!collapsed));
-    toggle.textContent = collapsed ? '‹' : '›';
+    toggle.textContent = collapsed ? '›' : '‹';
     localStorage.setItem(COLLAPSED, collapsed ? '1' : '');
   };
 

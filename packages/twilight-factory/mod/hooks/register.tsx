@@ -8,7 +8,7 @@ import { serveStarts } from './agents';
 import { columnHeight } from './column-height';
 import { commandBar, ringedCommands } from './command-bar';
 import { FADE_MS, HOLD_MS, envMs } from './fade';
-import { runJson } from './failure';
+import { readPane } from './pane-read';
 import { failureRowCount, failureRows } from './failure-rows';
 import { STALE_MS, cliPath, restarting, snapshotAge, wanted } from './format';
 import { closedStatuses, issueRows, rereadCrashedIssue, resumeFading, rowKeys, trackClosed } from './issue-list';
@@ -38,7 +38,7 @@ const snapshot = atom({ plugin: 'tf', key: 'snapshot' } as const, { issues: [] }
 // A read that failed to list the issues closed none of them.
 const readIssues = (value: Snapshot | undefined) => (value && !(value.error || value.issuesError) ? value.issues : undefined);
 
-// The mod draws what `tf state --json` reads. tf's loop is `tf run`, which the mod starts when none runs.
+// The mod draws the state part of what `tf pane --json` reads. tf's loop is `tf run`, which the mod starts when none runs.
 // The agents run here, as subagents of this session: tf's process starts none.
 // The status row's menu starts a tests run on main, as tf's own does.
 // tf's issue and pull request machines start and stop their agents here, as tf-worker subagents (#805).
@@ -131,7 +131,7 @@ export const register: Register = on => {
     const readGithub = async () => {
       // Named, so the answer says whether this session may write (#1281).
       const asking = claude ? ['--session', claude] : [];
-      const { value, failure, detail } = await runJson<Snapshot>($, ['node', cli, 'state', '--json', ...asking], timeoutMs ? { timeoutMs } : undefined);
+      const { value, failure, detail } = await readPane<Snapshot>($, 'state', asking, timeoutMs ? { timeoutMs } : undefined);
       const { issues: previous } = await read($, snapshot);
       const listed = readIssues(value);
       const statuses = listed && (await closedStatuses($, previous, listed));

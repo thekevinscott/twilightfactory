@@ -4,6 +4,9 @@ import { fromLoop } from './active-session.js';
 // The session the mod runs in, so the answer says whether it may write (#1281).
 export const loopSnapshot = (cwd: string, session?: string) => fromLoop(cwd, session ? `/state?session=${encodeURIComponent(session)}` : '/state');
 
+// The mod pane's snapshot in one read, the same the review site's browser copy draws from (#2111).
+export const loopPane = (cwd: string, session?: string) => fromLoop(cwd, session ? `/pane?session=${encodeURIComponent(session)}` : '/pane');
+
 export const loopIssue = (cwd: string, number: number) => fromLoop(cwd, `/issue?number=${number}`);
 
 // `tf prompt` asks the loop too, so an agent start reads nothing of its own (#1403).

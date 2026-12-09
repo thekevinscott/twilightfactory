@@ -11,7 +11,7 @@ import { loopJournal, startClaude } from '../../claude-code.ts';
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 const realCli = path.join(path.dirname(mod), 'dist/cli.js');
 
-// The real tf, which first logs each `tf state` the pane runs.
+// The real tf, which first logs each `tf pane` the pane runs.
 const tfLoggingState = () => {
   const pkg = mkdtempSync(path.join(tmpdir(), 'tf-clear-'));
   cpSync(mod, path.join(pkg, 'mod'), { recursive: true });
@@ -19,7 +19,7 @@ const tfLoggingState = () => {
   const asked = path.join(pkg, 'asked');
   writeFileSync(
     path.join(pkg, 'dist/cli.js'),
-    `import { appendFileSync } from 'node:fs';\nif (process.argv[2] === 'state') { appendFileSync(${JSON.stringify(asked)}, 'state\\n'); }\nimport(${JSON.stringify(realCli)});\n`,
+    `import { appendFileSync } from 'node:fs';\nif (process.argv[2] === 'pane') { appendFileSync(${JSON.stringify(asked)}, 'state\\n'); }\nimport(${JSON.stringify(realCli)});\n`,
   );
   const stateReads = () => (existsSync(asked) ? readFileSync(asked, 'utf8').split('\n').filter(Boolean).length : 0);
   return { mod: path.join(pkg, 'mod'), stateReads };

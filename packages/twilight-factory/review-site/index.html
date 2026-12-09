@@ -11,7 +11,19 @@
     <link rel="stylesheet" href="./mod-pane.css" />
   </head>
   <body>
-    <div class="page">
+    <aside class="chat" aria-label="chat">
+      <div class="chat-body">
+        <section class="mod-pane" aria-label="twilight factory"></section>
+        <h2>chat</h2>
+        <div class="chat-log" aria-live="polite"></div>
+        <form class="prompt">
+          <textarea rows="3" aria-label="message" placeholder="Ask about this card (Shift+Enter for a new line)"></textarea>
+          <button type="submit">Send</button>
+        </form>
+      </div>
+      <button type="button" class="chat-toggle" data-chat-toggle aria-label="Collapse chat" aria-expanded="true">&lsaquo;</button>
+    </aside>
+    <section class="pane" aria-label="tf">
       <header class="masthead">
         <h1>twilight <b>factory</b> · review</h1>
         <nav class="pages"><a href="/" aria-current="page">review</a><a href="/files/">files</a><a href="/system/">system</a><a href="/pane/">pane</a></nav>
@@ -28,19 +40,7 @@
         <button type="button" data-step="1" aria-label="next">&rarr;</button>
       </nav>
       <main id="reviews"><p class="empty">Loading…</p></main>
-    </div>
-    <aside class="chat" aria-label="chat">
-      <button type="button" class="chat-toggle" data-chat-toggle aria-label="Collapse chat" aria-expanded="true">&rsaquo;</button>
-      <div class="chat-body">
-        <section class="mod-pane" aria-label="twilight factory"></section>
-        <h2>chat</h2>
-        <div class="chat-log" aria-live="polite"></div>
-        <form>
-          <textarea rows="3" aria-label="message" placeholder="Ask about this card (Shift+Enter for a new line)"></textarea>
-          <button type="submit">Send</button>
-        </form>
-      </div>
-    </aside>
+    </section>
     <script type="module">
       import { card } from "./card.js";
       import { order, step } from "./deck.js";

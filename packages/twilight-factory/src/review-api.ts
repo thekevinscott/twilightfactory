@@ -70,6 +70,12 @@ export const answerReviewSite = async (reads: LoopReads | undefined, req: Incomi
     json(res, entry ? 200 : 404, entry ?? {});
     return true;
   }
+  // POST `/issues/<N>/start` is the issue page's start agent (#2105).
+  const issue = Number(hash);
+  if (top === 'issues' && rest.length === 2 && name === 'start' && Number.isInteger(issue) && issue > 0 && reads?.start && method === 'POST') {
+    json(res, 200, await reads.start(issue));
+    return true;
+  }
   // POST `/chat` asks Claude Code about the open card (#1628).
   if (top === 'chat' && rest.length === 0 && reads?.chat && method === 'POST') {
     await answerChat(reads.chat, req, res);

@@ -1,9 +1,13 @@
 @layer review {
   body:has(#workbench) {
+    block-size: 100vh;
+    overflow: hidden;
+  }
+
+  .pane:has(#workbench) {
     display: flex;
     flex-direction: column;
     block-size: 100vh;
-    overflow: hidden;
   }
 
   #workbench {

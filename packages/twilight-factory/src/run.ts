@@ -156,6 +156,10 @@ export const run = (cwd: string) => {
       return { repo: repo.split('/').at(-1), ...entry };
     },
     chat: async (ask: ChatAsk) => (await import('./review-chat.js')).chat(cwd, ask),
+    start: async (number: number) => {
+      await (await import('./claim.js')).claim(cwd, number, async () => core.gitHub());
+      return { number };
+    },
     system: async () => {
       const { github, repo } = await core.heldGitHub('first');
       return (await import('./system-view.js')).systemView(cwd, github, repo);
