@@ -2,6 +2,8 @@ import { escapeHtml } from '/html.js';
 import { issueView } from '/issue.js';
 
 const LOADING = 'Loading…';
+// The mod's label for a failed read; the loop's own words never reach the page (#835).
+const READ_FAILED = 'tf crashed';
 
 const empty = text => `<p class="empty">${escapeHtml(text)}</p>`;
 
@@ -32,7 +34,7 @@ export const issueSlot = ({ changed }) => {
       .then(answered)
       .then(
         body => ({ body }),
-        error => ({ failed: error.message }),
+        () => ({ failed: READ_FAILED }),
       );
     if (opened !== number) {
       return;

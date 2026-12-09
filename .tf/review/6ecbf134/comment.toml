@@ -1,0 +1,12 @@
+target = "pr"
+commit = "a2c31a97"
+level = 0
+comment = """tf now starts no train run while another train run is still waiting for a runner on GitHub, and starts at most one build, rebuild or split per tick. Until the waiting run gets a runner, the regular train isn't built or rebuilt, fix trains aren't rebuilt or split, and no overflow train starts (#2330). Naming and holding a culprit go on, since they start no run.
+
+Why: ten train runs once queued at once, so only two moved and nothing landed for an hour. Reading "a run is waiting" from GitHub fits any repository's runner limit without a setting.
+
+Flagged because it changes the train machine and the fix-train decision, and drops Claude's "runners are no constraint" note from #2217. If it is wrong, trains could sit idle: a train run stuck queued forever, say on a runner label nothing serves, or a non-train workflow hogging the runners, would hold every train back. Fix trains go before the regular train in a tick, so after a landing the regular train can wait several ticks behind them.
+
+Check that after a train lands, the fix trains rebuild one a minute or so, and that no more than two or three "Train tests" runs sit queued at once."""
+source = "issue #2330"
+created = 2026-12-09T18:56:37Z

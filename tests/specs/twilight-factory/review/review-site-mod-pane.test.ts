@@ -70,7 +70,7 @@ const LIVE = [{ description: 'issue #5', cwd: '/repo/.worktrees/issue-5' }];
 // one, and the last one from then on.
 const openSite = async (states: object[] = [SNAPSHOT], live: object[] = LIVE) => {
   const cwd = gitRepo();
-  writeFileSync(path.join(cwd, '.twilightfactory.toml'), `[review.server]\nport = ${45_000 + Math.floor(Math.random() * 5000)}\n`);
+  writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
   const url = await serve(cwd);
   const page: Page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
   onTestFinished(() => page.close());
