@@ -46,8 +46,8 @@ registerThroughput(program);
 
 program
   .command('review-server')
-  .description("print the URL of this checkout's review site, starting its Vite server unless one runs")
-  .action(async () => (await import('./review-server.js')).reviewServer(process.cwd()));
+  .description("print the URL tf's loop serves this checkout's review site at")
+  .action(async () => (await import('./review-url.js')).printReviewUrl(process.cwd()));
 
 program
   .command('prompt')

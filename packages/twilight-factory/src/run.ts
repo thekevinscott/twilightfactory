@@ -9,6 +9,7 @@ import { timing } from './config.js';
 import { tfCore } from './core.js';
 import { githubRepo } from './github-repo.js';
 import { PAUSED } from './rate-limit.js';
+import { serveReviewSite } from './review-site.js';
 import { drillIssue, report, snapshot } from './state.js';
 import { closedIssues } from './pane-issues.js';
 import { githubToken } from './token.js';
@@ -115,6 +116,24 @@ export const run = (cwd: string) => {
       },
     },
   });
+  const reviewReads = {
+    reviews: {
+      list: async () => (await reviewFiles()).listReviewFiles(cwd),
+      image: async (hash: string, name: string) => (await reviewFiles()).reviewImagePath(cwd, hash, name),
+      mark: async (hash: string) => (await reviewFiles()).markReviewFileReviewed(cwd, hash),
+      changed: async (seen: number) => (await reviewFiles()).reviewChanges(cwd, seen),
+      diff: async (hash: string) => (await reviewFiles()).reviewDiff(cwd, hash),
+      pullRequest: async (hash: string) => (await reviewFiles()).reviewPullRequest(cwd, hash, await core.heldGitHub('first')),
+    },
+    files: async (file: string) => (await repoFiles()).repoEntry(cwd, file),
+  };
+  const startReviewSite = () => {
+    const site = serveReviewSite(cwd, reviewReads);
+    site.catch(onError);
+    return site;
+  };
+  // Set before the socket listens, so every ask finds it.
+  let reviewSite: Promise<string> | undefined;
   const reads = {
     state: async () => snapshot(cwd, await core.heldGitHub()),
     status: async () => report(await core.gitHub()),
@@ -137,15 +156,7 @@ export const run = (cwd: string) => {
       const [{ testRemotely }, { github, repo }, events] = await Promise.all([import('./test-run.js'), core.gitHub(), core.testEvents()]);
       return testRemotely({ cwd, github, repo, events }, sha, args);
     },
-    reviews: {
-      list: async () => (await reviewFiles()).listReviewFiles(cwd),
-      image: async (hash: string, name: string) => (await reviewFiles()).reviewImagePath(cwd, hash, name),
-      mark: async (hash: string) => (await reviewFiles()).markReviewFileReviewed(cwd, hash),
-      changed: async (seen: number) => (await reviewFiles()).reviewChanges(cwd, seen),
-      diff: async (hash: string) => (await reviewFiles()).reviewDiff(cwd, hash),
-      pullRequest: async (hash: string) => (await reviewFiles()).reviewPullRequest(cwd, hash, await core.heldGitHub('first')),
-    },
-    files: async (file: string) => (await repoFiles()).repoEntry(cwd, file),
+    reviewSite: () => reviewSite ?? Promise.reject(new Error('the review site is not up')),
   };
   // A second loop for the repository would unlink the running one's socket and act on GitHub beside it (#1635).
   const serving = githubRepo(cwd).then(async repo => {
@@ -154,6 +165,7 @@ export const run = (cwd: string) => {
       // biome-ignore lint/nursery/noProcessExit: nothing has started yet, and the running loop is the one to keep.
       process.exit(1);
     }
+    reviewSite = startReviewSite();
     serveActiveSession(repo, reads);
   }, onError);
   setInterval(() => void logCalls('last hour', onError), HOUR).unref();

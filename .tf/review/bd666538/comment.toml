@@ -1,0 +1,9 @@
+target = "file"
+commit = "fabebb8d"
+file = "packages/twilight-factory/src/review-site.ts"
+line = 1
+column = 1
+level = 3
+comment = "`[review.server]` now reads only `host` and `port`; other Vite server options it used to pass through are ignored. Live reload moved from Vite's HMR socket to a server-sent event at `/api/events`."
+source = "issue #1959"
+created = 2026-12-09T01:37:28Z

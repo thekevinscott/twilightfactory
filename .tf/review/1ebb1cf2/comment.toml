@@ -1,0 +1,9 @@
+target = "file"
+commit = "fabebb8d"
+file = "packages/twilight-factory/src/main.ts"
+line = 48
+column = 1
+level = 2
+comment = "Kept the command's name `tf review-server`, which the mod and specs call; the issue says `tf review`, but no such command exists today."
+source = "issue #1959"
+created = 2026-12-09T01:37:28Z

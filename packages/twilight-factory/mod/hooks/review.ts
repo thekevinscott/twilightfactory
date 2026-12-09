@@ -10,8 +10,7 @@ import type { Review } from '../types';
 // The review view, open or not, and the review site's URL once its server answers (#1208). The URL is all it shows (#1400).
 const review = atom({ plugin: 'tf', key: 'review' } as const, { open: false, url: '' } as Review, { shape: 'review-1' });
 
-// The server lives while this loop reads it, so until the mod unloads. A server this checkout already runs answers
-// at once, and the call that found it ends.
+// tf's loop serves the site; the call only prints its URL (#1959).
 function serveReview($: EngineInterface) {
   const server = spawn($, { argv: ['node', cliPath($.plugin.root), 'review-server'], cwd: session.cwd });
   void eachLine(server, line => {

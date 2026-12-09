@@ -66,9 +66,10 @@ const openSite = async () => {
   git(cwd, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
   writeFileSync(path.join(cwd, '.twilightfactory.toml'), `[review.server]\nport = ${45_000 + Math.floor(Math.random() * 5000)}\n`);
   const { log } = await proxyRequests();
-  const env = startLoop(cwd, { ...process.env, ...proxyEnv('review/review-files', log), GH_TOKEN: 'gho_review' });
   const claude = stubClaude();
-  const url = await serve(cwd, { ...env, PATH: `${claude.dir}:${process.env.PATH}` });
+  // tf's loop answers the chat, so its PATH finds the stub (#1959).
+  const env = startLoop(cwd, { ...process.env, ...proxyEnv('review/review-files', log), GH_TOKEN: 'gho_review', PATH: `${claude.dir}:${process.env.PATH}` });
+  const url = await serve(cwd, env);
   const page = await browser.newPage();
   onTestFinished(() => page.close());
   await page.goto(url);
