@@ -135,6 +135,43 @@
     white-space: pre-wrap;
   }
 
+  .mod-pane .issue-row {
+    cursor: pointer;
+  }
+
+  .mod-pane .issue-row:focus-visible {
+    outline: 1px solid var(--muted);
+  }
+
+  .mod-pane .issue-view {
+    white-space: normal;
+  }
+
+  .mod-pane .issue-buttons {
+    display: flex;
+    gap: 1rem;
+  }
+
+  .mod-pane .issue-view h2 {
+    margin-block: 0.75rem 0.25rem;
+    font: 600 0.95rem var(--mono);
+  }
+
+  .mod-pane .issue-view .byline {
+    margin: 0;
+    color: var(--muted);
+  }
+
+  .mod-pane .issue-view .comment {
+    border-block-start: 1px solid var(--rule);
+    margin-block-start: 1rem;
+  }
+
+  .mod-pane .issue-view .comment h3 {
+    margin-block: 0.75rem 0;
+    font: 600 0.85rem var(--mono);
+  }
+
   .mod-pane button.plain[aria-expanded="true"] {
     outline: 1px solid rgb(255 181 71);
   }
