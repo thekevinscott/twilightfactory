@@ -64,15 +64,26 @@ export const loadConfig = async (cwd: string): Promise<Config> => {
       throw error instanceof TomlError ? fail(`not valid TOML at line ${error.line}`, file) : error;
     }
   };
-  const table = merge(await tableOf(CONFIG_FILE), await tableOf(LOCAL_CONFIG_FILE));
+  const shared = await tableOf(CONFIG_FILE);
+  const local = await tableOf(LOCAL_CONFIG_FILE);
+  const table = merge(shared, local);
   const known = schema((await import('zod')).z);
   const result = known.safeParse(table);
   if (!result.success) {
     const [issue] = result.error.issues;
     throw fail(`${issue?.path.join('.')}: ${issue?.message}`);
   }
-  const unknown = Object.keys(table).filter(key => !(key in known.shape));
-  return unknown.length > 0 ? { ...result.data, warning: `${CONFIG_FILE}: unknown key ${unknown.join(', ')}` } : result.data;
+  const warning = (
+    [
+      [CONFIG_FILE, shared],
+      [LOCAL_CONFIG_FILE, local],
+    ] as const
+  )
+    .map(([file, keys]) => [file, Object.keys(keys).filter(key => !(key in known.shape))] as const)
+    .filter(([, unknown]) => unknown.length > 0)
+    .map(([file, unknown]) => `${file}: unknown key ${unknown.join(', ')}`)
+    .join('; ');
+  return warning ? { ...result.data, warning } : result.data;
 };
 
 const MINUTE = 60 * 1000;
