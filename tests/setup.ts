@@ -210,7 +210,7 @@ const startLoop = <Env extends Record<string, string | undefined>>(cwd: string, 
   if (!loops.has(spec.id)) {
     loops.set(spec.id, session.id);
   }
-  const loopEnv = { ...process.env, ...shared, ...session.env, TF_WATCH_MS: watch, TF_REFRESH_MS: HOUR_MS, TF_POLL_MS: HOUR_MS };
+  const loopEnv = { ...process.env, ...shared, ...session.env, TF_WATCH_MS: watch, TF_REFRESH_MS: HOUR_MS, TF_POLL_MS: HOUR_MS, TF_OWN_SOCKET_MS: HOUR_MS };
   const sockets = path.join(runtime, 'twilightfactory');
   // Synchronous, so a sync caller can wait too. The socket needs only git, not the proxy this blocks.
   const wait = 'for _ in $(seq 150); do ls "$1"/*.sock >/dev/null 2>&1 && exit 0; sleep 0.1; done; exit 1';
@@ -247,6 +247,7 @@ const startLoop = <Env extends Record<string, string | undefined>>(cwd: string, 
   // The loop reads the state only when its own hourly watch sees GitHub change, and a screen's read sends nothing
   // (#1391). So a spec that changes GitHub starts a new loop, which reads the fixture the spec switched to. The old one
   // lives on a while, so a read the mod already sent it still gets its answer.
+  // The old one takes back no socket (TF_OWN_SOCKET_MS), or it could win it from the new one (#2298).
   const restart = () => {
     const old = running.at(-1);
     running.push(begin(old?.socket));
