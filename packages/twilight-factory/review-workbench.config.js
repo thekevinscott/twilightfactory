@@ -10,6 +10,8 @@ export default defineConfig({
     outDir: fileURLToPath(new URL('review-dist/workbench', import.meta.url)),
     emptyOutDir: true,
     chunkSizeWarningLimit: Number.POSITIVE_INFINITY,
+    // An extension's small files inlined as data: URLs have no address a webview off a secure context can load (#2264).
+    assetsInlineLimit: 0,
     rolldownOptions: {
       input: { files: fileURLToPath(new URL('review-site/files.js', import.meta.url)) },
       output: {
