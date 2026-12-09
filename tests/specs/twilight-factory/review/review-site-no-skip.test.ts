@@ -1,6 +1,8 @@
+/**
+ * A review card has no Skip button (#1946). The deck's arrows already move between cards, so Skip, which came in with
+ * #1506, did nothing they don't.
+ */
 import { expect, test } from 'vitest';
-
-// #1946: the deck's arrows already move between cards, so a card has no Skip button (it came in with #1506).
 
 const site = new URL('../../../../packages/twilight-factory/review-site/', import.meta.url);
 
@@ -17,6 +19,7 @@ const open = {
   pending: false,
 };
 
+/** Mark reviewed stays, and neither the card nor the deck offers Skip. */
 test('A review card has Mark reviewed and no Skip button', async () => {
   const card = await loadCard();
   expect(card).toBeTypeOf('function');

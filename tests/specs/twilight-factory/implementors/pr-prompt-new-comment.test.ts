@@ -1,3 +1,6 @@
+/**
+ * A new comment on a pull request starts its agent, but the prompt is built from what the loop's gh holds (#1797). Its held answer for the PR's own comments was read before that comment, so the agent missed the comment that started it.
+ */
 import * as gh from 'twilight-gh';
 import { expect, test } from 'vitest';
 import { agentPrompt } from '../../../../packages/twilight-factory/src/agent-prompt.ts';
@@ -18,8 +21,7 @@ const fresh = {
   issue_url: 'https://api.github.com/repos/owner/name/issues/40',
 };
 
-// #1797: a new comment on a pull request starts its agent, but the prompt is built from what the loop's gh holds, and
-// its held answer for the pull request's own comments was read before that comment.
+/** The prompt must show the comment that triggered the run, even when gh answers from a held read taken before the comment landed. */
 test('A pull request agent started by a new comment gets that comment in its prompt', async () => {
   let posted = false;
   const fetch = async (url: string) => {

@@ -1,10 +1,11 @@
+/**
+ * A push rejected as non-fast-forward retried every minute for hours (#1038). tf now merges the remote branch in, then pushes.
+ */
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, test } from 'vitest';
 import { pullRequestAgent } from '../../../../packages/twilight-factory/src/implementors/pull-request.ts';
 import { checkout, fakeGitHub, git, repo } from './fakes.ts';
-
-// #1038: a push rejected as non-fast-forward retried every minute for hours. tf merges the remote branch in, then pushes.
 
 const pr = { number: 40, nodeId: 'PR_40', draft: false, head: 'issue-12' };
 
@@ -25,6 +26,7 @@ const diverged = () => {
   return { cwd, origin, dir };
 };
 
+/** An agent that amends a pushed commit diverges from its own remote branch. The merge must still land its new commit. */
 test('DELIVER merges a diverged remote branch in and pushes, when the same change was rewritten locally', async () => {
   const { cwd, origin, dir } = diverged();
   git(dir, 'commit', '-q', '--amend', '-m', 'Keep a tab picked while the detail loads');
@@ -35,6 +37,7 @@ test('DELIVER merges a diverged remote branch in and pushes, when the same chang
   expect(git(origin, 'log', '--format=%s', 'issue-12')).toContain('Fix main');
 });
 
+/** Someone else's push to the branch must survive tf's delivery, not be overwritten by a force push. */
 test('DELIVER merges in commits pushed by others and keeps them', async () => {
   const { cwd, origin, dir } = diverged();
   const other = path.join(cwd, 'other');

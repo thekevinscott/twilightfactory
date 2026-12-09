@@ -1,3 +1,6 @@
+/**
+ * One agent and one open PR per issue: dispatch skips issues a PR already fixes, and tf closes superseded PRs (#511). Each spec drives a real tf in a terminal against a GitHub fixture and a fake model.
+ */
 import { execFileSync } from 'node:child_process';
 import { cpSync, existsSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -58,7 +61,7 @@ const refreshes = async (log: string, count: number) => {
   );
 };
 
-// #91's open PR #95 closes it, from a branch that is not issue-91.
+/** A second agent on a fixed issue would only open a duplicate PR. #91's open PR #95 closes it, from a branch that is not issue-91, so tf must match on what the PR closes, not its branch name. */
 test('a on an issue that an open pull request already fixes starts no agent and makes no worktree', async ({ terminal }) => {
   const { term, requests, cwd } = await start(terminal, 'issue-agent/fixed', 'gho_one_per_issue_open');
   await expectTerminal(term.getByText(/#91\s+●/)).toBeVisible({ timeout: 15_000 });
@@ -79,7 +82,7 @@ const closes =
   ({ method, url, body }: { method: string; url: string; body: string }) =>
     method === 'PATCH' && url.endsWith(`/pulls/${number}`) && JSON.parse(body).state === 'closed';
 
-// Open PRs #95 and #97 both close #91, and so does draft #93.
+/** Open PRs #95 and #97 both close #91, and so does draft #93. tf keeps the newest open one, closes #95 with a comment naming #97, and leaves the draft alone. */
 test('When two open pull requests fix an issue with an agent, tf closes the older one and says which it keeps', async ({ terminal }) => {
   const { requests } = await start(terminal, 'issue-agent/duplicate', 'gho_one_per_issue_duplicate', cwd =>
     execFileSync('git', ['worktree', 'add', '-q', '.worktrees/issue-91', '-b', 'issue-91', 'origin/main'], { cwd }),

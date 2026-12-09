@@ -1,13 +1,10 @@
+/** Delivery when a pull request's agent and its issue share a worktree (#1768). */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, test } from 'vitest';
 import { issueMachines } from '../../../packages/twilight-factory/src/issue-machines.ts';
 import { type OpenPullRequest, tickPullRequest } from '../../../packages/twilight-factory/src/pull-request-tick.ts';
 import { checkout, commitChange, fakeGitHub, git, repo, type Request } from './implementors/fakes.ts';
-
-// #1768: a pull request's agent finished with commits in the worktree it shares with its issue. The issue's machine
-// once pushed them, so the pull request's machine found none and posted "The agent finished with no commits". The
-// pull request's machine delivers its own agent's commits, and posts nothing.
 
 type Handler = (event: { type: string; key: string; data: unknown; via: 'poll' }) => unknown;
 
@@ -45,6 +42,10 @@ const writeState = (dir: string, file: string, state: object) => {
   writeFileSync(path.join(dir, file), JSON.stringify(state));
 };
 
+/**
+ * The issue's machine once pushed the PR agent's commits, so the PR's machine found none and posted "The agent finished with no
+ * commits". Now the issue side pushes nothing, and the PR's machine delivers its own agent's commits without a comment (#1768).
+ */
 test("A pull request agent's finished commits are pushed by its own machine, which posts no comment", async () => {
   const { cwd, origin } = checkout();
   const dir = path.join(cwd, '.worktrees', 'issue-12');

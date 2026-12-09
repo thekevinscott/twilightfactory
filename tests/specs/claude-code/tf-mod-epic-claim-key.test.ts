@@ -1,3 +1,4 @@
+/** The a key on an epic's row claims the epic (#1134). */
 import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
@@ -16,7 +17,10 @@ const holdsFocus = (term: ReturnType<typeof startClaude>, text: string) => () =>
 const claims = (log: string, issue: number) =>
   requestLog(log).some(({ method, url, body }) => method === 'POST' && url.endsWith(`/issues/${issue}/labels`) && body.includes('"claim"'));
 
-// The pr-pane/epics fixture: open epic #120 with sub-issues. a on its row claims the epic, and tf runs its sub-issues (#1134).
+/**
+ * The pr-pane/epics fixture has open epic #120 with sub-issues. a on its row claims the epic, and tf runs its sub-
+ * issues (#1134).
+ */
 test("a on an epic's row adds claim to the epic", async ({ terminal }) => {
   const { log } = await proxyRequests();
   const term = startClaude(terminal, { mod, env: { ...proxyEnv('pr-pane/epics', log), GH_TOKEN: 'gho_epics' }, cols: 160, cwd: gitRepo() });

@@ -1,12 +1,13 @@
+/**
+ * The review site has a system tab (#1926). Each open train pull request is a lane with its "Train tests" state, every
+ * open pull request a cell on the train it rides, the rest apart with why, and a split's culprit marked.
+ */
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { type Browser, chromium, type Page } from 'playwright-core';
 import { afterAll, beforeAll, expect, onTestFinished, test } from 'vitest';
-
-// #1926: a system tab on the review site. Each open train pull request is a lane with its "Train tests" state, every
-// open pull request a cell on the train it rides, the rest apart with why, and a split's culprit marked.
 
 const WAIT_MS = 20_000;
 const REPO = 'thekevinscott/twilightfactory';
@@ -152,6 +153,10 @@ const lane = (page: Page, branch: string) => page.locator(`section.lane[data-bra
 
 const cells = (scope: ReturnType<Page['locator']>) => scope.locator('li.cell .number').allInnerTexts();
 
+/**
+ * Against a real git origin, the tab puts each pull request on its train, lists the ones left off with the reason, and
+ * marks the culprit.
+ */
 test('The system tab shows each train as a lane of the pull requests riding it, the rest apart with why, and the culprit', async () => {
   const { cwd, train, fixture } = setUp();
   const { log } = await proxyRequests();

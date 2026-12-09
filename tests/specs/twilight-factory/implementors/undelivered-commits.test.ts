@@ -1,11 +1,12 @@
+/**
+ * An agent's commits made after its PR closed unmerged, never pushed, outlive the rejection of the PR's commits (#1518).
+ */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, test } from 'vitest';
 import { agentImplementor } from '../../../../packages/twilight-factory/src/implementors/agent.ts';
 import { issueAgent } from '../../../../packages/twilight-factory/src/implementors/issue.ts';
 import { checkout, commitChange, fakeGitHub, git, repo } from './fakes.ts';
-
-// #1518: an agent's commits made after its PR closed unmerged, never pushed, outlive the rejection of the PR's commits.
 
 const github = (rejectedSha: string) =>
   fakeGitHub(({ url }) => {
@@ -17,6 +18,7 @@ const github = (rejectedSha: string) =>
 
 const subjects = (dir: string) => git(dir, 'log', '--format=%s', 'origin/main..HEAD').split('\n').filter(Boolean);
 
+/** Resetting a rejected branch used to drop every commit on it, including new work that was never pushed. Only the rejected commits leave the branch. */
 test('A branch keeps its undelivered commits through DELIVER and START_AGENT after its PR closed and its remote branch went', async () => {
   const { cwd } = checkout();
   const dir = path.join(cwd, '.worktrees', 'issue-12');

@@ -1,8 +1,10 @@
+/**
+ * The pull request machine takes what gh's events carry instead of reading it again on every tick, which saves rate
+ * limit (#1387).
+ */
 import { expect, test } from 'vitest';
 import { type Comment, type OpenPullRequest, tickPullRequest, tickPullRequestNumber } from '../../../../packages/twilight-factory/src/pull-request-tick.ts';
 import { fakeGitHub, repo, type Request } from '../implementors/fakes.ts';
-
-// #1387: the pull request machine takes what gh's events carry instead of reading it again on every tick.
 
 const pr = (extra: Partial<OpenPullRequest> = {}): OpenPullRequest => ({
   number: 40,
@@ -51,12 +53,14 @@ const github = () =>
 
 const paths = (requests: Request[]) => requests.map(({ method, url }) => `${method} ${new URL(url).pathname}`);
 
+/** Ticking pull request 40 by number takes its data from the list, with no single-pull-request read. */
 test("A pull request's event runs its machine without reading that pull request on its own", async () => {
   const fake = github();
   expect(await tickPullRequestNumber({ github: fake.github, repo, cwd: '.' }, 40)).toBe('WAIT');
   expect(paths(fake.requests).filter(line => /\/pulls\/\d+$/.test(line))).toEqual([]);
 });
 
+/** Comments are read on the first tick only. A comment added from an event still sends the pull request to an agent. */
 test("A pull request's comments are read once, and later ones come from events", async () => {
   const fake = github();
   const comments = new Map<number, Comment[]>();

@@ -1,3 +1,6 @@
+/**
+ * Layout of the issue view's tab row: tabs share the Esc back row and a rule separates them from the content (#1018).
+ */
 import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
@@ -12,7 +15,10 @@ const holdsFocus = (term: ReturnType<typeof startClaude>, text: string) => () =>
   return cells.length > 0 && cells.every(({ row, col }) => term._getCharAt(row, col).reverse);
 };
 
-// Issue #91 in the claude-code/issue-tabs fixture has pull request #95 open on its branch.
+/**
+ * Issue #91 in the claude-code/issue-tabs fixture has pull request #95 open on its branch. Sharing the row saves a line of
+ * a short pane.
+ */
 test('The issue view draws its tabs on the Esc back row, with a rule under them (#1018)', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const term = startClaude(terminal, { mod, env: { ...proxyEnv('claude-code/issue-tabs', log), GH_TOKEN: 'gho_mod' }, cols: 160, cwd: gitRepo() });

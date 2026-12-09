@@ -1,3 +1,4 @@
+/** The main machine keeps one long-lived GitHub client across ticks (#1390). */
 import { type ChildProcess, spawn } from 'node:child_process';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { afterEach, expect, test } from 'vitest';
@@ -11,8 +12,7 @@ afterEach(() => {
 
 const HOUR_MS = String(60 * 60 * 1000);
 
-// #1390: the main machine kept no GH between ticks, so every tick listed main's runs again. One long-lived GH watches
-// them, polled at the watch interval, and each tick reads what it last heard.
+/** The main machine kept no client between ticks, so every tick listed main's runs again (#1390). One client watches them at the watch interval, and each tick reads what it last heard. A loop that never draws main prints its stderr and requests on failure (#1897). */
 test("tf run's main machine lists main's runs once across many ticks", async () => {
   const { log } = await proxyRequests();
   const env = {

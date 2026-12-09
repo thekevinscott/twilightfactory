@@ -120,6 +120,11 @@
       }
     },
     {
+      // Biome's CSS format puts one declaration per line, so a stylesheet's first format can push it past the file limit.
+      "includes": ["**/*.css"],
+      "linter": { "rules": { "style": { "noExcessiveLinesPerFile": "off" } } }
+    },
+    {
       // Helpers are assigned to globalThis in tests/setup.ts and typed with `declare global`.
       "includes": ["tests/**"],
       "javascript": {

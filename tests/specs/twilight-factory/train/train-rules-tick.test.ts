@@ -1,8 +1,9 @@
+/**
+ * Under merge = "train", tf's loop makes main's ruleset require "Train tests" once, and leaves it alone after (#1877).
+ */
 import { expect, test } from 'vitest';
 import { trainTick } from '../../../../packages/twilight-factory/src/train.ts';
 import { checkout, fakeGitHub, type Request, repo } from '../implementors/fakes.ts';
-
-// #1877: under merge = "train", tf's loop requires "Train tests" on main's ruleset once, and leaves it alone after.
 
 const rulesetPath = `/repos/${repo}/rulesets/16159010`;
 
@@ -47,6 +48,10 @@ const fakeRepo = () => {
 
 const rulesetWrites = (requests: Request[]) => requests.filter(({ method, url }) => method !== 'GET' && new URL(url).pathname.includes('/rulesets'));
 
+/**
+ * Requiring the train's check keeps any pull request from landing beside the train. Once the rule is in place, later
+ * ticks must not rewrite the ruleset.
+ */
 test('Under merge = train, one tick makes main\'s ruleset require "Train tests", and a second tick writes no ruleset', async () => {
   const { cwd } = checkout();
   const github = fakeRepo();

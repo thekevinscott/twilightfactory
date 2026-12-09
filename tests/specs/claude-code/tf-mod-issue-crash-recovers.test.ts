@@ -1,3 +1,4 @@
+/** The issue view recovers from a tf crash without Kevin reopening it (#734). */
 import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -31,6 +32,10 @@ const holdsFocus = (term: ReturnType<typeof startClaude>, text: string) => () =>
   return cells.length > 0 && cells.every(({ row, col }) => term._getCharAt(row, col).reverse);
 };
 
+/**
+ * tf crashed mid-rebuild and the view kept the crash after tf came back; it must read the issue again on its own
+ * (#734).
+ */
 test('An issue view that shows a tf crash reads the issue again once tf answers', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const tf = tfRebuilding();

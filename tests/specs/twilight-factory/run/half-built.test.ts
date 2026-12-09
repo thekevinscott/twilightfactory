@@ -1,3 +1,6 @@
+/**
+ * `tf run` recovers from a half-built tree. An after_pull that failed partway left one package rebuilt and another not, and the loop crashed on every start (#1176). Each test breaks a copy of tf's build, not the one other specs run.
+ */
 import { spawn } from 'node:child_process';
 import { cpSync, existsSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -17,7 +20,7 @@ const tfCopy = () => {
   return copy;
 };
 
-// An after_pull that failed partway leaves one package rebuilt and another not, and the loop crashes on every start (#1176).
+/** A named import of a missing member fails at load. tf runs after_pull before it exits, so the next start finds a full build (#1176). */
 test('tf run that fails to load its code runs after_pull before it exits', async () => {
   const copy = tfCopy();
   writeFileSync(path.join(copy, 'dist/run.js'), 'import { notBuiltYet } from "twilight-gh";\nexport const run = () => notBuiltYet;\n');
@@ -31,7 +34,7 @@ test('tf run that fails to load its code runs after_pull before it exits', async
   expect(existsSync(path.join(repo, 'rebuilt'))).toBe(true);
 }, 30_000);
 
-// A namespace import loads even when the member is missing, so the crash comes on the loop's first tick instead (#1174).
+/** A namespace import loads even when the member is missing, so the crash comes on the loop's first tick instead (#1174). after_pull must run there too. */
 test('tf run that crashes on its first tick runs after_pull before it exits', async () => {
   const copy = tfCopy();
   writeFileSync(

@@ -1,3 +1,7 @@
+/**
+ * The mod keeps the left arrow from Claude Code across the pane. Passed on to Claude Code, left backgrounds the session and
+ * the pane goes with it (#947).
+ */
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall';
@@ -34,7 +38,11 @@ const leftKeeps = async (term: Term, shown: string | RegExp) => {
   await expectTerminal(term.getByText(shown)).toBeVisible();
 };
 
-// The pr-pane/epics fixture: epic #120 with sub-issues #121 and #122, then plain issue #90.
+/**
+ * The pr-pane/epics fixture: epic #120 with sub-issues #121 and #122, then plain issue #90. Left keeps the ring on the
+ * epic, where e expands it (#1030); the row that toggles closed sub-issues sits first under the epic and #123 stays hidden
+ * (#1834).
+ */
 test('Left keeps the pane on an epic, a sub-issue and a plain issue row', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const env = { ...proxyEnv('pr-pane/epics', log), GH_TOKEN: 'gho_epics' };
@@ -61,7 +69,10 @@ test('Left keeps the pane on an epic, a sub-issue and a plain issue row', async 
   await leftKeeps(term, '#90 A plain issue');
 }, 60_000);
 
-// Issue #91 in the claude-code/issue-tabs fixture has pull request #95 open on its branch.
+/**
+ * Issue #91 in the claude-code/issue-tabs fixture has pull request #95 open on its branch. Left here means back, and the
+ * pane must survive it.
+ */
 test('Left in the issue view goes back to the list and keeps the pane', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const term = startClaude(terminal, { mod, env: { ...proxyEnv('claude-code/issue-tabs', log), GH_TOKEN: 'gho_mod' }, cols: 160, cwd: gitRepo() });
@@ -75,6 +86,7 @@ test('Left in the issue view goes back to the list and keeps the pane', async ({
   await leftKeeps(term, '#91 Open and in review');
 }, 60_000);
 
+/** The review button on the status row opens a local review server; left there must not close the pane or the server's URL. */
 test('Left in the review keeps the review shown', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const env = { ...proxyEnv('pr-pane/recent', log), GH_TOKEN: 'gho_mod' };

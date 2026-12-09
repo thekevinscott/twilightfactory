@@ -1,3 +1,6 @@
+/**
+ * The status row's review button is plain, with no meter of unreviewed lines (#1447).
+ */
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -29,7 +32,10 @@ const fg = (term: ReturnType<typeof startClaude>, text: string) => () => {
   return cell === undefined ? undefined : term._getCharAt(cell.row, cell.col).fg;
 };
 
-// #1447: tf tracks no reviews, so the button reads only "review", in the row's plain color, with no meter or line count.
+/**
+ * tf tracks no reviews, so the button reads only "review", in the row's plain colour (#1447). The repo holds an old
+ * reviews/ record with 1500 lines past it, which the old meter would have counted.
+ */
 test('The status row shows a plain review button with no meter', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const env = { ...proxyEnv('pr-pane/release-due', log), GH_TOKEN: 'gho_mod', COLORTERM: 'truecolor' };

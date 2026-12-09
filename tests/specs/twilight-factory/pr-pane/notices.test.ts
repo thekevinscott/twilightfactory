@@ -1,3 +1,7 @@
+/**
+ * tf's notices, such as a merged pull request's worktree being removed, show on the issue's row and in its drilldown
+ * rather than filling the chat (#366).
+ */
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -29,6 +33,7 @@ const repoWithMergedWorktree = () => {
 
 const NOTICE = '#85 merged: removed .worktrees/branch-85';
 
+/** Pull request #85 closes #91, so its merge notice lands on #91's row and the chat stays clear. */
 test('A merge notice shows on the row of the issue its pull request closes, and not in the chat', async ({ terminal }) => {
   const { term } = await startTf(terminal, {
     fixture: 'notices/merged',
@@ -42,6 +47,7 @@ test('A merge notice shows on the row of the issue its pull request closes, and 
   await expectTerminal(term.getByText('tf: #85')).notToBeVisible();
 });
 
+/** A row has room for one notice. The drilldown keeps them all, each with the time it happened. */
 test("The issue's drilldown lists its notices with their times", async ({ terminal }) => {
   const { term } = await startTf(terminal, {
     fixture: 'notices/merged',
@@ -56,7 +62,10 @@ test("The issue's drilldown lists its notices with their times", async ({ termin
   await vi.waitFor(() => expect(term.getByText(/\d\d:\d\d:\d\d\s+#85 merged: removed \.worktrees\/branch-85/).cells.length).toBeGreaterThan(0));
 });
 
-// Startup removes .worktrees/old, which names no pull request; #85's merge then fails to pull main. Both notices stay in chat.
+/**
+ * Startup removes .worktrees/old, which names no pull request; #85's merge then fails to pull main. Both notices stay in chat,
+ * since neither has an issue row, and the second must not overwrite the first.
+ */
 test('Notices that stay in chat do not replace each other', async ({ terminal }) => {
   const repo = repoWithMergedWorktree();
   git(repo, 'worktree', 'add', '-q', '.worktrees/old', '-b', 'old', 'main');

@@ -1,3 +1,4 @@
+/** Warnings about the local config file, `.twilightfactory.local.toml`, which layers over the shared one (#1904). */
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -18,6 +19,7 @@ const repoWith = (files: Record<string, string>) => {
   return path.join(repo, 'src');
 };
 
+/** The warning names the file that holds the bad key, so Kevin knows which of the two to edit. */
 test('An unknown key in the local config file names the local file in its warning', async ({ terminal }) => {
   const cwd = repoWith({ '.twilightfactory.toml': 'poll_ms = 60000\n', '.twilightfactory.local.toml': 'colour = "blue"\n' });
   await waitForStatus(

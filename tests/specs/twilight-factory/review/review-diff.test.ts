@@ -1,3 +1,7 @@
+/**
+ * A review card about code shows the flagged commit's diff the way GitHub does: removed lines red, added green, line
+ * numbers, the flagged line lit with its comment inline, and controls that reveal more lines (#1504).
+ */
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -5,9 +9,6 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, onTestFinished, test } from 'vitest';
 import { reviewDiff } from '../../../../packages/twilight-factory/src/review-files.ts';
-
-// #1504: a review card about code shows the flagged commit's diff like GitHub: removed lines red, added green, line
-// numbers, the flagged line lit with the comment inline, and controls above and below a hunk that reveal more lines.
 
 const root = fileURLToPath(new URL('../../../../', import.meta.url));
 const site = new URL('../../../../packages/twilight-factory/review-site/', import.meta.url);
@@ -86,6 +87,10 @@ const flag = (cwd: string, hash: string, toml: string) => {
   writeFileSync(path.join(dir, 'comment.toml'), toml);
 };
 
+/**
+ * The server cuts the diff down to the hunk around the flagged line and sends the whole file too, so the card can
+ * expand without another request.
+ */
 test("A file flag's diff is its commit's hunk at that line, numbered, and the file to expand into", async () => {
   const cwd = gitRepo();
   const git = (...args: string[]) => commitAs(cwd, ...args);
@@ -101,7 +106,10 @@ test("A file flag's diff is its commit's hunk at that line, numbered, and the fi
   expect(await reviewDiff(cwd, 'ffff')).toEqual({ files: [FILE], merge: null });
 }, 30_000);
 
-// Kevin, #1474: "if tf is down the frontend should be down too".
+/**
+ * The review server asks tf's loop for diffs; when no loop runs it answers 503 instead of reading git itself. Kevin,
+ * #1474: "if tf is down the frontend should be down too".
+ */
 test("With no loop running, the review server answers a flag's diff that tf isn't running", async () => {
   const cwd = gitRepo();
   flag(cwd, 'ffff', 'target = "pr"\nlevel = 3\ncomment = "A shortcut."\n');
@@ -113,6 +121,10 @@ test("With no loop running, the review server answers a flag's diff that tf isn'
   expect(await answer.json()).toEqual({ error: "tf isn't running" });
 }, 30_000);
 
+/**
+ * A pr flag covers the whole pull request, so its diff spans every file the merge changed. With no merge to find, it
+ * falls back to the flagged commit alone.
+ */
 test("A pr flag's diff is its pull request's merge, or only its own commit when nothing merged it", async () => {
   const cwd = mkdtempSync(path.join(tmpdir(), 'tf-review-pr-diff-'));
   const git = (...args: string[]) => commitAs(cwd, ...args);
@@ -147,6 +159,9 @@ test("A pr flag's diff is its pull request's merge, or only its own commit when 
   expect(own.files.map(file => file.path)).toEqual(['c.ts']);
 }, 30_000);
 
+/**
+ * When the card falls back to one commit, it says so, so Kevin doesn't take a partial diff for the whole pull request.
+ */
 test("A pr flag's card says when it shows only its own commit because no merge commit was found", async () => {
   const { card } = await load();
   expect(card).toBeTypeOf('function');
@@ -174,6 +189,10 @@ test("A pr flag's card says when it shows only its own commit because no merge c
   expect(card(review, [FILE], 'fedcba98')).not.toMatch(NOTE);
 });
 
+/**
+ * Expanding a hunk adds context lines in steps until it reaches the top or bottom of the file, where its control goes
+ * away. The styles colour added, removed and flagged lines.
+ */
 test('A review card draws the diff with the flagged line lit, the comment inline, and expand controls that reveal more lines', async () => {
   const { card, expand } = await load();
   expect(card).toBeTypeOf('function');

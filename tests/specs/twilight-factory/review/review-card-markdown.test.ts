@@ -1,11 +1,12 @@
+/**
+ * #1928, Kevin: "Markdown files in review should by default render as markdown." A review card shows a markdown file
+ * rendered, with a toggle back to its line diff so changed lines can still be found.
+ */
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, test } from 'vitest';
 import { reviewDiff } from '../../../../packages/twilight-factory/src/review-files.ts';
-
-// #1928, Kevin: "Markdown files in review should by default render as markdown." A review card shows a markdown file
-// rendered, with a toggle back to its line diff so changed lines can still be found.
 
 const site = new URL('../../../../packages/twilight-factory/review-site/', import.meta.url);
 
@@ -35,6 +36,7 @@ const flag = (cwd: string, hash: string, toml: string) => {
   writeFileSync(path.join(dir, 'comment.toml'), toml);
 };
 
+/** The review diff renders a changed markdown file to HTML as it stands at the flag's commit; other files get none. */
 test("A flag's diff carries a markdown file's rendered HTML at the commit, and nothing for other files", async () => {
   const cwd = gitRepo();
   const git = (...args: string[]) => commitAs(cwd, ...args);
@@ -55,6 +57,7 @@ test("A flag's diff carries a markdown file's rendered HTML at the commit, and n
   expect(files.find(file => file.path === 'a.ts')).not.toHaveProperty('markdown');
 }, 30_000);
 
+/** The card shows the rendered markdown in place of its diff lines, with a button to switch to the line diff. */
 test('A review card renders a markdown file by default, and a toggle shows its line diff', async () => {
   const card = await load();
   expect(card).toBeTypeOf('function');

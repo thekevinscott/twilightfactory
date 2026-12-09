@@ -1,3 +1,4 @@
+/** One dispatch of tests per commit on main, though GitHub is slow to list what tf dispatched (#1887). */
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -62,8 +63,7 @@ const laggingGitHub = () => {
   return { fetch, dispatches };
 };
 
-// #1887: tf dispatched tests.yml on main twice for one commit, 3s apart. The loop reruns main right after a GO, before
-// GitHub lists the run or the tf/tests mark, and that rerun dispatched again.
+/** tf dispatched tests.yml on main twice for one commit, 3s apart (#1887). The loop reruns main right after a GO, before GitHub lists the run or the `tf/tests` mark, and that rerun must not dispatch again. */
 test('One GO dispatches one run per commit, though the loop reruns main before GitHub lists the run or its mark', async () => {
   vi.stubEnv('XDG_CONFIG_HOME', mkdtempSync(path.join(tmpdir(), 'tf-one-dispatch-config-')));
   vi.stubEnv('TF_INPUT_WAIT_MS', '10000');

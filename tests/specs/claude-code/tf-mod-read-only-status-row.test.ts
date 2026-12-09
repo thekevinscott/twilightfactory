@@ -1,10 +1,11 @@
+/**
+ * The status row's release button and menu; a session that isn't the active one says so and writes nothing (#625).
+ */
 import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
 import { expect, vi } from 'vitest';
 import { isGithubWrite, startReadOnly } from '../../claude-code.ts';
-
-// The status row's release button and menu; a session that isn't the active one says so and writes nothing (#625).
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 
@@ -46,6 +47,10 @@ const walk = async (term: Term, key: string, check: () => boolean) => {
 
 const ringHolds = (term: Term, pattern: RegExp) => () => ringed(term)().some(text => pattern.test(text));
 
+/**
+ * Goes all the way through the release dialog and confirms, so the refusal comes from the session, not from a dialog that
+ * never opened. No GitHub write follows.
+ */
 test('A read-only session cuts no release when Kevin confirms one', async ({ terminal }) => {
   const { term, log } = await startReadOnly(terminal, { mod, fixture: 'pr-pane/release-due' });
   term.write('\x18');
@@ -93,6 +98,7 @@ const pickInMenu = async (term: Term, items: RegExp[]) => {
   term.write('\r');
 };
 
+/** Picking plain run from the status menu shows the fixed read-only label and dispatches nothing on GitHub. */
 test('A read-only session dispatches no tests run from the status menu', async ({ terminal }) => {
   const { term, log } = await startReadOnly(terminal, { mod, fixture: 'pr-pane/status-menu' });
   await pickInMenu(term, [/plain run/]);

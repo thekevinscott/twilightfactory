@@ -1,3 +1,8 @@
+/**
+ * tf's loop writes START_AGENT and STOP_AGENT to its journal; the mod carries them out with a tf-worker subagent and
+ * writes the agent's state file from the subagent's lifecycle. The request names the issue; the mod fetches the prompt
+ * with `tf prompt` (#805, #817).
+ */
 import { execFileSync } from 'node:child_process';
 import { cpSync, createWriteStream, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -6,10 +11,6 @@ import { fileURLToPath } from 'node:url';
 import { test } from 'curtaincall/vitest';
 import { expect, onTestFinished, vi } from 'vitest';
 import { startClaude } from '../../claude-code.ts';
-
-// #805: tf's loop writes START_AGENT and STOP_AGENT to its journal; the mod carries them out with a tf-worker subagent
-// and writes the agent's state file from the subagent's lifecycle. The request names the issue; the mod fetches the
-// prompt with `tf prompt` (#817).
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 const root = fileURLToPath(new URL('../../../', import.meta.url));
@@ -47,6 +48,10 @@ const start = async (terminal: Parameters<typeof startClaude>[0], fixture: strin
   return { ...requests, journal, readState };
 };
 
+/**
+ * The subagent gets the issue's title, body and tf-worker's brief, and its answer is what marks the state file
+ * complete, so tf can deliver.
+ */
 test('A start request runs a tf-worker subagent on the prompt and marks the state file complete when it answers', async ({ terminal }) => {
   const { next, readState } = await start(terminal, 'tf-mod/agent-request');
   const { body } = await next(isAgent);
@@ -57,6 +62,7 @@ test('A start request runs a tf-worker subagent on the prompt and marks the stat
   await vi.waitFor(() => expect(readState()).toMatchObject({ state: 'complete', tries: 1, seen: '2026-12-01T00:00:00Z' }), { timeout: 20_000 });
 }, 60_000);
 
+/** A stopped agent drops its pid but keeps the working state, so tf sees no live agent and can start one again. */
 test('A stop request stops the subagent, which leaves the state working with no live agent', async ({ terminal }) => {
   const { next, journal, readState } = await start(terminal, 'tf-mod/agent-request-stop');
   await next(isAgent);
