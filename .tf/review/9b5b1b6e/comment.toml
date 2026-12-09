@@ -2,7 +2,7 @@ target = "pr"
 commit = "baeb526e"
 level = 1
 comment = """
-The review site can now only change things for whoever opened it from the URL tf prints. That URL ends in `?key=...`. Opening it hands the browser a cookie, and tf's loop turns down every change (start an agent, close an issue, settings, run now, mark reviewed, chat) that comes in on its port without that cookie. Reading still works for anyone. The mod's own actions are unchanged: they reach the loop through a file only your user can open.
+The review site can now only change things for whoever opened it from the URL tf prints. That URL ends in `/k/<key>/`. Opening it hands the browser a cookie, and tf's loop turns down every change (start an agent, close an issue, settings, run now, mark reviewed, chat) that comes in on its port without that cookie. Reading still works for anyone. The mod's own actions are unchanged: they reach the loop through a file only your user can open.
 
 Why: #2148. Before this, anyone who could reach the review site's port could close issues or start agents under the bot's token.
 
