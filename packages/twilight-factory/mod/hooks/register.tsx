@@ -264,6 +264,7 @@ export const register: Register = on => {
   const moved = (row: string | false | undefined) => {
     if (row) {
       session.ringed = row;
+      session.keyMoves += 1;
     }
     return Boolean(row);
   };

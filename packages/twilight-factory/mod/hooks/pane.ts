@@ -90,6 +90,8 @@ export const session = {
   drawn: [] as string[],
   // The key event doesn't say which row holds the ring, so the focus hook, the key moves and a row's press record it.
   ringed: undefined as string | undefined,
+  // How many times a key has moved the ring, so a move the engine makes on a redraw is told from the person's.
+  keyMoves: 0,
   // Whether the list draws the command bar under its rows.
   bar: false,
   // The rows and controls whose action is under way, by key (busy.ts).

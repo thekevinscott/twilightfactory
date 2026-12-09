@@ -1,0 +1,9 @@
+target = "file"
+commit = "03b99317"
+file = "packages/twilight-factory/mod/hooks/epics.ts"
+line = 35
+column = 1
+level = 3
+comment = "Guess, unreproduced locally: under CI load `$.ui.focus` on the epic after the resize is denied or overtaken by the redraw, and the deny was swallowed. Now retried up to 20 times, 100ms apart, until a key moves the ring. If tf-mod-epics still fails, the spec should print the screen on failure so the next fix can see where the ring went."
+source = "issue #1897"
+created = 2026-12-09T00:04:23Z
