@@ -28,8 +28,8 @@ import { escapeHtml } from '/html.js';
 // tf's mod pane drawn from the loop's snapshot, as mod/hooks/status-row.tsx and issue-list.tsx draw it in the terminal
 // (#2103), with the labels, icons and colours of the module they share (#2124).
 
-// A theme name from the mod's Text props, as a class.
-const tone = ({ color, dimColor } = {}) => [color ? `tone-${color}` : '', dimColor ? 'dim' : ''].filter(Boolean).join(' ');
+// The mod's Text style props, as classes.
+const tone = ({ color, dimColor, bold } = {}) => [color ? `tone-${color}` : '', dimColor ? 'dim' : '', bold ? 'bold' : ''].filter(Boolean).join(' ');
 
 const span = (name, text, style) => `<span class="${[name, tone(style)].filter(Boolean).join(' ')}">${escapeHtml(text)}</span>`;
 
