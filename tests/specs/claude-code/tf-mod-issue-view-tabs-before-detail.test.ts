@@ -27,9 +27,9 @@ const snapshot = {
   issues: [{ number: 91, title: 'Open and in review', state: 'open', pullRequests: [95] }],
 };
 
-// `tf state` lists issue #91 with pull request #95; `tf issue` never answers, so its detail never loads.
+// `tf pane` lists issue #91 with pull request #95; `tf issue` never answers, so its detail never loads.
 const stub = `const [command] = process.argv.slice(2);
-if (command === 'state') { process.stdout.write(${JSON.stringify(JSON.stringify(snapshot))}); }
+if (command === 'pane') { process.stdout.write(${JSON.stringify(JSON.stringify({ state: snapshot }))}); }
 else if (command === 'issue') { setTimeout(() => undefined, 600_000); }
 else { process.exit(1); }
 `;

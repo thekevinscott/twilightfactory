@@ -15,14 +15,14 @@ const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', impo
 const root = fileURLToPath(new URL('../../../', import.meta.url));
 const realCli = path.join(root, 'packages/twilight-factory/dist/cli.js');
 
-// tf's mod beside a cli whose `tf state` never answers; every other command is tf's own.
+// tf's mod beside a cli whose `tf pane` never answers; every other command is tf's own.
 const modWithHangingState = () => {
   const pkg = mkdtempSync(path.join(tmpdir(), 'tf-hanging-state-'));
   cpSync(mod, path.join(pkg, 'mod'), { recursive: true });
   mkdirSync(path.join(pkg, 'dist'));
   writeFileSync(
     path.join(pkg, 'dist/cli.js'),
-    `if (process.argv[2] === 'state') { setTimeout(() => undefined, 600_000); } else { import(${JSON.stringify(realCli)}); }\n`,
+    `if (process.argv[2] === 'pane') { setTimeout(() => undefined, 600_000); } else { import(${JSON.stringify(realCli)}); }\n`,
   );
   return path.join(pkg, 'mod');
 };

@@ -22,13 +22,13 @@ const response = {
   issues: [{ number: 7, title: 'Legible pane', state: 'open', status: 'UNCLAIMED', pullRequests: [] }],
 };
 
-// `tf state --json` prints the response, built just now; every other command fails.
+// `tf pane --json` prints the response as its state, built just now; every other command fails.
 const tfAnswering = () => {
   const pkg = mkdtempSync(path.join(tmpdir(), 'tf-legible-'));
   cpSync(mod, path.join(pkg, 'mod'), { recursive: true });
   mkdirSync(path.join(pkg, 'dist'));
-  const body = `JSON.stringify({ ...${JSON.stringify(response)}, builtAt: new Date().toISOString() })`;
-  writeFileSync(path.join(pkg, 'dist/cli.js'), `if (process.argv[2] === 'state') { process.stdout.write(${body}); } else { process.exit(1); }\n`);
+  const body = `JSON.stringify({ state: { ...${JSON.stringify(response)}, builtAt: new Date().toISOString() } })`;
+  writeFileSync(path.join(pkg, 'dist/cli.js'), `if (process.argv[2] === 'pane') { process.stdout.write(${body}); } else { process.exit(1); }\n`);
   return path.join(pkg, 'mod');
 };
 

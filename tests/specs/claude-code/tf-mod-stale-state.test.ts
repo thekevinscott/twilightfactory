@@ -12,13 +12,13 @@ import { claudeVersion, startClaude } from '../../claude-code.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 
-// `tf state` prints a snapshot built `ageMs` ago; every other command exits at once.
+// `tf pane` prints a snapshot built `ageMs` ago; every other command exits at once.
 const tfBuilt = (ageMs: number) => {
   const pkg = mkdtempSync(path.join(tmpdir(), 'tf-stale-'));
   cpSync(mod, path.join(pkg, 'mod'), { recursive: true });
   mkdirSync(path.join(pkg, 'dist'));
-  const snapshot = `JSON.stringify({ main: { state: 'GO' }, issues: [], builtAt: new Date(Date.now() - ${ageMs}).toISOString() })`;
-  writeFileSync(path.join(pkg, 'dist/cli.js'), `if (process.argv[2] === 'state') { process.stdout.write(${snapshot}); } else { process.exit(1); }\n`);
+  const snapshot = `JSON.stringify({ state: { main: { state: 'GO' }, issues: [], builtAt: new Date(Date.now() - ${ageMs}).toISOString() } })`;
+  writeFileSync(path.join(pkg, 'dist/cli.js'), `if (process.argv[2] === 'pane') { process.stdout.write(${snapshot}); } else { process.exit(1); }\n`);
   return path.join(pkg, 'mod');
 };
 
