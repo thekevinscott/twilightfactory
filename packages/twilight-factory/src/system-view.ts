@@ -1,7 +1,8 @@
 import * as gh from 'twilight-gh';
-import { FIX_TRAIN_PREFIX, fixTrainState, TRAIN_WORKFLOW } from './fix-train.js';
+import { FIX_TRAIN_PREFIX, fixTrainState } from './fix-train.js';
+import { fixTrainInput } from './fix-train-input.js';
 import { leftOutHeads } from './train.js';
-import { hasRef, isAncestor, isFeeder, isTrain, MAIN, membersOf, runOf, TRAIN_BRANCH } from './train-refs.js';
+import { hasRef, isFeeder, isTrain, membersOf, TRAIN_BRANCH } from './train-refs.js';
 import { regularTrainPulls } from './train-suspects.js';
 
 // The review site's system tab (#1926): each open train pull request as a lane of its riders, and every other open
@@ -57,8 +58,11 @@ export const systemView = async (cwd: string, github: GitHub, repo: string): Pro
   for (const open of trains) {
     const ref = `refs/remotes/origin/${open.head}`;
     const members = (await hasRef(cwd, ref)) ? await membersOf(cwd, ref, feeders) : [];
-    const run = runOf(await gh.headRun(github, repo, open.headSha, TRAIN_WORKFLOW).catch(() => null));
-    const culprit = members.length === 1 && fixTrainState({ pulls: members, current: await isAncestor(cwd, MAIN, ref), run }) === 'CULPRIT';
+    const { input } = await fixTrainInput(cwd, github, repo, ref, members, open.headSha).catch(() => ({
+      input: { pulls: members, current: true, run: 'none' as const, answered: false },
+    }));
+    const { run } = input;
+    const culprit = members.length === 1 && fixTrainState(input) === 'CULPRIT';
     for (const number of members) {
       riding.add(number);
     }
