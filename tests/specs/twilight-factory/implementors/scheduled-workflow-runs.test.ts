@@ -1,11 +1,12 @@
+/**
+ * The tests-flaky agent reads the runs of flaky.yml, not tests.yml, so agent.json names the workflow (#1682).
+ */
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, test } from 'vitest';
 import { scheduledAgents, scheduledStep } from '../../../../packages/twilight-factory/src/scheduled-agents.ts';
 import { checkout, fakeGitHub, repo } from './fakes.ts';
-
-// #1682: the tests-flaky agent reads the runs of flaky.yml, not tests.yml, so agent.json names the workflow.
 
 const NOW = Date.parse('2026-12-07T04:00:00Z');
 const FLAKY = { name: 'tests-flaky', cron: '0 6 * * *', label: 'flaky', runs: 1, workflow: 'flaky.yml' };
@@ -19,6 +20,7 @@ const RUN = {
   html_url: 'https://github.com/owner/name/actions/runs/9',
 };
 
+/** With `workflow` set, tf reads that workflow's runs instead of tests.yml's. */
 test("A new run of an agent that names a workflow gets that workflow's runs", async () => {
   const { cwd } = checkout();
   const github = fakeGitHub(({ url }) => {
@@ -50,6 +52,7 @@ test("A new run of an agent that names a workflow gets that workflow's runs", as
   expect(runs).toMatchObject([{ id: 9, displayTitle: 'Flaky (10)' }]);
 });
 
+/** The `workflow` field in agent.json must reach the scheduler, or the agent silently reads tests.yml. */
 test('It reads workflow from agent.json', async () => {
   const root = mkdtempSync(path.join(tmpdir(), 'tf-agents-'));
   mkdirSync(path.join(root, 'agents', 'tests-flaky'), { recursive: true });

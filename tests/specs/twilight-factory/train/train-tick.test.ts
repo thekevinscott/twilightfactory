@@ -1,3 +1,7 @@
+/**
+ * Under merge = "train", tf's loop runs the train machine, so a tick builds the train and opens its pull request
+ * (#1818).
+ */
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -5,8 +9,6 @@ import path from 'node:path';
 import { expect, test } from 'vitest';
 import { trainTick } from '../../../../packages/twilight-factory/src/train.ts';
 import { fakeGitHub, type Request, repo } from '../implementors/fakes.ts';
-
-// #1818: under merge = "train", tf's loop runs the train machine, so a tick builds the train and opens its pull request.
 
 const git = (cwd: string, ...args: string[]) =>
   execFileSync('git', ['-c', 'user.name=tf', '-c', 'user.email=tf@example.com', '-c', 'commit.gpgsign=false', ...args], { cwd, encoding: 'utf8' }).trim();
@@ -85,6 +87,10 @@ const answering = (heads: { number: number; head: string }[]) =>
     return {};
   });
 
+/**
+ * The train is main plus one merge commit per open pull request, so it tests the batch exactly as it would land. Its
+ * own pull request gets auto-merge, since a green train is the only thing that moves main.
+ */
 test('Under merge = train, one tick with two open pull requests builds train from main with both heads and opens its pull request with auto-merge on', async () => {
   const { origin, checkout, main, heads } = repos('train', [12, 15]);
   const github = answering(heads);
@@ -106,6 +112,7 @@ test('Under merge = train, one tick with two open pull requests builds train fro
   expect(autoMerge?.body?.variables).toEqual({ pullRequestId: 'PR_40', mergeMethod: 'MERGE' });
 });
 
+/** Without trains, the train tick must do nothing at all: no branch, and no call to GitHub. */
 test('Under merge = main, a tick builds no train and sends nothing', async () => {
   const { origin, checkout, heads } = repos('main', [12, 15]);
   const github = answering(heads);

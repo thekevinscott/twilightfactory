@@ -1,3 +1,6 @@
+/**
+ * A push that never reached the remote is not a refusal (#1536). Taken for one, the agent would restart and, after three tries, have its worktree reset.
+ */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, test } from 'vitest';
@@ -5,11 +8,9 @@ import { agentStep } from '../../../../packages/twilight-factory/src/implementor
 import { PULL_REQUEST_STATE_FILE, pullRequestAgent } from '../../../../packages/twilight-factory/src/implementors/pull-request.ts';
 import { checkout, fakeGitHub, git, repo } from './fakes.ts';
 
-// #1536: a push that never reached the remote is not a refusal. Taken for one, the agent would restart and, after
-// three tries, have its worktree reset.
-
 const pr = { number: 40, nodeId: 'PR_40', draft: false, head: 'issue-12' };
 
+/** With the remote gone, DELIVER fails the tick and changes nothing. The next tick tries again with the agent's commits and try count as they were. */
 test("An offline push in DELIVER keeps the agent's commits and its try count", async () => {
   const { cwd } = checkout();
   const dir = path.join(cwd, '.worktrees', 'issue-12');

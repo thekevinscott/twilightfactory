@@ -1,9 +1,10 @@
+/**
+ * A card's diff reads like code: its lines start at the card's left edge, and a long line scrolls inside the diff
+ * instead of stretching the card past the page's column (#1927).
+ */
 import { readFileSync } from 'node:fs';
 import { type Browser, chromium } from 'playwright-core';
 import { afterAll, beforeAll, expect, test } from 'vitest';
-
-// #1927: a card's diff reads like code: its lines start at the card's left edge, and a long line scrolls inside the
-// diff instead of stretching the card past the page's column.
 
 const site = new URL('../../../../packages/twilight-factory/review-site/', import.meta.url);
 const read = (name: string) => readFileSync(new URL(name, site), 'utf8');
@@ -33,6 +34,7 @@ afterAll(async () => {
   await browser?.close();
 });
 
+/** In a real browser, the diff's lines line up with the card's left edge and no card is wider than the column. */
 test("A flag file's diff on a card is left aligned and stays inside the page's column", async () => {
   const { card } = (await import(new URL('card.js', site).href)) as { card: Card };
   const html = card(

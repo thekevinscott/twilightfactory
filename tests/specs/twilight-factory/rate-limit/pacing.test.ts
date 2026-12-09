@@ -1,3 +1,4 @@
+/** tf paces its GitHub calls when few are left before the rate limit resets, rather than running out early (#409). */
 import { cpSync, mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -24,6 +25,10 @@ const nearlySpent = (reset: number) => {
 
 const isGitHub = ({ url }: { url: string }) => url.startsWith('https://api.github.com/');
 
+/**
+ * Every answer says ten calls are left with 20s to the reset. About one call every two seconds spends them in time; 200ms polling
+ * unpaced would make dozens.
+ */
 test('With few calls left it spaces GitHub calls out to last until the reset', async ({ terminal }) => {
   const reset = Math.ceil(Date.now() / 1000) + 20;
   const requests = await proxyRequests();

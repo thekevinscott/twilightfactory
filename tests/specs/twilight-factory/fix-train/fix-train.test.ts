@@ -1,3 +1,7 @@
+/**
+ * A failed train with more than one pull request splits into two fix trains, each rebuilt from main with half of its
+ * pull requests (#1803).
+ */
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -13,10 +17,12 @@ import {
   splitTrain,
 } from '../../../../packages/twilight-factory/src/fix-train.ts';
 
-// #1803: a failed train with more than one PR splits into two fix trains, each rebuilt from main with half of its PRs.
-
 const failed: FixTrainInput = { pulls: [12, 15], current: true, run: 'failed' };
 
+/**
+ * The fix-train machine's states. A fix train behind main is rebuilt before anything else, since its result no longer
+ * says anything about main; a failed current one splits, or names its culprit when only one pull request is left.
+ */
 test.each<[string, Partial<FixTrainInput>, string]>([
   ['it failed on the current main with more than one pull request', {}, 'SPLIT'],
   ['it failed on the current main with one pull request', { pulls: [12] }, 'CULPRIT'],
@@ -30,6 +36,7 @@ test.each<[string, Partial<FixTrainInput>, string]>([
   expect(fixTrainState({ ...failed, ...input })).toBe(state);
 });
 
+/** Halves are taken from the sorted numbers, so the same set of pull requests always splits the same way. */
 test('A failed train splits its pull requests into two halves, whatever their order', () => {
   expect(splitTrain([20, 12, 18, 15])).toEqual([
     [12, 15],
@@ -38,6 +45,10 @@ test('A failed train splits its pull requests into two halves, whatever their or
   expect(splitTrain([18, 12, 15])).toEqual([[12, 15], [18]]);
 });
 
+/**
+ * The branch name comes from the lowest pull request, so it is stable across rebuilds and tells tf which fix train is
+ * which.
+ */
 test("A fix train's branch is train-fix- and its lowest pull request", () => {
   expect(fixTrainBranch([20, 18])).toBe('train-fix-18');
 });
@@ -72,6 +83,10 @@ const repos = (pulls: number[]) => {
   return { origin, author, checkout, heads };
 };
 
+/**
+ * tf stores no state, so a fix train's members are read back from the merges on its branch. Each half lands on its own
+ * branch.
+ */
 test("A fix train is main with its pull requests' heads merged in, and its members are read back from its branch", async () => {
   const { checkout, heads } = repos([12, 15, 18, 20]);
   const [first, second] = splitTrain(heads.map(({ number }) => number));
@@ -84,6 +99,7 @@ test("A fix train is main with its pull requests' heads merged in, and its membe
   expect(await fixTrainCurrent(checkout, 'train-fix-12')).toBe(true);
 });
 
+/** Once main moves, a fix train goes stale and is rebuilt on the new main with the same members it had. */
 test('A fix train behind main is no longer current, and its rebuild is, with the same members', async () => {
   const { checkout, author, heads } = repos([12, 15]);
   await buildFixTrain(checkout, [12, 15]);

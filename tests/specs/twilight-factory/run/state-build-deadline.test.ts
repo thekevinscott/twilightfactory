@@ -1,3 +1,4 @@
+/** tf's loop gives up on a state build that takes too long (#1237). */
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -12,8 +13,7 @@ afterEach(() => {
   }
 });
 
-// #1237: a snapshot build that never finished was joined by every later read, and the pane showed the old snapshot.
-// #1352: a read answers at once with the last snapshot, so the dropped build is reported as a warning on it, not as a failed read.
+/** A build that never finished was joined by every later read, and the pane showed the old snapshot forever (#1237). The read answers with the last snapshot and a deadline warning, not a failed read (#1352), and the next read builds afresh. */
 test("tf's loop drops a state build that passes its deadline, reports it, and builds afresh on the next read", async () => {
   process.env.XDG_RUNTIME_DIR = mkdtempSync(path.join(tmpdir(), 'tf-runtime-'));
   const repo = 'thekevinscott/state-build-deadline';

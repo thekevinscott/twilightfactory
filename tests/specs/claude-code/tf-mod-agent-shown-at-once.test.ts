@@ -1,3 +1,4 @@
+/** How fast an issue row shows that its agent started or stopped (#1334). */
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -7,15 +8,16 @@ import { test } from 'curtaincall/vitest';
 import { expect, vi } from 'vitest';
 import { loopJournal, startClaude } from '../../claude-code.ts';
 
-// #1334: whether an agent works is known here the moment tf asks for it, so the row shows it within about a second of
-// the start request and drops it within about a second of the stop, however long the agent's task takes to fetch.
-// The fixture's GitHub answers the task's issue read with a secondary rate limit, so the task takes over 3s.
-
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 
 const BOUND_MS = 1500;
 const AT_WORK = /🤖 +[◐◓◑◒] #91 Open and in review/;
 
+/**
+ * Whether an agent works is known the moment tf asks for it, so the row follows the request, however long the task
+ * takes to fetch. The fixture's GitHub answers the task's issue read with a secondary rate limit, so the task takes
+ * over 3s (#1334).
+ */
 test('An issue row shows its agent within a second of the start request and drops it within a second of the stop', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const cwd = gitRepo();

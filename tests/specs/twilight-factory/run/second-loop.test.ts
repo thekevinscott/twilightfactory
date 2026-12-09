@@ -1,3 +1,4 @@
+/** Only one tf loop runs per repository (#1635). */
 import { execFile, spawn } from 'node:child_process';
 import { readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
@@ -9,7 +10,7 @@ const inode = (folder: string) => {
   return socket === undefined ? undefined : statSync(path.join(folder, socket), { throwIfNoEntry: false })?.ino;
 };
 
-// #1635: a second `tf run` for the same repository unlinked the live loop's socket, and `tf status` stopped answering.
+/** A second `tf run` unlinked the live loop's socket, and `tf status` stopped answering (#1635). The second loop may give up or take the socket, but `tf status` must still answer after. */
 test('A second tf run for the same repository leaves the running loop answering tf status', async () => {
   const { log } = await proxyRequests();
   const cwd = gitRepo();

@@ -1,13 +1,14 @@
+/**
+ * A push to a merged PR's branch leaves the PR merged at its old head, so nobody would read those commits (#1806). They go to a new PR off main instead of sitting under refs/tf/undelivered (#1883).
+ */
 import path from 'node:path';
 import { expect, test } from 'vitest';
 import { pullRequestAgent } from '../../../../packages/twilight-factory/src/implementors/pull-request.ts';
 import { checkout, commitChange, fakeGitHub, git, repo } from './fakes.ts';
 
-// #1806: a push to a merged PR's branch leaves the PR merged at its old head, so nobody would read those commits.
-// #1883: so they go to a new PR off main instead of staying under refs/tf/undelivered.
-
 const pr = { number: 40, nodeId: 'PR_40', draft: false, head: 'issue-12' };
 
+/** An agent can still be acting on a comment when its PR merges. Its late commits get their own PR into main, and the merged branch keeps the head that merged. */
 test("The PR's DELIVER opens a new PR into main with commits made after the PR merged, and leaves the merged branch alone", async () => {
   const { cwd, origin } = checkout();
   git(cwd, 'push', '-q', 'origin', 'main:issue-12');

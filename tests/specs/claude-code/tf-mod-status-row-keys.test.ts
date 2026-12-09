@@ -1,3 +1,6 @@
+/**
+ * Keyboard moves on the status row: up from the list reaches it, and left and right walk its buttons (#954).
+ */
 import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
@@ -18,6 +21,7 @@ const ringed = (term: ReturnType<typeof startClaude>) => () =>
       .join(''),
   );
 
+/** Walks status, review, release and back, one key at a time, so each button is reachable without a mouse. */
 test('Up from the first issue rings the status, and left and right walk the status row', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const term = startClaude(terminal, { mod, env: { ...proxyEnv('claude-code/issue-row-robot-long', log), GH_TOKEN: 'gho_mod' }, cols: COLS, cwd: gitRepo() });

@@ -1,3 +1,6 @@
+/**
+ * The complexity script the refactor agent reads: it scores each function with Biome's cognitive complexity rule and reports the worst (#281).
+ */
 import { describe, expect, test } from 'vitest';
 import { isSource, report, scores } from '../../../.github/scripts/complexity.mjs';
 
@@ -7,7 +10,9 @@ const diagnostic = (path: string, line: number, score: number) => ({
   location: { path, start: { line, column: 1 } },
 });
 
+/** Pure units over `isSource`, `scores` and `report`. */
 describe('The complexity measure', () => {
+  /** Tests, fixtures, builds, type stubs and the QA seed are left out, since cutting them doesn't simplify tf. */
   test('It counts only non-test code', () => {
     expect(isSource('packages/state-machines/scheduled/src/scheduled.ts')).toBe(true);
     expect(isSource('packages/twilight-factory/mod/hooks/worker-guard.ts')).toBe(true);
@@ -22,6 +27,7 @@ describe('The complexity measure', () => {
     expect(isSource('README.md')).toBe(false);
   });
 
+  /** Only the complexity rule's diagnostics count; other lint findings in the same report are skipped. */
   test("It reads each function's score from Biome's cognitive complexity rule", () => {
     const json = {
       diagnostics: [
@@ -36,6 +42,7 @@ describe('The complexity measure', () => {
     ]);
   });
 
+  /** The total tracks progress over time, and the list names where to cut first. */
   test('It reports the total first, then the most complex functions', () => {
     expect(
       report([

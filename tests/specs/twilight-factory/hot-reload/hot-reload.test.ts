@@ -1,3 +1,7 @@
+/**
+ * tf reloading its own code inside a running session, so a merged change to tf takes effect without a restart (#464). Each spec runs
+ * a copy of tf's build, so its edits don't touch the one other specs run.
+ */
 import { execFileSync } from 'node:child_process';
 import { cpSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -46,6 +50,10 @@ const repoBehind = (afterPull: string) => {
   return { repo, sha: git(clone, 'rev-parse', '--short', 'HEAD') };
 };
 
+/**
+ * tf pulls `main`, after_pull rewrites its build, and the same session shows the new code. The chat from before the reload is still
+ * there.
+ */
 test('It runs its new code in the same session once after_pull rebuilds it', async ({ terminal }) => {
   const copy = tfCopy();
   // The rebuild: the status row's release button gets a new word.
@@ -58,6 +66,7 @@ test('It runs its new code in the same session once after_pull rebuilds it', asy
   await expectTerminal(term.getByText(`tf: pulled main to ${sha}`)).toBeVisible();
 });
 
+/** A local rebuild, as when the code is edited in the checkout tf runs from to preview a change, also reloads tf (#501). */
 test('It runs its new code in the same session once its build changes without a pull', async ({ terminal }) => {
   const copy = tfCopy();
   const command = ['env', '-C', gitRepo(), 'node', path.join(copy, 'dist/cli.js'), 'pi'].join(' ');

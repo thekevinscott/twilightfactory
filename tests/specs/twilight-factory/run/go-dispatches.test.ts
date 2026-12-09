@@ -1,3 +1,6 @@
+/**
+ * When main is GO, the loop dispatches tests at once, and says why when it doesn't (#1486). Timers are set to an hour, so only the loop's first tick and first poll can dispatch.
+ */
 import { type ChildProcess, spawn } from 'node:child_process';
 import { afterEach, expect, test } from 'vitest';
 
@@ -33,8 +36,7 @@ const runOnce = async (fixture: string, token: string) => {
   return { requests, output: () => output };
 };
 
-// #1486: the last run is green and over an hour old and main has new commits. The fixture has no answer for the red
-// issues, which a GO never needs, so reading them fails.
+/** The last run is green and over an hour old, and main has new commits. The fixture has no answer for the failing issues, which a GO never needs, so a failed read there must not block the dispatch (#1486). */
 test('With main GO and no run in progress, the loop dispatches tests.yml within one tick', async () => {
   const { requests } = await runOnce('state/tests-due', 'gho_go_one_tick');
   const dispatches = () =>
@@ -44,7 +46,7 @@ test('With main GO and no run in progress, the loop dispatches tests.yml within 
   await expect.poll(dispatches, { timeout: 15_000 }).toEqual([{ ref: 'main', inputs: { kind: 'plain' } }]);
 }, 30_000);
 
-// #1486: tf dispatched on this head moments ago, so this GO skips the dispatch and says so.
+/** tf dispatched on this head moments ago, so this GO skips the dispatch and prints the reason, instead of looking stuck (#1486). */
 test('A GO that does not dispatch prints why', async () => {
   const { output } = await runOnce('run/dispatched-recently', 'gho_go_says_why');
   await expect.poll(output, { timeout: 15_000 }).toMatch(/^tf: main: GO did not dispatch: tests\.yml was dispatched on bbb at .+$/m);

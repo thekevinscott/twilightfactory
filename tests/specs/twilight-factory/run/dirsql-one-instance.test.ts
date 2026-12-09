@@ -1,3 +1,6 @@
+/**
+ * tf opens one dirsql instance per checkout and shares it. Each instance runs a thread of its own, and one per caller ran the process out of threads (#1209, #1214).
+ */
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -34,7 +37,7 @@ const open = (cwd: string) => {
 
 const threads = () => readdirSync('/proc/self/task').length;
 
-// #1214: each dirsql instance runs a thread of its own, so tf opens one per checkout, wherever in it a caller stands.
+/** Each dirsql instance runs a thread of its own, so tf opens one per checkout, wherever in it a caller stands (#1214). */
 test('Opening the agent table from sixteen folders of one checkout starts no more threads than from one', async () => {
   const { root } = checkout(1);
   await open(root);
@@ -49,6 +52,7 @@ test('Opening the agent table from sixteen folders of one checkout starts no mor
   expect(threads() - one).toBeLessThan(4);
 });
 
+/** Three agents share the checkout's one watch. Only the agent that finished is reported, so tf doesn't deliver work for agents still running. */
 test('Of several agent state files in one checkout, only the one that turns complete calls back', async () => {
   const { root, files } = checkout(3);
   const ended: string[] = [];
@@ -61,6 +65,7 @@ test('Of several agent state files in one checkout, only the one that turns comp
   expect(ended).toEqual(['issue-2']);
 });
 
+/** Settings in `.twilightfactory/state.json` read through the same instance the agent table opened, with no second one. */
 test("A checkout's settings read through the instance its agent table opened", async () => {
   const { root } = checkout(1);
   mkdirSync(path.join(root, '.twilightfactory'));

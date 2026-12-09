@@ -1,10 +1,11 @@
+/**
+ * tf's actions for each state of the agent machine (packages/state-machines/agent/README.md), mapped in #779. Each spec runs one action on a real git checkout with a fake GitHub.
+ */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, test } from 'vitest';
 import { type AgentTarget, agentImplementor } from '../../../../packages/twilight-factory/src/implementors/agent.ts';
 import { checkout, fakeGitHub, git, type Request, repo } from './fakes.ts';
-
-// #779: tf acts on each state of the agent machine (packages/state-machines/agent/README.md).
 
 const STATE_FILE = '.state/agent/agent.json';
 
@@ -43,10 +44,12 @@ const withState = (stateFile: string, state: object) => {
 
 const paths = (requests: { method: string; url: string }[]) => requests.map(({ method, url }) => `${method} ${decodeURIComponent(new URL(url).pathname)}`);
 
+/** A state the machine can return with no action behind it would stop tf on that target, so the map must be complete. */
 test('It has an action for every state of the agent machine', () => {
   expect(Object.keys(setup().actions).toSorted()).toEqual(['COMMENT', 'CREATE_WORKTREE', 'DELIVER', 'START_AGENT', 'WAIT']);
 });
 
+/** The state file lives in the worktree but must not show as a change, or the agent might commit it. */
 test('CREATE_WORKTREE checks out the worktree and writes a not-started state file that git ignores', async () => {
   const { dir, readState, actions } = setup();
   await actions.CREATE_WORKTREE();
@@ -55,6 +58,7 @@ test('CREATE_WORKTREE checks out the worktree and writes a not-started state fil
   expect(git(dir, 'status', '--porcelain')).toBe('');
 });
 
+/** A pull request's agent must start from the PR's branch on origin, so it builds on what is already pushed. */
 test("CREATE_WORKTREE starts a new branch from the parent's origin branch", async () => {
   const { cwd, dir, actions } = setup({ branch: 'fix-thing', from: 'fix-thing' });
   git(cwd, 'commit', '-q', '--allow-empty', '-m', 'On the PR');
@@ -64,6 +68,7 @@ test("CREATE_WORKTREE starts a new branch from the parent's origin branch", asyn
   expect(git(dir, 'branch', '--show-current')).toBe('fix-thing');
 });
 
+/** A worktree left from an earlier run is reused rather than failing the step, so a restart after a crash still sets up. */
 test('CREATE_WORKTREE writes the state file into a worktree that already exists', async () => {
   const { cwd, dir, readState, actions } = setup();
   git(cwd, 'worktree', 'add', '-q', dir, '-b', 'issue-12');
@@ -71,6 +76,7 @@ test('CREATE_WORKTREE writes the state file into a worktree that already exists'
   expect(readState()).toEqual({ state: 'not-started', tries: 0 });
 });
 
+/** Leftover comment.md and blocked-by.md would be read as this run's output. The try count grows so restarts can be bounded. No label is removed, since the state file replaced it (#1463). */
 test('START_AGENT removes the old comment and blocker, counts the try and launches the agent', async () => {
   const { dir, stateFile, readState, github, launched, actions } = setup();
   await actions.CREATE_WORKTREE();
@@ -86,8 +92,7 @@ test('START_AGENT removes the old comment and blocker, counts the try and launch
   expect(launched).toEqual([dir]);
 });
 
-// #1463: an agent never comments on an issue. One with nothing to change commits a review file instead, so an issue
-// agent that ends with no commits and no blocker starts again: no issue rests.
+/** An agent never comments on an issue (#1463). One with nothing to change commits a review file instead, so an issue agent that ends with no commits and no blocker starts again: no issue rests. */
 test('COMMENT on an issue posts nothing and starts its agent again', async () => {
   const { stateFile, readState, github, actions } = setup({ restarts: true });
   await actions.CREATE_WORKTREE();
@@ -98,6 +103,7 @@ test('COMMENT on an issue posts nothing and starts its agent again', async () =>
   expect(readState()).toEqual({ state: 'not-started', tries: 1 });
 });
 
+/** On a pull request, the comment is the agent's answer. tf posts it and marks the run finished in the state file, not with a label. */
 test('COMMENT on a target it does not close posts and marks the run finished, with no label', async () => {
   const { stateFile, readState, github, actions } = setup();
   await actions.CREATE_WORKTREE();
@@ -107,8 +113,7 @@ test('COMMENT on a target it does not close posts and marks the run finished, wi
   expect(readState()).toMatchObject({ finished: true });
 });
 
-// #1463: a blocked agent names the issue it waits on; tf links it as blocking, leaves the issue open, and starts the
-// agent again once nothing blocks it.
+/** A blocked agent names the issue it waits on (#1463). tf links it as blocking on GitHub, leaves the issue open, and starts the agent again once nothing blocks it. */
 test('COMMENT on a blocked agent links the issue it waits on, posts nothing and keeps the issue open', async () => {
   const { stateFile, readState, github, actions } = setup({ restarts: true }, ({ method, url }) =>
     method === 'GET' && url.endsWith('/issues/7') ? { number: 7, id: 700 } : undefined,
@@ -123,7 +128,7 @@ test('COMMENT on a blocked agent links the issue it waits on, posts nothing and 
   expect(readState().finished).toBeUndefined();
 });
 
-// #1571: GitHub refuses a link that already exists. That link is done, so the agent waits on its blocker, not on the error.
+/** GitHub refuses a link that already exists (#1571). That link is done, so the agent waits on its blocker instead of failing on the error. */
 test('COMMENT on a blocked agent whose link already exists posts nothing and waits on the blocker', async () => {
   const { stateFile, readState, github, actions } = setup({ restarts: true }, ({ method, url }) => {
     if (method === 'GET' && url.endsWith('/issues/7')) {
@@ -146,7 +151,7 @@ test('COMMENT on a blocked agent whose link already exists posts nothing and wai
   expect(readState()).toEqual({ state: 'not-started', tries: 1 });
 });
 
-// #1758: an agent can wait on several issues, one `#N` per line.
+/** An agent can wait on several issues, one `#N` per line (#1758). Each gets its own link, and none is filed as new. */
 test('COMMENT on an agent blocked by several issues links each and files none', async () => {
   const { stateFile, github, actions } = setup({ restarts: true }, ({ method, url }) => {
     if (method === 'GET' && url.endsWith('/issues/1')) {
@@ -164,6 +169,7 @@ test('COMMENT on an agent blocked by several issues links each and files none', 
   expect(links).toEqual([{ issue_id: 100 }, { issue_id: 200 }]);
 });
 
+/** A blocker with no issue yet is written as a title and body. tf files it and links it, so the work it waits on is tracked (#1463). */
 test('COMMENT on an agent blocked by work with no issue yet files that issue and links it', async () => {
   const { stateFile, github, actions } = setup({ restarts: true }, ({ method, url }) =>
     method === 'POST' && url.endsWith('/repos/owner/name/issues') ? { number: 30, id: 3000, html_url: 'https://github.com/owner/name/issues/30' } : undefined,
@@ -177,6 +183,7 @@ test('COMMENT on an agent blocked by work with no issue yet files that issue and
   expect(github.requests[1]?.body).toEqual({ issue_id: 3000 });
 });
 
+/** Delivery belongs to the parent machine. An issue's agent keeps its state file after delivery so tf can tell the run is done. */
 test('DELIVER runs the parent deliver and keeps the state file when the parent says so', async () => {
   const { dir, stateFile, delivered, actions } = setup();
   await actions.CREATE_WORKTREE();
@@ -185,6 +192,7 @@ test('DELIVER runs the parent deliver and keeps the state file when the parent s
   expect(existsSync(stateFile)).toBe(true);
 });
 
+/** A pull request's state file is removed after delivery, so its next comment or conflict starts a fresh run. */
 test('DELIVER deletes the state file when the parent says so', async () => {
   const { stateFile, delivered, actions } = setup({ stateFile: '.state/pr/agent.json', keepStateFile: false });
   await actions.CREATE_WORKTREE();
@@ -193,6 +201,7 @@ test('DELIVER deletes the state file when the parent says so', async () => {
   expect(existsSync(stateFile)).toBe(false);
 });
 
+/** WAIT must not touch GitHub, launch an agent or deliver, since it runs every tick. */
 test('WAIT does nothing', async () => {
   const { github, launched, delivered, actions } = setup();
   await actions.WAIT();

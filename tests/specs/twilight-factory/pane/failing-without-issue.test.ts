@@ -1,7 +1,8 @@
+/** The pane's label for `main` when it fails (#1576). */
 import { expect, test } from 'vitest';
 import { mainLabel } from '../../../../packages/twilight-factory/src/main-label.ts';
 
-// #1576: main failed and no failing-main issue is open yet, so nothing is fixing it.
+/** Main failed and no failing-main issue is open, so nothing is fixing it. The label says only failing, not fixing (#1576). */
 test('Main failing with no failing-main issue open does not read as fixing', () => {
   const { label } = mainLabel({ state: 'STOP', failing: true, fixing: [] });
   expect(label).not.toMatch(/fixing/);

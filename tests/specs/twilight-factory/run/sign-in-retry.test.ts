@@ -1,3 +1,4 @@
+/** tf's loop after a failed GitHub sign-in (#1384). */
 import { type ChildProcess, spawn } from 'node:child_process';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -11,8 +12,7 @@ afterEach(() => {
   }
 });
 
-// #1384: the first device-flow sign-in expires and the second succeeds. The issue machines start then, not only on a
-// first sign-in that worked.
+/** The first device-flow sign-in expires and the second succeeds. The issue machines must start then, not only on a first sign-in that worked (#1384). */
 test('A claimed issue gets its agent once sign-in succeeds after a failed first try', async () => {
   const { log } = await proxyRequests();
   const { GH_TOKEN: _gh, GITHUB_TOKEN: _github, ...outer } = process.env;

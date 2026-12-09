@@ -1,12 +1,12 @@
+/**
+ * tf's push of issue-1504 was refused on a stale expected remote value, though origin already held the commit it pushed (#1534). The agent tf started for it found nothing to do.
+ */
 import { chmodSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, test } from 'vitest';
 import { agentStep } from '../../../../packages/twilight-factory/src/implementors/agent.ts';
 import { PULL_REQUEST_STATE_FILE, pullRequestAgent } from '../../../../packages/twilight-factory/src/implementors/pull-request.ts';
 import { checkout, fakeGitHub, git, repo } from './fakes.ts';
-
-// #1534: tf's push of issue-1504 was refused on a stale expected remote value, though origin already held the commit
-// it pushed. The agent it started found nothing to do.
 
 const pr = { number: 40, nodeId: 'PR_40', draft: false, head: 'issue-12' };
 
@@ -32,6 +32,7 @@ const landedThenRefused = () => {
   return { cwd, dir, stateFile };
 };
 
+/** When origin already has the commit, tf counts the push as delivered despite the refusal, so no agent is started for work that is done. */
 test('A refused push whose commit already landed is delivered and starts no agent', async () => {
   const { cwd, dir, stateFile } = landedThenRefused();
   const launched: string[] = [];

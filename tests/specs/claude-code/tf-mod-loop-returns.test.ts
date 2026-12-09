@@ -1,3 +1,7 @@
+/**
+ * The pane picks the loop back up as soon as it answers again. It used to keep its failed read until the next minute's
+ * refresh (#1309).
+ */
 import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -5,8 +9,6 @@ import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
 import { startClaude } from '../../claude-code.ts';
-
-// The loop came back after exiting on new code, but the pane kept its failed read until the next minute's refresh (#1309).
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 const realCli = path.join(path.dirname(mod), 'dist/cli.js');
@@ -25,6 +27,10 @@ const tfWithLoop = () => {
   return { pkg, back: () => rmSync(down) };
 };
 
+/**
+ * Starts with a `tf state` that fails, so the pane shows tf crashed, then lets it answer. The issue list must return
+ * within seconds (#1309).
+ */
 test("It picks tf's loop back up within seconds of it answering, not at the next minute's refresh", async ({ terminal }) => {
   const { log } = await proxyRequests();
   const { pkg, back } = tfWithLoop();

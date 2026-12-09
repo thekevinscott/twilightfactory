@@ -1,3 +1,4 @@
+/** Filing an issue from tf's chat refreshes the pane at once, without waiting for the next poll (#440). */
 import { cpSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -13,8 +14,10 @@ const agentDir = () => {
   return dir;
 };
 
-// The pane's first issue list has #310; every later one also has the newly filed #311.
-// tf refreshes once a minute by default, so #311 showing within seconds means filing refreshed the pane.
+/**
+ * The pane's first issue list has #310; every later one also has the newly filed #311. tf refreshes once a minute by default, so
+ * #311 showing within seconds means filing refreshed the pane.
+ */
 test('An issue filed from the chat shows in the pane right away', async ({ terminal }) => {
   const { term } = await startTf(terminal, {
     fixture: 'chat-context/file-issue-pane',

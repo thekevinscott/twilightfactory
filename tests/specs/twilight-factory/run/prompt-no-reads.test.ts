@@ -1,3 +1,4 @@
+/** `tf prompt` builds an agent's prompt from the running loop, not from GitHub (#1403). */
 import { type ChildProcess, execFile, spawn, spawnSync } from 'node:child_process';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -24,8 +25,7 @@ const answered = async (ready: () => boolean, tries = 150): Promise<void> => {
 
 const slow = { TF_WATCH_MS: '600000', TF_REFRESH_MS: '600000', TF_POLL_MS: '600000' };
 
-// #1403: the mod runs `tf prompt` on every agent start. It asks the loop, which builds the prompt from what its gh
-// holds, so the command itself sends nothing to GitHub.
+/** The mod runs `tf prompt` on every agent start. The loop builds the prompt from what its client holds, so the command's own request log stays empty while the prompt still carries the issue's title and body (#1403). */
 test('tf prompt sends nothing to GitHub of its own', async () => {
   const { log: loopLog } = await proxyRequests();
   const { log: commandLog } = await proxyRequests();

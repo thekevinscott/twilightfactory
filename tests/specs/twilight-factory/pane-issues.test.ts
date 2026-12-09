@@ -1,3 +1,4 @@
+/** The open and recently closed issues the pane lists, read from GitHub in one request each (#1158). */
 import { expect, test } from 'vitest';
 import * as gh from 'twilight-gh';
 import { closedIssues, type IssueStatus, paneIssues } from '../../../packages/twilight-factory/src/pane-issues.ts';
@@ -38,18 +39,24 @@ const iced = (issue: ReturnType<typeof apiIssue>, label: unknown = { name: 'iceb
   labels: [{ name: 'bug' }, label],
 });
 
+/** Pull requests come back from the issues endpoint too, and are left out. tf asks only for open issues, in one request. */
 test('paneIssues lists every open issue and asks only for open ones', async () => {
   const { github, requests } = fakeIssues([apiIssue(1), apiIssue(2, null, true), apiIssue(3)], [apiIssue(10, day(10))]);
   expect(await paneIssues(github, repo)).toEqual([statusOf(1, 'open'), statusOf(3, 'open')]);
   expect(requests).toEqual([`${api}/repos/${repo}/issues?state=open&per_page=100`]);
 });
 
+/** Iceboxed issues are parked on purpose, so the pane hides them, whether the label comes as an object or a bare name. */
 test('paneIssues leaves out issues labeled icebox', async () => {
   const open = [apiIssue(1), iced(apiIssue(2)), iced(apiIssue(3), 'icebox'), { ...apiIssue(4), labels: [{ name: 'bug' }] }];
   const { github } = fakeIssues(open, []);
   expect(await paneIssues(github, repo)).toEqual([statusOf(1, 'open'), statusOf(4, 'open')]);
 });
 
+/**
+ * GitHub sorts by last update, which is not the order issues closed in. tf sorts by close time itself, so the pane shows the five
+ * that closed last.
+ */
 test('closedIssues lists the 5 most recently closed, leaving out pull requests', async () => {
   // Sorted by last update, which is not the order they closed in. 11 and 16 are pull requests.
   const closed = [
@@ -73,6 +80,7 @@ test('closedIssues lists the 5 most recently closed, leaving out pull requests',
   expect(requests).toEqual([`${api}/repos/${repo}/issues?state=closed&sort=updated&direction=desc&per_page=100`]);
 });
 
+/** An iceboxed issue doesn't take one of the five slots. */
 test('closedIssues leaves out issues labeled icebox, and still lists 5', async () => {
   const closed = [
     apiIssue(10, day(10)),
@@ -92,12 +100,14 @@ test('closedIssues leaves out issues labeled icebox, and still lists 5', async (
   ]);
 });
 
+/** An empty repo gives empty lists rather than an error. */
 test('paneIssues and closedIssues are empty when the repo has no issues', async () => {
   const { github } = fakeIssues([], []);
   expect(await paneIssues(github, repo)).toEqual([]);
   expect(await closedIssues(github, repo)).toEqual([]);
 });
 
+/** An epic shows its sub-issues beneath it with a done count, and they don't appear a second time at the top level. */
 test('paneIssues nests sub-issues under their epic, with its progress, and drops them from the top level', async () => {
   const epic = { ...apiIssue(5), sub_issues_summary: { total: 2, completed: 1, percent_completed: 50 } };
   const open = [apiIssue(7), apiIssue(6), epic, apiIssue(1)];
