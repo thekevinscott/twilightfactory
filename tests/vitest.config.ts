@@ -1,5 +1,5 @@
 import { fileURLToPath } from 'node:url';
-import { configDefaults, defineConfig } from 'vitest/config';
+import { configDefaults, defineConfig, type ViteUserConfig } from 'vitest/config';
 import DurationSequencer from './duration-sequencer.ts';
 
 // SUITE=budget runs only the timing budgets in tests/budget, which need a runner to themselves (#268).
@@ -10,6 +10,10 @@ const budget = process.env.SUITE === 'budget';
 process.env.UV_THREADPOOL_SIZE ??= '64';
 
 export default defineConfig({
+  // mod/tsconfig.json extends a folder Claude Code writes only once it loads the mod, so a spec that imports a mod hook
+  // failed to transform on a fresh checkout. No tsconfig here sets an option the transform reads. Vite omits the key from
+  // its type but passes it through.
+  oxc: { tsconfig: false } as ViteUserConfig['oxc'],
   test: {
     include: budget
       ? ['tests/budget/**/*.test.ts']
