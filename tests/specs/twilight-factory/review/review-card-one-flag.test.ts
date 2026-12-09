@@ -22,7 +22,13 @@ interface DiffFile {
   lines: string[];
 }
 
-type Card = (review: Record<string, unknown>, files?: DiffFile[], merge?: string | null, mergedPr?: unknown, full?: boolean) => string;
+type Card = (
+  review: Record<string, unknown>,
+  files?: DiffFile[],
+  merge?: string | null,
+  mergedPr?: unknown,
+  options?: { full?: boolean; showHidden?: boolean },
+) => string;
 const loadCard = async () => ((await import(new URL('card.js', site).href).catch(() => ({}))) as { card?: Card }).card;
 
 const lines = Array.from({ length: 60 }, (_, i) => `line ${i + 1}`);
@@ -74,7 +80,7 @@ test('A file flag card shows its comment and only the hunk it points at, with a 
   expect(shown).toMatch(/<button[^>]*data-full/);
   expect(shown).toMatch(/<button[^>]*data-expand="up"[^>]*data-file="1"[^>]*data-hunk="0"/);
 
-  const full = card(review, [OTHER, FLAGGED], null, null, true);
+  const full = card(review, [OTHER, FLAGGED], null, null, { full: true });
   expect(full).toContain('flagged change');
   expect(full).toContain('far change');
   expect(full).toContain('other change');
@@ -96,7 +102,7 @@ test('A pr or commit flag card shows its comment with the diff collapsed behind 
     expect(shown).not.toContain('other change');
     expect(shown).toMatch(/<button[^>]*data-full/);
 
-    const full = card(review, [OTHER, FLAGGED], 'fedcba98', null, true);
+    const full = card(review, [OTHER, FLAGGED], 'fedcba98', null, { full: true });
     expect(full).toContain('flagged change');
     expect(full).toContain('other change');
   }

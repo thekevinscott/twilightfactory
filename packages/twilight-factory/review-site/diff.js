@@ -51,8 +51,13 @@ export const expand = (file, index, way) => {
 
 const flagged = (review, file, line) => review.target === 'file' && review.file === file.path && review.line !== null && line.new === review.line;
 
+const hidden = path => path.split('/').some(part => part.startsWith('.'));
+
+const visible = (file, showHidden) => showHidden || !hidden(file.path);
+
 // True when the card's comment sits inline in its diff instead of in the body.
-export const inline = (review, files = []) => files.some(file => file.hunks.some(hunk => hunk.lines.some(line => flagged(review, file, line))));
+export const inline = (review, files = [], { showHidden = false } = {}) =>
+  files.some(file => visible(file, showHidden) && file.hunks.some(hunk => hunk.lines.some(line => flagged(review, file, line))));
 
 const SIGNS = { add: '+', del: '-', ctx: ' ' };
 
@@ -78,21 +83,27 @@ const fileView = (review, file, fileIndex, hunkIndexes) => `<section class="diff
   </section>`;
 
 // The flagged commit's diff, GitHub style: one table per file, old and new line numbers beside each line.
-export const diffView = (review, files = []) =>
+// Hidden files, such as flags under .tf/review/, show only on request; each keeps its index for the expand controls.
+export const diffView = (review, files = [], { showHidden = false } = {}) =>
   files
     .map((file, fileIndex) =>
-      fileView(
-        review,
-        file,
-        fileIndex,
-        file.hunks.map((_, hunkIndex) => hunkIndex),
-      ),
+      visible(file, showHidden)
+        ? fileView(
+            review,
+            file,
+            fileIndex,
+            file.hunks.map((_, hunkIndex) => hunkIndex),
+          )
+        : '',
     )
     .join('');
 
 // Only the hunk holding the flagged line, or nothing when the flag points at no line in the diff.
-export const flaggedHunk = (review, files = []) => {
+export const flaggedHunk = (review, files = [], { showHidden = false } = {}) => {
   for (const [fileIndex, file] of files.entries()) {
+    if (!visible(file, showHidden)) {
+      continue;
+    }
     const hunkIndex = file.hunks.findIndex(hunk => hunk.lines.some(line => flagged(review, file, line)));
     if (hunkIndex !== -1) {
       return fileView(review, file, fileIndex, [hunkIndex]);
