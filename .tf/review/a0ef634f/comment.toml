@@ -1,0 +1,9 @@
+target = "file"
+commit = "59112478"
+file = "packages/twilight-factory/review-site/mod-pane.js"
+line = 1
+column = 1
+level = 2
+comment = "In the review site, the gear and robot on the pane's status row now open the settings and scheduled-agents lists right under the row, pushing the issue list down, and the separate pane page and its nav link are gone (#2117). Flagged because opening them inline rather than floating over the list was my guess at how the mod's popovers should look in a browser. If it reads wrong, the list jumps when a view opens. Check that it looks like the mod's popover to you."
+source = "issue #2117"
+created = 2026-12-09T15:20:43Z
