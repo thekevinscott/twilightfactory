@@ -28,8 +28,8 @@ const review = (cwd: string, hash: string, toml: string, images: Record<string, 
 const flag = (level: number, comment: string, reviewed = '') =>
   `target = "pr"\ncommit = "abc1234"\nlevel = ${level}\ncomment = """\n${comment}\n"""\nsource = "issue #1445"\ncreated = 2026-12-07T11:30:00Z\n${reviewed}`;
 
-const serve = (cwd: string, port: number, log: string) => {
-  writeFileSync(path.join(cwd, '.twilightfactory.toml'), `[review.server]\nport = ${port}\n`);
+const serve = (cwd: string, log: string) => {
+  writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
   const env = startLoop(cwd, { ...process.env, ...proxyEnv('review/review-files', log), GH_TOKEN: 'gho_review' });
   const child: ChildProcess = spawn('node', [cli, 'review-server'], { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
   onTestFinished(() => {
@@ -70,7 +70,7 @@ test('The review site lists review files unreviewed first, by level, with the co
   review(cwd, 'bbbb', flag(0, 'Already seen.', '\n[reviewed]\nby = "Kevin"\non = 2026-12-01\n'));
   review(cwd, 'cccc', flag(0, 'Changes a machine.'), { 'shot.png': PNG });
   const { log } = await proxyRequests();
-  const url = await serve(cwd, 45_000 + Math.floor(Math.random() * 5000), log);
+  const url = await serve(cwd, log);
 
   const answer = await fetch(`${url}api/reviews`);
   expect(answer.headers.get('content-type')).toContain('application/json');
@@ -109,7 +109,7 @@ test('Marking a review file reviewed pushes [reviewed] by and on on a branch fro
   execFileSync('git', ['init', '-q', '--bare', bare]);
   git(cwd, 'config', 'remote.origin.pushurl', bare);
   const { log } = await proxyRequests();
-  const url = await serve(cwd, 45_000 + Math.floor(Math.random() * 5000), log);
+  const url = await serve(cwd, log);
 
   const answer = await fetch(`${url}api/reviews/dddd/reviewed`, { method: 'POST' });
   expect(answer.status).toBe(200);
