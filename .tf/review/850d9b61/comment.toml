@@ -1,0 +1,9 @@
+target = "file"
+commit = "d5b03784"
+file = "packages/twilight-factory/review-site/pane-keys.js"
+line = 92
+column = 1
+level = 2
+comment = "Pressing d on a row where tf is asking you something now sends the mod's discuss prompt to the review site's own chat, not to the Claude Code session in the terminal (#2104). The site has its own chat beside the pane, so the answer shows where you pressed the key. Also, a on a row the mod would not offer start agent for, other than an epic, does nothing here; the mod hands it to the session to decide. Flagged as a guess. If you wanted discuss to reach the terminal session, it lands in the wrong place. Check that d answers where you expect."
+source = "issue #2104"
+created = 2026-12-09T15:23:25Z

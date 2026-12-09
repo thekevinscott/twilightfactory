@@ -1,0 +1,103 @@
+import { escapeHtml } from '/html.js';
+import { issueView } from '/issue.js';
+
+const LOADING = 'Loading…';
+
+const empty = text => `<p class="empty">${escapeHtml(text)}</p>`;
+
+const viewHtml = (detail, issues, failure) => {
+  if (failure) {
+    return empty(failure);
+  }
+  return detail ? issueView(detail, issues) : empty(LOADING);
+};
+
+const answered = async answer => {
+  const body = await answer.json();
+  if (!answer.ok) {
+    throw new Error(body.error ?? `tf's loop answered ${answer.status}`);
+  }
+  return body;
+};
+
+// The issue the tf pane shows in place of its list, as the mod's issue view takes over its pane (#2119): its read and
+// what its start agent press answered. `changed` redraws the pane.
+export const issueSlot = ({ changed }) => {
+  let opened;
+  let detail;
+  let failure;
+  let asked;
+  const read = async number => {
+    const answer = await fetch(`/api/issue?number=${number}`)
+      .then(answered)
+      .then(
+        body => ({ body }),
+        error => ({ failed: error.message }),
+      );
+    if (opened !== number) {
+      return;
+    }
+    detail = answer.body ?? detail;
+    failure = answer.body ? undefined : answer.failed;
+    changed();
+  };
+  const start = async number => {
+    asked = 'starting agent…';
+    changed();
+    await fetch(`/api/issues/${number}/start`, { method: 'POST' })
+      .then(answered)
+      .then(
+        () => {
+          asked = 'agent asked';
+        },
+        error => {
+          asked = undefined;
+          failure = `no agent: ${error.message}`;
+        },
+      );
+    if (opened === number) {
+      changed();
+    }
+  };
+  return {
+    opened: () => opened,
+    open: number => {
+      opened = number;
+      detail = undefined;
+      failure = undefined;
+      asked = undefined;
+      changed();
+      void read(number);
+    },
+    shut: () => {
+      opened = undefined;
+      changed();
+    },
+    refresh: () => (opened === undefined ? undefined : read(opened)),
+    paint: (list, issues) => {
+      list.innerHTML = `<hr class="rule" /><div class="issue-view">${viewHtml(detail, issues, failure)}</div>`;
+      const button = list.querySelector('[data-start]');
+      if (button && asked) {
+        button.disabled = true;
+        button.textContent = asked;
+      }
+    },
+    // A press on the issue's back or start agent button; true when it was one.
+    click: (target, shut) => {
+      if (opened === undefined) {
+        return false;
+      }
+      if (target.closest('[data-back]')) {
+        shut();
+        return true;
+      }
+      if (target.closest('[data-start]')) {
+        if (!asked) {
+          void start(opened);
+        }
+        return true;
+      }
+      return false;
+    },
+  };
+};
