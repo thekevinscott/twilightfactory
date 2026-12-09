@@ -1,7 +1,9 @@
+/**
+ * #1950, Kevin: "By default, we should only show a single comment at a time. Not multiple comments and not the full
+ * diff. Just show me the chunk and the comment, and give me the option to expand it." A review card shows one flag
+ * with only the hunk it points at, and a control expands it to the full diff.
+ */
 import { expect, test } from 'vitest';
-
-// #1950, Kevin: "By default, we should only show a single comment at a time. Not multiple comments and not the full
-// diff. Just show me the chunk and the comment, and give me the option to expand it."
 
 const site = new URL('../../../../packages/twilight-factory/review-site/', import.meta.url);
 
@@ -63,6 +65,10 @@ const flag = (extra: Record<string, unknown>) => ({
   ...extra,
 });
 
+/**
+ * A flag on a file line shows its comment and the one hunk around that line, not the file's other hunks or other
+ * files, until the full-diff control is used (#1950).
+ */
 test('A file flag card shows its comment and only the hunk it points at, with a control to expand to the full diff', async () => {
   const card = await loadCard();
   expect(card).toBeTypeOf('function');
@@ -88,6 +94,10 @@ test('A file flag card shows its comment and only the hunk it points at, with a 
   expect(full).toMatch(/<button[^>]*data-full/);
 });
 
+/**
+ * A flag on a whole pull request or commit points at no line, so its card shows only the comment, with the diff
+ * behind the same full-diff control (#1950).
+ */
 test('A pr or commit flag card shows its comment with the diff collapsed behind the same control', async () => {
   const card = await loadCard();
   expect(card).toBeTypeOf('function');
