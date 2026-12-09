@@ -24,7 +24,6 @@ import {
   treeRows,
 } from '../mod/hooks/pane-look.ts';
 import { escapeHtml } from '/html.js';
-import { mountViews } from '/mod-pane-views.js';
 
 // tf's mod pane drawn from the loop's snapshot, as mod/hooks/status-row.tsx and issue-list.tsx draw it in the terminal
 // (#2103), with the labels, icons and colours of the module they share (#2124).
@@ -104,7 +103,7 @@ const issueRow = ({ issue, epic }, open) => {
   const prCell = span('pr', pr, hasPullRequest(issue) ? style : { dimColor: Boolean(pr) });
   const title = span('title', row(issue), style);
   return [
-    `<div class="${['issue-row', epic === undefined ? '' : 'sub', tone(style)].filter(Boolean).join(' ')}" data-number="${issue.number}">`,
+    `<div class="${['issue-row', epic === undefined ? '' : 'sub', tone(style)].filter(Boolean).join(' ')}" data-number="${issue.number}" tabindex="0">`,
     disclosure,
     lead(issueEmoji(issue), issueDot(issue), style, issueDotStyle(issue, style)),
     epic === undefined ? '' : `<span class="indent">${SUB_INDENT}</span>`,
@@ -122,52 +121,4 @@ export const issueList = (snapshot, open, withClosed) => {
   const header = `<div class="list-header"><span class="issue-header dim">${ISSUE_HEADER}</span><span class="pr-header dim">${PR_HEADER}</span></div>`;
   const body = rows.map(each => (each.toggle ? closedToggle(each.issue, withClosed.has(each.issue.number)) : issueRow(each, open)));
   return `<hr class="rule" />${header}${body.join('')}`;
-};
-
-// Polls tf's snapshot into `section`; a click on an epic's disclosure or its closed toggle opens or shuts it, kept in
-// this page alone as the pane keeps it in its session. The robot and gear open their views outside what a poll redraws.
-export const mountPane = (section, { pollMs = 3000 } = {}) => {
-  const open = new Set();
-  const withClosed = new Set();
-  let snapshot = { issues: [] };
-  section.innerHTML =
-    '<div class="pane-status"></div><p class="pane-notice dim" aria-live="polite"></p><div class="pane-popover" hidden></div><div class="pane-list"></div>';
-  const [statusCell, notice, popover, list] = section.children;
-  let views;
-  const draw = () => {
-    statusCell.innerHTML = statusRow(snapshot, views?.opened());
-    list.innerHTML = issueList(snapshot, open, withClosed);
-  };
-  views = mountViews({ popover, notice, changed: draw });
-  const flip = (set, number) => {
-    if (!set.delete(number)) {
-      set.add(number);
-    }
-    draw();
-  };
-  statusCell.addEventListener('click', event => {
-    const view = event.target.closest('[aria-expanded]');
-    if (view) {
-      views.select(view.dataset.action);
-    }
-  });
-  list.addEventListener('click', event => {
-    const epic = event.target.closest('[data-epic]');
-    if (epic) {
-      flip(open, Number(epic.dataset.epic));
-    }
-    const closed = event.target.closest('[data-closed]');
-    if (closed) {
-      flip(withClosed, Number(closed.dataset.closed));
-    }
-  });
-  const load = async () => {
-    const answer = await fetch('/api/state').catch(() => undefined);
-    const body = answer ? await answer.json().catch(() => undefined) : undefined;
-    snapshot = answer?.ok && body ? body : { issues: snapshot.issues, error: body?.error ?? "tf isn't running" };
-    draw();
-  };
-  const poll = () => load().finally(() => setTimeout(poll, pollMs));
-  draw();
-  poll();
 };
