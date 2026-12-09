@@ -7,7 +7,7 @@ import { eachLine } from './notices';
 import { clearStarting, markStarting, refreshAgents } from './pane';
 import { claudePid, refusal } from './session';
 import { workerType } from './worker';
-import { dropPid, endedEarly, markRefused, markWorking, parse } from './state-file';
+import { dropPid, markRefused, markWorking, parse } from './state-file';
 
 // tf's START_AGENT and STOP_AGENT, printed by `tf run` (src/agent-requests.ts, #805). A scheduled agent has a name (#1125).
 type Start = ({ kind: 'issue' | 'pr'; number: number } | { kind: 'agent'; name: string; model?: string }) & { dir: string; stateFile: string; seen?: string };
@@ -71,6 +71,12 @@ const worktrees = new Map<string, string>();
 // again before the first subagent is listed (#1854).
 const starting = new Set<string>();
 
+// A quick answer can end the subagent while start is still marking its state file working, and either side's file
+// read can land before the other's write. Its end is recorded before any await, and start checks it after its own
+// write, so one of the two always marks the file (#1991).
+const ended = new Map<string, boolean>();
+const begun = new Map<string, { cwd: string; description: string }>();
+
 async function start($: EngineInterface, cwd: string, request: Start) {
   const name = nameOf(request);
   if (starting.has(name)) {
@@ -94,10 +100,12 @@ async function startOnce($: EngineInterface, cwd: string, request: Start, name: 
   if (!agentId) {
     return;
   }
+  begun.set(agentId, { cwd: request.dir, description: name });
   worktrees.set(agentId, request.dir);
   await markWorking($, stateFile, agentId, seen);
-  const answered = endedEarly.get(agentId);
-  endedEarly.delete(agentId);
+  // A live subagent's recorded end is an earlier turn's.
+  const answered = running ? undefined : ended.get(agentId);
+  ended.delete(agentId);
   if (answered !== undefined) {
     await dropPid($, agentId, request.dir, name, answered);
   }
@@ -237,11 +245,18 @@ export function agentRequest($: EngineInterface, cwd: string, line: string) {
 // When a tf-worker ends, its state file says complete if it answered. Otherwise it stays working with no pid, so tf
 // starts it again. A subagent the engine no longer lists is found by its transcript.
 export async function agentEnded($: EngineInterface, agentId: string, answered: boolean) {
+  ended.set(agentId, answered);
   void refreshAgents($).catch(() => undefined);
-  const agent = (await $.agent.list()).find(({ id }) => id === agentId) ?? heard.get(agentId);
+  const agent = (await $.agent.list()).find(({ id }) => id === agentId) ?? heard.get(agentId) ?? begun.get(agentId);
+  begun.delete(agentId);
+  if (agent?.description && !TF_AGENT.test(agent.description)) {
+    ended.delete(agentId);
+  }
   const cwd = worktrees.get(agentId) ?? agent?.cwd;
   if (!(cwd && agent?.description && TF_AGENT.test(agent.description))) {
     return;
   }
-  await dropPid($, agentId, cwd, agent.description, answered);
+  if (await dropPid($, agentId, cwd, agent.description, answered)) {
+    ended.delete(agentId);
+  }
 }
