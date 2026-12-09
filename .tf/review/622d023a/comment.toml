@@ -1,9 +1,9 @@
 target = "file"
-commit = "e245d174"
-file = "packages/twilight-factory/review-site/review-page.js"
-line = 206
+commit = "89e584d4"
+file = "packages/twilight-factory/review-site/status-bar.js"
+line = 1
 column = 1
 level = 3
-comment = "The status row across the top of the page (#2181) now lives on the review page with main's new tabs (#2224). Only the review page's HTML has the row, so when you open the review tab from the files or system page, tf adds the row at the top then. Flagged because it is a guess made while merging main: if the row should show on the files and system pages before you visit the review tab, it doesn't yet. Check that the row shows when you start on /system/ and switch to review."
+comment = "The status row across the top of the page (#2181) now shows on every tab, including when the files or system page is the first one loaded. Those pages show tf's state in the row right away. Flagged because the row's buttons (the run menu, the robot and the gear) open their views in the review tab's pane, so on a files or system page loaded first they do nothing until you have opened the review tab once. Check whether that is acceptable or whether those views should open on every tab."
 source = "pr #2190"
-created = 2026-12-09T23:24:05Z
+created = 2026-12-09T23:26:17Z

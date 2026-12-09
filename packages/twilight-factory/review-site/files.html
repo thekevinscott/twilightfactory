@@ -7,9 +7,11 @@
     <link rel="stylesheet" href="/style.css" />
     <link rel="stylesheet" href="/page.css" />
     <link rel="stylesheet" href="/chat.css" />
+    <link rel="stylesheet" href="/mod-pane.css" />
     <link rel="stylesheet" href="/files.css" />
   </head>
   <body>
+    <header class="status-bar"></header>
     <aside class="chat" aria-label="chat">
       <div class="chat-body">
         <h2>chat</h2>
@@ -30,9 +32,11 @@
     </section>
     <script type="module">
       import { mountChat } from '/chat.js';
+      import { mountStatusBar } from '/status-bar.js';
       import { mountTabs } from '/tabs.js';
 
       mountChat(document.querySelector('.chat'));
+      mountStatusBar();
       mountTabs();
     </script>
   </body>

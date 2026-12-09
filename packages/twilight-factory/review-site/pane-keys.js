@@ -23,6 +23,7 @@ export const mountPane = (section, { statusCell, pollMs = 3000 }) => {
   let ring;
   let justClosed = [];
   let ticking;
+  statusCell.dataset.pane = '';
   section.tabIndex = -1;
   section.innerHTML = [
     '<div class="pane-toasts dim" aria-live="polite"></div>',

@@ -203,11 +203,7 @@ main.addEventListener('click', async event => {
   await load();
 });
 
-// A review tab opened from the files or system page has no status row yet.
-const statusCell =
-  document.querySelector('.status-bar') ??
-  document.body.insertAdjacentElement('afterbegin', Object.assign(document.createElement('header'), { className: 'status-bar' }));
-mountPane(document.querySelector('.mod-pane'), { statusCell });
+mountPane(document.querySelector('.mod-pane'), { statusCell: document.querySelector('.status-bar') });
 
 const reload = () =>
   load().catch(error => {
