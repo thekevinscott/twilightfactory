@@ -1,6 +1,6 @@
 import { machine } from "twilight-state-machine";
 
-export type AgentState = "CREATE_WORKTREE" | "START_AGENT" | "WAIT" | "COMMENT" | "DELIVER" | "PUSH";
+export type AgentState = "CREATE_WORKTREE" | "START_AGENT" | "WAIT" | "COMMENT" | "DELIVER";
 
 export interface AgentStateFile {
   state: "not-started" | "working" | "complete";
@@ -17,8 +17,6 @@ export interface AgentInput {
   lastChange: string | undefined;
   hasCommits: boolean;
   delivered: boolean;
-  // The target is a run-ci pull request, whose tests run should start on each commit rather than at the end (#1666).
-  pushesEarly: boolean;
 }
 
 export type AgentInputs = { [K in keyof AgentInput]: AsyncIterable<AgentInput[K]> };
@@ -31,8 +29,7 @@ export const agentState = (input: AgentInput): AgentState => {
   if (stateFile === undefined) { return "CREATE_WORKTREE"; }
   if (stateFile.state === "not-started") { return "START_AGENT"; }
   if (stateFile.state === "working") {
-    if (!input.alive) { return "START_AGENT"; }
-    return input.pushesEarly && input.hasCommits && !input.delivered ? "PUSH" : "WAIT";
+    return input.alive ? "WAIT" : "START_AGENT";
   }
   if (input.hasCommits && !input.delivered) { return "DELIVER"; }
   if (changedSince(input.lastChange, stateFile.seen)) { return "START_AGENT"; }

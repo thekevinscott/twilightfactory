@@ -123,7 +123,6 @@ const deliver = (context: IssueAgentContext, branch: string) => async (dir: stri
   const url = await gh.createPullRequest(github, repo, { head: branch, base: "main", title: issue.title, body });
   const number = Number(url.split("/").at(-1));
   await gh.autoMerge(github, repo, number);
-  if (issue.labels.includes(gh.RED_LABEL)) { await gh.addLabel(github, repo, number, gh.RUN_CI_LABEL); }
 };
 
 export const issueAgent = (context: IssueAgentContext): AgentTarget => {
@@ -144,7 +143,5 @@ export const issueAgent = (context: IssueAgentContext): AgentTarget => {
     },
     keepStateFile: true,
     restarts: true,
-    // Its open PR carries run-ci, which deliver adds for a red issue.
-    pushesEarly: async () => context.issue.labels.includes(gh.RED_LABEL) && (await branchPullRequests(context, branch)).some(isOpen),
   };
 };

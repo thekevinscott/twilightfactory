@@ -15,6 +15,8 @@ export interface MainState {
   typical?: number;
   fixing?: number[];
   lastRun?: number;
+  // The last run failed and no fix's own run vouches for main's head.
+  failing?: true;
   progress?: gh.TestsProgress;
   // GitHub refused tf's last dispatch of tests on main's head (#1343).
   dispatchFailed?: true;
@@ -146,7 +148,7 @@ const decide = async (first: Input) => {
   const shown: MainState =
     run && inProgress
       ? { state, running: gh.runKind(run), started: run.startedAt, typical: (green && gh.duration(green)) ?? undefined, ...flags }
-      : { state, fixing, lastRun: run?.id, ...flags };
+      : { state, fixing, lastRun: run?.id, ...(red && !fixPassed ? { failing: true as const } : {}), ...flags };
   return { state, run, fixing, shown, head };
 };
 
