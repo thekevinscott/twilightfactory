@@ -29,11 +29,20 @@ export const hasRef = (cwd: string, ref: string) =>
   );
 
 // Main, train and the fix trains in one fetch, so a deleted fix train drops out of the suspects; then the open heads.
-export const fetchRefs = async (cwd: string, pulls: number[]) => {
+// GitHub can list a pull request before its head ref exists (#2238): on a failed fetch, each head is fetched alone and
+// the ones missing are left out, for a later tick.
+export const fetchRefs = async (cwd: string, pulls: number[]): Promise<Set<number>> => {
   await git(cwd, 'fetch', '-q', '--prune', 'origin', `+refs/heads/main:${MAIN}`, `+refs/heads/${TRAIN_BRANCH}*:${TRAIN}*`);
-  if (pulls.length > 0) {
-    await git(cwd, 'fetch', '-q', 'origin', ...pulls.map(number => `refs/pull/${number}/head`));
+  const fetch = (numbers: number[]) =>
+    git(cwd, 'fetch', '-q', 'origin', ...numbers.map(number => `refs/pull/${number}/head`)).then(
+      () => true,
+      () => false,
+    );
+  if (pulls.length === 0 || (await fetch(pulls))) {
+    return new Set(pulls);
   }
+  const fetched = await Promise.all(pulls.map(number => fetch([number])));
+  return new Set(pulls.filter((_, index) => fetched[index]));
 };
 
 const isTrainHead = (head: string) => head === TRAIN_BRANCH || head.startsWith(FIX_TRAIN_PREFIX);

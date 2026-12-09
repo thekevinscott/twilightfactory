@@ -105,7 +105,8 @@ The defaults are the values above, except `after_pull` and `worktree_setup`, whi
 `.twilightfactory.local.toml`, next to it, is read over it key by key and is
 gitignored. Values that belong to one machine, like the review server's
 `host`, go there. `[review.server]` keeps the port derived from the checkout
-unless it sets `port`.
+unless it sets `port`. `port = 0` takes any free port and prints it; each
+`tf review-server` then starts its own server rather than reusing one.
 
 `poll_ms`, `refresh_ms` and `watch_ms` are read when tf starts. The other keys
 are read again each time they are used. `TF_POLL_MS`, `TF_REFRESH_MS`

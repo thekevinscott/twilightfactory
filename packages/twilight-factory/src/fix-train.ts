@@ -19,18 +19,32 @@ export interface FixTrainInput {
   current: boolean;
   // The newest tests run on the branch's head. Cancelled is neither passed nor failed (#2232).
   run: 'none' | 'running' | 'passed' | 'failed' | 'cancelled';
+  // tf commented on its lone member after the failed run, as its agent's comment.md is posted.
+  answered: boolean;
+  // A train run waits for a runner, or tf started one this tick (#2330).
+  runnersFull?: boolean;
 }
 
-// WAIT covers a green one too: its pull request's auto-merge lands it.
-export const fixTrainState = ({ pulls, current, run }: FixTrainInput): FixTrainState => {
+// WAIT covers a green one too: its pull request's auto-merge lands it. A failed one of one pull request stays the
+// culprit behind main until its agent answered, so main moving right after the failure retries nothing (#2231).
+// REBUILD and SPLIT start train runs, so they wait while the runners are full (#2330). CULPRIT starts none.
+export const fixTrainState = ({ pulls, current, run, answered, runnersFull = false }: FixTrainInput): FixTrainState => {
+  if (run === 'failed' && pulls.length === 1 && (current || !answered)) {
+    return 'CULPRIT';
+  }
+  // A run in progress finishes even behind main: rebuilding would cancel it, and another fix train landing would throw
+  // away every other one's run (#2320). It is rebuilt once the run ends.
+  if (run === 'running') {
+    return 'WAIT';
+  }
   // A cancelled run never passes the required check, so it is rebuilt to run again (#2232).
   if (!current || run === 'cancelled') {
-    return 'REBUILD';
+    return runnersFull ? 'WAIT' : 'REBUILD';
   }
   if (run !== 'failed') {
     return 'WAIT';
   }
-  return pulls.length > 1 ? 'SPLIT' : 'CULPRIT';
+  return runnersFull ? 'WAIT' : 'SPLIT';
 };
 
 const ascending = (pulls: number[]) => pulls.toSorted((a, b) => a - b);
@@ -108,7 +122,17 @@ export const fixTrainCurrent = async (cwd: string, branch: string): Promise<bool
 
 type GitHub = ReturnType<typeof gh.client>;
 
-// Opens the branch's pull request into main with auto-merge on; a branch that has one keeps it, as a force-push updates it.
+// A branch that already has an open pull request keeps it; the force-push updates its head, and its body is rewritten
+// to name the new members (#2233). Returns whether it has one.
+const relistFixTrain = async (github: GitHub, repo: string, branch: string, body: string) => {
+  const open = (await gh.branchPullRequests(github, repo, branch)).filter(({ closed }) => !closed);
+  for (const { number } of open) {
+    await gh.updatePullRequestBody(github, repo, number, body);
+  }
+  return open.length > 0;
+};
+
+// Opens the branch's pull request into main with auto-merge on. Returns whether the branch has an open pull request.
 export const openFixTrain = async (github: GitHub, repo: string, branch: string, pulls: number[], why = 'split from a failed train') => {
   const list = ascending(pulls)
     .map(pull => `- #${pull}`)
@@ -122,15 +146,33 @@ export const openFixTrain = async (github: GitHub, repo: string, branch: string,
       }
       throw error;
     });
-  if (opened) {
-    await gh.enableAutoMerge(github, { nodeId: opened.nodeId, draft: false });
+  if (!opened) {
+    return relistFixTrain(github, repo, branch, body);
   }
+  await gh.enableAutoMerge(github, { nodeId: opened.nodeId, draft: false });
+  return true;
+};
+
+export const NO_PULL_REQUEST = 'a fix train has no pull request';
+
+// Builds and opens a fix train. Returns whether its pull request is open, which starts its run. A branch left with
+// none is deleted: its members would stay suspects with no run to clear them (#2389).
+export const startFixTrain = async (cwd: string, github: GitHub, repo: string, pulls: number[], onError: (error: Error) => void, why?: string) => {
+  const branch = await buildFixTrain(cwd, pulls);
+  if (await openFixTrain(github, repo, branch, pulls, why)) {
+    return true;
+  }
+  await git(cwd, 'push', '-q', 'origin', '--delete', branch);
+  onError(new Error(NO_PULL_REQUEST));
+  return false;
 };
 
 // A failed train with more than one pull request becomes two fix trains, each with its own pull request into main.
-export const splitFailedTrain = async (cwd: string, github: GitHub, repo: string, pulls: number[]) => {
+// Returns whether either opened.
+export const splitFailedTrain = async (cwd: string, github: GitHub, repo: string, pulls: number[], onError: (error: Error) => void = () => undefined) => {
+  let started = false;
   for (const half of splitTrain(pulls)) {
-    const branch = await buildFixTrain(cwd, half);
-    await openFixTrain(github, repo, branch, half);
+    started = (await startFixTrain(cwd, github, repo, half, onError)) || started;
   }
+  return started;
 };
