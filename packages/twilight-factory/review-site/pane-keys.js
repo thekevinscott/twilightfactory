@@ -1,6 +1,6 @@
 import { closeIssue, commandBar, discussPrompt, epicOf, issueAt, rowOf, startIssue } from '/command-bar.js';
 import { hasPullRequest, issueList, listRows, statusRow } from '/mod-pane.js';
-import { htmlWriter } from '/html.js';
+import { hideWhen, htmlWriter } from '/html.js';
 import { mountViews } from '/mod-pane-views.js';
 import { issueSlot } from '/pane-issue.js';
 import { mountSearch } from '/pane-search.js';
@@ -69,7 +69,7 @@ export const mountPane = (section, { pollMs = 3000 } = {}) => {
   };
   const draw = () => {
     put(row, statusRow(snapshot, views?.opened(), ring));
-    search.hidden = !finder?.showing() || shown.opened() !== undefined;
+    hideWhen(search, !finder?.showing() || shown.opened() !== undefined);
     drawList();
     ticking(justClosed.length > 0 || section.querySelector('[data-spin]') !== null);
   };

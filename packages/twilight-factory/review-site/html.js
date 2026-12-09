@@ -14,3 +14,10 @@ export const htmlWriter = () => {
     return true;
   };
 };
+
+// Setting `hidden` writes the attribute even when unchanged, which a redraw that changes nothing must not do (#2249).
+export const hideWhen = (element, hidden) => {
+  if (element.hidden !== hidden) {
+    element.hidden = hidden;
+  }
+};
