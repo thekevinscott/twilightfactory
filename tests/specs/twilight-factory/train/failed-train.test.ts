@@ -99,15 +99,24 @@ const onePull = (heads: Head[], trainHead: string, number: number) => {
   return feeder ? { ...pull(feeder.number, `issue-${feeder.number}`, feeder.head, false), body: '', mergeable_state: 'clean' } : undefined;
 };
 
-const rest = (pathname: string) => {
+interface IssueComment {
+  issue: number;
+  body: string;
+  createdAt: string;
+}
+
+const rest = (pathname: string, comments: IssueComment[]) => {
   if (pathname.endsWith('/comments') || pathname.endsWith('/reviews')) {
-    return [];
+    const issue = Number(/\/issues\/(?<n>\d+)\/comments$/.exec(pathname)?.groups?.n);
+    return comments
+      .filter(comment => comment.issue === issue)
+      .map(({ body, createdAt }, index) => ({ id: 700 + index, body, created_at: createdAt, user: { type: 'User' } }));
   }
   return pathname.includes('/commits/') ? { commit: { committer: { date: '2026-12-08T09:00:00Z' } }, check_runs: [] } : {};
 };
 
 // GitHub as it stands after the train's tests run failed: the feeders without auto-merge, the train PR with it.
-const answering = (heads: Head[], trainHead: string) =>
+const answering = (heads: Head[], trainHead: string, comments: IssueComment[] = []) =>
   fakeGitHub(({ method, url, body }: Request) => {
     const { pathname, searchParams } = new URL(url);
     if (pathname.endsWith('/graphql')) {
@@ -123,7 +132,7 @@ const answering = (heads: Head[], trainHead: string) =>
     if (one) {
       return one;
     }
-    return rest(pathname);
+    return rest(pathname, comments);
   });
 
 /**
@@ -139,6 +148,18 @@ test('Under merge = train, one tick on a failed two-member train creates two tra
 });
 
 // As the Claude Code mod does: it starts the subagent and marks the state file working.
+const culprit = (head: string): OpenPullRequest => ({
+  number: 12,
+  nodeId: 'PR_12',
+  draft: false,
+  head: 'issue-12',
+  base: 'main',
+  headSha: head,
+  url: `https://github.com/${repo}/pull/12`,
+  autoMerge: false,
+  labels: [],
+});
+
 const mod = (started: AgentRequest[]): AgentRequests => ({
   start: request => {
     started.push(request);
@@ -157,20 +178,45 @@ test("Under merge = train, a failed one-member train starts its pull request's a
   const github = answering(heads, train);
   const started: AgentRequest[] = [];
   const tick = { github: github.github, repo, cwd: checkout, requests: mod(started) };
-  const pr: OpenPullRequest = {
-    number: 12,
-    nodeId: 'PR_12',
-    draft: false,
-    head: 'issue-12',
-    base: 'main',
-    headSha: head,
-    url: `https://github.com/${repo}/pull/12`,
-    autoMerge: false,
-    labels: [],
-  };
+  const pr = culprit(head);
   expect(await tickPullRequest(tick, pr)).toBe('AGENT');
   await tickPullRequest(tick, pr);
   expect(started.map(request => [request.kind, request.number])).toEqual([['pr', 12]]);
   const prompt = await agentPrompt(github.github, repo, 'pr', 12, checkout);
   expect(prompt).toContain(`https://github.com/${repo}/actions/runs/900`);
+});
+
+// tf's comment on #12 when its agent finished with nothing to change, as posted from its comment.md.
+const answered = (createdAt: string): IssueComment => ({ issue: 12, body: 'Only flaky specs failed.\n\n<!-- tf:agent-comment -->', createdAt });
+
+/**
+ * A culprit stays named until its agent pushes or main moves (#1992). Once its agent answered the failed run with a
+ * comment, the pull request must not start it again, or it would post the same comment on every tick (#2048).
+ */
+test("Under merge = train, a culprit whose agent commented after the failed run doesn't start its agent again", async () => {
+  const { checkout, heads, train } = repos([12]);
+  const [{ head }] = heads as [{ number: number; head: string }];
+  const github = answering(heads, train, [answered('2026-12-08T11:00:00Z')]);
+  const started: AgentRequest[] = [];
+  const tick = { github: github.github, repo, cwd: checkout, requests: mod(started) };
+  const pr = culprit(head);
+  expect(await tickPullRequest(tick, pr)).not.toBe('AGENT');
+  expect(await tickPullRequest(tick, pr)).not.toBe('AGENT');
+  expect(started).toEqual([]);
+});
+
+/**
+ * A tf comment from before the failed run answered an older failure, so the new run still starts the culprit's agent
+ * (#2048).
+ */
+test('Under merge = train, a culprit whose last tf comment predates the failed run starts its agent', async () => {
+  const { checkout, heads, train } = repos([12]);
+  const [{ head }] = heads as [{ number: number; head: string }];
+  const github = answering(heads, train, [answered('2026-12-08T10:00:00Z')]);
+  const started: AgentRequest[] = [];
+  const tick = { github: github.github, repo, cwd: checkout, requests: mod(started) };
+  const pr = culprit(head);
+  expect(await tickPullRequest(tick, pr)).toBe('AGENT');
+  await tickPullRequest(tick, pr);
+  expect(started.map(request => [request.kind, request.number])).toEqual([['pr', 12]]);
 });
