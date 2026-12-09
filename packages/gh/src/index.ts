@@ -171,6 +171,7 @@ export {
   trainRuns,
   runKind,
   tested,
+  waitingForRunner,
   WORKFLOW,
 } from './runs.js';
 export * from './client.js';
