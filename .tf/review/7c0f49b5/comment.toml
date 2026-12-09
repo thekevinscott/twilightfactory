@@ -1,0 +1,9 @@
+target = "file"
+commit = "bf11ea5e"
+file = "packages/twilight-factory/review-site/system.js"
+line = 41
+column = 1
+level = 2
+comment = "The system page is now a canvas you drag and zoom (#2204). Any mouse wheel zooms, as the issue asks, rather than scrolling as in Figma, and zoom stops at half size and at three times size so cards stay readable. The lanes sit on a fixed 62rem-wide sheet, and the page fills the window height with the masthead on top. Flagged because the wheel behaviour and the zoom limits were picked without you. If they feel wrong, the wheel can't scroll a long list of trains and the view can't zoom far enough out to see them all. Check that zooming out to half size fits a busy day's trains."
+source = "issue #2204"
+created = 2026-12-09T16:26:43Z
