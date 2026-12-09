@@ -1,5 +1,4 @@
 import { escapeHtml } from '/html.js';
-import { reviewPanel } from '/review-deck.js';
 
 // tf's mod pane drawn from the loop's snapshot, as mod/hooks/status-row.tsx, issue-list.tsx and columns.tsx draw it in
 // the terminal (#2103). The mod's helpers import Claude Code's engine, so the labels are kept here in step with them.
@@ -125,9 +124,11 @@ const runProgress = ({ main }) => {
   return count + span('separator', SEPARATOR) + failed + span('failed-name', ` ${first}`);
 };
 
-const button = (action, inner) => `<button type="button" class="plain" data-action="${action}">${inner}</button>`;
+const button = (action, inner, attributes = '') => `<button type="button" class="plain" data-action="${action}"${attributes}>${inner}</button>`;
 
-export const statusRow = snapshot => {
+const viewButton = (view, name, inner, opened) => button(view, inner, ` aria-label="${name}" aria-expanded="${opened === view}"`);
+
+export const statusRow = (snapshot, opened) => {
   const parts = statusParts(snapshot);
   const icon = snapshot.main ? parts.icon : '';
   const release = snapshot.release ?? { due: false };
@@ -142,8 +143,8 @@ export const statusRow = snapshot => {
     `<span class="review-cell">${button('review', escapeHtml(REVIEW))}</span>`,
     '<span class="right-cell">',
     button('release', releaseLabel),
-    button('scheduled', escapeHtml(ROBOT)),
-    button('settings', span('', SETTINGS_ICON, { dimColor: true })),
+    viewButton('scheduled', 'scheduled agents', escapeHtml(ROBOT), opened),
+    viewButton('settings', 'settings', span('', SETTINGS_ICON, { dimColor: true }), opened),
     '</span></div>',
   ].join('');
 };
@@ -247,48 +248,4 @@ export const issueList = (snapshot, open, withClosed) => {
   const header = '<div class="list-header"><span class="issue-header dim">Issue</span><span class="pr-header dim">PR</span></div>';
   const body = rows.map(each => (each.toggle ? closedToggle(each.issue, withClosed.has(each.issue.number)) : issueRow(each, open)));
   return `<hr class="rule" />${header}${body.join('')}`;
-};
-
-export const paneView = (snapshot, open, withClosed) => `${statusRow(snapshot)}${issueList(snapshot, open, withClosed)}`;
-
-// Polls tf's snapshot into `section`; a click on an epic's disclosure or its closed toggle opens or shuts it, kept in
-// this page alone as the pane keeps it in its session. Review opens the deck in its place, and back returns.
-export const mountPane = (section, { pollMs = 3000 } = {}) => {
-  const open = new Set();
-  const withClosed = new Set();
-  let snapshot = { issues: [] };
-  const draw = () => {
-    section.innerHTML = review.shown() ? review.html() : paneView(snapshot, open, withClosed);
-  };
-  const review = reviewPanel(draw);
-  const flip = (set, number) => {
-    if (!set.delete(number)) {
-      set.add(number);
-    }
-    draw();
-  };
-  section.addEventListener('click', event => {
-    if (review.click(event.target)) {
-      return;
-    }
-    const epic = event.target.closest('[data-epic]');
-    if (epic) {
-      flip(open, Number(epic.dataset.epic));
-    }
-    const closed = event.target.closest('[data-closed]');
-    if (closed) {
-      flip(withClosed, Number(closed.dataset.closed));
-    }
-  });
-  const load = async () => {
-    const answer = await fetch('/api/state').catch(() => undefined);
-    const body = answer ? await answer.json().catch(() => undefined) : undefined;
-    snapshot = answer?.ok && body ? body : { issues: snapshot.issues, error: body?.error ?? "tf isn't running" };
-    if (!review.shown()) {
-      draw();
-    }
-  };
-  const poll = () => load().finally(() => setTimeout(poll, pollMs));
-  draw();
-  poll();
 };

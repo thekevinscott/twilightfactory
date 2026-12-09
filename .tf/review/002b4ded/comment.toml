@@ -1,0 +1,9 @@
+target = "file"
+commit = "ca56f221"
+file = "packages/twilight-factory/review-site/mod-pane-mount.js"
+line = 1
+column = 1
+level = 3
+comment = "In the review site's tf pane, review now opens the deck in the pane's place while the gear and robot views from main still work. Opening review shuts any settings or scheduled-agents view that was open, and the pane stops refreshing its issue list until you press back (#2106 merged with #2117). Flagged because the merge picked this without you, and moved the pane's wiring into its own file to stay under the 300-line lint limit. If it is wrong, a view left open behind the deck could show stale. Check that review, back, the gear and the robot each still open what they should."
+source = "pr #2145"
+created = 2026-12-09T15:46:45Z
