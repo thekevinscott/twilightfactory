@@ -109,7 +109,7 @@ const setUp = () => {
   const train = trainBranch(cwd, 'train', [heads[11] ?? '', heads[12] ?? '']);
   const fix = trainBranch(cwd, 'train-fix-16', [heads[16] ?? '']);
   git(cwd, 'checkout', '-q', 'main');
-  writeFileSync(path.join(cwd, '.twilightfactory.toml'), `[review.server]\nport = ${45_000 + Math.floor(Math.random() * 5000)}\n`);
+  writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
   const titles: Record<number, string> = {
     11: 'Add the first rider',
     12: 'Add the second rider',

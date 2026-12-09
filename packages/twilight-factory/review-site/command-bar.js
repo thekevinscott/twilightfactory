@@ -67,3 +67,27 @@ export const discussPrompt = (repo, { number, title, url, pullRequests = [] }) =
     "Don't act on the question yourself. Kevin answers it here.",
   ].join('\n');
 };
+
+const post = async (path, done, failed, tell) => {
+  const answer = await fetch(path, { method: 'POST' }).catch(() => undefined);
+  tell(answer?.ok ? done : failed);
+};
+
+// The mod's a and x (mod/hooks/keys.ts), through tf's loop, each told as a toast.
+export const startIssue = (issue, tell) => {
+  if (issue.state === 'open' && (isEpic(issue) || startable(issue))) {
+    tell(`tf: starting #${issue.number}…`);
+    void post(`/api/issues/${issue.number}/start`, `tf: claimed #${issue.number}`, `tf: couldn't claim #${issue.number}`, tell);
+  }
+};
+
+export const closeIssue = (issue, tell) => {
+  if (issue.state !== 'open') {
+    return;
+  }
+  const prs = issue.pullRequests ?? [];
+  const query = prs.length > 0 ? `?pullRequests=${prs.join(',')}` : '';
+  tell(`tf: closing #${issue.number}…`);
+  const also = prs.map(pr => ` and PR #${pr}`).join('');
+  void post(`/api/issues/${issue.number}/close${query}`, `tf: closed #${issue.number}${also}`, `tf: couldn't close #${issue.number}`, tell);
+};

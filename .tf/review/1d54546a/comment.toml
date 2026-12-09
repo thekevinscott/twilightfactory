@@ -1,0 +1,9 @@
+target = "file"
+commit = "767abb99"
+file = "packages/gh/src/issue-changes.ts"
+line = 80
+column = 1
+level = 2
+comment = "Merging main into this pull request dropped the fix #2168 landed for repeated blocker moves. tf still fires every time an issue's open-blocker count moves, blocked or unblocked, however often it repeats; this pull request does that its own way, from the open list with a running count, and no longer counts blockers as part of an issue's edit. With both kept, #2168's code could never run. Flagged because it removes code that landed on main in a merge. #2168's spec stays and checks the same behaviour. Check that it passes on the train."
+source = "pr #2193"
+created = 2026-12-09T16:09:31Z
