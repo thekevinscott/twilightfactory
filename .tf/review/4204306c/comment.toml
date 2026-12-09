@@ -1,0 +1,6 @@
+target = "pr"
+commit = "43b46b62"
+level = 2
+comment = "A message from the review chat now goes into the Claude Code session exactly as typed, the way #2172 asks (\"as if typed there\"). It no longer carries the text of the card that is open, which #1628 added for the old separate chat. The two existing chat specs (`review-site-chat.test.ts`, `review-site-chat-claude-code.test.ts`) changed to fit: they drive a stand-in session through the real relay instead of a fake `claude -p`, and the checks that the card text and `--resume` reached `claude -p` are gone. Layout, collapse, marker and Enter/Shift+Enter checks are unchanged. Flagged because it drops #1628's card context without you saying so. If you want it back, the page could prefix the open card's title to the message. Also, a sent message waits until the session is idle before Claude Code takes it. Check that asking about a card without naming it is still workable."
+source = "issue #2172"
+created = 2026-12-09T12:00:00Z

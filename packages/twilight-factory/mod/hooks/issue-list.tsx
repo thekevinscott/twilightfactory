@@ -207,7 +207,7 @@ function closedToggle(
   return (
     <Box key={key} flexDirection="row" width={columns} height={1} overflow="hidden">
       <Box width={LEAD_CELLS} flexShrink={0} />
-      <Text>{SUB_INDENT}</Text>
+      <Box width={SUB_INDENT.length} flexShrink={0} />
       <Button key={drawnKey(key)} plain={true} autoFocus={first || undefined} onPress={pick}>
         <Text dimColor={true}>{closedToggleText(epic, shown)}</Text>
       </Button>
@@ -274,7 +274,8 @@ export function issueRows(
           {isEpicRow(issue, epic) ? <Text {...style}>{epicMark(open.includes(issue.number))}</Text> : null}
         </Box>
         {lead(ui, issueEmoji(issue), dotOf(issue, faded.now, live), style, dotStyle(issue, style, live))}
-        {epic === undefined ? null : <Text>{SUB_INDENT}</Text>}
+        {/* Fixed, or it shrinks with a long title and rounds to a column fewer on some rows (#2163). */}
+        {epic === undefined ? null : <Box width={SUB_INDENT.length} flexShrink={0} />}
         <Box flexShrink={1} overflow="hidden">
           <Button key={drawnKey(`#${issue.number}`)} plain={true} autoFocus={index === 0 || undefined} onPress={pick}>
             <Text {...style}>
