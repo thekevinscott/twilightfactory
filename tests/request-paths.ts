@@ -26,9 +26,11 @@ export const plainReads: Record<string, number[]> = {
   'query ClosingIssues': [1391],
   'query Conflicts': [1387],
   'query FixPullRequests': [1389],
+  'query IssuePullRequestMap': [2370],
   'query IssuePullRequests': [1391, 1392],
   'query OpenPullRequestCloses': [1389, 1390, 1391],
   'query PullRequestDetails': [1387, 1391],
+  'query RepositoryId': [2370],
 };
 
 const listedReads = Object.keys(plainReads);
