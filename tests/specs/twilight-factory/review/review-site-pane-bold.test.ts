@@ -1,6 +1,7 @@
 /**
  * The review site's copy of the mod pane draws every text style the shared pane look names, bold included, so it
- * matches the terminal pane (#2156). The mod draws a due release's label in bold; the browser used to drop it.
+ * matches the terminal pane (#2156). The mod draws a due release's label in bold; the browser used to drop it. The pane is the right column's `mod`
+ * tab, at `/mod/` (#2182).
  */
 import { type ChildProcess, spawn } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
@@ -43,7 +44,7 @@ const openSite = async (release: { due: boolean }) => {
   await page.route('**/api/pane*', route =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ state: snapshot, settings: {}, agents: [] }) }),
   );
-  await page.goto(url);
+  await page.goto(new URL('mod/', url).href);
   return page;
 };
 

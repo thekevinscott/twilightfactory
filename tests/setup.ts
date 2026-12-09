@@ -222,7 +222,7 @@ const startLoop = <Env extends Record<string, string | undefined>>(cwd: string, 
   if (!loops.has(spec.id)) {
     loops.set(spec.id, session.id);
   }
-  const loopEnv = { ...process.env, ...shared, ...session.env, TF_WATCH_MS: watch, TF_REFRESH_MS: HOUR_MS, TF_POLL_MS: HOUR_MS };
+  const loopEnv = { ...process.env, ...shared, ...session.env, TF_WATCH_MS: watch, TF_REFRESH_MS: HOUR_MS, TF_POLL_MS: HOUR_MS, TF_OWN_SOCKET_MS: HOUR_MS };
   const sockets = path.join(runtime, 'twilightfactory');
   const begin = () => spawn(cli[0], [...cli.slice(1), 'run'], { cwd, env: loopEnv, stdio: 'ignore' });
   const running = [begin()];
@@ -236,8 +236,9 @@ const startLoop = <Env extends Record<string, string | undefined>>(cwd: string, 
   spawnSync('sh', ['-c', wait, 'sh', sockets]);
   // The loop reads the state only when its own hourly watch sees GitHub change, and a screen's read sends nothing
   // (#1391). So a spec that changes GitHub starts a new loop, which reads the fixture the spec switched to. The old one
-  // dies first: it holds the port the review site reads, and a new loop that finds it taken tries again only 5s later,
-  // so the site kept showing the old fixture (#2424).
+  // dies first: it holds the port the review site reads, and a new loop that finds it taken tries again only once
+  // TF_OWN_SOCKET_MS has passed, so the site kept showing the old fixture (#2424). With the old one dead, none can
+  // take back the socket from the new one either (#2298).
   const restart = () => {
     const files = readdirSync(sockets).filter(file => file.endsWith('.sock'));
     for (const loop of running) {
