@@ -7,7 +7,7 @@ import { test } from 'curtaincall/vitest';
 import { expect, onTestFinished, vi } from 'vitest';
 import { startClaude } from '../../claude-code.ts';
 
-// #1687: a start request that asks to resume, as tf sends for a red issue and its run-ci PR, continues the agent the
+// #1687: a start request that asks to resume, as tf sends for a red issue, continues the agent the
 // state file names, with its context, instead of starting a fresh one.
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));

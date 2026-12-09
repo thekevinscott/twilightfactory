@@ -9,7 +9,6 @@ const complete: AgentInput = {
   lastChange: seen,
   hasCommits: false,
   delivered: false,
-  pushesEarly: false,
 };
 
 test.each<[string, Partial<AgentInput>, AgentState]>([
@@ -17,23 +16,7 @@ test.each<[string, Partial<AgentInput>, AgentState]>([
   ['not started', { stateFile: { state: 'not-started', tries: 0 } }, 'START_AGENT'],
   ['working, agent alive', { stateFile: { state: 'working', tries: 1, pid: 42, seen }, alive: true }, 'WAIT'],
   ['working, agent dead', { stateFile: { state: 'working', tries: 3, pid: 42, seen }, alive: false }, 'START_AGENT'],
-  [
-    'working on a run-ci PR, commits not pushed',
-    { stateFile: { state: 'working', tries: 1, pid: 42, seen }, alive: true, pushesEarly: true, hasCommits: true },
-    'PUSH',
-  ],
-  [
-    'working on a run-ci PR, commits pushed',
-    { stateFile: { state: 'working', tries: 1, pid: 42, seen }, alive: true, pushesEarly: true, hasCommits: true, delivered: true },
-    'WAIT',
-  ],
-  ['working on a run-ci PR, no commits', { stateFile: { state: 'working', tries: 1, pid: 42, seen }, alive: true, pushesEarly: true }, 'WAIT'],
-  [
-    'working on a run-ci PR, agent dead',
-    { stateFile: { state: 'working', tries: 1, pid: 42, seen }, alive: false, pushesEarly: true, hasCommits: true },
-    'START_AGENT',
-  ],
-  ['working, not a run-ci PR, commits not pushed', { stateFile: { state: 'working', tries: 1, pid: 42, seen }, alive: true, hasCommits: true }, 'WAIT'],
+  ['working, commits not delivered', { stateFile: { state: 'working', tries: 1, pid: 42, seen }, alive: true, hasCommits: true }, 'WAIT'],
   ['complete, target changed since seen', { lastChange: '2026-12-01T11:00:00Z', hasCommits: true, delivered: true }, 'START_AGENT'],
   ['complete, no commits, its comment posted', { stateFile: { state: 'complete', tries: 1, seen, finished: true } }, 'WAIT'],
   ['complete, no commits, its comment not posted', {}, 'COMMENT'],
@@ -70,7 +53,6 @@ test('The agent machine follows its inputs: the agent dying starts it again', as
     lastChange: from<string | undefined>(seen),
     hasCommits: from(false),
     delivered: from(false),
-    pushesEarly: from(false),
   });
   const emitted: AgentState[] = [];
   for await (const state of states) {

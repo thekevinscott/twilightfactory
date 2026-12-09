@@ -1,6 +1,8 @@
 import type { Octokit } from '@octokit/rest';
 
 const BRANCH = 'main';
+// The gate trains replaced; a ruleset that still requires it blocks every train PR (#1808).
+const RETIRED_CHECK = 'Main is green';
 const MAIN_REFS = new Set(['~DEFAULT_BRANCH', '~ALL', `refs/heads/${BRANCH}`]);
 
 interface Rule {
@@ -64,7 +66,7 @@ const withMergeCommits = (rule: Rule): Rule => {
 };
 
 const withCheck = (rule: Rule, check: string): Rule => {
-  const checks = ((rule.parameters?.required_status_checks ?? []) as StatusCheck[]).filter(({ context }) => context !== check);
+  const checks = ((rule.parameters?.required_status_checks ?? []) as StatusCheck[]).filter(({ context }) => context !== check && context !== RETIRED_CHECK);
   return {
     ...rule,
     parameters: { ...rule.parameters, strict_required_status_checks_policy: true, required_status_checks: [...checks, { context: check }] },
@@ -79,7 +81,8 @@ const inPlace = (rules: Rule[], check: string) => {
     pullRequest !== undefined &&
     (methods === undefined || methods.includes('merge')) &&
     checks?.strict_required_status_checks_policy === true &&
-    ((checks.required_status_checks ?? []) as StatusCheck[]).some(({ context }) => context === check)
+    ((checks.required_status_checks ?? []) as StatusCheck[]).some(({ context }) => context === check) &&
+    ((checks.required_status_checks ?? []) as StatusCheck[]).every(({ context }) => context !== RETIRED_CHECK)
   );
 };
 

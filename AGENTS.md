@@ -48,7 +48,7 @@ This repository merges by train (`merge = "train"` in `.twilightfactory.toml`, #
 
 A train that fails doesn't land. tf splits its pull requests into two fix trains, `train-fix-<N>`, each tested with its own pull request into `main`. A half that passes lands. A half that fails splits again, until a fix train holds one pull request: the culprit. tf starts the culprit's pull-request agent with the failing tests and their messages from that run, so it can check its fix with `tf test`. Once it pushes, it rides the regular train again (#1805).
 
-The repo also requires "Main is green". It fails every pull request while the last tests run on `main` is red. A pull request that fixes a red `main` gets the `run-ci` label, which judges it by its own tests run instead. It passes only when that run passes in full: no partial fixes (#1701). Until then the fixer stays on the same issue and pull request, and tf restarts it on each failed run. Don't add required checks or propose them.
+"Train tests" is the one required check. Don't add required checks or propose them.
 
 Open every PR body with one or two plain sentences on what the PR does and why, before the `Fixes #N` line. tf's review view shows that summary.
 
@@ -64,6 +64,7 @@ Agents don't wait on CI, and they don't touch GitHub: tf's mod refuses them `gh`
 With trains, `main` moves only on a green batch, so a failing `main` is rare: a flake, or a test that passes on `train` and fails on `main`. tf still tests `main` on a timer. When a tests run on `main` goes red, tf's fixer handles it. Nobody else does. A failed train is not a red `main`: it splits, and its culprit's agent fixes it.
 
 - The system machine reads FILE_ISSUE and tf files the issue labeled `red` and `claim`. Its issue machine starts the fixer on it, which finds the breaking change and fixes forward (`packages/state-machines/system/README.md`).
+- The fixer's pull request rides a train like any other. It gets no exemption and no run of its own (#1808).
 - No other agent and no orchestrator files issues for a red `main`, starts agents on it, or reports it to Kevin. The fixer never waits on him: one with no fix keeps working, or files and links a blocker.
 - STOP with a red issue open is correct, not a bug: the fixer is on it.
 - If you find `main` broken while working on something else, keep to your own change. Don't fix `main` in your PR, unless you are the fixer: every failure on `main` is the fixer's to fix, whether or not its branch caused it.
@@ -87,7 +88,6 @@ The orchestrator is the main Claude Code session Kevin talks to. It files issues
 - It never makes a worktree, commits, pushes or opens a pull request.
 - Any change, however small, becomes an issue. With auto-pickup on, tf's agents pick it up as filed. Add `claim` only to start one while auto-pickup is off.
 - An agent's report is a claim, not a fact. Before filing or relaying it, check its premise against Kevin's decisions: his issues, this file and the machine READMEs. When it conflicts with one, assume the agent is wrong and restore his design (#1236).
-- When it restarts the fixer, it briefs it on every failure in the fix PR's own run: the PR merges only once that run passes in full (#1701, #1844). It works out that list before its first comment, from the PR's run, not main's (#1665).
 
 ## Subagents
 

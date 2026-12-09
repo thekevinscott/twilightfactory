@@ -43,16 +43,6 @@ const pushHead = async (dir: string, branch: string) => {
   }
 };
 
-// A working agent's commits go as they are: no merge under the agent. A refused push waits for DELIVER, which merges
-// once the agent has finished (#1666).
-export const pushAsIs = async (dir: string, branch: string) => {
-  await pushHead(dir, branch).catch(error => {
-    if (!String(error).includes(REFUSED)) {
-      throw error;
-    }
-  });
-};
-
 // Agents have no GitHub access, so tf pushes what they committed. A branch that moved under the agent, or a commit it
 // rewrote after a push, gets the remote merged in; otherwise the push fails on every tick and nothing delivers (#1038).
 export const push = async (dir: string, branch: string) => {

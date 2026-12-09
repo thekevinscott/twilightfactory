@@ -1,7 +1,7 @@
 import { mkdirSync, utimesSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, test } from 'vitest';
-import { ownTestsFailed, tickPullRequest, tickPullRequests } from '../../../../packages/twilight-factory/src/pull-request-tick.ts';
+import { tickPullRequest, tickPullRequests } from '../../../../packages/twilight-factory/src/pull-request-tick.ts';
 import type { AgentRequest } from '../../../../packages/twilight-factory/src/agent-requests.ts';
 import { pullRequestAgentPrompt } from '../../../../packages/twilight-factory/src/pull-request-agent.ts';
 import { git, repo, type Request } from '../implementors/fakes.ts';
@@ -168,39 +168,12 @@ test("A bot's comment after tf's push leaves the pull request waiting (#799)", a
   expect(await tickPullRequest({ github: fake.github, repo, cwd: '.' }, pr())).toBe('WAIT');
 });
 
-// #893: a run-ci pull request is judged by its own tests run, so a failed one blocks it until an agent fixes it forward.
-const run = (status: string, conclusion: string | null, updatedAt = '2026-12-02T00:00:00Z') => ({
-  id: 1,
-  status,
-  conclusion,
-  head_sha: 'abc',
-  updated_at: updatedAt,
-});
-
-test('A run-ci pull request whose newest own tests run on its head failed enters the agent machine', async () => {
-  const fake = github({ runs: [run('completed', 'failure')] });
-  expect(await tickPullRequest({ github: fake.github, repo, cwd: '.' }, pr({ autoMerge: false, labels: ['run-ci'] }))).toBe('AGENT');
-  const listed = fake.requests.find(({ url }) => url.includes('/actions/workflows/tests.yml/runs'));
-  expect(new URL(String(listed?.url)).searchParams.get('head_sha')).toBe('abc');
-});
-
-test('A run-ci pull request whose newest own tests run timed out enters the agent machine', async () => {
-  const fake = github({ runs: [run('completed', 'timed_out')] });
-  expect(await tickPullRequest({ github: fake.github, repo, cwd: '.' }, pr({ autoMerge: false, labels: ['run-ci'] }))).toBe('AGENT');
-});
-
-test.each([
-  ['still running', [run('in_progress', null)]],
-  ['passed', [run('completed', 'success')]],
-  ['not started', []],
-])('A run-ci pull request whose newest own tests run is %s waits', async (_, runs) => {
-  const fake = github({ runs });
+// #1808: a train lands a pull request, so its own failed tests run neither blocks it nor starts its agent.
+test('A pull request with a failed tests run waits without reading its tests runs', async () => {
+  const fake = github({
+    runs: [{ id: 1, status: 'completed', conclusion: 'failure', head_sha: 'abc', updated_at: '2026-12-02T00:00:00Z' }],
+  });
   expect(await tickPullRequest({ github: fake.github, repo, cwd: '.' }, pr({ labels: ['run-ci'] }))).toBe('WAIT');
-});
-
-test('A pull request without run-ci waits without reading its tests runs', async () => {
-  const fake = github({ runs: [run('completed', 'failure')] });
-  expect(await tickPullRequest({ github: fake.github, repo, cwd: '.' }, pr())).toBe('WAIT');
   expect(paths(fake.requests).some(line => line.includes('/actions/'))).toBe(false);
 });
 
@@ -241,23 +214,4 @@ test("The agent's prompt names the PR's branches and carries its comments", () =
   expect(prompt).toContain('`fix-thing`');
   expect(prompt).toContain('Please rename it');
   expect(prompt).toContain('.state/pr/comment.md');
-});
-
-// #974: a run-ci PR's failed run counts only if it finished after tf last acted, so a tf comment stops the agent loop.
-const failedRun = (updatedAt: string) => ({ id: 1, status: 'completed', conclusion: 'failure', head_sha: 'abc', updated_at: updatedAt });
-const tfComment = (createdAt: string) => comment('<!-- tf:agent-comment -->\nCould not fix it.', createdAt);
-
-test("A run-ci pull request whose failed run completed before tf's latest comment waits", async () => {
-  const fake = github({ runs: [failedRun('2026-12-02T00:00:00Z')], comments: [tfComment('2026-12-03T00:00:00Z')] });
-  expect(await ownTestsFailed(fake.github, repo, pr({ labels: ['run-ci'] }))).toBe(false);
-});
-
-test("A run-ci pull request whose failed run completed after tf's latest push and comment counts it", async () => {
-  const fake = github({ runs: [failedRun('2026-12-04T00:00:00Z')], comments: [tfComment('2026-12-03T00:00:00Z')] });
-  expect(await ownTestsFailed(fake.github, repo, pr({ labels: ['run-ci'] }))).toBe(true);
-});
-
-test("A run-ci pull request whose failed run completed before tf's latest push waits", async () => {
-  const fake = github({ runs: [failedRun('2026-11-30T00:00:00Z')] });
-  expect(await ownTestsFailed(fake.github, repo, pr({ labels: ['run-ci'] }))).toBe(false);
 });

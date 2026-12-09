@@ -16,7 +16,7 @@ test('tf context describes each state machine and links its README', async () =>
     expect(stdout).toContain(`(../../state-machines/${machine}/README.md)`);
   }
   expect(stdout).not.toContain('## A failing main, end to end');
-  for (const term of ['FILE_ISSUE', 'CREATE_PR', '`run-ci`', '`tests.yml`']) {
+  for (const term of ['FILE_ISSUE', 'CREATE_PR', '`tests.yml`']) {
     expect(stdout).toContain(term);
   }
 });
