@@ -2,7 +2,6 @@ import { createReadStream } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import path from 'node:path';
 import type { LoopReads } from './active-session.js';
-import { chatAsk } from './review-chat.js';
 
 const IMAGE_TYPES: Record<string, string> = {
   png: 'image/png',
@@ -46,15 +45,6 @@ const answerReview = async (reviews: Reviews, method: string, hash: string, name
   createReadStream(image).pipe(res);
 };
 
-const answerChat = async (chat: NonNullable<LoopReads['chat']>, req: IncomingMessage, res: ServerResponse) => {
-  const ask = await chatAsk(req).catch(() => undefined);
-  if (ask === undefined) {
-    return json(res, 400, {});
-  }
-  const reply = await chat(ask).catch(() => undefined);
-  return reply ? json(res, 200, reply) : json(res, 502, { error: "Claude Code didn't answer" });
-};
-
 // The review site's routes with a path in them. False when the URL is none of them.
 export const answerReviewSite = async (reads: LoopReads | undefined, req: IncomingMessage, res: ServerResponse, url: URL) => {
   const [top, ...rest] = url.pathname.split('/').filter(Boolean).map(decodeURIComponent);
@@ -80,11 +70,6 @@ export const answerReviewSite = async (reads: LoopReads | undefined, req: Incomi
   if (top === 'issues' && rest.length === 2 && name === 'close' && Number.isInteger(issue) && issue > 0 && reads?.close && method === 'POST') {
     const pullRequests = (url.searchParams.get('pullRequests') ?? '').split(',').filter(Boolean).map(Number).filter(Number.isInteger);
     json(res, 200, await reads.close(issue, pullRequests));
-    return true;
-  }
-  // POST `/chat` asks Claude Code about the open card (#1628).
-  if (top === 'chat' && rest.length === 0 && reads?.chat && method === 'POST') {
-    await answerChat(reads.chat, req, res);
     return true;
   }
   return false;

@@ -74,6 +74,16 @@ program
   });
 
 program
+  .command('session-chat')
+  .description("print each message the review site's chat sends into this Claude Code session, one JSON line each")
+  .requiredOption('--session <pid>', 'the Claude Code process the mod runs in')
+  .requiredOption('--transcript <path>', "the session's transcript")
+  .action(async ({ session, transcript }: { session: string; transcript: string }) => {
+    const { relayChat } = await import('./session-chat-relay.js');
+    await relayChat(process.cwd(), session, transcript, line => process.stdout.write(`${line}\n`));
+  });
+
+program
   .command('close <issue> [pullRequests...]')
   .description('close an issue and the open pull requests that close it')
   .action(async (issue: string, pullRequests: string[]) => {

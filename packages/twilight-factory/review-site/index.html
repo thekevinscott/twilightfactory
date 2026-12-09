@@ -16,7 +16,7 @@
         <h2>chat</h2>
         <div class="chat-log" aria-live="polite"></div>
         <form class="prompt">
-          <textarea rows="3" aria-label="message" placeholder="Ask about this card (Shift+Enter for a new line)"></textarea>
+          <textarea rows="3" aria-label="message"></textarea>
           <button type="submit">Send</button>
         </form>
       </div>
@@ -190,7 +190,7 @@
         await load();
       });
 
-      mountChat(document.querySelector('.chat'), () => reviews[index]);
+      mountChat(document.querySelector('.chat'));
       mountPane(document.querySelector('.mod-pane'));
 
       const reload = () => load().catch(error => { main.textContent = error.message; });
