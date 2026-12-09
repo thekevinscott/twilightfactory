@@ -9,7 +9,7 @@ import { regularTrainPulls } from './train-suspects.js';
 
 type GitHub = ReturnType<typeof gh.client>;
 
-const STATES = { none: 'not started', running: 'testing', passed: 'passed', failed: 'failed' } as const;
+const STATES = { none: 'not started', running: 'testing', passed: 'passed', failed: 'failed', cancelled: 'cancelled' } as const;
 
 export interface SystemCell {
   number: number;

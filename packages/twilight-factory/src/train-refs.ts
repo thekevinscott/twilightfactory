@@ -49,6 +49,9 @@ export const runOf = (run: gh.Run | null): FixTrainInput['run'] => {
   if (run.status !== 'completed') {
     return 'running';
   }
+  if (!gh.tested(run)) {
+    return 'cancelled';
+  }
   return gh.isRed(run) ? 'failed' : 'passed';
 };
 
