@@ -24,7 +24,9 @@ flowchart TD
     N -- yes --> X[NEXT]
     N -- no --> W
     R -- no --> BH{Train behind main,<br/>or its CI cancelled?}
-    BH -- yes --> B
+    BH -- yes --> FR{CI failed with riders?}
+    FR -- no --> B
+    FR -- yes --> AM
     BH -- no --> AM{Auto-merge on?}
     AM -- no --> A[AUTO_MERGE]
     AM -- yes --> OK{CI passed?}
@@ -53,6 +55,7 @@ Decisions (the train epic and #1799):
 - (#2217) Unless enough pile up: once 3 candidate feeders wait behind a train in flight, or one has waited over 30 minutes since its head was committed, they start another train. It is built on main, not on `train`: main requires the check up to date (#1877), so a train stacked on `train` would be retested once `train` lands anyway, and rebuilt if it failed. Runners are no constraint. (Claude, #2217) 3 and 30 minutes were picked without measuring a train run.
 - After the train PR merges, the next tick has no train PR and builds the next train from main.
 - A train PR behind main, tested on an old main, is rebuilt from main and reruns before it can land.
+- (#2273) A failed train with riders is not rebuilt because main moved. It splits, or holds its one rider as the culprit, first, as it would on a current main: a failed run is never retried (#1961).
 - (#1978) One test run per train head: the "Train tests" run on its pull request, which is the run tf reads.
 - Everything is derived from git and GitHub; nothing is stored.
 - (#2232) A cancelled "Train tests" run counts as neither passed nor failed. The train is rebuilt so it runs again, and nothing splits; a fix train on the current main is rebuilt the same way.
