@@ -1,8 +1,7 @@
+/** The worker guard refuses `git push` only where it runs, not where a commit message quotes it (#1555). */
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from 'vitest';
-
-// #1555: the guard refuses git push only where it runs, not where a commit message quotes it.
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));
 const guard = `${root}packages/twilight-factory/mod/worker/tf-worker-guard.mjs`;
@@ -13,6 +12,10 @@ const run = (command: string) =>
     encoding: 'utf8',
   });
 
+/**
+ * A `Red:` section often quotes a rejected push. Quoted in `-m`, in backticks, or in a heredoc message, it is text and the commit
+ * goes through.
+ */
 test.each([
   'git commit -m "Red: ... git push origin x rejected"',
   "git commit -m 'Red: ... git push origin x rejected'",
@@ -24,6 +27,7 @@ test.each([
   expect(run(command).status).toBe(0);
 });
 
+/** A real push is refused, whether chained after a commit or run through `$(...)` or backticks. */
 test.each([
   'git push origin x',
   'git commit -m "done" && git push origin x',

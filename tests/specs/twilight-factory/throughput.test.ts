@@ -1,3 +1,4 @@
+/** `tf throughput` is read from the merges on `main` alone, so it needs no stored state and no GitHub (#1646). */
 import { execFile, execFileSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -19,7 +20,10 @@ const merged = (cwd: string, branch: string, pullRequest: number, lines: number,
 const throughput = async (cwd: string, ...args: string[]) =>
   (await promisify(execFile)(cli[0], [...cli.slice(1), 'throughput', ...args], { cwd, encoding: 'utf8' })).stdout;
 
-// #1646: throughput is read from the merges on main alone, so it needs no stored state and no GitHub.
+/**
+ * Per day: merges, distinct issues, lines changed and the median gap between merges. A merge from a branch that isn't `issue-<N>`
+ * counts with no issue.
+ */
 test('tf throughput counts merges, issues, lines and the gap between merges on main per day', async () => {
   const cwd = gitRepo();
   merged(cwd, 'issue-5', 7, 10, '2026-12-07T10:00:00Z');
@@ -39,6 +43,7 @@ test('tf throughput counts merges, issues, lines and the gap between merges on m
   ]);
 });
 
+/** Without `--json`, each day prints as one aligned row, with the gap in minutes. */
 test('tf throughput prints a row per day', async () => {
   const cwd = gitRepo();
   merged(cwd, 'issue-5', 7, 10, '2026-12-07T10:00:00Z');
