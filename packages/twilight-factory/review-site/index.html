@@ -190,7 +190,7 @@
         await load();
       });
 
-      mountChat(document.querySelector('.chat'), () => reviews[index]);
+      mountChat(document.querySelector('.chat'));
       mountPane(document.querySelector('.mod-pane'));
 
       const reload = () => load().catch(error => { main.textContent = error.message; });
