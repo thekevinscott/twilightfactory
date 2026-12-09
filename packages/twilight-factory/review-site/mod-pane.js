@@ -31,8 +31,9 @@ export { hasPullRequest } from '../mod/hooks/pane-look.ts';
 // tf's mod pane drawn from the loop's snapshot, as mod/hooks/status-row.tsx and issue-list.tsx draw it in the terminal
 // (#2103), with the labels, icons and colours of the module they share (#2124).
 
-// A theme name from the mod's Text props, as a class. A fading row's colour is drawn inline instead.
-const tone = ({ color, dimColor } = {}) => [color && !color.startsWith('#') ? `tone-${color}` : '', dimColor ? 'dim' : ''].filter(Boolean).join(' ');
+// The mod's Text style props, as classes. A fading row's colour is drawn inline instead.
+const tone = ({ color, dimColor, bold } = {}) =>
+  [color && !color.startsWith('#') ? `tone-${color}` : '', dimColor ? 'dim' : '', bold ? 'bold' : ''].filter(Boolean).join(' ');
 
 const fadeAttrs = ({ color, fade } = {}) => (fade === undefined ? '' : ` data-fade="${fade}" style="color: ${color}"`);
 
