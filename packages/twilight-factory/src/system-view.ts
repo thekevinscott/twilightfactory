@@ -1,6 +1,7 @@
 import * as gh from 'twilight-gh';
 import { FIX_TRAIN_PREFIX, fixTrainState, TRAIN_WORKFLOW } from './fix-train.js';
-import { hasRef, isAncestor, isFeeder, isTrain, leftOutHeads, MAIN, membersOf, runOf, TRAIN_BRANCH } from './train.js';
+import { leftOutHeads } from './train.js';
+import { hasRef, isAncestor, isFeeder, isTrain, MAIN, membersOf, runOf, TRAIN_BRANCH } from './train-refs.js';
 import { regularTrainPulls } from './train-suspects.js';
 
 // The review site's system tab (#1926): each open train pull request as a lane of its riders, and every other open
