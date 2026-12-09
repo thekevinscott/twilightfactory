@@ -1,8 +1,9 @@
 /**
  * The review site's mod pane takes the mod pane's keys (#2104), part of the epic that makes the site a browser copy of
- * Claude Code with the pane. Up from an empty prompt takes the pane, the arrows move its ring, Enter opens, and the row
- * keys start an agent, close, discuss and expand as mod/hooks/keys.ts does, through tf's loop at /api. A click rings a
- * row and the command bar under the list does each key's work, so the mouse reaches all of it.
+ * Claude Code with the pane. Up from an empty prompt takes the pane, the arrows move its ring, Enter opens the issue in
+ * the pane (#2119), and the row keys start an agent, close, discuss and expand as mod/hooks/keys.ts does, through tf's
+ * loop at /api. A click opens a row's issue too, back leaves that row ringed, and the command bar under the list does
+ * each key's work, so the mouse reaches all of it.
  */
 import { type ChildProcess, spawn } from 'node:child_process';
 import { mkdtempSync, writeFileSync } from 'node:fs';
@@ -84,6 +85,12 @@ const openSite = async () => {
     posted.push({ url: `${pathname}${search}`, body: route.request().postData() ?? '' });
     return route.fulfill({ status: 200, contentType: 'application/json', body: '{}' });
   });
+  await page.route('**/api/issue?*', route => {
+    const number = Number(new URL(route.request().url()).searchParams.get('number'));
+    const issue = SNAPSHOT.issues.find(each => each.number === number);
+    const detail = { number, title: issue?.title ?? '', url: '', state: 'open', author: 'kevin', labels: [], body: '', comments: [] };
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(detail) });
+  });
   await page.route('**/api/chat', route => {
     posted.push({ url: '/api/chat', body: route.request().postData() ?? '' });
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ reply: 'It asks this.', session: 's' }) });
@@ -97,6 +104,12 @@ const ringed = (page: Page) => page.locator('.mod-pane .ringed').evaluateAll(row
 
 const rowNumbers = (page: Page) => page.locator('.mod-pane .issue-row').evaluateAll(rows => rows.map(row => (row as HTMLElement).dataset.number));
 
+const openedIssue = async (page: Page) => {
+  const heading = page.locator('.mod-pane .issue-view h2');
+  await heading.waitFor({ timeout: WAIT_MS });
+  return heading.textContent();
+};
+
 const takePane = async (page: Page) => {
   await page.locator('.chat textarea').focus();
   await page.keyboard.press('ArrowUp');
@@ -104,7 +117,7 @@ const takePane = async (page: Page) => {
 
 /** The keys, from the prompt: each does what the terminal pane's does. */
 describe('The browser pane takes the mod pane keys', () => {
-  /** Up from the empty prompt rings the newest open issue; the arrows move the ring and Enter opens the issue's page. */
+  /** Up from the empty prompt rings the newest open issue; the arrows move the ring and Enter opens the issue in the pane. */
   test('Up takes the pane, arrows move the ring and Enter opens the issue', async () => {
     const { page } = await openSite();
     await takePane(page);
@@ -123,7 +136,10 @@ describe('The browser pane takes the mod pane keys', () => {
     await takePane(page);
     await page.keyboard.press('ArrowDown');
     await page.keyboard.press('Enter');
-    await page.waitForURL(/\/issues\/8\/?$/, { timeout: WAIT_MS });
+    expect(await openedIssue(page)).toBe('#8 Asks Kevin');
+    await page.keyboard.press('Escape');
+    await page.locator('.mod-pane .issue-row[data-number="8"]').waitFor({ timeout: WAIT_MS });
+    expect(await ringed(page)).toEqual(['#8']);
   }, 60_000);
 
   /** Up with text in the prompt stays in the prompt, as Claude Code's own history key does. */
@@ -157,21 +173,22 @@ describe('The browser pane takes the mod pane keys', () => {
   }, 60_000);
 });
 
-/** The mouse: a click rings a row, the command bar does the row keys, and a double click opens it. */
-test('A click rings a row and the command bar does its keys', async () => {
+/** The mouse: a click opens a row's issue, back leaves the row ringed, and the command bar does the row keys. */
+test('A click opens a row, back rings it and the command bar does its keys', async () => {
   const { page, posted } = await openSite();
   await page.locator('.mod-pane .issue-row[data-number="6"] .title').click();
+  expect(await openedIssue(page)).toBe('#6 Nobody yet');
+  await page.locator('.mod-pane .issue-view [data-back]').click();
   expect(await ringed(page)).toEqual(['#6']);
   expect(await page.locator('.mod-pane .command-bar button').allInnerTexts()).toEqual(['a start an agent', 'x close']);
   await page.locator('.mod-pane .command-bar button[data-key="a"]').click();
   await expect.poll(() => posted.map(({ url }) => url), { timeout: WAIT_MS }).toEqual(['/api/issues/6/start']);
 
   await page.locator('.mod-pane .issue-row[data-number="9"] .title').click();
+  expect(await openedIssue(page)).toBe('#9 An epic');
+  await page.locator('.mod-pane .issue-view [data-back]').click();
   await page.locator('.mod-pane .command-bar button[data-key="e"]').click();
   expect(await rowNumbers(page)).toEqual(['9', '10', '8', '6', '5']);
-
-  await page.locator('.mod-pane .issue-row[data-number="5"] .title').dblclick();
-  await page.waitForURL(/\/issues\/5\/?$/, { timeout: WAIT_MS });
 }, 60_000);
 
 /** x reaches tf's loop: POST /issues/<N>/close closes the issue and the pull requests the page names. */
