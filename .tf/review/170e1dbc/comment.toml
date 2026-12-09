@@ -1,0 +1,14 @@
+target = "pr"
+commit = "3e34e7b9"
+level = 2
+comment = """
+The review site's key cookie now lasts 400 days instead of ending when the browser closes. Once you open the URL tf prints in a browser, the plain review address (what the address bar shows, and what a bookmark or restored tab holds) can chat and act in that browser until the GitHub token changes. A failed chat send now shows the reason the server gave, such as "Open the review site from the URL tf prints to act on it", instead of always saying no session runs.
+
+Why: #2223. Sends failed while a session ran, and the page blamed the session.
+
+Flagged because "as Kevin opens it" was a guess: I took it as a page reopened at its plain address after the browser restarted. A browser that has never opened tf's keyed URL still can't send, by design of #2148; it now says so. Also a longer-lived cookie means a stolen browser profile keeps write access longer. Two gaps stay: the review server prints a URL with no key if it starts while the loop is down, and a token change makes old cookies stale.
+
+Check that the chat sends from your usual tab. If it says to open tf's URL, open it once from the pane.
+"""
+source = "issue #2223"
+created = 2026-12-09T17:21:02Z

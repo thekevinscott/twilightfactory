@@ -114,11 +114,11 @@ export const fixTrainCurrent = async (cwd: string, branch: string): Promise<bool
 type GitHub = ReturnType<typeof gh.client>;
 
 // Opens the branch's pull request into main with auto-merge on; a branch that has one keeps it, as a force-push updates it.
-export const openFixTrain = async (github: GitHub, repo: string, branch: string, pulls: number[]) => {
+export const openFixTrain = async (github: GitHub, repo: string, branch: string, pulls: number[], why = 'split from a failed train') => {
   const list = ascending(pulls)
     .map(pull => `- #${pull}`)
     .join('\n');
-  const body = `A fix train: main with these pull requests, split from a failed train.\n\n${list}`;
+  const body = `A fix train: main with these pull requests, ${why}.\n\n${list}`;
   const opened = await gh
     .openPullRequest(github, repo, { head: branch, base: 'main', title: `Fix train ${branch}`, body })
     .catch((error: { status?: number }) => {

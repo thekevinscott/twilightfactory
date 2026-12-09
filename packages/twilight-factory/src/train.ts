@@ -4,7 +4,7 @@ import path from 'node:path';
 import * as gh from 'twilight-gh';
 import { type Feeder, type Train, trainState } from 'twilight-train-machine';
 import { type Config, loadConfig } from './config.js';
-import { buildFixTrain, fixTrainState, identity, splitFailedTrain, TRAIN_WORKFLOW } from './fix-train.js';
+import { buildFixTrain, fixTrainState, identity, openFixTrain, splitFailedTrain, TRAIN_WORKFLOW } from './fix-train.js';
 import { fixTrainInput } from './fix-train-input.js';
 import { heldBranches, heldCulprits, holdCulprit, releaseHeld } from './held-culprit.js';
 import { fetchRefs, git, hasRef, isAncestor, isFeeder, isTrain, lines, MAIN, membersOf, TRAIN, TRAIN_BRANCH, TRAIN_CHECK } from './train-refs.js';
@@ -208,6 +208,7 @@ export const trainTick = async ({ cwd, github, repo, config = () => loadConfig(c
         head: headSha,
         merged: await isAncestor(cwd, headSha, MAIN),
         conflicting: conflicting.has(number),
+        waited: Date.now() - Number(await git(cwd, 'log', '-1', '--format=%ct', headSha)) * 1000,
       })),
   );
   const train = open && (await hasRef(cwd, TRAIN)) ? await trainOf({ cwd, github, repo }, open) : null;
@@ -216,12 +217,27 @@ export const trainTick = async ({ cwd, github, repo, config = () => loadConfig(c
     const candidates = feeders.filter(f => !(f.merged || f.conflicting)).toSorted((a, b) => a.number - b.number);
     await build({ cwd, github, repo }, candidates, open);
   }
+  if (state === 'NEXT' && train) {
+    await startNextTrain({ cwd, github, repo }, feeders, train.riders);
+  }
   if (state === 'AUTO_MERGE' && open) {
     await gh.enableAutoMerge(github, { nodeId: open.nodeId, draft: open.draft });
   }
   if (state === 'WAIT' && open && train?.ci === 'failure' && !train.behind) {
     await unloadFailedTrain({ cwd, github, repo }, open.headSha, train.riders, listed);
   }
+};
+
+// The pull requests waiting behind a train in flight ride their own, on main, as a fix train does (#2217). Once it
+// opens they count as suspects, so the regular train leaves them out until it lands or they leave it.
+const startNextTrain = async ({ cwd, github, repo }: Context, feeders: Pull[], onTrain: string[]) => {
+  const riding = new Set(onTrain);
+  const waiting = feeders.filter(f => !(f.merged || f.conflicting || riding.has(f.head))).map(({ number }) => number);
+  if (waiting.length === 0) {
+    return;
+  }
+  const branch = await buildFixTrain(cwd, waiting);
+  await openFixTrain(github, repo, branch, waiting, 'started while another train was testing');
 };
 
 // Several riders split into two fix trains; a lone one, the culprit, is held at the failed head.
