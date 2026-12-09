@@ -1,7 +1,7 @@
 /**
  * A long chat must not hold up the rest of the review page (#2247). On 2026-12-09 the pane's first row took 17 to 19 s
  * to appear while the page replayed a long session's transcript, though the pane's own data came back in 0.5 s. The
- * pane's list and the first review card draw within about 2 s of load, however long the chat is.
+ * pane's list and the first review card draw within about 2 s of load, however long the chat is. The page opens on the review tab, so the mod tab's row is drawn but hidden (#2182).
  */
 import { type ChildProcess, spawn } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
@@ -110,7 +110,7 @@ test('The review site draws the pane and the first card within 2 s however long 
   });
   await page.goto(url);
   await page.locator('.chat-log .message').filter({ hasText: /^799 / }).waitFor({ state: 'attached', timeout: WAIT_MS });
-  await page.locator('.mod-pane .issue-row[data-number="6"]').waitFor({ timeout: WAIT_MS });
+  await page.locator('.mod-pane .issue-row[data-number="6"]').waitFor({ state: 'attached', timeout: WAIT_MS });
   await page.locator('#reviews article.card').waitFor({ timeout: WAIT_MS });
   await expect.poll(() => page.evaluate(() => Object.keys((globalThis as unknown as { drawn: object }).drawn).length), { timeout: WAIT_MS }).toBe(2);
   const drawn = await page.evaluate(() => (globalThis as unknown as { drawn: { row: number; card: number } }).drawn);
