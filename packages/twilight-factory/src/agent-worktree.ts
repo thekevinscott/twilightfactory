@@ -103,7 +103,12 @@ export const ensureDetachedWorktree = async (cwd: string, dir: string) => {
 // For a worktree whose agent is gone: what it left half done goes with it.
 export const dropWorktree = async (cwd: string, dir: string, branch: string) => {
   await serially(async () => {
-    await git(cwd, 'worktree', 'remove', '--force', dir);
+    // The merged-worktree sweep may have removed it first (#2242).
+    if (existsSync(dir)) {
+      await git(cwd, 'worktree', 'remove', '--force', dir);
+    } else {
+      await git(cwd, 'worktree', 'prune');
+    }
     await git(cwd, 'branch', '-D', branch).catch(() => undefined);
   });
 };
