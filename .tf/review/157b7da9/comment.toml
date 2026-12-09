@@ -1,0 +1,15 @@
+target = "file"
+commit = "92d849ed"
+file = "packages/twilight-factory/review-site/issue.js"
+line = 17
+column = 1
+level = 3
+comment = """
+The issue page shows start agent on any open issue that no pull request closes (#2105). The mod also hides it while an agent already works on the issue and on epics, but the page reads only the issue itself, which says neither.
+
+Flagged as a known gap. If it matters, a press on an epic or an issue whose agent is at work adds `claim` again, which does nothing harmful but offers a button the mod would not.
+
+Nothing to check unless the extra button gets in the way; then the page can read the pane's issue list for the same check.
+"""
+source = "issue #2105"
+created = 2026-12-09T14:27:34Z

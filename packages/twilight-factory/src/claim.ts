@@ -25,25 +25,32 @@ const states = async (cwd: string, number: number) => {
   return Promise.all([readState(path.join(dir, ISSUE_STATE_FILE)), readState(path.join(dir, PULL_REQUEST_STATE_FILE))]);
 };
 
-export const claimIssue = async (cwd: string, number: number, connect = signedIn, started = false) => {
+type Connect = (cwd: string) => Promise<{ github: ReturnType<typeof gh.client>; repo: string }>;
+
+// Throws when GitHub refuses, for a caller that answers with the error: the loop, for the review site (#2105).
+export const claim = async (cwd: string, number: number, connect: Connect = signedIn, started = false) => {
+  const { github, repo } = await connect(cwd);
+  await gh.addLabel(github, repo, number, 'claim');
+  if (started) {
+    return;
+  }
+  const [issue, pullRequest] = await states(cwd, number).catch(() => [undefined, undefined]);
+  if (issue?.state === 'working' || pullRequest?.state === 'working') {
+    return;
+  }
+  const open = issue?.state === 'complete' ? (await gh.issuePullRequests(github, repo, number).catch(() => [])).find(({ merged }) => !merged) : undefined;
+  if (open) {
+    await gh.commentOnIssue(github, repo, open.number, RECLAIM_PR);
+    return;
+  }
+  if (issue?.finished === true) {
+    await gh.commentOnIssue(github, repo, number, RECLAIM);
+  }
+};
+
+export const claimIssue = async (cwd: string, number: number, connect: Connect = signedIn, started = false) => {
   try {
-    const { github, repo } = await connect(cwd);
-    await gh.addLabel(github, repo, number, 'claim');
-    if (started) {
-      return;
-    }
-    const [issue, pullRequest] = await states(cwd, number).catch(() => [undefined, undefined]);
-    if (issue?.state === 'working' || pullRequest?.state === 'working') {
-      return;
-    }
-    const open = issue?.state === 'complete' ? (await gh.issuePullRequests(github, repo, number).catch(() => [])).find(({ merged }) => !merged) : undefined;
-    if (open) {
-      await gh.commentOnIssue(github, repo, open.number, RECLAIM_PR);
-      return;
-    }
-    if (issue?.finished === true) {
-      await gh.commentOnIssue(github, repo, number, RECLAIM);
-    }
+    await claim(cwd, number, connect, started);
   } catch (error) {
     process.stderr.write(`tf: couldn't claim #${number}: ${error instanceof Error ? error.message : String(error)}\n`);
     process.exitCode = 1;

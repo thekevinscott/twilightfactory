@@ -1,13 +1,15 @@
 @layer review {
   :root {
     color-scheme: dark;
-    --night: rgb(11 10 26);
-    --ink: rgb(236 232 255);
-    --muted: rgb(179 171 217);
-    --rule: rgb(167 150 255 / 18%);
-    --paper: rgb(22 16 50 / 88%);
+    /* Claude Code's dark theme. */
+    --night: rgb(24 24 24);
+    --ink: rgb(255 255 255);
+    --muted: rgb(153 153 153);
+    --rule: rgb(136 136 136 / 35%);
+    --prompt: rgb(136 136 136);
+    --claude: rgb(215 119 87);
+    --paper: rgb(255 255 255 / 4%);
     --mono: ui-monospace, "JetBrains Mono", "SFMono-Regular", Menlo, Consolas, monospace;
-    --sans: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
   }
 
   * {
@@ -18,11 +20,8 @@
     margin: 0;
     min-block-size: 100vh;
     color: var(--ink);
-    font: 15px / 1.55 var(--sans);
-    background:
-      radial-gradient(ellipse 80% 40% at 50% 100%, rgb(255 138 61 / 22%), transparent 70%),
-      linear-gradient(180deg, rgb(11 10 26) 0%, rgb(24 18 58) 40%, rgb(44 29 88) 75%, rgb(74 37 85) 100%) fixed;
-    background-color: var(--night);
+    font: 14px / 1.5 var(--mono);
+    background: var(--night);
   }
 
   main {
@@ -271,7 +270,7 @@
   .diff .inline-comment td {
     border-block: 1px solid var(--lamp);
     background: var(--paper);
-    font-family: var(--sans);
+    font-family: var(--mono);
     white-space: normal;
   }
 

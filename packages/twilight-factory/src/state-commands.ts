@@ -13,6 +13,16 @@ export const registerStateCommands = (program: Command) => {
     });
 
   program
+    .command('pane')
+    .description("print the mod pane's snapshot: the state, settings and scheduled agents, changing nothing")
+    .requiredOption('--json', 'as JSON')
+    .option('--session <pid>', 'the Claude Code process asking, so the answer says whether it may write')
+    .action(async ({ session }: { session?: string }) => {
+      const { loopPane } = await import('./loop-asks.js');
+      process.stdout.write(`${JSON.stringify(await loopPane(process.cwd(), session), null, 2)}\n`);
+    });
+
+  program
     .command('issue <number>')
     .description('print one issue with its body and comments, changing nothing')
     .requiredOption('--json', 'as JSON')

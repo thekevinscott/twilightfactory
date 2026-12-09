@@ -34,8 +34,8 @@ const crashing = `process.stderr.write(${JSON.stringify(
   ].join('\n'),
 )});\nprocess.exit(1);\n`;
 
-// `tf state` never answers; every other command exits at once.
-const hanging = "if (process.argv[2] === 'state') { setTimeout(() => undefined, 600_000); } else { process.exit(1); }\n";
+// `tf pane` never answers; every other command exits at once.
+const hanging = "if (process.argv[2] === 'pane') { setTimeout(() => undefined, 600_000); } else { process.exit(1); }\n";
 
 const rowOf = (term: ReturnType<typeof startClaude>, text: string) => term.getByText(text).cells[0]?.row ?? -1;
 
