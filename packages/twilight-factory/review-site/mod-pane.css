@@ -81,16 +81,11 @@
     text-overflow: ellipsis;
   }
 
-  :is(.mod-pane, .status-bar) .review-cell {
-    display: flex;
-    flex: 1 0 auto;
-    justify-content: center;
-    padding-inline: calc(2 * var(--cell));
-  }
-
   :is(.mod-pane, .status-bar) .right-cell {
     display: flex;
     flex: none;
+    margin-inline-start: auto;
+    padding-inline-start: calc(2 * var(--cell));
     gap: calc(2 * var(--cell));
   }
 

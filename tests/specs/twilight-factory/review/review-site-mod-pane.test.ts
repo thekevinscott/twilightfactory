@@ -86,7 +86,10 @@ const openSite = async (states: object[] = [SNAPSHOT]) => {
 
 const rowNumbers = (page: Page) => page.locator('.mod-pane .issue-row').evaluateAll(rows => rows.map(row => (row as HTMLElement).dataset.number));
 
-/** The status row reads main's state with its icon and dot, then review, release, the robot and settings. */
+/**
+ * The status row reads main's state with its icon and dot, then release, the robot and settings. It has no review
+ * button: review is the right pane's `review` tab (#2186).
+ */
 test('The review site draws the mod pane status row in its top row', async () => {
   const page = await openSite();
   const status = page.locator('header.status-bar .status-row');
@@ -95,7 +98,7 @@ test('The review site draws the mod pane status row in its top row', async () =>
   expect(await status.locator('.dot').textContent()).toBe('◯');
   expect(await status.locator('.dot').getAttribute('class')).toContain('tone-error');
   expect(await status.locator('.state').textContent()).toBe('fixing #7');
-  expect(await status.locator('button').allInnerTexts()).toEqual(['fixing #7', 'review', 'release due', '🤖', '⚙']);
+  expect(await status.locator('button').allInnerTexts()).toEqual(['fixing #7', 'release due', '🤖', '⚙']);
   expect(await status.locator('button', { hasText: 'release due' }).locator('span').getAttribute('class')).toContain('tone-warning');
 }, 60_000);
 
