@@ -1,7 +1,7 @@
-import { execFile } from "node:child_process";
-import { promisify } from "node:util";
-import type * as gh from "twilight-gh";
-import { PushRefused } from "./push-refused.js";
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import type * as gh from 'twilight-gh';
+import { PushRefused } from './push-refused.js';
 
 export type Action = () => Promise<void>;
 
@@ -10,33 +10,47 @@ export const nothing: Action = async () => undefined;
 export type GitHub = ReturnType<typeof gh.client>;
 
 export const git = async (cwd: string, ...args: string[]) =>
-  (await promisify(execFile)("git", args, { cwd, env: { ...process.env, GIT_TERMINAL_PROMPT: "0" } })).stdout.trim();
+  (await promisify(execFile)('git', args, { cwd, env: { ...process.env, GIT_TERMINAL_PROMPT: '0' } })).stdout.trim();
 
 // The merge of the remote branch conflicted and was aborted; the agent restarts to resolve it (#1040).
 export class MergeConflict extends Error {}
 
 // Git prints this whenever the push reached a decision; a push that never got there, such as offline, keeps throwing
 // so it doesn't use up the agent's tries.
-const REFUSED = "failed to push some refs";
+const REFUSED = 'failed to push some refs';
 
 const refused = (error: unknown) =>
   String(error).includes(REFUSED) ? new PushRefused(String((error as { stderr?: unknown }).stderr ?? error).trim(), { cause: error }) : error;
 
 const landed = async (dir: string, branch: string) => {
-  const [remote = ""] = (await git(dir, "ls-remote", "origin", `refs/heads/${branch}`).catch(() => "")).split(/\s/);
-  if (remote === "" || remote !== (await git(dir, "rev-parse", "HEAD"))) { return false; }
-  await git(dir, "fetch", "-q", "origin", `+refs/heads/${branch}:refs/remotes/origin/${branch}`).catch(() => undefined);
+  const [remote = ''] = (await git(dir, 'ls-remote', 'origin', `refs/heads/${branch}`).catch(() => '')).split(/\s/);
+  if (remote === '' || remote !== (await git(dir, 'rev-parse', 'HEAD'))) {
+    return false;
+  }
+  await git(dir, 'fetch', '-q', 'origin', `+refs/heads/${branch}:refs/remotes/origin/${branch}`).catch(() => undefined);
   return true;
 };
 
 // A push refused on a stale expected value, after another push of the same commit landed, is delivered (#1534).
 const pushHead = async (dir: string, branch: string) => {
   try {
-    return await git(dir, "push", "-q", "origin", `HEAD:refs/heads/${branch}`);
+    return await git(dir, 'push', '-q', 'origin', `HEAD:refs/heads/${branch}`);
   } catch (error) {
-    if (String(error).includes(REFUSED) && (await landed(dir, branch))) { return ""; }
+    if (String(error).includes(REFUSED) && (await landed(dir, branch))) {
+      return '';
+    }
     throw error;
   }
+};
+
+// A working agent's commits go as they are: no merge under the agent. A refused push waits for DELIVER, which merges
+// once the agent has finished (#1666).
+export const pushAsIs = async (dir: string, branch: string) => {
+  await pushHead(dir, branch).catch(error => {
+    if (!String(error).includes(REFUSED)) {
+      throw error;
+    }
+  });
 };
 
 // Agents have no GitHub access, so tf pushes what they committed. A branch that moved under the agent, or a commit it
@@ -45,19 +59,23 @@ export const push = async (dir: string, branch: string) => {
   try {
     return await pushHead(dir, branch);
   } catch (error) {
-    if (!String(error).includes("[rejected]")) { throw refused(error); }
+    if (!String(error).includes('[rejected]')) {
+      throw refused(error);
+    }
   }
-  await git(dir, "fetch", "-q", "origin", `+refs/heads/${branch}:refs/remotes/origin/${branch}`);
+  await git(dir, 'fetch', '-q', 'origin', `+refs/heads/${branch}:refs/remotes/origin/${branch}`);
   try {
-    await git(dir, "merge", "-q", "--no-edit", `origin/${branch}`);
+    await git(dir, 'merge', '-q', '--no-edit', `origin/${branch}`);
   } catch (error) {
-    await git(dir, "merge", "--abort").catch(() => undefined);
+    await git(dir, 'merge', '--abort').catch(() => undefined);
     throw new MergeConflict(`merging origin/${branch} conflicts`, { cause: error });
   }
-  return pushHead(dir, branch).catch(error => { throw refused(error); });
+  return pushHead(dir, branch).catch(error => {
+    throw refused(error);
+  });
 };
 
 export const pushed = async (dir: string, branch: string) => {
-  const remote = await git(dir, "rev-parse", "-q", "--verify", `refs/remotes/origin/${branch}`).catch(() => undefined);
-  return remote !== undefined && remote === (await git(dir, "rev-parse", "HEAD"));
+  const remote = await git(dir, 'rev-parse', '-q', '--verify', `refs/remotes/origin/${branch}`).catch(() => undefined);
+  return remote !== undefined && remote === (await git(dir, 'rev-parse', 'HEAD'));
 };

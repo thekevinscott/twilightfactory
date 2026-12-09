@@ -46,7 +46,7 @@ const collect = (node: ts.Node, source: ts.SourceFile): Entry[] => {
       const name = child.arguments[0] && label(child.arguments[0], source);
       if (kind && name !== undefined) {
         if (kind === 'describe' || kind === 'suite') {
-          entries.push({ name, children: child.arguments.flatMap((arg) => collect(arg, source)) });
+          entries.push({ name, children: child.arguments.flatMap(arg => collect(arg, source)) });
         } else {
           entries.push({ name });
         }
@@ -67,9 +67,9 @@ const read = (dir: string): Spec[] => {
     return [];
   }
   return files
-    .filter((file) => file.endsWith('.test.ts'))
+    .filter(file => file.endsWith('.test.ts'))
     .sort()
-    .map((file) => {
+    .map(file => {
       const full = path.join(tests, dir, file);
       const source = ts.createSourceFile(full, readFileSync(full, 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
       const relative = file.split(path.sep).join('/');
@@ -80,14 +80,11 @@ const read = (dir: string): Spec[] => {
 
 export const specs = (): Spec[] => [...read('specs'), ...read('budget')];
 
-const escapeHtml = (text: string): string =>
-  text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const escapeHtml = (text: string): string => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 const list = (entries: Entry[]): string =>
   `<ul>${entries
-    .map((entry) =>
-      entry.children ? `<li><strong>${escapeHtml(entry.name)}</strong>${list(entry.children)}</li>` : `<li>${escapeHtml(entry.name)}</li>`,
-    )
+    .map(entry => (entry.children ? `<li><strong>${escapeHtml(entry.name)}</strong>${list(entry.children)}</li>` : `<li>${escapeHtml(entry.name)}</li>`))
     .join('')}</ul>`;
 
 // One line of raw HTML under v-pre, so names with braces, pipes or markdown pass through as written.
@@ -108,7 +105,7 @@ export const sidebar = (all: Spec[]): Item[] => {
     let items = root;
     const folders = parts.slice(0, -1);
     for (const part of folders) {
-      let group = items.find((item) => item.items && item.text === part);
+      let group = items.find(item => item.items && item.text === part);
       if (!group) {
         group = { text: part, collapsed: true, items: [] };
         items.push(group);

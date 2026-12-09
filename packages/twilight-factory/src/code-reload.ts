@@ -1,22 +1,24 @@
-import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
-import { codeVersion, loadedVersion, watchCode } from "./code-version.js";
+import type { ExtensionAPI, ExtensionContext } from '@earendil-works/pi-coding-agent';
+import { codeVersion, loadedVersion, watchCode } from './code-version.js';
 
 // tf's code on disk changed: Pi's reload runs the new code in this session (hot-reload.ts), and the chat stays.
 // Pi can't reload during a turn, so a reload then waits for the turn to end.
 export const codeReload = (pi: ExtensionAPI) => {
   let reloadWhenSettled = false;
   let stopWatching: (() => void) | undefined;
-  const reload = () => pi.sendUserMessage("/tf-reload", { expandPromptTemplates: true });
-  pi.registerCommand("tf-reload", {
+  const reload = () => pi.sendUserMessage('/tf-reload', { expandPromptTemplates: true });
+  pi.registerCommand('tf-reload', {
     description: "Reload tf's code",
     handler: (_args, ctx) => ctx.reload(),
   });
-  pi.on("agent_settled", () => {
-    if (!reloadWhenSettled) { return; }
+  pi.on('agent_settled', () => {
+    if (!reloadWhenSettled) {
+      return;
+    }
     reloadWhenSettled = false;
     reload();
   });
-  pi.on("session_shutdown", () => {
+  pi.on('session_shutdown', () => {
     stopWatching?.();
     stopWatching = undefined;
   });
@@ -25,9 +27,11 @@ export const codeReload = (pi: ExtensionAPI) => {
     // The reload replaces this extension, so it is asked for once.
     let asked = false;
     const reloadIfChanged = () => {
-      if (asked || codeVersion() === loadedVersion) { return; }
+      if (asked || codeVersion() === loadedVersion) {
+        return;
+      }
       asked = true;
-      onNotice("reloading: its code changed");
+      onNotice('reloading: its code changed');
       if (ctx.isIdle()) {
         reload();
       } else {

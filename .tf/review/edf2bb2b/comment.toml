@@ -1,0 +1,9 @@
+target = "file"
+commit = "1d6f5933"
+file = "tests/specs/twilight-factory/implementors/pull-request.test.ts"
+line = 25
+column = 1
+level = 2
+comment = "Specs changed to fit later issues: STOP_AGENT joins the action list (#1836), the other-branch DELIVER spec now checks for no writes since DELIVER reads whether the PR merged (#1806), and gh's readme check allows Biome's padded table cells (#1831)."
+source = "pr #1872"
+created = 2026-12-08T22:54:53Z

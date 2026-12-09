@@ -15,21 +15,32 @@ const NOW = Date.parse('2026-12-07T04:00:00Z');
 const DUE = '2026-12-07T03:00:00.000Z';
 const QA = { name: 'qa', cron: '0 3 * * *', label: 'qa' };
 
-const answering = (pulls: unknown[] = []) => fakeGitHub(({ url, body }) => {
-  if (url.endsWith('/graphql')) {
-    const query = String(body?.query);
-    if (query.includes('RepositoryId')) { return { data: { repository: { id: 'R_1' } } }; }
-    if (query.includes('PullRequestCreate')) { return { data: { createPullRequest: { pullRequest: { url: 'https://github.com/owner/name/pull/40' } } } }; }
-    return { data: {} };
-  }
-  const { pathname } = new URL(url);
-  if (pathname === '/repos/owner/name/pulls') { return pulls; }
-  if (pathname === '/repos/owner/name/pulls/40') { return { node_id: 'PR_40', draft: false }; }
-  if (pathname === '/repos/owner/name/issues') { return []; }
-  return {};
-});
+const answering = (pulls: unknown[] = []) =>
+  fakeGitHub(({ url, body }) => {
+    if (url.endsWith('/graphql')) {
+      const query = String(body?.query);
+      if (query.includes('RepositoryId')) {
+        return { data: { repository: { id: 'R_1' } } };
+      }
+      if (query.includes('PullRequestCreate')) {
+        return { data: { createPullRequest: { pullRequest: { url: 'https://github.com/owner/name/pull/40' } } } };
+      }
+      return { data: {} };
+    }
+    const { pathname } = new URL(url);
+    if (pathname === '/repos/owner/name/pulls') {
+      return pulls;
+    }
+    if (pathname === '/repos/owner/name/pulls/40') {
+      return { node_id: 'PR_40', draft: false };
+    }
+    if (pathname === '/repos/owner/name/issues') {
+      return [];
+    }
+    return {};
+  });
 
-const setup = () => {
+const setup = (failing = false) => {
   const { cwd, origin } = checkout();
   const pulls: unknown[] = [];
   const github = answering(pulls);
@@ -43,17 +54,29 @@ const setup = () => {
       branch: async (branch: string) =>
         (pulls as { number: number; state: string; merged_at: string | null; head: { ref: string; sha: string } }[])
           .filter(({ head }) => head.ref === branch)
-          .map(pr => ({ number: pr.number, branch: pr.head.ref, headSha: pr.head.sha, merged: pr.merged_at !== null, draft: false, url: '', closed: pr.state === 'closed' })),
+          .map(pr => ({
+            number: pr.number,
+            branch: pr.head.ref,
+            headSha: pr.head.sha,
+            merged: pr.merged_at !== null,
+            draft: false,
+            url: '',
+            closed: pr.state === 'closed',
+          })),
       refresh: () => undefined,
     },
-    launch: (name: string) => async (worktree: string, file: string) => { launched.push({ name, dir: worktree, stateFile: file }); },
+    launch: (name: string) => async (worktree: string, file: string) => {
+      launched.push({ name, dir: worktree, stateFile: file });
+    },
+    // #1625: whether main's tests are failing.
+    failing: async () => failing,
   };
   const dir = path.join(cwd, '.worktrees', 'agent-qa');
   const stateFile = path.join(dir, STATE_FILE);
   const readState = () => JSON.parse(readFileSync(stateFile, 'utf8'));
   const withState = (state: object) => writeFileSync(stateFile, JSON.stringify(state));
   const step = (now = NOW) => scheduledStep(context, QA, now);
-  return { cwd, origin, dir, stateFile, github, pulls, launched, readState, withState, step };
+  return { cwd, origin, dir, stateFile, github, pulls, launched, readState, withState, step, context };
 };
 
 const posted = (requests: ReturnType<typeof fakeGitHub>['requests']) =>
@@ -127,8 +150,7 @@ const report = (dir: string) => {
   writeFileSync(path.join(dir, '.state/issues/stale.md'), '# Help text is stale\n\nIt names a gone command.\n');
 };
 
-const filedIssues = (requests: ReturnType<typeof fakeGitHub>['requests']) =>
-  posted(requests).filter(({ path: url }) => url === '/repos/owner/name/issues');
+const filedIssues = (requests: ReturnType<typeof fakeGitHub>['requests']) => posted(requests).filter(({ path: url }) => url === '/repos/owner/name/issues');
 
 test('A finished run with commits and reports opens its pull request and files its issues on the same step', async () => {
   const { dir, github, readState, withState, step } = setup();
@@ -204,6 +226,22 @@ test('A scheduled run asks the mod for a subagent named by its agent', async () 
   const dir = mkdtempSync(path.join(tmpdir(), 'tf-request-'));
   const stateFile = path.join(dir, STATE_FILE);
   const lines: string[] = [];
-  await requestAgent(journalRequests(line => { lines.push(line); }), { kind: 'agent', name: 'qa' }, 50)(dir, stateFile, undefined);
+  await requestAgent(
+    journalRequests(line => {
+      lines.push(line);
+    }),
+    { kind: 'agent', name: 'qa' },
+    50,
+  )(dir, stateFile, undefined);
   expect(JSON.parse(lines[0]?.slice('agent: start '.length) ?? '')).toEqual({ kind: 'agent', name: 'qa', dir, stateFile });
+});
+
+// #1625: by default a scheduled agent doesn't run while main is failing; its fire waits until main is green.
+test('A fire while main is failing waits, unless the agent runs while main is failing', async () => {
+  const waiting = setup(true);
+  expect(await waiting.step()).toBe('WAIT');
+  expect(existsSync(waiting.stateFile)).toBe(false);
+  const running = setup(true);
+  expect(await scheduledStep(running.context, { ...QA, runWhileFailing: true }, NOW)).toBe('NEW_RUN');
+  expect(running.readState()).toEqual({ state: 'not-started', tries: 0, due: DUE });
 });

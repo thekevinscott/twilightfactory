@@ -28,7 +28,7 @@ test(`a write behind ${QUEUED} queued GraphQL queries of the loop answers within
   await Promise.all(queued);
   // biome-ignore lint/suspicious/noConsole: the CI log keeps the numbers, so the limit can be ratcheted from them.
   console.log(`write behind queued queries in ms: ${elapsed} (budget ${WAIT_MS})`);
-  expect(elapsed, 'ms for a write behind the loop\'s queries').toBeLessThanOrEqual(WAIT_MS);
+  expect(elapsed, "ms for a write behind the loop's queries").toBeLessThanOrEqual(WAIT_MS);
 });
 
 test(`/state's client answers ${QUEUED} GraphQL queries behind ${QUEUED} queued ones of the loop within ${WAIT_MS}ms`, { timeout: 30_000 }, async () => {
@@ -40,5 +40,5 @@ test(`/state's client answers ${QUEUED} GraphQL queries behind ${QUEUED} queued 
   await Promise.all(queued);
   // biome-ignore lint/suspicious/noConsole: the CI log keeps the numbers, so the limit can be ratcheted from them.
   console.log(`state reads behind queued queries in ms: ${elapsed} (budget ${WAIT_MS})`);
-  expect(elapsed, 'ms for /state\'s queries behind the loop\'s').toBeLessThanOrEqual(WAIT_MS);
+  expect(elapsed, "ms for /state's queries behind the loop's").toBeLessThanOrEqual(WAIT_MS);
 });

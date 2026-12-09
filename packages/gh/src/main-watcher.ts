@@ -1,33 +1,33 @@
-import { LRUCache } from "lru-cache";
-import type { Found, PollContext } from "./events.js";
-import { defineWatcher } from "./events.js";
-import { commitsSince, fixPassed } from "./fix.js";
-import { redFixes } from "./open-pull-requests.js";
-import { headSha, isGreen, isRed, listRuns, openRedIssues, picker, type Run, tested } from "./runs.js";
-import { testsDispatchFailed } from "./statuses.js";
+import { LRUCache } from 'lru-cache';
+import type { Found, PollContext } from './events.js';
+import { defineWatcher } from './events.js';
+import { commitsSince, fixPassed } from './fix.js';
+import { redFixes } from './open-pull-requests.js';
+import { headSha, isGreen, isRed, listRuns, openRedIssues, picker, type Run, tested } from './runs.js';
+import { testsDispatchFailed } from './statuses.js';
 
 // What tf's main machine reads, each the current value rather than a change.
 export interface MainValues {
   // The newest tested run of tests.yml on main; a job timeout reads as `timed_out`.
-  "main.run": Run | null;
+  'main.run': Run | null;
   // A day holds at most 24 plain runs, so the last measured run is within the newest 100.
-  "main.measured_run": Run | null;
+  'main.measured_run': Run | null;
   // The newest red run, whose kind the fix is confirmed with.
-  "main.red_run": Run | null;
+  'main.red_run': Run | null;
   // The newest green run, whose duration a run in progress is measured against.
-  "main.green_run": Run | null;
+  'main.green_run': Run | null;
   // The newest complete tested run, which a release is cut from.
-  "main.completed_run": Run | null;
-  "main.head": string;
-  "main.red_issues": number[];
+  'main.completed_run': Run | null;
+  'main.head': string;
+  'main.red_issues': number[];
   // Commits from `main.run`'s head to main's, while that run is complete; 0 otherwise.
-  "main.commits_since_run": number;
+  'main.commits_since_run': number;
   // While `main.run` failed and main's head moved: whether the head is the latest fix's code and its own run passed.
-  "main.fix_passed": boolean;
+  'main.fix_passed': boolean;
   // Whether GitHub refused tf's last dispatch of tests on main's head (#1343).
-  "main.dispatch_failed": boolean;
+  'main.dispatch_failed': boolean;
   // Open pull requests that close a red issue and lack run-ci.
-  "main.red_fixes": number[];
+  'main.red_fixes': number[];
 }
 
 // One base...head pair never changes its count, so each pair is compared once.
@@ -58,34 +58,40 @@ const read = async (context: PollContext, reads: ReturnType<typeof shared>, want
   const run = once(() => pick(tested));
   const commits = async () => {
     const [last, sha] = await Promise.all([run(), head()]);
-    if (last === null || last.status !== "completed") { return 0; }
+    if (last === null || last.status !== 'completed') {
+      return 0;
+    }
     const pair = `${repo}:${last.headSha}...${sha}`;
     const known = compared.get(pair);
-    if (known !== undefined) { return known; }
+    if (known !== undefined) {
+      return known;
+    }
     const count = await commitsSince(github, repo, last.headSha, sha).catch(() => undefined);
-    if (count === undefined) { return 1; }
+    if (count === undefined) {
+      return 1;
+    }
     compared.set(pair, count);
     return count;
   };
   const fixed = async () => {
     const [last, sha] = await Promise.all([run(), head()]);
-    const moved = last !== null && last.status === "completed" && last.conclusion !== "success" && last.headSha !== sha;
+    const moved = last !== null && last.status === 'completed' && last.conclusion !== 'success' && last.headSha !== sha;
     return moved && fixPassed(github, repo, sha);
   };
   const values: { [K in keyof MainValues]: () => Promise<MainValues[K]> } = {
-    "main.run": run,
-    "main.measured_run": () => pick(tested, "(measured)"),
-    "main.red_run": () => pick(isRed),
-    "main.green_run": () => pick(isGreen),
-    "main.completed_run": () => pick(listed => listed.status === "completed" && tested(listed)),
-    "main.head": head,
-    "main.red_issues": redIssues,
-    "main.commits_since_run": commits,
-    "main.fix_passed": fixed,
+    'main.run': run,
+    'main.measured_run': () => pick(tested, '(measured)'),
+    'main.red_run': () => pick(isRed),
+    'main.green_run': () => pick(isGreen),
+    'main.completed_run': () => pick(listed => listed.status === 'completed' && tested(listed)),
+    'main.head': head,
+    'main.red_issues': redIssues,
+    'main.commits_since_run': commits,
+    'main.fix_passed': fixed,
     // Only a GO state shows it, which the watcher can't tell, so a failed read shows no flag rather than failing the poll.
-    "main.dispatch_failed": async () => testsDispatchFailed(github, repo, await head()).catch(() => false),
+    'main.dispatch_failed': async () => testsDispatchFailed(github, repo, await head()).catch(() => false),
     // Only labels the fixes, so its failed read must not fail the poll that main's state reads from.
-    "main.red_fixes": async () => redFixes(github, repo, await redIssues()).catch(() => []),
+    'main.red_fixes': async () => redFixes(github, repo, await redIssues()).catch(() => []),
   };
   const types = (Object.keys(values) as (keyof MainValues)[]).filter(wanted);
   const found = await Promise.all(types.map(type => values[type]()));
@@ -100,7 +106,9 @@ export const mainWatcher = () => {
   let previous: ReturnType<typeof shared> | undefined;
   const changed = async (context: PollContext): Promise<Found[]> => {
     for (const type of last.keys()) {
-      if (context.since === null || !context.listens(type)) { last.delete(type); }
+      if (context.since === null || !context.listens(type)) {
+        last.delete(type);
+      }
     }
     // A catch-up poll reads only the newly listened types, from the last poll's listing and head (#1390).
     const catchUp = context.catchUp === true && previous !== undefined;
@@ -109,7 +117,9 @@ export const mainWatcher = () => {
     previous = reads;
     return Object.entries(values).flatMap(([type, data]) => {
       const seen = JSON.stringify(data);
-      if (last.get(type) === seen) { return []; }
+      if (last.get(type) === seen) {
+        return [];
+      }
       last.set(type, seen);
       changes += 1;
       return [{ type, key: `${changes}`, data }];
@@ -117,20 +127,20 @@ export const mainWatcher = () => {
   };
   return defineWatcher({
     types: [
-      "main.run",
-      "main.measured_run",
-      "main.red_run",
-      "main.green_run",
-      "main.completed_run",
-      "main.head",
-      "main.red_issues",
-      "main.commits_since_run",
-      "main.fix_passed",
-      "main.dispatch_failed",
-      "main.red_fixes",
+      'main.run',
+      'main.measured_run',
+      'main.red_run',
+      'main.green_run',
+      'main.completed_run',
+      'main.head',
+      'main.red_issues',
+      'main.commits_since_run',
+      'main.fix_passed',
+      'main.dispatch_failed',
+      'main.red_fixes',
     ],
     webhook: {
-      event: ["workflow_run", "push", "issues", "pull_request.opened", "pull_request.edited", "pull_request.closed"],
+      event: ['workflow_run', 'push', 'issues', 'pull_request.opened', 'pull_request.edited', 'pull_request.closed'],
       changes: (_event, context) => changed(context),
     },
     poll: changed,

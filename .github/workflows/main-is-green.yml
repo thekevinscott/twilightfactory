@@ -1,8 +1,8 @@
 name: Main is green
 
 # Blocks pull requests while main is red. Recheck blocked pull requests re-runs failed checks once main passes.
-# A pull request labeled run-ci is judged by its own tests.yml run instead, and passes when that run fails
-# nothing beyond main's last run (#1048). Recheck run-ci
+# A pull request labeled run-ci is judged by its own tests.yml run instead, and passes only when that run
+# passes in full (#1701). Recheck run-ci
 # pull requests re-runs this check when that run finishes.
 on:
   pull_request:
@@ -13,6 +13,8 @@ permissions:
   checks: read
   contents: read
   pull-requests: read
+  # A passed run-ci head gets the "Train tests" status main requires under trains (#1869).
+  statuses: write
 
 jobs:
   main-is-green:

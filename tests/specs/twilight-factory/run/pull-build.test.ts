@@ -7,7 +7,9 @@ import { afterEach, expect, test } from 'vitest';
 
 const started: ChildProcess[] = [];
 afterEach(() => {
-  for (const child of started.splice(0)) { child.kill('SIGKILL'); }
+  for (const child of started.splice(0)) {
+    child.kill('SIGKILL');
+  }
 });
 
 const git = (cwd: string, ...args: string[]) =>
@@ -18,7 +20,9 @@ const pkg = fileURLToPath(new URL('../../../../packages/twilight-factory', impor
 // tf's build in a folder of the test's own, so after_pull can change tf's code without touching the one other specs run.
 const tfCopy = () => {
   const copy = mkdtempSync(path.join(tmpdir(), 'tf-code-'));
-  for (const entry of ['.dirsql.toml', 'dist', 'docs', 'package.json']) { cpSync(path.join(pkg, entry), path.join(copy, entry), { recursive: true }); }
+  for (const entry of ['.dirsql.toml', 'dist', 'docs', 'package.json']) {
+    cpSync(path.join(pkg, entry), path.join(copy, entry), { recursive: true });
+  }
   symlinkSync(path.join(pkg, 'node_modules'), path.join(copy, 'node_modules'));
   return copy;
 };
@@ -56,7 +60,9 @@ test('tf run waits for after_pull to finish before it exits on its new code', as
   const child = spawn('node', [path.join(copy, 'dist/cli.js'), 'run'], { cwd: repo, env, stdio: ['ignore', 'pipe', 'pipe'] });
   started.push(child);
   let output = '';
-  child.stdout.on('data', (chunk: Buffer) => { output += chunk.toString(); });
+  child.stdout.on('data', (chunk: Buffer) => {
+    output += chunk.toString();
+  });
   const exited = new Promise<number | null>(resolve => {
     child.on('exit', code => resolve(code));
   });

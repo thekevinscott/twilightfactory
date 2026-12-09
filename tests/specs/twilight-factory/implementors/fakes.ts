@@ -19,7 +19,9 @@ export const fakeGitHub = (answer: (request: Request) => unknown = () => ({})) =
     const request = { method: init.method ?? 'GET', url, body: init.body ? JSON.parse(init.body) : undefined };
     requests.push(request);
     const answered = answer(request);
-    if (answered instanceof Response) { return answered; }
+    if (answered instanceof Response) {
+      return answered;
+    }
     return Response.json(answered ?? {}, { status: request.method === 'GET' ? 200 : 201 });
   };
   return { github: gh.client('token', { request: { fetch } }, { paced: false }), requests };

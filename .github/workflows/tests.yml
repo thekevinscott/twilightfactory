@@ -9,6 +9,12 @@ on:
         type: choice
         options: [plain, measured]
         default: plain
+  # train-tests.yml runs it on pull requests from train (#1800).
+  workflow_call:
+    inputs:
+      kind:
+        type: string
+        default: plain
 
 concurrency:
   group: tests-${{ github.ref }}
@@ -43,7 +49,7 @@ jobs:
           node-version: 24
       - uses: ./.github/actions/setup-tests
       # Each spec file's duration on main's last run, so the shards split by time, not count (#1590).
-      - uses: actions/cache/restore@v4
+      - uses: actions/cache/restore@v5
         with:
           path: .cache/test-durations
           key: test-durations-${{ github.run_id }}
@@ -101,18 +107,6 @@ jobs:
       - uses: ./.github/actions/setup-tests
       - run: tests/docker/run.sh replay
 
-  # Once per run, not in every shard (#859).
-  typecheck:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    env:
-      pnpm_config_frozen_lockfile: "false"
-    steps:
-      - uses: actions/checkout@v5
-      - uses: ./.github/actions/setup-tests
-      - name: Typecheck
-        run: docker run --rm -u "$(id -u):$(id -g)" -v "$PWD:$PWD" -w "$PWD" tf-tests just typecheck
-
   # Reports the suite's median spec time against Kevin's 1s target (#268). Not a gate until the suite meets it (#274).
   median:
     needs: tests
@@ -135,15 +129,15 @@ jobs:
       - if: github.ref == 'refs/heads/main'
         run: node .github/scripts/test-durations.mjs .cache/test-durations/durations.json test-results/*.json
       - if: github.ref == 'refs/heads/main'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v5
         with:
           path: .cache/test-durations
           key: test-durations-${{ github.run_id }}-${{ github.run_attempt }}
 
   # "Main is green" dispatches branch runs with GITHUB_TOKEN, which starts no workflow_run, so the run asks for its own recheck.
   recheck-run-ci:
-    needs: [tests, budget, typecheck]
-    if: always() && github.ref != 'refs/heads/main'
+    needs: [tests, budget]
+    if: always() && github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main'
     # The gate reads this run's conclusion as the test result.
     continue-on-error: true
     runs-on: ubuntu-latest

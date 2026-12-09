@@ -1,0 +1,9 @@
+target = "file"
+commit = "a12a8250"
+file = "tests/specs/twilight-factory/chat-context/chat-context.test.ts"
+line = 7
+column = 1
+level = 2
+comment = "Chat-context specs read the repo from this checkout's origin, now thekevinbot, while the fixture answers for thekevinscott. They now run in a gitRepo() like the other specs; the Project directory assertion follows that dir. No issue asks for it."
+source = "pr #1769"
+created = 2026-12-08T23:18:44Z

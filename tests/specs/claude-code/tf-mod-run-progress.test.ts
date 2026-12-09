@@ -61,9 +61,11 @@ test('Once a test has failed, the status row adds the failed count in the error 
   const row = rowOf(term, '2 failed');
   expect(row).toMatch(/release/);
   expect(row).not.toMatch(/end/);
-  await expect.poll(() => {
-    const [cell] = term.getByText('2 failed').cells;
-    // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall's one way to read a cell's style.
-    return cell === undefined ? undefined : term._getCharAt(cell.row, cell.col).fg;
-  }).toBe(ERROR);
+  await expect
+    .poll(() => {
+      const [cell] = term.getByText('2 failed').cells;
+      // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall's one way to read a cell's style.
+      return cell === undefined ? undefined : term._getCharAt(cell.row, cell.col).fg;
+    })
+    .toBe(ERROR);
 });

@@ -1,0 +1,6 @@
+target = "pr"
+commit = "47b106dc"
+level = 0
+comment = "Pull-request machine: a run-ci PR whose head has no tests.yml run, and whose gate refused it for a test-harness change after tf last acted, now gets an agent (folded into ownTestsFailed; no new state or input). The agent is told to restore the harness files to the base's copy. A failure that truly needs a harness change still can't be fixed by a run-ci PR; that change waits for a green main."
+source = "issue #1794"
+created = 2026-12-08T21:04:08Z

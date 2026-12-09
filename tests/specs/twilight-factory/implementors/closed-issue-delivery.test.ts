@@ -11,11 +11,22 @@ test("The issue's DELIVER neither pushes nor opens a PR once the issue is closed
   commitChange(dir, '-m', 'Fix the thing');
   const github = fakeGitHub(({ url }) => {
     const { pathname } = new URL(url);
-    if (pathname.endsWith('/pulls')) { return []; }
-    if (url.endsWith('/graphql')) { return { data: { repository: { id: 'R_1' }, createPullRequest: { pullRequest: { url: 'https://github.com/owner/name/pull/40' } } } }; }
+    if (pathname.endsWith('/pulls')) {
+      return [];
+    }
+    if (url.endsWith('/graphql')) {
+      return { data: { repository: { id: 'R_1' }, createPullRequest: { pullRequest: { url: 'https://github.com/owner/name/pull/40' } } } };
+    }
     return {};
   });
-  const target = issueAgent({ github: github.github, repo, cwd, issue: { number: 12, title: 't', labels: ['claim'] }, launch: async () => undefined, closed: () => true });
+  const target = issueAgent({
+    github: github.github,
+    repo,
+    cwd,
+    issue: { number: 12, title: 't', labels: ['claim'] },
+    launch: async () => undefined,
+    closed: () => true,
+  });
   await target.deliver(dir);
   expect(git(origin, 'branch', '--list', 'issue-12')).toBe('');
   expect(github.requests.filter(({ url }) => url.endsWith('/graphql'))).toEqual([]);

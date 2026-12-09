@@ -30,7 +30,9 @@ beforeAll(async () => {
     let out = '';
     server?.stdout?.on('data', chunk => {
       out += String(chunk);
-      if (out.includes(`localhost:${port}`)) { resolve(); }
+      if (out.includes(`localhost:${port}`)) {
+        resolve();
+      }
     });
     server?.on('exit', code => reject(new Error(`vitepress serve exited ${code}: ${out}`)));
   });
@@ -47,14 +49,15 @@ const open = async (url: string) => {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   const broken: string[] = [];
   page.on('response', reply => {
-    if (reply.url().startsWith(site) && reply.status() >= 400) { broken.push(`${reply.status()} ${reply.url()}`); }
+    if (reply.url().startsWith(site) && reply.status() >= 400) {
+      broken.push(`${reply.status()} ${reply.url()}`);
+    }
   });
   const response = await page.goto(new URL(url, site).href);
   return { page, status: response?.status(), broken };
 };
 
-const hrefs = (page: Page, selector: string) =>
-  page.locator(selector).evaluateAll(links => links.map(link => (link as HTMLAnchorElement).href));
+const hrefs = (page: Page, selector: string) => page.locator(selector).evaluateAll(links => links.map(link => (link as HTMLAnchorElement).href));
 
 const internal = (href: string) => {
   const url = new URL(href);
@@ -67,30 +70,46 @@ test('Every page linked from the docs site, starting at its index, loads with no
   const failures: string[] = [];
   while (queue.length > 0) {
     const pathname = queue.shift() as string;
-    if (seen.has(pathname)) { continue; }
+    if (seen.has(pathname)) {
+      continue;
+    }
     seen.add(pathname);
     const { page, status, broken } = await open(pathname);
-    if (status !== 200) { failures.push(`${status} ${pathname}`); }
+    if (status !== 200) {
+      failures.push(`${status} ${pathname}`);
+    }
     failures.push(...broken);
     const links = await hrefs(page, 'a[href]');
     for (const href of links) {
       const next = internal(href);
-      if (next !== undefined && !seen.has(next)) { queue.push(next); }
+      // The internals section's page per spec is internals.test.ts's (#1526); crawling all of them outlasts the timeout.
+      const specPage = next?.startsWith('/internals/') && next !== '/internals/';
+      if (next !== undefined && !specPage && !seen.has(next)) {
+        queue.push(next);
+      }
     }
     await page.close();
   }
   expect(failures).toEqual([]);
-  expect([...seen].sort()).toEqual(['/', '/how-it-works.html']);
+  expect([...seen].sort()).toEqual(['/', '/how-it-works.html', '/incidents.html', '/internals/']);
 }, 60_000);
 
-test('The docs nav links how it works and GitHub, and the sidebar lists the introduction and how it works', async () => {
+test('The docs nav links how it works, internals, incidents and GitHub, and the sidebar lists the introduction and those pages', async () => {
   const { page } = await open('/');
-  const nav = await page.locator('.VPNavBarMenu a').evaluateAll(links =>
-    links.map(link => [link.textContent?.trim(), (link as HTMLAnchorElement).href]));
-  expect(nav).toEqual([['How it works', `${site}/how-it-works.html`], ['GitHub', github]]);
-  const sidebar = await page.locator('.VPSidebar a').evaluateAll(links =>
-    links.map(link => [link.textContent?.trim(), (link as HTMLAnchorElement).href]));
-  expect(sidebar).toEqual([['Introduction', `${site}/`], ['How it works', `${site}/how-it-works.html`]]);
+  const nav = await page.locator('.VPNavBarMenu a').evaluateAll(links => links.map(link => [link.textContent?.trim(), (link as HTMLAnchorElement).href]));
+  expect(nav).toEqual([
+    ['How it works', `${site}/how-it-works.html`],
+    ['Internals', `${site}/internals/`],
+    ['Incidents', `${site}/incidents.html`],
+    ['GitHub', github],
+  ]);
+  const sidebar = await page.locator('.VPSidebar a').evaluateAll(links => links.map(link => [link.textContent?.trim(), (link as HTMLAnchorElement).href]));
+  expect(sidebar).toEqual([
+    ['Introduction', `${site}/`],
+    ['How it works', `${site}/how-it-works.html`],
+    ['Internals', `${site}/internals/`],
+    ['Incidents', `${site}/incidents.html`],
+  ]);
   await page.close();
 }, 30_000);
 
@@ -112,7 +131,9 @@ test('The docs index explains merge by default and links how it works and the st
   }
   const links = await hrefs(page, '.vp-doc a');
   expect(links).toContain(`${site}/how-it-works.html`);
-  for (const machine of ['system', 'issue', 'pull-request', 'agent']) { expect(links).toContain(readme(machine)); }
+  for (const machine of ['system', 'issue', 'pull-request', 'agent']) {
+    expect(links).toContain(readme(machine));
+  }
   await page.close();
 }, 30_000);
 
@@ -127,7 +148,9 @@ test('The how-it-works page describes the loop, links each state machine README,
   expect(text).toContain('tf is a deterministic loop.');
   expect(text).toContain('tf stores no state.');
   const links = await hrefs(page, '.vp-doc a');
-  for (const machine of ['system', 'issue', 'pull-request', 'agent', 'scheduled']) { expect(links).toContain(readme(machine)); }
+  for (const machine of ['system', 'issue', 'pull-request', 'agent', 'scheduled']) {
+    expect(links).toContain(readme(machine));
+  }
   await page.close();
 }, 30_000);
 

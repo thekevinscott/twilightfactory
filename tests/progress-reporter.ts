@@ -21,7 +21,9 @@ export default class ProgressReporter implements Reporter {
 
   onTestCaseResult(testCase: TestCase) {
     this.done += 1;
-    if (testCase.result().state === 'failed') { this.failed.push(testCase.fullName); }
+    if (testCase.result().state === 'failed') {
+      this.failed.push(testCase.fullName);
+    }
     this.write(false, 'interrupted');
   }
 

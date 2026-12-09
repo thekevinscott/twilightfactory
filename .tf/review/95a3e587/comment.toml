@@ -1,0 +1,9 @@
+target = "file"
+commit = "deba0891"
+file = "packages/twilight-factory/src/closed-pull-requests.ts"
+line = 10
+column = 1
+level = 3
+comment = "Closed pull requests live in a module-level map that pull-request-events fills from gh's `pull_request.closed`, not in core.ts beside the comments map: the pre-commit format puts core.ts over the 300-line lint cap. gh's poll misses closes made while tf was down, so an agent whose pull request closed during a restart is no longer stopped. Seeding the map from the recent pull request list the sweep already reads would close that gap."
+source = "issue #1850"
+created = 2026-12-08T22:20:14Z

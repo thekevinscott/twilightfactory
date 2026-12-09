@@ -24,4 +24,4 @@ export const about = (repo: string | undefined) =>
     'Keep replies short.',
     '- Say one thing at a time, and only what Kevin needs to act on.',
     "- No status he didn't ask for. No lists of options unless he asks for them.",
-  ].join('\n')
+  ].join('\n');

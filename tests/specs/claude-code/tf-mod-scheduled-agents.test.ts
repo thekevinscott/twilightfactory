@@ -26,15 +26,23 @@ type Term = ReturnType<typeof startClaude>;
 const ringed = (term: Term) => () =>
   Array.from({ length: 40 }, (_, row) =>
     // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall's one way to read a cell's style.
-    Array.from({ length: COLS }, (__, col) => term._getCharAt(row, col)).filter(cell => cell.reverse).map(cell => cell.data).join(''),
+    Array.from({ length: COLS }, (__, col) => term._getCharAt(row, col))
+      .filter(cell => cell.reverse)
+      .map(cell => cell.data)
+      .join(''),
   );
 
 const ringHolds = (term: Term, pattern: RegExp) => () => ringed(term)().some(text => pattern.test(text));
 
 const until = (check: () => boolean) =>
-  vi.waitFor(() => {
-    if (!check()) { throw new Error('not yet'); }
-  }, { timeout: 15_000 });
+  vi.waitFor(
+    () => {
+      if (!check()) {
+        throw new Error('not yet');
+      }
+    },
+    { timeout: 15_000 },
+  );
 
 const settle = () =>
   new Promise(resolve => {
@@ -45,14 +53,19 @@ const settle = () =>
 const nextDaily = (hour: number) => {
   const now = new Date();
   const next = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), hour, 0));
-  if (next.getTime() <= now.getTime()) { next.setUTCDate(next.getUTCDate() + 1); }
+  if (next.getTime() <= now.getTime()) {
+    next.setUTCDate(next.getUTCDate() + 1);
+  }
   return `${next.toISOString().slice(0, 10)} ${String(hour).padStart(2, '0')}:00 UTC`;
 };
 
 // origin/main holds two agents, qa daily at 03:00 UTC and nightly daily at 22:00 UTC.
 const withAgents = () => {
   const cwd = gitRepo();
-  for (const [name, cron] of [['nightly', '0 22 * * *'], ['qa', '0 3 * * *']] as const) {
+  for (const [name, cron] of [
+    ['nightly', '0 22 * * *'],
+    ['qa', '0 3 * * *'],
+  ] as const) {
     mkdirSync(path.join(cwd, 'agents', name), { recursive: true });
     writeFileSync(path.join(cwd, 'agents', name, 'agent.json'), JSON.stringify({ name, cron, label: name }));
     writeFileSync(path.join(cwd, 'agents', name, 'system.md'), `# ${name}\n\n${BRIEF} (${name})\n`);
@@ -111,7 +124,9 @@ test('Enter on the robot button lists each scheduled agent with its next run, an
 const lastDaily = (hour: number) => {
   const now = new Date();
   const last = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), hour, 0));
-  if (last.getTime() > now.getTime()) { last.setUTCDate(last.getUTCDate() - 1); }
+  if (last.getTime() > now.getTime()) {
+    last.setUTCDate(last.getUTCDate() - 1);
+  }
   return last.toISOString();
 };
 
@@ -124,7 +139,7 @@ const ranBefore = (cwd: string) => {
   return file;
 };
 
-test('Down rings a scheduled agent, and Enter on it asks to run it now; Run marks it due for tf\'s loop and starts nothing itself', async ({ terminal }) => {
+test("Down rings a scheduled agent, and Enter on it asks to run it now; Run marks it due for tf's loop and starts nothing itself", async ({ terminal }) => {
   const { log } = await proxyRequests();
   const cwd = withAgents();
   const stateFile = ranBefore(cwd);
@@ -139,12 +154,19 @@ test('Down rings a scheduled agent, and Enter on it asks to run it now; Run mark
   term.write('\r');
   await expectTerminal(term.getByText('Run qa now?')).toBeVisible({ timeout: 15_000 });
   // The dialog takes no keys for a moment after it shows: Down until the ring leaves Run, then back up to it.
-  await expect.poll(() => {
-    // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall's one way to read the whole screen.
-    const moved = term._getScreenText().includes('❯ 2. Cancel');
-    if (!moved) { term.write('\x1b[B'); }
-    return moved;
-  }, { interval: 200 }).toBe(true);
+  await expect
+    .poll(
+      () => {
+        // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall's one way to read the whole screen.
+        const moved = term._getScreenText().includes('❯ 2. Cancel');
+        if (!moved) {
+          term.write('\x1b[B');
+        }
+        return moved;
+      },
+      { interval: 200 },
+    )
+    .toBe(true);
   await settle();
   term.write('\x1b[A');
   await expectTerminal(term.getByText('❯ 1. Run')).toBeVisible();

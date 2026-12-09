@@ -18,7 +18,9 @@ test('tf close leaves the issue open when closing its pull request fails', async
   const env = { ...process.env, ...proxyEnv(fixture, log), GH_TOKEN: 'gho_close' };
   const close = spawn(cli[0], [...cli.slice(1), 'close', '91', '92'], { cwd: gitRepo(), env, stdio: ['ignore', 'ignore', 'pipe'] });
   let stderr = '';
-  close.stderr.on('data', (chunk: Buffer) => { stderr += chunk.toString(); });
+  close.stderr.on('data', (chunk: Buffer) => {
+    stderr += chunk.toString();
+  });
   const [status] = await once(close, 'close');
   expect(status).toBe(1);
   expect(stderr).toContain("tf: couldn't close #91");

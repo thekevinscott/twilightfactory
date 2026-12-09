@@ -6,7 +6,7 @@ const HINT = '↑↓ move · Enter open · Esc back';
 
 // After a reload the pane must hand focus back to the input box, not to Pi's gone "Reloading…" box (#509).
 // In the pr-pane/recent fixture #91 is the newest open issue, on the row just above the pane's bottom rule.
-const reloaded = async (terminal) => {
+const reloaded = async terminal => {
   const { term } = await startTf(terminal, { fixture: 'pr-pane/recent', env: { GH_TOKEN: 'gho_pane' }, cols: 120, rows: 40 });
   await expectTerminal(term.getByText(/#91\s+●/)).toBeVisible();
   term.write('/tf-reload');

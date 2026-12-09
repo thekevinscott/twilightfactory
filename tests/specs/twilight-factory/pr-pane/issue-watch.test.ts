@@ -19,7 +19,13 @@ const fixture = () => {
 const fileIssue = (dir: string, number: number) => {
   const file = path.join(dir, `${ISSUES}.json`);
   const issues = JSON.parse(readFileSync(file, 'utf8'));
-  const issue = { ...issues[0], number, node_id: `I_node${number}`, title: `Open issue ${number}`, html_url: `https://github.com/thekevinscott/twilightfactory/issues/${number}` };
+  const issue = {
+    ...issues[0],
+    number,
+    node_id: `I_node${number}`,
+    title: `Open issue ${number}`,
+    html_url: `https://github.com/thekevinscott/twilightfactory/issues/${number}`,
+  };
   writeFileSync(file, JSON.stringify([issue, ...issues]));
   writeFileSync(path.join(dir, `${ISSUES}.headers.json`), JSON.stringify({ etag: '"issues-2"' }));
 };

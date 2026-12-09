@@ -11,12 +11,14 @@ const highlighted = (term: Term, number: string) => {
 };
 
 // Issue #91 in the pr-pane/issue-view fixture has labels, a long markdown body and one comment.
-const openIssue = async (terminal) => {
+const openIssue = async terminal => {
   const { term } = await startTf(terminal, { fixture: 'pr-pane/issue-view', env: { GH_TOKEN: 'gho_issue' }, cols: 120, rows: 40 });
   await expectTerminal(term.getByText(/#90\s+●/)).toBeVisible();
   term.keyUp();
   await vi.waitFor(() => {
-    if (!highlighted(term, '#91')) { throw new Error('#91 is not highlighted'); }
+    if (!highlighted(term, '#91')) {
+      throw new Error('#91 is not highlighted');
+    }
   });
   term.keyEnter();
   await expectTerminal(term.getByText('What happens')).toBeVisible();

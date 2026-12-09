@@ -6,14 +6,10 @@ const root = new URL('../../../', import.meta.url);
 const read = (file: string) => readFileSync(new URL(file, root), 'utf8');
 const yamlIn = (dir: string) =>
   readdirSync(new URL(dir, root))
-    .filter((name) => /\.ya?ml$/.test(name))
-    .map((name) => `${dir}/${name}`);
+    .filter(name => /\.ya?ml$/.test(name))
+    .map(name => `${dir}/${name}`);
 
-const files = [
-  ...yamlIn('.github/workflows'),
-  ...yamlIn('agents/qa/sample-repo/seed/.github/workflows'),
-  '.github/actions/setup-tests/action.yml',
-];
+const files = [...yamlIn('.github/workflows'), ...yamlIn('agents/qa/sample-repo/seed/.github/workflows'), '.github/actions/setup-tests/action.yml'];
 
 // The first major of each action whose `runs.using` is node24 (#1712).
 const node24Majors: Record<string, number> = {
@@ -39,12 +35,10 @@ interface Step {
 }
 
 // One entry per job; a composite action counts as one job.
-const jobs = files.flatMap((file) => {
+const jobs = files.flatMap(file => {
   const doc = parse(read(file));
-  const stepLists: Step[][] = doc.runs
-    ? [doc.runs.steps ?? []]
-    : Object.values(doc.jobs as Record<string, { steps?: Step[] }>).map((job) => job.steps ?? []);
-  return stepLists.map((steps) => ({ file, steps }));
+  const stepLists: Step[][] = doc.runs ? [doc.runs.steps ?? []] : Object.values(doc.jobs as Record<string, { steps?: Step[] }>).map(job => job.steps ?? []);
+  return stepLists.map(steps => ({ file, steps }));
 });
 
 const belowNode24 = (uses: string) => {
@@ -58,7 +52,7 @@ test('Every action a workflow uses runs on Node 24', () => {
     steps
       .map(({ uses }) => uses)
       .filter((uses): uses is string => uses !== undefined && !uses.startsWith('./') && belowNode24(uses))
-      .map((uses) => `${file}: ${uses}`),
+      .map(uses => `${file}: ${uses}`),
   );
   expect(below).toEqual([]);
 });
@@ -66,13 +60,11 @@ test('Every action a workflow uses runs on Node 24', () => {
 test('Every job that runs Node on the runner sets up Node 24 or higher', () => {
   const below = jobs.flatMap(({ file, steps }) => {
     const runsNode = steps.some(({ run }) => /(?:^|\s)node\s/m.test(run ?? ''));
-    const versions = steps
-      .filter(({ uses }) => uses?.startsWith('actions/setup-node@'))
-      .map((step) => Math.trunc(Number(step.with?.['node-version'])));
+    const versions = steps.filter(({ uses }) => uses?.startsWith('actions/setup-node@')).map(step => Math.trunc(Number(step.with?.['node-version'])));
     if (runsNode && versions.length === 0) {
       return [`${file}: runs node without setup-node`];
     }
-    return versions.filter((version) => !(version >= 24)).map((version) => `${file}: node-version ${version}`);
+    return versions.filter(version => !(version >= 24)).map(version => `${file}: node-version ${version}`);
   });
   expect(below).toEqual([]);
 });

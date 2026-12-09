@@ -2,20 +2,11 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, test } from 'vitest';
 import { agentImplementor } from '../../../../packages/twilight-factory/src/implementors/agent.ts';
-import { issueAgent, issueImplementor } from '../../../../packages/twilight-factory/src/implementors/issue.ts';
-import { commitChange, changeMachine, checkout, fakeGitHub, git, repo } from './fakes.ts';
+import { issueAgent } from '../../../../packages/twilight-factory/src/implementors/issue.ts';
+import { commitChange, changeMachine, fakeGitHub, git, repo } from './fakes.ts';
+import { commitIn, delivering, graphql, setup } from './issue-fakes.ts';
 
 // #779: tf acts on each state of the issue machine (packages/state-machines/issue/README.md).
-
-const setup = () => {
-  const { cwd, origin } = checkout();
-  const github = fakeGitHub();
-  let entered = 0;
-  let stops = 0;
-  const actions = issueImplementor({ github: github.github, repo, cwd, issue: 12, agent: async () => { entered += 1; }, stopAgent: () => { stops += 1; } });
-  const dir = path.join(cwd, '.worktrees', 'issue-12');
-  return { cwd, origin, dir, github, actions, entered: () => entered, stops: () => stops };
-};
 
 test('It has an action for every state of the issue machine', () => {
   expect(Object.keys(setup().actions).toSorted()).toEqual(['AGENT', 'CLEANUP', 'CLOSE', 'STOP_AGENT', 'WAIT']);
@@ -54,35 +45,17 @@ test('AGENT enters the agent machine', async () => {
   expect(github.requests).toEqual([]);
 });
 
-const commitIn = (cwd: string, dir: string) => {
-  git(cwd, 'worktree', 'add', '-q', dir, '-b', 'issue-12');
-  commitChange(dir, '-m', 'Fix the thing');
-};
-
-// #1377: the branch's pull requests come from a REST read, which a 304 makes free.
-const restPulls = (pulls: unknown[]) => (pulls as { number: number; headRefName: string; headRefOid: string; merged: boolean; closed: boolean; isDraft: boolean }[])
-  .map(pr => ({ number: pr.number, head: { ref: pr.headRefName, sha: pr.headRefOid }, merged_at: pr.merged ? 'then' : null, state: pr.closed ? 'closed' : 'open', draft: pr.isDraft, html_url: '' }));
-
-const delivering = (pulls: unknown[]) => fakeGitHub(({ url, body }) => {
-  if (url.endsWith('/graphql')) {
-    const query = String(body?.query);
-    if (query.includes('RepositoryId')) { return { data: { repository: { id: 'R_1' } } }; }
-    if (query.includes('PullRequestCreate')) { return { data: { createPullRequest: { pullRequest: { url: 'https://github.com/owner/name/pull/40' } } } }; }
-    return { data: {} };
-  }
-  if (new URL(url).pathname.endsWith('/pulls')) { return restPulls(pulls); }
-  if (url.endsWith('/pulls/40')) { return { node_id: 'PR_40', draft: false }; }
-  return {};
-});
-
-const graphql = (requests: { url: string; body: Record<string, unknown> | undefined }[]) =>
-  requests.filter(({ url }) => url.endsWith('/graphql')).map(({ body }) => String(body?.query).match(/(?:query|mutation) (?<name>\w+)/)?.groups?.name);
-
 test("The issue's DELIVER pushes the branch and opens a PR that fixes the issue, with auto-merge on", async () => {
   const { cwd, origin, dir } = setup();
   commitIn(cwd, dir);
   const github = delivering([]);
-  const target = issueAgent({ github: github.github, repo, cwd, issue: { number: 12, title: 'The thing is broken', labels: ['claim'] }, launch: async () => undefined });
+  const target = issueAgent({
+    github: github.github,
+    repo,
+    cwd,
+    issue: { number: 12, title: 'The thing is broken', labels: ['claim'] },
+    launch: async () => undefined,
+  });
   await target.deliver(dir);
   expect(git(origin, 'log', '-1', '--format=%s', 'issue-12')).toBe('Fix the thing');
   expect(graphql(github.requests)).toEqual(['RepositoryId', 'PullRequestCreate', 'EnableAutoMerge']);
@@ -92,6 +65,22 @@ test("The issue's DELIVER pushes the branch and opens a PR that fixes the issue,
   expect(input.body).toContain('Fixes #12');
   expect(github.requests.some(({ url }) => url.endsWith('/issues/40/labels'))).toBe(false);
   expect(target).toMatchObject({ branch: 'issue-12', from: 'main', stateFile: '.state/agent/agent.json', keepStateFile: true });
+});
+
+test("The issue's DELIVER labels the PR run-ci when the issue is labeled red", async () => {
+  const { cwd, dir } = setup();
+  commitIn(cwd, dir);
+  const github = delivering([]);
+  const target = issueAgent({
+    github: github.github,
+    repo,
+    cwd,
+    issue: { number: 12, title: 'main is red', labels: ['red', 'claim'] },
+    launch: async () => undefined,
+  });
+  await target.deliver(dir);
+  const labeled = github.requests.find(({ url }) => url.endsWith('/issues/40/labels'));
+  expect(labeled?.body?.labels).toEqual(['run-ci']);
 });
 
 test("The issue's DELIVER only pushes once its PR exists", async () => {
@@ -272,7 +261,9 @@ test("The issue's DELIVER puts Before and After diagrams of a changed machine in
 test.each([['red', 'claim'], ['claim']])("The issue's COMMENT with labels %j posts nothing and starts the agent again", async (...labels) => {
   const { cwd, dir } = setup();
   const github = fakeGitHub();
-  const actions = agentImplementor(issueAgent({ github: github.github, repo, cwd, issue: { number: 12, title: 'main is failing', labels }, launch: async () => undefined }));
+  const actions = agentImplementor(
+    issueAgent({ github: github.github, repo, cwd, issue: { number: 12, title: 'main is failing', labels }, launch: async () => undefined }),
+  );
   await actions.CREATE_WORKTREE();
   writeFileSync(path.join(dir, '.state/agent/comment.md'), "I couldn't find a failure to fix at d6e1750.");
   await actions.COMMENT();

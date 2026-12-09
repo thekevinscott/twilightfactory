@@ -7,7 +7,9 @@ import { afterEach, expect, test } from 'vitest';
 
 const started: ChildProcess[] = [];
 afterEach(() => {
-  for (const child of started.splice(0)) { child.kill('SIGKILL'); }
+  for (const child of started.splice(0)) {
+    child.kill('SIGKILL');
+  }
 });
 
 const pkg = fileURLToPath(new URL('../../../../packages/twilight-factory', import.meta.url));
@@ -15,7 +17,9 @@ const pkg = fileURLToPath(new URL('../../../../packages/twilight-factory', impor
 // tf's build in a folder of the test's own, so the spec can change tf's code without touching the one other specs run.
 const tfCopy = () => {
   const copy = mkdtempSync(path.join(tmpdir(), 'tf-code-'));
-  for (const entry of ['.dirsql.toml', 'dist', 'docs', 'package.json']) { cpSync(path.join(pkg, entry), path.join(copy, entry), { recursive: true }); }
+  for (const entry of ['.dirsql.toml', 'dist', 'docs', 'package.json']) {
+    cpSync(path.join(pkg, entry), path.join(copy, entry), { recursive: true });
+  }
   symlinkSync(path.join(pkg, 'node_modules'), path.join(copy, 'node_modules'));
   return copy;
 };
@@ -28,7 +32,9 @@ test('tf run exits once its code on disk changes, so it is started again on the 
   const child = spawn('node', [path.join(copy, 'dist/cli.js'), 'run'], { cwd: gitRepo(), env, stdio: ['ignore', 'pipe', 'pipe'] });
   started.push(child);
   let output = '';
-  child.stdout.on('data', (chunk: Buffer) => { output += chunk.toString(); });
+  child.stdout.on('data', (chunk: Buffer) => {
+    output += chunk.toString();
+  });
   const exited = new Promise<number | null>(resolve => {
     child.on('exit', code => resolve(code));
   });

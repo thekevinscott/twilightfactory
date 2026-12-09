@@ -31,7 +31,9 @@ const script = `
 const tfs: ChildProcess[] = [];
 const runners: number[] = [];
 afterEach(() => {
-  for (const tf of tfs.splice(0)) { tf.kill('SIGKILL'); }
+  for (const tf of tfs.splice(0)) {
+    tf.kill('SIGKILL');
+  }
   for (const pid of runners.splice(0)) {
     try {
       process.kill(-pid, 'SIGKILL');

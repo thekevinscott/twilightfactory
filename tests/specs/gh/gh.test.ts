@@ -25,16 +25,18 @@ const call = async <A extends unknown[], T>(
 };
 
 // The first value GH's event of `type` carries, as the machine's input reads it (#671).
-const event = <K extends keyof gh.GHEvents>(type: K) => async (github: ReturnType<typeof gh.client>, eventRepo: string) => {
-  const hub = new gh.GH({ github, repo: eventRepo, onError: () => undefined });
-  const values = gh.stream(hub, type);
-  try {
-    return (await values.next()).value;
-  } finally {
-    await values.return?.();
-    await hub.stop();
-  }
-};
+const event =
+  <K extends keyof gh.GHEvents>(type: K) =>
+  async (github: ReturnType<typeof gh.client>, eventRepo: string) => {
+    const hub = new gh.GH({ github, repo: eventRepo, onError: () => undefined });
+    const values = gh.stream(hub, type);
+    try {
+      return (await values.next()).value;
+    } finally {
+      await values.return?.();
+      await hub.stop();
+    }
+  };
 const lastRun = event('main.run');
 const lastMeasuredRun = event('main.measured_run');
 const redKind = async (github: ReturnType<typeof gh.client>, eventRepo: string) => {
@@ -61,7 +63,9 @@ test('It sends the token in the authorization header', async () => {
 
 test('It passes client options through to Octokit', async () => {
   const { requests } = await call('enterprise', lastRun, [], { options: { baseUrl: 'https://ghe.example.com/api/v3' } });
-  expect(requests.map(request => request.url)).toEqual([`https://ghe.example.com/api/v3/repos/${repo}/actions/workflows/tests.yml/runs?branch=main&per_page=100`]);
+  expect(requests.map(request => request.url)).toEqual([
+    `https://ghe.example.com/api/v3/repos/${repo}/actions/workflows/tests.yml/runs?branch=main&per_page=100`,
+  ]);
 });
 
 test('It returns the newest run of tests.yml on main', async () => {

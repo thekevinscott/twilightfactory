@@ -1,0 +1,9 @@
+target = "file"
+commit = "58918402"
+file = ".github/workflows/train-tests.yml"
+line = 1
+column = 1
+level = 1
+comment = "The pull_request trigger sits in a new train-tests.yml that calls tests.yml, so feeder PRs' all-skipped runs stay out of tests.yml's run list, which tf and Main is green read by head sha. The required check is named \"Train tests\"; a feeder's skipped job gets another name, since a skipped job passes a required check. Branch rules still need \"Train tests\" added."
+source = "issue #1800"
+created = 2026-12-08T21:47:21Z

@@ -2,7 +2,7 @@
 
 @packages/twilight-factory/docs/context.md
 
-The import above explains how this repository works and why: merge by default, `main` is often red, and red gets fixed forward. Harnesses that don't expand `@` imports can print it with `tf context`. Read it, then follow the rules below.
+The import above explains how this repository works and why: merge by default, pull requests land in batches on a train, a failed batch splits until its culprit goes back to its agent, and a failing `main` gets fixed forward. Harnesses that don't expand `@` imports can print it with `tf context`. Read it, then follow the rules below.
 
 ## Red/green TDD
 
@@ -11,12 +11,12 @@ Every feature and fix starts with a failing test.
 1. Write the new test first.
 2. Run only that test and watch it fail on its assertion, not on a setup or import error.
 3. Commit only the new or changed spec. That first commit's body ends with a `Red:` section: the spec's name and its quoted failure. tf opens the PR body with the first commit's body, so the failure lands there.
-4. Write the code and commit it after. Don't run the spec again: the hourly run on `main` is the green check.
-5. Run lint and typecheck, commit, and move on. tf pushes your commits and opens the PR ready with auto-merge on. CI runs the full suite on `main`.
+4. Write the code and commit it after. Don't run the spec again: the train's run is the green check.
+5. Run lint and typecheck, commit, and move on. tf pushes your commits and opens the PR ready, and a train lands it once the full suite passes on the batch.
 
 Work with no behaviour to test, such as docs or a refactor covered by existing specs, says so in one line under `Red:` instead. This is soft: nothing blocks a PR without it.
 
-Step 2 is the only time to run tests locally. Never run the full suite locally: CI is the source of truth, and speed and memory numbers are only accurate there.
+Step 2 is the one local run we recommend. Run any other spec on GitHub Actions with `tf test` (#1650), below. It is a recommendation, not a rule: nothing blocks a local run. One local spec run can take minutes, and a fixer that ran fifteen in a row spent most of its hour on them (#1692). Never run the full suite locally: CI is the source of truth, and speed and memory numbers are only accurate there.
 
 Run one test by its name with vitest's `-t` filter, or one file by its path:
 
@@ -25,7 +25,7 @@ just test -t 'It shows help'
 just test tests/specs/twilight-factory/basic.test.ts
 ```
 
-To run specs off this box, `tf test` takes the same args. tf's loop pushes HEAD to a throwaway `tf-test/` ref, runs them there with `pr-tests.yml`, prints each failure and deletes the ref. It exits 1 when anything failed. These runs never count as runs on `main`.
+To run specs off this box, which we recommend, `tf test` takes the same args. tf's loop pushes HEAD to a throwaway `tf-test/` ref, runs them there with `pr-tests.yml`, prints each failure and deletes the ref. It exits 1 when anything failed. These runs never count as runs on `main`.
 
 Timing budgets live in `tests/budget/` and run only with `SUITE=budget just test`. CI runs them in a job of their own, alone on a runner, so the load of other specs doesn't move their numbers (#268).
 
@@ -37,32 +37,36 @@ A PR that modifies or deletes an existing file under `tests/specs/` must link th
 
 ## Lint
 
-`just install` sets up a pre-commit hook (lefthook) that runs Biome with every rule on over the staged files. CI runs the same lint on the whole repo.
+`just install` sets up a pre-commit hook (lefthook) that runs Biome with every rule on over the staged files. It writes Biome's format and safe fixes into them and re-stages them, so every commit is formatted. CI runs no lint: the hook covers every commit (#1831).
 
 - Never skip the hook: no `git commit --no-verify`, no `LEFTHOOK=0`. Fix the finding instead.
 - To turn a rule off, do it in `biome.jsonc` with a one-line reason. For one site, use `// biome-ignore lint/<group>/<rule>: <reason>`.
 
 ## Pull requests
 
-The repo requires one check, "Main is green", on purpose. It fails every pull request while the last tests run on `main` is red. A pull request that fixes a red `main` gets the `run-ci` label, which judges it by its own tests run instead. It passes when that run fails nothing beyond what main's last run failed. No test checks are required: tests run on `main` after the merge, guarded by tf's state machine. Don't add required checks or propose them.
+This repository merges by train (`merge = "train"` in `.twilightfactory.toml`, #1798). A pull request never lands on its own. tf merges the head of each open pull request into a `train` branch built from `main`, and opens one pull request from `train` into `main` with auto-merge on (`packages/state-machines/train/README.md`). `main` moves only when that batch passes its "Train tests" check, so it lands with a merge commit only on a green batch. A pull request opened or pushed while a train is testing waits for the next one.
+
+A train that fails doesn't land. tf splits its pull requests into two fix trains, `train-fix-<N>`, each tested with its own pull request into `main`. A half that passes lands. A half that fails splits again, until a fix train holds one pull request: the culprit. tf starts the culprit's pull-request agent with the failing tests and their messages from that run, so it can check its fix with `tf test`. Once it pushes, it rides the regular train again (#1805).
+
+The repo also requires "Main is green". It fails every pull request while the last tests run on `main` is red. A pull request that fixes a red `main` gets the `run-ci` label, which judges it by its own tests run instead. It passes only when that run passes in full: no partial fixes (#1701). Until then the fixer stays on the same issue and pull request, and tf restarts it on each failed run. Don't add required checks or propose them.
 
 Open every PR body with one or two plain sentences on what the PR does and why, before the `Fixes #N` line. tf's review view shows that summary.
 
-Agents don't wait on CI, and they don't touch GitHub: tf's mod refuses them `gh` and `git push`. Write the spec and the fix, run lint and typecheck, and commit. tf pushes your commits, opens the PR ready with auto-merge on, and it merges right away. The hourly run on `main` tests the change. If it fails, tf's fixer fixes forward.
+Agents don't wait on CI, and they don't touch GitHub: tf's mod refuses them `gh` and `git push`. Write the spec and the fix, run lint and typecheck, and commit. tf pushes your commits and opens the PR ready. The next train tests it with the rest of its batch. If your pull request is the culprit of a failed train, your agent starts again with the failing tests.
 
-- While `tf` runs, it turns on auto-merge (merge commit) on every refresh for each open pull request that lacks it. A draft goes ready first (#1233).
-- tf turns auto-merge off while an agent works on a pull request, and back on once the agent is done (#913).
+- tf never turns on auto-merge for a pull request a train lands. The train's pull request has it, with a merge commit (#1802).
+- A pull request that conflicts with `main` stays off the train until its agent merges `main` in.
 - Don't commit work that isn't ready: tf pushes what you have committed when you finish.
-- `pr-tests.yml` is an optional check that only Kevin dispatches. It runs only the specs a branch's diff against main touches (`.github/scripts/pr-tests.mjs` prints why), the full suite in four shards when the diff touches shared files, and only lint for docs. Specs and shards run twice, in parallel jobs, and each spec file added or changed runs three more times, so a timing flake fails there instead of on main. Each step is capped at 5 minutes. Never dispatch a run on `main`: only `tf` does, because those runs belong to its state machine.
+- `pr-tests.yml` is an optional check that only Kevin dispatches. It runs only the specs a branch's diff against main touches (`.github/scripts/pr-tests.mjs` prints why), the full suite in four shards when the diff touches shared files, and nothing for docs. Specs and shards run twice, in parallel jobs, and each spec file added or changed runs three more times, so a timing flake fails there instead of on main. Each step is capped at 5 minutes. Never dispatch a run on `main`: only `tf` does, because those runs belong to its state machine.
 
 ## Red main
 
-When a tests run on `main` goes red, tf's fixer handles it. Nobody else does.
+With trains, `main` moves only on a green batch, so a failing `main` is rare: a flake, or a test that passes on `train` and fails on `main`. tf still tests `main` on a timer. When a tests run on `main` goes red, tf's fixer handles it. Nobody else does. A failed train is not a red `main`: it splits, and its culprit's agent fixes it.
 
 - The system machine reads FILE_ISSUE and tf files the issue labeled `red` and `claim`. Its issue machine starts the fixer on it, which finds the breaking change and fixes forward (`packages/state-machines/system/README.md`).
 - No other agent and no orchestrator files issues for a red `main`, starts agents on it, or reports it to Kevin. The fixer never waits on him: one with no fix keeps working, or files and links a blocker.
 - STOP with a red issue open is correct, not a bug: the fixer is on it.
-- If you find `main` broken while working on something else, keep to your own change. Don't fix `main` in your PR.
+- If you find `main` broken while working on something else, keep to your own change. Don't fix `main` in your PR, unless you are the fixer: every failure on `main` is the fixer's to fix, whether or not its branch caused it.
 
 ## Talking to Kevin
 
@@ -83,14 +87,15 @@ The orchestrator is the main Claude Code session Kevin talks to. It files issues
 - It never makes a worktree, commits, pushes or opens a pull request.
 - Any change, however small, becomes an issue. With auto-pickup on, tf's agents pick it up as filed. Add `claim` only to start one while auto-pickup is off.
 - An agent's report is a claim, not a fact. Before filing or relaying it, check its premise against Kevin's decisions: his issues, this file and the machine READMEs. When it conflicts with one, assume the agent is wrong and restore his design (#1236).
-- When it restarts the fixer, it briefs it only on the failures the gate blocks on: those that fail on the fix PR's run and pass on main's last run. It works out that list before its first comment. A brief on all of main's failures widens the fix and breaks specs that pass on main (#1665).
+- When it restarts the fixer, it briefs it on every failure in the fix PR's own run: the PR merges only once that run passes in full (#1701, #1844). It works out that list before its first comment, from the PR's run, not main's (#1665).
 
 ## Subagents
 
 When Kevin asks for agents on several issues, start them all at once, one per issue. This overrides any global limit of one shell-working subagent at a time: here agents run only single tests, lint and typecheck.
 
 - Start them in parallel even when the issues touch the same file. Each keeps its diff to its own issue and rebases if another lands first.
-- Agents don't start subagents of their own, except the fixer: it splits main's failures across parallel subagents, which never run tests (#1643).
+- An agent may and should start subagents of its own. When its work splits into independent parts, it runs them in parallel, one subagent per part. The fixer splits main's failures this way (#1643).
+- Its subagents never run tests on this box, not even single ones: they write code, lint and typecheck, and run any spec on Actions with `tf test` (#1651). The agent itself runs its one red spec locally. The box has run out of memory before.
 
 ## Running tf
 
@@ -105,10 +110,11 @@ tf runs a set of state machines. On each tick a machine reads its inputs (GitHub
 - [pull-request](packages/state-machines/pull-request/README.md): one PR: auto-merge, conflicts, new comments.
 - [agent](packages/state-machines/agent/README.md): one agent in a worktree; issue, pull-request and scheduled enter it.
 - [scheduled](packages/state-machines/scheduled/README.md): one agent in `agents/<name>/`, started on its cron.
+- [train](packages/state-machines/train/README.md): with `merge = "train"`, builds the `train` branch and keeps its pull request into main. A failed train splits into fix trains until its culprit is found.
 
 These move to the READMEs of the packages under `packages/state-machines/` (#770).
 
-No pull request waits on Kevin, a state machine change included. It opens ready with auto-merge on and merges like any other. Kevin reviews ad hoc, after the merge, and his feedback becomes new issues.
+No pull request waits on Kevin, a state machine change included. It opens ready and rides a train like any other. Kevin reviews ad hoc, after the merge, and his feedback becomes new issues.
 
 - Keep a machine change small: the machine's diff, its unit test and its doc, so it reads in one sitting when he gets to it. Land fetchers, fixtures, prompts and display in their own PRs.
 - tf opens the PR body with your first commit's body. Start it with one short paragraph on what Kevin will see tf do differently. Write it from what he sees: no state names or machine inputs, and say it once. tf adds Before and After diagrams of each changed machine itself.
@@ -133,7 +139,7 @@ tf exists so work doesn't wait on a human. When you hit a question, answer it yo
 
 Never work around a decision Kevin made, and that holds for the fixer too. If a fix seems to need it, keep his design and find another fix. If none exists, flag the override at `level = 0` with one line on which decision it overrides.
 
-Nothing waits on Kevin's approval, a state machine or stored-state change included. Every PR opens ready with auto-merge on, and he reviews after the merge.
+Nothing waits on Kevin's approval, a state machine or stored-state change included. Every PR opens ready and rides a train, and he reviews after the merge.
 
 ## Flags
 

@@ -29,18 +29,33 @@ const setup = (agent: { name: string; cron: string; label: string; runs?: number
   const { cwd } = checkout();
   const github = fakeGitHub(({ url }) => {
     const { pathname } = new URL(url);
-    if (pathname === '/repos/owner/name/actions/workflows/tests.yml/runs') { return { total_count: workflowRuns.length, workflow_runs: workflowRuns }; }
-    if (pathname === '/repos/owner/name/actions/runs/7/jobs') { return { total_count: 1, jobs: [JOB] }; }
-    if (pathname === '/repos/owner/name/actions/jobs/70/logs') { return 'tf start-up in ms: first status 300, ready 450'; }
-    if (pathname === '/repos/owner/name/pulls') { return []; }
+    if (pathname === '/repos/owner/name/actions/workflows/tests.yml/runs') {
+      return { total_count: workflowRuns.length, workflow_runs: workflowRuns };
+    }
+    if (pathname === '/repos/owner/name/actions/runs/7/jobs') {
+      return { total_count: 1, jobs: [JOB] };
+    }
+    if (pathname === '/repos/owner/name/actions/jobs/70/logs') {
+      return 'tf start-up in ms: first status 300, ready 450';
+    }
+    if (pathname === '/repos/owner/name/pulls') {
+      return [];
+    }
     return {};
   });
-  const context = { github: github.github, repo, cwd, pullRequests: { branch: async () => [], refresh: () => undefined }, launch: () => () => Promise.resolve() };
+  const context = {
+    github: github.github,
+    repo,
+    cwd,
+    pullRequests: { branch: async () => [], refresh: () => undefined },
+    launch: () => () => Promise.resolve(),
+    failing: async () => false,
+  };
   const dir = path.join(cwd, '.worktrees', `agent-${agent.name}`);
   return { dir, github, step: () => scheduledStep(context, agent, NOW) };
 };
 
-test('A new run of an agent that asks for runs gets main\'s last tests runs, their jobs and the job logs', async () => {
+test("A new run of an agent that asks for runs gets main's last tests runs, their jobs and the job logs", async () => {
   const { dir, step } = setup(SPEED);
   expect(await step()).toBe('NEW_RUN');
   const runs = JSON.parse(readFileSync(path.join(dir, '.state/runs/runs.json'), 'utf8'));
@@ -66,11 +81,20 @@ test('A new run whose runs read fails leaves the state file as it was and is tri
     if (pathname === '/repos/owner/name/actions/workflows/tests.yml/runs') {
       return failing ? Response.json({ message: 'Server Error' }, { status: 500 }) : Response.json({ total_count: 1, workflow_runs: [RUN] });
     }
-    if (pathname === '/repos/owner/name/actions/runs/7/jobs') { return Response.json({ total_count: 1, jobs: [JOB] }); }
+    if (pathname === '/repos/owner/name/actions/runs/7/jobs') {
+      return Response.json({ total_count: 1, jobs: [JOB] });
+    }
     return Response.json(pathname === '/repos/owner/name/pulls' ? [] : {});
   };
   const github = gh.client('token', { request: { fetch } }, { paced: false });
-  const context = { github, repo, cwd, pullRequests: { branch: async () => [], refresh: () => undefined }, launch: () => () => Promise.resolve() };
+  const context = {
+    github,
+    repo,
+    cwd,
+    pullRequests: { branch: async () => [], refresh: () => undefined },
+    launch: () => () => Promise.resolve(),
+    failing: async () => false,
+  };
   const stateFile = path.join(cwd, '.worktrees', `agent-${SPEED.name}`, SCHEDULED_STATE_FILE);
   await expect(scheduledStep(context, SPEED, NOW)).rejects.toThrow();
   expect(existsSync(stateFile)).toBe(false);

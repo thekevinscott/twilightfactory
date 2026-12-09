@@ -7,12 +7,22 @@ import { issueMachines } from '../../../../packages/twilight-factory/src/issue-m
 import { checkout, git, type Request, repo } from '../implementors/fakes.ts';
 
 const answer = ({ url, body }: Request) => {
-  if (/\/pulls(?:\?|$)/.test(url)) { return []; }
-  if (!url.endsWith('/graphql')) { return {}; }
+  if (/\/pulls(?:\?|$)/.test(url)) {
+    return [];
+  }
+  if (!url.endsWith('/graphql')) {
+    return {};
+  }
   const query = String(body?.query);
-  if (query.includes('IssuePullRequests')) { return { data: { repository: { issue: { closedByPullRequestsReferences: { nodes: [] } } } } }; }
-  if (query.includes('RepositoryId')) { return { data: { repository: { id: 'R_1' } } }; }
-  if (query.includes('PullRequestCreate')) { return { data: { createPullRequest: { pullRequest: { url: 'https://github.com/owner/name/pull/40' } } } }; }
+  if (query.includes('IssuePullRequests')) {
+    return { data: { repository: { issue: { closedByPullRequestsReferences: { nodes: [] } } } } };
+  }
+  if (query.includes('RepositoryId')) {
+    return { data: { repository: { id: 'R_1' } } };
+  }
+  if (query.includes('PullRequestCreate')) {
+    return { data: { createPullRequest: { pullRequest: { url: 'https://github.com/owner/name/pull/40' } } } };
+  }
   return { data: {} };
 };
 
@@ -28,12 +38,19 @@ test("An agent's PR opens within seconds of its state file turning complete whil
   };
   const github = gh.client('token', { request: { fetch } }, { paced: false });
   const machines = issueMachines({
-    events: { on: (type: string, handler: (event: unknown) => void) => {
-      if (type === 'issues') {
-        handler({ type: 'issues.opened', key: '', via: 'poll', data: { number: 12, title: 'Issue 12', body: '', state: 'open', labels: ['claim'], author: 'kevin', url: '' } });
-      }
-      return () => undefined;
-    } } as never,
+    events: {
+      on: (type: string, handler: (event: unknown) => void) => {
+        if (type === 'issues') {
+          handler({
+            type: 'issues.opened',
+            key: '',
+            via: 'poll',
+            data: { number: 12, title: 'Issue 12', body: '', state: 'open', labels: ['claim'], author: 'kevin', url: '' },
+          });
+        }
+        return () => undefined;
+      },
+    } as never,
     github,
     repo,
     cwd,
@@ -50,7 +67,18 @@ test("An agent's PR opens within seconds of its state file turning complete whil
   git(dir, 'commit', '-q', '--allow-empty', '-m', 'Fix the thing');
   // As the loop's agents.tend does each refresh, for 30 issue worktrees.
   let swept = false;
-  const tend = gh.client('token', { request: { fetch: (url: string, init: { method?: string; body?: string }) => { swept = true; return fetch(url, init); } } }, { paced: false, background: true });
+  const tend = gh.client(
+    'token',
+    {
+      request: {
+        fetch: (url: string, init: { method?: string; body?: string }) => {
+          swept = true;
+          return fetch(url, init);
+        },
+      },
+    },
+    { paced: false, background: true },
+  );
   const sweep = Promise.all(Array.from({ length: 30 }, (_, n) => closeSuperseded(tend, repo, [100 + n])));
   await vi.waitFor(() => expect(swept).toBe(true), { timeout: 5000 });
   writeFileSync(stateFile, JSON.stringify({ ...JSON.parse(readFileSync(stateFile, 'utf8')), state: 'complete' }));

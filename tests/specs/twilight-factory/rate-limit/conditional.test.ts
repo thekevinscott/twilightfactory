@@ -12,7 +12,7 @@ const withETags = () => {
   cpSync(fileURLToPath(new URL('../../../fixtures/state/waiting', import.meta.url)), dir, { recursive: true });
   // The pane reads open issues too; with no fixture each read fails, and a failed read has no ETag to send again.
   writeFileSync(path.join(dir, 'api.github.com/repos/thekevinscott/twilightfactory/issues.json'), '[]');
-  const files = readdirSync(dir, { recursive: true, encoding: 'utf8' }).filter((file) => file.endsWith('.json'));
+  const files = readdirSync(dir, { recursive: true, encoding: 'utf8' }).filter(file => file.endsWith('.json'));
   for (const [index, file] of files.entries()) {
     writeFileSync(path.join(dir, file.replace(/\.json$/, '.headers.json')), JSON.stringify({ etag: `"fixture-${index}"` }));
   }

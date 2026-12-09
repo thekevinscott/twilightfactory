@@ -1,0 +1,9 @@
+target = "file"
+commit = "c6282321"
+file = ".github/scripts/main-is-green.mjs"
+line = 27
+column = 1
+level = 2
+comment = "Merge conflict with #1718: kept main's harness-change check for run-ci PRs, dropped main's runFailures/newFailures comparison since #1701 removes partial passes. Also trimmed main's core.ts to 300 lines so the pre-commit hook passed."
+source = "pr #1702"
+created = 2026-12-08T19:20:56Z
