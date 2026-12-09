@@ -1,7 +1,8 @@
 /**
  * The review site draws tf's mod pane in its right column (#2103), part of the epic that makes the site a browser copy
  * of Claude Code with the pane. The status row and the issue list read tf's snapshot and show what the terminal pane
- * shows: the same columns, labels, order, colours and epic expansion.
+ * shows: the same columns, labels, order, colours and epic expansion. The pane sits beside the chat, not inside it,
+ * and the chat keeps its own width (#2122).
  */
 import { type ChildProcess, spawn } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
@@ -77,7 +78,7 @@ const rowNumbers = (page: Page) => page.locator('.mod-pane .issue-row').evaluate
 /** The status row reads main's state with its icon and dot, then review, release, the robot and settings. */
 test('The review site draws the mod pane status row in its right column', async () => {
   const page = await openSite();
-  const status = page.locator('.chat .mod-pane .status-row');
+  const status = page.locator('section.pane[aria-label="tf"] .mod-pane .status-row');
   await status.waitFor({ timeout: WAIT_MS });
   expect(await status.locator('.emoji').textContent()).toBe('🟠');
   expect(await status.locator('.dot').textContent()).toBe('◯');
@@ -126,4 +127,19 @@ test('The review site draws the mod pane issue list with its epics', async () =>
   expect(await rowNumbers(page)).toEqual(['9', '10', '11', '14', '8', '6', '5']);
   expect(await row(11).locator('.emoji').textContent()).toBe('✅');
   expect(await row(11).getAttribute('class')).toContain('dim');
+}, 60_000);
+
+/**
+ * Claude Code's chat sits on the left and tf's pane on the right, beside it (#2122). The status row and list draw in
+ * the right column, so the chat holds none of them and goes back to its own 24rem width.
+ */
+test('The review site draws the mod pane beside the chat, not inside it', async () => {
+  const page = await openSite();
+  await page.locator('section.pane[aria-label="tf"] .mod-pane .issue-row[data-number="9"]').waitFor({ timeout: WAIT_MS });
+  expect(await page.locator('.chat .mod-pane').count()).toBe(0);
+  const widths = await page.evaluate(() => ({
+    chat: (document.querySelector('.chat') as HTMLElement).getBoundingClientRect().width,
+    rem: Number.parseFloat(getComputedStyle(document.documentElement).fontSize),
+  }));
+  expect(widths.chat).toBe(24 * widths.rem);
 }, 60_000);
