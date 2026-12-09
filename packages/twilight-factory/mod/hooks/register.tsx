@@ -4,6 +4,7 @@ import type { Register } from 'claude-code';
 
 import { agentEnded, agentRequest, followTranscripts } from './agent-requests';
 import { agentRows } from './agent-row';
+import { serveStarts } from './agents';
 import { columnHeight } from './column-height';
 import { commandBar, ringedCommands } from './command-bar';
 import { FADE_MS, HOLD_MS, envMs } from './fade';
@@ -91,6 +92,7 @@ export const register: Register = on => {
     }
     const home = await findHome($, e.cwd);
     session.cwd = home;
+    void serveStarts($, home);
     const cli = cliPath($.plugin.root);
     const journal = (repo: string) => {
       if (journaling) {
@@ -244,7 +246,9 @@ export const register: Register = on => {
   let listShown = false;
   // The snapshot the pane last drew from.
   let lastShown: Snapshot = { issues: [] };
-  const shownForKeys = () => ({ listed: listShown && modal.length === 0, repo: lastShown.repo, issues: lastShown.issues });
+  // The issue the opened issue's start agent starts, as last drawn.
+  let start: number | undefined;
+  const shownForKeys = () => ({ listed: listShown && modal.length === 0, repo: lastShown.repo, issues: lastShown.issues, start });
   // The row to put the ring back on, if any.
   const follow = (keys: string[]) => {
     const at = session.ringed === undefined ? -1 : drawn.indexOf(session.ringed);
@@ -320,11 +324,12 @@ export const register: Register = on => {
     lastShown = shown;
     const over = await takeover($, ui, shown, e.props.bodyColumns);
     listShown = !over;
+    start = over?.start;
     if (over) {
       drawn = [];
       table = [];
       modal = [];
-      return over;
+      return over.element;
     }
     const popover = await popovers($, ui, e.props.bodyColumns);
     modal = popover?.modal ?? [];
