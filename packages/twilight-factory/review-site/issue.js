@@ -14,13 +14,20 @@ const comment = ({ author, createdAt, body }) => {
   return `<section class="comment"><h3>${escapeHtml(by)}</h3>${markdown(body)}</section>`;
 };
 
+// Start agent shows by the mod's check (mod/hooks/issue.tsx), on the session's live agents the loop serves.
+// A caller with no live agents to give falls back on the row's WORKING status (#1276, #2144).
+const workingOn = (issues, number, live) => {
+  if (live !== undefined) {
+    return live.some(owns(number));
+  }
+  const listed = [...issues, ...issues.flatMap(top => top.subIssues ?? [])].find(row => row.number === number);
+  return listed?.status === 'WORKING';
+};
+
 // One issue as the mod's issue view shows it in the tf pane, with its back and start agent buttons (#2105, #2119, #2120).
-// Start agent shows by the mod's check (mod/hooks/issue.tsx), on the session's live agents the loop serves,
-// or the row's own WORKING status (#1276, #2144).
-export const issueView = (detail, issues, live = []) => {
+export const issueView = (detail, issues, live) => {
   const buttons = [`<button type="button" class="back" data-back>${ESC_HINT}</button>`];
-  const listed = [...issues, ...issues.flatMap(top => top.subIssues ?? [])].find(row => row.number === detail.number);
-  const working = listed?.status === 'WORKING' || live.some(owns(detail.number));
+  const working = workingOn(issues, detail.number, live);
   if (canStart(issues, detail.number, working)) {
     buttons.push(`<button type="button" class="start" data-start>${START_AGENT}</button>`);
   }
