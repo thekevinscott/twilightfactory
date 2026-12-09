@@ -183,7 +183,16 @@ export const specs = (): Spec[] => areas().flatMap(area => area.specs);
 // Backslash-escapes every ASCII punctuation mark, so a test name renders as written.
 const escapeMarkdown = (text: string): string => text.replace(/[\\`*_{}[\]()#+\-.!|<>&~"'=:$@^%,;?/]/g, '\\$&');
 
-const linkIssues = (text: string): string => text.replace(/(?<before>^|[^\w&/[])#(?<issue>\d+)\b/g, `$<before>[#$<issue>](${github}/issues/$<issue>)`);
+// Outside code spans, #N links to its issue and < is escaped, so prose such as `<name>` isn't read as HTML.
+const linkIssues = (text: string): string =>
+  text
+    .split(/(?<code>`[^`]*`)/)
+    .map(part =>
+      part.startsWith('`')
+        ? part
+        : part.replace(/</g, '&lt;').replace(/(?<before>^|[^\w&/[])#(?<issue>\d+)\b/g, `$<before>[#$<issue>](${github}/issues/$<issue>)`),
+    )
+    .join('');
 
 const indent = (text: string, depth: number): string => {
   const pad = ' '.repeat(depth);
@@ -218,6 +227,10 @@ export const page = (spec: Spec): string => `# ${spec.route}\n\n${sourceLink(spe
 
 const summary = (doc: string | undefined): string => (doc ? doc.split(/\n\s*\n/)[0].replace(/\s*\n\s*/g, ' ') : '');
 
+// A README's relative links point into the repository, so they go to GitHub.
+const repoLinks = (text: string, dir: string): string =>
+  text.replace(/\]\((?<target>[^)#:]+)\)/g, (_, target: string) => `](${github}/blob/main/${path.posix.normalize(path.posix.join(dir, target))})`);
+
 export const areaPage = (area: Area): string => {
   const files = area.specs
     .map(spec => {
@@ -226,7 +239,7 @@ export const areaPage = (area: Area): string => {
       return text ? `${link}: ${linkIssues(text)}` : link;
     })
     .join('\n');
-  return `# ${area.route}\n\n${pre([area.intro && linkIssues(area.intro), sourceLink(area.readme), files])}`;
+  return `# ${area.route}\n\n${pre([area.intro && linkIssues(repoLinks(area.intro, path.posix.dirname(area.readme))), sourceLink(area.readme), files])}`;
 };
 
 export const pages = (): { route: string; content: string }[] =>
