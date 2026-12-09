@@ -89,6 +89,13 @@
     overflow-y: auto;
   }
 
+  .chat-turns {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    gap: 0.6rem;
+  }
+
   .message {
     display: grid;
     grid-template-columns: 1.5ch minmax(0, 1fr);

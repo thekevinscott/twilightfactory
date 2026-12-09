@@ -72,7 +72,7 @@ const NOTICES = ['notice: pulled main', 'notice: did not pull main: fatal: bad o
 // The loop is stubbed at the browser: the page reads the snapshot and the notices, and every POST it sends is recorded.
 const openSite = async ({ notices = [] as string[] } = {}) => {
   const cwd = gitRepo();
-  writeFileSync(path.join(cwd, '.twilightfactory.toml'), `[review.server]\nport = ${45_000 + Math.floor(Math.random() * 5000)}\n`);
+  writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
   const url = await serve(cwd);
   const page: Page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
   onTestFinished(() => page.close());
