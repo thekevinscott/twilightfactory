@@ -5,6 +5,7 @@ import { connect } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
+import { paneRead } from './pane-read.js';
 import { githubRepo } from './github-repo.js';
 import { answerWarnings } from './main-label.js';
 import { BUILD_MS, latest } from './latest-build.js';
@@ -64,6 +65,8 @@ export interface LoopReads {
   // `tf test`: runs the specs `args` name on GitHub Actions at `sha` and answers once the run ends (#1650).
   test?: (sha: string, args: string[]) => Promise<object>;
   agents?: () => Promise<object[]>;
+  // Clears a scheduled agent's `due`, so the loop runs it on its next tick (#2108).
+  runAgent?: (name: string) => Promise<object>;
   reviews?: {
     list: () => Promise<object[]>;
     image: (hash: string, name: string) => Promise<string | undefined>;
@@ -206,6 +209,10 @@ export const serveActiveSession = (repo: string, reads?: LoopReads, { buildMs = 
   if (agents) {
     readsAt.set('/agents', async () => ({ agents: await agents() }));
   }
+  const runAgent = reads?.runAgent;
+  if (runAgent) {
+    postsAt.set('/agents/run', url => runAgent(param(url, 'name')));
+  }
   const reviews = reads?.reviews;
   if (reviews) {
     readsAt.set('/reviews', reviews.list);
@@ -214,6 +221,10 @@ export const serveActiveSession = (repo: string, reads?: LoopReads, { buildMs = 
   const system = reads?.system;
   if (system) {
     readsAt.set('/system', system);
+  }
+  const answerState = readsAt.get('/state');
+  if (answerState) {
+    readsAt.set('/pane', paneRead(answerState, settings?.list, agents));
   }
   const handler: RequestListener = async (req, res) => {
     const reply = (status: number, body: object) => {

@@ -1,287 +1,127 @@
 import { escapeHtml } from '/html.js';
 
-// tf's mod pane drawn from the loop's snapshot, as mod/hooks/status-row.tsx, issue-list.tsx and columns.tsx draw it in
-// the terminal (#2103). The mod's helpers import Claude Code's engine, so the labels are kept here in step with them.
+// The mod pane's settings (settings.tsx) and scheduled-agents (scheduled.tsx) views, acting through tf's loop (#2108).
 
-const FULL = '●';
-const EMPTY = '◯';
-const ROBOT = '🤖';
-const SETTINGS_ICON = '⚙';
-const REVIEW = 'review';
-const SEPARATOR = ' · ';
-const SUB_INDENT = '  ';
+const NO_SETTINGS = 'No settings yet.';
+const NO_AGENTS = 'No scheduled agents.';
 
-const STATUS_ICONS = {
-  MERGED: '✅',
-  CLOSED: '🚫',
-  NEEDS_KEVIN: '🙋',
-  WORKING: '🟡',
-  CONFLICTED: '🩹',
-  TESTING: '⏳',
-  TESTS_FAILED: '❌',
-  MERGING: '🚀',
-  PR: '🏷️',
-  DELIVERING: '📦',
-  UNCLAIMED: '● ',
-};
+const empty = text => `<p class="empty">${escapeHtml(text)}</p>`;
 
-const TONES = { green: '🟢', blue: '🔵', orange: '🟠', red: '🔴' };
+const toggle = on => (on ? '━● on' : '◯━ off');
 
-const STALE_MS = 3 * 60_000;
-const RESTART_MS = 60_000;
-const PROGRESS_CHUNKS = 8;
+const shownValue = value => (typeof value === 'string' ? value : JSON.stringify(value));
 
-const clock = seconds => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
+// Cron times are UTC, so the list says so rather than move them to the browser's zone.
+const shownFire = iso => (iso ? `${iso.slice(0, 10)} ${iso.slice(11, 16)} UTC` : 'no next run');
 
-const elapsed = ({ started, typical }) => {
-  const seconds = (Date.now() - Date.parse(started ?? '')) / 1000;
-  if (!(seconds >= 0)) {
-    return '';
+const setting = ([key, value]) => {
+  const name = escapeHtml(key);
+  if (typeof value === 'boolean') {
+    const control = `<button type="button" role="switch" aria-checked="${value}" aria-label="${name}" data-toggle="${name}">${toggle(value)}</button>`;
+    return `<li class="setting"><span class="key">${name}</span>${control}</li>`;
   }
-  return typical && seconds < typical ? ` · ${clock(seconds)} / ~${clock(typical)}` : ` · ${clock(seconds)}`;
+  const input = `<input aria-label="${name}" name="value" value="${escapeHtml(shownValue(value))}" />`;
+  return `<li class="setting"><span class="key">${name}</span><form data-setting="${name}">${input}<button type="submit">save</button></form></li>`;
 };
 
-const label = main => {
-  if (main.label !== undefined) {
-    return [main.tone ? TONES[main.tone] : '', `${main.label}${main.running ? elapsed(main) : ''}`].filter(Boolean).join(' ');
+export const settingsView = values => {
+  const entries = Object.entries(values);
+  return entries.length > 0 ? `<ul class="settings">${entries.map(setting).join('')}</ul>` : empty(NO_SETTINGS);
+};
+
+const agent = ({ name, next }) =>
+  `<li><button type="button" class="scheduled-agent" data-agent="${escapeHtml(name)}"><span class="name">${escapeHtml(name)}</span><span class="next">${escapeHtml(shownFire(next))}</span></button></li>`;
+
+export const scheduledView = ({ agents }) => (agents.length > 0 ? `<ul class="scheduled">${agents.map(agent).join('')}</ul>` : empty(NO_AGENTS));
+
+const ask = async (method, pathname) => {
+  const answer = await fetch(`/api${pathname}`, { method });
+  const body = await answer.json();
+  if (!answer.ok) {
+    throw new Error(body.error ?? `tf answered ${answer.status}`);
   }
-  const { state, running, fixing = [] } = main;
-  if (state === 'STOP' && running) {
-    return `🟢 tests running (${running})${elapsed(main)}`;
+  return body;
+};
+
+// A setting's value is JSON, as `tf set` takes it; text that isn't JSON is a string.
+const parsed = text => {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return text;
   }
-  if (state === 'STOP' && fixing.length > 0) {
-    return `🟠 fixing #${fixing.join(' #')}`;
-  }
-  if (state === 'STOP' && main.failing) {
-    return '🔴 failing';
-  }
-  if (state === 'STOP') {
-    return '🟢';
-  }
-  return state === 'GO' ? '🔵 tests due' : state;
 };
 
-const age = ms => (ms < 3_600_000 ? `${Math.floor(ms / 60_000)}m` : `${Math.floor(ms / 3_600_000)}h`);
-
-const ownWarnings = ({ warning, behind, builtAt }) => {
-  const stale = Date.now() - Date.parse(builtAt ?? '');
-  const old = stale >= STALE_MS ? [`stale: ${age(stale)} old`] : [];
-  const lag = behind ? [`main is ${behind} commit${behind === 1 ? '' : 's'} behind origin/main`] : [];
-  return [...old, ...lag, ...(warning ? [warning] : [])];
-};
-
-const status = snapshot => {
-  const { main, error, restarting } = snapshot;
-  const loop = restarting !== undefined && Date.now() - restarting < RESTART_MS ? ['tf restarting: its code changed'] : [];
-  const state = error ?? [main ? label(main) : '⚪ checking', ...loop].join(' · ');
-  const notes = snapshot.warnings?.map(({ text }) => text) ?? ownWarnings(snapshot);
-  return [state, ...notes.map(text => `⚠ ${text}`)].join(' · ');
-};
-
-const statusParts = snapshot => {
-  const text = status(snapshot);
-  const icon = /^\p{Emoji_Presentation}/u.exec(text)?.[0] ?? '';
-  return { icon, text: text.slice(icon.length).trimStart() };
-};
-
-const progressText = ({ done, total }) => {
-  const filled = total > 0 ? Math.min(PROGRESS_CHUNKS, Math.floor((done * PROGRESS_CHUNKS) / total)) : 0;
-  return `${'▰'.repeat(filled)}${'▱'.repeat(PROGRESS_CHUNKS - filled)} ${done}/${total}`;
-};
-
-// A theme name from the mod's Text props, as a class.
-const tone = ({ color, dimColor } = {}) => [color ? `tone-${color}` : '', dimColor ? 'dim' : ''].filter(Boolean).join(' ');
-
-const span = (name, text, style) => `<span class="${[name, tone(style)].filter(Boolean).join(' ')}">${escapeHtml(text)}</span>`;
-
-const lead = (emoji, dot, style = {}, dotTone = style) => span('emoji', emoji, style) + span('dot', dot, dotTone);
-
-const statusDot = ({ main }, icon) => {
-  if (main?.running) {
-    return FULL;
-  }
-  return icon === '🟢' ? '' : EMPTY;
-};
-
-const statusDotStyle = ({ main, error }) => {
-  if (error || main?.failing || (main?.fixing?.length ?? 0) > 0) {
-    return { color: 'error' };
-  }
-  return main?.running ? { color: 'success' } : { dimColor: true };
-};
-
-const runProgress = ({ main }) => {
-  const progress = main?.running ? main.progress : undefined;
-  if (!progress) {
-    return '';
-  }
-  const count = span('count', ` ${progressText(progress)}`);
-  const [first = ''] = progress.failed;
-  if (!first) {
-    return count;
-  }
-  const failed = span('failed', `${progress.failed.length} failed`, { color: 'error' });
-  return count + span('separator', SEPARATOR) + failed + span('failed-name', ` ${first}`);
-};
-
-const button = (action, inner) => `<button type="button" class="plain" data-action="${action}">${inner}</button>`;
-
-export const statusRow = snapshot => {
-  const parts = statusParts(snapshot);
-  const icon = snapshot.main ? parts.icon : '';
-  const release = snapshot.release ?? { due: false };
-  const releaseLabel = release.due ? span('', 'release due', { color: 'warning' }) : span('', 'release', { dimColor: true });
-  return [
-    '<div class="status-row">',
-    '<span class="state-cell"><span class="disclosure"></span>',
-    lead(icon, statusDot(snapshot, icon), {}, statusDotStyle(snapshot)),
-    button('status', span('state', parts.text || 'passing')),
-    runProgress(snapshot),
-    '</span>',
-    `<span class="review-cell">${button('review', escapeHtml(REVIEW))}</span>`,
-    '<span class="right-cell">',
-    button('release', releaseLabel),
-    button('scheduled', escapeHtml(ROBOT)),
-    button('settings', span('', SETTINGS_ICON, { dimColor: true })),
-    '</span></div>',
-  ].join('');
-};
-
-const rowIcon = issue => (issue.status && STATUS_ICONS[issue.status]) ?? issue.icon ?? (issue.state === 'closed' ? '✓' : '');
-
-const unclaimed = issue => issue.state === 'open' && rowIcon(issue) === STATUS_ICONS.UNCLAIMED;
-
-const inReview = issue => issue.state === 'open' && issue.status === 'PR';
-
-const DOT_COLORS = {
-  '🙋': { color: 'warning' },
-  '❌': { color: 'error' },
-  '🚀': { color: 'success' },
-  [STATUS_ICONS.MERGED]: { color: 'success' },
-  [STATUS_ICONS.CLOSED]: { dimColor: true },
-};
-
-const dotStyle = (issue, style) => {
-  if (style.color) {
-    return style;
-  }
-  if (unclaimed(issue) || inReview(issue)) {
-    return { dimColor: true };
-  }
-  return DOT_COLORS[rowIcon(issue)] ?? style;
-};
-
-const hasPullRequest = issue => issue.state === 'open' && (issue.pullRequests?.length ?? 0) > 0;
-
-const pullRequestLabel = issue => {
-  if (issue.state === 'open' && issue.status === 'DELIVERING' && !hasPullRequest(issue)) {
-    return 'delivering';
-  }
-  if (!hasPullRequest(issue)) {
-    return '';
-  }
-  return issue.status === 'STUCK' ? `#${issue.pullRequests[0]} stuck` : `#${issue.pullRequests[0]}`;
-};
-
-const isEpicRow = (issue, epic) => epic === undefined && (issue.subIssues?.length ?? 0) > 0;
-
-// The list's rows, top to bottom: an open epic's toggle for its closed sub-issues, then the sub-issues it shows.
-export const treeRows = (issues, open, withClosed) =>
-  [...issues]
-    .sort((a, b) => b.number - a.number)
-    .flatMap(issue => {
-      const top = { issue, epic: undefined };
-      if (!open.has(issue.number)) {
-        return [top];
-      }
-      const subs = issue.subIssues ?? [];
-      const closed = subs.filter(sub => sub.state === 'closed').length;
-      const shown = withClosed.has(issue.number) ? subs : subs.filter(sub => sub.state !== 'closed');
-      const toggle = closed > 0 ? [{ issue, epic: issue.number, toggle: true }] : [];
-      return [top].concat(
-        toggle,
-        shown.map(sub => ({ issue: sub, epic: issue.number })),
-      );
-    });
-
-const closedToggle = (epic, shown) => {
-  const closed = (epic.subIssues ?? []).filter(sub => sub.state === 'closed').length;
-  return [
-    '<div class="toggle-row">',
-    span('disclosure', ''),
-    lead('', ''),
-    `<span class="indent">${SUB_INDENT}</span>`,
-    `<button type="button" class="plain closed-toggle dim" data-closed="${epic.number}">${shown ? 'hide' : 'show'} ${closed} closed</button>`,
-    '</div>',
-  ].join('');
-};
-
-const issueRow = ({ issue, epic }, open) => {
-  const style = { dimColor: issue.state === 'closed' };
-  const pr = pullRequestLabel(issue);
-  const disclosureClass = ['plain', 'disclosure', tone(style)].filter(Boolean).join(' ');
-  const disclosure = isEpicRow(issue, epic)
-    ? `<button type="button" class="${disclosureClass}" data-epic="${issue.number}">${open.has(issue.number) ? '▾' : '▸'}</button>`
-    : '<span class="disclosure"></span>';
-  const count = issue.progress ? ` (${issue.progress.done}/${issue.progress.total})` : '';
-  const note = issue.note ? span('note', `  ${issue.note}`, { dimColor: true }) : '';
-  const prCell = span('pr', pr, hasPullRequest(issue) ? style : { dimColor: Boolean(pr) });
-  const title = span('title', `#${issue.number} ${issue.title}${count}`, style);
-  return [
-    `<div class="${['issue-row', epic === undefined ? '' : 'sub', tone(style)].filter(Boolean).join(' ')}" data-number="${issue.number}">`,
-    disclosure,
-    lead(unclaimed(issue) ? '' : rowIcon(issue), unclaimed(issue) ? EMPTY : FULL, style, dotStyle(issue, style)),
-    epic === undefined ? '' : `<span class="indent">${SUB_INDENT}</span>`,
-    `<span class="text">${title}${note}</span>`,
-    prCell,
-    '</div>',
-  ].join('');
-};
-
-export const issueList = (snapshot, open, withClosed) => {
-  const rows = treeRows(snapshot.issues ?? [], open, withClosed);
-  if (rows.length === 0) {
-    return '';
-  }
-  const header = '<div class="list-header"><span class="issue-header dim">Issue</span><span class="pr-header dim">PR</span></div>';
-  const body = rows.map(each => (each.toggle ? closedToggle(each.issue, withClosed.has(each.issue.number)) : issueRow(each, open)));
-  return `<hr class="rule" />${header}${body.join('')}`;
-};
-
-export const paneView = (snapshot, open, withClosed) => `${statusRow(snapshot)}${issueList(snapshot, open, withClosed)}`;
-
-// Polls tf's snapshot into `section`; a click on an epic's disclosure or its closed toggle opens or shuts it, kept in
-// this page alone as the pane keeps it in its session.
-export const mountPane = (section, { pollMs = 3000 } = {}) => {
-  const open = new Set();
-  const withClosed = new Set();
-  let snapshot = { issues: [] };
-  const draw = () => {
-    section.innerHTML = paneView(snapshot, open, withClosed);
+export const mountPane = ({ popover, notice, buttons }) => {
+  let open;
+  const say = text => {
+    notice.textContent = text;
   };
-  const flip = (set, number) => {
-    if (!set.delete(number)) {
-      set.add(number);
-    }
-    draw();
+  const show = html => {
+    popover.innerHTML = html;
   };
-  section.addEventListener('click', event => {
-    const epic = event.target.closest('[data-epic]');
-    if (epic) {
-      flip(open, Number(epic.dataset.epic));
+  const loads = {
+    settings: async () => show(settingsView(await ask('GET', '/settings'))),
+    scheduled: async () => show(scheduledView(await ask('GET', '/agents'))),
+  };
+  const load = () => loads[open]?.().catch(error => show(empty(`tf ${error.message}`)));
+  const close = () => {
+    open = undefined;
+    popover.hidden = true;
+    popover.replaceChildren();
+    for (const button of buttons) {
+      button.setAttribute('aria-expanded', 'false');
     }
-    const closed = event.target.closest('[data-closed]');
-    if (closed) {
-      flip(withClosed, Number(closed.dataset.closed));
+  };
+  const select = button => {
+    const { view } = button.dataset;
+    if (open === view) {
+      return close();
+    }
+    close();
+    open = view;
+    button.setAttribute('aria-expanded', 'true');
+    popover.hidden = false;
+    show(empty('loading…'));
+    load();
+  };
+  for (const button of buttons) {
+    button.addEventListener('click', () => select(button));
+  }
+  const save = (key, value) =>
+    ask('POST', `/settings?key=${encodeURIComponent(key)}&value=${encodeURIComponent(JSON.stringify(value))}`)
+      .catch(error => say(`tf: couldn't set ${key}: ${error.message}`))
+      .finally(load);
+  // Kevin confirms, as the mod's dialog asks him to.
+  const run = async name => {
+    // biome-ignore lint/suspicious/noAlert: the mod asks in a dialog too.
+    if (!globalThis.confirm(`Run ${name} now?`)) {
+      return;
+    }
+    close();
+    const { message } = await ask('POST', `/agents/run?name=${encodeURIComponent(name)}`).catch(error => ({
+      message: `${name} not started: ${error.message}`,
+    }));
+    say(`tf: ${message}`);
+  };
+  popover.addEventListener('click', event => {
+    const toggled = event.target.closest('[data-toggle]');
+    if (toggled) {
+      return save(toggled.dataset.toggle, toggled.getAttribute('aria-checked') !== 'true');
+    }
+    const row = event.target.closest('[data-agent]');
+    if (row) {
+      run(row.dataset.agent);
     }
   });
-  const load = async () => {
-    const answer = await fetch('/api/state').catch(() => undefined);
-    const body = answer ? await answer.json().catch(() => undefined) : undefined;
-    snapshot = answer?.ok && body ? body : { issues: snapshot.issues, error: body?.error ?? "tf isn't running" };
-    draw();
-  };
-  const poll = () => load().finally(() => setTimeout(poll, pollMs));
-  draw();
-  poll();
+  popover.addEventListener('submit', event => {
+    event.preventDefault();
+    const form = event.target.closest('[data-setting]');
+    save(form.dataset.setting, parsed(form.elements.value.value));
+  });
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && open) {
+      close();
+    }
+  });
 };

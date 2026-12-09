@@ -1,123 +1,80 @@
 @layer review {
-  /* The terminal pane's cells: disclosure 2, emoji 3, dot 2 (mod/hooks/columns.tsx). Colours follow Claude Code's dark theme. */
-  .mod-pane {
-    --cell: 1ch;
-    margin-block-end: 1rem;
-    font: 0.82rem / 1.5 var(--mono);
-    white-space: pre;
+  .pane-bar {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    font: 0.9rem var(--mono);
   }
 
-  .mod-pane button.plain {
+  .pane-bar > button {
+    background: none;
+    border: 1px solid var(--rule);
+    border-radius: 4px;
+    color: var(--ink);
+    cursor: pointer;
+  }
+
+  .pane-bar > button[aria-expanded="true"] {
+    border-color: rgb(255 181 71);
+  }
+
+  .pane-notice {
+    margin: 0;
+    margin-inline-end: auto;
+    color: var(--muted);
+  }
+
+  .pane-popover {
+    position: absolute;
+    inset-block-start: 100%;
+    inset-inline-end: 0;
+    z-index: 1;
+    min-inline-size: 24rem;
+    margin-block-start: 0.3rem;
+    padding-block: 0.4rem;
+    padding-inline: 0.6rem;
+    background: var(--paper);
+    border: 1px solid var(--rule);
+    border-radius: 6px;
+  }
+
+  .settings,
+  .scheduled {
+    display: grid;
+    gap: 0.2rem;
     margin: 0;
     padding: 0;
-    border: 0;
-    border-radius: 2px;
+    list-style: none;
+  }
+
+  .setting {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+  }
+
+  .setting button,
+  .scheduled-agent {
     background: none;
-    color: inherit;
+    border: none;
+    color: var(--ink);
     font: inherit;
     cursor: pointer;
   }
 
-  .mod-pane button.plain:focus-visible {
-    outline: 1px solid var(--muted);
-  }
-
-  .mod-pane .disclosure,
-  .mod-pane .emoji,
-  .mod-pane .dot {
-    display: inline-block;
-    flex: none;
-    overflow: hidden;
-  }
-
-  .mod-pane .disclosure {
-    inline-size: calc(2 * var(--cell));
-  }
-
-  .mod-pane .emoji {
-    inline-size: calc(3 * var(--cell));
-  }
-
-  .mod-pane .dot {
-    inline-size: calc(2 * var(--cell));
-  }
-
-  .mod-pane .status-row,
-  .mod-pane .list-header,
-  .mod-pane .issue-row,
-  .mod-pane .toggle-row {
+  .scheduled-agent {
     display: flex;
-    align-items: baseline;
-    min-inline-size: 0;
+    justify-content: space-between;
+    gap: 1rem;
+    inline-size: 100%;
+    padding-block: 0.1rem;
+    padding-inline: 0;
+    text-align: start;
   }
 
-  .mod-pane .state-cell {
-    display: flex;
-    flex: 0 1 auto;
-    min-inline-size: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .mod-pane .review-cell {
-    display: flex;
-    flex: 1 0 auto;
-    justify-content: center;
-    padding-inline: calc(2 * var(--cell));
-  }
-
-  .mod-pane .right-cell {
-    display: flex;
-    flex: none;
-    gap: calc(2 * var(--cell));
-  }
-
-  .mod-pane .rule {
-    margin-block: 0.2rem;
-    border: 0;
-    border-block-start: 1px solid var(--rule);
-  }
-
-  .mod-pane .list-header .issue-header {
-    flex: 1;
-    padding-inline-start: calc(7 * var(--cell));
-  }
-
-  .mod-pane .text {
-    flex: 0 1 auto;
-    min-inline-size: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .mod-pane .issue-row .pr {
-    flex: none;
-    margin-inline-start: auto;
-    padding-inline-start: var(--cell);
-  }
-
-  .mod-pane .dim {
+  .scheduled-agent .next {
     color: var(--muted);
-    opacity: 0.7;
-  }
-
-  .mod-pane .tone-warning {
-    color: rgb(255 193 7);
-    opacity: 1;
-  }
-
-  .mod-pane .tone-error {
-    color: rgb(255 107 128);
-    opacity: 1;
-  }
-
-  .mod-pane .tone-success {
-    color: rgb(78 186 101);
-    opacity: 1;
-  }
-
-  .mod-pane .tone-suggestion {
-    color: rgb(177 185 249);
-    opacity: 1;
   }
 }
