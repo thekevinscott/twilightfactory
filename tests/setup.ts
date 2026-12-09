@@ -7,6 +7,7 @@ import { expect as expectTerminal, Terminal } from 'curtaincall';
 import type { TerminalFactory } from 'curtaincall/vitest';
 import { launch, type Mode, type Proxy as TestProxy, startProxy } from 'test-proxy';
 import { afterAll, afterEach, expect, onTestFinished } from 'vitest';
+import { LOOP_HOST, portFor } from '../packages/twilight-factory/src/loop-port.ts';
 import { label } from '../packages/twilight-factory/src/status-row.ts';
 import { offPath } from './request-paths.ts';
 
@@ -189,6 +190,19 @@ const runtimeDir = () => mkdtempSync(path.join(tmpdir(), 'tf-runtime-'));
 
 const HOUR_MS = String(60 * 60 * 1000);
 
+// Exits once nothing listens on the host and port it is given, so a killed loop has let go of its port.
+const portFree = `
+const net = require('node:net');
+const [host, port] = process.argv.slice(1);
+const end = Date.now() + 15000;
+const probe = () => {
+  const socket = net.connect(Number(port), host);
+  socket.once('connect', () => { socket.destroy(); Date.now() < end ? setTimeout(probe, 20) : process.exit(1); });
+  socket.once('error', () => process.exit(0));
+};
+probe();
+`;
+
 // Only tf's loop reads GitHub, so `tf state` and `tf status` need one to ask (#1159). This is `tf run` in `cwd` on the
 // fixture of `env`'s proxy session, logging in a session of its own: the spec's log keeps only what the commands send,
 // and `loopLog` names the loop's. Its machines watch hourly, so they run once, unless `watch` says how often the loop
@@ -222,17 +236,19 @@ const startLoop = <Env extends Record<string, string | undefined>>(cwd: string, 
   spawnSync('sh', ['-c', wait, 'sh', sockets]);
   // The loop reads the state only when its own hourly watch sees GitHub change, and a screen's read sends nothing
   // (#1391). So a spec that changes GitHub starts a new loop, which reads the fixture the spec switched to. The old one
-  // lives on a while, so a read the mod already sent it still gets its answer.
+  // dies first: it holds the port the review site reads, and a new loop that finds it taken tries again only 5s later,
+  // so the site kept showing the old fixture (#2424).
   const restart = () => {
-    const old = running.at(-1);
-    for (const file of readdirSync(sockets)) {
-      if (file.endsWith('.sock')) {
-        rmSync(path.join(sockets, file));
-      }
+    const files = readdirSync(sockets).filter(file => file.endsWith('.sock'));
+    for (const loop of running) {
+      loop.kill('SIGKILL');
+    }
+    for (const file of files) {
+      spawnSync(process.execPath, ['-e', portFree, LOOP_HOST, String(portFor(path.join(sockets, file)))]);
+      rmSync(path.join(sockets, file));
     }
     running.push(begin());
     spawnSync('sh', ['-c', wait, 'sh', sockets]);
-    setTimeout(() => old?.kill('SIGKILL'), 10_000).unref();
   };
   restarts.set(spec.id, restart);
   if (env.TF_JOURNAL !== undefined) {
