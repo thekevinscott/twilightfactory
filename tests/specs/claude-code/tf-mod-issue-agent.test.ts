@@ -17,14 +17,16 @@ const holdsFocus = (term: ReturnType<typeof startClaude>, text: string) => () =>
 };
 
 /**
- * The fake model starts a background agent described as `issue #91`, and every later request, the agent's and main's,
- * runs a command that waits a minute, so the agent is still running while the spec looks at it (#592).
+ * The fake model starts a background agent described as `issue #91`, and never answers a later request, the agent's or
+ * main's, so the agent is still running while the spec looks at it (#592). A shell command there would need Claude
+ * Code's permission check, which asks when its 50 ms parse runs out on a loaded runner, and the spec's Enter then
+ * answers that question instead of opening the agent (#2039).
  */
 test("It shows the issue's agent in the issue view and opens its session on Enter", async ({ terminal }) => {
   const { log } = await proxyRequests();
   const cwd = gitRepo();
   mkdirSync(path.join(cwd, '.claude'));
-  writeFileSync(path.join(cwd, '.claude/settings.json'), JSON.stringify({ permissions: { defaultMode: 'default', allow: ['Agent', 'Bash(node:*)'] } }));
+  writeFileSync(path.join(cwd, '.claude/settings.json'), JSON.stringify({ permissions: { defaultMode: 'default', allow: ['Agent'] } }));
   // No title request, which would take the fixture's first answer.
   const env = { ...proxyEnv('tf-mod/issue-agent', log), GH_TOKEN: 'gho_mod', CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1' };
   const term = startClaude(terminal, { mod, env, cols: 160, cwd });
