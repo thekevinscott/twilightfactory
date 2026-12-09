@@ -118,7 +118,13 @@ export const guardSession = async (terminal: TerminalFactory, steps: Step[], cwd
   const { log } = await proxyRequests();
   mkdirSync(path.join(cwd, '.claude'), { recursive: true });
   writeFileSync(path.join(cwd, '.claude/settings.json'), JSON.stringify({ permissions: { defaultMode: 'default', allow: ['Agent', 'Bash'] } }));
-  const env = { ...proxyEnv(fakeModel(steps), log), GH_TOKEN: 'gho_mod', CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1' };
+  // Claude Code starts agents in the background by default, so the main session would take the next step in parallel.
+  const env = {
+    ...proxyEnv(fakeModel(steps), log),
+    GH_TOKEN: 'gho_mod',
+    CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
+    CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: '1',
+  };
   const term = startClaude(terminal, { mod, env, cols: 160, cwd });
   await expectTerminal(term.getByText(/#91 /)).toBeVisible({ timeout: 15_000 });
   term.submit(MAIN);
