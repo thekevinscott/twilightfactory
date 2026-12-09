@@ -1,0 +1,6 @@
+target = "pr"
+commit = "48b92f02"
+level = 4
+comment = "tf's mod already drops an agent's pid when tf stops it before its first answer from the model, so nothing in tf changed (#2068). A new spec now checks that, with a fake model that never answers; a run without the stop keeps the pid, so the stop is what drops it. The timeouts seen on #2046 came from the specs, not the mod: they waited on the test proxy's `next`, which only returns once a request has been answered, so with no answer they never reached the stop. Flagged for the record. Nothing to check."
+source = "issue #2068"
+created = 2026-12-09T05:16:45Z
