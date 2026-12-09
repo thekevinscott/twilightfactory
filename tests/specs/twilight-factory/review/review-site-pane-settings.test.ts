@@ -83,7 +83,7 @@ test("The mod pane's settings and scheduled views open from its status row and a
   await page.goto(url);
 
   expect(await page.locator('nav.pages a').allInnerTexts()).toEqual(['review', 'files', 'system']);
-  const pane = page.locator('.chat .mod-pane');
+  const pane = page.locator('section.pane[aria-label="tf"] .mod-pane');
 
   await pane.locator('.status-row').getByRole('button', { name: 'settings' }).click();
   const autoPickup = pane.getByRole('switch', { name: 'auto-pickup' });
