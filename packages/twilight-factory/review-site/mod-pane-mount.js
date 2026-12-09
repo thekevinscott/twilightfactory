@@ -113,6 +113,15 @@ export const mountPane = (section, { pollMs = 3000 } = {}) => {
     }
   });
   list.addEventListener('click', event => {
+    const link = event.target.closest('a');
+    if (link?.dataset.issue) {
+      event.preventDefault();
+      show(Number(link.dataset.issue));
+      return;
+    }
+    if (link) {
+      return;
+    }
     const epic = event.target.closest('[data-epic]');
     if (epic) {
       flip(open, Number(epic.dataset.epic));
@@ -137,7 +146,7 @@ export const mountPane = (section, { pollMs = 3000 } = {}) => {
     }
   });
   list.addEventListener('keydown', event => {
-    const issue = event.key === 'Enter' && !event.target.closest('button') && event.target.closest('.issue-row');
+    const issue = event.key === 'Enter' && !event.target.closest('button, a') && event.target.closest('.issue-row');
     if (issue) {
       event.preventDefault();
       show(Number(issue.dataset.number));

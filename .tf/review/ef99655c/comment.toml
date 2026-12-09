@@ -1,6 +1,6 @@
 target = "pr"
 commit = "351e64f7"
 level = 2
-comment = "In the review site's tf pane, an issue a failure line names now opens on the site's issue page in the same browser tab, and a pull request or a run opens on GitHub in a new tab (#2107). Flagged because I read \"inline in the browser pane\" as going to the site's own page in the same tab, not loading that page inside the right column of the current page. The issue page has no chat or pane column yet, so following such a link leaves the review page. If you meant the page to load inside the right column, that is a follow-up. Check that opening an issue from the pane feels right."
-source = "issue #2107"
-created = 2026-12-09T15:24:51Z
+comment = "In the review site's tf pane, an issue a failure line names now opens in the pane's own issue view, in place of the list, as a clicked row does (#2119). A pull request or a run opens on GitHub in a new tab (#2107). Flagged because I read \"inline in the browser pane\" as that issue view; it first went to a separate issue page, which #2119 removed while this was open. Check that opening an issue from an error row feels right."
+source = "pr #2150"
+created = 2026-12-09T16:10:00Z

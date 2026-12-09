@@ -1,19 +1,16 @@
 import { escapeHtml } from '/html.js';
 
-// A target opens on the site's own page where it has one, in the same tab; anything else is a real link (#2107).
+// An issue opens in the pane's issue view (#2119); anything else is a real link in a new tab (#2107).
 const GITHUB_REPO = /^https:\/\/github\.com\/[^/]+\/[^/]+/;
 const GITHUB_ISSUE = /^https:\/\/github\.com\/[^/]+\/[^/]+\/issues\/(?<number>\d+)\/?$/;
 const URLS = /https?:\/\/[^\s<>"']+[^\s<>"'.,;:)]/g;
 const REPO_NAME = /^[\w.-]+\/[\w.-]+$/;
 
-const sitePage = url => {
-  const number = GITHUB_ISSUE.exec(url)?.groups?.number;
-  return number ? `/issues/${number}/` : undefined;
-};
-
 export const linkTo = (url, inner) => {
-  const page = sitePage(url);
-  return page ? `<a href="${page}">${inner}</a>` : `<a href="${escapeHtml(url)}" target="_blank" rel="noreferrer">${inner}</a>`;
+  const issue = GITHUB_ISSUE.exec(url)?.groups?.number;
+  return issue
+    ? `<a href="${escapeHtml(url)}" data-issue="${issue}">${inner}</a>`
+    : `<a href="${escapeHtml(url)}" target="_blank" rel="noreferrer">${inner}</a>`;
 };
 
 // Text with each URL in it made a link.
