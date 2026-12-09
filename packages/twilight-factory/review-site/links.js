@@ -32,3 +32,13 @@ export const repoUrl = (snapshot, issue) => {
   }
   return REPO_NAME.test(snapshot.repo ?? '') ? `https://github.com/${snapshot.repo}` : undefined;
 };
+
+// A click on a link: an issue's opens in the pane, any other goes as the browser takes it. False when it hit no link.
+export const followLink = (event, show) => {
+  const link = event.target.closest('a');
+  if (link?.dataset.issue) {
+    event.preventDefault();
+    show(Number(link.dataset.issue));
+  }
+  return link !== null;
+};
