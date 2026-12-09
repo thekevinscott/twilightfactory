@@ -1,12 +1,11 @@
 import { atom, read } from 'claude-code';
 import type { EngineInterface, Register } from 'claude-code';
 
-import { askStart, startAgent } from './agents';
+import { askStart } from './agents';
 import { clearBusy, markBusy } from './busy';
 import { FAILED, runOk } from './failure';
 import { cliPath } from './format';
 import { epicAt, toggleClosed, toggleEpic } from './epics';
-import { startable } from './issue';
 import { openIssue } from './issue-list';
 import { PANE, TITLE, ringCell, session } from './pane';
 import { refusal } from './session';
@@ -19,18 +18,29 @@ import type { Issue, Snapshot } from '../types';
 const snapshot = atom({ plugin: 'tf', key: 'snapshot' } as const, { issues: [] } as Snapshot, { shape: 'snapshot-2' });
 
 // Up from an empty prompt takes the pane, as tf's own does, on the newest open issue or, with none, the status (#1082);
-// Escape hands the keys back.
+// Escape hands the keys back. The prompt's text is kept from its edits and $.ui.open goes first: it takes the key, and a
+// read before it can spend the key's 50 ms on a loaded runner (#1977).
 export function upKey(on: Parameters<Register>[0]) {
+  let prompt = '';
+  on('prompt.edit', async (_$, e, next) => {
+    const box = await next(e);
+    prompt = box.text;
+    return box;
+  });
+  on('prompt.change', async (_$, e, next) => {
+    prompt = e.text;
+    return next(e);
+  });
   on('ui.key', { component: 'Prompt', key: 'up' }, async ($, e, next) => {
-    const [{ text }, { issues }] = await Promise.all([$.prompt.read(), read($, snapshot)]);
-    if (text !== '' || e.ctrl || e.shift || e.meta) {
+    if (prompt !== '' || e.ctrl || e.shift || e.meta) {
       return next(e);
     }
-    const newest = issues.find(issue => issue.state !== 'closed');
     const { isPlaced } = await $.ui.open({ id: PANE, title: TITLE, focus: true });
     if (!isPlaced) {
       return next(e);
     }
+    const { issues } = await read($, snapshot);
+    const newest = issues.find(issue => issue.state !== 'closed');
     if (newest) {
       ringCell($, `#${newest.number}`);
     } else {
@@ -89,17 +99,10 @@ export function agentKey($: EngineInterface, ringed: string | undefined, { liste
     void claimIssue($, issue.number);
     return true;
   }
-  // Taken even when no agent starts, or the a goes on to the prompt (#938).
-  void startOrSay($, repo, issues, issue).catch(() => undefined);
+  // Taken even when no agent starts, or the a goes on to the prompt (#938). Started on the session's hooks, as in an
+  // opened issue: under load this hook can run late and lose the start (#2092).
+  askStart(issue.number, { repo, issues, pullRequests: issue.pullRequests ?? [] });
   return true;
-}
-
-async function startOrSay($: EngineInterface, repo: string | undefined, issues: Issue[], issue: Issue) {
-  if (repo && session.cwd && startable(issues, issue.number, await $.agent.list())) {
-    await startAgent($, session.cwd, issue.number);
-  } else if ((issue.pullRequests ?? []).length > 0) {
-    $.ui.toast(`tf: no agent: a pull request closes #${issue.number}`);
-  }
 }
 
 // x on the list's row `ringed` closes that issue and the open pull requests that close it (#1057). Whether the key was taken.
