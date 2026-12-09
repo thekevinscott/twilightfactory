@@ -4,7 +4,11 @@ const MAIN_TICK = 60 * 1000;
 export const boundedTick = (run: () => Promise<void>, late: (seconds: number) => void) => async () => {
   const bound = Number(process.env.TF_MAIN_TICK_MS) || MAIN_TICK;
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const timeout = new Promise<"late">(resolve => { timer = setTimeout(() => resolve("late"), bound); });
+  const timeout = new Promise<'late'>(resolve => {
+    timer = setTimeout(() => resolve('late'), bound);
+  });
   const result = await Promise.race([run(), timeout]).finally(() => clearTimeout(timer));
-  if (result === "late") { late(bound / 1000); }
+  if (result === 'late') {
+    late(bound / 1000);
+  }
 };

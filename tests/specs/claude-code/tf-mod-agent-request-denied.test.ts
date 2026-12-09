@@ -27,7 +27,9 @@ test('A refused start request shows why on the pane', async ({ terminal }) => {
   const fifo = path.join(mkdtempSync(path.join(tmpdir(), 'tf-journal-')), 'journal');
   execFileSync('mkfifo', [fifo]);
   const journal = createWriteStream(fifo);
-  onTestFinished(() => { journal.end(); });
+  onTestFinished(() => {
+    journal.end();
+  });
   const env = { ...proxyEnv('tf-mod/agent-request', log), GH_TOKEN: 'gho_mod', TF_JOURNAL: fifo, CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1' };
   const term = startClaude(terminal, { mod, env, cols: 160, cwd });
   journal.write(`agent: start ${JSON.stringify({ kind: 'issue', number: 91, dir, stateFile })}\n`);

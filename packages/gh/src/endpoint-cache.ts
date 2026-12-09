@@ -1,8 +1,8 @@
-import type { Octokit } from "@octokit/rest";
-import { isRateLimit } from "./client.js";
-import { asEvent, outsideEvent } from "./request-path.js";
-import { eventStreams, type Streamed, type StreamedPullRequest } from "./event-streams.js";
-import type { Endpoint } from "./subscriptions.js";
+import type { Octokit } from '@octokit/rest';
+import { isRateLimit } from './client.js';
+import { asEvent, outsideEvent } from './request-path.js';
+import { eventStreams, type Streamed, type StreamedPullRequest } from './event-streams.js';
+import type { Endpoint } from './subscriptions.js';
 
 export type Id = string | number;
 
@@ -22,10 +22,10 @@ const DEFAULT_INTERVAL = 60_000;
 
 // The endpoint `on(event)` reads for each event, named as GitHub's webhooks name them.
 export const presets = {
-  pull_request: { route: "/repos/{owner}/{repo}/pulls", params: { state: "open", per_page: 100 } },
-  issues: { route: "/repos/{owner}/{repo}/issues", params: { state: "open", per_page: 100 } },
+  pull_request: { route: '/repos/{owner}/{repo}/pulls', params: { state: 'open', per_page: 100 } },
+  issues: { route: '/repos/{owner}/{repo}/issues', params: { state: 'open', per_page: 100 } },
   workflow_run: {
-    route: "/repos/{owner}/{repo}/actions/runs",
+    route: '/repos/{owner}/{repo}/actions/runs',
     params: { per_page: 100 },
     items: (data: unknown) => (data as { workflow_runs: unknown[] }).workflow_runs,
   },
@@ -58,7 +58,9 @@ const keyOf = ({ route, params = {} }: Endpoint) => JSON.stringify([route, param
 const idOf = (item: unknown) => String((item as { id?: Id } | null)?.id);
 
 const itemsOf = (endpoint: CachedEndpoint, data: unknown): unknown[] => {
-  if (endpoint.items) { return endpoint.items(data); }
+  if (endpoint.items) {
+    return endpoint.items(data);
+  }
   return Array.isArray(data) ? data : [data];
 };
 
@@ -68,7 +70,9 @@ const normalize = (endpoint: CachedEndpoint, data: unknown): Normalized => {
   const order: string[] = [];
   for (const item of items) {
     const id = idOf(item);
-    if (!(id in byId)) { order.push(id); }
+    if (!(id in byId)) {
+      order.push(id);
+    }
     byId[id] = item;
   }
   return { byId, order };
@@ -76,19 +80,23 @@ const normalize = (endpoint: CachedEndpoint, data: unknown): Normalized => {
 
 // Polls each subscribed endpoint into a cache of its own, one poll per endpoint however many subscribe. Knows nothing
 // of what the endpoints mean.
-export const endpointCache = ({ github, repo, onError = () => undefined, streams = false, gh = "gh" }: EndpointCacheOptions) => {
+export const endpointCache = ({ github, repo, onError = () => undefined, streams = false, gh = 'gh' }: EndpointCacheOptions) => {
   const entries = new Map<string, Entry>();
-  const repoName = typeof repo === "string" ? async () => repo : repo;
+  const repoName = typeof repo === 'string' ? async () => repo : repo;
 
   const interval = (entry: Entry) => Math.min(...entry.callbacks.values());
 
   const set = (entry: Entry, state: Normalized) => {
     const shown = JSON.stringify(state);
-    if (shown === entry.shown) { return; }
+    if (shown === entry.shown) {
+      return;
+    }
     entry.state = state;
     entry.shown = shown;
     // biome-ignore lint/nursery/noUselessSpread: a callback may unsubscribe while the loop runs
-    for (const callback of [...entry.callbacks.keys()]) { outsideEvent(() => callback(state)); }
+    for (const callback of [...entry.callbacks.keys()]) {
+      outsideEvent(() => callback(state));
+    }
   };
 
   const live = (entry: Entry) => entries.get(keyOf(entry.endpoint)) === entry;
@@ -96,10 +104,12 @@ export const endpointCache = ({ github, repo, onError = () => undefined, streams
   // Resolves to the read's error, if it failed. A failed read keeps the last answer.
   const read = (entry: Entry) => {
     entry.reading ??= (async () => {
-      const [owner = "", name = ""] = (await repoName()).split("/");
+      const [owner = '', name = ''] = (await repoName()).split('/');
       const client = await github();
       const response = await asEvent(() => client.request(`GET ${entry.endpoint.route}`, { owner, repo: name, ...entry.endpoint.params }));
-      if (live(entry)) { set(entry, normalize(entry.endpoint, response.data)); }
+      if (live(entry)) {
+        set(entry, normalize(entry.endpoint, response.data));
+      }
     })()
       .then(
         () => undefined,
@@ -115,13 +125,14 @@ export const endpointCache = ({ github, repo, onError = () => undefined, streams
   };
 
   // After a rate limit, until its reset.
-  const wait = (entry: Entry, error: unknown) =>
-    isRateLimit(error) ? Math.max(interval(entry), error.reset.getTime() - Date.now()) : interval(entry);
+  const wait = (entry: Entry, error: unknown) => (isRateLimit(error) ? Math.max(interval(entry), error.reset.getTime() - Date.now()) : interval(entry));
 
   const poll = async (entry: Entry) => {
     clearTimeout(entry.timer);
     const error = await read(entry);
-    if (!live(entry)) { return; }
+    if (!live(entry)) {
+      return;
+    }
     clearTimeout(entry.timer);
     entry.timer = setTimeout(() => void poll(entry), wait(entry, error));
   };
@@ -135,7 +146,9 @@ export const endpointCache = ({ github, repo, onError = () => undefined, streams
   // dropped: that read brings it.
   const write = (endpoint: Endpoint, item: { id: Id }) => {
     const entry = known(endpoint);
-    if (!entry?.state) { return; }
+    if (!entry?.state) {
+      return;
+    }
     const id = idOf(item);
     const { byId, order } = entry.state;
     set(entry, { byId: { ...byId, [id]: item }, order: id in byId ? order : [...order, id] });
@@ -144,7 +157,9 @@ export const endpointCache = ({ github, repo, onError = () => undefined, streams
   const remove = (endpoint: Endpoint, id: Id) => {
     const entry = known(endpoint);
     const key = String(id);
-    if (!(entry?.state && key in entry.state.byId)) { return; }
+    if (!(entry?.state && key in entry.state.byId)) {
+      return;
+    }
     const { [key]: _, ...byId } = entry.state.byId;
     set(entry, { byId, order: entry.state.order.filter(other => other !== key) });
   };
@@ -152,8 +167,10 @@ export const endpointCache = ({ github, repo, onError = () => undefined, streams
   // The cache holds open pull requests, so a closed one leaves it.
   const streamed = ({ payload }: Streamed) => {
     const pull = payload.pull_request as (StreamedPullRequest & { id: Id }) | undefined;
-    if (!pull) { return; }
-    if (pull.state === "closed") {
+    if (!pull) {
+      return;
+    }
+    if (pull.state === 'closed') {
       remove(presets.pull_request, pull.id);
     } else {
       write(presets.pull_request, pull);
@@ -189,13 +206,17 @@ export const endpointCache = ({ github, repo, onError = () => undefined, streams
     const { state } = entry;
     if (!first && state) {
       queueMicrotask(() => {
-        if (entry.callbacks.has(listener)) { outsideEvent(() => listener(state)); }
+        if (entry.callbacks.has(listener)) {
+          outsideEvent(() => listener(state));
+        }
       });
     }
     syncStreams();
     return () => {
       entry.callbacks.delete(listener);
-      if (entry.callbacks.size > 0 || !live(entry)) { return; }
+      if (entry.callbacks.size > 0 || !live(entry)) {
+        return;
+      }
       clearTimeout(entry.timer);
       entries.delete(key);
       syncStreams();
@@ -218,11 +239,15 @@ export const endpointCache = ({ github, repo, onError = () => undefined, streams
     // Reads the endpoint now and restarts its poll.
     refresh: async (endpoint: Endpoint) => {
       const entry = entries.get(keyOf(endpoint));
-      if (entry) { await poll(entry); }
+      if (entry) {
+        await poll(entry);
+      }
     },
 
     stop: () => {
-      for (const entry of entries.values()) { clearTimeout(entry.timer); }
+      for (const entry of entries.values()) {
+        clearTimeout(entry.timer);
+      }
       entries.clear();
       listening?.stop();
     },

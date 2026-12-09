@@ -22,7 +22,9 @@ const ringsStatus = (term: ReturnType<typeof startClaude>) => () => {
 
 const until = (check: () => boolean) =>
   vi.waitFor(() => {
-    if (!check()) { throw new Error('not yet'); }
+    if (!check()) {
+      throw new Error('not yet');
+    }
   });
 
 const settle = () =>

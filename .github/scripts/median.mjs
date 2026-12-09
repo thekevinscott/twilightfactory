@@ -7,7 +7,9 @@ import { pathToFileURL } from 'node:url';
 export const TARGET_MS = 1000;
 
 const median = values => {
-  if (values.length === 0) { return; }
+  if (values.length === 0) {
+    return;
+  }
   const sorted = [...values].sort((a, b) => a - b);
   const mid = Math.floor(sorted.length / 2);
   return sorted.length % 2 === 1 ? sorted[mid] : Math.round((sorted[mid - 1] + sorted[mid]) / 2);
@@ -19,7 +21,9 @@ const launchesTf = file => file.includes('/tests/specs/twilight-factory/');
 export const medians = reports => {
   const results = reports.flatMap(shard =>
     shard.testResults.flatMap(file =>
-      file.assertionResults.filter(result => typeof result.duration === 'number' && result.status !== 'skipped' && result.status !== 'pending').map(result => ({ file: file.name, duration: result.duration })),
+      file.assertionResults
+        .filter(result => typeof result.duration === 'number' && result.status !== 'skipped' && result.status !== 'pending')
+        .map(result => ({ file: file.name, duration: result.duration })),
     ),
   );
   const tf = results.filter(result => launchesTf(result.file));
@@ -30,7 +34,9 @@ export const medians = reports => {
 };
 
 const line = (name, { count, median: ms }) => {
-  if (ms === undefined) { return `${name}: no tests`; }
+  if (ms === undefined) {
+    return `${name}: no tests`;
+  }
   const verdict = ms < TARGET_MS ? 'met' : `${Math.round(ms - TARGET_MS)}ms over`;
   return `${name}: median ${Math.round(ms)}ms over ${count} tests, target under ${TARGET_MS}ms: ${verdict}`;
 };
@@ -40,10 +46,14 @@ export const report = result => [line('all specs', result.all), line('specs that
 const main = () => {
   const files = process.argv.slice(2);
   const lines = report(medians(files.map(file => JSON.parse(readFileSync(file, 'utf8')))));
-  for (const text of lines) { console.log(text); }
+  for (const text of lines) {
+    console.log(text);
+  }
   if (process.env.GITHUB_STEP_SUMMARY) {
     appendFileSync(process.env.GITHUB_STEP_SUMMARY, ['## Spec time (#268)', '', ...lines.map(text => `- ${text}`), ''].join('\n'));
   }
 };
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) { main(); }
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+  main();
+}

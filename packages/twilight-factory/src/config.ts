@@ -1,12 +1,12 @@
-import { execFile } from "node:child_process";
-import { readFile } from "node:fs/promises";
-import path from "node:path";
-import { promisify } from "node:util";
-import type { z } from "zod";
+import { execFile } from 'node:child_process';
+import { readFile } from 'node:fs/promises';
+import path from 'node:path';
+import { promisify } from 'node:util';
+import type { z } from 'zod';
 
-export const CONFIG_FILE = ".twilightfactory.toml";
+export const CONFIG_FILE = '.twilightfactory.toml';
 // Gitignored, for values of one machine, e.g. the review server's host (#1401).
-export const LOCAL_CONFIG_FILE = ".twilightfactory.local.toml";
+export const LOCAL_CONFIG_FILE = '.twilightfactory.local.toml';
 
 const schema = (zod: typeof z) =>
   zod.object({
@@ -16,6 +16,8 @@ const schema = (zod: typeof z) =>
     watch_ms: zod.number().int().positive().optional(),
     // A shell command run at the repo root each time tf fast-forwards main, e.g. to rebuild tf itself.
     after_pull: zod.string().optional(),
+    // "train" lands pull requests through the train branch and its one pull request; "main", the default, one by one (#1798).
+    merge: zod.enum(['main', 'train']).optional(),
     // A shell command run in each agent worktree tf creates, before the agent starts, e.g. to install dependencies (#1265).
     worktree_setup: zod.string().optional(),
     // A shell command that reads main's tests state as JSON on stdin and prints true when tests on main are due (#1301).
@@ -30,44 +32,49 @@ const fail = (reason: string, file = CONFIG_FILE) => new Error(`${file}: ${reaso
 
 const read = async (file: string): Promise<string | undefined> => {
   try {
-    return await readFile(file, "utf8");
+    return await readFile(file, 'utf8');
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") { return undefined; }
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+      return undefined;
+    }
     throw error;
   }
 };
 
 type Table = Record<string, unknown>;
-const isTable = (value: unknown): value is Table => typeof value === "object" && value !== null && !Array.isArray(value);
+const isTable = (value: unknown): value is Table => typeof value === 'object' && value !== null && !Array.isArray(value);
 
 const merge = (base: Table, over: Table): Table =>
-  Object.fromEntries([...Object.entries(base), ...Object.entries(over).map(([key, value]) => {
-    const under = base[key];
-    return [key, isTable(under) && isTable(value) ? merge(under, value) : value];
-  })]);
+  Object.fromEntries([
+    ...Object.entries(base),
+    ...Object.entries(over).map(([key, value]) => {
+      const under = base[key];
+      return [key, isTable(under) && isTable(value) ? merge(under, value) : value];
+    }),
+  ]);
 
 // Parsers load lazily so the config never slows startup (#274).
 // Unknown keys only warn: a tf started before a PR added a key must still apply the keys it knows (#401).
 export const loadConfig = async (cwd: string): Promise<Config> => {
-  const { stdout } = await promisify(execFile)("git", ["rev-parse", "--show-toplevel"], { cwd });
+  const { stdout } = await promisify(execFile)('git', ['rev-parse', '--show-toplevel'], { cwd });
   const root = stdout.trim();
-  const { parse, TomlError } = await import("smol-toml");
+  const { parse, TomlError } = await import('smol-toml');
   const tableOf = async (file: string): Promise<Table> => {
     try {
-      return parse((await read(path.join(root, file))) ?? "");
+      return parse((await read(path.join(root, file))) ?? '');
     } catch (error) {
       throw error instanceof TomlError ? fail(`not valid TOML at line ${error.line}`, file) : error;
     }
   };
   const table = merge(await tableOf(CONFIG_FILE), await tableOf(LOCAL_CONFIG_FILE));
-  const known = schema((await import("zod")).z);
+  const known = schema((await import('zod')).z);
   const result = known.safeParse(table);
   if (!result.success) {
     const [issue] = result.error.issues;
-    throw fail(`${issue?.path.join(".")}: ${issue?.message}`);
+    throw fail(`${issue?.path.join('.')}: ${issue?.message}`);
   }
   const unknown = Object.keys(table).filter(key => !(key in known.shape));
-  return unknown.length > 0 ? { ...result.data, warning: `${CONFIG_FILE}: unknown key ${unknown.join(", ")}` } : result.data;
+  return unknown.length > 0 ? { ...result.data, warning: `${CONFIG_FILE}: unknown key ${unknown.join(', ')}` } : result.data;
 };
 
 const MINUTE = 60 * 1000;

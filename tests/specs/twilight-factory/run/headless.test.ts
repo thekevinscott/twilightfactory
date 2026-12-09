@@ -3,7 +3,9 @@ import { afterEach, expect, test } from 'vitest';
 
 const started: ChildProcess[] = [];
 afterEach(() => {
-  for (const child of started.splice(0)) { child.kill('SIGKILL'); }
+  for (const child of started.splice(0)) {
+    child.kill('SIGKILL');
+  }
 });
 
 // `tf run` is tf's loop with no screen: no terminal, no Pi.
@@ -13,7 +15,9 @@ const run = async (fixture: string) => {
   const child = spawn(cli[0], [...cli.slice(1), 'run'], { cwd: gitRepo(), env, stdio: ['ignore', 'pipe', 'pipe'] });
   started.push(child);
   let output = '';
-  child.stdout.on('data', (chunk: Buffer) => { output += chunk.toString(); });
+  child.stdout.on('data', (chunk: Buffer) => {
+    output += chunk.toString();
+  });
   return { requests, output: () => output };
 };
 

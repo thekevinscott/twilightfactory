@@ -7,7 +7,9 @@ import { stubBin } from '../../../claude-code.ts';
 
 const started: ChildProcess[] = [];
 afterEach(() => {
-  for (const child of started.splice(0)) { child.kill('SIGKILL'); }
+  for (const child of started.splice(0)) {
+    child.kill('SIGKILL');
+  }
 });
 
 // Two Claude Code sessions in the repository: pid 1, the oldest process there is, and this test's own.

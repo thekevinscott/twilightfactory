@@ -43,10 +43,17 @@ const args = JSON.parse(process.env.TOOL_ARGS ?? '{}');
 faux.setResponses([...tools.map(name => fauxAssistantMessage(fauxToolCall(name, args[name] ?? {}), { stopReason: 'toolUse' })), fauxAssistantMessage('done')]);
 await session.prompt('What is going on in this repo?');
 
-const out = [`TOOLS ${session.getActiveToolNames().filter(name => name.startsWith('tf_')).join(' ')}`];
+const out = [
+  `TOOLS ${session
+    .getActiveToolNames()
+    .filter(name => name.startsWith('tf_'))
+    .join(' ')}`,
+];
 out.push(session.messages.find(message => message.sections?.twilight_factory)?.sections.twilight_factory ?? 'NO SECTION');
 for (const message of session.messages) {
-  if (message.role === 'toolResult') { out.push(`RESULT ${message.toolName}`, ...message.content.map(part => part.text)); }
+  if (message.role === 'toolResult') {
+    out.push(`RESULT ${message.toolName}`, ...message.content.map(part => part.text));
+  }
 }
 console.log(out.join('\n'));
 session.dispose();

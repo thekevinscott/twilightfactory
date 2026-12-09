@@ -21,9 +21,15 @@ const isFor = (pathname: string, number: number) =>
 const github = (failTwo: () => Response) =>
   fakeGitHub(({ url }: Request) => {
     const { pathname } = new URL(url);
-    if (isFor(pathname, 2)) { return failTwo(); }
-    if (pathname.endsWith('/pulls')) { return [listed(1), listed(2), listed(3)]; }
-    if (pathname.endsWith('/comments')) { return []; }
+    if (isFor(pathname, 2)) {
+      return failTwo();
+    }
+    if (pathname.endsWith('/pulls')) {
+      return [listed(1), listed(2), listed(3)];
+    }
+    if (pathname.endsWith('/comments')) {
+      return [];
+    }
     return {};
   });
 
@@ -38,7 +44,9 @@ const touched = (requests: Request[], number: number) =>
 test('A pull request whose reads fail is passed to onError once, and the others still get auto-merge', async () => {
   const fake = github(() => Response.json({ message: 'Server Error' }, { status: 500 }));
   const errors: [number, unknown][] = [];
-  await tickPullRequests({ github: fake.github, repo, cwd: '.' }, (number, error) => { errors.push([number, error]); });
+  await tickPullRequests({ github: fake.github, repo, cwd: '.' }, (number, error) => {
+    errors.push([number, error]);
+  });
   expect(autoMerged(fake.requests)).toEqual(['PR_1', 'PR_3']);
   expect(errors.map(([number]) => number)).toEqual([2]);
 });
@@ -50,9 +58,14 @@ test('A rate limit on one pull request ends the pass before the next is ticked',
     Response.json(
       { message: 'API rate limit exceeded' },
       { status: 403, headers: { 'x-ratelimit-limit': '5000', 'x-ratelimit-remaining': '0', 'x-ratelimit-reset': reset } },
-    ));
+    ),
+  );
   const errors: [number, unknown][] = [];
-  await expect(tickPullRequests({ github: fake.github, repo, cwd: '.' }, (number, error) => { errors.push([number, error]); })).rejects.toThrow(/rate limit/);
+  await expect(
+    tickPullRequests({ github: fake.github, repo, cwd: '.' }, (number, error) => {
+      errors.push([number, error]);
+    }),
+  ).rejects.toThrow(/rate limit/);
   expect(errors).toEqual([]);
   expect(touched(fake.requests, 3)).toBe(false);
 });

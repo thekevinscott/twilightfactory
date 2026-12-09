@@ -96,6 +96,7 @@ watch_ms = 5000                  # how often tf polls each GitHub input of its m
 after_pull = "pnpm --dir packages/twilight-factory run build"  # run at the repo root after tf fast-forwards main
 worktree_setup = "just install"  # run in each agent worktree tf creates, before the agent starts
 tests_due = '"$TF_TESTS_DUE" 60m'  # decides when tests on main are due
+merge = "main"                   # "train" lands pull requests through the train branch (state-machines/train)
 
 [review.server]                  # passed through to Vite's server options for the review site
 host = "myhost"                  # binds this host and shows http://myhost:<port>/ (default 127.0.0.1)
@@ -138,4 +139,6 @@ and nothing is started.
 ```
 
 The key is read from `github-app.pem` next to it, or from `privateKeyPath`
-(relative to the config file). The app needs Actions: read and write.
+(relative to the config file). The app needs Actions: read and write. To set up
+main's branch rules for trains it also needs Administration: read and write,
+which the repository's owner approves on install.

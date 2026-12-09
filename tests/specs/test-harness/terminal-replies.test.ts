@@ -6,7 +6,7 @@ import { test } from 'curtaincall/vitest';
 
 // Pi asks for the terminal's colors and waits for the device-attributes reply that ends them,
 // 100ms when none comes (#274). A real terminal answers.
-test("The test terminal answers a device-attributes query, as a real terminal does", async ({ terminal }) => {
+test('The test terminal answers a device-attributes query, as a real terminal does', async ({ terminal }) => {
   const script = path.join(mkdtempSync(path.join(tmpdir(), 'da1-')), 'ask.mjs');
   writeFileSync(
     script,

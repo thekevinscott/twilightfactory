@@ -1,0 +1,48 @@
+import { execFile, execFileSync } from 'node:child_process';
+import { writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { promisify } from 'node:util';
+import { expect, test } from 'vitest';
+
+const merged = (cwd: string, branch: string, pullRequest: number, lines: number, at: string) => {
+  const env = { ...process.env, GIT_AUTHOR_DATE: at, GIT_COMMITTER_DATE: at };
+  const git = (...args: string[]) => execFileSync('git', ['-c', 'user.name=tf', '-c', 'user.email=tf@example.com', ...args], { cwd, env, stdio: 'ignore' });
+  git('checkout', '-q', '-b', branch);
+  writeFileSync(path.join(cwd, `${branch}.txt`), Array.from({ length: lines }, (_, line) => `${line}\n`).join(''));
+  git('add', '.');
+  git('commit', '-q', '-m', branch);
+  git('checkout', '-q', 'main');
+  git('merge', '-q', '--no-ff', '-m', `Merge pull request #${pullRequest} from thekevinscott/${branch}`, branch);
+  git('update-ref', 'refs/remotes/origin/main', 'HEAD');
+};
+
+const throughput = async (cwd: string, ...args: string[]) =>
+  (await promisify(execFile)(cli[0], [...cli.slice(1), 'throughput', ...args], { cwd, encoding: 'utf8' })).stdout;
+
+// #1646: throughput is read from the merges on main alone, so it needs no stored state and no GitHub.
+test('tf throughput counts merges, issues, lines and the gap between merges on main per day', async () => {
+  const cwd = gitRepo();
+  merged(cwd, 'issue-5', 7, 10, '2026-12-07T10:00:00Z');
+  merged(cwd, 'agent-tests-speed', 8, 4, '2026-12-07T11:30:00Z');
+  merged(cwd, 'issue-6', 9, 1, '2026-12-08T09:30:00Z');
+
+  const report = JSON.parse(await throughput(cwd, '--since', '2026-12-07', '--json'));
+
+  expect(report.days).toEqual([
+    { day: '2026-12-07', merges: 2, issues: 1, lines: 14, medianGapMinutes: 90 },
+    { day: '2026-12-08', merges: 1, issues: 1, lines: 1, medianGapMinutes: 1320 },
+  ]);
+  expect(report.merges.map(({ pullRequest, issue }: { pullRequest: number; issue?: number }) => [pullRequest, issue])).toEqual([
+    [7, 5],
+    [8, null],
+    [9, 6],
+  ]);
+});
+
+test('tf throughput prints a row per day', async () => {
+  const cwd = gitRepo();
+  merged(cwd, 'issue-5', 7, 10, '2026-12-07T10:00:00Z');
+  merged(cwd, 'issue-6', 8, 2, '2026-12-07T10:30:00Z');
+
+  expect(await throughput(cwd, '--since', '2026-12-07')).toMatch(/^2026-12-07\s+2\s+2\s+12\s+30m\b/m);
+});

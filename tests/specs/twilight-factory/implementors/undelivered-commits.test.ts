@@ -7,12 +7,13 @@ import { checkout, commitChange, fakeGitHub, git, repo } from './fakes.ts';
 
 // #1518: an agent's commits made after its PR closed unmerged, never pushed, outlive the rejection of the PR's commits.
 
-const github = (rejectedSha: string) => fakeGitHub(({ url }) => {
-  if (new URL(url).pathname.endsWith('/pulls')) {
-    return [{ number: 40, head: { ref: 'issue-12', sha: rejectedSha }, merged_at: null, state: 'closed', draft: false, html_url: '' }];
-  }
-  return {};
-});
+const github = (rejectedSha: string) =>
+  fakeGitHub(({ url }) => {
+    if (new URL(url).pathname.endsWith('/pulls')) {
+      return [{ number: 40, head: { ref: 'issue-12', sha: rejectedSha }, merged_at: null, state: 'closed', draft: false, html_url: '' }];
+    }
+    return {};
+  });
 
 const subjects = (dir: string) => git(dir, 'log', '--format=%s', 'origin/main..HEAD').split('\n').filter(Boolean);
 
@@ -29,7 +30,13 @@ test('A branch keeps its undelivered commits through DELIVER and START_AGENT aft
   const stateFile = path.join(dir, '.state/agent/agent.json');
   mkdirSync(path.dirname(stateFile), { recursive: true });
   writeFileSync(stateFile, JSON.stringify({ state: 'complete', tries: 3 }));
-  const target = issueAgent({ github: github(rejected).github, repo, cwd, issue: { number: 12, title: 't', labels: ['claim'] }, launch: async () => undefined });
+  const target = issueAgent({
+    github: github(rejected).github,
+    repo,
+    cwd,
+    issue: { number: 12, title: 't', labels: ['claim'] },
+    launch: async () => undefined,
+  });
 
   await target.deliver(dir);
   expect(subjects(dir)).toEqual(['Fix the thing the right way']);

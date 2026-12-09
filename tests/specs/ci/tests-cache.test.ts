@@ -17,8 +17,8 @@ test('The test container keeps the compile and transform caches in a host direct
 });
 
 test('CI restores the caches before the tests and main saves them after', () => {
-  const restore = parse(read('.github/actions/setup-tests/action.yml')).runs.steps.find(
-    (step: { uses?: string }) => step.uses?.startsWith('actions/cache/restore@'),
+  const restore = parse(read('.github/actions/setup-tests/action.yml')).runs.steps.find((step: { uses?: string }) =>
+    step.uses?.startsWith('actions/cache/restore@'),
   );
   expect(restore.with.path).toBe('.cache/tests');
   const { steps } = parse(read('.github/workflows/tests.yml')).jobs.tests;

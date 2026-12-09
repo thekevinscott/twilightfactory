@@ -9,12 +9,17 @@ import { test } from 'curtaincall/vitest';
 const git = (cwd: string, ...args: string[]) =>
   execFileSync('git', ['-c', 'user.name=tf', '-c', 'user.email=tf@example.com', ...args], { cwd, encoding: 'utf8' }).trim();
 
+// Any quote style, since the build keeps the source's (#1888).
+const rebuild = String.raw`s/\(.dim., .\)release\(.)\)/\1rebuilt\2/`;
+
 const pkg = fileURLToPath(new URL('../../../../packages/twilight-factory', import.meta.url));
 
 // tf's build in a folder of the test's own, so after_pull can change tf's code without touching the one other specs run.
 const tfCopy = () => {
   const copy = mkdtempSync(path.join(tmpdir(), 'tf-code-'));
-  for (const entry of ['.dirsql.toml', 'dist', 'docs', 'package.json']) { cpSync(path.join(pkg, entry), path.join(copy, entry), { recursive: true }); }
+  for (const entry of ['.dirsql.toml', 'dist', 'docs', 'package.json']) {
+    cpSync(path.join(pkg, entry), path.join(copy, entry), { recursive: true });
+  }
   symlinkSync(path.join(pkg, 'node_modules'), path.join(copy, 'node_modules'));
   return copy;
 };
@@ -44,7 +49,7 @@ const repoBehind = (afterPull: string) => {
 test('It runs its new code in the same session once after_pull rebuilds it', async ({ terminal }) => {
   const copy = tfCopy();
   // The rebuild: the status row's release button gets a new word.
-  const { repo, sha } = repoBehind(`sed -i 's/"dim", "release")/"dim", "rebuilt")/' ${path.join(copy, 'dist/status-row.js')}`);
+  const { repo, sha } = repoBehind(`sed -i '${rebuild}' ${path.join(copy, 'dist/status-row.js')}`);
   const command = ['env', '-C', repo, 'node', path.join(copy, 'dist/cli.js'), 'pi'].join(' ');
   const term = terminal(command, { cols: 160, env: { ...proxyEnv('hot-reload/quiet'), GH_TOKEN: 'gho_worktrees', TF_POLL_MS: '50' } });
   await waitForStatus(term, 'tf: reloading: its code changed');
@@ -59,7 +64,7 @@ test('It runs its new code in the same session once its build changes without a 
   const term = terminal(command, { cols: 160, env: { ...proxyEnv('hot-reload/quiet'), GH_TOKEN: 'gho_worktrees', TF_POLL_MS: '50' } });
   await waitForStatus(term, /\srelease(?: due)?\s*$/);
   // A local rebuild, as when the code is edited in the checkout tf runs from to preview a change (#501).
-  execFileSync('sed', ['-i', 's/"dim", "release")/"dim", "rebuilt")/', path.join(copy, 'dist/status-row.js')]);
+  execFileSync('sed', ['-i', rebuild, path.join(copy, 'dist/status-row.js')]);
   await waitForStatus(term, 'tf: reloading: its code changed');
   await waitForStatus(term, /\srebuilt\s*$/);
 });

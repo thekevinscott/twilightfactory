@@ -14,7 +14,9 @@ import { startClaude } from '../../claude-code.ts';
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 const root = fileURLToPath(new URL('../../../', import.meta.url));
 
-test("A working state file loses its pid once its subagent's transcript is quiet past TF_HUNG_MS, and keeps it while the transcript is fresh, listed or not", async ({ terminal }) => {
+test("A working state file loses its pid once its subagent's transcript is quiet past TF_HUNG_MS, and keeps it while the transcript is fresh, listed or not", async ({
+  terminal,
+}) => {
   const { log, next } = await proxyRequests();
   const cwd = gitRepo();
   cpSync(path.join(root, '.claude/hooks'), path.join(cwd, '.claude/hooks'), { recursive: true });
@@ -33,7 +35,9 @@ test("A working state file loses its pid once its subagent's transcript is quiet
   const fifo = path.join(mkdtempSync(path.join(tmpdir(), 'tf-journal-')), 'journal');
   execFileSync('mkfifo', [fifo]);
   const journal = createWriteStream(fifo);
-  onTestFinished(() => { journal.end(); });
+  onTestFinished(() => {
+    journal.end();
+  });
   // The fixture's agent runs a minute-long command after its first answer, so it stays live through the spec.
   const env = { ...proxyEnv('tf-mod/agent-request-stop', log), GH_TOKEN: 'gho_mod', TF_JOURNAL: fifo, CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1' };
   startClaude(terminal, { mod, env, cols: 160, cwd });
@@ -42,11 +46,16 @@ test("A working state file loses its pid once its subagent's transcript is quiet
   await vi.waitFor(() => expect(live.readState()).toMatchObject({ state: 'working', pid: expect.any(Number) }), { timeout: 20_000 });
   const { pid, agent } = live.readState();
   // The session keeps its subagents' transcripts beside each other; these two are of subagents it never ran.
-  const transcript = await vi.waitFor(() => {
-    const [found] = globSync(path.join(tmpdir(), `tf-claude-config-*/projects/*/*/subagents/agent-${agent}.jsonl`));
-    if (!found) { throw new Error(`no transcript for ${agent}`); }
-    return found;
-  }, { timeout: 20_000 });
+  const transcript = await vi.waitFor(
+    () => {
+      const [found] = globSync(path.join(tmpdir(), `tf-claude-config-*/projects/*/*/subagents/agent-${agent}.jsonl`));
+      if (!found) {
+        throw new Error(`no transcript for ${agent}`);
+      }
+      return found;
+    },
+    { timeout: 20_000 },
+  );
   writeFileSync(quiet.stateFile, JSON.stringify({ state: 'working', tries: 1, pid, agent: 'aquiet' }));
   writeFileSync(fresh.stateFile, JSON.stringify({ state: 'working', tries: 1, pid, agent: 'afresh' }));
   const subagent = (id: string, dir: string, number: number, at: number) => {
@@ -56,11 +65,14 @@ test("A working state file loses its pid once its subagent's transcript is quiet
   };
   subagent('aquiet', quiet.dir, 92, Date.now() - 60 * 60_000);
   subagent('afresh', fresh.dir, 93, Date.now());
-  await vi.waitFor(() => {
-    const state = quiet.readState();
-    expect(state).toMatchObject({ state: 'working', tries: 1, agent: 'aquiet' });
-    expect(state.pid).toBeUndefined();
-  }, { timeout: 20_000 });
+  await vi.waitFor(
+    () => {
+      const state = quiet.readState();
+      expect(state).toMatchObject({ state: 'working', tries: 1, agent: 'aquiet' });
+      expect(state.pid).toBeUndefined();
+    },
+    { timeout: 20_000 },
+  );
   expect(fresh.readState()).toMatchObject({ state: 'working', tries: 1, pid, agent: 'afresh' });
   expect(live.readState()).toMatchObject({ state: 'working', pid, agent });
 }, 60_000);

@@ -19,8 +19,7 @@ test("The mod adds a premise check to an issue agent's report", async ({ termina
   const term = startClaude(terminal, { mod, env, cols: 160, cwd });
   await expectTerminal(term.getByText(/#91 /)).toBeVisible({ timeout: 15_000 });
   term.submit('start an agent on 91');
-  const relayed = () =>
-    requestLog(log).filter(({ url, body }) => url.includes('/v1/messages') && body.includes('Issue #91 is already done.'));
+  const relayed = () => requestLog(log).filter(({ url, body }) => url.includes('/v1/messages') && body.includes('Issue #91 is already done.'));
   await expect.poll(() => relayed().length, { timeout: 30_000 }).toBeGreaterThan(0);
   expect(relayed().some(({ body }) => body.includes("check its premise against Kevin's decisions"))).toBe(true);
 }, 60_000);

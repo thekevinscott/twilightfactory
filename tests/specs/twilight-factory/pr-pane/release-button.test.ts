@@ -41,7 +41,9 @@ const toRelease = async (term: Term) => {
   term.keyUp();
   term.keyRight();
   await vi.waitFor(() => {
-    if (!cellAt(term, 'release due')?.reverse) { throw new Error('the release button is not highlighted'); }
+    if (!cellAt(term, 'release due')?.reverse) {
+      throw new Error('the release button is not highlighted');
+    }
   });
 };
 
@@ -67,7 +69,7 @@ test('A red last completed run leaves the button quiet', async ({ terminal }) =>
   await expectTerminal(term.getByText('release due')).notToBeVisible();
 });
 
-test('Enter on the button shows main\'s head and the commits since the last release, and Esc cancels', async ({ terminal }) => {
+test("Enter on the button shows main's head and the commits since the last release, and Esc cancels", async ({ terminal }) => {
   const { term, requests } = await pane(terminal, 'release-due');
   await expectTerminal(term.getByText('release due')).toBeVisible();
   await toRelease(term);
@@ -80,7 +82,7 @@ test('Enter on the button shows main\'s head and the commits since the last rele
 });
 
 // Main only moves on a passing train, so its head is the release (#1810).
-test('Confirming cuts a GitHub Release at main\'s head', async ({ terminal }) => {
+test("Confirming cuts a GitHub Release at main's head", async ({ terminal }) => {
   const { term, requests } = await pane(terminal, 'release-due');
   await expectTerminal(term.getByText('release due')).toBeVisible();
   await toRelease(term);

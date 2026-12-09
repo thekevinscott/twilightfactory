@@ -1,6 +1,6 @@
-import { machine } from "twilight-state-machine";
+import { machine } from 'twilight-state-machine';
 
-export type SystemState = "GO" | "STOP" | "FILE_ISSUE";
+export type SystemState = 'GO' | 'STOP' | 'FILE_ISSUE';
 
 // The last `tests.yml` run on `main`, as `gh run list --json status,conclusion,createdAt,headSha` gives it.
 export interface Run {
@@ -23,16 +23,24 @@ export interface SystemInput {
 export type SystemInputs = { [K in keyof SystemInput]: AsyncIterable<SystemInput[K]> };
 
 export const systemState = ({ lastRun, head, redIssueOpen, fixPassed, testsDue }: SystemInput): SystemState => {
-  if (lastRun === null) { return "GO"; }
-  if (lastRun.status !== "completed") { return "STOP"; }
+  if (lastRun === null) {
+    return 'GO';
+  }
+  if (lastRun.status !== 'completed') {
+    return 'STOP';
+  }
   // GitHub reports a job timeout as `cancelled`, so anything but success is red.
   const newCommits = lastRun.headSha !== head;
-  if (lastRun.conclusion !== "success") {
-    if (newCommits) { return fixPassed ? "STOP" : "GO"; }
-    return redIssueOpen ? "STOP" : "FILE_ISSUE";
+  if (lastRun.conclusion !== 'success') {
+    if (newCommits) {
+      return fixPassed ? 'STOP' : 'GO';
+    }
+    return redIssueOpen ? 'STOP' : 'FILE_ISSUE';
   }
-  if (!testsDue) { return "STOP"; }
-  return newCommits ? "GO" : "STOP";
+  if (!testsDue) {
+    return 'STOP';
+  }
+  return newCommits ? 'GO' : 'STOP';
 };
 
 export const systemMachine = (inputs: SystemInputs): AsyncGenerator<SystemState, void, undefined> => machine(inputs, systemState);

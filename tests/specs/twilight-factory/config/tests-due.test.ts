@@ -36,16 +36,20 @@ const repoWith = (config: string) => {
   return repo;
 };
 
-const isDispatch = ({ method, url }: { method: string; url: string }) =>
-  method === 'POST' && url.endsWith('/actions/workflows/tests.yml/dispatches');
+const isDispatch = ({ method, url }: { method: string; url: string }) => method === 'POST' && url.endsWith('/actions/workflows/tests.yml/dispatches');
 const isRuns = ({ url }: { url: string }) => url.includes('/actions/workflows/tests.yml/runs');
 
 // The dispatches tf sent over `refreshes` refreshes of main's state.
 const dispatchesOver = async (log: string, refreshes: number) => {
   const before = requestLog(log).filter(isRuns).length;
-  await vi.waitFor(() => {
-    if (requestLog(log).filter(isRuns).length < before + refreshes) { throw new Error('too few refreshes'); }
-  }, { timeout: 10_000 });
+  await vi.waitFor(
+    () => {
+      if (requestLog(log).filter(isRuns).length < before + refreshes) {
+        throw new Error('too few refreshes');
+      }
+    },
+    { timeout: 10_000 },
+  );
   return requestLog(log).filter(isDispatch);
 };
 
@@ -65,7 +69,12 @@ test('With no tests_due set, a run 61 minutes old is due', async ({ terminal }) 
 
 test('With the tests_due script at 0m, new commits are due a minute after the last run', async ({ terminal }) => {
   const requests = await proxyRequests();
-  await startTf(terminal, { fixture: fixtureWith(1), log: requests.log, cwd: repoWith(ZERO), env: { GH_TOKEN: 'gho_due_zero', TF_REFRESH_MS: '200', TF_WATCH_MS: '200' } });
+  await startTf(terminal, {
+    fixture: fixtureWith(1),
+    log: requests.log,
+    cwd: repoWith(ZERO),
+    env: { GH_TOKEN: 'gho_due_zero', TF_REFRESH_MS: '200', TF_WATCH_MS: '200' },
+  });
   expect(await dispatchesOver(requests.log, 2)).not.toEqual([]);
 });
 

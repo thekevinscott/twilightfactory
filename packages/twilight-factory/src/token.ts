@@ -1,22 +1,22 @@
-import { execFile } from "node:child_process";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { homedir } from "node:os";
-import path from "node:path";
-import { promisify } from "node:util";
-import { deviceSignIn, type Verification } from "twilight-gh";
+import { execFile } from 'node:child_process';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { homedir } from 'node:os';
+import path from 'node:path';
+import { promisify } from 'node:util';
+import { deviceSignIn, type Verification } from 'twilight-gh';
 
-export type { Verification } from "twilight-gh";
+export type { Verification } from 'twilight-gh';
 
-const configDir = () => path.join(process.env.XDG_CONFIG_HOME || path.join(homedir(), ".config"), "twilightfactory");
+const configDir = () => path.join(process.env.XDG_CONFIG_HOME || path.join(homedir(), '.config'), 'twilightfactory');
 
-const tokenFile = () => path.join(configDir(), "github-token");
+const tokenFile = () => path.join(configDir(), 'github-token');
 
-export const appConfigFile = () => path.join(configDir(), "github-app.json");
+export const appConfigFile = () => path.join(configDir(), 'github-app.json');
 
 const fromGh = async (): Promise<string | undefined> => {
   try {
     // biome-ignore lint/plugin: reads gh's local login; no API call (#1397).
-    return (await promisify(execFile)("gh", ["auth", "token"])).stdout.trim() || undefined;
+    return (await promisify(execFile)('gh', ['auth', 'token'])).stdout.trim() || undefined;
   } catch {
     return undefined;
   }
@@ -24,7 +24,7 @@ const fromGh = async (): Promise<string | undefined> => {
 
 const fromFile = async (): Promise<string | undefined> => {
   try {
-    return (await readFile(tokenFile(), "utf8")).trim() || undefined;
+    return (await readFile(tokenFile(), 'utf8')).trim() || undefined;
   } catch {
     return undefined;
   }
@@ -39,7 +39,7 @@ const signIn = async (clientId: string, onVerification: (verification: Verificat
 
 export class NoClientIdError extends Error {
   constructor() {
-    super("no GitHub token: sign-in needs TF_GITHUB_CLIENT_ID (or set GH_TOKEN, or run gh auth login)");
+    super('no GitHub token: sign-in needs TF_GITHUB_CLIENT_ID (or set GH_TOKEN, or run gh auth login)');
   }
 }
 

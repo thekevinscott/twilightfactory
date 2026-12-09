@@ -17,14 +17,23 @@ const events = () => {
     },
     emit: (type: string, data: unknown) => {
       for (const [listened, handler] of handlers) {
-        if (type === listened || type.startsWith(`${listened}.`)) { handler({ type, key: '', data, via: 'poll' }); }
+        if (type === listened || type.startsWith(`${listened}.`)) {
+          handler({ type, key: '', data, via: 'poll' });
+        }
       }
     },
   };
 };
 
-const issue = (number: number, labels: string[] = []) =>
-  ({ number, title: `Issue ${number}`, body: '', state: 'open', labels, author: 'kevin', url: `https://github.com/${repo}/issues/${number}` });
+const issue = (number: number, labels: string[] = []) => ({
+  number,
+  title: `Issue ${number}`,
+  body: '',
+  state: 'open',
+  labels,
+  author: 'kevin',
+  url: `https://github.com/${repo}/issues/${number}`,
+});
 
 test('An issue labeled claim gets its agent started without waiting for the next tick', async () => {
   const { cwd } = checkout();

@@ -18,8 +18,23 @@ test('In one tick, an issue with a new comment and its PR with conflicts start o
     writeFileSync(stateFile, `${JSON.stringify({ state: 'working', tries: 1, pid: process.pid })}\n`);
   };
   const shared = { github: fakeGitHub().github, repo, cwd, number: 12, deliver: async () => undefined, delivered: async () => false };
-  const issue: AgentTarget = { ...shared, branch: 'issue-12', from: 'main', stateFile: '.state/agent/agent.json', launch: launch('issue'), keepStateFile: true };
-  const pullRequest: AgentTarget = { ...shared, number: 40, branch: 'issue-12', from: 'issue-12', stateFile: '.state/pr/agent.json', launch: launch('pr'), keepStateFile: false };
+  const issue: AgentTarget = {
+    ...shared,
+    branch: 'issue-12',
+    from: 'main',
+    stateFile: '.state/agent/agent.json',
+    launch: launch('issue'),
+    keepStateFile: true,
+  };
+  const pullRequest: AgentTarget = {
+    ...shared,
+    number: 40,
+    branch: 'issue-12',
+    from: 'issue-12',
+    stateFile: '.state/pr/agent.json',
+    launch: launch('pr'),
+    keepStateFile: false,
+  };
   await agentImplementor(issue).CREATE_WORKTREE();
   const prState = path.join(cwd, '.worktrees', 'issue-12', '.state', 'pr', 'agent.json');
   mkdirSync(path.dirname(prState), { recursive: true });

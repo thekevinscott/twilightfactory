@@ -52,7 +52,7 @@ const prompts = async () => {
   return { issue: await issueAgentPrompt(github, repo, 12), pullRequest: pullRequestAgentPrompt(pr, []) };
 };
 
-test.each(['issue', 'pullRequest'] as const)("The %s agent's task says to install again after a merge that changes a lockfile", async (kind) => {
+test.each(['issue', 'pullRequest'] as const)("The %s agent's task says to install again after a merge that changes a lockfile", async kind => {
   const prompt = (await prompts())[kind];
   expect(prompt).toMatch(/merge changed a lockfile.*`worktree_setup`.*`\.twilightfactory\.toml`/s);
 });

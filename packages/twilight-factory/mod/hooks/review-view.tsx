@@ -1,8 +1,8 @@
-import type { ElementTable } from 'claude-code'
+import type { ElementTable } from 'claude-code';
 
-import { BACK } from './format'
+import { BACK } from './format';
 
-const STARTING = 'starting the review site…'
+const STARTING = 'starting the review site…';
 
 // Drawn reversed, so the URL sits right of back and the ring starts on back.
 export const reviewView = ({ Box, Button, Text }: ElementTable, url: string, back: () => void) => (
@@ -12,4 +12,4 @@ export const reviewView = ({ Box, Button, Text }: ElementTable, url: string, bac
       <Text dimColor={true}>{BACK}</Text>
     </Button>
   </Box>
-)
+);

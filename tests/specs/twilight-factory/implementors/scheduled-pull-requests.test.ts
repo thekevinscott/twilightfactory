@@ -11,21 +11,23 @@ import { checkout, fakeGitHub, git, repo } from './fakes.ts';
 const STATE_FILE = '.state/scheduled/agent.json';
 const QA = { name: 'qa', cron: '0 3 * * *', label: 'qa' };
 
-test('While a run\'s pull request is open, its ticks read no pull request list of their own', async () => {
+test("While a run's pull request is open, its ticks read no pull request list of their own", async () => {
   const { cwd } = checkout();
   const nodes: { number: number; headRefName: string; headRefOid: string; [key: string]: unknown }[] = [];
   const github = fakeGitHub(({ url, body }) => {
     if (url.includes('head=')) {
       return nodes.map(node => ({ number: node.number, state: 'open', merged_at: null, head: { ref: node.headRefName, sha: node.headRefOid } }));
     }
-    if (!url.endsWith('/graphql')) { return []; }
+    if (!url.endsWith('/graphql')) {
+      return [];
+    }
     const query = String(body?.query);
     const aliases = [...query.matchAll(/(?<alias>\w+):\s*pullRequests\(/g)].map(match => match.groups?.alias ?? '');
     return { data: { repository: Object.fromEntries(aliases.map(alias => [alias, { nodes }])) } };
   });
   const events = new gh.GH({ github: github.github, repo, interval: 60_000 });
   const pullRequests = gh.issuePullRequestMap(events, github.github, repo);
-  const context = { github: github.github, repo, cwd, pullRequests, launch: () => () => Promise.resolve() };
+  const context = { github: github.github, repo, cwd, pullRequests, launch: () => () => Promise.resolve(), failing: async () => false };
   const step = (now: number) => scheduledStep(context, QA, now);
 
   const dir = path.join(cwd, '.worktrees', 'agent-qa');

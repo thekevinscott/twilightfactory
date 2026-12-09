@@ -11,7 +11,7 @@ const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', impo
 const text = (term: ReturnType<typeof startClaude>, row: number) => term.getBuffer()[row]?.join('') ?? '';
 
 // The claude-code/issue-table fixture: #91, #90 and #89, so the list draws its header row.
-test('A rule sits between the status row and the table\'s header row, and the pane still shows every row (#1105)', async ({ terminal }) => {
+test("A rule sits between the status row and the table's header row, and the pane still shows every row (#1105)", async ({ terminal }) => {
   const { log } = await proxyRequests();
   const term = startClaude(terminal, { mod, env: { ...proxyEnv('claude-code/issue-table', log), GH_TOKEN: 'gho_mod' }, cols: COLS, cwd: gitRepo() });
   await expectTerminal(term.getByText(`Claude Code v${claudeVersion}`)).toBeVisible({ timeout: 15_000 });

@@ -14,8 +14,7 @@ const upgradedAgentDir = () => {
   return dir;
 };
 
-const lastSeenSubagents = (agentDir: string) =>
-  JSON.parse(readFileSync(path.join(agentDir, 'pi-subagents/last-seen-version.json'), 'utf8')).version;
+const lastSeenSubagents = (agentDir: string) => JSON.parse(readFileSync(path.join(agentDir, 'pi-subagents/last-seen-version.json'), 'utf8')).version;
 
 test("It doesn't show changelogs after Pi or an extension updates", async ({ terminal }) => {
   const agentDir = upgradedAgentDir();

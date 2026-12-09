@@ -13,7 +13,9 @@ const output = ({ done, total, failed }) => {
   let summary = '';
   for (const name of failed) {
     const next = summary ? `${summary}\n${name}` : name;
-    if (next.length > SUMMARY_LIMIT) { break; }
+    if (next.length > SUMMARY_LIMIT) {
+      break;
+    }
     summary = next;
   }
   return { title: `${done}/${total}`, summary };
@@ -59,13 +61,17 @@ export const createPoster = ({ shard, env, fetch, log, now }) => {
     update: async progress => {
       const shown = output(progress);
       const key = JSON.stringify(shown);
-      if (!enabled || key === sent || (last !== null && now() - last < INTERVAL)) { return; }
+      if (!enabled || key === sent || (last !== null && now() - last < INTERVAL)) {
+        return;
+      }
       last = now();
       sent = key;
       await send({ status: 'in_progress', output: shown });
     },
     finish: async progress => {
-      if (!enabled) { return; }
+      if (!enabled) {
+        return;
+      }
       const conclusion = progress.finished && progress.ok ? 'success' : 'failure';
       await send({ status: 'completed', conclusion, output: output(progress) });
     },
@@ -86,8 +92,12 @@ const main = ([shard, file]) => {
   let busy = null;
   const tick = () => {
     const progress = read(file);
-    if (busy !== null || progress === null) { return; }
-    busy = poster.update(progress).finally(() => { busy = null; });
+    if (busy !== null || progress === null) {
+      return;
+    }
+    busy = poster.update(progress).finally(() => {
+      busy = null;
+    });
   };
   const timer = setInterval(tick, 1000);
   process.once('SIGTERM', () => {
@@ -98,4 +108,6 @@ const main = ([shard, file]) => {
   });
 };
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) { main(process.argv.slice(2)); }
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+  main(process.argv.slice(2));
+}

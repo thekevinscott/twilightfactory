@@ -51,7 +51,7 @@ jobs:
       - uses: ./.github/actions/setup-tests
       - run: tests/docker/run.sh replay --shard=${{ matrix.shard }}/8 --maxWorkers=2 --reporter=default --reporter=json --outputFile.json=test-results/iteration-${{ matrix.iteration }}-shard-${{ matrix.shard }}.json
       - if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: flaky-${{ matrix.iteration }}-${{ matrix.shard }}
           path: test-results/
@@ -64,7 +64,10 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v5
-      - uses: actions/download-artifact@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v7
         with:
           pattern: flaky-*
           path: test-results

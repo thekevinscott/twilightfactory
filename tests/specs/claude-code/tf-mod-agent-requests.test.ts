@@ -14,7 +14,10 @@ import { startClaude } from '../../claude-code.ts';
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 const root = fileURLToPath(new URL('../../../', import.meta.url));
 
-interface Request { url: string; body: string }
+interface Request {
+  url: string;
+  body: string;
+}
 
 const isAgent = ({ url, body }: Request) => url.includes('/v1/messages') && body.includes('Work on issue #91');
 
@@ -33,7 +36,9 @@ const start = async (terminal: Parameters<typeof startClaude>[0], fixture: strin
   const fifo = path.join(mkdtempSync(path.join(tmpdir(), 'tf-journal-')), 'journal');
   execFileSync('mkfifo', [fifo]);
   const journal = createWriteStream(fifo);
-  onTestFinished(() => { journal.end(); });
+  onTestFinished(() => {
+    journal.end();
+  });
   const env = { ...proxyEnv(fixture, requests.log), GH_TOKEN: 'gho_mod', TF_JOURNAL: fifo, CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1' };
   startClaude(terminal, { mod, env, cols: 160, cwd });
   const request = { kind: 'issue', number: 91, dir, stateFile, seen: '2026-12-01T00:00:00Z' };
@@ -42,7 +47,7 @@ const start = async (terminal: Parameters<typeof startClaude>[0], fixture: strin
   return { ...requests, journal, readState };
 };
 
-test("A start request runs a tf-worker subagent on the prompt and marks the state file complete when it answers", async ({ terminal }) => {
+test('A start request runs a tf-worker subagent on the prompt and marks the state file complete when it answers', async ({ terminal }) => {
   const { next, readState } = await start(terminal, 'tf-mod/agent-request');
   const { body } = await next(isAgent);
   expect(body).toContain('Work on issue #91: Fix the thing');
@@ -57,9 +62,12 @@ test('A stop request stops the subagent, which leaves the state working with no 
   await next(isAgent);
   await vi.waitFor(() => expect(readState()).toMatchObject({ state: 'working', pid: expect.any(Number) }), { timeout: 20_000 });
   journal.write(`agent: stop ${JSON.stringify({ name: 'issue #91' })}\n`);
-  await vi.waitFor(() => {
-    const state = readState();
-    expect(state).toMatchObject({ state: 'working', tries: 1 });
-    expect(state.pid).toBeUndefined();
-  }, { timeout: 20_000 });
+  await vi.waitFor(
+    () => {
+      const state = readState();
+      expect(state).toMatchObject({ state: 'working', tries: 1 });
+      expect(state.pid).toBeUndefined();
+    },
+    { timeout: 20_000 },
+  );
 }, 60_000);

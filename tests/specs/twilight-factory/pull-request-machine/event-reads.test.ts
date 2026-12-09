@@ -31,11 +31,21 @@ const listed = {
 const github = () =>
   fakeGitHub(({ url }: Request) => {
     const { pathname } = new URL(url);
-    if (pathname.endsWith('/pulls')) { return [listed]; }
-    if (pathname.endsWith('/graphql')) { return { data: { repository: { pullRequests: { nodes: [{ number: 40, mergeable: 'MERGEABLE' }] } } } }; }
-    if (/\/pulls\/\d+$/.test(pathname)) { return { state: 'open', mergeable_state: 'clean', ...listed }; }
-    if (pathname.endsWith('/comments')) { return []; }
-    if (pathname.includes('/commits/')) { return { commit: { committer: { date: '2026-12-01T00:00:00Z' } } }; }
+    if (pathname.endsWith('/pulls')) {
+      return [listed];
+    }
+    if (pathname.endsWith('/graphql')) {
+      return { data: { repository: { pullRequests: { nodes: [{ number: 40, mergeable: 'MERGEABLE' }] } } } };
+    }
+    if (/\/pulls\/\d+$/.test(pathname)) {
+      return { state: 'open', mergeable_state: 'clean', ...listed };
+    }
+    if (pathname.endsWith('/comments')) {
+      return [];
+    }
+    if (pathname.includes('/commits/')) {
+      return { commit: { committer: { date: '2026-12-01T00:00:00Z' } } };
+    }
     return {};
   });
 
@@ -47,7 +57,7 @@ test("A pull request's event runs its machine without reading that pull request 
   expect(paths(fake.requests).filter(line => /\/pulls\/\d+$/.test(line))).toEqual([]);
 });
 
-test('A pull request\'s comments are read once, and later ones come from events', async () => {
+test("A pull request's comments are read once, and later ones come from events", async () => {
   const fake = github();
   const comments = new Map<number, Comment[]>();
   const tick = { github: fake.github, repo, cwd: '.', comments };

@@ -33,7 +33,9 @@ test("Starting an agent on an issue with commits tf hasn't pushed starts none", 
   term.write('\x18');
   term.write('\t');
   await vi.waitFor(() => {
-    if (!holdsFocus(term, '#91 Open and in review')()) { throw new Error('#91 does not hold the focus'); }
+    if (!holdsFocus(term, '#91 Open and in review')()) {
+      throw new Error('#91 does not hold the focus');
+    }
   });
   term.write('\r');
   await expectTerminal(term.getByText('start agent')).toBeVisible({ timeout: 15_000 });

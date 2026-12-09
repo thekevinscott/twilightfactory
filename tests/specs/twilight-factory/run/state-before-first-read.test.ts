@@ -7,7 +7,9 @@ import { askLoop, serveActiveSession } from '../../../../packages/twilight-facto
 
 const servers: { close: () => void }[] = [];
 afterEach(() => {
-  for (const server of servers.splice(0)) { server.close(); }
+  for (const server of servers.splice(0)) {
+    server.close();
+  }
 });
 
 // #1667: the socket listens before the loop's first read, and a state built from what it holds then failed with
@@ -16,13 +18,19 @@ test("a state read that arrives before the loop's first read waits for it", asyn
   process.env.XDG_RUNTIME_DIR = mkdtempSync(path.join(tmpdir(), 'tf-runtime-'));
   const repo = 'thekevinscott/state-before-first-read';
   let read = false;
-  const ready = sleep(500).then(() => { read = true; });
+  const ready = sleep(500).then(() => {
+    read = true;
+  });
   const state = async () => {
-    if (!read) { throw new Error('not held: GET /repos/x/actions/workflows/tests.yml/runs'); }
+    if (!read) {
+      throw new Error('not held: GET /repos/x/actions/workflows/tests.yml/runs');
+    }
     return { build: 1 };
   };
   const issue = async (number: number) => {
-    if (!read) { throw new Error('not held: GET /repos/x/issues'); }
+    if (!read) {
+      throw new Error('not held: GET /repos/x/issues');
+    }
     return { number };
   };
   servers.push(serveActiveSession(repo, { state, status: async () => [], issue, ready }));

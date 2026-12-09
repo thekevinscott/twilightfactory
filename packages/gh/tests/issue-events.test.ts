@@ -1,129 +1,125 @@
-import { Webhooks } from "@octokit/webhooks";
-import { expect, test, vi } from "vitest";
-import type * as gh from "../src/index.js";
-import { issue, now, run, setup } from "./fake-repo.js";
+import { Webhooks } from '@octokit/webhooks';
+import { expect, test, vi } from 'vitest';
+import type * as gh from '../src/index.js';
+import { issue, now, run, setup } from './fake-repo.js';
 
-const secret = "shh";
-const longAgoClosed = "2020-01-02T00:00:00Z";
+const secret = 'shh';
+const longAgoClosed = '2020-01-02T00:00:00Z';
 
 const comment = (id: number, body: string) => ({
   databaseId: id,
   body,
   url: `https://github.com/owner/name/issues/1#issuecomment-${id}`,
   createdAt: now(),
-  author: { login: "someone" },
+  author: { login: 'someone' },
 });
 
-const types = (seen: gh.GitHubEvent[]) => seen.map(({ type, data }) => `${type} ${(data as { number?: number; id?: number }).number ?? (data as { id: number }).id}`);
+const types = (seen: gh.GitHubEvent[]) =>
+  seen.map(({ type, data }) => `${type} ${(data as { number?: number; id?: number }).number ?? (data as { id: number }).id}`);
 
-test("the first poll fires each open issue, as a restart re-emits current state", async () => {
+test('the first poll fires each open issue, as a restart re-emits current state', async () => {
   const { hub, state, requested } = setup();
-  state.issues = [issue(1), issue(2, { state: "closed", closed_at: "2020-01-02T00:00:00Z" }), issue(3, { pull_request: { url: "pulls/3" } })];
+  state.issues = [issue(1), issue(2, { state: 'closed', closed_at: '2020-01-02T00:00:00Z' }), issue(3, { pull_request: { url: 'pulls/3' } })];
   const seen: gh.GitHubEvent[] = [];
-  hub.on("issues", event => void seen.push(event));
+  hub.on('issues', event => void seen.push(event));
   await requested();
   await hub.stop();
-  expect(types(seen)).toEqual(["issues.opened 1"]);
+  expect(types(seen)).toEqual(['issues.opened 1']);
 });
 
-test("issues fire opened, closed, reopened, edited, labeled and unlabeled", async () => {
+test('issues fire opened, closed, reopened, edited, labeled and unlabeled', async () => {
   const { hub, state, requested } = setup();
-  state.issues = [issue(1), issue(2, { labels: [{ name: "bug" }] }), issue(3, { state: "closed", closed_at: longAgoClosed })];
+  state.issues = [issue(1), issue(2, { labels: [{ name: 'bug' }] }), issue(3, { state: 'closed', closed_at: longAgoClosed })];
   const seen: gh.GitHubEvent[] = [];
-  hub.on("issues", event => void seen.push(event));
+  hub.on('issues', event => void seen.push(event));
   await requested(2);
   seen.length = 0;
   const at = now();
   state.issues = [
-    issue(1, { state: "closed", closed_at: at, updated_at: at }),
-    issue(2, { labels: [{ name: "red" }], title: "renamed", updated_at: at }),
+    issue(1, { state: 'closed', closed_at: at, updated_at: at }),
+    issue(2, { labels: [{ name: 'red' }], title: 'renamed', updated_at: at }),
     issue(3, { updated_at: at }),
     issue(4, { created_at: at, updated_at: at }),
   ];
   await vi.waitFor(() => expect(seen).toHaveLength(6));
   await hub.stop();
   expect(types(seen).toSorted()).toEqual([
-    "issues.closed 1",
-    "issues.edited 2",
-    "issues.labeled 2",
-    "issues.opened 4",
-    "issues.reopened 3",
-    "issues.unlabeled 2",
+    'issues.closed 1',
+    'issues.edited 2',
+    'issues.labeled 2',
+    'issues.opened 4',
+    'issues.reopened 3',
+    'issues.unlabeled 2',
   ]);
-  expect(seen.find(({ type }) => type === "issues.labeled")?.data).toMatchObject({ number: 2, label: "red", labels: ["red"] });
+  expect(seen.find(({ type }) => type === 'issues.labeled')?.data).toMatchObject({ number: 2, label: 'red', labels: ['red'] });
 });
 
-test("a new comment fires issue_comment.created from one GraphQL query", async () => {
+test('a new comment fires issue_comment.created from one GraphQL query', async () => {
   const { hub, state, requests, requested } = setup();
-  state.issues = [issue(1, { comments: 1 }), issue(2, { pull_request: { url: "pulls/2" } })];
-  state.comments.set(1, [comment(100, "old")]);
+  state.issues = [issue(1, { comments: 1 }), issue(2, { pull_request: { url: 'pulls/2' } })];
+  state.comments.set(1, [comment(100, 'old')]);
   const seen: gh.GitHubEvent[] = [];
-  hub.on("issue_comment.created", event => void seen.push(event));
+  hub.on('issue_comment.created', event => void seen.push(event));
   await requested(2);
   const at = now();
-  state.comments.set(1, [comment(100, "old"), comment(101, "new on the issue")]);
-  state.comments.set(2, [comment(200, "new on the pull request")]);
-  state.issues = [issue(1, { comments: 2, updated_at: at }), issue(2, { comments: 1, updated_at: at, pull_request: { url: "pulls/2" } })];
+  state.comments.set(1, [comment(100, 'old'), comment(101, 'new on the issue')]);
+  state.comments.set(2, [comment(200, 'new on the pull request')]);
+  state.issues = [issue(1, { comments: 2, updated_at: at }), issue(2, { comments: 1, updated_at: at, pull_request: { url: 'pulls/2' } })];
   await vi.waitFor(() => expect(seen).toHaveLength(2));
   await hub.stop();
   expect(seen.map(({ data }) => data)).toEqual([
-    expect.objectContaining({ issue: 1, id: 101, body: "new on the issue", author: "someone" }),
-    expect.objectContaining({ issue: 2, id: 200, body: "new on the pull request" }),
+    expect.objectContaining({ issue: 1, id: 101, body: 'new on the issue', author: 'someone' }),
+    expect.objectContaining({ issue: 2, id: 200, body: 'new on the pull request' }),
   ]);
-  expect(requests.filter(({ url }) => url.endsWith("/graphql"))).toHaveLength(1);
+  expect(requests.filter(({ url }) => url.endsWith('/graphql'))).toHaveLength(1);
 });
 
-test("workflow runs on main fire requested, in_progress and completed", async () => {
+test('workflow runs on main fire requested, in_progress and completed', async () => {
   const { hub, state, requested } = setup();
   state.runs = [run(10)];
   const seen: gh.GitHubEvent[] = [];
-  hub.on("workflow_run", event => void seen.push(event));
+  hub.on('workflow_run', event => void seen.push(event));
   await requested();
-  state.runs = [run(11, { status: "queued", conclusion: null }), run(10)];
+  state.runs = [run(11, { status: 'queued', conclusion: null }), run(10)];
   await vi.waitFor(() => expect(seen).toHaveLength(2));
-  state.runs = [run(11, { status: "in_progress", conclusion: null }), run(10)];
+  state.runs = [run(11, { status: 'in_progress', conclusion: null }), run(10)];
   await vi.waitFor(() => expect(seen).toHaveLength(3));
-  state.runs = [run(11, { conclusion: "failure" }), run(10)];
+  state.runs = [run(11, { conclusion: 'failure' }), run(10)];
   await vi.waitFor(() => expect(seen).toHaveLength(4));
   await hub.stop();
-  expect(types(seen)).toEqual([
-    "workflow_run.completed 10",
-    "workflow_run.requested 11",
-    "workflow_run.in_progress 11",
-    "workflow_run.completed 11",
-  ]);
-  expect(seen.at(-1)?.data).toMatchObject({ id: 11, status: "completed", conclusion: "failure" });
+  expect(types(seen)).toEqual(['workflow_run.completed 10', 'workflow_run.requested 11', 'workflow_run.in_progress 11', 'workflow_run.completed 11']);
+  expect(seen.at(-1)?.data).toMatchObject({ id: 11, status: 'completed', conclusion: 'failure' });
 });
 
-test("a webhook and the poll that follows it fire once", async () => {
+test('a webhook and the poll that follows it fire once', async () => {
   const { hub, state, requested } = setup({ secret });
   const seen: gh.GitHubEvent[] = [];
-  hub.on("issue_comment.created", event => void seen.push(event));
+  hub.on('issue_comment.created', event => void seen.push(event));
   state.issues = [issue(1)];
   await requested(2);
   const at = now();
-  const added = comment(300, "hello");
+  const added = comment(300, 'hello');
   const payload = JSON.stringify({
-    action: "created",
+    action: 'created',
     issue: { ...issue(1, { comments: 1, updated_at: at }) },
-    comment: { id: 300, body: "hello", html_url: added.url, created_at: added.createdAt, user: { login: "someone" } },
-    repository: { full_name: "owner/name" },
+    comment: { id: 300, body: 'hello', html_url: added.url, created_at: added.createdAt, user: { login: 'someone' } },
+    repository: { full_name: 'owner/name' },
   });
-  await hub.receive({ id: "c-300", name: "issue_comment", payload, signature: await new Webhooks({ secret }).sign(payload) });
+  await hub.receive({ id: 'c-300', name: 'issue_comment', payload, signature: await new Webhooks({ secret }).sign(payload) });
   state.comments.set(1, [added]);
   state.issues = [issue(1, { comments: 1, updated_at: at })];
   await requested(2);
   await hub.stop();
-  expect(seen.map(({ via, data }) => [via, (data as { id: number }).id])).toEqual([["webhook", 300]]);
+  expect(seen.map(({ via, data }) => [via, (data as { id: number }).id])).toEqual([['webhook', 300]]);
 });
 
 // #1463: an issue blocked by an open issue is unworkable, so its events carry how many open issues block it, and a new
 // blocked-by link fires as an edit.
-test("issues carry how many open issues block them, and a change in that fires edited", async () => {
+test('issues carry how many open issues block them, and a change in that fires edited', async () => {
   const { hub, state, requested } = setup();
   state.issues = [issue(1), issue(2, { issue_dependencies_summary: { blocked_by: 1, total_blocked_by: 2, blocking: 0, total_blocking: 0 } })];
   const seen: gh.GitHubEvent[] = [];
-  hub.on("issues", event => void seen.push(event));
+  hub.on('issues', event => void seen.push(event));
   await requested(2);
   // The first poll lists the open issues newest first, as GitHub does, so the check goes by number.
   expect(Object.fromEntries(seen.map(({ data }) => [(data as gh.Issue).number, (data as gh.Issue).blockedBy]))).toEqual({ 1: 0, 2: 1 });
@@ -134,40 +130,59 @@ test("issues carry how many open issues block them, and a change in that fires e
   await vi.waitFor(() => expect(seen).toHaveLength(2));
   await hub.stop();
   expect(seen.map(({ type, data }) => [type, (data as gh.Issue).number, (data as gh.Issue).blockedBy]).toSorted()).toEqual([
-    ["issues.edited", 1, 1],
-    ["issues.edited", 2, 0],
+    ['issues.edited', 1, 1],
+    ['issues.edited', 2, 0],
   ]);
 });
 
 // #1581: GitHub doesn't touch a blocked issue when its blocker closes, so the list since the last poll never shows it.
 // The blocker's close re-reads the issues it may have blocked.
-test("a blocker closing fires edited on the issue it blocked, though that issue was not updated", async () => {
+test('a blocker closing fires edited on the issue it blocked, though that issue was not updated', async () => {
   const { hub, state, requested } = setup();
   const blocked = { blocked_by: 1, total_blocked_by: 1, blocking: 0, total_blocking: 0 };
   // The cursor starts at the blocker's update, so the blocked issue, updated long ago, drops out of later lists.
   state.issues = [issue(1, { updated_at: now() }), issue(2, { issue_dependencies_summary: blocked })];
   const seen: gh.GitHubEvent[] = [];
-  hub.on("issues", event => void seen.push(event));
+  hub.on('issues', event => void seen.push(event));
   await requested(2);
   seen.length = 0;
   const at = new Date(Date.now() + 1000).toISOString();
-  state.issues = [issue(1, { state: "closed", closed_at: at, updated_at: at }), issue(2, { issue_dependencies_summary: { ...blocked, blocked_by: 0 } })];
-  await vi.waitFor(() => expect(seen.some(({ type }) => type === "issues.closed")).toBe(true));
+  state.issues = [issue(1, { state: 'closed', closed_at: at, updated_at: at }), issue(2, { issue_dependencies_summary: { ...blocked, blocked_by: 0 } })];
+  await vi.waitFor(() => expect(seen.some(({ type }) => type === 'issues.closed')).toBe(true));
   await requested(2);
   await hub.stop();
-  expect(types(seen)).toEqual(["issues.closed 1", "issues.edited 2"]);
+  expect(types(seen)).toEqual(['issues.closed 1', 'issues.edited 2']);
   expect(seen[1]?.data).toMatchObject({ blockedBy: 0 });
+});
+
+// #1616: a blocked issue deleted after it was seen answers 410 when a close re-reads it. Each later close must still fire.
+test('a deleted blocked issue does not swallow later closes', async () => {
+  const { hub, state, requested } = setup({ onError: () => undefined });
+  const blocked = { blocked_by: 1, total_blocked_by: 1, blocking: 0, total_blocking: 0 };
+  state.issues = [issue(1, { updated_at: now() }), issue(2, { issue_dependencies_summary: blocked }), issue(3, { updated_at: now() })];
+  const seen: gh.GitHubEvent[] = [];
+  hub.on('issues', event => void seen.push(event));
+  await requested(2);
+  seen.length = 0;
+  state.gone.add(2);
+  const at = new Date(Date.now() + 1000).toISOString();
+  state.issues = [issue(1, { state: 'closed', closed_at: at, updated_at: at }), issue(3, { updated_at: now() })];
+  await vi.waitFor(() => expect(types(seen)).toEqual(['issues.closed 1']));
+  const later = new Date(Date.now() + 2000).toISOString();
+  state.issues = [issue(1, { state: 'closed', closed_at: at, updated_at: at }), issue(3, { state: 'closed', closed_at: later, updated_at: later })];
+  await vi.waitFor(() => expect(types(seen)).toEqual(['issues.closed 1', 'issues.closed 3']));
+  await hub.stop();
 });
 
 // #1741: GitHub doesn't touch an issue when it gains a blocked-by link, so the list since the last poll never shows it.
 // Links usually follow an issue's filing by seconds, after tf has seen it open and unblocked.
-test("a new issue that gains a blocked-by link fires edited, though GitHub did not update it", async () => {
+test('a new issue that gains a blocked-by link fires edited, though GitHub did not update it', async () => {
   const { hub, state, requested } = setup();
   const filed = new Date(Date.now() - 1000).toISOString();
   // The cursor starts at issue 2's update, so issue 1 drops out of later lists.
   state.issues = [issue(1, { created_at: filed, updated_at: filed }), issue(2, { updated_at: now() })];
   const seen: gh.GitHubEvent[] = [];
-  hub.on("issues", event => void seen.push(event));
+  hub.on('issues', event => void seen.push(event));
   await requested();
   seen.length = 0;
   state.issues = [
@@ -176,20 +191,20 @@ test("a new issue that gains a blocked-by link fires edited, though GitHub did n
   ];
   await requested(4);
   await hub.stop();
-  expect(seen.map(({ type, data }) => [type, (data as gh.Issue).number, (data as gh.Issue).blockedBy])).toEqual([["issues.edited", 1, 1]]);
+  expect(seen.map(({ type, data }) => [type, (data as gh.Issue).number, (data as gh.Issue).blockedBy])).toEqual([['issues.edited', 1, 1]]);
 });
 
 // #1747: the blocked-by check is one request per poll, never one per issue.
-test("one poll makes at most one blocked-by request, however many new issues are open", async () => {
+test('one poll makes at most one blocked-by request, however many new issues are open', async () => {
   const { hub, state, requests } = setup();
   const filed = new Date(Date.now() - 10 * 60_000).toISOString();
   // Issue 6's update sets the cursor, so the five filed earlier drop out of later lists.
   state.issues = [...[1, 2, 3, 4, 5].map(number => issue(number, { created_at: filed, updated_at: filed })), issue(6, { updated_at: now() })];
-  hub.on("issues", () => undefined);
+  hub.on('issues', () => undefined);
   const lists = () => requests.flatMap(({ url }, index) => (/\/issues\?/.test(url) ? [index] : []));
   await vi.waitFor(() => expect(lists().length).toBeGreaterThanOrEqual(3));
   await hub.stop();
   const [, start, end] = lists();
-  const blockedBy = requests.slice(start, end).filter(({ url }) => /\/issues\/\d+$/.test(url) || url.endsWith("/graphql"));
+  const blockedBy = requests.slice(start, end).filter(({ url }) => /\/issues\/\d+$/.test(url) || url.endsWith('/graphql'));
   expect(blockedBy.length).toBeLessThanOrEqual(1);
 });

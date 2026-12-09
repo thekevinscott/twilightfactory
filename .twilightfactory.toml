@@ -4,3 +4,5 @@
 after_pull = "just install && WIREIT_CACHE=none pnpm --dir packages/twilight-factory run build"
 # Agents commit through the Biome hook, which needs node_modules in their own worktree (#1265).
 worktree_setup = "just install"
+# Land pull requests in batches through the train branch; main moves only on a green batch (#1807).
+merge = "train"

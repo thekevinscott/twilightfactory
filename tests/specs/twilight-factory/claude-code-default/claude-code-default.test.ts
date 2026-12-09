@@ -12,7 +12,14 @@ const stubClaude = (exitCode = 0, { failPlugin = false } = {}) => {
   const plugin = failPlugin ? 'if [ "$1" = plugin ]; then exit 1; fi\n' : '';
   writeFileSync(path.join(dir, 'claude'), `#!/bin/sh\necho "$(pwd) $*" >> "${record}"\n${plugin}exit ${exitCode}\n`);
   chmodSync(path.join(dir, 'claude'), 0o755);
-  return { dir, started: () => readFileSync(record, 'utf8').trimEnd().split('\n').map(line => line.trimEnd()) };
+  return {
+    dir,
+    started: () =>
+      readFileSync(record, 'utf8')
+        .trimEnd()
+        .split('\n')
+        .map(line => line.trimEnd()),
+  };
 };
 
 const pkg = path.join(cli[1], '../..');
@@ -25,11 +32,7 @@ test('tf installs its mod for this repo, read from its own folder, then opens Cl
   const claude = stubClaude();
   const cwd = gitRepo();
   expect(tf(claude.dir, cwd).status).toEqual(0);
-  expect(claude.started()).toEqual([
-    `${cwd} plugin marketplace add ${pkg} --scope local`,
-    `${cwd} plugin install tf@twilight-factory --scope local`,
-    cwd,
-  ]);
+  expect(claude.started()).toEqual([`${cwd} plugin marketplace add ${pkg} --scope local`, `${cwd} plugin install tf@twilight-factory --scope local`, cwd]);
 });
 
 test('tf opens Claude Code with its mod as a plugin folder when it cannot install the mod', () => {

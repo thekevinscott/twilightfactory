@@ -26,7 +26,9 @@ const agents: Agent[] = [
 
 const check = (agentId: string, command: string) => {
   let hook: Check | undefined;
-  workerGuard(((_event: string, _match: unknown, fn: Check) => { hook = fn; }) as never);
+  workerGuard(((_event: string, _match: unknown, fn: Check) => {
+    hook = fn;
+  }) as never);
   const $ = { agent: { list: async () => agents } };
   return hook?.($, { agentId, input: { command } }, () => ({ decision: 'allow' }));
 };

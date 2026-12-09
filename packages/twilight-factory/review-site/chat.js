@@ -45,7 +45,9 @@ export const mountChat = (aside, openReview) => {
     event.preventDefault();
     const { value } = box;
     const message = value.trim();
-    if (message === '') { return; }
+    if (message === '') {
+      return;
+    }
     box.value = '';
     send.disabled = true;
     add({ role: 'user', text: message });

@@ -27,7 +27,7 @@ const firstAgentRequest = async (terminal: Parameters<typeof startTf>[0]) => {
   return request.body as string;
 };
 
-test("It gives its agents no tool to ask the chat", async ({ terminal }) => {
+test('It gives its agents no tool to ask the chat', async ({ terminal }) => {
   const body = await firstAgentRequest(terminal);
   expect(body).toContain('"tools"');
   expect(body).not.toContain('contact_supervisor');

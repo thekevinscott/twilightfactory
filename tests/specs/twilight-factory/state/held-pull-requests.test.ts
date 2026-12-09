@@ -10,7 +10,7 @@ const repo = 'thekevinscott/twilightfactory';
 // #1640: the pane read every issue as delivering while each had an open pull request that closes it. The pane's
 // state is answered from what tf's loop last read (#1391); once the open pull request list changed after the loop's
 // own state build, the pull requests that close each issue were not among those reads.
-test("An issue with an open pull request that closes it shows that pull request in the pane, after the open list changes", async () => {
+test('An issue with an open pull request that closes it shows that pull request in the pane, after the open list changes', async () => {
   const session = proxySession('state/fix-ci');
   let opened = false;
   const fetch: typeof session.fetch = async (input, init) => {

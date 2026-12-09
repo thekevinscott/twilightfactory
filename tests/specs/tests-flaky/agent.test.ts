@@ -9,7 +9,9 @@ const read = (file: string) => readFileSync(path(file), 'utf8');
 describe('The tests-flaky agent', () => {
   test('is scheduled under agents/tests-flaky with a label and the flaky workflow as its runs', () => {
     expect(existsSync(path('agents/tests-flaky/agent.json'))).toBe(true);
-    const config: { name: string; cron: string; label: string; runs: number; workflow: string; disabled?: boolean } = JSON.parse(read('agents/tests-flaky/agent.json'));
+    const config: { name: string; cron: string; label: string; runs: number; workflow: string; disabled?: boolean } = JSON.parse(
+      read('agents/tests-flaky/agent.json'),
+    );
     expect(config.name).toBe('tests-flaky');
     expect(config.cron.trim().split(/\s+/)).toHaveLength(5);
     expect(config.label).toBe('flaky');

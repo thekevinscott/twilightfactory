@@ -1,0 +1,6 @@
+target = "pr"
+commit = "afd0a428"
+level = 1
+comment = "Trains are on, but tf's loop doesn't wire the rest yet: nothing calls `splitFailedTrain` or `setUpTrainRules`, the pull-request tick passes `culprit: false` and no `feeder`, and issue-machines.ts doesn't pass `merge` to CREATE_PR. Until it does, a failed train waits instead of splitting, and feeders still auto-merge one by one beside the train. The docs describe the train design as #1798 asks, not those gaps."
+source = "issue #1807"
+created = 2026-12-08T22:16:29Z
