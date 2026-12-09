@@ -139,8 +139,10 @@ test("Under merge = train, a failed one-rider train's culprit is held off train 
   expect(culprits.get(12)?.id).toBe(7);
 });
 
-// #1992: a culprit that failed only on flaky specs gets no commit from its agent, which writes only a comment. Main
-// moving on puts it back on a train, tested with the new main rather than at the head that failed.
+/**
+ * A culprit that failed only on flaky specs gets no commit from its agent, which writes only a comment. Main moving on
+ * puts it back on a train, tested with the new main rather than at the head that failed (#1992).
+ */
 test('Under merge = train, a held culprit whose agent pushed nothing rides a later train once main gains a commit', async () => {
   const { origin, author, checkout, heads, train } = repos([12, 15], [12]);
   const github = answering(heads, train);
