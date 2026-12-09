@@ -7,11 +7,17 @@ const READ_FAILED = 'tf crashed';
 
 const empty = text => `<p class="empty">${escapeHtml(text)}</p>`;
 
-const viewHtml = (detail, issues, failure) => {
+const refusal = text => `<p class="start-failure">${escapeHtml(text)}</p>`;
+
+const viewHtml = (detail, issues, failure, refused) => {
   if (failure) {
     return empty(failure);
   }
-  return detail ? issueView(detail, issues) : empty(LOADING);
+  if (!detail) {
+    return empty(LOADING);
+  }
+  const view = issueView(detail, issues);
+  return refused ? view.replace('</nav>', `</nav>${refusal(refused)}`) : view;
 };
 
 const answered = async answer => {
@@ -28,6 +34,7 @@ export const issueSlot = ({ changed }) => {
   let opened;
   let detail;
   let failure;
+  let refused;
   let asked;
   const read = async number => {
     const answer = await fetch(`/api/issue?number=${number}`)
@@ -45,6 +52,7 @@ export const issueSlot = ({ changed }) => {
   };
   const start = async number => {
     asked = 'starting agent…';
+    refused = undefined;
     changed();
     await fetch(`/api/issues/${number}/start`, { method: 'POST' })
       .then(answered)
@@ -54,7 +62,7 @@ export const issueSlot = ({ changed }) => {
         },
         error => {
           asked = undefined;
-          failure = `no agent: ${error.message}`;
+          refused = opened === number ? `no agent: ${error.message}` : undefined;
         },
       );
     if (opened === number) {
@@ -67,6 +75,7 @@ export const issueSlot = ({ changed }) => {
       opened = number;
       detail = undefined;
       failure = undefined;
+      refused = undefined;
       asked = undefined;
       changed();
       void read(number);
@@ -77,7 +86,7 @@ export const issueSlot = ({ changed }) => {
     },
     refresh: () => (opened === undefined ? undefined : read(opened)),
     paint: (put, list, issues) => {
-      put(`<hr class="rule" /><div class="issue-view">${viewHtml(detail, issues, failure)}</div>`);
+      put(`<hr class="rule" /><div class="issue-view">${viewHtml(detail, issues, failure, refused)}</div>`);
       const button = list.querySelector('[data-start]');
       if (button && asked && button.textContent !== asked) {
         button.disabled = true;

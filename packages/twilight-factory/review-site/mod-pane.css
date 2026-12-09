@@ -133,6 +133,11 @@
     gap: 1rem;
   }
 
+  .mod-pane .issue-view .start-failure {
+    margin-block: 0.75rem 0;
+    color: var(--claude);
+  }
+
   .mod-pane .issue-view h2 {
     margin-block: 0.75rem 0.25rem;
     font: 600 0.95rem var(--mono);
