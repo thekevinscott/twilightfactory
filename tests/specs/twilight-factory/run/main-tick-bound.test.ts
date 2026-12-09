@@ -1,4 +1,7 @@
 import { type ChildProcess, spawn } from 'node:child_process';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { afterEach, expect, test } from 'vitest';
 
 const started: ChildProcess[] = [];
@@ -24,6 +27,8 @@ test('A main tick whose dispatch never answers logs a main: error within the bou
     TF_REFRESH_MS: '200',
     TF_WATCH_MS: HOUR_MS,
     TF_POLL_MS: HOUR_MS,
+    // Another spec's loop on this repo holds the shared runtime folder's socket, and this loop would exit.
+    XDG_RUNTIME_DIR: mkdtempSync(path.join(tmpdir(), 'tf-runtime-')),
   };
   const child = spawn(cli[0], [...cli.slice(1), 'run'], { cwd: gitRepo(), env, stdio: ['ignore', 'pipe', 'pipe'] });
   started.push(child);

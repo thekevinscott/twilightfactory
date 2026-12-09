@@ -25,7 +25,16 @@ const copy = (fixture: string) => {
 // tf run on `fixture`, its main machine ticking every 200ms while its GH polls hourly, so only the first poll reads.
 const ticks = async (fixture: string, token: string) => {
   const { log } = await proxyRequests();
-  const env = { ...process.env, ...proxyEnv(fixture, log), GH_TOKEN: token, TF_REFRESH_MS: '200', TF_WATCH_MS: HOUR_MS, TF_POLL_MS: HOUR_MS };
+  // A runtime folder of its own: another spec's loop on this repo holds the shared one's socket, and this loop would exit.
+  const env = {
+    ...process.env,
+    ...proxyEnv(fixture, log),
+    GH_TOKEN: token,
+    TF_REFRESH_MS: '200',
+    TF_WATCH_MS: HOUR_MS,
+    TF_POLL_MS: HOUR_MS,
+    XDG_RUNTIME_DIR: mkdtempSync(path.join(tmpdir(), 'tf-runtime-')),
+  };
   const child = spawn(cli[0], [...cli.slice(1), 'run'], { cwd: gitRepo(), env, stdio: ['ignore', 'pipe', 'pipe'] });
   started.push(child);
   let output = '';
