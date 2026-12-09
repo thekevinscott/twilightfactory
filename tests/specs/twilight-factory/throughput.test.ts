@@ -52,7 +52,10 @@ test('tf throughput prints a row per day', async () => {
   expect(await throughput(cwd, '--since', '2026-12-07')).toMatch(/^2026-12-07\s+2\s+2\s+12\s+30m\b/m);
 });
 
-// #1937: under trains, main's first-parent merges are trains; each feeder lands as a `Train: pull request` merge on it.
+/**
+ * Under trains, main's first-parent merges are trains, so throughput counts each pull request a train lands instead of
+ * the train (#1937).
+ */
 test('tf throughput counts each pull request a train lands as one merge', async () => {
   const cwd = gitRepo();
   const at = '2026-12-07T10:00:00Z';

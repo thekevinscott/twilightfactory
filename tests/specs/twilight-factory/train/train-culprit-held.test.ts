@@ -1,3 +1,7 @@
+/**
+ * A failed train's lone culprit holds back only itself (#1961). The pull requests waiting behind it ride the next train
+ * while its agent works on a fix.
+ */
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -5,8 +9,6 @@ import path from 'node:path';
 import { expect, test } from 'vitest';
 import { trainCulprits, trainTick } from '../../../../packages/twilight-factory/src/train.ts';
 import { fakeGitHub, type Request, repo } from '../implementors/fakes.ts';
-
-// #1961: a failed train's lone culprit holds back only itself. The pull requests waiting behind it ride the next train.
 
 const git = (cwd: string, ...args: string[]) =>
   execFileSync('git', ['-c', 'user.name=tf', '-c', 'user.email=tf@example.com', '-c', 'commit.gpgsign=false', ...args], { cwd, encoding: 'utf8' }).trim();
@@ -109,6 +111,7 @@ const answering = (heads: Heads, train: string) => {
   });
 };
 
+/** The next train is built from the waiting pull requests, and the culprit is left off it. */
 test("Under merge = train, a failed one-rider train whose culprit hasn't pushed is rebuilt with the waiting pull requests and without the culprit", async () => {
   const { origin, checkout, heads, train } = repos([12, 15], [12]);
   const github = answering(heads, train);
@@ -119,6 +122,10 @@ test("Under merge = train, a failed one-rider train whose culprit hasn't pushed 
   expect(contains(origin, culprit.head, 'refs/heads/train')).toBe(false);
 });
 
+/**
+ * The culprit gets no fix train of its own, so its failed head isn't tested again, and it stays named the culprit until
+ * it pushes.
+ */
 test("Under merge = train, a failed one-rider train's culprit is held off train without a fix train pull request, so its failed head isn't tested again, and stays the culprit", async () => {
   const { checkout, heads, train } = repos([12, 15], [12]);
   const github = answering(heads, train);
