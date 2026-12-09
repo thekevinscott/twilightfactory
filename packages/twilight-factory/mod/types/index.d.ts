@@ -23,6 +23,8 @@ export interface Issue {
   // An open issue blocks it, so tf leaves it waiting (#2165).
   blocked?: true;
   subIssues?: Issue[];
+  // The open issues that block it; the pane nests it under one (#2170).
+  blockedBy?: number[];
 }
 
 export interface Main {

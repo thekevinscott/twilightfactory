@@ -14,6 +14,8 @@ export interface IssueStatus {
   subIssues?: IssueStatus[];
   // An open issue blocks it, so tf's issue machine leaves it waiting (#2165).
   blocked?: true;
+  // The open issues that block it, which the pane nests it under (#2170).
+  blockedBy?: number[];
 }
 
 const CLOSED_SHOWN = 5;
@@ -37,14 +39,25 @@ const issueStatus = (issue: ApiIssue | gh.SubIssue): IssueStatus => ({
 const iceboxed = (issue: ApiIssue): boolean => issue.labels.some(label => (typeof label === 'string' ? label : label.name) === gh.ICEBOX_LABEL);
 const shown = (issue: ApiIssue): boolean => !(issue.pull_request || iceboxed(issue));
 
+// An unblocked issue costs no request.
+const openBlockers = async (github: Octokit, repo: string, issue: ApiIssue): Promise<Pick<IssueStatus, 'blockedBy'>> => {
+  if (blockedBy(issue) === 0) {
+    return {};
+  }
+  const blockers = await gh.blockerList(github, repo, issue.number);
+  return { blockedBy: blockers.filter(blocker => blocker.state === 'open').map(blocker => blocker.number) };
+};
+
 const withSubIssues = async (github: Octokit, repo: string, issue: ApiIssue): Promise<IssueStatus> => {
   const summary = issue.sub_issues_summary;
+  const blocked = await openBlockers(github, repo, issue);
   if (!summary?.total) {
-    return issueStatus(issue);
+    return { ...issueStatus(issue), ...blocked };
   }
   const data = await gh.subIssueList(github, repo, issue.number);
   return {
     ...issueStatus(issue),
+    ...blocked,
     progress: { done: summary.completed, total: summary.total },
     subIssues: data.map(issueStatus),
   };
