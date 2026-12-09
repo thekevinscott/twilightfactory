@@ -87,17 +87,26 @@ test('Switching tabs changes only the page area: the chat keeps its draft and sc
     .locator('.chat-log .message')
     .filter({ hasText: /^turn 79$/ })
     .waitFor({ state: 'attached', timeout: WAIT_MS });
-  await page.evaluate(async scrolled => {
-    const log = document.querySelector('.chat-log') as HTMLElement;
-    log.scrollTop = scrolled;
+  await page.evaluate(scrolled => {
+    (document.querySelector('.chat-log') as HTMLElement).scrollTop = scrolled;
     Object.assign(globalThis, { tfStayed: true });
-    // The log lays itself out again on the frame after a scroll.
-    await new Promise(resolve => {
-      requestAnimationFrame(() => requestAnimationFrame(resolve));
-    });
   }, SCROLLED);
+  // The log lays itself out again after a scroll, as it measures the turns it drew, and keeps its top turn in place.
+  const settled = () =>
+    page.evaluate(async () => {
+      const log = document.querySelector('.chat-log') as HTMLElement;
+      const top = log.scrollTop;
+      await new Promise(resolve => {
+        setTimeout(resolve, 300);
+      });
+      return log.scrollTop === top ? { top, end: log.scrollHeight - log.clientHeight } : undefined;
+    });
+  await expect.poll(settled, { timeout: WAIT_MS }).toBeDefined();
   const before = await chatState(page);
-  expect(before).toEqual({ stayed: true, draft: DRAFT, scroll: SCROLLED });
+  const { end } = (await settled()) ?? { end: 0 };
+  expect(before).toEqual({ stayed: true, draft: DRAFT, scroll: expect.any(Number) });
+  expect(before.scroll).toBeGreaterThan(0);
+  expect(before.scroll).toBeLessThan(end);
 
   const seen: Record<string, unknown> = {};
   const tabs = page.getByRole('navigation').filter({ has: page.getByRole('link', { name: 'review' }) });
