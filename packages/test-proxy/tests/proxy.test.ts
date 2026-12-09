@@ -157,14 +157,15 @@ describe('startProxy', () => {
     });
   });
 
-  /** Specs assert on what tf sent, so each request keeps its method, URL, token and body. */
-  test('it records each request with its method, URL, authorization and body', async () => {
+  /** Specs assert on what tf sent, so each request keeps its method, URL, token, headers and body. */
+  test('it records each request with its method, URL, authorization, headers and body', async () => {
     const session = proxy.session(dir);
     await fetchThrough(session.env, 'https://api.github.com/repos/a/b');
     await fetchThrough(session.env, 'https://api.github.com/repos/a/b/dispatches', { method: 'POST', body: '{"ref":"main"}' });
+    const headers = expect.objectContaining({ authorization: 'token gho_test' });
     expect(session.requests).toEqual([
-      { method: 'GET', url: 'https://api.github.com/repos/a/b', authorization: 'token gho_test', body: '' },
-      { method: 'POST', url: 'https://api.github.com/repos/a/b/dispatches', authorization: 'token gho_test', body: '{"ref":"main"}' },
+      { method: 'GET', url: 'https://api.github.com/repos/a/b', authorization: 'token gho_test', headers, body: '' },
+      { method: 'POST', url: 'https://api.github.com/repos/a/b/dispatches', authorization: 'token gho_test', headers, body: '{"ref":"main"}' },
     ]);
   });
 
