@@ -258,7 +258,7 @@ test('A fire while main is failing waits, unless the agent runs while main is fa
   expect(running.readState()).toEqual({ state: 'not-started', tries: 0, due: DUE });
 });
 
-// #1935: tf files no red issue since #1809, so main counts as failing when its last completed tests run failed.
+/** tf files no red issue since #1809, so main counts as failing when its last completed tests run failed (#1935). */
 test("A fire waits when main's last tests run failed and no red issue is open", async () => {
   const { context, stateFile } = setup();
   const inputs: Record<string, unknown> = { 'main.completed_run': { id: 7, status: 'completed', conclusion: 'failure' }, 'main.red_issues': [] };
