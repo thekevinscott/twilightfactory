@@ -2,8 +2,9 @@
  * The review site draws tf's mod pane in its right column (#2103), part of the epic that makes the site a browser copy
  * of Claude Code with the pane. The status row and the issue list read tf's snapshot and show what the terminal pane
  * shows: the same columns, labels, order, colours and epic expansion. The pane sits beside the chat, not inside it,
- * and the chat keeps its own width (#2122). The status row sits across the top of the page, above the chat and the
- * pane (#2181).
+ * and the chat keeps its own width (#2122). It reads the loop's /pane, the mod's own snapshot in one read, and shows an
+ * agent at work and a row that just closed as the mod does (#2123). The status row sits across the top of the page,
+ * above the chat and the pane (#2181).
  */
 import { type ChildProcess, spawn } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
@@ -62,14 +63,23 @@ const SNAPSHOT = {
   ],
 };
 
-// The loop is stubbed at the browser, so the page reads exactly this snapshot.
-const openSite = async () => {
+// The loop is stubbed at the browser, so the page reads exactly these snapshots: each read of /pane answers the next
+// one, and the last one from then on.
+const openSite = async (states: object[] = [SNAPSHOT]) => {
   const cwd = gitRepo();
   writeFileSync(path.join(cwd, '.twilightfactory.toml'), `[review.server]\nport = ${45_000 + Math.floor(Math.random() * 5000)}\n`);
   const url = await serve(cwd);
   const page: Page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
   onTestFinished(() => page.close());
-  await page.route('**/api/state*', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(SNAPSHOT) }));
+  let reads = 0;
+  await page.route('**/api/pane*', route => {
+    const state = states[Math.min(reads, states.length - 1)];
+    reads += 1;
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ state, settings: {}, agents: [] }) });
+  });
+  await page.route('**/api/issue*', route =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ number: 6, state: 'closed', stateReason: 'not_planned' }) }),
+  );
   await page.goto(url);
   return page;
 };
@@ -109,8 +119,7 @@ test('The review site draws the mod pane issue list with its epics', async () =>
   expect(await row(6).locator('.emoji').textContent()).toBe('');
   expect(await row(6).locator('.dot').textContent()).toBe('◯');
   expect(await row(6).locator('.dot').getAttribute('class')).toContain('dim');
-  expect(await row(5).locator('.emoji').textContent()).toBe('🟡');
-  expect(await row(5).locator('.dot').textContent()).toBe('●');
+  expect(await row(5).locator('.emoji').textContent()).toBe('🤖');
 
   await row(9).locator('.disclosure').click();
   expect(await row(9).locator('.disclosure').textContent()).toBe('▾');
@@ -128,6 +137,41 @@ test('The review site draws the mod pane issue list with its epics', async () =>
   expect(await rowNumbers(page)).toEqual(['9', '10', '11', '14', '8', '6', '5']);
   expect(await row(11).locator('.emoji').textContent()).toBe('✅');
   expect(await row(11).getAttribute('class')).toContain('dim');
+}, 60_000);
+
+const SPIN = ['◐', '◓', '◑', '◒'];
+
+/**
+ * A row whose agent is at work shows the robot and a dot that spins in the suggestion colour, as the mod's row does
+ * for a live agent (#2123). The loop marks that row as working only while its agent's process lives.
+ */
+test('The review site shows an agent at work on its row with the robot and a spinning dot', async () => {
+  const page = await openSite();
+  const row = page.locator('.mod-pane .issue-row[data-number="5"]');
+  await row.waitFor({ timeout: WAIT_MS });
+  expect(await row.locator('.emoji').textContent()).toBe('🤖');
+  const dot = row.locator('.dot');
+  expect(await dot.getAttribute('class')).toContain('tone-suggestion');
+  const first = (await dot.textContent()) ?? '';
+  expect(SPIN).toContain(first);
+  await expect.poll(() => dot.textContent(), { timeout: WAIT_MS }).not.toBe(first);
+  expect(SPIN).toContain(await dot.textContent());
+  expect(await page.locator('.mod-pane .issue-row[data-number="6"] .dot').textContent()).toBe('◯');
+}, 60_000);
+
+/**
+ * An issue that leaves the open list stays a moment as a closed row, 🚫 when closed without a fix, then goes, as the
+ * mod's pane fades it out (#2123).
+ */
+test('The review site keeps a row that just closed, then drops it', async () => {
+  const gone = { ...SNAPSHOT, issues: SNAPSHOT.issues.filter(({ number }) => number !== 6) };
+  const page = await openSite([SNAPSHOT, gone]);
+  const row = page.locator('.mod-pane .issue-row[data-number="6"]');
+  await row.waitFor({ timeout: WAIT_MS });
+  await expect.poll(() => row.locator('.emoji').textContent(), { timeout: WAIT_MS }).toBe('🚫');
+  expect(await row.getAttribute('class')).toContain('fading');
+  expect(await rowNumbers(page)).toEqual(['9', '8', '6', '5']);
+  await expect.poll(() => rowNumbers(page), { timeout: 20_000 }).toEqual(['9', '8', '5']);
 }, 60_000);
 
 /**
