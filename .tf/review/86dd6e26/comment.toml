@@ -1,0 +1,9 @@
+target = "file"
+commit = "b7101cb7"
+file = "tests/setup.ts"
+line = 223
+column = 1
+level = 2
+comment = "When a spec changes GitHub, the test harness now stops the spec's old tf loop and waits for it to exit before it starts the new one. Before, the old loop lived on for 10 seconds, and tf had a test-only setting that stopped spec loops from taking their socket back. That setting is gone, so specs run the real take-back from #1635 again (#2301). Flagged because the old loop used to live on so a read the mod had already sent it still got an answer; now such a read fails, and the mod has to read again from the new loop. The spec from #2298 also had its assertion flipped: it now checks a loop does take back a removed socket, as #2301 asks. Check that the mod specs that switch fixtures (tf-mod-clock-reads-no-github and its kin) stay steady on trains."
+source = "issue #2301"
+created = 2026-12-09T23:53:50Z

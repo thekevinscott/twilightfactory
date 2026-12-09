@@ -208,7 +208,7 @@ const startLoop = <Env extends Record<string, string | undefined>>(cwd: string, 
   if (!loops.has(spec.id)) {
     loops.set(spec.id, session.id);
   }
-  const loopEnv = { ...process.env, ...shared, ...session.env, TF_WATCH_MS: watch, TF_REFRESH_MS: HOUR_MS, TF_POLL_MS: HOUR_MS, TF_OWN_SOCKET_MS: HOUR_MS };
+  const loopEnv = { ...process.env, ...shared, ...session.env, TF_WATCH_MS: watch, TF_REFRESH_MS: HOUR_MS, TF_POLL_MS: HOUR_MS };
   const sockets = path.join(runtime, 'twilightfactory');
   const begin = () => spawn(cli[0], [...cli.slice(1), 'run'], { cwd, env: loopEnv, stdio: 'ignore' });
   const running = [begin()];
@@ -222,10 +222,14 @@ const startLoop = <Env extends Record<string, string | undefined>>(cwd: string, 
   spawnSync('sh', ['-c', wait, 'sh', sockets]);
   // The loop reads the state only when its own hourly watch sees GitHub change, and a screen's read sends nothing
   // (#1391). So a spec that changes GitHub starts a new loop, which reads the fixture the spec switched to. The old one
-  // lives on a while, so a read the mod already sent it still gets its answer.
-  // The old one takes back no socket (TF_OWN_SOCKET_MS), or it could win it from the new one (#2298).
+  // exits first, or it could take the socket back from the new one (#1635, #2298). A zombie counts as exited.
+  const gone = 'for _ in $(seq 100); do ps -o stat= -p "$1" | grep -qv "^Z" || exit 0; sleep 0.05; done; exit 1';
   const restart = () => {
     const old = running.at(-1);
+    if (old?.pid !== undefined) {
+      old.kill('SIGKILL');
+      spawnSync('sh', ['-c', gone, 'sh', String(old.pid)]);
+    }
     for (const file of readdirSync(sockets)) {
       if (file.endsWith('.sock')) {
         rmSync(path.join(sockets, file));
@@ -233,7 +237,6 @@ const startLoop = <Env extends Record<string, string | undefined>>(cwd: string, 
     }
     running.push(begin());
     spawnSync('sh', ['-c', wait, 'sh', sockets]);
-    setTimeout(() => old?.kill('SIGKILL'), 10_000).unref();
   };
   restarts.set(spec.id, restart);
   if (env.TF_JOURNAL !== undefined) {
