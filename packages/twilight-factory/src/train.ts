@@ -59,6 +59,7 @@ const build = async ({ cwd, github, repo }: Context, candidates: Pull[], open: g
   await git(cwd, 'worktree', 'add', '-q', '--detach', dir, MAIN);
   const merged: Pull[] = [];
   const leftOut: Pull[] = [];
+  let empty = false;
   try {
     const as = await identity(dir);
     for (const pull of candidates) {
@@ -78,9 +79,19 @@ const build = async ({ cwd, github, repo }: Context, candidates: Pull[], open: g
       }
       leftOut.push(pull);
     }
+    empty = merged.length === 0 && leftOut.length === 0;
+    // Whether GitHub closes a pull request whose head is pushed to equal its base is unconfirmed; left open, it
+    // would have nothing to test and hold back the next train (#2065). One with left-out heads stays open: its body
+    // records them, so the next tick doesn't rebuild (#2053).
+    if (open && empty) {
+      await gh.closePullRequest(github, repo, open.number, 'Closed: nothing is left on this train. The next pull request starts a new one.');
+    }
     await git(dir, 'push', '-q', '--force', 'origin', `HEAD:refs/heads/${TRAIN_BRANCH}`);
   } finally {
     await git(cwd, 'worktree', 'remove', '--force', dir);
+  }
+  if (open && empty) {
+    return;
   }
   const body = trainBody(merged, leftOut);
   if (open) {
