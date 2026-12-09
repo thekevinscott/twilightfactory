@@ -1,0 +1,9 @@
+target = "file"
+commit = "a59c2453"
+file = "tests/specs/twilight-factory/review/review-diff-layout.test.ts"
+line = 53
+column = 1
+level = 2
+comment = "The spec that checks the review card's expander row between hunks now opens the card's full diff first. Since #1950, a card shows only the flagged hunk, and a commit flag with no line shows no diff until you expand it, so this spec found no expander row and failed the train. Its assertions are unchanged. Flagged because an existing spec changed to fit an issue. Check that the expander row still shows between hunks once you click \"Show the full diff\" on a card."
+source = "pr #1968"
+created = 2026-12-09T04:39:13Z
