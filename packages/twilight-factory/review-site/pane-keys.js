@@ -2,6 +2,7 @@ import { commandBar, discussPrompt, epicOf, isEpic, issueAt, rowOf, startable } 
 import { hasPullRequest, issueList, listRows, statusRow } from '/mod-pane.js';
 import { mountViews } from '/mod-pane-views.js';
 import { issueSlot } from '/pane-issue.js';
+import { closedSince, FADE_MS, fadeColor, HOLD_MS, SPIN_MS, spinFrame } from '/pane-motion.js';
 
 const ARROWS = { ArrowUp: -1, ArrowDown: 1 };
 
@@ -9,7 +10,8 @@ const ARROWS = { ArrowUp: -1, ArrowDown: 1 };
 // Escape gives them back. A click or Enter opens a row's issue in place of the list, as the mod's issue view takes over
 // its pane, and back or Escape returns to the list with that row ringed (#2119). The command bar's buttons do the ringed
 // row's keys. The ring and the open epics live in this page alone, as the pane keeps them in its session. The robot and
-// gear open their views outside what a poll redraws, and the keys leave those views' inputs alone.
+// gear open their views outside what a poll redraws, and the keys leave those views' inputs alone. A row that just
+// closed stays a moment and fades, as the mod keeps its fade (#2123).
 export const mountPane = (section, { pollMs = 3000 } = {}) => {
   const open = new Set();
   const withClosed = new Set();
@@ -17,19 +19,48 @@ export const mountPane = (section, { pollMs = 3000 } = {}) => {
   const prompt = chat?.querySelector('textarea');
   let snapshot = { issues: [] };
   let ring;
+  let justClosed = [];
+  let ticking;
   section.tabIndex = -1;
   section.innerHTML =
     '<div class="pane-status"></div><p class="pane-notice dim" aria-live="polite"></p><div class="pane-popover" hidden></div><div class="pane-list"></div>';
   const [row, notice, popover, list] = section.children;
   let views;
   const rows = () => listRows(snapshot.issues ?? [], open, withClosed);
-  const draw = () => {
-    row.innerHTML = statusRow(snapshot, views?.opened(), ring);
+  // The tick moves spinning dots and fading colours in place, so a click never lands on a row redrawn under it.
+  const tick = () => {
+    const now = Date.now();
+    const left = justClosed.filter(({ start }) => now - start < HOLD_MS + FADE_MS);
+    if (left.length !== justClosed.length) {
+      justClosed = left;
+      draw();
+      return;
+    }
+    for (const dot of section.querySelectorAll('[data-spin]')) {
+      dot.textContent = spinFrame(now);
+    }
+    const starts = new Map(justClosed.map(({ issue, start }) => [String(issue.number), start]));
+    for (const each of section.querySelectorAll('[data-fade]')) {
+      each.style.color = fadeColor(starts.get(each.dataset.fade) ?? now, now);
+    }
+  };
+  const drawList = () => {
     if (shown.opened() === undefined) {
-      list.innerHTML = issueList(snapshot, open, withClosed, ring) + commandBar(snapshot, open, withClosed, ring);
+      list.innerHTML = issueList(snapshot, open, withClosed, ring, justClosed, Date.now()) + commandBar(snapshot, open, withClosed, ring);
       return;
     }
     shown.paint(list, snapshot.issues ?? []);
+  };
+  const draw = () => {
+    row.innerHTML = statusRow(snapshot, views?.opened(), ring);
+    drawList();
+    const moving = justClosed.length > 0 || section.querySelector('[data-spin]') !== null;
+    if (moving && ticking === undefined) {
+      ticking = setInterval(tick, SPIN_MS);
+    } else if (!moving && ticking !== undefined) {
+      clearInterval(ticking);
+      ticking = undefined;
+    }
   };
   const shown = issueSlot({ changed: draw });
   views = mountViews({ popover, notice, changed: draw });
@@ -235,9 +266,16 @@ export const mountPane = (section, { pollMs = 3000 } = {}) => {
     }
   });
   const load = async () => {
-    const answer = await fetch('/api/state').catch(() => undefined);
+    const answer = await fetch('/api/pane').catch(() => undefined);
     const body = answer ? await answer.json().catch(() => undefined) : undefined;
-    snapshot = answer?.ok && body ? body : { issues: snapshot.issues, error: body?.error ?? "tf isn't running" };
+    const state = body?.state;
+    if (answer?.ok && state && !state.error) {
+      const closed = await closedSince(snapshot.error ? [] : (snapshot.issues ?? []), state.issues ?? [], justClosed);
+      justClosed = [...justClosed, ...closed];
+      snapshot = state;
+    } else {
+      snapshot = { issues: snapshot.issues, error: state?.error ?? body?.error ?? "tf isn't running" };
+    }
     if (shown.opened() === undefined) {
       draw();
       return;

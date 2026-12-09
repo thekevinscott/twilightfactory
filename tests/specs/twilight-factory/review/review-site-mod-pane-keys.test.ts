@@ -79,7 +79,9 @@ const openSite = async () => {
   const page: Page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
   onTestFinished(() => page.close());
   const posted: Posted[] = [];
-  await page.route('**/api/state*', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(SNAPSHOT) }));
+  await page.route('**/api/pane*', route =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ state: SNAPSHOT, settings: {}, agents: [] }) }),
+  );
   await page.route(/\/api\/issues\/\d+\/\w+/, route => {
     const { pathname, search } = new URL(route.request().url());
     posted.push({ url: `${pathname}${search}`, body: route.request().postData() ?? '' });
