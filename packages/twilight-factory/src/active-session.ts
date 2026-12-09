@@ -151,6 +151,13 @@ const listenOwn = (file: string, handler: RequestListener) => {
   };
 };
 
+// The review site's status menu starts only a plain run: measured runs stay off it (#957, #2109).
+const addDispatch = (postsAt: Map<string, (url: URL) => Promise<object>>, dispatch: LoopReads['dispatch']) => {
+  if (dispatch) {
+    postsAt.set('/dispatch', url => (url.searchParams.get('kind') === 'plain' ? dispatch('plain') : Promise.reject(new Error('only a plain run starts here'))));
+  }
+};
+
 export const serveActiveSession = (repo: string, reads?: LoopReads, { buildMs = BUILD_MS } = {}) => {
   const file = socketPath(repo);
   const afterReady =
@@ -206,6 +213,7 @@ export const serveActiveSession = (repo: string, reads?: LoopReads, { buildMs = 
   if (runAgent) {
     postsAt.set('/agents/run', url => runAgent(param(url, 'name')));
   }
+  addDispatch(postsAt, reads?.dispatch);
   const reviews = reads?.reviews;
   if (reviews) {
     readsAt.set('/reviews', reviews.list);

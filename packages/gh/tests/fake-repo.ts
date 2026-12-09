@@ -78,6 +78,8 @@ export interface FakeState {
   gone: Set<number>;
   // Seconds, sent as X-Poll-Interval when set.
   pollInterval?: number;
+  // Open blockers the list since a time reports for an issue, where it lags the open list (#2167).
+  sinceBlockedBy?: Map<number, number>;
 }
 
 export interface Request {
@@ -110,7 +112,15 @@ export const fakeRepo = (): { github: Octokit; state: FakeState; requests: Reque
       .filter(item => since === null || Date.parse(item.updated_at) >= Date.parse(since))
       .toSorted((a, b) => (asc ? 1 : -1) * (Date.parse(a.updated_at) - Date.parse(b.updated_at) || a.number - b.number))
       .slice((page - 1) * perPage, page * perPage)
+      .map(item => (since === null ? item : lagging(item)))
       .map(withSummary);
+  };
+
+  const lagging = (item: FakeIssue): FakeIssue => {
+    const blockedBy = state.sinceBlockedBy?.get(item.number);
+    return blockedBy === undefined
+      ? item
+      : { ...item, issue_dependencies_summary: { blocked_by: blockedBy, total_blocked_by: blockedBy, blocking: 0, total_blocking: 0 } };
   };
 
   const withSummary = (item: FakeIssue) => ({ ...item, sub_issues_summary: summary(item.number) });
