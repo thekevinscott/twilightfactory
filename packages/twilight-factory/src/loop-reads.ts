@@ -33,6 +33,6 @@ export interface LoopReads {
   chat?: (ask: ChatAsk) => Promise<object>;
   // The trains and the pull requests riding them, for the review site's system tab (#1926).
   system?: () => Promise<object>;
-  // The review site's issue page starts an agent by claiming the issue, so tf's machines start it (#2105).
+  // The review site's issue view starts an agent by claiming the issue, so tf's machines start it (#2105).
   start?: (number: number) => Promise<object>;
 }
