@@ -1,0 +1,9 @@
+target = "file"
+commit = "0c52824b"
+file = "packages/twilight-factory/review-site/tsconfig.json"
+line = 1
+column = 1
+level = 3
+comment = """The review site's copy of tf's pane now reads its labels, icons and colours from the same file the terminal pane uses, `mod/hooks/pane-look.ts`, so a label changed there shows in both (#2124). That file is TypeScript, so the review server has Vite strip its types as it serves it. Flagged as a workaround: Vite would otherwise read the mod's own tsconfig, which builds on one Claude Code writes when it loads the mod, and a fresh checkout or CI doesn't have that, so the review server points Vite at a small tsconfig of its own in `review-site/`. If that file goes, the browser pane stops loading. Check that the review site's pane still draws after a fresh install."""
+source = "issue #2124"
+created = 2026-12-09T15:24:12Z

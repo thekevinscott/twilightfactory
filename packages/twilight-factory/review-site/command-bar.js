@@ -1,4 +1,4 @@
-import { span, treeRows } from '/mod-pane.js';
+import { listRows, span } from '/mod-pane.js';
 
 // The command bar under the browser pane's list, and what its keys read off the ringed row (#2104).
 
@@ -39,7 +39,7 @@ export const commandBar = (snapshot, open, withClosed, ring) => {
   if (!issue) {
     return '';
   }
-  const epic = epicOf(treeRows(snapshot.issues ?? [], open, withClosed), ring);
+  const epic = epicOf(listRows(snapshot.issues ?? [], open, withClosed), ring);
   const row = { issue, epic, open: epic !== undefined && open.has(epic) };
   const shown = COMMANDS.filter(({ shows }) => shows(row));
   if (shown.length === 0) {

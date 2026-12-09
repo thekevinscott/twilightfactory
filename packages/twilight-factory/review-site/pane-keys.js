@@ -1,5 +1,5 @@
 import { commandBar, discussPrompt, epicOf, isEpic, issueAt, rowOf, startable } from '/command-bar.js';
-import { hasPullRequest, issueList, statusRow, treeRows } from '/mod-pane.js';
+import { hasPullRequest, issueList, listRows, statusRow } from '/mod-pane.js';
 import { mountViews } from '/mod-pane-views.js';
 
 const ARROWS = { ArrowUp: -1, ArrowDown: 1 };
@@ -20,7 +20,7 @@ export const mountPane = (section, { pollMs = 3000 } = {}) => {
     '<div class="pane-status"></div><p class="pane-notice dim" aria-live="polite"></p><div class="pane-popover" hidden></div><div class="pane-list"></div>';
   const [row, notice, popover, list] = section.children;
   let views;
-  const rows = () => treeRows(snapshot.issues ?? [], open, withClosed);
+  const rows = () => listRows(snapshot.issues ?? [], open, withClosed);
   const draw = () => {
     row.innerHTML = statusRow(snapshot, views?.opened(), ring);
     list.innerHTML = issueList(snapshot, open, withClosed, ring) + commandBar(snapshot, open, withClosed, ring);

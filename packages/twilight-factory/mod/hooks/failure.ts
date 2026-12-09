@@ -6,15 +6,7 @@ import type { Failure } from '../types';
 // The pane and the toasts draw only a failure's fixed label (#835). What the process or the exception said goes to
 // the debug log, and its one telling line to the pane's error rows alone (#839).
 
-export const FAILED: Record<Failure, string> = {
-  crashed: 'crashed',
-  'timed-out': 'timed out',
-  refused: 'read-only: another session is active',
-  denied: 'denied',
-  'no-agent-type': 'no tf-worker agent type',
-  unregistered: "couldn't register tf-worker",
-  'hook-refused': 'a hook or permission rule refused it',
-};
+export { FAILED } from './pane-look';
 
 // A floating toast wraps past about 30 cells, so a refusal's label goes on the bar, one line (#1285).
 export const REFUSED_TOAST = { place: 'bar' } as const;
