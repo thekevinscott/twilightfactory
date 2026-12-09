@@ -1,3 +1,4 @@
+/** The pane links each issue to the open pull request that closes it (#1640). */
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -7,9 +8,7 @@ import { snapshot } from '../../../../packages/twilight-factory/src/state.ts';
 
 const repo = 'thekevinscott/twilightfactory';
 
-// #1640: the pane read every issue as delivering while each had an open pull request that closes it. The pane's
-// state is answered from what tf's loop last read (#1391); once the open pull request list changed after the loop's
-// own state build, the pull requests that close each issue were not among those reads.
+/** The pane's state comes from what tf's loop last read (#1391). Once the open pull request list changed after the loop's own state build, those pull requests were missing, and every issue read as delivering (#1640). */
 test('An issue with an open pull request that closes it shows that pull request in the pane, after the open list changes', async () => {
   const session = proxySession('state/fix-ci');
   let opened = false;

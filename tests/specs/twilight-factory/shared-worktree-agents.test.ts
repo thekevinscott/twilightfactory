@@ -1,3 +1,7 @@
+/**
+ * An issue and its pull request share `.worktrees/issue-<N>`, and one agent at a time works there (#1489). tf reads the other
+ * agent's state file from that worktree into each machine (#1537).
+ */
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, test } from 'vitest';
@@ -5,11 +9,6 @@ import type { AgentRequest, AgentRequests } from '../../../packages/twilight-fac
 import { issueMachines } from '../../../packages/twilight-factory/src/issue-machines.ts';
 import { type OpenPullRequest, tickPullRequest } from '../../../packages/twilight-factory/src/pull-request-tick.ts';
 import { checkout, fakeGitHub, git, repo, type Request } from './implementors/fakes.ts';
-
-// #1489: an issue and its pull request share .worktrees/issue-<N>, and one agent at a time works there. #1537 pins
-// that tf reads the other agent's state file from that worktree into each machine.
-// The agent implementor also refuses to start beside a working agent (#1499), so the issue spec checks the issue
-// never wrote a state file of its own.
 
 const working = (cwd: string, branch: string, stateFile: string) => {
   git(cwd, 'worktree', 'add', '-q', path.join('.worktrees', branch), '-b', branch);
@@ -62,6 +61,10 @@ const tickWhileIssueAgentWorks = async (autoMerge: boolean) => {
   return { state, started, queries: graphql(fake.requests) };
 };
 
+/**
+ * A conflicted pull request would normally start an agent to merge `main` in. With the issue's agent working in the same worktree,
+ * it only turns auto-merge off and waits.
+ */
 test('A conflicted pull request with auto-merge on turns it off and starts no agent while its issue agent works', async () => {
   const { state, started, queries } = await tickWhileIssueAgentWorks(true);
   expect(state).toBe('DISABLE_AUTOMERGE');
@@ -69,6 +72,7 @@ test('A conflicted pull request with auto-merge on turns it off and starts no ag
   expect(started).toEqual([]);
 });
 
+/** With auto-merge already off, the pull request just waits for the issue's agent to finish. */
 test('A conflicted pull request with auto-merge off keeps it off and starts no agent while its issue agent works', async () => {
   const { state, started, queries } = await tickWhileIssueAgentWorks(false);
   expect(state).toBe('WAIT');
@@ -95,6 +99,10 @@ const events = () => {
   };
 };
 
+/**
+ * The agent implementor refuses to start beside a working agent (#1499), so the issue never writes a state file of its own, launches
+ * nothing and writes nothing to GitHub.
+ */
 test('A claimed issue starts no agent while its pull request agent works in the worktree', async () => {
   const { cwd } = checkout();
   working(cwd, 'issue-12', '.state/pr/agent.json');

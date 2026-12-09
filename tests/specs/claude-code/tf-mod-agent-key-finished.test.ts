@@ -1,3 +1,6 @@
+/**
+ * The a key treats a finished agent named for an issue as no agent on it (#1276).
+ */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -15,8 +18,10 @@ const holdsFocus = (term: ReturnType<typeof startClaude>, text: string) => () =>
   return cells.length > 0 && cells.every(({ row, col }) => term._getCharAt(row, col).reverse);
 };
 
-// #1276: a finished agent named for the issue is no agent on it, for the a key as for the pane. The fake model starts
-// an agent described as `issue #91`, and every later request ends its turn, so that agent finishes.
+/**
+ * A finished agent named for the issue is no agent on it, for the a key as for the pane. The fake model starts
+ * an agent described as `issue #91`, and every later request ends its turn, so that agent finishes (#1276).
+ */
 test('a on an issue whose only agent has finished starts a new one', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const cwd = gitRepo();

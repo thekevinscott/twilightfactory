@@ -1,3 +1,6 @@
+/**
+ * Opening the status row's menu puts the focus ring on its first item, so the keyboard works in it at once (#951).
+ */
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall';
@@ -40,6 +43,7 @@ const start = async (terminal, env: Record<string, string> = {}) => {
   return term;
 };
 
+/** The pr-pane/status-menu fixture's last run is in progress, so the status row reads tests running (plain). */
 test('Enter on the status row opens its menu with the ring on its first item', async ({ terminal }) => {
   const term = await start(terminal);
   term.write('\x18');
@@ -55,7 +59,10 @@ test('Enter on the status row opens its menu with the ring on its first item', a
   await expect.poll(holdsFocus(term, 'plain run')).toBe(true);
 });
 
-// Claude Code reports clicks only in fullscreen. The prompt keeps the keys, as it has them when Claude Code starts (#918).
+/**
+ * Claude Code reports clicks only in fullscreen. The prompt keeps the keys, as it has them when Claude Code starts, and
+ * the click must still hand the ring to the menu (#918).
+ */
 test('A click on the status row while the prompt has the keys opens its menu with the ring on its first item', async ({ terminal }) => {
   const term = await start(terminal, { CLAUDE_CODE_NO_FLICKER: '1' });
   await expectTerminal(term.getByText(`Claude Code v${claudeVersion}`)).toBeVisible({ timeout: 15_000 });

@@ -1,3 +1,4 @@
+/** Rows with a robot stay aligned when the terminal draws the emoji one column wide (#697). */
 import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
@@ -15,9 +16,11 @@ const holdsFocus = (term: ReturnType<typeof startClaude>, text: string) => () =>
 
 const column = (term: ReturnType<typeof startClaude>, text: string) => term.getByText(text).cells[0]?.col;
 
-// Some terminals draw 🤖 one column wide where Claude Code counts two. Unicode 6's table stands in for one.
-// Rows drawn after the emoji then land a column off and leave stray characters (#697).
-// 84 columns is too narrow for Claude Code to seat the pane unasked, so /twilightfactory opens it.
+/**
+ * Some terminals draw 🤖 one column wide where Claude Code counts two; Unicode 6's table stands in for one. Rows drawn
+ * after the emoji then land a column off and leave stray characters. 84 columns is too narrow for Claude Code to seat
+ * the pane unasked, so /twilightfactory opens it (#697).
+ */
 test('It keeps the robot row title in the column of the other rows when the terminal draws the robot narrow', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const term = startClaude(terminal, { mod, env: { ...proxyEnv('claude-code/issue-row-robot-long', log), GH_TOKEN: 'gho_mod' }, cols: 84, cwd: gitRepo() });

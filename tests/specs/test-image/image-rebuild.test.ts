@@ -1,3 +1,6 @@
+/**
+ * tests/docker/run.sh builds the test image only when it has to, checked with a stand-in docker that logs its calls (#1705).
+ */
 import { execFileSync } from 'node:child_process';
 import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -27,7 +30,7 @@ exit 0
   return bin;
 };
 
-// A rebuild took minutes of each local single-spec run (#1705).
+/** A rebuild took minutes of each local single-spec run (#1705). */
 test('A second run.sh call with no Dockerfile change does not rebuild the test image', () => {
   const dir = mkdtempSync(join(tmpdir(), 'run-sh-'));
   const bin = fakeDocker(dir);

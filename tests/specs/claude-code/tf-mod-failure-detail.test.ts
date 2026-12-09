@@ -1,3 +1,7 @@
+/**
+ * The latest failure's detail shows in rows of its own at the bottom of the pane, cut to fit, until a read succeeds
+ * (#839).
+ */
 import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -6,8 +10,6 @@ import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
 import { expect } from 'vitest';
 import { claudeVersion, startClaude } from '../../claude-code.ts';
-
-// The latest failure's detail shows in rows of its own at the bottom of the pane, cut to fit, until a read succeeds (#839).
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 const realCli = path.join(path.dirname(mod), 'dist/cli.js');
@@ -36,6 +38,7 @@ const start = async (terminal: Parameters<typeof startClaude>[0], pkg: string, e
 
 const rowOf = (term: Awaited<ReturnType<typeof start>>, text: string) => term.getByText(text).cells[0]?.row ?? -1;
 
+/** The error line says what broke; the stack is noise on a pane this small (#839). */
 test("It shows a tf crash's error line under the status row, without its stack", async ({ terminal }) => {
   const term = await start(
     terminal,
@@ -50,6 +53,7 @@ test("It shows a tf crash's error line under the status row, without its stack",
   await expectTerminal(term.getByText('Node.js v')).notToBeVisible();
 });
 
+/** A long message must not push the issue list off the pane (#839). */
 test("It cuts a long failure's detail to its rows", async ({ terminal }) => {
   const long = `Error: ${'x'.repeat(2000)} TAIL_OF_THE_ERROR`;
   const term = await start(
@@ -61,6 +65,7 @@ test("It cuts a long failure's detail to its rows", async ({ terminal }) => {
   await expectTerminal(term.getByText('TAIL_OF_THE_ERROR')).notToBeVisible();
 });
 
+/** Once tf reads again the error is over, so its rows go and the issues come back (#839). */
 test("It clears a failure's detail once tf's state reads again", async ({ terminal }) => {
   const pkg = tfWith(
     dir =>

@@ -1,3 +1,8 @@
+/**
+ * The rest of the pane is drawn from tf's API too: stale age and read-only come as named warnings, an issue row's
+ * glyph follows its named status, and the robot popover lists `tf agents --json`. Nothing on the pane is the mod's own
+ * (#1281).
+ */
 import { cpSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -6,9 +11,6 @@ import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
 import { expect, vi } from 'vitest';
 import { claudeVersion, startClaude } from '../../claude-code.ts';
-
-// #1281: the rest of the pane is drawn from tf's API too. Stale age and read-only come as named warnings, an issue row's
-// glyph follows its named status, and the robot popover lists `tf agents --json`. Nothing on the pane is the mod's own.
 
 const COLS = 200;
 
@@ -77,6 +79,10 @@ const statusText = (term: Term) => {
     .trim();
 };
 
+/**
+ * The mod adds no warnings of its own, such as a stale age it works out itself, so an agent reading the API sees what
+ * Kevin sees (#1281).
+ */
 test("The status row's stale age and read-only come from the API's warnings, and nothing else", async ({ terminal }) => {
   const term = await start(terminal);
   const warnings = [READ_ONLY, ...response.warnings];
@@ -84,6 +90,10 @@ test("The status row's stale age and read-only come from the API's warnings, and
   await expect.poll(() => statusText(term), { timeout: 15_000 }).toBe(expected);
 }, 60_000);
 
+/**
+ * The fixture's status says tests failed while its old icon says merging, so a row drawn from the icon would show the
+ * wrong state (#1281).
+ */
 test("An issue row's glyph follows the API's named status, not its icon", async ({ terminal }) => {
   const term = await start(terminal);
   const row = rowOf(term, '#7 Legible pane');
@@ -127,6 +137,9 @@ const walk = async (term: Term, key: () => string, check: () => boolean) => {
   await until(check);
 };
 
+/**
+ * Scheduled agents and their next fire times come from tf's API, not from the mod reading their crons itself (#1281).
+ */
 test("The robot popover lists each agent's name and next fire as `tf agents --json` gives them", async ({ terminal }) => {
   const term = await start(terminal);
   // ctrl+x tab rings a cell, the issue's or one on the status row; walk from it to the robot button.

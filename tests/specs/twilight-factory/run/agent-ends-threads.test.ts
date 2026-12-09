@@ -1,3 +1,6 @@
+/**
+ * The agent table's file watch must not starve other work in the process. A loop watching many agents once blocked tf's process checks (#1209).
+ */
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -16,7 +19,7 @@ afterEach(() => {
 
 const HUNG = Symbol('hung');
 
-// #1209: the loop watches every agent's state file, and `tf state` checks each agent worktree for a live process.
+/** The loop watches every agent's state file, and `tf state` checks each agent worktree for a live process (#1209). Sixteen agents end at once, and the check must still answer within 3s. */
 test("Checking an agent worktree for a process answers while the loop watches many agents' state files", async () => {
   const repo = mkdtempSync(path.join(tmpdir(), 'tf-agent-end-'));
   execFileSync('git', ['init', '-q'], { cwd: repo });

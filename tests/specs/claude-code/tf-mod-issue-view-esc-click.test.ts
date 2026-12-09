@@ -1,3 +1,4 @@
+/** The Esc back hint in the issue view works with the mouse (#874). */
 import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
@@ -12,7 +13,10 @@ const holdsFocus = (term: ReturnType<typeof startClaude>, text: string) => () =>
   return cells.length > 0 && cells.every(({ row, col }) => term._getCharAt(row, col).reverse);
 };
 
-// Claude Code reports clicks to a mod only in the fullscreen layout.
+/**
+ * The hint looks like a control, so a click on it must act like Escape. Claude Code reports clicks to a mod only in
+ * the fullscreen layout (#874).
+ */
 test('Clicking the Esc back hint in the issue view goes back to the list (#874)', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const term = startClaude(terminal, {

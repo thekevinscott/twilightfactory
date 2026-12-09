@@ -1,11 +1,12 @@
+/**
+ * The chat on the review site is a docked column (#1934). The page's content sits beside it, so nothing, not even a
+ * wide code block, runs behind the chat.
+ */
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { type Browser, chromium, type Page } from 'playwright-core';
 import { afterAll, beforeAll, expect, onTestFinished, test } from 'vitest';
-
-// #1934: the chat is a docked column. The page's content sits beside it, so nothing, not even a wide code block,
-// runs behind the chat.
 
 const WAIT_MS = 15_000;
 
@@ -67,6 +68,7 @@ const rightEdge = async (page: Page, selector: string) => {
   return box ? box.x + box.width : Number.POSITIVE_INFINITY;
 };
 
+/** A flag with a 600-character code line is the widest content; the check holds with the chat open and collapsed. */
 test('The chat docks as a column beside the page, so no content sits behind it, open or collapsed', async () => {
   const page = await openSite();
   await page.locator('article.card', { hasText: 'A wide one.' }).waitFor({ timeout: WAIT_MS });

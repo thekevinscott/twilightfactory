@@ -1,3 +1,4 @@
+/** How epics and their sub-issues show and move in the pane's issue list (#570). */
 import { execFile } from 'node:child_process';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -75,6 +76,7 @@ const expanded = async (terminal: Parameters<typeof startClaude>[0]) => {
   return term;
 };
 
+/** A collapsed epic keeps a long list short; its sub-issues show only when asked for (#570). */
 test('An epic in the pane starts collapsed, with its sub-issues hidden', async ({ terminal }) => {
   const term = await start(terminal);
   await expectTerminal(term.getByText('#90 A plain issue')).toBeVisible();
@@ -82,6 +84,10 @@ test('An epic in the pane starts collapsed, with its sub-issues hidden', async (
   await expectTerminal(term.getByText('#123')).notToBeVisible();
 });
 
+/**
+ * Sub-issues sit indented right under their epic, so the nesting reads at a glance. Closed ones stay hidden under the
+ * toggle row (#1834).
+ */
 test("e on an epic's row expands it to show its sub-issues indented under it", async ({ terminal }) => {
   const term = await expanded(terminal);
   await expectTerminal(term.getByText(/▾ .*#120 Nest the pane/)).toBeVisible();
@@ -96,6 +102,7 @@ test("e on an epic's row expands it to show its sub-issues indented under it", a
   await ringStaysOn(term, '#120 Nest the pane');
 });
 
+/** Collapsing keeps the ring on the epic, so the next key acts where Kevin is looking (#1030). */
 test("e on an expanded epic's row collapses it", async ({ terminal }) => {
   const term = await expanded(terminal);
   await expect.poll(holdsFocus(term, '#120 Nest the pane')).toBe(true);
@@ -105,7 +112,7 @@ test("e on an expanded epic's row collapses it", async ({ terminal }) => {
   expect(holdsFocus(term, '#120 Nest the pane')()).toBe(true);
 });
 
-// A sub-issue has no disclosure cell, and left no longer closes its epic (#980).
+/** A sub-issue has no disclosure cell, and left no longer closes its epic (#980). */
 test('Left on a sub-issue in the pane keeps the ring on it and the epic open', async ({ terminal }) => {
   const term = await expanded(terminal);
   await expect.poll(holdsFocus(term, '#120 Nest the pane')).toBe(true);
@@ -119,9 +126,12 @@ test('Left on a sub-issue in the pane keeps the ring on it and the epic open', a
   await expectTerminal(term.getByText('#121 First child task')).toBeVisible();
 });
 
-// A newer issue joins the list above the ring, and the loop's journal says GitHub changed (#749). Claude Code keeps the ring at its index, but it stays on #90 (#718), and
-// the row above it is still the epic (#693). The journal says so only once the loop has read the newer list, as tf's own
-// loop does: the mod's read answers from what the loop holds (#1391, #1667).
+/**
+ * A newer issue joins the list above the ring, and the loop's journal says GitHub changed (#749). Claude Code keeps
+ * the ring at its index, but it stays on #90 (#718), and the row above it is still the epic (#693). The journal says
+ * so only once the loop has read the newer list, as tf's own loop does: the mod's read answers from what the loop
+ * holds (#1391, #1667).
+ */
 test('The ring stays on its row when a newer issue joins the list above it', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const journal = loopJournal();

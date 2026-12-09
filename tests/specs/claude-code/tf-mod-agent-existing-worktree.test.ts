@@ -1,3 +1,6 @@
+/**
+ * Starting an agent reuses an issue's worktree left by an earlier start (#941).
+ */
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -15,7 +18,7 @@ const holdsFocus = (term: ReturnType<typeof startClaude>, text: string) => () =>
   return cells.length > 0 && cells.every(({ row, col }) => term._getCharAt(row, col).reverse);
 };
 
-// #941: an earlier start left .worktrees/issue-91 and branch issue-91 behind, with no agent in it.
+/** An earlier start left .worktrees/issue-91 and branch issue-91 behind, with no agent in it; the new agent starts there instead of failing (#941). */
 test('Starting an agent on an issue whose worktree already exists starts it there', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const cwd = gitRepo();

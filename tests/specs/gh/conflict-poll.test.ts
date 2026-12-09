@@ -1,3 +1,6 @@
+/**
+ * How often gh's poll reads a pull request's detail to check it for conflicts (#1394).
+ */
 import * as gh from 'twilight-gh';
 import { expect, test, vi } from 'vitest';
 
@@ -48,6 +51,7 @@ const setup = () => {
   return { hub, state, reads, lists };
 };
 
+/** Reading every open pull request on every poll burned the shared rate limit. A pull request can only start or stop conflicting when its head or main moves, so only then is it read again. */
 test('A poll reads a pull request again only once its head or its base has moved', async () => {
   const { hub, state, reads, lists } = setup();
   const polls = async (count: number) => {

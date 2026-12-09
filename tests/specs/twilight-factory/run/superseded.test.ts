@@ -1,3 +1,6 @@
+/**
+ * `tf run` closes duplicate pull requests for one issue (#611). The Claude Code mod runs the issue agents but not this, so the loop does it for every issue worktree.
+ */
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
 import { afterEach, expect, test } from 'vitest';
 
@@ -13,8 +16,7 @@ const closes =
   ({ method, url, body }: { method: string; url: string; body: string }) =>
     method === 'PATCH' && url.endsWith(`/pulls/${number}`) && JSON.parse(body).state === 'closed';
 
-// The Claude Code mod runs the issue agents but not this, so `tf run` does it for every issue worktree.
-// Open PRs #95 and #97 both close #91, and so does draft #93.
+/** Open PRs #95 and #97 both close #91, and so does draft #93. tf closes the older #95 with a comment naming #97, and leaves #97 and the draft alone. */
 test('When two open pull requests fix an issue with a worktree, tf run closes the older one and says which it keeps', async () => {
   const requests = await proxyRequests();
   const cwd = gitRepo();

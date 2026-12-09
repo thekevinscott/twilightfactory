@@ -1,3 +1,6 @@
+/**
+ * The pane refreshes on the loop's journal, not on a timer, so it shows changes as tf sees them (#670).
+ */
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync } from 'node:fs';
 import { writeFile } from 'node:fs/promises';
@@ -10,8 +13,10 @@ import { startClaude } from '../../claude-code.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 
-// The refresh clock is ten minutes, so only the loop's journal can make the pane show the merge (#670). The journal is
-// a pipe: the stub journalctl prints what the spec writes to it once the spec writes it.
+/**
+ * The refresh clock is set to ten minutes, so only the journal line can make the pane show #41 merged. The journal is a
+ * pipe that the stub journalctl prints from as the spec writes to it.
+ */
 test("The pane refreshes when tf's loop says GitHub changed, not on its clock", async ({ terminal }) => {
   const { log } = await proxyRequests();
   const journal = path.join(mkdtempSync(path.join(tmpdir(), 'tf-journal-')), 'journal');

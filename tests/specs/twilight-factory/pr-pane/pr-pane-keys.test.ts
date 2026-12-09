@@ -1,3 +1,7 @@
+/**
+ * Moving into and around the pane with the keyboard, and back out to the input box, so the pane never traps Kevin's
+ * keys (#137).
+ */
 import { expect } from 'vitest';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
@@ -20,18 +24,20 @@ const pane = async terminal => {
   return term;
 };
 
+/** With focus in the input box, no row looks selected, so it's clear where keys go. */
 test('It highlights nothing until the pane has focus', async ({ terminal }) => {
   const term = await pane(terminal);
   expect(highlighted(term)).toEqual([]);
 });
 
+/** The newest issue sits next to the input, so Up lands on it first. */
 test('Up from an empty input box focuses the pane and highlights the newest open issue, on the bottom row', async ({ terminal }) => {
   const term = await pane(terminal);
   term.keyUp();
   await expect.poll(() => highlighted(term)).toEqual(['#91']);
 });
 
-// Up past #90 reaches the status row; see status-menu.test.ts.
+/** Up past #90 reaches the status row; see status-menu.test.ts. Here Up and Down step one issue at a time. */
 test('Up and down move the highlight', async ({ terminal }) => {
   const term = await pane(terminal);
   term.keyUp();
@@ -46,6 +52,7 @@ test('Up and down move the highlight', async ({ terminal }) => {
   await expect.poll(() => highlighted(term)).toEqual(['#90']);
 });
 
+/** Esc clears the highlight, and the next keys type into the input box. */
 test('Esc gives focus back to the input box', async ({ terminal }) => {
   const term = await pane(terminal);
   term.keyUp();
@@ -56,6 +63,7 @@ test('Esc gives focus back to the input box', async ({ terminal }) => {
   await expectTerminal(term.getByText('typed after escape')).toBeVisible();
 });
 
+/** With text in the box, Up stays with the editor, so the pane doesn't steal keys mid-message. */
 test('Up with text in the input box stays in the input box', async ({ terminal }) => {
   const term = await pane(terminal);
   term.write('hello');
@@ -66,6 +74,7 @@ test('Up with text in the input box stays in the input box', async ({ terminal }
   expect(highlighted(term)).toEqual([]);
 });
 
+/** Down past the newest issue returns to the input box, the way Up came in. */
 test('Down from the bottom row gives focus back to the input box', async ({ terminal }) => {
   const term = await pane(terminal);
   term.keyUp();
@@ -76,6 +85,7 @@ test('Down from the bottom row gives focus back to the input box', async ({ term
   await expectTerminal(term.getByText('typed after down')).toBeVisible();
 });
 
+/** Kevin can start typing without leaving the pane first, and no keys are lost. */
 test('Typing while the pane has focus gives focus back to the input box and types there', async ({ terminal }) => {
   const term = await pane(terminal);
   term.keyUp();
@@ -85,6 +95,7 @@ test('Typing while the pane has focus gives focus back to the input box and type
   expect(highlighted(term)).toEqual([]);
 });
 
+/** The pane doesn't swallow the quit key. */
 test('Ctrl-D while the pane has focus quits, as it does from an empty input box', async ({ terminal }) => {
   const term = await pane(terminal);
   term.keyUp();
@@ -93,6 +104,7 @@ test('Ctrl-D while the pane has focus quits, as it does from an empty input box'
   await expectTerminal(term).toHaveExited();
 });
 
+/** The double Ctrl-C quit works the same with the pane focused. */
 test('Ctrl-C twice while the pane has focus quits, as it does from the input box', async ({ terminal }) => {
   const term = await pane(terminal);
   term.keyUp();

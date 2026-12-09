@@ -1,9 +1,10 @@
+/**
+ * tf's actions for each state of the pull request machine (packages/state-machines/pull-request/README.md), mapped in #779. They also cover the PR's DELIVER: how a PR agent's commits reach its branch and body.
+ */
 import path from 'node:path';
 import { expect, test } from 'vitest';
 import { pullRequestAgent, pullRequestImplementor } from '../../../../packages/twilight-factory/src/implementors/pull-request.ts';
 import { commitChange, checkout, fakeGitHub, git, repo } from './fakes.ts';
-
-// #779: tf acts on each state of the pull request machine (packages/state-machines/pull-request/README.md).
 
 const pr = { number: 40, nodeId: 'PR_40', draft: false, head: 'issue-12' };
 
@@ -21,10 +22,12 @@ const setup = () => {
   return { github, actions, entered: () => entered };
 };
 
+/** A state the machine can return with no action behind it would stop tf on that PR, so the map must be complete. */
 test('It has an action for every state of the pull request machine', () => {
   expect(Object.keys(setup().actions).toSorted()).toEqual(['AGENT', 'DISABLE_AUTOMERGE', 'SET_TO_AUTOMERGE', 'STOP_AGENT', 'STUCK', 'WAIT']);
 });
 
+/** One GraphQL call on the PR's node id, so GitHub merges the PR once its checks pass. */
 test('SET_TO_AUTOMERGE turns on auto-merge', async () => {
   const { github, actions } = setup();
   await actions.SET_TO_AUTOMERGE();
@@ -32,6 +35,7 @@ test('SET_TO_AUTOMERGE turns on auto-merge', async () => {
   expect(github.requests[0]?.body?.variables).toMatchObject({ pullRequestId: 'PR_40' });
 });
 
+/** Under trains a feeder PR must not merge on its own, so tf turns its auto-merge off (#915). It starts no agent while doing so. */
 test('DISABLE_AUTOMERGE turns off auto-merge (#915)', async () => {
   const { github, actions, entered } = setup();
   await actions.DISABLE_AUTOMERGE();
@@ -40,6 +44,7 @@ test('DISABLE_AUTOMERGE turns off auto-merge (#915)', async () => {
   expect(entered()).toBe(0);
 });
 
+/** AGENT hands over to the agent machine and makes no GitHub call of its own. */
 test('AGENT enters the agent machine', async () => {
   const { github, actions, entered } = setup();
   await actions.AGENT();
@@ -47,12 +52,14 @@ test('AGENT enters the agent machine', async () => {
   expect(github.requests).toEqual([]);
 });
 
+/** WAIT runs every tick, so it must neither call GitHub nor start an agent. */
 test('WAIT does nothing', async () => {
   const { github, actions, entered } = setup();
   await actions.WAIT();
   expect([github.requests, entered()]).toEqual([[], 0]);
 });
 
+/** A PR's agent starts from the PR's branch on origin and pushes back to it. Its state file is removed after delivery, unlike an issue's. */
 test("The PR's agent works on the PR's branch and its DELIVER pushes it", async () => {
   const { cwd, origin } = checkout();
   git(cwd, 'push', '-q', 'origin', 'main:issue-12');
@@ -67,7 +74,7 @@ test("The PR's agent works on the PR's branch and its DELIVER pushes it", async 
   expect(git(origin, 'log', '-1', '--format=%s', 'issue-12')).toBe('Resolve the conflict');
 });
 
-// #1188: the PR's body follows the branch, so a reworked PR shows its current summary and diagrams.
+/** The PR's body follows the branch, so a reworked PR shows its current summary and diagrams (#1188). */
 test("The PR's DELIVER rewrites the body of an issue's PR from its branch", async () => {
   const { cwd } = checkout();
   const dir = path.join(cwd, '.worktrees', 'issue-12');
@@ -83,7 +90,7 @@ test("The PR's DELIVER rewrites the body of an issue's PR from its branch", asyn
   expect(updated[0]?.body?.body).toBe('A later body.\n\nFixes #12');
 });
 
-// #1188: diagrams in a commit body go stale once the agent reworks the machine, so the body never copies them.
+/** Diagrams in a commit body go stale once the agent reworks the machine, so the body never copies them (#1188). */
 test("The PR's DELIVER leaves mermaid in commit bodies out of the PR's body", async () => {
   const { cwd } = checkout();
   const dir = path.join(cwd, '.worktrees', 'issue-12');
@@ -97,6 +104,7 @@ test("The PR's DELIVER leaves mermaid in commit bodies out of the PR's body", as
   expect(updated?.body?.body).toBe('The thing waits now.\n\nFixes #12');
 });
 
+/** A PR on someone else's branch, such as Kevin's, gets its commits pushed, but tf never rewrites a body it didn't write. */
 test("The PR's DELIVER leaves the body of a PR from another branch alone", async () => {
   const { cwd, origin } = checkout();
   const dir = path.join(cwd, '.worktrees', 'kevin-tweak');

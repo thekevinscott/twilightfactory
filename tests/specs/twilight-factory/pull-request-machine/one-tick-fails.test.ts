@@ -1,8 +1,7 @@
+/** One pull request whose tick fails must not stop the others; only a rate limit ends the pass (#1597). */
 import { expect, test } from 'vitest';
 import { tickPullRequests } from '../../../../packages/twilight-factory/src/pull-request-tick.ts';
 import { fakeGitHub, repo, type Request } from '../implementors/fakes.ts';
-
-// #1597: one pull request whose tick fails must not stop the others; only a rate limit ends the pass.
 
 const listed = (number: number) => ({
   number,
@@ -41,6 +40,10 @@ const autoMerged = (requests: Request[]) =>
 const touched = (requests: Request[], number: number) =>
   requests.some(({ url, body }) => isFor(new URL(url).pathname, number) || JSON.stringify(body ?? {}).includes(`PR_${number}`));
 
+/**
+ * A server error on #2 is reported once, and #1 and #3 still get auto-merge. With merge unset, since under trains tf
+ * leaves a feeder's auto-merge off (#1802).
+ */
 test('A pull request whose reads fail is passed to onError once, and the others still get auto-merge', async () => {
   const fake = github(() => Response.json({ message: 'Server Error' }, { status: 500 }));
   const errors: [number, unknown][] = [];
@@ -52,7 +55,10 @@ test('A pull request whose reads fail is passed to onError once, and the others 
   expect(errors.map(([number]) => number)).toEqual([2]);
 });
 
-// Last in the file: the rate limit pauses the token's pool until its reset.
+/**
+ * Last in the file: the rate limit pauses the token's pool until its reset.
+ * Going on would only burn more requests that fail, so the pass stops and #3 is left alone.
+ */
 test('A rate limit on one pull request ends the pass before the next is ticked', async () => {
   const reset = String(Math.ceil(Date.now() / 1000) + 60);
   const fake = github(() =>

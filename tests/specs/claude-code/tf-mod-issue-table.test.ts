@@ -1,3 +1,6 @@
+/**
+ * The issue list as a table: an issue column, a PR column and a header row, with the ring moving between cells (#980).
+ */
 import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
@@ -62,6 +65,7 @@ const startEpics = async (terminal: Parameters<typeof startClaude>[0]) => {
   return term;
 };
 
+/** The PR column lines up at the right edge, so an issue with a pull request reads apart from one without (#980). */
 test('A row with an open pull request ends in its number at the right, and one without has none', async ({ terminal }) => {
   const term = await startTable(terminal);
   // The pane's border closes each row.
@@ -76,6 +80,7 @@ test('A row with an open pull request ends in its number at the right, and one w
   expect(marks(rowOf(term, '#90 Open since last week'))).not.toMatch(/#9[56]/);
 }, 60_000);
 
+/** Each row has two targets, so Enter can open the issue or go straight to its PR tab (#980). */
 test("Left and right move the ring between a row's issue and pull request cells, and Enter on the PR cell opens the PR tab", async ({ terminal }) => {
   const term = await startTable(terminal);
   const row = rowOf(term, '#91 Open and in review');
@@ -90,6 +95,7 @@ test("Left and right move the ring between a row's issue and pull request cells,
   expect(term.getByText('Last line of the body').cells).toEqual([]);
 }, 60_000);
 
+/** From a PR cell, Up and Down jump to the next row that has a PR, so the ring never lands on an empty cell (#980). */
 test('Up and down keep the column, and from a PR cell skip rows without one', async ({ terminal }) => {
   const term = await startTable(terminal);
   const [first, plain, last] = [rowOf(term, '#91 Open and in review'), rowOf(term, '#90 Open since last week'), rowOf(term, '#89 Open with a pull request')];
@@ -105,6 +111,7 @@ test('Up and down keep the column, and from a PR cell skip rows without one', as
   await expect.poll(ringOn(term, /#90 Open since last week/, plain)).toBe(true);
 }, 60_000);
 
+/** The status row has no PR cell, so the ring must not get stuck in the PR column above the list (#980). */
 test('Up past the top row rests on the status row, never on a PR cell', async ({ terminal }) => {
   const term = await startTable(terminal);
   const first = rowOf(term, '#91 Open and in review') ?? 0;
@@ -121,6 +128,7 @@ test('Up past the top row rests on the status row, never on a PR cell', async ({
   expect(onStatusRow()).toBe(true);
 }, 60_000);
 
+/** The disclosure cell shows state only; e does the expanding, so the ring skips it (#980). */
 test("An epic's row leads with its disclosure cell, which the ring never lands on, and e opens and closes the epic", async ({ terminal }) => {
   const term = await startEpics(terminal);
   expect(colOf(term, '▸')).toBeLessThan(colOf(term, '#120 Nest the pane') ?? 0);
@@ -139,6 +147,10 @@ test("An epic's row leads with its disclosure cell, which the ring never lands o
   await expectTerminal(term.getByText('▸')).toBeVisible();
 }, 60_000);
 
+/**
+ * The header labels the columns without being a stop for the ring, so the arrows still go from the first row to the
+ * status row (#980).
+ */
 test('A header row above the issue rows names the issue and PR columns, aligned to their cells, and the arrows skip it', async ({ terminal }) => {
   const term = await startTable(terminal);
   const first = rowOf(term, '#91 Open and in review') ?? 0;

@@ -1,3 +1,4 @@
+/** Specs for gh's one issue-to-pull-request map, which pull_request events keep fresh (#1389). */
 import { expect, test } from 'vitest';
 import * as gh from '../src/index.js';
 import { delivery, pull, repo, secret } from './fake-pulls.js';
@@ -47,7 +48,7 @@ const fake = () => {
   return { github, events, state, queries: () => queries };
 };
 
-// #1389: one issue-to-PR map, fed by pull_request events, instead of a GraphQL lookup per item on every tick.
+/** tf used to run a GraphQL lookup per item on every tick. Now the map reads GitHub once and again only after a pull request event (#1389). */
 test('The issue-to-PR map reads GitHub once, however often it is asked, until a pull request event', async () => {
   expect(gh).toHaveProperty('issuePullRequestMap');
   const { github, events, state, queries } = fake();

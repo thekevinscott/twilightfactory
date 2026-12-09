@@ -1,3 +1,7 @@
+/**
+ * The release button at the right end of the status row, lit when main has code changes since the last release, and
+ * the confirm that cuts it (#184).
+ */
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -47,6 +51,7 @@ const toRelease = async (term: Term) => {
   });
 };
 
+/** A due release shows bold at the far right of the status row, so Kevin can spot it without looking for it. */
 test('A green main with code changes since the last release lights the release button at the right of the status row', async ({ terminal }) => {
   const { term } = await pane(terminal, 'release-due');
   await expectTerminal(term.getByText('release due')).toBeVisible();
@@ -57,18 +62,21 @@ test('A green main with code changes since the last release lights the release b
   expect(cell?.bold).toBe(true);
 });
 
+/** Changes that don't reach users don't call for a release, so the button stays plain. */
 test('Only tests, docs, markdown and workflow changes since the last release leave the button quiet', async ({ terminal }) => {
   const { term } = await pane(terminal, 'release-docs-only');
   await expectTerminal(term.getByText(/tests running \(plain\)\s+release(?! due)/)).toBeVisible();
   await expectTerminal(term.getByText('release due')).notToBeVisible();
 });
 
+/** A release is never offered on top of failing tests. */
 test('A red last completed run leaves the button quiet', async ({ terminal }) => {
   const { term } = await pane(terminal, 'release-red');
   await expectTerminal(term.getByText(/tests running \(plain\)\s+release(?! due)/)).toBeVisible();
   await expectTerminal(term.getByText('release due')).notToBeVisible();
 });
 
+/** Kevin sees what he is about to ship before he confirms, and Esc cuts nothing. */
 test("Enter on the button shows main's head and the commits since the last release, and Esc cancels", async ({ terminal }) => {
   const { term, requests } = await pane(terminal, 'release-due');
   await expectTerminal(term.getByText('release due')).toBeVisible();
@@ -81,7 +89,7 @@ test("Enter on the button shows main's head and the commits since the last relea
   expect(requestLog(requests.log).filter(isRelease)).toEqual([]);
 });
 
-// Main only moves on a passing train, so its head is the release (#1810).
+/** Main only moves on a passing train, so its head is the release (#1810). The tag ends in the head's short sha. */
 test("Confirming cuts a GitHub Release at main's head", async ({ terminal }) => {
   const { term, requests } = await pane(terminal, 'release-due');
   await expectTerminal(term.getByText('release due')).toBeVisible();

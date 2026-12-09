@@ -1,3 +1,6 @@
+/**
+ * The mod keeps working when the worktree its session started in is removed (#903).
+ */
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -9,7 +12,10 @@ import { clockTicks, startClaude, systemdCalls } from '../../claude-code.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 
-// tf removes a merged issue's worktree, even one a session sits in (#903).
+/**
+ * tf removes a merged issue's worktree, even one a session sits in (#903). Later starts of the loop must run from the main
+ * checkout, not the missing folder.
+ */
 test("It keeps starting tf's loop from the main checkout once the session's worktree is removed", async ({ terminal }) => {
   const { log } = await proxyRequests();
   const repo = realpathSync(gitRepo());

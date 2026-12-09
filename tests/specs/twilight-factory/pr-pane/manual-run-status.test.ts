@@ -1,3 +1,7 @@
+/**
+ * A run Kevin starts from the status menu shows as running on the status row right away, without waiting for the
+ * minute-long refresh (#474).
+ */
 import { cpSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -64,13 +68,17 @@ const pickPlainRun = async (terminal, beforePick: (dir: string) => void = () => 
   return { term, dir, requests, dispatch };
 };
 
+/** The dispatch asks for a plain run on main, and the run list read after it already holds the new run. */
 test('After a plain run from the status menu, the status row shows it running when GitHub lists it right away', async ({ terminal }) => {
   const { term, dispatch } = await pickPlainRun(terminal, dir => listRuns(dir, started));
   expect(JSON.parse(dispatch.body)).toEqual({ ref: 'main', inputs: { kind: 'plain' } });
   await expectTerminal(term.getByText('tests running (plain)')).toBeVisible({ timeout: 15_000 });
 }, 40_000);
 
-// As GitHub does: a dispatched run is listed only seconds later, so the first read after the dispatch still misses it.
+/**
+ * As GitHub does: a dispatched run is listed only seconds later, so the first read after the dispatch still misses it.
+ * tf keeps reading until it shows up, rather than settling on the stale list.
+ */
 test('After a plain run from the status menu, the status row shows it running once GitHub lists it, before the next refresh', async ({ terminal }) => {
   const { term, dir, requests, dispatch } = await pickPlainRun(terminal);
   expect(JSON.parse(dispatch.body)).toEqual({ ref: 'main', inputs: { kind: 'plain' } });

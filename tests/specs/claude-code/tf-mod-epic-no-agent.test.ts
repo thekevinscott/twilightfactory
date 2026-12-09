@@ -1,3 +1,4 @@
+/** No agent starts on an epic from the pane (#1028). */
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -18,7 +19,10 @@ const holdsFocus = (term: ReturnType<typeof startClaude>, text: string) => () =>
   return cells.length > 0 && cells.every(({ row, col }) => term._getCharAt(row, col).reverse);
 };
 
-// The pr-pane/epics fixture: open epic #120 with sub-issues, then plain issue #90. Agents work sub-issues, never the epic.
+/**
+ * The pr-pane/epics fixture has open epic #120 with sub-issues. Agents work sub-issues, never the epic, so a there
+ * makes no worktree (#1028).
+ */
 test("It leaves a off the bar on an epic's row, and a there starts no agent", async ({ terminal }) => {
   const { log } = await proxyRequests();
   const cwd = gitRepo();

@@ -1,3 +1,4 @@
+/** The x key closes an issue and the pull request that closes it (#1057). */
 import { type ChildProcess, spawn, spawnSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -30,7 +31,7 @@ afterEach(() => {
   }
 });
 
-// Pull request #92 closes #91 (#1057).
+/** Pull request #92 closes #91, so closing only the issue would leave its pull request open to land (#1057). */
 test('x on an issue row closes the issue and the pull request that closes it, and the bar names the key', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const term = startClaude(terminal, { mod, env: { ...proxyEnv('claude-code/issue-view-open-pr', log), GH_TOKEN: 'gho_mod' }, cols: 160, cwd: gitRepo() });
@@ -44,7 +45,7 @@ test('x on an issue row closes the issue and the pull request that closes it, an
   await expect.poll(() => closes(log, '/issues/91'), { timeout: 15_000 }).toBe(true);
 }, 60_000);
 
-// With tf's loop answering, x asks it for the close write first (#1062).
+/** With tf's loop answering, x asks it for the close write first, so the writes go through tf (#1062). */
 test("x closes the issue and its pull request while tf's loop runs", async ({ terminal }) => {
   const { log } = await proxyRequests();
   const cwd = gitRepo();

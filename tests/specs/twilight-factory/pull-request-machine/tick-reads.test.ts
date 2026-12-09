@@ -1,9 +1,11 @@
+/**
+ * The pull request tick reads every open pull request's conflicts in one GraphQL query. A pull request's REST answer
+ * embeds the repository, which changes on every push to any branch, so its ETag never holds in a busy hour. A read per
+ * open pull request per tick spent the rate limit (#1139).
+ */
 import { expect, test } from 'vitest';
 import { tickPullRequests } from '../../../../packages/twilight-factory/src/pull-request-tick.ts';
 import { fakeGitHub, repo, type Request } from '../implementors/fakes.ts';
-
-// #1139: a pull request's REST answer embeds the repository, which changes on every push to any branch, so its ETag
-// never holds in a busy hour. A read per open pull request per tick spent the rate limit.
 
 const listed = (number: number) => ({
   number,
@@ -39,6 +41,10 @@ const github = () =>
     return {};
   });
 
+/**
+ * Three pull requests cost one conflict query and no single reads, and the conflicting one still goes to its agent's
+ * first step.
+ */
 test('Ticking every open pull request reads their conflicts in one query, not one read each', async () => {
   const fake = github();
   const states = await tickPullRequests({ github: fake.github, repo, cwd: '.' }, (_number, error) => {

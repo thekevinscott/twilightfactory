@@ -1,3 +1,6 @@
+/**
+ * gh follows open pull requests with `gh event listen` streams and fires their events without waiting for the next poll, falling back to the poll when it can't subscribe (#948).
+ */
 import { appendFileSync, chmodSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -111,6 +114,7 @@ const setup = ({ refuse = false, expiry = [] as string[] } = {}) => {
 
 const create = `event subscription create --resource ${resource} --event ${types} --json id,expiresAt`;
 
+/** A streamed state change fires pull_request.closed at once. gh polls once at the start (#949), so only a list poll after the stream started would count against it. */
 test('It follows a pull request with gh event listen and fires pull_request.closed from its state change, with no poll in between', async () => {
   const { hub, seen, requests, calls, send } = setup();
   // GH polls once at the start (#949), so only a poll after gh started listening would count.
@@ -141,6 +145,7 @@ test('It follows a pull request with gh event listen and fires pull_request.clos
   expect(requests.slice(listening).map(({ url }) => url)).not.toContain(listUrl);
 });
 
+/** A closed pull request has nothing left to stream, so its subscription is dropped. */
 test('It stops listening and deletes the subscription once the pull request closes', async () => {
   const { hub, seen, calls, send } = setup();
   await vi.waitFor(() => expect(calls()).toContain('event listen --subscription sub_1 --follow'));
@@ -150,6 +155,7 @@ test('It stops listening and deletes the subscription once the pull request clos
   expect(seen).toHaveLength(1);
 });
 
+/** Subscriptions expire, so gh renews one ahead of time and deletes the old one, with no gap in events. */
 test('It renews a subscription before it expires and listens to the new one', async () => {
   const soon = new Date(Date.now() + 60_000).toISOString().replace(/\.\d+Z$/, 'Z');
   const { hub, calls } = setup({ expiry: [soon] });
@@ -159,6 +165,7 @@ test('It renews a subscription before it expires and listens to the new one', as
   expect(calls()).toContain('event subscription delete sub_1');
 });
 
+/** Event subscriptions may not be enabled for the account. The poll still covers every change, so that is not an error. */
 test('It falls back to polling alone, with no error, when gh cannot subscribe to the pull request', async () => {
   const { hub, errors, calls, requests } = setup({ refuse: true });
   await vi.waitFor(() => expect(calls()).toEqual([create]));

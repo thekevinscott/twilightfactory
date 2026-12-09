@@ -1,12 +1,12 @@
+/**
+ * An agent that couldn't resolve a conflict on push was restarted on every DELIVER, with no cap (#1042). A fix for a failing main must never wait on Kevin, so tf recovers on its own by resetting the worktree.
+ */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, test } from 'vitest';
 import { agentStep } from '../../../../packages/twilight-factory/src/implementors/agent.ts';
 import { PULL_REQUEST_STATE_FILE, pullRequestAgent } from '../../../../packages/twilight-factory/src/implementors/pull-request.ts';
 import { checkout, fakeGitHub, git, repo } from './fakes.ts';
-
-// #1042: an agent that can't resolve the conflict on push was restarted on every DELIVER, with no cap. A fix for a
-// failing main must never wait on Kevin, so tf recovers on its own.
 
 const pr = { number: 40, nodeId: 'PR_40', draft: false, head: 'issue-12' };
 
@@ -58,6 +58,7 @@ const commentingGitHub = () => {
 
 const head = (dir: string, ref: string) => git(dir, 'rev-parse', ref).trim();
 
+/** The reset drops the local commits that keep conflicting, so the restarted agent works from what is on the remote branch. */
 test('After three tries on a conflicting push, tf resets the worktree to the remote branch and restarts the agent', async () => {
   const { cwd, dir, stateFile } = conflicting(3);
   const { github, posted } = commentingGitHub();
@@ -68,6 +69,7 @@ test('After three tries on a conflicting push, tf resets the worktree to the rem
   expect(posted).toEqual([]);
 });
 
+/** At six tries tf gives up on the agent but posts nothing and adds no label. A stuck agent ends quietly instead of pinging Kevin. */
 test('After six tries on a conflicting push, tf resets the worktree and stops restarting the agent, without asking Kevin', async () => {
   const { cwd, dir, stateFile } = conflicting(6);
   const { github, posted, labels } = commentingGitHub();

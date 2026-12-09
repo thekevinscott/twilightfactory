@@ -1,8 +1,9 @@
+/**
+ * Every agent checks its change against Kevin's decisions and writes that check into its hand-back (#1243). These specs hold the prompt that asks for it.
+ */
 import { expect, test } from 'vitest';
 import { agentPrompt } from '../../../../packages/twilight-factory/src/agent-prompt.ts';
 import { fakeGitHub, type Request, repo } from './fakes.ts';
-
-// #1243: every agent checks its change against Kevin's decisions and writes that check into its hand-back.
 
 const github = () =>
   fakeGitHub(({ url }: Request) => {
@@ -19,6 +20,7 @@ const github = () =>
     return {};
   });
 
+/** An issue's agent writes its Decisions in the first commit body too, since tf opens the PR body with it. An override of Kevin's design must be flagged at level 0, and an empty section says `None`. */
 test("An issue's prompt asks for a Decisions section in the hand-back and the first commit body", async () => {
   const prompt = await agentPrompt(github().github, repo, 'issue', 12);
   expect(prompt).toContain('`Decisions:`');
@@ -29,6 +31,7 @@ test("An issue's prompt asks for a Decisions section in the hand-back and the fi
   expect(prompt).toMatch(/Decisions:[^\n]*`None`/);
 });
 
+/** A pull request's agent hands back the same Decisions check, so a fix on an open PR can't quietly undo a decision either. */
 test("A pull request's prompt asks for a Decisions section in the hand-back", async () => {
   const prompt = await agentPrompt(github().github, repo, 'pr', 40);
   expect(prompt).toMatch(/Decisions:[^\n]*hand-back/);

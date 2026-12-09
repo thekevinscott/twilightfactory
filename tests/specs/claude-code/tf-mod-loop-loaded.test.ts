@@ -1,3 +1,6 @@
+/**
+ * The mod starts tf's loop again when its unit exited but systemd still holds it loaded (#698).
+ */
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -8,8 +11,10 @@ import { startClaude, systemdCalls } from '../../claude-code.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 
-// `tf run` exits when its code changes (#597). A session's unit still wants the loop's unit, so systemd keeps it
-// loaded and systemd-run refuses the name (#698).
+/**
+ * `tf run` exits when its code changes (#597). A session's unit still wants the loop's unit, so systemd keeps it loaded
+ * and systemd-run refuses the name (#698); `systemctl start` is the way back.
+ */
 test("It starts tf's loop again when its unit exited but stays loaded", async ({ terminal }) => {
   const { log } = await proxyRequests();
   const systemd = path.join(mkdtempSync(path.join(tmpdir(), 'tf-systemd-')), 'argv');

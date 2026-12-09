@@ -1,3 +1,6 @@
+/**
+ * The review action in the tf pane starts a local review server and shows its URL (#1208).
+ */
 import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
@@ -25,6 +28,7 @@ const shownUrl = (term: ReturnType<typeof startClaude>) =>
     .map(line => URL_SHOWN.exec(line)?.[0])
     .find(Boolean);
 
+/** The pane shows a link, not the diff or the mark-reviewed controls, and the link serves the review site. */
 test('Opening the review shows only the URL of a local Vite server, which serves the review site (#1208, #1400, #1446)', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const env = { ...proxyEnv('pr-pane/recent', log), GH_TOKEN: 'gho_mod' };
