@@ -60,6 +60,8 @@
       // Each pr card's merge commit, null when the diff is only its own commit.
       let merges = new Map();
       const asked = new Set();
+      // Hashes of the cards expanded to their full diff.
+      const full = new Set();
       // Files collapsed in each card, as hash:file, so a redraw keeps them shut.
       const folded = new Set();
 
@@ -77,7 +79,7 @@
           return;
         }
         const review = reviews[index];
-        main.innerHTML = card(review, diffs.get(review.hash), merges.get(review.hash), pullRequests.get(review.hash), { showHidden: showHidden.checked });
+        main.innerHTML = card(review, diffs.get(review.hash), merges.get(review.hash), pullRequests.get(review.hash), { full: full.has(review.hash), showHidden: showHidden.checked });
         for (const file of main.querySelectorAll('details.diff')) {
           if (folded.has(`${review.hash}:${file.querySelector('summary').dataset.file}`)) { file.open = false; }
         }
@@ -167,6 +169,14 @@
         event.preventDefault();
         const which = Number(button.dataset.file);
         diffs.set(reviews[index].hash, files.with(which, { ...files[which], view: button.dataset.view }));
+        show();
+      });
+
+      main.addEventListener('click', event => {
+        const toggle = event.target.closest('[data-full]');
+        const hash = toggle && reviews[index]?.hash;
+        if (!hash) { return; }
+        if (!full.delete(hash)) { full.add(hash); }
         show();
       });
 

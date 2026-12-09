@@ -1,4 +1,4 @@
-import { diffView, inline } from './diff.js';
+import { diffView, flaggedHunk, inline } from './diff.js';
 import { escapeHtml } from './html.js';
 
 const when = value => escapeHtml(String(value).replace('T', ' ').slice(0, 16));
@@ -93,9 +93,16 @@ const ownCommitOnly = (review, files, merge) =>
     ? '<p class="note">No merge commit found for this pull request: showing only its flagged commit.</p>'
     : '';
 
-// One flag as a work order: who filed it and where as the header, then its commit's diff, the comment inline at the
-// flagged line or as the body, and a pr flag's merged pull request. A non-array second argument is that pull request.
+const fullToggle = (files, full) =>
+  files.length > 0
+    ? `<p class="full-diff"><button type="button" data-full aria-expanded="${full}">${full ? 'Show only the flagged lines' : 'Show the full diff'}</button></p>`
+    : '';
+
+// One flag as a work order: who filed it and where as the header, then the hunk it points at (the whole diff when
+// full), the comment inline at the flagged line or as the body, and a pr flag's merged pull request. A non-array
+// second argument is that pull request.
 export const card = (review, second, merge = null, mergedPr = null, options = {}) => {
+  const full = options.full === true;
   const [files, merged] = Array.isArray(second) ? [second, mergedPr] : [[], second ?? null];
   const classes = ['card', `level-${Number(review.level)}`, review.reviewed && 'reviewed', review.pending && 'pending'].filter(Boolean).join(' ');
   return `<article class="${classes}">
@@ -104,7 +111,8 @@ export const card = (review, second, merge = null, mergedPr = null, options = {}
     ${status(review)}
   </header>
   ${ownCommitOnly(review, files, merge)}
-  ${diffView(review, files, options)}
+  ${fullToggle(files, full)}
+  ${full ? diffView(review, files, options) : flaggedHunk(review, files, options)}
   ${inline(review, files, options) ? '' : `<div class="body">${local(review, review.html)}</div>`}
   ${pull(review, merged)}
   ${review.images.length > 0 ? `<div class="images">${review.images.map(name => image(review, name)).join('')}</div>` : ''}

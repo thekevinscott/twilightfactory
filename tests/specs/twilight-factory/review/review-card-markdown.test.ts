@@ -24,7 +24,7 @@ interface DiffFile {
   view?: 'diff' | 'markdown';
 }
 
-type Card = (review: Record<string, unknown>, files?: DiffFile[], merge?: string | null) => string;
+type Card = (review: Record<string, unknown>, files?: DiffFile[], merge?: string | null, mergedPr?: unknown, options?: { full?: boolean }) => string;
 const load = async () => ((await import(new URL('card.js', site).href).catch(() => ({}))) as { card?: Card }).card;
 
 const commitAs = (cwd: string, ...args: string[]) =>
@@ -87,12 +87,13 @@ test('A review card renders a markdown file by default, and a toggle shows its l
     markdown: '<p>Some <em>words</em>.</p>',
   };
 
-  const rendered = card(review, [file]);
+  // A commit flag's card keeps its diff collapsed until expanded (#1950).
+  const rendered = card(review, [file], null, null, { full: true });
   expect(rendered).toMatch(/<article class="markdown">\s*<p>Some <em>words<\/em>.<\/p>/);
   expect(rendered).not.toMatch(/<tr class="add"/);
   expect(rendered).toMatch(/<button[^>]*data-view="diff"[^>]*data-file="0"/);
 
-  const diff = card(review, [{ ...file, view: 'diff' }]);
+  const diff = card(review, [{ ...file, view: 'diff' }], null, null, { full: true });
   expect(diff).toMatch(/<tr class="add"[^>]*>[\s\S]*?Some \*words\*\./);
   expect(diff).not.toMatch(/<article class="markdown">/);
   expect(diff).toMatch(/<button[^>]*data-view="markdown"[^>]*data-file="0"/);
