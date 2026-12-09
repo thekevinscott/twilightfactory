@@ -113,7 +113,7 @@ const inode = (file: string) => statSync(file, { throwIfNoEntry: false })?.ino;
 // Listens on the socket, taking it over from a loop that died. A file that replaced it while no loop answers there
 // is taken back, so a stray `tf run` that unlinked it and exited leaves this loop reachable (#1635). One whose loop
 // answers has taken over: `lost` runs, so this loop hands that loop its port too, and `regained` once it takes it back (#2415).
-const listenOwn = (file: string, handler: RequestListener, { lost, regained }: { lost: () => void; regained: () => void }) => {
+const listenOwn = (file: string, handler: RequestListener, { lost, regained }: { lost?: () => void; regained?: () => void }) => {
   let server: Server | undefined;
   let own: number | undefined;
   const bind = () => {
@@ -134,10 +134,10 @@ const listenOwn = (file: string, handler: RequestListener, { lost, regained }: {
     checking = true;
     try {
       if (await answers(file)) {
-        lost();
+        lost?.();
       } else {
         bind();
-        regained();
+        regained?.();
       }
     } finally {
       checking = false;
@@ -146,23 +146,25 @@ const listenOwn = (file: string, handler: RequestListener, { lost, regained }: {
   mkdirSync(path.dirname(file), { recursive: true });
   bind();
   const timer = setInterval(() => void check(), OWN_SOCKET_MS).unref();
-  // A takeover is a rename in the folder, so the watch sees it at once; the timer covers a watch that misses it.
-  const watcher = watch(path.dirname(file), () => void check());
-  watcher.on('error', () => watcher.close());
-  watcher.unref();
+  // A harness's takeover is a rename in the folder, so the watch sees it at once; the timer covers a missed one.
+  const watcher = lost === undefined ? undefined : watch(path.dirname(file), () => void check());
+  watcher?.on('error', () => watcher.close());
+  watcher?.unref();
   return {
     close: () => {
       clearInterval(timer);
-      watcher.close();
+      watcher?.close();
       server?.close();
     },
   };
 };
 
-// The socket, and the port a loop serves while the socket is its own. TF_LOOP_PORT lets a test harness start a loop in
-// a folder of its own that serves the port its readers expect (#2415).
+// The socket, and the port. Only a test harness sets TF_LOOP_PORT, to start a loop in a folder of its own that serves
+// the port its readers expect. Its loops share that port and hand it over with the socket; a real loop holds its own
+// port alone (#2415).
 const listenBoth = (file: string, onSocket: RequestListener, onPort: RequestListener) => {
-  const portNumber = Number(process.env.TF_LOOP_PORT) || portFor(file);
+  const harness = Number(process.env.TF_LOOP_PORT) || undefined;
+  const portNumber = harness ?? portFor(file);
   let port: { close: () => void } | undefined;
   const closePort = () => {
     port?.close();
@@ -170,9 +172,9 @@ const listenBoth = (file: string, onSocket: RequestListener, onPort: RequestList
   };
   const openPort = () => {
     closePort();
-    port = listenPort(portNumber, onPort, OWN_SOCKET_MS);
+    port = listenPort(portNumber, onPort, OWN_SOCKET_MS, harness !== undefined);
   };
-  const socket = listenOwn(file, onSocket, { lost: closePort, regained: openPort });
+  const socket = listenOwn(file, onSocket, harness === undefined ? {} : { lost: closePort, regained: openPort });
   openPort();
   return {
     close: () => {

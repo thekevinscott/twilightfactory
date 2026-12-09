@@ -1,5 +1,5 @@
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
-import { existsSync, linkSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -8,6 +8,7 @@ import type { TerminalFactory } from 'curtaincall/vitest';
 import { launch, type Mode, type Proxy as TestProxy, startProxy } from 'test-proxy';
 import { afterAll, afterEach, expect, onTestFinished } from 'vitest';
 import { portFor } from '../packages/twilight-factory/src/loop-port.ts';
+import { harnessPort, swapIn, waitForListeners } from './loop-swap.ts';
 import { label } from '../packages/twilight-factory/src/status-row.ts';
 import { offPath } from './request-paths.ts';
 
@@ -213,11 +214,8 @@ const startLoop = <Env extends Record<string, string | undefined>>(cwd: string, 
   const sockets = path.join(runtime, 'twilightfactory');
   // Synchronous, so a sync caller can wait too. The socket needs only git, not the proxy this blocks.
   const wait = 'for _ in $(seq 150); do ls "$1"/*.sock >/dev/null 2>&1 && exit 0; sleep 0.1; done; exit 1';
-  // Waits until the port has `$2` listeners, such as `-ge 2`: loops share it while one hands it to the next (#2415).
-  const listeners =
-    '[ -r /proc/net/tcp ] || exit 0; for _ in $(seq 150); do n=$(grep -c " 0100007F:$1 00000000:0000 0A " /proc/net/tcp); [ "$n" $2 ] && exit 0; sleep 0.1; done; exit 1';
-  // The first loop's socket names the port the review site reads, and each later loop serves that port too.
-  let port: number | undefined;
+  // Every loop serves the port the commands' socket names, which the review site reads, and shares it (#2415).
+  let port = harnessPort(cwd, sockets);
   // A new loop listens in a runtime folder of its own, beside the old one, and shares its port. Once both answer, its
   // socket is hard-linked and renamed over the commands' one and the old loop's own, so a read finds the old loop or
   // the new one, never no file. The old loop sees its socket taken and lets go of the port (#2415).
@@ -233,17 +231,10 @@ const startLoop = <Env extends Record<string, string | undefined>>(cwd: string, 
     }
     const socket = path.join(listening, file);
     port ??= portFor(socket);
-    const hex = port.toString(16).toUpperCase().padStart(4, '0');
-    spawnSync('sh', ['-c', listeners, 'sh', hex, `-ge ${previous === undefined ? 1 : 2}`]);
-    const targets = new Set([path.join(sockets, file), previous ?? socket]).difference(new Set([socket]));
-    for (const target of targets) {
-      const staged = `${target}.next`;
-      rmSync(staged, { force: true });
-      linkSync(socket, staged);
-      renameSync(staged, target);
-    }
+    waitForListeners(port, `-ge ${previous === undefined ? 1 : 2}`);
+    swapIn(socket, [path.join(sockets, file), previous]);
     if (previous !== undefined) {
-      spawnSync('sh', ['-c', listeners, 'sh', hex, '-le 1']);
+      waitForListeners(port, '-le 1');
     }
     return { loop, socket };
   };

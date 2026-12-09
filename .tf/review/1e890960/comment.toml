@@ -1,17 +1,13 @@
 target = "file"
-commit = "88775e9e"
+commit = "050eb841"
 file = "packages/twilight-factory/src/active-session.ts"
-line = 113
+line = 165
 column = 1
-level = 1
+level = 3
 comment = """
-tf's loop changes in three ways so the test harness can swap loops with no gap on the review site's port (#2415):
+tf's loop gains a setting, TF_LOOP_PORT, that only the test harness sets (#2415). With it, a loop serves that port, shares it with the harness's next loop, and lets go of it once that loop has taken its socket. That is how a spec swaps loops with no gap on the review site's port. Without the setting, a real loop holds its port alone, exactly as before, and a new spec checks that two repositories' loops never share a port.
 
-- On Linux, the loop's localhost port is now shared between loops of the same user, rather than held by one while the other retries every 5 seconds.
-- A loop whose socket another live loop has taken over now lets go of the port at once. It notices by watching the socket's folder. If that loop dies, it takes the socket and port back.
-- A new setting, TF_LOOP_PORT, sets which port a loop serves. Only the test harness sets it.
-
-Flagged because it changes how the loop holds the port the review site uses. If two repositories' sockets happen to hash to the same port, both loops now share it, and the review site could get answers from the wrong repository. Before, the second loop just never got the port. Check that the review site still reaches its loop after a restart of tf.
+Flagged because it is a test seam in tf's own code. If anything outside the harness ever set TF_LOOP_PORT, loops could share a port and the review site could read the wrong one. Nothing to check, for the record.
 """
 source = "issue #2415"
-created = 2026-12-09T23:43:08Z
+created = 2026-12-09T23:51:04Z
