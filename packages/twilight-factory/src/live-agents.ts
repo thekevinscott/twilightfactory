@@ -12,10 +12,10 @@ const nameOf = (worktree: string, kind: 'agent' | 'pr') => {
 
 // The session's subagents at work, in the shape of the mod's agent list (#2144). The mod keeps a subagent's pid in its
 // state file while it runs (#906), so the review site's pane marks rows from the same agents the mod's pane does.
-// Given the session that runs tf, only its own count, as only they are in its list.
+// Its session must be alive; given the session that runs tf, only its own count, as only they are in its list.
 export const liveAgents = async (cwd: string, session?: string) => {
   const [rows, dir] = await Promise.all([agentTable(cwd).then(({ rows: read }) => read()), worktreesDir(cwd)]);
-  const at = ({ pid }: { pid: number | null }) => (session === undefined ? processAlive(pid ?? undefined) : pid === Number(session));
+  const at = ({ pid }: { pid: number | null }) => processAlive(pid ?? undefined) && (session === undefined || pid === Number(session));
   return rows
     .filter(row => row.state === 'working' && at(row))
     .map(({ worktree, kind }) => ({ description: nameOf(worktree, kind), cwd: path.join(dir, worktree) }))
