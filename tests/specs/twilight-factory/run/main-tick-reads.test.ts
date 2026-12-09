@@ -32,10 +32,18 @@ const ticks = async (fixture: string, token: string) => {
   child.stdout.on('data', (chunk: Buffer) => {
     output += chunk.toString();
   });
+  let errors = '';
+  child.stderr.on('data', (chunk: Buffer) => {
+    errors += chunk.toString();
+  });
   await vi.waitFor(
     () => {
       if (!/^main: /m.test(output)) {
-        throw new Error('no main state yet');
+        throw new Error(
+          `no main state yet\n${output}\nSTDERR:\n${errors}\nREQ:\n${requestLog(log)
+            .map(r => `${r.method} ${r.url}`)
+            .join('\n')}`,
+        );
       }
     },
     { timeout: 15_000 },
