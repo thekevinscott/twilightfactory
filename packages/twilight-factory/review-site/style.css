@@ -364,17 +364,18 @@
   }
 
   .diff table {
-    inline-size: 100%;
+    min-inline-size: 100%;
     border-collapse: collapse;
     font: 0.8rem / 1.5 var(--mono);
   }
 
   .diff .num {
-    inline-size: 1%;
+    inline-size: 1px;
     padding-block: 0;
-    padding-inline: 0.6rem;
+    padding-inline: 0.5rem;
     color: var(--muted);
-    text-align: end;
+    text-align: start;
+    white-space: nowrap;
   }
 
   .diff .code {
@@ -386,7 +387,7 @@
 
   .diff .sign {
     display: inline-block;
-    inline-size: 1.5ch;
+    inline-size: 2ch;
   }
 
   .diff tr.add {
@@ -409,18 +410,23 @@
     white-space: normal;
   }
 
+  .diff .inline-comment .body {
+    contain: inline-size;
+  }
+
   .diff .expand td {
     padding: 0;
     background: rgb(167 150 255 / 8%);
   }
 
   .diff .expand button {
-    inline-size: 100%;
-    padding-block: 0.1rem;
+    padding-block: 0;
+    padding-inline: 0.5rem;
     border: 0;
     border-radius: 0;
     color: var(--muted);
-    text-align: start;
+    font-size: 0.8rem;
+    line-height: 1.5;
   }
 
   .card header a {
