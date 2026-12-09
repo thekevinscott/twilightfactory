@@ -3,15 +3,15 @@ import type { ElementTable, EngineInterface, UiPressArgument } from 'claude-code
 import { clearBusy, markBusy } from './busy';
 import { FAILED, runOk } from './failure';
 import { cliPath } from './format';
+import { RUN_MENU, runLabel } from './pane-look';
 import { refusal } from './session';
 
-// The status row's menu: a plain run on main. Measured runs stay off it (#957).
-export const MENU = ['plain'] as const;
+export const MENU = RUN_MENU;
 
 // Drawn as a popover with a border: a row above and below its items.
 export const MENU_ROWS = MENU.length + 2;
 
-const label = (key: string) => ` trigger ${key} run`;
+const label = (key: string) => ` ${runLabel(key)}`;
 const width = Math.max(...MENU.map(key => label(key).length)) + 1;
 
 // Each label is padded to the popover's width, so it paints over the row beneath.
