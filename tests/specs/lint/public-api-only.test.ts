@@ -3,7 +3,7 @@
  * git (#2367, #2370). A spec that imports a package's source tests internals, so this fails on any import of `packages/` or of a
  * workspace package from a file under `tests/specs/`. Shared helpers elsewhere under `tests/` don't count.
  */
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from 'vitest';
@@ -11,11 +11,13 @@ import { expect, test } from 'vitest';
 const root = fileURLToPath(new URL('../../../', import.meta.url));
 const specs = path.join(root, 'tests/specs');
 
+const packageJson = (dir: string) => path.join(root, dir, 'package.json');
+
 const workspacePackages = () =>
-  readdirSync(path.join(root, 'packages'), { recursive: true, encoding: 'utf8' })
-    .filter(file => file.endsWith('package.json') && !file.includes('node_modules'))
-    .map(file => JSON.parse(readFileSync(path.join(root, 'packages', file), 'utf8')).name as string)
-    .filter(Boolean);
+  ['packages', 'packages/state-machines']
+    .flatMap(parent => readdirSync(path.join(root, parent)).map(name => `${parent}/${name}`))
+    .filter(dir => existsSync(packageJson(dir)))
+    .map(dir => JSON.parse(readFileSync(packageJson(dir), 'utf8')).name as string);
 
 const specFiles = () =>
   readdirSync(specs, { recursive: true, encoding: 'utf8' })
