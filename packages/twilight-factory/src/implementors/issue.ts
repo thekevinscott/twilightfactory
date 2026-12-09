@@ -45,6 +45,7 @@ export interface IssueAgentContext {
   cwd: string;
   issue: { number: number; title: string; labels: readonly string[] };
   launch: AgentTarget['launch'];
+  held?: AgentTarget['held'];
   // The issue's state from gh's latest event, read when delivering.
   closed?: () => boolean;
   // `merge` in .twilightfactory.toml; with "train", a train lands the PR, not auto-merge (#1802).
@@ -162,6 +163,7 @@ export const issueAgent = (context: IssueAgentContext): AgentTarget => {
     from: 'main',
     stateFile: ISSUE_STATE_FILE,
     launch: context.launch,
+    held: context.held,
     deliver: deliver(context, branch),
     delivered: async dir => {
       const pulls = await branchPullRequests(context, branch);
