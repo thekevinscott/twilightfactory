@@ -20,7 +20,7 @@
         <h2>chat</h2>
         <div class="chat-log" aria-live="polite"></div>
         <form class="prompt">
-          <textarea rows="3" aria-label="message" placeholder="Ask about this card (Shift+Enter for a new line)"></textarea>
+          <textarea rows="3" aria-label="message"></textarea>
           <button type="submit">Send</button>
         </form>
       </div>
@@ -206,7 +206,7 @@
         await load();
       });
 
-      mountChat(document.querySelector('.chat'), () => (tab === 'review' ? reviews[index] : undefined));
+      mountChat(document.querySelector('.chat'));
       mountPane(document.querySelector('.mod-pane'));
 
       // Files and system start on their first visit, so the review tab doesn't load VS Code.

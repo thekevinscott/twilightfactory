@@ -1,0 +1,6 @@
+target = "pr"
+commit = "43b46b62"
+level = 0
+comment = "tf's loop now remembers, in memory, which Claude Code session is connected to it for the review chat, and where that session's transcript is (#2172). Each mod holds one request open to the loop for as long as the session lives; the loop keeps that open request in a map and drops it when the request closes. That is how the page's chat finds the transcript to show and the session to send into. Flagged because it is in-memory state in the loop, which the no-stored-state rule asks to avoid. Nothing is written to disk, and a loop restart loses it only until the mod reconnects, which it does after a second. If it is wrong, the chat shows nothing or says no session runs tf after a restart. Check that the chat comes back within a few seconds of restarting the loop."
+source = "issue #2172"
+created = 2026-12-09T12:00:00Z
