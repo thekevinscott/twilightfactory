@@ -16,13 +16,13 @@ const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', impo
 const root = fileURLToPath(new URL('../../../', import.meta.url));
 
 /**
- * The fixture's agent runs a minute-long command, and TF_HUNG_MS is 8 seconds. The ping shows in the chat first, then the stop clears the pid and leaves tries at 1.
+ * The fixture's model never answers the agent, and TF_HUNG_MS is 8 seconds. The ping shows in the chat first, then the stop clears the pid and leaves tries at 1.
  */
 test('It asks a tf-worker subagent whose transcript went quiet whether it is still working, then stops it when no answer comes', async ({ terminal }) => {
   const { log, next } = await proxyRequests();
   const cwd = gitRepo();
   cpSync(path.join(root, '.claude/hooks'), path.join(cwd, '.claude/hooks'), { recursive: true });
-  writeFileSync(path.join(cwd, '.claude/settings.json'), JSON.stringify({ permissions: { defaultMode: 'default', allow: ['Bash(node:*)'] } }));
+  writeFileSync(path.join(cwd, '.claude/settings.json'), JSON.stringify({ permissions: { defaultMode: 'default', allow: [] } }));
   const dir = path.join(cwd, '.worktrees/issue-91');
   execFileSync('git', ['worktree', 'add', '-q', dir, '-b', 'issue-91', 'origin/main'], { cwd });
   const stateFile = path.join(dir, '.state/agent/agent.json');
@@ -34,7 +34,7 @@ test('It asks a tf-worker subagent whose transcript went quiet whether it is sti
   onTestFinished(() => {
     journal.end();
   });
-  // The fixture's agent runs a minute-long command after its first answer, so its transcript stays quiet that long.
+  // The fixture's model never answers, so the agent's transcript stays quiet. A shell command would need a permission check that can ask under load (#2046).
   const env = {
     ...proxyEnv('tf-mod/agent-request-stop', log),
     GH_TOKEN: 'gho_mod',

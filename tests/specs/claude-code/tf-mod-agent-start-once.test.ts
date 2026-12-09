@@ -25,7 +25,7 @@ test('Several ticks asking for an issue agent that is starting or working start 
   const journal = loopJournal();
   const env = { ...proxyEnv('tf-mod/agent-shown-at-once', log), GH_TOKEN: 'gho_mod', TF_JOURNAL: journal.file, CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1' };
   mkdirSync(path.join(cwd, '.claude'), { recursive: true });
-  writeFileSync(path.join(cwd, '.claude/settings.json'), JSON.stringify({ permissions: { defaultMode: 'default', allow: ['Bash(node:*)'] } }));
+  writeFileSync(path.join(cwd, '.claude/settings.json'), JSON.stringify({ permissions: { defaultMode: 'default', allow: [] } }));
   const term = startClaude(terminal, { mod, env, cols: 160, cwd });
   await expectTerminal(term.getByText(/#91 Open and in review/)).toBeVisible({ timeout: 20_000 });
   const dir = path.join(cwd, '.worktrees/issue-91');
@@ -46,7 +46,7 @@ test('Several ticks asking for an issue agent that is starting or working start 
   await vi.waitFor(() => expect(JSON.parse(readFileSync(stateFile, 'utf8'))).toMatchObject({ state: 'working', pid: expect.any(Number) }), { timeout: 20_000 });
   await ticks();
   await vi.waitFor(() => expect(agents().length).toBeGreaterThan(0), { timeout: 20_000 });
-  // Each subagent's first turn holds its task, and the fixture's answer keeps it busy for a minute.
+  // Each subagent's first turn holds its task, and the fixture never answers it, so it stays busy (#2046).
   await sleep(3000);
   expect(agents()).toHaveLength(1);
 }, 90_000);
