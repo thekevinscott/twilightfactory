@@ -87,10 +87,6 @@ interface Tracked {
   ticked: boolean;
   // Labeling claim is a person asking for the agent now, so it starts without waiting for a tick (#1333).
   claimed: boolean;
-  // What GitHub last said, and whether an open issue the agent's blocked-by.md names still blocks it. GitHub can report
-  // an issue unblocked while its blocker is open, which started a second agent (#2162).
-  blockedOnGitHub: boolean;
-  blockedByNamed: boolean;
   run: () => Promise<void>;
 }
 
@@ -122,16 +118,6 @@ export const issueMachines = ({
       () => false,
     );
   let autoPickup = readAutoPickup();
-
-  // One tf never saw open counts as closed: the first poll reads every open issue.
-  const namedBlockerOpen = async (blockedBy: string) => {
-    const text = await readFile(blockedBy, 'utf8').catch(() => '');
-    const named = [...text.matchAll(/^\s*#?(?<n>\d+)\s*$/gm)].map(({ groups }) => Number(groups?.n));
-    return named.some(number => tracked.get(number)?.issue?.state === 'open');
-  };
-  const pushBlocked = (entry: Tracked) => {
-    entry.inputs.blocked.push(entry.blockedOnGitHub || entry.blockedByNamed);
-  };
 
   const agent = (number: number, entry: Tracked) => async () => {
     if (entry.issue === undefined) {
@@ -172,16 +158,9 @@ export const issueMachines = ({
     const dir = await agentWorktree(cwd, issueBranch(number));
     const stateFile = path.join(dir, ISSUE_STATE_FILE);
     entry.inputs.worktree.push(existsSync(dir));
-    const agentState = await agentStateOf(stateFile);
-    entry.inputs.agentState.push(agentState);
+    entry.inputs.agentState.push(await agentStateOf(stateFile));
     entry.inputs.autoPickup.push(await autoPickup);
     entry.inputs.pullRequestAgentWorking.push(await pullRequestAgentWorking(cwd, issueBranch(number)));
-    // Only once COMMENT has linked it: a working agent may write the file before it ends.
-    const blockedByNamed = agentState === 'not-started' && (await namedBlockerOpen(path.join(path.dirname(stateFile), 'blocked-by.md')));
-    if (blockedByNamed !== entry.blockedByNamed) {
-      entry.blockedByNamed = blockedByNamed;
-      pushBlocked(entry);
-    }
     // Lets the machine take the pushes before the state is read.
     await settle();
     if (entry.state === undefined) {
@@ -256,8 +235,6 @@ export const issueMachines = ({
       commentsRead: false,
       ticked: false,
       claimed: false,
-      blockedOnGitHub: false,
-      blockedByNamed: false,
       run: async () => undefined,
     };
     entry.run = entity(() => step(number, entry));
@@ -296,8 +273,7 @@ export const issueMachines = ({
       entry.issue = data;
       entry.inputs.issue.push(data.state);
       entry.inputs.labels.push(data.labels);
-      entry.blockedOnGitHub = (data.blockedBy ?? 0) > 0;
-      pushBlocked(entry);
+      entry.inputs.blocked.push((data.blockedBy ?? 0) > 0);
     }),
     events.on('sub_issues', ({ type, data }) => {
       if (type !== 'sub_issues.sub_issue_removed') {
