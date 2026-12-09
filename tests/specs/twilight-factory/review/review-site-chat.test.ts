@@ -1,5 +1,5 @@
 /**
- * The review page has a chat column on the left (#2100) that collapses to a rail, expands again, and keeps its messages across
+ * The review page has a chat column on the left (#2100) that drags shut and open again (#2174), and keeps its messages across
  * cards and reloads. It talks to Claude Code in the checkout and tells it which card is open (#1628).
  */
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
@@ -77,13 +77,23 @@ const openSite = async () => {
   return { page, claude };
 };
 
+// Drags the chat's border to `x`, as Kevin would with the mouse (#2174).
+const drag = async (page: Page, x: number) => {
+  const handle = await page.getByRole('separator', { name: 'Resize chat' }).boundingBox();
+  const y = (handle?.y ?? 0) + (handle?.height ?? 0) / 2;
+  await page.mouse.move((handle?.x ?? 0) + (handle?.width ?? 0) / 2, y);
+  await page.mouse.down();
+  await page.mouse.move(x, y, { steps: 8 });
+  await page.mouse.up();
+};
+
 const showing = (page: Page, text: string) => page.locator('article.card', { hasText: text }).waitFor({ timeout: WAIT_MS });
 
 /**
  * Kevin asks about a card in the chat, so each message carries the open card's text, and later messages resume the same
- * Claude session. The column's collapsed state and its history survive a reload.
+ * Claude session. The column's shut state and its history survive a reload.
  */
-test('The review page has a chat column on the left that collapses, expands, and keeps its messages across cards and reloads', async () => {
+test('The review page has a chat column on the left that drags shut and open, and keeps its messages across cards and reloads', async () => {
   const { page, claude } = await openSite();
   await showing(page, 'Changes a machine.');
 
@@ -112,17 +122,17 @@ test('The review page has a chat column on the left that collapses, expands, and
   expect(claude.asked().split('ARGS ')[2]).toContain('--resume chat-1');
   expect(claude.asked().split('ARGS ')[2]).toContain('A guess made alone.');
 
-  await chat.getByRole('button', { name: 'Collapse chat' }).click();
+  await drag(page, 10);
   await box.waitFor({ state: 'hidden', timeout: WAIT_MS });
   const rail = await chat.boundingBox();
-  expect(rail && rail.width < 64).toBe(true);
+  expect(rail === null || rail.width < 64).toBe(true);
 
   await page.reload();
   await showing(page, 'A guess made alone.');
-  await chat.getByRole('button', { name: 'Expand chat' }).waitFor({ timeout: WAIT_MS });
+  await page.getByRole('separator', { name: 'Resize chat' }).waitFor({ timeout: WAIT_MS });
   expect(await box.isVisible()).toBe(false);
 
-  await chat.getByRole('button', { name: 'Expand chat' }).click();
+  await drag(page, 400);
   await box.waitFor({ timeout: WAIT_MS });
   await chat.getByText('Why level 0?').waitFor({ timeout: WAIT_MS });
   await chat.getByText('And this one?').waitFor({ timeout: WAIT_MS });
