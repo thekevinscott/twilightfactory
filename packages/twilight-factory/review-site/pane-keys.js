@@ -1,13 +1,15 @@
 import { commandBar, discussPrompt, epicOf, isEpic, issueAt, rowOf, startable } from '/command-bar.js';
 import { hasPullRequest, issueList, listRows, statusRow } from '/mod-pane.js';
 import { mountViews } from '/mod-pane-views.js';
+import { issueSlot } from '/pane-issue.js';
 
 const ARROWS = { ArrowUp: -1, ArrowDown: 1 };
 
 // Polls tf's snapshot into `section` and gives it the mod pane's keys (#2104): Up from the chat's empty prompt takes them,
-// Escape gives them back. A click rings a row, a double click opens it, and the command bar's buttons do its keys. The
-// ring and the open epics live in this page alone, as the pane keeps them in its session. The robot and gear open their
-// views outside what a poll redraws, and the keys leave those views' inputs alone.
+// Escape gives them back. A click or Enter opens a row's issue in place of the list, as the mod's issue view takes over
+// its pane, and back or Escape returns to the list with that row ringed (#2119). The command bar's buttons do the ringed
+// row's keys. The ring and the open epics live in this page alone, as the pane keeps them in its session. The robot and
+// gear open their views outside what a poll redraws, and the keys leave those views' inputs alone.
 export const mountPane = (section, { pollMs = 3000 } = {}) => {
   const open = new Set();
   const withClosed = new Set();
@@ -23,14 +25,28 @@ export const mountPane = (section, { pollMs = 3000 } = {}) => {
   const rows = () => listRows(snapshot.issues ?? [], open, withClosed);
   const draw = () => {
     row.innerHTML = statusRow(snapshot, views?.opened(), ring);
-    list.innerHTML = issueList(snapshot, open, withClosed, ring) + commandBar(snapshot, open, withClosed, ring);
+    if (shown.opened() === undefined) {
+      list.innerHTML = issueList(snapshot, open, withClosed, ring) + commandBar(snapshot, open, withClosed, ring);
+      return;
+    }
+    shown.paint(list, snapshot.issues ?? []);
   };
+  const shown = issueSlot({ changed: draw });
   views = mountViews({ popover, notice, changed: draw });
   const flip = (set, number) => {
     if (!set.delete(number)) {
       set.add(number);
     }
     draw();
+  };
+  const show = number => {
+    ring = `#${number}`;
+    section.focus({ preventScroll: true });
+    shown.open(number);
+  };
+  const shut = () => {
+    section.focus({ preventScroll: true });
+    shown.shut();
   };
   const tell = text => {
     notice.textContent = text;
@@ -73,7 +89,7 @@ export const mountPane = (section, { pollMs = 3000 } = {}) => {
       window.open(`https://github.com/${snapshot.repo}/pull/${issue.pullRequests[0]}`, '_blank', 'noreferrer');
       return;
     }
-    location.assign(`/issues/${issue.number}/`);
+    show(issue.number);
   };
   // The row keys, as mod/hooks/keys.ts's agentKey, closeKey, discussKey and expandKey do them.
   const ROW_KEYS = {
@@ -118,8 +134,12 @@ export const mountPane = (section, { pollMs = 3000 } = {}) => {
       ROW_KEYS[key](issue);
     }
   };
-  // Escape shuts an open view first, then gives the keys back to the prompt.
+  // Escape shuts an open view or issue first, then gives the keys back to the prompt.
   const back = () => {
+    if (shown.opened() !== undefined) {
+      shut();
+      return;
+    }
     if (views.opened()) {
       views.select(views.opened());
       return;
@@ -127,22 +147,31 @@ export const mountPane = (section, { pollMs = 3000 } = {}) => {
     ringAt(undefined);
     prompt?.focus();
   };
-  section.addEventListener('keydown', event => {
-    if (event.ctrlKey || event.metaKey || event.altKey || popover.contains(event.target)) {
-      return;
-    }
-    const { key } = event;
-    if (key in ARROWS) {
+  // The list's keys; true when the key was one. Enter on a row focused by Tab opens that row.
+  const listKey = (key, target) => {
+    const focused = key === 'Enter' && !target.closest('button') && target.closest('.issue-row');
+    if (focused) {
+      show(Number(focused.dataset.number));
+    } else if (key in ARROWS) {
       move(ARROWS[key]);
     } else if (key === 'ArrowLeft' || key === 'ArrowRight') {
       side();
     } else if (key === 'Enter') {
       openRing();
-    } else if (key === 'Escape') {
-      back();
     } else if (key in ROW_KEYS) {
       rowKey(key);
     } else {
+      return false;
+    }
+    return true;
+  };
+  section.addEventListener('keydown', event => {
+    if (event.ctrlKey || event.metaKey || event.altKey || popover.contains(event.target)) {
+      return;
+    }
+    if (event.key === 'Escape') {
+      back();
+    } else if (shown.opened() !== undefined || !listKey(event.key, event.target)) {
       return;
     }
     event.preventDefault();
@@ -169,37 +198,51 @@ export const mountPane = (section, { pollMs = 3000 } = {}) => {
     }
   });
   section.addEventListener('click', event => {
-    if (popover.contains(event.target)) {
-      return;
+    if (!(popover.contains(event.target) || shown.click(event.target, shut))) {
+      listClick(event.target);
     }
-    const command = event.target.closest('[data-key]');
+  });
+  const listClick = target => {
+    const command = target.closest('[data-key]');
     if (command) {
       rowKey(command.dataset.key);
       return;
     }
-    const epic = event.target.closest('[data-epic]');
+    const epic = target.closest('[data-epic]');
     if (epic) {
+      ring = `#${epic.dataset.epic}`;
       flip(open, Number(epic.dataset.epic));
+      return;
     }
-    const closed = event.target.closest('[data-closed]');
+    const closed = target.closest('[data-closed]');
     if (closed) {
       flip(withClosed, Number(closed.dataset.closed));
     }
-    const at = event.target.closest('[data-ring]');
-    if (at && !at.classList.contains('status-row')) {
-      ringAt(at.dataset.ring);
+    const at = target.closest('[data-ring]');
+    if (!at || at.classList.contains('status-row')) {
+      return;
     }
-  });
-  section.addEventListener('dblclick', event => {
-    if (event.target.closest('.issue-row') && !event.target.closest('[data-epic]')) {
-      openRing();
+    if (at.classList.contains('issue-row')) {
+      show(Number(at.dataset.number));
+      return;
+    }
+    ringAt(at.dataset.ring);
+  };
+  // Focus leaves the section when an Enter on a focused row redraws it away, so Escape still has to close the issue.
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && shown.opened() !== undefined && !section.contains(event.target) && !event.target.closest?.('input, textarea, select')) {
+      shut();
     }
   });
   const load = async () => {
     const answer = await fetch('/api/state').catch(() => undefined);
     const body = answer ? await answer.json().catch(() => undefined) : undefined;
     snapshot = answer?.ok && body ? body : { issues: snapshot.issues, error: body?.error ?? "tf isn't running" };
-    draw();
+    if (shown.opened() === undefined) {
+      draw();
+      return;
+    }
+    await shown.refresh();
   };
   const poll = () => load().finally(() => setTimeout(poll, pollMs));
   draw();
