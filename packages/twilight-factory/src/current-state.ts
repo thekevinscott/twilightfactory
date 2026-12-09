@@ -150,7 +150,16 @@ export const mainInputs = (shared: GitHub, repo: string, interval: number, chang
 
 export type MainInputs = ReturnType<typeof mainInputs>;
 
-const decide = async (first: Input) => {
+// Under trains main moves only on a train whose tests passed, so tf reads no run on it and shows it passing (#1924).
+const underTrains = () => {
+  const state = systemState({ lastRun: null, head: '', fixPassed: false, trains: true });
+  return { state, run: null, fixing: [], shown: { state } as MainState, head: '' };
+};
+
+const decide = async (first: Input, trains = false) => {
+  if (trains) {
+    return underTrains();
+  }
   // Asked with main.run so both pick from one listing of the runs, which takes GitHub about 2s (#1223).
   const greenRun = first('main.green_run');
   greenRun.catch(() => undefined);
@@ -171,7 +180,10 @@ const decide = async (first: Input) => {
 };
 
 // With the loop's own main inputs, main's state reads what its main machine heard, so a screen's read lists nothing (#1390).
-export const readState = async (github: GitHub, repo: string, main?: Input): Promise<MainState & { run: gh.Run | null }> => {
+export const readState = async (github: GitHub, repo: string, main?: Input, trains = false): Promise<MainState & { run: gh.Run | null }> => {
+  if (trains) {
+    return { ...underTrains().shown, run: null };
+  }
   if (main) {
     const { shown, run } = await decide(main);
     return { ...shown, run };
@@ -190,11 +202,12 @@ export const currentState = async (
   inputs: MainInputs,
   skipped?: (reason: string) => void,
   drawn?: (state: MainState & { run: gh.Run | null }) => void,
+  trains = false,
 ): Promise<MainState & { run: gh.Run | null }> => {
   const { github, repo } = inputs;
   // Read on every refresh so a broken app config shows in the status rather than falling back to the user.
   const app = await gh.readAppConfig(appConfigFile());
-  const { state, run, shown, head } = await decide(inputs.first);
+  const { state, run, shown, head } = await decide(inputs.first, trains);
   // The screen shows the state before the GO waits for its run, or it reads `checking` for that wait.
   const listed = () => {
     drawn?.({ ...shown, run });

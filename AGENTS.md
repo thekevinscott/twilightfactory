@@ -57,11 +57,11 @@ Agents don't wait on CI, and they don't touch GitHub: tf's mod refuses them `gh`
 - tf never turns on auto-merge for a pull request a train lands. The train's pull request has it, with a merge commit (#1802).
 - A pull request that conflicts with `main` stays off the train until its agent merges `main` in.
 - Don't commit work that isn't ready: tf pushes what you have committed when you finish.
-- `pr-tests.yml` is an optional check that only Kevin dispatches. It runs only the specs a branch's diff against main touches (`.github/scripts/pr-tests.mjs` prints why), the full suite in four shards when the diff touches shared files, and nothing for docs. Specs and shards run twice, in parallel jobs, and each spec file added or changed runs three more times, so a timing flake fails there instead of on main. Each step is capped at 5 minutes. Never dispatch a run on `main`: only `tf` does, because those runs belong to its state machine.
+- `pr-tests.yml` is an optional check that only Kevin dispatches. It runs only the specs a branch's diff against main touches (`.github/scripts/pr-tests.mjs` prints why), the full suite in four shards when the diff touches shared files, and nothing for docs. Specs and shards run twice, in parallel jobs, and each spec file added or changed runs three more times, so a timing flake fails there instead of on main. Each step is capped at 5 minutes. Never dispatch a run on `main`: under trains nothing runs there, and otherwise only `tf` does, because those runs belong to its state machine.
 
 ## Red main
 
-With trains, `main` moves only on a green batch, so a failing `main` is rare: a flake, or a test that passes on `train` and fails on `main`. tf tests each new head of `main` once. It files no issue and starts no fixer when a run fails (#1809). A failed train is not a red `main`: it splits, and its culprit's agent fixes it.
+With trains, `main` moves only on a green batch, so tf runs no tests on `main` and shows it as passing (#1924). Without trains, tf tests each new head of `main` once, and files no issue and starts no fixer when a run fails (#1809). A failed train is not a red `main`: it splits, and its culprit's agent fixes it.
 
 - No agent and no orchestrator files issues for a red `main`, starts agents on it, or reports it to Kevin.
 - If you find `main` broken while working on something else, keep to your own change. Don't fix `main` in your PR.
@@ -102,7 +102,7 @@ When Kevin asks for agents on several issues, start them all at once, one per is
 
 tf runs a set of state machines. On each tick a machine reads its inputs (GitHub, git, the OS), returns one state, and tf runs the action for that state. Machines only decide; they never act. The docs below are the source of truth. Read them, not this summary:
 
-- [system](packages/state-machines/system/README.md): CI on `main`; files an issue when a run fails.
+- [system](packages/state-machines/system/README.md): CI on `main`, without trains only; under trains it never runs.
 - [issue](packages/state-machines/issue/README.md): one issue, from `claim` to PR or comment.
 - [pull-request](packages/state-machines/pull-request/README.md): one PR: auto-merge, conflicts, new comments.
 - [agent](packages/state-machines/agent/README.md): one agent in a worktree; issue, pull-request and scheduled enter it.
