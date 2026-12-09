@@ -87,7 +87,7 @@ export const mountCanvas = view => {
     return { distance: Math.hypot(a.x - b.x, a.y - b.y), mid: local((a.x + b.x) / 2, (a.y + b.y) / 2) };
   };
   view.addEventListener('pointerdown', event => {
-    if (event.button !== 0 || event.target.closest('a')) {
+    if (event.button !== 0 || event.target.closest('a, button')) {
       return;
     }
     event.preventDefault();
