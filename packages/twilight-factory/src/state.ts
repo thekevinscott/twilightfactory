@@ -6,6 +6,7 @@ import { agentIssues, branchIssue, commitsAhead } from './agent-worktree.js';
 import { loadConfig } from './config.js';
 import { type Input, type MainState, readState } from './current-state.js';
 import { mainLabel, warnings } from './main-label.js';
+import { isNotFound } from './missing.js';
 import { githubRepo } from './github-repo.js';
 import { type IssueMarks, issueState, noMarks, stateIcon } from './issue-marks.js';
 import { pausedLine } from './rate-limit.js';
@@ -210,7 +211,7 @@ const listedDetail = async (github: GitHub, repo: string, number: number): Promi
 // to drill into. The loop answers it from what its reads hold (#1391).
 export const drillIssue = async ({ github, repo }: SignedIn, number: number) => {
   const [detail, pullRequest, closing] = await Promise.all([
-    gh.issueDetail(github, repo, number).catch(() => listedDetail(github, repo, number)),
+    gh.issueDetail(github, repo, number).catch((error: unknown) => (isNotFound(error) ? Promise.reject(error) : listedDetail(github, repo, number))),
     gh.issuePullRequest(github, repo, number).catch(() => undefined),
     gh.issuePullRequests(github, repo, number).catch(() => []),
   ]);

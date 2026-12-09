@@ -52,8 +52,8 @@ const withLoop = async () => {
   started.push(spawn(cli[0], [...cli.slice(1), 'run'], { cwd, env: { ...shared, ...proxyEnv(dir, loopLog) }, stdio: 'ignore' }));
   const env = { ...shared, ...proxyEnv(dir, commandLog) };
   await answered(() => spawnSync(cli[0], [...cli.slice(1), 'active', '--json'], { cwd, env }).status === 0);
-  // A command that hangs fails here rather than block the spec's process.
-  return (...args: string[]) => spawnSync(cli[0], [...cli.slice(1), ...args], { cwd, env, encoding: 'utf8', timeout: 20_000 });
+  // A command that hangs fails here rather than block the spec's process. An issue read first waits out the loop's first read.
+  return (...args: string[]) => spawnSync(cli[0], [...cli.slice(1), ...args], { cwd, env, encoding: 'utf8', timeout: 40_000 });
 };
 
 /** Each of these used to print a Node stack trace that blamed tf's loop for not reading GitHub, when the input named nothing that exists (#2241). Now each prints one line that names what is missing and exits 1. */
@@ -73,6 +73,6 @@ describe('a target that does not exist', () => {
       expect(stderr.trimEnd().split('\n')).toEqual([expect.stringContaining(target)]);
       expect(status).toBe(1);
     },
-    60_000,
+    90_000,
   );
 });
