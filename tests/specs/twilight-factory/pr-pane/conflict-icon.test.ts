@@ -1,3 +1,6 @@
+/**
+ * The 🩹 icon on an issue whose closing pull request conflicts with main, so a conflict is visible in the pane (#240).
+ */
 import { cpSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -11,7 +14,7 @@ const agentDir = () => {
   return dir;
 };
 
-// Pull request #41 conflicts and closes #40.
+/** Pull request #41 conflicts and closes #40. An unrelated issue keeps its own icon. */
 test('It marks an open issue whose closing pull request conflicts with 🩹', async ({ terminal }) => {
   const { term } = await startTf(terminal, {
     fixture: 'pr-pane/conflicted',
@@ -23,8 +26,10 @@ test('It marks an open issue whose closing pull request conflicts with 🩹', as
   await expectTerminal(term.getByText(/#39\s+●\s+Nobody is working on this/)).toBeVisible();
 }, 30_000);
 
-// #41 stays dirty until the spec has seen 🩹, then the session switches to a fixture where it is clean,
-// as if an agent pushed a fix.
+/**
+ * #41 stays dirty until the spec has seen 🩹, then the session switches to a fixture where it is clean,
+ * as if an agent pushed a fix. The icon must follow, or a fixed conflict would still look broken.
+ */
 test('It turns 🩹 into 🏷️ once the pull request is still open but no longer conflicts', async ({ terminal }) => {
   const { term, log } = await startTf(terminal, {
     fixture: 'pr-pane/conflicted',
