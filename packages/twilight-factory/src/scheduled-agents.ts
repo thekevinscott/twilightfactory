@@ -7,6 +7,7 @@ import { agentWorktree, ensureWorktree, scheduledBranch } from './agent-worktree
 import { database } from './dirsql.js';
 import { type GitHub, git, pushed } from './implementors/action.js';
 import { type AgentTarget, agentStep } from './implementors/agent.js';
+import type { Input } from './current-state.js';
 import { fileReportedIssues, REPORTED_ISSUES_DIR } from './reported-issues.js';
 
 // An agent in agents/<name>/ that tf starts on its cron (packages/state-machines/scheduled/README.md).
@@ -72,6 +73,9 @@ export interface ScheduledContext {
   // Whether main's tests are failing (#1625).
   failing: () => Promise<boolean>;
 }
+
+// Main's tests are failing, read from the main machine's inputs.
+export const mainFailing = async (first: Input) => (await first('main.red_issues')).length > 0;
 
 const reportsLeft = async (dir: string) => (await readdir(path.join(dir, REPORTED_ISSUES_DIR)).catch(() => [] as string[])).some(name => name.endsWith('.md'));
 
