@@ -1,0 +1,9 @@
+target = "file"
+commit = "b42eb2a7"
+file = "packages/state-machines/train/src/train.ts"
+line = 36
+column = 1
+level = 0
+comment = "Train machine change: a failed train with riders is rebuilt only once every rider has left, not when any one pushes or closes. Narrows the #1799 rebuild rule, as #1975 asks."
+source = "issue #1975"
+created = 2026-12-09T02:04:50Z

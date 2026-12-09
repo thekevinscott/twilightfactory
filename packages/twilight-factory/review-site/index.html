@@ -6,6 +6,7 @@
     <title>tf review</title>
     <link rel="stylesheet" href="./style.css" />
     <link rel="stylesheet" href="./chat.css" />
+    <link rel="stylesheet" href="./markdown.css" />
   </head>
   <body>
     <div class="page">
@@ -143,6 +144,15 @@
         if (!files) { return; }
         const which = Number(more.dataset.file);
         diffs.set(reviews[index].hash, files.with(which, expand(files[which], Number(more.dataset.hunk), more.dataset.expand)));
+        show();
+      });
+
+      main.addEventListener('click', event => {
+        const button = event.target.closest('[data-view]');
+        const files = button && diffs.get(reviews[index]?.hash);
+        if (!files) { return; }
+        const which = Number(button.dataset.file);
+        diffs.set(reviews[index].hash, files.with(which, { ...files[which], view: button.dataset.view }));
         show();
       });
 

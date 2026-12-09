@@ -1,5 +1,5 @@
 import * as gh from 'twilight-gh';
-import { FIX_TRAIN_PREFIX, fixTrainBranch, git } from './fix-train.js';
+import { FIX_TRAIN_PREFIX, fixTrainBranch, git, TRAIN_WORKFLOW } from './fix-train.js';
 
 // A lone culprit is held on a fix train at the train head that failed, with no pull request, so nothing tests that head
 // again and the rest ride without it. Its agent's push empties the branch and tf deletes it (#1961).
@@ -37,7 +37,7 @@ export const heldCulprits = async (cwd: string, github: GitHub, repo: string, br
     if (pulls.length !== 1 || only === undefined) {
       continue;
     }
-    const run = await gh.headRun(github, repo, await git(cwd, 'rev-parse', ref));
+    const run = await gh.headRun(github, repo, await git(cwd, 'rev-parse', ref), TRAIN_WORKFLOW);
     if (run?.status === 'completed' && gh.isRed(run)) {
       culprits.set(only, run);
     }
