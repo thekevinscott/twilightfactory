@@ -136,7 +136,7 @@ export const register: Register = on => {
       // A failed read keeps the issues last shown, and while the loop restarts on new code it shows no failure (#1278).
       const failed = (last: Snapshot) => (restarting(last) ? last : { ...last, failure, failureDetail: detail });
       await update($, snapshot, last => (value ? { ...value, noticeDetail: last.noticeDetail } : failed(last)));
-      if (listed && statuses) {
+      if (statuses) {
         await trackClosed($, previous, listed, statuses);
       }
       await resize($);
