@@ -172,10 +172,9 @@ const decide = async (first: Input, trains = false) => {
   const fixPassed = red && head !== run.headSha ? await first('main.fix_passed') : false;
   const state = systemState({ lastRun: run, head, fixPassed });
   const flags = await warningsFor(first, state, head);
-  const shown: MainState =
-    run && inProgress
-      ? { state, running: gh.runKind(run), started: run.startedAt, typical: (green && gh.duration(green)) ?? undefined, ...flags }
-      : { state, fixing, lastRun: run?.id, ...(red && !fixPassed ? { failing: true as const } : {}), ...flags };
+  const shown: MainState = inProgress
+    ? { state, running: gh.runKind(run), started: run.startedAt, typical: (green && gh.duration(green)) ?? undefined, ...flags }
+    : { state, fixing, lastRun: run?.id, ...(red && !fixPassed ? { failing: true as const } : {}), ...flags };
   return { state, run, fixing, shown, head };
 };
 
