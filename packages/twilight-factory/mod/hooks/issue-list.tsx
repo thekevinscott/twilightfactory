@@ -7,7 +7,7 @@ import { TICK_MS, hex, spinFrame } from './fade';
 import { owns, startable } from './issue';
 import { runJson } from './failure';
 import { STATUS_ICONS, cliPath, row, rowIcon } from './format';
-import { PANE, TITLE, resize, session, treeRowKey, treeRows } from './pane';
+import { PANE, TITLE, cellOf, drawnKey, resize, session, treeRowKey, treeRows } from './pane';
 import type { Render$, Ui } from './pane';
 import { cellKeys, closedToggleKey, hasPullRequest, isEpicRow, prKey, pullRequestLabel } from './table';
 import type { Fading, Issue, IssueDetail, Opened, Running, Snapshot, Tab } from '../types';
@@ -197,7 +197,7 @@ function prCell(
     <Box width={width} flexShrink={0}>
       {label && !hasPullRequest(issue) ? <Text dimColor={true}>{label}</Text> : null}
       {label && hasPullRequest(issue) ? (
-        <Button key={prKey(issue.number)} plain={true} onPress={pick}>
+        <Button key={drawnKey(prKey(issue.number))} plain={true} onPress={pick}>
           <Text {...style}>{label}</Text>
         </Button>
       ) : null}
@@ -220,7 +220,7 @@ function closedToggle(
     <Box key={key} flexDirection="row" width={columns} height={1} overflow="hidden">
       <Box width={LEAD_CELLS} flexShrink={0} />
       <Text>{SUB_INDENT}</Text>
-      <Button key={key} plain={true} autoFocus={first || undefined} onPress={pick}>
+      <Button key={drawnKey(key)} plain={true} autoFocus={first || undefined} onPress={pick}>
         <Text dimColor={true}>{`${shown ? 'hide' : 'show'} ${closed} closed`}</Text>
       </Button>
     </Box>
@@ -246,7 +246,7 @@ export function issueRows(
   const { Box, Button, Text } = ui;
   // A click puts the ring on the row and raises no ui.focus, so Enter would open the row ringed before it (#969).
   const pick = async ({ element }: UiPressArgument) => {
-    session.ringed = element;
+    session.ringed = cellOf(element);
     await $.ui.open({ id: PANE, title: TITLE, rows: session.paneRows, focus: true }).catch(() => undefined);
     await $.ui.focus({ requestId: PANE, key: element }).catch(() => undefined);
   };
@@ -288,7 +288,7 @@ export function issueRows(
         {lead(ui, emojiOf(issue), dotOf(issue, faded.now, live), style, dotStyle(issue, style, live))}
         {epic === undefined ? null : <Text>{SUB_INDENT}</Text>}
         <Box flexShrink={1} overflow="hidden">
-          <Button key={`#${issue.number}`} plain={true} autoFocus={index === 0 || undefined} onPress={pick}>
+          <Button key={drawnKey(`#${issue.number}`)} plain={true} autoFocus={index === 0 || undefined} onPress={pick}>
             <Text {...style}>
               {row(issue)}
               {issue.note ? <Text dimColor={true}>{`  ${issue.note}`}</Text> : null}

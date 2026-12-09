@@ -1,6 +1,6 @@
 import { epicAt, isExpanded, toggleEpic } from './epics';
 import { startable } from './issue';
-import { PANE, TITLE, resize, session } from './pane';
+import { PANE, TITLE, drawnKey, resize, session } from './pane';
 import type { Render$, Ui } from './pane';
 import { rowOf } from './table';
 import type { Snapshot } from '../types';
@@ -30,7 +30,7 @@ async function expandFromBar($: Render$, row: BarRow) {
   await $.ui.open({ id: PANE, title: TITLE, rows: session.paneRows, focus: true }).catch(() => undefined);
   await toggleEpic($, row.epic);
   // The click rings the bar's button; the ring goes back to the epic's row.
-  await $.ui.focus({ requestId: PANE, key: `#${row.epic}` }).catch(() => undefined);
+  await $.ui.focus({ requestId: PANE, key: drawnKey(`#${row.epic}`) }).catch(() => undefined);
 }
 
 // The keys taken in keys.ts, one line each.

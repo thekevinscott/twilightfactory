@@ -92,6 +92,10 @@ export const session = {
   ringed: undefined as string | undefined,
   // How many times a key has moved the ring, so a move the engine makes on a redraw is told from the person's.
   keyMoves: 0,
+  // The ring's cell after a redraw moved it, drawn under a key of its own: a focus on that key waits for the frame
+  // that brings it, so the engine can't take it on the frame before and then keep the ring at its index (#2079).
+  moved: undefined as { key: string; as: string } | undefined,
+  redraws: 0,
   // Whether the list draws the command bar under its rows.
   bar: false,
   // The rows and controls whose action is under way, by key (busy.ts).
@@ -123,10 +127,39 @@ export function scrollList(rows: string[][], room: number, lead: string[]) {
   return { table: lead.length > 0 ? [lead, ...rows] : rows, cells: [...lead, ...listed], revealed };
 }
 
+// The key a list cell is drawn under, and the cell an element drawn under that key is.
+export const drawnKey = (key: string) => (session.moved?.key === key ? session.moved.as : key);
+export const cellOf = (element: string | undefined) => (element !== undefined && session.moved?.as === element ? session.moved.key : element);
+
+// What puts the ring back after a redraw, if anything. A list cell the redraw moved it off takes a new key, so the focus
+// lands on the frame that moved it, not the one before (#2079). A key in the beat before it fires has moved the ring
+// on, so it stays where that key put it.
+export function ringAfter($: EngineInterface, followed: string | undefined, revealed: string | undefined, listed: string[]) {
+  if (followed !== undefined && listed.includes(followed)) {
+    session.redraws += 1;
+    const moved = { key: followed, as: `${followed}~${session.redraws}` };
+    session.moved = moved;
+    return () => {
+      if (session.moved === moved && session.ringed === followed) {
+        void $.ui.focus({ requestId: PANE, key: moved.as }).catch(() => undefined);
+      }
+    };
+  }
+  const ring = followed ?? revealed;
+  return ring === undefined ? undefined : () => void ringOnceDrawn($, ring, () => session.ringed === ring);
+}
+
+// The ring left the cell drawn under a key of its own, which is drawn under its own key again.
+export function ringMoved(key: string | undefined) {
+  if (session.moved && key !== session.moved.key) {
+    session.moved = undefined;
+  }
+}
+
 // Puts the ring on a list cell. One scrolled out of the list is drawn first, and the render rings it (#1647).
 export function ringCell($: EngineInterface, key: string) {
   if (session.rows.indexOf(rowOf(key)) < 0 || session.drawn.includes(rowOf(key))) {
-    void $.ui.focus({ requestId: PANE, key }).catch(() => undefined);
+    void $.ui.focus({ requestId: PANE, key: drawnKey(key) }).catch(() => undefined);
     return;
   }
   session.ringed = key;
@@ -141,7 +174,7 @@ const RING_RETRY_MS = 100;
 // denies ours, so a denied ring is tried again while `keep` holds: a key sent meanwhile has moved the ring on (#2026).
 export async function ringOnceDrawn($: EngineInterface, key: string, keep: () => boolean) {
   for (let tries = 0; tries < RING_TRIES && keep(); tries += 1) {
-    const { deny } = await $.ui.focus({ requestId: PANE, key }).catch((error: unknown) => ({ deny: String(error) }));
+    const { deny } = await $.ui.focus({ requestId: PANE, key: drawnKey(key) }).catch((error: unknown) => ({ deny: String(error) }));
     if (deny === undefined && session.ringed === key) {
       return;
     }
