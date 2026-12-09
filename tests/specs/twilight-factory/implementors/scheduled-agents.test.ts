@@ -1,3 +1,6 @@
+/**
+ * tf's loop runs the scheduled machine for each agent in agents/<name>/ and starts its runs through the agent machine (#1125, packages/state-machines/scheduled/README.md). Each spec steps one agent, qa, on a real git checkout with a fake GitHub.
+ */
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -5,9 +8,6 @@ import { expect, test } from 'vitest';
 import { journalRequests, requestAgent } from '../../../../packages/twilight-factory/src/agent-requests.ts';
 import { scheduledAgents, scheduledStep } from '../../../../packages/twilight-factory/src/scheduled-agents.ts';
 import { checkout, fakeGitHub, git, repo } from './fakes.ts';
-
-// #1125: tf's loop runs the scheduled machine for each agent in agents/<name>/ and starts its runs through the agent
-// machine (packages/state-machines/scheduled/README.md).
 
 const ROOT = path.resolve(import.meta.dirname, '../../../..');
 const STATE_FILE = '.state/scheduled/agent.json';
@@ -82,11 +82,13 @@ const setup = (failing = false) => {
 const posted = (requests: ReturnType<typeof fakeGitHub>['requests']) =>
   requests.filter(({ method }) => method === 'POST').map(({ url, body }) => ({ path: new URL(url).pathname, body }));
 
+/** Reads this repo's own agents/ folder, so a real agent dropping off the schedule fails here. */
 test('It schedules every agent in agents/', async () => {
   const names = (await scheduledAgents(ROOT)).map(({ name }) => name);
   expect(names).toContain('qa');
 });
 
+/** `disabled` lets an agent stay in the repo without running. It must not reach the schedule at all. */
 test('It skips an agent whose agent.json marks it disabled', async () => {
   const dir = mkdtempSync(path.join(tmpdir(), 'tf-agents-'));
   const configs = { on: { cron: '0 3 * * *', label: 'on' }, off: { cron: '0 3 * * *', label: 'off', disabled: true } };
@@ -97,6 +99,7 @@ test('It skips an agent whose agent.json marks it disabled', async () => {
   expect(await scheduledAgents(dir)).toEqual([{ name: 'on', cron: '0 3 * * *', label: 'on' }]);
 });
 
+/** Each run gets its own worktree and branch, and the state file records which cron fire it answers, so that fire isn't run twice. */
 test('A new agent starts a run: its worktree on agent-<name> from main, with the fire it answers', async () => {
   const { dir, readState, step } = setup();
   expect(await step()).toBe('NEW_RUN');
@@ -104,6 +107,7 @@ test('A new agent starts a run: its worktree on agent-<name> from main, with the
   expect(readState()).toEqual({ state: 'not-started', tries: 0, due: DUE });
 });
 
+/** A scheduled run uses the same agent machine as issues and PRs, so restarts and delivery work the same way. */
 test('The next tick starts the agent through the agent machine', async () => {
   const { dir, stateFile, launched, step } = setup();
   await step();
@@ -111,6 +115,7 @@ test('The next tick starts the agent through the agent machine', async () => {
   expect(launched).toEqual([{ name: 'qa', dir, stateFile }]);
 });
 
+/** A scheduled agent has no issue to comment on. Its findings become issues under its label, and a comment.md is ignored. */
 test('A finished run files the issues it reported under its label, and posts no comment', async () => {
   const { dir, github, readState, withState, step } = setup();
   await step();
@@ -125,6 +130,7 @@ test('A finished run files the issues it reported under its label, and posts no 
   expect(existsSync(path.join(dir, '.state/issues/stale.md'))).toBe(false);
 });
 
+/** Once it has filed everything, the run rests until the cron fires again. */
 test('A finished run with nothing left to file waits for the next fire', async () => {
   const { github, readState, withState, step } = setup();
   await step();
@@ -133,6 +139,7 @@ test('A finished run with nothing left to file waits for the next fire', async (
   expect(posted(github.requests)).toEqual([]);
 });
 
+/** A run's code changes go through a PR from `agent-<name>` like any agent's work. */
 test('A finished run with commits opens a pull request from agent-<name>, with auto-merge on', async () => {
   const { dir, origin, github, readState, withState, step } = setup();
   await step();
@@ -152,6 +159,7 @@ const report = (dir: string) => {
 
 const filedIssues = (requests: ReturnType<typeof fakeGitHub>['requests']) => posted(requests).filter(({ path: url }) => url === '/repos/owner/name/issues');
 
+/** Commits and reports are separate outputs. Neither waits on the other, so one step does both. */
 test('A finished run with commits and reports opens its pull request and files its issues on the same step', async () => {
   const { dir, github, readState, withState, step } = setup();
   await step();
@@ -166,6 +174,7 @@ test('A finished run with commits and reports opens its pull request and files i
   expect(existsSync(path.join(dir, '.state/issues/stale.md'))).toBe(false);
 });
 
+/** A rejected PR must not lose the run's reports or block the schedule. The next fire starts fresh. */
 test('A finished run whose pull request closed unmerged still files its reports, and the next fire starts a new run', async () => {
   const { dir, github, pulls, readState, withState, step } = setup();
   await step(Date.parse('2026-12-05T04:00:00Z'));
@@ -183,6 +192,7 @@ test('A finished run whose pull request closed unmerged still files its reports,
   expect(await step()).toBe('NEW_RUN');
 });
 
+/** A new fire moves the worktree to the latest main, so each run sees current code and not the last run's base. */
 test('A fire since the last run starts a new run from the latest main', async () => {
   const { cwd, dir, readState, withState, step } = setup();
   await step(Date.parse('2026-12-05T04:00:00Z'));
@@ -194,6 +204,7 @@ test('A fire since the last run starts a new run from the latest main', async ()
   expect(readState()).toEqual({ state: 'not-started', tries: 0, due: DUE });
 });
 
+/** Starting a new run would reset the branch under the open PR. The next run waits until that PR closes. */
 test('An open pull request from the last run holds the next run back', async () => {
   const { dir, pulls, readState, withState, step } = setup();
   await step(Date.parse('2026-12-05T04:00:00Z'));
@@ -204,7 +215,7 @@ test('An open pull request from the last run holds the next run back', async () 
   expect(git(dir, 'log', '-1', '--format=%s')).toBe('Fix the README');
 });
 
-// #1539: each run starts from main, so its push must replace the last run's agent-<name>, not build on it.
+/** Each run starts from main, so its push must replace the last run's `agent-<name>`, not build on it (#1539). */
 test("A new run's delivery replaces the last run's agent-<name> branch with only its own commits", async () => {
   const { cwd, dir, origin, pulls, readState, withState, step } = setup();
   await step(Date.parse('2026-12-05T04:00:00Z'));
@@ -222,6 +233,7 @@ test("A new run's delivery replaces the last run's agent-<name> branch with only
   expect(git(origin, 'log', '--format=%s', 'main..agent-qa')).toBe('Second run');
 });
 
+/** The subagent is named after the agent, not an issue or PR number, so the mod can find and track it. */
 test('A scheduled run asks the mod for a subagent named by its agent', async () => {
   const dir = mkdtempSync(path.join(tmpdir(), 'tf-request-'));
   const stateFile = path.join(dir, STATE_FILE);
@@ -236,7 +248,7 @@ test('A scheduled run asks the mod for a subagent named by its agent', async () 
   expect(JSON.parse(lines[0]?.slice('agent: start '.length) ?? '')).toEqual({ kind: 'agent', name: 'qa', dir, stateFile });
 });
 
-// #1625: by default a scheduled agent doesn't run while main is failing; its fire waits until main is green.
+/** By default a scheduled agent doesn't run while main is failing, and its fire waits until main passes (#1625). An agent can opt in with `runWhileFailing`. */
 test('A fire while main is failing waits, unless the agent runs while main is failing', async () => {
   const waiting = setup(true);
   expect(await waiting.step()).toBe('WAIT');

@@ -1,3 +1,6 @@
+/**
+ * tf's background agents stay out of Pi's async subagent widget, which is for the chat's own subagents (#196). The spec drives a real tf in a terminal against a GitHub fixture and a fake model.
+ */
 import { cpSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -13,7 +16,7 @@ const agentDir = () => {
   return dir;
 };
 
-// The fake model's every turn runs `sleep 5`, so the issue agent on #91 keeps working; the 🟡 on #91 shows it is running.
+/** The fake model's every turn runs `sleep 5`, so the issue agent on #91 keeps working and its row shows 🟡. The chat shows neither the agent's session nor the async widget for it. */
 test("It keeps a running tf agent out of Pi's chat", async ({ terminal }) => {
   const { term } = await startTf(terminal, {
     fixture: 'subagents/working',
