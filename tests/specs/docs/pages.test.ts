@@ -121,7 +121,7 @@ test('The docs index explains merge by default and links how it works and the st
   const text = await page.locator('.vp-doc').innerText();
   for (const principle of [
     'Merge by default.',
-    'CI runs on main, on a timer.',
+    'CI runs once on each new head of main.',
     'One gate.',
     'Tests are the spec.',
     'Review applies going forward.',
