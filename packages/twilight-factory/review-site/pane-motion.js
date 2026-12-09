@@ -1,4 +1,6 @@
 // The mod's spin and fade, from its own module so the two can't drift (#2155).
+import { SPIN_MS, spinFrame } from '../mod/hooks/fade.ts';
+
 export { FADE_MS, fadeColor, HOLD_MS, SPIN_MS, spinFrame } from '../mod/hooks/fade.ts';
 
 export const spinDots = (root, now) => {
