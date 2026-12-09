@@ -2,7 +2,7 @@ import { Webhooks } from '@octokit/webhooks';
 import { expect, test, vi } from 'vitest';
 import * as gh from '../src/index.js';
 
-// #1402: a pull request's head commit, its own tests.yml run and its check runs come as events.
+// #1402: a pull request's head commit comes as an event.
 
 const repo = 'owner/name';
 const secret = 'shh';
@@ -18,7 +18,7 @@ const open = {
   user: { login: 'someone' },
   head: { ref: 'fix-thing', sha: 'abc' },
   base: { ref: 'main', sha: 'm1' },
-  labels: [{ name: 'run-ci' }],
+  labels: [],
   auto_merge: null,
 };
 
@@ -58,77 +58,6 @@ const deliver = async (hub: gh.GH, name: string, body: object) => {
   await hub.receive({ id: `${name}-${Math.random()}`, name, payload, signature: await new Webhooks({ secret }).sign(payload) });
   await hub.idle();
 };
-
-const workflowRun = (extra: object = {}) => ({
-  id: 7,
-  path: '.github/workflows/tests.yml',
-  head_branch: 'fix-thing',
-  head_sha: 'abc',
-  status: 'completed',
-  conclusion: 'failure',
-  created_at: '2026-12-01T23:00:00Z',
-  display_title: 'Tests (plain)',
-  html_url: 'https://github.com/owner/name/actions/runs/7',
-  run_started_at: '2026-12-01T23:00:00Z',
-  updated_at: '2026-12-02T00:00:00Z',
-  pull_requests: [],
-  ...extra,
-});
-
-test("a tests.yml run on an open pull request's head fires pull_request_run with that pull request", async () => {
-  const { hub } = setup();
-  const seen: gh.GitHubEvent[] = [];
-  hub.on('pull_request_run', event => void seen.push(event));
-  await deliver(hub, 'workflow_run', { action: 'completed', workflow_run: workflowRun() });
-  await hub.stop();
-  expect(seen).toEqual([
-    {
-      type: 'pull_request_run.completed',
-      via: 'webhook',
-      key: '40:7:completed',
-      data: {
-        number: 40,
-        run: {
-          id: 7,
-          status: 'completed',
-          conclusion: 'failure',
-          createdAt: '2026-12-01T23:00:00Z',
-          headSha: 'abc',
-          displayTitle: 'Tests (plain)',
-          url: 'https://github.com/owner/name/actions/runs/7',
-          startedAt: '2026-12-01T23:00:00Z',
-          updatedAt: '2026-12-02T00:00:00Z',
-        },
-      },
-    },
-  ]);
-});
-
-test('a tests.yml run on main fires no pull_request_run', async () => {
-  const { hub } = setup();
-  const seen: gh.GitHubEvent[] = [];
-  hub.on('pull_request_run', event => void seen.push(event));
-  await deliver(hub, 'workflow_run', { action: 'completed', workflow_run: workflowRun({ head_branch: 'main', head_sha: 'm1' }) });
-  await hub.stop();
-  expect(seen).toEqual([]);
-});
-
-test("a finished check run on an open pull request's head fires pull_request_check", async () => {
-  const { hub } = setup();
-  const seen: gh.GitHubEvent[] = [];
-  hub.on('pull_request_check', event => void seen.push(event));
-  const checkRun = { id: 9, name: 'Main is green', head_sha: 'abc', status: 'completed', conclusion: 'failure', completed_at: '2026-12-02T00:05:00Z' };
-  await deliver(hub, 'check_run', { action: 'completed', check_run: checkRun });
-  await hub.stop();
-  expect(seen).toEqual([
-    {
-      type: 'pull_request_check.completed',
-      via: 'webhook',
-      key: '40:9:2026-12-02T00:05:00Z',
-      data: { number: 40, headSha: 'abc', check: { id: 9, name: 'Main is green', conclusion: 'failure', completedAt: '2026-12-02T00:05:00Z' } },
-    },
-  ]);
-});
 
 test("an open pull request's head and base commits fire pull_request_head with their dates", async () => {
   const { hub } = setup();

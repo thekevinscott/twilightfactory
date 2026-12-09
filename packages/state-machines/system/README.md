@@ -37,16 +37,17 @@ Decisions (Kevin, 11-24):
 
 - Prefer derived state always; store only if absolutely necessary. No competing sources of truth.
 - ~~Red triggers the fixing agent, through the red issue's issue machine.~~
-- No rollback: "too complicated for a solo dev". Pull requests cannot merge while main is red (the main-is-green check, provided by tf as standard; the fix PR is exempt). Work stacks up and clears when main is green. Finding which change in the batch broke main is the fixer's job.
+- No rollback: "too complicated for a solo dev". ~~Pull requests cannot merge while main is red (the main-is-green check, provided by tf as standard; the fix PR is exempt). Work stacks up and clears when main is green.~~ Finding which change in the batch broke main is the fixer's job.
 - There will never be two tf instances. Restart loops: don't worry.
 - A timed-out run is red, like a failed one.
 - Anything but success is red: "a run has to pass to stay green. Anything else, it's red." Evidence: GitHub reports a job timeout as `cancelled`, never `timed_out` (thekevinbot/schedule-check run 45392870251; a manual cancel, run 45393423356, looks the same apart from its annotation text).
 - ~~RECHECK_PRS re-runs the blocked checks once main is green, since GitHub does not re-run them itself.~~
-- (Kevin, 11-25) RECHECK_PRS removed entirely. "Upon fixing main, PRs should automatically have their actions rerun. Don't worry about edge cases." Done by a GitHub Actions workflow when a tests run on main passes, outside the machine. Any future change to this machine needs Kevin's explicit approval.
+- (Kevin, 11-25) RECHECK_PRS removed entirely. ~~"Upon fixing main, PRs should automatically have their actions rerun. Don't worry about edge cases." Done by a GitHub Actions workflow when a tests run on main passes, outside the machine.~~ Any future change to this machine needs Kevin's explicit approval.
 - (Kevin, 12-03) A failed run with new commits on `main` goes to GO, before the red issue check. The fix PR closes the red issue when it merges, so without this the next tick filed a duplicate issue instead of testing the fix (#791).
 - ~~(Kevin, 12-07) The machine takes "tests due" as an input instead of checking for a run under an hour old itself. tf computes it the same way for now; #1299's config will supply it (#1300).~~
-- (Kevin, 12-03) A failed run with new commits STOPs instead of GO when `main`'s head has the same tree as the most recently merged `run-ci` PR and that PR's own `tests.yml` run passed. Main counts as green and is not re-run: "Doesn't the green merged fix suffice?" Once another PR merges, the trees differ and it goes to GO (#498).
-- (Kevin, 12-08) No FILE_ISSUE and no timer runs on `main`: trains keep `main` green, so tf files no issue for a failed run and starts no fixer (#1809). Without the tests-due timer, `main` is tested once per new head, so the main-is-green check, releases and `run_from = "green"` still have a run to read.
+- ~~(Kevin, 12-03) A failed run with new commits STOPs instead of GO when `main`'s head has the same tree as the most recently merged `run-ci` PR and that PR's own `tests.yml` run passed. Main counts as green and is not re-run: "Doesn't the green merged fix suffice?" Once another PR merges, the trees differ and it goes to GO (#498).~~
+- (#1808) Trains replaced the "Main is green" gate, its recheck workflows and the `run-ci` label. `main` moves only when a train's tests pass, and the fixer's pull request rides a train like any other, so the struck-through decisions above no longer apply.
+- (Kevin, 12-08) No FILE_ISSUE and no timer runs on `main`: trains keep `main` green, so tf files no issue for a failed run and starts no fixer (#1809). Without the tests-due timer, `main` is tested once per new head, so releases still have a run to read.
 
 ## Under trains
 
@@ -65,4 +66,4 @@ systemMachine({ lastRun, head, fixPassed }); // the same over async iterables
 
 - `lastRun`: the last `tests.yml` run on `main` (`status`, `conclusion`, `createdAt`, `headSha`), or `null` if there is none.
 - `head`: `main`'s head commit.
-- `fixPassed`: whether `main`'s head has the same tree as the most recently merged `run-ci` PR's head, and that PR's newest `tests.yml` run succeeded (`gh.fixPassed`).
+- `fixPassed`: whether `main`'s head has the same tree as the most recently merged `run-ci` PR's head, and that PR's newest `tests.yml` run succeeded (`gh.fixPassed`). `run-ci` is gone since #1808, so no PR has it now.

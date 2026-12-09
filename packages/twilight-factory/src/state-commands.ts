@@ -23,8 +23,8 @@ export const registerStateCommands = (program: Command) => {
 
   program
     .command('release')
-    .description('cut the release the release button offers, at the last green commit <sha>')
-    .argument('<sha>', 'the last green commit, as `tf state --json` offers it')
+    .description("cut the release the release button offers, at main's head <sha>")
+    .argument('<sha>', "main's head, as `tf state --json` offers it")
     .action(async (sha: string) => {
       const { cutRelease } = await import('./state.js');
       try {

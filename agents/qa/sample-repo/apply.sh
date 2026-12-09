@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Resets the QA sandbox (default thekevinbot/sample-repo) from this seed: main's files, labels, settings and the
-# required "Main is green" check. Closes its open pull requests and issues. Re-run it any time to start over.
+# Resets the QA sandbox (default thekevinbot/sample-repo) from this seed: main's files, labels and settings.
+# Closes its open pull requests and issues. Re-run it any time to start over.
 # Usage: agents/qa/sample-repo/apply.sh [owner/repo]
 set -euo pipefail
 repo=${1:-thekevinbot/sample-repo}
@@ -17,15 +17,12 @@ for issue in $(gh issue list --repo "$repo" --state open --limit 200 --json numb
   gh issue close "$issue" --repo "$repo" --comment "Sandbox reset."
 done
 
-# A new commit on main, not a force push: tf and the gate read main's history.
+# A new commit on main, not a force push: tf reads main's history.
 git clone --quiet "git@github.com:$repo.git" "$work/repo"
 cd "$work/repo"
 git checkout --quiet -B main
 git rm -rq --ignore-unmatch .
 cp -a "$here/seed/." .
-# The gate's script comes from tf itself, so the sandbox runs the current gate.
-mkdir -p .github/scripts
-cp "$root/.github/scripts/main-is-green.mjs" .github/scripts/main-is-green.mjs
 git add -A
 if git diff --cached --quiet; then
   echo "main already matches the seed."
@@ -43,13 +40,7 @@ node -e 'for (const l of JSON.parse(require("fs").readFileSync(process.argv[1], 
 gh api --silent -X PATCH "repos/$repo" \
   -F allow_auto_merge=true -F allow_merge_commit=true -F delete_branch_on_merge=true
 
-gh api --silent -X PUT "repos/$repo/branches/main/protection" --input - <<'JSON'
-{
-  "required_status_checks": { "strict": false, "contexts": ["Main is green"] },
-  "enforce_admins": false,
-  "required_pull_request_reviews": null,
-  "restrictions": null
-}
-JSON
+# Earlier resets required a check that no longer exists (#1808).
+gh api --silent -X DELETE "repos/$repo/branches/main/protection" 2>/dev/null || true
 
 echo "Reset $repo from twilightfactory $source_sha."

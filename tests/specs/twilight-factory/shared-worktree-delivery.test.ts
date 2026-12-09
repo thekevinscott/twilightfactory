@@ -37,7 +37,7 @@ const pr: OpenPullRequest = {
   headSha: 'abc',
   url: `https://github.com/${repo}/pull/40`,
   autoMerge: false,
-  labels: ['run-ci'],
+  labels: [],
 };
 
 const writeState = (dir: string, file: string, state: object) => {

@@ -88,7 +88,7 @@ export const mainInputs = (shared: GitHub, repo: string, interval: number, chang
     },
   });
   // Watched from a tick's first ask, so a read no tick has needed can't fail or stall the ones it does (#1326, #1486).
-  const offs = new Map<MainType | 'main.red_fixes', () => void>();
+  const offs = new Map<MainType, () => void>();
   const watch = (type: MainType) => {
     if (offs.has(type)) {
       return;
@@ -106,14 +106,6 @@ export const mainInputs = (shared: GitHub, repo: string, interval: number, chang
         }
       }),
     );
-    // A pull request that closes a red issue is the fix, so "Main is green" judges it by its own tests. Labeled as it is
-    // heard, so a fix opened while tf was down still gets the label. It reads the red issues, so it waits for them (#1587).
-    if (type === 'main.red_issues') {
-      offs.set(
-        'main.red_fixes',
-        source.on('main.red_fixes', ({ data }) => gh.labelRunCi(github, repo, data)),
-      );
-    }
   };
   // A tick that never hears its input would hold the machine, and every tick after it, with nothing logged (#1486).
   const first: Input = async type => {
@@ -157,15 +149,6 @@ export const mainInputs = (shared: GitHub, repo: string, interval: number, chang
 };
 
 export type MainInputs = ReturnType<typeof mainInputs>;
-
-// The head of main's last green run, which tf runs from when run_from is "green" (#1698). Read from main's own inputs,
-// so a new green run reruns what follows it.
-export const greenHead = async (signedIn: () => Promise<{ token: string; repo: string }>, inputsFor: (token: string, repo: string) => Promise<MainInputs>) => {
-  const { token, repo } = await signedIn();
-  const { first } = await inputsFor(token, repo);
-  const green = await first('main.green_run');
-  return green?.headSha;
-};
 
 const decide = async (first: Input) => {
   // Asked with main.run so both pick from one listing of the runs, which takes GitHub about 2s (#1223).

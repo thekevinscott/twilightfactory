@@ -37,7 +37,7 @@ describe('The QA sample repo seed', () => {
     expect(tests['run-name']).toMatch(/\binputs\.kind\b/);
   });
 
-  test("tests.yml reports in the shape the gate reads: a 'tests (n/m)' job with a vitest JSON artifact", () => {
+  test("tests.yml reports in tf's shape: a 'tests (n/m)' job with a vitest JSON artifact", () => {
     const jobs = Object.values(workflow('tests.yml').jobs);
     const shard = jobs.find(job => /^tests \(\d+\/\d+\)$/.test(job.name ?? ''));
     expect(shard).toBeDefined();
@@ -46,18 +46,14 @@ describe('The QA sample repo seed', () => {
     expect(steps.some(step => step.uses?.startsWith('actions/upload-artifact') && step.with?.name === 'test-results-1')).toBe(true);
   });
 
-  test('carries the "Main is green" gate and its rechecks', () => {
-    expect(Object.values(workflow('main-is-green.yml').jobs).map(job => job.name)).toEqual(['Main is green']);
-    expect(Object.keys(workflow('recheck-blocked.yml').on)).toContain('workflow_run');
-    expect(Object.keys(workflow('recheck-run-ci.yml').on)).toEqual(['workflow_dispatch']);
+  test('carries no "Main is green" gate or its rechecks (#1808)', () => {
+    for (const file of ['main-is-green.yml', 'recheck-blocked.yml', 'recheck-run-ci.yml']) {
+      expect(existsSync(path(`seed/.github/workflows/${file}`))).toBe(false);
+    }
   });
 
   test("seeds tf's labels", () => {
     const labels: { name: string }[] = JSON.parse(read('labels.json'));
-    expect(labels.map(label => label.name).sort()).toEqual(['claim', 'icebox', 'red', 'run-ci']);
-  });
-
-  test("apply.sh copies tf's own gate script, so the sample never runs a stale copy", () => {
-    expect(read('apply.sh')).toContain('.github/scripts/main-is-green.mjs');
+    expect(labels.map(label => label.name).sort()).toEqual(['claim', 'icebox', 'red']);
   });
 });

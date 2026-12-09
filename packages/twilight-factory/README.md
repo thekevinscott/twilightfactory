@@ -69,7 +69,7 @@ Above the editor:
 - the pane of open issues and pull requests, with the issues agents are
   working on marked. Arrow keys move, Enter opens, Escape leaves. From the
   pane you can open an issue, start an agent on it, start a run by hand, open
-  the fixer's session, or cut a release from the last green commit.
+  the fixer's session, or cut a release from main's head.
 
 `/flakes` starts the flake auditor: an agent that reads the `tests.yml`
 history on `main` and the specs, finds flaky tests, and fixes the root cause
@@ -94,7 +94,6 @@ refresh_ms = 60000               # how often tf reruns main and the issue agents
 watch_ms = 5000                  # how often tf polls each GitHub input of its machines
 after_pull = "pnpm --dir packages/twilight-factory run build"  # run at the repo root after tf fast-forwards main
 worktree_setup = "just install"  # run in each agent worktree tf creates, before the agent starts
-run_from = "main"                # "green" runs tf's loop from main's last green commit
 merge = "main"                   # "train" lands pull requests through the train branch (state-machines/train)
 
 [review.server]                  # passed through to Vite's server options for the review site
@@ -107,12 +106,6 @@ The defaults are the values above, except `after_pull` and `worktree_setup`, whi
 gitignored. Values that belong to one machine, like the review server's
 `host`, go there. `[review.server]` keeps the port derived from the checkout
 unless it sets `port`.
-
-With `run_from = "green"`, tf fast-forwards a `green` branch on GitHub to
-main's last commit whose tests passed, checks that commit out in
-`.worktrees/green` and runs `after_pull` there. `tf run` then runs the loop
-from that worktree's build, so a merge that breaks tf can't stop the loop
-that tests main. The main checkout still follows main.
 
 `poll_ms`, `refresh_ms` and `watch_ms` are read when tf starts. The other keys
 are read again each time they are used. `TF_POLL_MS`, `TF_REFRESH_MS`

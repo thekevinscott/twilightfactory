@@ -12,7 +12,6 @@ const closedInput: PullRequestInput = {
   autoMerge: false,
   conflicted: false,
   newComments: false,
-  ownTestsFailed: false,
   culprit: false,
   stuck: false,
   issueAgentWorking: false,

@@ -22,16 +22,13 @@ const fixerGitHub = () =>
       return { total_count: 0, check_runs: [] };
     }
     if (pathname.includes('/pulls/')) {
-      return { html_url: 'https://github.com/owner/name/pull/40', head: { ref: 'issue-12', sha: 'abc' }, base: { ref: 'main' }, labels: [{ name: 'run-ci' }] };
+      return { html_url: 'https://github.com/owner/name/pull/40', head: { ref: 'issue-12', sha: 'abc' }, base: { ref: 'main' }, labels: [] };
     }
     return { title: 'Tests on main failed', body: 'Run 1 failed.', labels: [{ name: 'red' }, { name: 'claim' }] };
   }).github;
 
-test.each([
-  ['issue', 12],
-  ['pr', 40],
-] as const)("The fixer's %s task says it is the fixer, owns main's failures and has no nothing-to-change exit", async (kind, target) => {
-  const prompt = await agentPrompt(fixerGitHub(), repo, kind, target);
+test("The fixer's issue task says it is the fixer, owns main's failures and has no nothing-to-change exit", async () => {
+  const prompt = await agentPrompt(fixerGitHub(), repo, 'issue', 12);
   expect(prompt.startsWith('You are the fixer.')).toBe(true);
   expect(prompt).toContain("Every failure in main's last tests run is yours to fix, whether or not your branch caused it.");
   expect(prompt).toContain('Finish only with commits.');

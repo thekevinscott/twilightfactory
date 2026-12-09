@@ -18,7 +18,7 @@ permissions:
   contents: read
 
 jobs:
-  # One shard, named the way "Main is green" reads shards.
+  # One shard, named like tf's own.
   tests:
     name: tests (1/1)
     runs-on: ubuntu-latest
@@ -40,17 +40,3 @@ jobs:
           name: test-results-1
           path: test-results/
           if-no-files-found: ignore
-
-  # "Main is green" dispatches branch runs with GITHUB_TOKEN, which starts no workflow_run, so the run asks for its own recheck.
-  recheck-run-ci:
-    needs: [tests]
-    if: always() && github.ref != 'refs/heads/main'
-    continue-on-error: true
-    runs-on: ubuntu-latest
-    permissions:
-      actions: write
-    steps:
-      - env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-        run: gh workflow run recheck-run-ci.yml --repo "$REPO" --ref "$GITHUB_REF_NAME" -f run_id=${{ github.run_id }}

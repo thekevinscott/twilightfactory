@@ -107,13 +107,10 @@ export interface PullRequestAgentContext {
   cwd: string;
   pr: PullRequestRef & { labels?: string[] };
   launch: AgentTarget['launch'];
-  runCi?: boolean;
 }
 
-// A run-ci PR fixes a failing main. Its agent is the fixer, so like an issue's it never rests on a comment (#1663).
-export const pullRequestAgent = ({ github, repo, cwd, pr, launch, runCi = false }: PullRequestAgentContext): AgentTarget => {
+export const pullRequestAgent = ({ github, repo, cwd, pr, launch }: PullRequestAgentContext): AgentTarget => {
   const issue = ISSUE_BRANCH.exec(pr.head)?.groups?.issue;
-  const fixer = runCi || (pr.labels?.includes(gh.RUN_CI_LABEL) ?? false);
   return {
     github,
     repo,
@@ -136,6 +133,5 @@ export const pullRequestAgent = ({ github, repo, cwd, pr, launch, runCi = false 
     },
     delivered: dir => pushed(dir, pr.head),
     keepStateFile: false,
-    ...(fixer ? { restarts: true, ...(issue ? { blockedOn: Number(issue) } : {}) } : {}),
   };
 };

@@ -2,7 +2,6 @@ import { LRUCache } from 'lru-cache';
 import type { Found, PollContext } from './events.js';
 import { defineWatcher } from './events.js';
 import { commitsSince, fixPassed } from './fix.js';
-import { redFixes } from './open-pull-requests.js';
 import { headSha, isGreen, isRed, listRuns, openRedIssues, picker, type Run, tested } from './runs.js';
 import { testsDispatchFailed } from './statuses.js';
 
@@ -26,8 +25,6 @@ export interface MainValues {
   'main.fix_passed': boolean;
   // Whether GitHub refused tf's last dispatch of tests on main's head (#1343).
   'main.dispatch_failed': boolean;
-  // Open pull requests that close a red issue and lack run-ci.
-  'main.red_fixes': number[];
 }
 
 // One base...head pair never changes its count, so each pair is compared once.
@@ -90,8 +87,6 @@ const read = async (context: PollContext, reads: ReturnType<typeof shared>, want
     'main.fix_passed': fixed,
     // Only a GO state shows it, which the watcher can't tell, so a failed read shows no flag rather than failing the poll.
     'main.dispatch_failed': async () => testsDispatchFailed(github, repo, await head()).catch(() => false),
-    // Only labels the fixes, so its failed read must not fail the poll that main's state reads from.
-    'main.red_fixes': async () => redFixes(github, repo, await redIssues()).catch(() => []),
   };
   const types = (Object.keys(values) as (keyof MainValues)[]).filter(wanted);
   const found = await Promise.all(types.map(type => values[type]()));
@@ -137,7 +132,6 @@ export const mainWatcher = () => {
       'main.commits_since_run',
       'main.fix_passed',
       'main.dispatch_failed',
-      'main.red_fixes',
     ],
     webhook: {
       event: ['workflow_run', 'push', 'issues', 'pull_request.opened', 'pull_request.edited', 'pull_request.closed'],

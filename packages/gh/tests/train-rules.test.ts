@@ -68,7 +68,7 @@ const fakeGitHub = (rulesets: (typeof mainRuleset)[]) => {
 
 const writes = (requests: Request[]) => requests.filter(({ method }) => method !== 'GET');
 
-test("It updates main's ruleset to require the train check up to date, and writes no classic protection", async () => {
+test("It updates main's ruleset to require the train check up to date in place of Main is green, and writes no classic protection", async () => {
   const { fetch, requests } = fakeGitHub([mainRuleset]);
   await gh.setUpTrainRules(gh.client('gho_user', { request: { fetch } }), repo, 'train');
   const { id: _id, source_type: _type, source: _source, ...ruleset } = mainRuleset;
@@ -91,7 +91,7 @@ test("It updates main's ruleset to require the train check up to date, and write
             parameters: {
               strict_required_status_checks_policy: true,
               do_not_enforce_on_create: false,
-              required_status_checks: [{ context: 'Main is green', integration_id: 15_368 }, { context: 'train' }],
+              required_status_checks: [{ context: 'train' }],
             },
           },
         ],
@@ -104,6 +104,28 @@ test("It updates main's ruleset to require the train check up to date, and write
     },
   ]);
   expect(requests.some(({ url }) => url.includes('/protection'))).toBe(false);
+});
+
+test('It drops Main is green from a ruleset that already requires the train check (#1808)', async () => {
+  const inPlace = {
+    ...mainRuleset,
+    rules: [
+      { ...mainRuleset.rules[3], parameters: { ...mainRuleset.rules[3]?.parameters, allowed_merge_methods: ['merge'] } },
+      {
+        type: 'required_status_checks',
+        parameters: {
+          strict_required_status_checks_policy: true,
+          do_not_enforce_on_create: false,
+          required_status_checks: [{ context: 'Main is green', integration_id: 15_368 }, { context: 'train' }],
+        },
+      },
+    ],
+  } as typeof mainRuleset;
+  const { fetch, requests } = fakeGitHub([inPlace]);
+  await gh.setUpTrainRules(gh.client('gho_user', { request: { fetch } }), repo, 'train');
+  const put = writes(requests).find(({ method }) => method === 'PUT');
+  const body = put?.body as { rules: { type: string; parameters?: { required_status_checks?: unknown } }[] } | undefined;
+  expect(body?.rules.find(({ type }) => type === 'required_status_checks')?.parameters?.required_status_checks).toEqual([{ context: 'train' }]);
 });
 
 test('It creates a ruleset for main when none targets it', async () => {

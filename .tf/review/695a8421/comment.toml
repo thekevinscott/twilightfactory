@@ -1,0 +1,9 @@
+target = "file"
+commit = "5650cfac"
+file = "agents/qa/sample-repo/apply.sh"
+line = 1
+column = 1
+level = 2
+comment = """The QA sample repo's apply.sh used to require Main is green in branch protection. It now deletes branch protection instead of setting an empty required-checks list. Guess, since the sample repo has no train check of its own."""
+source = "issue #1808"
+created = 2026-12-09T00:19:55Z

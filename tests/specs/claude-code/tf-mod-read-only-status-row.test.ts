@@ -55,7 +55,7 @@ test('A read-only session cuts no release when Kevin confirms one', async ({ ter
   await until(ringHolds(term, /tests running \(plain\)/));
   await walk(term, '\x1b[C', ringHolds(term, /^release due$/));
   term.write('\r');
-  await expectTerminal(term.getByText(/Release bbbbbbb as v\d{4}\.\d{2}\.\d{2}-bbbbbbb\?/)).toBeVisible();
+  await expectTerminal(term.getByText(/Release ccccccc as v\d{4}\.\d{2}\.\d{2}-ccccccc\?/)).toBeVisible();
   // The dialog takes no keys for a moment after it shows: Down until the ring leaves Release, then back up to it.
   await expect
     .poll(

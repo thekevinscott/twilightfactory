@@ -6,8 +6,8 @@ import { claudeVersion, startClaude } from '../../claude-code.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 
-// In release-due, the last completed run on main (b…) passed, with 3 commits since v2026.11.01-aaaaaaa.
-const GREEN = 'b'.repeat(40);
+// In release-due, main's head is c…, with 3 commits since v2026.11.01-aaaaaaa. Main only moves on a passing train, so its head is the release (#1810).
+const HEAD = 'c'.repeat(40);
 
 const isRelease = ({ method, url }: { method: string; url: string }) => method === 'POST' && url.endsWith('/releases');
 
@@ -53,7 +53,7 @@ test("Enter on the review button opens the review site's URL, and back closes it
   await expectTerminal(term.getByText(/review\s+release due/)).toBeVisible();
 });
 
-test('Enter on the release button asks first, and confirming cuts a GitHub Release at the last green commit', async ({ terminal }) => {
+test("Enter on the release button asks first, and confirming cuts a GitHub Release at main's head", async ({ terminal }) => {
   const { term, log, next } = await start(terminal);
   term.write('\x18');
   term.write('\t');
@@ -64,7 +64,7 @@ test('Enter on the release button asks first, and confirming cuts a GitHub Relea
   term.write('\x1b[C');
   await expect.poll(ringed(term)).toContain('release due');
   term.write('\r');
-  await expectTerminal(term.getByText(/Release bbbbbbb as v\d{4}\.\d{2}\.\d{2}-bbbbbbb\?/)).toBeVisible();
+  await expectTerminal(term.getByText(/Release ccccccc as v\d{4}\.\d{2}\.\d{2}-ccccccc\?/)).toBeVisible();
   await expectTerminal(term.getByText('3 commits since v2026.11.01-aaaaaaa')).toBeVisible();
   expect(requestLog(log).filter(isRelease)).toEqual([]);
   // The dialog takes no keys for a moment after it shows: Down until the ring leaves Release, then back up to it.
@@ -89,6 +89,6 @@ test('Enter on the release button asks first, and confirming cuts a GitHub Relea
   await expectTerminal(term.getByText('❯ 1. Release')).toBeVisible();
   term.write('\r');
   const release = JSON.parse((await next(isRelease)).body);
-  expect(release.target_commitish).toBe(GREEN);
-  expect(release.tag_name).toMatch(/^v\d{4}\.\d{2}\.\d{2}-bbbbbbb$/);
+  expect(release.target_commitish).toBe(HEAD);
+  expect(release.tag_name).toMatch(/^v\d{4}\.\d{2}\.\d{2}-ccccccc$/);
 });

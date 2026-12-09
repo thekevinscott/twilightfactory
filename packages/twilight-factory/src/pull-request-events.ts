@@ -2,10 +2,9 @@ import * as gh from 'twilight-gh';
 import { type ConflictReactions, conflictPass } from './conflicts.js';
 import { entity, listen } from './entity.js';
 import { githubRepo } from './github-repo.js';
-import { addCheck, addHead, addRun, type PullRequestFacts } from './pull-request-facts.js';
+import { addHead, type PullRequestFacts } from './pull-request-facts.js';
 import { githubToken, type Verification } from './token.js';
-import { loadConfig } from './config.js';
-import { closedBranches, fetchedRef, followGreen, pullMain, sweepWorktrees } from './worktrees.js';
+import { closedBranches, pullMain, sweepWorktrees } from './worktrees.js';
 
 type GitHub = ReturnType<typeof gh.client>;
 
@@ -15,31 +14,8 @@ export interface ClosedReactions {
   onBuilt: () => void;
 }
 
-// main's last green commit, when tf runs from it: GitHub's green branch moves to it, and .worktrees/green checks it out (#1698).
-const greenLines = async (cwd: string, github: GitHub, repo: string, green: (() => Promise<string | undefined>) | undefined) => {
-  if (!green || (await loadConfig(cwd).catch(() => undefined))?.run_from !== 'green') {
-    return [];
-  }
-  const sha = await green().catch(() => undefined);
-  if (!sha) {
-    return [];
-  }
-  const short = sha.slice(0, 7);
-  const known = await fetchedRef(cwd, `refs/remotes/origin/${gh.GREEN_BRANCH}`);
-  const moved =
-    known === sha
-      ? []
-      : [
-          await gh.moveGreenBranch(github, repo, sha).then(
-            () => `moved ${gh.GREEN_BRANCH} to ${short}`,
-            (error: unknown) => `did not move ${gh.GREEN_BRANCH}: ${error instanceof Error ? error.message : String(error)}`,
-          ),
-        ];
-  return [...moved, ...(await followGreen(cwd, sha)).lines];
-};
-
 // Each pass reads the recent pull requests and reacts to what they say now, so a merge made while tf was down counts too.
-const closedPullRequests = (cwd: string, github: GitHub, repo: string, { onNotice, onBuilt }: ClosedReactions, green?: () => Promise<string | undefined>) => {
+const closedPullRequests = (cwd: string, github: GitHub, repo: string, { onNotice, onBuilt }: ClosedReactions) => {
   // Screen-only: a line is shown when it first appears, not again while later passes repeat it.
   let shown = new Set<string>();
   return entity(async () => {
@@ -58,7 +34,7 @@ const closedPullRequests = (cwd: string, github: GitHub, repo: string, { onNotic
     };
     // Shown before the sweep: tf may exit on its new code as soon as after_pull ends (#1174).
     notify(pulled.lines);
-    const lines = [...pulled.lines, ...(await greenLines(cwd, github, repo, green)), ...(await sweepWorktrees(cwd, closedBranches(recent)))];
+    const lines = [...pulled.lines, ...(await sweepWorktrees(cwd, closedBranches(recent)))];
     notify(lines.slice(pulled.lines.length));
     shown = new Set(lines);
     if (pulled.built) {
@@ -74,8 +50,6 @@ export interface Watches {
   poll: number;
   // The loop's one client; without it the events sign in for their own.
   github?: GitHub;
-  // The head of main's last green run, which tf runs from when run_from is "green" (#1698).
-  green?: () => Promise<string | undefined>;
 }
 
 // Each pass reruns when an input it reads changes, and once at start to catch what changed while tf was down.
@@ -86,7 +60,7 @@ export const pullRequestEvents = async (
   onError: (error: unknown) => void,
   conflicts: ConflictReactions | undefined,
   closed: ClosedReactions,
-  { hub, watch, poll, github: shared, green }: Watches,
+  { hub, watch, poll, github: shared }: Watches,
   // Runs the machine of the pull request an event names at once; with no number, every open one's.
   onPullRequest: (number?: number) => void,
   // A new comment on an issue or pull request, which the pull request machine keeps instead of reading again (#1387).
@@ -97,12 +71,12 @@ export const pullRequestEvents = async (
   const github = shared ?? gh.client(await githubToken(onVerification));
   const repo = await githubRepo(cwd);
   const run = (pass: () => Promise<void>) => () => void pass().catch(onError);
-  const closedPass = run(closedPullRequests(cwd, github, repo, closed, green));
+  const closedPass = run(closedPullRequests(cwd, github, repo, closed));
   const conflictsPass = conflicts ? run(entity(conflictPass(github, repo, conflicts, onError))) : undefined;
   const events = new gh.GH({ github, repo, interval: poll, onError, streams: true });
   const stops: (() => void)[] = [];
   return {
-    // Main's inputs changed, its green run among them.
+    // Main's inputs changed.
     pull: closedPass,
     start: () => {
       closedPass();
@@ -121,19 +95,7 @@ export const pullRequestEvents = async (
         }),
       );
       if (facts) {
-        stops.push(
-          events.on('pull_request_head', ({ data }) => addHead(facts, data)),
-          events.on('pull_request_run', ({ data }) => {
-            if (addRun(facts, data) && data.run.status === 'completed') {
-              onPullRequest(data.number);
-            }
-          }),
-          events.on('pull_request_check', ({ data }) => {
-            if (addCheck(facts, data)) {
-              onPullRequest(data.number);
-            }
-          }),
-        );
+        stops.push(events.on('pull_request_head', ({ data }) => addHead(facts, data)));
       }
       stops.push(listen(hub, { endpoints: [gh.recentPullsEndpoint, gh.headEndpoint], watch }, closedPass));
       if (conflictsPass) {

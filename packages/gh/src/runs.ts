@@ -5,10 +5,6 @@ export const WORKFLOW = 'tests.yml';
 // Agents check their pull requests with this one; tests.yml runs only on main and on fixes for a red main.
 export const PR_WORKFLOW = 'pr-tests.yml';
 export const RED_LABEL = 'red';
-// "Main is green" judges a pull request with this label by its own tests.yml run rather than main's.
-export const RUN_CI_LABEL = 'run-ci';
-// The check that blocks pull requests while main is red (.github/workflows/main-is-green.yml).
-export const GATE = 'Main is green';
 
 export type Kind = 'plain' | 'measured';
 

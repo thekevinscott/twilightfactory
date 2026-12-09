@@ -1,6 +1,6 @@
 import type { Issue, IssueComment, LabeledIssue } from './issue-watchers.js';
 import type { MainValues } from './main-watcher.js';
-import type { PullRequestCheck, PullRequestHead, PullRequestRun } from './pull-request-head-watchers.js';
+import type { PullRequestHead } from './pull-request-head-watchers.js';
 import type { CheckedPullRequest, ClosedPullRequest, ConflictedPullRequest, PullRequest, ReviewedPullRequest } from './pull-requests.js';
 import type { Run } from './runs.js';
 import type { SubIssueChange } from './sub-issues.js';
@@ -26,7 +26,6 @@ export interface GHEvents {
   'main.commits_since_run': MainValues['main.commits_since_run'];
   'main.fix_passed': MainValues['main.fix_passed'];
   'main.dispatch_failed': MainValues['main.dispatch_failed'];
-  'main.red_fixes': MainValues['main.red_fixes'];
   issues: Issue | LabeledIssue;
   'issues.opened': Issue;
   'issues.edited': Issue;
@@ -47,12 +46,6 @@ export interface GHEvents {
   'workflow_run.completed': Run;
   pull_request_head: PullRequestHead;
   'pull_request_head.pushed': PullRequestHead;
-  pull_request_run: PullRequestRun;
-  'pull_request_run.requested': PullRequestRun;
-  'pull_request_run.in_progress': PullRequestRun;
-  'pull_request_run.completed': PullRequestRun;
-  pull_request_check: PullRequestCheck;
-  'pull_request_check.completed': PullRequestCheck;
   test_run: TestRun;
   'test_run.completed': TestRun;
 }

@@ -67,6 +67,21 @@ test("The issue's DELIVER pushes the branch and opens a PR that fixes the issue,
   expect(target).toMatchObject({ branch: 'issue-12', from: 'main', stateFile: '.state/agent/agent.json', keepStateFile: true });
 });
 
+test("The issue's DELIVER adds no label to the PR when the issue is labeled red (#1808)", async () => {
+  const { cwd, dir } = setup();
+  commitIn(cwd, dir);
+  const github = delivering([]);
+  const target = issueAgent({
+    github: github.github,
+    repo,
+    cwd,
+    issue: { number: 12, title: 'main is red', labels: ['red', 'claim'] },
+    launch: async () => undefined,
+  });
+  await target.deliver(dir);
+  expect(github.requests.some(({ url }) => url.endsWith('/issues/40/labels'))).toBe(false);
+});
+
 test("The issue's DELIVER only pushes once its PR exists", async () => {
   const { cwd, origin, dir } = setup();
   commitIn(cwd, dir);

@@ -133,18 +133,3 @@ jobs:
         with:
           path: .cache/test-durations
           key: test-durations-${{ github.run_id }}-${{ github.run_attempt }}
-
-  # "Main is green" dispatches branch runs with GITHUB_TOKEN, which starts no workflow_run, so the run asks for its own recheck.
-  recheck-run-ci:
-    needs: [tests, budget]
-    if: always() && github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main'
-    # The gate reads this run's conclusion as the test result.
-    continue-on-error: true
-    runs-on: ubuntu-latest
-    permissions:
-      actions: write
-    steps:
-      - env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-        run: gh workflow run recheck-run-ci.yml --repo "$REPO" --ref "$GITHUB_REF_NAME" -f run_id=${{ github.run_id }}
