@@ -4,24 +4,9 @@ import path from 'node:path';
 import * as gh from 'twilight-gh';
 import { type Feeder, type Train, trainState } from 'twilight-train-machine';
 import { type Config, loadConfig } from './config.js';
-import { buildFixTrain, fixTrainState, identity, splitFailedTrain } from './fix-train.js';
+import { buildFixTrain, fixTrainState, identity, splitFailedTrain, TRAIN_WORKFLOW } from './fix-train.js';
 import { heldBranches, heldCulprits, holdCulprit, releaseHeld } from './held-culprit.js';
-import {
-  fetchRefs,
-  git,
-  hasRef,
-  isAncestor,
-  isFeeder,
-  isTrain,
-  lines,
-  MAIN,
-  membersOf,
-  runOf,
-  TRAIN,
-  TRAIN_BRANCH,
-  TRAIN_CHECK,
-  workflowOf,
-} from './train-refs.js';
+import { fetchRefs, git, hasRef, isAncestor, isFeeder, isTrain, lines, MAIN, membersOf, runOf, TRAIN, TRAIN_BRANCH, TRAIN_CHECK } from './train-refs.js';
 import { regularTrainPulls } from './train-suspects.js';
 
 // One tick of the train machine under merge = "train" (packages/state-machines/train/README.md).
@@ -114,8 +99,6 @@ const build = async ({ cwd, github, repo }: Context, candidates: Pull[], open: g
     }
     await gh.enableAutoMerge(github, { nodeId: opened.nodeId, draft: false });
   }
-  // tests.yml runs only on dispatch, and the train PR's check needs a run on train's new head.
-  await gh.startRun(github, repo, 'plain', TRAIN_BRANCH);
 };
 
 // A fix train is split or rebuilt as fixTrainState decides. One whose members all left, as a culprit's push does, is
@@ -130,7 +113,7 @@ const tickFixTrain = async ({ cwd, github, repo }: Context, open: gh.OpenPull, l
     await git(cwd, 'push', '-q', 'origin', '--delete', open.head);
     return;
   }
-  const run = runOf(await gh.headRun(github, repo, open.headSha, workflowOf(open.head)));
+  const run = runOf(await gh.headRun(github, repo, open.headSha, TRAIN_WORKFLOW));
   const state = fixTrainState({ pulls, current: await isAncestor(cwd, MAIN, ref), run });
   if (state === 'REBUILD') {
     await buildFixTrain(cwd, pulls);
@@ -161,7 +144,7 @@ export const trainCulprits = async ({ cwd, github, repo }: Context): Promise<Map
     if (members.length !== 1 || only === undefined) {
       continue;
     }
-    const run = await gh.headRun(github, repo, open.headSha, workflowOf(open.head));
+    const run = await gh.headRun(github, repo, open.headSha, TRAIN_WORKFLOW);
     if (run && fixTrainState({ pulls: members, current: await isAncestor(cwd, MAIN, ref), run: runOf(run) }) === 'CULPRIT') {
       culprits.set(only, run);
     }
@@ -218,7 +201,6 @@ export const trainTick = async ({ cwd, github, repo, config = () => loadConfig(c
   if (state === 'AUTO_MERGE' && open) {
     await gh.enableAutoMerge(github, { nodeId: open.nodeId, draft: open.draft });
   }
-  // The train machine waits on a failed train that nothing changed; its riders leave it, so the next tick rebuilds it.
   if (state === 'WAIT' && open && train?.ci === 'failure' && !train.behind) {
     await unloadFailedTrain({ cwd, github, repo }, open.headSha, train.riders, listed);
   }
@@ -244,7 +226,7 @@ const unloadFailedTrain = async ({ cwd, github, repo }: Context, failed: string,
 
 // The body is read only when the machine reaches it: a failed, current train with auto-merge on.
 const trainOf = async ({ cwd, github, repo }: Context, open: gh.OpenPull): Promise<Train> => {
-  const ci = ciOf(await gh.headRun(github, repo, open.headSha));
+  const ci = ciOf(await gh.headRun(github, repo, open.headSha, TRAIN_WORKFLOW));
   const behind = !(await isAncestor(cwd, MAIN, TRAIN));
   const needsBody = ci === 'failure' && !behind && open.autoMerge;
   return {

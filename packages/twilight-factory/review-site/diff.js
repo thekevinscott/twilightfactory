@@ -51,13 +51,16 @@ export const expand = (file, index, way) => {
 
 const flagged = (review, file, line) => review.target === 'file' && review.file === file.path && review.line !== null && line.new === review.line;
 
+// A markdown file shows rendered until its toggle asks for the diff (#1928).
+const rendered = file => typeof file.markdown === 'string' && file.view !== 'diff';
+
 const hidden = path => path.split('/').some(part => part.startsWith('.'));
 
 const visible = (file, showHidden) => showHidden || !hidden(file.path);
 
 // True when the card's comment sits inline in its diff instead of in the body.
 export const inline = (review, files = [], { showHidden = false } = {}) =>
-  files.some(file => visible(file, showHidden) && file.hunks.some(hunk => hunk.lines.some(line => flagged(review, file, line))));
+  files.some(file => visible(file, showHidden) && !rendered(file) && file.hunks.some(hunk => hunk.lines.some(line => flagged(review, file, line))));
 
 const SIGNS = { add: '+', del: '-', ctx: ' ' };
 
@@ -77,6 +80,19 @@ const hunkRows = (review, file, fileIndex, hunkIndex) =>
     hiddenBelow(file, hunkIndex) > 0 ? control('down', fileIndex, hunkIndex) : '',
   ].join('');
 
+const toggle = (file, fileIndex) => {
+  if (typeof file.markdown !== 'string') {
+    return '';
+  }
+  const [view, label] = rendered(file) ? ['diff', 'Diff'] : ['markdown', 'Rendered'];
+  return `<button type="button" data-view="${view}" data-file="${fileIndex}">${label}</button>`;
+};
+
+const fileBody = (review, file, fileIndex) =>
+  rendered(file)
+    ? `<article class="markdown">${file.markdown}</article>`
+    : `<table>${file.hunks.map((_, hunkIndex) => hunkRows(review, file, fileIndex, hunkIndex)).join('')}</table>`;
+
 // The flagged commit's diff, GitHub style: one table per file, old and new line numbers beside each line.
 // Hidden files, such as flags under .tf/review/, show only on request; each keeps its index for the expand controls.
 export const diffView = (review, files = [], { showHidden = false } = {}) =>
@@ -84,8 +100,8 @@ export const diffView = (review, files = [], { showHidden = false } = {}) =>
     .map((file, fileIndex) =>
       visible(file, showHidden)
         ? `<section class="diff">
-    <h3><code>${escapeHtml(file.path)}</code></h3>
-    <table>${file.hunks.map((_, hunkIndex) => hunkRows(review, file, fileIndex, hunkIndex)).join('')}</table>
+    <h3><code>${escapeHtml(file.path)}</code>${toggle(file, fileIndex)}</h3>
+    ${fileBody(review, file, fileIndex)}
   </section>`
         : '',
     )

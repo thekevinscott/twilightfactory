@@ -55,7 +55,7 @@ Decisions (Kevin, 11-24):
 
 ## Under trains
 
-With `merge = "train"`, `main` moves only when a train's own `tests.yml` run passes (see [train](../train/README.md)), so a run on `main` would test a tree that already passed. This machine always STOPs and dispatches nothing (#1924). tf reads no run on `main`: its status row shows `main` as passing, and a release is cut from `main`'s head. A failed train is not a red `main`. The train splits, and its culprit goes back to its pull request's agent (#1798).
+With `merge = "train"`, `main` moves only when a train's "Train tests" run passes (see [train](../train/README.md)), so a run on `main` would test a tree that already passed. This machine always STOPs and dispatches nothing (#1924). tf reads no run on `main`: its status row shows `main` as passing, and a release is cut from `main`'s head. A failed train is not a red `main`. The train splits, and its culprit goes back to its pull request's agent (#1798).
 
 Without trains, the machine tests each new head of `main` once and files no issue when a run fails (#1809).
 

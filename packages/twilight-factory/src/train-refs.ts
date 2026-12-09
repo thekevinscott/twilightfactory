@@ -42,9 +42,6 @@ export const isFeeder = (pull: Pick<gh.OpenPull, 'base' | 'draft' | 'head'>) => 
 
 export const isTrain = (pull: gh.OpenPull) => pull.base === 'main' && isTrainHead(pull.head);
 
-// tf dispatches tests.yml on train; a fix train's runs come from train-tests.yml on its pull request.
-export const workflowOf = (head: string) => (head === TRAIN_BRANCH ? gh.WORKFLOW : 'train-tests.yml');
-
 export const runOf = (run: gh.Run | null): FixTrainInput['run'] => {
   if (run === null) {
     return 'none';
