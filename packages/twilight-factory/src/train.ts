@@ -164,8 +164,7 @@ export const membersOf = async (cwd: string, ref: string, listed: gh.OpenPull[])
     .toSorted((a, b) => a - b);
 };
 
-// A fix train is split or rebuilt as fixTrainState decides. One whose members all left, as a culprit's push does, is
-// deleted, which closes its pull request and lets them ride again.
+// A fix train is split or rebuilt as fixTrainState decides; one whose members all left is deleted, so they ride again.
 const tickFixTrain = async ({ cwd, github, repo }: Context, open: gh.OpenPull, listed: gh.OpenPull[]) => {
   const ref = `refs/remotes/origin/${open.head}`;
   if (!(await hasRef(cwd, ref))) {
@@ -264,7 +263,6 @@ export const trainTick = async ({ cwd, github, repo, config = () => loadConfig(c
   if (state === 'AUTO_MERGE' && open) {
     await gh.enableAutoMerge(github, { nodeId: open.nodeId, draft: open.draft });
   }
-  // The train machine waits on a failed train that nothing changed; its riders leave it, so the next tick rebuilds it.
   if (state === 'WAIT' && open && train?.ci === 'failure' && !train.behind) {
     await unloadFailedTrain({ cwd, github, repo }, open.headSha, train.riders, listed);
   }

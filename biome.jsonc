@@ -166,6 +166,11 @@
       "linter": { "rules": { "style": { "useNamedCaptureGroup": "off" }, "nursery": { "noNegatedArrayPredicate": "off" } } }
     },
     {
+      // One declaration per line puts the review site's stylesheet past the line cap; it is split by page, not size.
+      "includes": ["packages/twilight-factory/review-site/*.css"],
+      "linter": { "rules": { "style": { "noExcessiveLinesPerFile": "off" } } }
+    },
+    {
       // A Claude Code mod: `claude-code` is the engine's own module, and its JSX is not React's or Solid's.
       "includes": ["packages/twilight-factory/mod/**"],
       "linter": {
