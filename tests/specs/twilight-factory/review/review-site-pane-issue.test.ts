@@ -1,0 +1,112 @@
+/**
+ * The review site opens an issue inside its tf pane, the right column, from the issue's list row, the way the mod's
+ * issue view takes over its pane; back returns to the list. The standalone `/issues/<N>` page is gone (#2119).
+ */
+import { type ChildProcess, spawn } from 'node:child_process';
+import { existsSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { type Browser, chromium, type Page } from 'playwright-core';
+import { afterAll, beforeAll, expect, onTestFinished, test } from 'vitest';
+
+const WAIT_MS = 15_000;
+const site = new URL('../../../../packages/twilight-factory/review-site/', import.meta.url);
+
+let browser: Browser;
+beforeAll(async () => {
+  browser = await chromium.launch();
+});
+afterAll(async () => {
+  await browser?.close();
+});
+
+const serve = (cwd: string) => {
+  const child: ChildProcess = spawn(cli[0], [...cli.slice(1), 'review-server'], { cwd, stdio: ['ignore', 'pipe', 'pipe'] });
+  onTestFinished(() => {
+    child.kill('SIGKILL');
+  });
+  return new Promise<string>((resolve, reject) => {
+    let out = '';
+    child.stdout?.on('data', chunk => {
+      out += String(chunk);
+      if (out.includes('\n')) {
+        resolve(out.split('\n')[0] ?? '');
+      }
+    });
+    child.on('exit', code => reject(new Error(`review-server exited ${code} before printing a URL`)));
+  });
+};
+
+const SNAPSHOT = {
+  builtAt: new Date().toISOString(),
+  main: { state: 'STOP' },
+  issues: [
+    { number: 5, title: 'Agent at it', state: 'open', status: 'WORKING' },
+    { number: 6, title: 'Nobody yet', state: 'open', status: 'UNCLAIMED', pullRequests: [] },
+  ],
+};
+
+const detail = (number: number) => ({
+  number,
+  title: number === 6 ? 'Nobody yet' : 'Agent at it',
+  url: `https://github.com/thekevinscott/twilightfactory/issues/${number}`,
+  state: 'open',
+  author: 'thekevinscott',
+  labels: [],
+  body: `Body of **${number}**.`,
+  comments: [],
+});
+
+// The loop is stubbed at the browser, so the page reads exactly this snapshot and these issues.
+const openSite = async () => {
+  const cwd = gitRepo();
+  writeFileSync(path.join(cwd, '.twilightfactory.toml'), `[review.server]\nport = ${45_000 + Math.floor(Math.random() * 5000)}\n`);
+  const url = await serve(cwd);
+  const page: Page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
+  onTestFinished(() => page.close());
+  await page.route('**/api/state*', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(SNAPSHOT) }));
+  await page.route('**/api/issue?*', route => {
+    const number = Number(new URL(route.request().url()).searchParams.get('number'));
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(detail(number)) });
+  });
+  await page.goto(url);
+  await page.locator('.mod-pane .issue-row[data-number="6"]').waitFor({ timeout: WAIT_MS });
+  return page;
+};
+
+const pane = (page: Page) => page.locator('.chat .mod-pane');
+
+/** A click on a row swaps the list for that issue in the same pane, with start agent; back brings the list back. */
+test('A click on an issue row opens the issue in the tf pane, and back returns to the list', async () => {
+  const page = await openSite();
+  await pane(page).locator('.issue-row[data-number="6"] .title').click();
+  const heading = pane(page).locator('.issue-view h2');
+  await heading.waitFor({ timeout: WAIT_MS });
+  expect(await heading.textContent()).toBe('#6 Nobody yet');
+  expect(await pane(page).locator('.issue-view strong').textContent()).toBe('6');
+  expect(await pane(page).locator('.issue-view [data-start]').textContent()).toBe('start agent');
+  expect(await pane(page).locator('.issue-row').count()).toBe(0);
+
+  await pane(page).locator('.issue-view [data-back]').click();
+  await pane(page).locator('.issue-row[data-number="6"]').waitFor({ timeout: WAIT_MS });
+  expect(await pane(page).locator('.issue-view').count()).toBe(0);
+}, 60_000);
+
+/** Enter on a focused row opens it, as Enter does in the mod's list; Esc goes back. */
+test('Enter on an issue row opens the issue in the tf pane, and Esc returns to the list', async () => {
+  const page = await openSite();
+  await pane(page).locator('.issue-row[data-number="5"]').focus();
+  await page.keyboard.press('Enter');
+  const heading = pane(page).locator('.issue-view h2');
+  await heading.waitFor({ timeout: WAIT_MS });
+  expect(await heading.textContent()).toBe('#5 Agent at it');
+  expect(await pane(page).locator('.issue-view [data-start]').count()).toBe(0);
+
+  await page.keyboard.press('Escape');
+  await pane(page).locator('.issue-row[data-number="5"]').waitFor({ timeout: WAIT_MS });
+  expect(await pane(page).locator('.issue-view').count()).toBe(0);
+}, 60_000);
+
+/** The issue view lives only in the pane now, so the site ships no separate issue page. */
+test('The review site has no standalone issue page', () => {
+  expect(existsSync(new URL('issue.html', site))).toBe(false);
+});
