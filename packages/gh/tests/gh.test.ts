@@ -1,3 +1,4 @@
+/** Specs for the plain gh functions tf calls: reading runs, starting a run and filing an issue (#32). */
 import { expect, test } from 'vitest';
 import * as gh from '../src/index.js';
 
@@ -52,6 +53,7 @@ const annotations = (message: string) => [[{ message }, { message: 'The operatio
 const timeout = annotations('The job has exceeded the maximum execution time of 30m0s');
 const manualCancel = annotations('The run was canceled by @someone.');
 
+/** GitHub calls a job timeout a cancellation. tf needs it told apart from a run cancelled by hand. */
 test('recentRuns reads a run cancelled by a job timeout as timed_out', async () => {
   const { github } = fakeSequence([
     [{ workflow_runs: [apiRun('Tests (plain)', 3, 'cancelled'), apiRun('Tests (plain)', 2, 'cancelled'), apiRun('Tests (plain)', 1)] }, 200],
@@ -63,6 +65,7 @@ test('recentRuns reads a run cancelled by a job timeout as timed_out', async () 
   expect(await gh.recentRuns(github, repo)).toEqual([run('Tests (plain)', 3, 'timed_out'), run('Tests (plain)', 2, 'cancelled'), run('Tests (plain)', 1)]);
 });
 
+/** Both run kinds dispatch on main, with the kind as the input the workflow names its run by. */
 test.for(['plain', 'measured'] as const)('startRun starts a %s run on main', async kind => {
   const { github, requests } = fake(null, 204);
   await gh.startRun(github, repo, kind);
@@ -75,6 +78,7 @@ test.for(['plain', 'measured'] as const)('startRun starts a %s run on main', asy
   ]);
 });
 
+/** A failed run's issue links back to the run, so whoever picks it up starts from the failure. */
 test('fileIssue opens a red issue pointing at the run', async () => {
   const { github, requests } = fake({ number: 9 }, 201);
   await gh.fileIssue(github, repo, run('Tests (plain)', 7, 'failure'));
@@ -91,6 +95,7 @@ test('fileIssue opens a red issue pointing at the run', async () => {
   ]);
 });
 
+/** An API error rejects instead of being swallowed, so tf can tell a call failed. */
 test('an API error rejects', async () => {
   const { github } = fake({ message: 'Bad credentials' }, 401);
   await expect(gh.recentRuns(github, repo)).rejects.toThrow('Bad credentials');

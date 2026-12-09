@@ -1,3 +1,4 @@
+/** The icon a closed issue fades out with tells a fix from a close without one (#914). */
 import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
@@ -5,7 +6,7 @@ import { claudeVersion, loopJournal, startClaude } from '../../claude-code.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 
-// #41 closes as completed and #40 as not planned, both at once (#914).
+/** #41 closes as completed and #40 as not planned, both at once, so each row must take its own reason (#914). */
 test('An issue closed without a fix fades with 🚫, a fixed one with ✅', async ({ terminal }) => {
   const journal = loopJournal();
   const env = { TF_JOURNAL: journal.file, TF_FADE_HOLD_MS: '8000', TF_FADE_MS: '1000' };

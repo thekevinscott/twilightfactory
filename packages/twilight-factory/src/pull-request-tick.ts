@@ -17,7 +17,7 @@ import {
   pullRequestAgent,
 } from './implementors/pull-request.js';
 import type { Config } from './config.js';
-import { isFeeder } from './train.js';
+import { isFeeder, isTrain } from './train-refs.js';
 import { baseDate, keepHeads, type PullRequestFacts } from './pull-request-facts.js';
 import { knownComments, latest, newComments } from './pull-request-comments.js';
 import { culpritRun, type TrainView, trainViewOf } from './pull-request-train.js';
@@ -105,6 +105,9 @@ export const pullRequestInput = async (
   const view = await (tick.trainView ?? trainViewOf(tick))();
   const feeder = view.train && isFeeder(pr);
   const none = { autoMerge, conflicted: false, newComments: false, culprit: false, stuck: false, issueAgentWorking, feeder };
+  if (view.train && isTrain(pr)) {
+    return { ...none, agentWorking: false, train: true };
+  }
   if (await pullRequestAgentWorking(cwd, pr.head)) {
     return { ...none, agentWorking: true };
   }

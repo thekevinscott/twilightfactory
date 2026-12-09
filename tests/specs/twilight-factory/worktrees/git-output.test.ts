@@ -1,11 +1,12 @@
+/**
+ * A sweep notice marks git's output with a fixed `git failed: `, so a reader can tell it from tf's own reasons (#852).
+ */
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect } from 'vitest';
 import { test } from 'curtaincall/vitest';
-
-// A sweep notice marks git's output with a fixed `git failed: `, so a reader can tell it from tf's own reasons (#852).
 
 const git = (cwd: string, ...args: string[]) =>
   execFileSync('git', ['-c', 'user.name=tf', '-c', 'user.email=tf@example.com', ...args], { cwd, encoding: 'utf8' }).trim();
@@ -22,6 +23,7 @@ const repoWithMerged = (branch: string) => {
   return repo;
 };
 
+/** A locked worktree can't be removed. tf keeps it and shows git's own error after `git failed: `. */
 test("It marks git's error as git output when it cannot remove a merged worktree", async ({ terminal }) => {
   const repo = repoWithMerged('locked');
   git(repo, 'worktree', 'lock', '--reason', 'held', '.worktrees/locked');

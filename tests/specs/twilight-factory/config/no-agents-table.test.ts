@@ -1,3 +1,4 @@
+/** The retired `[agents]` config table (#810). */
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -16,7 +17,7 @@ const repoWith = (config: string) => {
   return path.join(repo, 'src');
 };
 
-// Auto mode is gone (#810), so its [agents] table is a key tf no longer knows.
+/** Auto mode is gone (#810), so its `[agents]` table is a key tf no longer knows and gets the usual unknown-key warning. */
 test('An [agents] table shows the unknown-key warning', async ({ terminal }) => {
   const cwd = repoWith('[agents]\nauto = true\nmax_running = 1\n');
   const { term } = await startTf(terminal, { fixture: 'state/tests-due', cwd, cols: 160, env: { GH_TOKEN: 'gho_footer' } });

@@ -1,3 +1,6 @@
+/**
+ * The pre-push hook refuses unsigned commits before they reach GitHub, where the ruleset would reject them and block the pull request. Each spec runs the hook's command against a throwaway clone (#1270).
+ */
 import { spawnSync } from 'node:child_process';
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -40,11 +43,12 @@ const prePush = (cwd: string, stdin: string) =>
     input: stdin,
   });
 
+/** Without stdin the check can't see which commits the push carries. */
 test('lefthook runs the signed-commits check on pre-push, with the pushed refs on stdin', () => {
   expect(command?.use_stdin).toBe(true);
 });
 
-// The ruleset on this repo rejects unsigned commits, so a push carrying one blocks its pull request (#1270).
+/** The ruleset on this repo rejects unsigned commits, so a push carrying one blocks its pull request (#1270). */
 test('The pre-push hook rejects a push that carries an unsigned commit', () => {
   const { work, head } = repo();
   const result = prePush(work, `refs/heads/main ${head} refs/heads/main ${zero}\n`);
@@ -52,6 +56,7 @@ test('The pre-push hook rejects a push that carries an unsigned commit', () => {
   expect(result.stderr).toContain(head);
 });
 
+/** Commits the remote already has were checked when first pushed, so a new branch on old commits passes. */
 test('The pre-push hook passes a push whose commits are all on the remote already', () => {
   const { work, head } = repo();
   git(work, 'push', '--no-verify', 'origin', 'main');
@@ -59,13 +64,14 @@ test('The pre-push hook passes a push whose commits are all on the remote alread
   expect(result.status).toBe(0);
 });
 
+/** A delete pushes no commits, so there is nothing to check. */
 test('The pre-push hook passes a branch delete', () => {
   const { work, head } = repo();
   const result = prePush(work, `(delete) ${zero} refs/heads/main ${head}\n`);
   expect(result.status).toBe(0);
 });
 
-// A branch that edits the check can't loosen it for its own push: the hook runs main's copy (#1270).
+/** A branch that edits the check can't loosen it for its own push: the hook runs main's copy (#1270). */
 test("The pre-push hook runs origin/main's copy of the check, with the pushed refs on stdin", () => {
   const { work } = repo();
   git(work, 'checkout', '-q', '-b', 'scratch');
@@ -81,7 +87,7 @@ test("The pre-push hook runs origin/main's copy of the check, with the pushed re
   expect(result.stderr).toContain(line.trim());
 });
 
-// The redirect to main's copy can't live in the script itself, or a branch could delete it (#1272).
+/** The redirect to main's copy can't live in the script itself, or a branch could delete it (#1272). */
 test("The pre-push hook ignores a branch's edit to the check while origin/main has one", () => {
   const { work } = repo();
   writeFileSync(join(work, '.lefthook/signed-commits.sh'), 'echo from-main >&2\nexit 3\n');

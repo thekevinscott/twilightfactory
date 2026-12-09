@@ -1,3 +1,4 @@
+/** tf's loop answers reads on its socket from what it already has, without waiting on GitHub (#1352). */
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -23,7 +24,7 @@ const slowGitHub = <T>(first: T) => {
 
 const within = (ms: number, repo: string, pathname: string) => Promise.race([askLoop(repo, 'GET', pathname), sleep(ms, 'no answer', { ref: false })]);
 
-// #1352: the loop's answer waited on GitHub's queue, past the mod's wait, and tf said its running loop did not answer.
+/** The loop's answer used to wait on GitHub's queue, past the mod's wait, and tf said its running loop did not answer (#1352). With GitHub taking 20s, both reads must answer within a second. */
 test("tf's running loop answers state and status reads within a second while GitHub is slow", async () => {
   process.env.XDG_RUNTIME_DIR = mkdtempSync(path.join(tmpdir(), 'tf-runtime-'));
   const repo = 'thekevinscott/loop-answers-at-once';

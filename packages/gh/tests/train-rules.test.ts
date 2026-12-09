@@ -1,3 +1,4 @@
+/** Specs for setUpTrainRules, which sets main's branch rules up for trains so tf can switch a repository to merge = "train" by itself (#1801). */
 import { expect, test } from 'vitest';
 import * as gh from '../src/index.js';
 
@@ -68,6 +69,7 @@ const fakeGitHub = (rulesets: (typeof mainRuleset)[]) => {
 
 const writes = (requests: Request[]) => requests.filter(({ method }) => method !== 'GET');
 
+/** The existing ruleset is updated in place, so its other rules survive. tf never writes classic branch protection. */
 test("It updates main's ruleset to require the train check up to date in place of Main is green, and writes no classic protection", async () => {
   const { fetch, requests } = fakeGitHub([mainRuleset]);
   await gh.setUpTrainRules(gh.client('gho_user', { request: { fetch } }), repo, 'train');
@@ -106,6 +108,7 @@ test("It updates main's ruleset to require the train check up to date in place o
   expect(requests.some(({ url }) => url.includes('/protection'))).toBe(false);
 });
 
+/** Main is green would block every train, so it goes even when the train check is already there (#1808). */
 test('It drops Main is green from a ruleset that already requires the train check (#1808)', async () => {
   const inPlace = {
     ...mainRuleset,
@@ -128,6 +131,7 @@ test('It drops Main is green from a ruleset that already requires the train chec
   expect(body?.rules.find(({ type }) => type === 'required_status_checks')?.parameters?.required_status_checks).toEqual([{ context: 'train' }]);
 });
 
+/** A repository with no ruleset on main gets a new one. */
 test('It creates a ruleset for main when none targets it', async () => {
   const { fetch, requests } = fakeGitHub([]);
   await gh.setUpTrainRules(gh.client('gho_user', { request: { fetch } }), repo, 'train');

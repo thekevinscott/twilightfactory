@@ -1,3 +1,4 @@
+/** Arrow keys on the pane when there are no open issues (#1081). */
 import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
@@ -26,14 +27,14 @@ const start = async (terminal: Parameters<typeof startClaude>[0]) => {
   return term;
 };
 
-// #1081: with no open issues, Up from the prompt did nothing.
+/** With no open issues, Up from the prompt did nothing, so the pane could not be reached by keys (#1081). */
 test('With an empty list, Up from the prompt rings the status', async ({ terminal }) => {
   const term = await start(terminal);
   term.write('\x1b[A');
   await expect.poll(ringed(term)).toEqual([expect.stringMatching(/tests running \(plain\)$/)]);
 }, 60_000);
 
-// #1081: with no list below, Down on the status walked the row left to right.
+/** With no list below, Down on the status walked the row left to right, which made Down act like Right (#1081). */
 test('With an empty list, Down on the status leaves the ring there', async ({ terminal }) => {
   const term = await start(terminal);
   // With no row to ring, Tab gives the pane the keys and the first Down rings the status.

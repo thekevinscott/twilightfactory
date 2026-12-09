@@ -1,3 +1,4 @@
+/** The mod starts no agent on an issue whose commits tf has not pushed yet (#1184). */
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -16,8 +17,10 @@ const holdsFocus = (term: ReturnType<typeof startClaude>, text: string) => () =>
   return cells.length > 0 && cells.every(({ row, col }) => term._getCharAt(row, col).reverse);
 };
 
-// #1184: an agent on #91 committed and finished, and tf has not pushed its commit yet. Starting another agent there
-// would hold the commit back again, so the mod starts none and leaves the state file for tf to deliver.
+/**
+ * An agent on #91 committed and finished, and tf has not pushed its commit yet. Starting another agent there would
+ * hold the commit back again, so the mod starts none and leaves the state file for tf to deliver (#1184).
+ */
 test("Starting an agent on an issue with commits tf hasn't pushed starts none", async ({ terminal }) => {
   const { log } = await proxyRequests();
   const cwd = gitRepo();

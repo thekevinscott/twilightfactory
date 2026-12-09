@@ -1,7 +1,8 @@
+/**
+ * A Skip button beside Mark reviewed leaves the card unreviewed and puts it behind the others in the queue, without
+ * touching the review file (#1506). The page itself is tested in review-site-browser (#1513).
+ */
 import { expect, test } from 'vitest';
-
-// #1506: a Skip button beside Mark reviewed leaves the card unreviewed and puts it
-// back in the queue behind the others; it never touches the review file. The page itself is review-site-browser (#1513).
 
 const site = new URL('../../../../packages/twilight-factory/review-site/', import.meta.url);
 
@@ -29,6 +30,10 @@ const open = {
   pending: false,
 };
 
+/**
+ * Skips are kept in the page, not on disk, so nothing is stored. Skipped cards keep their order among themselves, and a
+ * reviewed card has no Skip button.
+ */
 test('Skip puts an unreviewed card behind the other unreviewed ones and leaves the review file alone', async () => {
   const { order } = await loadDeck();
   const card = await loadCard();

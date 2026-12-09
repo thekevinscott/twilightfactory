@@ -1,3 +1,4 @@
+/** Specs for GitHub reads that stall: each gets 8s, then one more try, so a stalled answer can't hang tf state (#836). */
 import { randomUUID } from 'node:crypto';
 import { expect, test } from 'vitest';
 import * as gh from '../src/index.js';
@@ -25,6 +26,7 @@ const stallsOnce = (where: 'headers' | 'body') => {
 };
 
 for (const where of ['headers', 'body'] as const) {
+  /** A stall can come before the headers or partway through the body. Both need the timeout, or the read hangs (#836). */
   test(`a read whose answer stalls on its ${where} is asked again after the timeout (#836)`, { timeout: 5000 }, async () => {
     const github = stallsOnce(where);
     const client = gh.client(randomUUID(), { request: { fetch: github.fetch } }, { paced: false, timeout: 200 });
@@ -34,6 +36,7 @@ for (const where of ['headers', 'body'] as const) {
   });
 }
 
+/** A read that keeps stalling fails after its second try, so tf state reports an error instead of hanging (#836). */
 test('a read that stalls every time fails after its second try instead of hanging (#836)', { timeout: 5000 }, async () => {
   const calls: string[] = [];
   const fetch = (url: string, init?: RequestInit) => {
@@ -45,6 +48,7 @@ test('a read that stalls every time fails after its second try instead of hangin
   expect(calls).toHaveLength(2);
 });
 
+/** A write may have landed before its answer stalled, so it is never sent again (#836). */
 test('a stalled write is not sent twice (#836)', { timeout: 5000 }, async () => {
   const calls: string[] = [];
   const fetch = (url: string, init?: RequestInit) => {

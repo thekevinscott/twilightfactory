@@ -242,6 +242,9 @@ export const register: Register = on => {
   let modal: string[] = [];
   // Whether the pane draws the list, not the review or an opened issue, as last drawn.
   let listShown = false;
+  // The snapshot the pane last drew from.
+  let lastShown: Snapshot = { issues: [] };
+  const shownForKeys = () => ({ listed: listShown && modal.length === 0, repo: lastShown.repo, issues: lastShown.issues });
   // The row to put the ring back on, if any.
   const follow = (keys: string[]) => {
     const at = session.ringed === undefined ? -1 : drawn.indexOf(session.ringed);
@@ -293,9 +296,9 @@ export const register: Register = on => {
     !(e.ctrl || e.meta || e.shift) && (moved(arrow($, modal, drawn, table, 'down')) || modal.length > 0) ? {} : next(e),
   );
   on('ui.key', { component: 'Pane', requestId: PANE, key: 'return' }, async ($, e, next) =>
-    !(e.ctrl || e.meta || e.shift) && (await enterKey($, session.ringed)) ? {} : next(e),
+    !(e.ctrl || e.meta || e.shift) && enterKey($, session.ringed, shownForKeys().listed) ? {} : next(e),
   );
-  rowActionKeys(on);
+  rowActionKeys(on, shownForKeys);
   on('ui.key', { component: 'Pane', requestId: PANE, key: 'j' }, async ($, e, next) =>
     moved(!(e.ctrl || e.meta) && vimKey($, session.ringed, listShown && modal.length === 0, e)) ? {} : next(e),
   );
@@ -312,6 +315,7 @@ export const register: Register = on => {
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
     const ui = $.ui.resolve(e);
     const shown = await read($, snapshot);
+    lastShown = shown;
     const over = await takeover($, ui, shown, e.props.bodyColumns);
     listShown = !over;
     if (over) {

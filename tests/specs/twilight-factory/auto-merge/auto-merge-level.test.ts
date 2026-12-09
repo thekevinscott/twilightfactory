@@ -1,10 +1,14 @@
+/** tf turning on auto-merge for pull requests that were already open when it started (#434). */
 import { expect, vi } from 'vitest';
 import { test } from 'curtaincall/vitest';
 
 const isEnable = ({ method, url, body }: { method: string; url: string; body: string }) =>
   method === 'POST' && url.endsWith('/graphql') && String(body).includes('enablePullRequestAutoMerge');
 
-// Every pull request is stamped 2020, long before tf starts: #34 already has auto-merge, #35 has none, #36 is a draft.
+/**
+ * Every pull request is stamped 2020, long before tf starts: #34 already has auto-merge, #35 has none, #36 is a draft. Only #35 gets
+ * the mutation, across several refreshes.
+ */
 test('It turns on auto-merge for an open pull request that was opened before tf started', async ({ terminal }) => {
   const requests = await proxyRequests();
   await startTf(terminal, { fixture: 'auto-merge/before-start', log: requests.log, env: { GH_TOKEN: 'gho_auto_merge_level', TF_WATCH_MS: '200' } });

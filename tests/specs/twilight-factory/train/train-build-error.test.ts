@@ -1,3 +1,7 @@
+/**
+ * A feeder that merges cleanly but whose merge commit git can't write is an error, not a conflict (#1905). tf used to
+ * leave it out, push main's head as train, and open nothing, without a word.
+ */
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -5,9 +9,6 @@ import path from 'node:path';
 import { expect, test } from 'vitest';
 import { trainTick } from '../../../../packages/twilight-factory/src/train.ts';
 import { fakeGitHub, type Request, repo } from '../implementors/fakes.ts';
-
-// #1905: a feeder that merges cleanly but whose merge commit git can't write is an error, not a conflict. tf used to
-// leave it out, push main's head as train, and open nothing, without a word.
 
 const git = (cwd: string, ...args: string[]) =>
   execFileSync('git', ['-c', 'user.name=tf', '-c', 'user.email=tf@example.com', '-c', 'commit.gpgsign=false', ...args], { cwd, encoding: 'utf8' }).trim();
@@ -75,6 +76,10 @@ const answering = (head: string) =>
     return {};
   });
 
+/**
+ * A merge that fails for a reason other than a conflict, here a signer that can't sign, must fail loudly with git's
+ * reason. Pushing a train without the pull request would hide the problem.
+ */
 test('A feeder that merges cleanly but whose merge commit git refuses to write fails the tick with git’s reason and pushes no train', async () => {
   const { origin, checkout, head } = repos();
   const github = answering(head);

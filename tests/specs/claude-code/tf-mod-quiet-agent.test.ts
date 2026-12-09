@@ -1,3 +1,7 @@
+/**
+ * A tf-worker subagent whose transcript goes quiet is asked whether it is still working before it is stopped (#1060).
+ * With no answer by TF_HUNG_MS, the mod stops it and its state file is left working with no pid.
+ */
 import { execFileSync } from 'node:child_process';
 import { cpSync, createWriteStream, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -8,12 +12,12 @@ import { test } from 'curtaincall/vitest';
 import { expect, onTestFinished, vi } from 'vitest';
 import { startClaude } from '../../claude-code.ts';
 
-// #1060: a tf-worker subagent whose transcript goes quiet is asked whether it is still working before it is stopped.
-// With no answer by TF_HUNG_MS, the mod stops it and its state file is left working with no pid.
-
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 const root = fileURLToPath(new URL('../../../', import.meta.url));
 
+/**
+ * The fixture's agent runs a minute-long command, and TF_HUNG_MS is 8 seconds. The ping shows in the chat first, then the stop clears the pid and leaves tries at 1.
+ */
 test('It asks a tf-worker subagent whose transcript went quiet whether it is still working, then stops it when no answer comes', async ({ terminal }) => {
   const { log, next } = await proxyRequests();
   const cwd = gitRepo();

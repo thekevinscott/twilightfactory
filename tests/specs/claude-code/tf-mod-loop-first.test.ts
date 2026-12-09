@@ -1,3 +1,6 @@
+/**
+ * The mod starts tf's loop before it asks `tf state` for anything (#724).
+ */
 import { cpSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -17,7 +20,10 @@ const silentTf = () => {
   return path.join(pkg, 'mod');
 };
 
-// A loop that stopped stays stopped if the mod waits on `tf state` first and it never answers (#724).
+/**
+ * With a `tf state` that never answers, the loop's unit still starts. Waiting on state first left a stopped loop stopped
+ * (#724).
+ */
 test("It starts tf's loop without waiting on tf's state", async ({ terminal }) => {
   const { log } = await proxyRequests();
   const systemd = path.join(mkdtempSync(path.join(tmpdir(), 'tf-systemd-')), 'argv');

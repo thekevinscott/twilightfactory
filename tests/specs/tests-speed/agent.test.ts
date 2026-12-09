@@ -1,3 +1,6 @@
+/**
+ * The tests-speed agent's config and brief under agents/tests-speed, read as files (#1354).
+ */
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 
@@ -5,8 +8,9 @@ const AGENT = '../../../agents/tests-speed';
 const path = (file: string) => new URL(`${AGENT}/${file}`, import.meta.url);
 const read = (file: string) => readFileSync(path(file), 'utf8');
 
-// A scheduled agent that looks for ways to speed up the test suite (#1310).
+/** A scheduled agent that looks for ways to speed up the test suite (#1310). */
 describe('The tests-speed agent', () => {
+  /** The scheduled machine starts it from agent.json on its cron, and its findings carry the speed label. */
   test('is scheduled under agents/tests-speed with a cron and a label for its findings', () => {
     expect(existsSync(path('agent.json'))).toBe(true);
     const config: { name: string; cron: string; label: string; disabled?: boolean } = JSON.parse(read('agent.json'));
@@ -16,6 +20,7 @@ describe('The tests-speed agent', () => {
     expect(config.disabled).toBeUndefined();
   });
 
+  /** The brief points at the median script and the startup budget, and quotes Kevin's 1s median target. */
   test("reads main's timings and keeps Kevin's 1s median target in view", () => {
     expect(existsSync(path('system.md'))).toBe(true);
     const brief = read('system.md');
@@ -25,7 +30,7 @@ describe('The tests-speed agent', () => {
     expect(brief).toContain('.state/issues/');
   });
 
-  // #1395: tf fetches the runs into the worktree; agents never run the gh CLI.
+  /** tf fetches the runs into the worktree; agents never run the gh CLI (#1395). */
   test('reads the runs tf put in its worktree, not the gh CLI', () => {
     const brief = read('system.md');
     expect(brief).toContain('.state/runs/');

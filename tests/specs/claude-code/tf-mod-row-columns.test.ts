@@ -1,3 +1,6 @@
+/**
+ * Every row of the pane lines up its emoji, dot and text in fixed columns, so the list reads as a table (#961).
+ */
 import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
@@ -24,6 +27,7 @@ const start = async (terminal: Parameters<typeof startClaude>[0]) => {
   return term;
 };
 
+/** An unclaimed issue leaves its emoji blank and shows an empty dot, yet its dot and text still sit under the status row's. */
 test('Each row draws its emoji, then a dot, then its text, each in a column of its own', async ({ terminal }) => {
   const term = await start(terminal);
   await expectTerminal(term.getByText(/🟢 +● +tests running/)).toBeVisible({ timeout: 15_000 });
@@ -33,6 +37,10 @@ test('Each row draws its emoji, then a dot, then its text, each in a column of i
   expect(column(term, '#90 Open since last week')).toBe(column(term, 'tests running'));
 }, 60_000);
 
+/**
+ * Starting an agent with `a` turns the dot into a spinner beside a robot. The spinner is held to its first frame, and the
+ * title must not shift.
+ */
 test('The dot spins on a row whose agent is at work', async ({ terminal }) => {
   const term = await start(terminal);
   term.write('\x18');

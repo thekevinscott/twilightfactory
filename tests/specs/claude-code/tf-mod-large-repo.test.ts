@@ -1,3 +1,7 @@
+/**
+ * The pane must still draw in a repository with thousands of open issues and pull requests (#1437). Claude Code skips a
+ * render whose tree passes 20000 nodes, which once left the pane blank (#870).
+ */
 import { cpSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -71,7 +75,10 @@ const settle = () =>
     setTimeout(resolve, 3000);
   });
 
-// The host skips a ui.render whose tree passes 20000 nodes and says so in the pane (#870, #1437).
+/**
+ * The issue-table fixture with 2000 issues and 2000 pull requests; 400 of each fit under the cap even with every row
+ * drawn. Claude Code skips a ui.render whose tree passes 20000 nodes and says so in the pane (#870, #1437).
+ */
 test('With thousands of issues and pull requests, the pane draws and no render is skipped', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const term = startClaude(terminal, { mod, env: { ...proxyEnv(largeFixture(), log), GH_TOKEN: 'gho_mod' }, cols: 160, cwd: gitRepo() });

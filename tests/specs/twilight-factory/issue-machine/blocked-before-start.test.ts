@@ -1,12 +1,13 @@
+/**
+ * An orchestrator files an issue, then links its blocker a second later. tf starts an agent only on a tick, so a
+ * blocked-by link that lands between the opened event and the tick reaches the machine before any start (#1813).
+ */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { expect, test } from 'vitest';
 import { issueMachines } from '../../../../packages/twilight-factory/src/issue-machines.ts';
 import { writeSetting } from '../../../../packages/twilight-factory/src/settings.ts';
 import { checkout, fakeGitHub, repo } from '../implementors/fakes.ts';
-
-// #1813: an orchestrator files an issue, then links its blocker a second later. tf starts an agent only on a tick, so
-// a blocked-by link that lands between the issue's opened event and the tick reaches the machine before any start.
 
 type Handler = (event: { type: string; key: string; data: unknown; via: 'poll' }) => unknown;
 
@@ -38,6 +39,10 @@ const issue = (number: number, blockedBy = 0) => ({
   blockedBy,
 });
 
+/**
+ * tf used to start an agent as soon as the opened event arrived, so a blocker linked seconds later came too late. With
+ * auto-pickup on, the issue must still get no agent.
+ */
 test('An issue whose blocked-by link lands one tick before auto-pickup would start it gets no agent', async () => {
   const { cwd } = checkout();
   await writeSetting(cwd, 'auto-pickup', true);

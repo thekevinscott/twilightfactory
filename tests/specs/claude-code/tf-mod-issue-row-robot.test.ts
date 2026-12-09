@@ -1,3 +1,4 @@
+/** An issue row shows a robot while its agent works (#659). */
 import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
@@ -13,7 +14,10 @@ const holdsFocus = (term: ReturnType<typeof startClaude>, text: string) => () =>
   return cells.length > 0 && cells.every(({ row, col }) => term._getCharAt(row, col).reverse);
 };
 
-// The fixture records no model answers, so the agent keeps retrying and stays at work.
+/**
+ * The row shows at a glance which issues have an agent at work. The fixture records no model answers, so the agent
+ * keeps retrying and stays at work (#659).
+ */
 test('It shows a robot on an issue row while the agent started on it works', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const term = startClaude(terminal, { mod, env: { ...proxyEnv('claude-code/issue-view', log), GH_TOKEN: 'gho_mod' }, cols: 160, cwd: gitRepo() });

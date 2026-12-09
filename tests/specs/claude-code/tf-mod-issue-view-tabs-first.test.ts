@@ -1,3 +1,6 @@
+/**
+ * The issue view puts its tabs at the top and shows the issue's title and byline only on the Issue tab (#994).
+ */
 import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
@@ -14,7 +17,10 @@ const holdsFocus = (term: ReturnType<typeof startClaude>, text: string) => () =>
 
 const firstRow = (term: ReturnType<typeof startClaude>, text: string) => Math.min(...term.getByText(text).cells.map(({ row }) => row));
 
-// Issue #91 in the claude-code/issue-tabs fixture is by thekevinbot, labeled bug, with pull request #95 open.
+/**
+ * Issue #91 in the claude-code/issue-tabs fixture is by thekevinbot, labeled bug, with pull request #95 open. On the PR
+ * tab the issue's byline would describe the wrong thing, so it goes.
+ */
 test('The issue view draws its tabs above the issue title and byline, which show only on the Issue tab (#994)', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const term = startClaude(terminal, { mod, env: { ...proxyEnv('claude-code/issue-tabs', log), GH_TOKEN: 'gho_mod' }, cols: 160, cwd: gitRepo() });
