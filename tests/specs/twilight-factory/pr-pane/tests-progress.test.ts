@@ -1,3 +1,4 @@
+/** The status row's progress for a running tests run: elapsed time against how long the last green run took (#1023). */
 import { cpSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -34,9 +35,11 @@ const fixture = (elapsed: number) => {
 const statusRow = async (terminal, elapsed: number) =>
   (await startTf(terminal, { fixture: fixture(elapsed), env: { GH_TOKEN: 'gho_progress' }, cols: 120 })).term;
 
+/** At 1:10 of a run whose last green one took 3:20, the row shows both, so Kevin can tell how far along it is. */
 test("It shows a running tests run's elapsed time against the last green run's duration", async ({ terminal }) =>
   waitForStatus(await statusRow(terminal, 70), /tests running \(plain\) · 1:\d\d \/ ~3:20/));
 
+/** Once a run passes the last green run's time, the estimate is meaningless, so only the elapsed time shows. */
 test("It shows the elapsed time alone once a running tests run passes the last green run's duration", async ({ terminal }) => {
   const term = await waitForStatus(await statusRow(terminal, 600), /tests running \(plain\) · 10:\d\d/);
   await expectTerminal(term.getByText('~3:20')).notToBeVisible();

@@ -1,3 +1,7 @@
+/**
+ * The mod follows the loop's journal from the repository it already knows, so a `tf state` that never answers (#1209)
+ * does not block agent starts (#1218).
+ */
 import { execFileSync } from 'node:child_process';
 import { cpSync, createWriteStream, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -6,9 +10,6 @@ import { fileURLToPath } from 'node:url';
 import { test } from 'curtaincall/vitest';
 import { expect, onTestFinished, vi } from 'vitest';
 import { startClaude } from '../../claude-code.ts';
-
-// #1218: the mod follows the loop's journal from the repository it already knows, so a `tf state` that never
-// answers (#1209) does not keep the loop's start requests from becoming agents.
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 const root = fileURLToPath(new URL('../../../', import.meta.url));
@@ -26,6 +27,10 @@ const modWithHangingState = () => {
   return path.join(pkg, 'mod');
 };
 
+/**
+ * With `tf state` hung, the mod still reads the journal and runs the agent to complete, so one stuck command cannot
+ * stall every agent (#1218).
+ */
 test("A start request in the loop's journal runs its agent while tf state never answers", async ({ terminal }) => {
   const { log } = await proxyRequests();
   const cwd = gitRepo();

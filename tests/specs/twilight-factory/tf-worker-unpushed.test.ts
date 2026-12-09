@@ -1,12 +1,13 @@
+/**
+ * An agent that died with a commit tf had not pushed yet was started again, and the new run reset it away. tf-worker's guard refuses
+ * a reset that drops a commit not on origin (#1551).
+ */
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from 'vitest';
-
-// #1551: an agent that died with a commit tf had not pushed yet was started again, and the new run reset it away.
-// tf-worker's guard refuses a reset that drops a commit not on origin.
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));
 const guard = `${root}packages/twilight-factory/mod/worker/tf-worker-guard.mjs`;
@@ -37,6 +38,10 @@ const deadAgentWorktree = () => {
 const run = (cwd: string, command: string) =>
   spawnSync('node', [guard], { cwd, input: JSON.stringify({ tool_name: 'Bash', cwd, tool_input: { command } }), encoding: 'utf8' });
 
+/**
+ * Any reset that moves the branch below its unpushed commit is refused with a message saying so, including a fetch then reset to
+ * `origin/main`.
+ */
 test.each([
   'git reset --hard origin/main',
   'git reset --hard HEAD~1',
@@ -49,6 +54,7 @@ test.each([
   expect(status).toBe(2);
 });
 
+/** Resets that keep the commit, an amend, or a rebase that carries it along still pass. */
 test.each(['git reset --hard', 'git reset HEAD spec.test.ts', 'git reset -- spec.test.ts', 'git commit --amend --no-edit', 'git rebase origin/main'])(
   'The guard lets %s through on a branch with an unpushed commit',
   command => {

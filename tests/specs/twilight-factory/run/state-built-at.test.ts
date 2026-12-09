@@ -1,3 +1,4 @@
+/** A state answer from tf's loop says when its snapshot was built (#1238). */
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -11,7 +12,7 @@ afterEach(() => {
   }
 });
 
-// #1238: a read may answer with an earlier snapshot, so the answer says when it was built.
+/** A read may answer with an earlier snapshot, so the answer carries `builtAt` and the screen can tell how old it is (#1238). */
 test("tf's loop answers a state read with the time its snapshot was built", async () => {
   process.env.XDG_RUNTIME_DIR = mkdtempSync(path.join(tmpdir(), 'tf-runtime-'));
   const repo = 'thekevinscott/state-built-at';

@@ -1,3 +1,6 @@
+/**
+ * `tf run` says when GitHub moved. The Claude Code mod follows its journal and refreshes on each `changed:` line (#670).
+ */
 import { type ChildProcess, spawn } from 'node:child_process';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { afterEach, expect, test } from 'vitest';
@@ -9,7 +12,7 @@ afterEach(() => {
   }
 });
 
-// The Claude Code mod follows `tf run`'s journal and refreshes on each `changed:` line, so the loop says when GitHub moved (#670).
+/** A new open issue list from GitHub prints a new `changed: issues` line, so the pane refreshes without polling of its own (#670). */
 test('tf run prints changed: issues each time GitHub answers a different open issue list', async () => {
   const { log } = await proxyRequests();
   const env = { ...process.env, ...proxyEnv('pr-pane/fading', log), GH_TOKEN: 'gho_run', TF_WATCH_MS: '200', XDG_RUNTIME_DIR: runtimeDir() };

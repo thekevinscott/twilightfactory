@@ -16,6 +16,8 @@ Every feature and fix starts with a failing test.
 
 Work with no behaviour to test, such as docs or a refactor covered by existing specs, says so in one line under `Red:` instead. This is soft: nothing blocks a PR without it.
 
+Every spec file and every `describe` and `test` in it carries a leading `/** */` doc comment: what it checks, why it exists, and the issue it came from as `#N`. The file's comment opens the file, before its imports. The docs' internals pages show this prose (#1969), so write it for a reader who doesn't know the code. A new folder under `tests/specs/`, or a package with tests, gets a `README.md` beside them for its area's intro page. `tests/specs/docs/spec-prose.test.ts` fails on any test without one.
+
 Step 2 is the one local run we recommend. Run any other spec on GitHub Actions with `tf test` (#1650), below. It is a recommendation, not a rule: nothing blocks a local run. One local spec run can take minutes, and a fixer that ran fifteen in a row spent most of its hour on them (#1692). Never run the full suite locally: CI is the source of truth, and speed and memory numbers are only accurate there.
 
 Run one test by its name with vitest's `-t` filter, or one file by its path:

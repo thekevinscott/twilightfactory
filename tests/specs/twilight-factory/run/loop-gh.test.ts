@@ -1,3 +1,6 @@
+/**
+ * `tf state` and `tf status` ask the running loop instead of reading GitHub themselves. The loop holds tf's one GitHub client (#1158). The commands get a proxy session of their own, so their requests log apart from the loop's.
+ */
 import { type ChildProcess, execFile, spawn, spawnSync } from 'node:child_process';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -45,7 +48,7 @@ const loop = async (fixture: string) => {
   return { tf, commandLog };
 };
 
-// The loop holds tf's one gh; `tf state` asks the loop instead of reading GitHub itself (#1158).
+/** The command's own request log stays empty, so a screen refresh costs no GitHub calls (#1158). */
 test("tf state answers from the loop's gh without reading GitHub itself", async () => {
   const { tf, commandLog } = await loop('pr-pane/recent');
   const state = async () => JSON.parse((await tf('state', '--json')) ?? 'null');
@@ -54,6 +57,7 @@ test("tf state answers from the loop's gh without reading GitHub itself", async 
   expect(requestLog(commandLog)).toEqual([]);
 }, 30_000);
 
+/** Same as `tf state`: the status text comes from the loop, and the command makes no GitHub calls of its own. */
 test("tf status answers from the loop's gh without reading GitHub itself", async () => {
   const { tf, commandLog } = await loop('chat-context/repo');
   await expect

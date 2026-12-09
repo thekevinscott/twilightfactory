@@ -1,3 +1,7 @@
+/**
+ * A finished agent's pull request opens within seconds, even while the loop's background sweep is busy with GitHub
+ * (#1324).
+ */
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, test, vi } from 'vitest';
@@ -26,8 +30,11 @@ const answer = ({ url, body }: Request) => {
   return { data: {} };
 };
 
-// #1324: once a minute the loop checks every issue worktree for a superseded pull request, one GraphQL read each. The
-// throttle spaces GraphQL calls a second apart, so with 35 worktrees an agent that finished waited about half a minute.
+/**
+ * Once a minute the loop checks every issue worktree for a superseded pull request, one GraphQL read each (#1324). The
+ * throttle spaced those a second apart, so with 35 worktrees a finished agent waited about half a minute. Its delivery
+ * must not queue behind the sweep.
+ */
 test("An agent's PR opens within seconds of its state file turning complete while the loop checks every worktree", { timeout: 60_000 }, async () => {
   const { cwd } = checkout();
   const requests: Request[] = [];

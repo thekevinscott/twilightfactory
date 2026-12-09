@@ -1,3 +1,6 @@
+/**
+ * The train-tests workflow runs the suite only on train pull requests and reports the one required "Train tests" check. Feeder pull requests run nothing, since the train tests them in a batch (#1798, #1800).
+ */
 import { existsSync, readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import { parse } from 'yaml';
@@ -106,17 +109,20 @@ const pr = (headRef: string) => ({ headRef, event: 'pull_request' });
 const train = () => workflow('train-tests.yml');
 const callIf = () => Object.values(train().jobs).find(job => job.uses === './.github/workflows/tests.yml')?.if ?? "''";
 
+/** GitHub runs this workflow on every pull request into main; the jobs decide which ones test. */
 test('Pull requests into main trigger the train tests workflow', () => {
   expect(Object.keys(train().on)).toEqual(['pull_request']);
   expect(train().on.pull_request?.branches).toEqual(['main']);
 });
 
+/** tests.yml is reused through workflow_call, so the train and its fix trains run the same suite as main. */
 test('A pull request from train or a train fix runs tests.yml', () => {
   expect(workflow('tests.yml').on).toHaveProperty('workflow_call');
   expect(evaluate(callIf(), pr('train'))).toBe(true);
   expect(evaluate(callIf(), pr('train-fix-12'))).toBe(true);
 });
 
+/** A feeder rides the train, so testing it alone would spend runners for nothing. Its branch name must not match by prefix alone. */
 test('A feeder pull request runs no tests', () => {
   expect(evaluate(callIf(), pr('issue-1800'))).toBe(false);
   expect(evaluate(callIf(), pr('trainee'))).toBe(false);
@@ -125,6 +131,7 @@ test('A feeder pull request runs no tests', () => {
 
 const nameOf = ([id, job]: [string, Job], headRef: string) => (job.name?.includes('${{') ? String(evaluate(job.name, pr(headRef))) : (job.name ?? id));
 
+/** "Train tests" is the one required check. A skipped job counts as passed for it, so a feeder's skipped job must carry another name. */
 test('A train pull request reports the stable "Train tests" check, and a feeder never does', () => {
   const checks = Object.entries(train().jobs).filter(([, job]) => job.uses === undefined);
   const reported = (headRef: string) =>

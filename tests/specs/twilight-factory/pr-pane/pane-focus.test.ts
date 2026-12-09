@@ -1,3 +1,7 @@
+/**
+ * The pane's bottom rule shows when the pane has focus, with the keys it takes and a new colour, so Kevin knows where
+ * his keys go (#236).
+ */
 import { expect } from 'vitest';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
@@ -18,6 +22,7 @@ const ruleLine = (term: Term) => term.getViewableBuffer()[ruleRow(term)].join(''
 // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall has no public way to read a cell's color
 const ruleColor = (term: Term) => term._getCharAt(ruleRow(term), 0).fg;
 
+/** The hint is only there while the pane has focus. Without focus the rule is a plain line. */
 test('The bottom rule shows the keys while the pane has focus, and drops them when it gives focus back', async ({ terminal }) => {
   const term = await pane(terminal);
   expect(ruleLine(term)).toMatch(/^─+$/);
@@ -28,6 +33,7 @@ test('The bottom rule shows the keys while the pane has focus, and drops them wh
   await expect.poll(() => ruleLine(term)).toMatch(/^─+$/);
 });
 
+/** The colour change is a second sign of focus, and it reverts when Down hands focus back. */
 test('The bottom rule changes color while the pane has focus, and changes back when it gives focus back', async ({ terminal }) => {
   const term = await pane(terminal);
   const unfocused = ruleColor(term);

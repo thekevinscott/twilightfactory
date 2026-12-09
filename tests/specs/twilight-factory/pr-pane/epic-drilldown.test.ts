@@ -1,3 +1,6 @@
+/**
+ * The drilldown of an epic, which lists its sub-issues with their state and agents so Kevin can see an epic's progress in one place (#331).
+ */
 import { cpSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -31,7 +34,7 @@ const openEpic = async (term: Term, epic: string) => {
   term.keyEnter();
 };
 
-// The pr-pane/epics fixture: epic #120 with sub-issues #121 and #122 (open) and #123 (closed).
+/** The pr-pane/epics fixture: epic #120 with sub-issues #121 and #122 (open) and #123 (closed). Progress counts the closed one. */
 test("An epic's drilldown lists its sub-issues with their state and the epic's progress", async ({ terminal }) => {
   const { term } = await startTf(terminal, { fixture: 'pr-pane/epics', env: { GH_TOKEN: 'gho_epics' }, cols: 120, rows: 40 });
   await openEpic(term, '#120');
@@ -42,6 +45,7 @@ test("An epic's drilldown lists its sub-issues with their state and the epic's p
   await expectTerminal(term.getByText(/#123\s+✅\s+Finished child task/)).toBeVisible();
 });
 
+/** A sub-issue is a plain issue, so its drilldown shows its body and no list of its own. */
 test("A sub-issue's drilldown has no sub-issue list", async ({ terminal }) => {
   const { term } = await startTf(terminal, { fixture: 'pr-pane/epics', env: { GH_TOKEN: 'gho_epics' }, cols: 120, rows: 40 });
   await openEpic(term, '#120');
@@ -58,7 +62,10 @@ test("A sub-issue's drilldown has no sub-issue list", async ({ terminal }) => {
   await expectTerminal(term.getByText('Sub-issues')).notToBeVisible();
 });
 
-// pr-pane/epic-agents is pr-pane/epics with a fake model whose every turn runs `sleep 5`, so the agent on #121 keeps working.
+/**
+ * pr-pane/epic-agents is pr-pane/epics with a fake model whose every turn runs `sleep 5`, so the agent on #121 keeps working.
+ * The drilldown shows that agent, so work under a collapsed epic isn't hidden.
+ */
 test("An epic's drilldown marks the sub-issues an agent is working on with 🟡", async ({ terminal }) => {
   const { term } = await startTf(terminal, {
     fixture: 'pr-pane/epic-agents',

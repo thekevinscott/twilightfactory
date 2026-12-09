@@ -1,3 +1,4 @@
+/** The issue view shows the issue's agent and opens its session (#592). */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -15,8 +16,10 @@ const holdsFocus = (term: ReturnType<typeof startClaude>, text: string) => () =>
   return cells.length > 0 && cells.every(({ row, col }) => term._getCharAt(row, col).reverse);
 };
 
-// The fake model starts a background agent described as `issue #91`, and every later request, the agent's and main's,
-// runs a command that waits a minute, so the agent is still running while the spec looks at it.
+/**
+ * The fake model starts a background agent described as `issue #91`, and every later request, the agent's and main's,
+ * runs a command that waits a minute, so the agent is still running while the spec looks at it (#592).
+ */
 test("It shows the issue's agent in the issue view and opens its session on Enter", async ({ terminal }) => {
   const { log } = await proxyRequests();
   const cwd = gitRepo();

@@ -1,3 +1,4 @@
+/** Repeated start requests for one issue start only one subagent (#1854). */
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -8,15 +9,16 @@ import { test } from 'curtaincall/vitest';
 import { expect, vi } from 'vitest';
 import { loopJournal, startClaude } from '../../claude-code.ts';
 
-// #1854: while GitHub is slow, the loop's wait for the state file to say working runs out, and each next tick asks
-// for the issue's agent again. The fixture's GitHub answers the first task read with a secondary rate limit, so the
-// first start takes over 3s. Those later asks start no second subagent on the issue.
-
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 
 const TICKS = 3;
 const TICK_MS = 1000;
 
+/**
+ * While GitHub is slow, the loop's wait for the state file to say working runs out, and each next tick asks for the
+ * issue's agent again. The fixture's GitHub answers the first task read with a secondary rate limit, so the first
+ * start takes over 3s, and the later asks must not start a second agent (#1854).
+ */
 test('Several ticks asking for an issue agent that is starting or working start only one subagent', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const cwd = gitRepo();

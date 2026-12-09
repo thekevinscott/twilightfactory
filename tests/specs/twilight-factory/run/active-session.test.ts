@@ -1,3 +1,6 @@
+/**
+ * Which Claude Code session may write through tf's loop. Only one session in a repository acts at a time, so two screens can't issue clashing writes (#623).
+ */
 import { type ChildProcess, spawn, spawnSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -34,11 +37,13 @@ const loop = async () => {
   return { tf };
 };
 
+/** Two sessions run in the repository: pid 1 and this test's own. The oldest one wins, so the choice is stable while it lives. */
 test("tf's loop names the oldest live session in the repository the active one", async () => {
   const { tf } = await loop();
   await expect.poll(() => tf('active', '--json').stdout, { timeout: 15_000 }).toBe('{"session":"1"}\n');
 });
 
+/** A write from any other session fails with a message naming the active one, so a second screen can't act behind its back. */
 test("tf's loop honors a write from the active session and refuses one from any other", async () => {
   const { tf } = await loop();
   await expect.poll(() => tf('active', '--json').status, { timeout: 15_000 }).toBe(0);
@@ -48,7 +53,7 @@ test("tf's loop honors a write from the active session and refuses one from any 
   expect(refused.stderr).toContain('read-only: session 1 is active');
 });
 
-// The mod's x key asks for `close` (#1062).
+/** The mod's x key asks for `close` (#1062), and it must go through for the active session like any other write. */
 test("tf's loop honors the close write from the active session", async () => {
   const { tf } = await loop();
   await expect.poll(() => tf('active', '--json').status, { timeout: 15_000 }).toBe(0);

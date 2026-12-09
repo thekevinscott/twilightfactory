@@ -1,3 +1,6 @@
+/**
+ * A loop unit that stays loaded keeps the session's SSH command across systemd's restarts (#1404).
+ */
 import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -8,8 +11,10 @@ import { startClaude, systemdCalls } from '../../claude-code.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 
-// A loaded loop unit made without the key starts with the user manager's copy, which the mod unsets after. systemd's
-// restart on new code then runs the loop with no key (#1404).
+/**
+ * A loaded unit made without the key starts with the user manager's copy, which the mod unsets after, so systemd's restart
+ * on new code ran the loop with no key (#1404). A drop-in on the unit keeps the key.
+ */
 test("It gives a loaded loop unit the session's SSH command, so systemd's restart on new code keeps it", async ({ terminal }) => {
   const { log } = await proxyRequests();
   const systemd = path.join(mkdtempSync(path.join(tmpdir(), 'tf-systemd-')), 'argv');

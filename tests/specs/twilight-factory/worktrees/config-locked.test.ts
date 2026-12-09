@@ -1,3 +1,4 @@
+/** Creating worktrees while another git process holds `.git/config`'s lock (#1815). */
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -18,7 +19,7 @@ const repoWithOrigin = () => {
   return repo;
 };
 
-// #1815: another git process writing .git/config at the same moment made tf's worktree adds fail on its lock.
+/** Another git process writing `.git/config` at the same moment made tf's worktree adds fail on its lock (#1815). The lock is held for 500ms, and all three adds must still succeed with their upstream set. */
 test('tf starting several issues in one tick creates every worktree with no git error while another process holds .git/config', async () => {
   const repo = repoWithOrigin();
   const lock = path.join(repo, '.git', 'config.lock');
