@@ -1,25 +1,36 @@
 import { atom, read, update } from 'claude-code';
 import type { EngineInterface, UiPressArgument } from 'claude-code';
 
-import { DISCLOSURE_CELLS, EMPTY, FULL, LEAD_CELLS, lead } from './columns';
-import type { Style } from './columns';
+import { DISCLOSURE_CELLS, LEAD_CELLS, lead } from './columns';
 import { TICK_MS, hex, spinFrame } from './fade';
 import { owns, startable } from './issue';
 import { runJson } from './failure';
-import { STATUS_ICONS, cliPath, row, rowIcon } from './format';
-import { PANE, TITLE, cellOf, drawnKey, resize, session, treeRowKey, treeRows } from './pane';
+import { cliPath } from './format';
+import { PANE, TITLE, cellOf, drawnKey, resize, session, treeRowKey } from './pane';
+import {
+  ISSUE_HEADER,
+  PR_HEADER,
+  SUB_INDENT,
+  closedToggleText,
+  epicMark,
+  hasPullRequest,
+  isEpicRow,
+  issueDot,
+  issueDotStyle,
+  issueEmoji,
+  pullRequestLabel,
+  row,
+  treeRows,
+} from './pane-look';
+import type { Style } from './pane-look';
 import type { Render$, Ui } from './pane';
-import { cellKeys, closedToggleKey, hasPullRequest, isEpicRow, prKey, pullRequestLabel } from './table';
+import { cellKeys, closedToggleKey, prKey } from './table';
 import type { Fading, Issue, IssueDetail, Opened, Running, Snapshot, Tab } from '../types';
 
 const agents = atom({ plugin: 'tf', key: 'agents' } as const, [] as Running[], { shape: 'agents-2' });
 const fading = atom({ plugin: 'tf', key: 'fading' } as const, { now: 0, issues: [] } as Fading, { shape: 'fading-1' });
 const opened = atom({ plugin: 'tf', key: 'opened' } as const, { number: 0 } as Opened, { shape: 'opened-1' });
 const snapshot = atom({ plugin: 'tf', key: 'snapshot' } as const, { issues: [] } as Snapshot, { shape: 'snapshot-2' });
-
-const SUB_INDENT = ' '.repeat(2);
-const ISSUE_HEADER = 'Issue';
-const PR_HEADER = 'PR';
 
 let ticking: { cancel: () => void } | undefined;
 
@@ -59,47 +70,25 @@ async function spinning($: EngineInterface) {
   return session.spinFrame === undefined && (session.busy.size > 0 || anySpins(await read($, agents), (await read($, snapshot)).issues));
 }
 
-const unclaimed = (issue: Issue) => issue.state === 'open' && !issue.atWork && rowIcon(issue) === STATUS_ICONS.UNCLAIMED;
-
-// An unclaimed issue shows no emoji and an empty dot; an agent at work spins the dot (#961).
-const emojiOf = (issue: Issue) => (unclaimed(issue) ? '' : rowIcon(issue));
+// An agent at work spins the dot (#961).
 // A row whose x or a is under way spins its dot yellow until the action's toast (#1070).
 const busy = (issue: Issue) => session.busy.has(`#${issue.number}`);
 const dotOf = (issue: Issue, now: number, live: Running[]) => {
   if (busy(issue) || spins(live)(issue)) {
     return spinFrame(now, session.spinFrame);
   }
-  return unclaimed(issue) ? EMPTY : FULL;
+  return issueDot(issue);
 };
-
-// By state, not glyph, so the dot stays dim when the icon changes (#1011).
-const inReview = (issue: Issue) => issue.state === 'open' && issue.status === 'PR';
-
-const FIXED = STATUS_ICONS.MERGED ?? '';
-const NOT_PLANNED = STATUS_ICONS.CLOSED ?? '';
 
 // Theme names, so the dot follows Claude Code's light and dark themes (#992).
-const DOT_COLORS: Record<string, Style> = {
-  '🙋': { color: 'warning' },
-  '❌': { color: 'error' },
-  '🚀': { color: 'success' },
-  [FIXED]: { color: 'success' },
-  [NOT_PLANNED]: { dimColor: true },
-};
-const dotStyle = (issue: Issue, style: Style, live: Running[]) => {
+const dotStyle = (issue: Issue, style: Style, live: Running[]): Style => {
   if (busy(issue)) {
     return { color: 'warning' };
   }
-  if (style.color) {
-    return style;
-  }
-  if (spins(live)(issue)) {
+  if (!style.color && spins(live)(issue)) {
     return { color: 'suggestion' };
   }
-  if (unclaimed(issue) || inReview(issue)) {
-    return { dimColor: true };
-  }
-  return DOT_COLORS[rowIcon(issue)] ?? style;
+  return issueDotStyle(issue, style);
 };
 
 const gone = (previous: Issue[], current: Issue[], known: Set<number>) => {
@@ -214,14 +203,13 @@ function closedToggle(
   first: boolean,
   pick: (press: UiPressArgument) => Promise<void>,
 ) {
-  const closed = (epic.subIssues ?? []).filter(sub => sub.state === 'closed').length;
   const key = closedToggleKey(epic.number);
   return (
     <Box key={key} flexDirection="row" width={columns} height={1} overflow="hidden">
       <Box width={LEAD_CELLS} flexShrink={0} />
       <Text>{SUB_INDENT}</Text>
       <Button key={drawnKey(key)} plain={true} autoFocus={first || undefined} onPress={pick}>
-        <Text dimColor={true}>{`${shown ? 'hide' : 'show'} ${closed} closed`}</Text>
+        <Text dimColor={true}>{closedToggleText(epic, shown)}</Text>
       </Button>
     </Box>
   );
@@ -283,9 +271,9 @@ export function issueRows(
     return (
       <Box key={`#${issue.number}`} flexDirection="row" width={columns} height={1} overflow="hidden">
         <Box width={DISCLOSURE_CELLS} flexShrink={0}>
-          {isEpicRow(issue, epic) ? <Text {...style}>{open.includes(issue.number) ? '▾' : '▸'}</Text> : null}
+          {isEpicRow(issue, epic) ? <Text {...style}>{epicMark(open.includes(issue.number))}</Text> : null}
         </Box>
-        {lead(ui, emojiOf(issue), dotOf(issue, faded.now, live), style, dotStyle(issue, style, live))}
+        {lead(ui, issueEmoji(issue), dotOf(issue, faded.now, live), style, dotStyle(issue, style, live))}
         {epic === undefined ? null : <Text>{SUB_INDENT}</Text>}
         <Box flexShrink={1} overflow="hidden">
           <Button key={drawnKey(`#${issue.number}`)} plain={true} autoFocus={index === 0 || undefined} onPress={pick}>
