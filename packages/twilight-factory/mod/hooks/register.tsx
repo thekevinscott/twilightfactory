@@ -240,6 +240,8 @@ export const register: Register = on => {
   let table: string[][] = [];
   // The open popover's keys, as last drawn; empty while it is closed.
   let modal: string[] = [];
+  // Whether the pane draws the list, not the review or an opened issue, as last drawn.
+  let listShown = false;
   // The row to put the ring back on, if any.
   const follow = (keys: string[]) => {
     const at = session.ringed === undefined ? -1 : drawn.indexOf(session.ringed);
@@ -295,22 +297,23 @@ export const register: Register = on => {
   );
   rowActionKeys(on);
   on('ui.key', { component: 'Pane', requestId: PANE, key: 'j' }, async ($, e, next) =>
-    moved(!(e.ctrl || e.meta) && (await vimKey($, session.ringed, e))) ? {} : next(e),
+    moved(!(e.ctrl || e.meta) && vimKey($, session.ringed, listShown && modal.length === 0, e)) ? {} : next(e),
   );
   on('ui.key', { component: 'Pane', requestId: PANE, key: 'k' }, async ($, e, next) =>
-    moved(!(e.ctrl || e.meta) && (await vimKey($, session.ringed, e))) ? {} : next(e),
+    moved(!(e.ctrl || e.meta) && vimKey($, session.ringed, listShown && modal.length === 0, e)) ? {} : next(e),
   );
   on('ui.key', { component: 'Pane', requestId: PANE, key: 'g' }, async ($, e, next) =>
-    moved(!(e.ctrl || e.meta) && (await vimKey($, session.ringed, e))) ? {} : next(e),
+    moved(!(e.ctrl || e.meta) && vimKey($, session.ringed, listShown && modal.length === 0, e)) ? {} : next(e),
   );
   on('ui.key', { component: 'Pane', requestId: PANE, key: 'G' }, async ($, e, next) =>
-    moved(!(e.ctrl || e.meta) && (await vimKey($, session.ringed, e))) ? {} : next(e),
+    moved(!(e.ctrl || e.meta) && vimKey($, session.ringed, listShown && modal.length === 0, e)) ? {} : next(e),
   );
 
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
     const ui = $.ui.resolve(e);
     const shown = await read($, snapshot);
     const over = await takeover($, ui, shown, e.props.bodyColumns);
+    listShown = !over;
     if (over) {
       drawn = [];
       table = [];
