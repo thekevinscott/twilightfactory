@@ -31,7 +31,7 @@ async function prompt($: EngineInterface, cwd: string, request: Start) {
   return exitCode === 0 && stdout ? stdout : undefined;
 }
 
-// The agent last started in the worktree: its own kind's, or the issue's, whose fixer a run-ci PR's run goes back to.
+// The agent last started in the worktree: its own kind's, or the issue's.
 async function previousAgent($: EngineInterface, request: Start) {
   for (const file of [request.stateFile, `${request.dir}/.state/agent/agent.json`]) {
     const { agent } = await readState($, file);

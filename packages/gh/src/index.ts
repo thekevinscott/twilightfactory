@@ -1,5 +1,5 @@
 import type { Octokit } from '@octokit/rest';
-import { type Kind, RED_LABEL, RUN_CI_LABEL, type Run, WORKFLOW } from './runs.js';
+import { type Kind, RED_LABEL, type Run, WORKFLOW } from './runs.js';
 
 const split = (repo: string) => {
   const [owner = '', name = ''] = repo.split('/');
@@ -39,12 +39,6 @@ export const closingIssues = async (github: Octokit, repo: string, number: numbe
     repository: { pullRequest: { closingIssuesReferences: { nodes: { number: number }[] } } | null };
   }>(closingIssuesQuery, { ...split(repo), number });
   return result.repository.pullRequest?.closingIssuesReferences.nodes.map(issue => issue.number) ?? [];
-};
-
-export const labelRunCi = async (github: Octokit, repo: string, numbers: number[]): Promise<void> => {
-  for (const number of numbers) {
-    await github.rest.issues.addLabels({ ...split(repo), issue_number: number, labels: [RUN_CI_LABEL] });
-  }
 };
 
 export interface PullRequestDetail {
@@ -164,7 +158,6 @@ export {
   duration,
   headRun,
   isRed,
-  GATE,
   type Kind,
   lastBranchRun,
   lastCompletedRun,
@@ -172,7 +165,6 @@ export {
   openRedIssues,
   PR_WORKFLOW,
   RED_LABEL,
-  RUN_CI_LABEL,
   type Run,
   recentRuns,
   runKind,
@@ -208,7 +200,7 @@ export * from './sign-in.js';
 export * from './waits-on.js';
 export * from './agent-prompts.js';
 export type { Issue, IssueComment, LabeledIssue } from './issue-watchers.js';
-export type { PullRequestCheck, PullRequestHead, PullRequestRun } from './pull-request-head-watchers.js';
+export type { PullRequestHead } from './pull-request-head-watchers.js';
 export type { SubIssueChange } from './sub-issues.js';
 export * from './green-branch.js';
 export * from './train-rules.js';

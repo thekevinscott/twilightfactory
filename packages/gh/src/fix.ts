@@ -1,6 +1,9 @@
 // Whether main's head is the latest fix's code and that fix's own tests.yml run passed, so main needs no run of its own (#498).
 import type { Octokit } from '@octokit/rest';
-import { RUN_CI_LABEL, WORKFLOW } from './index.js';
+import { WORKFLOW } from './index.js';
+
+// Finds fixes merged before #1808 retired the label.
+const RUN_CI_LABEL = 'run-ci';
 
 const split = (repo: string) => {
   const [owner = '', name = ''] = repo.split('/');

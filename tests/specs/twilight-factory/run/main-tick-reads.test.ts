@@ -74,10 +74,3 @@ test("tf run's main machine checks whether the fix passed once across many ticks
   const requests = await ticks(copy('state/fix-passed'), 'gho_main_tick_fix');
   expect(requests.filter(({ url }) => new URL(url).searchParams.get('labels') === 'run-ci')).toHaveLength(1);
 }, 30_000);
-
-// #1469: main failed on aaa, still its head, and red issue #40 is open with #41 closing it. #41 is labeled run-ci once,
-// not on every tick.
-test("tf run's main machine labels a red issue's fix run-ci once across many ticks", async () => {
-  const requests = await ticks('red-fixer/fix-pr', 'gho_main_tick_label');
-  expect(requests.filter(({ method, url }) => method === 'POST' && url.includes('/issues/41/labels'))).toHaveLength(1);
-}, 30_000);

@@ -2,7 +2,7 @@ import * as gh from 'twilight-gh';
 import { type ConflictReactions, conflictPass } from './conflicts.js';
 import { entity, listen } from './entity.js';
 import { githubRepo } from './github-repo.js';
-import { addCheck, addHead, addRun, type PullRequestFacts } from './pull-request-facts.js';
+import { addHead, type PullRequestFacts } from './pull-request-facts.js';
 import { githubToken, type Verification } from './token.js';
 import { loadConfig } from './config.js';
 import { closedBranches, fetchedRef, followGreen, pullMain, sweepWorktrees } from './worktrees.js';
@@ -121,19 +121,7 @@ export const pullRequestEvents = async (
         }),
       );
       if (facts) {
-        stops.push(
-          events.on('pull_request_head', ({ data }) => addHead(facts, data)),
-          events.on('pull_request_run', ({ data }) => {
-            if (addRun(facts, data) && data.run.status === 'completed') {
-              onPullRequest(data.number);
-            }
-          }),
-          events.on('pull_request_check', ({ data }) => {
-            if (addCheck(facts, data)) {
-              onPullRequest(data.number);
-            }
-          }),
-        );
+        stops.push(events.on('pull_request_head', ({ data }) => addHead(facts, data)));
       }
       stops.push(listen(hub, { endpoints: [gh.recentPullsEndpoint, gh.headEndpoint], watch }, closedPass));
       if (conflictsPass) {

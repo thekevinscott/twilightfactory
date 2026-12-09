@@ -1,7 +1,6 @@
 import type { Octokit } from '@octokit/rest';
 import { LRUCache } from 'lru-cache';
 import type { IssuePullRequest } from './fix-pull-requests.js';
-import { RUN_CI_LABEL } from './runs.js';
 
 const split = (repo: string) => {
   const [owner = '', name = ''] = repo.split('/');
@@ -72,14 +71,4 @@ export const openPullRequests = async (github: Octokit, repo: string): Promise<O
     labels: (pr.labels ?? []).map(label => label.name),
     closes: closes.get(pr.number) ?? [],
   }));
-};
-
-// The open pull requests that close one of the `red` issues and lack run-ci: each fixes main, so it opts into its own
-// run. With no red issue there is nothing to read.
-export const redFixes = async (github: Octokit, repo: string, red: number[]): Promise<number[]> => {
-  if (red.length === 0) {
-    return [];
-  }
-  const open = await openPullRequests(github, repo);
-  return open.filter(({ labels, closes }) => !labels.includes(RUN_CI_LABEL) && closes.some(issue => red.includes(issue))).map(({ number }) => number);
 };

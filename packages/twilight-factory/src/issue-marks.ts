@@ -7,9 +7,6 @@ export const ISSUE_ICONS = {
   question: '🙋',
   conflicted: '🩹',
   inReview: '🏷️',
-  testing: '⏳',
-  testsFailed: '❌',
-  merging: '🚀',
   delivering: '📦',
   unclaimed: '● ',
   done: '✅',
@@ -30,11 +27,7 @@ export interface IssueMarks {
   delivering: Set<number>;
   // Issues whose agents ran out of tries, so tf asked Kevin (#514).
   asking: Set<number>;
-  // How the own tests.yml run went on the head of a run-ci pull request that closes the issue (#891).
-  ci: Map<number, FixCi>;
 }
-
-export type FixCi = 'running' | 'failed' | 'passed';
 
 export const noMarks = (): IssueMarks => ({
   working: new Set(),
@@ -43,28 +36,13 @@ export const noMarks = (): IssueMarks => ({
   inReview: new Set(),
   delivering: new Set(),
   asking: new Set(),
-  ci: new Map(),
 });
 
-type RowState =
-  | 'MERGED'
-  | 'CLOSED'
-  | 'NEEDS_KEVIN'
-  | 'WORKING'
-  | 'CONFLICTED'
-  | 'STUCK'
-  | 'TESTING'
-  | 'TESTS_FAILED'
-  | 'MERGING'
-  | 'PR'
-  | 'DELIVERING'
-  | 'UNCLAIMED';
-
-const CI_STATES: Record<FixCi, RowState> = { running: 'TESTING', failed: 'TESTS_FAILED', passed: 'MERGING' };
+type RowState = 'MERGED' | 'CLOSED' | 'NEEDS_KEVIN' | 'WORKING' | 'CONFLICTED' | 'STUCK' | 'PR' | 'DELIVERING' | 'UNCLAIMED';
 
 // One state per row, derived on every render, never stored. First match wins: an agent at work wins over a conflict it
 // is there to fix, and a conflict over a plain open PR.
-export const issueState = (issue: IssueStatus, { working, conflicted, stuck, inReview, delivering, asking, ci }: IssueMarks): RowState => {
+export const issueState = (issue: IssueStatus, { working, conflicted, stuck, inReview, delivering, asking }: IssueMarks): RowState => {
   if (issue.state !== 'open') {
     return issue.stateReason === 'not_planned' ? 'CLOSED' : 'MERGED';
   }
@@ -80,10 +58,6 @@ export const issueState = (issue: IssueStatus, { working, conflicted, stuck, inR
   }
   if (stuck.has(number)) {
     return 'STUCK';
-  }
-  const fix = ci.get(number);
-  if (fix) {
-    return CI_STATES[fix];
   }
   if (inReview.has(number)) {
     return 'PR';
@@ -102,9 +76,6 @@ export const STATE_ICONS: Record<RowState, string> = {
   CONFLICTED: ISSUE_ICONS.conflicted,
   // The pull request's cell says stuck; the row keeps the open pull request's icon.
   STUCK: ISSUE_ICONS.inReview,
-  TESTING: ISSUE_ICONS.testing,
-  TESTS_FAILED: ISSUE_ICONS.testsFailed,
-  MERGING: ISSUE_ICONS.merging,
   PR: ISSUE_ICONS.inReview,
   DELIVERING: ISSUE_ICONS.delivering,
   UNCLAIMED: ISSUE_ICONS.unclaimed,

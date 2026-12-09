@@ -7,7 +7,7 @@ import { loadConfig } from './config.js';
 import { type Input, type MainState, readState } from './current-state.js';
 import { mainLabel, warnings } from './main-label.js';
 import { githubRepo } from './github-repo.js';
-import { type FixCi, type IssueMarks, issueState, noMarks, stateIcon } from './issue-marks.js';
+import { type IssueMarks, issueState, noMarks, stateIcon } from './issue-marks.js';
 import { pausedLine } from './rate-limit.js';
 import { isDue, releaseTag } from './release.js';
 import { appConfigFile, githubToken } from './token.js';
@@ -41,34 +41,6 @@ export interface SignedIn {
   repo: string;
   main?: Input;
 }
-
-const fixCi = (run: gh.Run | null): FixCi | undefined => {
-  if (!run) {
-    return undefined;
-  }
-  if (run.status !== 'completed') {
-    return 'running';
-  }
-  if (run.conclusion === 'success') {
-    return 'passed';
-  }
-  return run.conclusion === 'failure' || run.conclusion === 'timed_out' ? 'failed' : undefined;
-};
-
-// A run-ci pull request is judged by its own tests.yml run, so its issue's icon follows that run (#891).
-const fixRuns = (github: GitHub, repo: string, marks: IssueMarks, details: gh.PullRequestDetail[]) =>
-  Promise.all(
-    details
-      .filter(({ labels, headSha }) => labels.includes(gh.RUN_CI_LABEL) && headSha !== '')
-      .map(async ({ headSha, closes }) => {
-        const ci = fixCi(await gh.headRun(github, repo, headSha).catch(() => null));
-        if (ci) {
-          for (const issue of closes) {
-            marks.ci.set(issue, ci);
-          }
-        }
-      }),
-  );
 
 const asked = (github: GitHub, repo: string, number: number) => gh.issueComments(github, repo, number).then(askedKevin, () => false);
 
@@ -115,9 +87,8 @@ const issueMarks = async (github: GitHub, repo: string, cwd: string) => {
       }
     }
   }
-  await Promise.all([
-    fixRuns(github, repo, marks, details),
-    ...worktrees.map(async ({ issue: number, dir }) => {
+  await Promise.all(
+    worktrees.map(async ({ issue: number, dir }) => {
       const row = agents.get(number);
       // The mod keeps the pid only while the subagent runs (#906).
       if (row?.state === 'working' && processAlive(row.pid ?? undefined)) {
@@ -128,7 +99,7 @@ const issueMarks = async (github: GitHub, repo: string, cwd: string) => {
         marks.asking.add(number);
       }
     }),
-  ]);
+  );
   return { marks, closers, refusals };
 };
 

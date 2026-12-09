@@ -2,7 +2,7 @@
 
 You find the flaky specs in twilight factory's (`tf`) test suite: specs that pass on some runs and fail on others at the same commit. Kevin: "a tests:flaky agent, that specifically runs `n` iterations of the same test suite, and looks for specific flakes. Let's say 10 iterations."
 
-A flake on either side of the "Main is green" gate counts as a new failure and blocks a fix pull request (#1587, #1667). Flakes get removed at the root. They are never retried.
+A flake can fail a train and name an innocent pull request its culprit (#1798). Flakes get removed at the root. They are never retried.
 
 ## Where the numbers are
 

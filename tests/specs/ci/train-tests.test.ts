@@ -134,8 +134,3 @@ test('A train pull request reports the stable "Train tests" check, and a feeder 
   // A skipped job counts as passed for a required check, so a feeder's skipped job must carry another name.
   expect(checks.map(check => nameOf(check, 'issue-1800'))).not.toContain('Train tests');
 });
-
-test("A train run's tests never dispatch the run-ci recheck", () => {
-  const recheck = parse(readFileSync(path('.github/workflows/tests.yml'), 'utf8')).jobs['recheck-run-ci'] as Job;
-  expect(recheck.if).toContain("github.event_name == 'workflow_dispatch'");
-});

@@ -75,32 +75,6 @@ export const newestRunOn = async (github: Octokit, repo: string, workflow: strin
   return run && { status: run.status, conclusion: run.conclusion, updatedAt: run.updated_at };
 };
 
-export interface CheckVerdict {
-  id?: number;
-  conclusion: string | null;
-  completedAt: string;
-}
-
-// The latest finished check run named `name` on a commit.
-export const latestCheck = async (github: Octokit, repo: string, sha: string, name: string): Promise<CheckVerdict | undefined> => {
-  const { data } = await github.rest.checks.listForRef({ ...split(repo), ref: sha, check_name: name, per_page: 100 });
-  return data.check_runs
-    .filter(check => check.name === name && check.completed_at !== null)
-    .map(({ id, conclusion, completed_at }) => ({ id, conclusion, completedAt: completed_at ?? '' }))
-    .toSorted((a, b) => Date.parse(a.completedAt) - Date.parse(b.completedAt))
-    .at(-1);
-};
-
-// What "Main is green" says when it refuses a run-ci pull request that changes the test harness, before it dispatches
-// that pull request's tests run (.github/scripts/main-is-green.mjs, #1718).
-export const HARNESS_REFUSAL = 'changes what its own run tests';
-
-// The gate's harness refusal, from the annotation its failed check run left (#1794).
-export const harnessRefusal = async (github: Octokit, repo: string, checkRunId: number): Promise<string | undefined> => {
-  const { data } = await github.rest.checks.listAnnotations({ ...split(repo), check_run_id: checkRunId, per_page: 100 });
-  return data.map(({ message }) => message ?? '').find(message => message.includes(HARNESS_REFUSAL));
-};
-
 export interface PullRequestBody {
   number: number;
   url: string;

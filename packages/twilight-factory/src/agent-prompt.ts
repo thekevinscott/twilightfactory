@@ -28,7 +28,7 @@ const writeFailedRunLog = async (github: GitHub, repo: string, run: gh.Run, work
   return [`Every failed job's log, from its failed step on, is in \`${FAILED_RUN_LOG}\`. Read each failing spec's error there before you change code.`];
 };
 
-// A run-ci PR's own failed tests run (#893), with its failed jobs.
+// A failed train run, with its failed jobs.
 const failedRunText = async (github: GitHub, repo: string, run: gh.Run, worktree?: string) =>
   [
     `${gh.WORKFLOW} run ${run.id} failed at ${run.headSha}: ${run.url}`,
@@ -46,12 +46,11 @@ const culpritRun = async (github: GitHub, repo: string, number: number, cwd: str
 };
 
 const pullRequestPrompt = async (github: GitHub, repo: string, number: number, cwd?: string) => {
-  const { failedRun, harnessRefusal, comments, ...pr } = await gh.pullRequestThread(github, repo, number);
+  const { comments, ...pr } = await gh.pullRequestThread(github, repo, number);
   const worktree = cwd === undefined ? undefined : await agentWorktree(cwd, pr.head);
-  const trainRun = failedRun ? undefined : await culpritRun(github, repo, number, cwd);
-  const run = failedRun ?? trainRun;
+  const run = await culpritRun(github, repo, number, cwd);
   const failed = run ? await failedRunText(github, repo, run, worktree) : undefined;
-  return { head: pr.head, prompt: pullRequestAgentPrompt(pr, comments, failed, trainRun !== undefined, harnessRefusal) };
+  return { head: pr.head, prompt: pullRequestAgentPrompt(pr, comments, failed) };
 };
 
 // The reason tf's last push of the agent's commits was refused, which DELIVER keeps in the state file (#1271).
@@ -67,7 +66,7 @@ const refusedSection = async (cwd: string, branch: string, stateFile: string) =>
 };
 
 // The task of the subagent a start request asks for (agent-requests.ts). With `cwd`, the checkout, it also carries why
-// tf's last push was refused, and writes a run-ci PR's failed run log into its worktree. A scheduled agent's comes from
+// tf's last push was refused, and writes a culprit PR's failed train run log into its worktree. A scheduled agent's comes from
 // its folder in agents/, read from the checkout tf runs in.
 export const agentPrompt = async (github: GitHub, repo: string, kind: AgentKind | 'agent', target: number | string, cwd?: string) => {
   if (kind === 'agent') {

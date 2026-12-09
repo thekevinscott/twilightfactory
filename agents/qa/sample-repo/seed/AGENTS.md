@@ -11,10 +11,6 @@ Merge by default: pull requests merge without review and without waiting for tes
 3. Commit the spec alone. End the commit body with a `Red:` section that quotes the failure.
 4. Commit the fix after it. Don't run the suite: the run on `main` is the green check.
 
-## Pull requests
-
-The one required check is "Main is green". It fails every pull request while the last tests run on `main` failed, unless the pull request is labeled `run-ci`; then its own tests run decides.
-
 ## Worktrees
 
 Work on issue N happens in `.worktrees/issue-<N>` on branch `issue-<N>`.

@@ -10,8 +10,6 @@ export interface PullRequestInput {
   conflicted: boolean;
   // Since tf's latest push or comment on the PR.
   newComments: boolean;
-  // Labeled run-ci, and its newest own tests.yml run on its head failed after tf's latest push or comment on the PR.
-  ownTestsFailed: boolean;
   // A fix train with it as its one failing pull request named it the culprit after tf's latest push or comment on it (#1805).
   culprit: boolean;
   // Not a draft, auto-merge on, required checks passing, yet GitHub has reported it BLOCKED for minutes (#1274).
@@ -34,7 +32,7 @@ export const pullRequestState = (input: PullRequestInput): PullRequestState => {
   if (input.issueAgentWorking && !input.agentWorking) {
     return input.autoMerge ? 'DISABLE_AUTOMERGE' : 'WAIT';
   }
-  const needsAgent = input.agentWorking || input.conflicted || input.newComments || input.ownTestsFailed || input.culprit;
+  const needsAgent = input.agentWorking || input.conflicted || input.newComments || input.culprit;
   // Auto-merge goes off before the agent starts, or the PR can merge under it (#1198).
   if (needsAgent) {
     return input.autoMerge ? 'DISABLE_AUTOMERGE' : 'AGENT';

@@ -2,7 +2,7 @@ import { readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import * as gh from 'twilight-gh';
 import { type PullRequestInput, type PullRequestState, pullRequestState } from 'twilight-pull-request-machine';
-import { type AgentRequests, requestAgent, resumeIf } from './agent-requests.js';
+import { type AgentRequests, requestAgent } from './agent-requests.js';
 import { agentWorktree } from './agent-worktree.js';
 import { watchEnd } from './agent-end-watches.js';
 import { stopClosedAgents } from './closed-pull-requests.js';
@@ -18,14 +18,14 @@ import {
 } from './implementors/pull-request.js';
 import type { Config } from './config.js';
 import { isFeeder } from './train.js';
-import { baseDate, gateVerdict, keepHeads, type PullRequestFacts } from './pull-request-facts.js';
-import { knownComments, latest, newComments, ownTestsFailed } from './pull-request-comments.js';
+import { baseDate, keepHeads, type PullRequestFacts } from './pull-request-facts.js';
+import { knownComments, latest, newComments } from './pull-request-comments.js';
 import { culpritRun, type TrainView, trainViewOf } from './pull-request-train.js';
 
-export { addComment, comments, ownTestsFailed } from './pull-request-comments.js';
+export { addComment, comments } from './pull-request-comments.js';
 export type { TrainView } from './pull-request-train.js';
 export { stopAgentEndWatches } from './agent-end-watches.js';
-export { addCheck, addHead, addRun, type PullRequestFacts, pullRequestFacts } from './pull-request-facts.js';
+export { addHead, type PullRequestFacts, pullRequestFacts } from './pull-request-facts.js';
 
 export interface OpenPullRequest extends PullRequestRef {
   url: string;
@@ -52,7 +52,7 @@ export interface PullRequestTick {
   // Each pull request's comments, read once and then kept up by `addComment` from gh's events (#1387). Without it,
   // each tick reads them.
   comments?: Map<number, Comment[]>;
-  // Each pull request's run, gate and commit dates, kept up from gh's events (#1402). Without it, each tick reads them.
+  // Each pull request's commit dates, kept up from gh's events (#1402). Without it, each tick reads them.
   facts?: PullRequestFacts;
   config?: () => Promise<Config>;
   // Read once per tick over the open pull requests, and only under merge = "train".
@@ -104,7 +104,7 @@ export const pullRequestInput = async (
   const issueAgentWorking = await otherAgentRunning(cwd, pr.head, ISSUE_STATE_FILE);
   const view = await (tick.trainView ?? trainViewOf(tick))();
   const feeder = view.train && isFeeder(pr);
-  const none = { autoMerge, conflicted: false, newComments: false, ownTestsFailed: false, culprit: false, stuck: false, issueAgentWorking, feeder };
+  const none = { autoMerge, conflicted: false, newComments: false, culprit: false, stuck: false, issueAgentWorking, feeder };
   if (await pullRequestAgentWorking(cwd, pr.head)) {
     return { ...none, agentWorking: true };
   }
@@ -113,9 +113,6 @@ export const pullRequestInput = async (
   }
   if (await newComments(tick, pr)) {
     return { ...none, agentWorking: false, newComments: true };
-  }
-  if (await ownTestsFailed(github, repo, pr, tick.comments, tick.facts)) {
-    return { ...none, agentWorking: false, ownTestsFailed: true };
   }
   if (await culpritRun(tick, pr, view)) {
     return { ...none, agentWorking: false, culprit: true };
@@ -148,9 +145,8 @@ const retryDue = async (cwd: string, pr: OpenPullRequest) => {
 };
 
 // One step of the agent machine with the PR's parameters. While the PR conflicts, its base moving counts as a change,
-// or a finished agent that changed nothing never runs again (#850). So does the gate failing its own run, or a finished
-// fixer never sees that run (#1768).
-const agentOf = (tick: PullRequestTick, pr: OpenPullRequest, { conflicted: conflicting, ownTestsFailed: failed, culprit }: PullRequestInput): Action => {
+// or a finished agent that changed nothing never runs again (#850).
+const agentOf = (tick: PullRequestTick, pr: OpenPullRequest, { conflicted: conflicting, culprit }: PullRequestInput): Action => {
   const { github, repo, cwd, requests, comments: known } = tick;
   if (!requests) {
     return nothing;
@@ -163,11 +159,10 @@ const agentOf = (tick: PullRequestTick, pr: OpenPullRequest, { conflicted: confl
       targetLastChange(all),
       conflicting ? await baseLastCommit(github, repo, pr, tick.facts) : undefined,
       conflicting ? await retryDue(cwd, pr) : undefined,
-      failed ? (await gateVerdict(github, repo, pr.headSha, tick.facts))?.completedAt : undefined,
       named,
     ].filter(at => at !== undefined);
-    const launch = requestAgent(requests, { kind: 'pr', number: pr.number, ...resumeIf(pr.labels.includes(gh.RUN_CI_LABEL)) });
-    const target = pullRequestAgent({ github, repo, cwd, pr, launch, runCi: pr.labels.includes(gh.RUN_CI_LABEL) });
+    const launch = requestAgent(requests, { kind: 'pr', number: pr.number });
+    const target = pullRequestAgent({ github, repo, cwd, pr, launch });
     const state = await agentStep(target, { lastChange: latest(changes) });
     // tf's own comment counts as acting before its event arrives, so the next tick reads the comments again.
     if (state === 'COMMENT') {

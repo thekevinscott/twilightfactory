@@ -7,7 +7,7 @@ export type Launch = (dir: string, stateFile: string, seen: string | undefined) 
 export type AgentKind = 'issue' | 'pr';
 
 // A scheduled agent is named by its folder in agents/ (#1125). `resume` asks the mod to continue the worktree's last
-// agent with its context, as the fixer on a red issue and its run-ci PR is (#1687).
+// agent with its context, as the fixer on a red issue is (#1687).
 export type AgentTarget = { kind: AgentKind; number: number; resume?: true } | { kind: 'agent'; name: string };
 
 export const resumeIf = (resume: boolean): { resume?: true } => (resume ? { resume } : {});

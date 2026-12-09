@@ -25,8 +25,7 @@ export const trainViewOf = (tick: Pick<PullRequestTick, 'github' | 'repo' | 'cwd
   return { train: true, culprits };
 };
 
-// The failed train run that named it the culprit, when that run ended after tf last acted on it, as ownTestsFailed
-// counts its own run.
+// The failed train run that named it the culprit, when that run ended after tf last acted on it.
 export const culpritRun = async (
   tick: Pick<PullRequestTick, 'github' | 'repo' | 'comments' | 'facts'>,
   pr: OpenPullRequest,
