@@ -87,14 +87,6 @@ interface Tracked {
   ticked: boolean;
   // Labeling claim is a person asking for the agent now, so it starts without waiting for a tick (#1333).
   claimed: boolean;
-  // How many open issues GitHub last said block it, and when it said so, and whether an open issue the agent's
-  // blocked-by.md names still blocks it. GitHub can report an issue unblocked while its blocker is open, which started a
-  // second agent (#2162). A named blocker that closes after that count takes one off it, since no event on the issue
-  // carries the move (#2235).
-  blockedOnGitHub: number;
-  blockedRead: number;
-  blockedByNamed: boolean;
-  namedClosed: number;
   run: () => Promise<void>;
 }
 
@@ -126,20 +118,6 @@ export const issueMachines = ({
       () => false,
     );
   let autoPickup = readAutoPickup();
-
-  // Orders issue events, so a blocker's close can be told apart from a count GitHub reported after it.
-  let order = 0;
-  const closedAt = new Map<number, number>();
-
-  const namedBlockers = async (blockedBy: string) => {
-    const text = await readFile(blockedBy, 'utf8').catch(() => '');
-    return [...text.matchAll(/^\s*#?(?<n>\d+)\s*$/gm)].map(({ groups }) => Number(groups?.n));
-  };
-  // One tf never saw open counts as closed: the first poll reads every open issue.
-  const isOpen = (number: number) => tracked.get(number)?.issue?.state === 'open';
-  const pushBlocked = (entry: Tracked) => {
-    entry.inputs.blocked.push(entry.blockedOnGitHub > entry.namedClosed || entry.blockedByNamed);
-  };
 
   const agent = (number: number, entry: Tracked) => async () => {
     if (entry.issue === undefined) {
@@ -180,19 +158,9 @@ export const issueMachines = ({
     const dir = await agentWorktree(cwd, issueBranch(number));
     const stateFile = path.join(dir, ISSUE_STATE_FILE);
     entry.inputs.worktree.push(existsSync(dir));
-    const agentState = await agentStateOf(stateFile);
-    entry.inputs.agentState.push(agentState);
+    entry.inputs.agentState.push(await agentStateOf(stateFile));
     entry.inputs.autoPickup.push(await autoPickup);
     entry.inputs.pullRequestAgentWorking.push(await pullRequestAgentWorking(cwd, issueBranch(number)));
-    // Only once COMMENT has linked it: a working agent may write the file before it ends.
-    const named = agentState === 'not-started' ? await namedBlockers(path.join(path.dirname(stateFile), 'blocked-by.md')) : [];
-    const blockedByNamed = named.some(isOpen);
-    const namedClosed = named.filter(blocker => (closedAt.get(blocker) ?? 0) > entry.blockedRead).length;
-    if (blockedByNamed !== entry.blockedByNamed || namedClosed !== entry.namedClosed) {
-      entry.blockedByNamed = blockedByNamed;
-      entry.namedClosed = namedClosed;
-      pushBlocked(entry);
-    }
     // Lets the machine take the pushes before the state is read.
     await settle();
     if (entry.state === undefined) {
@@ -267,10 +235,6 @@ export const issueMachines = ({
       commentsRead: false,
       ticked: false,
       claimed: false,
-      blockedOnGitHub: 0,
-      blockedRead: 0,
-      blockedByNamed: false,
-      namedClosed: 0,
       run: async () => undefined,
     };
     entry.run = entity(() => step(number, entry));
@@ -306,19 +270,10 @@ export const issueMachines = ({
       if ((type === 'issues.labeled' || type === 'issues.unlabeled') && 'label' in data && data.label === 'claim') {
         entry.claimed = type === 'issues.labeled';
       }
-      order += 1;
-      if (data.state !== 'closed') {
-        closedAt.delete(data.number);
-      } else if (!closedAt.has(data.number)) {
-        closedAt.set(data.number, order);
-      }
       entry.issue = data;
       entry.inputs.issue.push(data.state);
       entry.inputs.labels.push(data.labels);
-      entry.blockedOnGitHub = data.blockedBy ?? 0;
-      entry.blockedRead = order;
-      entry.namedClosed = 0;
-      pushBlocked(entry);
+      entry.inputs.blocked.push((data.blockedBy ?? 0) > 0);
     }),
     events.on('sub_issues', ({ type, data }) => {
       if (type !== 'sub_issues.sub_issue_removed') {
@@ -362,7 +317,6 @@ export const issueMachines = ({
       }
       tracked.clear();
       epicOf.clear();
-      closedAt.clear();
     },
   };
 };
