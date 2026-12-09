@@ -1,0 +1,6 @@
+target = "pr"
+commit = "39be985c"
+level = 2
+comment = "The review site's tf pane now has the terminal pane's / search, the status button's menu and toasts (#2109). Picking \"trigger plain run\" in the browser starts a plain tests run on main through tf's loop, as the mod's menu does, and tf's notices show as toasts that go away after 5 seconds. Flagged because I picked three things without you: the browser menu may start a run on main at all, which agents are told never to do (here it is your click, as in the mod); the 5 seconds a toast stays; and notices now reach the page as a live stream from the loop, which keeps nothing, so a page sees only notices that came while it was open. If the run button is wrong for the site, remove it from the menu. Check that a click on the status row in the browser starts the run you expect, and that toasts stay long enough to read."
+source = "issue #2109"
+created = 2026-12-09T17:39:30Z
