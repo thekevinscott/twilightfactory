@@ -26,6 +26,11 @@ export interface FixTrainInput {
 // WAIT covers a green one too: its pull request's auto-merge lands it.
 // REBUILD and SPLIT start train runs, so they wait while the runners are full (#2330). CULPRIT starts none.
 export const fixTrainState = ({ pulls, current, run, runnersFull = false }: FixTrainInput): FixTrainState => {
+  // A run in progress finishes even behind main: rebuilding would cancel it, and another fix train landing would throw
+  // away every other one's run (#2320). It is rebuilt once the run ends.
+  if (run === 'running') {
+    return 'WAIT';
+  }
   // A cancelled run never passes the required check, so it is rebuilt to run again (#2232).
   if (!current || run === 'cancelled') {
     return runnersFull ? 'WAIT' : 'REBUILD';
