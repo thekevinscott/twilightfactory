@@ -6,7 +6,7 @@ Inputs:
 - its local worktree, `.worktrees/issue-<N>` (git)
 - `.state/agent/agent.json` in the worktree
 - the `auto-pickup` setting in `.twilightfactory/state.json`
-- whether GitHub has the issue blocked by an open issue (its "blocked by" links), or its agent named an issue in `blocked-by.md` that is still open: GitHub can report the issue unblocked while that issue is open (#2162)
+- whether GitHub has the issue blocked by an open issue (its "blocked by" links)
 - whether its pull request's agent is working, from `.state/pr/agent.json` in the same worktree: from its start until it has delivered or commented, so the issue never pushes that agent's commits for it (#1768)
 
 ```mermaid

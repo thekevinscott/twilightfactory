@@ -2,14 +2,14 @@ import * as gh from 'twilight-gh';
 import { closeSuperseded } from './agent-owner.js';
 import { agentIssues } from './agent-worktree.js';
 import { watchCode } from './code-version.js';
-import { loopAnswers, serveActiveSession } from './active-session.js';
+import { type LoopReads, loopAnswers, serveActiveSession } from './active-session.js';
 import { agentPrompt } from './agent-prompt.js';
 import { journalRequests } from './agent-requests.js';
 import { timing } from './config.js';
 import { tfCore } from './core.js';
 import { githubRepo } from './github-repo.js';
 import { PAUSED } from './rate-limit.js';
-import { drillIssue, report, snapshot, trainsOn } from './state.js';
+import { dispatch, drillIssue, report, snapshot, trainsOn } from './state.js';
 import { closedIssues } from './pane-issues.js';
 import { githubToken } from './token.js';
 import { afterPullRunning } from './worktrees.js';
@@ -115,7 +115,16 @@ export const run = (cwd: string) => {
       },
     },
   });
-  const reads = {
+  // The review site's open toast streams; only while a page listens (#2109).
+  const noticeListeners = new Set<(line: string) => void>();
+  const printNotice = (text: string) => {
+    const line = `notice: ${text}`;
+    process.stdout.write(`${line}\n`);
+    for (const listener of noticeListeners) {
+      listener(line);
+    }
+  };
+  const reads: LoopReads = {
     state: async () => snapshot(cwd, await core.heldGitHub()),
     status: async () => report(await core.gitHub(), await trainsOn(cwd)),
     // Sends the issue's own read when the loop holds none, so the view shows its body and comments.
@@ -158,6 +167,18 @@ export const run = (cwd: string) => {
       await (await import('./claim.js')).claim(cwd, number, async () => core.gitHub());
       return { number };
     },
+    close: async (number: number, pullRequests: number[]) => {
+      await (await import('./close.js')).closeIssue(cwd, number, pullRequests, async () => core.gitHub());
+      return { number };
+    },
+    dispatch: async (kind: 'plain') => {
+      await dispatch(cwd, kind);
+      return { kind };
+    },
+    notices: listener => {
+      noticeListeners.add(listener);
+      return () => noticeListeners.delete(listener);
+    },
     system: async () => {
       const { github, repo } = await core.heldGitHub('first');
       return (await import('./system-view.js')).systemView(cwd, github, repo);
@@ -187,5 +208,5 @@ export const run = (cwd: string) => {
     // biome-ignore lint/nursery/noProcessExit: the loop's timers never end, and exiting is how it restarts on new code.
     process.exit(0);
   });
-  void serving.then(() => core.start({ closed: { onNotice: text => process.stdout.write(`notice: ${text}\n`), onBuilt: () => undefined }, onError }));
+  void serving.then(() => core.start({ closed: { onNotice: printNotice, onBuilt: () => undefined }, onError }));
 };

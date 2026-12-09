@@ -17,13 +17,14 @@ export interface FixTrainInput {
   pulls: number[];
   // main's head is in the branch's history.
   current: boolean;
-  // The newest tests run on the branch's head.
-  run: 'none' | 'running' | 'passed' | 'failed';
+  // The newest tests run on the branch's head. Cancelled is neither passed nor failed (#2232).
+  run: 'none' | 'running' | 'passed' | 'failed' | 'cancelled';
 }
 
 // WAIT covers a green one too: its pull request's auto-merge lands it.
 export const fixTrainState = ({ pulls, current, run }: FixTrainInput): FixTrainState => {
-  if (!current) {
+  // A cancelled run never passes the required check, so it is rebuilt to run again (#2232).
+  if (!current || run === 'cancelled') {
     return 'REBUILD';
   }
   if (run !== 'failed') {
@@ -108,11 +109,11 @@ export const fixTrainCurrent = async (cwd: string, branch: string): Promise<bool
 type GitHub = ReturnType<typeof gh.client>;
 
 // Opens the branch's pull request into main with auto-merge on; a branch that has one keeps it, as a force-push updates it.
-export const openFixTrain = async (github: GitHub, repo: string, branch: string, pulls: number[]) => {
+export const openFixTrain = async (github: GitHub, repo: string, branch: string, pulls: number[], why = 'split from a failed train') => {
   const list = ascending(pulls)
     .map(pull => `- #${pull}`)
     .join('\n');
-  const body = `A fix train: main with these pull requests, split from a failed train.\n\n${list}`;
+  const body = `A fix train: main with these pull requests, ${why}.\n\n${list}`;
   const opened = await gh
     .openPullRequest(github, repo, { head: branch, base: 'main', title: `Fix train ${branch}`, body })
     .catch((error: { status?: number }) => {

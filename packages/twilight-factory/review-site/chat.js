@@ -1,9 +1,25 @@
 // The chat is the Claude Code session that runs tf's mod (#2172). tf's loop streams its transcript, so turns typed
 // there or sent from here show as the session takes them, and the page keeps no log of its own.
-const COLLAPSED = 'tf-review-chat-collapsed';
+// The chat's width as a share of the window, or which side is shut (#2174).
+const WIDTH = 'tf-review-chat-width';
+// Kevin's snap points: the chat shuts below 5% of the window, the right side below 20%.
+const CHAT_SNAP = 0.05;
+const PANE_SNAP = 0.2;
+
+// Undefined for a send that went through; else the error the server gave, or its status when it gave none.
+const whyFailed = async answer => {
+  if (answer.ok) {
+    return;
+  }
+  const error = await answer
+    .json()
+    .then(body => body?.error)
+    .catch(() => undefined);
+  return typeof error === 'string' && error !== '' ? `${error[0].toUpperCase()}${error.slice(1)}.` : `Sending failed: HTTP ${answer.status}.`;
+};
 
 export const mountChat = aside => {
-  const toggle = aside.querySelector('[data-chat-toggle]');
+  const border = document.querySelector('[data-chat-resize]');
   const log = aside.querySelector('.chat-log');
   const form = aside.querySelector('form');
   const box = form.querySelector('textarea');
@@ -29,16 +45,40 @@ export const mountChat = aside => {
     render();
   });
 
-  const collapse = collapsed => {
-    document.body.classList.toggle('chat-collapsed', collapsed);
-    aside.querySelector('.chat-body').hidden = collapsed;
-    toggle.setAttribute('aria-label', collapsed ? 'Expand chat' : 'Collapse chat');
-    toggle.setAttribute('aria-expanded', String(!collapsed));
-    toggle.textContent = collapsed ? '›' : '‹';
-    localStorage.setItem(COLLAPSED, collapsed ? '1' : '');
+  const size = width => {
+    document.body.classList.toggle('chat-shut', width === 'shut');
+    document.body.classList.toggle('pane-shut', width === 'full');
+    const share = Number(width);
+    if (width !== null && share > 0) {
+      document.body.style.setProperty('--chat', `${share * 100}vw`);
+    }
   };
 
-  toggle.addEventListener('click', () => collapse(!document.body.classList.contains('chat-collapsed')));
+  const at = x => {
+    const share = x / document.documentElement.clientWidth;
+    if (share < CHAT_SNAP) {
+      return 'shut';
+    }
+    return 1 - share < PANE_SNAP ? 'full' : String(share);
+  };
+
+  border.addEventListener('pointerdown', event => {
+    event.preventDefault();
+    border.setPointerCapture(event.pointerId);
+    document.body.classList.add('chat-dragging');
+  });
+  border.addEventListener('pointermove', event => {
+    if (border.hasPointerCapture(event.pointerId)) {
+      size(at(event.clientX));
+    }
+  });
+  border.addEventListener('pointerup', event => {
+    border.releasePointerCapture(event.pointerId);
+    document.body.classList.remove('chat-dragging');
+    const width = at(event.clientX);
+    size(width);
+    localStorage.setItem(WIDTH, width);
+  });
 
   form.addEventListener('submit', async event => {
     event.preventDefault();
@@ -48,12 +88,11 @@ export const mountChat = aside => {
     }
     box.value = '';
     send.disabled = true;
-    const answer = await fetch('/api/chat', {
+    failure = await fetch('/api/chat', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ message }),
-    }).catch(() => undefined);
-    failure = answer?.ok ? undefined : 'No Claude Code session runs tf here.';
+    }).then(whyFailed, () => "The review site's server did not answer.");
     render();
     send.disabled = false;
   });
@@ -65,6 +104,6 @@ export const mountChat = aside => {
     }
   });
 
-  collapse(localStorage.getItem(COLLAPSED) === '1');
+  size(localStorage.getItem(WIDTH));
   render();
 };
