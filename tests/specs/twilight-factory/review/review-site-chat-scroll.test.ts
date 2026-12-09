@@ -99,8 +99,12 @@ test('A new chat turn keeps the scroll while Kevin reads older turns, and follow
   await chat.getByText('Earlier turn 39.').waitFor({ timeout: WAIT_MS });
   await expect.poll(() => fromBottom(log), { timeout: WAIT_MS }).toBeLessThan(2);
 
-  await log.evaluate(element => {
+  // The scroll redraws the top turns at their measured heights a frame later, so read the height after that.
+  await log.evaluate(async element => {
     element.scrollTop = 0;
+    await new Promise(settled => {
+      requestAnimationFrame(() => requestAnimationFrame(settled));
+    });
   });
   // The chat draws only turns near the viewport (#2220), so the new turn shows as a taller log, not as its text. The
   // scroll redraws the top turns at their measured heights, so the log's height is read once that redraw settles.

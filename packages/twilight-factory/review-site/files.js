@@ -93,6 +93,8 @@ const read = path => {
   return entries.get(path);
 };
 
+const onTab = () => location.pathname.startsWith('/files');
+
 const start = async container => {
   const { repo } = await read('');
   const root = `/${repo}`;
@@ -174,7 +176,7 @@ const start = async container => {
   editors.onDidActiveEditorChange(() => {
     const uri = editors.activeEditor?.resource;
     // The files tab owns the URL only while it is open.
-    if (!(uri && inRepo(uri) && location.pathname.startsWith('/files'))) {
+    if (!(uri && inRepo(uri) && onTab())) {
       return;
     }
     const address = `/files/${encode(repoPath(uri))}`;
@@ -184,7 +186,7 @@ const start = async container => {
     following.dispose();
     following =
       editors.activeTextEditorControl?.onDidChangeCursorSelection?.(({ selection, source }) => {
-        if (source === 'api') {
+        if (source === 'api' || !onTab()) {
           return;
         }
         const { startLineNumber: first, endLineNumber, endColumn } = selection;
@@ -197,6 +199,9 @@ const start = async container => {
 
   // The file the URL names, with the lines its hash names selected.
   const openFromUrl = async () => {
+    if (!onTab()) {
+      return;
+    }
     const opened = location.pathname
       .replace(/^\/files\/?/, '')
       .split('/')
