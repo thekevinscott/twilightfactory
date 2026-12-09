@@ -6,8 +6,10 @@ import { wanted } from './format';
 import { owns } from './issue';
 import { MENU_ROWS } from './menu';
 import { liveAgents } from './running';
+import { treeRows } from './pane-look';
+import type { TreeRow } from './pane-look';
 import { closedToggleKey, rowOf } from './table';
-import type { Fading, Issue, Opened, Review, RunMenu, Running, ScheduledView, SearchView, SettingsView, Snapshot } from '../types';
+import type { Fading, Opened, Review, RunMenu, Running, ScheduledView, SearchView, SettingsView, Snapshot } from '../types';
 
 // The pane's state, shared by the features that draw into it.
 
@@ -46,27 +48,6 @@ export const expanded = atom({ plugin: 'tf', key: 'expanded' } as const, [] as n
 
 // The expanded epics whose closed sub-issues the list shows too. Collapsing an epic drops it (#1834).
 export const closedShown = atom({ plugin: 'tf', key: 'closedShown' } as const, [] as number[], { shape: 'closed-shown-1' });
-
-export interface TreeRow {
-  issue: Issue;
-  epic: number | undefined;
-  // The row that toggles the epic's closed sub-issues; `issue` is the epic.
-  toggle?: true;
-}
-
-// Each issue, followed under an expanded epic by the row that toggles its closed sub-issues, when it has any, then its
-// sub-issues, each carrying the number of the epic it sits under.
-export const treeRows = (issues: Issue[], open: number[], withClosed: number[]): TreeRow[] =>
-  issues.flatMap(issue => {
-    const top: TreeRow = { issue, epic: undefined };
-    if (!open.includes(issue.number)) {
-      return [top];
-    }
-    const subs = issue.subIssues ?? [];
-    const closed = subs.filter(sub => sub.state === 'closed').length;
-    const shown = withClosed.includes(issue.number) ? subs : subs.filter(sub => sub.state !== 'closed');
-    return [top, ...(closed > 0 ? [{ issue, epic: issue.number, toggle: true as const }] : []), ...shown.map(sub => ({ issue: sub, epic: issue.number }))];
-  });
 
 export const treeRowKey = ({ issue, toggle }: TreeRow) => (toggle ? closedToggleKey(issue.number) : `#${issue.number}`);
 
