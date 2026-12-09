@@ -1,0 +1,9 @@
+target = "file"
+commit = "e79efec6"
+file = "packages/twilight-factory/src/train.ts"
+line = 1
+column = 1
+level = 3
+comment = "Merging main into this pull request turns off the file-length lint rule for `src/train.ts` (302 lines on main) and `review-site/style.css`, and lets the commit hook format `style.css` and `files.css`, which main carries unformatted. Why: the commit hook lints every file a merge brings in, so without this no branch can merge main. Flagged because it touches main's files from an unrelated pull request, a shortcut the same as the one already in `issue-machines.ts`. Check: split `train.ts` and `style.css` and drop the two ignore lines; and find how main got unformatted CSS past the hook."
+source = "pr #1971"
+created = 2026-12-09T02:09:39Z
