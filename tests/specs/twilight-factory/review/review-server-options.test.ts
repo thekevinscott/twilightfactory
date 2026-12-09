@@ -19,16 +19,9 @@ const repoWith = (files: Record<string, string>) => {
   return repo;
 };
 
-// tf's loop serves the review site (#1959), so each spec starts one.
-const withLoop = async (cwd: string) => {
-  const { log } = await proxyRequests();
-  return startLoop(cwd, { ...process.env, ...proxyEnv('review/review-files', log), GH_TOKEN: 'gho_review' });
-};
-
-// The first line `tf review-server` prints.
-const firstLine = async (cwd: string) => {
-  const env = await withLoop(cwd);
-  const child: ChildProcess = spawn('node', [cli, 'review-server'], { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
+// The first line `tf review-server` prints. The process lives on while it serves, so it ends with the test.
+const firstLine = (cwd: string) => {
+  const child: ChildProcess = spawn('node', [cli, 'review-server'], { cwd, stdio: ['ignore', 'pipe', 'pipe'] });
   onTestFinished(() => {
     child.kill('SIGKILL');
   });
@@ -52,12 +45,11 @@ test('The review server listens on the host and port set under [review.server] a
   expect((await fetch(url)).headers.get('x-tf-review')).toBe('1');
 }, 20_000);
 
-test('tf review-server prints the same URL each time it runs', async () => {
+test('A second review server finds the first on the configured host and prints its URL', async () => {
   const at = port();
   const cwd = repoWith({ '.twilightfactory.toml': `[review.server]\nhost = "${HOST}"\nport = ${at}\n` });
-  const env = await withLoop(cwd);
-  await promisify(execFile)('node', [cli, 'review-server'], { cwd, env, timeout: 15_000 });
-  const { stdout } = await promisify(execFile)('node', [cli, 'review-server'], { cwd, env, timeout: 15_000 });
+  await firstLine(cwd);
+  const { stdout } = await promisify(execFile)('node', [cli, 'review-server'], { cwd, timeout: 15_000 });
   expect(stdout).toBe(`http://${HOST}:${at}/\n`);
 }, 30_000);
 

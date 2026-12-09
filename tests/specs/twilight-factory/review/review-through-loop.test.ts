@@ -48,3 +48,19 @@ test("With tf's loop running, the review server answers /api/reviews without ope
   expect(rows.map(({ hash }) => hash)).toEqual(['eeee']);
   expect(hooks.read()).toBe('');
 }, 30_000);
+
+test("With no loop running, the review server answers /api/reviews that tf isn't running, without opening a dirsql instance", async () => {
+  const cwd = gitRepo();
+  const dir = path.join(cwd, '.tf', 'review', 'ffff');
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(path.join(dir, 'comment.toml'), 'target = "pr"\nlevel = 3\ncomment = "A shortcut."\n');
+  writeFileSync(path.join(cwd, '.twilightfactory.toml'), `[review.server]\nport = ${45_000 + Math.floor(Math.random() * 5000)}\n`);
+  const hooks = hookLog();
+  const runtime = mkdtempSync(path.join(tmpdir(), 'tf-runtime-'));
+  const url = await serve(cwd, { ...process.env, XDG_RUNTIME_DIR: runtime, PATH: `${hooks.bin}:${process.env.PATH}` });
+
+  const answer = await fetch(`${url}api/reviews`);
+  expect(answer.status).toBe(503);
+  expect(await answer.json()).toEqual({ error: "tf isn't running" });
+  expect(hooks.read()).toBe('');
+}, 30_000);

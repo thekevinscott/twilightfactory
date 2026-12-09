@@ -58,8 +58,19 @@ export interface LoopReads {
   // `tf test`: runs the specs `args` name on GitHub Actions at `sha` and answers once the run ends (#1650).
   test?: (sha: string, args: string[]) => Promise<object>;
   agents?: () => Promise<object[]>;
-  // The review site's URL, once the loop listens there (#1959).
-  reviewSite?: () => Promise<string>;
+  reviews?: {
+    list: () => Promise<object[]>;
+    image: (hash: string, name: string) => Promise<string | undefined>;
+    mark: (hash: string) => Promise<{ found: boolean; url?: string }>;
+    // Answers once the review files change past `seen`, so the review site pushes them to its page (#1482).
+    changed: (seen: number) => Promise<number>;
+    // The flagged commit's diff, read from git (#1504).
+    diff: (hash: string) => Promise<object>;
+    // A `target = "pr"` review's merged pull request, read from GitHub only when its card shows (#1507).
+    pullRequest?: (hash: string) => Promise<object | undefined>;
+  };
+  // A folder or file at main's head, for the review site's file browser (#1629).
+  files?: (path: string) => Promise<object | undefined>;
 }
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
@@ -185,9 +196,21 @@ export const serveActiveSession = (repo: string, reads?: LoopReads, { buildMs = 
   if (agents) {
     readsAt.set('/agents', async () => ({ agents: await agents() }));
   }
-  const reviewSite = reads?.reviewSite;
-  if (reviewSite) {
-    readsAt.set('/review', async () => ({ url: await reviewSite() }));
+  const reviews = reads?.reviews;
+  if (reviews) {
+    readsAt.set('/reviews', async () => ({ reviews: await reviews.list() }));
+    readsAt.set('/reviews/image', async url => ({ path: (await reviews.image(param(url, 'hash'), param(url, 'name'))) ?? null }));
+    postsAt.set('/reviews/reviewed', url => reviews.mark(param(url, 'hash')));
+    readsAt.set('/reviews/diff', url => reviews.diff(param(url, 'hash')));
+    readsAt.set('/reviews/changed', async url => ({ count: await reviews.changed(Number(url.searchParams.get('seen') ?? -1)) }));
+    const { pullRequest } = reviews;
+    if (pullRequest) {
+      readsAt.set('/reviews/pull-request', async url => ({ pullRequest: (await pullRequest(param(url, 'hash'))) ?? null }));
+    }
+  }
+  const files = reads?.files;
+  if (files) {
+    readsAt.set('/files', async url => ({ entry: (await files(param(url, 'path'))) ?? null }));
   }
   const handler: RequestListener = async (req, res) => {
     const reply = (status: number, body: object) => {

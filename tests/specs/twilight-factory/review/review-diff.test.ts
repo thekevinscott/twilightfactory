@@ -1,13 +1,15 @@
-import { execFileSync } from 'node:child_process';
+import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { expect, test } from 'vitest';
+import { fileURLToPath } from 'node:url';
+import { expect, onTestFinished, test } from 'vitest';
 import { reviewDiff } from '../../../../packages/twilight-factory/src/review-files.ts';
 
 // #1504: a review card about code shows the flagged commit's diff like GitHub: removed lines red, added green, line
 // numbers, the flagged line lit with the comment inline, and controls above and below a hunk that reveal more lines.
 
+const root = fileURLToPath(new URL('../../../../', import.meta.url));
 const site = new URL('../../../../packages/twilight-factory/review-site/', import.meta.url);
 
 interface Line {
@@ -57,6 +59,24 @@ const HUNK: Hunk = {
 
 const FILE: DiffFile = { path: 'src/a.ts', hunks: [HUNK], lines: after };
 
+const serve = (cwd: string, env: NodeJS.ProcessEnv) => {
+  writeFileSync(path.join(cwd, '.twilightfactory.toml'), `[review.server]\nport = ${45_000 + Math.floor(Math.random() * 5000)}\n`);
+  const child: ChildProcess = spawn('node', [`${root}packages/twilight-factory/dist/cli.js`, 'review-server'], { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
+  onTestFinished(() => {
+    child.kill('SIGKILL');
+  });
+  return new Promise<string>((resolve, reject) => {
+    let out = '';
+    child.stdout?.on('data', chunk => {
+      out += String(chunk);
+      if (out.includes('\n')) {
+        resolve(out.split('\n')[0] ?? '');
+      }
+    });
+    child.on('exit', code => reject(new Error(`review-server exited ${code} before printing a URL`)));
+  });
+};
+
 const commitAs = (cwd: string, ...args: string[]) =>
   execFileSync('git', ['-c', 'user.name=tf', '-c', 'user.email=tf@example.com', ...args], { cwd, encoding: 'utf8' }).trim();
 
@@ -79,6 +99,18 @@ test("A file flag's diff is its commit's hunk at that line, numbered, and the fi
   flag(cwd, 'ffff', `target = "file"\ncommit = "${commit.slice(0, 8)}"\nfile = "src/a.ts"\nline = 15\nlevel = 3\ncomment = "A shortcut."\n`);
 
   expect(await reviewDiff(cwd, 'ffff')).toEqual({ files: [FILE], merge: null });
+}, 30_000);
+
+// Kevin, #1474: "if tf is down the frontend should be down too".
+test("With no loop running, the review server answers a flag's diff that tf isn't running", async () => {
+  const cwd = gitRepo();
+  flag(cwd, 'ffff', 'target = "pr"\nlevel = 3\ncomment = "A shortcut."\n');
+  const runtime = mkdtempSync(path.join(tmpdir(), 'tf-runtime-'));
+  const url = await serve(cwd, { ...process.env, XDG_RUNTIME_DIR: runtime });
+
+  const answer = await fetch(`${url}api/reviews/ffff/diff`);
+  expect(answer.status).toBe(503);
+  expect(await answer.json()).toEqual({ error: "tf isn't running" });
 }, 30_000);
 
 test("A pr flag's diff is its pull request's merge, or only its own commit when nothing merged it", async () => {

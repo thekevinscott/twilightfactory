@@ -20,7 +20,7 @@ const schema = (zod: typeof z) =>
     merge: zod.enum(['main', 'train']).optional(),
     // A shell command run in each agent worktree tf creates, before the agent starts, e.g. to install dependencies (#1265).
     worktree_setup: zod.string().optional(),
-    // The `host` and `port` tf's loop serves the review site on (#1401, #1959).
+    // Passed through to Vite's `server` options for the review site, e.g. `host` (#1401).
     review: zod.object({ server: zod.record(zod.string(), zod.unknown()).optional() }).optional(),
   });
 

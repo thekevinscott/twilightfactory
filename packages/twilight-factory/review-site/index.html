@@ -144,7 +144,7 @@
 
       const reload = () => load().catch(error => { main.textContent = error.message; });
       reload();
-      new EventSource('/api/events').addEventListener('reviews', reload);
+      import.meta.hot?.on('tf:reviews', reload);
     </script>
   </body>
 </html>
