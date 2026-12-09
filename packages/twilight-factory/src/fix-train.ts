@@ -17,13 +17,14 @@ export interface FixTrainInput {
   pulls: number[];
   // main's head is in the branch's history.
   current: boolean;
-  // The newest tests run on the branch's head.
-  run: 'none' | 'running' | 'passed' | 'failed';
+  // The newest tests run on the branch's head. Cancelled is neither passed nor failed (#2232).
+  run: 'none' | 'running' | 'passed' | 'failed' | 'cancelled';
 }
 
 // WAIT covers a green one too: its pull request's auto-merge lands it.
 export const fixTrainState = ({ pulls, current, run }: FixTrainInput): FixTrainState => {
-  if (!current) {
+  // A cancelled run never passes the required check, so it is rebuilt to run again (#2232).
+  if (!current || run === 'cancelled') {
     return 'REBUILD';
   }
   if (run !== 'failed') {
