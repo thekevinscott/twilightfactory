@@ -64,6 +64,8 @@ export interface LoopReads {
   // `tf test`: runs the specs `args` name on GitHub Actions at `sha` and answers once the run ends (#1650).
   test?: (sha: string, args: string[]) => Promise<object>;
   agents?: () => Promise<object[]>;
+  // Clears a scheduled agent's `due`, so the loop runs it on its next tick (#2108).
+  runAgent?: (name: string) => Promise<object>;
   reviews?: {
     list: () => Promise<object[]>;
     image: (hash: string, name: string) => Promise<string | undefined>;
@@ -205,6 +207,10 @@ export const serveActiveSession = (repo: string, reads?: LoopReads, { buildMs = 
   const agents = reads?.agents;
   if (agents) {
     readsAt.set('/agents', async () => ({ agents: await agents() }));
+  }
+  const runAgent = reads?.runAgent;
+  if (runAgent) {
+    postsAt.set('/agents/run', url => runAgent(param(url, 'name')));
   }
   const reviews = reads?.reviews;
   if (reviews) {
