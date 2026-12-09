@@ -1,8 +1,8 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { expect, vi } from 'vitest';
+import { expect } from 'vitest';
 import { test } from 'curtaincall/vitest';
 import { loadConfig } from '../../../../packages/twilight-factory/src/config.ts';
 import { greenFixture } from '../../../green-run.ts';
@@ -45,33 +45,16 @@ const startIn = async (terminal: Parameters<typeof startTf>[0], repo: string, gr
 
 const refWrites = (requests: { method: string; url: string }[]) => requests.filter(({ method, url }) => method !== 'GET' && url.includes('/git/refs'));
 
-test('With run_from = "green", tf moves the green branch on GitHub to main\'s last green commit', async ({ terminal }) => {
-  const { repo, green } = behind('run_from = "green"\n');
-  const { term, requests } = await startIn(terminal, repo, green);
-  await waitForStatus(term, `tf: moved green to ${green.slice(0, 7)}`);
-  const [write] = refWrites(requests());
-  expect(write?.url).toMatch(/\/repos\/thekevinscott\/twilightfactory\/git\/refs\/heads\/green$/);
-  expect(JSON.parse(write?.body ?? '{}')).toMatchObject({ sha: green, force: false });
-});
-
-test('With run_from = "green", tf checks out main\'s last green commit in .worktrees/green and builds it there', async ({ terminal }) => {
-  const { repo, green } = behind('run_from = "green"\nafter_pull = "git rev-parse HEAD > built"\n');
-  await startIn(terminal, repo, green);
-  const built = path.join(repo, '.worktrees/green/built');
-  await vi.waitFor(() => expect(existsSync(built)).toBe(true), { timeout: 15_000 });
-  expect(readFileSync(built, 'utf8').trim()).toBe(green);
-  expect(git(path.join(repo, '.worktrees/green'), 'rev-parse', 'HEAD')).toBe(green);
-});
-
-test('With run_from = "main", tf moves no green branch and makes no green worktree', async ({ terminal }) => {
-  const { repo, green, head } = behind('run_from = "main"\n');
+// tf runs from main now that main only moves on a passing train (#1810).
+test('With run_from = "green" left in the config, tf moves no green branch and makes no green worktree', async ({ terminal }) => {
+  const { repo, green, head } = behind('run_from = "green"\n');
   const { term, requests } = await startIn(terminal, repo, green);
   await waitForStatus(term, `tf: pulled main to ${head.slice(0, 7)}`);
   expect(existsSync(path.join(repo, '.worktrees/green'))).toBe(false);
   expect(refWrites(requests())).toEqual([]);
 });
 
-test('A run_from other than green or main is a config error', async () => {
-  const { repo } = behind('run_from = "tip"\n');
-  await expect(loadConfig(repo)).rejects.toThrow('.twilightfactory.toml: run_from');
+test('run_from is an unknown key in the config', async () => {
+  const { repo } = behind('run_from = "green"\n');
+  expect((await loadConfig(repo)).warning).toBe('.twilightfactory.toml: unknown key run_from');
 });
