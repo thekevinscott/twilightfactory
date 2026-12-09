@@ -3,7 +3,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, test } from 'vitest';
-import { trainTick } from '../../../../packages/twilight-factory/src/train.ts';
+import { trainCulprits, trainTick } from '../../../../packages/twilight-factory/src/train.ts';
 import { fakeGitHub, type Request, repo } from '../implementors/fakes.ts';
 
 // #1961: a failed train's lone culprit holds back only itself. The pull requests waiting behind it ride the next train.
@@ -117,4 +117,17 @@ test("Under merge = train, a failed one-rider train whose culprit hasn't pushed 
   const [culprit, waiting] = heads;
   expect(contains(origin, waiting.head, 'refs/heads/train')).toBe(true);
   expect(contains(origin, culprit.head, 'refs/heads/train')).toBe(false);
+});
+
+test("Under merge = train, a failed one-rider train's culprit is held off train without a fix train pull request, so its failed head isn't tested again, and stays the culprit", async () => {
+  const { checkout, heads, train } = repos([12, 15], [12]);
+  const github = answering(heads, train);
+  await trainTick({ cwd: checkout, github: github.github, repo });
+  await trainTick({ cwd: checkout, github: github.github, repo });
+  const opened = github.requests.filter(
+    ({ method, url, body }) => method === 'POST' && new URL(url).pathname.endsWith('/pulls') && String(body?.head).startsWith('train-fix-'),
+  );
+  expect(opened).toEqual([]);
+  const culprits = await trainCulprits({ cwd: checkout, github: github.github, repo });
+  expect(culprits.get(12)?.id).toBe(7);
 });
