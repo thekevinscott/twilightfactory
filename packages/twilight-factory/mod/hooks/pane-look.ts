@@ -220,21 +220,55 @@ export const closedToggleText = (epic: Issue, shown: boolean) =>
 
 export interface TreeRow {
   issue: Issue;
+  // The row it sits under: its epic, or the issue that blocks it (#2170).
   epic: number | undefined;
   // The row that toggles the epic's closed sub-issues; `issue` is the epic.
   toggle?: true;
 }
 
-// Each issue, followed under an expanded epic by the row that toggles its closed sub-issues, when it has any, then its
-// sub-issues, each carrying the number of the epic it sits under.
-export const treeRows = (issues: Issue[], open: number[], withClosed: number[]): TreeRow[] =>
-  issues.flatMap(issue => {
-    const top: TreeRow = { issue, epic: undefined };
-    if (!open.includes(issue.number)) {
-      return [top];
+// An open issue sits under its lowest-numbered open blocker listed at the top level, so the row holds still between
+// ticks. An epic keeps its own row, so it can still open.
+const blockerOf = (issue: Issue, listed: Map<number, Issue>) =>
+  issue.state === 'open' && !(issue.subIssues?.length ?? 0)
+    ? [...(issue.blockedBy ?? [])].sort((a, b) => a - b).find(number => number !== issue.number && listed.has(number))
+    : undefined;
+
+// The head of the issue's chain of blockers, so no row sits two levels deep; an issue in a cycle keeps its own row.
+const headOf = (issue: Issue, listed: Map<number, Issue>) => {
+  const seen = new Set([issue.number]);
+  let head = issue;
+  for (let next = blockerOf(head, listed); next !== undefined; next = blockerOf(head, listed)) {
+    if (seen.has(next)) {
+      return issue;
     }
-    const subs = issue.subIssues ?? [];
-    const closed = subs.filter(sub => sub.state === 'closed').length;
-    const shown = withClosed.includes(issue.number) ? subs : subs.filter(sub => sub.state !== 'closed');
-    return [top, ...(closed > 0 ? [{ issue, epic: issue.number, toggle: true as const }] : []), ...shown.map(sub => ({ issue: sub, epic: issue.number }))];
-  });
+    seen.add(next);
+    head = listed.get(next) ?? head;
+  }
+  return head;
+};
+
+const epicRows = (issue: Issue, open: number[], withClosed: number[]): TreeRow[] => {
+  if (!open.includes(issue.number)) {
+    return [];
+  }
+  const subs = issue.subIssues ?? [];
+  const closed = subs.filter(sub => sub.state === 'closed').length;
+  const shown = withClosed.includes(issue.number) ? subs : subs.filter(sub => sub.state !== 'closed');
+  return [...(closed > 0 ? [{ issue, epic: issue.number, toggle: true as const }] : []), ...shown.map(sub => ({ issue: sub, epic: issue.number }))];
+};
+
+// Each issue, followed under an expanded epic by the row that toggles its closed sub-issues, when it has any, then its
+// sub-issues, each carrying the number of the epic it sits under; then the issues it blocks.
+export const treeRows = (issues: Issue[], open: number[], withClosed: number[]): TreeRow[] => {
+  const listed = new Map(issues.map(issue => [issue.number, issue]));
+  const heads = new Map(issues.map(issue => [issue.number, headOf(issue, listed).number]));
+  const rows: TreeRow[] = [];
+  for (const issue of issues) {
+    if (heads.get(issue.number) !== issue.number) {
+      continue;
+    }
+    const blocked = issues.filter(each => each !== issue && heads.get(each.number) === issue.number);
+    rows.push({ issue, epic: undefined }, ...epicRows(issue, open, withClosed), ...blocked.map(each => ({ issue: each, epic: issue.number })));
+  }
+  return rows;
+};
