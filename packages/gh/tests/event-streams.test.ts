@@ -4,7 +4,7 @@
 import { appendFileSync, chmodSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import * as gh from 'twilight-gh';
+import * as gh from '../src/index.js';
 import { expect, test, vi } from 'vitest';
 
 const repo = 'thekevinscott/twilightfactory';

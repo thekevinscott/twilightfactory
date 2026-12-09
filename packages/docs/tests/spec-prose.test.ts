@@ -1,5 +1,6 @@
 /**
- * Every test in the repository carries the prose its internals page shows (#1969).
+ * Every test in the repository carries the prose its internals page shows (#1969). It lives with the docs package because it
+ * reads the docs' own parser of the specs, and no spec under tests/specs imports a package (#2370).
  *
  * Kevin sculpts tf through tests, so each spec says what it checks and why. This file holds that rule: a new spec
  * file, `describe` or `test` without a leading doc comment fails here, and so does an area folder without its intro.
@@ -7,8 +8,9 @@
 import { existsSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+// biome-ignore lint/correctness/noUndeclaredDependencies: the root's vitest runs this spec, as it runs every package's tests.
 import { expect, test } from 'vitest';
-import { specs } from '../../../packages/docs/.vitepress/internals.ts';
+import { specs } from '../.vitepress/internals.ts';
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));
 
@@ -18,6 +20,7 @@ const testFiles = (dir: string): string[] =>
     .map(file => `${dir}/${file.split(path.sep).join('/')}`);
 
 const packageTestDirs = [
+  'packages/docs/tests',
   'packages/gh/tests',
   'packages/test-proxy/tests',
   ...readdirSync(path.join(root, 'packages/state-machines')).map(name => `packages/state-machines/${name}/tests`),

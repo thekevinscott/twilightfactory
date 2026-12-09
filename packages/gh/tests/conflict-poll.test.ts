@@ -1,7 +1,7 @@
 /**
  * How often gh's poll reads a pull request's detail to check it for conflicts (#1394).
  */
-import * as gh from 'twilight-gh';
+import * as gh from '../src/index.js';
 import { expect, test, vi } from 'vitest';
 
 const repo = 'thekevinscott/twilightfactory';

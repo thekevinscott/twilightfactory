@@ -1,7 +1,7 @@
 /**
  * Every request the gh client sends names its path in `x-tf-path`: read, write or event. The test proxy uses it to tell gh's own polls apart from direct reads (#1396).
  */
-import * as gh from 'twilight-gh';
+import * as gh from '../src/index.js';
 import { expect, test } from 'vitest';
 
 const repo = 'thekevinscott/twilightfactory';

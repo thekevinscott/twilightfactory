@@ -1,3 +1,3 @@
 # gh tests
 
-Specs for packages/gh, the one place tf talks to GitHub. They run the client in-process: most replay recorded fixtures through the test proxy (`proxySession`), and some pass a hand-written fetch. Webhooks are delivered as signed payloads to `receive`, and `gh event listen` is a bash stand-in. Many count requests, since every call spends a rate limit tf and its agents share.
+The test proxy's check on the GitHub requests specs make. A spec fails when a request reaches GitHub around packages/gh, or when a plain read happens at a call site the audit didn't list (#1396). The specs for packages/gh itself live in [packages/gh/tests](../../../packages/gh/tests/README.md).

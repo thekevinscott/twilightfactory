@@ -1,7 +1,7 @@
 /**
  * gh's pull request poll: which events it fires from the list of pull requests, across polls (#71).
  */
-import * as gh from 'twilight-gh';
+import * as gh from '../src/index.js';
 import { expect, test, vi } from 'vitest';
 
 const repo = 'thekevinscott/twilightfactory';
@@ -9,7 +9,7 @@ const repo = 'thekevinscott/twilightfactory';
 // The fixture's recent changes are stamped 2099, so they fall after any real `since`; the rest are stamped 2020.
 // Each poll reads the pull request list once, so `polls` reads of it are `polls` polls.
 const poll = async (polls: number) => {
-  const session = proxySession('gh/pulls');
+  const session = globalThis.proxySession('gh/pulls');
   let reads = 0;
   let done: () => void = () => undefined;
   const finished = new Promise<void>(resolve => {
@@ -92,7 +92,7 @@ test('It fires no edit when nothing about a pull request changed between polls',
 
 /** A listener added late still gets the current open pull requests at once, rather than waiting an hour for the next poll. */
 test('It emits the open pull requests to a new pull_request listener at once, with an hour between polls', async () => {
-  const session = proxySession('gh/pulls');
+  const session = globalThis.proxySession('gh/pulls');
   const hub = new gh.GH({ github: gh.client('gho_gh', { request: { fetch: session.fetch } }), repo, interval: 3_600_000, onError: () => undefined });
   const seen: gh.GitHubEvent[] = [];
   hub.on('pull_request', event => void seen.push(event));

@@ -2,7 +2,7 @@
  * gh turns issues webhook deliveries into issue events, so tf acts on a new label or edit without waiting for the next poll (#1612).
  */
 import { createHmac } from 'node:crypto';
-import * as gh from 'twilight-gh';
+import * as gh from '../src/index.js';
 import { expect, test } from 'vitest';
 
 const repo = 'thekevinscott/twilightfactory';

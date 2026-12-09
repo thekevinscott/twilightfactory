@@ -1,7 +1,7 @@
 /**
  * The twilight-gh client's reads and writes, each replayed through the proxy against a recorded GitHub fixture (#53).
  */
-import * as gh from 'twilight-gh';
+import * as gh from '../src/index.js';
 import { expect, test } from 'vitest';
 
 const repo = 'thekevinscott/twilightfactory';
@@ -16,7 +16,7 @@ const call = async <A extends unknown[], T>(
   args = [] as unknown[] as A,
   { token = 'gho_gh', options = {} as Options } = {},
 ) => {
-  const session = proxySession(`gh/${fixture}`);
+  const session = globalThis.proxySession(`gh/${fixture}`);
   const requests = () => session.requests.map(({ body, ...entry }) => ({ ...entry, body: body ? JSON.parse(body) : undefined }));
   try {
     const value = await fn(gh.client(token, { ...options, request: { fetch: session.fetch } }), repo, ...args);

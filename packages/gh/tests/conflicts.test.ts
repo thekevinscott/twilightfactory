@@ -2,7 +2,7 @@
  * gh checks open pull requests for merge conflicts when a webhook says something moved, and fires `pull_request.conflicted` for each one that conflicts (#127).
  */
 import { createHmac } from 'node:crypto';
-import * as gh from 'twilight-gh';
+import * as gh from '../src/index.js';
 import { expect, test, vi } from 'vitest';
 
 const repo = 'thekevinscott/twilightfactory';
@@ -12,7 +12,7 @@ const detail = (number: number) => `https://api.github.com/repos/${repo}/pulls/$
 // 51 conflicts, 52 merges cleanly, 53 is a conflicted draft.
 // `unknown` makes the first N reads of a pull request say GitHub has not computed mergeability yet.
 const setup = ({ unknown = {} as Record<number, number>, interval = 60_000 } = {}) => {
-  const session = proxySession('gh/conflicts');
+  const session = globalThis.proxySession('gh/conflicts');
   const counts = new Map<number, number>();
   const fetch = async (url: string, init: RequestInit) => {
     const response = await session.fetch(url, init);
