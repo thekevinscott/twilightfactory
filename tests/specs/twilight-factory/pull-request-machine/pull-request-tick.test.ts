@@ -9,9 +9,12 @@ import { comment, github, mod, paths, pr, readState, withBranch } from './pull-r
 
 // #782: tf ticks the pull request machine per open PR, runs its implementor, and on AGENT the agent machine with the PR's parameters.
 
+// With merge unset, tf turns a pull request's auto-merge on; under trains it leaves a feeder's off (#1802).
+const mergeUnset = async () => ({});
+
 test('A pull request without auto-merge gets it once nothing calls for an agent (#1198)', async () => {
   const fake = github();
-  const state = await tickPullRequest({ github: fake.github, repo, cwd: '.' }, pr({ autoMerge: false }));
+  const state = await tickPullRequest({ github: fake.github, repo, cwd: '.', config: mergeUnset }, pr({ autoMerge: false }));
   expect(state).toBe('SET_TO_AUTOMERGE');
   expect(paths(fake.requests).at(-1)).toBe('POST /graphql');
   expect(String(fake.requests.at(-1)?.body?.query)).toContain('enablePullRequestAutoMerge');
@@ -199,7 +202,7 @@ const listed = (number: number, extra: object) => ({
 // #1233: a draft goes ready with auto-merge on, approved or not.
 test('Each open pull request is ticked, and a draft is set to auto-merge', async () => {
   const fake = github({ pulls: [listed(1, {}), listed(2, { draft: true }), listed(3, { auto_merge: { merge_method: 'merge' } })] });
-  await tickPullRequests({ github: fake.github, repo, cwd: '.' }, (_number, error) => {
+  await tickPullRequests({ github: fake.github, repo, cwd: '.', config: mergeUnset }, (_number, error) => {
     throw error;
   });
   const enabled = fake.requests

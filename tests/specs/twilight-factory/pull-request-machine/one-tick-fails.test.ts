@@ -44,7 +44,8 @@ const touched = (requests: Request[], number: number) =>
 test('A pull request whose reads fail is passed to onError once, and the others still get auto-merge', async () => {
   const fake = github(() => Response.json({ message: 'Server Error' }, { status: 500 }));
   const errors: [number, unknown][] = [];
-  await tickPullRequests({ github: fake.github, repo, cwd: '.' }, (number, error) => {
+  // With merge unset: under trains tf leaves a feeder's auto-merge off (#1802).
+  await tickPullRequests({ github: fake.github, repo, cwd: '.', config: async () => ({}) }, (number, error) => {
     errors.push([number, error]);
   });
   expect(autoMerged(fake.requests)).toEqual(['PR_1', 'PR_3']);
