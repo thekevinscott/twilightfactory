@@ -18,8 +18,11 @@ export const mountChat = aside => {
   const render = () => {
     const shown = [...turns.values()].sort((a, b) => a.at - b.at);
     const messages = failure ? [...shown, { role: 'error', text: failure }] : shown;
+    // Follow new turns only from the bottom, so a turn doesn't yank Kevin away from older ones (#2269).
+    const following = log.scrollHeight - log.scrollTop - log.clientHeight < 2;
+    const top = log.scrollTop;
     log.replaceChildren(...messages.map(({ role, text }) => Object.assign(document.createElement('p'), { className: `message ${role}`, textContent: text })));
-    log.scrollTop = log.scrollHeight;
+    log.scrollTop = following ? log.scrollHeight : top;
   };
 
   const transcript = new EventSource('/api/chat/stream');

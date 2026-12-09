@@ -1,0 +1,9 @@
+target = "file"
+commit = "f2013830"
+file = "packages/twilight-factory/review-site/chat.js"
+line = 20
+column = 1
+level = 2
+comment = "The review chat now jumps to a new turn only when you were already at the bottom. Scrolled up, it stays where you are (#2269). Flagged because 'at the bottom' means within 2 pixels, picked without you. If it is too tight, a chat left a pixel or two short of the end on a zoomed page could stop following. Check that the chat keeps up with a busy session while you sit at its foot."
+source = "issue #2269"
+created = 2026-12-09T17:30:22Z
