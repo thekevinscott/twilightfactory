@@ -1,6 +1,8 @@
 import { escapeHtml } from '/html.js';
 import { failureRows } from '/failure-rows.js';
 import { linkTo, repoUrl } from '/links.js';
+import { statusParts } from '/mod-pane-status.js';
+import { mountViews } from '/mod-pane-views.js';
 
 // tf's mod pane drawn from the loop's snapshot, as mod/hooks/status-row.tsx, issue-list.tsx and columns.tsx draw it in
 // the terminal (#2103). The mod's helpers import Claude Code's engine, so the labels are kept here in step with them.
@@ -12,6 +14,7 @@ const SETTINGS_ICON = '⚙';
 const REVIEW = 'review';
 const SEPARATOR = ' · ';
 const SUB_INDENT = '  ';
+const PROGRESS_CHUNKS = 8;
 
 const STATUS_ICONS = {
   MERGED: '✅',
@@ -25,65 +28,6 @@ const STATUS_ICONS = {
   PR: '🏷️',
   DELIVERING: '📦',
   UNCLAIMED: '● ',
-};
-
-const TONES = { green: '🟢', blue: '🔵', orange: '🟠', red: '🔴' };
-
-const STALE_MS = 3 * 60_000;
-const RESTART_MS = 60_000;
-const PROGRESS_CHUNKS = 8;
-
-const clock = seconds => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
-
-const elapsed = ({ started, typical }) => {
-  const seconds = (Date.now() - Date.parse(started ?? '')) / 1000;
-  if (!(seconds >= 0)) {
-    return '';
-  }
-  return typical && seconds < typical ? ` · ${clock(seconds)} / ~${clock(typical)}` : ` · ${clock(seconds)}`;
-};
-
-const label = main => {
-  if (main.label !== undefined) {
-    return [main.tone ? TONES[main.tone] : '', `${main.label}${main.running ? elapsed(main) : ''}`].filter(Boolean).join(' ');
-  }
-  const { state, running, fixing = [] } = main;
-  if (state === 'STOP' && running) {
-    return `🟢 tests running (${running})${elapsed(main)}`;
-  }
-  if (state === 'STOP' && fixing.length > 0) {
-    return `🟠 fixing #${fixing.join(' #')}`;
-  }
-  if (state === 'STOP' && main.failing) {
-    return '🔴 failing';
-  }
-  if (state === 'STOP') {
-    return '🟢';
-  }
-  return state === 'GO' ? '🔵 tests due' : state;
-};
-
-const age = ms => (ms < 3_600_000 ? `${Math.floor(ms / 60_000)}m` : `${Math.floor(ms / 3_600_000)}h`);
-
-const ownWarnings = ({ warning, behind, builtAt }) => {
-  const stale = Date.now() - Date.parse(builtAt ?? '');
-  const old = stale >= STALE_MS ? [`stale: ${age(stale)} old`] : [];
-  const lag = behind ? [`main is ${behind} commit${behind === 1 ? '' : 's'} behind origin/main`] : [];
-  return [...old, ...lag, ...(warning ? [warning] : [])];
-};
-
-const status = snapshot => {
-  const { main, error, restarting } = snapshot;
-  const loop = restarting !== undefined && Date.now() - restarting < RESTART_MS ? ['tf restarting: its code changed'] : [];
-  const state = error ?? [main ? label(main) : '⚪ checking', ...loop].join(' · ');
-  const notes = snapshot.warnings?.map(({ text }) => text) ?? ownWarnings(snapshot);
-  return [state, ...notes.map(text => `⚠ ${text}`)].join(' · ');
-};
-
-const statusParts = snapshot => {
-  const text = status(snapshot);
-  const icon = /^\p{Emoji_Presentation}/u.exec(text)?.[0] ?? '';
-  return { icon, text: text.slice(icon.length).trimStart() };
 };
 
 const progressText = ({ done, total }) => {
@@ -126,9 +70,11 @@ const runProgress = ({ main }) => {
   return count + span('separator', SEPARATOR) + failed + span('failed-name', ` ${first}`);
 };
 
-const button = (action, inner) => `<button type="button" class="plain" data-action="${action}">${inner}</button>`;
+const button = (action, inner, attributes = '') => `<button type="button" class="plain" data-action="${action}"${attributes}>${inner}</button>`;
 
-export const statusRow = snapshot => {
+const viewButton = (view, name, inner, opened) => button(view, inner, ` aria-label="${name}" aria-expanded="${opened === view}"`);
+
+export const statusRow = (snapshot, opened) => {
   const parts = statusParts(snapshot);
   const icon = snapshot.main ? parts.icon : '';
   const release = snapshot.release ?? { due: false };
@@ -143,8 +89,8 @@ export const statusRow = snapshot => {
     `<span class="review-cell">${button('review', escapeHtml(REVIEW))}</span>`,
     '<span class="right-cell">',
     button('release', releaseLabel),
-    button('scheduled', escapeHtml(ROBOT)),
-    button('settings', span('', SETTINGS_ICON, { dimColor: true })),
+    viewButton('scheduled', 'scheduled agents', escapeHtml(ROBOT), opened),
+    viewButton('settings', 'settings', span('', SETTINGS_ICON, { dimColor: true }), opened),
     '</span></div>',
   ].join('');
 };
@@ -257,24 +203,34 @@ export const issueList = (snapshot, open, withClosed) => {
   return `<hr class="rule" />${header}${body.join('')}`;
 };
 
-export const paneView = (snapshot, open, withClosed) => `${statusRow(snapshot)}${issueList(snapshot, open, withClosed)}${failureRows(snapshot)}`;
-
 // Polls tf's snapshot into `section`; a click on an epic's disclosure or its closed toggle opens or shuts it, kept in
-// this page alone as the pane keeps it in its session.
+// this page alone as the pane keeps it in its session. The robot and gear open their views outside what a poll redraws.
 export const mountPane = (section, { pollMs = 3000 } = {}) => {
   const open = new Set();
   const withClosed = new Set();
   let snapshot = { issues: [] };
+  section.innerHTML =
+    '<div class="pane-status"></div><p class="pane-notice dim" aria-live="polite"></p><div class="pane-popover" hidden></div><div class="pane-list"></div>';
+  const [row, notice, popover, list] = section.children;
+  let views;
   const draw = () => {
-    section.innerHTML = paneView(snapshot, open, withClosed);
+    row.innerHTML = statusRow(snapshot, views?.opened());
+    list.innerHTML = issueList(snapshot, open, withClosed) + failureRows(snapshot);
   };
+  views = mountViews({ popover, notice, changed: draw });
   const flip = (set, number) => {
     if (!set.delete(number)) {
       set.add(number);
     }
     draw();
   };
-  section.addEventListener('click', event => {
+  row.addEventListener('click', event => {
+    const view = event.target.closest('[aria-expanded]');
+    if (view) {
+      views.select(view.dataset.action);
+    }
+  });
+  list.addEventListener('click', event => {
     const epic = event.target.closest('[data-epic]');
     if (epic) {
       flip(open, Number(epic.dataset.epic));
