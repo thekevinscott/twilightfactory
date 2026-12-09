@@ -1,0 +1,6 @@
+target = "pr"
+commit = "f696fffa"
+level = 2
+comment = "The flaky-tests agent now reads the last 20 finished \"Train tests\" runs of `train` and `train-fix-*`, each with its branch, instead of the nightly flaky.yml run on main (#2087). It finds flakes by comparing a failed train with later runs that held the same pull requests. Flagged because two choices were made without you: it no longer reads flaky.yml's 10-iteration report at all (that workflow still exists), and 20 runs is a guess at a day of trains. If the guess is low, a flake from early in the day is missed; if flaky.yml was still useful, its signal is lost. Check the agent's next findings name train runs, and whether you want flaky.yml kept or removed."
+source = "issue #2087"
+created = 2026-12-09T06:05:07Z
