@@ -1,7 +1,8 @@
 /**
  * A long chat must not hold up the rest of the review page (#2247). On 2026-12-09 the pane's first row took 17 to 19 s
  * to appear while the page replayed a long session's transcript, though the pane's own data came back in 0.5 s. The
- * pane's list and the first review card draw within about 2 s of load, however long the chat is.
+ * pane's list and the first review card draw while the whole chat streams in. How fast they draw is a timing budget, in
+ * tests/budget/review-long-chat.test.ts, so a slow runner can't fail this spec (#2293).
  */
 import { type ChildProcess, spawn } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
@@ -9,7 +10,6 @@ import path from 'node:path';
 import { type Browser, chromium } from 'playwright-core';
 import { afterAll, beforeAll, expect, onTestFinished, test } from 'vitest';
 
-const BUDGET_MS = 2000;
 const WAIT_MS = 30_000;
 
 let browser: Browser;
@@ -73,11 +73,10 @@ const longChat = () => {
 };
 
 /**
- * With an 800 KB chat streamed in, the first issue row and the first review card each paint within 2 s of the page
- * starting to load. Each time is taken on the page's own clock at the first frame after it appears, so a main thread
- * busy with the chat counts against it.
+ * With an 800 KB chat streamed in, the page still draws the pane's issue rows and the first review card, and the chat
+ * shows its last turn. Nothing here depends on speed: the paint time is checked in tests/budget (#2293).
  */
-test('The review site draws the pane and the first card within 2 s however long the chat is', async () => {
+test('The review site draws the pane and the first card while a long chat streams in', async () => {
   const cwd = gitRepo();
   writeFileSync(path.join(cwd, '.twilightfactory.toml'), `[review.server]\nport = ${45_000 + Math.floor(Math.random() * 5000)}\n`);
   const url = await serve(cwd);
@@ -91,29 +90,11 @@ test('The review site draws the pane and the first card within 2 s however long 
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ state: SNAPSHOT, settings: {}, agents: [] }) }),
   );
   await page.route('**/api/reviews', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([REVIEW]) }));
-  await page.addInitScript(() => {
-    const seen: Record<string, number> = {};
-    (globalThis as unknown as { drawn: Record<string, number> }).drawn = seen;
-    const watch = (name: string, selector: string) => {
-      const observer = new MutationObserver(() => {
-        if (document.querySelector(selector)) {
-          observer.disconnect();
-          requestAnimationFrame(() => {
-            seen[name] = performance.now();
-          });
-        }
-      });
-      observer.observe(document, { childList: true, subtree: true });
-    };
-    watch('row', '.mod-pane .issue-row');
-    watch('card', '#reviews article.card');
-  });
   await page.goto(url);
   await page.locator('.chat-log .message').filter({ hasText: /^799 / }).waitFor({ state: 'attached', timeout: WAIT_MS });
+  await page.locator('.mod-pane .issue-row[data-number="5"]').waitFor({ timeout: WAIT_MS });
   await page.locator('.mod-pane .issue-row[data-number="6"]').waitFor({ timeout: WAIT_MS });
-  await page.locator('#reviews article.card').waitFor({ timeout: WAIT_MS });
-  await expect.poll(() => page.evaluate(() => Object.keys((globalThis as unknown as { drawn: object }).drawn).length), { timeout: WAIT_MS }).toBe(2);
-  const drawn = await page.evaluate(() => (globalThis as unknown as { drawn: { row: number; card: number } }).drawn);
-  expect(drawn.row).toBeLessThan(BUDGET_MS);
-  expect(drawn.card).toBeLessThan(BUDGET_MS);
+  const card = page.locator('#reviews article.card').filter({ hasText: 'A guess made alone.' });
+  await card.waitFor({ timeout: WAIT_MS });
+  expect(await card.count()).toBe(1);
 }, 90_000);
