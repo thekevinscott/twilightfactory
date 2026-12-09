@@ -21,7 +21,7 @@ const startable = (issues, number) => {
   return issue?.state === 'open' && !epic && (issue.pullRequests ?? []).length === 0 && issue.status !== 'WORKING';
 };
 
-// One issue as the mod's issue tab shows it, with its back and start agent buttons (#2105, #2120).
+// One issue as the mod's issue view shows it in the tf pane, with its back and start agent buttons (#2105, #2119, #2120).
 export const issueView = (detail, issues) => {
   const buttons = [`<button type="button" class="back" data-back>${ESC_HINT}</button>`];
   if (startable(issues, detail.number)) {
