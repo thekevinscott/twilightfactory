@@ -69,12 +69,23 @@ export const toIssue = (entry: Entry): Issue => ({
   blockedBy: entry.issue_dependencies_summary?.blocked_by ?? 0,
 });
 
-// An edit leaves no timestamp of its own, so the key is the edited content. A new blocked-by link counts as one (#1463).
+// An edit leaves no timestamp of its own, so the key is the edited content.
 export const editOf = (entry: Entry) =>
   createHash('sha1')
-    .update(JSON.stringify([entry.title, entry.body ?? '', entry.issue_dependencies_summary?.blocked_by ?? 0]))
+    .update(JSON.stringify([entry.title, entry.body ?? '']))
     .digest('hex')
     .slice(0, 12);
+
+// The count as one list reported it is replaced by the one the open list reported (#2167).
+export const withBlocked = (entry: Entry, blocked: number): Entry => ({ ...entry, issue_dependencies_summary: { blocked_by: blocked } });
+
+// A change in how many open issues block it fires as an edit (#1463). Only a poll sees one, and a count can come back
+// to one it had before, so `move` numbers each and none is dropped as already sent (#2167).
+export const blockedMove = (entry: Entry, move: number): Found<Issue> => ({
+  type: 'issues.edited',
+  key: `${entry.number}:blocked:${entry.issue_dependencies_summary?.blocked_by ?? 0}:${move}`,
+  data: toIssue(entry),
+});
 
 export const seenOf = (entry: Entry): Seen => ({
   state: entry.state,
