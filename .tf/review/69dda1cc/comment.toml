@@ -1,0 +1,15 @@
+target = "file"
+commit = "d0067a25"
+file = "packages/twilight-factory/review-site/files.js"
+line = 56
+column = 1
+level = 3
+comment = """
+The files tab now renders markdown when you open the review site by a hostname over plain http, such as your tailnet URL (#2264). Before, the markdown preview stayed blank there, because the browser treats plain http as unsafe on any host but localhost and turns off two things VS Code needs.
+
+Flagged because it works around the browser rather than with it. Only on such a page, the files tab hands VS Code a stand-in for the browser's hashing (SHA-1 where VS Code asks for SHA-256; VS Code only uses it to name a frame), runs the preview without its background helper, and points the preview's own script and styles at the review server directly. If a VS Code upgrade changes any of that, the preview goes blank again on your URL while localhost keeps working. Known gap: images a markdown file links from the repo don't load on such a page. Serving the site over https (for example `tailscale serve`) avoids all of it.
+
+Check that a README with an image looks right on your tailnet URL, if that matters to you.
+"""
+source = "issue #2264"
+created = 2026-12-09T18:02:34Z
