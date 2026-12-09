@@ -146,11 +146,12 @@ export const trainCulprits = async ({ cwd, github, repo }: Context, { onOldMain 
   const pulls = await gh.openPulls(github, repo);
   const trains = pulls.filter(isTrain);
   const culprits = new Map<number, gh.Run>();
-  const listed = pulls.filter(isFeeder);
-  await fetchRefs(
+  const openFeeders = pulls.filter(isFeeder);
+  const fetched = await fetchRefs(
     cwd,
-    listed.map(({ number }) => number),
+    openFeeders.map(({ number }) => number),
   );
+  const listed = openFeeders.filter(({ number }) => fetched.has(number));
   for (const open of trains) {
     const ref = `refs/remotes/origin/${open.head}`;
     if (!(await hasRef(cwd, ref))) {
@@ -187,11 +188,12 @@ export const trainTick = async ({ cwd, github, repo, config = () => loadConfig(c
   await gh.setUpTrainRules(github, repo, TRAIN_CHECK).catch(onRulesError);
   const pulls = await gh.openPulls(github, repo);
   const open = pulls.find(pull => pull.head === TRAIN_BRANCH && pull.base === 'main');
-  const listed = pulls.filter(isFeeder);
-  await fetchRefs(
+  const openFeeders = pulls.filter(isFeeder);
+  const fetched = await fetchRefs(
     cwd,
-    listed.map(({ number }) => number),
+    openFeeders.map(({ number }) => number),
   );
+  const listed = openFeeders.filter(({ number }) => fetched.has(number));
   const fixTrains = pulls.filter(pull => isTrain(pull) && pull.head !== TRAIN_BRANCH);
   const runs = await headRuns({ cwd, github, repo }, pulls.filter(isTrain));
   // A run that waits for a runner means the runners are full, whatever their limit in this repository. A run started
