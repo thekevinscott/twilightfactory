@@ -50,22 +50,34 @@ globalThis.MonacoEnvironment = {
 const HIDDEN = 'Binary or large file not shown.';
 const encode = path => path.split('/').filter(Boolean).map(encodeURIComponent).join('/');
 
-const entries = new Map();
+// Main moves under the tab, so answers are shared only while in flight: Refresh asks again (#2267).
+const pending = new Map();
 const read = path => {
-  if (!entries.has(path)) {
-    const entry = fetch(`/api/files/${encode(path)}`).then(async answer => {
-      if (answer.status === 404) {
-        return null;
-      }
-      const body = await answer.json();
-      if (!answer.ok) {
-        throw new Error(body.error ?? `the file browser answered ${answer.status}`);
-      }
-      return body;
-    });
-    entries.set(path, entry);
+  if (!pending.has(path)) {
+    const entry = fetch(`/api/files/${encode(path)}`)
+      .then(async answer => {
+        if (answer.status === 404) {
+          return null;
+        }
+        const body = await answer.json();
+        if (!answer.ok) {
+          throw new Error(body.error ?? `the file browser answered ${answer.status}`);
+        }
+        return body;
+      })
+      .finally(() => pending.delete(path));
+    pending.set(path, entry);
   }
-  return entries.get(path);
+  return pending.get(path);
+};
+
+// VS Code reloads a file only when its mtime or size changes, so the mtime stands for the text.
+const version = (text = '') => {
+  let hash = 0;
+  for (const char of text) {
+    hash = (hash * 31 + char.codePointAt(0)) % 2 ** 32;
+  }
+  return hash;
 };
 
 const start = async container => {
@@ -91,7 +103,7 @@ const start = async container => {
     stat: async uri => {
       const entry = await found(uri);
       const type = entry.kind === 'tree' ? FileType.Directory : FileType.File;
-      return { type, size: entry.size ?? 0, ctime: 0, mtime: 0, permissions: FilePermission.Readonly };
+      return { type, size: entry.size ?? 0, ctime: 0, mtime: version(entry.text ?? undefined), permissions: FilePermission.Readonly };
     },
     // A submodule's files live in another repo.
     readdir: async uri =>
