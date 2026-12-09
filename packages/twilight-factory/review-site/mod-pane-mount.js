@@ -1,3 +1,4 @@
+import { failureRows } from '/failure-rows.js';
 import { escapeHtml } from '/html.js';
 import { issueView } from '/issue.js';
 import { issueList, statusRow } from '/mod-pane.js';
@@ -42,7 +43,7 @@ export const mountPane = (section, { pollMs = 3000 } = {}) => {
   const draw = () => {
     row.innerHTML = statusRow(snapshot, views?.opened());
     if (opened === undefined) {
-      list.innerHTML = issueList(snapshot, open, withClosed);
+      list.innerHTML = issueList(snapshot, open, withClosed) + failureRows(snapshot);
       return;
     }
     list.innerHTML = `<hr class="rule" /><div class="issue-view">${issueBody(detail, snapshot.issues ?? [], failure)}</div>`;
