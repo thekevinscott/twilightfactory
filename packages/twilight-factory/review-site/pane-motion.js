@@ -17,6 +17,25 @@ export const fadeColor = (start, now) => hex(Math.min(1, Math.max(0, 1 - (now - 
 
 export const spinFrame = now => SPIN[Math.floor(now / SPIN_MS) % SPIN.length];
 
+export const spinDots = (root, now) => {
+  for (const dot of root.querySelectorAll('[data-spin]')) {
+    dot.textContent = spinFrame(now);
+  }
+};
+
+// Runs `tick` every spin frame while the pane has something moving, and stops it when nothing does.
+export const ticker = tick => {
+  let id;
+  return moving => {
+    if (moving && id === undefined) {
+      id = setInterval(tick, SPIN_MS);
+    } else if (!moving && id !== undefined) {
+      clearInterval(id);
+      id = undefined;
+    }
+  };
+};
+
 // A failed read counts as fixed, as the mod's does.
 const closedStatus = async number => {
   const answer = await fetch(`/api/issue?number=${number}`).catch(() => undefined);
