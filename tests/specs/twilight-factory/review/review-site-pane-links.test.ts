@@ -1,7 +1,7 @@
 /**
  * The review site's mod pane opens what the terminal pane can only show as a link (#2107), part of the epic that makes
- * the site a browser copy of Claude Code with the pane. A target the site has a page for opens there, in the same tab;
- * anything else, such as a pull request or a run on GitHub, is a real link that opens in a new tab.
+ * the site a browser copy of Claude Code with the pane. An issue opens in the pane's own issue view, as a row does
+ * (#2119); anything else, such as a pull request or a run on GitHub, is a real link that opens in a new tab.
  */
 import { type ChildProcess, spawn } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
@@ -70,8 +70,8 @@ test('The mod pane links a row pull request to GitHub in a new tab', async () =>
 }, 60_000);
 
 /**
- * The pane's error rows draw a failure's text as the terminal's do, under ERROR. An issue it names opens on the site's
- * issue page in the same tab; a run, which has no page on the site, is a real link in a new tab.
+ * The pane's error rows draw a failure's text as the terminal's do, under ERROR. An issue it names opens in the pane's
+ * issue view, in place of the list; a run, which has no view on the site, is a real link in a new tab.
  */
 test('The mod pane failure rows open an issue inline and a run as a real link', async () => {
   const page = await openSite();
@@ -79,11 +79,13 @@ test('The mod pane failure rows open an issue inline and a run as a real link', 
   await rows.waitFor({ timeout: WAIT_MS });
   expect(await rows.locator('.heading').textContent()).toBe('ERROR');
   const issue = rows.locator('a', { hasText: 'https://github.com/o/r/issues/42' });
-  expect(await issue.getAttribute('href')).toBe('/issues/42/');
   expect(await issue.getAttribute('target')).toBeNull();
   const run = rows.locator('a', { hasText: RUN_URL });
   expect(await run.getAttribute('href')).toBe(RUN_URL);
   expect(await run.getAttribute('target')).toBe('_blank');
+  const before = page.url();
   await issue.click();
-  await page.waitForURL(/\/issues\/42\/$/, { timeout: WAIT_MS });
+  await page.locator('.mod-pane .issue-view').waitFor({ timeout: WAIT_MS });
+  expect(page.url()).toBe(before);
+  expect(await page.locator('.mod-pane .failure-rows').count()).toBe(0);
 }, 60_000);
