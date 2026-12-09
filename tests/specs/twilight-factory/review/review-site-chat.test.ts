@@ -1,5 +1,5 @@
 /**
- * The review page has a chat column on the left (#2100) that collapses to a rail, expands again, and keeps its messages across
+ * The review page has a chat column on the left (#2100) that drags shut and open again (#2174), and keeps its messages across
  * cards and reloads. It is the Claude Code session that runs tf's mod: it shows that session's transcript, and sends
  * into it (#1628, #2172).
  */
@@ -69,14 +69,24 @@ const openSite = async () => {
   return { page, session };
 };
 
+// Drags the chat's border to `x`, as Kevin would with the mouse (#2174).
+const drag = async (page: Page, x: number) => {
+  const handle = await page.getByRole('separator', { name: 'Resize chat' }).boundingBox();
+  const y = (handle?.y ?? 0) + (handle?.height ?? 0) / 2;
+  await page.mouse.move((handle?.x ?? 0) + (handle?.width ?? 0) / 2, y);
+  await page.mouse.down();
+  await page.mouse.move(x, y, { steps: 8 });
+  await page.mouse.up();
+};
+
 const showing = (page: Page, text: string) => page.locator('article.card', { hasText: text }).waitFor({ timeout: WAIT_MS });
 
 /**
  * The chat shows the session's turns beside the cards. A message sent from it goes into the session as Kevin typed it,
- * and shows once the session's transcript has it. The column's collapsed state survives a reload, and its history,
- * which is the transcript, shows again after one.
+ * and shows once the session's transcript has it. The column's shut state survives a reload, and its history,
+ * which is the transcript, shows again after one (#2174).
  */
-test('The review page has a chat column on the left that collapses, expands, and keeps its messages across cards and reloads', async () => {
+test('The review page has a chat column on the left that drags shut and open, and keeps its messages across cards and reloads', async () => {
   const { page, session } = await openSite();
   await showing(page, 'Changes a machine.');
 
@@ -99,17 +109,17 @@ test('The review page has a chat column on the left that collapses, expands, and
   session.say('user', 'And this one?');
   await chat.getByText('And this one?').waitFor({ timeout: WAIT_MS });
 
-  await chat.getByRole('button', { name: 'Collapse chat' }).click();
+  await drag(page, 10);
   await box.waitFor({ state: 'hidden', timeout: WAIT_MS });
-  const rail = await chat.boundingBox();
-  expect(rail && rail.width < 64).toBe(true);
+  const pane = await page.getByRole('region', { name: 'tf', exact: true }).boundingBox();
+  expect(pane && pane.x < 64).toBe(true);
 
   await page.reload();
   await showing(page, 'A guess made alone.');
-  await chat.getByRole('button', { name: 'Expand chat' }).waitFor({ timeout: WAIT_MS });
+  await page.getByRole('separator', { name: 'Resize chat' }).waitFor({ timeout: WAIT_MS });
   expect(await box.isVisible()).toBe(false);
 
-  await chat.getByRole('button', { name: 'Expand chat' }).click();
+  await drag(page, 400);
   await box.waitFor({ timeout: WAIT_MS });
   await chat.getByText('Why level 0?').waitFor({ timeout: WAIT_MS });
   await chat.getByText('And this one?').waitFor({ timeout: WAIT_MS });

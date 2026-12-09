@@ -59,16 +59,11 @@
     text-overflow: ellipsis;
   }
 
-  .mod-pane .review-cell {
-    display: flex;
-    flex: 1 0 auto;
-    justify-content: center;
-    padding-inline: calc(2 * var(--cell));
-  }
-
   .mod-pane .right-cell {
     display: flex;
     flex: none;
+    margin-inline-start: auto;
+    padding-inline-start: calc(2 * var(--cell));
     gap: calc(2 * var(--cell));
   }
 
@@ -217,5 +212,21 @@
 
   .mod-pane .scheduled-agent .next {
     color: var(--muted);
+  }
+}
+
+@layer review {
+  /* The pane's ring: the row or cell its keys act on (#2104). */
+  .mod-pane:focus {
+    outline: none;
+  }
+
+  .mod-pane .ringed {
+    border-radius: 2px;
+    background: rgb(136 136 136 / 22%);
+  }
+
+  .mod-pane .command-bar {
+    margin-block-start: 0.2rem;
   }
 }

@@ -1,7 +1,46 @@
 @layer review {
-  .system {
+  .pane:has(> .tab[data-tab="system"]:not([hidden])) {
+    position: sticky;
+    inset-block-start: 0;
+    display: flex;
+    flex-direction: column;
+    block-size: 100vh;
+  }
+
+  .tab[data-tab="system"]:not([hidden]) {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-block-size: 0;
+  }
+
+  .tab > .system {
+    position: relative;
+    display: block;
+    flex: 1;
+    min-block-size: 0;
+    max-inline-size: none;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    cursor: grab;
+    touch-action: none;
+  }
+
+  .system.panning {
+    cursor: grabbing;
+  }
+
+  .system .canvas {
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline-start: 0;
     display: grid;
     gap: 1.25rem;
+    box-sizing: border-box;
+    inline-size: 62rem;
+    padding: 1.25rem;
+    transform-origin: 0 0;
   }
 
   .lane,
