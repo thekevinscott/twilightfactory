@@ -1,0 +1,9 @@
+target = "file"
+commit = "874052b2"
+file = "packages/twilight-factory/src/system-view.ts"
+line = 75
+column = 1
+level = 2
+comment = "Picked without Kevin: reasons beyond the issue's three (a draft, held by a fix train, into another base), a 'not started' lane state for a train with no run yet, and the tab shows lanes whether or not merge = \"train\" is set."
+source = "issue #1926"
+created = 2026-12-09T01:31:01Z

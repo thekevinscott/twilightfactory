@@ -16,7 +16,7 @@ type GitHub = ReturnType<typeof gh.client>;
 export const TRAIN_BRANCH = 'train';
 // The check train-tests.yml reports on a train's pull request, which main's ruleset requires under trains.
 export const TRAIN_CHECK = 'Train tests';
-const MAIN = 'refs/remotes/origin/main';
+export const MAIN = 'refs/remotes/origin/main';
 const TRAIN = `refs/remotes/origin/${TRAIN_BRANCH}`;
 
 const git = async (cwd: string, ...args: string[]) =>
@@ -24,13 +24,13 @@ const git = async (cwd: string, ...args: string[]) =>
 
 const lines = (text: string) => (text ? text.split('\n') : []);
 
-const isAncestor = (cwd: string, ancestor: string, descendant: string) =>
+export const isAncestor = (cwd: string, ancestor: string, descendant: string) =>
   git(cwd, 'merge-base', '--is-ancestor', ancestor, descendant).then(
     () => true,
     () => false,
   );
 
-const hasRef = (cwd: string, ref: string) =>
+export const hasRef = (cwd: string, ref: string) =>
   git(cwd, 'rev-parse', '--verify', '-q', ref).then(
     () => true,
     () => false,
@@ -52,7 +52,7 @@ const isTrainHead = (head: string) => head === TRAIN_BRANCH || head.startsWith(F
 
 export const isFeeder = (pull: Pick<gh.OpenPull, 'base' | 'draft' | 'head'>) => pull.base === 'main' && !pull.draft && !isTrainHead(pull.head);
 
-const isTrain = (pull: gh.OpenPull) => pull.base === 'main' && isTrainHead(pull.head);
+export const isTrain = (pull: gh.OpenPull) => pull.base === 'main' && isTrainHead(pull.head);
 
 // The feeder heads merged into train since main: the second parent of each merge on train's own line.
 const riders = async (cwd: string): Promise<string[]> => {
@@ -139,9 +139,9 @@ const build = async ({ cwd, github, repo }: Context, candidates: Pull[], open: g
 };
 
 // tf dispatches tests.yml on train; a fix train's runs come from train-tests.yml on its pull request.
-const workflowOf = (head: string) => (head === TRAIN_BRANCH ? gh.WORKFLOW : 'train-tests.yml');
+export const workflowOf = (head: string) => (head === TRAIN_BRANCH ? gh.WORKFLOW : 'train-tests.yml');
 
-const runOf = (run: gh.Run | null): FixTrainInput['run'] => {
+export const runOf = (run: gh.Run | null): FixTrainInput['run'] => {
   if (run === null) {
     return 'none';
   }
@@ -152,7 +152,7 @@ const runOf = (run: gh.Run | null): FixTrainInput['run'] => {
 };
 
 // The open feeders whose heads are in the branch and not on main.
-const membersOf = async (cwd: string, ref: string, listed: gh.OpenPull[]) => {
+export const membersOf = async (cwd: string, ref: string, listed: gh.OpenPull[]) => {
   const inside = await Promise.all(listed.map(async ({ headSha }) => (await isAncestor(cwd, headSha, ref)) && !(await isAncestor(cwd, headSha, MAIN))));
   return listed
     .filter((_, index) => inside[index])

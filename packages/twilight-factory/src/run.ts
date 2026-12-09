@@ -146,6 +146,10 @@ export const run = (cwd: string) => {
       pullRequest: async (hash: string) => (await reviewFiles()).reviewPullRequest(cwd, hash, await core.heldGitHub('first')),
     },
     files: async (file: string) => (await repoFiles()).repoEntry(cwd, file),
+    system: async () => {
+      const { github, repo } = await core.heldGitHub('first');
+      return (await import('./system-view.js')).systemView(cwd, github, repo);
+    },
   };
   // A second loop for the repository would unlink the running one's socket and act on GitHub beside it (#1635).
   const serving = githubRepo(cwd).then(async repo => {
