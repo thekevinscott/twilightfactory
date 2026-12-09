@@ -1,0 +1,9 @@
+target = "file"
+commit = "07e6fb95"
+file = "tests/specs/twilight-factory/review/review-site-chat-scroll.test.ts"
+line = 113
+column = 3
+level = 2
+comment = "The chat-scroll spec from #2269 now waits for the chat to finish redrawing after it scrolls to the top before it notes the chat's height. It failed this pull request's train: the redraw shrank the chat after the height was read, so the new turn never looked like it made it taller. The check itself is unchanged. Flagged because an existing spec changed, and this pull request's own change (review flag commits) never touches the chat, so the race came in from main. Nothing to check, for the record."
+source = "pr #2294"
+created = 2026-12-09T21:05:19Z
