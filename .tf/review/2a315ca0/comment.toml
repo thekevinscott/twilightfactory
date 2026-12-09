@@ -1,0 +1,9 @@
+target = "file"
+commit = "4e0554f0"
+file = "packages/twilight-factory/review-site/mod-pane-mount.js"
+line = 1
+column = 1
+level = 4
+comment = "The review site now opens an issue inside the tf pane when you click its row or press Enter on it, and back or Esc returns to the list. The separate /issues/<N> page is gone (#2119). Flagged because two layout choices were made without you: the status row stays above the open issue, and a long issue scrolls inside the pane, capped at half the window, so the chat below stays in view. Nothing to check, for the record."
+source = "issue #2119"
+created = 2026-12-09T15:21:35Z

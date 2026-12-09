@@ -70,7 +70,7 @@ export const answerReviewSite = async (reads: LoopReads | undefined, req: Incomi
     json(res, entry ? 200 : 404, entry ?? {});
     return true;
   }
-  // POST `/issues/<N>/start` is the issue page's start agent (#2105).
+  // POST `/issues/<N>/start` is start agent on the tf pane's issue view (#2105, #2119).
   const issue = Number(hash);
   if (top === 'issues' && rest.length === 2 && name === 'start' && Number.isInteger(issue) && issue > 0 && reads?.start && method === 'POST') {
     json(res, 200, await reads.start(issue));
