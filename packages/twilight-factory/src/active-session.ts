@@ -12,6 +12,7 @@ import { answerWarnings } from './main-label.js';
 import { BUILD_MS, latest } from './latest-build.js';
 import { LOOP_HOST, listenPort, portFor } from './loop-port.js';
 import { answerReviewSite } from './review-api.js';
+import { answerSessionChat } from './session-chat.js';
 import type { LoopReads } from './loop-reads.js';
 import { githubToken } from './token.js';
 
@@ -232,10 +233,12 @@ export const serveActiveSession = (repo: string, reads?: LoopReads, { buildMs = 
     if (answer) {
       return read(() => answer(url));
     }
-    const answered = await answerReviewSite(reads, req, res, url).catch((error: unknown) => {
-      reply(500, { error: message(error) });
-      return true;
-    });
+    const answered = await answerReviewSite(reads, req, res, url)
+      .then(review => review || answerSessionChat(req, res, url, () => activeSession(repo)))
+      .catch((error: unknown) => {
+        reply(500, { error: message(error) });
+        return true;
+      });
     if (answered) {
       return;
     }
