@@ -1,10 +1,10 @@
 /**
  * The review site as a user sees it, in Chromium, against a review server that reads through tf's loop (#1474), from
- * #1513. It covers one card at a time (#1473), no counts (#1501, #1505), Mark reviewed and Skip (#1506), and live
- * reload (#1482).
+ * #1513. It covers one card at a time (#1473), no counts (#1501, #1505), Mark reviewed (#1506), no Skip (#1946),
+ * and live reload (#1482).
  */
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { type Browser, chromium, type Page } from 'playwright-core';
@@ -115,25 +115,13 @@ test('The review page shows one card at a time, stepped by the arrow buttons and
   await showing(page, 'Changes a machine.');
 }, 45_000);
 
-/**
- * Skip lives only in the page, so the review file and the checkout stay untouched. Mark reviewed leaves the card in
- * place, marked as waiting on its pull request.
- */
-test('Skip sends a card behind the other open ones without touching its file, and Mark reviewed marks it pending', async () => {
-  const { cwd, bare, page } = await openSite(FLAGS);
+/** Mark reviewed leaves the card in place, marked as waiting on its pull request. A card has no Skip button (#1946). */
+test('Mark reviewed marks a card pending, and a card has no Skip button', async () => {
+  const { bare, page } = await openSite(FLAGS);
   await showing(page, 'Changes a machine.');
+  expect(await page.getByRole('button', { name: 'Skip' }).count()).toBe(0);
 
-  await page.getByRole('button', { name: 'Skip' }).click();
-  await showing(page, 'A guess made alone.');
   await page.keyboard.press('ArrowRight');
-  await showing(page, 'For the record.');
-  await page.keyboard.press('ArrowRight');
-  await showing(page, 'Changes a machine.');
-  expect(readFileSync(path.join(cwd, '.tf', 'review', 'aaaa', 'comment.toml'), 'utf8')).toBe(FLAGS.aaaa);
-  expect(git(cwd, 'status', '--porcelain', '.tf')).toBe('');
-
-  await page.keyboard.press('ArrowLeft');
-  await page.keyboard.press('ArrowLeft');
   await showing(page, 'A guess made alone.');
   await page.getByRole('button', { name: 'Mark reviewed' }).click();
   await page.locator('article.card .status', { hasText: 'marked reviewed; its PR merges into main' }).waitFor({ timeout: WAIT_MS });
