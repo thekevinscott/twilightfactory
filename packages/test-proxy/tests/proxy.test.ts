@@ -246,8 +246,9 @@ describe('startProxy', () => {
     });
     expect(response.status).toBe(204);
     expect(await (await other.fetch('https://api.github.com/repos/a/b')).text()).toBe('{"name":"other"}');
+    const headers = expect.objectContaining({ authorization: 'token gho_test' });
     expect(session.requests).toEqual([
-      { method: 'POST', url: 'https://api.github.com/repos/a/b/dispatches', authorization: 'token gho_test', body: '{"ref":"main"}' },
+      { method: 'POST', url: 'https://api.github.com/repos/a/b/dispatches', authorization: 'token gho_test', headers, body: '{"ref":"main"}' },
     ]);
     expect(other.requests.map(({ url }) => url)).toEqual(['https://api.github.com/repos/a/b']);
   });
