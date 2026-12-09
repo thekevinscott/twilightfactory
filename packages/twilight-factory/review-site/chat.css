@@ -1,6 +1,6 @@
 @layer review {
   body {
-    --chat: 32rem;
+    --chat: 24rem;
     display: flex;
     align-items: flex-start;
   }

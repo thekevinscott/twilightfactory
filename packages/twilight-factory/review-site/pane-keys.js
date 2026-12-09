@@ -1,26 +1,31 @@
-import { escapeHtml } from '/html.js';
 import { commandBar, discussPrompt, epicOf, isEpic, issueAt, rowOf, startable } from '/command-bar.js';
-import { hasPullRequest, paneView, treeRows } from '/mod-pane.js';
+import { hasPullRequest, issueList, statusRow, treeRows } from '/mod-pane.js';
+import { mountViews } from '/mod-pane-views.js';
 
 const ARROWS = { ArrowUp: -1, ArrowDown: 1 };
 
 // Polls tf's snapshot into `section` and gives it the mod pane's keys (#2104): Up from the chat's empty prompt takes them,
 // Escape gives them back. A click rings a row, a double click opens it, and the command bar's buttons do its keys. The
-// ring and the open epics live in this page alone, as the pane keeps them in its session.
+// ring and the open epics live in this page alone, as the pane keeps them in its session. The robot and gear open their
+// views outside what a poll redraws, and the keys leave those views' inputs alone.
 export const mountPane = (section, { pollMs = 3000 } = {}) => {
   const open = new Set();
   const withClosed = new Set();
-  const chat = section.closest('.chat');
+  const chat = document.querySelector('.chat');
   const prompt = chat?.querySelector('textarea');
   let snapshot = { issues: [] };
   let ring;
-  let notice = '';
   section.tabIndex = -1;
+  section.innerHTML =
+    '<div class="pane-status"></div><p class="pane-notice dim" aria-live="polite"></p><div class="pane-popover" hidden></div><div class="pane-list"></div>';
+  const [row, notice, popover, list] = section.children;
+  let views;
   const rows = () => treeRows(snapshot.issues ?? [], open, withClosed);
   const draw = () => {
-    const note = notice ? `<div class="pane-note dim">${escapeHtml(notice)}</div>` : '';
-    section.innerHTML = paneView(snapshot, open, withClosed, ring) + commandBar(snapshot, open, withClosed, ring) + note;
+    row.innerHTML = statusRow(snapshot, views?.opened(), ring);
+    list.innerHTML = issueList(snapshot, open, withClosed, ring) + commandBar(snapshot, open, withClosed, ring);
   };
+  views = mountViews({ popover, notice, changed: draw });
   const flip = (set, number) => {
     if (!set.delete(number)) {
       set.add(number);
@@ -28,8 +33,7 @@ export const mountPane = (section, { pollMs = 3000 } = {}) => {
     draw();
   };
   const tell = text => {
-    notice = text;
-    draw();
+    notice.textContent = text;
   };
   const post = async (path, done, failed) => {
     const answer = await fetch(path, { method: 'POST' }).catch(() => undefined);
@@ -114,8 +118,17 @@ export const mountPane = (section, { pollMs = 3000 } = {}) => {
       ROW_KEYS[key](issue);
     }
   };
+  // Escape shuts an open view first, then gives the keys back to the prompt.
+  const back = () => {
+    if (views.opened()) {
+      views.select(views.opened());
+      return;
+    }
+    ringAt(undefined);
+    prompt?.focus();
+  };
   section.addEventListener('keydown', event => {
-    if (event.ctrlKey || event.metaKey || event.altKey) {
+    if (event.ctrlKey || event.metaKey || event.altKey || popover.contains(event.target)) {
       return;
     }
     const { key } = event;
@@ -126,8 +139,7 @@ export const mountPane = (section, { pollMs = 3000 } = {}) => {
     } else if (key === 'Enter') {
       openRing();
     } else if (key === 'Escape') {
-      ringAt(undefined);
-      prompt?.focus();
+      back();
     } else if (key in ROW_KEYS) {
       rowKey(key);
     } else {
@@ -144,10 +156,22 @@ export const mountPane = (section, { pollMs = 3000 } = {}) => {
   });
   // The section keeps the keys through a click: a focused button would go with the next redraw.
   section.addEventListener('mousedown', event => {
+    if (popover.contains(event.target)) {
+      return;
+    }
     event.preventDefault();
     section.focus({ preventScroll: true });
   });
+  row.addEventListener('click', event => {
+    const view = event.target.closest('[aria-expanded]');
+    if (view) {
+      views.select(view.dataset.action);
+    }
+  });
   section.addEventListener('click', event => {
+    if (popover.contains(event.target)) {
+      return;
+    }
     const command = event.target.closest('[data-key]');
     if (command) {
       rowKey(command.dataset.key);

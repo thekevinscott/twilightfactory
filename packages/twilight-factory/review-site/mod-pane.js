@@ -124,11 +124,13 @@ const runProgress = ({ main }) => {
   return count + span('separator', SEPARATOR) + failed + span('failed-name', ` ${first}`);
 };
 
-const button = (action, inner) => `<button type="button" class="plain" data-action="${action}">${inner}</button>`;
+const button = (action, inner, attributes = '') => `<button type="button" class="plain" data-action="${action}"${attributes}>${inner}</button>`;
 
 const ringClass = (ring, key) => (ring === key ? ' ringed' : '');
 
-export const statusRow = (snapshot, ring) => {
+const viewButton = (view, name, inner, opened) => button(view, inner, ` aria-label="${name}" aria-expanded="${opened === view}"`);
+
+export const statusRow = (snapshot, opened, ring) => {
   const parts = statusParts(snapshot);
   const icon = snapshot.main ? parts.icon : '';
   const release = snapshot.release ?? { due: false };
@@ -143,8 +145,8 @@ export const statusRow = (snapshot, ring) => {
     `<span class="review-cell">${button('review', escapeHtml(REVIEW))}</span>`,
     '<span class="right-cell">',
     button('release', releaseLabel),
-    button('scheduled', escapeHtml(ROBOT)),
-    button('settings', span('', SETTINGS_ICON, { dimColor: true })),
+    viewButton('scheduled', 'scheduled agents', escapeHtml(ROBOT), opened),
+    viewButton('settings', 'settings', span('', SETTINGS_ICON, { dimColor: true }), opened),
     '</span></div>',
   ].join('');
 };
@@ -254,5 +256,3 @@ export const issueList = (snapshot, open, withClosed, ring) => {
   const body = rows.map(each => (each.toggle ? closedToggle(each.issue, withClosed.has(each.issue.number), ring) : issueRow(each, open, ring)));
   return `<hr class="rule" />${header}${body.join('')}`;
 };
-
-export const paneView = (snapshot, open, withClosed, ring) => `${statusRow(snapshot, ring)}${issueList(snapshot, open, withClosed, ring)}`;
