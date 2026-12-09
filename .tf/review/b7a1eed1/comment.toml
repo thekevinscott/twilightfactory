@@ -1,0 +1,9 @@
+target = "file"
+commit = "e0f8efce"
+file = "tests/specs/twilight-factory/review/review-card-markdown.test.ts"
+line = 87
+column = 1
+level = 2
+comment = "A review card for a commit or pull request flag now opens with its diff folded away, so a markdown file in it shows rendered only once you expand the card (#1950). The markdown spec from #1928 checked the card before expanding it; it now expands the card first, with every assertion kept. Flagged because it changes an existing spec to fit #1950. If wrong, a markdown file would no longer show rendered on a card's first view. Check that expanding a commit flag's card shows its markdown rendered, with the Diff toggle."
+source = "pr #1968"
+created = 2026-12-09T02:23:00Z

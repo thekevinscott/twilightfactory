@@ -7,7 +7,13 @@ import { expect, test } from 'vitest';
 
 const site = new URL('../../../../packages/twilight-factory/review-site/', import.meta.url);
 
-type Card = (review: Record<string, unknown>, files?: unknown[], merge?: string | null, pr?: unknown, options?: { showHidden?: boolean }) => string;
+type Card = (
+  review: Record<string, unknown>,
+  files?: unknown[],
+  merge?: string | null,
+  pr?: unknown,
+  options?: { full?: boolean; showHidden?: boolean },
+) => string;
 const loadCard = async () => ((await import(new URL('card.js', site).href).catch(() => ({}))) as { card?: Card }).card;
 
 const file = (path: string) => ({
@@ -27,14 +33,14 @@ test('A card hides hidden files in its diff unless asked to show them', async ()
     return;
   }
 
-  const hidden = card(review, files);
+  const hidden = card(review, files, null, null, { full: true });
   expect(hidden).toContain('src/a.ts');
   expect(hidden).not.toContain('.tf/review/03650666/comment.toml');
   expect(hidden).not.toContain('src/.hidden/b.ts');
   expect(hidden).toContain('data-file="1"');
   expect(hidden).not.toContain('data-file="0"');
 
-  const shown = card(review, files, null, null, { showHidden: true });
+  const shown = card(review, files, null, null, { full: true, showHidden: true });
   expect(shown).toContain('.tf/review/03650666/comment.toml');
   expect(shown).toContain('src/.hidden/b.ts');
 });

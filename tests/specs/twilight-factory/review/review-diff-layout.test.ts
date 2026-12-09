@@ -7,7 +7,7 @@ import { expect, test } from 'vitest';
 
 const site = new URL('../../../../packages/twilight-factory/review-site/', import.meta.url);
 
-type Card = (review: Record<string, unknown>, files?: unknown[]) => string;
+type Card = (review: Record<string, unknown>, files?: unknown[], merge?: null, mergedPr?: null, options?: { full?: boolean }) => string;
 const loadCard = async () => ((await import(new URL('card.js', site).href).catch(() => ({}))) as { card?: Card }).card;
 
 const ctx = (n: number) => ({ kind: 'ctx', old: n, new: n, text: `line ${n}` });
@@ -50,7 +50,8 @@ test('A diff shows one expander row between hunks, holding both of its controls'
   if (card === undefined) {
     return;
   }
-  const drawn = card(review, [FILE]);
+  // A commit flag's card keeps its diff collapsed until expanded (#1950).
+  const drawn = card(review, [FILE], null, null, { full: true });
   const between = drawn.slice(drawn.indexOf('line 12'), drawn.indexOf('line 40'));
   expect(between.match(/<tr class="expand"/g) ?? []).toHaveLength(1);
   expect(between).toMatch(/data-expand="down"[^>]*data-hunk="0"/);
