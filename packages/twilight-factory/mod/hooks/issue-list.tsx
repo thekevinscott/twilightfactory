@@ -89,16 +89,21 @@ const dotStyle = (issue: Issue, style: Style, live: Running[]): Style => {
   return issueDotStyle(issue, style);
 };
 
+// One that moved under an epic is still listed (#2248).
 const gone = (previous: Issue[], current: Issue[], known: Set<number>) => {
-  const still = new Set(current.map(({ number }) => number));
+  const still = new Set(current.flatMap(issue => [issue.number, ...(issue.subIssues ?? []).map(({ number }) => number)]));
   return previous.filter(({ number }) => !(still.has(number) || known.has(number)));
 };
 
 // Read before the open list drops them, so a row never shows without its status. A failed read counts as fixed (#914).
+// One still open, such as one iceboxed, gets no status and never fades (#2248).
 export async function closedStatuses($: EngineInterface, previous: Issue[], current: Issue[]) {
   const known = new Set((await read($, fading)).issues.map(({ issue }) => issue.number));
   const statusOf = async ({ number }: Issue) => {
     const { value } = await runJson<IssueDetail>($, ['node', cliPath($.plugin.root), 'issue', String(number), '--json']);
+    if (value?.state === 'open') {
+      return [number, 'OPEN'] as const;
+    }
     return [number, value?.stateReason === 'not_planned' ? 'CLOSED' : 'MERGED'] as const;
   };
   return new Map(await Promise.all(gone(previous, current, known).map(statusOf)));
@@ -110,10 +115,12 @@ export async function trackClosed($: EngineInterface, previous: Issue[], current
   const now = await $.clock.now();
   const { issues } = await update($, fading, last => {
     const left = gone(previous, current, new Set(last.issues.map(({ issue }) => issue.number)));
-    const closed = left.map(({ atWork: _, ...issue }) => ({
-      issue: { ...issue, state: 'closed' as const, status: statuses.get(issue.number) ?? 'MERGED' },
-      start: now,
-    }));
+    const closed = left
+      .filter(({ number }) => statuses.get(number) !== 'OPEN')
+      .map(({ atWork: _, ...issue }) => ({
+        issue: { ...issue, state: 'closed' as const, status: statuses.get(issue.number) ?? 'MERGED' },
+        start: now,
+      }));
     return { now, issues: [...last.issues, ...closed] };
   });
   if (issues.length > 0) {

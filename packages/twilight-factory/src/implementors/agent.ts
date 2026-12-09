@@ -32,6 +32,8 @@ export interface AgentTarget {
   stateFile: string;
   // Asks the Claude Code mod for the agent, which keeps the state file (requestAgent).
   launch: Launch;
+  // The target went on hold after tf decided to start its agent, as an issue labeled icebox mid-start (#2240).
+  held?: () => boolean;
   deliver: (dir: string) => Promise<void>;
   delivered: (dir: string) => Promise<boolean>;
   keepStateFile: boolean;
@@ -137,6 +139,9 @@ export const agentImplementor = (target: AgentTarget, seen?: string): Implemento
       if ((await git(dir, 'rev-parse', 'HEAD').catch(() => undefined)) !== before) {
         await setUpWorktree(target.cwd, dir);
       }
+    }
+    if (target.held?.()) {
+      return;
     }
     const { finished: _, ...state } = await readState(stateFile);
     await writeState(stateFile, { ...state, tries: (state.tries ?? 0) + 1 });
