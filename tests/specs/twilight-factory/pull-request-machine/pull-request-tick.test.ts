@@ -1,3 +1,7 @@
+/**
+ * tf ticks the pull request machine per open PR, runs its implementor, and on AGENT the agent machine with the PR's
+ * parameters (#782).
+ */
 import { mkdirSync, utimesSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, test } from 'vitest';
@@ -7,11 +11,10 @@ import { pullRequestAgentPrompt } from '../../../../packages/twilight-factory/sr
 import { git, repo, type Request } from '../implementors/fakes.ts';
 import { comment, github, mod, paths, pr, readState, withBranch } from './pull-request-tick-fakes.ts';
 
-// #782: tf ticks the pull request machine per open PR, runs its implementor, and on AGENT the agent machine with the PR's parameters.
-
 // With merge unset, tf turns a pull request's auto-merge on; under trains it leaves a feeder's off (#1802).
 const mergeUnset = async () => ({});
 
+/** With nothing calling for an agent, the tick's last request turns auto-merge on, so a quiet pull request can land. */
 test('A pull request without auto-merge gets it once nothing calls for an agent (#1198)', async () => {
   const fake = github();
   const state = await tickPullRequest({ github: fake.github, repo, cwd: '.', config: mergeUnset }, pr({ autoMerge: false }));
@@ -20,6 +23,10 @@ test('A pull request without auto-merge gets it once nothing calls for an agent 
   expect(String(fake.requests.at(-1)?.body?.query)).toContain('enablePullRequestAutoMerge');
 });
 
+/**
+ * The first tick makes the worktree on the PR's branch, and only the next starts the agent, as `pr` 40 in that
+ * worktree.
+ */
 test('A conflicted pull request enters the agent machine, which makes its worktree and then starts its agent', async () => {
   const { cwd, dir } = withBranch();
   const fake = github({ mergeable: 'dirty' });
@@ -34,6 +41,10 @@ test('A conflicted pull request enters the agent machine, which makes its worktr
   expect(readState(dir)).toMatchObject({ tries: 1, state: expect.stringMatching(/^(?:working|complete)$/) });
 });
 
+/**
+ * Once the state file says complete, the next tick pushes the agent's commit to the PR's branch. The working agent has
+ * turned auto-merge off by now (#915).
+ */
 test("The PR's agent pushes its commits once it is complete", async () => {
   const { cwd, origin, dir } = withBranch();
   const fake = github({ mergeable: 'dirty' });
@@ -65,6 +76,10 @@ const finishedAgent = (based: string) => {
   };
 };
 
+/**
+ * Main moving counts as a change on a PR that still conflicts, or its finished agent never runs again (#850). The
+ * state file's `finished` stands in for the old complete label (#1463).
+ */
 test('A conflicted pull request whose agent finished gets another once main has moved since', async () => {
   const { tick, started, finish } = finishedAgent('2026-12-03T00:00:00Z');
   await finish();
@@ -72,6 +87,7 @@ test('A conflicted pull request whose agent finished gets another once main has 
   expect(started.map(request => [request.kind, request.number])).toEqual([['pr', 40]]);
 });
 
+/** With main unchanged, a new agent would face the same conflict, so tf waits rather than spend one. */
 test('A conflicted pull request whose agent finished waits while main has not moved since', async () => {
   const { tick, started, finish } = finishedAgent('2026-12-01T00:00:00Z');
   await finish();
@@ -79,8 +95,10 @@ test('A conflicted pull request whose agent finished waits while main has not mo
   expect(started).toEqual([]);
 });
 
-// #1865: a finished agent's merge can fail, as when a hook refused its commit, and main can stand still for hours, so
-// one that finished with nothing while the PR still conflicts gets another once a backoff has passed.
+/**
+ * A finished agent's merge can fail, as when a hook refused its commit, and main can stand still for hours, so
+ * one that finished with nothing while the PR still conflicts gets another once a backoff has passed (#1865).
+ */
 test('A conflicted pull request whose agent finished with nothing gets another after a backoff, though main has not moved', async () => {
   const { tick, started, finish } = finishedAgent('2026-12-01T00:00:00Z');
   await finish();
@@ -107,23 +125,30 @@ const agentAt = (state: object, commit = false) => {
 
 const queries = (requests: Request[]) => requests.filter(({ url }) => url.endsWith('/graphql')).map(({ body }) => String(body?.query));
 
+/**
+ * An agent works on the PR from its start until it has delivered or commented, and auto-merge stays off meanwhile
+ * (#915).
+ */
 test("A working agent turns off the pull request's auto-merge (#915)", async () => {
   const { fake, tick } = agentAt({ state: 'working', tries: 1, pid: process.pid });
   expect(await tickPullRequest(tick, pr())).toBe('DISABLE_AUTOMERGE');
   expect(queries(fake.requests)).toEqual([expect.stringContaining('disablePullRequestAutoMerge')]);
 });
 
+/** With auto-merge already off, the tick stays with the agent and sends GitHub nothing. */
 test('A working agent keeps auto-merge off and its pull request in the agent machine (#915)', async () => {
   const { fake, tick } = agentAt({ state: 'working', tries: 1, pid: process.pid });
   expect(await tickPullRequest(tick, pr({ autoMerge: false }))).toBe('AGENT');
   expect(queries(fake.requests)).toEqual([]);
 });
 
+/** The gap between asking for an agent and its start is covered, so the PR can't merge in it. */
 test('An agent asked for but not yet marked working counts as working (#915)', async () => {
   const { tick } = agentAt({ state: 'not-started', tries: 1 });
   expect(await tickPullRequest(tick, pr())).toBe('DISABLE_AUTOMERGE');
 });
 
+/** Complete is not done until its commits are on the PR. Auto-merge goes back on only after the push. */
 test('A complete agent with commits not yet pushed is still working, and AGENT pushes them (#915)', async () => {
   const { origin, tick } = agentAt({ state: 'complete', tries: 1 }, true);
   expect(await tickPullRequest(tick, pr())).toBe('DISABLE_AUTOMERGE');
@@ -132,16 +157,19 @@ test('A complete agent with commits not yet pushed is still working, and AGENT p
   expect(await tickPullRequest(tick, pr({ autoMerge: false }))).toBe('SET_TO_AUTOMERGE');
 });
 
+/** An agent that answered with a comment has delivered, so the PR can merge again. */
 test('A complete agent that commented no longer works, so auto-merge goes back on (#915)', async () => {
   const { tick } = agentAt({ state: 'complete', tries: 1, finished: true });
   expect(await tickPullRequest(tick, pr({ autoMerge: false }))).toBe('SET_TO_AUTOMERGE');
 });
 
+/** Until tf posts its comment, the agent hasn't delivered, so the PR stays with it. */
 test('A complete agent that has not yet commented is still working (#915)', async () => {
   const { tick } = agentAt({ state: 'complete', tries: 1 });
   expect(await tickPullRequest(tick, pr({ autoMerge: false }))).toBe('AGENT');
 });
 
+/** A comment Kevin added after tf's own comment and push is new work for an agent. */
 test("A comment newer than tf's last comment and push enters the agent machine", async () => {
   const fake = github({
     comments: [comment('tf said this\n\n<!-- tf:agent-comment -->', '2026-12-01T00:00:00Z'), comment('Please rename it', '2026-12-02T00:00:00Z')],
@@ -150,11 +178,13 @@ test("A comment newer than tf's last comment and push enters the agent machine",
   expect(await tickPullRequest({ github: fake.github, repo, cwd: '.' }, pr({ autoMerge: false }))).toBe('AGENT');
 });
 
+/** A push after the comment answers it, so no agent starts again. */
 test('A comment that tf answered with a push leaves the pull request waiting', async () => {
   const fake = github({ comments: [comment('Please rename it', '2026-12-02T00:00:00Z')], pushed: '2026-12-03T00:00:00Z' });
   expect(await tickPullRequest({ github: fake.github, repo, cwd: '.' }, pr())).toBe('WAIT');
 });
 
+/** tf's own marked comment answers it, and tf spends no read on the head commit's date. */
 test('A comment that tf answered with a comment leaves the pull request waiting, without reading the head', async () => {
   const fake = github({
     comments: [comment('Please rename it', '2026-12-02T00:00:00Z'), comment('Done.\n\n<!-- tf:agent-comment -->', '2026-12-03T00:00:00Z')],
@@ -163,6 +193,7 @@ test('A comment that tf answered with a comment leaves the pull request waiting,
   expect(paths(fake.requests).some(line => line.includes('/commits/'))).toBe(false);
 });
 
+/** Bot comments such as coverage reports are not requests, so they don't start an agent (#799). */
 test("A bot's comment after tf's push leaves the pull request waiting (#799)", async () => {
   const fake = github({
     comments: [comment('Please rename it', '2026-12-02T00:00:00Z'), { ...comment('Coverage report', '2026-12-04T00:00:00Z'), user: { type: 'Bot' } }],
@@ -171,7 +202,7 @@ test("A bot's comment after tf's push leaves the pull request waiting (#799)", a
   expect(await tickPullRequest({ github: fake.github, repo, cwd: '.' }, pr())).toBe('WAIT');
 });
 
-// #1808: a train lands a pull request, so its own failed tests run neither blocks it nor starts its agent.
+/** A train lands a pull request, so its own failed tests run neither blocks it nor starts its agent (#1808). */
 test('A pull request with a failed tests run waits without reading its tests runs', async () => {
   const fake = github({
     runs: [{ id: 1, status: 'completed', conclusion: 'failure', head_sha: 'abc', updated_at: '2026-12-02T00:00:00Z' }],
@@ -180,6 +211,7 @@ test('A pull request with a failed tests run waits without reading its tests run
   expect(paths(fake.requests).some(line => line.includes('/actions/'))).toBe(false);
 });
 
+/** Without the mod's agent requests, tf can't start an agent, so it writes no state file either. */
 test('With no agent requests from the host, AGENT does nothing', async () => {
   const { cwd, dir } = withBranch();
   const fake = github({ mergeable: 'dirty' });
@@ -199,7 +231,7 @@ const listed = (number: number, extra: object) => ({
   ...extra,
 });
 
-// #1233: a draft goes ready with auto-merge on, approved or not.
+/** A draft goes ready with auto-merge on, approved or not (#1233). #3 already has auto-merge, so it gets no second request. */
 test('Each open pull request is ticked, and a draft is set to auto-merge', async () => {
   const fake = github({ pulls: [listed(1, {}), listed(2, { draft: true }), listed(3, { auto_merge: { merge_method: 'merge' } })] });
   await tickPullRequests({ github: fake.github, repo, cwd: '.', config: mergeUnset }, (_number, error) => {
@@ -211,6 +243,7 @@ test('Each open pull request is ticked, and a draft is set to auto-merge', async
   expect(enabled).toEqual(['PR_1', 'PR_2']);
 });
 
+/** The agent gets the merge command, the PR's branch, Kevin's comments and where to write its reply. */
 test("The agent's prompt names the PR's branches and carries its comments", () => {
   const prompt = pullRequestAgentPrompt(pr(), [comment('Please rename it', '2026-12-02T00:00:00Z')]);
   expect(prompt).toContain('git merge origin/main');

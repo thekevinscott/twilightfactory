@@ -1,3 +1,6 @@
+/**
+ * The status row's review and release buttons, beside the state of main (#571).
+ */
 import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
@@ -30,11 +33,13 @@ const ringed = (term: ReturnType<typeof startClaude>) => () =>
       .join(''),
   );
 
+/** With a release due, both buttons show on the same row as main's state. */
 test('It shows the review and release buttons on the status row, beside the state of main', async ({ terminal }) => {
   const { term } = await start(terminal);
   await expectTerminal(term.getByText(/review\s+release due/)).toBeVisible();
 });
 
+/** The review site runs locally, so the pane shows its localhost URL; Enter again, on the ring's back button, closes it. */
 test("Enter on the review button opens the review site's URL, and back closes it", async ({ terminal }) => {
   const { term } = await start(terminal);
   // ctrl+x tab gives the pane the keys and rings the first issue; Up rings the status, and right walks the row.
@@ -53,6 +58,10 @@ test("Enter on the review button opens the review site's URL, and back closes it
   await expectTerminal(term.getByText(/review\s+release due/)).toBeVisible();
 });
 
+/**
+ * In release-due, main's head is c…, with 3 commits since v2026.11.01-aaaaaaa. Main only moves on a passing train, so its
+ * head is the release (#1810). Nothing posts until Kevin confirms.
+ */
 test("Enter on the release button asks first, and confirming cuts a GitHub Release at main's head", async ({ terminal }) => {
   const { term, log, next } = await start(terminal);
   term.write('\x18');

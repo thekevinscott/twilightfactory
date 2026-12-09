@@ -1,3 +1,7 @@
+/**
+ * `tf run` exits when its code changes after a merge, and comes back seconds later (#1278). The pane treats that gap as
+ * a restart, not a crash.
+ */
 import { cpSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -6,8 +10,6 @@ import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
 import { expect } from 'vitest';
 import { loopJournal, startClaude, systemdCalls } from '../../claude-code.ts';
-
-// `tf run` exits when its code changes after a merge, and comes back seconds later (#1278).
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 const realCli = path.join(path.dirname(mod), 'dist/cli.js');
@@ -25,6 +27,10 @@ const tfWithLoop = () => {
   return { pkg, down };
 };
 
+/**
+ * `tf state` fails while the loop is gone. The pane says tf is restarting and keeps the last issue list instead of showing
+ * an error.
+ */
 test('It shows a loop that exited on new code as restarting, not as an error, and keeps the last issues', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const { pkg, down } = tfWithLoop();
@@ -41,6 +47,7 @@ test('It shows a loop that exited on new code as restarting, not as an error, an
   await expectTerminal(term.getByText(/#\d+ /)).toBeVisible();
 }, 40_000);
 
+/** The loop's unit restarts on a clean exit after one second, so a code change costs seconds, not a manual restart. */
 test("It has systemd start tf's loop again as soon as it exits on new code", async ({ terminal }) => {
   const { log } = await proxyRequests();
   const systemd = path.join(mkdtempSync(path.join(tmpdir(), 'tf-systemd-')), 'argv');

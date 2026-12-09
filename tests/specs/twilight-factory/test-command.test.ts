@@ -1,3 +1,4 @@
+/** `tf test`, which runs named specs on GitHub Actions instead of on this box (#1650). */
 import { execFile, execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -22,8 +23,10 @@ const log = [
   .map(line => `2026-12-08T12:01:00.0000000Z ${line}`)
   .join('\n');
 
-// #1650: an agent tests its commits on GitHub Actions through tf. The loop pushes them to a throwaway ref, dispatches
-// pr-tests.yml with the named specs, hears the run end through its gh watch, and deletes the ref.
+/**
+ * The loop pushes HEAD to a throwaway `tf-test/` ref, dispatches pr-tests.yml with the named specs, hears the run end through its gh
+ * watch, and deletes the ref. The agent sees each failure and its message, and a non-zero exit (#1650).
+ */
 test('tf test prints each failing test and its message from the run it dispatched, then deletes its ref', async () => {
   const cwd = gitRepo();
   const bare = mkdtempSync(path.join(tmpdir(), 'tf-origin-'));

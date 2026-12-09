@@ -1,3 +1,4 @@
+/** tf re-reads GitHub with conditional requests, so an unchanged answer comes back 304 and costs no rate limit (#415). */
 import { cpSync, mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -19,6 +20,10 @@ const withETags = () => {
   return dir;
 };
 
+/**
+ * Every fixture answer carries an ETag, and the proxy answers a matching If-None-Match with 304, as GitHub does. Over a few seconds
+ * of fast polling, every repeat read sends its ETag.
+ */
 test('It reads GitHub again with conditional requests, which cost no rate limit when nothing changed', async ({ terminal }) => {
   const requests = await proxyRequests();
   const { term } = await startTf(terminal, {

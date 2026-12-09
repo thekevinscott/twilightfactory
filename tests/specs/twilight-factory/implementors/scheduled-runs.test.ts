@@ -1,3 +1,6 @@
+/**
+ * Agents get GitHub data from tf, never the gh CLI (#1395). An agent whose agent.json asks for `runs` finds main's last tests runs, their jobs and the jobs' logs in its worktree when its run starts.
+ */
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -5,9 +8,6 @@ import * as gh from 'twilight-gh';
 import { expect, test } from 'vitest';
 import { SCHEDULED_STATE_FILE, scheduledAgents, scheduledStep } from '../../../../packages/twilight-factory/src/scheduled-agents.ts';
 import { checkout, fakeGitHub, repo } from './fakes.ts';
-
-// #1395: agents get GitHub data from tf, never the gh CLI. An agent whose agent.json asks for `runs` finds main's last
-// tests runs, their jobs and the jobs' logs in its worktree when its run starts.
 
 const NOW = Date.parse('2026-12-07T04:00:00Z');
 const SPEED = { name: 'tests-speed', cron: '0 4 * * *', label: 'speed', runs: 2 };
@@ -55,6 +55,7 @@ const setup = (agent: { name: string; cron: string; label: string; runs?: number
   return { dir, github, step: () => scheduledStep(context, agent, NOW) };
 };
 
+/** tf writes runs.json, a jobs.json per run and a log per job under .state/runs/, so the speed agent can read timings without touching GitHub. */
 test("A new run of an agent that asks for runs gets main's last tests runs, their jobs and the job logs", async () => {
   const { dir, step } = setup(SPEED);
   expect(await step()).toBe('NEW_RUN');
@@ -65,7 +66,7 @@ test("A new run of an agent that asks for runs gets main's last tests runs, thei
   expect(readFileSync(path.join(dir, '.state/runs/7/70.log'), 'utf8')).toContain('tf start-up in ms:');
 });
 
-// #1564: with no runs on main, runs.json is an empty list and the run still starts.
+/** With no runs on main, runs.json is an empty list and the run still starts (#1564). An empty history is not an error. */
 test('A new run of an agent that asks for runs starts when main has none', async () => {
   const { dir, step } = setup(SPEED, []);
   expect(await step()).toBe('NEW_RUN');
@@ -73,6 +74,7 @@ test('A new run of an agent that asks for runs starts when main has none', async
   expect(JSON.parse(readFileSync(path.join(dir, '.state/scheduled/agent.json'), 'utf8'))).toMatchObject({ state: 'not-started' });
 });
 
+/** A failed read must not leave a half-started run behind. No state file is written, so the next tick tries the whole step again. */
 test('A new run whose runs read fails leaves the state file as it was and is tried again on the next tick', async () => {
   const { cwd } = checkout();
   let failing = true;
@@ -102,6 +104,7 @@ test('A new run whose runs read fails leaves the state file as it was and is tri
   expect(await scheduledStep(context, SPEED, NOW)).toBe('NEW_RUN');
 });
 
+/** Only agents that ask for runs pay for the Actions reads, which share tf's rate limit. */
 test('A new run of an agent that asks for no runs reads none', async () => {
   const { dir, github, step } = setup({ name: 'qa', cron: '0 3 * * *', label: 'qa' });
   expect(await step()).toBe('NEW_RUN');
@@ -109,6 +112,7 @@ test('A new run of an agent that asks for no runs reads none', async () => {
   expect(github.requests.some(({ url }) => url.includes('/actions/'))).toBe(false);
 });
 
+/** The `runs` count in agent.json must reach the scheduler, or the agent gets no runs. */
 test('It reads runs from agent.json', async () => {
   const root = mkdtempSync(path.join(tmpdir(), 'tf-agents-'));
   mkdirSync(path.join(root, 'agents', 'tests-speed'), { recursive: true });
@@ -116,6 +120,7 @@ test('It reads runs from agent.json', async () => {
   expect(await scheduledAgents(root)).toEqual([SPEED]);
 });
 
+/** Reads the repo's real tests-speed config, so dropping `runs` from it fails here and not in a silent empty run. */
 test('The tests-speed agent asks for runs', async () => {
   const config = JSON.parse(readFileSync(path.resolve(import.meta.dirname, '../../../../agents/tests-speed/agent.json'), 'utf8'));
   expect(config.runs).toBeGreaterThan(0);

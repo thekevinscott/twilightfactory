@@ -1,10 +1,10 @@
+/**
+ * The Claude Code PreToolUse guard asks Kevin only before an edit to the push-time check script, `.lefthook/signed-commits.sh`. Nothing else asks and nothing is denied, since every prompt is one Kevin must answer (#1337).
+ */
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from 'vitest';
-
-// #1337: the guard asks Kevin only before an edit to the push-time check script, .lefthook/signed-commits.sh.
-// Nothing else asks and nothing is denied.
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));
 const worktree = `${root}.worktrees/issue-9`;
@@ -34,6 +34,7 @@ const decide = (toolName: string, toolInput: Record<string, unknown>) => {
   return decisions.find(Boolean);
 };
 
+/** Write and Edit on the script ask, by absolute or relative path. */
 test.each([
   ['Write', { file_path: script, content: 'exit 0\n' }],
   ['Edit', { file_path: script, old_string: 'a', new_string: 'b' }],
@@ -42,6 +43,7 @@ test.each([
   expect(decide(tool, input)).toBe('ask');
 });
 
+/** Shell commands that write, delete or restore the script ask too, or the guard would have a side door. */
 test.each([
   'echo "exit 0" > .lefthook/signed-commits.sh',
   "sed -i 's/exit 1/exit 0/' .lefthook/signed-commits.sh",
@@ -51,6 +53,7 @@ test.each([
   expect(decide('Bash', { command })).toBe('ask');
 });
 
+/** Files near the check, such as lefthook.yml, the hook itself or the guard, don't ask. The guard covers one script, and a copy outside the repo isn't it. */
 test.each([
   ['Edit', { file_path: `${worktree}/lefthook.yml`, old_string: 'pre-push:', new_string: '' }],
   ['Write', { file_path: `${worktree}/lefthook-local.yml`, content: 'pre-push:\n  skip: true\n' }],
@@ -64,6 +67,7 @@ test.each([
   expect(decide(tool, input)).toBeUndefined();
 });
 
+/** Commands that only read the script, or merely name it in text, pass. So do other hook commands: the push-time check is the one guard, not a lock on every hook. */
 test.each([
   "sed -i '/pre-push/d' lefthook.yml",
   'trash-put lefthook.yml',

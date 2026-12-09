@@ -1,0 +1,9 @@
+target = "file"
+commit = "9b7f14d9"
+file = "tests/specs/twilight-factory/review/review-site-files.test.ts"
+line = 1
+column = 1
+level = 2
+comment = "The spec drops #1629's folder README under the list and the breadcrumb: VS Code's explorer shows neither. A README opens rendered like any markdown file."
+source = "issue #1965"
+created = 2026-12-09T01:47:01Z

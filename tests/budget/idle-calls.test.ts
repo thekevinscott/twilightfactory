@@ -1,3 +1,6 @@
+/**
+ * How many rate-limited GitHub calls an idle tf makes per refresh. It once made about 3,600 GraphQL calls an hour on an idle repo, and the token is shared with every agent (#1377).
+ */
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -155,6 +158,7 @@ const repoWithAgents = () => {
 // A 304 costs no rate limit: a read sent with the ETag its fixture answers with is free.
 const costs = (request: { url: string; ifNoneMatch?: string }) => request.ifNoneMatch === undefined || request.url.endsWith('/graphql');
 
+/** Runs the real loop against six claimed issues with delivered agents and open pull requests, with nothing changing. Unchanged REST reads answer 304 and cost nothing, so only fresh reads and GraphQL count. The tally is logged so the limit can be ratcheted down. */
 test(`an idle tf costs at most ${CALLS_PER_REFRESH} GitHub calls a refresh`, { timeout: 90_000 }, async () => {
   const cwd = repoWithAgents();
   const requests = await proxyRequests();

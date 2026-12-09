@@ -1,3 +1,7 @@
+/**
+ * tf's loop may answer with an earlier snapshot. One built minutes ago says so, with its age, so a stuck loop doesn't
+ * look healthy (#1238).
+ */
 import { cpSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -5,9 +9,6 @@ import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
 import { claudeVersion, startClaude } from '../../claude-code.ts';
-
-// #1238: tf's loop may answer with an earlier snapshot. One built minutes ago says so, with its age, so a stuck loop
-// doesn't look healthy.
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 
@@ -29,11 +30,13 @@ const start = async (terminal: Parameters<typeof startClaude>[0], ageMs: number)
   return term;
 };
 
+/** A snapshot ten minutes old shows `stale: 10m old` on the status row. */
 test("It says tf's state is stale, with its age, when the loop's snapshot was built minutes ago", async ({ terminal }) => {
   const term = await start(terminal, 10 * 60_000);
   await expectTerminal(term.getByText('stale: 10m old')).toBeVisible({ timeout: 15_000 });
 });
 
+/** A fresh snapshot shows its state as usual, so the stale label stays a real warning. */
 test("It doesn't call a snapshot built just now stale", async ({ terminal }) => {
   const term = await start(terminal, 0);
   await expectTerminal(term.getByText('tests due')).toBeVisible({ timeout: 15_000 });

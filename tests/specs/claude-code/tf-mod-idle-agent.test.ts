@@ -1,3 +1,7 @@
+/**
+ * The mod stops a tf-worker subagent that has made no model request for TF_HUNG_MS (20 minutes unless set), so a hung
+ * agent does not hold its issue forever (#609).
+ */
 import { execFileSync } from 'node:child_process';
 import { cpSync, createWriteStream, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -7,12 +11,13 @@ import { test } from 'curtaincall/vitest';
 import { expect, onTestFinished, vi } from 'vitest';
 import { startClaude } from '../../claude-code.ts';
 
-// #609: the mod stops a tf-worker subagent that has made no model request for TF_HUNG_MS (20 minutes unless set). Its
-// state file is left working with no live agent, so the agent machine starts it again.
-
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 const root = fileURLToPath(new URL('../../../', import.meta.url));
 
+/**
+ * The state file is left working with no live agent, so the agent machine starts it again rather than taking the issue
+ * for done (#609).
+ */
 test('It stops a tf-worker subagent idle for longer than TF_HUNG_MS, leaving the state working with no live agent', async ({ terminal }) => {
   const { log, next } = await proxyRequests();
   const cwd = gitRepo();

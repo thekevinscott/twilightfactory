@@ -1,7 +1,8 @@
+/**
+ * The review site's deck logic: one card at a time, unreviewed first then by level, stepped left and right (#1473),
+ * with no position counter such as `1 / 295` (#1501). The page itself is tested in review-site-browser (#1513).
+ */
 import { expect, test } from 'vitest';
-
-// #1473 (Kevin's comment): one review card at a time, unreviewed first then by level,
-// stepped by left and right. #1501: no position counter such as `1 / 295`. The page itself is review-site-browser (#1513).
 
 const site = new URL('../../../../packages/twilight-factory/review-site/', import.meta.url);
 
@@ -19,6 +20,10 @@ const loadDeck = async () => (await import(new URL('deck.js', site).href).catch(
 
 const review = (hash: string, level: number, reviewed = false): Review => ({ hash, level, reviewed });
 
+/**
+ * Stepping clamps at the first and last card instead of wrapping, and the deck exports no position helper, so no
+ * counter can creep back in.
+ */
 test('The review site shows one card at a time, in order, stepped by buttons and arrow keys', async () => {
   const { order, step, position } = await loadDeck();
   expect(order).toBeTypeOf('function');

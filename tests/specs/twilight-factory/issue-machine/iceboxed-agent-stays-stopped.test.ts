@@ -1,11 +1,12 @@
+/**
+ * A stopped agent on an issue labeled icebox, with claim removed, is not started again on a tick, a new comment, a new
+ * commit or a dead process (#1435, from #1358).
+ */
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, test } from 'vitest';
 import { issueMachines } from '../../../../packages/twilight-factory/src/issue-machines.ts';
 import { checkout, fakeGitHub, git, repo } from '../implementors/fakes.ts';
-
-// #1435 (#1358): a stopped agent on an issue labeled icebox, with claim removed, is not started again on a tick, a new
-// comment, a new commit or a dead process.
 
 type Handler = (event: { type: string; key: string; data: unknown; via: 'poll' }) => unknown;
 
@@ -36,7 +37,10 @@ const issue = (number: number, labels: string[] = []) => ({
   url: `https://github.com/${repo}/issues/${number}`,
 });
 
-// How a stopped agent's state file can read: stopped mid-run with its process gone, or finished.
+/**
+ * A stopped agent's state file reads either as working with its process gone, or as complete. Either way, an iceboxed
+ * issue is on hold, so nothing that would normally restart an agent may wake it.
+ */
 test.each([
   ['working, its process dead', { state: 'working', pid: undefined }],
   ['complete', { state: 'complete' }],

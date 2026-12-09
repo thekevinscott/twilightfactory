@@ -1,3 +1,7 @@
+/**
+ * The pre-commit hook on a merge commit (#1979). Train merges never run the hook, so main can hold files that break a
+ * rule, and merging main into a branch must not fail on them.
+ */
 import { spawnSync } from 'node:child_process';
 import { cpSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -22,7 +26,7 @@ const hook = (cwd: string) => {
   return spawnSync('bash', ['-c', String(preCommit?.run).replace('{staged_files}', staged)], { cwd, encoding: 'utf8' });
 };
 
-// Train merges never run the hook, so main can hold files that break a rule (#1979).
+/** On a merge, the hook passes over a file main brought in that breaks a rule, and still fails on the branch's own file. */
 test("A merge commit's hook lints only the files the branch changes", () => {
   const repo = mkdtempSync(join(tmpdir(), 'lint-merge-'));
   try {

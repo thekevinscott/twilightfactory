@@ -1,3 +1,6 @@
+/**
+ * tf marks main's head with a `tf/tests` commit status when it dispatches, so a restarted tf knows a run is on its way before GitHub lists it (#385).
+ */
 import { expect, vi } from 'vitest';
 import { test } from 'curtaincall/vitest';
 
@@ -16,6 +19,7 @@ const refreshes = async (log: string, count: number) => {
   );
 };
 
+/** The mark is what later ticks, and later tf processes, read to avoid a second dispatch. */
 test('Right after it dispatches tests on main, tf marks the head with a tf/tests commit status', async ({ terminal }) => {
   const requests = await proxyRequests();
   await startTf(terminal, { fixture: 'run/go-plain', log: requests.log, env: { GH_TOKEN: 'gho_mark' } });
@@ -23,7 +27,7 @@ test('Right after it dispatches tests on main, tf marks the head with a tf/tests
   expect(JSON.parse(status.body as string)).toMatchObject({ context: 'tf/tests' });
 });
 
-// The status is dated 2099, so it is always fresh. The tf that set it may have quit before GitHub listed the run.
+/** The status is dated 2099, so it is always fresh. The tf that set it may have quit before GitHub listed the run, and a new tf must not dispatch again. */
 test('A fresh tf does not dispatch tests on a head that already carries a recent tf/tests status', async ({ terminal }) => {
   const requests = await proxyRequests();
   await startTf(terminal, {
@@ -35,7 +39,7 @@ test('A fresh tf does not dispatch tests on a head that already carries a recent
   expect(requestLog(requests.log).filter(isDispatch)).toEqual([]);
 }, 30_000);
 
-// The status is dated 2000 and still no run lists for the head, so the dispatch was lost.
+/** The status is dated 2000 and no run lists for the head, so the dispatch was lost. tf tries again instead of waiting forever. */
 test("tf dispatches again when the head's tf/tests status is old and no run came of it", async ({ terminal }) => {
   const requests = await proxyRequests();
   await startTf(terminal, { fixture: 'run/dispatched-stale', log: requests.log, env: { GH_TOKEN: 'gho_stale' } });
