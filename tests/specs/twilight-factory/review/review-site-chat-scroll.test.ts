@@ -89,6 +89,10 @@ test('A new chat turn keeps the scroll while Kevin reads older turns, and follow
     element.scrollTop = 0;
   });
   // The chat draws only turns near the viewport (#2220), so the new turn shows as a taller log, not as its text.
+  // Scrolled up, the chat redraws the top turns with their measured heights, which moves the log's height (#2355).
+  // Read it once that redraw is on the page: the first turn drawn and the last one dropped.
+  await chat.getByText('Earlier turn 0.').waitFor({ timeout: WAIT_MS });
+  await chat.getByText('Earlier turn 39.').waitFor({ state: 'detached', timeout: WAIT_MS });
   const before = await log.evaluate(element => element.scrollHeight);
   session.say('assistant', 'A turn while reading back.');
   await expect.poll(() => log.evaluate(element => element.scrollHeight), { timeout: WAIT_MS }).toBeGreaterThan(before);
