@@ -9,7 +9,6 @@ import { timing } from './config.js';
 import { tfCore } from './core.js';
 import { githubRepo } from './github-repo.js';
 import { PAUSED } from './rate-limit.js';
-import type { ChatAsk } from './review-chat.js';
 import { drillIssue, report, snapshot, trainsOn } from './state.js';
 import { closedIssues } from './pane-issues.js';
 import { githubToken } from './token.js';
@@ -155,7 +154,6 @@ export const run = (cwd: string) => {
       const repo = await githubRepo(cwd);
       return { repo: repo.split('/').at(-1), ...entry };
     },
-    chat: async (ask: ChatAsk) => (await import('./review-chat.js')).chat(cwd, ask),
     start: async (number: number) => {
       await (await import('./claim.js')).claim(cwd, number, async () => core.gitHub());
       return { number };
