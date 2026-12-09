@@ -14,7 +14,7 @@ import { loopJournal, startClaude, systemdCalls } from '../../claude-code.ts';
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 const realCli = path.join(path.dirname(mod), 'dist/cli.js');
 
-// A tf whose `tf state` answers as the loop's does once `down` exists: the loop is gone.
+// A tf whose `tf pane` answers as the loop's does once `down` exists: the loop is gone.
 const tfWithLoop = () => {
   const pkg = mkdtempSync(path.join(tmpdir(), 'tf-loop-restart-'));
   cpSync(mod, path.join(pkg, 'mod'), { recursive: true });
@@ -22,7 +22,7 @@ const tfWithLoop = () => {
   const down = path.join(pkg, 'down');
   writeFileSync(
     path.join(pkg, 'dist/cli.js'),
-    `import { existsSync } from 'node:fs';\nif (process.argv[2] === 'state' && existsSync(${JSON.stringify(down)})) { throw new Error("tf's loop did not answer: start it with \`tf run\`"); }\nimport(${JSON.stringify(realCli)});\n`,
+    `import { existsSync } from 'node:fs';\nif (process.argv[2] === 'pane' && existsSync(${JSON.stringify(down)})) { throw new Error("tf's loop did not answer: start it with \`tf run\`"); }\nimport(${JSON.stringify(realCli)});\n`,
   );
   return { pkg, down };
 };

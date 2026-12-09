@@ -1,7 +1,7 @@
 /**
  * The rest of the pane is drawn from tf's API too: stale age and read-only come as named warnings, an issue row's
- * glyph follows its named status, and the robot popover lists `tf agents --json`. Nothing on the pane is the mod's own
- * (#1281).
+ * glyph follows its named status, and the robot popover lists the agents `tf pane --json` gives (#2111). Nothing on the
+ * pane is the mod's own (#1281).
  */
 import { cpSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -33,20 +33,20 @@ const READ_ONLY = { kind: 'read-only', text: 'read-only: another session is acti
 
 const agents = [{ name: 'qa', cron: '0 3 * * *', next: '2026-12-08T03:00:00.000Z' }];
 
-// `tf state --json` prints the response, built ten minutes ago, with the read-only warning when the mod names its
-// session; `tf active` says another session writes, so a mod that works read-only out itself shows it unasked.
+// `tf pane --json` prints the response, built ten minutes ago, and the scheduled agents, with the read-only warning when
+// the mod names its session; `tf active` says another session writes, so a mod that works read-only out itself shows it unasked.
 const tfAnswering = () => {
   const pkg = mkdtempSync(path.join(tmpdir(), 'tf-legible-pane-'));
   cpSync(mod, path.join(pkg, 'mod'), { recursive: true });
   mkdirSync(path.join(pkg, 'dist'));
-  const state = `const body = ${JSON.stringify(response)};
+  const pane = `const body = ${JSON.stringify(response)};
 const named = process.argv.includes('--session');
-process.stdout.write(JSON.stringify({ ...body, warnings: [...(named ? [${JSON.stringify(READ_ONLY)}] : []), ...body.warnings], builtAt: new Date(Date.now() - ${STALE_MS}).toISOString() }));`;
+const state = { ...body, warnings: [...(named ? [${JSON.stringify(READ_ONLY)}] : []), ...body.warnings], builtAt: new Date(Date.now() - ${STALE_MS}).toISOString() };
+process.stdout.write(JSON.stringify({ state, settings: {}, agents: ${JSON.stringify(agents)} }));`;
   const cli = [
     'const [command] = process.argv.slice(2);',
-    `if (command === 'state') { ${state} }`,
+    `if (command === 'pane') { ${pane} }`,
     `else if (command === 'active') { process.stdout.write(JSON.stringify({ session: '1' })); }`,
-    `else if (command === 'agents') { process.stdout.write(${JSON.stringify(JSON.stringify(agents))}); }`,
     'else { process.exit(1); }',
   ].join('\n');
   writeFileSync(path.join(pkg, 'dist/cli.js'), `${cli}\n`);
@@ -140,7 +140,7 @@ const walk = async (term: Term, key: () => string, check: () => boolean) => {
 /**
  * Scheduled agents and their next fire times come from tf's API, not from the mod reading their crons itself (#1281).
  */
-test("The robot popover lists each agent's name and next fire as `tf agents --json` gives them", async ({ terminal }) => {
+test("The robot popover lists each agent's name and next fire as `tf pane --json` gives them", async ({ terminal }) => {
   const term = await start(terminal);
   // ctrl+x tab rings a cell, the issue's or one on the status row; walk from it to the robot button.
   term.write('\x18');
