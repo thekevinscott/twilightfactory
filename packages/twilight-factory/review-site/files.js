@@ -1,5 +1,5 @@
 import { getService, IEditorService, IWebviewService, initialize } from '@codingame/monaco-vscode-api';
-import { Event } from '@codingame/monaco-vscode-api/vscode/vs/base/common/event';
+import { Emitter, Event } from '@codingame/monaco-vscode-api/vscode/vs/base/common/event';
 import { StringSHA1 } from '@codingame/monaco-vscode-api/vscode/vs/base/common/hash';
 import { Disposable } from '@codingame/monaco-vscode-api/vscode/vs/base/common/lifecycle';
 import { FileAccess } from '@codingame/monaco-vscode-api/vscode/vs/base/common/network';
@@ -11,6 +11,7 @@ import getConfiguration, { initUserConfiguration } from '@codingame/monaco-vscod
 import getExplorer from '@codingame/monaco-vscode-explorer-service-override';
 import getExtensions from '@codingame/monaco-vscode-extensions-service-override';
 import {
+  FileChangeType,
   FilePermission,
   FileSystemProviderCapabilities,
   FileSystemProviderError,
@@ -75,6 +76,31 @@ const servedUrl = (url, ...rest) => {
 const HIDDEN = 'Binary or large file not shown.';
 const encode = path => path.split('/').filter(Boolean).map(encodeURIComponent).join('/');
 
+// VS Code reloads a file only when its mtime or size changes, so the mtime stands for the text.
+const version = (text = '') => {
+  let hash = 0;
+  for (const char of text) {
+    hash = (hash * 31 + char.codePointAt(0)) % 2 ** 32;
+  }
+  return hash;
+};
+
+// VS Code keeps a file's text after its tab closes, until it hears the file changed, so a file whose text moved with
+// main is announced as changed (#2267).
+const changes = new Emitter();
+const versions = new Map();
+const announce = (path, entry) => {
+  if (entry?.kind !== 'blob') {
+    return;
+  }
+  const now = version(entry.text ?? undefined);
+  const before = versions.get(path);
+  versions.set(path, now);
+  if (before !== undefined && before !== now) {
+    changes.fire(path);
+  }
+};
+
 // Main moves under the tab, so answers are shared only while in flight: Refresh asks again (#2267).
 const pending = new Map();
 const read = path => {
@@ -88,21 +114,13 @@ const read = path => {
         if (!answer.ok) {
           throw new Error(body.error ?? `the file browser answered ${answer.status}`);
         }
+        announce(path, body);
         return body;
       })
       .finally(() => pending.delete(path));
     pending.set(path, entry);
   }
   return pending.get(path);
-};
-
-// VS Code reloads a file only when its mtime or size changes, so the mtime stands for the text.
-const version = (text = '') => {
-  let hash = 0;
-  for (const char of text) {
-    hash = (hash * 31 + char.codePointAt(0)) % 2 ** 32;
-  }
-  return hash;
 };
 
 const start = async container => {
@@ -123,18 +141,25 @@ const start = async container => {
     // biome-ignore lint/suspicious/noBitwiseOperators: VS Code's capabilities are bit flags.
     capabilities: FileSystemProviderCapabilities.FileReadWrite | FileSystemProviderCapabilities.PathCaseSensitive | FileSystemProviderCapabilities.Readonly,
     onDidChangeCapabilities: Event.None,
-    onDidChangeFile: Event.None,
+    onDidChangeFile: listener => changes.event(path => listener([{ type: FileChangeType.UPDATED, resource: URI.file(`${root}/${path}`) }])),
     watch: () => Disposable.None,
     stat: async uri => {
       const entry = await found(uri);
       const type = entry.kind === 'tree' ? FileType.Directory : FileType.File;
       return { type, size: entry.size ?? 0, ctime: 0, mtime: version(entry.text ?? undefined), permissions: FilePermission.Readonly };
     },
-    // A submodule's files live in another repo.
-    readdir: async uri =>
-      (await found(uri)).entries
-        .filter(entry => entry.type !== 'commit')
-        .map(entry => [entry.name, entry.type === 'tree' ? FileType.Directory : FileType.File]),
+    // A folder read again, as on Refresh, reads again the files in it that VS Code has seen.
+    readdir: async uri => {
+      const entry = await found(uri);
+      for (const child of entry.entries) {
+        const path = [repoPath(uri), child.name].filter(Boolean).join('/');
+        if (versions.has(path)) {
+          read(path).catch(() => undefined);
+        }
+      }
+      // A submodule's files live in another repo.
+      return entry.entries.filter(child => child.type !== 'commit').map(child => [child.name, child.type === 'tree' ? FileType.Directory : FileType.File]);
+    },
     readFile: async uri => new TextEncoder().encode((await found(uri)).text ?? HIDDEN),
     writeFile: refuse,
     mkdir: refuse,
