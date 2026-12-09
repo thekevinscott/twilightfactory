@@ -134,6 +134,21 @@ export function ringCell($: EngineInterface, key: string) {
   $.ui.invalidate('ui.render');
 }
 
+const RING_TRIES = 20;
+const RING_RETRY_MS = 100;
+
+// Puts the ring on `key` once a redraw has landed. Under load the engine's own move on that redraw comes first and
+// denies ours, so a denied ring is tried again while `keep` holds: a key sent meanwhile has moved the ring on (#2026).
+export async function ringOnceDrawn($: EngineInterface, key: string, keep: () => boolean) {
+  for (let tries = 0; tries < RING_TRIES && keep(); tries += 1) {
+    const { deny } = await $.ui.focus({ requestId: PANE, key }).catch((error: unknown) => ({ deny: String(error) }));
+    if (deny === undefined && session.ringed === key) {
+      return;
+    }
+    await $.clock.sleep(RING_RETRY_MS);
+  }
+}
+
 export async function refreshAgents($: EngineInterface) {
   const listed = await liveAgents($);
   const live = [...listed, ...[...session.starting.values()].filter(({ description }) => listed.every(agent => agent.description !== description))];
