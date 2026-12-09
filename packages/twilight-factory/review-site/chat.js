@@ -24,15 +24,6 @@ export const mountChat = (aside, openReview) => {
     log.scrollTop = log.scrollHeight;
   };
 
-  // The tf pane above the log redraws as its snapshot arrives, shrinking the log; keep a log read to its end there.
-  let height = log.clientHeight;
-  new ResizeObserver(() => {
-    if (log.scrollHeight - log.scrollTop - height < 2) {
-      log.scrollTop = log.scrollHeight;
-    }
-    height = log.clientHeight;
-  }).observe(log);
-
   const add = message => {
     messages = [...messages, message];
     localStorage.setItem(LOG, JSON.stringify({ messages, session }));
