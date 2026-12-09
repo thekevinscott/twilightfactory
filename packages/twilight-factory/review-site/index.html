@@ -54,6 +54,8 @@
       // Each pr card's merge commit, null when the diff is only its own commit.
       let merges = new Map();
       const asked = new Set();
+      // Hashes of the cards expanded to their full diff.
+      const full = new Set();
 
       const show = () => {
         shown = reviews[index]?.hash ?? null;
@@ -64,7 +66,7 @@
           return;
         }
         const review = reviews[index];
-        main.innerHTML = card(review, diffs.get(review.hash), merges.get(review.hash), pullRequests.get(review.hash));
+        main.innerHTML = card(review, diffs.get(review.hash), merges.get(review.hash), pullRequests.get(review.hash), full.has(review.hash));
         if (review.commit && !asked.has(review.hash)) { fetchDiff(review.hash); }
         if (review.target === 'pr' && !pullRequests.has(review.hash)) { showPullRequest(review); }
       };
@@ -121,6 +123,14 @@
         if (!files) { return; }
         const which = Number(more.dataset.file);
         diffs.set(reviews[index].hash, files.with(which, expand(files[which], Number(more.dataset.hunk), more.dataset.expand)));
+        show();
+      });
+
+      main.addEventListener('click', event => {
+        const toggle = event.target.closest('[data-full]');
+        const hash = toggle && reviews[index]?.hash;
+        if (!hash) { return; }
+        if (!full.delete(hash)) { full.add(hash); }
         show();
       });
 

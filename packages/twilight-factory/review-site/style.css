@@ -253,6 +253,8 @@
 
   .note { margin-block: 0.8rem 0; margin-inline: 1.1rem; color: var(--muted); font-size: 0.85rem; }
 
+  .full-diff { margin-block: 0.8rem 0; margin-inline: 1.1rem; }
+
   .diff { margin-block: 0.8rem; margin-inline: 1.1rem; border: 1px solid var(--rule); border-radius: 4px; overflow-x: auto; }
 
   .diff h3 { margin: 0; padding-block: 0.4rem; padding-inline: 0.75rem; background: rgb(5 4 14 / 50%); font-weight: 400; }

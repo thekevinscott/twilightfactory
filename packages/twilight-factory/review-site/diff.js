@@ -72,13 +72,31 @@ const hunkRows = (review, file, fileIndex, hunkIndex) =>
     hiddenBelow(file, hunkIndex) > 0 ? control('down', fileIndex, hunkIndex) : '',
   ].join('');
 
+const fileView = (review, file, fileIndex, hunkIndexes) => `<section class="diff">
+    <h3><code>${escapeHtml(file.path)}</code></h3>
+    <table>${hunkIndexes.map(hunkIndex => hunkRows(review, file, fileIndex, hunkIndex)).join('')}</table>
+  </section>`;
+
 // The flagged commit's diff, GitHub style: one table per file, old and new line numbers beside each line.
 export const diffView = (review, files = []) =>
   files
-    .map(
-      (file, fileIndex) => `<section class="diff">
-    <h3><code>${escapeHtml(file.path)}</code></h3>
-    <table>${file.hunks.map((_, hunkIndex) => hunkRows(review, file, fileIndex, hunkIndex)).join('')}</table>
-  </section>`,
+    .map((file, fileIndex) =>
+      fileView(
+        review,
+        file,
+        fileIndex,
+        file.hunks.map((_, hunkIndex) => hunkIndex),
+      ),
     )
     .join('');
+
+// Only the hunk holding the flagged line, or nothing when the flag points at no line in the diff.
+export const flaggedHunk = (review, files = []) => {
+  for (const [fileIndex, file] of files.entries()) {
+    const hunkIndex = file.hunks.findIndex(hunk => hunk.lines.some(line => flagged(review, file, line)));
+    if (hunkIndex !== -1) {
+      return fileView(review, file, fileIndex, [hunkIndex]);
+    }
+  }
+  return '';
+};
