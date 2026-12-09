@@ -20,6 +20,9 @@ const commit = (cwd: string, file: string, text: string) => {
   return git(cwd, 'rev-parse', 'HEAD');
 };
 
+// As tf's loop fetches before it picks riders: main, the fix trains and each pull request's head.
+const fetchPulls = (cwd: string) => git(cwd, 'fetch', '-q', 'origin', 'refs/pull/12/head', 'refs/pull/15/head', '+refs/heads/*:refs/remotes/origin/*');
+
 // An origin whose pull request 12 edits shared.txt and 15 adds its own file, and tf's checkout of it.
 const repos = () => {
   const dir = mkdtempSync(path.join(tmpdir(), 'tf-fix-train-dropped-'));
@@ -52,7 +55,7 @@ test('A suspect left out of a fix-train rebuild for conflicting stays off the re
   commit(author, 'shared.txt', 'main\n');
   git(author, 'push', '-q', 'origin', 'HEAD:main');
   await buildFixTrain(checkout, [12, 15]);
-  git(checkout, 'fetch', '-q', 'origin');
+  fetchPulls(checkout);
   expect(
     await regularTrainPulls(checkout, [
       { number: 12, head: twelve },
@@ -69,7 +72,7 @@ test('A suspect left out of a fix-train rebuild for conflicting stays off the re
   }
   const pushed = git(author, 'rev-parse', 'HEAD');
   git(author, 'push', '-q', 'origin', 'HEAD:refs/pull/12/head');
-  git(checkout, 'fetch', '-q', 'origin');
+  fetchPulls(checkout);
   expect(
     await regularTrainPulls(checkout, [
       { number: 12, head: pushed },
