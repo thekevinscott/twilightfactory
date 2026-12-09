@@ -3,7 +3,8 @@
  * makes the site a browser copy of Claude Code with the pane. / opens a search field that narrows the issue list as
  * mod/hooks/search.tsx does, the status button opens the run menu of mod/hooks/menu.tsx and starts a plain run through
  * tf's loop, and what tf says shows as toasts that go away: the pane's own answers, and the loop's notices in the fixed
- * words mod/hooks/notices.ts shows, never a process's output. The status row sits in the page's top row (#2181).
+ * words mod/hooks/notices.ts shows, never a process's output. The status row sits in the page's top row (#2181). The
+ * pane is the right column's `mod` tab, at `/mod/` (#2182).
  */
 import { type ChildProcess, spawn } from 'node:child_process';
 import { mkdtempSync, writeFileSync } from 'node:fs';
@@ -87,7 +88,7 @@ const openSite = async ({ notices = [] as string[] } = {}) => {
     posted.push(`${pathname}${search}`);
     return route.fulfill({ status: 200, contentType: 'application/json', body: '{}' });
   });
-  await page.goto(url);
+  await page.goto(new URL('mod/', url).href);
   await page.locator('.mod-pane .issue-row[data-number="9"]').waitFor({ timeout: WAIT_MS });
   return { page, posted };
 };

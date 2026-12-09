@@ -9,8 +9,11 @@ const back = document.querySelector('[data-step="-1"]');
 const forward = document.querySelector('[data-step="1"]');
 const showHidden = document.querySelector('[data-show-hidden]');
 const markError = document.querySelector('.mark-error');
+// The review tab owns the URL and the arrow keys only while it is open (#2182).
+const onTab = () => !main.closest('.tab').hidden;
 
 let reviews = [];
+let loaded = false;
 let index = 0;
 let shown = null;
 // Each card's diff by hash, with what has been expanded in it.
@@ -29,8 +32,7 @@ const address = hash => `#${encodeURIComponent(hash)}`;
 
 const show = () => {
   shown = reviews[index]?.hash ?? null;
-  // Another tab owns the URL while this one is out of the page.
-  if (shown !== null && main.isConnected && fragment() !== shown) {
+  if (shown !== null && onTab() && fragment() !== shown) {
     history.replaceState(null, '', address(shown));
   }
   back.disabled = index === 0;
@@ -108,6 +110,7 @@ const load = async () => {
     throw new Error(body.error ?? `the review list answered ${answer.status}`);
   }
   reviews = order(body);
+  loaded = true;
   diffs = new Map();
   merges = new Map();
   asked.clear();
@@ -121,7 +124,7 @@ forward.addEventListener('click', () => move(1));
 showHidden.addEventListener('change', show);
 
 document.addEventListener('keydown', event => {
-  if (!main.isConnected || event.target.closest?.('input, textarea, select')) {
+  if (!onTab() || event.target.closest?.('input, textarea, select')) {
     return;
   }
   if (event.key === 'ArrowLeft') {
@@ -204,6 +207,12 @@ main.addEventListener('click', async event => {
 });
 
 mountPane(document.querySelector('.mod-pane'), { statusCell: document.querySelector('.status-bar') });
+
+globalThis.addEventListener('tf:tab', event => {
+  if (event.detail === 'review' && loaded) {
+    show();
+  }
+});
 
 const reload = () =>
   load().catch(error => {

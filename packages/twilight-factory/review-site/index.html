@@ -3,12 +3,16 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!-- Every tab's URL serves this page, so its relative paths resolve from the root. -->
+    <base href="/" />
     <title>tf review</title>
     <link rel="stylesheet" href="./style.css" />
     <link rel="stylesheet" href="./page.css" />
     <link rel="stylesheet" href="./chat.css" />
     <link rel="stylesheet" href="./markdown.css" />
     <link rel="stylesheet" href="./mod-pane.css" />
+    <link rel="stylesheet" href="./files.css" />
+    <link rel="stylesheet" href="./system.css" />
   </head>
   <body>
     <header class="status-bar"></header>
@@ -24,22 +28,30 @@
     </aside>
     <hr class="chat-resize" data-chat-resize aria-label="Resize chat" aria-orientation="vertical" />
     <section class="pane" aria-label="tf">
-      <header class="masthead">
-        <nav class="pages"><a href="/" aria-current="page">review</a><a href="/files/">files</a><a href="/system/">system</a></nav>
-      </header>
-      <section class="mod-pane" aria-label="twilight factory"></section>
-      <label class="show-hidden"><input type="checkbox" data-show-hidden /> show hidden files</label>
-      <nav class="deck" aria-label="review files">
-        <button type="button" data-step="-1" aria-label="previous">&larr;</button>
-        <button type="button" data-step="1" aria-label="next">&rarr;</button>
-      </nav>
-      <p class="mark-error" role="alert" hidden></p>
-      <main id="reviews"><p class="empty">Loading…</p></main>
-      <script type="module" src="./review-page.js"></script>
+      <nav class="pages" aria-label="tabs"><a href="/mod/" data-tab="mod">mod</a><a href="/" data-tab="review">review</a><a href="/files/" data-tab="files">files</a><a href="/system/" data-tab="system">system</a></nav>
+      <div class="tab" data-tab="mod" hidden>
+        <section class="mod-pane" aria-label="twilight factory"></section>
+      </div>
+      <div class="tab" data-tab="review" hidden>
+        <label class="show-hidden"><input type="checkbox" data-show-hidden /> show hidden files</label>
+        <nav class="deck" aria-label="review files">
+          <button type="button" data-step="-1" aria-label="previous">&larr;</button>
+          <button type="button" data-step="1" aria-label="next">&rarr;</button>
+        </nav>
+        <p class="mark-error" role="alert" hidden></p>
+        <main id="reviews"><p class="empty">Loading…</p></main>
+      </div>
+      <div class="tab" data-tab="files" hidden>
+        <main id="workbench"><p class="empty">Loading…</p></main>
+      </div>
+      <div class="tab" data-tab="system" hidden>
+        <main id="system" class="system" aria-label="system canvas"></main>
+      </div>
     </section>
+    <script type="module" src="./review-page.js"></script>
     <script type="module">
-      import { mountChat } from '/chat.js';
-      import { mountTabs } from '/tabs.js';
+      import { mountChat } from './chat.js';
+      import { mountTabs } from './tabs.js';
 
       mountChat(document.querySelector('.chat'));
       mountTabs();

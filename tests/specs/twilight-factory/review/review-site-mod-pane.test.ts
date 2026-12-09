@@ -4,7 +4,7 @@
  * shows: the same columns, labels, order, colours and epic expansion. The pane sits beside the chat, not inside it,
  * and the chat keeps its own width (#2122). It reads the loop's /pane, the mod's own snapshot in one read, and shows an
  * agent at work and a row that just closed as the mod does (#2123). The status row sits across the top of the page,
- * above the chat and the pane (#2181).
+ * above the chat and the pane (#2181). The pane opens on its `mod` tab, at `/mod/` (#2182).
  */
 import { type ChildProcess, spawn } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
@@ -93,7 +93,7 @@ const openSite = async (states: object[] = [SNAPSHOT], issue: object = { number:
   });
   await page.route('**/api/issue*', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(issue) }));
   await watchFading(page);
-  await page.goto(url);
+  await page.goto(new URL('mod/', url).href);
   return page;
 };
 
