@@ -15,11 +15,16 @@ export interface SystemInput {
   head: string;
   // Main's head has the same tree as the latest merged fix, and that fix's own tests.yml run passed (#498).
   fixPassed: boolean;
+  // `merge = "train"`: main moves only when a train's tests pass, so a run on main re-tests that tree (#1924).
+  trains?: boolean;
 }
 
 export type SystemInputs = { [K in keyof SystemInput]: AsyncIterable<SystemInput[K]> };
 
-export const systemState = ({ lastRun, head, fixPassed }: SystemInput): SystemState => {
+export const systemState = ({ lastRun, head, fixPassed, trains }: SystemInput): SystemState => {
+  if (trains) {
+    return 'STOP';
+  }
   if (lastRun === null) {
     return 'GO';
   }

@@ -19,17 +19,18 @@ export interface Day {
 
 const git = async (cwd: string, args: string[]) => (await promisify(execFile)('git', args, { cwd, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })).stdout;
 
-const parse = (chunk: string): Merge => {
+const parse = (chunk: string): Merge & { train: [string, string] | undefined } => {
   const [header = '', ...rest] = chunk.trim().split('\n');
-  const [sha = '', at = '', subject = ''] = header.split('\t');
+  const [sha = '', at = '', subject = '', parents = ''] = header.split('\t');
   const stat = rest.join(' ');
   const count = (kind: string) => Number(stat.match(new RegExp(`(\\d+) ${kind}`))?.[1] ?? 0);
   return {
     sha,
     at: new Date(at).toISOString(),
-    pullRequest: Number(subject.match(/^Merge pull request #(?<number>\d+)/)?.groups?.number) || null,
-    issue: Number(subject.match(/ from \S+\/issue-(?<number>\d+)$/)?.groups?.number) || null,
+    pullRequest: Number(subject.match(/^(?:Merge|Train:|Fix train:) pull request #(?<number>\d+)/)?.groups?.number) || null,
+    issue: Number(subject.match(/ from (?:\S+\/)?issue-(?<number>\d+)$/)?.groups?.number) || null,
     lines: count('insertion') + count('deletion'),
+    train: / from \S+\/train(?:-fix-\d+)?$/.test(subject) ? (parents.split(' ') as [string, string]) : undefined,
   };
 };
 
@@ -47,12 +48,19 @@ export const throughput = async (cwd: string, since: string) => {
   const from = `${since}T00:00:00Z`;
   const range = ['--first-parent', '--merges', 'origin/main'];
   // biome-ignore lint/security/noSecrets: a git log format, not a secret.
-  const format = '--format=%x1e%H%x09%cI%x09%s';
-  const log = await git(cwd, ['log', '--reverse', '--diff-merges=first-parent', '--shortstat', format, `--since=${from}`, ...range]);
-  const merges = log
-    .split('\x1e')
-    .filter(chunk => chunk.trim())
-    .map(parse);
+  const format = '--format=%x1e%H%x09%cI%x09%s%x09%P';
+  const read = async (args: string[]) =>
+    (await git(cwd, ['log', '--reverse', '--diff-merges=first-parent', '--shortstat', format, ...args]))
+      .split('\x1e')
+      .filter(chunk => chunk.trim())
+      .map(parse);
+  // A train lands its pull requests as merges on its own first-parent line; each counts, at the time the train landed (#1937).
+  const landed = await read([`--since=${from}`, ...range]);
+  const merges: Merge[] = [];
+  for (const { train, ...merge } of landed) {
+    const riders = train ? await read(['--first-parent', '--merges', `${train[0]}..${train[1]}`]) : [];
+    merges.push(...(riders.length > 0 ? riders.map(({ train: _, ...rider }) => Object.assign(rider, { at: merge.at })) : [merge]));
+  }
   const before = (await git(cwd, ['log', '-1', '--format=%cI', `--until=${from}`, ...range])).trim();
   let previous = before ? Date.parse(before) : undefined;
   const days = new Map<string, Day & { gaps: number[] }>();

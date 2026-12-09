@@ -1,0 +1,100 @@
+import * as gh from 'twilight-gh';
+import { FIX_TRAIN_PREFIX, fixTrainState } from './fix-train.js';
+import { hasRef, isAncestor, isFeeder, isTrain, leftOutHeads, MAIN, membersOf, runOf, TRAIN_BRANCH, workflowOf } from './train.js';
+import { regularTrainPulls } from './train-suspects.js';
+
+// The review site's system tab (#1926): each open train pull request as a lane of its riders, and every other open
+// pull request apart with why. Read with the loop's held client and git's refs as the train tick last fetched them.
+
+type GitHub = ReturnType<typeof gh.client>;
+
+const STATES = { none: 'not started', running: 'testing', passed: 'passed', failed: 'failed' } as const;
+
+export interface SystemCell {
+  number: number;
+  title: string;
+  url: string;
+  culprit?: true;
+  reason?: string;
+}
+
+export interface SystemLane {
+  branch: string;
+  number: number;
+  url: string;
+  state: (typeof STATES)[keyof typeof STATES];
+  riders: SystemCell[];
+}
+
+const laneOrder = (branch: string) => (branch === TRAIN_BRANCH ? -1 : Number(branch.slice(FIX_TRAIN_PREFIX.length)) || 0);
+
+export const systemView = async (cwd: string, github: GitHub, repo: string): Promise<{ lanes: SystemLane[]; apart: SystemCell[] }> => {
+  const listed = await gh.openPulls(github, repo);
+  // In GitHub's order, as tf's state read asks, so the held client answers it.
+  const details = new Map(
+    (
+      await gh
+        .pullRequestDetails(
+          github,
+          repo,
+          listed.map(({ number }) => number),
+        )
+        .catch(() => [])
+    ).map(detail => [detail.number, detail]),
+  );
+  const pulls = listed.toSorted((a, b) => a.number - b.number);
+  const cell = (pull: gh.OpenPull, more: Pick<SystemCell, 'culprit' | 'reason'> = {}): SystemCell => ({
+    number: pull.number,
+    title: details.get(pull.number)?.title ?? '',
+    url: pull.url,
+    ...more,
+  });
+  const feeders = pulls.filter(isFeeder);
+  const trains = pulls.filter(isTrain).toSorted((a, b) => laneOrder(a.head) - laneOrder(b.head));
+  const riding = new Set<number>();
+  const lanes: SystemLane[] = [];
+  for (const open of trains) {
+    const ref = `refs/remotes/origin/${open.head}`;
+    const members = (await hasRef(cwd, ref)) ? await membersOf(cwd, ref, feeders) : [];
+    const run = runOf(await gh.headRun(github, repo, open.headSha, workflowOf(open.head)).catch(() => null));
+    const culprit = members.length === 1 && fixTrainState({ pulls: members, current: await isAncestor(cwd, MAIN, ref), run }) === 'CULPRIT';
+    for (const number of members) {
+      riding.add(number);
+    }
+    lanes.push({
+      branch: open.head,
+      number: open.number,
+      url: open.url,
+      state: STATES[run],
+      riders: feeders.filter(({ number }) => members.includes(number)).map(pull => cell(pull, culprit ? { culprit: true } : {})),
+    });
+  }
+  const trainPull = trains.find(({ head }) => head === TRAIN_BRANCH);
+  const leftOut = new Set(leftOutHeads((trainPull && details.get(trainPull.number)?.body) ?? ''));
+  const regular = new Set(
+    await regularTrainPulls(
+      cwd,
+      feeders.map(({ number, headSha }) => ({ number, head: headSha })),
+    ).catch(() => feeders.map(({ number }) => number)),
+  );
+  const reason = (pull: gh.OpenPull) => {
+    if (pull.draft) {
+      return 'a draft';
+    }
+    if (pull.base !== 'main') {
+      return `into ${pull.base}`;
+    }
+    if (details.get(pull.number)?.conflicted) {
+      return 'conflicts with main';
+    }
+    if (leftOut.has(pull.headSha)) {
+      return 'left out of the last build';
+    }
+    if (!regular.has(pull.number)) {
+      return 'held by a fix train';
+    }
+    return 'waiting for the next train';
+  };
+  const apart = pulls.filter(pull => !(isTrain(pull) || riding.has(pull.number))).map(pull => cell(pull, { reason: reason(pull) }));
+  return { lanes, apart };
+};
