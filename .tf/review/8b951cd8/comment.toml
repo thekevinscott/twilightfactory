@@ -1,0 +1,9 @@
+target = "file"
+commit = "2ba1f4e3"
+file = ".github/workflows/tests.yml"
+line = 30
+column = 1
+level = 2
+comment = "The test suite now runs in one job with three vitest workers and a 45-minute limit, instead of eight jobs of two workers with 30 minutes each (#2357), so a train run takes about four runner jobs, not ten. Flagged because three workers and 45 minutes are my guesses, made before the #2334 bench. Three is vitest's own default on a 4-vCPU runner: each tf launch keeps a vCPU busy, and the fourth is left for vitest and docker. If it is wrong, a train run either takes much longer than before or hits the 45-minute limit and fails, which would split every train. Check the first few train runs' tests job time against the limit."
+source = "issue #2357"
+created = 2026-12-09T20:51:39Z

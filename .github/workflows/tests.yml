@@ -25,20 +25,15 @@ permissions:
   contents: read
 
 jobs:
-  # One run, one conclusion: GitHub fails the run if any shard fails.
-  # Each tf launch keeps a vCPU busy; on a 4-vCPU runner, two vitest workers on twice the shards
-  # make each launching spec about a quarter faster than vitest's default three, at the same wall time (#274).
+  # One job, not shards, so a run takes few of the account's concurrent runner jobs (#2357).
+  # Three workers is vitest's default on a 4-vCPU runner; each tf launch keeps a vCPU busy, and the fourth runs vitest and docker.
   tests:
-    name: tests (${{ matrix.shard }}/8)
+    name: tests
     runs-on: ubuntu-latest
-    timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+    timeout-minutes: 45
     permissions:
       contents: read
-      # The shard's progress check run (#1025).
+      # The progress check run (#1025).
       checks: write
     env:
       pnpm_config_frozen_lockfile: "false"
@@ -48,7 +43,7 @@ jobs:
         with:
           node-version: 24
       - uses: ./.github/actions/setup-tests
-      # Each spec file's duration on main's last run, so the shards split by time, not count (#1590).
+      # Each spec file's duration on main's last run, for vitest's --shard when a run splits (#1590).
       - uses: actions/cache/restore@v5
         with:
           path: .cache/test-durations
@@ -58,21 +53,21 @@ jobs:
       - env:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
-          node .github/scripts/tests-progress.mjs ${{ matrix.shard }}/8 tests-progress/progress.json &
+          node .github/scripts/tests-progress.mjs tests-progress/progress.json &
           progress=$!
           status=0
-          tests/docker/run.sh replay --shard=${{ matrix.shard }}/8 --maxWorkers=2 --reporter=default --reporter=json --outputFile.json=test-results/shard-${{ matrix.shard }}.json --reporter=./tests/progress-reporter.ts || status=$?
+          tests/docker/run.sh replay --maxWorkers=3 --reporter=default --reporter=json --outputFile.json=test-results/tests.json --reporter=./tests/progress-reporter.ts || status=$?
           kill -TERM "$progress" || true
           wait "$progress" || true
           exit "$status"
-      # One shard saves, so a run adds one entry; only main saves, so branches don't evict each other (#274).
-      - if: always() && github.ref == 'refs/heads/main' && matrix.shard == 1
+      # Only main saves, so branches don't evict each other (#274).
+      - if: always() && github.ref == 'refs/heads/main'
         uses: actions/cache/save@v5
         with:
           path: .cache/tests
           key: tests-cache-${{ github.run_id }}-${{ github.run_attempt }}
       # The built packages, same rules (#274).
-      - if: always() && github.ref == 'refs/heads/main' && matrix.shard == 1
+      - if: always() && github.ref == 'refs/heads/main'
         uses: actions/cache/save@v5
         with:
           path: |
@@ -82,20 +77,20 @@ jobs:
             packages/state-machines/*/.wireit
           key: build-${{ github.run_id }}-${{ github.run_attempt }}
       # The pnpm store, keyed on the manifests, so it saves only when they change (#1124).
-      - if: always() && github.ref == 'refs/heads/main' && matrix.shard == 1
+      - if: always() && github.ref == 'refs/heads/main'
         uses: actions/cache/save@v5
         with:
           path: .cache/pnpm-store
           key: ${{ env.PNPM_STORE_KEY }}
-      # For the median job, whether the shard passed or not.
+      # For the median job, whether the tests passed or not.
       - if: always()
         uses: actions/upload-artifact@v6
         with:
-          name: test-results-${{ matrix.shard }}
+          name: test-results
           path: test-results/
           if-no-files-found: ignore
 
-  # tf's start-up budget (#268), alone on its own runner so the shards' load doesn't move it.
+  # tf's start-up budget (#268), alone on its own runner so the suite's load doesn't move it.
   budget:
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -121,9 +116,8 @@ jobs:
           node-version: 24
       - uses: actions/download-artifact@v7
         with:
-          pattern: test-results-*
+          name: test-results
           path: test-results
-          merge-multiple: true
       - run: node .github/scripts/median.mjs test-results/*.json
       # Main only, so branches don't evict each other (#1590).
       - if: github.ref == 'refs/heads/main'
