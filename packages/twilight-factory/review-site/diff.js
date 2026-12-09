@@ -72,13 +72,13 @@ const hunkRows = (review, file, fileIndex, hunkIndex) =>
     hiddenBelow(file, hunkIndex) > 0 ? control('down', fileIndex, hunkIndex) : '',
   ].join('');
 
-// The flagged commit's diff, GitHub style: one table per file, old and new line numbers beside each line.
+// The flagged commit's diff, GitHub style: one collapsible table per file, old and new line numbers beside each line.
 export const diffView = (review, files = []) =>
   files
     .map(
-      (file, fileIndex) => `<section class="diff">
-    <h3><code>${escapeHtml(file.path)}</code></h3>
+      (file, fileIndex) => `<details class="diff" open>
+    <summary data-file="${fileIndex}"><span class="chevron" aria-hidden="true"></span><code>${escapeHtml(file.path)}</code></summary>
     <table>${file.hunks.map((_, hunkIndex) => hunkRows(review, file, fileIndex, hunkIndex)).join('')}</table>
-  </section>`,
+  </details>`,
     )
     .join('');

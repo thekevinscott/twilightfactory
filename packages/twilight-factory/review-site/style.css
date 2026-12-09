@@ -255,7 +255,9 @@
 
   .diff { margin-block: 0.8rem; margin-inline: 1.1rem; border: 1px solid var(--rule); border-radius: 4px; overflow-x: auto; }
 
-  .diff h3 { margin: 0; padding-block: 0.4rem; padding-inline: 0.75rem; background: rgb(5 4 14 / 50%); font-weight: 400; }
+  .diff summary { display: flex; gap: 0.5rem; align-items: center; padding-block: 0.4rem; padding-inline: 0.75rem; background: rgb(5 4 14 / 50%); cursor: pointer; list-style: none; }
+  .diff .chevron { inline-size: 0.45rem; block-size: 0.45rem; border-block-end: 2px solid var(--muted); border-inline-end: 2px solid var(--muted); transform: rotate(-45deg); transition: transform 0.15s; }
+  .diff[open] .chevron { transform: rotate(45deg); }
 
   .diff table { inline-size: 100%; border-collapse: collapse; font: 0.8rem/1.5 var(--mono); }
 

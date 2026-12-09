@@ -54,6 +54,8 @@
       // Each pr card's merge commit, null when the diff is only its own commit.
       let merges = new Map();
       const asked = new Set();
+      // Files collapsed in each card, as hash:file, so a redraw keeps them shut.
+      const folded = new Set();
 
       const show = () => {
         shown = reviews[index]?.hash ?? null;
@@ -65,6 +67,9 @@
         }
         const review = reviews[index];
         main.innerHTML = card(review, diffs.get(review.hash), merges.get(review.hash), pullRequests.get(review.hash));
+        for (const file of main.querySelectorAll('details.diff')) {
+          if (folded.has(`${review.hash}:${file.querySelector('summary').dataset.file}`)) { file.open = false; }
+        }
         if (review.commit && !asked.has(review.hash)) { fetchDiff(review.hash); }
         if (review.target === 'pr' && !pullRequests.has(review.hash)) { showPullRequest(review); }
       };
@@ -123,6 +128,13 @@
         diffs.set(reviews[index].hash, files.with(which, expand(files[which], Number(more.dataset.hunk), more.dataset.expand)));
         show();
       });
+
+      main.addEventListener('toggle', event => {
+        const summary = event.target.matches?.('details.diff') && event.target.querySelector('summary');
+        if (!summary) { return; }
+        const key = `${reviews[index]?.hash}:${summary.dataset.file}`;
+        if (event.target.open) { folded.delete(key); } else { folded.add(key); }
+      }, true);
 
       main.addEventListener('click', async event => {
         const button = event.target.closest('[data-mark]');

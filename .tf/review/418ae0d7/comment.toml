@@ -1,0 +1,9 @@
+target = "file"
+commit = "e5465710"
+file = "packages/twilight-factory/review-site/style.css"
+line = 258
+column = 1
+level = 3
+comment = "The file toggle is a native details/summary. The 300-line CSS cap left no room for the ::-webkit-details-marker rule, so older Safari may draw its own triangle beside the chevron."
+source = "issue #1933"
+created = 2026-12-09T01:27:28Z
