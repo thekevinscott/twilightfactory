@@ -45,6 +45,9 @@ const ciOf = (run: gh.Run | null): Train['ci'] => {
   if (run?.status !== 'completed') {
     return 'pending';
   }
+  if (!gh.tested(run)) {
+    return 'cancelled';
+  }
   return run.conclusion === 'success' ? 'success' : 'failure';
 };
 

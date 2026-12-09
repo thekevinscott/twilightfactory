@@ -1,6 +1,6 @@
 import type { Found, PollContext } from './events.js';
 import { defineWatcher } from './events.js';
-import { BY_ACTION, type Entry, type IssueComment, issueChanges, labeling, opened, type Seen, seenOf } from './issue-changes.js';
+import { BY_ACTION, blockedMove, type Entry, type IssueComment, issueChanges, labeling, opened, type Seen, seenOf, withBlocked } from './issue-changes.js';
 import { SUB_ISSUE_TYPES, subIssuesField, subIssueTracker, subIssueWebhook } from './sub-issues.js';
 
 export type { Issue, IssueComment, LabeledIssue } from './issue-changes.js';
@@ -72,6 +72,8 @@ export const issueWatcher = () => {
   const tracker = subIssueTracker();
   let cursor: string | null = null;
   let started = 0;
+  // Kept across first polls, since the hub's dedupe outlives them.
+  let blockedMoves = 0;
 
   // Undefined for one opened since the watch began. One that predates it and was never seen open is taken as it is
   // now, closed, with no new comments.
@@ -99,7 +101,8 @@ export const issueWatcher = () => {
 
   // GitHub leaves an issue's updated_at alone when it gains a blocked-by link or its blocker closes, so the list since
   // the cursor misses both. Each poll reads the open list the first poll read, a 304 while nothing changed, and fires
-  // where an issue's count of open blockers moved (#1581, #1741, #1747).
+  // where an issue's count of open blockers moved (#1581, #1741, #1747). That count stands over the list since the
+  // cursor's, which can still show an issue unblocked after the open list showed its link (#2167).
   const blockedChanges = async (context: PollContext, next: Map<number, Seen>): Promise<Found[]> => {
     if (!context.listens('issues.edited')) {
       return [];
@@ -108,14 +111,30 @@ export const issueWatcher = () => {
     const found: Found[] = [];
     for (const entry of open) {
       const before = next.get(entry.number) ?? last.get(entry.number);
-      if (entry.pull_request || before === undefined || seenOf(entry).blocked === before.blocked) {
+      const { blocked } = seenOf(entry);
+      if (entry.pull_request || before === undefined || blocked === before.blocked) {
         continue;
       }
-      found.push(...issueChanges(entry, before));
-      next.set(entry.number, seenOf(entry));
+      blockedMoves += 1;
+      found.push(blockedMove(entry, blockedMoves));
+      next.set(entry.number, { ...before, blocked });
     }
     return found;
   };
+
+  // What the list since the cursor shows changed, and by how many comments. Its count of open blockers is the one last
+  // seen: blockedChanges reads it from the open list.
+  const listedChanges = (entries: Entry[], counts: Map<number, number>, next: Map<number, Seen>): Found[] =>
+    entries.flatMap(entry => {
+      const before = previous(entry);
+      const read = before === undefined ? entry : withBlocked(entry, before.blocked);
+      next.set(entry.number, seenOf(read));
+      const rose = entry.comments - (before?.comments ?? 0);
+      if (rose > 0) {
+        counts.set(entry.number, rose);
+      }
+      return entry.pull_request ? [] : issueChanges(read, before);
+    });
 
   const first = async (context: PollContext): Promise<Found[]> => {
     last.clear();
@@ -144,22 +163,10 @@ export const issueWatcher = () => {
     // reads back SKEW before the cursor; `last` drops what was seen.
     const since = new Date(Date.parse(cursor) - SKEW).toISOString();
     const entries = await pages(context, { state: 'all', sort: 'updated', direction: 'asc', since });
-    const found: Found[] = [];
     const counts = new Map<number, number>();
     const next = new Map<number, Seen>();
     const changed = entries.filter(entry => !entry.pull_request && last.get(entry.number)?.updated !== entry.updated_at).map(({ number }) => number);
-    for (const entry of entries) {
-      const before = previous(entry);
-      next.set(entry.number, seenOf(entry));
-      const rose = entry.comments - (before?.comments ?? 0);
-      if (rose > 0) {
-        counts.set(entry.number, rose);
-      }
-      if (!entry.pull_request) {
-        found.push(...issueChanges(entry, before));
-      }
-    }
-    found.push(...(await blockedChanges(context, next)));
+    const found = [...listedChanges(entries, counts, next), ...(await blockedChanges(context, next))];
     const all = [...found, ...(await commentsAndSubIssues(context, counts, changed))];
     for (const [number, seen] of next) {
       last.set(number, seen);

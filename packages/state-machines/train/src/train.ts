@@ -15,8 +15,9 @@ export interface Feeder {
 
 // The open pull request from `train` into main.
 export interface Train {
-  // The required check on train's head; pending until it has finished, including before it starts.
-  ci: 'pending' | 'success' | 'failure';
+  // The required check on train's head; pending until it has finished, including before it starts. Cancelled is
+  // neither passed nor failed (#2232).
+  ci: 'pending' | 'success' | 'failure' | 'cancelled';
   // Train doesn't contain main's head.
   behind: boolean;
   autoMerge: boolean;
@@ -64,7 +65,8 @@ export const trainState = ({ feeders, train }: TrainInput): TrainState => {
   if (train.ci === 'pending') {
     return overflowing(feeders, train) ? 'NEXT' : 'WAIT';
   }
-  if (train.behind) {
+  // A cancelled run tested nothing, so the train is rebuilt to run again rather than split (#2232).
+  if (train.behind || train.ci === 'cancelled') {
     return 'BUILD';
   }
   if (!train.autoMerge) {

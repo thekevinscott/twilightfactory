@@ -6,7 +6,7 @@ Inputs:
 
 - the open pull requests into main other than the train PR, the feeders: each one's head, whether that head is in main, whether GitHub says it conflicts with main, and how long ago its head was committed (GitHub, git)
 - the open pull request from `train` into main, or none (GitHub)
-- that pull request's required check on `train`'s head: pending, success or failure (GitHub)
+- that pull request's required check on `train`'s head: pending, success, failure or cancelled (GitHub)
 - whether `train` contains main's head, and its riders: the feeder heads merged into `train` since main (git)
 - whether the train PR has auto-merge on (GitHub)
 - the feeder heads the last build left out, from the train PR's body (GitHub)
@@ -23,7 +23,7 @@ flowchart TD
     R -- yes --> N{3 PRs waiting off it, or<br/>one waiting over 30 minutes?}
     N -- yes --> X[NEXT]
     N -- no --> W
-    R -- no --> BH{Train behind main?}
+    R -- no --> BH{Train behind main,<br/>or its CI cancelled?}
     BH -- yes --> B
     BH -- no --> AM{Auto-merge on?}
     AM -- no --> A[AUTO_MERGE]
@@ -55,6 +55,7 @@ Decisions (the train epic and #1799):
 - A train PR behind main, tested on an old main, is rebuilt from main and reruns before it can land.
 - (#1978) One test run per train head: the "Train tests" run on its pull request, which is the run tf reads.
 - Everything is derived from git and GitHub; nothing is stored.
+- (#2232) A cancelled "Train tests" run counts as neither passed nor failed. The train is rebuilt so it runs again, and nothing splits; a fix train on the current main is rebuilt the same way.
 - (Claude, #1799) A failed train is rebuilt only when it would change: its riders closed or got new commits, or a feeder came that the last build didn't leave out. Otherwise it waits, so a broken train is not rebuilt every tick.
 - (#1975) A failed train with several riders is not rebuilt when one of them pushes or closes. The others still split, and the one that moved leaves its half, as a culprit's push leaves its fix train (#1805). It is rebuilt once every rider has left.
 - (#1954) A failed train with riders is not rebuilt for new feeders. It splits, or names its one rider the culprit, first; its riders leave as fix trains take them, and only then is it rebuilt with the new feeders. A new feeder rebuilds a failed train only when it has no riders.
