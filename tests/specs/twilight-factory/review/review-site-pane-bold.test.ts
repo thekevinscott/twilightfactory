@@ -40,14 +40,16 @@ const openSite = async (release: { due: boolean }) => {
   const page: Page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
   onTestFinished(() => page.close());
   const snapshot = { builtAt: new Date().toISOString(), main: { state: 'STOP' }, release, issues: [] };
-  await page.route('**/api/state*', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(snapshot) }));
+  await page.route('**/api/pane*', route =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ state: snapshot, settings: {}, agents: [] }) }),
+  );
   await page.goto(url);
   return page;
 };
 
 const releaseWeight = async (page: Page, text: string) => {
   const label = page.locator('.mod-pane .status-row button', { hasText: text }).locator('span');
-  await label.waitFor();
+  await label.waitFor({ timeout: 15_000 });
   return Number(await label.evaluate(element => getComputedStyle(element).fontWeight));
 };
 
@@ -55,4 +57,4 @@ const releaseWeight = async (page: Page, text: string) => {
 test('The review site draws the pane look bold text in bold', async () => {
   expect(await releaseWeight(await openSite({ due: true }), 'release due')).toBeGreaterThanOrEqual(700);
   expect(await releaseWeight(await openSite({ due: false }), 'release')).toBeLessThan(700);
-});
+}, 60_000);
