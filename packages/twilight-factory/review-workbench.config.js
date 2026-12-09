@@ -14,6 +14,10 @@ export default defineConfig({
       input: { files: fileURLToPath(new URL('review-site/files.js', import.meta.url)) },
       output: {
         entryFileNames: '[name].js',
+        // Chrome parses one 9MB file on one thread; in chunks it parses them in parallel. VS Code's modules import each
+        // other in circles, so the chunks must keep source order.
+        strictExecutionOrder: true,
+        codeSplitting: { groups: [{ name: 'vscode', test: /node_modules/, maxSize: 1_000_000 }] },
         assetFileNames: asset => (asset.names.some(name => name.endsWith('.css')) ? '[name][extname]' : 'assets/[name]-[hash][extname]'),
       },
     },
