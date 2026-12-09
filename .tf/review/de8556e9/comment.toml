@@ -1,0 +1,9 @@
+target = "file"
+commit = "d5b03784"
+file = "packages/twilight-factory/review-site/pane-keys.js"
+line = 169
+column = 1
+level = 2
+comment = "In the review site's pane, a single click puts the ring on a row and shows its command bar; a double click opens the issue, as Enter does (#2104). The issue said the keys should also work by clicking without saying how. In the terminal a click opens the row at once. Flagged because this was picked without you: if you expected one click to open, the site will feel slower than the mod. Check that a click and a double click do what you want."
+source = "issue #2104"
+created = 2026-12-09T15:23:25Z
