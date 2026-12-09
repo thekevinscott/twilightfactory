@@ -1,5 +1,5 @@
 @layer review {
-  .pane:has(> .tab[data-tab="system"]:not([hidden])) {
+  body[data-tab="system"] .pane {
     position: sticky;
     inset-block-start: 0;
     display: flex;
@@ -7,7 +7,7 @@
     block-size: 100vh;
   }
 
-  .tab[data-tab="system"]:not([hidden]) {
+  body[data-tab="system"] .tab[data-tab="system"] {
     display: flex;
     flex: 1;
     flex-direction: column;

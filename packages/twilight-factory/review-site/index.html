@@ -232,6 +232,8 @@
 
       const open = name => {
         tab = name;
+        // The tab's layout keys off the body, not :has(), which restyles the page on every chat turn.
+        document.body.dataset.tab = name;
         for (const panel of document.querySelectorAll('.tab')) { panel.hidden = panel.dataset.tab !== name; }
         for (const link of tabs.querySelectorAll('a')) {
           if (link.dataset.tab === name) { link.setAttribute('aria-current', 'page'); } else { link.removeAttribute('aria-current'); }

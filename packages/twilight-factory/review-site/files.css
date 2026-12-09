@@ -1,16 +1,16 @@
 @layer review {
-  body:has(.tab[data-tab="files"]:not([hidden])) {
+  body[data-tab="files"] {
     block-size: 100vh;
     overflow: hidden;
   }
 
-  .pane:has(.tab[data-tab="files"]:not([hidden])) {
+  body[data-tab="files"] .pane {
     display: flex;
     flex-direction: column;
     block-size: 100vh;
   }
 
-  .tab[data-tab="files"]:not([hidden]) {
+  body[data-tab="files"] .tab[data-tab="files"] {
     display: flex;
     flex: 1;
     flex-direction: column;
