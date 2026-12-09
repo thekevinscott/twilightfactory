@@ -5,6 +5,9 @@ import path from 'node:path';
 import { promisify } from 'node:util';
 import * as gh from 'twilight-gh';
 
+// Every train's one run: train-tests.yml on its pull request, which reports the required check (#1978).
+export const TRAIN_WORKFLOW = 'train-tests.yml';
+
 // A fix train is its branch, train-fix-<lowest pull request>: main plus the heads of half a failed train's pull requests.
 // Its members are read back from the branch, so tf stores nothing (#1803).
 

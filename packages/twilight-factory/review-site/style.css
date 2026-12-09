@@ -1,4 +1,4 @@
-/* biome-ignore-all lint/style/noExcessiveLinesPerFile: main's copy formats past the limit; split it in its own change. */
+/* biome-ignore-all lint/style/noExcessiveLinesPerFile: grew past 300 lines in a train merge; split it in its own change. */
 @layer review {
   :root {
     color-scheme: dark;

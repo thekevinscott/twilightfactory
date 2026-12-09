@@ -10,7 +10,7 @@ import * as gh from 'twilight-gh';
 import { database } from './dirsql.js';
 import { githubRepo } from './github-repo.js';
 import { signedIn } from './state.js';
-import { around, changedFiles, contents, covers, type DiffFile, numbered } from './review-diff-files.js';
+import { around, changedFiles, contents, covers, type DiffFile, numbered, withMarkdown } from './review-diff-files.js';
 
 // One flag per folder: `.tf/review/<hash>/comment.toml`, images beside it (#1445).
 export const REVIEW_FILES_DIR = '.tf/review';
@@ -145,10 +145,10 @@ export const reviewDiff = async (cwd: string, hash: string): Promise<{ files: Di
     }
     const hunks = changed[0]?.hunks ?? [];
     const at = hunks.filter(hunk => covers(hunk, line));
-    return { files: [{ path: only, hunks: at.length > 0 ? at.map(numbered) : [around(lines, hunks, line)], lines }], merge };
+    return { files: [withMarkdown({ path: only, hunks: at.length > 0 ? at.map(numbered) : [around(lines, hunks, line)], lines })], merge };
   }
   const files = await Promise.all(
-    changed.map(async file => ({ path: file.path, hunks: file.hunks.map(numbered), lines: await contents(cwd, shown, file.path) })),
+    changed.map(async file => withMarkdown({ path: file.path, hunks: file.hunks.map(numbered), lines: await contents(cwd, shown, file.path) })),
   );
   return { files, merge };
 };

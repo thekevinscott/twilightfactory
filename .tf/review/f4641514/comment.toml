@@ -1,0 +1,9 @@
+target = "file"
+commit = "f39dcbcf"
+file = "packages/twilight-factory/src/train.ts"
+line = 140
+column = 1
+level = 1
+comment = "tf no longer starts its own test run when it builds a train. The train's pull request runs \"Train tests\" on each push, and tf now judges the train, its fix trains and a held culprit by that run alone (#1978). Before, each train head ran the full suite twice, and tf read the extra run, which the required check ignores: a train could pass for tf and fail for GitHub. Flagged because it changes which run decides whether a train passed, splits or names a culprit. If GitHub ever skips \"Train tests\" on a train push, as it does for a pull request that conflicts with main, tf sees the train as still testing and waits. Fix trains already worked this way. Check that each new train head shows one \"Train tests\" run and no dispatched Tests run."
+source = "issue #1978"
+created = 2026-12-09T02:11:40Z
