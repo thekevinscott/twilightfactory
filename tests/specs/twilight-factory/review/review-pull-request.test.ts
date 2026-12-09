@@ -55,7 +55,7 @@ const mergedPullRequest = (cwd: string) => {
 test("The review server answers a pr card's pull request body as HTML, its GitHub images inline", async () => {
   const cwd = gitRepo();
   mergedPullRequest(cwd);
-  writeFileSync(path.join(cwd, '.twilightfactory.toml'), `[review.server]\nport = ${45_000 + Math.floor(Math.random() * 5000)}\n`);
+  writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
   const { log } = await proxyRequests();
   const env = startLoop(cwd, { ...process.env, ...proxyEnv('review/pull-request-body', log), GH_TOKEN: 'gho_review' });
   const url = await serve(cwd, env);

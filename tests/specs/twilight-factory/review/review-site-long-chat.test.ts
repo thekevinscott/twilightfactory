@@ -1,8 +1,9 @@
 /**
  * A long chat must not hold up the rest of the review page (#2247). On 2026-12-09 the pane's first row took 17 to 19 s
  * to appear while the page replayed a long session's transcript, though the pane's own data came back in 0.5 s. The
- * pane's list and the first review card draw while the whole chat streams in. How fast they draw is a timing budget, in
- * tests/budget/review-long-chat.test.ts, so a slow runner can't fail this spec (#2293).
+ * pane's list, on the `mod` tab at `/mod/`, and the first review card, on the `review` tab at `/`, each draw while the
+ * whole chat streams in (#2182). How fast they draw is a timing budget, in tests/budget/review-long-chat.test.ts, so a
+ * slow runner can't fail this spec (#2293).
  */
 import { type ChildProcess, spawn } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
@@ -72,14 +73,8 @@ const longChat = () => {
   return `retry: 600000\n\n: tf\n\nevent: reset\ndata: {}\n\n${events}`;
 };
 
-/**
- * With an 800 KB chat streamed in, the page still draws the pane's issue rows and the first review card, and the chat
- * shows its last turn. Nothing here depends on speed: the paint time is checked in tests/budget (#2293).
- */
-test('The review site draws the pane and the first card while a long chat streams in', async () => {
-  const cwd = gitRepo();
-  writeFileSync(path.join(cwd, '.twilightfactory.toml'), `[review.server]\nport = ${45_000 + Math.floor(Math.random() * 5000)}\n`);
-  const url = await serve(cwd);
+// Loads `tab` with the long chat streaming in and waits until the whole chat and `selector` are on the page.
+const drawn = async (url: string, tab: string, selector: string) => {
   const page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
   onTestFinished(() => page.close());
   const chat = longChat();
@@ -90,11 +85,25 @@ test('The review site draws the pane and the first card while a long chat stream
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ state: SNAPSHOT, settings: {}, agents: [] }) }),
   );
   await page.route('**/api/reviews', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([REVIEW]) }));
-  await page.goto(url);
+  await page.goto(new URL(tab, url).href);
   await page.locator('.chat-log .message').filter({ hasText: /^799 / }).waitFor({ state: 'attached', timeout: WAIT_MS });
-  await page.locator('.mod-pane .issue-row[data-number="5"]').waitFor({ timeout: WAIT_MS });
-  await page.locator('.mod-pane .issue-row[data-number="6"]').waitFor({ timeout: WAIT_MS });
-  const card = page.locator('#reviews article.card').filter({ hasText: 'A guess made alone.' });
+  await page.locator(selector).waitFor({ timeout: WAIT_MS });
+  return page;
+};
+
+/**
+ * With an 800 KB chat streamed in, the mod tab still draws the pane's issue rows, the review tab draws the first review
+ * card, and the chat shows its last turn. Nothing here depends on speed: the paint time is checked in tests/budget
+ * (#2293).
+ */
+test('The review site draws the pane and the first card while a long chat streams in', async () => {
+  const cwd = gitRepo();
+  writeFileSync(path.join(cwd, '.twilightfactory.toml'), `[review.server]\nport = ${45_000 + Math.floor(Math.random() * 5000)}\n`);
+  const url = await serve(cwd);
+  const mod = await drawn(url, 'mod/', '.mod-pane .issue-row[data-number="6"]');
+  await mod.locator('.mod-pane .issue-row[data-number="5"]').waitFor({ timeout: WAIT_MS });
+  const review = await drawn(url, '/', '#reviews article.card');
+  const card = review.locator('#reviews article.card').filter({ hasText: 'A guess made alone.' });
   await card.waitFor({ timeout: WAIT_MS });
   expect(await card.count()).toBe(1);
 }, 90_000);

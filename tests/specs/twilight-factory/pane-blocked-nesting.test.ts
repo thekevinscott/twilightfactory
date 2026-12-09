@@ -61,21 +61,24 @@ const apiIssue = (number: number, closedAt: string | null = null, blockedBy = 0)
   ...(blockedBy > 0 ? { issue_dependencies_summary: { blocked_by: blockedBy, total_blocked_by: blockedBy + 1, blocking: 0, total_blocking: 0 } } : {}),
 });
 
-/** The loop reads which issues block each one from GitHub, and the pane gets their numbers. */
+/** The loop learns which issues block each one from GitHub's issue events, and the pane gets their numbers. */
 describe("The pane's issue list", () => {
-  /** Only an issue GitHub counts as blocked costs a request, and only its open blockers are named. */
+  /**
+   * The blocker numbers come with the issue events tf already gets, read in one request for every blocked issue, so the pane's
+   * list costs one read however many issues are blocked (#2183).
+   */
   test('It names the open blockers of each blocked issue', async () => {
     const requests: string[] = [];
     const fetch = async (url: string) => {
       requests.push(url);
-      const body = url.includes('/issues/5/dependencies/blocked_by') ? [apiIssue(4), apiIssue(3, '2026-12-01T00:00:00Z')] : [apiIssue(5, null, 1), apiIssue(4)];
-      return new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } });
+      return new Response(JSON.stringify([apiIssue(5, null, 1), apiIssue(4)]), { status: 200, headers: { 'content-type': 'application/json' } });
     };
-    const issues = await paneIssues(gh.client('token', { request: { fetch } }), repo);
+    const blockers = new Map([[5, [4]]]);
+    const issues = await paneIssues(gh.client('token', { request: { fetch } }), repo, number => blockers.get(number));
     expect(issues.map(({ number, blockedBy }) => ({ number, blockedBy }))).toEqual([
       { number: 5, blockedBy: [4] },
       { number: 4, blockedBy: undefined },
     ]);
-    expect(requests).toEqual([`${api}/repos/${repo}/issues?state=open&per_page=100`, `${api}/repos/${repo}/issues/5/dependencies/blocked_by?per_page=100`]);
+    expect(requests).toEqual([`${api}/repos/${repo}/issues?state=open&per_page=100`]);
   });
 });
