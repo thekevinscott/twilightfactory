@@ -1,0 +1,9 @@
+target = "file"
+commit = "c178b1e6"
+file = ".github/actions/setup-tests/action.yml"
+line = 16
+column = 1
+level = 3
+comment = "Each test job now loads the test image from a saved copy in the Actions cache, with plain `docker load`, and starts buildx only when the Dockerfile changed (#2028). Booting buildx and exporting a fully cached image cost each of the 9 jobs 25-45s. Flagged for two reasons. The saving is a guess: `docker load` still downloads and unpacks the image, so it may win back only buildx's 4-15s boot rather than the 15-25s the issue hoped for. And only a run on main saves the copy, like the other caches; under trains nothing runs on main unless someone starts it, so until one does every job misses and builds as before. I picked this over pushing to ghcr.io because it needs no new permissions or registry login. Check the setup step timings on a run after a main run has saved the image; if `docker load` is no faster than the old build step, revert it or try the ghcr.io pull."
+source = "issue #2028"
+created = 2026-12-09T04:06:55Z
