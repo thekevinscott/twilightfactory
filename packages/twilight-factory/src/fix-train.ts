@@ -117,11 +117,11 @@ const relistFixTrain = async (github: GitHub, repo: string, branch: string, body
 };
 
 // Opens the branch's pull request into main with auto-merge on.
-export const openFixTrain = async (github: GitHub, repo: string, branch: string, pulls: number[]) => {
+export const openFixTrain = async (github: GitHub, repo: string, branch: string, pulls: number[], why = 'split from a failed train') => {
   const list = ascending(pulls)
     .map(pull => `- #${pull}`)
     .join('\n');
-  const body = `A fix train: main with these pull requests, split from a failed train.\n\n${list}`;
+  const body = `A fix train: main with these pull requests, ${why}.\n\n${list}`;
   const opened = await gh
     .openPullRequest(github, repo, { head: branch, base: 'main', title: `Fix train ${branch}`, body })
     .catch((error: { status?: number }) => {
