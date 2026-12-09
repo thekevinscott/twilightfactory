@@ -142,8 +142,7 @@ test('Under merge = train, a held culprit whose agent pushed nothing rides a lat
   git(author, 'checkout', '-q', '-B', 'main', 'origin/main');
   commit(author, 'later.txt');
   git(author, 'push', '-q', 'origin', 'HEAD:main');
-  await trainTick({ cwd: checkout, github: github.github, repo });
-  await trainTick({ cwd: checkout, github: github.github, repo });
+  // One tick: GitHub here reports the old failed run for any train head, so later ticks would split the rebuilt train.
   await trainTick({ cwd: checkout, github: github.github, repo });
   const [culprit] = heads;
   expect(contains(origin, culprit.head, 'refs/heads/train')).toBe(true);
