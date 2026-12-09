@@ -89,7 +89,7 @@ const openSite = async () => {
     posted.push({ url: '/api/chat', body: route.request().postData() ?? '' });
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ reply: 'It asks this.', session: 's' }) });
   });
-  await page.goto(url);
+  await page.goto(new URL('mod/', url).href);
   await page.locator('.mod-pane .issue-row[data-number="9"]').waitFor({ timeout: WAIT_MS });
   return { page, posted };
 };
