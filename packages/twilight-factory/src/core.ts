@@ -116,7 +116,7 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
     // After the state, so the release check never holds it up.
     // A broken config holds tf back, as a broken app config does, rather than running on guessed settings.
     await config()
-      .then(async loaded => currentState(token, await inputsFor(token, repo), cwd, skipped).finally(() => screen.warn(loaded.warning)))
+      .then(async loaded => currentState(token, await inputsFor(token, repo), skipped).finally(() => screen.warn(loaded.warning)))
       .then(
         ({ state: next, running, fixing, lastRun, started, typical }) => screen.state(next, running, fixing, lastRun, { started, typical }),
         (error: unknown) => screen.state(gh.isRateLimit(error) ? pausedLine(error) : `error: ${message(error)}`),

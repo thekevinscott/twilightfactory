@@ -149,15 +149,14 @@ export const snapshot = async (cwd: string, { github, repo, main }: SignedIn) =>
   const { warning } = config;
   try {
     const [state, issues, { marks, closers, refusals }, due, notes, behind] = await Promise.all([
-      readState(github, repo, cwd, main).then(({ run, ...read }) => withProgress(github, repo, run, read)),
+      readState(github, repo, main).then(({ run, ...read }) => withProgress(github, repo, run, read)),
       paneIssues(github, repo).catch((error: unknown) => ({ error: message(error) })),
       issueMarks(github, repo, cwd),
       release(github, repo, main),
       tfNotes(github, repo).catch(() => []),
       behindOrigin(cwd),
     ]);
-    const { testsDueFailure, ...mainState } = state;
-    const shared = { repo, main: { ...mainState, ...mainLabel(mainState) }, warning, behind, warnings: warnings(behind, warning, testsDueFailure), release: due };
+    const shared = { repo, main: { ...state, ...mainLabel(state) }, warning, behind, warnings: warnings(behind, warning), release: due };
     if ("error" in issues) { return { ...shared, issues: [], issuesError: issues.error }; }
     const note = (shown: number) => latestNote(notes, shown, closers.get(shown) ?? []);
     // The open pull requests that close each issue, so the mod offers no agent where tf's pull-request machine starts them (#938).
@@ -228,9 +227,9 @@ export const cutRelease = async (cwd: string, sha: string) => {
 export const section = (title: string, lines: string[]) => (lines.length > 0 ? [`${title}:`, ...lines.map(line => `  ${line}`)] : [`${title}: none`]);
 
 // Everything at once for a status question, as lines for a chat to read.
-export const report = async (cwd: string, { github, repo, main: inputs }: SignedIn) => {
+export const report = async ({ github, repo, main: inputs }: SignedIn) => {
   const [main, issues, pullRequests, runs] = await Promise.all([
-    readState(github, repo, cwd, inputs),
+    readState(github, repo, inputs),
     gh.openIssues(github, repo),
     gh.pullRequestSummaries(github, repo),
     gh.recentRuns(github, repo),
