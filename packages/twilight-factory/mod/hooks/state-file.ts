@@ -38,20 +38,17 @@ export async function markRefused($: EngineInterface, stateFile: string, kind: F
 // Each kind's state file, by the first word of its subagent's name.
 const STATE_FOLDER: Record<string, string> = { issue: 'agent', pr: 'pr', agent: 'scheduled' };
 const FOLDERS = Object.values(STATE_FOLDER);
-// A subagent that ended before start marked its state file working, and whether it answered: a quick answer beats markWorking.
-export const endedEarly = new Map<string, boolean>();
 
 // A file that names another subagent belongs to a later start and is left alone; given `pid`, so is one that isn't
 // working under it. A resumed subagent keeps its first name, so another kind's file it works for counts while working.
+// Says whether a file named the subagent.
 export async function dropPid($: EngineInterface, agentId: string, cwd: string, description: string, answered: boolean, pid?: number) {
   const own = STATE_FOLDER[description.split(' ')[0] ?? ''] ?? 'agent';
   let found = false;
   for (const folder of FOLDERS) {
     found = (await dropFrom($, `${cwd}/.state/${folder}/agent.json`, agentId, folder === own, answered, pid)) || found;
   }
-  if (!found && pid === undefined) {
-    endedEarly.set(agentId, answered);
-  }
+  return found;
 }
 
 async function dropFrom($: EngineInterface, stateFile: string, agentId: string, own: boolean, answered: boolean, pid?: number) {

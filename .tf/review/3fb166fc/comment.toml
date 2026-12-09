@@ -1,0 +1,14 @@
+target = "pr"
+commit = "1af975fe"
+level = 0
+comment = """
+When someone comments on an issue while its agent works, and the agent finishes with commits, tf now starts the agent again to read the comment before it opens or pushes the pull request. Pull requests are unchanged: their agent's commits are still pushed first.
+
+Why: before, tf opened the pull request first and only then restarted the agent. Without trains the pull request merged within seconds and closed the issue, so the comment was never read (#2012).
+
+Flagged because it changes the agent machine and overrides #1548 for issues: #1548 said commits are delivered before a comment restarts the agent, so a restart never loses work. That goal still holds, since tf-worker now refuses any reset that drops a commit not yet pushed (#1551). If that guard ever fails, a restarted issue agent could throw away its first run's work. A stream of comments on a busy issue also keeps its agent restarting and delays its pull request until the comments stop.
+
+Check: an issue commented on mid-run gets a second agent start in the journal before its pull request opens, and the pull request holds both runs' commits.
+"""
+source = "issue #2012"
+created = 2026-12-09T03:31:51Z
