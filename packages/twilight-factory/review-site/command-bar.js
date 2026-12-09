@@ -11,6 +11,9 @@ export const issueAt = (issues, ring) => (ring?.startsWith('#') ? allIssues(issu
 
 export const isEpic = issue => (issue?.subIssues ?? []).length > 0;
 
+// A failed read of the live agents answers its error instead of a list.
+export const liveOf = body => (Array.isArray(body?.live) ? body.live : []);
+
 // The mod's check (mod/hooks/issue.tsx) on the session's live agents the loop serves: an open issue that is no epic,
 // with no pull request that closes it and no agent at work on it (#2144).
 export const startable = (issues, issue, live) => issue !== undefined && canStart(issues, issue.number, live.some(owns(issue.number)));
@@ -67,4 +70,28 @@ export const discussPrompt = (repo, { number, title, url, pullRequests = [] }) =
     'Link every claim: the issue comment, the pull request description, the failing run, and the exact lines of code as GitHub permalinks with #L line anchors.',
     "Don't act on the question yourself. Kevin answers it here.",
   ].join('\n');
+};
+
+const post = async (path, done, failed, tell) => {
+  const answer = await fetch(path, { method: 'POST' }).catch(() => undefined);
+  tell(answer?.ok ? done : failed);
+};
+
+// The mod's a and x (mod/hooks/keys.ts), through tf's loop, each told as a toast.
+export const startIssue = (issue, tell, issues, live) => {
+  if (issue.state === 'open' && (isEpic(issue) || startable(issues, issue, live))) {
+    tell(`tf: starting #${issue.number}…`);
+    void post(`/api/issues/${issue.number}/start`, `tf: claimed #${issue.number}`, `tf: couldn't claim #${issue.number}`, tell);
+  }
+};
+
+export const closeIssue = (issue, tell) => {
+  if (issue.state !== 'open') {
+    return;
+  }
+  const prs = issue.pullRequests ?? [];
+  const query = prs.length > 0 ? `?pullRequests=${prs.join(',')}` : '';
+  tell(`tf: closing #${issue.number}…`);
+  const also = prs.map(pr => ` and PR #${pr}`).join('');
+  void post(`/api/issues/${issue.number}/close${query}`, `tf: closed #${issue.number}${also}`, `tf: couldn't close #${issue.number}`, tell);
 };

@@ -9,7 +9,7 @@ import path from 'node:path';
 // open request is the only way in, and it ends with the mod or the loop, so a restart keeps nothing.
 
 export interface Turn {
-  // The line of the transcript it came from, so the page orders turns and drops one it already has.
+  // Where its line starts in the transcript, in bytes, so the page orders turns and drops one it already has.
   at: number;
   role: 'user' | 'assistant';
   text: string;
@@ -67,38 +67,91 @@ export const turnOf = (line: string, at: number): Turn[] => {
   return entry.type === 'user' && person && !text.startsWith('<') ? [{ at, role: 'user', text }] : [];
 };
 
-// Calls `write` with each turn of the transcript, then each one added, until `stop` resolves. Not dirsql: each of its
+// How many turns the page gets on open. A real session's transcript runs to tens of megabytes (#2214), so the page
+// gets its latest turns, read back from the end, and follows new lines from there.
+const RECENT = 100;
+const CHUNK = 1024 * 1024;
+const NEWLINE = 0x0a;
+
+const readAt = (fd: number, start: number, end: number) => {
+  const bytes = Buffer.alloc(end - start);
+  readSync(fd, bytes, 0, bytes.length, start);
+  return bytes;
+};
+
+// Where the last whole line before `size` ends; a line still being written waits for its newline.
+const lastLineEnd = (fd: number, size: number) => {
+  for (let end = size; end > 0; end -= CHUNK) {
+    const start = Math.max(0, end - CHUNK);
+    const at = readAt(fd, start, end).lastIndexOf(NEWLINE);
+    if (at !== -1) {
+      return start + at + 1;
+    }
+  }
+  return 0;
+};
+
+// The turns of whole lines in `bytes`, which starts at `offset` in the transcript.
+const turnsIn = (bytes: Buffer, offset: number) => {
+  const turns: Turn[] = [];
+  let start = 0;
+  for (let end = bytes.indexOf(NEWLINE); end !== -1; end = bytes.indexOf(NEWLINE, start)) {
+    turns.push(...turnOf(bytes.subarray(start, end).toString('utf8'), offset + start));
+    start = end + 1;
+  }
+  return turns;
+};
+
+// The last RECENT turns of the lines before `end`, oldest first, read back a chunk at a time.
+const recentTurns = (fd: number, end: number) => {
+  const found: Turn[][] = [];
+  let count = 0;
+  // The start of a line whose head lies in an earlier chunk.
+  let carry = Buffer.alloc(0);
+  for (let to = end; to > 0 && count < RECENT; ) {
+    const from = Math.max(0, to - CHUNK);
+    const bytes = Buffer.concat([readAt(fd, from, to), carry]);
+    const cut = from === 0 ? 0 : bytes.indexOf(NEWLINE) + 1;
+    if (from > 0 && cut === 0) {
+      carry = bytes;
+    } else {
+      const turns = turnsIn(bytes.subarray(cut), from + cut);
+      found.unshift(turns);
+      count += turns.length;
+      carry = bytes.subarray(0, cut);
+    }
+    to = from;
+  }
+  return found.flat().slice(-RECENT);
+};
+
+// Calls `write` with the transcript's latest turns, then each one added, until `stop` resolves. Not dirsql: each of its
 // watches holds a libuv pool thread, which starves the loop's file reads (#1214). An inotify watch on the folder holds none.
 const followTurns = (transcript: string, write: (turn: Turn) => void, stop: Promise<unknown>) => {
   const root = path.dirname(transcript);
   const name = path.basename(transcript);
-  let offset = 0;
-  let line = 0;
+  // Where the next unread line starts; unset until the first read, and again once the transcript shrinks.
+  let offset: number | undefined;
   const readAdded = () => {
     const size = statSync(transcript, { throwIfNoEntry: false })?.size ?? 0;
-    if (size < offset) {
-      offset = 0;
-      line = 0;
-    }
-    if (size === offset) {
+    if (offset !== undefined && size === offset) {
       return;
     }
-    const added = Buffer.alloc(size - offset);
     const fd = openSync(transcript, 'r');
     try {
-      readSync(fd, added, 0, added.length, offset);
-    } finally {
-      closeSync(fd);
-    }
-    // A line still being written waits for its newline.
-    const whole = added.lastIndexOf(0x0a) + 1;
-    offset += whole;
-    const lines = added.subarray(0, whole).toString('utf8').split('\n').slice(0, -1);
-    for (const text of lines) {
-      for (const turn of turnOf(text, line)) {
+      if (offset === undefined || size < offset) {
+        offset = lastLineEnd(fd, size);
+        for (const turn of recentTurns(fd, offset)) {
+          write(turn);
+        }
+      }
+      const added = readAt(fd, offset, size);
+      for (const turn of turnsIn(added, offset)) {
         write(turn);
       }
-      line += 1;
+      offset += added.lastIndexOf(NEWLINE) + 1;
+    } finally {
+      closeSync(fd);
     }
   };
   mkdirSync(root, { recursive: true });
