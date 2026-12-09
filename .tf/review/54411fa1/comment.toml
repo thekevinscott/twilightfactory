@@ -1,0 +1,9 @@
+target = "file"
+commit = "941a0ce4"
+file = "tests/specs/twilight-factory/train/train-left-out.test.ts"
+line = 1
+column = 1
+level = 3
+comment = "A new spec checks that a failed train whose only pull request won't merge is rebuilt once, not every tick (#2053). The issue asked to check that train's sha doesn't move on the second tick. That alone can't catch a rebuild here: with every pull request left out, a rebuild pushes main's sha again, so train never moves. The spec also counts the writes to the train pull request's body and expects one. Flagged as a shortcut against the issue's plan. Nothing to check, for the record."
+source = "issue #2053"
+created = 2026-12-09T05:08:07Z
