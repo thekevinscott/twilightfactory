@@ -78,9 +78,17 @@ const build = async ({ cwd, github, repo }: Context, candidates: Pull[], open: g
       }
       leftOut.push(pull);
     }
+    // Whether GitHub closes a pull request whose head is pushed to equal its base is unconfirmed; left open, it
+    // would have nothing to test and hold back the next train (#2065).
+    if (open && merged.length === 0) {
+      await gh.closePullRequest(github, repo, open.number, 'Closed: nothing is left on this train. The next pull request starts a new one.');
+    }
     await git(dir, 'push', '-q', '--force', 'origin', `HEAD:refs/heads/${TRAIN_BRANCH}`);
   } finally {
     await git(cwd, 'worktree', 'remove', '--force', dir);
+  }
+  if (open && merged.length === 0) {
+    return;
   }
   const body = trainBody(merged, leftOut);
   if (open) {
