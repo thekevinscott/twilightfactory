@@ -1,3 +1,6 @@
+/**
+ * The a key and /clear on an issue whose agent already finished (#1461).
+ */
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -30,7 +33,7 @@ const finishedRepo = () => {
   return { cwd, stateFile };
 };
 
-// #1463: an open issue always gets an agent, so a finished one has no "done" to guard. One press starts it (#1250).
+/** An open issue always gets an agent, so a finished one has no "done" to guard. One press starts it (#1463, #1250). */
 test('a on an issue whose agent finished starts a new agent on one press', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const { cwd } = finishedRepo();
@@ -44,7 +47,7 @@ test('a on an issue whose agent finished starts a new agent on one press', async
   await expect.poll(() => claims(log, 91), { timeout: 15_000 }).toBe(true);
 }, 60_000);
 
-// A session reset (/clear) leaves a finished agent alone (#1461).
+/** A session reset (/clear) leaves a finished agent alone, so a reset never restarts work that is done (#1461). */
 test('After /clear the mod starts no agent on an issue whose agent finished', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const { cwd, stateFile } = finishedRepo();

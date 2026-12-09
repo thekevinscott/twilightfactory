@@ -1,3 +1,4 @@
+/** Specs for pausing GitHub calls on a rate limit until it resets, instead of spending more of the shared limit on errors (#333). */
 import { randomUUID } from 'node:crypto';
 import { expect, test } from 'vitest';
 import * as gh from '../src/index.js';
@@ -26,6 +27,7 @@ const ok = () => {
   return { calls, fetch };
 };
 
+/** Every client sharing a token shares its limit, so all of them pause and none calls GitHub until the reset. */
 test('a rate limit pauses every client of that token until the reset, without calling GitHub', async () => {
   const reset = Math.ceil(Date.now() / 1000) + 600;
   const github = limited(reset);
@@ -40,6 +42,7 @@ test('a rate limit pauses every client of that token until the reset, without ca
   expect(github.calls).toEqual(['https://api.github.com/a']);
 });
 
+/** Limits are per token, so a pause on one doesn't hold up clients of another. */
 test('a rate limit on one token does not pause another', async () => {
   const reset = Math.ceil(Date.now() / 1000) + 600;
   await expect(gh.client(token('token-one'), { request: { fetch: limited(reset).fetch } }).request('GET /a')).rejects.toMatchObject({
@@ -50,6 +53,7 @@ test('a rate limit on one token does not pause another', async () => {
   expect(other.calls).toEqual(['https://api.github.com/a']);
 });
 
+/** The pause ends on its own at the reset, with no restart. */
 test('calls go through again once the reset has passed', async () => {
   const reset = Math.ceil(Date.now() / 1000) - 5;
   const reused = token('token-reset');

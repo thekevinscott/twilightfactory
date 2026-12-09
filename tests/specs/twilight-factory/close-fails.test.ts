@@ -1,3 +1,4 @@
+/** `tf close` when GitHub fails to close a pull request (#1544). */
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
@@ -5,8 +6,10 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, test } from 'vitest';
 
-// #1057: tf closes the pull requests first, so a failure there leaves the issue open for another press.
-// The proxy answers in this process, so the CLI runs async: a sync spawn would block its answers.
+/**
+ * tf closes the pull requests first, so a failure there leaves the issue open for another press (#1057). The proxy answers in this
+ * process, so the CLI runs async: a sync spawn would block its answers.
+ */
 test('tf close leaves the issue open when closing its pull request fails', async () => {
   const fixture = mkdtempSync(path.join(tmpdir(), 'tf-close-fails-'));
   const repo = path.join(fixture, 'api.github.com', 'repos', 'thekevinscott', 'twilightfactory');

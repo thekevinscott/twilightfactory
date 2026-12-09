@@ -1,3 +1,4 @@
+/** Every gh client asks GitHub for REST API version 2026-03-10, so GitHub stops flagging each request as deprecated (#468). */
 import { generateKeyPairSync } from 'node:crypto';
 import { expect, test } from 'vitest';
 import * as gh from '../src/index.js';
@@ -20,8 +21,7 @@ const recorder = () => {
   return { versions, fetch };
 };
 
-// Unversioned requests get 2022-11-28, which GitHub answers with `Deprecation: Tue, 10 Mar 2026` and
-// `Sunset: Fri, 10 Mar 2028` (#468).
+/** Unversioned requests get 2022-11-28, which GitHub answers with a Deprecation and a Sunset header. Each client kind tf builds must send the new version. */
 test.for([
   ['client', (fetch: typeof globalThis.fetch) => gh.client('token', { request: { fetch } })],
   ['dispatchClient without an app', (fetch: typeof globalThis.fetch) => gh.dispatchClient('token', undefined, { request: { fetch } })],

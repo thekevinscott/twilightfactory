@@ -1,3 +1,4 @@
+/** The a key starts an agent straight from the issue list (#569). */
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -15,6 +16,10 @@ const holdsFocus = (term: ReturnType<typeof startClaude>, text: string) => () =>
   return cells.length > 0 && cells.every(({ row, col }) => term._getCharAt(row, col).reverse);
 };
 
+/**
+ * a works from the list without opening the issue, and the agent gets its own worktree so it never touches the main
+ * checkout (#569).
+ */
 test('It starts an agent on the ringed issue row when a is pressed in the list, in a worktree of its own', async ({ terminal }) => {
   const { log, next } = await proxyRequests();
   const cwd = gitRepo();

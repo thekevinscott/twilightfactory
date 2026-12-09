@@ -1,10 +1,12 @@
+/**
+ * tf's loop holds the one dirsql instance per checkout, and the review server reads review files through the loop's API
+ * instead of indexing them itself (#1474).
+ */
 import { type ChildProcess, spawn } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, onTestFinished, test } from 'vitest';
-
-// #1474: tf's loop holds the one dirsql instance, and the review site reads through its API.
 
 // A `node` first on PATH that logs each `node -e` it runs: every dirsql table's hook is one, so an instance that
 // opens in a process with this PATH shows in the log.
@@ -33,6 +35,10 @@ const serve = (cwd: string, env: Record<string, string | undefined>) => {
   });
 };
 
+/**
+ * Two dirsql instances on one checkout would double the indexing work, so a stub `node` on PATH logs any dirsql hook
+ * the server starts, and the log must stay empty.
+ */
 test("With tf's loop running, the review server answers /api/reviews without opening a dirsql instance of its own", async () => {
   const cwd = gitRepo();
   const dir = path.join(cwd, '.tf', 'review', 'eeee');
@@ -49,6 +55,10 @@ test("With tf's loop running, the review server answers /api/reviews without ope
   expect(hooks.read()).toBe('');
 }, 30_000);
 
+/**
+ * Without a loop the server refuses with 503 rather than opening dirsql itself. Kevin, #1474: "if tf is down the
+ * frontend should be down too".
+ */
 test("With no loop running, the review server answers /api/reviews that tf isn't running, without opening a dirsql instance", async () => {
   const cwd = gitRepo();
   const dir = path.join(cwd, '.tf', 'review', 'ffff');

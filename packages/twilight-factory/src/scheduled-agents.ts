@@ -84,7 +84,11 @@ export interface ScheduledContext {
 }
 
 // Main's last completed tests run failed (#1935). tf files no red issue since #1809.
-export const mainFailing = async (first: Input) => {
+// Under trains tf runs no tests on main (#1924), so its last run is stale and main counts as passing (#1956).
+export const mainFailing = async (first: Input, train = false) => {
+  if (train) {
+    return false;
+  }
   const run = await first('main.completed_run');
   return run !== null && run.conclusion !== 'success';
 };

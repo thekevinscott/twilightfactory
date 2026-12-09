@@ -1,4 +1,3 @@
-/* biome-ignore-all lint/style/noExcessiveLinesPerFile: grew past 300 lines in a train merge; split it in its own change. */
 @layer review {
   :root {
     color-scheme: dark;
@@ -26,42 +25,6 @@
     background-color: var(--night);
   }
 
-  .masthead {
-    position: relative;
-    padding-block: 2.5rem 4.5rem;
-    padding-inline: 2rem;
-    border-block-end: 1px solid var(--rule);
-    overflow: hidden;
-  }
-
-  .masthead h1 {
-    margin: 0;
-    font-size: 1.9rem;
-    font-weight: 300;
-    letter-spacing: 0.18em;
-    text-transform: lowercase;
-  }
-
-  .masthead h1 b {
-    font-weight: 700;
-    color: rgb(255 181 71);
-    text-shadow: 0 0 18px rgb(255 181 71 / 45%);
-  }
-
-  .skyline {
-    position: absolute;
-    inset-block: auto 0;
-    inset-inline: 0;
-    inline-size: 100%;
-    block-size: 56px;
-    fill: rgb(7 6 18);
-    opacity: 0.85;
-  }
-
-  .skyline .lamp {
-    fill: rgb(255 181 71);
-  }
-
   main {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
@@ -80,17 +43,6 @@
     gap: 1rem;
     margin-block: 1.5rem 0;
     font-family: var(--mono);
-    color: var(--muted);
-  }
-
-  .show-hidden {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.4rem;
-    margin-block: 1rem 0;
-    font-family: var(--mono);
-    font-size: 0.85rem;
     color: var(--muted);
   }
 
@@ -216,54 +168,8 @@
     background: rgb(5 4 14 / 70%);
   }
 
-  .images {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.75rem;
-    padding-block: 0 1rem;
-    padding-inline: 1.1rem;
-  }
-
   .body img {
     max-inline-size: 100%;
-  }
-
-  .pull-request {
-    border-block-start: 1px dashed var(--rule);
-    padding-block: 0.75rem 0;
-    padding-inline: 1.1rem;
-  }
-
-  .pull-request h2 {
-    margin: 0;
-    font: 600 0.9rem var(--mono);
-  }
-
-  .pull-request .body {
-    padding-inline: 0;
-  }
-
-  .images img {
-    max-inline-size: 100%;
-    border: 1px solid var(--rule);
-    border-radius: 4px;
-  }
-
-  .status {
-    flex-shrink: 0;
-    color: var(--muted);
-  }
-
-  .actions {
-    display: flex;
-    gap: 0.5rem;
-    margin: 0;
-  }
-
-  .verdict {
-    display: flex;
-    flex-shrink: 0;
-    gap: 0.5rem;
   }
 
   button {
@@ -278,12 +184,6 @@
     cursor: pointer;
   }
 
-  .verdict button {
-    padding-block: 0.1rem;
-    padding-inline: 0.5rem;
-    font-size: 0.75rem;
-  }
-
   button:hover:not(:disabled) {
     background: rgb(255 181 71);
     color: rgb(26 16 48);
@@ -296,41 +196,6 @@
 
   a {
     color: rgb(255 197 107);
-  }
-
-  .pages {
-    position: relative;
-    z-index: 1;
-    display: flex;
-    gap: 1.25rem;
-    margin-block-start: 0.6rem;
-    font: 0.85rem var(--mono);
-  }
-
-  .pages a {
-    color: var(--muted);
-    text-decoration: none;
-  }
-
-  .pages a[aria-current="page"] {
-    color: rgb(255 181 71);
-  }
-
-  .deck button {
-    font-size: 1.1rem;
-    min-inline-size: 3rem;
-  }
-
-  .deck button:disabled {
-    cursor: default;
-    opacity: 0.3;
-  }
-
-  .note {
-    margin-block: 0.8rem 0;
-    margin-inline: 1.1rem;
-    color: var(--muted);
-    font-size: 0.85rem;
   }
 
   .diff {
@@ -364,17 +229,18 @@
   }
 
   .diff table {
-    inline-size: 100%;
+    min-inline-size: 100%;
     border-collapse: collapse;
     font: 0.8rem / 1.5 var(--mono);
   }
 
   .diff .num {
-    inline-size: 1%;
+    inline-size: 1px;
     padding-block: 0;
-    padding-inline: 0.6rem;
+    padding-inline: 0.5rem;
     color: var(--muted);
-    text-align: end;
+    text-align: start;
+    white-space: nowrap;
   }
 
   .diff .code {
@@ -386,7 +252,7 @@
 
   .diff .sign {
     display: inline-block;
-    inline-size: 1.5ch;
+    inline-size: 2ch;
   }
 
   .diff tr.add {
@@ -409,18 +275,23 @@
     white-space: normal;
   }
 
+  .diff .inline-comment .body {
+    contain: inline-size;
+  }
+
   .diff .expand td {
     padding: 0;
     background: rgb(167 150 255 / 8%);
   }
 
   .diff .expand button {
-    inline-size: 100%;
-    padding-block: 0.1rem;
+    padding-block: 0;
+    padding-inline: 0.5rem;
     border: 0;
     border-radius: 0;
     color: var(--muted);
-    text-align: start;
+    font-size: 0.8rem;
+    line-height: 1.5;
   }
 
   .card header a {

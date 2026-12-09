@@ -1,10 +1,11 @@
+/**
+ * A card with `target = "pr"` shows its pull request's body as markdown, with its images inline: GitHub's attachments
+ * and the ones in the review file's own folder (#1507).
+ */
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, onTestFinished, test } from 'vitest';
-
-// #1507: a card with `target = "pr"` shows its pull request's body as markdown, with its images inline,
-// GitHub's attachments and the ones in the review file's own folder.
 
 const site = new URL('../../../../packages/twilight-factory/review-site/', import.meta.url);
 type Card = (review: Record<string, unknown>, pullRequest?: Record<string, unknown>) => string;
@@ -47,6 +48,10 @@ const mergedPullRequest = (cwd: string) => {
   git('update-ref', 'refs/remotes/origin/main', 'HEAD');
 };
 
+/**
+ * The server finds the pull request from the merge commit that brought the flag's commit into main, and asks GitHub for
+ * its body through tf's loop.
+ */
 test("The review server answers a pr card's pull request body as HTML, its GitHub images inline", async () => {
   const cwd = gitRepo();
   mergedPullRequest(cwd);
@@ -64,6 +69,10 @@ test("The review server answers a pr card's pull request body as HTML, its GitHu
   expect(pullRequest.html).toMatch(/<img src="https:\/\/github\.com\/user-attachments\/assets\/0f5e-before"/);
 }, 30_000);
 
+/**
+ * Images named by a bare file name load from the review's folder on the server, while GitHub attachment URLs stay as
+ * they are.
+ */
 test("A pr card shows its pull request's body, and images named from the review's folder load from there", async () => {
   const card = await loadCard();
   expect(card).toBeTypeOf('function');

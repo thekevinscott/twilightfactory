@@ -1,3 +1,6 @@
+/**
+ * The dot spins whenever a live agent owns the row's issue or its pull request, whatever the row's emoji (#995).
+ */
 import { execFileSync } from 'node:child_process';
 import { cpSync, createWriteStream, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -8,13 +11,13 @@ import { test } from 'curtaincall/vitest';
 import { expect, onTestFinished, vi } from 'vitest';
 import { startClaude } from '../../claude-code.ts';
 
-// #995: the dot spins whenever a live agent owns the row's issue or its pull request, whatever the row's emoji.
-
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 const root = fileURLToPath(new URL('../../../', import.meta.url));
 
-// Pull request #92 closes #91. tf asks for an agent on the pull request, which leaves #91 without a robot. The fixture
-// records no model answers, so the agent keeps retrying and stays at work. The spinner holds its first frame.
+/**
+ * Pull request #92 closes #91. tf asks for an agent on the pull request, which leaves #91 without a robot. The fixture
+ * records no model answers, so the agent keeps retrying and stays at work. The spinner holds its first frame.
+ */
 test('The dot spins on a row whose pull request has an agent at work, though the row shows no robot', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const cwd = gitRepo();

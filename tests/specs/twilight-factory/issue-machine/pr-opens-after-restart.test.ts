@@ -1,12 +1,13 @@
+/**
+ * The loop restarted part-way through four deliveries. Each branch was pushed, and no pull request opened for 4
+ * minutes: GitHub had stalled an answer, and every write in the process waited in one line behind it (#1842).
+ */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, test, vi } from 'vitest';
 import * as gh from 'twilight-gh';
 import { issueMachines } from '../../../../packages/twilight-factory/src/issue-machines.ts';
 import { checkout, commitChange, git, type Request, repo } from '../implementors/fakes.ts';
-
-// #1842: the loop restarted part-way through four deliveries. Each branch was pushed, and no pull request opened for
-// 4 minutes: GitHub had stalled an answer, and every write in the process waited in one line behind it.
 
 const TOKEN = 'token-1842';
 
@@ -27,6 +28,10 @@ const answer = ({ url, body }: Request) => {
   return { data: {} };
 };
 
+/**
+ * One stalled GitHub write must not hold up the others. After a restart, a finished agent's branch gets its pull
+ * request while another write still hangs.
+ */
 test("A complete agent's pushed branch gets its PR within one tick of a loop restart while GitHub stalls another write", { timeout: 60_000 }, async () => {
   vi.stubEnv('TF_GITHUB_STALL_MS', '2000');
   const { cwd } = checkout();

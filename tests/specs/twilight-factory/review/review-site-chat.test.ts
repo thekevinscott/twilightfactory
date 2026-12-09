@@ -1,12 +1,13 @@
+/**
+ * The review page has a chat column on the right that collapses to a rail, expands again, and keeps its messages across
+ * cards and reloads. It talks to Claude Code in the checkout and tells it which card is open (#1628).
+ */
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { type Browser, chromium, type Page } from 'playwright-core';
 import { afterAll, beforeAll, expect, onTestFinished, test } from 'vitest';
-
-// #1628: the review page has a chat column on the right that collapses to a rail, expands again, and keeps its
-// messages across cards and reloads. It talks to Claude Code in the checkout, told which card is open.
 
 const WAIT_MS = 15_000;
 
@@ -78,6 +79,10 @@ const openSite = async () => {
 
 const showing = (page: Page, text: string) => page.locator('article.card', { hasText: text }).waitFor({ timeout: WAIT_MS });
 
+/**
+ * Kevin asks about a card in the chat, so each message carries the open card's text, and later messages resume the same
+ * Claude session. The column's collapsed state and its history survive a reload.
+ */
 test('The review page has a chat column on the right that collapses, expands, and keeps its messages across cards and reloads', async () => {
   const { page, claude } = await openSite();
   await showing(page, 'Changes a machine.');

@@ -1,3 +1,6 @@
+/**
+ * The a key claims the issue it starts an agent on, so tf delivers that agent's work (#1131).
+ */
 import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
@@ -16,7 +19,7 @@ const holdsFocus = (term: ReturnType<typeof startClaude>, text: string) => () =>
 const claims = (log: string, issue: number) =>
   requestLog(log).some(({ method, url, body }) => method === 'POST' && url.endsWith(`/issues/${issue}/labels`) && body.includes('"claim"'));
 
-// #1131: the agent a started was told to push and open its own PR. a now also claims the issue, so tf delivers its work.
+/** The agent a started was told to push and open its own PR. a now also claims the issue, so tf delivers its work (#1131). */
 test("a on an issue's row claims the issue for the agent it starts", async ({ terminal }) => {
   const { log } = await proxyRequests();
   const env = { ...proxyEnv('claude-code/issue-view', log), GH_TOKEN: 'gho_mod', CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1' };

@@ -1,3 +1,7 @@
+/**
+ * The issue list scrolls to keep the selected row in view, so every issue stays reachable when the list is taller than
+ * the pane (#1647).
+ */
 import { cpSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -81,6 +85,7 @@ const walk = async (term: Term, key: string, from: number, to: number) => {
   }
 };
 
+/** 60 issues in a 40-row terminal. Walking down to #1 scrolls #60 out of view, and walking back up scrolls #1 out. */
 test('Moving down past the last row the pane shows scrolls the list to the selected issue, and back up to the first', async ({ terminal }) => {
   const term = await ringOnTop(terminal);
   await walk(term, 'j', COUNT, 1);
@@ -89,6 +94,7 @@ test('Moving down past the last row the pane shows scrolls the list to the selec
   expect(term.getByText(label(1)).cells).toEqual([]);
 });
 
+/** Reaching the bottom row is not enough: Enter on it must open that issue's view. */
 test('The last issue of a list taller than the pane can be reached and opened', async ({ terminal }) => {
   const term = await ringOnTop(terminal);
   await walk(term, 'j', COUNT, 1);

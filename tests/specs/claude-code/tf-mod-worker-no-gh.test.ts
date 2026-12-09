@@ -1,3 +1,6 @@
+/**
+ * The mod refuses `gh` and `git push` to every issue agent, whatever its agent type (#1131).
+ */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -8,8 +11,11 @@ import { startClaude } from '../../claude-code.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 
-// #1131: the #1124 agent was a general-purpose subagent named `issue #1124`, so tf-worker's own hook never ran on it.
-// The fake model starts a general-purpose agent described as `issue #91`; every later request runs gh, then waits a minute.
+/**
+ * The #1124 agent was a general-purpose subagent named `issue #1124`, so tf-worker's own hook never ran on it (#1131). The
+ * fake model starts a general-purpose agent described as `issue #91`; only that agent's requests see the refusal, and the
+ * main session's gh still runs.
+ */
 test('The mod refuses gh to an issue agent of any type, and leaves it to the main session', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const cwd = gitRepo();

@@ -1,3 +1,4 @@
+/** tf on GitHub's primary rate limit: one quiet status line, no calls until the reset, and normal work after it. */
 import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -42,6 +43,10 @@ const rateLimited = (reset: number) => {
 
 const isGitHub = ({ url }: { url: string }) => url.startsWith('https://api.github.com/');
 
+/**
+ * Calls during a rate limit fail and burn nothing useful, and a wall of warnings hides the cause. tf waits out the reset quietly,
+ * then picks up where it was.
+ */
 test('On a rate limit it shows one status line, stops calling GitHub until the reset, and prints no warnings', async ({ terminal }) => {
   const reset = Math.ceil(Date.now() / 1000) + 8;
   const hhmm = new Date(reset * 1000).toISOString().slice(11, 16);

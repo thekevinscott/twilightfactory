@@ -1,3 +1,7 @@
+/**
+ * tf's pull request events read no pull request one by one; the machine reads every open pull request's conflicts
+ * itself in one query (#1139).
+ */
 import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -5,9 +9,6 @@ import { afterEach, expect, test, vi } from 'vitest';
 import type * as gh from 'twilight-gh';
 import { pullRequestEvents } from '../../../../packages/twilight-factory/src/pull-request-events.ts';
 import { checkout, git } from '../implementors/fakes.ts';
-
-// #1139: the pull request machine reads every open pull request's conflicts itself, so tf's events read none one by one.
-// A pull request's REST answer embeds the repository, which every push changes, so each such read costs rate limit.
 
 const repo = 'owner/name';
 
@@ -82,6 +83,10 @@ const setup = () => {
   return { cwd, requests, calls };
 };
 
+/**
+ * A pull request's REST answer embeds the repository, which every push changes, so its ETag never holds and each such
+ * read costs rate limit (#1139).
+ */
 test('Watching pull request events reads no pull request one by one', async () => {
   const { cwd, requests, calls } = setup();
   const closed = { onNotice: () => undefined, onBuilt: () => undefined };

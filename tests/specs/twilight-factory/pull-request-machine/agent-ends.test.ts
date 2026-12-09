@@ -1,11 +1,10 @@
+/** A PR agent that ends with commits is pushed when its state file says so, not on the next loop tick (#1186). */
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, test, vi } from 'vitest';
 import type { AgentRequests } from '../../../../packages/twilight-factory/src/agent-requests.ts';
 import { type OpenPullRequest, stopAgentEndWatches, tickPullRequest } from '../../../../packages/twilight-factory/src/pull-request-tick.ts';
 import { checkout, fakeGitHub, git, repo, type Request } from '../implementors/fakes.ts';
-
-// #1186: a PR agent that ends with commits is pushed when its state file says so, not on the next loop tick.
 
 const pr = (extra: Partial<OpenPullRequest> = {}): OpenPullRequest => ({
   number: 40,
@@ -43,6 +42,10 @@ const mod: AgentRequests = {
   stop: () => undefined,
 };
 
+/**
+ * Marking the state file complete is enough for the commit to reach origin within seconds, so a fix doesn't sit for a
+ * minute.
+ */
 test("A PR's agent that finishes with commits is pushed without waiting for the next tick", async () => {
   const { cwd, origin } = checkout();
   git(cwd, 'push', '-q', 'origin', 'main:fix-thing');

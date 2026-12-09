@@ -1,10 +1,11 @@
+/** What tf does when GitHub refuses its dispatch of tests on main (#1343). */
 import { expect, vi } from 'vitest';
 import { test } from 'curtaincall/vitest';
 
 const isDispatch = ({ method, url }: { method: string; url: string }) => method === 'POST' && url.endsWith('/actions/workflows/tests.yml/dispatches');
 const isMark = ({ method, url }: { method: string; url: string }) => method === 'POST' && url.endsWith('/statuses/bbb');
 
-// #1343: GitHub refuses the dispatch, so tf marks the head's tf/tests status as an error for the pane to show.
+/** tf marks the head's `tf/tests` status as an error, so the pane can show the refusal instead of a silent stall (#1343). */
 test("When GitHub refuses tf's dispatch of tests on main, tf marks the head's tf/tests status as an error", async ({ terminal }) => {
   const requests = await proxyRequests();
   await startTf(terminal, { fixture: 'run/dispatch-refused', log: requests.log, env: { GH_TOKEN: 'gho_refused', TF_REFRESH_MS: '200' } });

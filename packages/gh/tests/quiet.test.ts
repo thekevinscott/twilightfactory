@@ -1,3 +1,4 @@
+/** Specs that every Octokit client gh builds has a silent logger, so nothing prints over tf's terminal UI (#152). */
 import { generateKeyPairSync } from 'node:crypto';
 import { beforeEach, expect, test, vi } from 'vitest';
 import * as gh from '../src/index.js';
@@ -39,7 +40,7 @@ beforeEach(() => {
   printed.length = 0;
 });
 
-// tf draws Pi's UI on the terminal; Octokit's request log would print over it.
+/** tf draws its UI on the terminal, and Octokit's request log would print over it. Each 304 poll used to log a line. */
 test.for([
   ['client', () => gh.client('token', { request: { fetch } })],
   ['dispatchClient without an app', () => gh.dispatchClient('token', undefined, { request: { fetch } })],
@@ -49,7 +50,7 @@ test.for([
   expect(printed).toEqual([]);
 });
 
-// A deprecation header makes @octokit/request warn through request.log, not the client's log (#462).
+/** A deprecation header makes @octokit/request warn through request.log, not the client's log, so that path is silenced too (#462). */
 test.for([
   ['client', () => gh.client('token', { request: { fetch } })],
   ['dispatchClient without an app', () => gh.dispatchClient('token', undefined, { request: { fetch } })],

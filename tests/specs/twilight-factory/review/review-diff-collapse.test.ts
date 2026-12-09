@@ -1,7 +1,8 @@
+/**
+ * Kevin, #1933: "In review, files should be collapsible. Put a little accordion in the top left."
+ */
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
-
-// Kevin, #1933: "In review, files should be collapsible. Put a little accordion in the top left."
 
 const site = new URL('../../../../packages/twilight-factory/review-site/', import.meta.url);
 
@@ -13,6 +14,7 @@ const FILE = {
   lines: ['added'],
 };
 
+/** Every file opens expanded, and its chevron turns with the accordion. */
 test("Each file in a review card's diff collapses under an accordion toggle at the top left of its header", async () => {
   const { diffView } = (await import(new URL('diff.js', site).href)) as { diffView: DiffView };
   const drawn = diffView({ target: 'commit' }, [FILE, { ...FILE, path: 'src/b.ts' }]);

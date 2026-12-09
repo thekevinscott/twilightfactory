@@ -1,3 +1,7 @@
+/**
+ * The review site lists the flag files under .tf/review/ (#1445) and marks one reviewed (#1446). It reads and writes
+ * through tf's loop, which holds the one dirsql instance (#1474), so each spec starts a loop.
+ */
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -5,9 +9,6 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, onTestFinished, test } from 'vitest';
-
-// #1446: the review site lists .tf/review/*/comment.toml (#1445), read through dirsql, and marks one reviewed.
-// #1474: it reads and marks through tf's loop, which holds the one dirsql instance, so each spec starts one.
 
 const root = fileURLToPath(new URL('../../../../', import.meta.url));
 const cli = `${root}packages/twilight-factory/dist/cli.js`;
@@ -59,6 +60,10 @@ interface Listed {
 
 const list = async (url: string) => (await (await fetch(`${url}api/reviews`)).json()) as Listed[];
 
+/**
+ * The most pressing flags come first: unreviewed before reviewed, then by level. Comments render from markdown and
+ * images in the flag's folder are served beside it.
+ */
 test('The review site lists review files unreviewed first, by level, with the comment as HTML and its images', async () => {
   const cwd = gitRepo();
   review(cwd, 'aaaa', flag(2, 'A **guess** made alone.'));
@@ -85,8 +90,10 @@ test('The review site lists review files unreviewed first, by level, with the co
   expect(Buffer.from(await image.arrayBuffer())).toEqual(PNG);
 }, 30_000);
 
-// #1460: marking must leave the checkout clean, since tf pulls main there. The [reviewed] write goes on a branch from
-// origin/main, pushed, with a PR that has auto-merge on.
+/**
+ * Marking must leave the checkout clean, since tf pulls main there (#1460). So the [reviewed] write goes on a branch
+ * from origin/main with its own pull request, and the card shows as pending until it merges.
+ */
 test('Marking a review file reviewed pushes [reviewed] by and on on a branch from main and opens a PR with auto-merge on', async () => {
   const cwd = gitRepo();
   const git = (dir: string, ...args: string[]) =>

@@ -1,3 +1,6 @@
+/**
+ * The pane still draws when the repository has open issues and no open pull requests (#1658).
+ */
 import { cpSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -19,6 +22,10 @@ const noPullsFixture = () => {
   return dir;
 };
 
+/**
+ * The issue-table fixture with its pull requests taken out, as when the PR queue clears. That state once crashed tf's loop
+ * (#1658).
+ */
 test('With open issues and no open pull requests, the loop answers and the pane draws the list', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const term = startClaude(terminal, { mod, env: { ...proxyEnv(noPullsFixture(), log), GH_TOKEN: 'gho_mod' }, cols: 160, cwd: gitRepo() });

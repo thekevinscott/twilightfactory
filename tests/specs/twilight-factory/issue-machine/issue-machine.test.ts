@@ -1,12 +1,14 @@
+/**
+ * tf ticks the issue machine (packages/state-machines/issue/README.md) per issue, from GitHub's events, and runs its
+ * implementor. AGENT runs the agent machine with the issue's parameters (#781).
+ */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, test, vi } from 'vitest';
 import { git } from '../implementors/fakes.ts';
 import { issue, setup } from './issue-machine-fakes.ts';
 
-// #781: tf ticks the issue machine (packages/state-machines/issue/README.md) per issue, from GitHub's events, and
-// runs its implementor. AGENT runs the agent machine with the issue's parameters.
-
+/** An epic has no work of its own, so tf closes it once its last sub-issue closes. */
 test('It closes an open epic once every sub-issue is closed', async () => {
   const { source, machines, writes, errors } = setup();
   source.emit('issues.opened', issue(130));
@@ -17,6 +19,10 @@ test('It closes an open epic once every sub-issue is closed', async () => {
   machines.stop();
 });
 
+/**
+ * An epic with an open sub-issue waits on that sub-issue, and an issue without claim waits on Kevin, so neither gets a
+ * worktree, an agent or a write to GitHub.
+ */
 test('It leaves an epic with an open sub-issue, and an unclaimed issue, alone', async () => {
   const { source, machines, writes, launched, dir } = setup();
   source.emit('issues.opened', issue(140, ['claim']));
@@ -31,6 +37,9 @@ test('It leaves an epic with an open sub-issue, and an unclaimed issue, alone', 
   machines.stop();
 });
 
+/**
+ * Later ticks see the agent's state file and leave it running, so one claim never starts two agents on the same issue.
+ */
 test('A claimed issue gets a worktree and an agent, started once', async () => {
   const { source, machines, launched, dir } = setup();
   source.emit('issues.opened', issue(12, ['claim']));
@@ -42,6 +51,7 @@ test('A claimed issue gets a worktree and an agent, started once', async () => {
   machines.stop();
 });
 
+/** Claim can come after the issue opens, and the label event alone is enough to start the agent. */
 test('An issue labeled claim later gets its agent then', async () => {
   const { source, machines, launched } = setup();
   source.emit('issues.opened', issue(12));
@@ -54,7 +64,10 @@ test('An issue labeled claim later gets its agent then', async () => {
   machines.stop();
 });
 
-// #1463: an agent never comments on an issue, and no issue rests: one that ends with no commits starts again.
+/**
+ * An agent never comments on an issue, and no issue rests: one that ends with no commits starts again, and its
+ * comment.md is never posted (#1463).
+ */
 test('A complete agent with no commits posts nothing on the issue and starts again', async () => {
   const { cwd, source, machines, writes, dir, launched } = setup();
   git(cwd, 'worktree', 'add', '-q', dir(12), '-b', 'issue-12', 'origin/main');
@@ -70,7 +83,10 @@ test('A complete agent with no commits posts nothing on the issue and starts aga
   machines.stop();
 });
 
-// #1463: an issue is unworkable only when an open issue blocks it, or it is labeled icebox.
+/**
+ * An issue is unworkable only when an open issue blocks it, or it is labeled icebox (#1463). Once the blocker clears,
+ * the agent starts.
+ */
 test('A claimed issue blocked by an open issue gets no agent until nothing blocks it', async () => {
   const { source, machines, launched } = setup();
   source.emit('issues.opened', { ...issue(12, ['claim']), blockedBy: 1 });
@@ -84,6 +100,10 @@ test('A claimed issue blocked by an open issue gets no agent until nothing block
   machines.stop();
 });
 
+/**
+ * tf's own comment, marked with its hidden tag, doesn't count as news for the agent. A comment from anyone else after
+ * the run does, and restarts it.
+ */
 test("A new comment from someone else after the agent's run starts the agent again", async () => {
   const { cwd, source, machines, dir, launched } = setup();
   git(cwd, 'worktree', 'add', '-q', dir(12), '-b', 'issue-12', 'origin/main');
@@ -107,7 +127,10 @@ test("A new comment from someone else after the agent's run starts the agent aga
   machines.stop();
 });
 
-// #802: a comment made while tf was down still counts, as lastChange comes from the issue's comments on GitHub.
+/**
+ * A comment made while tf was down still counts, as the last change comes from the issue's comments on GitHub, not only
+ * from live events (#802).
+ */
 test("A comment made before tf started, after the agent's run, starts the agent again", async () => {
   const comments = [
     { id: 1, body: 'Its answer\n\n<!-- tf:agent-comment -->', created_at: '2026-12-02T00:00:00Z' },
@@ -126,6 +149,7 @@ test("A comment made before tf started, after the agent's run, starts the agent 
   machines.stop();
 });
 
+/** Closing an issue ends its work, so tf removes its worktree. */
 test("A closed issue's worktree is removed", async () => {
   const { cwd, source, machines, dir } = setup();
   git(cwd, 'worktree', 'add', '-q', dir(14), '-b', 'issue-14', 'origin/main');
@@ -135,7 +159,10 @@ test("A closed issue's worktree is removed", async () => {
   machines.stop();
 });
 
-// #1132: a sub-issue's epic is claimed when it is open and labeled claim; #1130 feeds it to the issue machine.
+/**
+ * A sub-issue's epic is claimed while it is open and labeled claim (#1132), and #1130 feeds that to the issue machine.
+ * Closing, reopening or unlinking the epic changes the answer at once.
+ */
 test("A sub-issue's epic counts as claimed while it is open and labeled claim", async () => {
   const { source, machines } = setup();
   source.emit('issues.opened', issue(150));
@@ -155,7 +182,9 @@ test("A sub-issue's epic counts as claimed while it is open and labeled claim", 
   machines.stop();
 });
 
-// #1186: an agent that ends with commits is delivered when its state file says so, not on the next loop tick.
+/**
+ * An agent that ends with commits is delivered as soon as its state file says so, not on the next loop tick (#1186).
+ */
 test('An agent that finishes with commits gets its PR without waiting for the next tick', async () => {
   const { source, machines, github, dir } = setup(({ url, body }) => {
     // #1377: the branch's pull requests come from a REST read.
@@ -186,8 +215,10 @@ test('An agent that finishes with commits gets its PR without waiting for the ne
   machines.stop();
 });
 
-// #1311: icebox, or no claim, keeps a stopped agent stopped; a new comment restarts only an agent the issue would run.
-// Here claim goes while the agent starts, so tf's own label change after the start must not bring claim back.
+/**
+ * Icebox, or no claim, keeps a stopped agent stopped, and a new comment restarts only an agent the issue would run
+ * (#1311). Here claim goes while the agent starts, so tf's own label change after the start must not bring claim back.
+ */
 test('A new comment does not restart the agent on an issue that lost claim while its agent started', async () => {
   let unclaim: () => void = () => undefined;
   const { source, machines, launched, dir } = setup(undefined, () => unclaim());
@@ -208,8 +239,10 @@ test('A new comment does not restart the agent on an issue that lost claim while
   machines.stop();
 });
 
-// #1339 kept, #1388: an issue's state comes only from its gh events, never a direct read; its close event stops the
-// agent and cleans up.
+/**
+ * An issue's state comes only from its gh events, never a direct read (#1339, #1388). Its close event stops the agent
+ * and cleans up.
+ */
 test("An issue's agent starts without a direct read of the issue, and its close event stops it and cleans up", async () => {
   const { source, machines, launched, dir, github } = setup();
   source.emit('issues.opened', issue(12, ['claim']));
@@ -224,8 +257,10 @@ test("An issue's agent starts without a direct read of the issue, and its close 
   machines.stop();
 });
 
-// #1382: once the agent's PR merges, its commits are on origin/main while the issue's close event can still lag. The
-// agent delivered, so tf posts nothing and labels nothing.
+/**
+ * Once the agent's PR merges, its commits are on origin/main while the issue's close event can still lag (#1382). The
+ * agent delivered, so tf posts nothing, labels nothing and starts nothing.
+ */
 test("A delivered agent whose PR merged posts nothing before the issue's close event arrives", async () => {
   const { cwd, source, machines, writes, dir, launched } = setup();
   git(cwd, 'worktree', 'add', '-q', dir(12), '-b', 'issue-12', 'origin/main');
@@ -244,8 +279,10 @@ test("A delivered agent whose PR merged posts nothing before the issue's close e
   machines.stop();
 });
 
-// #1595: the agent's COMMENT links its blocker, but GitHub reports the link only on its next poll. Until then the issue
-// counts as blocked, or the next tick would start the agent again and file its blocker twice.
+/**
+ * The agent's blocker link is written at once, but GitHub reports it only on its next poll (#1595). Until then the
+ * issue counts as blocked, or the next tick would start the agent again and file its blocker twice.
+ */
 test('An agent that names its blocker does not start again before GitHub reports the link', async () => {
   const { source, machines, launched, dir, writes } = setup(({ method, url }) =>
     method === 'GET' && url.endsWith('/issues/7') ? { number: 7, id: 700 } : undefined,

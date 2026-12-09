@@ -1,8 +1,6 @@
+/** A tf agent commits through the pre-commit hook, which formats and lints every commit, since CI runs no lint (#1833). */
 import { expect, test } from 'vitest';
 import { workerGuard } from '../../../packages/twilight-factory/mod/hooks/worker-guard.ts';
-
-// #1833: a tf agent commits through the pre-commit hook. It may not skip it with --no-verify, -n or LEFTHOOK=0,
-// but a commit message or file content that only mentions those passes (#1256).
 
 type Check = (
   $: { agent: { list: () => Promise<{ id: string; type: string; description: string }[]> } },
@@ -19,6 +17,10 @@ const check = (command: string) => {
   return hook?.($, { agentId: 'a1', input: { command } }, () => ({ decision: 'allow' }));
 };
 
+/**
+ * Each way of skipping the hook is denied: `--no-verify`, `-n` alone or in a flag cluster, and LEFTHOOK set to 0 or false, inline or
+ * exported.
+ */
 test.each([
   'git commit --no-verify -m "done"',
   'git commit -m "done" --no-verify',
@@ -35,6 +37,7 @@ test.each([
   expect(await check(command)).toMatchObject({ decision: 'deny', reason: expect.stringContaining('pre-commit hook') });
 });
 
+/** A commit message or file content that only mentions those flags passes (#1256). So do ordinary commands like `git log -n`. */
 test.each([
   'git commit -m "Deny git commit --no-verify and -n"',
   // biome-ignore lint/security/noSecrets: a commit message that names the variable, not a secret.

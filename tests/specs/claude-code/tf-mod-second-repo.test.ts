@@ -1,3 +1,6 @@
+/**
+ * The mod works in any repository, not only tf's own (#1118).
+ */
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -9,7 +12,10 @@ import { startClaude, systemdCalls } from '../../claude-code.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 
-// #1118: tf's mod, started in a checkout of thekevinbot/sample-repo, runs tf there and never reaches for its own repository.
+/**
+ * Started in a checkout of thekevinbot/sample-repo, the mod names the loop's unit after that repo, runs it there, and
+ * sends no request about thekevinscott/twilightfactory (#1118).
+ */
 test("It shows the repository's main and issues, and starts the loop in its checkout", async ({ terminal }) => {
   const { log } = await proxyRequests();
   const systemd = path.join(mkdtempSync(path.join(tmpdir(), 'tf-systemd-')), 'argv');
