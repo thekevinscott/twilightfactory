@@ -17,6 +17,7 @@ const scheduled = atom({ plugin: 'tf', key: 'scheduled' } as const, { open: fals
 
 const REFOCUS_MS = 50;
 const WIDTH = 48;
+const LIVE = new Set(['pending', 'running', 'waiting']);
 
 export const ROBOT = '🤖';
 
@@ -78,6 +79,11 @@ async function requestRun($: EngineInterface, agent: ScheduledAgent) {
     const refused = await refusal($, session.cwd, 'agent');
     if (refused) {
       $.ui.toast(`tf: ${agent.name} not started: ${FAILED[refused]}`);
+      return;
+    }
+    // The loop sees only the state file, which can say complete while this session's subagent still runs (#2129).
+    if ((await $.agent.list()).some(each => each.description === busy && LIVE.has(each.status))) {
+      $.ui.toast(`tf: ${agent.name} is already running`);
       return;
     }
     // The loop clears the agent's `due`, as for the review site's pane (#2108), so its scheduled machine runs it (#2118).
