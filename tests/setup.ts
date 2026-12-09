@@ -183,6 +183,10 @@ const startTf = async (terminal: TerminalFactory, { fixture, log, env = {}, cols
 
 const requestLog = (log: string) => proxy.session(undefined, log).requests;
 
+// A runtime folder of a spec's own. `tf run` keeps its socket there, keyed by repo, so loops of specs running at once on
+// the same fixture repo would find each other's socket and exit (#1920).
+const runtimeDir = () => mkdtempSync(path.join(tmpdir(), 'tf-runtime-'));
+
 const HOUR_MS = String(60 * 60 * 1000);
 
 // Only tf's loop reads GitHub, so `tf state` and `tf status` need one to ask (#1159). This is `tf run` in `cwd` on the
@@ -193,7 +197,7 @@ const HOUR_MS = String(60 * 60 * 1000);
 const startLoop = <Env extends Record<string, string | undefined>>(cwd: string, env: Env, { watch = HOUR_MS } = {}) => {
   // Never the machine's own, where a real loop may listen.
   const own = env.XDG_RUNTIME_DIR === process.env.XDG_RUNTIME_DIR ? undefined : env.XDG_RUNTIME_DIR;
-  const runtime = own ?? mkdtempSync(path.join(tmpdir(), 'tf-runtime-'));
+  const runtime = own ?? runtimeDir();
   const spec = sessions.get(env.HTTPS_PROXY ?? '');
   const shared = { ...env, XDG_RUNTIME_DIR: runtime };
   if (spec === undefined || served.has(runtime) || !existsSync(path.join(cwd, '.git'))) {
@@ -249,7 +253,7 @@ const proxyRequests = async () => {
   return { log: session.id, next: session.next };
 };
 
-const helpers = { cli, gitRepo, proxyEnv, proxySession, startTf, waitForStatus, requestLog, proxyRequests, startLoop, loopLog, githubChanged };
+const helpers = { cli, gitRepo, proxyEnv, proxySession, startTf, waitForStatus, requestLog, proxyRequests, startLoop, loopLog, githubChanged, runtimeDir };
 Object.assign(globalThis, helpers);
 
 declare global {
@@ -264,4 +268,5 @@ declare global {
   var startLoop: typeof helpers.startLoop;
   var loopLog: typeof helpers.loopLog;
   var githubChanged: typeof helpers.githubChanged;
+  var runtimeDir: typeof helpers.runtimeDir;
 }

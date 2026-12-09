@@ -20,19 +20,24 @@ async function stopIfStale($: EngineInterface, cli: string, unit: string) {
 const quote = (assignment: string) => assignment.replaceAll('\\', '\\\\').replaceAll('"', '\\"').replaceAll('%', '%%');
 
 // The loop signs the train's merge commits as the bot. The session carries the bot's identity and signing config as
-// env; without it git falls back to Kevin's global config and cannot sign (#1905).
+// env; without it git falls back to Kevin's global config and cannot sign (#1905). $.env.get takes only literal names,
+// and GIT_CONFIG_KEY_<n> are numbered, so a child process prints the session's env.
 async function gitIdentity($: EngineInterface) {
-  const count = Number(await $.env.get('GIT_CONFIG_COUNT')) || 0;
+  const printed = await run($, ['env', '-0']);
+  const env = new Map(
+    printed.stdout
+      .split('\0')
+      .map(line => line.split('='))
+      .filter(([name]) => name?.startsWith('GIT_'))
+      .map(([name, ...value]) => [name as string, value.join('=')]),
+  );
+  const count = Number(env.get('GIT_CONFIG_COUNT')) || 0;
   const config = Array.from({ length: count }, (_, index) => [`GIT_CONFIG_KEY_${index}`, `GIT_CONFIG_VALUE_${index}`]).flat();
   const names = ['GIT_AUTHOR_NAME', 'GIT_AUTHOR_EMAIL', 'GIT_COMMITTER_NAME', 'GIT_COMMITTER_EMAIL', ...(count ? ['GIT_CONFIG_COUNT', ...config] : [])];
-  const pairs: [string, string][] = [];
-  for (const name of names) {
-    const value = await $.env.get(name);
-    if (value !== undefined) {
-      pairs.push([name, value]);
-    }
-  }
-  return pairs;
+  return names.flatMap((name): [string, string][] => {
+    const value = env.get(name);
+    return value === undefined ? [] : [[name, value]];
+  });
 }
 
 // systemd-run's properties reach only a unit it makes. A session's unit keeps the loop's unit loaded, so the loop starts

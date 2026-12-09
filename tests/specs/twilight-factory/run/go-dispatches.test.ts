@@ -15,7 +15,15 @@ const isDispatch = ({ method, url }: { method: string; url: string }) => method 
 // Hourly timers, so only the loop's first tick and first poll can dispatch.
 const runOnce = async (fixture: string, token: string) => {
   const requests = await proxyRequests();
-  const env = { ...process.env, ...proxyEnv(fixture, requests.log), GH_TOKEN: token, TF_REFRESH_MS: HOUR_MS, TF_WATCH_MS: HOUR_MS, TF_POLL_MS: HOUR_MS };
+  const env = {
+    ...process.env,
+    ...proxyEnv(fixture, requests.log),
+    GH_TOKEN: token,
+    TF_REFRESH_MS: HOUR_MS,
+    TF_WATCH_MS: HOUR_MS,
+    TF_POLL_MS: HOUR_MS,
+    XDG_RUNTIME_DIR: runtimeDir(),
+  };
   const child = spawn(cli[0], [...cli.slice(1), 'run'], { cwd: gitRepo(), env, stdio: ['ignore', 'pipe', 'pipe'] });
   started.push(child);
   let output = '';

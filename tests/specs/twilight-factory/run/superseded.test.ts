@@ -19,7 +19,13 @@ test('When two open pull requests fix an issue with a worktree, tf run closes th
   const requests = await proxyRequests();
   const cwd = gitRepo();
   execFileSync('git', ['worktree', 'add', '-q', '.worktrees/issue-91', '-b', 'issue-91', 'origin/main'], { cwd });
-  const env = { ...process.env, ...proxyEnv('issue-agent/duplicate', requests.log), GH_TOKEN: 'gho_run_superseded', TF_REFRESH_MS: '200' };
+  const env = {
+    ...process.env,
+    ...proxyEnv('issue-agent/duplicate', requests.log),
+    GH_TOKEN: 'gho_run_superseded',
+    TF_REFRESH_MS: '200',
+    XDG_RUNTIME_DIR: runtimeDir(),
+  };
   const child = spawn(cli[0], [...cli.slice(1), 'run'], { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
   started.push(child);
   await requests.next(closes(95));

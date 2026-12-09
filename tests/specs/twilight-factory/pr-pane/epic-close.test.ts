@@ -21,7 +21,13 @@ afterEach(() => {
 // The issue machine closes epics, and it runs in tf's loop, `tf run` (#805).
 test('It closes an open epic once every sub-issue is closed, and leaves the others open', async () => {
   const requests = await proxyRequests();
-  const env = { ...process.env, ...proxyEnv('pr-pane/epic-close', requests.log), GH_TOKEN: 'gho_epic_close', TF_WATCH_MS: '200' };
+  const env = {
+    ...process.env,
+    ...proxyEnv('pr-pane/epic-close', requests.log),
+    GH_TOKEN: 'gho_epic_close',
+    TF_WATCH_MS: '200',
+    XDG_RUNTIME_DIR: runtimeDir(),
+  };
   const child = spawn(cli[0], [...cli.slice(1), 'run'], { cwd: gitRepo(), env, stdio: ['ignore', 'pipe', 'pipe'] });
   started.push(child);
   const close = await requests.next(isClose);
