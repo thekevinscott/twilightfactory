@@ -1,16 +1,21 @@
 @layer review {
-  body { --chat: 24rem; padding-inline-end: var(--chat); }
+  body { --chat: 24rem; display: flex; align-items: flex-start; }
 
   body.chat-collapsed { --chat: 2.75rem; }
 
+  .page { flex: 1; min-inline-size: 0; }
+
+  .page main { grid-template-columns: minmax(0, 1fr); }
+
   .chat {
-    position: fixed;
-    inset-block: 0; inset-inline-end: 0;
-    z-index: 1;
+    position: sticky;
+    inset-block-start: 0;
     display: flex;
+    flex: none;
     inline-size: var(--chat);
+    block-size: 100vh;
     border-inline-start: 1px solid var(--rule);
-    background: rgb(11 10 26 / 92%);
+    background: var(--night);
   }
 
   .chat-toggle {
