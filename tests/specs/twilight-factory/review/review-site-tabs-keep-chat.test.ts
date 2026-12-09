@@ -53,8 +53,18 @@ const openSite = async () => {
   const url = await serve(cwd, env);
   const page: Page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
   onTestFinished(() => page.close());
+  await page.route('**/api/chat/stream*', route =>
+    route.fulfill({ status: 200, headers: { 'content-type': 'text/event-stream', 'cache-control': 'no-cache' }, body: longChat() }),
+  );
   await page.goto(url);
   return page;
+};
+
+// Enough turns to scroll, streamed as tf's loop does. The stream asks the page not to reconnect within the test.
+const longChat = () => {
+  const turns = Array.from({ length: 80 }, (_, i) => ({ at: 1000 + i, role: i % 2 === 0 ? 'user' : 'assistant', text: `turn ${i}` }));
+  const events = turns.map(turn => `event: turn\ndata: ${JSON.stringify(turn)}\n\n`).join('');
+  return `retry: 600000\n\n: tf\n\nevent: reset\ndata: {}\n\n${events}`;
 };
 
 // A page load drops this mark, and with it the chat's draft and scroll position.
@@ -73,11 +83,18 @@ test('Switching tabs changes only the page area: the chat keeps its draft and sc
   const page = await openSite();
   await page.locator('#reviews').waitFor({ timeout: WAIT_MS });
   await page.locator('.chat textarea').fill(DRAFT);
-  await page.evaluate(scrolled => {
+  await page
+    .locator('.chat-log .message')
+    .filter({ hasText: /^turn 79$/ })
+    .waitFor({ state: 'attached', timeout: WAIT_MS });
+  await page.evaluate(async scrolled => {
     const log = document.querySelector('.chat-log') as HTMLElement;
-    log.append(...Array.from({ length: 80 }, (_, i) => Object.assign(document.createElement('p'), { className: 'message user', textContent: `turn ${i}` })));
     log.scrollTop = scrolled;
     Object.assign(globalThis, { tfStayed: true });
+    // The log lays itself out again on the frame after a scroll.
+    await new Promise(resolve => {
+      requestAnimationFrame(() => requestAnimationFrame(resolve));
+    });
   }, SCROLLED);
   const before = await chatState(page);
   expect(before).toEqual({ stayed: true, draft: DRAFT, scroll: SCROLLED });
