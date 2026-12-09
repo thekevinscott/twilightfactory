@@ -12,6 +12,7 @@ Parameters:
 | DELIVER       | CREATE_PR, or PUSH once the PR exists                                                                          | PUSH                                                                                | CREATE_PR from `agent-<name>`                                                                                       |
 | after DELIVER | keep the state file                                                                                            | delete the state file                                                               | keep the state file                                                                                                 |
 | also a change | —                                                                                                              | a new commit on the PR's base while the PR conflicts, or its backoff ending (#1865) | —                                                                                                                   |
+| change first  | yes: a change on the target starts the agent again before DELIVER (#2012)                                      | no: DELIVER first (#1548)                                                           | —                                                                                                                   |
 | COMMENT       | posts nothing: a blocked agent's issue gets a blocked-by link and stays open; otherwise the agent starts again | posts on the PR                                                                     | files each `.state/issues/*.md` with `fileReportedIssues` (#1120), under `agent.json`'s `label` and linking the run |
 
 Inputs:
@@ -31,7 +32,9 @@ flowchart TD
     NS -- no --> AL{Agent process<br/>alive?}
     AL -- yes --> WT[WAIT]
     AL -- no --> SA
-    AC -- yes --> UC{Commits not<br/>delivered?}
+    AC -- yes --> CF{Change first, and target<br/>changed since the last run?}
+    CF -- yes --> SA
+    CF -- no --> UC{Commits not<br/>delivered?}
     UC -- yes --> D[DELIVER]
     UC -- no --> CH{Target changed<br/>since the last run?}
     CH -- yes --> SA
@@ -48,7 +51,7 @@ Under `merge = "train"`, a pull request named the culprit of a failed train star
 
 A pull request's agent that finished with nothing while the pull request still conflicts starts again once a backoff has passed since it finished, even if its base hasn't moved: its merge may have failed, as when a hook refused its commit (#1865). The backoff is 30 minutes, doubling with each try up to 8 hours, from the state file's last write, so an agent that can't resolve the conflict doesn't comment every half hour.
 
-A finished agent's commits are delivered before a change on the target starts it again, so a restart never throws away committed work (#1548).
+A finished agent's commits are delivered before a change on the target starts it again, so a restart never throws away committed work (#1548). An issue's agent is the exception: a comment that lands on the issue while it works starts it again before its commits are delivered, or the pull request could merge and close the issue before the comment reached an agent (#2012). The restarted agent keeps its commits: tf-worker refuses a reset that drops one not on origin (#1551).
 
 The machine writes the state file; the agent never does. A pull request's agent writes code and, if it has something to say, `comment.md` next to the state file. An issue's agent never comments (#1463): with nothing to change it commits a review file, which its pull request merges and so closes the issue. One that is blocked writes `blocked-by.md` there instead: `#N` for the issue it waits on, or a title line and body for tf to file. "Comment posted?" reads `finished` in the state file. There is no `complete` label, and no issue rests: an issue's agent that ends with no commits and no blocker starts again (#1463).
 
@@ -61,4 +64,4 @@ Actions:
 
 ## API
 
-`agentState(input)` is the decision above, as a pure function from an `AgentInput` to an `AgentState`. `agentMachine(inputs)` runs it on the generic machine ([twilight-state-machine](../state-machine/README.md)) over one async iterable per input. The caller reduces the parameters to inputs: it reads the state file at its own path into `stateFile` (`undefined` when the worktree or the file is missing), and runs its own delivered check into `delivered`. `lastChange` is the time of the target's latest change not made by tf, or of its "also a change", whichever is later. CREATE_WORKTREE, START_AGENT, COMMENT and DELIVER are tf's to carry out.
+`agentState(input)` is the decision above, as a pure function from an `AgentInput` to an `AgentState`. `agentMachine(inputs)` runs it on the generic machine ([twilight-state-machine](../state-machine/README.md)) over one async iterable per input. The caller reduces the parameters to inputs: it reads the state file at its own path into `stateFile` (`undefined` when the worktree or the file is missing), and runs its own delivered check into `delivered`. `lastChange` is the time of the target's latest change not made by tf, or of its "also a change", whichever is later. `restartBeforeDelivery` is the "change first" parameter. CREATE_WORKTREE, START_AGENT, COMMENT and DELIVER are tf's to carry out.
