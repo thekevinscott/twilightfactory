@@ -90,16 +90,11 @@
     text-overflow: ellipsis;
   }
 
-  .mod-pane .review-cell {
-    display: flex;
-    flex: 1 0 auto;
-    justify-content: center;
-    padding-inline: calc(2 * var(--cell));
-  }
-
   .mod-pane .right-cell {
     display: flex;
     flex: none;
+    margin-inline-start: auto;
+    padding-inline-start: calc(2 * var(--cell));
     gap: calc(2 * var(--cell));
   }
 

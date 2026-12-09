@@ -86,8 +86,9 @@ const openSite = async (states: object[] = [SNAPSHOT]) => {
 const rowNumbers = (page: Page) => page.locator('.mod-pane .issue-row').evaluateAll(rows => rows.map(row => (row as HTMLElement).dataset.number));
 
 /**
- * The status row shows main's icon and dot, then review, release, the robot and settings. Main's status word shows
- * only in an HTML tooltip when you hover the dot, not as text in the row and not as a `title` attribute (#2185).
+ * The status row shows main's icon and dot, then release, the robot and settings. It has no review button: review is
+ * the right pane's `review` tab (#2186). Main's status word shows only in an HTML tooltip when you hover the dot, not
+ * as text in the row and not as a `title` attribute (#2185).
  */
 test('The review site draws the mod pane status row in its right column', async () => {
   const page = await openSite();
@@ -96,7 +97,7 @@ test('The review site draws the mod pane status row in its right column', async 
   expect(await status.locator('.emoji').textContent()).toBe('🟠');
   expect(await status.locator('.dot').textContent()).toBe('◯');
   expect(await status.locator('.dot').getAttribute('class')).toContain('tone-error');
-  expect(await status.locator('button').allInnerTexts()).toEqual(['review', 'release due', '🤖', '⚙']);
+  expect(await status.locator('button').allInnerTexts()).toEqual(['release due', '🤖', '⚙']);
   expect(await status.locator('[title]').count()).toBe(0);
   expect(await status.locator('.state').count()).toBe(0);
   const tooltip = status.locator('[role="tooltip"]');
