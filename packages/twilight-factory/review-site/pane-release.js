@@ -4,8 +4,9 @@ const failure = async answer => {
 };
 
 // The status row's release button, as mod/hooks/release.ts cuts it (#2252): Kevin confirms with the mod's question, then
-// the loop cuts the release at the offered sha. `changed` redraws the pane, `tell` shows the outcome.
-export const releaseButton = ({ changed, tell }) => {
+// the loop cuts the release at the offered sha. A click on `row`'s button cuts what `offered` returns, `changed` redraws
+// the pane, `tell` shows the outcome.
+export const releaseButton = ({ row, offered, changed, tell }) => {
   let releasing = false;
   const post = async ({ sha, tag }) => {
     releasing = true;
@@ -30,5 +31,10 @@ export const releaseButton = ({ changed, tell }) => {
       void post(release);
     }
   };
-  return { cut, releasing: () => releasing };
+  row.addEventListener('click', event => {
+    if (event.target.closest('[data-action=release]')) {
+      cut(offered());
+    }
+  });
+  return { releasing: () => releasing };
 };
