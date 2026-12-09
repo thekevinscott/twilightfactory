@@ -31,10 +31,35 @@ const git = (cwd: string, ...args: string[]) =>
 
 const runs = (workflowRuns: unknown[] = []) => ({ total_count: workflowRuns.length, workflow_runs: workflowRuns });
 
-// Each key a file under the fixture folder, each value its JSON answer.
+const HEAD = 'abc';
+const PASSED = {
+  id: 6,
+  status: 'completed',
+  conclusion: 'success',
+  created_at: '2026-12-07T00:00:00Z',
+  head_sha: HEAD,
+  display_title: 'Tests (plain)',
+  html_url: 'https://github.com/thekevinscott/twilightfactory/actions/runs/6',
+};
+const FAILED = {
+  ...PASSED,
+  id: 7,
+  conclusion: 'failure',
+  created_at: '2026-12-07T01:00:00Z',
+  html_url: 'https://github.com/thekevinscott/twilightfactory/actions/runs/7',
+};
+
+// Each key a file under the fixture folder, each value its JSON answer. Main's head and its last tests run answer the
+// loop's read of whether main is failing; without them that read fails and every agent's step fails with it.
 const fixture = (answers: Record<string, unknown> = {}) => {
   const dir = mkdtempSync(path.join(tmpdir(), 'tf-scheduled-fixture-'));
-  const all = { [`${API}/issues.json`]: [], [`${API}/pulls.json`]: [], [`${API}/actions/workflows/tests.yml/runs.json`]: runs(), ...answers };
+  const all = {
+    [`${API}/issues.json`]: [],
+    [`${API}/pulls.json`]: [],
+    [`${API}/commits/HEAD.json`]: { sha: HEAD },
+    [`${API}/actions/workflows/tests.yml/runs.json`]: runs([PASSED]),
+    ...answers,
+  };
   for (const [file, answer] of Object.entries(all)) {
     mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
     writeFileSync(path.join(dir, file), JSON.stringify(answer));
@@ -83,7 +108,7 @@ const loop = (cwd: string, fixtureDir: string, log: string, every = 200) => {
     TF_REFRESH_MS: String(every),
     XDG_RUNTIME_DIR: runtimeDir(),
   };
-  const child = spawn(cli[0], [...cli.slice(1), 'run'], { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
+  const child = spawn(cli[0], [...cli.slice(1), 'run'], { cwd, env, stdio: ['ignore', 'pipe', 'ignore'] });
   started.push(child);
   let output = '';
   child.stdout.on('data', (chunk: Buffer) => {
@@ -163,16 +188,6 @@ test('A fire since the last run starts a new run from the latest main', async ()
   await expect.poll(() => stateOf(cwd, 'qa'), poll).toEqual({ state: 'not-started', tries: 0, due: DUE });
   expect(git(worktree(cwd, 'qa'), 'rev-parse', 'HEAD')).toBe(git(cwd, 'rev-parse', 'main'));
 }, 60_000);
-
-const FAILED = {
-  id: 7,
-  status: 'completed',
-  conclusion: 'failure',
-  created_at: '2026-12-07T01:00:00Z',
-  head_sha: 'abc',
-  display_title: 'Tests (plain)',
-  html_url: 'https://github.com/thekevinscott/twilightfactory/actions/runs/7',
-};
 
 /**
  * By default a scheduled agent doesn't run while main is failing, and its fire waits until main passes (#1625). An agent

@@ -58,7 +58,7 @@ const loop = (cwd: string, fixtureDir: string, log: string) => {
     TF_REFRESH_MS: '200',
     XDG_RUNTIME_DIR: runtimeDir(),
   };
-  const child = spawn(cli[0], [...cli.slice(1), 'run'], { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
+  const child = spawn(cli[0], [...cli.slice(1), 'run'], { cwd, env, stdio: ['ignore', 'pipe', 'ignore'] });
   children.push(child);
   let output = '';
   child.stdout?.on('data', (chunk: Buffer) => {
@@ -67,11 +67,15 @@ const loop = (cwd: string, fixtureDir: string, log: string) => {
   return () => output;
 };
 
+// Each start by the subagent's name, as the mod gives it: `issue #N` or `pr #N`.
 const startsOf = (journal: string) =>
   journal
     .split('\n')
     .filter(line => line.startsWith('agent: start '))
-    .map(line => JSON.parse(line.slice('agent: start '.length)).name as string);
+    .map(line => {
+      const { kind, number } = JSON.parse(line.slice('agent: start '.length)) as { kind: string; number: number };
+      return `${kind} #${number}`;
+    });
 
 const poll = { timeout: 30_000, interval: 50 };
 
