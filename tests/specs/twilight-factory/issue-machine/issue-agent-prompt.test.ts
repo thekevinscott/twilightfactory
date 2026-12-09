@@ -1,9 +1,12 @@
+/** The tf-worker agent has no GitHub access, so the issue agent's task carries the issue and its comments (#805). */
 import { expect, test } from 'vitest';
 import { issueAgentPrompt } from '../../../../packages/twilight-factory/src/issue-machines.ts';
 import { fakeGitHub, repo } from '../implementors/fakes.ts';
 
-// #805: the tf-worker agent has no GitHub access, so the issue agent's task carries the issue and its comments.
-
+/**
+ * Everything the agent knows about the issue comes from this task. It names the blocked-by file and never comment.md,
+ * since an issue's agent never comments (#1463).
+ */
 test("The issue agent's task carries the issue's title, body and comments, and names no comment.md", async () => {
   const { github } = fakeGitHub(({ url }) =>
     new URL(url).pathname.endsWith('/comments')
@@ -20,7 +23,7 @@ test("The issue agent's task carries the issue's title, body and comments, and n
   expect(prompt).toContain('`issue-12`');
 });
 
-// #1207: no pull request waits on Kevin, so the task never asks for an approval line or a draft.
+/** No pull request waits on Kevin, so the task never asks for an approval line or a draft (#1207). */
 test("The issue agent's task never asks it to wait on Kevin's approval", async () => {
   const { github } = fakeGitHub(({ url }) => (new URL(url).pathname.endsWith('/comments') ? [] : { title: 't', body: 'b' }));
   const prompt = await issueAgentPrompt(github, repo, 12);
@@ -28,13 +31,13 @@ test("The issue agent's task never asks it to wait on Kevin's approval", async (
   expect(prompt).not.toMatch(/draft/i);
 });
 
-// #251: the first commit's body opens the PR body, so the task asks for a summary there.
+/** The first commit's body opens the PR body, so the task asks for a summary there (#251). */
 test("The issue agent's task asks for a commit body that says what changed and why", async () => {
   const { github } = fakeGitHub(({ url }) => (new URL(url).pathname.endsWith('/comments') ? [] : { title: 't', body: 'b' }));
   expect(await issueAgentPrompt(github, repo, 12)).toContain('commit message a body of one or two plain sentences on what changed and why');
 });
 
-// #1115: a fresh attempt after Kevin closed a PR unmerged starts from what he said there.
+/** A fresh attempt after Kevin closed a PR unmerged starts from what he said on it (#1115). */
 test("The issue agent's task carries the issue's PRs closed unmerged and their comments", async () => {
   const { github } = fakeGitHub(({ url }) => {
     const { pathname } = new URL(url);

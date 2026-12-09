@@ -1,3 +1,4 @@
+/** Unit specs for the pull-request machine, which runs one open pull request: auto-merge, conflicts, new comments and failed trains (#775). */
 import { expect, test } from 'vitest';
 import { type PullRequestInput, pullRequestMachine, pullRequestState } from '../src/index.js';
 
@@ -11,6 +12,9 @@ const quiet: PullRequestInput = {
   issueAgentWorking: false,
 };
 
+/**
+ * One case per branch of the design. Auto-merge goes off before an agent works, so a half-done fix never lands, and a train feeder keeps it off since the train lands it.
+ */
 test.each<[string, Partial<PullRequestInput>, string]>([
   ['auto-merge is off', { autoMerge: false }, 'SET_TO_AUTOMERGE'],
   ['it has merge conflicts and auto-merge is on', { conflicted: true }, 'DISABLE_AUTOMERGE'],
@@ -64,6 +68,7 @@ const collect = async <T>(states: AsyncIterable<T>) => {
   return seen;
 };
 
+/** A new comment first turns auto-merge off and only then starts the agent, so the pull request can't merge under it (#1198). */
 test('The pull request machine follows its inputs: a new comment turns auto-merge off, then enters the agent machine (#1198)', async () => {
   const machine = pullRequestMachine({
     agentWorking: from(false),
@@ -77,6 +82,7 @@ test('The pull request machine follows its inputs: a new comment turns auto-merg
   expect(await collect(machine)).toEqual(['WAIT', 'DISABLE_AUTOMERGE', 'AGENT']);
 });
 
+/** Auto-merge comes back on once the agent stops working, so the pull request lands without a hand from Kevin. */
 test('The pull request machine follows its inputs: auto-merge goes off while an agent works and back on after', async () => {
   const machine = pullRequestMachine({
     autoMerge: from(true),

@@ -1,7 +1,10 @@
+/**
+ * gh finds the open pull request that closes an issue from GitHub's closing references, not from its branch name (#1327).
+ */
 import * as gh from 'twilight-gh';
 import { expect, test } from 'vitest';
 
-// #1327: the issue view's PR and Diff tabs show the open pull request that closes the issue, whatever its branch.
+/** The issue view's PR and Diff tabs show the open pull request that closes the issue, whatever its branch (#1327). */
 test('It finds the open pull request that closes the issue on a branch not named issue-N', async () => {
   const session = proxySession('gh/closing-pull-request');
   const github = gh.client('gho_gh', { request: { fetch: session.fetch } });

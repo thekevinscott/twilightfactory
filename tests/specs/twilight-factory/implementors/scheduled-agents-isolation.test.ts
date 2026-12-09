@@ -1,10 +1,11 @@
+/**
+ * One scheduled agent whose step fails, here on a cron that doesn't parse, leaves the others to run (#1598).
+ */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, test } from 'vitest';
 import { tickScheduledAgents } from '../../../../packages/twilight-factory/src/scheduled-agents.ts';
 import { checkout, fakeGitHub, repo } from './fakes.ts';
-
-// #1598: one agent whose step fails, here on a cron that doesn't parse, leaves the others to run.
 
 const agent = (cwd: string, name: string, cron: string) => {
   const dir = path.join(cwd, 'agents', name);
@@ -13,6 +14,7 @@ const agent = (cwd: string, name: string, cron: string) => {
   writeFileSync(path.join(dir, 'system.md'), `The ${name} agent.\n`);
 };
 
+/** The bad agent's error is reported once and gets no worktree. The good agent still gets its run, so one broken agent.json can't stop every schedule. */
 test('A scheduled agent whose step fails leaves the other scheduled agents to run', async () => {
   const { cwd } = checkout();
   agent(cwd, 'bad', 'not a cron');

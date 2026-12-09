@@ -1,13 +1,13 @@
+/**
+ * A file browser on the review site for main's head: highlighted source with numbered, linkable lines, and markdown
+ * rendered with a toggle to its source (#1629). It is one VS Code view, like a codespace: a folder tree that expands in
+ * place beside the open file, with no page load while browsing, and the URL tracks the open file (#1965).
+ */
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { type Browser, chromium, type Page } from 'playwright-core';
 import { afterAll, beforeAll, expect, onTestFinished, test } from 'vitest';
-
-// #1629: a file browser on the review site for main's head: highlighted source with numbered, linkable lines, and
-// markdown rendered with a toggle to its source.
-// #1965: it is one VS Code view, like a codespace: a folder tree that expands in place beside the open file, with no
-// page load while browsing, and the URL tracks the open file.
 
 // The first page builds VS Code's modules, so it waits longer than the other review specs.
 const WAIT_MS = 60_000;
@@ -89,6 +89,10 @@ const editorText = (page: Page) =>
 const stay = (page: Page) => page.evaluate(() => Object.assign(globalThis, { tfStayed: true }));
 const stayed = (page: Page) => page.evaluate(() => (globalThis as { tfStayed?: boolean }).tfStayed === true);
 
+/**
+ * The browser shows main's head, not the working tree, so an uncommitted draft never appears. Folders sort before
+ * files, and browsing never loads a new page.
+ */
 test("The files page is one view: main's folder tree expands in place, and a file opens beside it, highlighted", async () => {
   const { page } = await openSite();
   await page.getByRole('link', { name: 'files' }).click();
@@ -114,6 +118,7 @@ test("The files page is one view: main's folder tree expands in place, and a fil
   expect(await stayed(page)).toBe(true);
 }, 120_000);
 
+/** A `#L` link can be shared, so opening one selects that line, and selecting another line updates the link. */
 test('A link to a file with #L opens it with that line selected, and selecting a line puts it in the URL', async () => {
   const { url, page } = await openSite();
   await page.goto(new URL('files/src/main.ts#L2', url).href);
@@ -129,6 +134,7 @@ test('A link to a file with #L opens it with that line selected, and selecting a
   expect(new URL(page.url()).pathname).toBe('/files/src/main.ts');
 }, 120_000);
 
+/** Markdown reads best rendered, but Kevin sometimes needs the raw text, so the source opens in its place. */
 test('A markdown file opens rendered, its source opens in its place, and the URL follows the open file', async () => {
   const { url, page } = await openSite();
   await page.goto(new URL('files/docs/guide.md', url).href);

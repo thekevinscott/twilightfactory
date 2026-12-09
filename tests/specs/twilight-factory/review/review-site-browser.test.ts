@@ -1,12 +1,14 @@
+/**
+ * The review site as a user sees it, in Chromium, against a review server that reads through tf's loop (#1474), from
+ * #1513. It covers one card at a time (#1473), no counts (#1501, #1505), Mark reviewed and Skip (#1506), and live
+ * reload (#1482).
+ */
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { type Browser, chromium, type Page } from 'playwright-core';
 import { afterAll, beforeAll, expect, onTestFinished, test } from 'vitest';
-
-// #1513: the review site as a user sees it, in a browser, against a review server that reads through tf's loop
-// (#1474): one card at a time (#1473), no counts (#1501, #1505), Mark reviewed and Skip (#1506), live reload (#1482).
 
 const WAIT_MS = 15_000;
 
@@ -83,6 +85,10 @@ const showing = async (page: Page, text: string) => {
   expect(await page.locator('article.card').count()).toBe(1);
 };
 
+/**
+ * The site is a feed to dip into, not an inbox to clear, so it shows no totals and no "2 of 3". Stepping stops at
+ * either end instead of wrapping.
+ */
 test('The review page shows one card at a time, stepped by the arrow buttons and keys, with no counts or position', async () => {
   const { page } = await openSite(FLAGS);
   const back = page.getByRole('button', { name: 'previous' });
@@ -109,6 +115,10 @@ test('The review page shows one card at a time, stepped by the arrow buttons and
   await showing(page, 'Changes a machine.');
 }, 45_000);
 
+/**
+ * Skip lives only in the page, so the review file and the checkout stay untouched. Mark reviewed leaves the card in
+ * place, marked as waiting on its pull request.
+ */
 test('Skip sends a card behind the other open ones without touching its file, and Mark reviewed marks it pending', async () => {
   const { cwd, bare, page } = await openSite(FLAGS);
   await showing(page, 'Changes a machine.');
@@ -132,6 +142,7 @@ test('Skip sends a card behind the other open ones without touching its file, an
   expect(git(bare, 'diff', '--name-only', 'review-bbbb^', 'review-bbbb')).toBe('.tf/review/bbbb/comment.toml');
 }, 45_000);
 
+/** A flag an agent commits while the page is open appears on its own, so Kevin never has to reload. */
 test('With the review page open, a new review file shows up without a reload', async () => {
   const { cwd, page } = await openSite({});
   await page.getByText('No review files in .tf/review/.').waitFor({ timeout: WAIT_MS });
@@ -141,7 +152,7 @@ test('With the review page open, a new review file shows up without a reload', a
   await showing(page, 'Shows by itself.');
 }, 45_000);
 
-// #1947: the URL's fragment names the card on screen, so a reload, a shared link and back/forward land on it.
+/** The URL's fragment names the card on screen, so a reload, a shared link and back or forward land on it (#1947). */
 test("The page's URL fragment follows the card on screen, and opening a fragment shows its card", async () => {
   const { page } = await openSite(FLAGS);
   await showing(page, 'Changes a machine.');

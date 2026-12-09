@@ -1,3 +1,4 @@
+/** How a tf agent is named in Claude Code's own agent list (#1719). */
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -7,11 +8,12 @@ import { test } from 'curtaincall/vitest';
 import { expect } from 'vitest';
 import { loopJournal, startClaude } from '../../claude-code.ts';
 
-// #1719: Claude Code's agent list showed every tf agent by its type, `tf:tf-worker`, so nothing said which issue it was on.
-// The fixture's model has the agent wait a minute, so it is still in the list while the spec looks.
-
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 
+/**
+ * Claude Code's agent list showed every tf agent by its type, `tf:tf-worker`, so nothing said which issue it was on.
+ * The fixture's model has the agent wait a minute, so it is still in the list while the spec looks (#1719).
+ */
 test("An agent tf starts on an issue shows in Claude Code's agent list as issue #N, not tf:tf-worker", async ({ terminal }) => {
   const { log } = await proxyRequests();
   const cwd = gitRepo();

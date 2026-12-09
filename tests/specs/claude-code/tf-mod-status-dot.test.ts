@@ -1,3 +1,6 @@
+/**
+ * The status row's dot cell stays blank while main is passing (#991).
+ */
 import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
@@ -6,7 +9,7 @@ import { startClaude } from '../../claude-code.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 
-// #991: a passing main draws no dot beside its green status.
+/** A passing main draws no dot beside its green status, only the emoji (#991). */
 test('The status row leaves the dot cell blank while main is passing', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const env = { ...proxyEnv('pr-pane/green-recent', log), GH_TOKEN: 'gho_mod' };

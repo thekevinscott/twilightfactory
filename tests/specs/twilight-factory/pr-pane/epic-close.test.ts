@@ -1,3 +1,6 @@
+/**
+ * tf closes an epic by itself once all its sub-issues have closed, so finished epics don't linger open (#442).
+ */
 import { type ChildProcess, spawn } from 'node:child_process';
 import { afterEach, expect, test, vi } from 'vitest';
 
@@ -16,9 +19,11 @@ afterEach(() => {
   }
 });
 
-// The pr-pane/epic-close fixture: epic #130 whose sub-issues are all closed (#131 completed, #132 not planned),
-// epic #140 with #141 still open, and plain issue #90 with no sub-issues.
-// The issue machine closes epics, and it runs in tf's loop, `tf run` (#805).
+/**
+ * The pr-pane/epic-close fixture: epic #130 whose sub-issues are all closed (#131 completed, #132 not planned),
+ * epic #140 with #141 still open, and plain issue #90 with no sub-issues.
+ * The issue machine closes epics, and it runs in tf's loop, `tf run` (#805).
+ */
 test('It closes an open epic once every sub-issue is closed, and leaves the others open', async () => {
   const requests = await proxyRequests();
   const env = {

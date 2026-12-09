@@ -1,3 +1,6 @@
+/**
+ * The pane offers no start agent on an issue that an open pull request closes (#938).
+ */
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -19,7 +22,10 @@ const ringedText = (term: ReturnType<typeof startClaude>, row: number) =>
     .trim();
 const holdsFocus = (term: ReturnType<typeof startClaude>, text: string) => () => Array.from({ length: 40 }, (_, row) => ringedText(term, row)).includes(text);
 
-// Pull request #92 closes #91, so tf's pull-request machine starts its agents: the pane offers none.
+/**
+ * Pull request #92 closes #91, so tf's pull-request machine starts its agents: the pane offers none. `a` on the row gives
+ * a fixed reason, and the issue view drops its start agent button.
+ */
 test('It offers no start agent on an issue an open pull request closes, in its view or by a on its row', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const cwd = gitRepo();

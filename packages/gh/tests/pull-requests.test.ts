@@ -1,3 +1,4 @@
+/** Specs for the pull_request opened, edited and closed events, from webhooks and from polls (#71). */
 import { expect, test, vi } from 'vitest';
 import type * as gh from '../src/index.js';
 import { data, delivery, listUrl, longAgo as long_ago, now, type Pull, pull, setup as fake } from './fake-pulls.js';
@@ -16,6 +17,7 @@ const setup = () => {
   return { ...github, seen, start };
 };
 
+/** A webhook for a new pull request fires opened at once, without waiting for a poll. */
 test('an opened webhook fires pull_request.opened', async () => {
   const { hub, seen } = setup();
   const pr = pull(1);
@@ -24,6 +26,7 @@ test('an opened webhook fires pull_request.opened', async () => {
   expect(seen).toEqual([{ type: 'pull_request.opened', via: 'webhook', key: '1', data: data(pr) }]);
 });
 
+/** A webhook for a changed title, body or base fires edited. */
 test('an edited webhook fires pull_request.edited', async () => {
   const { hub, seen } = setup();
   await hub.receive(await delivery('edited', pull(2, { title: 'new' })));
@@ -31,6 +34,7 @@ test('an edited webhook fires pull_request.edited', async () => {
   expect(seen).toMatchObject([{ type: 'pull_request.edited', via: 'webhook', data: { number: 2, title: 'new' } }]);
 });
 
+/** The closed event carries whether the pull request merged, since tf acts on the two differently. */
 test('a closed webhook says whether the pull request merged', async () => {
   const { hub, seen } = setup();
   const closed = '2026-11-25T10:00:00Z';
@@ -43,6 +47,7 @@ test('a closed webhook says whether the pull request merged', async () => {
   ]);
 });
 
+/** Actions tf has no use for fire nothing, so they don't wake the machines. */
 test('other pull request actions fire nothing', async () => {
   const { hub, seen } = setup();
   await hub.receive(await delivery('synchronize', pull(5)));
@@ -52,6 +57,7 @@ test('other pull request actions fire nothing', async () => {
   expect(seen).toEqual([]);
 });
 
+/** A restarted tf has no memory, so the first poll replays open pull requests as opened. Closed ones are history and fire nothing. */
 test('the first poll fires each open pull request as opened, and nothing for closed ones', async () => {
   const { hub, state, seen, requests, polls } = setup();
   state.pulls = [pull(6), pull(7, { closed_at: long_ago, merged_at: long_ago })];
@@ -61,6 +67,7 @@ test('the first poll fires each open pull request as opened, and nothing for clo
   expect(requests[0]?.url).toBe(listUrl);
 });
 
+/** Without a webhook, the poll finds new pull requests by their creation time. */
 test('a poll fires pull_request.opened for a pull request created since the last poll', async () => {
   const { hub, state, seen, polls } = setup();
   await polls();
@@ -71,6 +78,7 @@ test('a poll fires pull_request.opened for a pull request created since the last
   expect(seen).toEqual([{ type: 'pull_request.opened', via: 'poll', key: '8', data: data(pr) }]);
 });
 
+/** The poll compares each pull request with what it saw last to find an edit. */
 test('a poll fires pull_request.edited when the title, body or base changes', async () => {
   const { hub, state, seen, start } = setup();
   state.pulls = [pull(9), pull(10), pull(11)];
@@ -89,6 +97,7 @@ test('a poll fires pull_request.edited when the title, body or base changes', as
   ]);
 });
 
+/** A new comment or commit bumps updated_at, but isn't an edit. */
 test('a poll does not call other activity an edit', async () => {
   const { hub, state, seen, polls, start } = setup();
   state.pulls = [pull(12)];
@@ -99,6 +108,7 @@ test('a poll does not call other activity an edit', async () => {
   expect(seen).toEqual([]);
 });
 
+/** Without a webhook, the poll finds closes and tells merges apart. */
 test('a poll fires pull_request.closed and says whether it merged', async () => {
   const { hub, state, seen, start } = setup();
   state.pulls = [pull(13), pull(14)];
@@ -113,6 +123,7 @@ test('a poll fires pull_request.closed and says whether it merged', async () => 
   ]);
 });
 
+/** Old closes would replay on every poll, so they fire nothing. */
 test('a poll fires nothing for pull requests closed before the last poll', async () => {
   const { hub, state, seen, polls } = setup();
   await polls();
@@ -128,6 +139,7 @@ const changes: [string, (pr: Pull) => Pull, (pr: Pull) => Pull][] = [
   ['closed', pr => pr, pr => ({ ...pr, closed_at: now(), merged_at: now(), updated_at: now() })],
 ];
 
+/** When a webhook and a later poll see the same change, tf hears it once. */
 test.each(changes)('a %s change seen by webhook and then by poll fires once', async (action, before, after) => {
   const { hub, state, seen, polls, start } = setup();
   const pr = pull(16);
@@ -143,6 +155,7 @@ test.each(changes)('a %s change seen by webhook and then by poll fires once', as
   expect(seen.map(({ type, via }) => ({ type, via }))).toEqual([{ type: `pull_request.${action}`, via: 'webhook' }]);
 });
 
+/** When a poll and a later webhook see the same change, tf hears it once. */
 test.each(changes)('a %s change seen by poll and then by webhook fires once', async (action, before, after) => {
   const { hub, state, seen, start } = setup();
   const pr = pull(17);

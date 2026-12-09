@@ -1,3 +1,4 @@
+/** Each tick of the main machine has a time bound (#1575). */
 import { type ChildProcess, spawn } from 'node:child_process';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -15,7 +16,7 @@ const HOUR_MS = String(60 * 60 * 1000);
 
 const isDispatch = ({ method, url }: { method: string; url: string }) => method === 'POST' && url.endsWith('/actions/workflows/tests.yml/dispatches');
 
-// #1575: a dispatch that never answered hung main's tick for hours, with no `main:` line, and every later tick folded into it.
+/** A dispatch that never answered hung main's tick for hours, with no `main:` line, and every later tick folded into it (#1575). Now the tick logs an error at the bound and the next tick dispatches again. */
 test('A main tick whose dispatch never answers logs a main: error within the bound, and the next tick runs', async () => {
   const requests = await proxyRequests();
   const env = {

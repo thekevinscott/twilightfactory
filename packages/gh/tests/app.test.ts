@@ -1,3 +1,4 @@
+/** Specs for dispatching test runs as a GitHub App when one is configured, and for reading the app's config (#101). */
 import { generateKeyPairSync } from 'node:crypto';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -37,12 +38,14 @@ const fakeGitHub = () => {
 
 const app: gh.AppConfig = { appId: '123', installationId: 456, privateKey };
 
+/** With no app, tf dispatches as the user, so a repo without an app still runs its tests. */
 test('dispatchClient uses the user token when no app is configured', async () => {
   const { fetch, requests } = fakeGitHub();
   await gh.startRun(gh.dispatchClient('gho_user', undefined, { request: { fetch } }), repo, 'plain');
   expect(requests).toEqual([{ method: 'POST', url: `${api}/repos/${repo}/actions/workflows/tests.yml/dispatches`, authorization: 'token gho_user' }]);
 });
 
+/** With an app, the dispatch uses the installation token, so runs are started by the app and not by the user. */
 test("dispatchClient dispatches with the app's installation token when an app is configured", async () => {
   const { fetch, requests } = fakeGitHub();
   await gh.startRun(gh.dispatchClient('gho_user', app, { request: { fetch } }), repo, 'plain');
@@ -54,6 +57,7 @@ test("dispatchClient dispatches with the app's installation token when an app is
   expect(requests[1]?.authorization).toBe('token ghs_installation');
 });
 
+/** An app not installed on the repo gets a 403. tf retries with the user token so the run still starts. */
 test("dispatchClient falls back to the user token on a repo the app's installation doesn't cover", async () => {
   const { fetch: base, requests } = fakeGitHub();
   const fetch = async (url: string, init: RequestInit) => {
@@ -69,6 +73,7 @@ test("dispatchClient falls back to the user token on a repo the app's installati
   ]);
 });
 
+/** A dispatcher that already holds its installation token still settles on the user-token fallback. It once hung main's first GO (#1570). */
 test(
   "dispatchClient's fallback to the user token settles once the installation token is already minted (#1570)",
   incident('2026-12-07-main-hung-on-first-go'),
@@ -96,10 +101,12 @@ test(
 
 const configDir = () => mkdtempSync(path.join(tmpdir(), 'tf-app-'));
 
+/** No config file means no app, not an error. */
 test('readAppConfig is undefined when there is no config file', async () => {
   expect(await gh.readAppConfig(path.join(configDir(), 'github-app.json'))).toBeUndefined();
 });
 
+/** The key file sits next to the config by default, so the config holds only ids. */
 test('readAppConfig reads the ids and the key next to the config file', async () => {
   const dir = configDir();
   writeFileSync(path.join(dir, 'github-app.pem'), privateKey);
@@ -107,6 +114,7 @@ test('readAppConfig reads the ids and the key next to the config file', async ()
   expect(await gh.readAppConfig(path.join(dir, 'github-app.json'))).toEqual({ appId: '123', installationId: 456, privateKey });
 });
 
+/** privateKeyPath lets the key live somewhere else, such as a secrets folder. */
 test('readAppConfig reads the key from privateKeyPath', async () => {
   const dir = configDir();
   const keyFile = path.join(configDir(), 'elsewhere.pem');
@@ -115,6 +123,7 @@ test('readAppConfig reads the key from privateKeyPath', async () => {
   expect((await gh.readAppConfig(path.join(dir, 'github-app.json')))?.privateKey).toBe(privateKey);
 });
 
+/** A broken config fails loudly and names what is wrong, so a typo doesn't quietly fall back to the user token. */
 test.for([
   ['not JSON', '{', undefined, /github-app\.json/],
   ['no appId', JSON.stringify({ installationId: 456 }), privateKey, /appId/],

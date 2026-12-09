@@ -1,3 +1,4 @@
+/** The d key asks the session to explain a question tf put to Kevin (#1167). */
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall';
@@ -19,7 +20,10 @@ const ringedText = (term: ReturnType<typeof startClaude>, row: number) =>
     .trim();
 const holdsFocus = (term: ReturnType<typeof startClaude>, text: string) => () => Array.from({ length: 40 }, (_, row) => ringedText(term, row)).includes(text);
 
-// tf asked Kevin on #90, whose agent's worktree is there with no agent in it (#1167). A red issue's fixer never asks (#1481).
+/**
+ * tf asked Kevin on #90, whose agent's worktree is there with no agent in it. The prompt carries links so the session
+ * can explain the question in place (#1167). A failing issue's fixer never asks (#1481).
+ */
 test('d on a row where tf asked Kevin sends the session a prompt to explain the question, with links', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const cwd = gitRepo();
@@ -46,7 +50,7 @@ test('d on a row where tf asked Kevin sends the session a prompt to explain the 
   await expect.poll(discussed, { timeout: 15_000 }).toBe(true);
 }, 60_000);
 
-// #91 has an open pull request and no question on it.
+/** #91 has an open pull request and no question on it, so d has nothing to discuss there (#1167). */
 test('It leaves d off the bar for a row where nobody is asking a question', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const term = startClaude(terminal, { mod, env: { ...proxyEnv('claude-code/issue-view-open-pr', log), GH_TOKEN: 'gho_mod' }, cols: 160, cwd: gitRepo() });

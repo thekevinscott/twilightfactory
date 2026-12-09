@@ -1,3 +1,7 @@
+/**
+ * The issue view's tabs come from the pane's list, which tf already has, so they show before the slower issue detail
+ * call returns (#1017).
+ */
 import { cpSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -36,6 +40,10 @@ const holdsFocus = (term: ReturnType<typeof startClaude>, text: string) => () =>
   return cells.length > 0 && cells.every(({ row, col }) => term._getCharAt(row, col).reverse);
 };
 
+/**
+ * `tf state` lists issue #91 with pull request #95, and `tf issue` never answers. The PR tab still shows beside Esc back
+ * while the body reads loading.
+ */
 test("The issue view draws its tabs from the list at once, before the issue's detail loads (#1017)", async ({ terminal }) => {
   const { log } = await proxyRequests();
   const term = startClaude(terminal, { mod: tfWith(stub), env: { ...proxyEnv('pr-pane/recent', log), GH_TOKEN: 'gho_mod' }, cols: 160, cwd: gitRepo() });

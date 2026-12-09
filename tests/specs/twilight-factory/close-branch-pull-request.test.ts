@@ -1,3 +1,4 @@
+/** `tf close <issue>` with no pull requests named still closes the open one on the issue's branch (#1624). */
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
@@ -5,8 +6,10 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, test } from 'vitest';
 
-// #1624: `tf close <issue>` with no pull requests named still closes the open one on the issue's branch.
-// The proxy answers in this process, so the CLI runs async: a sync spawn would block its answers.
+/**
+ * The fixture has PR #92 open from `issue-91`. tf closes the PR, then the issue. The proxy answers in this process, so the CLI runs
+ * async: a sync spawn would block its answers.
+ */
 test('tf close closes the issue and the open pull request from its branch', async () => {
   const fixture = mkdtempSync(path.join(tmpdir(), 'tf-close-branch-'));
   const owner = 'thekevinscott';

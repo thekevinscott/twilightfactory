@@ -1,3 +1,6 @@
+/**
+ * The status row's menu, which starts a tests run on main from the pane (#588).
+ */
 import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
@@ -62,6 +65,7 @@ const pickInMenu = async (term: ReturnType<typeof startClaude>, items: string[])
   term.write('\r');
 };
 
+/** Picking trigger plain run posts a `tests.yml` dispatch on main with kind plain, and the chat confirms it. */
 test('The status row opens a menu, and picking a run dispatches tests.yml on main', async ({ terminal }) => {
   const { log, next } = await proxyRequests();
   const term = startClaude(terminal, { mod, env: { ...proxyEnv('pr-pane/status-menu', log), GH_TOKEN: 'gho_mod' }, cols: 160, cwd: gitRepo() });
@@ -72,6 +76,7 @@ test('The status row opens a menu, and picking a run dispatches tests.yml on mai
   await expectTerminal(term.getByText('tf: started a plain run on main')).toBeVisible({ timeout: 15_000 });
 });
 
+/** The measured run kind was dropped, so the menu must not offer it (#957). */
 test('The status row menu offers no measured run', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const term = startClaude(terminal, { mod, env: { ...proxyEnv('pr-pane/status-menu', log), GH_TOKEN: 'gho_mod' }, cols: 160, cwd: gitRepo() });
@@ -80,6 +85,7 @@ test('The status row menu offers no measured run', async ({ terminal }) => {
   await expectTerminal(term.getByText('measured run')).notToBeVisible();
 });
 
+/** Esc is a safe way out: nothing is dispatched, and the ring goes back to the status where it started (#952). */
 test('Esc closes the status row menu without a dispatch, and the ring goes back to the status', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const term = startClaude(terminal, { mod, env: { ...proxyEnv('pr-pane/status-menu', log), GH_TOKEN: 'gho_mod' }, cols: 160, cwd: gitRepo() });

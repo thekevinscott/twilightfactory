@@ -1,3 +1,6 @@
+/**
+ * `tf run` picks up new code by exiting when its build on disk changes (#597). Each test runs a copy of tf's build, so it can change the code without touching the one other specs run.
+ */
 import { type ChildProcess, spawn } from 'node:child_process';
 import { appendFileSync, cpSync, mkdtempSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -24,7 +27,7 @@ const tfCopy = () => {
   return copy;
 };
 
-// The Claude Code mod starts `tf run` again on its next refresh, so a loop that exits on new code runs the new code.
+/** The Claude Code mod starts `tf run` again on its next refresh, so a loop that exits cleanly on new code then runs the new code (#597). */
 test('tf run exits once its code on disk changes, so it is started again on the new code', async () => {
   const copy = tfCopy();
   const requests = await proxyRequests();

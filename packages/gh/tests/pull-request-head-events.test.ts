@@ -1,8 +1,10 @@
+/**
+ * Specs for pull_request_head, the event that carries a pull request's head and base commits and their dates (#1402). The pull-request machine uses them
+ * to tell new commits apart from old ones.
+ */
 import { Webhooks } from '@octokit/webhooks';
 import { expect, test, vi } from 'vitest';
 import * as gh from '../src/index.js';
-
-// #1402: a pull request's head commit comes as an event.
 
 const repo = 'owner/name';
 const secret = 'shh';
@@ -59,6 +61,7 @@ const deliver = async (hub: gh.GH, name: string, body: object) => {
   await hub.idle();
 };
 
+/** The head and base commit dates tell tf whether a pull request changed since its agent last ran. */
 test("an open pull request's head and base commits fire pull_request_head with their dates", async () => {
   const { hub } = setup();
   const seen: gh.GitHubEvent[] = [];
@@ -72,7 +75,7 @@ test("an open pull request's head and base commits fire pull_request_head with t
   });
 });
 
-// #1467: a pull request's base.sha may lag its base branch's tip, so the base comes from the branch itself.
+/** A pull request's base.sha may lag its base branch's tip, so the base comes from the branch itself (#1467). */
 test("a push to main that leaves an open pull request's base.sha unchanged still fires pull_request_head with the new base date", async () => {
   const tips = { main: 'm1' };
   const { hub } = setup(tips);

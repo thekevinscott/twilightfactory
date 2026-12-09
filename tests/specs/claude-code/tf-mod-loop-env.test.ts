@@ -1,3 +1,6 @@
+/**
+ * The mod hands the session's GIT_SSH_COMMAND to tf's loop, which pulls main over the remote's SSH URL (#689).
+ */
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -28,6 +31,7 @@ const startWithSsh = async (terminal: Parameters<typeof startClaude>[0], loaded:
   return { sequence };
 };
 
+/** The command goes into the user manager's environment for the start, then out again, so the new unit picks it up. */
 test("It gives tf's loop the session's SSH command when it makes the loop's unit, so the loop can pull main", async ({ terminal }) => {
   const { sequence } = await startWithSsh(terminal, false);
   await expect
@@ -35,6 +39,10 @@ test("It gives tf's loop the session's SSH command when it makes the loop's unit
     .toEqual(['set-environment GIT_SSH_COMMAND=ssh -i /robot', 'systemd-run', 'unset-environment GIT_SSH_COMMAND']);
 });
 
+/**
+ * A unit that stays loaded keeps the environment it was made with (#698), so the mod sets the command before `systemctl
+ * start` too.
+ */
 test("It gives tf's loop the session's SSH command when it starts a loaded unit again, so the loop can pull main", async ({ terminal }) => {
   const { sequence } = await startWithSsh(terminal, true);
   await expect

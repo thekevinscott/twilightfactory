@@ -1,3 +1,4 @@
+/** The main machine's GitHub inputs fail after a deadline instead of hanging (#1596). */
 import { cpSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -14,8 +15,7 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-// #1596: a passed run on aaa with main's head at bbb. GitHub never answers the compare of aaa...bbb until the spec
-// lets it, so main.commits_since_run is never heard.
+/** A passed run sits on aaa and main's head is bbb. GitHub doesn't answer the compare of aaa...bbb until the spec lets it, so the input fails at the deadline, then resolves once GitHub answers (#1596). */
 test("The main machine's input GitHub never answers fails within TF_INPUT_WAIT_MS, and resolves once GitHub answers", async () => {
   vi.stubEnv('TF_INPUT_WAIT_MS', '1000');
   const dir = mkdtempSync(path.join(tmpdir(), 'tf-main-deadline-'));

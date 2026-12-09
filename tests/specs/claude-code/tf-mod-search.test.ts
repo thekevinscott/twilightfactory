@@ -1,10 +1,11 @@
+/**
+ * A search field, hidden by default, that / opens and that narrows the issue list as Kevin types (#1648).
+ */
 import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
 import { vi } from 'vitest';
 import { startClaude } from '../../claude-code.ts';
-
-// #1648: a search field, hidden by default, that / opens and that narrows the issue list as Kevin types.
 
 const COLS = 160;
 
@@ -32,6 +33,10 @@ const until = (check: () => boolean) =>
     { timeout: 15_000 },
   );
 
+/**
+ * Typing `last week` hides #91 and keeps #90. Esc closes the field and brings the whole list back, so a search never hides
+ * issues for good.
+ */
 test('/ opens a search field that narrows the list to matching issues, and Esc shows the full list again', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const term = startClaude(terminal, { mod, env: { ...proxyEnv('tf-mod/issue-states', log), GH_TOKEN: 'gho_mod' }, cols: COLS, cwd: gitRepo() });

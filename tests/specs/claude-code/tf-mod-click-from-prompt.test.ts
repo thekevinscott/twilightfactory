@@ -1,3 +1,4 @@
+/** A click on the pane works while the prompt holds the keys (#918). */
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall';
@@ -24,8 +25,10 @@ const click = async (term: Term, text: string) => {
   term.write(`\x1b[<0;${col + 1};${row + 1}m`);
 };
 
-// The pr-pane/epics fixture: epic #120 first, plain issue #90 last. Claude Code reports clicks only in fullscreen.
-// The prompt keeps the keys, as it has them when Claude Code starts (#918).
+/**
+ * The prompt has the keys when Claude Code starts, so a first click must ring the row, not only hand the keys over.
+ * The fixture lists epic #120 first and plain issue #90 last; clicks are reported only in fullscreen (#918).
+ */
 test('One click on an issue row while the prompt has the keys puts the ring on it', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const env = { ...proxyEnv('pr-pane/epics', log), GH_TOKEN: 'gho_epics', CLAUDE_CODE_NO_FLICKER: '1' };
