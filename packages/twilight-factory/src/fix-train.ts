@@ -108,7 +108,16 @@ export const fixTrainCurrent = async (cwd: string, branch: string): Promise<bool
 
 type GitHub = ReturnType<typeof gh.client>;
 
-// Opens the branch's pull request into main with auto-merge on; a branch that has one keeps it, as a force-push updates it.
+// A branch that already has an open pull request keeps it; the force-push updates its head, and its body is rewritten
+// to name the new members (#2233).
+const relistFixTrain = async (github: GitHub, repo: string, branch: string, body: string) => {
+  const open = (await gh.branchPullRequests(github, repo, branch)).filter(({ closed }) => !closed);
+  for (const { number } of open) {
+    await gh.updatePullRequestBody(github, repo, number, body);
+  }
+};
+
+// Opens the branch's pull request into main with auto-merge on.
 export const openFixTrain = async (github: GitHub, repo: string, branch: string, pulls: number[], why = 'split from a failed train') => {
   const list = ascending(pulls)
     .map(pull => `- #${pull}`)
@@ -124,6 +133,8 @@ export const openFixTrain = async (github: GitHub, repo: string, branch: string,
     });
   if (opened) {
     await gh.enableAutoMerge(github, { nodeId: opened.nodeId, draft: false });
+  } else {
+    await relistFixTrain(github, repo, branch, body);
   }
 };
 
