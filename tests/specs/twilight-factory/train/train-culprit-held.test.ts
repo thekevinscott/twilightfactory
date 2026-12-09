@@ -97,7 +97,7 @@ describe('Releasing a held culprit', () => {
     const { origin, author, checkout, heads, fixture } = held([12, 15]);
     await runLoop(checkout, fixture.dir);
     await expect.poll(() => contains(origin, heads[15] ?? '', 'refs/heads/train'), { timeout: 30_000 }).toBe(true);
-    landOnMain(author);
+    fixture.mainHead(landOnMain(author));
     await expect.poll(() => contains(origin, heads[12] ?? '', 'refs/heads/train'), { timeout: 30_000 }).toBe(true);
   }, 90_000);
 

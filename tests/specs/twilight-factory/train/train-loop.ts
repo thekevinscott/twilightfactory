@@ -187,6 +187,11 @@ export const github = (pulls: Listed[]) => {
   write('actions/workflows/tests.yml/runs.json', { total_count: 0, workflow_runs: [] });
   write('issues.json', []);
   write('issues/comments.json', []);
+  const mainHead = (sha: string) => {
+    for (const ref of ['HEAD', 'main']) {
+      write(`commits/${ref}.json`, { sha, commit: { message: 'main', committer: { date: PUSHED_AT }, author: { date: PUSHED_AT } } });
+    }
+  };
   write('commits/HEAD.json', { sha: 'HEAD', commit: { message: 'main', committer: { date: PUSHED_AT }, author: { date: PUSHED_AT } } });
   write('commits/main.json', { sha: 'main', commit: { message: 'main', committer: { date: PUSHED_AT }, author: { date: PUSHED_AT } } });
   write('../../../graphql.json', { data: {} });
@@ -196,6 +201,8 @@ export const github = (pulls: Listed[]) => {
     write,
     // The open list is polled, so a new one makes the loop tick.
     listPulls,
+    // GitHub's answer for main's head, once a spec lands a commit while the loop runs.
+    mainHead,
     // tf's comment on the pull request, as posted from its agent's comment.md.
     tfComment: (number: number, createdAt: string) =>
       write(`issues/${number}/comments.json`, [
