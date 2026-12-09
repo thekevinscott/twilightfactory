@@ -58,6 +58,7 @@ test.each<[string, Partial<TrainInput>, string]>([
   ['a train PR without auto-merge gets it', { train: { ...riding, autoMerge: false } }, 'AUTO_MERGE'],
   ['a passed train lands on its own', {}, 'WAIT'],
   ['a passed train lands before a new PR rides', { feeders: [feeder('a'), feeder('b')] }, 'WAIT'],
+  ['a cancelled train is rebuilt to run again, not split (#2232)', { train: { ...riding, ci: 'cancelled' } }, 'BUILD'],
   ['a failed train with nothing new waits', { train: { ...riding, ci: 'failure' } }, 'WAIT'],
   [
     'a failed one-rider train with a new PR names its culprit and is not rebuilt with it',
