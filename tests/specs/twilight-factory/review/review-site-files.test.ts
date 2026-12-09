@@ -122,7 +122,9 @@ test('A link to a file with #L opens it with that line selected, and selecting a
   await page.locator('.monaco-editor .line-numbers.active-line-number', { hasText: '2' }).waitFor({ timeout: WAIT_MS });
   expect(await row(page, 'main.ts').getAttribute('aria-level')).toBe('2');
 
-  await page.locator('.monaco-editor .line-numbers', { hasText: '3' }).click();
+  // VS Code's margin draws over the line number and takes its clicks.
+  const number = await page.locator('.monaco-editor .line-numbers', { hasText: '3' }).boundingBox();
+  await page.mouse.click((number?.x ?? 0) + (number?.width ?? 0) / 2, (number?.y ?? 0) + (number?.height ?? 0) / 2);
   await expect.poll(() => new URL(page.url()).hash, { timeout: WAIT_MS }).toBe('#L3');
   expect(new URL(page.url()).pathname).toBe('/files/src/main.ts');
 }, 120_000);
