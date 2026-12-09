@@ -120,12 +120,14 @@ test('Enter on an issue row opens the issue in the tf pane, and Esc returns to t
 /**
  * A start agent press the loop refuses keeps the issue on screen with the failure beside it, and the pane's next
  * poll doesn't clear it, so the message can be read (#2250). With no kind of failure in the answer it reads as the mod's
- * crashed label, never the loop's error text (#835, #2278).
+ * crashed label, never the loop's error text (#835, #2278). A click rings the row and Enter opens it (#2245).
  */
 test('A failed agent start stays on screen beside the issue', async () => {
   const page = await openSite();
   await page.route('**/api/issues/6/start', route => route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ error: 'boom' }) }));
   await pane(page).locator('.issue-row[data-number="6"] .title').click();
+  await pane(page).locator('.issue-row.ringed[data-number="6"]').waitFor({ timeout: WAIT_MS });
+  await page.keyboard.press('Enter');
   await pane(page).locator('.issue-view [data-start]').waitFor({ timeout: WAIT_MS });
   await pane(page).locator('.issue-view [data-start]').click();
   await expect.poll(() => pane(page).locator('.issue-view').textContent(), { timeout: WAIT_MS }).toContain('no agent');
@@ -142,7 +144,7 @@ test('A failed agent start stays on screen beside the issue', async () => {
 
 /**
  * A refused start that names its kind shows the mod's fixed label for that kind, as the mod's toast does for a
- * refused agent, and still no error text from the loop (#835, #2278).
+ * refused agent, and still no error text from the loop (#835, #2278). A click rings the row and Enter opens it (#2245).
  */
 test.each([
   ['denied', 'denied'],
@@ -156,6 +158,8 @@ test.each([
       route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ error: 'boom', kind }) }),
     );
     await pane(page).locator('.issue-row[data-number="6"] .title').click();
+    await pane(page).locator('.issue-row.ringed[data-number="6"]').waitFor({ timeout: WAIT_MS });
+    await page.keyboard.press('Enter');
     await pane(page).locator('.issue-view [data-start]').waitFor({ timeout: WAIT_MS });
     await pane(page).locator('.issue-view [data-start]').click();
     const failure = pane(page).locator('.issue-view .start-failure');
