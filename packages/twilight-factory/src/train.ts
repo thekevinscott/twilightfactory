@@ -126,7 +126,7 @@ const tickFixTrain = async ({ cwd, github, repo }: Context, open: gh.OpenPull, l
   const run = runOf(await gh.headRun(github, repo, open.headSha, TRAIN_WORKFLOW));
   const state = fixTrainState({ pulls, current: await isAncestor(cwd, MAIN, ref), run });
   if (state === 'REBUILD') {
-    await buildFixTrain(cwd, pulls);
+    await buildFixTrain(cwd, pulls, open.head);
   }
   if (state === 'SPLIT') {
     await splitFailedTrain(cwd, github, repo, pulls);

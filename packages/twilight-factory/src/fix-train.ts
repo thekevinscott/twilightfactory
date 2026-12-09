@@ -8,7 +8,7 @@ import * as gh from 'twilight-gh';
 // Every train's one run: train-tests.yml on its pull request, which reports the required check (#1978).
 export const TRAIN_WORKFLOW = 'train-tests.yml';
 
-// A fix train is its branch, train-fix-<lowest pull request>: main plus the heads of half a failed train's pull requests.
+// A fix train is its branch, train-fix-<lowest pull request> when split: main plus the heads of half a failed train's pull requests.
 // Its members are read back from the branch, so tf stores nothing (#1803).
 
 export type FixTrainState = 'WAIT' | 'REBUILD' | 'SPLIT' | 'CULPRIT';
@@ -68,8 +68,8 @@ export const identity = async (cwd: string) =>
     : ['-c', 'user.name=twilight factory', '-c', 'user.email=tf@localhost'];
 
 // Rebuilds the branch from main with each pull request's head; one that conflicts is left out. Returns the branch.
-export const buildFixTrain = async (cwd: string, pulls: number[]): Promise<string> => {
-  const branch = fixTrainBranch(pulls);
+// An open fix train passes its own branch, so it keeps its pull request when its lowest member leaves (#2230).
+export const buildFixTrain = async (cwd: string, pulls: number[], branch = fixTrainBranch(pulls)): Promise<string> => {
   const main = await fetchBranch(cwd, 'main');
   const dir = await mkdtemp(path.join(tmpdir(), `tf-${branch}-`));
   await git(cwd, 'worktree', 'add', '-q', '--detach', dir, main);
