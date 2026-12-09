@@ -12,7 +12,6 @@ import { heldBranches, heldCulprits, holdCulprit, releaseHeld } from './held-cul
 import { regularTrainPulls } from './train-suspects.js';
 
 // One tick of the train machine under merge = "train" (packages/state-machines/train/README.md).
-
 type GitHub = ReturnType<typeof gh.client>;
 
 export const TRAIN_BRANCH = 'train';
@@ -23,7 +22,6 @@ const TRAIN = `refs/remotes/origin/${TRAIN_BRANCH}`;
 
 const git = async (cwd: string, ...args: string[]) =>
   (await promisify(execFile)('git', args, { cwd, maxBuffer: 64 * 1024 * 1024, env: { ...process.env, GIT_TERMINAL_PROMPT: '0' } })).stdout.trim();
-
 const lines = (text: string) => (text ? text.split('\n') : []);
 
 export const isAncestor = (cwd: string, ancestor: string, descendant: string) =>
@@ -180,8 +178,7 @@ const tickFixTrain = async ({ cwd, github, repo }: Context, open: gh.OpenPull, l
   }
 };
 
-// The pull request alone in a failed train or fix train tested on the current main, with that run; fixTrainState's
-// CULPRIT. The pull-request machine sends it back to its agent (#1805).
+// The lone pull request of a failed train tested on the current main, with that run: the culprit, sent to its agent (#1805).
 export const trainCulprits = async ({ cwd, github, repo }: Context): Promise<Map<number, gh.Run>> => {
   const pulls = await gh.openPulls(github, repo);
   const trains = pulls.filter(isTrain);

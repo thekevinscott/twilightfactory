@@ -75,7 +75,7 @@ export interface LoopReads {
     // A `target = "pr"` review's merged pull request, read from GitHub only when its card shows (#1507).
     pullRequest?: (hash: string) => Promise<object | undefined>;
   };
-  // A folder or file at main's head, drawn for the review site's file browser (#1629).
+  // A folder or file at main's head, for the review site's files page (#1629, #1965).
   files?: (path: string) => Promise<object | undefined>;
   // Claude Code in the checkout, for the review page's chat (#1628).
   chat?: (ask: ChatAsk) => Promise<object>;

@@ -64,7 +64,7 @@ export const answerReviewSite = async (reads: LoopReads | undefined, req: Incomi
     await answerReview(reads.reviews, method, hash, name, res);
     return true;
   }
-  // `/files/<path>` is a folder or file at main's head, drawn for the file browser (#1629).
+  // `/files/<path>` is a folder or file at main's head, read by the files page's VS Code (#1629, #1965).
   if (top === 'files' && reads?.files && method === 'GET') {
     const entry = await reads.files(rest.join('/'));
     json(res, entry ? 200 : 404, entry ?? {});

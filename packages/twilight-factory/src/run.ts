@@ -151,8 +151,8 @@ export const run = (cwd: string) => {
       if (entry === undefined) {
         return;
       }
-      const [{ renderEntry }, repo] = await Promise.all([import('./render-source.js'), githubRepo(cwd)]);
-      return { repo: repo.split('/').at(-1), ...(await renderEntry(entry)) };
+      const repo = await githubRepo(cwd);
+      return { repo: repo.split('/').at(-1), ...entry };
     },
     chat: async (ask: ChatAsk) => (await import('./review-chat.js')).chat(cwd, ask),
     system: async () => {

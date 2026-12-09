@@ -1,76 +1,184 @@
-import { escapeHtml } from '/html.js';
+import { getService, IEditorService, initialize } from '@codingame/monaco-vscode-api';
+import { Event } from '@codingame/monaco-vscode-api/vscode/vs/base/common/event';
+import { Disposable } from '@codingame/monaco-vscode-api/vscode/vs/base/common/lifecycle';
+import { URI } from '@codingame/monaco-vscode-api/vscode/vs/base/common/uri';
+import EditorWorker from '@codingame/monaco-vscode-api/workers/editor.worker?worker';
+import extensionHostWorker from '@codingame/monaco-vscode-api/workers/extensionHost.worker?worker&url';
+import getConfiguration, { initUserConfiguration } from '@codingame/monaco-vscode-configuration-service-override';
+import getExplorer from '@codingame/monaco-vscode-explorer-service-override';
+import getExtensions from '@codingame/monaco-vscode-extensions-service-override';
+import {
+  FilePermission,
+  FileSystemProviderCapabilities,
+  FileSystemProviderError,
+  FileSystemProviderErrorCode,
+  FileType,
+  registerFileSystemOverlay,
+} from '@codingame/monaco-vscode-files-service-override';
+import getLanguages from '@codingame/monaco-vscode-languages-service-override';
+import getModel from '@codingame/monaco-vscode-model-service-override';
+import getTextmate from '@codingame/monaco-vscode-textmate-service-override';
+import TextmateWorker from '@codingame/monaco-vscode-textmate-service-override/worker?worker';
+import getTheme from '@codingame/monaco-vscode-theme-service-override';
+import getWorkbench from '@codingame/monaco-vscode-workbench-service-override';
+import '@codingame/monaco-vscode-theme-defaults-default-extension';
+import '@codingame/monaco-vscode-markdown-basics-default-extension';
+import '@codingame/monaco-vscode-markdown-language-features-default-extension';
+import '@codingame/monaco-vscode-typescript-basics-default-extension';
+import '@codingame/monaco-vscode-javascript-default-extension';
+import '@codingame/monaco-vscode-json-default-extension';
+import '@codingame/monaco-vscode-yaml-default-extension';
+import '@codingame/monaco-vscode-shellscript-default-extension';
+import '@codingame/monaco-vscode-css-default-extension';
+import '@codingame/monaco-vscode-html-default-extension';
+import '@codingame/monaco-vscode-python-default-extension';
 
-export const pageHref = path => `/files/${path.split('/').filter(Boolean).map(encodeURIComponent).join('/')}`;
+// VS Code for the web, with main's head as its read-only workspace (#1965).
 
-// The repo's name, then each folder down to the shown path; the last one is where you are, so it isn't a link.
-export const crumbs = (repo, path) => {
-  const parts = path.split('/').filter(Boolean);
-  const names = [repo, ...parts];
-  return names
-    .map((name, index) =>
-      index === names.length - 1 ? `<span>${escapeHtml(name)}</span>` : `<a href="${pageHref(parts.slice(0, index).join('/'))}">${escapeHtml(name)}</a>`,
-    )
-    .join('<span class="sep">/</span>');
+const EXTENSION_HOST = 'extensionHostWorkerMain';
+globalThis.MonacoEnvironment = {
+  getWorker: (_id, label) => {
+    if (label === 'TextMateWorker') {
+      return new TextmateWorker();
+    }
+    return label === EXTENSION_HOST ? undefined : new EditorWorker();
+  },
+  getWorkerUrl: (_id, label) => (label === EXTENSION_HOST ? extensionHostWorker : undefined),
+  getWorkerOptions: (_id, label) => (label === EXTENSION_HOST ? { type: 'module' } : undefined),
 };
-
-const ICONS = { tree: '▸', blob: '·', commit: '↗' };
-
-const entryRow = (path, entry) => {
-  const name = escapeHtml(entry.name);
-  // A submodule's files live in another repo.
-  const href = pageHref([path, entry.name].join('/'));
-  const label = entry.type === 'commit' ? `<span>${name}</span>` : `<a href="${href}">${name}</a>`;
-  return `<li class="${entry.type}"><span class="icon" aria-hidden="true">${ICONS[entry.type]}</span>${label}</li>`;
-};
-
-export const folderView = folder => {
-  const readme = folder.readme === null ? '' : `<article class="readme">${folder.readme}</article>`;
-  return `<ul class="entries">${folder.entries.map(entry => entryRow(folder.path, entry)).join('')}</ul>${readme}`;
-};
-
-const sourceTable = lines =>
-  `<table class="source">${lines
-    .map((line, index) => {
-      const id = `L${index + 1}`;
-      return `<tr id="${id}"><td class="num"><a href="#${id}">${index + 1}</a></td><td class="code">${line}</td></tr>`;
-    })
-    .join('')}</table>`;
-
-const size = bytes => (bytes < 1024 ? `${bytes} B` : `${(bytes / 1024).toFixed(1)} KB`);
-
-const modeButton = (mode, name, label) => `<button type="button" data-mode="${name}" aria-pressed="${mode === name}">${label}</button>`;
 
 const HIDDEN = 'Binary or large file not shown.';
+const encode = path => path.split('/').filter(Boolean).map(encodeURIComponent).join('/');
 
-const fileBody = (file, mode) => {
-  if (file.lines === null) {
-    return `<p class="empty">${HIDDEN}</p>`;
+const entries = new Map();
+const read = path => {
+  if (!entries.has(path)) {
+    const entry = fetch(`/api/files/${encode(path)}`).then(async answer => {
+      if (answer.status === 404) {
+        return null;
+      }
+      const body = await answer.json();
+      if (!answer.ok) {
+        throw new Error(body.error ?? `the file browser answered ${answer.status}`);
+      }
+      return body;
+    });
+    entries.set(path, entry);
   }
-  if (mode === 'preview' && file.markdown !== null) {
-    return `<article class="markdown">${file.markdown}</article>`;
-  }
-  return sourceTable(file.lines);
+  return entries.get(path);
 };
 
-export const fileView = (file, mode) => {
-  const toggle =
-    file.markdown === null || file.lines === null
-      ? ''
-      : `<div class="actions">${modeButton(mode, 'preview', 'Preview')}${modeButton(mode, 'source', 'Source')}</div>`;
-  const about = file.lines === null ? size(file.size) : [`${file.lines.length} lines`, size(file.size)].join(' · ');
-  return `<section class="file"><header><span>${about}</span>${toggle}</header>${fileBody(file, mode)}</section>`;
-};
-
-const RELATIVE = /^(?![a-z][a-z0-9+.-]*:|\/|#)/i;
-
-// Rendered markdown links relative to its own folder, which isn't the page's URL.
-export const relink = (root, folder) => {
-  for (const link of root.querySelectorAll('.readme a[href], .markdown a[href]')) {
-    const href = link.getAttribute('href');
-    if (!RELATIVE.test(href)) {
-      continue;
+const start = async container => {
+  const { repo } = await read('');
+  const root = `/${repo}`;
+  const repoPath = uri => uri.path.slice(root.length + 1);
+  const inRepo = uri => uri.path === root || uri.path.startsWith(`${root}/`);
+  const found = async uri => {
+    const entry = inRepo(uri) ? await read(repoPath(uri)) : null;
+    if (!entry) {
+      throw FileSystemProviderError.create(uri.toString(), FileSystemProviderErrorCode.FileNotFound);
     }
-    const url = new URL(href, `http://tf${pageHref(folder).replace(/\/?$/, '/')}`);
-    link.setAttribute('href', `${url.pathname}${url.hash}`);
-  }
+    return entry;
+  };
+  const refuse = () => Promise.reject(FileSystemProviderError.create("main can't change here", FileSystemProviderErrorCode.NoPermissions));
+
+  registerFileSystemOverlay(1, {
+    // biome-ignore lint/suspicious/noBitwiseOperators: VS Code's capabilities are bit flags.
+    capabilities: FileSystemProviderCapabilities.FileReadWrite | FileSystemProviderCapabilities.PathCaseSensitive | FileSystemProviderCapabilities.Readonly,
+    onDidChangeCapabilities: Event.None,
+    onDidChangeFile: Event.None,
+    watch: () => Disposable.None,
+    stat: async uri => {
+      const entry = await found(uri);
+      const type = entry.kind === 'tree' ? FileType.Directory : FileType.File;
+      return { type, size: entry.size ?? 0, ctime: 0, mtime: 0, permissions: FilePermission.Readonly };
+    },
+    // A submodule's files live in another repo.
+    readdir: async uri =>
+      (await found(uri)).entries
+        .filter(entry => entry.type !== 'commit')
+        .map(entry => [entry.name, entry.type === 'tree' ? FileType.Directory : FileType.File]),
+    readFile: async uri => new TextEncoder().encode((await found(uri)).text ?? HIDDEN),
+    writeFile: refuse,
+    mkdir: refuse,
+    delete: refuse,
+    rename: refuse,
+  });
+
+  await initUserConfiguration(
+    JSON.stringify({
+      'workbench.colorTheme': 'Default Dark Modern',
+      'workbench.startupEditor': 'none',
+      'workbench.editorAssociations': { '*.md': 'vscode.markdown.preview.editor', '*.markdown': 'vscode.markdown.preview.editor' },
+      'security.workspace.trust.enabled': false,
+    }),
+  );
+  container.replaceChildren();
+  await initialize(
+    {
+      ...getConfiguration(),
+      ...getWorkbench(),
+      ...getExplorer(),
+      ...getTextmate(),
+      ...getTheme(),
+      ...getLanguages(),
+      ...getModel(),
+      ...getExtensions({ enableWorkerExtensionHost: true }),
+    },
+    container,
+    { workspaceProvider: { trusted: true, open: async () => false, workspace: { folderUri: URI.file(root) } } },
+  );
+
+  const editors = await getService(IEditorService);
+  let following = Disposable.None;
+  // The URL names the open file, and its selected lines as GitHub does: #L3 or #L3-L5.
+  editors.onDidActiveEditorChange(() => {
+    const uri = editors.activeEditor?.resource;
+    if (!(uri && inRepo(uri))) {
+      return;
+    }
+    const address = `/files/${encode(repoPath(uri))}`;
+    if (address !== location.pathname) {
+      history.replaceState(null, '', address);
+    }
+    following.dispose();
+    following =
+      editors.activeTextEditorControl?.onDidChangeCursorSelection?.(({ selection, source }) => {
+        if (source === 'api') {
+          return;
+        }
+        const { startLineNumber: first, endLineNumber, endColumn } = selection;
+        // A click on a line number selects up to the next line's start.
+        const last = endColumn === 1 && endLineNumber > first ? endLineNumber - 1 : endLineNumber;
+        const hash = first === last ? `#L${first}` : `#L${first}-L${last}`;
+        history.replaceState(null, '', `${location.pathname}${hash}`);
+      }) ?? Disposable.None;
+  });
+
+  // The file the URL names, with the lines its hash names selected.
+  const openFromUrl = async () => {
+    const opened = location.pathname
+      .replace(/^\/files\/?/, '')
+      .split('/')
+      .filter(Boolean)
+      .map(decodeURIComponent)
+      .join('/');
+    if (opened === '' || (await read(opened))?.kind !== 'blob') {
+      return;
+    }
+    const lines = /^#L(?<first>\d+)(?:-L(?<last>\d+))?$/.exec(location.hash)?.groups;
+    // A link to a line opens a markdown file on its source, where the lines are.
+    const reveal = lines && {
+      override: 'default',
+      selection: { startLineNumber: Number(lines.first), startColumn: 1, endLineNumber: Number(lines.last ?? lines.first), endColumn: Number.MAX_SAFE_INTEGER },
+    };
+    await editors.openEditor({ resource: URI.file(`${root}/${opened}`), options: { pinned: true, ...reveal } });
+  };
+  globalThis.addEventListener('hashchange', openFromUrl);
+  await openFromUrl();
 };
+
+const main = document.querySelector('#workbench');
+start(main).catch(error => {
+  main.replaceChildren(Object.assign(document.createElement('p'), { className: 'empty', textContent: error.message }));
+});

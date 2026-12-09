@@ -1,16 +1,32 @@
 @layer review {
-  body { --chat: 24rem; padding-inline-end: var(--chat); }
+  body {
+    --chat: 24rem;
+    display: flex;
+    align-items: flex-start;
+  }
 
-  body.chat-collapsed { --chat: 2.75rem; }
+  body.chat-collapsed {
+    --chat: calc(2.75rem + 1px);
+  }
+
+  .page {
+    flex: 1;
+    min-inline-size: 0;
+  }
+
+  .page main {
+    grid-template-columns: minmax(0, 1fr);
+  }
 
   .chat {
-    position: fixed;
-    inset-block: 0; inset-inline-end: 0;
-    z-index: 1;
+    position: sticky;
+    inset-block-start: 0;
     display: flex;
+    flex: none;
     inline-size: var(--chat);
+    block-size: 100vh;
     border-inline-start: 1px solid var(--rule);
-    background: rgb(11 10 26 / 92%);
+    background: var(--night);
   }
 
   .chat-toggle {
@@ -30,10 +46,13 @@
     flex: 1;
     flex-direction: column;
     min-inline-size: 0;
-    padding-block: 0.6rem 1rem; padding-inline: 0 1rem;
+    padding-block: 0.6rem 1rem;
+    padding-inline: 0 1rem;
   }
 
-  .chat-body[hidden] { display: none; }
+  .chat-body[hidden] {
+    display: none;
+  }
 
   .chat h2 {
     margin: 0;
@@ -54,7 +73,8 @@
 
   .message {
     margin: 0;
-    padding-block: 0.5rem; padding-inline: 0.75rem;
+    padding-block: 0.5rem;
+    padding-inline: 0.75rem;
     border: 1px solid var(--rule);
     border-radius: 6px;
     background: var(--paper);
@@ -63,11 +83,21 @@
     overflow-wrap: anywhere;
   }
 
-  .message.user { align-self: flex-end; max-inline-size: 85%; border-color: rgb(255 181 71 / 45%); }
+  .message.user {
+    align-self: flex-end;
+    max-inline-size: 85%;
+    border-color: rgb(255 181 71 / 45%);
+  }
 
-  .message.error { color: rgb(255 90 61); }
+  .message.error {
+    color: rgb(255 90 61);
+  }
 
-  .chat form { display: grid; gap: 0.5rem; margin-block-start: 0.75rem; }
+  .chat form {
+    display: grid;
+    gap: 0.5rem;
+    margin-block-start: 0.75rem;
+  }
 
   .chat textarea {
     inline-size: 100%;
@@ -76,8 +106,10 @@
     border-radius: 4px;
     background: rgb(5 4 14 / 70%);
     color: var(--ink);
-    font: 0.88rem/1.4 var(--sans);
+    font: 0.88rem / 1.4 var(--sans);
   }
 
-  .chat form button { justify-self: end; }
+  .chat form button {
+    justify-self: end;
+  }
 }
