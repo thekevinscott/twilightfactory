@@ -1,0 +1,9 @@
+target = "file"
+commit = "0abe0069"
+file = "packages/twilight-factory/src/scheduled-agents.ts"
+line = 253
+column = 1
+level = 3
+comment = "Run now from the browser goes through tf's loop, which clears the agent's next-run time the same way the robot button in Claude Code does (#2108). Flagged because the robot button keeps its own copy of that logic and also checks that the session asking is the one allowed to act; the browser's path skips that session check, as the browser has no session. If that matters, a run could be asked for from the browser while another session owns the checkout. Check whether the mod should switch to the loop's route so there is one copy."
+source = "issue #2108"
+created = 2026-12-09T14:27:40Z
