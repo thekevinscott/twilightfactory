@@ -1,7 +1,8 @@
+import { RUN_MENU, runLabel } from '../mod/hooks/pane-look.ts';
 import { escapeHtml } from '/html.js';
 
 // The mod pane's settings (settings.tsx) and scheduled-agents (scheduled.tsx) views, acting through tf's loop (#2108),
-// opened from the status row (#2117).
+// opened from the status row (#2117), and the status button's run menu (menu.tsx, #2109).
 
 const NO_SETTINGS = 'No settings yet.';
 const NO_AGENTS = 'No scheduled agents.';
@@ -35,6 +36,10 @@ const agent = ({ name, next }) =>
 
 export const scheduledView = ({ agents }) => (agents.length > 0 ? `<ul class="scheduled">${agents.map(agent).join('')}</ul>` : empty(NO_AGENTS));
 
+const runItem = kind => `<li><button type="button" class="plain" data-run="${kind}">${escapeHtml(runLabel(kind))}</button></li>`;
+
+export const runMenu = () => `<ul class="run-menu">${RUN_MENU.map(runItem).join('')}</ul>`;
+
 const ask = async (method, pathname) => {
   const answer = await fetch(`/api${pathname}`, { method });
   const body = await answer.json();
@@ -54,23 +59,29 @@ const parsed = text => {
 };
 
 // Opens one view at a time below the status row, as the mod opens its popovers; `changed` redraws the row's buttons.
-export const mountViews = ({ popover, notice, changed }) => {
+export const mountViews = ({ popover, toast: say, changed }) => {
   let open;
-  const say = text => {
-    notice.textContent = text;
-  };
   const show = html => {
     popover.innerHTML = html;
   };
   const loads = {
     settings: async () => show(settingsView(await ask('GET', '/settings'))),
     scheduled: async () => show(scheduledView(await ask('GET', '/agents'))),
+    // The menu takes the keys, as the mod rings its first item.
+    menu: async () => {
+      show(runMenu());
+      popover.querySelector('button')?.focus();
+    },
   };
   const load = () => loads[open]?.().catch(error => show(empty(`tf ${error.message}`)));
   const close = () => {
+    const hadKeys = popover.contains(document.activeElement);
     open = undefined;
     popover.hidden = true;
     popover.replaceChildren();
+    if (hadKeys) {
+      popover.parentElement.focus({ preventScroll: true });
+    }
     changed();
   };
   const select = view => {
@@ -99,7 +110,17 @@ export const mountViews = ({ popover, notice, changed }) => {
     }));
     say(`tf: ${message}`);
   };
+  // The mod's words for a run it started or couldn't; the loop's reason stays out of the toast.
+  const dispatch = async kind => {
+    close();
+    const answer = await fetch(`/api/dispatch?kind=${kind}`, { method: 'POST' }).catch(() => undefined);
+    say(answer?.ok ? `tf: started a ${kind} run on main` : `tf: couldn't start a ${kind} run`);
+  };
   popover.addEventListener('click', event => {
+    const picked = event.target.closest('[data-run]');
+    if (picked) {
+      return dispatch(picked.dataset.run);
+    }
     const toggled = event.target.closest('[data-toggle]');
     if (toggled) {
       return save(toggled.dataset.toggle, toggled.getAttribute('aria-checked') !== 'true');

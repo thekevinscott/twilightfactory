@@ -1,0 +1,14 @@
+target = "pr"
+commit = "ac096b6f"
+level = 0
+comment = """
+An issue counts as blocked again only when GitHub says so, or right after its agent wrote `blocked-by.md` and tf linked the blocker. tf no longer keeps its own list of issues it has seen open to hold an issue blocked when GitHub reports it free (#2167, undoing that part of #2162).
+
+Why: that list was in-memory state deciding whether an agent starts, and it covered for a bug in how tf reads GitHub rather than fixing it. The bug is fixed in gh in this same pull request.
+
+Flagged because it changes what the issue machine treats as blocked. If the gh fix misses a case, an issue could again start a second agent while its blocker is open, as #2151, #2152, #2155 and #2156 did.
+
+Check that no blocked issue starts an agent while one of its blockers is open. The #2162 flag in `.tf/review/38dcbe85` describes the behaviour this removes.
+"""
+source = "issue #2167"
+created = 2026-12-09T16:01:31Z
