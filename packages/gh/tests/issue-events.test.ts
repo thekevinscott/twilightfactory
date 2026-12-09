@@ -203,6 +203,38 @@ test('a new issue that gains a blocked-by link fires edited, though GitHub did n
   expect(seen.map(({ type, data }) => [type, (data as gh.Issue).number, (data as gh.Issue).blockedBy])).toEqual([['issues.edited', 1, 1]]);
 });
 
+/**
+ * An issue can be blocked, unblocked and blocked again with its title and body unchanged, so each move carries content an earlier edit already
+ * carried. Each move must still fire, or tf keeps the issue blocked after its last blocker closes, or unblocked after it gains one (#2168, #2167).
+ */
+test('an issue blocked and unblocked twice fires edited on every move', async () => {
+  const { hub, state, requested } = setup();
+  const filed = new Date(Date.now() - 1000).toISOString();
+  const blockedBy = (count: number) => ({ blocked_by: count, total_blocked_by: 1, blocking: 0, total_blocking: 0 });
+  // The cursor starts at issue 2's update, so issue 1 drops out of later lists.
+  state.issues = [issue(1, { created_at: filed, updated_at: filed }), issue(2, { updated_at: now() })];
+  const seen: gh.GitHubEvent[] = [];
+  hub.on('issues', event => void seen.push(event));
+  await requested();
+  seen.length = 0;
+  for (const count of [1, 0, 1, 0]) {
+    const before = seen.length;
+    state.issues = [issue(1, { created_at: filed, updated_at: filed, issue_dependencies_summary: blockedBy(count) }), issue(2, { updated_at: filed })];
+    // biome-ignore lint/performance/noAwaitInLoops: each move must be polled before the next
+    await requested(4);
+    if (seen.length === before) {
+      break;
+    }
+  }
+  await hub.stop();
+  expect(seen.map(({ type, data }) => [type, (data as gh.Issue).number, (data as gh.Issue).blockedBy])).toEqual([
+    ['issues.edited', 1, 1],
+    ['issues.edited', 1, 0],
+    ['issues.edited', 1, 1],
+    ['issues.edited', 1, 0],
+  ]);
+});
+
 /** The blocked-by check is one request per poll, never one per issue, so many new issues don't drain the rate limit (#1747). */
 test('one poll makes at most one blocked-by request, however many new issues are open', async () => {
   const { hub, state, requests } = setup();
