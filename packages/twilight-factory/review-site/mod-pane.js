@@ -119,7 +119,7 @@ const issueRow = ({ issue, epic }, open, fading, now) => {
   const prCell = span('pr', pr, hasPullRequest(issue) ? style : { dimColor: Boolean(pr) });
   const title = span('title', row(issue), style);
   return [
-    `<div class="${['issue-row', epic === undefined ? '' : 'sub', start === undefined ? '' : 'fading', tone(style)].filter(Boolean).join(' ')}" data-number="${issue.number}">`,
+    `<div class="${['issue-row', epic === undefined ? '' : 'sub', start === undefined ? '' : 'fading', tone(style)].filter(Boolean).join(' ')}" data-number="${issue.number}" tabindex="0">`,
     disclosure,
     lead(emojiOf(issue), dotOf(issue, now), style, dotStyle(issue, style), working(issue)),
     epic === undefined ? '' : `<span class="indent">${SUB_INDENT}</span>`,
