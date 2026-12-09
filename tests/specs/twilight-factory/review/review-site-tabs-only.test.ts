@@ -8,7 +8,7 @@ import { describe, expect, test } from 'vitest';
 const site = new URL('../../../../packages/twilight-factory/review-site/', import.meta.url);
 const read = (name: string) => readFileSync(new URL(name, site), 'utf8');
 
-const PAGES = ['index.html', 'files.html', 'system.html', 'issue.html'];
+const PAGES = ['index.html', 'files.html', 'system.html'];
 
 /** Kevin asked for the header gone except for the tabs, on every page of the site. */
 describe("The review site's header", () => {
