@@ -1,33 +1,19 @@
 import type { AgentReportInput, AgentReportResult, EngineInterface, Register } from 'claude-code';
 
-import { runsGhOrPush } from '../worker/runs-gh.mjs';
+import { runsGhOrPush, runsTests, skipsHook } from '../worker/runs-gh.mjs';
 import { onSampleRepo } from '../worker/sample-repo.mjs';
 import { isWorkerType } from './worker';
 
 // tf delivers its agents' work, so they may neither run gh nor push. Matched by name as well as type: an agent the
 // model starts for an issue is general-purpose, and tf-worker's own hook never runs on it (#1131).
 export const TF_AGENT = /^(?:(?:issue|pr) #\d+|agent [\w.-]+)$/;
-const TESTS = /(?:^|[;&|\n(`]|\$\()\s*(?:\w+=\S*\s+)*(?:just\s+test|(?:pnpm|pnpx|npx)\s+(?:exec\s+)?(?:vitest|test)|vitest)(?:\s|$)/;
-// The pre-commit hook is the only lint check (#1833). Quoted text and heredoc bodies are content, not flags (#1256).
-const HEREDOC = /(?<head><<-?\s*(?<quote>["']?)(?<tag>\w+)\k<quote>[^\n]*)\n(?<body>[\s\S]*?)\n\s*\k<tag>\s*(?:\n|$)/g;
-const QUOTED = /\\[\s\S]|'[^']*'?|"(?:[^"\\]|\\[\s\S])*"?/g;
-const NO_VERIFY = /(?:^|[\s;&|(`])git(?:\s+-[cC]\s+\S+|\s+--?[\w-]+(?:=\S+)?)*\s+commit[^;&|\n)]*?\s(?:--no-verify|-[a-zA-Z]*n[a-zA-Z]*)(?=[\s;&|)]|$)/;
-const LEFTHOOK_OFF = /(?:^|[\s;&|(`])LEFTHOOK=(?:0|false)(?=[\s;&|)]|$)/;
-const unquoted = (command: string) =>
-  command
-    .replace(/(?<=LEFTHOOK=)(?<quote>["'])(?<value>0|false)\k<quote>/g, '$<value>')
-    .replace(HEREDOC, '$<head>\n')
-    .replace(QUOTED, "''");
-const skipsHook = (command: string) => {
-  const ran = unquoted(command);
-  return NO_VERIFY.test(ran) || LEFTHOOK_OFF.test(ran);
-};
 // The QA agent stages situations on the sample repo itself (agents/qa/system.md, #1248); tf's own repo stays off limits.
 const QA_AGENT = 'agent qa';
 const REASON =
   'tf-worker: no gh and no git push. Commit your work; tf pushes it. To say something on a pull request, write comment.md next to the state file; on an issue, commit a review file.';
 // A hook fires on every hand-back; a memory rule only when the orchestrator recalls it (#1244).
 const NO_TESTS = 'tf-worker: a subagent runs no tests; only the fixer runs the suite. Leave the spec to the agent that started you.';
+// The pre-commit hook is the only lint check (#1833).
 const NO_SKIP = 'tf-worker: commit through the pre-commit hook: no --no-verify, -n or LEFTHOOK=0. Fix what it finds instead.';
 const PREMISE = "tf: before you file or relay this report, check its premise against Kevin's decisions. Where they conflict, the agent is wrong.";
 
@@ -53,7 +39,7 @@ async function tfAncestry($: EngineInterface, agentId: string) {
 }
 
 async function refusal($: EngineInterface, found: { agent: Agent; subagent: boolean }, command: string) {
-  if (found.subagent && TESTS.test(command)) {
+  if (found.subagent && runsTests(command)) {
     return NO_TESTS;
   }
   if (skipsHook(command)) {
