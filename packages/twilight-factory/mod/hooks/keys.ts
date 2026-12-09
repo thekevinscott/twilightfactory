@@ -1,12 +1,11 @@
 import { atom, read } from 'claude-code';
 import type { EngineInterface, Register } from 'claude-code';
 
-import { askStart, startAgent } from './agents';
+import { askStart } from './agents';
 import { clearBusy, markBusy } from './busy';
 import { FAILED, runOk } from './failure';
 import { cliPath } from './format';
 import { epicAt, toggleClosed, toggleEpic } from './epics';
-import { startable } from './issue';
 import { openIssue } from './issue-list';
 import { PANE, TITLE, ringCell, session } from './pane';
 import { refusal } from './session';
@@ -89,17 +88,10 @@ export function agentKey($: EngineInterface, ringed: string | undefined, { liste
     void claimIssue($, issue.number);
     return true;
   }
-  // Taken even when no agent starts, or the a goes on to the prompt (#938).
-  void startOrSay($, repo, issues, issue).catch(() => undefined);
+  // Taken even when no agent starts, or the a goes on to the prompt (#938). Started on the session's hooks, as in an
+  // opened issue: under load this hook can run late and lose the start (#2092).
+  askStart(issue.number, { repo, issues, pullRequests: issue.pullRequests ?? [] });
   return true;
-}
-
-async function startOrSay($: EngineInterface, repo: string | undefined, issues: Issue[], issue: Issue) {
-  if (repo && session.cwd && startable(issues, issue.number, await $.agent.list())) {
-    await startAgent($, session.cwd, issue.number);
-  } else if ((issue.pullRequests ?? []).length > 0) {
-    $.ui.toast(`tf: no agent: a pull request closes #${issue.number}`);
-  }
 }
 
 // x on the list's row `ringed` closes that issue and the open pull requests that close it (#1057). Whether the key was taken.
