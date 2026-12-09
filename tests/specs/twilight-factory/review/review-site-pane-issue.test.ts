@@ -1,6 +1,7 @@
 /**
  * The review site opens an issue inside its tf pane, the right column, from the issue's list row, the way the mod's
- * issue view takes over its pane; back returns to the list. The standalone `/issues/<N>` page is gone (#2119).
+ * issue view takes over its pane; back returns to the list. The standalone `/issues/<N>` page is gone (#2119). A click
+ * on a row only rings it, as in the mod, and Enter opens it (#2245).
  */
 import { type ChildProcess, spawn } from 'node:child_process';
 import { existsSync, writeFileSync } from 'node:fs';
@@ -77,10 +78,18 @@ const openSite = async () => {
 
 const pane = (page: Page) => page.locator('section.pane[aria-label="tf"] .mod-pane');
 
-/** A click on a row swaps the list for that issue in the same pane, with start agent; back brings the list back. */
-test('A click on an issue row opens the issue in the tf pane, and back returns to the list', async () => {
+/**
+ * A click on a row rings it and keeps the list, as a click does in the mod (#873, #969); Enter then opens that issue in
+ * the same pane, with start agent, and back brings the list back (#2245).
+ */
+test('A click on an issue row rings it, Enter opens the issue in the tf pane, and back returns to the list', async () => {
   const page = await openSite();
   await pane(page).locator('.issue-row[data-number="6"] .title').click();
+  await pane(page).locator('.issue-row.ringed[data-number="6"]').waitFor({ timeout: WAIT_MS });
+  expect(await pane(page).locator('.issue-view').count()).toBe(0);
+  expect(await pane(page).locator('.issue-row').count()).toBe(2);
+
+  await page.keyboard.press('Enter');
   const heading = pane(page).locator('.issue-view h2');
   await heading.waitFor({ timeout: WAIT_MS });
   expect(await heading.textContent()).toBe('#6 Nobody yet');
