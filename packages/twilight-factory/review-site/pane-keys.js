@@ -2,6 +2,7 @@ import { commandBar, discussPrompt, epicOf, isEpic, issueAt, rowOf, startable } 
 import { hasPullRequest, issueList, listRows, statusRow } from '/mod-pane.js';
 import { mountViews } from '/mod-pane-views.js';
 import { issueSlot } from '/pane-issue.js';
+import { releaseButton } from '/pane-release.js';
 import { closedSince, FADE_MS, fadeColor, HOLD_MS, SPIN_MS, spinFrame } from '/pane-motion.js';
 
 const ARROWS = { ArrowUp: -1, ArrowDown: 1 };
@@ -52,7 +53,7 @@ export const mountPane = (section, { pollMs = 3000 } = {}) => {
     shown.paint(list, snapshot.issues ?? []);
   };
   const draw = () => {
-    row.innerHTML = statusRow(snapshot, views?.opened(), ring);
+    row.innerHTML = statusRow(snapshot, views?.opened(), ring, release.releasing());
     drawList();
     const moving = justClosed.length > 0 || section.querySelector('[data-spin]') !== null;
     if (moving && ticking === undefined) {
@@ -86,6 +87,7 @@ export const mountPane = (section, { pollMs = 3000 } = {}) => {
     const answer = await fetch(path, { method: 'POST' }).catch(() => undefined);
     tell(answer?.ok ? done : failed);
   };
+  const release = releaseButton({ changed: draw, tell });
   const stops = () => ['status', ...rows().map(({ issue, epic, toggle }) => (toggle ? `closed:${epic}` : `#${issue.number}`))];
   const ringAt = key => {
     ring = key;
@@ -226,6 +228,8 @@ export const mountPane = (section, { pollMs = 3000 } = {}) => {
     const view = event.target.closest('[aria-expanded]');
     if (view) {
       views.select(view.dataset.action);
+    } else if (event.target.closest('[data-action=release]')) {
+      release.cut(snapshot.release);
     }
   });
   section.addEventListener('click', event => {

@@ -33,4 +33,6 @@ export interface LoopReads {
   start?: (number: number) => Promise<object>;
   // The review site's pane closes an issue and the pull requests it names, as the mod's x does (#2104).
   close?: (number: number, pullRequests: number[]) => Promise<object>;
+  // The review site's pane cuts the release its button offers at `sha`, as the mod's does (#2252).
+  release?: (sha: string) => Promise<object>;
 }

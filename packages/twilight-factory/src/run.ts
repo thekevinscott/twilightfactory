@@ -9,7 +9,7 @@ import { timing } from './config.js';
 import { tfCore } from './core.js';
 import { githubRepo } from './github-repo.js';
 import { PAUSED } from './rate-limit.js';
-import { drillIssue, report, snapshot, trainsOn } from './state.js';
+import { cutRelease, drillIssue, report, snapshot, trainsOn } from './state.js';
 import { closedIssues } from './pane-issues.js';
 import { githubToken } from './token.js';
 import { afterPullRunning } from './worktrees.js';
@@ -162,6 +162,7 @@ export const run = (cwd: string) => {
       await (await import('./close.js')).closeIssue(cwd, number, pullRequests, async () => core.gitHub());
       return { number };
     },
+    release: async (sha: string) => ({ message: await cutRelease(cwd, sha, async () => core.gitHub()) }),
     system: async () => {
       const { github, repo } = await core.heldGitHub('first');
       return (await import('./system-view.js')).systemView(cwd, github, repo);
