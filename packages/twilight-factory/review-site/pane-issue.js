@@ -4,6 +4,7 @@ import { issueView } from '/issue.js';
 const LOADING = 'Loading…';
 // The mod's label for a failed read; the loop's own words never reach the page (#835).
 const READ_FAILED = 'tf crashed';
+const START_FAILED = `no agent: ${READ_FAILED}`;
 
 const empty = text => `<p class="empty">${escapeHtml(text)}</p>`;
 
@@ -60,9 +61,9 @@ export const issueSlot = ({ changed }) => {
         () => {
           asked = 'agent asked';
         },
-        error => {
+        () => {
           asked = undefined;
-          refused = opened === number ? `no agent: ${error.message}` : undefined;
+          refused = opened === number ? START_FAILED : undefined;
         },
       );
     if (opened === number) {
