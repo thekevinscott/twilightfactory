@@ -6,8 +6,8 @@ import { isAncestor, MAIN, runOf } from './train-refs.js';
 type GitHub = ReturnType<typeof gh.client>;
 
 // Comments are read only for a lone member whose run failed and whose fix train main has passed, the one case they decide.
-export const fixTrainInput = async (cwd: string, github: GitHub, repo: string, ref: string, pulls: number[], headSha: string) => {
-  const found = await gh.headRun(github, repo, headSha, TRAIN_WORKFLOW);
+export const fixTrainInput = async (cwd: string, github: GitHub, repo: string, ref: string, pulls: number[], headSha: string, known?: gh.Run | null) => {
+  const found = known === undefined ? await gh.headRun(github, repo, headSha, TRAIN_WORKFLOW) : known;
   const run = runOf(found);
   const current = await isAncestor(cwd, MAIN, ref);
   const [only] = pulls;
