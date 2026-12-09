@@ -1,10 +1,9 @@
+/** Adding claim to an issue starts its agent within seconds, not at the next once-a-minute tick (#1333). */
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, test, vi } from 'vitest';
 import { issueMachines } from '../../../../packages/twilight-factory/src/issue-machines.ts';
 import { checkout, fakeGitHub, repo } from '../implementors/fakes.ts';
-
-// #1333: claim on an issue starts its agent within seconds, not at the next once-a-minute tick.
 
 type Handler = (event: { type: string; key: string; data: unknown; via: 'poll' }) => unknown;
 
@@ -35,6 +34,9 @@ const issue = (number: number, labels: string[] = []) => ({
   url: `https://github.com/${repo}/issues/${number}`,
 });
 
+/**
+ * The claim event itself reruns the issue's machine, so Kevin doesn't wait up to a minute after asking for an agent.
+ */
 test('An issue labeled claim gets its agent started without waiting for the next tick', async () => {
   const { cwd } = checkout();
   const source = events();

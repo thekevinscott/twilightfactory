@@ -1,12 +1,13 @@
+/**
+ * A file browser on the review site, like GitHub's Code tab: folders and files at main's head with a breadcrumb, a
+ * folder's README below its list, highlighted source with numbered, linkable lines, and markdown rendered with a toggle
+ * to its source (#1629).
+ */
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { type Browser, chromium, type Page } from 'playwright-core';
 import { afterAll, beforeAll, expect, onTestFinished, test } from 'vitest';
-
-// #1629: a file browser on the review site, like GitHub's Code tab: folders and files at main's head with a breadcrumb,
-// a folder's README below its list, highlighted source with numbered, linkable lines, and markdown rendered with a
-// toggle to its source.
 
 const WAIT_MS = 15_000;
 
@@ -71,6 +72,10 @@ const entries = async (page: Page, first: string) => {
   return page.locator('.entries a').allInnerTexts();
 };
 
+/**
+ * The browser shows main's head, not the working tree, so an uncommitted draft never appears. Folders sort before
+ * files, as on GitHub.
+ */
 test("The files page lists main's folders with a breadcrumb and README, and opens a file with numbered, highlighted lines", async () => {
   const { page } = await openSite();
   await page.getByRole('link', { name: 'files' }).click();
@@ -101,6 +106,7 @@ test("The files page lists main's folders with a breadcrumb and README, and open
   expect(await page.locator('nav.crumbs').textContent()).toMatch(/src\s*\/\s*main\.ts/);
 }, 45_000);
 
+/** A `#L` link can be shared, so opening one in a fresh page marks that line and only that line. */
 test('A line number links to its line with #L, and opening that link marks the line', async () => {
   const { url, page } = await openSite();
   await page.goto(new URL('files/src/main.ts', url).href);
@@ -117,6 +123,7 @@ test('A line number links to its line with #L, and opening that link marks the l
   expect(await other.locator('table.source tr.selected').count()).toBe(1);
 }, 45_000);
 
+/** Markdown reads best rendered, but Kevin sometimes needs the raw text, so one toggle switches between the two. */
 test('A markdown file renders, and a toggle shows its source', async () => {
   const { url, page } = await openSite();
   await page.goto(new URL('files/docs/guide.md', url).href);
