@@ -255,8 +255,9 @@ export const setup = (options: Partial<gh.GHOptions> = {}): Setup => {
   // Resolves once `count` more requests have gone out and what they found has been handled.
   const requested = async (count = 1) => {
     const before = fake.requests.length;
+    // A poll's GraphQL query waits out the second the client leaves between queries.
     // biome-ignore lint/suspicious/noMisplacedAssertion: a helper that only runs inside tests
-    await vi.waitFor(() => expect(fake.requests.length).toBeGreaterThanOrEqual(before + count));
+    await vi.waitFor(() => expect(fake.requests.length).toBeGreaterThanOrEqual(before + count), { timeout: 5000 });
     await hub.idle();
   };
   return { hub, state: fake.state, requests: fake.requests, requested };

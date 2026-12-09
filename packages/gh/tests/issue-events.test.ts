@@ -131,8 +131,8 @@ test('issues carry how many open issues block them, and a change in that fires e
   seen.length = 0;
   const at = now();
   state.issues = [issue(1, { updated_at: at, issue_dependencies_summary: { blocked_by: 1, total_blocked_by: 1, blocking: 0, total_blocking: 0 } }), issue(2)];
-  // Issue 2 lost its blocker, which the list since the cursor shows too.
-  await vi.waitFor(() => expect(seen).toHaveLength(2));
+  // Issue 2 lost its blocker, which the list since the cursor shows too. Issue 1's blockers cost a second query, a second after the first.
+  await vi.waitFor(() => expect(seen).toHaveLength(2), { timeout: 5000 });
   await hub.stop();
   expect(seen.map(({ type, data }) => [type, (data as gh.Issue).number, (data as gh.Issue).blockedBy]).toSorted()).toEqual([
     ['issues.edited', 1, 1],
@@ -274,7 +274,8 @@ test('issue events name their open blockers, read in one query per poll', async 
   seen.length = 0;
   state.blockers.set(1, [5]);
   state.issues[0] = issue(1, { created_at: filed, updated_at: filed, issue_dependencies_summary: blockedBy(1) });
-  await vi.waitFor(() => expect(seen).toHaveLength(1));
+  // The client leaves a second between GraphQL queries.
+  await vi.waitFor(() => expect(seen).toHaveLength(1), { timeout: 5000 });
   await hub.stop();
   expect(blockers()).toEqual({ 1: [5] });
   expect(requests.filter(({ url }) => url.includes('/dependencies/'))).toEqual([]);
