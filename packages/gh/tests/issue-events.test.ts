@@ -220,7 +220,6 @@ test('an issue blocked and unblocked twice fires edited on every move', async ()
   for (const count of [1, 0, 1, 0]) {
     const before = seen.length;
     state.issues = [issue(1, { created_at: filed, updated_at: filed, issue_dependencies_summary: blockedBy(count) }), issue(2, { updated_at: filed })];
-    // biome-ignore lint/performance/noAwaitInLoops: each move must be polled before the next
     await requested(4);
     if (seen.length === before) {
       break;
