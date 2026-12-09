@@ -1,3 +1,10 @@
+/**
+ * A subagent the session started itself, then tf took over, still marks its issue's worktree done (#1990).
+ *
+ * A subagent named `issue #91` that the session started on its own works in the session's folder, not the issue's
+ * worktree. tf's start request takes it over, and when it answers, the worktree's state file must say complete, or tf
+ * never delivers its commits.
+ */
 import { execFileSync } from 'node:child_process';
 import { createWriteStream, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -8,12 +15,9 @@ import { test } from 'curtaincall/vitest';
 import { expect, onTestFinished, vi } from 'vitest';
 import { startClaude } from '../../claude-code.ts';
 
-// #1990: a subagent named `issue #91` that the session started itself works in the session's folder, not the issue's
-// worktree. tf's start request takes it over, and when it answers, the worktree's state file says complete, so tf
-// delivers its commits.
-
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 
+/** Takes over a running `issue #91` subagent with a start request, then checks the worktree's state file once it answers (#1990). */
 test("A start request that takes over a running subagent marks the worktree's state file complete when it answers", async ({ terminal }) => {
   const { log } = await proxyRequests();
   const cwd = gitRepo();
