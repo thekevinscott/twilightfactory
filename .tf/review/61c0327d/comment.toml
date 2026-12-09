@@ -1,0 +1,6 @@
+target = "pr"
+commit = "97986d75"
+level = 3
+comment = "The train that held only this pull request failed on one epics pane spec: the ring moved to the row above #90 after a newer issue joined the list. This pull request changes only the QA guard's command parsing, which the pane never runs, and the same spec passed on Actions at this head (run 48237802065). So nothing was changed for it; the pull request rides the next train with main merged in. Flagged because the spec looks flaky (#2026 tried to fix the same timing). Check whether it fails again on other trains."
+source = "pr #2072"
+created = 2026-12-09T05:42:32Z
