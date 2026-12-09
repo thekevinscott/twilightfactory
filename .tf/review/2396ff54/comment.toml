@@ -1,0 +1,9 @@
+target = "file"
+commit = "093f66ac"
+file = "packages/twilight-factory/mod/hooks/loop.ts"
+line = 87
+column = 1
+level = 3
+comment = "The mod now passes GIT_AUTHOR_*, GIT_COMMITTER_* and GIT_CONFIG_* to the loop. Specs inherit the runner's env through curtaincall, so the exact-sequence loop specs (tf-mod-loop-env, tf-mod-loop-ssh-restart) would differ on a box whose shell sets those vars, like the cc wrapper's. CI sets none, so they hold there."
+source = "issue #1910"
+created = 2026-12-09T00:42:38Z
