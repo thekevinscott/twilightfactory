@@ -278,3 +278,8 @@ export const treeRows = (issues: Issue[], open: number[], withClosed: number[]):
   }
   return rows;
 };
+
+// The status row's menu: a plain run on main. Measured runs stay off it (#957).
+export const RUN_MENU = ['plain'] as const;
+
+export const runLabel = (key: string) => `trigger ${key} run`;
