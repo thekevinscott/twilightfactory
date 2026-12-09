@@ -41,6 +41,21 @@ test.each<[string, Partial<TrainInput>, string]>([
   ["a failed train with a rider's new commit is rebuilt", { feeders: [feeder('a2')], train: { ...riding, ci: 'failure' } }, 'BUILD'],
   ['a failed train whose rider closed is rebuilt', { feeders: [], train: { ...riding, ci: 'failure' } }, 'BUILD'],
   [
+    "a failed train splits its other riders before one rider's new commit rebuilds it",
+    { feeders: [feeder('a'), feeder('b2'), feeder('c')], train: { ...riding, ci: 'failure', riders: ['a', 'b', 'c'] } },
+    'WAIT',
+  ],
+  [
+    'a failed train whose other riders stay is not rebuilt when one rider closes',
+    { feeders: [feeder('a'), feeder('c')], train: { ...riding, ci: 'failure', riders: ['a', 'b', 'c'] } },
+    'WAIT',
+  ],
+  [
+    'a failed train is rebuilt once all its riders have left',
+    { feeders: [feeder('a2'), feeder('d')], train: { ...riding, ci: 'failure', riders: ['a', 'b'] } },
+    'BUILD',
+  ],
+  [
     'a failed train does not retry a PR the last build left out',
     { feeders: [feeder('a'), feeder('b')], train: { ...riding, ci: 'failure', leftOut: ['b'] } },
     'WAIT',

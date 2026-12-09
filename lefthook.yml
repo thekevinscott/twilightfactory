@@ -4,7 +4,7 @@ pre-commit:
       glob: "*.{js,mjs,cjs,ts,mts,cts,json,jsonc,md,css,html}"
       # Writes the format and safe fixes into the staged files and re-stages them, so no commit is left unformatted (#1831).
       stage_fixed: true
-      run: node_modules/.bin/biome check --write --no-errors-on-unmatched --files-ignore-unknown=true {staged_files}
+      run: bash .lefthook/lint-staged.sh {staged_files}
 
 pre-push:
   commands:

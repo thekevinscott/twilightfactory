@@ -1,6 +1,7 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { parsePatch, type StructuredPatchHunk } from 'diff';
+import { marked } from 'marked';
 
 export interface DiffLine {
   kind: 'add' | 'del' | 'ctx';
@@ -13,12 +14,19 @@ export interface DiffHunk {
   newStart: number;
   lines: DiffLine[];
 }
-// `lines` is the file at the commit, so the page can reveal the unchanged lines around a hunk.
+// `lines` is the file at the commit, so the page can reveal the unchanged lines around a hunk. A markdown file also
+// carries its rendered HTML, which the card shows by default (#1928).
 export interface DiffFile {
   path: string;
   hunks: DiffHunk[];
   lines: string[];
+  markdown?: string;
 }
+
+const MARKDOWN = /\.(?:md|markdown)$/i;
+
+export const withMarkdown = (file: DiffFile): DiffFile =>
+  MARKDOWN.test(file.path) && file.lines.length > 0 ? { ...file, markdown: marked.parse(file.lines.join('\n'), { async: false }) } : file;
 
 const AROUND = 3;
 const KINDS: Record<string, DiffLine['kind']> = { '+': 'add', '-': 'del', ' ': 'ctx' };

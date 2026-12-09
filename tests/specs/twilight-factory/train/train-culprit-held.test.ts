@@ -90,7 +90,7 @@ const answering = (heads: Heads, train: string) => {
     if (pathname.endsWith('/pulls/40')) {
       return { ...listedPull(40, 'train', train, true), body: 'A train.' };
     }
-    if (pathname.endsWith('/actions/workflows/tests.yml/runs')) {
+    if (pathname.endsWith('/actions/workflows/train-tests.yml/runs')) {
       return {
         total_count: 1,
         workflow_runs: [

@@ -113,7 +113,7 @@ const answering = (heads: Head[], trainHead: string) =>
     if (pathname.endsWith('/graphql')) {
       return graphql(heads, String(body?.query));
     }
-    if (pathname.endsWith('/actions/workflows/tests.yml/runs')) {
+    if (pathname.endsWith('/actions/workflows/train-tests.yml/runs')) {
       return { total_count: 1, workflow_runs: searchParams.get('head_sha') === trainHead ? [failedRun(trainHead)] : [] };
     }
     if (pathname.endsWith('/pulls')) {

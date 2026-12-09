@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, test } from 'vitest';
 import { journalRequests, requestAgent } from '../../../../packages/twilight-factory/src/agent-requests.ts';
-import { scheduledAgents, scheduledStep } from '../../../../packages/twilight-factory/src/scheduled-agents.ts';
+import { mainFailing, scheduledAgents, scheduledStep } from '../../../../packages/twilight-factory/src/scheduled-agents.ts';
 import { checkout, fakeGitHub, git, repo } from './fakes.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '../../../..');
@@ -256,4 +256,13 @@ test('A fire while main is failing waits, unless the agent runs while main is fa
   const running = setup(true);
   expect(await scheduledStep(running.context, { ...QA, runWhileFailing: true }, NOW)).toBe('NEW_RUN');
   expect(running.readState()).toEqual({ state: 'not-started', tries: 0, due: DUE });
+});
+
+// #1935: tf files no red issue since #1809, so main counts as failing when its last completed tests run failed.
+test("A fire waits when main's last tests run failed and no red issue is open", async () => {
+  const { context, stateFile } = setup();
+  const inputs: Record<string, unknown> = { 'main.completed_run': { id: 7, status: 'completed', conclusion: 'failure' }, 'main.red_issues': [] };
+  const first = (async (type: string) => inputs[type]) as Parameters<typeof mainFailing>[0];
+  expect(await scheduledStep({ ...context, failing: () => mainFailing(first) }, QA, NOW)).toBe('WAIT');
+  expect(existsSync(stateFile)).toBe(false);
 });

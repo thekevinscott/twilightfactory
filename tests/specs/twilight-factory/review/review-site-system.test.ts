@@ -142,7 +142,7 @@ const setUp = () => {
       ]),
     );
     write(dir, 'graphql#PullRequestDetails.json', { data: { repository: details } });
-    write(dir, `${repo}/actions/workflows/tests.yml/runs?head_sha=${train}.json`, trainRun);
+    write(dir, `${repo}/actions/workflows/train-tests.yml/runs?head_sha=${train}.json`, trainRun);
     write(dir, `${repo}/actions/workflows/train-tests.yml/runs?head_sha=${fix}.json`, run(fix, 'completed', 'failure'));
     return dir;
   };
