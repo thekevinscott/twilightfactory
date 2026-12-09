@@ -172,6 +172,9 @@ export const trainTick = async ({ cwd, github, repo, config = () => loadConfig(c
     cwd,
     listed.map(({ number }) => number),
   );
+  const fixTrains = pulls.filter(pull => isTrain(pull) && pull.head !== TRAIN_BRANCH);
+  // Released before the build, so a culprit freed by main moving on rides the train rebuilt for that main.
+  await releaseHeld(cwd, await heldBranches(cwd, new Set(fixTrains.map(({ head }) => head))), ref => membersOf(cwd, ref, listed));
   const regular = new Set(
     await regularTrainPulls(
       cwd,
@@ -202,12 +205,9 @@ export const trainTick = async ({ cwd, github, repo, config = () => loadConfig(c
   if (state === 'WAIT' && open && train?.ci === 'failure' && !train.behind) {
     await unloadFailedTrain({ cwd, github, repo }, open.headSha, train.riders, listed);
   }
-  const fixTrains = pulls.filter(pull => isTrain(pull) && pull.head !== TRAIN_BRANCH);
   for (const pull of fixTrains) {
     await tickFixTrain({ cwd, github, repo }, pull, listed);
   }
-  const held = await heldBranches(cwd, new Set(fixTrains.map(({ head }) => head)));
-  await releaseHeld(cwd, held, ref => membersOf(cwd, ref, listed));
 };
 
 // Several riders split into two fix trains; a lone one, the culprit, is held at the failed head.

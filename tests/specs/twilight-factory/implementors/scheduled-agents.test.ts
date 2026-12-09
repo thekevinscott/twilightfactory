@@ -266,3 +266,11 @@ test("A fire waits when main's last tests run failed and no red issue is open", 
   expect(await scheduledStep({ ...context, failing: () => mainFailing(first) }, QA, NOW)).toBe('WAIT');
   expect(existsSync(stateFile)).toBe(false);
 });
+
+/** Under trains tf runs no tests on main (#1924), so its last run is stale and main counts as passing (#1956). */
+test("Under trains, a fire runs even when main's last tests run failed", async () => {
+  const { context } = setup();
+  const inputs: Record<string, unknown> = { 'main.completed_run': { id: 7, status: 'completed', conclusion: 'failure' } };
+  const first = (async (type: string) => inputs[type]) as Parameters<typeof mainFailing>[0];
+  expect(await scheduledStep({ ...context, failing: () => mainFailing(first, true) }, QA, NOW)).toBe('NEW_RUN');
+});
