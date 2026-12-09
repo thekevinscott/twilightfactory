@@ -1,4 +1,5 @@
 import { escapeHtml } from '/html.js';
+import { fadeColor, spinFrame } from '/pane-motion.js';
 
 // tf's mod pane drawn from the loop's snapshot, as mod/hooks/status-row.tsx, issue-list.tsx and columns.tsx draw it in
 // the terminal (#2103). The mod's helpers import Claude Code's engine, so the labels are kept here in step with them.
@@ -6,6 +7,7 @@ import { escapeHtml } from '/html.js';
 const FULL = '●';
 const EMPTY = '◯';
 const ROBOT = '🤖';
+const AT_WORK = '🤖';
 const SETTINGS_ICON = '⚙';
 const REVIEW = 'review';
 const SEPARATOR = ' · ';
@@ -89,12 +91,15 @@ const progressText = ({ done, total }) => {
   return `${'▰'.repeat(filled)}${'▱'.repeat(PROGRESS_CHUNKS - filled)} ${done}/${total}`;
 };
 
-// A theme name from the mod's Text props, as a class.
-const tone = ({ color, dimColor } = {}) => [color ? `tone-${color}` : '', dimColor ? 'dim' : ''].filter(Boolean).join(' ');
+// A theme name from the mod's Text props, as a class. A fading row's colour is drawn inline instead.
+const tone = ({ color, dimColor } = {}) => [color && !color.startsWith('#') ? `tone-${color}` : '', dimColor ? 'dim' : ''].filter(Boolean).join(' ');
 
-const span = (name, text, style) => `<span class="${[name, tone(style)].filter(Boolean).join(' ')}">${escapeHtml(text)}</span>`;
+const fadeAttrs = ({ color, fade } = {}) => (fade === undefined ? '' : ` data-fade="${fade}" style="color: ${color}"`);
 
-const lead = (emoji, dot, style = {}, dotTone = style) => span('emoji', emoji, style) + span('dot', dot, dotTone);
+const span = (name, text, style, extra = '') =>
+  `<span class="${[name, tone(style)].filter(Boolean).join(' ')}"${fadeAttrs(style)}${extra}>${escapeHtml(text)}</span>`;
+
+const lead = (emoji, dot, style = {}, dotTone = style, spin = false) => span('emoji', emoji, style) + span('dot', dot, dotTone, spin ? ' data-spin' : '');
 
 const statusDot = ({ main }, icon) => {
   if (main?.running) {
@@ -147,9 +152,18 @@ export const statusRow = snapshot => {
   ].join('');
 };
 
-const rowIcon = issue => (issue.status && STATUS_ICONS[issue.status]) ?? issue.icon ?? (issue.state === 'closed' ? '✓' : '');
+// The loop marks a row working only while its agent's process lives, so the row shows the robot and a spinning dot as
+// the mod's row does for a live agent (#2123).
+const working = issue => issue.state === 'open' && (issue.atWork === true || issue.status === 'WORKING');
 
-const unclaimed = issue => issue.state === 'open' && rowIcon(issue) === STATUS_ICONS.UNCLAIMED;
+const rowIcon = issue => {
+  if (working(issue)) {
+    return AT_WORK;
+  }
+  return (issue.status && STATUS_ICONS[issue.status]) ?? issue.icon ?? (issue.state === 'closed' ? '✓' : '');
+};
+
+const unclaimed = issue => issue.state === 'open' && !working(issue) && rowIcon(issue) === STATUS_ICONS.UNCLAIMED;
 
 const inReview = issue => issue.state === 'open' && issue.status === 'PR';
 
@@ -164,6 +178,9 @@ const DOT_COLORS = {
 const dotStyle = (issue, style) => {
   if (style.color) {
     return style;
+  }
+  if (working(issue)) {
+    return { color: 'suggestion' };
   }
   if (unclaimed(issue) || inReview(issue)) {
     return { dimColor: true };
@@ -216,21 +233,29 @@ const closedToggle = (epic, shown) => {
   ].join('');
 };
 
-const issueRow = ({ issue, epic }, open) => {
-  const style = { dimColor: issue.state === 'closed' };
+const dotOf = (issue, now) => {
+  if (working(issue)) {
+    return spinFrame(now);
+  }
+  return unclaimed(issue) ? EMPTY : FULL;
+};
+
+const issueRow = ({ issue, epic }, open, fading, now) => {
+  const start = fading.get(issue.number);
+  const style = start === undefined ? { dimColor: issue.state === 'closed' } : { color: fadeColor(start, now), dimColor: false, fade: issue.number };
   const pr = pullRequestLabel(issue);
   const disclosureClass = ['plain', 'disclosure', tone(style)].filter(Boolean).join(' ');
   const disclosure = isEpicRow(issue, epic)
-    ? `<button type="button" class="${disclosureClass}" data-epic="${issue.number}">${open.has(issue.number) ? '▾' : '▸'}</button>`
+    ? `<button type="button" class="${disclosureClass}" data-epic="${issue.number}"${fadeAttrs(style)}>${open.has(issue.number) ? '▾' : '▸'}</button>`
     : '<span class="disclosure"></span>';
   const count = issue.progress ? ` (${issue.progress.done}/${issue.progress.total})` : '';
   const note = issue.note ? span('note', `  ${issue.note}`, { dimColor: true }) : '';
   const prCell = span('pr', pr, hasPullRequest(issue) ? style : { dimColor: Boolean(pr) });
   const title = span('title', `#${issue.number} ${issue.title}${count}`, style);
   return [
-    `<div class="${['issue-row', epic === undefined ? '' : 'sub', tone(style)].filter(Boolean).join(' ')}" data-number="${issue.number}">`,
+    `<div class="${['issue-row', epic === undefined ? '' : 'sub', start === undefined ? '' : 'fading', tone(style)].filter(Boolean).join(' ')}" data-number="${issue.number}">`,
     disclosure,
-    lead(unclaimed(issue) ? '' : rowIcon(issue), unclaimed(issue) ? EMPTY : FULL, style, dotStyle(issue, style)),
+    lead(unclaimed(issue) ? '' : rowIcon(issue), dotOf(issue, now), style, dotStyle(issue, style), working(issue)),
     epic === undefined ? '' : `<span class="indent">${SUB_INDENT}</span>`,
     `<span class="text">${title}${note}</span>`,
     prCell,
@@ -238,50 +263,21 @@ const issueRow = ({ issue, epic }, open) => {
   ].join('');
 };
 
-export const issueList = (snapshot, open, withClosed) => {
-  const rows = treeRows(snapshot.issues ?? [], open, withClosed);
+// A closed row that is fading wins over a lagging read that still lists it open, and keeps its place newest first.
+const listed = (issues, closed) => {
+  const fadingNow = new Set(closed.map(({ issue }) => issue.number));
+  return [...issues.filter(({ number }) => !fadingNow.has(number)), ...closed.map(({ issue }) => issue)];
+};
+
+export const issueList = (snapshot, open, withClosed, closed = [], now = Date.now()) => {
+  const fading = new Map(closed.map(({ issue, start }) => [issue.number, start]));
+  const rows = treeRows(listed(snapshot.issues ?? [], closed), open, withClosed);
   if (rows.length === 0) {
     return '';
   }
   const header = '<div class="list-header"><span class="issue-header dim">Issue</span><span class="pr-header dim">PR</span></div>';
-  const body = rows.map(each => (each.toggle ? closedToggle(each.issue, withClosed.has(each.issue.number)) : issueRow(each, open)));
+  const body = rows.map(each => (each.toggle ? closedToggle(each.issue, withClosed.has(each.issue.number)) : issueRow(each, open, fading, now)));
   return `<hr class="rule" />${header}${body.join('')}`;
 };
 
-export const paneView = (snapshot, open, withClosed) => `${statusRow(snapshot)}${issueList(snapshot, open, withClosed)}`;
-
-// Polls tf's snapshot into `section`; a click on an epic's disclosure or its closed toggle opens or shuts it, kept in
-// this page alone as the pane keeps it in its session.
-export const mountPane = (section, { pollMs = 3000 } = {}) => {
-  const open = new Set();
-  const withClosed = new Set();
-  let snapshot = { issues: [] };
-  const draw = () => {
-    section.innerHTML = paneView(snapshot, open, withClosed);
-  };
-  const flip = (set, number) => {
-    if (!set.delete(number)) {
-      set.add(number);
-    }
-    draw();
-  };
-  section.addEventListener('click', event => {
-    const epic = event.target.closest('[data-epic]');
-    if (epic) {
-      flip(open, Number(epic.dataset.epic));
-    }
-    const closed = event.target.closest('[data-closed]');
-    if (closed) {
-      flip(withClosed, Number(closed.dataset.closed));
-    }
-  });
-  const load = async () => {
-    const answer = await fetch('/api/state').catch(() => undefined);
-    const body = answer ? await answer.json().catch(() => undefined) : undefined;
-    snapshot = answer?.ok && body ? body : { issues: snapshot.issues, error: body?.error ?? "tf isn't running" };
-    draw();
-  };
-  const poll = () => load().finally(() => setTimeout(poll, pollMs));
-  draw();
-  poll();
-};
+export const paneView = (snapshot, open, withClosed, closed, now) => `${statusRow(snapshot)}${issueList(snapshot, open, withClosed, closed, now)}`;
