@@ -267,7 +267,7 @@ test("A fire waits when main's last tests run failed and no red issue is open", 
   expect(existsSync(stateFile)).toBe(false);
 });
 
-// #1956: under trains tf runs no tests on main (#1924), so its last run is stale and main counts as passing.
+/** Under trains tf runs no tests on main (#1924), so its last run is stale and main counts as passing (#1956). */
 test("Under trains, a fire runs even when main's last tests run failed", async () => {
   const { context } = setup();
   const inputs: Record<string, unknown> = { 'main.completed_run': { id: 7, status: 'completed', conclusion: 'failure' } };
