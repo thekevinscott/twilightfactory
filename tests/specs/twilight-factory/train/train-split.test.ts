@@ -53,7 +53,7 @@ const repos = (pulls: number[]) => {
   git(author, 'push', '-q', 'origin', 'HEAD:train');
   git(dir, 'clone', '-q', origin, checkout);
   writeFileSync(path.join(checkout, '.twilightfactory.toml'), 'merge = "train"\n');
-  return { origin, checkout, heads, train: git(author, 'rev-parse', 'HEAD') };
+  return { origin, author, checkout, heads, train: git(author, 'rev-parse', 'HEAD') };
 };
 
 const listedPull = (number: number, ref: string, sha: string, autoMerge: boolean) => ({
@@ -137,6 +137,22 @@ test('Under merge = train, one tick on a failed train of two pull requests creat
   await trainTick({ cwd: checkout, github: github.github, repo });
   expect(branchHead(origin, 'train-fix-12')).not.toBe('');
   expect(branchHead(origin, 'train-fix-15')).not.toBe('');
+});
+
+/**
+ * A failed run is never retried (#1961), so main moving right after a failed train must not rebuild it with the same
+ * pull requests. The next tick splits it into fix trains and leaves `train` at the head that failed (#2273).
+ */
+test('Under merge = train, a failed train of two pull requests splits even when main moved after it failed', async () => {
+  const { origin, author, checkout, heads, train } = repos([12, 15]);
+  git(author, 'checkout', '-q', '-B', 'next', 'origin/main');
+  commit(author, 'later.txt');
+  git(author, 'push', '-q', 'origin', 'HEAD:main');
+  const github = answering(heads, train);
+  await trainTick({ cwd: checkout, github: github.github, repo });
+  expect(branchHead(origin, 'train-fix-12')).not.toBe('');
+  expect(branchHead(origin, 'train-fix-15')).not.toBe('');
+  expect(branchHead(origin, 'train')).toBe(train);
 });
 
 /**
