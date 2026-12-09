@@ -1,0 +1,9 @@
+target = "file"
+commit = "b5a7aefe"
+file = "packages/twilight-factory/mod/hooks/agent-requests.ts"
+line = 97
+column = 1
+level = 0
+comment = "When tf takes over an agent that was already running under the issue's name, such as one the orchestrator started, its finish now marks the issue's worktree as done, so tf pushes its commits and opens the pull request (#1990). Before, tf looked for the agent's state in the folder the agent ran in, the main checkout, and never found it, so #1981 sat as working forever. Flagged because the mod now keeps an in-memory note of which worktree each agent it started belongs to, close to the no-stored-state rule (the same kind of note it already keeps for agents that end before they are recorded). If the mod reloads while such an agent runs, the note is lost and that agent's finish goes unrecorded again; tf then waits for the 20-minute idle check to restart it. Check that agents the orchestrator starts by hand get delivered."
+source = "issue #1990"
+created = 2026-12-09T02:32:24Z
