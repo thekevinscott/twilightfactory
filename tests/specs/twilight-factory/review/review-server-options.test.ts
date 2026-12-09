@@ -54,6 +54,17 @@ test('The review server listens on the host and port set under [review.server] a
 }, 20_000);
 
 /**
+ * Port 0 lets the system pick a free port at bind time, so servers started side by side never clash with each other or
+ * with an open connection's port. Review specs picked a random port and flaked on trains when two met (#2342).
+ */
+test('With port 0 under [review.server], the review server listens on a free port and prints its URL', async () => {
+  const cwd = repoWith({ '.twilightfactory.toml': `[review.server]\nhost = "${HOST}"\nport = 0\n` });
+  const url = await firstLine(cwd);
+  expect(url).toMatch(new RegExp(`^http://${HOST.replaceAll('.', '\\.')}:[1-9]\\d*/$`));
+  expect((await fetch(url)).headers.get('x-tf-review')).toBe('1');
+}, 20_000);
+
+/**
  * Running `tf review-server` twice reuses the server already up on the configured host rather than starting a second
  * one.
  */
