@@ -1,0 +1,9 @@
+target = "file"
+commit = "a7e598c9"
+file = "packages/twilight-factory/src/pane-read.ts"
+line = 1
+column = 1
+level = 3
+comment = "The review site can now read everything the mod pane draws in one call, /api/pane: the state (status row, issue and pull-request rows, epics, failures), the settings and the scheduled agents (#2102). It joins the same three reads of tf's loop the mod already uses, so the two draw from one source. Flagged because the mod itself still makes those three reads apart rather than through /api/pane; I left the mod alone to keep this change small. If a later change adds a part to the mod's pane without adding it here, the browser copy misses it. Check that the browser page built on this, later in the epic, draws the same rows as the mod."
+source = "issue #2102"
+created = 2026-12-09T14:25:45Z

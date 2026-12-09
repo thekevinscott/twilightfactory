@@ -72,44 +72,66 @@
   }
 
   .message {
+    display: grid;
+    grid-template-columns: 1.5ch minmax(0, 1fr);
+    column-gap: 1ch;
     margin: 0;
-    padding-block: 0.5rem;
-    padding-inline: 0.75rem;
-    border: 1px solid var(--rule);
-    border-radius: 6px;
-    background: var(--paper);
-    font-size: 0.88rem;
+    padding-block: 0.15rem;
+    font: 0.85rem / 1.5 var(--mono);
     white-space: pre-wrap;
     overflow-wrap: anywhere;
   }
 
-  .message.user {
-    align-self: flex-end;
-    max-inline-size: 85%;
-    border-color: rgb(255 181 71 / 45%);
+  .message::before {
+    content: "⏺";
   }
 
+  .message.user {
+    padding-block: 0.35rem;
+    padding-inline-end: 0.5rem;
+    background: rgb(255 255 255 / 6%);
+    color: var(--muted);
+  }
+
+  .message.user::before {
+    content: ">";
+    text-align: end;
+  }
+
+  .message.error::before,
   .message.error {
     color: rgb(255 90 61);
   }
 
   .chat form {
     display: grid;
-    gap: 0.5rem;
+    grid-template-columns: 1.5ch minmax(0, 1fr) auto;
+    column-gap: 1ch;
+    align-items: start;
     margin-block-start: 0.75rem;
+    padding-block: 0.4rem;
+    padding-inline: 0.5rem;
+    border: 1px solid var(--rule);
+    border-radius: 6px;
+    font: 0.85rem / 1.5 var(--mono);
+  }
+
+  .chat form::before {
+    content: ">";
+    text-align: end;
   }
 
   .chat textarea {
     inline-size: 100%;
-    padding: 0.5rem;
-    border: 1px solid var(--rule);
-    border-radius: 4px;
-    background: rgb(5 4 14 / 70%);
+    padding: 0;
+    border: 0;
+    outline: none;
+    background: transparent;
     color: var(--ink);
-    font: 0.88rem / 1.4 var(--sans);
+    font: inherit;
   }
 
   .chat form button {
-    justify-self: end;
+    align-self: end;
   }
 }

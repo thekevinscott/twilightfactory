@@ -134,6 +134,7 @@ export const run = (cwd: string) => {
       },
     },
     agents: async () => (await scheduledModule()).listScheduledAgents(cwd),
+    runAgent: async (name: string) => (await scheduledModule()).requestScheduledRun(cwd, name),
     test: async (sha: string, args: string[]) => {
       const [{ testRemotely }, { github, repo }, events] = await Promise.all([import('./test-run.js'), core.gitHub(), core.testEvents()]);
       return testRemotely({ cwd, github, repo, events }, sha, args);

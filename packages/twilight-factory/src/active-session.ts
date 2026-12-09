@@ -5,12 +5,13 @@ import { connect } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
+import { paneRead } from './pane-read.js';
 import { githubRepo } from './github-repo.js';
 import { answerWarnings } from './main-label.js';
 import { BUILD_MS, latest } from './latest-build.js';
 import { LOOP_HOST, listenPort, portFor } from './loop-port.js';
 import { answerReviewSite } from './review-api.js';
-import type { ChatAsk } from './review-chat.js';
+import type { LoopReads } from './loop-reads.js';
 
 // One Claude Code session per repository writes: the oldest whose tf-session unit runs. tf's loop answers
 // for it over HTTP on a Unix socket, and derives it from systemd on every call, so a restart changes nothing.
@@ -50,40 +51,7 @@ export const activeSession = async (repo: string): Promise<string | undefined> =
   return sessions.sort((a, b) => a.started - b.started)[0]?.pid;
 };
 
-// What the loop reads with its own client, so `tf state` and `tf status` cost no reads of their own (#1158).
-export interface LoopReads {
-  state: () => Promise<object>;
-  status: () => Promise<string[]>;
-  issue?: (number: number) => Promise<object>;
-  // The loop's first read. The socket listens before it ends, so state and issue wait for it (#1667).
-  ready?: Promise<unknown>;
-  prompt?: (kind: 'issue' | 'pr', number: number) => Promise<object>;
-  // The rest read the checkout's one dirsql instance, which is the loop's (#1474).
-  agentPrompt?: (name: string) => Promise<object>;
-  settings?: { list: () => Promise<object>; set: (key: string, value: unknown) => Promise<object> };
-  // `tf test`: runs the specs `args` name on GitHub Actions at `sha` and answers once the run ends (#1650).
-  test?: (sha: string, args: string[]) => Promise<object>;
-  agents?: () => Promise<object[]>;
-  reviews?: {
-    list: () => Promise<object[]>;
-    image: (hash: string, name: string) => Promise<string | undefined>;
-    mark: (hash: string) => Promise<{ found: boolean; url?: string }>;
-    // Answers once the review files change past `seen`, so the review site pushes them to its page (#1482).
-    changed: (seen: number) => Promise<number>;
-    // The flagged commit's diff, read from git (#1504).
-    diff: (hash: string) => Promise<object>;
-    // A `target = "pr"` review's merged pull request, read from GitHub only when its card shows (#1507).
-    pullRequest?: (hash: string) => Promise<object | undefined>;
-  };
-  // A folder or file at main's head, for the review site's files page (#1629, #1965).
-  files?: (path: string) => Promise<object | undefined>;
-  // Claude Code in the checkout, for the review page's chat (#1628).
-  chat?: (ask: ChatAsk) => Promise<object>;
-  // The trains and the pull requests riding them, for the review site's system tab (#1926).
-  system?: () => Promise<object>;
-  // The review site's issue page starts an agent by claiming the issue, so tf's machines start it (#2105).
-  start?: (number: number) => Promise<object>;
-}
+export type { LoopReads } from './loop-reads.js';
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
@@ -208,6 +176,10 @@ export const serveActiveSession = (repo: string, reads?: LoopReads, { buildMs = 
   if (agents) {
     readsAt.set('/agents', async () => ({ agents: await agents() }));
   }
+  const runAgent = reads?.runAgent;
+  if (runAgent) {
+    postsAt.set('/agents/run', url => runAgent(param(url, 'name')));
+  }
   const reviews = reads?.reviews;
   if (reviews) {
     readsAt.set('/reviews', reviews.list);
@@ -216,6 +188,10 @@ export const serveActiveSession = (repo: string, reads?: LoopReads, { buildMs = 
   const system = reads?.system;
   if (system) {
     readsAt.set('/system', system);
+  }
+  const answerState = readsAt.get('/state');
+  if (answerState) {
+    readsAt.set('/pane', paneRead(answerState, settings?.list, agents));
   }
   const handler: RequestListener = async (req, res) => {
     const reply = (status: number, body: object) => {
