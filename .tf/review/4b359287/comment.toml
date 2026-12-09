@@ -1,0 +1,6 @@
+target = "pr"
+commit = "002d8111"
+level = 2
+comment = "The review site now looks like Claude Code: the chat sits in a column on the left of every page (review, files and system), and the pages themselves sit on the right, drawn in monospace on a plain dark background with Claude Code's orange and its rounded prompt box (#2100). Flagged because the colours are my guess at Claude Code's dark theme, and the files and system pages now carry the chat too, which the issue implies but does not say. The old twilight gradient is gone; the masthead and skyline stay. Check the site in a browser and say if the colours or the chat on the files page are off."
+source = "issue #2100"
+created = 2026-12-09T14:26:23Z
