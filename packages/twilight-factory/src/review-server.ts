@@ -29,7 +29,6 @@ const urlHost = (host: unknown) => {
 
 const FILES_PAGE = /^\/files(?:\/|$)/;
 const SYSTEM_PAGE = /^\/system\/?$/;
-const PANE_PAGE = /^\/pane\/?$/;
 
 // Every `/files/<path>` is the one file browser page, which reads its path from the URL.
 const filesPage: Plugin = {
@@ -42,9 +41,6 @@ const filesPage: Plugin = {
       }
       if (SYSTEM_PAGE.test(pathname)) {
         req.url = '/system.html';
-      }
-      if (PANE_PAGE.test(pathname)) {
-        req.url = '/pane.html';
       }
       next();
     });

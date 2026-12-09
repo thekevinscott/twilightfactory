@@ -73,7 +73,7 @@ const openSite = async () => {
   return page;
 };
 
-const pane = (page: Page) => page.locator('.chat .mod-pane');
+const pane = (page: Page) => page.locator('section.pane[aria-label="tf"] .mod-pane');
 
 /** A click on a row swaps the list for that issue in the same pane, with start agent; back brings the list back. */
 test('A click on an issue row opens the issue in the tf pane, and back returns to the list', async () => {

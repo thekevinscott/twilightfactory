@@ -1,6 +1,7 @@
 import { escapeHtml } from '/html.js';
 import { issueView } from '/issue.js';
-import { paneView, statusRow } from '/mod-pane.js';
+import { issueList, statusRow } from '/mod-pane.js';
+import { mountViews } from '/mod-pane-views.js';
 
 const LOADING = 'Loading…';
 
@@ -22,7 +23,8 @@ const answered = async answer => {
 };
 
 // Polls tf's snapshot into `section`; a click on an epic's disclosure or its closed toggle opens or shuts it, kept in
-// this page alone as the pane keeps it in its session. A row's click or Enter swaps the list for that issue, as the
+// this page alone as the pane keeps it in its session. The robot and gear open their views outside what a poll redraws.
+// A row's click or Enter swaps the list for that issue, as the
 // mod's issue view takes over its pane, and back or Esc returns to the list (#2119).
 export const mountPane = (section, { pollMs = 3000 } = {}) => {
   const open = new Set();
@@ -33,18 +35,24 @@ export const mountPane = (section, { pollMs = 3000 } = {}) => {
   let detail;
   let failure;
   let asked;
+  section.innerHTML =
+    '<div class="pane-status"></div><p class="pane-notice dim" aria-live="polite"></p><div class="pane-popover" hidden></div><div class="pane-list"></div>';
+  const [row, notice, popover, list] = section.children;
+  let views;
   const draw = () => {
+    row.innerHTML = statusRow(snapshot, views?.opened());
     if (opened === undefined) {
-      section.innerHTML = paneView(snapshot, open, withClosed);
+      list.innerHTML = issueList(snapshot, open, withClosed);
       return;
     }
-    section.innerHTML = `${statusRow(snapshot)}<hr class="rule" /><div class="issue-view">${issueBody(detail, snapshot.issues ?? [], failure)}</div>`;
-    const start = section.querySelector('[data-start]');
+    list.innerHTML = `<hr class="rule" /><div class="issue-view">${issueBody(detail, snapshot.issues ?? [], failure)}</div>`;
+    const start = list.querySelector('[data-start]');
     if (start && asked) {
       start.disabled = true;
       start.textContent = asked;
     }
   };
+  views = mountViews({ popover, notice, changed: draw });
   const flip = (set, number) => {
     if (!set.delete(number)) {
       set.add(number);
@@ -77,7 +85,7 @@ export const mountPane = (section, { pollMs = 3000 } = {}) => {
     const number = opened;
     opened = undefined;
     draw();
-    section.querySelector(`.issue-row[data-number="${number}"]`)?.focus();
+    list.querySelector(`.issue-row[data-number="${number}"]`)?.focus();
   };
   const start = async number => {
     asked = 'starting agent…';
@@ -97,7 +105,13 @@ export const mountPane = (section, { pollMs = 3000 } = {}) => {
       draw();
     }
   };
-  section.addEventListener('click', event => {
+  row.addEventListener('click', event => {
+    const view = event.target.closest('[aria-expanded]');
+    if (view) {
+      views.select(view.dataset.action);
+    }
+  });
+  list.addEventListener('click', event => {
     const epic = event.target.closest('[data-epic]');
     if (epic) {
       flip(open, Number(epic.dataset.epic));
@@ -116,16 +130,16 @@ export const mountPane = (section, { pollMs = 3000 } = {}) => {
       void start(opened);
       return;
     }
-    const row = event.target.closest('.issue-row');
-    if (row) {
-      show(Number(row.dataset.number));
+    const issue = event.target.closest('.issue-row');
+    if (issue) {
+      show(Number(issue.dataset.number));
     }
   });
-  section.addEventListener('keydown', event => {
-    const row = event.key === 'Enter' && !event.target.closest('button') && event.target.closest('.issue-row');
-    if (row) {
+  list.addEventListener('keydown', event => {
+    const issue = event.key === 'Enter' && !event.target.closest('button') && event.target.closest('.issue-row');
+    if (issue) {
       event.preventDefault();
-      show(Number(row.dataset.number));
+      show(Number(issue.dataset.number));
     }
   });
   document.addEventListener('keydown', event => {

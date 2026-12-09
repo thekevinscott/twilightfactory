@@ -129,10 +129,7 @@
     outline: 1px solid var(--muted);
   }
 
-  /* The chat sits below in the same 100vh column, so a long issue scrolls in place. */
   .mod-pane .issue-view {
-    max-block-size: 50vh;
-    overflow-y: auto;
     white-space: normal;
   }
 
@@ -159,5 +156,66 @@
   .mod-pane .issue-view .comment h3 {
     margin-block: 0.75rem 0;
     font: 600 0.85rem var(--mono);
+  }
+
+  .mod-pane button.plain[aria-expanded="true"] {
+    outline: 1px solid rgb(255 181 71);
+  }
+
+  .mod-pane .pane-notice {
+    margin: 0;
+    white-space: normal;
+  }
+
+  .mod-pane .pane-notice:empty {
+    display: none;
+  }
+
+  .mod-pane .pane-popover {
+    margin-block: 0.3rem;
+    padding-block: 0.4rem;
+    padding-inline: 0.6rem;
+    border: 1px solid var(--rule);
+    border-radius: 6px;
+    white-space: normal;
+  }
+
+  .mod-pane .settings,
+  .mod-pane .scheduled {
+    display: grid;
+    gap: 0.2rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .mod-pane .setting {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+  }
+
+  .mod-pane .setting button,
+  .mod-pane .scheduled-agent {
+    background: none;
+    border: none;
+    color: var(--ink);
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .mod-pane .scheduled-agent {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    inline-size: 100%;
+    padding-block: 0.1rem;
+    padding-inline: 0;
+    text-align: start;
+  }
+
+  .mod-pane .scheduled-agent .next {
+    color: var(--muted);
   }
 }
