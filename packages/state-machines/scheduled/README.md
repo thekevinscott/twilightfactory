@@ -18,7 +18,7 @@ Inputs:
 - whether a run is going: the state file exists, and the run is not complete, or its pull request is still open, or it made no commits and something is left in `.state/issues/` (GitHub)
 - the state file's `due`, the fire the last run answered; none when the agent never ran
 - the time
-- whether main's tests are failing: main's last completed `tests.yml` run did not pass (GitHub)
+- whether main's tests are failing: main's last completed `tests.yml` run did not pass (GitHub); never under trains
 - `agent.json`'s `runWhileFailing` (git)
 
 The machine only runs for a folder in `agents/<name>/`; a tick starts there.
@@ -51,7 +51,7 @@ Decisions:
 - The merged brief covers main's first-parent history since the last run's `due`, or the 25 hours before this run's fire when there is none. A train's merge lands each pull request it carried; any other commit on main landed without a train. tf reads the pull requests' and issues' bodies from GitHub's lists of recent ones, two reads per run, so a pull request missing from them shows its commit subject alone. `.state/merged/brief.md` ranks them: flags at level 0 or 1, state machine changes, changed or deleted specs and those without a train first, then by size, docs-only last. Each one's diff is `.state/merged/<number>.diff`.
 - Cron times are UTC, so a run doesn't move with the host's time zone.
 - By default a fire while main's tests are failing waits until main is green, then starts one run (#1625). An agent with `"runWhileFailing": true` runs on its cron regardless. A run already going carries on either way.
-- Main counts as failing while its last completed `tests.yml` run did not pass (#1935). tf files no issue for a failing main (#1809), so the run itself is the signal. tf reads it from the main machine's inputs.
+- Main counts as failing while its last completed `tests.yml` run did not pass (#1935). tf files no issue for a failing main (#1809), so the run itself is the signal. tf reads it from the main machine's inputs. Under `merge = "train"` tf runs no tests on main (#1924), so main always counts as passing (#1956).
 
 ## API
 
