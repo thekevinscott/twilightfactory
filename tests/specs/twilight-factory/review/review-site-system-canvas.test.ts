@@ -56,7 +56,7 @@ const SYSTEM = {
 // The loop is stubbed at the browser, so the page draws exactly this view.
 const openSystem = async () => {
   const cwd = gitRepo();
-  writeFileSync(path.join(cwd, '.twilightfactory.toml'), `[review.server]\nport = ${45_000 + Math.floor(Math.random() * 5000)}\n`);
+  writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
   const url = await serve(cwd);
   const page: Page = await browser.newPage({ viewport: { width: 1600, height: 1000 } });
   onTestFinished(() => page.close());
