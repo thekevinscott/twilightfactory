@@ -62,8 +62,10 @@ const ringClass = (ring, key) => (ring === key ? ' ringed' : '');
 
 const viewButton = (view, name, inner, opened) => button(view, inner, ` aria-label="${name}" aria-expanded="${opened === view}"`);
 
-// Main's word shows in an HTML tooltip on hover or focus rather than in the row (#2185).
-const statusDot = (dot, word) => `<span class="status-dot" tabindex="0">${dot}<span class="tooltip" role="tooltip">${escapeHtml(word)}</span></span>`;
+// Main's word shows in an HTML tooltip on hover or focus rather than in the row (#2185). The dot opens the run menu, as
+// the word's button did; it is no <button>, so the row's buttons stay release, robot and settings.
+const statusDot = (dot, word) =>
+  `<span class="status-dot" role="button" tabindex="0" data-action="status">${dot}<span class="tooltip" role="tooltip">${escapeHtml(word)}</span></span>`;
 
 export const statusRow = (snapshot, opened, ring) => {
   const parts = statusParts(snapshot);

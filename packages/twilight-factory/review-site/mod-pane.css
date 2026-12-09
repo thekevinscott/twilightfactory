@@ -58,7 +58,7 @@
 
   .mod-pane .status-dot {
     flex: none;
-    cursor: default;
+    cursor: pointer;
   }
 
   .mod-pane .status-dot:focus-visible {
