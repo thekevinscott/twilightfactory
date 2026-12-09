@@ -2,8 +2,8 @@
  * The review site's mod pane takes the mod pane's keys (#2104), part of the epic that makes the site a browser copy of
  * Claude Code with the pane. Up from an empty prompt takes the pane, the arrows move its ring, Enter opens the issue in
  * the pane (#2119), and the row keys start an agent, close, discuss and expand as mod/hooks/keys.ts does, through tf's
- * loop at /api. A click opens a row's issue too, back leaves that row ringed, and the command bar under the list does
- * each key's work, so the mouse reaches all of it.
+ * loop at /api. A click rings a row, as in the mod (#2245), and the command bar under the list does each key's work, so
+ * the mouse reaches all of it.
  */
 import { type ChildProcess, spawn } from 'node:child_process';
 import { mkdtempSync, writeFileSync } from 'node:fs';
@@ -175,20 +175,18 @@ describe('The browser pane takes the mod pane keys', () => {
   }, 60_000);
 });
 
-/** The mouse: a click opens a row's issue, back leaves the row ringed, and the command bar does the row keys. */
-test('A click opens a row, back rings it and the command bar does its keys', async () => {
+/** The mouse: a click rings a row and stays on the list, as in the mod (#2245), and the command bar does the row keys. */
+test('A click rings a row and the command bar does its keys', async () => {
   const { page, posted } = await openSite();
   await page.locator('.mod-pane .issue-row[data-number="6"] .title').click();
-  expect(await openedIssue(page)).toBe('#6 Nobody yet');
-  await page.locator('.mod-pane .issue-view [data-back]').click();
   expect(await ringed(page)).toEqual(['#6']);
+  expect(await page.locator('.mod-pane .issue-view').count()).toBe(0);
   expect(await page.locator('.mod-pane .command-bar button').allInnerTexts()).toEqual(['a start an agent', 'x close']);
   await page.locator('.mod-pane .command-bar button[data-key="a"]').click();
   await expect.poll(() => posted.map(({ url }) => url), { timeout: WAIT_MS }).toEqual(['/api/issues/6/start']);
 
   await page.locator('.mod-pane .issue-row[data-number="9"] .title').click();
-  expect(await openedIssue(page)).toBe('#9 An epic');
-  await page.locator('.mod-pane .issue-view [data-back]').click();
+  expect(await ringed(page)).toEqual(['#9']);
   await page.locator('.mod-pane .command-bar button[data-key="e"]').click();
   expect(await rowNumbers(page)).toEqual(['9', '10', '8', '6', '5']);
 }, 60_000);
