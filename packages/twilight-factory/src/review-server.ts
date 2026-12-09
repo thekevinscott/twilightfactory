@@ -47,6 +47,37 @@ const filesPage: Plugin = {
   },
 };
 
+// The URL tf prints carries the loop's key in its path, so it stays a base other paths join onto. A page load trades
+// it for a cookie the proxy passes on with every write; an /api call under it carries it as that cookie (#2148).
+const KEYED = /^\/k\/(?<key>[0-9a-f]+)(?<rest>\/.*)$/;
+
+const keyCookie = (port: number): Plugin => ({
+  name: 'tf-key-cookie',
+  configureServer(server) {
+    server.middlewares.use((req: IncomingMessage, res: ServerResponse, next: () => void) => {
+      const url = new URL(req.url ?? '/', 'http://tf');
+      const { key, rest } = KEYED.exec(url.pathname)?.groups ?? {};
+      if (key === undefined || rest === undefined) {
+        return next();
+      }
+      const cookie = `tf-review-${port}=${key}`;
+      if (rest.startsWith('/api/')) {
+        req.url = rest + url.search;
+        req.headers.cookie = req.headers.cookie ? `${req.headers.cookie}; ${cookie}` : cookie;
+        return next();
+      }
+      res.writeHead(302, { 'set-cookie': `${cookie}; Path=/; HttpOnly; SameSite=Strict`, location: rest + url.search });
+      res.end();
+    });
+  },
+});
+
+// Undefined when no loop answers: the site then has nothing to write to.
+const loopKey = async (repo: string | undefined) => {
+  const answer = repo === undefined ? undefined : await askLoop(repo, 'GET', '/key').catch(() => undefined);
+  return answer?.status === 200 ? (answer.body.key as string) : undefined;
+};
+
 const NO_LOOP = JSON.stringify({ error: "tf isn't running" });
 
 const noLoop = (res: ServerResponse) => res.writeHead(503, { 'content-type': 'application/json' }).end(NO_LOOP);
@@ -107,15 +138,15 @@ export const reviewServer = async (checkout: string) => {
   const options: ServerOptions = (await loadConfig(checkout).catch(() => undefined))?.review?.server ?? {};
   const port = options.port ?? reviewPort(checkout);
   const url = `http://${urlHost(options.host)}:${port}/`;
+  const repo = await githubRepo(checkout).catch(() => undefined);
   if (!(await serving(url))) {
-    const repo = await githubRepo(checkout).catch(() => undefined);
     const server = await createServer({
       configFile: false,
       root: fileURLToPath(new URL('../review-site', import.meta.url)),
       tsconfig: 'tsconfig.json',
       logLevel: 'silent',
       clearScreen: false,
-      plugins: repo === undefined ? [filesPage, noRepo] : [filesPage],
+      plugins: repo === undefined ? [filesPage, noRepo] : [keyCookie(port), filesPage],
       server: {
         proxy: repo === undefined ? {} : { '/api': toLoop(repo) },
         // "localhost" can bind ::1 alone, while clients that resolve localhost to 127.0.0.1 get refused (#1216).
@@ -131,5 +162,6 @@ export const reviewServer = async (checkout: string) => {
     }
     await server.listen();
   }
-  process.stdout.write(`${url}\n`);
+  const key = await loopKey(repo);
+  process.stdout.write(key === undefined ? `${url}\n` : `${url}k/${key}/\n`);
 };
