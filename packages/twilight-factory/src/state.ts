@@ -122,8 +122,10 @@ const latestNote = (notes: TfNote[], shown: number, closers: number[]) =>
     .at(0);
 
 // The release button's question names what a release would cut; a failed check leaves it quiet, as tf's own pane does.
-const release = async (github: GitHub, repo: string, main?: Input) => {
-  const candidate = await gh.releaseCandidate(github, repo, main && (() => main('main.completed_run')), main && (() => main('main.head'))).catch(() => null);
+const release = async (github: GitHub, repo: string, main: Input | undefined, trains: boolean) => {
+  const candidate = await gh
+    .releaseCandidate(github, repo, main && (() => main('main.completed_run')), main && (() => main('main.head')), trains)
+    .catch(() => null);
   if (!isDue(candidate)) {
     return { due: false };
   }
@@ -136,12 +138,13 @@ const release = async (github: GitHub, repo: string, main?: Input) => {
 export const snapshot = async (cwd: string, { github, repo, main }: SignedIn) => {
   const config = await loadConfig(cwd);
   const { warning } = config;
+  const trains = config.merge === 'train';
   try {
     const [state, issues, { marks, closers, refusals }, due, notes, behind] = await Promise.all([
-      readState(github, repo, main).then(({ run, ...read }) => withProgress(github, repo, run, read)),
+      readState(github, repo, main, trains).then(({ run, ...read }) => withProgress(github, repo, run, read)),
       paneIssues(github, repo).catch((error: unknown) => ({ error: message(error) })),
       issueMarks(github, repo, cwd),
-      release(github, repo, main),
+      release(github, repo, main, trains),
       tfNotes(github, repo).catch(() => []),
       behindOrigin(cwd),
     ]);
@@ -214,10 +217,16 @@ export const drillIssue = async ({ github, repo }: SignedIn, number: number) => 
   return { ...detail, pullRequest, closingPullRequest: closing[0]?.url };
 };
 
+export const trainsOn = (cwd: string) =>
+  loadConfig(cwd).then(
+    ({ merge }) => merge === 'train',
+    () => false,
+  );
+
 // The release the button offers, cut only while it is still the one offered: main may have moved since.
 export const cutRelease = async (cwd: string, sha: string) => {
   const { github, repo } = await signedIn(cwd);
-  const candidate = await gh.releaseCandidate(github, repo);
+  const candidate = await gh.releaseCandidate(github, repo, undefined, undefined, await trainsOn(cwd));
   if (!isDue(candidate) || candidate.sha !== sha) {
     throw new Error(`no release due at ${sha.slice(0, 7)}`);
   }
@@ -228,9 +237,9 @@ export const cutRelease = async (cwd: string, sha: string) => {
 export const section = (title: string, lines: string[]) => (lines.length > 0 ? [`${title}:`, ...lines.map(line => `  ${line}`)] : [`${title}: none`]);
 
 // Everything at once for a status question, as lines for a chat to read.
-export const report = async ({ github, repo, main: inputs }: SignedIn) => {
+export const report = async ({ github, repo, main: inputs }: SignedIn, trains = false) => {
   const [main, issues, pullRequests, runs] = await Promise.all([
-    readState(github, repo, inputs),
+    readState(github, repo, inputs, trains),
     gh.openIssues(github, repo),
     gh.pullRequestSummaries(github, repo),
     gh.recentRuns(github, repo),

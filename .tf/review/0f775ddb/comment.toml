@@ -1,0 +1,9 @@
+target = "file"
+commit = "d5e3cc2d"
+file = "lefthook.yml"
+line = 4
+column = 1
+level = 2
+comment = "HTML now goes through `biome check`, but Biome 2.6's HTML formatter is experimental and off by default, so HTML gets lint only. Left it off rather than turn on an experimental formatter without Kevin; set `html.formatter.enabled` in biome.jsonc to format it."
+source = "issue #1949"
+created = 2026-12-09T01:33:31Z

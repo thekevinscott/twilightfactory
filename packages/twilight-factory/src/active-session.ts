@@ -71,7 +71,21 @@ export interface LoopReads {
   };
   // A folder or file at main's head, for the review site's file browser (#1629).
   files?: (path: string) => Promise<object | undefined>;
+  // The trains and the pull requests riding them, for the review site's system tab (#1926).
+  system?: () => Promise<object>;
 }
+
+// The review site's file browser and system tab.
+const siteReads = (reads: LoopReads | undefined, readsAt: Map<string, (url: URL) => Promise<object>>) => {
+  const files = reads?.files;
+  if (files) {
+    readsAt.set('/files', async url => ({ entry: (await files(url.searchParams.get('path') ?? '')) ?? null }));
+  }
+  const system = reads?.system;
+  if (system) {
+    readsAt.set('/system', system);
+  }
+};
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
@@ -208,10 +222,7 @@ export const serveActiveSession = (repo: string, reads?: LoopReads, { buildMs = 
       readsAt.set('/reviews/pull-request', async url => ({ pullRequest: (await pullRequest(param(url, 'hash'))) ?? null }));
     }
   }
-  const files = reads?.files;
-  if (files) {
-    readsAt.set('/files', async url => ({ entry: (await files(param(url, 'path'))) ?? null }));
-  }
+  siteReads(reads, readsAt);
   const handler: RequestListener = async (req, res) => {
     const reply = (status: number, body: object) => {
       res.writeHead(status, { 'content-type': 'application/json' });

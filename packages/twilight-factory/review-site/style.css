@@ -57,6 +57,7 @@
 
   main {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 1.1rem;
     max-inline-size: 62rem;
     margin-block: 2rem 4rem; margin-inline: auto;
@@ -70,6 +71,17 @@
     gap: 1rem;
     margin-block: 1.5rem 0;
     font-family: var(--mono);
+    color: var(--muted);
+  }
+
+  .show-hidden {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    margin-block: 1rem 0;
+    font-family: var(--mono);
+    font-size: 0.85rem;
     color: var(--muted);
   }
 
@@ -128,20 +140,32 @@
 
   .card header {
     display: flex;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     align-items: center;
-    gap: 0.75rem 1.25rem;
-    padding-block: 0.8rem; padding-inline: 1rem;
+    gap: 1rem;
+    padding-block: 0.4rem; padding-inline: 1rem;
     border-block-end: 1px dashed var(--rule);
+    font-family: var(--mono);
+    font-size: 0.8rem;
   }
 
+  .meta {
+    flex: 1;
+    min-inline-size: 0;
+    margin: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .meta .sep { color: var(--muted); }
+
   .stamp {
-    min-inline-size: 2.6rem;
-    padding-block: 0.15rem; padding-inline: 0.5rem;
-    border: 2px solid var(--lamp);
-    border-radius: 4px;
+    padding-block: 0; padding-inline: 0.3rem;
+    border: 1px solid var(--lamp);
+    border-radius: 3px;
     color: var(--lamp);
-    font: var(--weight) 1rem/1.2 var(--mono);
+    font: var(--weight) 0.8rem/1.2 var(--mono);
     letter-spacing: 0.08em;
     text-align: center;
   }
@@ -150,25 +174,6 @@
     background: var(--lamp);
     color: rgb(26 11 8);
   }
-
-  dl {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.4rem 1.25rem;
-    margin: 0;
-    flex: 1;
-  }
-
-  dl div { display: flex; gap: 0.4rem; align-items: baseline; }
-
-  dt {
-    color: var(--muted);
-    font-size: 0.7rem;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-  }
-
-  dd { margin: 0; font-size: 0.9rem; }
 
   code {
     font-family: var(--mono);
@@ -212,14 +217,11 @@
     border-radius: 4px;
   }
 
-  .status {
-    margin: 0;
-    color: var(--muted);
-    font-family: var(--mono);
-    font-size: 0.8rem;
-  }
+  .status { flex-shrink: 0; color: var(--muted); }
 
   .actions { display: flex; gap: 0.5rem; margin: 0; }
+
+  .verdict { display: flex; flex-shrink: 0; gap: 0.5rem; }
 
   button {
     padding-block: 0.35rem; padding-inline: 0.85rem;
@@ -231,6 +233,8 @@
     letter-spacing: 0.05em;
     cursor: pointer;
   }
+
+  .verdict button { padding-block: 0.1rem; padding-inline: 0.5rem; font-size: 0.75rem; }
 
   button:hover:not(:disabled) {
     background: rgb(255 181 71);
@@ -261,7 +265,7 @@
 
   .diff .num { inline-size: 1%; padding-block: 0; padding-inline: 0.6rem; color: var(--muted); text-align: end; }
 
-  .diff .code { padding-block: 0; padding-inline: 0.4rem; white-space: pre; }
+  .diff .code { padding-block: 0; padding-inline: 0.4rem; text-align: start; white-space: pre; }
 
   .diff .sign { display: inline-block; inline-size: 1.5ch; }
 
@@ -276,20 +280,6 @@
   .diff .expand td { padding: 0; background: rgb(167 150 255 / 8%); }
 
   .diff .expand button { inline-size: 100%; padding-block: 0.1rem; border: 0; border-radius: 0; color: var(--muted); text-align: start; }
-
-  .subject {
-    flex-basis: 100%;
-    margin: 0;
-    font-size: 1.05rem;
-  }
-
-  .subject .kind {
-    margin-inline-end: 0.4rem;
-    color: var(--muted);
-    font-size: 0.7rem;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-  }
 
   .card header a { color: inherit; text-decoration-color: var(--rule); }
 
