@@ -160,7 +160,7 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
         if (!(agentRequests && pullRequests)) {
           return;
         }
-        const launch = (name: string) => requestAgent(agentRequests, { kind: 'agent', name });
+        const launch = (name: string, model?: string) => requestAgent(agentRequests, { kind: 'agent', name, ...(model ? { model } : {}) });
         // An open red issue marks main's tests as failing.
         const failing = () =>
           inputsFor(token, repo)
