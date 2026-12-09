@@ -1,9 +1,9 @@
 target = "file"
-commit = "f37ccb93"
+commit = "02db0f86"
 file = "packages/twilight-factory/review-site/pane-issue.js"
-line = 7
+line = 9
 column = 1
-level = 2
-comment = "When the loop refuses a start agent press, the browser pane now shows `no agent: tf crashed` instead of the loop's own error text (#2278), since the mod never shows raw errors (#835). Flagged because the wording was picked without you: it reuses the pane's existing label for a failed issue read. If it reads wrong, a refusal that isn't a crash looks like one. Check that the wording suits you."
+level = 3
+comment = "When the loop refuses a start agent press, the browser pane now shows the mod's own refused-agent message, `tf: no agent on #N: <label>`, with the mod's fixed label for the kind of failure and never the loop's error text (#2278, #835). Flagged as a known gap: the loop's start answer names no kind of failure today, so every refusal in the browser reads `crashed` until the loop sends one. Check whether the loop should send a kind with its start errors."
 source = "issue #2278"
-created = 2026-12-09T22:03:24Z
+created = 2026-12-09T22:04:41Z
