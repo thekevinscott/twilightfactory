@@ -74,7 +74,7 @@ test('The review site cuts a release from the mod pane status row once confirmed
   await page.goto(url);
 
   const status = page.locator('section.pane[aria-label="tf"] .mod-pane .status-row');
-  const release = status.locator('button', { hasText: /^release/ });
+  const release = status.locator('button', { hasText: /^releas/ });
   await status.locator('button', { hasText: 'release due' }).waitFor({ timeout: WAIT_MS });
   await release.click();
 
