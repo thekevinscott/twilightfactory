@@ -1,61 +1,38 @@
-import { execFile } from 'node:child_process';
 import { mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { promisify } from 'node:util';
 import * as gh from 'twilight-gh';
 import { type Feeder, type Train, trainState } from 'twilight-train-machine';
 import { type Config, loadConfig } from './config.js';
-import { buildFixTrain, FIX_TRAIN_PREFIX, type FixTrainInput, fixTrainState, identity, splitFailedTrain } from './fix-train.js';
+import { buildFixTrain, fixTrainState, identity, splitFailedTrain } from './fix-train.js';
 import { heldBranches, heldCulprits, holdCulprit, releaseHeld } from './held-culprit.js';
+import {
+  fetchRefs,
+  git,
+  hasRef,
+  isAncestor,
+  isFeeder,
+  isTrain,
+  lines,
+  MAIN,
+  membersOf,
+  runOf,
+  TRAIN,
+  TRAIN_BRANCH,
+  TRAIN_CHECK,
+  workflowOf,
+} from './train-refs.js';
 import { regularTrainPulls } from './train-suspects.js';
 
 // One tick of the train machine under merge = "train" (packages/state-machines/train/README.md).
 
 type GitHub = ReturnType<typeof gh.client>;
 
-export const TRAIN_BRANCH = 'train';
-// The check train-tests.yml reports on a train's pull request, which main's ruleset requires under trains.
-export const TRAIN_CHECK = 'Train tests';
-export const MAIN = 'refs/remotes/origin/main';
-const TRAIN = `refs/remotes/origin/${TRAIN_BRANCH}`;
-
-const git = async (cwd: string, ...args: string[]) =>
-  (await promisify(execFile)('git', args, { cwd, maxBuffer: 64 * 1024 * 1024, env: { ...process.env, GIT_TERMINAL_PROMPT: '0' } })).stdout.trim();
-
-const lines = (text: string) => (text ? text.split('\n') : []);
-
-export const isAncestor = (cwd: string, ancestor: string, descendant: string) =>
-  git(cwd, 'merge-base', '--is-ancestor', ancestor, descendant).then(
-    () => true,
-    () => false,
-  );
-
-export const hasRef = (cwd: string, ref: string) =>
-  git(cwd, 'rev-parse', '--verify', '-q', ref).then(
-    () => true,
-    () => false,
-  );
-
 interface Pull extends Feeder {
   number: number;
   // Its head branch, recorded in its train merge so tf throughput can name its issue (#1937).
   branch: string;
 }
-
-// Main, train and the fix trains in one fetch, so a deleted fix train drops out of the suspects; then the open heads.
-const fetchRefs = async (cwd: string, pulls: number[]) => {
-  await git(cwd, 'fetch', '-q', '--prune', 'origin', `+refs/heads/main:${MAIN}`, `+refs/heads/${TRAIN_BRANCH}*:${TRAIN}*`);
-  if (pulls.length > 0) {
-    await git(cwd, 'fetch', '-q', 'origin', ...pulls.map(number => `refs/pull/${number}/head`));
-  }
-};
-
-const isTrainHead = (head: string) => head === TRAIN_BRANCH || head.startsWith(FIX_TRAIN_PREFIX);
-
-export const isFeeder = (pull: Pick<gh.OpenPull, 'base' | 'draft' | 'head'>) => pull.base === 'main' && !pull.draft && !isTrainHead(pull.head);
-
-export const isTrain = (pull: gh.OpenPull) => pull.base === 'main' && isTrainHead(pull.head);
 
 // The feeder heads merged into train since main: the second parent of each merge on train's own line.
 const riders = async (cwd: string): Promise<string[]> => {
@@ -139,28 +116,6 @@ const build = async ({ cwd, github, repo }: Context, candidates: Pull[], open: g
   }
   // tests.yml runs only on dispatch, and the train PR's check needs a run on train's new head.
   await gh.startRun(github, repo, 'plain', TRAIN_BRANCH);
-};
-
-// tf dispatches tests.yml on train; a fix train's runs come from train-tests.yml on its pull request.
-export const workflowOf = (head: string) => (head === TRAIN_BRANCH ? gh.WORKFLOW : 'train-tests.yml');
-
-export const runOf = (run: gh.Run | null): FixTrainInput['run'] => {
-  if (run === null) {
-    return 'none';
-  }
-  if (run.status !== 'completed') {
-    return 'running';
-  }
-  return gh.isRed(run) ? 'failed' : 'passed';
-};
-
-// The open feeders whose heads are in the branch and not on main.
-export const membersOf = async (cwd: string, ref: string, listed: gh.OpenPull[]) => {
-  const inside = await Promise.all(listed.map(async ({ headSha }) => (await isAncestor(cwd, headSha, ref)) && !(await isAncestor(cwd, headSha, MAIN))));
-  return listed
-    .filter((_, index) => inside[index])
-    .map(({ number }) => number)
-    .toSorted((a, b) => a - b);
 };
 
 // A fix train is split or rebuilt as fixTrainState decides. One whose members all left, as a culprit's push does, is

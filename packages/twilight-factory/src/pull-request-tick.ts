@@ -17,7 +17,7 @@ import {
   pullRequestAgent,
 } from './implementors/pull-request.js';
 import type { Config } from './config.js';
-import { isFeeder } from './train.js';
+import { isFeeder } from './train-refs.js';
 import { baseDate, keepHeads, type PullRequestFacts } from './pull-request-facts.js';
 import { knownComments, latest, newComments } from './pull-request-comments.js';
 import { culpritRun, type TrainView, trainViewOf } from './pull-request-train.js';
