@@ -63,6 +63,10 @@ async function spawnShown($: EngineInterface, cwd: string, request: Start, name:
   }
 }
 
+// The worktree each started subagent's state file is in. One a start took over, such as the orchestrator's, works in
+// the session's folder, not there (#1990).
+const worktrees = new Map<string, string>();
+
 // Names whose start is under way. A slow task read outlasts the loop's wait for `working`, and its next tick asks
 // again before the first subagent is listed (#1854).
 const starting = new Set<string>();
@@ -90,6 +94,7 @@ async function startOnce($: EngineInterface, cwd: string, request: Start, name: 
   if (!agentId) {
     return;
   }
+  worktrees.set(agentId, request.dir);
   await markWorking($, stateFile, agentId, seen);
   const answered = endedEarly.get(agentId);
   endedEarly.delete(agentId);
@@ -211,8 +216,9 @@ async function silent($: EngineInterface, agentId: string, running: string | und
     );
   }
   // Another session's subagent may share this project's transcripts; its state file holds that session's pid.
-  if (known?.cwd && known.description) {
-    await dropPid($, agentId, known.cwd, known.description, false, Number(await claudePid($)));
+  const cwd = worktrees.get(agentId) ?? known?.cwd;
+  if (cwd && known?.description) {
+    await dropPid($, agentId, cwd, known.description, false, Number(await claudePid($)));
   }
 }
 
@@ -233,8 +239,9 @@ export function agentRequest($: EngineInterface, cwd: string, line: string) {
 export async function agentEnded($: EngineInterface, agentId: string, answered: boolean) {
   void refreshAgents($).catch(() => undefined);
   const agent = (await $.agent.list()).find(({ id }) => id === agentId) ?? heard.get(agentId);
-  if (!(agent?.cwd && agent.description && TF_AGENT.test(agent.description))) {
+  const cwd = worktrees.get(agentId) ?? agent?.cwd;
+  if (!(cwd && agent?.description && TF_AGENT.test(agent.description))) {
     return;
   }
-  await dropPid($, agentId, agent.cwd, agent.description, answered);
+  await dropPid($, agentId, cwd, agent.description, answered);
 }

@@ -1,0 +1,9 @@
+target = "file"
+commit = "e0f8efce"
+file = "packages/twilight-factory/mod/hooks/keys.ts"
+line = 43
+column = 1
+level = 3
+comment = "Enter, a, x, d and e on the pane's list now act at once, from what the pane last drew, instead of first asking Claude Code whether an issue, the review or a popover is open (#1999). Claude Code passes a key on after 50 ms, and those reads ran past it on loaded runners, so x dropped presses. G dropped because the e pressed before it waited for the expand to redraw, ran late and went to the prompt. Flagged because the cause is read from the code and #1977, not reproduced locally, and because #1985's open pull request makes the same change to e: whichever lands second merges main and keeps one copy. If the cause is wrong, tf-mod-busy-row and tf-mod-vim-keys stay flaky. Check that they stop failing trains."
+source = "issue #1999"
+created = 2026-12-09T02:43:51Z
