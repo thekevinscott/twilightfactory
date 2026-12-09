@@ -24,11 +24,13 @@ const specFiles = () =>
     .filter(file => /\.(?:m?[jt]s|tsx?)$/.test(file) && !file.includes('node_modules'))
     .map(file => path.join(specs, file));
 
-// Every module a file names: static and type imports, re-exports, `import()` and `require()`.
+// Every module a file names: static and type imports and re-exports at a line's start, so source text a spec writes out
+// doesn't count, and `import()` and `require()` anywhere.
 const imports = (source: string) =>
-  [...source.matchAll(/(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+|\brequire\s*\(\s*)(?<quote>['"])(?<specifier>[^'"]+)\k<quote>/g)].map(
-    match => match.groups?.specifier as string,
-  );
+  [
+    ...source.matchAll(/^\s*(?:import|export)\b[^;'"]*?(?<quote>['"])(?<specifier>[^'"]+)\k<quote>/gm),
+    ...source.matchAll(/\b(?:import|require)\s*\(\s*(?<quote>['"])(?<specifier>[^'"]+)\k<quote>/g),
+  ].map(match => match.groups?.specifier as string);
 
 const breaks = (specifier: string, file: string, names: string[]) => {
   if (names.some(name => specifier === name || specifier.startsWith(`${name}/`))) {
