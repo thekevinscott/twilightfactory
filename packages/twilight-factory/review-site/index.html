@@ -6,6 +6,7 @@
     <title>tf review</title>
     <link rel="stylesheet" href="./style.css" />
     <link rel="stylesheet" href="./chat.css" />
+    <link rel="stylesheet" href="./markdown.css" />
   </head>
   <body>
     <header class="masthead">
@@ -155,6 +156,16 @@
         const key = `${reviews[index]?.hash}:${summary.dataset.file}`;
         if (event.target.open) { folded.delete(key); } else { folded.add(key); }
       }, true);
+
+      main.addEventListener('click', event => {
+        const button = event.target.closest('[data-view]');
+        const files = button && diffs.get(reviews[index]?.hash);
+        if (!files) { return; }
+        event.preventDefault();
+        const which = Number(button.dataset.file);
+        diffs.set(reviews[index].hash, files.with(which, { ...files[which], view: button.dataset.view }));
+        show();
+      });
 
       main.addEventListener('click', async event => {
         const button = event.target.closest('[data-mark]');
