@@ -1,3 +1,7 @@
+/**
+ * A robot button in the status row lists the scheduled agents in `agents/<name>/agent.json` with their next run, and runs one
+ * now (#1239). Running one now asks tf's loop for the run, so it is delivered as a cron run is (#1253).
+ */
 import { execFileSync } from 'node:child_process';
 import { cpSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -6,9 +10,6 @@ import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
 import { expect, vi } from 'vitest';
 import { startClaude } from '../../claude-code.ts';
-
-// #1239: a robot button in the status row lists the scheduled agents in agents/*/agent.json with their next run, and
-// runs one now. #1253: running one now asks tf's loop for the run, so it is delivered as a cron run is.
 
 const COLS = 160;
 
@@ -103,12 +104,14 @@ const openAgents = async (term: Term) => {
   await expectTerminal(term.getByText('Esc close')).toBeVisible({ timeout: 15_000 });
 };
 
+/** The repo holds two scheduled agents, qa and nightly; the button sits in a fixed place on the status row. */
 test('The status row shows a robot button between release and settings', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const term = start(terminal, withAgents(), log);
   await expectTerminal(term.getByText(/release +🤖 +⚙/)).toBeVisible({ timeout: 15_000 });
 }, 60_000);
 
+/** Each agent's next run is the next fire of its cron, shown in UTC. Esc closes the list and leaves the ring on the button. */
 test('Enter on the robot button lists each scheduled agent with its next run, and Esc closes it', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const term = start(terminal, withAgents(), log);
@@ -139,6 +142,10 @@ const ranBefore = (cwd: string) => {
   return file;
 };
 
+/**
+ * Run clears the `due` on qa's state file, and a state file with no `due` counts as due, so the scheduled machine starts
+ * the run on tf's next tick. The mod itself sends no prompt for qa (#1253).
+ */
 test("Down rings a scheduled agent, and Enter on it asks to run it now; Run marks it due for tf's loop and starts nothing itself", async ({ terminal }) => {
   const { log } = await proxyRequests();
   const cwd = withAgents();

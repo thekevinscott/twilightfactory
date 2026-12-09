@@ -1,3 +1,6 @@
+/**
+ * The pane takes vim's motion keys as well as the arrows (#709).
+ */
 import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
@@ -35,6 +38,10 @@ const expanded = async (terminal: Parameters<typeof startClaude>[0]) => {
   return term;
 };
 
+/**
+ * Uses the pr-pane/epics fixture with epic #120 expanded. The row that toggles closed sub-issues sits first under the epic
+ * (#1834), so j stops there before #121.
+ */
 test('j and k move the ring down and up the pane, as the arrows do', async ({ terminal }) => {
   const term = await expanded(terminal);
   // The row that toggles closed sub-issues sits first under the epic (#1834).
@@ -48,6 +55,7 @@ test('j and k move the ring down and up the pane, as the arrows do', async ({ te
   await expect.poll(holdsFocus(term, '#121 First child task')).toBe(true);
 });
 
+/** G lands on plain issue #90, the last row, and g returns to epic #120 at the top. */
 test('G jumps the ring to the last row of the pane and g back to the first', async ({ terminal }) => {
   const term = await expanded(terminal);
   term.write('G');

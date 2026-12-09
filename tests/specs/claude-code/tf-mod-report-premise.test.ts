@@ -1,3 +1,7 @@
+/**
+ * Every issue agent's report reaches the main session with a reminder to check its premise first (#1244). An agent's
+ * report is a claim, not a fact.
+ */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -8,8 +12,10 @@ import { startClaude } from '../../claude-code.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 
-// #1244: every issue agent's report reaches the main session with a reminder to check its premise first.
-// The fake model starts a general-purpose agent described as `issue #91`, which reports in plain text and ends.
+/**
+ * The fake model starts a general-purpose agent described as `issue #91`, which reports in plain text and ends. The
+ * relayed report must carry the premise check.
+ */
 test("The mod adds a premise check to an issue agent's report", async ({ terminal }) => {
   const { log } = await proxyRequests();
   const cwd = gitRepo();

@@ -1,3 +1,6 @@
+/**
+ * The mod no longer has a /flakes command (#930).
+ */
 import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
@@ -6,6 +9,7 @@ import { claudeVersion, startClaude } from '../../claude-code.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 
+/** Claude Code reports /flakes as unknown, and no request ever carries the old flake audit's prompt. */
 test('The mod registers no /flakes command', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const env = { ...proxyEnv('pr-pane/recent', log), GH_TOKEN: 'gho_mod' };
