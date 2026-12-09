@@ -169,7 +169,7 @@ export const github = (pulls: Listed[]) => {
   const listPulls = (open: Listed[]) => {
     write('pulls?state=open.json', open.map(listed));
     // biome-ignore lint/security/noSecrets: a fixture file name, not a secret.
-    write('graphql#Conflicts.json', {
+    write('../../../graphql#Conflicts.json', {
       data: { repository: { pullRequests: { nodes: open.map(({ number }) => ({ number, mergeable: 'MERGEABLE', mergeStateStatus: 'CLEAN' })) } } },
     });
     for (const pull of open) {
@@ -189,7 +189,7 @@ export const github = (pulls: Listed[]) => {
   write('issues/comments.json', []);
   write('commits/HEAD.json', { sha: 'HEAD', commit: { message: 'main', committer: { date: PUSHED_AT }, author: { date: PUSHED_AT } } });
   write('commits/main.json', { sha: 'main', commit: { message: 'main', committer: { date: PUSHED_AT }, author: { date: PUSHED_AT } } });
-  write('graphql.json', { data: {} });
+  write('../../../graphql.json', { data: {} });
   listPulls(pulls);
   return {
     dir,
