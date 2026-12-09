@@ -103,6 +103,7 @@ const listing = (runs: unknown[]) => ({ total_count: runs.length, workflow_runs:
 
 const readRuns = (cwd: string, name: string, file = 'runs.json') => JSON.parse(readFileSync(path.join(worktree(cwd, name), '.state/runs', file), 'utf8'));
 
+/** By default a scheduled agent that asks for runs reads main's tests.yml runs, their jobs and logs (#1564, #2370). */
 describe('runs of tests.yml on main', () => {
   /** tf writes runs.json, a jobs.json per run and a log per job under .state/runs/, so the speed agent can read timings without touching GitHub. */
   test("A new run of an agent that asks for runs gets main's last tests runs, their jobs and the job logs", async () => {
@@ -165,6 +166,7 @@ describe('runs of tests.yml on main', () => {
   });
 });
 
+/** An agent can name another workflow to read runs of (#1682, #2370). */
 describe('runs of the workflow an agent names', () => {
   /** With `workflow` set, tf reads that workflow's runs instead of tests.yml's, so the tests-flaky agent can read flaky.yml (#1682). */
   test("A new run of an agent that names a workflow gets that workflow's runs", async () => {
@@ -181,6 +183,7 @@ describe('runs of the workflow an agent names', () => {
   }, 60_000);
 });
 
+/** Under trains, main gets no runs, so an agent can ask for the Train tests runs of train and its fix trains instead (#2370). */
 describe('runs of trains', () => {
   const run = (id: number, branch: string, status: string, conclusion: string | null) => ({
     id,
