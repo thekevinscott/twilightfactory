@@ -11,7 +11,7 @@ afterEach(() => {
 // `tf run` is tf's loop with no screen: no terminal, no Pi.
 const run = async (fixture: string) => {
   const requests = await proxyRequests();
-  const env = { ...process.env, ...proxyEnv(fixture, requests.log), GH_TOKEN: 'gho_run' };
+  const env = { ...process.env, ...proxyEnv(fixture, requests.log), GH_TOKEN: 'gho_run', XDG_RUNTIME_DIR: runtimeDir() };
   const child = spawn(cli[0], [...cli.slice(1), 'run'], { cwd: gitRepo(), env, stdio: ['ignore', 'pipe', 'pipe'] });
   started.push(child);
   let output = '';
