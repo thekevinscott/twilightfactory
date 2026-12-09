@@ -63,7 +63,8 @@
       });
 
       const load = async () => {
-        main.innerHTML = issueView(await answered(await fetch(`/api/issue?number=${number}`)));
+        const [detail, pane] = await Promise.all([fetch(`/api/issue?number=${number}`), fetch('/api/pane')].map(answer => answer.then(answered)));
+        main.innerHTML = issueView(detail, pane.state?.issues ?? []);
         showAsked();
       };
 
