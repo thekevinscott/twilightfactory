@@ -1,3 +1,7 @@
+/**
+ * The train machine owns `train` and its fix trains, `train-fix-<N>`. tf starts no pull-request agent on their pull
+ * requests, since an agent's push could land on a train the machine just rebuilt (#2005).
+ */
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { expect, test } from 'vitest';
@@ -6,10 +10,12 @@ import { tickPullRequest } from '../../../../packages/twilight-factory/src/pull-
 import { checkout, git, repo } from '../implementors/fakes.ts';
 import { github, mod, pr } from './pull-request-tick-fakes.ts';
 
-// #2005: the train machine owns train and its fix trains; an agent's push could land on a train it just rebuilt.
-
 const trainView = async () => ({ train: true, culprits: new Map() });
 
+/**
+ * A train or fix-train pull request that conflicts with main would start an agent on any other pull request. Here tf
+ * waits instead: no agent, no worktree, and its auto-merge stays as it was, on or off (#2005).
+ */
 test.each([
   ['train', true],
   ['train', false],
