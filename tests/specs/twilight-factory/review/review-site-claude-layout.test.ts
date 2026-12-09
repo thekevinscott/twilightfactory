@@ -31,5 +31,6 @@ test("The site draws in monospace, and the chat's input is Claude Code's prompt 
   const css = read('style.css');
   expect(css).toMatch(/body\s*\{[^}]*font:[^;}]*var\(--mono\)/);
   const html = read('index.html');
-  expect(html).toMatch(/<form class="prompt">\s*<span class="caret"[^>]*>&gt;<\/span>/);
+  expect(html).toMatch(/<form class="prompt">/);
+  expect(read('chat.css')).toMatch(/\.prompt::before\s*\{[^}]*content:\s*">"/);
 });

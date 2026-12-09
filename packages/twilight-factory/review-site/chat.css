@@ -72,46 +72,54 @@
   }
 
   .message {
+    display: grid;
+    grid-template-columns: 1.5ch minmax(0, 1fr);
+    column-gap: 1ch;
     margin: 0;
-    padding-block: 0.5rem;
-    padding-inline: 0.75rem;
-    border: 0;
-    font-size: 0.88rem;
+    padding-block: 0.15rem;
+    font: 0.85rem / 1.5 var(--mono);
     white-space: pre-wrap;
     overflow-wrap: anywhere;
   }
 
+  .message::before {
+    content: "⏺";
+  }
+
   .message.user {
+    padding-block: 0.35rem;
+    padding-inline-end: 0.5rem;
+    background: rgb(255 255 255 / 6%);
     color: var(--muted);
   }
 
   .message.user::before {
-    content: "> ";
+    content: ">";
+    text-align: end;
   }
 
-  .message.assistant::before {
-    content: "⏺ ";
-    color: var(--ink);
-  }
-
+  .message.error::before,
   .message.error {
     color: rgb(255 90 61);
   }
 
   .prompt {
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    gap: 0.25rem 0.6rem;
+    grid-template-columns: 1.5ch minmax(0, 1fr) auto;
+    column-gap: 1ch;
+    align-items: start;
     margin-block-start: 0.75rem;
     padding-block: 0.4rem;
-    padding-inline: 0.75rem;
+    padding-inline: 0.5rem;
     border: 1px solid var(--prompt);
     border-radius: 8px;
+    font: 0.85rem / 1.5 var(--mono);
   }
 
-  .prompt .caret {
+  .prompt::before {
+    content: ">";
     color: var(--ink);
-    font: 0.88rem / 1.4 var(--mono);
+    text-align: end;
   }
 
   .prompt textarea {
@@ -121,11 +129,10 @@
     outline: none;
     background: transparent;
     color: var(--ink);
-    font: 0.88rem / 1.4 var(--mono);
+    font: inherit;
   }
 
   .prompt button {
-    grid-column: 2;
-    justify-self: end;
+    align-self: end;
   }
 }

@@ -1,0 +1,6 @@
+target = "pr"
+commit = "0abe0069"
+level = 2
+comment = "The review site has a new pane tab at /pane/ with the mod's gear and robot buttons. The gear lists tf's settings and flips them; the robot lists the scheduled agents with their next run and, once you confirm, runs one on tf's next tick (#2108). Flagged because no browser pane existed yet, so I made it its own tab rather than wait for the rest of the epic. If a sibling issue builds the browser pane elsewhere, these two views should move into it instead of staying a separate tab. Check that the pane tab fits where the epic's browser pane is going."
+source = "issue #2108"
+created = 2026-12-09T14:27:40Z

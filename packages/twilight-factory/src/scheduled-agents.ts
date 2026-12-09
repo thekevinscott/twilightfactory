@@ -249,3 +249,22 @@ export const listScheduledAgents = async (root: string, now = Date.now()): Promi
     return { name, cron, next: fire(nextFire, cron, now) };
   });
 };
+
+// Run now, as the robot popover's confirm does (#1253): the scheduled machine starts a run when the state file has no
+// `due`. No state file means the agent never ran, which is due already. The review site's pane asks for it (#2108).
+export const requestScheduledRun = async (root: string, name: string) => {
+  const [known] = await database(root).query('SELECT name FROM scheduled WHERE name = ? AND disabled = 0', [name]);
+  if (known === undefined) {
+    return { queued: false, message: `${name} is not a scheduled agent` };
+  }
+  const file = path.join(await agentWorktree(root, scheduledBranch(name)), SCHEDULED_STATE_FILE);
+  const text = await readFile(file, 'utf8').catch(() => '');
+  if (text) {
+    const { due: _, ...state } = JSON.parse(text) as ScheduledStateFile;
+    if (state.state !== 'complete') {
+      return { queued: false, message: `${name} is already running` };
+    }
+    await writeFile(file, `${JSON.stringify(state)}\n`);
+  }
+  return { queued: true, message: `${name} runs on tf's next tick` };
+};

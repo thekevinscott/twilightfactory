@@ -1,0 +1,80 @@
+@layer review {
+  .pane-bar {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    font: 0.9rem var(--mono);
+  }
+
+  .pane-bar > button {
+    background: none;
+    border: 1px solid var(--rule);
+    border-radius: 4px;
+    color: var(--ink);
+    cursor: pointer;
+  }
+
+  .pane-bar > button[aria-expanded="true"] {
+    border-color: rgb(255 181 71);
+  }
+
+  .pane-notice {
+    margin: 0;
+    margin-inline-end: auto;
+    color: var(--muted);
+  }
+
+  .pane-popover {
+    position: absolute;
+    inset-block-start: 100%;
+    inset-inline-end: 0;
+    z-index: 1;
+    min-inline-size: 24rem;
+    margin-block-start: 0.3rem;
+    padding-block: 0.4rem;
+    padding-inline: 0.6rem;
+    background: var(--paper);
+    border: 1px solid var(--rule);
+    border-radius: 6px;
+  }
+
+  .settings,
+  .scheduled {
+    display: grid;
+    gap: 0.2rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .setting {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+  }
+
+  .setting button,
+  .scheduled-agent {
+    background: none;
+    border: none;
+    color: var(--ink);
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .scheduled-agent {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    inline-size: 100%;
+    padding-block: 0.1rem;
+    padding-inline: 0;
+    text-align: start;
+  }
+
+  .scheduled-agent .next {
+    color: var(--muted);
+  }
+}
