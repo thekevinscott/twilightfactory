@@ -17,6 +17,8 @@ export interface AgentInput {
   lastChange: string | undefined;
   hasCommits: boolean;
   delivered: boolean;
+  // A change on the target starts the agent again before its commits are delivered: an issue's (#2012).
+  restartBeforeDelivery?: boolean;
 }
 
 export type AgentInputs = { [K in keyof AgentInput]: AsyncIterable<AgentInput[K]> };
@@ -35,10 +37,14 @@ export const agentState = (input: AgentInput): AgentState => {
   if (stateFile.state === 'working') {
     return input.alive ? 'WAIT' : 'START_AGENT';
   }
+  const changed = changedSince(input.lastChange, stateFile.seen);
+  if (changed && input.restartBeforeDelivery) {
+    return 'START_AGENT';
+  }
   if (input.hasCommits && !input.delivered) {
     return 'DELIVER';
   }
-  if (changedSince(input.lastChange, stateFile.seen)) {
+  if (changed) {
     return 'START_AGENT';
   }
   if (!input.hasCommits) {

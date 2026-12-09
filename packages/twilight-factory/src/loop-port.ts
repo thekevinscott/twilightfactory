@@ -1,0 +1,34 @@
+import { createHash } from 'node:crypto';
+import { createServer, type RequestListener, type Server } from 'node:http';
+
+export const LOOP_HOST = '127.0.0.1';
+const FIRST_LOOP_PORT = 20_000;
+const LOOP_PORTS = 10_000;
+
+// From the socket's path, so whoever finds the socket finds the port, and each runtime dir has its own.
+export const portFor = (socket: string) => FIRST_LOOP_PORT + (createHash('sha256').update(socket).digest().readUInt32BE(0) % LOOP_PORTS);
+
+// Binds the loop's port, trying again while another process holds it, such as the loop this one took over from.
+export const listenPort = (port: number, handler: RequestListener, retryMs: number) => {
+  let server: Server | undefined;
+  let retry: NodeJS.Timeout | undefined;
+  let closed = false;
+  const bind = () => {
+    const next = createServer(handler);
+    server = next;
+    next.once('error', () => {
+      if (!closed) {
+        retry = setTimeout(bind, retryMs).unref();
+      }
+    });
+    next.listen(port, LOOP_HOST);
+  };
+  bind();
+  return {
+    close: () => {
+      closed = true;
+      clearTimeout(retry);
+      server?.close();
+    },
+  };
+};
