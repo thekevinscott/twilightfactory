@@ -1,8 +1,9 @@
+/**
+ * A review card's diff is laid out like GitHub's (#1936): narrow gutters, code flush left, long lines scrolling inside
+ * the file, and one compact expander row between hunks. Wide gutters and centred code made diffs hard to read.
+ */
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
-
-// #1936: a card's diff is laid out like GitHub's: narrow gutters, code flush left, long lines scrolling inside the
-// file, and one compact expander row between hunks.
 
 const site = new URL('../../../../packages/twilight-factory/review-site/', import.meta.url);
 
@@ -42,6 +43,7 @@ const rules = (css: string, selector: string) =>
     .map(({ groups }) => groups?.body?.trim())
     .join(';');
 
+/** Two hunks with a gap between them get a single expander row, with the down and up controls side by side (#1936). */
 test('A diff shows one expander row between hunks, holding both of its controls', async () => {
   const card = await loadCard();
   expect(card).toBeTypeOf('function');
@@ -55,6 +57,10 @@ test('A diff shows one expander row between hunks, holding both of its controls'
   expect(between).toMatch(/data-expand="up"[^>]*data-hunk="1"/);
 });
 
+/**
+ * The stylesheet sizes line-number gutters to their digits, aligns code to the start, and scrolls long lines inside the
+ * file rather than widening the page (#1936).
+ */
 test("A diff's gutters fit their digits, its code sits flush left, and long lines scroll inside the file", () => {
   const css = readFileSync(new URL('style.css', site), 'utf8');
   const num = rules(css, '.diff .num');
