@@ -23,6 +23,11 @@ export interface FixTrainInput {
 
 // WAIT covers a green one too: its pull request's auto-merge lands it.
 export const fixTrainState = ({ pulls, current, run }: FixTrainInput): FixTrainState => {
+  // A run in progress finishes even behind main: rebuilding would cancel it, and another fix train landing would throw
+  // away every other one's run (#2320). It is rebuilt once the run ends.
+  if (run === 'running') {
+    return 'WAIT';
+  }
   // A cancelled run never passes the required check, so it is rebuilt to run again (#2232).
   if (!current || run === 'cancelled') {
     return 'REBUILD';

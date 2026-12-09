@@ -20,8 +20,9 @@ import {
 const failed: FixTrainInput = { pulls: [12, 15], current: true, run: 'failed' };
 
 /**
- * The fix-train machine's states. A fix train behind main is rebuilt before anything else, since its result no longer
- * says anything about main; a failed current one splits, or names its culprit when only one pull request is left.
+ * The fix-train machine's states. A fix train behind main is rebuilt once its run has ended, since its result no longer
+ * says anything about main; one whose run is in progress keeps it, so another fix train landing doesn't cancel it
+ * (#2320). A failed current one splits, or names its culprit when only one pull request is left.
  */
 test.each<[string, Partial<FixTrainInput>, string]>([
   ['it failed on the current main with more than one pull request', {}, 'SPLIT'],
@@ -31,7 +32,7 @@ test.each<[string, Partial<FixTrainInput>, string]>([
   ['it has no run yet on the current main', { run: 'none' }, 'WAIT'],
   ['it passed, but behind main', { run: 'passed', current: false }, 'REBUILD'],
   ['it failed, but behind main', { current: false }, 'REBUILD'],
-  ['its run is in progress behind main', { run: 'running', current: false }, 'REBUILD'],
+  ['its run is in progress behind main', { run: 'running', current: false }, 'WAIT'],
 ])('A fix train: %s', (_, input, state) => {
   expect(fixTrainState({ ...failed, ...input })).toBe(state);
 });
