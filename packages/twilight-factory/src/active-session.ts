@@ -79,6 +79,8 @@ export interface LoopReads {
   files?: (path: string) => Promise<object | undefined>;
   // Claude Code in the checkout, for the review page's chat (#1628).
   chat?: (ask: ChatAsk) => Promise<object>;
+  // The trains and the pull requests riding them, for the review site's system tab (#1926).
+  system?: () => Promise<object>;
 }
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
@@ -208,6 +210,10 @@ export const serveActiveSession = (repo: string, reads?: LoopReads, { buildMs = 
   if (reviews) {
     readsAt.set('/reviews', reviews.list);
     readsAt.set('/reviews/changed', async url => ({ count: await reviews.changed(Number(url.searchParams.get('seen') ?? -1)) }));
+  }
+  const system = reads?.system;
+  if (system) {
+    readsAt.set('/system', system);
   }
   const handler: RequestListener = async (req, res) => {
     const reply = (status: number, body: object) => {

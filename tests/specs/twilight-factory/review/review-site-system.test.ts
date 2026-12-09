@@ -1,0 +1,192 @@
+import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { type Browser, chromium, type Page } from 'playwright-core';
+import { afterAll, beforeAll, expect, onTestFinished, test } from 'vitest';
+
+// #1926: a system tab on the review site. Each open train pull request is a lane with its "Train tests" state, every
+// open pull request a cell on the train it rides, the rest apart with why, and a split's culprit marked.
+
+const WAIT_MS = 20_000;
+const REPO = 'thekevinscott/twilightfactory';
+
+let browser: Browser;
+beforeAll(async () => {
+  browser = await chromium.launch();
+});
+afterAll(async () => {
+  await browser?.close();
+});
+
+const serve = (cwd: string, env: Record<string, string | undefined>) => {
+  const child: ChildProcess = spawn(cli[0], [...cli.slice(1), 'review-server'], { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
+  onTestFinished(() => {
+    child.kill('SIGKILL');
+  });
+  return new Promise<string>((resolve, reject) => {
+    let out = '';
+    child.stdout?.on('data', chunk => {
+      out += String(chunk);
+      if (out.includes('\n')) {
+        resolve(out.split('\n')[0] ?? '');
+      }
+    });
+    child.on('exit', code => reject(new Error(`review-server exited ${code} before printing a URL`)));
+  });
+};
+
+const git = (cwd: string, ...args: string[]) =>
+  execFileSync('git', ['-c', 'user.name=tf', '-c', 'user.email=tf@example.com', ...args], { cwd, encoding: 'utf8' }).trim();
+
+// A pull request's head: one commit on main adding a file of its own.
+const head = (cwd: string, number: number) => {
+  git(cwd, 'checkout', '-q', '--detach', 'refs/remotes/origin/main');
+  writeFileSync(path.join(cwd, `pr-${number}.txt`), `${number}\n`);
+  git(cwd, 'add', '.');
+  git(cwd, 'commit', '-q', '-m', `pull request #${number}`);
+  return git(cwd, 'rev-parse', 'HEAD');
+};
+
+// A train branch as tf builds it: main with each head merged in with --no-ff.
+const trainBranch = (cwd: string, branch: string, heads: string[]) => {
+  git(cwd, 'checkout', '-q', '--detach', 'refs/remotes/origin/main');
+  for (const sha of heads) {
+    git(cwd, 'merge', '-q', '--no-ff', '-m', `Train: ${sha}`, sha);
+  }
+  const sha = git(cwd, 'rev-parse', 'HEAD');
+  git(cwd, 'update-ref', `refs/remotes/origin/${branch}`, sha);
+  return sha;
+};
+
+const pull = (number: number, title: string, ref: string, sha: string) => ({
+  number,
+  node_id: `PR_node${number}`,
+  title,
+  body: null,
+  html_url: `https://github.com/${REPO}/pull/${number}`,
+  draft: false,
+  user: { login: 'thekevinbot' },
+  head: { ref, sha },
+  base: { ref: 'main' },
+  labels: [],
+  created_at: '2026-12-01T00:00:00Z',
+  updated_at: '2026-12-01T00:00:00Z',
+  closed_at: null,
+  merged_at: null,
+  auto_merge: null,
+});
+
+const run = (sha: string, status: string, conclusion: string | null) => ({
+  total_count: 1,
+  workflow_runs: [
+    {
+      id: Number.parseInt(sha.slice(0, 6), 16),
+      status,
+      conclusion,
+      head_sha: sha,
+      display_title: 'Tests',
+      html_url: `https://github.com/${REPO}/actions/runs/1`,
+      created_at: '2026-12-01T00:00:00Z',
+      updated_at: '2026-12-01T00:10:00Z',
+      run_started_at: '2026-12-01T00:00:00Z',
+    },
+  ],
+});
+
+const write = (dir: string, file: string, body: unknown) => {
+  const at = path.join(dir, 'api.github.com', file);
+  mkdirSync(path.dirname(at), { recursive: true });
+  writeFileSync(at, JSON.stringify(body));
+};
+
+// Open pull requests: #11 and #12 ride train, #13 came after it was built, #14 conflicts with main, #15 was left out
+// of the last build, and #16 rides train-fix-16 alone, whose tests failed.
+const setUp = () => {
+  const cwd = gitRepo();
+  const heads = Object.fromEntries([11, 12, 13, 14, 15, 16].map(number => [number, head(cwd, number)]));
+  const train = trainBranch(cwd, 'train', [heads[11] ?? '', heads[12] ?? '']);
+  const fix = trainBranch(cwd, 'train-fix-16', [heads[16] ?? '']);
+  git(cwd, 'checkout', '-q', 'main');
+  writeFileSync(path.join(cwd, '.twilightfactory.toml'), `[review.server]\nport = ${45_000 + Math.floor(Math.random() * 5000)}\n`);
+  const titles: Record<number, string> = {
+    11: 'Add the first rider',
+    12: 'Add the second rider',
+    13: 'Come after the build',
+    14: 'Conflict with main',
+    15: "Don't merge cleanly",
+    16: 'Break the tests',
+  };
+  const trainBody = ['A train.', `Riders:\n- #11 at ${heads[11]}\n- #12 at ${heads[12]}`, `Left out, as they don't merge cleanly:\n- #15 at ${heads[15]}`].join(
+    '\n\n',
+  );
+  const fixture = (trainRun: ReturnType<typeof run>) => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'tf-system-fixture-'));
+    const repo = `repos/${REPO}`;
+    write(dir, `${repo}/pulls.json`, [
+      ...Object.entries(titles).map(([number, title]) => pull(Number(number), title, `issue-${number}`, heads[Number(number)] ?? '')),
+      pull(20, 'Train', 'train', train),
+      pull(21, 'Fix train train-fix-16', 'train-fix-16', fix),
+    ]);
+    const details = Object.fromEntries(
+      [...Object.entries(titles), ['20', 'Train'], ['21', 'Fix train train-fix-16']].map(([number, title]) => [
+        `pr${number}`,
+        {
+          number: Number(number),
+          title,
+          body: number === '20' ? trainBody : '',
+          mergeable: number === '14' ? 'CONFLICTING' : 'MERGEABLE',
+          closingIssuesReferences: { nodes: [] },
+        },
+      ]),
+    );
+    write(dir, 'graphql#PullRequestDetails.json', { data: { repository: details } });
+    write(dir, `${repo}/actions/workflows/tests.yml/runs?head_sha=${train}.json`, trainRun);
+    write(dir, `${repo}/actions/workflows/train-tests.yml/runs?head_sha=${fix}.json`, run(fix, 'completed', 'failure'));
+    return dir;
+  };
+  return { cwd, train, fixture };
+};
+
+const lane = (page: Page, branch: string) => page.locator(`section.lane[data-branch="${branch}"]`);
+
+const cells = (scope: ReturnType<Page['locator']>) => scope.locator('li.cell .number').allInnerTexts();
+
+test('The system tab shows each train as a lane of the pull requests riding it, the rest apart with why, and the culprit', async () => {
+  const { cwd, train, fixture } = setUp();
+  const { log } = await proxyRequests();
+  const env = startLoop(cwd, { ...process.env, ...proxyEnv(fixture(run(train, 'in_progress', null)), log), GH_TOKEN: 'gho_review' });
+  const url = await serve(cwd, env);
+  const page = await browser.newPage();
+  onTestFinished(() => page.close());
+  await page.goto(url);
+
+  await page.locator('nav.pages').getByRole('link', { name: 'system', exact: true }).click();
+  await lane(page, 'train').waitFor({ timeout: WAIT_MS });
+  expect(new URL(page.url()).pathname).toBe('/system/');
+  expect(await page.locator('nav.pages a[aria-current="page"]').textContent()).toBe('system');
+
+  expect(await page.locator('section.lane').evaluateAll(lanes => lanes.map(each => (each as HTMLElement).dataset.branch))).toEqual(['train', 'train-fix-16']);
+  expect(await lane(page, 'train').locator('.state').textContent()).toBe('testing');
+  expect(await cells(lane(page, 'train'))).toEqual(['#11', '#12']);
+  expect(await lane(page, 'train').locator('li.cell', { hasText: '#11' }).locator('.title').textContent()).toBe('Add the first rider');
+
+  expect(await lane(page, 'train-fix-16').locator('.state').textContent()).toBe('failed');
+  expect(await cells(lane(page, 'train-fix-16'))).toEqual(['#16']);
+  expect(await lane(page, 'train-fix-16').locator('li.cell.culprit .number').allInnerTexts()).toEqual(['#16']);
+  expect(await lane(page, 'train').locator('li.cell.culprit').count()).toBe(0);
+
+  const apart = page.locator('section.apart');
+  expect(await cells(apart)).toEqual(['#13', '#14', '#15']);
+  const reason = (number: number) =>
+    apart
+      .locator('li.cell', { hasText: `#${number}` })
+      .locator('.reason')
+      .textContent();
+  expect(await reason(13)).toBe('waiting for the next train');
+  expect(await reason(14)).toBe('conflicts with main');
+  expect(await reason(15)).toBe('left out of the last build');
+
+  proxyEnv(fixture(run(train, 'completed', 'success')), log);
+  await lane(page, 'train').locator('.state', { hasText: 'passed' }).waitFor({ timeout: WAIT_MS });
+}, 90_000);

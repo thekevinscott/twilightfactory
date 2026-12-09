@@ -28,14 +28,19 @@ const urlHost = (host: unknown) => {
 };
 
 const FILES_PAGE = /^\/files(?:\/|$)/;
+const SYSTEM_PAGE = /^\/system\/?$/;
 
 // Every `/files/<path>` is the one file browser page, which reads its path from the URL.
 const filesPage: Plugin = {
   name: 'tf-files-page',
   configureServer(server) {
     server.middlewares.use((req: IncomingMessage, _res: ServerResponse, next: () => void) => {
-      if (FILES_PAGE.test(new URL(req.url ?? '/', 'http://tf').pathname)) {
+      const { pathname } = new URL(req.url ?? '/', 'http://tf');
+      if (FILES_PAGE.test(pathname)) {
         req.url = '/files.html';
+      }
+      if (SYSTEM_PAGE.test(pathname)) {
+        req.url = '/system.html';
       }
       next();
     });
