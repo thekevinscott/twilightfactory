@@ -18,7 +18,7 @@ Inputs:
 - whether a run is going: the state file exists, and the run is not complete, or its pull request is still open, or it made no commits and something is left in `.state/issues/` (GitHub)
 - the state file's `due`, the fire the last run answered; none when the agent never ran
 - the time
-- whether main's tests are failing: a `red` issue is open (GitHub)
+- whether main's tests are failing: main's last completed `tests.yml` run did not pass (GitHub)
 - `agent.json`'s `runWhileFailing` (git)
 
 The machine only runs for a folder in `agents/<name>/`; a tick starts there.
@@ -50,7 +50,7 @@ Decisions:
 - The agent has no `gh`, so tf reads the GitHub data it needs through `twilight-gh` before it starts (#1395): `runs.json`, and per run `<id>/jobs.json` and `<id>/<job id>.log`. A failed fetch leaves the state file as it was, so the next tick tries the new run again. tf never reads these files back.
 - Cron times are UTC, so a run doesn't move with the host's time zone.
 - By default a fire while main's tests are failing waits until main is green, then starts one run (#1625). An agent with `"runWhileFailing": true` runs on its cron regardless. A run already going carries on either way.
-- Main counts as failing while a `red` issue is open, the same signal tf shows as fixing #N. tf reads it from the main machine's inputs.
+- Main counts as failing while its last completed `tests.yml` run did not pass (#1935). tf files no issue for a failing main (#1809), so the run itself is the signal. tf reads it from the main machine's inputs.
 
 ## API
 

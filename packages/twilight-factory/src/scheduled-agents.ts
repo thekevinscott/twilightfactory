@@ -74,8 +74,11 @@ export interface ScheduledContext {
   failing: () => Promise<boolean>;
 }
 
-// Main's tests are failing, read from the main machine's inputs.
-export const mainFailing = async (first: Input) => (await first('main.red_issues')).length > 0;
+// Main's last completed tests run failed (#1935). tf files no red issue since #1809.
+export const mainFailing = async (first: Input) => {
+  const run = await first('main.completed_run');
+  return run !== null && run.conclusion !== 'success';
+};
 
 const reportsLeft = async (dir: string) => (await readdir(path.join(dir, REPORTED_ISSUES_DIR)).catch(() => [] as string[])).some(name => name.endsWith('.md'));
 
