@@ -10,7 +10,6 @@ import { fetchRefs, git, hasRef, isAncestor, isFeeder, isTrain, lines, MAIN, mem
 import { regularTrainPulls } from './train-suspects.js';
 
 // One tick of the train machine under merge = "train" (packages/state-machines/train/README.md).
-
 type GitHub = ReturnType<typeof gh.client>;
 
 interface Pull extends Feeder {
