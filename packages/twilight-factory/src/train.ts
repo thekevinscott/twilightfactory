@@ -98,16 +98,21 @@ const build = async ({ cwd, github, repo }: Context, candidates: Pull[], open: g
   try {
     const as = await identity(dir);
     for (const pull of candidates) {
-      const clean = await git(dir, ...as, 'merge', '-q', '--no-ff', '-m', `Train: pull request #${pull.number}`, pull.head).then(
-        () => true,
-        () => false,
+      const failure = await git(dir, ...as, 'merge', '-q', '--no-ff', '-m', `Train: pull request #${pull.number}`, pull.head).then(
+        () => undefined,
+        (error: unknown) => error,
       );
-      if (clean) {
+      if (failure === undefined) {
         merged.push(pull);
-      } else {
-        await git(dir, 'merge', '--abort').catch(() => undefined);
-        leftOut.push(pull);
+        continue;
       }
+      // Anything but a conflict, such as a signer that can't sign, would leave every pull request out and the train empty (#1905).
+      const conflicted = (await git(dir, 'ls-files', '--unmerged')) !== '';
+      await git(dir, 'merge', '--abort').catch(() => undefined);
+      if (!conflicted) {
+        throw failure;
+      }
+      leftOut.push(pull);
     }
     await git(dir, 'push', '-q', '--force', 'origin', `HEAD:refs/heads/${TRAIN_BRANCH}`);
   } finally {
