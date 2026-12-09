@@ -1,0 +1,6 @@
+target = "commit"
+commit = "9e1dc527"
+level = 2
+comment = "The long-chat timing check now waits for the mod tab's first row to be in the page rather than on screen, since the review page opens on the review tab and the mod tab sits hidden behind it (#2182). Its 2 s budget is unchanged and still timed from when the row is drawn. Flagged because it changes an existing spec to fit the tabs. If it is wrong, a slow mod tab would no longer be caught when you open it directly. Check whether the budget should also cover opening /mod/."
+source = "pr #2195"
+created = 2026-12-09T23:11:11Z
