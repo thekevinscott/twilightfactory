@@ -193,6 +193,7 @@ export * from './agent.js';
 export * from './epics.js';
 export * from './issues.js';
 export * from './issue-lists.js';
+export * from './issue-blockers.js';
 export * from './fix.js';
 export * from './flake.js';
 export * from './mark-ready.js';
