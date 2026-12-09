@@ -1,0 +1,30 @@
+@layer review {
+  .diff h3 {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+
+  .diff h3 button {
+    padding-block: 0.1rem;
+    font-size: 0.75rem;
+  }
+
+  .diff .markdown {
+    padding-block: 0.4rem 1rem;
+    padding-inline: 1.5rem;
+    overflow-wrap: anywhere;
+  }
+
+  .diff .markdown pre {
+    overflow-x: auto;
+    padding: 0.75rem;
+    border-radius: 4px;
+    background: rgb(5 4 14 / 70%);
+  }
+
+  .diff .markdown img {
+    max-inline-size: 100%;
+  }
+}

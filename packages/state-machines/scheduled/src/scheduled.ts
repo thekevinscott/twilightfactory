@@ -21,7 +21,7 @@ export interface ScheduledInput {
   due: string | undefined;
   // Epoch milliseconds, so the machine stays pure.
   now: number;
-  // Main's tests are failing: a `red` issue is open.
+  // Main's tests are failing: its last completed tests.yml run did not pass.
   failing: boolean;
   // agent.json's `runWhileFailing`; off by default (#1625).
   runWhileFailing: boolean;
