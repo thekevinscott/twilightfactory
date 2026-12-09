@@ -77,3 +77,22 @@ test('A stop request stops the subagent, which leaves the state working with no 
     { timeout: 20_000 },
   );
 }, 60_000);
+
+/**
+ * A subagent stopped while its first model request is still out drops its pid the same way, so tf doesn't keep
+ * seeing a stopped agent as running (#2068).
+ */
+test('A stop request before the subagent hears back from the model still drops its pid', async ({ terminal }) => {
+  const { journal, readState } = await start(terminal, 'tf-mod/agent-request-stop-unanswered');
+  // No `next(isAgent)`: the proxy's `next` resolves only once a request is answered, and this one never is.
+  await vi.waitFor(() => expect(readState()).toMatchObject({ state: 'working', pid: expect.any(Number) }), { timeout: 20_000 });
+  journal.write(`agent: stop ${JSON.stringify({ name: 'issue #91' })}\n`);
+  await vi.waitFor(
+    () => {
+      const state = readState();
+      expect(state).toMatchObject({ state: 'working', tries: 1 });
+      expect(state.pid).toBeUndefined();
+    },
+    { timeout: 20_000 },
+  );
+}, 60_000);
