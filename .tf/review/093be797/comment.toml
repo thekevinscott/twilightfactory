@@ -1,0 +1,13 @@
+target = "file"
+commit = "0b254bb3"
+file = "tests/specs/twilight-factory/tf-worker-qa.test.ts"
+line = 12
+column = 1
+level = 3
+comment = """
+The QA guard's spec now also loads the mod's guard (#2013), as tf-worker-subagent.test.ts already does. Run alone with `tf test`, both files fail on Actions, while spec-prose passes; locally they fail with "Failed to load tsconfig mod/.claude-plugin/types/tsconfig.json" until that folder exists, because mod/tsconfig.json extends a folder Claude Code writes the first time it loads the mod. The full suite likely passes only because a spec that starts Claude Code runs first. The CI cause is a guess: tf test shows no log.
+
+Flagged because the train could fail on ordering rather than on the change. Check: whether a train with this pull request fails on tf-worker-qa or tf-worker-subagent with that tsconfig error. If it does, the fix is making those specs independent of the generated folder, in its own issue.
+"""
+source = "issue #2013"
+created = 2026-12-09T03:52:24Z

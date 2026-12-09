@@ -130,7 +130,7 @@ test('Left on a sub-issue in the pane keeps the ring on it and the epic open', a
  * A newer issue joins the list above the ring, and the loop's journal says GitHub changed (#749). Claude Code keeps
  * the ring at its index, but it stays on #90 (#718), and the row above it is still the epic (#693). The journal says
  * so only once the loop has read the newer list, as tf's own loop does: the mod's read answers from what the loop
- * holds (#1391, #1667).
+ * holds (#1391, #1667). The ring comes back once the redraw lands, however late (#2026).
  */
 test('The ring stays on its row when a newer issue joins the list above it', async ({ terminal }) => {
   const { log } = await proxyRequests();
@@ -154,9 +154,10 @@ test('The ring stays on its row when a newer issue joins the list above it', asy
   await expect.poll(loopIssues, { timeout: 15_000 }).toContain(130);
   journal.write('changed: issues');
   await expectTerminal(term.getByText('#130 A newer issue')).toBeVisible({ timeout: 15_000 });
-  await expect.poll(holdsFocus(term, '#90 A plain issue')).toBe(true);
+  // A ring off its row prints where it went (#2026).
+  await ringStaysOn(term, '#90 A plain issue');
   term.write('\x1b[A');
-  await expect.poll(holdsFocus(term, '#120 Nest the pane')).toBe(true);
+  await ringStaysOn(term, '#120 Nest the pane');
   term.write('e');
   await expectTerminal(term.getByText('#121 First child task')).toBeVisible();
 }, 60_000);
