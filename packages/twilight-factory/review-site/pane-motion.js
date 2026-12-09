@@ -1,6 +1,25 @@
 // The mod's spin and fade, from its own module so the two can't drift (#2155).
 export { FADE_MS, fadeColor, HOLD_MS, SPIN_MS, spinFrame } from '../mod/hooks/fade.ts';
 
+export const spinDots = (root, now) => {
+  for (const dot of root.querySelectorAll('[data-spin]')) {
+    dot.textContent = spinFrame(now);
+  }
+};
+
+// Runs `tick` every spin frame while the pane has something moving, and stops it when nothing does.
+export const ticker = tick => {
+  let id;
+  return moving => {
+    if (moving && id === undefined) {
+      id = setInterval(tick, SPIN_MS);
+    } else if (!moving && id !== undefined) {
+      clearInterval(id);
+      id = undefined;
+    }
+  };
+};
+
 // A failed read counts as fixed, as the mod's does. An issue still open, such as one iceboxed, isn't closed at all (#2248).
 const closedStatus = async number => {
   const answer = await fetch(`/api/issue?number=${number}`).catch(() => undefined);
