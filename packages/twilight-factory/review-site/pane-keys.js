@@ -1,10 +1,11 @@
 import { closeIssue, commandBar, discussPrompt, epicOf, issueAt, rowOf, startIssue } from '/command-bar.js';
 import { hasPullRequest, issueList, listRows, statusRow } from '/mod-pane.js';
+import { hideWhen, htmlWriter } from '/html.js';
 import { mountViews } from '/mod-pane-views.js';
 import { issueSlot } from '/pane-issue.js';
 import { mountSearch } from '/pane-search.js';
 import { mountToasts } from '/pane-toasts.js';
-import { closedSince, FADE_MS, fadeColor, HOLD_MS, SPIN_MS, spinFrame } from '/pane-motion.js';
+import { closedSince, FADE_MS, fadeColor, HOLD_MS, spinDots, ticker } from '/pane-motion.js';
 
 // Polls tf's snapshot into `section` and gives it the mod pane's keys (#2104): Up from the chat's empty prompt takes them,
 // Escape gives them back. A click or Enter opens a row's issue in place of the list, as the mod's issue view takes over
@@ -21,7 +22,6 @@ export const mountPane = (section, { pollMs = 3000 } = {}) => {
   let snapshot = { issues: [] };
   let ring;
   let justClosed = [];
-  let ticking;
   section.tabIndex = -1;
   section.innerHTML = [
     '<div class="pane-status"></div>',
@@ -32,6 +32,7 @@ export const mountPane = (section, { pollMs = 3000 } = {}) => {
   ].join('');
   const [row, toasts, popover, search, list] = section.children;
   let views;
+  const put = htmlWriter();
   let finder;
   const tell = mountToasts(toasts);
   const kept = issues => finder?.kept(issues) ?? issues;
@@ -47,32 +48,30 @@ export const mountPane = (section, { pollMs = 3000 } = {}) => {
       draw();
       return;
     }
-    for (const dot of section.querySelectorAll('[data-spin]')) {
-      dot.textContent = spinFrame(now);
-    }
+    spinDots(section, now);
     const starts = new Map(justClosed.map(({ issue, start }) => [String(issue.number), start]));
     for (const each of section.querySelectorAll('[data-fade]')) {
       each.style.color = fadeColor(starts.get(each.dataset.fade) ?? now, now);
     }
   };
+  const ticking = ticker(tick);
   const drawList = () => {
     if (shown.opened() === undefined) {
-      list.innerHTML = issueList(visible(), open, withClosed, ring, fading(), Date.now()) + commandBar(visible(), open, withClosed, ring);
+      // Drawn at a fixed time unless a row fades, so the spinning dots alone don't make each poll a change.
+      const fades = fading();
+      const at = fades.length > 0 ? Date.now() : 0;
+      if (put(list, issueList(visible(), open, withClosed, ring, fades, at) + commandBar(visible(), open, withClosed, ring))) {
+        spinDots(section, Date.now());
+      }
       return;
     }
-    shown.paint(list, snapshot.issues ?? []);
+    shown.paint(html => put(list, html), list, snapshot.issues ?? []);
   };
   const draw = () => {
-    row.innerHTML = statusRow(snapshot, views?.opened(), ring);
-    search.hidden = !finder?.showing() || shown.opened() !== undefined;
+    put(row, statusRow(snapshot, views?.opened(), ring));
+    hideWhen(search, !finder?.showing() || shown.opened() !== undefined);
     drawList();
-    const moving = justClosed.length > 0 || section.querySelector('[data-spin]') !== null;
-    if (moving && ticking === undefined) {
-      ticking = setInterval(tick, SPIN_MS);
-    } else if (!moving && ticking !== undefined) {
-      clearInterval(ticking);
-      ticking = undefined;
-    }
+    ticking(justClosed.length > 0 || section.querySelector('[data-spin]') !== null);
   };
   const shown = issueSlot({ changed: draw });
   views = mountViews({ popover, toast: tell, changed: draw });
