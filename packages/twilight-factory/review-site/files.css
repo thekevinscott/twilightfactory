@@ -1,49 +1,146 @@
 @layer review {
-  .crumbs { font: 1rem var(--mono); }
+  .crumbs {
+    font: 1rem var(--mono);
+  }
 
-  .crumbs .sep { margin-inline: 0.4rem; color: var(--muted); }
+  .crumbs .sep {
+    margin-inline: 0.4rem;
+    color: var(--muted);
+  }
 
-  .entries { margin: 0; padding: 0; list-style: none; background: var(--paper); border: 1px solid var(--rule); border-radius: 6px; }
+  .entries {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    background: var(--paper);
+    border: 1px solid var(--rule);
+    border-radius: 6px;
+  }
 
-  .entries li { display: flex; gap: 0.6rem; padding-block: 0.4rem; padding-inline: 1rem; border-block-start: 1px solid var(--rule); font: 0.9rem var(--mono); }
+  .entries li {
+    display: flex;
+    gap: 0.6rem;
+    padding-block: 0.4rem;
+    padding-inline: 1rem;
+    border-block-start: 1px solid var(--rule);
+    font: 0.9rem var(--mono);
+  }
 
-  .entries li:first-child { border-block-start: 0; }
+  .entries li:first-child {
+    border-block-start: 0;
+  }
 
-  .entries .icon { inline-size: 1ch; color: var(--muted); }
+  .entries .icon {
+    inline-size: 1ch;
+    color: var(--muted);
+  }
 
-  .entries .tree .icon { color: rgb(255 181 71); }
+  .entries .tree .icon {
+    color: rgb(255 181 71);
+  }
 
-  .entries a { color: var(--ink); text-decoration: none; }
+  .entries a {
+    color: var(--ink);
+    text-decoration: none;
+  }
 
-  .entries a:hover { text-decoration: underline; }
+  .entries a:hover {
+    text-decoration: underline;
+  }
 
-  .readme, .markdown { padding-block: 0.4rem 1rem; padding-inline: 1.5rem; background: var(--paper); border: 1px solid var(--rule); border-radius: 6px; overflow-wrap: anywhere; }
+  .readme,
+  .markdown {
+    padding-block: 0.4rem 1rem;
+    padding-inline: 1.5rem;
+    background: var(--paper);
+    border: 1px solid var(--rule);
+    border-radius: 6px;
+    overflow-wrap: anywhere;
+  }
 
-  .readme pre, .markdown pre { overflow-x: auto; padding: 0.75rem; border-radius: 4px; background: rgb(5 4 14 / 70%); }
+  .readme pre,
+  .markdown pre {
+    overflow-x: auto;
+    padding: 0.75rem;
+    border-radius: 4px;
+    background: rgb(5 4 14 / 70%);
+  }
 
-  .readme img, .markdown img { max-inline-size: 100%; }
+  .readme img,
+  .markdown img {
+    max-inline-size: 100%;
+  }
 
-  .file { background: var(--paper); border: 1px solid var(--rule); border-radius: 6px; overflow: hidden; }
+  .file {
+    background: var(--paper);
+    border: 1px solid var(--rule);
+    border-radius: 6px;
+    overflow: hidden;
+  }
 
-  .file header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding-block: 0.5rem; padding-inline: 1rem; border-block-end: 1px solid var(--rule); color: var(--muted); font: 0.8rem var(--mono); }
+  .file header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding-block: 0.5rem;
+    padding-inline: 1rem;
+    border-block-end: 1px solid var(--rule);
+    color: var(--muted);
+    font: 0.8rem var(--mono);
+  }
 
-  .file button[aria-pressed="true"] { background: rgb(255 181 71); color: rgb(26 16 48); }
+  .file button[aria-pressed="true"] {
+    background: rgb(255 181 71);
+    color: rgb(26 16 48);
+  }
 
-  .file .markdown { border: 0; border-radius: 0; background: transparent; }
+  .file .markdown {
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+  }
 
-  .file .empty { padding-inline: 1rem; }
+  .file .empty {
+    padding-inline: 1rem;
+  }
 
-  .source { display: block; overflow-x: auto; border-collapse: collapse; background: rgb(36 41 46); font: 0.8rem/1.5 var(--mono); }
+  .source {
+    display: block;
+    overflow-x: auto;
+    border-collapse: collapse;
+    background: rgb(36 41 46);
+    font: 0.8rem / 1.5 var(--mono);
+  }
 
-  .source .num { padding-block: 0; padding-inline: 1rem 0.6rem; text-align: end; vertical-align: top; }
+  .source .num {
+    padding-block: 0;
+    padding-inline: 1rem 0.6rem;
+    text-align: end;
+    vertical-align: top;
+  }
 
-  .source .num a { color: var(--muted); text-decoration: none; }
+  .source .num a {
+    color: var(--muted);
+    text-decoration: none;
+  }
 
-  .source .num a:hover { color: var(--ink); }
+  .source .num a:hover {
+    color: var(--ink);
+  }
 
-  .source .code { padding-block: 0; padding-inline: 0.6rem 1rem; white-space: pre; }
+  .source .code {
+    padding-block: 0;
+    padding-inline: 0.6rem 1rem;
+    text-align: start;
+    white-space: pre;
+  }
 
-  .source tr.selected { background: rgb(255 181 71 / 16%); }
+  .source tr.selected {
+    background: rgb(255 181 71 / 16%);
+  }
 
-  .source tr.selected .num a { color: rgb(255 181 71); }
+  .source tr.selected .num a {
+    color: rgb(255 181 71);
+  }
 }

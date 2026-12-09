@@ -1,3 +1,4 @@
+/* biome-ignore-all lint/style/noExcessiveLinesPerFile: over the limit once formatted; split it in its own change. */
 @layer review {
   :root {
     color-scheme: dark;
@@ -10,13 +11,15 @@
     --sans: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
   }
 
-  * { box-sizing: border-box; }
+  * {
+    box-sizing: border-box;
+  }
 
   body {
     margin: 0;
     min-block-size: 100vh;
     color: var(--ink);
-    font: 15px/1.55 var(--sans);
+    font: 15px / 1.55 var(--sans);
     background:
       radial-gradient(ellipse 80% 40% at 50% 100%, rgb(255 138 61 / 22%), transparent 70%),
       linear-gradient(180deg, rgb(11 10 26) 0%, rgb(24 18 58) 40%, rgb(44 29 88) 75%, rgb(74 37 85) 100%) fixed;
@@ -25,7 +28,8 @@
 
   .masthead {
     position: relative;
-    padding-block: 2.5rem 4.5rem; padding-inline: 2rem;
+    padding-block: 2.5rem 4.5rem;
+    padding-inline: 2rem;
     border-block-end: 1px solid var(--rule);
     overflow: hidden;
   }
@@ -46,21 +50,27 @@
 
   .skyline {
     position: absolute;
-    inset-block: auto 0; inset-inline: 0;
+    inset-block: auto 0;
+    inset-inline: 0;
     inline-size: 100%;
     block-size: 56px;
     fill: rgb(7 6 18);
     opacity: 0.85;
   }
 
-  .skyline .lamp { fill: rgb(255 181 71); }
+  .skyline .lamp {
+    fill: rgb(255 181 71);
+  }
 
   main {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 1.1rem;
     max-inline-size: 62rem;
-    margin-block: 2rem 4rem; margin-inline: auto;
-    padding-block: 0; padding-inline: 1.25rem;
+    margin-block: 2rem 4rem;
+    margin-inline: auto;
+    padding-block: 0;
+    padding-inline: 1.25rem;
   }
 
   .deck {
@@ -73,7 +83,21 @@
     color: var(--muted);
   }
 
-  .empty { color: var(--muted); font-family: var(--mono); }
+  .show-hidden {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    margin-block: 1rem 0;
+    font-family: var(--mono);
+    font-size: 0.85rem;
+    color: var(--muted);
+  }
+
+  .empty {
+    color: var(--muted);
+    font-family: var(--mono);
+  }
 
   .card {
     --lamp: rgb(111 102 153);
@@ -83,14 +107,18 @@
     border: 1px solid var(--rule);
     border-inline-start: 4px solid var(--lamp);
     border-radius: 6px;
-    transition: opacity 0.2s, filter 0.2s;
+    transition:
+      opacity 0.2s,
+      filter 0.2s;
   }
 
   .card.level-0 {
     --lamp: rgb(255 90 61);
     --weight: 800;
     border-inline-start-width: 8px;
-    box-shadow: 0 0 0 1px rgb(255 90 61 / 35%), 0 0 28px rgb(255 90 61 / 28%);
+    box-shadow:
+      0 0 0 1px rgb(255 90 61 / 35%),
+      0 0 28px rgb(255 90 61 / 28%);
   }
 
   .card.level-1 {
@@ -124,24 +152,42 @@
     box-shadow: none;
   }
 
-  .card.reviewed:hover { opacity: 0.8; }
+  .card.reviewed:hover {
+    opacity: 0.8;
+  }
 
   .card header {
     display: flex;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     align-items: center;
-    gap: 0.75rem 1.25rem;
-    padding-block: 0.8rem; padding-inline: 1rem;
+    gap: 1rem;
+    padding-block: 0.4rem;
+    padding-inline: 1rem;
     border-block-end: 1px dashed var(--rule);
+    font-family: var(--mono);
+    font-size: 0.8rem;
+  }
+
+  .meta {
+    flex: 1;
+    min-inline-size: 0;
+    margin: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .meta .sep {
+    color: var(--muted);
   }
 
   .stamp {
-    min-inline-size: 2.6rem;
-    padding-block: 0.15rem; padding-inline: 0.5rem;
-    border: 2px solid var(--lamp);
-    border-radius: 4px;
+    padding-block: 0;
+    padding-inline: 0.3rem;
+    border: 1px solid var(--lamp);
+    border-radius: 3px;
     color: var(--lamp);
-    font: var(--weight) 1rem/1.2 var(--mono);
+    font: var(--weight) 0.8rem / 1.2 var(--mono);
     letter-spacing: 0.08em;
     text-align: center;
   }
@@ -151,25 +197,6 @@
     color: rgb(26 11 8);
   }
 
-  dl {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.4rem 1.25rem;
-    margin: 0;
-    flex: 1;
-  }
-
-  dl div { display: flex; gap: 0.4rem; align-items: baseline; }
-
-  dt {
-    color: var(--muted);
-    font-size: 0.7rem;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-  }
-
-  dd { margin: 0; font-size: 0.9rem; }
-
   code {
     font-family: var(--mono);
     font-size: 0.85em;
@@ -177,7 +204,8 @@
   }
 
   .body {
-    padding-block: 0.4rem 0.6rem; padding-inline: 1.1rem;
+    padding-block: 0.4rem 0.6rem;
+    padding-inline: 1.1rem;
     font-weight: calc(var(--weight) / 2 + 200);
   }
 
@@ -192,19 +220,28 @@
     display: flex;
     flex-wrap: wrap;
     gap: 0.75rem;
-    padding-block: 0 1rem; padding-inline: 1.1rem;
+    padding-block: 0 1rem;
+    padding-inline: 1.1rem;
   }
 
-  .body img { max-inline-size: 100%; }
+  .body img {
+    max-inline-size: 100%;
+  }
 
   .pull-request {
     border-block-start: 1px dashed var(--rule);
-    padding-block: 0.75rem 0; padding-inline: 1.1rem;
+    padding-block: 0.75rem 0;
+    padding-inline: 1.1rem;
   }
 
-  .pull-request h2 { margin: 0; font: 600 0.9rem var(--mono); }
+  .pull-request h2 {
+    margin: 0;
+    font: 600 0.9rem var(--mono);
+  }
 
-  .pull-request .body { padding-inline: 0; }
+  .pull-request .body {
+    padding-inline: 0;
+  }
 
   .images img {
     max-inline-size: 100%;
@@ -213,16 +250,25 @@
   }
 
   .status {
-    margin: 0;
+    flex-shrink: 0;
     color: var(--muted);
-    font-family: var(--mono);
-    font-size: 0.8rem;
   }
 
-  .actions { display: flex; gap: 0.5rem; margin: 0; }
+  .actions {
+    display: flex;
+    gap: 0.5rem;
+    margin: 0;
+  }
+
+  .verdict {
+    display: flex;
+    flex-shrink: 0;
+    gap: 0.5rem;
+  }
 
   button {
-    padding-block: 0.35rem; padding-inline: 0.85rem;
+    padding-block: 0.35rem;
+    padding-inline: 0.85rem;
     border: 1px solid rgb(255 181 71);
     border-radius: 4px;
     background: transparent;
@@ -232,67 +278,143 @@
     cursor: pointer;
   }
 
+  .verdict button {
+    padding-block: 0.1rem;
+    padding-inline: 0.5rem;
+    font-size: 0.75rem;
+  }
+
   button:hover:not(:disabled) {
     background: rgb(255 181 71);
     color: rgb(26 16 48);
   }
 
-  button:disabled { opacity: 0.5; cursor: progress; }
-
-  a { color: rgb(255 197 107); }
-
-  .pages { position: relative; z-index: 1; display: flex; gap: 1.25rem; margin-block-start: 0.6rem; font: 0.85rem var(--mono); }
-
-  .pages a { color: var(--muted); text-decoration: none; }
-
-  .pages a[aria-current="page"] { color: rgb(255 181 71); }
-
-  .deck button { font-size: 1.1rem; min-inline-size: 3rem; }
-
-  .deck button:disabled { cursor: default; opacity: 0.3; }
-
-  .note { margin-block: 0.8rem 0; margin-inline: 1.1rem; color: var(--muted); font-size: 0.85rem; }
-
-  .diff { margin-block: 0.8rem; margin-inline: 1.1rem; border: 1px solid var(--rule); border-radius: 4px; overflow-x: auto; }
-
-  .diff h3 { margin: 0; padding-block: 0.4rem; padding-inline: 0.75rem; background: rgb(5 4 14 / 50%); font-weight: 400; }
-
-  .diff table { inline-size: 100%; border-collapse: collapse; font: 0.8rem/1.5 var(--mono); }
-
-  .diff .num { inline-size: 1%; padding-block: 0; padding-inline: 0.6rem; color: var(--muted); text-align: end; }
-
-  .diff .code { padding-block: 0; padding-inline: 0.4rem; white-space: pre; }
-
-  .diff .sign { display: inline-block; inline-size: 1.5ch; }
-
-  .diff tr.add { background: rgb(46 160 67 / 22%); }
-
-  .diff tr.del { background: rgb(248 81 73 / 20%); }
-
-  .diff tr.flagged { outline: 1px solid var(--lamp); box-shadow: inset 4px 0 0 var(--lamp); }
-
-  .diff .inline-comment td { border-block: 1px solid var(--lamp); background: var(--paper); font-family: var(--sans); white-space: normal; }
-
-  .diff .expand td { padding: 0; background: rgb(167 150 255 / 8%); }
-
-  .diff .expand button { inline-size: 100%; padding-block: 0.1rem; border: 0; border-radius: 0; color: var(--muted); text-align: start; }
-
-  .subject {
-    flex-basis: 100%;
-    margin: 0;
-    font-size: 1.05rem;
+  button:disabled {
+    opacity: 0.5;
+    cursor: progress;
   }
 
-  .subject .kind {
-    margin-inline-end: 0.4rem;
+  a {
+    color: rgb(255 197 107);
+  }
+
+  .pages {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    gap: 1.25rem;
+    margin-block-start: 0.6rem;
+    font: 0.85rem var(--mono);
+  }
+
+  .pages a {
     color: var(--muted);
-    font-size: 0.7rem;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
+    text-decoration: none;
   }
 
-  .card header a { color: inherit; text-decoration-color: var(--rule); }
+  .pages a[aria-current="page"] {
+    color: rgb(255 181 71);
+  }
 
-  .card header a:hover { text-decoration-color: currentColor; }
+  .deck button {
+    font-size: 1.1rem;
+    min-inline-size: 3rem;
+  }
 
+  .deck button:disabled {
+    cursor: default;
+    opacity: 0.3;
+  }
+
+  .note {
+    margin-block: 0.8rem 0;
+    margin-inline: 1.1rem;
+    color: var(--muted);
+    font-size: 0.85rem;
+  }
+
+  .diff {
+    margin-block: 0.8rem;
+    margin-inline: 1.1rem;
+    border: 1px solid var(--rule);
+    border-radius: 4px;
+    overflow-x: auto;
+  }
+
+  .diff h3 {
+    margin: 0;
+    padding-block: 0.4rem;
+    padding-inline: 0.75rem;
+    background: rgb(5 4 14 / 50%);
+    font-weight: 400;
+  }
+
+  .diff table {
+    inline-size: 100%;
+    border-collapse: collapse;
+    font: 0.8rem / 1.5 var(--mono);
+  }
+
+  .diff .num {
+    inline-size: 1%;
+    padding-block: 0;
+    padding-inline: 0.6rem;
+    color: var(--muted);
+    text-align: end;
+  }
+
+  .diff .code {
+    padding-block: 0;
+    padding-inline: 0.4rem;
+    text-align: start;
+    white-space: pre;
+  }
+
+  .diff .sign {
+    display: inline-block;
+    inline-size: 1.5ch;
+  }
+
+  .diff tr.add {
+    background: rgb(46 160 67 / 22%);
+  }
+
+  .diff tr.del {
+    background: rgb(248 81 73 / 20%);
+  }
+
+  .diff tr.flagged {
+    outline: 1px solid var(--lamp);
+    box-shadow: inset 4px 0 0 var(--lamp);
+  }
+
+  .diff .inline-comment td {
+    border-block: 1px solid var(--lamp);
+    background: var(--paper);
+    font-family: var(--sans);
+    white-space: normal;
+  }
+
+  .diff .expand td {
+    padding: 0;
+    background: rgb(167 150 255 / 8%);
+  }
+
+  .diff .expand button {
+    inline-size: 100%;
+    padding-block: 0.1rem;
+    border: 0;
+    border-radius: 0;
+    color: var(--muted);
+    text-align: start;
+  }
+
+  .card header a {
+    color: inherit;
+    text-decoration-color: var(--rule);
+  }
+
+  .card header a:hover {
+    text-decoration-color: currentColor;
+  }
 }
