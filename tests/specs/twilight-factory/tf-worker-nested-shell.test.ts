@@ -1,21 +1,15 @@
 /**
  * Both worker guards, tf-worker's Bash hook and the mod's, find `gh` and `git push` with a bash parser, so a call wrapped in another
  * shell, `eval`, a heredoc fed to a shell or a wrapper command such as `env` is still refused (#2070). Quoted text and heredoc bodies
- * that only get written stay content (#1256, #2011).
+ * that only get written stay content (#1256, #2011). The two guards share that parser, so tf-worker's, which runs on its own, is the
+ * one checked (#2370).
  */
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, test } from 'vitest';
-import { workerGuard } from '../../../packages/twilight-factory/mod/hooks/worker-guard.ts';
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));
 const script = `${root}packages/twilight-factory/mod/worker/tf-worker-guard.mjs`;
-
-type Check = (
-  $: { agent: { list: () => Promise<{ id: string; type: string; description: string }[]> } },
-  e: { agentId?: string; input: { command: string } },
-  next: (e: unknown) => unknown,
-) => Promise<unknown>;
 
 const workerHook = (command: string) => {
   const { status, stderr } = spawnSync('node', [script], {
@@ -25,22 +19,9 @@ const workerHook = (command: string) => {
   return status === 2 && stderr.includes('no gh and no git push');
 };
 
-const modHook = async (command: string) => {
-  let hook: Check | undefined;
-  workerGuard(((_event: string, _match: unknown, fn: Check) => {
-    hook = fn;
-  }) as never);
-  const $ = { agent: { list: async () => [{ id: 'a1', type: 'general-purpose', description: 'issue #91' }] } };
-  const result = (await hook?.($, { agentId: 'a1', input: { command } }, () => ({ decision: 'allow' }))) as { reason?: string };
-  return result?.reason?.includes('no gh and no git push') ?? false;
-};
+const guards = [['tf-worker hook', workerHook]] as const;
 
-const guards = [
-  ['tf-worker hook', workerHook],
-  ['mod hook', modHook],
-] as const;
-
-/** Each guard is held to the same cases: the two used to drift as separate regexes. */
+/** The guard is held to these cases: the two guards used to drift as separate regexes. */
 describe.each(guards)('The %s', (_name, refuses) => {
   /** A shell started with `-c`, `eval`, a heredoc or here-string fed to a shell, and wrapper commands all still run gh or a push. */
   test.each([

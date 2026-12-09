@@ -47,8 +47,8 @@ Terminal.prototype.start = function start(this: Terminal) {
 const cli = ['node', fileURLToPath(new URL('../packages/twilight-factory/dist/cli.js', import.meta.url))];
 
 // The proxy makes a CA key on start, about 160ms a file, so only files that use it start it (#274).
-// A file counts when it, or a file it imports by relative path, names a helper below.
-const usesProxy = (file: string, depth = 1): boolean => {
+// A file counts when it, or a file it imports by relative path up to two deep, names a helper below.
+const usesProxy = (file: string, depth = 2): boolean => {
   const source = readFileSync(file, 'utf8');
   if (/\b(?:startTf|proxyEnv|proxySession|requestLog|proxyRequests|startLoop|loopLog)\b/.test(source)) {
     return true;

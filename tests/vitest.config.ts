@@ -17,7 +17,13 @@ export default defineConfig({
   test: {
     include: budget
       ? ['tests/budget/**/*.test.ts']
-      : ['tests/**/*.test.ts', 'packages/test-proxy/tests/**/*.test.ts', 'packages/gh/tests/**/*.test.ts', 'packages/state-machines/*/tests/**/*.test.ts'],
+      : [
+          'tests/**/*.test.ts',
+          'packages/test-proxy/tests/**/*.test.ts',
+          'packages/gh/tests/**/*.test.ts',
+          'packages/docs/tests/**/*.test.ts',
+          'packages/state-machines/*/tests/**/*.test.ts',
+        ],
     exclude: budget ? configDefaults.exclude : [...configDefaults.exclude, 'tests/budget/**'],
     setupFiles: [fileURLToPath(new URL('./setup.ts', import.meta.url))],
     // Each tf spec starts a multi-threaded tf; on 4 vCPUs, 2 workers cut the tf-spec median ~26% vs 3 for ~12% more wall (#274).
