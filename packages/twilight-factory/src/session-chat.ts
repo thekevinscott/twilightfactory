@@ -1,104 +1,41 @@
 import { EventEmitter } from 'node:events';
-import { closeSync, mkdirSync, openSync, readSync, statSync, watch } from 'node:fs';
+import { closeSync, fstatSync, mkdirSync, openSync, statSync, watch } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import path from 'node:path';
+import { lastLineEnd, NEWLINE, readAt, recentTurns, type Turn, turnsIn } from './session-transcript.js';
 
 // The review site's chat is the Claude Code session that runs tf's mod (#2172). Its transcript on disk is the chat:
 // the page follows it, and a message from the page goes into the session through the mod's prompt API, never a
 // second Claude. The mod holds a request open here for as long as it runs, naming its session and transcript; that
 // open request is the only way in, and it ends with the mod or the loop, so a restart keeps nothing.
 
-export interface Turn {
-  // The line of the transcript it came from, so the page orders turns and drops one it already has.
-  at: number;
-  role: 'user' | 'assistant';
-  text: string;
-}
-
-interface Entry {
-  type?: unknown;
-  isMeta?: unknown;
-  isSidechain?: unknown;
-  isCompactSummary?: unknown;
-  origin?: { kind?: unknown };
-  message?: { content?: unknown };
-}
-
-interface Block {
-  type?: unknown;
-  text?: unknown;
-}
-
-// A person's prompt, typed or sent by a plugin as theirs; not a tool result, a notice or a command's output.
-const PEOPLE = new Set(['human', 'plugin']);
-
-const texts = (content: unknown) => {
-  if (typeof content === 'string') {
-    return [content];
-  }
-  if (!Array.isArray(content) || content.some((block: Block) => block?.type === 'tool_result')) {
-    return [];
-  }
-  return content.flatMap((block: Block) => (block?.type === 'text' && typeof block.text === 'string' ? [block.text] : []));
-};
-
-export const turnOf = (line: string, at: number): Turn[] => {
-  if (!(line.includes('"type":"user"') || line.includes('"type":"assistant"'))) {
-    return [];
-  }
-  let entry: Entry;
-  try {
-    entry = JSON.parse(line) as Entry;
-  } catch {
-    return [];
-  }
-  if (entry.isMeta || entry.isSidechain || entry.isCompactSummary) {
-    return [];
-  }
-  const text = texts(entry.message?.content).join('\n\n').trim();
-  if (text === '') {
-    return [];
-  }
-  if (entry.type === 'assistant') {
-    return [{ at, role: 'assistant', text }];
-  }
-  const kind = entry.origin?.kind;
-  const person = kind === undefined || (typeof kind === 'string' && PEOPLE.has(kind));
-  return entry.type === 'user' && person && !text.startsWith('<') ? [{ at, role: 'user', text }] : [];
-};
-
-// Calls `write` with each turn of the transcript, then each one added, until `stop` resolves. Not dirsql: each of its
+// Calls `write` with the transcript's latest turns, then each one added, until `stop` resolves. Not dirsql: each of its
 // watches holds a libuv pool thread, which starves the loop's file reads (#1214). An inotify watch on the folder holds none.
 const followTurns = (transcript: string, write: (turn: Turn) => void, stop: Promise<unknown>) => {
   const root = path.dirname(transcript);
   const name = path.basename(transcript);
-  let offset = 0;
-  let line = 0;
+  // Where the next unread line starts; unset until the first read, and again once the transcript shrinks.
+  let offset: number | undefined;
   const readAdded = () => {
     const size = statSync(transcript, { throwIfNoEntry: false })?.size ?? 0;
-    if (size < offset) {
-      offset = 0;
-      line = 0;
-    }
-    if (size === offset) {
+    if (offset !== undefined && size === offset) {
       return;
     }
-    const added = Buffer.alloc(size - offset);
     const fd = openSync(transcript, 'r');
     try {
-      readSync(fd, added, 0, added.length, offset);
-    } finally {
-      closeSync(fd);
-    }
-    // A line still being written waits for its newline.
-    const whole = added.lastIndexOf(0x0a) + 1;
-    offset += whole;
-    const lines = added.subarray(0, whole).toString('utf8').split('\n').slice(0, -1);
-    for (const text of lines) {
-      for (const turn of turnOf(text, line)) {
+      if (offset === undefined || size < offset) {
+        offset = lastLineEnd(fd, size);
+        for (const turn of recentTurns(fd, offset)) {
+          write(turn);
+        }
+      }
+      const added = readAt(fd, offset, size);
+      for (const turn of turnsIn(added, offset)) {
         write(turn);
       }
-      line += 1;
+      offset += added.lastIndexOf(NEWLINE) + 1;
+    } finally {
+      closeSync(fd);
     }
   };
   mkdirSync(root, { recursive: true });
@@ -197,6 +134,28 @@ const stream = (res: ServerResponse, active: () => Promise<string | undefined>) 
   void follow();
 };
 
+// GET `/chat/earlier?before=<byte>`: the page of the active session's turns whose lines start before `before`, the
+// `at` of the oldest turn the page has. An empty page means it has reached the session's start.
+const earlier = async (res: ServerResponse, url: URL, active: () => Promise<string | undefined>) => {
+  const before = Number(url.searchParams.get('before'));
+  const pid = await active().catch(() => undefined);
+  const transcript = pid === undefined ? undefined : bridges.get(pid)?.transcript;
+  if (!Number.isSafeInteger(before) || before < 0 || transcript === undefined) {
+    return json(res, transcript === undefined ? 409 : 400, { turns: [] });
+  }
+  let fd: number;
+  try {
+    fd = openSync(transcript, 'r');
+  } catch {
+    return json(res, 200, { turns: [] });
+  }
+  try {
+    return json(res, 200, { turns: recentTurns(fd, Math.min(before, fstatSync(fd).size)) });
+  } finally {
+    closeSync(fd);
+  }
+};
+
 // POST `/chat` with `{ message }`: into the active session, as if Kevin typed it there.
 const send = async (req: IncomingMessage, res: ServerResponse, active: () => Promise<string | undefined>) => {
   const parsed = await readBody(req)
@@ -223,6 +182,10 @@ export const answerSessionChat = async (req: IncomingMessage, res: ServerRespons
   }
   if (method === 'GET' && url.pathname === '/chat/stream') {
     stream(res, active);
+    return true;
+  }
+  if (method === 'GET' && url.pathname === '/chat/earlier') {
+    await earlier(res, url, active);
     return true;
   }
   if (method === 'POST' && url.pathname === '/chat') {
