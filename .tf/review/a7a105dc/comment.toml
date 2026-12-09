@@ -1,0 +1,15 @@
+target = "file"
+commit = "1195d84d"
+file = "packages/twilight-factory/mod/hooks/keys.ts"
+line = 92
+column = 1
+level = 3
+comment = """Pressing `a` on an issue row in the list now hands the start to the same session-long queue that `a` in an opened issue uses (#2041), instead of starting the agent from the key itself (#2092). The check for whether the issue can take an agent, and the "a pull request closes #N" line, now run from that queue too.
+
+Why: #2041 found that work a key starts can be cut off when the key runs late on a loaded machine, and left the row's `a` as it was.
+
+Flagged because the failure was not reproduced for the row's `a`. Before the change, twenty copies of the row spec all passed under a quarter-CPU cap, so there is no failing run behind this; it rests on #2041's reading of its traces. One small difference: a second `a` on a row whose agent is still starting is now dropped quietly instead of showing "tf: agent already on #N".
+
+Check: nothing, for the record. If the row's `a` ever shows no line at all under load, the cause is elsewhere."""
+source = "issue #2092"
+created = 2026-12-09T06:35:26Z
