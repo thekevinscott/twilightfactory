@@ -26,15 +26,22 @@ const startWith = async (terminal: Parameters<typeof startClaude>[0], lines: str
 const rowOf = (term: Awaited<ReturnType<typeof startWith>>, text: string) => term.getByText(text).cells[0]?.row ?? -1;
 
 /**
- * A type error from the rebuild after a pull shows in full under the pane's ERROR row, while the chat gets only `tf:
- * rebuild after pull failed`.
+ * A failed rebuild after a pull shows as a fixed label under the pane's ERROR row, and the chat gets only `tf: rebuild
+ * after pull failed`. None of the build's output reaches the pane: the mod shows only fixed labels (#835, #2310).
  */
-test("It shows after_pull's failure as a fixed chat message and its output line in the pane's error rows", async ({ terminal }) => {
-  const term = await startWith(terminal, ['main: STOP', "notice: after_pull failed: a.ts(3,1): error TS2304: Cannot find name 'x'."]);
+test("It shows after_pull's failure as a fixed label in the pane, with none of the build's output", async ({ terminal }) => {
+  const term = await startWith(terminal, ['main: STOP', 'notice: after_pull failed: error: Recipe `install` failed on line 20 with exit code 1']);
   await expectTerminal(term.getByText('tf: rebuild after pull failed')).toBeVisible({ timeout: 15_000 });
   await expectTerminal(term.getByText('ERROR')).toBeVisible({ timeout: 15_000 });
-  await expectTerminal(term.getByText('error TS2304')).toBeVisible();
-  expect(rowOf(term, 'error TS2304')).toBeGreaterThanOrEqual(rowOf(term, 'ERROR'));
+  const chatRows = term.getByText('tf: rebuild after pull failed').cells.map(cell => cell.row);
+  const paneRows = term
+    .getByText('rebuild after pull failed')
+    .cells.map(cell => cell.row)
+    .filter(row => !chatRows.includes(row));
+  expect(paneRows.length).toBeGreaterThan(0);
+  expect(paneRows[0]).toBeGreaterThanOrEqual(rowOf(term, 'ERROR'));
+  expect(term.getByText('Recipe').cells).toEqual([]);
+  expect(term.getByText('exit code 1').cells).toEqual([]);
   expect(term.getByText('after_pull failed').cells).toEqual([]);
 });
 
