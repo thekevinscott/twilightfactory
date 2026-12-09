@@ -93,6 +93,8 @@ const read = path => {
   return entries.get(path);
 };
 
+const onTab = () => location.pathname.startsWith('/files');
+
 const start = async container => {
   const { repo } = await read('');
   const root = `/${repo}`;
@@ -173,8 +175,8 @@ const start = async container => {
   // The URL names the open file, and its selected lines as GitHub does: #L3 or #L3-L5.
   editors.onDidActiveEditorChange(() => {
     const uri = editors.activeEditor?.resource;
-    // Another tab owns the URL while this one is out of the page.
-    if (!(uri && inRepo(uri) && container.isConnected)) {
+    // The files tab owns the URL only while it is open.
+    if (!(uri && inRepo(uri) && onTab())) {
       return;
     }
     const address = `/files/${encode(repoPath(uri))}`;
@@ -184,7 +186,7 @@ const start = async container => {
     following.dispose();
     following =
       editors.activeTextEditorControl?.onDidChangeCursorSelection?.(({ selection, source }) => {
-        if (source === 'api' || !container.isConnected) {
+        if (source === 'api' || !onTab()) {
           return;
         }
         const { startLineNumber: first, endLineNumber, endColumn } = selection;
@@ -197,7 +199,7 @@ const start = async container => {
 
   // The file the URL names, with the lines its hash names selected.
   const openFromUrl = async () => {
-    if (!container.isConnected) {
+    if (!onTab()) {
       return;
     }
     const opened = location.pathname
