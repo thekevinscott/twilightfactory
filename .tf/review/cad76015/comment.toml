@@ -1,0 +1,9 @@
+target = "file"
+commit = "3a3b2dfe"
+file = "packages/twilight-factory/review-site/diff.js"
+line = 54
+column = 1
+level = 2
+comment = "Hidden files are hidden only in review card diffs, not in the /files/ browser, and the toggle resets on reload. The issue named the changed-file list, so I kept to it."
+source = "issue #1932"
+created = 2026-12-09T01:27:23Z

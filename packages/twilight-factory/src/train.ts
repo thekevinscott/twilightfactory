@@ -7,6 +7,7 @@ import * as gh from 'twilight-gh';
 import { type Feeder, type Train, trainState } from 'twilight-train-machine';
 import { type Config, loadConfig } from './config.js';
 import { buildFixTrain, FIX_TRAIN_PREFIX, type FixTrainInput, fixTrainState, identity, splitFailedTrain } from './fix-train.js';
+import { heldBranches, heldCulprits, holdCulprit, releaseHeld } from './held-culprit.js';
 import { regularTrainPulls } from './train-suspects.js';
 
 // One tick of the train machine under merge = "train" (packages/state-machines/train/README.md).
@@ -16,7 +17,7 @@ type GitHub = ReturnType<typeof gh.client>;
 export const TRAIN_BRANCH = 'train';
 // The check train-tests.yml reports on a train's pull request, which main's ruleset requires under trains.
 export const TRAIN_CHECK = 'Train tests';
-const MAIN = 'refs/remotes/origin/main';
+export const MAIN = 'refs/remotes/origin/main';
 const TRAIN = `refs/remotes/origin/${TRAIN_BRANCH}`;
 
 const git = async (cwd: string, ...args: string[]) =>
@@ -24,13 +25,13 @@ const git = async (cwd: string, ...args: string[]) =>
 
 const lines = (text: string) => (text ? text.split('\n') : []);
 
-const isAncestor = (cwd: string, ancestor: string, descendant: string) =>
+export const isAncestor = (cwd: string, ancestor: string, descendant: string) =>
   git(cwd, 'merge-base', '--is-ancestor', ancestor, descendant).then(
     () => true,
     () => false,
   );
 
-const hasRef = (cwd: string, ref: string) =>
+export const hasRef = (cwd: string, ref: string) =>
   git(cwd, 'rev-parse', '--verify', '-q', ref).then(
     () => true,
     () => false,
@@ -38,6 +39,8 @@ const hasRef = (cwd: string, ref: string) =>
 
 interface Pull extends Feeder {
   number: number;
+  // Its head branch, recorded in its train merge so tf throughput can name its issue (#1937).
+  branch: string;
 }
 
 // Main, train and the fix trains in one fetch, so a deleted fix train drops out of the suspects; then the open heads.
@@ -52,7 +55,7 @@ const isTrainHead = (head: string) => head === TRAIN_BRANCH || head.startsWith(F
 
 export const isFeeder = (pull: Pick<gh.OpenPull, 'base' | 'draft' | 'head'>) => pull.base === 'main' && !pull.draft && !isTrainHead(pull.head);
 
-const isTrain = (pull: gh.OpenPull) => pull.base === 'main' && isTrainHead(pull.head);
+export const isTrain = (pull: gh.OpenPull) => pull.base === 'main' && isTrainHead(pull.head);
 
 // The feeder heads merged into train since main: the second parent of each merge on train's own line.
 const riders = async (cwd: string): Promise<string[]> => {
@@ -98,7 +101,7 @@ const build = async ({ cwd, github, repo }: Context, candidates: Pull[], open: g
   try {
     const as = await identity(dir);
     for (const pull of candidates) {
-      const failure = await git(dir, ...as, 'merge', '-q', '--no-ff', '-m', `Train: pull request #${pull.number}`, pull.head).then(
+      const failure = await git(dir, ...as, 'merge', '-q', '--no-ff', '-m', `Train: pull request #${pull.number} from ${pull.branch}`, pull.head).then(
         () => undefined,
         (error: unknown) => error,
       );
@@ -139,9 +142,9 @@ const build = async ({ cwd, github, repo }: Context, candidates: Pull[], open: g
 };
 
 // tf dispatches tests.yml on train; a fix train's runs come from train-tests.yml on its pull request.
-const workflowOf = (head: string) => (head === TRAIN_BRANCH ? gh.WORKFLOW : 'train-tests.yml');
+export const workflowOf = (head: string) => (head === TRAIN_BRANCH ? gh.WORKFLOW : 'train-tests.yml');
 
-const runOf = (run: gh.Run | null): FixTrainInput['run'] => {
+export const runOf = (run: gh.Run | null): FixTrainInput['run'] => {
   if (run === null) {
     return 'none';
   }
@@ -152,7 +155,7 @@ const runOf = (run: gh.Run | null): FixTrainInput['run'] => {
 };
 
 // The open feeders whose heads are in the branch and not on main.
-const membersOf = async (cwd: string, ref: string, listed: gh.OpenPull[]) => {
+export const membersOf = async (cwd: string, ref: string, listed: gh.OpenPull[]) => {
   const inside = await Promise.all(listed.map(async ({ headSha }) => (await isAncestor(cwd, headSha, ref)) && !(await isAncestor(cwd, headSha, MAIN))));
   return listed
     .filter((_, index) => inside[index])
@@ -160,8 +163,7 @@ const membersOf = async (cwd: string, ref: string, listed: gh.OpenPull[]) => {
     .toSorted((a, b) => a - b);
 };
 
-// A fix train is split or rebuilt as fixTrainState decides. One whose members all left, as a culprit's push does, is
-// deleted, which closes its pull request and lets them ride again.
+// A fix train is split or rebuilt as fixTrainState decides; one whose members all left is deleted, so they ride again.
 const tickFixTrain = async ({ cwd, github, repo }: Context, open: gh.OpenPull, listed: gh.OpenPull[]) => {
   const ref = `refs/remotes/origin/${open.head}`;
   if (!(await hasRef(cwd, ref))) {
@@ -182,15 +184,11 @@ const tickFixTrain = async ({ cwd, github, repo }: Context, open: gh.OpenPull, l
   }
 };
 
-// The pull request alone in a failed train or fix train tested on the current main, with that run; fixTrainState's
-// CULPRIT. The pull-request machine sends it back to its agent (#1805).
+// The lone pull request of a failed train tested on the current main, with that run: the culprit, sent to its agent (#1805).
 export const trainCulprits = async ({ cwd, github, repo }: Context): Promise<Map<number, gh.Run>> => {
   const pulls = await gh.openPulls(github, repo);
   const trains = pulls.filter(isTrain);
   const culprits = new Map<number, gh.Run>();
-  if (trains.length === 0) {
-    return culprits;
-  }
   const listed = pulls.filter(isFeeder);
   await fetchRefs(
     cwd,
@@ -211,7 +209,9 @@ export const trainCulprits = async ({ cwd, github, repo }: Context): Promise<Map
       culprits.set(only, run);
     }
   }
-  return culprits;
+  const held = await heldBranches(cwd, new Set(trains.map(({ head }) => head)));
+  const members = (ref: string) => membersOf(cwd, ref, listed);
+  return new Map([...culprits, ...(await heldCulprits(cwd, github, repo, held, members))]);
 };
 
 export interface TrainTick extends Context {
@@ -244,8 +244,9 @@ export const trainTick = async ({ cwd, github, repo, config = () => loadConfig(c
   const feeders: Pull[] = await Promise.all(
     listed
       .filter(({ number }) => regular.has(number))
-      .map(async ({ number, headSha }) => ({
+      .map(async ({ number, head, headSha }) => ({
         number,
+        branch: head,
         head: headSha,
         merged: await isAncestor(cwd, headSha, MAIN),
         conflicting: conflicting.has(number),
@@ -260,18 +261,27 @@ export const trainTick = async ({ cwd, github, repo, config = () => loadConfig(c
   if (state === 'AUTO_MERGE' && open) {
     await gh.enableAutoMerge(github, { nodeId: open.nodeId, draft: open.draft });
   }
-  // The train machine waits on a failed train that nothing changed; fixTrainState splits one with several riders.
-  if (state === 'WAIT' && train?.ci === 'failure') {
-    const riding = new Set(train.riders);
-    const onBoard = listed.filter(({ headSha }) => riding.has(headSha)).map(({ number }) => number);
-    if (fixTrainState({ pulls: onBoard, current: !train.behind, run: 'failed' }) === 'SPLIT') {
-      await splitFailedTrain(cwd, github, repo, onBoard);
-    }
+  // The train machine waits on a failed train that nothing changed; its riders leave it, so the next tick rebuilds it.
+  if (state === 'WAIT' && open && train?.ci === 'failure' && !train.behind) {
+    await unloadFailedTrain({ cwd, github, repo }, open.headSha, train.riders, listed);
   }
-  for (const pull of pulls) {
-    if (isTrain(pull) && pull.head !== TRAIN_BRANCH) {
-      await tickFixTrain({ cwd, github, repo }, pull, listed);
-    }
+  const fixTrains = pulls.filter(pull => isTrain(pull) && pull.head !== TRAIN_BRANCH);
+  for (const pull of fixTrains) {
+    await tickFixTrain({ cwd, github, repo }, pull, listed);
+  }
+  const held = await heldBranches(cwd, new Set(fixTrains.map(({ head }) => head)));
+  await releaseHeld(cwd, held, ref => membersOf(cwd, ref, listed));
+};
+
+// Several riders split into two fix trains; a lone one, the culprit, is held at the failed head.
+const unloadFailedTrain = async ({ cwd, github, repo }: Context, failed: string, onTrain: string[], listed: gh.OpenPull[]) => {
+  const riding = new Set(onTrain);
+  const onBoard = listed.filter(({ headSha }) => riding.has(headSha)).map(({ number }) => number);
+  const [only] = onBoard;
+  if (onBoard.length === 1 && only !== undefined) {
+    await holdCulprit(cwd, only, failed);
+  } else if (onBoard.length > 1) {
+    await splitFailedTrain(cwd, github, repo, onBoard);
   }
 };
 

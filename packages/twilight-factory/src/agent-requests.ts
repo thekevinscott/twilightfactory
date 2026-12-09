@@ -6,8 +6,8 @@ export type Launch = (dir: string, stateFile: string, seen: string | undefined) 
 
 export type AgentKind = 'issue' | 'pr';
 
-// A scheduled agent is named by its folder in agents/ (#1125).
-export type AgentTarget = { kind: AgentKind; number: number } | { kind: 'agent'; name: string };
+// A scheduled agent is named by its folder in agents/ (#1125), and may name its model (#1925).
+export type AgentTarget = { kind: AgentKind; number: number } | { kind: 'agent'; name: string; model?: string };
 
 // A subagent the Claude Code mod starts in `dir`, named `issue #N`, `pr #N` or `agent <name>`. The mod writes the state
 // file. No prompt: journald splits a line over about 48K, so the mod fetches it with `tf prompt` (#817).
