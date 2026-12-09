@@ -41,7 +41,7 @@ export const FIX_TRAIN_PREFIX = 'train-fix-';
 
 export const fixTrainBranch = (pulls: number[]) => `${FIX_TRAIN_PREFIX}${Math.min(...pulls)}`;
 
-const git = async (cwd: string, ...args: string[]) =>
+export const git = async (cwd: string, ...args: string[]) =>
   (await promisify(execFile)('git', args, { cwd, env: { ...process.env, GIT_TERMINAL_PROMPT: '0' } })).stdout.trim();
 
 const isAncestor = (cwd: string, ancestor: string, descendant: string) =>
@@ -123,13 +123,9 @@ export const openFixTrain = async (github: GitHub, repo: string, branch: string,
   }
 };
 
-// A failed train becomes two fix trains, each with its own pull request into main; one pull request becomes one, so its
-// head stays off train while the rest ride (#1961).
+// A failed train with more than one pull request becomes two fix trains, each with its own pull request into main.
 export const splitFailedTrain = async (cwd: string, github: GitHub, repo: string, pulls: number[]) => {
   for (const half of splitTrain(pulls)) {
-    if (half.length === 0) {
-      continue;
-    }
     const branch = await buildFixTrain(cwd, half);
     await openFixTrain(github, repo, branch, half);
   }
