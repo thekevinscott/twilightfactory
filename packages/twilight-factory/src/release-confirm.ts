@@ -21,7 +21,7 @@ export const confirmRelease = async (
   }
   const tag = releaseTag(candidate.sha);
   const since = candidate.since === null ? "first release" : `${candidate.since.commits} commits since ${candidate.since.tag}`;
-  const ok = await ctx.ui.confirm(`Release ${candidate.sha.slice(0, 7)} as ${tag}?`, `${since}, up to the last green commit.`);
+  const ok = await ctx.ui.confirm(`Release ${candidate.sha.slice(0, 7)} as ${tag}?`, `${since}.`);
   if (!ok) { return; }
   try {
     const url = await create(tag, candidate.sha);

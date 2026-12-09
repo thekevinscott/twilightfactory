@@ -1,8 +1,9 @@
 import type { Octokit } from "@octokit/rest";
 import { lastCompletedRun, type Run } from "./index.js";
+import { headSha } from "./runs.js";
 
 export interface ReleaseCandidate {
-  // The head of the newest completed tests run on main, which passed.
+  // Main's head: main only moves on a passing train (#1810).
   sha: string;
   // Null when the repo has no release yet.
   since: { tag: string; commits: number; files: string[] } | null;
@@ -22,16 +23,22 @@ const latestTag = async (github: Octokit, repo: string): Promise<string | null> 
   }
 };
 
-// Null while main is red or untested: nothing past a green commit is ever released. `completed` stands in for the
-// listing with a `main.completed_run` already heard.
-export const releaseCandidate = async (github: Octokit, repo: string, completed?: () => Promise<Run | null>): Promise<ReleaseCandidate | null> => {
+// Null while main's last completed run failed or main is untested. `completed` and `head` stand in for the reads with
+// `main.completed_run` and `main.head` already heard.
+export const releaseCandidate = async (
+  github: Octokit,
+  repo: string,
+  completed?: () => Promise<Run | null>,
+  head?: () => Promise<string>,
+): Promise<ReleaseCandidate | null> => {
   const run = await (completed ?? (() => lastCompletedRun(github, repo)))();
   if (run?.conclusion !== "success") { return null; }
+  const sha = await (head ?? (() => headSha(github, repo)))();
   const tag = await latestTag(github, repo);
-  if (tag === null) { return { sha: run.headSha, since: null }; }
-  const { data } = await github.rest.repos.compareCommitsWithBasehead({ ...split(repo), basehead: `${tag}...${run.headSha}` });
+  if (tag === null) { return { sha, since: null }; }
+  const { data } = await github.rest.repos.compareCommitsWithBasehead({ ...split(repo), basehead: `${tag}...${sha}` });
   return {
-    sha: run.headSha,
+    sha,
     since: { tag, commits: data.ahead_by, files: (data.files ?? []).map(file => file.filename) },
   };
 };

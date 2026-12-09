@@ -6,13 +6,13 @@ import { cliPath } from './format'
 import type { Release } from '../types'
 import { refusal } from './session'
 
-// Kevin confirms a release in a dialog; tf cuts it at the last green commit.
+// Kevin confirms a release in a dialog; tf cuts it at main's head.
 export async function cut($: EngineInterface, { due, sha, tag, since }: Release) {
   if (!(due && sha)) {
     $.ui.toast('tf: no release due')
     return
   }
-  const answer = await $.ui.ask(`${since}, up to the last green commit. Release ${sha.slice(0, 7)} as ${tag}?`, ['Release', 'Cancel']).catch(() => 'Cancel')
+  const answer = await $.ui.ask(`${since}. Release ${sha.slice(0, 7)} as ${tag}?`, ['Release', 'Cancel']).catch(() => 'Cancel')
   if (answer !== 'Release') { return }
   markBusy($, 'release')
   try {

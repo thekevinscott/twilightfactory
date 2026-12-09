@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { access, readdir, readFile, readlink, rm } from "node:fs/promises";
+import { readdir, readFile, readlink, rm } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
 import type { RecentPullRequest } from "twilight-gh";
@@ -204,37 +204,6 @@ export const pullMain = (cwd: string): Promise<{ lines: string[]; built: boolean
     const pulled = `pulled main to ${await git(cwd, "rev-parse", "--short", "HEAD")}`;
     const ran = await afterPull(cwd);
     return ran ? { lines: [pulled, ran.line], built: ran.built } : { lines: [pulled], built: false };
-  });
-
-export const GREEN_WORKTREE = ".worktrees/green";
-
-const has = (cwd: string, ...args: string[]) => git(cwd, ...args).then(() => true, () => false);
-
-// Where `ref` points as of the last fetch, or "" when it doesn't exist.
-export const fetchedRef = (cwd: string, ref: string) => git(cwd, "rev-parse", "--verify", "--quiet", ref).catch(() => "");
-
-// Checks out main's last green commit in .worktrees/green, detached, and runs after_pull there: `tf run` runs from that
-// build when run_from is "green" (#1698). It only moves forward, so an older green run never takes it back.
-export const followGreen = (cwd: string, sha: string): Promise<{ lines: string[]; built: boolean }> =>
-  serially(async () => {
-    const root = await git(cwd, "rev-parse", "--show-toplevel");
-    const dir = path.join(root, GREEN_WORKTREE);
-    const short = sha.slice(0, 7);
-    try {
-      if (!(await has(root, "cat-file", "-e", `${sha}^{commit}`))) { await git(root, "fetch", "--quiet", "--no-write-fetch-head"); }
-      if (!(await access(path.join(dir, ".git")).then(() => true, () => false))) {
-        await git(root, "worktree", "add", "--quiet", "--detach", dir, sha);
-      } else if (await has(dir, "merge-base", "--is-ancestor", sha, "HEAD")) {
-        return { lines: [], built: false };
-      } else {
-        await git(dir, "checkout", "--quiet", "--detach", sha);
-      }
-    } catch (error) {
-      return { lines: [`did not check out ${short} in ${GREEN_WORKTREE}: ${failure(error)}`], built: false };
-    }
-    const checkedOut = `checked out ${short} in ${GREEN_WORKTREE}`;
-    const ran = await afterPull(dir);
-    return ran ? { lines: [checkedOut, ran.line], built: ran.built } : { lines: [checkedOut], built: false };
   });
 
 // tf pulls main within a minute or two of a merge, so main still behind origin/main past this means the pull failed.
