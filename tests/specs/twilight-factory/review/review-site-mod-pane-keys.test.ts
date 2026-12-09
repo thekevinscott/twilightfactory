@@ -102,7 +102,7 @@ const openSite = async () => {
   return { page, posted };
 };
 
-const ringed = (page: Page) => page.locator('.mod-pane .ringed').evaluateAll(rows => rows.map(row => (row as HTMLElement).dataset.ring));
+const ringed = (page: Page) => page.locator('.status-bar .ringed, .mod-pane .ringed').evaluateAll(rows => rows.map(row => (row as HTMLElement).dataset.ring));
 
 const rowNumbers = (page: Page) => page.locator('.mod-pane .issue-row').evaluateAll(rows => rows.map(row => (row as HTMLElement).dataset.number));
 

@@ -3,7 +3,7 @@
  * makes the site a browser copy of Claude Code with the pane. / opens a search field that narrows the issue list as
  * mod/hooks/search.tsx does, the status button opens the run menu of mod/hooks/menu.tsx and starts a plain run through
  * tf's loop, and what tf says shows as toasts that go away: the pane's own answers, and the loop's notices in the fixed
- * words mod/hooks/notices.ts shows, never a process's output.
+ * words mod/hooks/notices.ts shows, never a process's output. The status row sits in the page's top row (#2181).
  */
 import { type ChildProcess, spawn } from 'node:child_process';
 import { mkdtempSync, writeFileSync } from 'node:fs';
@@ -92,7 +92,7 @@ const openSite = async ({ notices = [] as string[] } = {}) => {
   return { page, posted };
 };
 
-const ringed = (page: Page) => page.locator('.mod-pane .ringed').evaluateAll(rows => rows.map(row => (row as HTMLElement).dataset.ring));
+const ringed = (page: Page) => page.locator('.status-bar .ringed, .mod-pane .ringed').evaluateAll(rows => rows.map(row => (row as HTMLElement).dataset.ring));
 
 const rowNumbers = (page: Page) => page.locator('.mod-pane .issue-row').evaluateAll(rows => rows.map(row => (row as HTMLElement).dataset.number));
 
@@ -148,7 +148,7 @@ describe("The browser pane has the mod pane's search, menu and toasts", () => {
     await page.keyboard.press('Escape');
     await item.waitFor({ state: 'detached', timeout: WAIT_MS });
 
-    await page.locator('.mod-pane .status-row [data-action="status"]').click();
+    await page.locator('header.status-bar .status-row [data-action="status"]').click();
     await item.click();
     await expect.poll(() => posted, { timeout: WAIT_MS }).toEqual(['/api/dispatch?kind=plain']);
     await expect.poll(() => toasts(page), { timeout: WAIT_MS }).toEqual(['tf: started a plain run on main']);

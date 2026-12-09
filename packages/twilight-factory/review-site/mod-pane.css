@@ -1,13 +1,35 @@
 @layer review {
   /* The terminal pane's cells: disclosure 2, emoji 3, dot 2 (mod/hooks/columns.tsx). Colours follow Claude Code's dark theme. */
-  .mod-pane {
+  .mod-pane,
+  .status-bar {
     --cell: 1ch;
-    margin-block-end: 1rem;
     font: 0.82rem / 1.5 var(--mono);
     white-space: pre;
   }
 
-  .mod-pane button.plain {
+  .mod-pane {
+    margin-block-end: 1rem;
+  }
+
+  /* The page's top row, above the chat and the pane (#2181). Its height is fixed so the chat can stick below it. */
+  .status-bar {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 1;
+    flex: 0 0 100%;
+    display: flex;
+    align-items: center;
+    block-size: var(--status);
+    padding-inline: 1rem;
+    border-block-end: 1px solid var(--rule);
+    background: var(--night);
+  }
+
+  .status-bar .status-row {
+    flex: 1;
+  }
+
+  :is(.mod-pane, .status-bar) button.plain {
     margin: 0;
     padding: 0;
     border: 0;
@@ -18,31 +40,31 @@
     cursor: pointer;
   }
 
-  .mod-pane button.plain:focus-visible {
+  :is(.mod-pane, .status-bar) button.plain:focus-visible {
     outline: 1px solid var(--muted);
   }
 
-  .mod-pane .disclosure,
-  .mod-pane .emoji,
-  .mod-pane .dot {
+  :is(.mod-pane, .status-bar) .disclosure,
+  :is(.mod-pane, .status-bar) .emoji,
+  :is(.mod-pane, .status-bar) .dot {
     display: inline-block;
     flex: none;
     overflow: hidden;
   }
 
-  .mod-pane .disclosure {
+  :is(.mod-pane, .status-bar) .disclosure {
     inline-size: calc(2 * var(--cell));
   }
 
-  .mod-pane .emoji {
+  :is(.mod-pane, .status-bar) .emoji {
     inline-size: calc(3 * var(--cell));
   }
 
-  .mod-pane .dot {
+  :is(.mod-pane, .status-bar) .dot {
     inline-size: calc(2 * var(--cell));
   }
 
-  .mod-pane .status-row,
+  :is(.mod-pane, .status-bar) .status-row,
   .mod-pane .list-header,
   .mod-pane .issue-row,
   .mod-pane .toggle-row {
@@ -51,7 +73,7 @@
     min-inline-size: 0;
   }
 
-  .mod-pane .state-cell {
+  :is(.mod-pane, .status-bar) .state-cell {
     display: flex;
     flex: 0 1 auto;
     min-inline-size: 0;
@@ -59,7 +81,7 @@
     text-overflow: ellipsis;
   }
 
-  .mod-pane .right-cell {
+  :is(.mod-pane, .status-bar) .right-cell {
     display: flex;
     flex: none;
     margin-inline-start: auto;
@@ -91,27 +113,27 @@
     padding-inline-start: var(--cell);
   }
 
-  .mod-pane .dim {
+  :is(.mod-pane, .status-bar) .dim {
     color: var(--muted);
     opacity: 0.7;
   }
 
-  .mod-pane .tone-warning {
+  :is(.mod-pane, .status-bar) .tone-warning {
     color: rgb(255 193 7);
     opacity: 1;
   }
 
-  .mod-pane .tone-error {
+  :is(.mod-pane, .status-bar) .tone-error {
     color: rgb(255 107 128);
     opacity: 1;
   }
 
-  .mod-pane .tone-success {
+  :is(.mod-pane, .status-bar) .tone-success {
     color: rgb(78 186 101);
     opacity: 1;
   }
 
-  .mod-pane .tone-suggestion {
+  :is(.mod-pane, .status-bar) .tone-suggestion {
     color: rgb(177 185 249);
     opacity: 1;
   }
@@ -153,7 +175,7 @@
     font: 600 0.85rem var(--mono);
   }
 
-  .mod-pane button.plain[aria-expanded="true"] {
+  :is(.mod-pane, .status-bar) button.plain[aria-expanded="true"] {
     outline: 1px solid rgb(255 181 71);
   }
 
@@ -242,7 +264,7 @@
     outline: none;
   }
 
-  .mod-pane .ringed {
+  :is(.mod-pane, .status-bar) .ringed {
     border-radius: 2px;
     background: rgb(136 136 136 / 22%);
   }
