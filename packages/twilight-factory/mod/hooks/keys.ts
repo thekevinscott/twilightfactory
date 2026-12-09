@@ -10,22 +10,13 @@ import { startable } from './issue';
 import { openIssue } from './issue-list';
 import { PANE, TITLE, ringCell, session } from './pane';
 import { refusal } from './session';
-import { scheduledOpen } from './scheduled';
 import { SEARCH } from './search';
-import { settingsOpen } from './settings';
 import { statusRowMove } from './status-row';
 import { kindOf, rowOf, tableMove, toggledEpic } from './table';
 import type { Arrow } from './table';
-import type { Issue, Opened, Review, Snapshot } from '../types';
+import type { Issue, Snapshot } from '../types';
 
-const review = atom({ plugin: 'tf', key: 'review' } as const, { open: false, url: '' } as Review, { shape: 'review-1' });
-const opened = atom({ plugin: 'tf', key: 'opened' } as const, { number: 0 } as Opened, { shape: 'opened-1' });
 const snapshot = atom({ plugin: 'tf', key: 'snapshot' } as const, { issues: [] } as Snapshot, { shape: 'snapshot-2' });
-
-// The settings and the scheduled agents take the list's keys while open.
-async function popoverOpen($: EngineInterface) {
-  return (await settingsOpen($)) || (await scheduledOpen($));
-}
 
 // Up from an empty prompt takes the pane, as tf's own does, on the newest open issue or, with none, the status (#1082);
 // Escape hands the keys back.
@@ -49,39 +40,42 @@ export function upKey(on: Parameters<Register>[0]) {
   });
 }
 
+// What the pane last drew, for the keys: `listed` when it draws the list with no popover over it.
+// The keys decide from it with no $ read: Claude Code passes a key on unanswered after 50 ms, $ calls included, and
+// a loaded runner spends that on a few reads (#1977, #1999).
+export interface Shown {
+  listed: boolean;
+  repo: string | undefined;
+  issues: Issue[];
+}
+
 // The keys that act on the list's ringed row: each says whether it took the key, or it goes on to the prompt.
 // One call each: Claude Code's loader refuses $ passed to a function it can't trace to the file's top level (#1173).
-export function rowActionKeys(on: Parameters<Register>[0]) {
+export function rowActionKeys(on: Parameters<Register>[0], shown: () => Shown) {
   on('ui.key', { component: 'Pane', requestId: PANE, key: 'a' }, async ($, e, next) =>
-    !(e.ctrl || e.meta) && (await agentKey($, session.ringed)) ? {} : next(e),
+    !(e.ctrl || e.meta) && agentKey($, session.ringed, shown()) ? {} : next(e),
   );
   on('ui.key', { component: 'Pane', requestId: PANE, key: 'x' }, async ($, e, next) =>
-    !(e.ctrl || e.meta) && (await closeKey($, session.ringed)) ? {} : next(e),
+    !(e.ctrl || e.meta) && closeKey($, session.ringed, shown()) ? {} : next(e),
   );
   on('ui.key', { component: 'Pane', requestId: PANE, key: 'd' }, async ($, e, next) =>
-    !(e.ctrl || e.meta) && (await discussKey($, session.ringed)) ? {} : next(e),
+    !(e.ctrl || e.meta) && discussKey($, session.ringed, shown()) ? {} : next(e),
   );
   on('ui.key', { component: 'Pane', requestId: PANE, key: 'e' }, async ($, e, next) =>
-    !(e.ctrl || e.meta) && (await expandKey($, session.ringed)) ? {} : next(e),
+    !(e.ctrl || e.meta) && expandKey($, session.ringed, shown()) ? {} : next(e),
   );
 }
 
+const issueAt = (issues: Issue[], ringed: string | undefined) =>
+  [...issues, ...issues.flatMap(top => top.subIssues ?? [])].find(({ number }) => `#${number}` === rowOf(ringed ?? ''));
+
 // a on the list's row `ringed` starts an agent on that issue, as tf's own pane does, or on an epic adds claim, so tf
 // runs its sub-issues (#1134). Whether the key was taken.
-// The key goes on unanswered after 50 ms, which a loaded machine spends on a few $ calls in a row, so the reads run at
-// once and the agent list is not awaited.
-export async function agentKey($: EngineInterface, ringed: string | undefined) {
-  const [shownIssue, shownReview, settingsShown, scheduledShown, { repo, issues }] = await Promise.all([
-    read($, opened),
-    read($, review),
-    settingsOpen($),
-    scheduledOpen($),
-    read($, snapshot),
-  ]);
-  if (shownIssue.number !== 0 || shownReview.open || settingsShown || scheduledShown) {
+export function agentKey($: EngineInterface, ringed: string | undefined, { listed, repo, issues }: Shown) {
+  if (!listed) {
     return false;
   }
-  const issue = [...issues, ...issues.flatMap(top => top.subIssues ?? [])].find(({ number }) => `#${number}` === rowOf(ringed ?? ''));
+  const issue = issueAt(issues, ringed);
   if (!issue) {
     return toggledEpic(ringed) !== undefined;
   }
@@ -103,12 +97,11 @@ async function startOrSay($: EngineInterface, repo: string | undefined, issues: 
 }
 
 // x on the list's row `ringed` closes that issue and the open pull requests that close it (#1057). Whether the key was taken.
-export async function closeKey($: EngineInterface, ringed: string | undefined) {
-  if ((await read($, opened)).number !== 0 || (await read($, review)).open || (await popoverOpen($))) {
+export function closeKey($: EngineInterface, ringed: string | undefined, { listed, issues }: Shown) {
+  if (!listed) {
     return false;
   }
-  const { issues } = await read($, snapshot);
-  const issue = [...issues, ...issues.flatMap(top => top.subIssues ?? [])].find(({ number }) => `#${number}` === rowOf(ringed ?? ''));
+  const issue = issueAt(issues, ringed);
   if (!issue) {
     return toggledEpic(ringed) !== undefined;
   }
@@ -121,12 +114,11 @@ export async function closeKey($: EngineInterface, ringed: string | undefined) {
 
 // d on a row where tf asked Kevin sends the session he talks to a prompt to explain the question (#1167). The main
 // thread already renders markdown and links and keeps the history, so the pane draws no chat. Whether the key was taken.
-export async function discussKey($: EngineInterface, ringed: string | undefined) {
-  if ((await read($, opened)).number !== 0 || (await read($, review)).open || (await popoverOpen($))) {
+export function discussKey($: EngineInterface, ringed: string | undefined, { listed, repo, issues }: Shown) {
+  if (!listed) {
     return false;
   }
-  const { repo, issues } = await read($, snapshot);
-  const issue = [...issues, ...issues.flatMap(top => top.subIssues ?? [])].find(({ number }) => `#${number}` === rowOf(ringed ?? ''));
+  const issue = issueAt(issues, ringed);
   if (!issue) {
     return toggledEpic(ringed) !== undefined;
   }
@@ -185,11 +177,8 @@ async function closeIssue($: EngineInterface, number: number, pullRequests: numb
 
 // Enter on the list's cell `ringed`: the issue opens it, and the PR's number opens its pull request's tab (#980). Taken here, not left to the cell's onPress: a redraw that lands with the key, as the
 // one after the ring moves can under load, drops the press (#758). Whether the key was taken.
-export async function enterKey($: EngineInterface, ringed: string | undefined) {
-  if (!(ringed && session.rows.includes(rowOf(ringed)))) {
-    return false;
-  }
-  if ((await read($, opened)).number !== 0 || (await read($, review)).open || (await popoverOpen($))) {
+export function enterKey($: EngineInterface, ringed: string | undefined, listed: boolean) {
+  if (!(listed && ringed && session.rows.includes(rowOf(ringed)))) {
     return false;
   }
   const epic = toggledEpic(ringed);
@@ -202,16 +191,18 @@ export async function enterKey($: EngineInterface, ringed: string | undefined) {
 }
 
 // e on an epic's row opens or closes its sub-issues (#1030). Whether the key was taken.
-export async function expandKey($: EngineInterface, ringed: string | undefined) {
-  if ((await read($, opened)).number !== 0 || (await read($, review)).open || (await popoverOpen($))) {
+// The toggle is not awaited: e that waited on the redraw ran past its 50 ms and went on to the prompt, which took the
+// keys off the pane, so the G sent next was lost (#1999).
+export function expandKey($: EngineInterface, ringed: string | undefined, { listed, issues }: Shown) {
+  if (!listed) {
     return false;
   }
-  const epic = epicAt((await read($, snapshot)).issues, ringed);
+  const epic = epicAt(issues, ringed);
   // Taken on any other row too, or it would land in the prompt and pull the ring off the list.
   if (epic === undefined) {
     return Boolean(ringed && session.rows.includes(rowOf(ringed)));
   }
-  await toggleEpic($, epic);
+  void toggleEpic($, epic).catch(() => undefined);
   return true;
 }
 
