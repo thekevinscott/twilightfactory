@@ -1,14 +1,14 @@
 /**
  * The review site's chat column behaves like Claude Code's chat (#2101): the transcript above, the prompt box pinned
  * below it, Enter sends and Shift+Enter adds a line, and turns are marked as Claude Code marks them, `>` before Kevin's
- * and `⏺` before Claude's. It still talks through `/api/chat` and keeps its log in the browser (#1628).
+ * and `⏺` before Claude's. Its turns are the transcript of the Claude Code session that runs tf's mod (#2172).
  */
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { type Browser, chromium, type Locator, type Page } from 'playwright-core';
 import { afterAll, beforeAll, expect, onTestFinished, test } from 'vitest';
+import { chatSession, sessionEnv } from './chat-session.ts';
 
 const WAIT_MS = 15_000;
 
@@ -18,7 +18,7 @@ const FLAGS: Record<string, string> = {
 
 // Enough earlier turns to overflow the column, so the transcript has to scroll above a pinned prompt box.
 const EARLIER = Array.from({ length: 40 }, (_, at) => ({
-  role: at % 2 === 0 ? 'user' : 'assistant',
+  role: at % 2 === 0 ? ('user' as const) : ('assistant' as const),
   text: `Earlier turn ${at}.`,
 }));
 
@@ -29,16 +29,6 @@ beforeAll(async () => {
 afterAll(async () => {
   await browser?.close();
 });
-
-// A `claude` that logs each prompt it reads on stdin, then answers as `claude -p --output-format json` does.
-const stubClaude = () => {
-  const dir = mkdtempSync(path.join(tmpdir(), 'tf-chat-claude-'));
-  const record = path.join(dir, 'asked');
-  const script = `#!/bin/sh\ninput=$(cat)\nprintf 'ARGS %s\\n%s\\n\\n' "$*" "$input" >> "${record}"\nprintf '{"type":"result","result":"Heard you.","session_id":"chat-1"}'\n`;
-  writeFileSync(path.join(dir, 'claude'), script);
-  chmodSync(path.join(dir, 'claude'), 0o755);
-  return { dir, asked: () => (existsSync(record) ? readFileSync(record, 'utf8') : '') };
-};
 
 const serve = (cwd: string, env: Record<string, string | undefined>) => {
   const child: ChildProcess = spawn(cli[0], [...cli.slice(1), 'review-server'], { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
@@ -72,19 +62,14 @@ const openSite = async () => {
   git(cwd, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
   writeFileSync(path.join(cwd, '.twilightfactory.toml'), `[review.server]\nport = ${45_000 + Math.floor(Math.random() * 5000)}\n`);
   const { log } = await proxyRequests();
-  const claude = stubClaude();
-  const env = startLoop(cwd, { ...process.env, ...proxyEnv('review/review-files', log), GH_TOKEN: 'gho_review', PATH: `${claude.dir}:${process.env.PATH}` });
+  const env = startLoop(cwd, { ...process.env, ...proxyEnv('review/review-files', log), GH_TOKEN: 'gho_review', ...sessionEnv() });
+  const session = chatSession(cwd, env, EARLIER);
   const url = await serve(cwd, env);
   const page: Page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
   onTestFinished(() => page.close());
-  await page.addInitScript(messages => {
-    if (localStorage.getItem('tf-review-chat') === null) {
-      localStorage.setItem('tf-review-chat', JSON.stringify({ messages }));
-    }
-  }, EARLIER);
   await page.goto(url);
   await page.locator('article.card', { hasText: 'Changes a machine.' }).waitFor({ timeout: WAIT_MS });
-  return { page, claude };
+  return { page, session };
 };
 
 const marker = (locator: Locator) => locator.evaluate(element => getComputedStyle(element, '::before').content);
@@ -94,10 +79,11 @@ const marker = (locator: Locator) => locator.evaluate(element => getComputedStyl
  * above it to its latest turn. Shift+Enter adds a line without sending; Enter sends the whole message.
  */
 test('The chat keeps its prompt box pinned below a scrolling transcript, and Enter sends while Shift+Enter adds a line', async () => {
-  const { page, claude } = await openSite();
+  const { page, session } = await openSite();
   const chat = page.getByRole('complementary', { name: 'chat' });
   const box = chat.getByRole('textbox');
   await box.waitFor({ timeout: WAIT_MS });
+  await chat.getByText('Earlier turn 39.').waitFor({ timeout: WAIT_MS });
 
   const prompt = await box.boundingBox();
   const transcript = await chat.locator('.chat-log').boundingBox();
@@ -112,11 +98,10 @@ test('The chat keeps its prompt box pinned below a scrolling transcript, and Ent
   await box.press('Shift+Enter');
   await box.pressSequentially('second line');
   expect(await box.inputValue()).toBe('First line\nsecond line');
-  expect(claude.asked()).toBe('');
+  expect(session.sent()).toEqual([]);
 
   await box.press('Enter');
-  await chat.getByText('Heard you.').waitFor({ timeout: WAIT_MS });
-  expect(claude.asked()).toContain('First line\nsecond line');
+  await expect.poll(session.sent, { timeout: WAIT_MS }).toEqual(['First line\nsecond line']);
   expect(await box.inputValue()).toBe('');
 }, 60_000);
 
@@ -128,6 +113,7 @@ test('The chat marks user turns with > and assistant turns with ⏺, aligned on 
   const { page } = await openSite();
   const chat = page.getByRole('complementary', { name: 'chat' });
   await chat.getByRole('textbox').waitFor({ timeout: WAIT_MS });
+  await chat.getByText('Earlier turn 39.').waitFor({ timeout: WAIT_MS });
 
   expect(await marker(chat.locator('.message.user', { hasText: 'Earlier turn 38.' }))).toContain('>');
   expect(await marker(chat.locator('.message.assistant', { hasText: 'Earlier turn 39.' }))).toContain('⏺');
