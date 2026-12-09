@@ -2,6 +2,18 @@
 // there or sent from here show as the session takes them, and the page keeps no log of its own.
 const COLLAPSED = 'tf-review-chat-collapsed';
 
+// Undefined for a send that went through; else the error the server gave, or its status when it gave none.
+const whyFailed = async answer => {
+  if (answer.ok) {
+    return;
+  }
+  const error = await answer
+    .json()
+    .then(body => body?.error)
+    .catch(() => undefined);
+  return typeof error === 'string' && error !== '' ? `${error[0].toUpperCase()}${error.slice(1)}.` : `Sending failed: HTTP ${answer.status}.`;
+};
+
 export const mountChat = aside => {
   const toggle = aside.querySelector('[data-chat-toggle]');
   const log = aside.querySelector('.chat-log');
@@ -48,12 +60,11 @@ export const mountChat = aside => {
     }
     box.value = '';
     send.disabled = true;
-    const answer = await fetch('/api/chat', {
+    failure = await fetch('/api/chat', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ message }),
-    }).catch(() => undefined);
-    failure = answer?.ok ? undefined : 'No Claude Code session runs tf here.';
+    }).then(whyFailed, () => "The review site's server did not answer.");
     render();
     send.disabled = false;
   });
