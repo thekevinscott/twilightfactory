@@ -110,7 +110,8 @@ test('Enter on an issue row opens the issue in the tf pane, and Esc returns to t
 
 /**
  * A start agent press the loop refuses keeps the issue on screen with the failure beside it, and the pane's next
- * poll doesn't clear it, so the message can be read (#2250).
+ * poll doesn't clear it, so the message can be read (#2250). The failure is a fixed label, as in the mod, never the
+ * loop's error text (#835, #2278).
  */
 test('A failed agent start stays on screen beside the issue', async () => {
   const page = await openSite();
@@ -118,7 +119,7 @@ test('A failed agent start stays on screen beside the issue', async () => {
   await pane(page).locator('.issue-row[data-number="6"] .title').click();
   await pane(page).locator('.issue-view [data-start]').waitFor({ timeout: WAIT_MS });
   await pane(page).locator('.issue-view [data-start]').click();
-  await expect.poll(() => pane(page).locator('.issue-view').textContent(), { timeout: WAIT_MS }).toContain('boom');
+  await expect.poll(() => pane(page).locator('.issue-view').textContent(), { timeout: WAIT_MS }).toContain('no agent');
 
   // A poll rereads the issue and redraws before it schedules the next, so the next pane read comes after that redraw.
   await page.waitForResponse('**/api/issue?*', { timeout: WAIT_MS });
@@ -126,7 +127,8 @@ test('A failed agent start stays on screen beside the issue', async () => {
   const view = pane(page).locator('.issue-view');
   expect(await view.locator('h2').textContent()).toBe('#6 Nobody yet');
   expect(await view.locator('strong').textContent()).toBe('6');
-  expect(await view.textContent()).toContain('no agent: boom');
+  expect(await view.locator('.start-failure').textContent()).toBe('no agent: tf crashed');
+  expect(await page.content()).not.toContain('boom');
 }, 60_000);
 
 /** The issue view lives only in the pane now, so the site ships no separate issue page. */
