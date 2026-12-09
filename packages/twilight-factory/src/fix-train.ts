@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import * as gh from 'twilight-gh';
+import { serially } from './worktrees.js';
 
 // Every train's one run: train-tests.yml on its pull request, which reports the required check (#1978).
 export const TRAIN_WORKFLOW = 'train-tests.yml';
@@ -53,8 +54,9 @@ const isAncestor = (cwd: string, ancestor: string, descendant: string) =>
     () => false,
   );
 
+// Queued with tf's other git writes, so it never races the pull of main on a ref lock (#2239).
 const fetchBranch = async (cwd: string, branch: string) => {
-  await git(cwd, 'fetch', '-q', 'origin', `+refs/heads/${branch}:refs/remotes/origin/${branch}`);
+  await serially(() => git(cwd, 'fetch', '-q', 'origin', `+refs/heads/${branch}:refs/remotes/origin/${branch}`));
   return `refs/remotes/origin/${branch}`;
 };
 
