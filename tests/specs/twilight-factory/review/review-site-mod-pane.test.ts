@@ -75,7 +75,10 @@ const openSite = async () => {
 
 const rowNumbers = (page: Page) => page.locator('.mod-pane .issue-row').evaluateAll(rows => rows.map(row => (row as HTMLElement).dataset.number));
 
-/** The status row reads main's state with its icon and dot, then review, release, the robot and settings. */
+/**
+ * The status row shows main's icon and dot, then review, release, the robot and settings. Main's status word shows
+ * only in an HTML tooltip when you hover the dot, not as text in the row and not as a `title` attribute (#2185).
+ */
 test('The review site draws the mod pane status row in its right column', async () => {
   const page = await openSite();
   const status = page.locator('section.pane[aria-label="tf"] .mod-pane .status-row');
@@ -83,8 +86,14 @@ test('The review site draws the mod pane status row in its right column', async 
   expect(await status.locator('.emoji').textContent()).toBe('🟠');
   expect(await status.locator('.dot').textContent()).toBe('◯');
   expect(await status.locator('.dot').getAttribute('class')).toContain('tone-error');
-  expect(await status.locator('.state').textContent()).toBe('fixing #7');
-  expect(await status.locator('button').allInnerTexts()).toEqual(['fixing #7', 'review', 'release due', '🤖', '⚙']);
+  expect(await status.locator('button').allInnerTexts()).toEqual(['review', 'release due', '🤖', '⚙']);
+  expect(await status.locator('[title]').count()).toBe(0);
+  expect(await status.locator('.state').count()).toBe(0);
+  const tooltip = status.locator('[role="tooltip"]');
+  expect(await tooltip.textContent()).toBe('fixing #7');
+  expect(await tooltip.isVisible()).toBe(false);
+  await status.locator('.dot').hover();
+  await tooltip.waitFor({ state: 'visible', timeout: WAIT_MS });
   expect(await status.locator('button', { hasText: 'release due' }).locator('span').getAttribute('class')).toContain('tone-warning');
 }, 60_000);
 
