@@ -1,0 +1,9 @@
+target = "file"
+commit = "2f54bcd5"
+file = "packages/twilight-factory/mod/hooks/pane.ts"
+line = 137
+column = 1
+level = 3
+comment = "When a new issue joins the list above the ring, tf now redraws the ringed row under a fresh name and moves the ring onto that name, so Claude Code can only take the move once the new list is on screen (#2079). Before, on a slow runner, Claude Code took tf's move on the old list and then shifted the ring one row up when the new list landed, which is why tf-mod-epics kept failing trains after #2026's fix. Flagged because it works around how Claude Code keeps the ring by position rather than by row, using its documented wait for a not-yet-drawn element. If Claude Code ever gives up that wait before a slow frame lands, the ring would again stay one row up. With the test container held to 0.4 CPU the spec failed 2 of 2 runs before and passed 3 of 3 after. Check that tf-mod-epics stops failing trains."
+source = "issue #2079"
+created = 2026-12-09T05:54:29Z
