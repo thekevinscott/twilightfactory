@@ -175,15 +175,6 @@ export const mainInputs = (shared: GitHub, repo: string, interval: number, chang
 
 export type MainInputs = ReturnType<typeof mainInputs>;
 
-// The head of main's last green run, which tf runs from when run_from is "green" (#1698). Read from main's own inputs,
-// so a new green run reruns what follows it.
-export const greenHead = async (signedIn: () => Promise<{ token: string; repo: string }>, inputsFor: (token: string, repo: string) => Promise<MainInputs>) => {
-  const { token, repo } = await signedIn();
-  const { first } = await inputsFor(token, repo);
-  const green = await first('main.green_run');
-  return green?.headSha;
-};
-
 const decide = async (cwd: string, first: Input) => {
   // Asked with main.run so both pick from one listing of the runs, which takes GitHub about 2s (#1223).
   const greenRun = first('main.green_run');

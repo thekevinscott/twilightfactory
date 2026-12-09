@@ -5,7 +5,7 @@ import path from 'node:path';
 import { promisify } from 'node:util';
 import { expect, test } from 'vitest';
 
-// In release-due, the release on offer is at the last green commit b…, so a confirm for a…, offered before main moved, is stale.
+// In release-due, the release on offer is at main's head c…, so a confirm for a…, offered before main moved, is stale.
 const STALE = 'a'.repeat(40);
 
 const isRelease = ({ method, url }: { method: string; url: string }) => method === 'POST' && url.endsWith('/releases');

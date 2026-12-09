@@ -1,6 +1,6 @@
 import * as gh from 'twilight-gh';
 import { loadConfig, timing } from './config.js';
-import { currentState, greenHead } from './current-state.js';
+import { currentState } from './current-state.js';
 import { requestAgent, resumeIf } from './agent-requests.js';
 import { closeAgentTable } from './agent-table.js';
 import { entity, listen } from './entity.js';
@@ -238,7 +238,7 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
             onError,
             conflicts,
             closed,
-            { hub, watch: every, poll, github: clientFor(token), green: () => greenHead(signedIn, inputsFor) },
+            { hub, watch: every, poll, github: clientFor(token) },
             number => void pullRequest(number),
             comment => addComment(pullRequestComments, comment),
             facts,

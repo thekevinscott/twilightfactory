@@ -1,0 +1,36 @@
+{
+  "status": "ahead",
+  "ahead_by": 3,
+  "behind_by": 0,
+  "total_commits": 3,
+  "commits": [
+    {
+      "sha": "1111111111111111111111111111111111111111",
+      "commit": {
+        "message": "commit 1"
+      }
+    },
+    {
+      "sha": "2222222222222222222222222222222222222222",
+      "commit": {
+        "message": "commit 2"
+      }
+    },
+    {
+      "sha": "3333333333333333333333333333333333333333",
+      "commit": {
+        "message": "commit 3"
+      }
+    }
+  ],
+  "files": [
+    {
+      "filename": "packages/twilight-factory/src/pr-pane.ts",
+      "status": "modified"
+    },
+    {
+      "filename": "README.md",
+      "status": "modified"
+    }
+  ]
+}

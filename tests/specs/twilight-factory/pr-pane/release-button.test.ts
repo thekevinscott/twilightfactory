@@ -9,7 +9,7 @@ type Term = Awaited<ReturnType<typeof startTf>>['term'];
 
 const COLS = 120;
 // In every fixture, main's head (c…) is still being tested, the run before it (b…) is the last completed one, and the latest release is v2026.11.01-aaaaaaa.
-const GREEN = 'b'.repeat(40);
+const HEAD = 'c'.repeat(40);
 
 const isRelease = ({ method, url }: { method: string; url: string }) => method === 'POST' && url.endsWith('/releases');
 
@@ -69,19 +69,20 @@ test('A red last completed run leaves the button quiet', async ({ terminal }) =>
   await expectTerminal(term.getByText('release due')).notToBeVisible();
 });
 
-test('Enter on the button shows the last green commit and the commits since the last release, and Esc cancels', async ({ terminal }) => {
+test("Enter on the button shows main's head and the commits since the last release, and Esc cancels", async ({ terminal }) => {
   const { term, requests } = await pane(terminal, 'release-due');
   await expectTerminal(term.getByText('release due')).toBeVisible();
   await toRelease(term);
   term.keyEnter();
-  await expectTerminal(term.getByText(GREEN.slice(0, 7))).toBeVisible();
+  await expectTerminal(term.getByText(HEAD.slice(0, 7))).toBeVisible();
   await expectTerminal(term.getByText('3 commits since v2026.11.01-aaaaaaa')).toBeVisible();
   term.keyEscape();
   await expectTerminal(term.getByText('3 commits since v2026.11.01-aaaaaaa')).notToBeVisible();
   expect(requestLog(requests.log).filter(isRelease)).toEqual([]);
 });
 
-test('Confirming cuts a GitHub Release at the last green commit, not at main', async ({ terminal }) => {
+// Main only moves on a passing train, so its head is the release (#1810).
+test("Confirming cuts a GitHub Release at main's head", async ({ terminal }) => {
   const { term, requests } = await pane(terminal, 'release-due');
   await expectTerminal(term.getByText('release due')).toBeVisible();
   await toRelease(term);
@@ -89,7 +90,7 @@ test('Confirming cuts a GitHub Release at the last green commit, not at main', a
   await expectTerminal(term.getByText('3 commits since v2026.11.01-aaaaaaa')).toBeVisible();
   term.keyEnter();
   const release = JSON.parse((await requests.next(isRelease)).body);
-  expect(release.target_commitish).toBe(GREEN);
-  expect(release.tag_name).toMatch(/^v\d{4}\.\d{2}\.\d{2}-bbbbbbb$/);
-  await expectTerminal(term.getByText(/tf: released v\d{4}\.\d{2}\.\d{2}-bbbbbbb/)).toBeVisible();
+  expect(release.target_commitish).toBe(HEAD);
+  expect(release.tag_name).toMatch(/^v\d{4}\.\d{2}\.\d{2}-ccccccc$/);
+  await expectTerminal(term.getByText(/tf: released v\d{4}\.\d{2}\.\d{2}-ccccccc/)).toBeVisible();
 });

@@ -152,7 +152,7 @@ const latestNote = (notes: TfNote[], shown: number, closers: number[]) =>
 
 // The release button's question names what a release would cut; a failed check leaves it quiet, as tf's own pane does.
 const release = async (github: GitHub, repo: string, main?: Input) => {
-  const candidate = await gh.releaseCandidate(github, repo, main && (() => main('main.completed_run'))).catch(() => null);
+  const candidate = await gh.releaseCandidate(github, repo, main && (() => main('main.completed_run')), main && (() => main('main.head'))).catch(() => null);
   if (!isDue(candidate)) {
     return { due: false };
   }
