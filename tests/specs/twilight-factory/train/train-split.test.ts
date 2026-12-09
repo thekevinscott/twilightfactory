@@ -116,7 +116,7 @@ const answering = (heads: Heads, train: string) => {
       opened += 1;
       return { number: opened, node_id: `PR_${opened}`, html_url: `https://github.com/${repo}/pull/${opened}`, draft: false };
     }
-    if (pathname.endsWith('/actions/workflows/tests.yml/runs')) {
+    if (pathname.endsWith('/actions/workflows/train-tests.yml/runs')) {
       return { total_count: 1, workflow_runs: [failedRun(train)] };
     }
     if (pathname.includes('/commits/')) {

@@ -143,6 +143,7 @@ const askClaude = async (checkout: string, req: IncomingMessage, res: ServerResp
 };
 
 const FILES_PAGE = /^\/files(?:\/|$)/;
+const SYSTEM_PAGE = /^\/system\/?$/;
 
 // `/api/files/<path>` is a folder or file at main's head, drawn for the file browser (#1629).
 const answerFiles = async (checkout: string, req: IncomingMessage, res: ServerResponse) => {
@@ -173,10 +174,21 @@ const reviewApi = (checkout: string): Plugin => ({
     server.middlewares.use('/api/files', (req: IncomingMessage, res: ServerResponse) => {
       answerFiles(checkout, req, res).catch(failed(res));
     });
+    // `/api/system` is the trains and the pull requests riding them, for the system tab (#1926).
+    server.middlewares.use('/api/system', (req: IncomingMessage, res: ServerResponse) => {
+      if (req.method !== 'GET') {
+        return json(res, 405, {});
+      }
+      fromLoop(checkout, 'GET', '/system').then(body => json(res, 200, body), failed(res));
+    });
     // Every `/files/<path>` is the one file browser page, which reads its path from the URL.
     server.middlewares.use((req: IncomingMessage, _res: ServerResponse, next: () => void) => {
-      if (FILES_PAGE.test(new URL(req.url ?? '/', 'http://tf').pathname)) {
+      const { pathname } = new URL(req.url ?? '/', 'http://tf');
+      if (FILES_PAGE.test(pathname)) {
         req.url = '/files.html';
+      }
+      if (SYSTEM_PAGE.test(pathname)) {
+        req.url = '/system.html';
       }
       next();
     });

@@ -3,8 +3,6 @@ import { escapeHtml } from './html.js';
 
 const when = value => escapeHtml(String(value).replace('T', ' ').slice(0, 16));
 
-const field = (label, value) => (value ? `<div><dt>${label}</dt><dd>${value}</dd></div>` : '');
-
 const github = (review, path) => (review.repo ? `https://github.com/${review.repo}/${path}` : null);
 
 const link = (href, inner) => (href ? `<a href="${escapeHtml(href)}" target="_blank" rel="noreferrer">${inner}</a>` : inner);
@@ -40,25 +38,34 @@ const fileAt = review => {
 };
 
 const TARGETS = {
-  pr: ['Pull request', pullRequest],
-  commit: ['Commit', review => (review.commit ? commitNamed(review) : 'unknown')],
-  file: ['File', review => (review.file ? fileAt(review) : 'unknown')],
+  pr: pullRequest,
+  commit: review => (review.commit ? commitNamed(review) : 'unknown commit'),
+  file: review => (review.file ? fileAt(review) : 'unknown file'),
 };
 
-const subject = review => {
-  const [kind, what] = Object.hasOwn(TARGETS, review.target ?? '') ? TARGETS[review.target] : [escapeHtml(review.target ?? 'Unknown target'), () => ''];
-  return `<p class="subject"><span class="kind">${kind}</span> ${what(review)}</p>`;
-};
+const subject = review =>
+  `<span class="subject">${Object.hasOwn(TARGETS, review.target ?? '') ? TARGETS[review.target](review) : escapeHtml(review.target ?? 'unknown target')}</span>`;
+
+const meta = review =>
+  [
+    `<span class="stamp" title="level ${Number(review.level)}">L${Number(review.level)}</span>`,
+    review.source && sourceLink(review),
+    review.created && when(review.created),
+    review.commit && commitLink(review, short(review.commit)),
+    subject(review),
+  ]
+    .filter(Boolean)
+    .join(' <span class="sep">·</span> ');
 
 const status = review => {
   if (review.reviewed) {
-    return `<p class="status">reviewed by ${escapeHtml(review.reviewedBy)} on ${when(review.reviewedOn)}</p>`;
+    return `<span class="status">reviewed by ${escapeHtml(review.reviewedBy)} on ${when(review.reviewedOn)}</span>`;
   }
   if (review.pending) {
-    return '<p class="status">marked reviewed; its PR merges into main</p>';
+    return '<span class="status">marked reviewed; its PR merges into main</span>';
   }
   const hash = escapeHtml(review.hash);
-  return `<p class="actions"><button type="button" data-mark="${hash}">Mark reviewed</button></p>`;
+  return `<span class="verdict"><button type="button" data-mark="${hash}">Mark reviewed</button></span>`;
 };
 
 const imageUrl = (review, name) => `/api/reviews/${escapeHtml(encodeURIComponent(review.hash))}/${escapeHtml(encodeURIComponent(name))}`;
@@ -88,23 +95,17 @@ const ownCommitOnly = (review, files, merge) =>
 
 // One flag as a work order: who filed it and where as the header, then its commit's diff, the comment inline at the
 // flagged line or as the body, and a pr flag's merged pull request. A non-array second argument is that pull request.
-export const card = (review, second, merge = null, mergedPr = null) => {
+export const card = (review, second, merge = null, mergedPr = null, options = {}) => {
   const [files, merged] = Array.isArray(second) ? [second, mergedPr] : [[], second ?? null];
   const classes = ['card', `level-${Number(review.level)}`, review.reviewed && 'reviewed', review.pending && 'pending'].filter(Boolean).join(' ');
   return `<article class="${classes}">
   <header>
-    <span class="stamp" title="level ${Number(review.level)}">L${Number(review.level)}</span>
-    <dl>
-      ${field('source', review.source && sourceLink(review))}
-      ${field('filed', review.created && when(review.created))}
-      ${field('commit', review.commit && commitLink(review, short(review.commit)))}
-    </dl>
+    <p class="meta">${meta(review)}</p>
     ${status(review)}
-    ${subject(review)}
   </header>
   ${ownCommitOnly(review, files, merge)}
-  ${diffView(review, files)}
-  ${inline(review, files) ? '' : `<div class="body">${local(review, review.html)}</div>`}
+  ${diffView(review, files, options)}
+  ${inline(review, files, options) ? '' : `<div class="body">${local(review, review.html)}</div>`}
   ${pull(review, merged)}
   ${review.images.length > 0 ? `<div class="images">${review.images.map(name => image(review, name)).join('')}</div>` : ''}
 </article>`;

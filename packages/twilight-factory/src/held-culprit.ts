@@ -1,0 +1,46 @@
+import * as gh from 'twilight-gh';
+import { FIX_TRAIN_PREFIX, fixTrainBranch, git, TRAIN_WORKFLOW } from './fix-train.js';
+
+// A lone culprit is held on a fix train at the train head that failed, with no pull request, so nothing tests that head
+// again and the rest ride without it. Its agent's push empties the branch and tf deletes it (#1961).
+
+type GitHub = ReturnType<typeof gh.client>;
+type Members = (ref: string) => Promise<number[]>;
+
+const REMOTE = 'refs/remotes/origin/';
+
+export const holdCulprit = async (cwd: string, pull: number, failed: string) => {
+  await git(cwd, 'push', '-q', '--force', 'origin', `${failed}:refs/heads/${fixTrainBranch([pull])}`);
+};
+
+// The fix-train branches with no open pull request. Reads origin's refs as last fetched; the caller fetches.
+export const heldBranches = async (cwd: string, opened: Set<string>): Promise<string[]> => {
+  const refs = await git(cwd, 'for-each-ref', '--format=%(refname)', `${REMOTE}${FIX_TRAIN_PREFIX}*`);
+  return (refs ? refs.split('\n') : []).map(ref => ref.slice(REMOTE.length)).filter(branch => !opened.has(branch));
+};
+
+export const releaseHeld = async (cwd: string, branches: string[], members: Members) => {
+  for (const branch of branches) {
+    if ((await members(`${REMOTE}${branch}`)).length === 0) {
+      await git(cwd, 'push', '-q', 'origin', '--delete', branch);
+    }
+  }
+};
+
+// A held culprit stays the culprit, with the failed run, until its agent pushes, however far main has moved.
+export const heldCulprits = async (cwd: string, github: GitHub, repo: string, branches: string[], members: Members) => {
+  const culprits = new Map<number, gh.Run>();
+  for (const branch of branches) {
+    const ref = `${REMOTE}${branch}`;
+    const pulls = await members(ref);
+    const [only] = pulls;
+    if (pulls.length !== 1 || only === undefined) {
+      continue;
+    }
+    const run = await gh.headRun(github, repo, await git(cwd, 'rev-parse', ref), TRAIN_WORKFLOW);
+    if (run?.status === 'completed' && gh.isRed(run)) {
+      culprits.set(only, run);
+    }
+  }
+  return culprits;
+};

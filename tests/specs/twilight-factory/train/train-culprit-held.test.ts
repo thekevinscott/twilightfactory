@@ -1,0 +1,133 @@
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { expect, test } from 'vitest';
+import { trainCulprits, trainTick } from '../../../../packages/twilight-factory/src/train.ts';
+import { fakeGitHub, type Request, repo } from '../implementors/fakes.ts';
+
+// #1961: a failed train's lone culprit holds back only itself. The pull requests waiting behind it ride the next train.
+
+const git = (cwd: string, ...args: string[]) =>
+  execFileSync('git', ['-c', 'user.name=tf', '-c', 'user.email=tf@example.com', '-c', 'commit.gpgsign=false', ...args], { cwd, encoding: 'utf8' }).trim();
+
+const commit = (cwd: string, file: string) => {
+  writeFileSync(path.join(cwd, file), `${file}\n`);
+  git(cwd, 'add', file);
+  git(cwd, 'commit', '-q', '-m', `edit ${file}`);
+  return git(cwd, 'rev-parse', 'HEAD');
+};
+
+const contains = (cwd: string, ancestor: string, ref: string) => {
+  try {
+    git(cwd, 'merge-base', '--is-ancestor', ancestor, ref);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+// An origin with main, pull/<n>/head refs, and a train of only the riders; and tf's checkout of it under merge = train.
+const repos = (pulls: number[], riders: number[]) => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'tf-train-culprit-held-'));
+  const origin = path.join(dir, 'origin.git');
+  const author = path.join(dir, 'author');
+  const checkout = path.join(dir, 'checkout');
+  git(dir, 'init', '-q', '--bare', '-b', 'main', origin);
+  git(dir, 'clone', '-q', origin, author);
+  commit(author, 'base.txt');
+  git(author, 'push', '-q', 'origin', 'HEAD:main');
+  const heads = pulls.map(number => {
+    git(author, 'checkout', '-q', '-B', `issue-${number}`, 'origin/main');
+    const head = commit(author, `pr-${number}.txt`);
+    git(author, 'push', '-q', 'origin', `HEAD:refs/pull/${number}/head`);
+    return { number, head };
+  });
+  git(author, 'checkout', '-q', '-B', 'train', 'origin/main');
+  for (const { number, head } of heads) {
+    if (riders.includes(number)) {
+      git(author, 'merge', '-q', '--no-ff', '-m', `Train: pull request #${number}`, head);
+    }
+  }
+  git(author, 'push', '-q', 'origin', 'HEAD:train');
+  git(dir, 'clone', '-q', origin, checkout);
+  writeFileSync(path.join(checkout, '.twilightfactory.toml'), 'merge = "train"\n');
+  return { origin, checkout, heads, train: git(author, 'rev-parse', 'HEAD') };
+};
+
+const listedPull = (number: number, ref: string, sha: string, autoMerge: boolean) => ({
+  number,
+  node_id: `PR_${number}`,
+  draft: false,
+  head: { ref, sha },
+  base: { ref: 'main' },
+  html_url: `https://github.com/${repo}/pull/${number}`,
+  auto_merge: autoMerge ? { merge_method: 'merge' } : null,
+  labels: [],
+});
+
+type Heads = { number: number; head: string }[];
+
+// GitHub with the feeders and the open train PR #40, whose run on train's head failed.
+const answering = (heads: Heads, train: string) => {
+  let opened = 40;
+  return fakeGitHub(({ method, url, body }: Request) => {
+    const { pathname } = new URL(url);
+    if (url.endsWith('/graphql')) {
+      return String(body?.query).includes('Conflicts')
+        ? { data: { repository: { pullRequests: { nodes: heads.map(({ number }) => ({ number, mergeable: 'MERGEABLE', mergeStateStatus: 'CLEAN' })) } } } }
+        : { data: {} };
+    }
+    if (pathname.endsWith('/pulls') && method === 'GET') {
+      return [...heads.map(({ number, head }) => listedPull(number, `issue-${number}`, head, false)), listedPull(40, 'train', train, true)];
+    }
+    if (pathname.endsWith('/pulls')) {
+      opened += 1;
+      return { number: opened, node_id: `PR_${opened}`, html_url: `https://github.com/${repo}/pull/${opened}`, draft: false };
+    }
+    if (pathname.endsWith('/pulls/40')) {
+      return { ...listedPull(40, 'train', train, true), body: 'A train.' };
+    }
+    if (pathname.endsWith('/actions/workflows/train-tests.yml/runs')) {
+      return {
+        total_count: 1,
+        workflow_runs: [
+          {
+            id: 7,
+            status: 'completed',
+            conclusion: 'failure',
+            head_sha: train,
+            created_at: '2026-12-02T00:00:00Z',
+            updated_at: '2026-12-02T00:10:00Z',
+            display_title: 'Tests',
+            html_url: `https://github.com/${repo}/actions/runs/7`,
+          },
+        ],
+      };
+    }
+    return {};
+  });
+};
+
+test("Under merge = train, a failed one-rider train whose culprit hasn't pushed is rebuilt with the waiting pull requests and without the culprit", async () => {
+  const { origin, checkout, heads, train } = repos([12, 15], [12]);
+  const github = answering(heads, train);
+  await trainTick({ cwd: checkout, github: github.github, repo });
+  await trainTick({ cwd: checkout, github: github.github, repo });
+  const [culprit, waiting] = heads;
+  expect(contains(origin, waiting.head, 'refs/heads/train')).toBe(true);
+  expect(contains(origin, culprit.head, 'refs/heads/train')).toBe(false);
+});
+
+test("Under merge = train, a failed one-rider train's culprit is held off train without a fix train pull request, so its failed head isn't tested again, and stays the culprit", async () => {
+  const { checkout, heads, train } = repos([12, 15], [12]);
+  const github = answering(heads, train);
+  await trainTick({ cwd: checkout, github: github.github, repo });
+  await trainTick({ cwd: checkout, github: github.github, repo });
+  const opened = github.requests.filter(
+    ({ method, url, body }) => method === 'POST' && new URL(url).pathname.endsWith('/pulls') && String(body?.head).startsWith('train-fix-'),
+  );
+  expect(opened).toEqual([]);
+  const culprits = await trainCulprits({ cwd: checkout, github: github.github, repo });
+  expect(culprits.get(12)?.id).toBe(7);
+});

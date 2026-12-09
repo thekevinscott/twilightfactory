@@ -23,17 +23,42 @@ test.each<[string, Partial<TrainInput>, string]>([
   ['a passed train lands on its own', {}, 'WAIT'],
   ['a passed train lands before a new PR rides', { feeders: [feeder('a'), feeder('b')] }, 'WAIT'],
   ['a failed train with nothing new waits', { train: { ...riding, ci: 'failure' } }, 'WAIT'],
-  ['a failed train with a new PR is rebuilt', { feeders: [feeder('a'), feeder('b')], train: { ...riding, ci: 'failure' } }, 'BUILD'],
+  [
+    'a failed one-rider train with a new PR names its culprit and is not rebuilt with it',
+    { feeders: [feeder('a'), feeder('b')], train: { ...riding, ci: 'failure' } },
+    'WAIT',
+  ],
+  [
+    'a failed train with several riders and a new PR splits before any rebuild',
+    { feeders: [feeder('a'), feeder('b'), feeder('c')], train: { ...riding, ci: 'failure', riders: ['a', 'b'] } },
+    'WAIT',
+  ],
+  ['a failed train with no riders is rebuilt for a new PR', { feeders: [feeder('b')], train: { ...riding, ci: 'failure', riders: [] } }, 'BUILD'],
   ["a failed train with a rider's new commit is rebuilt", { feeders: [feeder('a2')], train: { ...riding, ci: 'failure' } }, 'BUILD'],
   ['a failed train whose rider closed is rebuilt', { feeders: [], train: { ...riding, ci: 'failure' } }, 'BUILD'],
+  [
+    "a failed train splits its other riders before one rider's new commit rebuilds it",
+    { feeders: [feeder('a'), feeder('b2'), feeder('c')], train: { ...riding, ci: 'failure', riders: ['a', 'b', 'c'] } },
+    'WAIT',
+  ],
+  [
+    'a failed train whose other riders stay is not rebuilt when one rider closes',
+    { feeders: [feeder('a'), feeder('c')], train: { ...riding, ci: 'failure', riders: ['a', 'b', 'c'] } },
+    'WAIT',
+  ],
+  [
+    'a failed train is rebuilt once all its riders have left',
+    { feeders: [feeder('a2'), feeder('d')], train: { ...riding, ci: 'failure', riders: ['a', 'b'] } },
+    'BUILD',
+  ],
   [
     'a failed train does not retry a PR the last build left out',
     { feeders: [feeder('a'), feeder('b')], train: { ...riding, ci: 'failure', leftOut: ['b'] } },
     'WAIT',
   ],
   [
-    'a failed train retries a left-out PR once its head moves',
-    { feeders: [feeder('a'), feeder('b2')], train: { ...riding, ci: 'failure', leftOut: ['b'] } },
+    'a failed train with no riders retries a left-out PR once its head moves',
+    { feeders: [feeder('b2')], train: { ...riding, ci: 'failure', riders: [], leftOut: ['b'] } },
     'BUILD',
   ],
   [

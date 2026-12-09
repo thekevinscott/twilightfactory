@@ -5,6 +5,9 @@ import path from 'node:path';
 import { promisify } from 'node:util';
 import * as gh from 'twilight-gh';
 
+// Every train's one run: train-tests.yml on its pull request, which reports the required check (#1978).
+export const TRAIN_WORKFLOW = 'train-tests.yml';
+
 // A fix train is its branch, train-fix-<lowest pull request>: main plus the heads of half a failed train's pull requests.
 // Its members are read back from the branch, so tf stores nothing (#1803).
 
@@ -41,7 +44,7 @@ export const FIX_TRAIN_PREFIX = 'train-fix-';
 
 export const fixTrainBranch = (pulls: number[]) => `${FIX_TRAIN_PREFIX}${Math.min(...pulls)}`;
 
-const git = async (cwd: string, ...args: string[]) =>
+export const git = async (cwd: string, ...args: string[]) =>
   (await promisify(execFile)('git', args, { cwd, env: { ...process.env, GIT_TERMINAL_PROMPT: '0' } })).stdout.trim();
 
 const isAncestor = (cwd: string, ancestor: string, descendant: string) =>

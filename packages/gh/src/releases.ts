@@ -26,16 +26,19 @@ const latestTag = async (github: Octokit, repo: string): Promise<string | null> 
 };
 
 // Null while main's last completed run failed or main is untested. `completed` and `head` stand in for the reads with
-// `main.completed_run` and `main.head` already heard.
+// `main.completed_run` and `main.head` already heard. Under trains main is never tested: only a green train moves it (#1924).
 export const releaseCandidate = async (
   github: Octokit,
   repo: string,
   completed?: () => Promise<Run | null>,
   head?: () => Promise<string>,
+  trains = false,
 ): Promise<ReleaseCandidate | null> => {
-  const run = await (completed ?? (() => lastCompletedRun(github, repo)))();
-  if (run?.conclusion !== 'success') {
-    return null;
+  if (!trains) {
+    const run = await (completed ?? (() => lastCompletedRun(github, repo)))();
+    if (run?.conclusion !== 'success') {
+      return null;
+    }
   }
   const sha = await (head ?? (() => headSha(github, repo)))();
   const tag = await latestTag(github, repo);

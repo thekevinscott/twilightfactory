@@ -10,7 +10,7 @@ import { boundedTick } from './main-tick-bound.js';
 import { pullRequestEvents } from './pull-request-events.js';
 import { addComment, stopAgentEndWatches } from './pull-request-tick.js';
 import { pausedLine, unlessRateLimit } from './rate-limit.js';
-import { tickScheduledAgents } from './scheduled-agents.js';
+import { mainFailing, tickScheduledAgents } from './scheduled-agents.js';
 import { testWatch } from './test-run.js';
 import { trainTick } from './train.js';
 import { githubToken, NoClientIdError, type Verification } from './token.js';
@@ -70,7 +70,7 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
       .then(async loaded => {
         // Before the state: a GO draws it and then waits for its run, which held the warning back past the draw.
         screen.warn(loaded.warning);
-        return currentState(token, await inputsFor(token, repo), skipped, draw);
+        return currentState(token, await inputsFor(token, repo), skipped, draw, loaded.merge === 'train');
       })
       .then(draw, (error: unknown) => screen.state(gh.isRateLimit(error) ? pausedLine(error) : `error: ${message(error)}`))
       .then(() => afterState?.(clientFor(token), repo));
@@ -160,12 +160,8 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
         if (!(agentRequests && pullRequests)) {
           return;
         }
-        const launch = (name: string) => requestAgent(agentRequests, { kind: 'agent', name });
-        // An open red issue marks main's tests as failing.
-        const failing = () =>
-          inputsFor(token, repo)
-            .then(({ first }) => first('main.red_issues'))
-            .then(issues => issues.length > 0);
+        const launch = (name: string, model?: string) => requestAgent(agentRequests, { kind: 'agent', name, ...(model ? { model } : {}) });
+        const failing = () => inputsFor(token, repo).then(({ first }) => mainFailing(first));
         await tickScheduledAgents(
           { github: clientFor(token), repo, cwd, launch, pullRequests, failing },
           unlessRateLimit(error => screen.notify(`tf: scheduled agents: ${message(error)}`)),

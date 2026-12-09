@@ -1,0 +1,9 @@
+target = "file"
+commit = "eacca27f"
+file = "packages/twilight-factory/src/train.ts"
+line = 104
+column = 1
+level = 2
+comment = "The train commit recorded no branch, so its merge message now reads `Train: pull request #N from <head branch>` and throughput reads the issue from that. Trains merged before this change, and fix trains (`Fix train: pull request #N`, which know only numbers), still count as merges but show no issue."
+source = "issue #1937"
+created = 2026-12-09T01:29:46Z
