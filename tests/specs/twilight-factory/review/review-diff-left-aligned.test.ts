@@ -8,7 +8,7 @@ import { afterAll, beforeAll, expect, test } from 'vitest';
 const site = new URL('../../../../packages/twilight-factory/review-site/', import.meta.url);
 const read = (name: string) => readFileSync(new URL(name, site), 'utf8');
 
-type Card = (review: Record<string, unknown>, files?: unknown[]) => string;
+type Card = (review: Record<string, unknown>, files?: unknown[], merge?: null, mergedPr?: null, options?: { showHidden: boolean }) => string;
 
 const TOML = [
   'target = "pr"',
@@ -48,6 +48,9 @@ test("A flag file's diff on a card is left aligned and stays inside the page's c
       reviewed: false,
     },
     [FILE],
+    null,
+    null,
+    { showHidden: true },
   );
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   try {
