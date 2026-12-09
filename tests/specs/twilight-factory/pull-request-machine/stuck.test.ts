@@ -77,7 +77,8 @@ const github = (blocked: Blocked = {}) =>
     return {};
   });
 
-const tick = (fake: ReturnType<typeof github>) => ({ github: fake.github, repo, cwd: '.' });
+// With merge unset: under trains a feeder's auto-merge stays off, so it is never stuck (#1802).
+const tick = (fake: ReturnType<typeof github>) => ({ github: fake.github, repo, cwd: '.', config: async () => ({}) });
 
 test('A pull request GitHub has blocked for an hour, with auto-merge on and its required checks passing, is stuck', async () => {
   const fake = github();
