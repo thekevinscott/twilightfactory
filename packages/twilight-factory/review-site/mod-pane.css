@@ -1,0 +1,123 @@
+@layer review {
+  /* The terminal pane's cells: disclosure 2, emoji 3, dot 2 (mod/hooks/columns.tsx). Colours follow Claude Code's dark theme. */
+  .mod-pane {
+    --cell: 1ch;
+    margin-block-end: 1rem;
+    font: 0.82rem / 1.5 var(--mono);
+    white-space: pre;
+  }
+
+  .mod-pane button.plain {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 2px;
+    background: none;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .mod-pane button.plain:focus-visible {
+    outline: 1px solid var(--muted);
+  }
+
+  .mod-pane .disclosure,
+  .mod-pane .emoji,
+  .mod-pane .dot {
+    display: inline-block;
+    flex: none;
+    overflow: hidden;
+  }
+
+  .mod-pane .disclosure {
+    inline-size: calc(2 * var(--cell));
+  }
+
+  .mod-pane .emoji {
+    inline-size: calc(3 * var(--cell));
+  }
+
+  .mod-pane .dot {
+    inline-size: calc(2 * var(--cell));
+  }
+
+  .mod-pane .status-row,
+  .mod-pane .list-header,
+  .mod-pane .issue-row,
+  .mod-pane .toggle-row {
+    display: flex;
+    align-items: baseline;
+    min-inline-size: 0;
+  }
+
+  .mod-pane .state-cell {
+    display: flex;
+    flex: 0 1 auto;
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .mod-pane .review-cell {
+    display: flex;
+    flex: 1 0 auto;
+    justify-content: center;
+    padding-inline: calc(2 * var(--cell));
+  }
+
+  .mod-pane .right-cell {
+    display: flex;
+    flex: none;
+    gap: calc(2 * var(--cell));
+  }
+
+  .mod-pane .rule {
+    margin-block: 0.2rem;
+    border: 0;
+    border-block-start: 1px solid var(--rule);
+  }
+
+  .mod-pane .list-header .issue-header {
+    flex: 1;
+    padding-inline-start: calc(7 * var(--cell));
+  }
+
+  .mod-pane .text {
+    flex: 0 1 auto;
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .mod-pane .issue-row .pr {
+    flex: none;
+    margin-inline-start: auto;
+    padding-inline-start: var(--cell);
+  }
+
+  .mod-pane .dim {
+    color: var(--muted);
+    opacity: 0.7;
+  }
+
+  .mod-pane .tone-warning {
+    color: rgb(255 193 7);
+    opacity: 1;
+  }
+
+  .mod-pane .tone-error {
+    color: rgb(255 107 128);
+    opacity: 1;
+  }
+
+  .mod-pane .tone-success {
+    color: rgb(78 186 101);
+    opacity: 1;
+  }
+
+  .mod-pane .tone-suggestion {
+    color: rgb(177 185 249);
+    opacity: 1;
+  }
+}
