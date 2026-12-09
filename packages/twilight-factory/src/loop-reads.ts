@@ -1,5 +1,3 @@
-import type { ChatAsk } from './review-chat.js';
-
 // What the loop reads with its own client, so `tf state` and `tf status` cost no reads of their own (#1158).
 export interface LoopReads {
   state: () => Promise<object>;
@@ -29,10 +27,8 @@ export interface LoopReads {
   };
   // A folder or file at main's head, for the review site's files page (#1629, #1965).
   files?: (path: string) => Promise<object | undefined>;
-  // Claude Code in the checkout, for the review page's chat (#1628).
-  chat?: (ask: ChatAsk) => Promise<object>;
   // The trains and the pull requests riding them, for the review site's system tab (#1926).
   system?: () => Promise<object>;
-  // The review site's issue page starts an agent by claiming the issue, so tf's machines start it (#2105).
+  // The review site's issue view starts an agent by claiming the issue, so tf's machines start it (#2105).
   start?: (number: number) => Promise<object>;
 }
