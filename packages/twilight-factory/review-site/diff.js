@@ -70,14 +70,22 @@ const row = (review, file, line) => {
   return lit ? `${drawn}<tr class="inline-comment"><td colspan="3"><div class="body">${review.html}</div></td></tr>` : drawn;
 };
 
-const control = (way, fileIndex, hunkIndex) =>
-  `<tr class="expand"><td colspan="3"><button type="button" data-expand="${way}" data-file="${fileIndex}" data-hunk="${hunkIndex}" aria-label="show lines ${way === 'up' ? 'above' : 'below'}">${way === 'up' ? '&uarr;' : '&darr;'} +</button></td></tr>`;
+const button = (way, fileIndex, hunkIndex) =>
+  `<button type="button" data-expand="${way}" data-file="${fileIndex}" data-hunk="${hunkIndex}" aria-label="show lines ${way === 'up' ? 'above' : 'below'}">${way === 'up' ? '&uarr;' : '&darr;'}</button>`;
 
-const hunkRows = (review, file, fileIndex, hunkIndex) =>
+// One row between two hunks, holding the lower edge of the one above and the upper edge of the one below.
+const expander = (file, fileIndex, hunkIndex) => {
+  const buttons = [
+    hunkIndex > 0 && hiddenBelow(file, hunkIndex - 1) > 0 ? button('down', fileIndex, hunkIndex - 1) : '',
+    hunkIndex < file.hunks.length && hiddenAbove(file, hunkIndex) > 0 ? button('up', fileIndex, hunkIndex) : '',
+  ].join('');
+  return buttons ? `<tr class="expand"><td colspan="2">${buttons}</td><td class="code"></td></tr>` : '';
+};
+
+const fileRows = (review, file, fileIndex) =>
   [
-    hiddenAbove(file, hunkIndex) > 0 ? control('up', fileIndex, hunkIndex) : '',
-    ...file.hunks[hunkIndex].lines.map(line => row(review, file, line)),
-    hiddenBelow(file, hunkIndex) > 0 ? control('down', fileIndex, hunkIndex) : '',
+    ...file.hunks.flatMap((hunk, hunkIndex) => [expander(file, fileIndex, hunkIndex), ...hunk.lines.map(line => row(review, file, line))]),
+    expander(file, fileIndex, file.hunks.length),
   ].join('');
 
 const toggle = (file, fileIndex) => {
@@ -89,9 +97,7 @@ const toggle = (file, fileIndex) => {
 };
 
 const fileBody = (review, file, fileIndex) =>
-  rendered(file)
-    ? `<article class="markdown">${file.markdown}</article>`
-    : `<table>${file.hunks.map((_, hunkIndex) => hunkRows(review, file, fileIndex, hunkIndex)).join('')}</table>`;
+  rendered(file) ? `<article class="markdown">${file.markdown}</article>` : `<table>${fileRows(review, file, fileIndex)}</table>`;
 
 // The flagged commit's diff, GitHub style: one collapsible table per file, old and new line numbers beside each line.
 // Hidden files, such as flags under .tf/review/, show only on request; each keeps its index for the expand controls.

@@ -1,0 +1,9 @@
+target = "file"
+commit = "4356ada3"
+file = "packages/twilight-factory/review-site/style.css"
+line = 263
+column = 1
+level = 2
+comment = "Line numbers align left, per your comment on #1936, though GitHub right-aligns them. Untested in a browser: the layout specs check the CSS and markup only."
+source = "issue #1936"
+created = 2026-12-09T01:30:41Z
