@@ -1,3 +1,6 @@
+/**
+ * The a key starts its agent as a tf-worker, with tf's brief and guard (#1187).
+ */
 import { cpSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -16,7 +19,7 @@ const holdsFocus = (term: ReturnType<typeof startClaude>, text: string) => () =>
   return cells.length > 0 && cells.every(({ row, col }) => term._getCharAt(row, col).reverse);
 };
 
-// #1187: the agent a started ran as general-purpose, so it never got tf-worker's brief or its guard.
+/** The agent a started ran as general-purpose, so it never got tf-worker's brief or its guard (#1187). */
 test("a on an issue's row starts the agent as a tf-worker", async ({ terminal }) => {
   const { log, next } = await proxyRequests();
   const cwd = gitRepo();

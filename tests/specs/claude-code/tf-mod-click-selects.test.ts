@@ -1,3 +1,4 @@
+/** A click on an issue row selects it without opening it (#873). */
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall';
@@ -24,8 +25,10 @@ const click = async (term: Term, text: string) => {
   term.write(`\x1b[<0;${col + 1};${row + 1}m`);
 };
 
-// The pr-pane/epics fixture: epic #120 first, plain issue #90 last. Claude Code reports clicks only in fullscreen.
-// ctrl+x tab gives the pane the keys first, as a click on a pane that lacks them only hands them over.
+/**
+ * ctrl+x tab gives the pane the keys first, since a click on a pane that lacks them only hands them over. The fixture
+ * lists epic #120 first and plain issue #90 last; clicks are reported only in fullscreen (#873).
+ */
 test('A click on an issue row moves the ring to it and stays on the list', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const env = { ...proxyEnv('pr-pane/epics', log), GH_TOKEN: 'gho_epics', CLAUDE_CODE_NO_FLICKER: '1' };

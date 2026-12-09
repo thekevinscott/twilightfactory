@@ -1,3 +1,6 @@
+/**
+ * The URL the pane shows, as the mod's own review server serves it, opened in a real browser (#1627).
+ */
 import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
@@ -5,8 +8,6 @@ import { chromium } from 'playwright-core';
 import { expect, onTestFinished } from 'vitest';
 import { claudeVersion, startClaude } from '../../claude-code.ts';
 import { repo } from '../twilight-factory/review/review-repos.ts';
-
-// #1627: the URL the pane shows, as the mod's own review server serves it, opened in a browser.
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 
@@ -30,6 +31,7 @@ const shownUrl = (term: ReturnType<typeof startClaude>) =>
 
 const FLAG = 'target = "pr"\nlevel = 2\ncomment = "Opened from the pane."\nsource = "issue #1627"\n';
 
+/** A flag in .tf/review shows up as one card on the page, so the served site reads the repository it runs in. */
 test('The review URL the pane shows opens the review page with its card', async ({ terminal }) => {
   const port = 45_000 + Math.floor(Math.random() * 5000);
   const { dir } = repo({ '.tf/review/abcd/comment.toml': FLAG, '.twilightfactory.toml': `[review.server]\nport = ${port}\n` });

@@ -1,3 +1,6 @@
+/**
+ * Only the oldest Claude Code session in a repository writes; later ones show read-only (#623).
+ */
 import { type ChildProcess, spawn, spawnSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -47,11 +50,13 @@ const startWithLoop = async (terminal: Parameters<typeof startClaude>[0], others
   return term;
 };
 
+/** A second session that also wrote would race the first on GitHub and on agents. */
 test('It shows read-only while an older Claude Code session in the repository is the active one', async ({ terminal }) => {
   const term = await startWithLoop(terminal, [1]);
   await expectTerminal(term.getByText('read-only: another session is active')).toBeVisible();
 });
 
+/** With no older session open, the pane drops the read-only label and acts. */
 test('It writes when it is the oldest Claude Code session in the repository', async ({ terminal }) => {
   const term = await startWithLoop(terminal, []);
   expect(term.getByText('read-only').cells).toEqual([]);

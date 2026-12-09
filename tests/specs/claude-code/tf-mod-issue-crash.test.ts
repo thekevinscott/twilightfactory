@@ -1,3 +1,4 @@
+/** How the issue view shows a tf crash (#704). */
 import { cpSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -26,6 +27,7 @@ const holdsFocus = (term: ReturnType<typeof startClaude>, text: string) => () =>
   return cells.length > 0 && cells.every(({ row, col }) => term._getCharAt(row, col).reverse);
 };
 
+/** The view keeps a fixed label; the raw error and Node's version line are noise in its place (#704). */
 test("It shows a tf crash in the issue view as 'tf crashed', not its error or Node's version", async ({ terminal }) => {
   const { log } = await proxyRequests();
   const env = { ...proxyEnv('claude-code/issue-view', log), GH_TOKEN: 'gho_mod' };

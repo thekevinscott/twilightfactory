@@ -1,3 +1,4 @@
+/** Where the command bar sits when the pane is taller than its list (#1013). */
 import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
@@ -8,7 +9,10 @@ const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', impo
 
 const BAR = 'a start an agent';
 
-// In fullscreen the pane docks beside the transcript and runs down to the rule over the prompt, far taller than a two-issue list.
+/**
+ * In fullscreen the pane docks beside the transcript and runs down to the rule over the prompt, far taller than a two-
+ * issue list. The bar sits at the bottom, not under the last row (#1013).
+ */
 test('It draws the command bar on the pane last row when the list is shorter than the pane', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const env = { ...proxyEnv('claude-code/issue-view', log), GH_TOKEN: 'gho_mod', CLAUDE_CODE_NO_FLICKER: '1' };
