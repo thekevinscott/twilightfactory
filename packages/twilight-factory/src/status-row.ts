@@ -6,8 +6,8 @@ import type { Selection } from './pr-pane.js';
 const labels: Record<string, [dot: string, text: string]> = {
   '…': ['⚪', 'checking'],
   GO: ['🔵', 'tests due'],
-  // No failing-main issue is open yet, so nothing is fixing main (#1576).
-  FILE_ISSUE: ['🔴', 'failing'],
+  // The last run failed and nothing is fixing main (#1576, #1809).
+  failing: ['🔴', 'failing'],
   SIGN_IN: ['🟡', 'sign in to GitHub'],
 };
 

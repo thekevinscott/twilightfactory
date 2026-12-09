@@ -10,9 +10,9 @@ Kevin never wants to be the bottleneck. Agents write code faster than he can rev
 - **Main moves only on a green batch.** This repository merges by train (`merge = "train"` in `.twilightfactory.toml`). tf merges the open pull requests onto a `train` branch, and one pull request from `train` lands them on `main` together once its tests pass. No pull request lands on its own.
 - **A failed batch splits.** A train whose tests fail doesn't land. tf splits its pull requests into two fix trains, each tested on its own. A half that passes lands; a half that fails splits again, until one pull request is left: the culprit.
 - **The culprit goes back to its agent.** tf starts the culprit's pull-request agent with the failing tests from its run. Once the agent pushes a fix, the pull request rides the next train. Nobody reverts it and nobody else fixes it.
-- **CI still runs on `main`, on a timer.** A green batch rarely leaves `main` failing, but a flake or a test that only fails on `main` can. When a run goes red, tf files an issue labeled `red` and starts its fixer agent on it. The fixer finds the breaking change and fixes forward. There is no rollback. A failing `main` is not an emergency: don't stop to raise the alarm, don't revert other people's work, and don't try to keep `main` green by hand.
-- **A red `main` belongs to the fixer alone.** No other agent and no orchestrator files issues for it, starts agents on it, or reports it to Kevin. The fixer never waits on him: one with no fix keeps working, or files and links a blocker. STOP with a red issue open is correct: the fixer is on it. If you find `main` broken while working on something else, keep to your own change; don't fix `main` in your PR, unless you are the fixer, whose job every failure on `main` is.
-- **One gate: the train's tests.** Nothing lands on `main` except a train whose tests passed. The fixer's pull request is no exception: it rides a train like any other.
+- **CI runs once on each new head of `main`.** A green batch rarely leaves `main` failing. tf files no issue and starts no fixer when a run fails; it shows `main` as failing until the next head is tested (#1809). There is no rollback. A failing `main` is not an emergency: don't stop to raise the alarm, don't revert other people's work, and don't try to keep `main` green by hand.
+- **Keep to your own change.** No agent and no orchestrator files issues for a failing `main`, starts agents on it, or reports it to Kevin. If you find `main` broken while working on something else, don't fix `main` in your PR.
+- **One gate: the train's tests.** Nothing lands on `main` except a train whose tests passed.
 - **Tests are the spec.** Kevin sculpts the software through tests, not through code review. Tests check behaviour, speed and memory from the outside. Code quality matters only as far as it slows later agents down.
 - **Review applies going forward.** Kevin reviews in batches, when he chooses. His feedback becomes new issues, never a block on a merged change.
 - **Small and fast.** An issue should not last more than a day. One concern per issue and per pull request.
@@ -24,8 +24,7 @@ tf is a deterministic loop. About once a minute it reads GitHub and acts:
 
 - builds the train from the open pull requests, and keeps one pull request from `train` into `main` with auto-merge on;
 - splits a failed train into fix trains, and hands the culprit back to its agent;
-- dispatches tests on `main` when they are due;
-- on a red run, files the `red` issue and starts the fixer on it, which fixes forward;
+- dispatches tests on each new head of `main`;
 - starts an agent on a pull request that conflicts or has new comments;
 - cleans up worktrees of merged branches.
 
@@ -33,9 +32,9 @@ Run `tf` in the repo's main checkout. It opens Claude Code with tf's mod, and th
 
 State machines decide every one of those steps. On each tick a machine reads GitHub, git and the OS, returns one state, and tf acts on it. The machines only decide. Their READMEs are the source of truth: read them before you answer how tf behaves.
 
-The [system machine](../../state-machines/system/README.md) (`packages/state-machines/system/README.md`) watches CI on `main`. It returns GO to dispatch a `tests.yml` run when `main` has new commits and the last run is over an hour old, and STOP while a run is in progress or nothing has changed. When the last run failed and nothing new has landed, it returns FILE_ISSUE, and tf files an issue labeled `red` and `claim`, unless a `red` issue is already open. Once a fix lands, a failed run with new commits on `main` goes back to GO.
+The [system machine](../../state-machines/system/README.md) (`packages/state-machines/system/README.md`) watches CI on `main`. It returns GO to dispatch a `tests.yml` run when `main`'s head has no run yet, and STOP while a run is in progress or the head was already tested. It files no issue when a run fails (#1809).
 
-The [issue machine](../../state-machines/issue/README.md) (`packages/state-machines/issue/README.md`) runs one issue from `claim` to a pull request or a comment. An open issue without `claim` waits, unless auto-pickup is on. One blocked by an open issue or labeled `icebox` always waits. With `claim`, or picked up, it starts an agent in `.worktrees/issue-<N>`. When that agent has commits, CREATE_PR opens a pull request with `Fixes #N`. Under trains it gets no auto-merge: a train lands it. A `red` issue's pull request rides a train too, with no label and no run of its own. When the issue closes, the machine stops its agent and cleans up the worktree. An epic closes once its sub-issues have.
+The [issue machine](../../state-machines/issue/README.md) (`packages/state-machines/issue/README.md`) runs one issue from `claim` to a pull request or a comment. An open issue without `claim` waits, unless auto-pickup is on. One blocked by an open issue or labeled `icebox` always waits. With `claim`, or picked up, it starts an agent in `.worktrees/issue-<N>`. When that agent has commits, CREATE_PR opens a pull request with `Fixes #N`. Under trains it gets no auto-merge: a train lands it. When the issue closes, the machine stops its agent and cleans up the worktree. An epic closes once its sub-issues have.
 
 The [pull-request machine](../../state-machines/pull-request/README.md) (`packages/state-machines/pull-request/README.md`) runs one open pull request. Under trains it leaves a feeder's auto-merge off, since the train lands it; otherwise it turns auto-merge on. When the pull request has merge conflicts, or new comments since tf last pushed or commented on it, it starts an agent in the pull request's worktree, which merges `main` in, acts on the comments, and has tf push its commits. A pull request a split train named the culprit starts its agent the same way, with the train's failing tests in its task. Otherwise the machine waits.
 

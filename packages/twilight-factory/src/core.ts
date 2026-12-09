@@ -1,7 +1,7 @@
 import * as gh from 'twilight-gh';
 import { loadConfig, timing } from './config.js';
 import { currentState } from './current-state.js';
-import { requestAgent, resumeIf } from './agent-requests.js';
+import { requestAgent } from './agent-requests.js';
 import { closeAgentTable } from './agent-table.js';
 import { entity, listen } from './entity.js';
 import { githubRepo } from './github-repo.js';
@@ -64,13 +64,13 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
     }
     // After the state, so the release check never holds it up.
     // A broken config holds tf back, as a broken app config does, rather than running on guessed settings.
-    const draw = ({ state: next, running, fixing, lastRun, started, typical }: Awaited<ReturnType<typeof currentState>>) =>
-      screen.state(next, running, fixing, lastRun, { started, typical });
+    const draw = ({ state: next, running, fixing, lastRun, started, typical, failing }: Awaited<ReturnType<typeof currentState>>) =>
+      screen.state(failing && !fixing?.length ? 'failing' : next, running, fixing, lastRun, { started, typical });
     await config()
       .then(async loaded => {
         // Before the state: a GO draws it and then waits for its run, which held the warning back past the draw.
         screen.warn(loaded.warning);
-        return currentState(token, await inputsFor(token, repo), cwd, skipped, draw);
+        return currentState(token, await inputsFor(token, repo), skipped, draw);
       })
       .then(draw, (error: unknown) => screen.state(gh.isRateLimit(error) ? pausedLine(error) : `error: ${message(error)}`))
       .then(() => afterState?.(clientFor(token), repo));
@@ -107,7 +107,7 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
       github: client,
       repo,
       cwd,
-      launch: (issue, labels) => requestAgent(agentRequests, { kind: 'issue', number: issue, ...resumeIf(labels.includes(gh.RED_LABEL)) }),
+      launch: issue => requestAgent(agentRequests, { kind: 'issue', number: issue }),
       stop: issue => agentRequests.stop(`issue #${issue}`),
       onError: failed,
       config,

@@ -61,13 +61,10 @@ Agents don't wait on CI, and they don't touch GitHub: tf's mod refuses them `gh`
 
 ## Red main
 
-With trains, `main` moves only on a green batch, so a failing `main` is rare: a flake, or a test that passes on `train` and fails on `main`. tf still tests `main` on a timer. When a tests run on `main` goes red, tf's fixer handles it. Nobody else does. A failed train is not a red `main`: it splits, and its culprit's agent fixes it.
+With trains, `main` moves only on a green batch, so a failing `main` is rare: a flake, or a test that passes on `train` and fails on `main`. tf tests each new head of `main` once. It files no issue and starts no fixer when a run fails (#1809). A failed train is not a red `main`: it splits, and its culprit's agent fixes it.
 
-- The system machine reads FILE_ISSUE and tf files the issue labeled `red` and `claim`. Its issue machine starts the fixer on it, which finds the breaking change and fixes forward (`packages/state-machines/system/README.md`).
-- The fixer's pull request rides a train like any other. It gets no exemption and no run of its own (#1808).
-- No other agent and no orchestrator files issues for a red `main`, starts agents on it, or reports it to Kevin. The fixer never waits on him: one with no fix keeps working, or files and links a blocker.
-- STOP with a red issue open is correct, not a bug: the fixer is on it.
-- If you find `main` broken while working on something else, keep to your own change. Don't fix `main` in your PR, unless you are the fixer: every failure on `main` is the fixer's to fix, whether or not its branch caused it.
+- No agent and no orchestrator files issues for a red `main`, starts agents on it, or reports it to Kevin.
+- If you find `main` broken while working on something else, keep to your own change. Don't fix `main` in your PR.
 
 ## Talking to Kevin
 

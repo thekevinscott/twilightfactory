@@ -30,6 +30,8 @@ export interface Main {
   started?: string;
   typical?: number;
   fixing?: number[];
+  // The last run failed and no fix's run passed since (#1809).
+  failing?: true;
   lastRun?: number;
   // The running tests run's progress so far.
   progress?: RunProgress;
@@ -43,8 +45,7 @@ export type Warning =
   | { kind: 'read-only'; session: string; text: string }
   | { kind: 'stale'; ms: number; text: string }
   | { kind: 'behind'; commits: number; text: string }
-  | { kind: 'config'; text: string }
-  | { kind: 'tests-due'; exitCode: number | null; output: string; text: string };
+  | { kind: 'config'; text: string };
 
 export interface RunProgress {
   done: number;
