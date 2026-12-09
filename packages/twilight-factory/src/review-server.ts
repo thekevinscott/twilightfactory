@@ -27,21 +27,17 @@ const urlHost = (host: unknown) => {
   return host.includes(':') ? `[${host}]` : host;
 };
 
-const FILES_PAGE = /^\/files(?:\/|$)/;
-const SYSTEM_PAGE = /^\/system\/?$/;
+// The pane's tabs are one page, which reads its tab, and the files tab its path, from the URL (#2182).
+const TAB_PAGE = /^\/(?:mod\/?|system\/?|files(?:\/.*)?)$/;
 const ISSUE_PAGE = /^\/issues\/\d+\/?$/;
 
-// Every `/files/<path>` is the one file browser page, which reads its path from the URL.
 const filesPage: Plugin = {
   name: 'tf-files-page',
   configureServer(server) {
     server.middlewares.use((req: IncomingMessage, _res: ServerResponse, next: () => void) => {
       const { pathname } = new URL(req.url ?? '/', 'http://tf');
-      if (FILES_PAGE.test(pathname)) {
-        req.url = '/files.html';
-      }
-      if (SYSTEM_PAGE.test(pathname)) {
-        req.url = '/system.html';
+      if (TAB_PAGE.test(pathname)) {
+        req.url = '/index.html';
       }
       if (ISSUE_PAGE.test(pathname)) {
         req.url = '/issue.html';

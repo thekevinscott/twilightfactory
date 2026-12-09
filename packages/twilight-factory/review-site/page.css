@@ -20,20 +20,6 @@
     color: var(--claude);
   }
 
-  .skyline {
-    position: absolute;
-    inset-block: auto 0;
-    inset-inline: 0;
-    inline-size: 100%;
-    block-size: 56px;
-    fill: rgb(7 6 18);
-    opacity: 0.85;
-  }
-
-  .skyline .lamp {
-    fill: var(--claude);
-  }
-
   .show-hidden {
     display: flex;
     align-items: center;
@@ -98,12 +84,17 @@
   }
 
   .pages {
-    position: relative;
-    z-index: 1;
     display: flex;
     gap: 1.25rem;
     margin-block-start: 0.6rem;
     font: 0.85rem var(--mono);
+  }
+
+  .pane > .pages {
+    margin: 0;
+    padding-block: 0.6rem;
+    padding-inline: 1.25rem;
+    border-block-end: 1px solid var(--rule);
   }
 
   .pages a {
