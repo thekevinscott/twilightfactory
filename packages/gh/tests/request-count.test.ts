@@ -1,3 +1,4 @@
+/** Specs for how many rate-limited calls tf's polls cost on a quiet repo, since tf and every agent share one token's limit (#784). */
 import { expect, test, vi } from 'vitest';
 import { issue, run, setup } from './fake-repo.js';
 
@@ -6,7 +7,7 @@ const sleep = (ms: number) =>
     setTimeout(resolve, ms);
   });
 
-// A 304 costs no rate limit; every other answer, GraphQL included, does.
+/** A 304 costs no rate limit, while every other answer does, GraphQL included. A quiet repo must poll for free. */
 test('an unchanged repo costs zero rate-limited calls per poll', async () => {
   const { hub, state, requests } = setup();
   state.issues = [issue(1, { comments: 2 }), issue(2, { labels: [{ name: 'red' }] }), issue(3, { pull_request: { url: 'pulls/3' } })];
@@ -23,6 +24,7 @@ test('an unchanged repo costs zero rate-limited calls per poll', async () => {
   expect(requests.slice(settled).filter(({ status }) => status !== 304)).toEqual([]);
 });
 
+/** GraphQL can't answer 304, so a quiet repo must never need it. */
 test('an unchanged repo never asks GraphQL', async () => {
   const { hub, state, requests } = setup();
   state.issues = [issue(1, { comments: 5 }), issue(2, { comments: 1, pull_request: { url: 'pulls/2' } })];
@@ -32,6 +34,7 @@ test('an unchanged repo never asks GraphQL', async () => {
   expect(requests.filter(({ url }) => url.endsWith('/graphql'))).toEqual([]);
 });
 
+/** GitHub's X-Poll-Interval header says how often to poll, and gh polls no faster. */
 test('a poll honors X-Poll-Interval', async () => {
   const { hub, state, requests } = setup();
   state.pollInterval = 60;
@@ -42,7 +45,7 @@ test('a poll honors X-Poll-Interval', async () => {
   expect(requests).toHaveLength(1);
 });
 
-// #1615: a close finds the issues it may have unblocked without one REST read each.
+/** A close finds the issues it may have unblocked without one REST read each, so many blocked issues don't drain the limit (#1615). */
 test('a close with three blocked issues open sends no per-issue REST read', async () => {
   const { hub, state, requests } = setup();
   const blocked = { blocked_by: 1, total_blocked_by: 1, blocking: 0, total_blocking: 0 };

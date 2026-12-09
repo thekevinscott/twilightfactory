@@ -1,3 +1,4 @@
+/** Unit specs for the train machine, which builds the train branch and its pull request into main under merge = "train" (#1799). */
 import { expect, test } from 'vitest';
 import { type Feeder, type Train, type TrainInput, trainMachine, trainState } from '../src/index.js';
 
@@ -7,6 +8,9 @@ const riding: Train = { ci: 'success', behind: false, autoMerge: true, riders: [
 
 const base: TrainInput = { feeders: [feeder('a')], train: riding };
 
+/**
+ * One case per branch of the design. A train in flight is never rebuilt, and a failed train rebuilds only when something changed, so it doesn't retest the same failure.
+ */
 test.each<[string, Partial<TrainInput>, string]>([
   ['no train PR and no open PRs', { feeders: [], train: null }, 'WAIT'],
   ['no train PR and an open PR builds the train', { train: null }, 'BUILD'],
@@ -58,6 +62,7 @@ const from = async function* from<T>(...values: T[]) {
   }
 };
 
+/** The decision function is wired into a machine over async inputs: no train builds one, then a pending and a passed train both wait. */
 test('It is a machine over async inputs', async () => {
   const seen: string[] = [];
   const states = trainMachine({

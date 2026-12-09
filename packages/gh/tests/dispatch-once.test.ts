@@ -1,3 +1,4 @@
+/** Specs for dispatchOnce, which marks a commit before dispatching its run so main gets one run per head (#1706). */
 import { expect, test } from 'vitest';
 import * as gh from '../src/index.js';
 
@@ -29,6 +30,7 @@ const laggingGitHub = (lag: number) => {
   return { fetch, dispatches };
 };
 
+/** GitHub's status list lags its writes, so a second GO right after the first can miss the mark. It must still not start a second run. */
 test("Two GOs in a row on one head dispatch one run while GitHub's list lags the mark (#1706)", async () => {
   const { fetch, dispatches } = laggingGitHub(1500);
   const github = gh.client('token-1706', { request: { fetch } });

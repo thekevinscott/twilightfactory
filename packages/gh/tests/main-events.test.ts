@@ -1,3 +1,4 @@
+/** Specs for the main.* events that main's machine reads: its latest runs, head and red issues, as GH events instead of direct reads (#671). */
 import { expect, test, vi } from 'vitest';
 import * as gh from '../src/index.js';
 
@@ -64,24 +65,29 @@ const first = async <K extends keyof gh.GHEvents>(answers: Answers, type: K) => 
 
 const plain = { runs: [apiRun('Tests (plain)', 3), apiRun('Tests (measured)', 2, 'failure'), apiRun('Tests (measured)', 1)], head: 'abc', issues: [] };
 
+/** The latest run decides whether main needs a new one, so it is read as soon as someone listens. */
 test('main.run is the newest tested run, read at once', async () => {
   expect(await first(plain, 'main.run')).toEqual(run('Tests (plain)', 3));
 });
 
+/** These runs never tested the code, so they don't count as main's last run. */
 test.for(['startup_failure', 'skipped', 'neutral'])('main.run skips a %s run', async conclusion => {
   expect(await first({ ...plain, runs: [apiRun('Tests (plain)', 2, conclusion), apiRun('Tests (plain)', 1, 'failure')] }, 'main.run')).toEqual(
     run('Tests (plain)', 1, 'failure'),
   );
 });
 
+/** A run still going has no conclusion yet. The machine must see it as in progress, not failed. */
 test('main.run reports a run in progress with an empty conclusion', async () => {
   expect(await first({ ...plain, runs: [apiRun('Tests (plain)', 1, null, 'in_progress')] }, 'main.run')).toEqual(run('Tests (plain)', 1, '', 'in_progress'));
 });
 
+/** A repo with no runs yet reads as null, which tells the machine to start one. */
 test('main.run is null with no runs', async () => {
   expect(await first({ ...plain, runs: [] }, 'main.run')).toBeNull();
 });
 
+/** GitHub reports a job timeout as cancelled. Reading it as timed_out keeps it apart from a run cancelled by hand. */
 test('main.run reads a run cancelled by a job timeout as timed_out', async () => {
   const answers = {
     ...plain,
@@ -92,6 +98,7 @@ test('main.run reads a run cancelled by a job timeout as timed_out', async () =>
   expect(await first(answers, 'main.run')).toEqual(run('Tests (plain)', 2, 'timed_out'));
 });
 
+/** A run cancelled by hand says nothing about the code, so the one before it counts. */
 test('main.run skips a run cancelled by hand', async () => {
   const answers = {
     ...plain,
@@ -102,14 +109,17 @@ test('main.run skips a run cancelled by hand', async () => {
   expect(await first(answers, 'main.run')).toEqual(run('Tests (plain)', 1, 'failure'));
 });
 
+/** Measured runs track speed and memory, so plain runs don't stand in for them. */
 test('main.measured_run skips plain runs', async () => {
   expect(await first(plain, 'main.measured_run')).toEqual(run('Tests (measured)', 2, 'failure'));
 });
 
+/** No measured run reads as null, not as some other run. */
 test('main.measured_run is null with no measured run', async () => {
   expect(await first({ ...plain, runs: [apiRun('Tests (plain)', 1)] }, 'main.measured_run')).toBeNull();
 });
 
+/** The red run carries its kind, so tf confirms a fix with a run of the same kind. */
 test.for([
   ['a measured run', 'measured'],
   ['a plain run', 'plain'],
@@ -119,18 +129,22 @@ test.for([
   expect(red && gh.runKind(red)).toBe(kind);
 });
 
+/** No red run reads as null. */
 test('main.red_run is null with no red run', async () => {
   expect(await first({ ...plain, runs: [apiRun('Tests (plain)', 1)] }, 'main.red_run')).toBeNull();
 });
 
+/** The head is what the machine compares against the last run's commit. */
 test('main.head is the sha of the default branch', async () => {
   expect(await first(plain, 'main.head')).toBe('abc');
 });
 
+/** GitHub lists pull requests as issues too, so they are filtered out. */
 test('main.red_issues are the open issues labelled red, not pull requests', async () => {
   expect(await first({ ...plain, issues: [{ number: 4 }, { number: 5, pull_request: {} }] }, 'main.red_issues')).toEqual([4]);
 });
 
+/** Listeners hear a value only when it changes, but a return to an earlier value still counts as a change. */
 test('a value fires again only when it changes, even back to an earlier one', async () => {
   const answers: Answers = { ...plain };
   const { github } = fake(answers);
@@ -145,6 +159,7 @@ test('a value fires again only when it changes, even back to an earlier one', as
   await hub.stop();
 });
 
+/** main's reads moved to events, so the old direct-read functions must stay gone. */
 test('startRun and fileIssue are the only main calls left', () => {
   for (const cut of ['lastRun', 'lastMeasuredRun', 'head', 'openRedIssue', 'confirmFix']) {
     expect(cut in gh).toBe(false);
@@ -153,6 +168,7 @@ test('startRun and fileIssue are the only main calls left', () => {
   expect(typeof gh.fileIssue).toBe('function');
 });
 
+/** Only values with a listener are read, so tf spends no requests on the rest. */
 test('only the values something listens to are read', async () => {
   const { github, paths } = fake(plain);
   const hub = new gh.GH({ github, repo, interval: 60_000 });
@@ -162,6 +178,7 @@ test('only the values something listens to are read', async () => {
   expect(paths).toEqual(['/commits/HEAD']);
 });
 
+/** A late listener gets the value already read, with no new request and no wait for the next poll. */
 test('a listener that joins after the first read hears its value at once', async () => {
   const { github } = fake(plain);
   const hub = new gh.GH({ github, repo, interval: 60_000 });

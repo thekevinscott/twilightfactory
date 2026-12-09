@@ -1,3 +1,4 @@
+/** tf and every agent share one token's rate limit, so tf counts the calls that cost it, by kind, to show where the budget goes (#1114). */
 import { randomUUID } from 'node:crypto';
 import { expect, test } from 'vitest';
 import * as gh from '../src/index.js';
@@ -16,6 +17,7 @@ const github = () => {
   return fetch as unknown as typeof globalThis.fetch;
 };
 
+/** Only calls that cost rate limit count. A 304 is free, so an unchanged poll adds nothing. */
 test('tf counts the GitHub calls that cost rate limit, by kind', async () => {
   const name = token();
   const client = gh.client(name, { request: { fetch: github() } });
