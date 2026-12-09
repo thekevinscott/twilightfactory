@@ -1,4 +1,5 @@
-import { paneView } from '/mod-pane.js';
+import { issueList, statusRow } from '/mod-pane.js';
+import { mountViews } from '/mod-pane-views.js';
 import { FADE_MS, fadeColor, HOLD_MS, SPIN_MS, spinFrame } from '/pane-motion.js';
 
 // A failed read counts as fixed, as the mod's does.
@@ -9,13 +10,18 @@ const closedStatus = async number => {
 };
 
 // Polls tf's pane snapshot into `section`; a click on an epic's disclosure or its closed toggle opens or shuts it, kept
-// in this page alone as the pane keeps it in its session. So is a row that just closed, as the mod keeps its fade.
+// in this page alone as the pane keeps it in its session. So is a row that just closed, as the mod keeps its fade. The
+// robot and gear open their views outside what a poll redraws.
 export const mountPane = (section, { pollMs = 3000 } = {}) => {
   const open = new Set();
   const withClosed = new Set();
   let snapshot = { issues: [] };
   let justClosed = [];
   let ticking;
+  section.innerHTML =
+    '<div class="pane-status"></div><p class="pane-notice dim" aria-live="polite"></p><div class="pane-popover" hidden></div><div class="pane-list"></div>';
+  const [row, notice, popover, list] = section.children;
+  let views;
   // The tick moves spinning dots and fading colours in place, so a click never lands on a row redrawn under it.
   const tick = () => {
     const now = Date.now();
@@ -34,7 +40,8 @@ export const mountPane = (section, { pollMs = 3000 } = {}) => {
     }
   };
   const draw = () => {
-    section.innerHTML = paneView(snapshot, open, withClosed, justClosed, Date.now());
+    row.innerHTML = statusRow(snapshot, views?.opened());
+    list.innerHTML = issueList(snapshot, open, withClosed, justClosed, Date.now());
     const moving = justClosed.length > 0 || section.querySelector('[data-spin]') !== null;
     if (moving && ticking === undefined) {
       ticking = setInterval(tick, SPIN_MS);
@@ -43,13 +50,20 @@ export const mountPane = (section, { pollMs = 3000 } = {}) => {
       ticking = undefined;
     }
   };
+  views = mountViews({ popover, notice, changed: draw });
   const flip = (set, number) => {
     if (!set.delete(number)) {
       set.add(number);
     }
     draw();
   };
-  section.addEventListener('click', event => {
+  row.addEventListener('click', event => {
+    const view = event.target.closest('[aria-expanded]');
+    if (view) {
+      views.select(view.dataset.action);
+    }
+  });
+  list.addEventListener('click', event => {
     const epic = event.target.closest('[data-epic]');
     if (epic) {
       flip(open, Number(epic.dataset.epic));
