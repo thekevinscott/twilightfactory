@@ -27,7 +27,7 @@ flowchart TD
     AM -- no --> A[AUTO_MERGE]
     AM -- yes --> OK{CI passed?}
     OK -- yes --> W
-    OK -- no --> S{A rider closed or moved,<br/>or a new feeder<br/>not left out last time?}
+    OK -- no --> S{A rider closed or moved,<br/>or no riders and a new feeder<br/>not left out last time?}
     S -- yes --> B
     S -- no --> W
 ```
@@ -51,6 +51,7 @@ Decisions (the train epic and #1799):
 - A train PR behind main, tested on an old main, is rebuilt from main and reruns before it can land.
 - Everything is derived from git and GitHub; nothing is stored.
 - (Claude, #1799) A failed train is rebuilt only when it would change: a rider closed or got new commits, or a feeder came that the last build didn't leave out. Otherwise it waits, so a broken train is not rebuilt every tick.
+- (#1954) A failed train with riders is not rebuilt for new feeders. It splits, or names its one rider the culprit, first; its riders leave as fix trains take them or as a culprit's agent pushes, and only then is it rebuilt with the new feeders. A new feeder rebuilds a failed train only when it has no riders.
 - (Claude, #1799) A feeder GitHub marks as conflicting with main is not a candidate. Its own pull-request agent resolves the conflict first. With no candidates there is nothing to open a train PR with, so the machine waits.
 
 ## Package
