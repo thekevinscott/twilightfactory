@@ -70,14 +70,25 @@ const row = (review, file, line) => {
   return lit ? `${drawn}<tr class="inline-comment"><td colspan="3"><div class="body">${review.html}</div></td></tr>` : drawn;
 };
 
-const control = (way, fileIndex, hunkIndex) =>
-  `<tr class="expand"><td colspan="3"><button type="button" data-expand="${way}" data-file="${fileIndex}" data-hunk="${hunkIndex}" aria-label="show lines ${way === 'up' ? 'above' : 'below'}">${way === 'up' ? '&uarr;' : '&darr;'} +</button></td></tr>`;
+const button = (way, fileIndex, hunkIndex) =>
+  `<button type="button" data-expand="${way}" data-file="${fileIndex}" data-hunk="${hunkIndex}" aria-label="show lines ${way === 'up' ? 'above' : 'below'}">${way === 'up' ? '&uarr;' : '&darr;'}</button>`;
 
-const hunkRows = (review, file, fileIndex, hunkIndex) =>
+// One row between two shown hunks, holding the lower edge of the one above and the upper edge of the one below.
+const expander = (file, fileIndex, above, below) => {
+  const buttons = [
+    above !== undefined && hiddenBelow(file, above) > 0 ? button('down', fileIndex, above) : '',
+    below !== undefined && hiddenAbove(file, below) > 0 ? button('up', fileIndex, below) : '',
+  ].join('');
+  return buttons ? `<tr class="expand"><td colspan="2">${buttons}</td><td class="code"></td></tr>` : '';
+};
+
+const fileRows = (review, file, fileIndex, hunkIndexes) =>
   [
-    hiddenAbove(file, hunkIndex) > 0 ? control('up', fileIndex, hunkIndex) : '',
-    ...file.hunks[hunkIndex].lines.map(line => row(review, file, line)),
-    hiddenBelow(file, hunkIndex) > 0 ? control('down', fileIndex, hunkIndex) : '',
+    ...hunkIndexes.flatMap((hunkIndex, i) => [
+      expander(file, fileIndex, hunkIndexes[i - 1], hunkIndex),
+      ...file.hunks[hunkIndex].lines.map(line => row(review, file, line)),
+    ]),
+    expander(file, fileIndex, hunkIndexes.at(-1), undefined),
   ].join('');
 
 const toggle = (file, fileIndex) => {
@@ -89,9 +100,7 @@ const toggle = (file, fileIndex) => {
 };
 
 const fileBody = (review, file, fileIndex, hunkIndexes) =>
-  rendered(file)
-    ? `<article class="markdown">${file.markdown}</article>`
-    : `<table>${hunkIndexes.map(hunkIndex => hunkRows(review, file, fileIndex, hunkIndex)).join('')}</table>`;
+  rendered(file) ? `<article class="markdown">${file.markdown}</article>` : `<table>${fileRows(review, file, fileIndex, hunkIndexes)}</table>`;
 
 const fileView = (review, file, fileIndex, hunkIndexes) => `<details class="diff" open>
     <summary data-file="${fileIndex}"><span class="chevron" aria-hidden="true"></span><code>${escapeHtml(file.path)}</code>${toggle(file, fileIndex)}</summary>
