@@ -110,7 +110,13 @@ const testFiles = (dir: string): string[] => {
   }
 };
 
-const intro = (readme: string): string | undefined => (existsSync(readme) ? readFileSync(readme, 'utf8').trim() : undefined);
+// A README opens with its own heading for GitHub; the area page has one already.
+const intro = (readme: string): string | undefined =>
+  existsSync(readme)
+    ? readFileSync(readme, 'utf8')
+        .replace(/^#\s[^\n]*\n/, '')
+        .trim()
+    : undefined;
 
 const stem = (file: string): string => file.replace(/\.test\.ts$/, '');
 
