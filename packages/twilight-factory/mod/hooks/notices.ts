@@ -23,9 +23,10 @@ const noticeText = (line: string) => /^notice: (?!#\d)(?<text>.+)$/.exec(line)?.
 
 // A notice whose tail is a process's output shows in the chat as tf's fixed words; the output goes to the pane's
 // error rows (#849). tf's own reasons for not pulling stay in the chat. A sweep notice marks its output with a fixed
-// reason, which stays (#852). A failed pull of main shows a fixed label in the rows, never git's stderr (#1826).
+// reason, which stays (#852). A failed pull of main or rebuild shows a fixed label in the rows, never its stderr (#1826,
+// #2310).
 const OUTPUT: [RegExp, string?, string?][] = [
-  [/^after_pull failed: (?<output>.+)$/, 'rebuild after pull failed'],
+  [/^after_pull failed: (?<output>.+)$/, 'rebuild after pull failed', 'rebuild after pull failed'],
   [
     /^did not pull main: (?!uncommitted changes$|the checkout is on |There is no tracking information for main$)(?<output>.+)$/,
     'did not pull main',
