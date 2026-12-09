@@ -1,0 +1,9 @@
+target = "file"
+commit = "8d7ee0ac"
+file = "packages/twilight-factory/review-site/pane.js"
+line = 1
+column = 1
+level = 3
+comment = """The review site's right column now shows tf's status row and issue list, read from tf's snapshot (#2103). Flagged as a known gap: the page copies the pane's labels, icons and colour rules from the mod rather than sharing its code, because the mod's helpers pull in Claude Code's engine, which the browser can't load. A change to the pane's labels has to be made in both places, or the two drift. It also leaves out what the snapshot doesn't carry: no spinning dot or robot for an agent at work, and no fading row for an issue that just closed. The buttons on the status row (review, release, the robot, settings) are drawn but do nothing yet. Check that later issues in the epic wire those buttons and agents, and consider moving the pane's labels into a module both sides import."""
+source = "issue #2103"
+created = 2026-12-09T14:29:14Z
