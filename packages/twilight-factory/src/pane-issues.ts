@@ -12,6 +12,8 @@ export interface IssueStatus {
   stateReason?: string; // GitHub's: `completed`, `not_planned`, ...
   progress?: { done: number; total: number };
   subIssues?: IssueStatus[];
+  // An open issue blocks it, so tf's issue machine leaves it waiting (#2165).
+  blocked?: true;
   // The open issues that block it, which the pane nests it under (#2170).
   blockedBy?: number[];
 }
@@ -22,20 +24,24 @@ const CLOSED_SCANNED = 100;
 
 type ApiIssue = gh.ListedIssue;
 
+// GitHub's summary counts only open blockers.
+const blockedBy = (issue: ApiIssue | gh.SubIssue) =>
+  (issue as { issue_dependencies_summary?: { blocked_by?: number } }).issue_dependencies_summary?.blocked_by ?? 0;
+
 const issueStatus = (issue: ApiIssue | gh.SubIssue): IssueStatus => ({
   number: issue.number,
   title: issue.title,
   url: issue.html_url,
   state: issue.closed_at === null ? 'open' : 'closed',
   stateReason: issue.state_reason ?? undefined,
+  ...(issue.closed_at === null && blockedBy(issue) > 0 ? { blocked: true as const } : {}),
 });
 const iceboxed = (issue: ApiIssue): boolean => issue.labels.some(label => (typeof label === 'string' ? label : label.name) === gh.ICEBOX_LABEL);
 const shown = (issue: ApiIssue): boolean => !(issue.pull_request || iceboxed(issue));
 
-// GitHub's summary counts only open blockers, so an unblocked issue costs no request.
+// An unblocked issue costs no request.
 const openBlockers = async (github: Octokit, repo: string, issue: ApiIssue): Promise<Pick<IssueStatus, 'blockedBy'>> => {
-  const count = (issue as { issue_dependencies_summary?: { blocked_by?: number } }).issue_dependencies_summary?.blocked_by ?? 0;
-  if (count === 0) {
+  if (blockedBy(issue) === 0) {
     return {};
   }
   const blockers = await gh.blockerList(github, repo, issue.number);

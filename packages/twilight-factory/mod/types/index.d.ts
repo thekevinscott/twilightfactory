@@ -20,6 +20,8 @@ export interface Issue {
   pullRequests?: number[];
   // tf asked Kevin on it: an agent ran out of tries.
   asking?: true;
+  // An open issue blocks it, so tf leaves it waiting (#2165).
+  blocked?: true;
   subIssues?: Issue[];
   // The open issues that block it; the pane nests it under one (#2170).
   blockedBy?: number[];

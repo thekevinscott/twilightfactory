@@ -152,12 +152,17 @@ export const STATUS_ICONS: Record<string, string> = {
 };
 
 export const AT_WORK = ROBOT;
+// An unclaimed issue an open issue blocks: it waits by design, not for pickup (#2165).
+export const BLOCKED = '🚧';
+
+const blocked = (issue: Issue) => issue.state === 'open' && issue.blocked === true;
 
 export const rowIcon = (issue: Issue) => {
   if (issue.atWork) {
     return AT_WORK;
   }
-  return (issue.status && STATUS_ICONS[issue.status]) ?? issue.icon ?? (issue.state === 'closed' ? '✓' : '');
+  const icon = (issue.status && STATUS_ICONS[issue.status]) ?? issue.icon ?? (issue.state === 'closed' ? '✓' : '');
+  return icon === STATUS_ICONS.UNCLAIMED && blocked(issue) ? BLOCKED : icon;
 };
 
 export const row = ({ number, title, progress }: Issue) => {
@@ -166,10 +171,11 @@ export const row = ({ number, title, progress }: Issue) => {
 };
 
 const unclaimed = (issue: Issue) => issue.state === 'open' && !issue.atWork && rowIcon(issue) === STATUS_ICONS.UNCLAIMED;
+const waiting = (issue: Issue) => unclaimed(issue) || rowIcon(issue) === BLOCKED;
 
-// An unclaimed issue shows no emoji and an empty dot (#961).
+// An unclaimed issue shows no emoji and an empty dot (#961); a blocked one shows its emoji by the empty dot (#2165).
 export const issueEmoji = (issue: Issue) => (unclaimed(issue) ? '' : rowIcon(issue));
-export const issueDot = (issue: Issue) => (unclaimed(issue) ? EMPTY : FULL);
+export const issueDot = (issue: Issue) => (waiting(issue) ? EMPTY : FULL);
 
 // By state, not glyph, so the dot stays dim when the icon changes (#1011).
 const inReview = (issue: Issue) => issue.state === 'open' && issue.status === 'PR';
@@ -187,7 +193,7 @@ export const issueDotStyle = (issue: Issue, style: Style): Style => {
   if (style.color) {
     return style;
   }
-  if (unclaimed(issue) || inReview(issue)) {
+  if (waiting(issue) || inReview(issue)) {
     return { dimColor: true };
   }
   return DOT_COLORS[rowIcon(issue)] ?? style;
@@ -267,8 +273,8 @@ export const treeRows = (issues: Issue[], open: number[], withClosed: number[]):
     if (heads.get(issue.number) !== issue.number) {
       continue;
     }
-    const blocked = issues.filter(each => each !== issue && heads.get(each.number) === issue.number);
-    rows.push({ issue, epic: undefined }, ...epicRows(issue, open, withClosed), ...blocked.map(each => ({ issue: each, epic: issue.number })));
+    const nested = issues.filter(each => each !== issue && heads.get(each.number) === issue.number);
+    rows.push({ issue, epic: undefined }, ...epicRows(issue, open, withClosed), ...nested.map(each => ({ issue: each, epic: issue.number })));
   }
   return rows;
 };
