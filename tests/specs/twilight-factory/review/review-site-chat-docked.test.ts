@@ -1,6 +1,6 @@
 /**
- * The chat on the review site is a docked column (#1934). The page's content sits beside it, so nothing, not even a
- * wide code block, runs behind the chat.
+ * The chat on the review site is a docked column (#1934), on the left like Claude Code's (#2100). The page's content
+ * sits beside it, so nothing, not even a wide code block, runs behind the chat.
  */
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -63,9 +63,9 @@ const openSite = async () => {
   return page;
 };
 
-const rightEdge = async (page: Page, selector: string) => {
+const leftEdge = async (page: Page, selector: string) => {
   const box = await page.locator(selector).boundingBox();
-  return box ? box.x + box.width : Number.POSITIVE_INFINITY;
+  return box ? box.x : Number.NEGATIVE_INFINITY;
 };
 
 /** A flag with a 600-character code line is the widest content; the check holds with the chat open and collapsed. */
@@ -81,11 +81,11 @@ test('The chat docks as a column beside the page, so no content sits behind it, 
       await chat.getByRole('textbox').waitFor({ state: 'hidden', timeout: WAIT_MS });
     }
     const column = await chat.boundingBox();
-    const left = column?.x ?? 0;
+    const end = column ? column.x + column.width : Number.POSITIVE_INFINITY;
     for (const selector of ['.masthead', '.deck', 'main', 'article.card']) {
-      const right = await rightEdge(page, selector);
-      if (right > left) {
-        behind.push(`${state}: ${selector} ends at ${right}, the chat starts at ${left}`);
+      const left = await leftEdge(page, selector);
+      if (left < end) {
+        behind.push(`${state}: ${selector} starts at ${left}, the chat ends at ${end}`);
       }
     }
     if (await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)) {

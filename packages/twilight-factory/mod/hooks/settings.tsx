@@ -1,8 +1,9 @@
 import { atom, read, update } from 'claude-code';
 import type { EngineInterface, Register } from 'claude-code';
 
-import { FAILED, runJson, runOk } from './failure';
+import { FAILED, runOk } from './failure';
 import { cliPath } from './format';
+import { readPane } from './pane-read';
 import { PANE, resize, session, settingsRows } from './pane';
 import type { Ui } from './pane';
 import type { SettingsView } from '../types';
@@ -30,7 +31,7 @@ const toggle = (on: boolean) => (on ? '━● on' : '◯━ off');
 const shownValue = (value: unknown) => (typeof value === 'string' ? value : JSON.stringify(value));
 
 async function load($: EngineInterface) {
-  const { value, failure } = await runJson<Record<string, unknown>>($, ['node', cliPath($.plugin.root), 'settings', '--json']);
+  const { value, failure } = await readPane<Record<string, unknown>>($, 'settings');
   await update($, settings, last => ({ open: last.open, ...(last.ringed ? { ringed: true as const } : {}), ...(value ? { values: value } : { failure }) }));
   await resize($);
   return value;

@@ -2,8 +2,8 @@ import { atom, read, update } from 'claude-code';
 import type { EngineInterface, Register } from 'claude-code';
 
 import { clearBusy, markBusy } from './busy';
-import { FAILED, runJson, thrown } from './failure';
-import { cliPath } from './format';
+import { FAILED, thrown } from './failure';
+import { readPane } from './pane-read';
 import { run } from './home';
 import { PANE, resize, scheduledRows, session } from './pane';
 import type { Ui } from './pane';
@@ -31,7 +31,7 @@ const rowKey = (name: string) => `scheduled-${name}`;
 const shownFire = (iso: string | undefined) => (iso ? `${iso.slice(0, 10)} ${iso.slice(11, 16)} UTC` : 'no next run');
 
 async function load($: EngineInterface) {
-  const { value, failure } = await runJson<ScheduledAgent[]>($, ['node', cliPath($.plugin.root), 'agents', '--json']);
+  const { value, failure } = await readPane<ScheduledAgent[]>($, 'agents');
   await update($, scheduled, last => ({ open: last.open, ...(value ? { agents: value } : { failure }) }));
   await resize($);
 }

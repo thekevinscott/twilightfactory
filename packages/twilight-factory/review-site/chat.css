@@ -9,12 +9,12 @@
     --chat: calc(2.75rem + 1px);
   }
 
-  .page {
+  .pane {
     flex: 1;
     min-inline-size: 0;
   }
 
-  .page main {
+  .pane main {
     grid-template-columns: minmax(0, 1fr);
   }
 
@@ -25,7 +25,7 @@
     flex: none;
     inline-size: var(--chat);
     block-size: 100vh;
-    border-inline-start: 1px solid var(--rule);
+    border-inline-end: 1px solid var(--rule);
     background: var(--night);
   }
 
@@ -47,7 +47,7 @@
     flex-direction: column;
     min-inline-size: 0;
     padding-block: 0.6rem 1rem;
-    padding-inline: 0 1rem;
+    padding-inline: 1rem 0;
   }
 
   .chat-body[hidden] {
@@ -103,7 +103,7 @@
     color: rgb(255 90 61);
   }
 
-  .chat form {
+  .prompt {
     display: grid;
     grid-template-columns: 1.5ch minmax(0, 1fr) auto;
     column-gap: 1ch;
@@ -111,17 +111,18 @@
     margin-block-start: 0.75rem;
     padding-block: 0.4rem;
     padding-inline: 0.5rem;
-    border: 1px solid var(--rule);
-    border-radius: 6px;
+    border: 1px solid var(--prompt);
+    border-radius: 8px;
     font: 0.85rem / 1.5 var(--mono);
   }
 
-  .chat form::before {
+  .prompt::before {
     content: ">";
+    color: var(--ink);
     text-align: end;
   }
 
-  .chat textarea {
+  .prompt textarea {
     inline-size: 100%;
     padding: 0;
     border: 0;
@@ -131,7 +132,7 @@
     font: inherit;
   }
 
-  .chat form button {
+  .prompt button {
     align-self: end;
   }
 }

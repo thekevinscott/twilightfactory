@@ -17,14 +17,14 @@ const ERROR = 'ff6b80';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 
-// tf's mod next to a build whose `tf state --json` prints the snapshot, and whose other commands fail.
+// tf's mod next to a build whose `tf pane --json` prints the snapshot as its state, and whose other commands fail.
 const tfWith = (snapshot: object) => {
   const pkg = mkdtempSync(path.join(tmpdir(), 'tf-progress-'));
   cpSync(mod, path.join(pkg, 'mod'), { recursive: true });
   mkdirSync(path.join(pkg, 'dist'));
   writeFileSync(
     path.join(pkg, 'dist/cli.js'),
-    `if (process.argv[2] === 'state') { process.stdout.write(${JSON.stringify(JSON.stringify(snapshot))}); } else { process.exit(1); }\n`,
+    `if (process.argv[2] === 'pane') { process.stdout.write(${JSON.stringify(JSON.stringify({ state: snapshot }))}); } else { process.exit(1); }\n`,
   );
   return path.join(pkg, 'mod');
 };
