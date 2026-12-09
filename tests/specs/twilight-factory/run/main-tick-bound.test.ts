@@ -31,6 +31,7 @@ test('A main tick whose dispatch never answers logs a main: error within the bou
   child.stdout.on('data', (chunk: Buffer) => {
     output += chunk.toString();
   });
-  await expect.poll(() => output, { timeout: 10_000 }).toMatch(/^main: error: .*did not finish.*$/m);
+  // A loaded runner can take over 10s to start tf; the bound is timed from the tick, not from the spawn.
+  await expect.poll(() => output, { timeout: 15_000 }).toMatch(/^main: error: .*did not finish.*$/m);
   await expect.poll(() => requestLog(requests.log).filter(isDispatch).length, { timeout: 10_000 }).toBeGreaterThanOrEqual(2);
-}, 30_000);
+}, 40_000);
