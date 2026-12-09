@@ -2,12 +2,25 @@ import * as gh from 'twilight-gh';
 import { FIX_TRAIN_PREFIX, fixTrainBranch, git, TRAIN_WORKFLOW } from './fix-train.js';
 
 // A lone culprit is held on a fix train at the train head that failed, with no pull request, so nothing tests that head
-// again and the rest ride without it. Its agent's push empties the branch and tf deletes it (#1961).
+// again and the rest ride without it. Its agent's push empties the branch and tf deletes it (#1961). So does main moving
+// on: an agent that found only flaky specs pushes nothing, and the culprit rides again on the newer main (#1992).
 
 type GitHub = ReturnType<typeof gh.client>;
 type Members = (ref: string) => Promise<number[]>;
 
 const REMOTE = 'refs/remotes/origin/';
+const MAIN = `${REMOTE}main`;
+
+const onMain = async (cwd: string, ref: string) => {
+  try {
+    await git(cwd, 'merge-base', '--is-ancestor', MAIN, ref);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+const holding = async (cwd: string, ref: string, members: Members) => (await onMain(cwd, ref)) && (await members(ref)).length > 0;
 
 export const holdCulprit = async (cwd: string, pull: number, failed: string) => {
   await git(cwd, 'push', '-q', '--force', 'origin', `${failed}:refs/heads/${fixTrainBranch([pull])}`);
@@ -21,20 +34,20 @@ export const heldBranches = async (cwd: string, opened: Set<string>): Promise<st
 
 export const releaseHeld = async (cwd: string, branches: string[], members: Members) => {
   for (const branch of branches) {
-    if ((await members(`${REMOTE}${branch}`)).length === 0) {
+    if (!(await holding(cwd, `${REMOTE}${branch}`, members))) {
       await git(cwd, 'push', '-q', 'origin', '--delete', branch);
     }
   }
 };
 
-// A held culprit stays the culprit, with the failed run, until its agent pushes, however far main has moved.
+// A held culprit stays the culprit, with the failed run, until its agent pushes or main moves on.
 export const heldCulprits = async (cwd: string, github: GitHub, repo: string, branches: string[], members: Members) => {
   const culprits = new Map<number, gh.Run>();
   for (const branch of branches) {
     const ref = `${REMOTE}${branch}`;
     const pulls = await members(ref);
     const [only] = pulls;
-    if (pulls.length !== 1 || only === undefined) {
+    if (pulls.length !== 1 || only === undefined || !(await onMain(cwd, ref))) {
       continue;
     }
     const run = await gh.headRun(github, repo, await git(cwd, 'rev-parse', ref), TRAIN_WORKFLOW);
