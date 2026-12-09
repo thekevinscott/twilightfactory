@@ -36,7 +36,7 @@
     </aside>
     <script type="module">
       import { card } from "./card.js";
-      import { order, requeue, step } from "./deck.js";
+      import { order, step } from "./deck.js";
       import { expand } from "./diff.js";
       import { mountChat } from "./chat.js";
 
@@ -46,7 +46,6 @@
       const forward = document.querySelector('[data-step="1"]');
 
       let reviews = [];
-      let skipped = [];
       let index = 0;
       let shown = null;
       // Each card's diff by hash, with what has been expanded in it.
@@ -97,7 +96,7 @@
         const answer = await fetch('/api/reviews');
         const body = await answer.json();
         if (!answer.ok) { throw new Error(body.error ?? `the review list answered ${answer.status}`); }
-        reviews = order(body, skipped);
+        reviews = order(body);
         diffs = new Map();
         merges = new Map();
         asked.clear();
@@ -130,14 +129,6 @@
         button.disabled = true;
         await fetch(`/api/reviews/${encodeURIComponent(button.dataset.mark)}/reviewed`, { method: 'POST' });
         await load();
-      });
-
-      main.addEventListener('click', event => {
-        const button = event.target.closest('[data-skip]');
-        if (!button) { return; }
-        skipped = requeue(skipped, button.dataset.skip);
-        reviews = order(reviews, skipped);
-        show();
       });
 
       mountChat(document.querySelector('.chat'), () => reviews[index]);
