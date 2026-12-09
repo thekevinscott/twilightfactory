@@ -6,6 +6,9 @@ import { closedSince, FADE_MS, fadeColor, HOLD_MS, SPIN_MS, spinFrame } from '/p
 
 const ARROWS = { ArrowUp: -1, ArrowDown: 1 };
 
+// A failed read of the live agents answers its error instead of a list.
+const liveOf = body => (Array.isArray(body?.live) ? body.live : []);
+
 // Polls tf's snapshot into `section` and gives it the mod pane's keys (#2104): Up from the chat's empty prompt takes them,
 // Escape gives them back. A click or Enter opens a row's issue in place of the list, as the mod's issue view takes over
 // its pane, and back or Escape returns to the list with that row ringed (#2119). The command bar's buttons do the ringed
@@ -18,6 +21,8 @@ export const mountPane = (section, { pollMs = 3000 } = {}) => {
   const chat = document.querySelector('.chat');
   const prompt = chat?.querySelector('textarea');
   let snapshot = { issues: [] };
+  // The session's agents at work, which the rows and start agent follow as the mod's do (#2144).
+  let live = [];
   let ring;
   let justClosed = [];
   let ticking;
@@ -46,10 +51,10 @@ export const mountPane = (section, { pollMs = 3000 } = {}) => {
   };
   const drawList = () => {
     if (shown.opened() === undefined) {
-      list.innerHTML = issueList(snapshot, open, withClosed, ring, justClosed, Date.now()) + commandBar(snapshot, open, withClosed, ring);
+      list.innerHTML = issueList(snapshot, open, withClosed, ring, justClosed, Date.now(), live) + commandBar(snapshot, open, withClosed, ring, live);
       return;
     }
-    shown.paint(list, snapshot.issues ?? []);
+    shown.paint(list, snapshot.issues ?? [], live);
   };
   const draw = () => {
     row.innerHTML = statusRow(snapshot, views?.opened(), ring);
@@ -125,7 +130,7 @@ export const mountPane = (section, { pollMs = 3000 } = {}) => {
   // The row keys, as mod/hooks/keys.ts's agentKey, closeKey, discussKey and expandKey do them.
   const ROW_KEYS = {
     a: issue => {
-      if (issue.state === 'open' && (isEpic(issue) || startable(issue))) {
+      if (issue.state === 'open' && (isEpic(issue) || startable(snapshot.issues ?? [], issue, live))) {
         tell(`tf: starting #${issue.number}…`);
         void post(`/api/issues/${issue.number}/start`, `tf: claimed #${issue.number}`, `tf: couldn't claim #${issue.number}`);
       }
@@ -273,6 +278,7 @@ export const mountPane = (section, { pollMs = 3000 } = {}) => {
       const closed = await closedSince(snapshot.error ? [] : (snapshot.issues ?? []), state.issues ?? [], justClosed);
       justClosed = [...justClosed, ...closed];
       snapshot = state;
+      live = liveOf(body);
     } else {
       snapshot = { issues: snapshot.issues, error: state?.error ?? body?.error ?? "tf isn't running" };
     }

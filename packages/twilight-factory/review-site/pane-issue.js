@@ -5,11 +5,11 @@ const LOADING = 'Loading…';
 
 const empty = text => `<p class="empty">${escapeHtml(text)}</p>`;
 
-const viewHtml = (detail, issues, failure) => {
+const viewHtml = (detail, issues, live, failure) => {
   if (failure) {
     return empty(failure);
   }
-  return detail ? issueView(detail, issues) : empty(LOADING);
+  return detail ? issueView(detail, issues, live) : empty(LOADING);
 };
 
 const answered = async answer => {
@@ -74,8 +74,8 @@ export const issueSlot = ({ changed }) => {
       changed();
     },
     refresh: () => (opened === undefined ? undefined : read(opened)),
-    paint: (list, issues) => {
-      list.innerHTML = `<hr class="rule" /><div class="issue-view">${viewHtml(detail, issues, failure)}</div>`;
+    paint: (list, issues, live) => {
+      list.innerHTML = `<hr class="rule" /><div class="issue-view">${viewHtml(detail, issues, live, failure)}</div>`;
       const button = list.querySelector('[data-start]');
       if (button && asked) {
         button.disabled = true;

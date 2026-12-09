@@ -215,7 +215,7 @@ export const serveActiveSession = (repo: string, reads?: LoopReads, { buildMs = 
   }
   const answerState = readsAt.get('/state');
   if (answerState) {
-    readsAt.set('/pane', paneRead(answerState, settings?.list, agents));
+    readsAt.set('/pane', paneRead(answerState, settings?.list, agents, reads?.live));
   }
   const handler: RequestListener = async (req, res) => {
     const reply = (status: number, body: object) => {

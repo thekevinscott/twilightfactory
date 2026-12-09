@@ -12,6 +12,8 @@ export interface LoopReads {
   // `tf test`: runs the specs `args` name on GitHub Actions at `sha` and answers once the run ends (#1650).
   test?: (sha: string, args: string[]) => Promise<object>;
   agents?: () => Promise<object[]>;
+  // The session's subagents at work, as the mod's agent list holds them, for the review site's pane rows (#2144).
+  live?: () => Promise<object[]>;
   // Clears a scheduled agent's `due`, so the loop runs it on its next tick (#2108).
   runAgent?: (name: string) => Promise<object>;
   reviews?: {
