@@ -3,15 +3,14 @@
  * Claude Code with the pane. Up from an empty prompt takes the pane, the arrows move its ring, Enter opens the issue in
  * the pane (#2119), and the row keys start an agent, close, discuss and expand as mod/hooks/keys.ts does, through tf's
  * loop at /api. A click opens a row's issue too, back leaves that row ringed, and the command bar under the list does
- * each key's work, so the mouse reaches all of it.
+ * each key's work, so the mouse reaches all of it. The loop's side runs a real loop (#2370).
  */
 import { type ChildProcess, spawn } from 'node:child_process';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { type Browser, chromium, type Page } from 'playwright-core';
-import { afterAll, afterEach, beforeAll, describe, expect, onTestFinished, test } from 'vitest';
-import { askLoop, serveActiveSession } from '../../../../packages/twilight-factory/src/active-session.ts';
+import { afterAll, beforeAll, describe, expect, onTestFinished, test } from 'vitest';
 
 const WAIT_MS = 15_000;
 
@@ -23,15 +22,8 @@ afterAll(async () => {
   await browser?.close();
 });
 
-const servers: { close: () => void }[] = [];
-afterEach(() => {
-  for (const server of servers.splice(0)) {
-    server.close();
-  }
-});
-
-const serve = (cwd: string) => {
-  const child: ChildProcess = spawn(cli[0], [...cli.slice(1), 'review-server'], { cwd, stdio: ['ignore', 'pipe', 'pipe'] });
+const serve = (cwd: string, env: NodeJS.ProcessEnv = process.env) => {
+  const child: ChildProcess = spawn(cli[0], [...cli.slice(1), 'review-server'], { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
   onTestFinished(() => {
     child.kill('SIGKILL');
   });
@@ -193,30 +185,36 @@ test('A click opens a row, back rings it and the command bar does its keys', asy
   expect(await rowNumbers(page)).toEqual(['9', '10', '8', '6', '5']);
 }, 60_000);
 
-/** x reaches tf's loop: POST /issues/<N>/close closes the issue and the pull requests the page names. */
+/**
+ * x reaches tf's loop: POST /issues/<N>/close closes the issue and the pull requests the page names. Sent through the
+ * review server to a running loop, read from the requests the loop sends GitHub (#2370).
+ */
 test("POST /issues/<N>/close on tf's loop closes that issue", async () => {
-  process.env.XDG_RUNTIME_DIR = mkdtempSync(path.join(tmpdir(), 'tf-runtime-'));
-  const repo = 'thekevinscott/issue-close';
-  const closed: [number, number[]][] = [];
-  const reads = {
-    state: async () => ({}),
-    status: async () => [],
-    close: async (number: number, pullRequests: number[]) => {
-      closed.push([number, pullRequests]);
-      return {};
-    },
+  const fixture = mkdtempSync(path.join(tmpdir(), 'tf-close-through-loop-'));
+  const repo = path.join(fixture, 'api.github.com', 'repos', 'thekevinscott', 'twilightfactory');
+  const answers: Record<string, unknown> = {
+    'issues.json': [],
+    'pulls.json': [],
+    'actions/workflows/tests.yml/runs.json': { total_count: 0, workflow_runs: [] },
+    'pulls?head=thekevinscott:issue-42.json': [],
+    'pulls/13.json': { number: 13, state: 'closed' },
+    'pulls/14.json': { number: 14, state: 'closed' },
+    'issues/42.json': { number: 42, state: 'closed' },
   };
-  servers.push(serveActiveSession(repo, reads));
-  await expect
-    .poll(() =>
-      askLoop(repo, 'GET', '/status').then(
-        ({ status }) => status,
-        () => undefined,
-      ),
-    )
-    .toBe(200);
+  for (const [file, answer] of Object.entries(answers)) {
+    mkdirSync(path.dirname(path.join(repo, file)), { recursive: true });
+    writeFileSync(path.join(repo, file), JSON.stringify(answer));
+  }
+  const cwd = gitRepo();
+  writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
+  const { log } = await proxyRequests();
+  const env = startLoop(cwd, { ...process.env, ...proxyEnv(fixture, log), GH_TOKEN: 'gho_close_loop' });
+  const url = await serve(cwd, env);
 
-  const answer = await askLoop(repo, 'POST', '/issues/42/close?pullRequests=13,14');
+  const answer = await fetch(`${url}api/issues/42/close?pullRequests=13,14`, { method: 'POST' });
   expect(answer.status).toBe(200);
-  expect(closed).toEqual([[42, [13, 14]]]);
-}, 20_000);
+  const patched = requestLog(loopLog(log))
+    .filter(({ method }) => method === 'PATCH')
+    .map(({ url: sent }) => new URL(sent).pathname.replace('/repos/thekevinscott/twilightfactory/', ''));
+  expect(patched).toEqual(['pulls/13', 'pulls/14', 'issues/42']);
+}, 60_000);

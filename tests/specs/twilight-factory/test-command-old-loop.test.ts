@@ -1,4 +1,4 @@
-/** `tf test` against a loop that predates its `POST /test` call (#1873). */
+/** `tf test` against a loop that predates its `POST /test` call (#1873). The old loop listens where tf looks for its socket (#2370). */
 import { execFile, execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -6,7 +6,6 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { expect, onTestFinished, test } from 'vitest';
-import { socketPath } from '../../../packages/twilight-factory/src/active-session.ts';
 
 const write = (file: string, body: unknown) => {
   mkdirSync(path.dirname(file), { recursive: true });
@@ -57,10 +56,7 @@ test('tf test runs the specs on Actions itself when the running loop does not se
   write(path.join(repo, 'actions', 'jobs', '434', 'logs.json'), log);
 
   const runtime = mkdtempSync(path.join(tmpdir(), 'tf-runtime-'));
-  const previous = process.env.XDG_RUNTIME_DIR;
-  process.env.XDG_RUNTIME_DIR = runtime;
-  const socket = socketPath('thekevinscott/twilightfactory');
-  process.env.XDG_RUNTIME_DIR = previous;
+  const socket = path.join(runtime, 'twilightfactory', 'thekevinscott-twilightfactory.sock');
   mkdirSync(path.dirname(socket), { recursive: true });
   const oldLoop = createServer((req, res) => {
     res.writeHead(404, { 'content-type': 'application/json' });
