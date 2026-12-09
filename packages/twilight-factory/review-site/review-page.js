@@ -8,6 +8,7 @@ const main = document.querySelector('#reviews');
 const back = document.querySelector('[data-step="-1"]');
 const forward = document.querySelector('[data-step="1"]');
 const showHidden = document.querySelector('[data-show-hidden]');
+const markError = document.querySelector('.mark-error');
 
 let reviews = [];
 let index = 0;
@@ -189,7 +190,16 @@ main.addEventListener('click', async event => {
     return;
   }
   button.disabled = true;
-  await fetch(`/api/reviews/${encodeURIComponent(button.dataset.mark)}/reviewed`, { method: 'POST' });
+  markError.hidden = true;
+  const answer = await fetch(`/api/reviews/${encodeURIComponent(button.dataset.mark)}/reviewed`, { method: 'POST' }).catch(() => undefined);
+  if (!answer?.ok) {
+    const body = await answer?.json().catch(() => ({}));
+    const why = body?.error ?? (answer?.status === 404 ? 'its review file was not found' : `the loop answered ${answer?.status ?? 'nothing'}`);
+    markError.textContent = `Mark reviewed failed: ${why}`;
+    markError.hidden = false;
+    button.disabled = false;
+    return;
+  }
   await load();
 });
 
