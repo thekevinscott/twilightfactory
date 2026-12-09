@@ -1,7 +1,10 @@
-import { getService, IEditorService, initialize } from '@codingame/monaco-vscode-api';
+import { getService, IEditorService, IWebviewService, initialize } from '@codingame/monaco-vscode-api';
 import { Event } from '@codingame/monaco-vscode-api/vscode/vs/base/common/event';
+import { StringSHA1 } from '@codingame/monaco-vscode-api/vscode/vs/base/common/hash';
 import { Disposable } from '@codingame/monaco-vscode-api/vscode/vs/base/common/lifecycle';
+import { FileAccess } from '@codingame/monaco-vscode-api/vscode/vs/base/common/network';
 import { URI } from '@codingame/monaco-vscode-api/vscode/vs/base/common/uri';
+import { decodeAuthority } from '@codingame/monaco-vscode-api/vscode/vs/workbench/contrib/webview/common/webview';
 import EditorWorker from '@codingame/monaco-vscode-api/workers/editor.worker?worker';
 import extensionHostWorker from '@codingame/monaco-vscode-api/workers/extensionHost.worker?worker&url';
 import getConfiguration, { initUserConfiguration } from '@codingame/monaco-vscode-configuration-service-override';
@@ -45,6 +48,28 @@ globalThis.MonacoEnvironment = {
   },
   getWorkerUrl: (_id, label) => (label === EXTENSION_HOST ? extensionHostWorker : undefined),
   getWorkerOptions: (_id, label) => (label === EXTENSION_HOST ? { type: 'module' } : undefined),
+};
+
+// Plain http on any host but localhost is no secure context, so the browser hides crypto.subtle and service workers,
+// and VS Code starts neither its extension host nor a webview: markdown showed blank (#2264). VS Code hashes only to
+// name an origin, which SHA-1 does as well as SHA-256.
+const insecure = !globalThis.isSecureContext;
+if (insecure && !globalThis.crypto.subtle) {
+  const digest = async (_algorithm, data) => {
+    const sha = new StringSHA1();
+    sha.update(new TextDecoder().decode(data));
+    return Uint8Array.from(sha.digest().match(/../g), byte => Number.parseInt(byte, 16)).buffer;
+  };
+  Object.defineProperty(globalThis.crypto, 'subtle', { value: { digest } });
+}
+
+// With no service worker to answer a webview's resource URLs, it loads the extension's files, such as the markdown
+// preview's script, from where this server serves them.
+const WEBVIEW_RESOURCE = /https:\/\/(?<scheme>[a-z][\w.-]*)(?:\+|%2B)(?<authority>[\w-]*)\.vscode-resource\.vscode-cdn\.net(?<path>\/[^"'\s?#]*)/g;
+const servedUrl = (url, ...rest) => {
+  const { scheme, authority, path } = rest.at(-1);
+  const served = FileAccess.uriToBrowserUri(URI.from({ scheme, authority: decodeAuthority(authority), path: URI.parse(`x:${path}`).path }));
+  return served.scheme === 'http' || served.scheme === 'https' ? served.toString(true) : url;
 };
 
 const HIDDEN = 'Binary or large file not shown.';
@@ -128,6 +153,20 @@ const start = async container => {
     container,
     { workspaceProvider: { trusted: true, open: async () => false, workspace: { folderUri: URI.file(root) } } },
   );
+
+  if (insecure) {
+    const webviews = await getService(IWebviewService);
+    const create = webviews.createWebviewElement.bind(webviews);
+    // The service is a lazy proxy that caches each method it hands out, so a plain assignment never reaches callers.
+    Object.defineProperty(webviews, 'createWebviewElement', {
+      value: info => {
+        const webview = create({ ...info, options: { ...info.options, disableServiceWorker: true } });
+        const setHtml = webview.setHtml.bind(webview);
+        webview.setHtml = html => setHtml(html.replace(WEBVIEW_RESOURCE, servedUrl));
+        return webview;
+      },
+    });
+  }
 
   const editors = await getService(IEditorService);
   let following = Disposable.None;

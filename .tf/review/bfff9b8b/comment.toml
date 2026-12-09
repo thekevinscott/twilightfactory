@@ -1,0 +1,6 @@
+target = "pr"
+commit = "f2013830"
+level = 4
+comment = "This pull request now adds only a spec. The review chat already stays put while you read older turns, and follows new ones only from the bottom, since the chat rewrite for #2220 landed on main. That rewrite replaced this pull request's own change to the chat, so the merge took main's version. The spec now waits for the chat to grow, not for the new turn's text, because the chat draws only turns near where you are reading. Nothing to check, for the record."
+source = "pr #2288"
+created = 2026-12-09T18:10:00Z
