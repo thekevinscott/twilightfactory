@@ -17,10 +17,28 @@ async function stopIfStale($: EngineInterface, cli: string, unit: string) {
   }
 }
 
+const quote = (assignment: string) => assignment.replaceAll('\\', '\\\\').replaceAll('"', '\\"').replaceAll('%', '%%');
+
+// The loop signs the train's merge commits as the bot. The session carries the bot's identity and signing config as
+// env; without it git falls back to Kevin's global config and cannot sign (#1905).
+async function gitIdentity($: EngineInterface) {
+  const count = Number(await $.env.get('GIT_CONFIG_COUNT')) || 0;
+  const config = Array.from({ length: count }, (_, index) => [`GIT_CONFIG_KEY_${index}`, `GIT_CONFIG_VALUE_${index}`]).flat();
+  const names = ['GIT_AUTHOR_NAME', 'GIT_AUTHOR_EMAIL', 'GIT_COMMITTER_NAME', 'GIT_COMMITTER_EMAIL', ...(count ? ['GIT_CONFIG_COUNT', ...config] : [])];
+  const pairs: [string, string][] = [];
+  for (const name of names) {
+    const value = await $.env.get(name);
+    if (value !== undefined) {
+      pairs.push([name, value]);
+    }
+  }
+  return pairs;
+}
+
 // systemd-run's properties reach only a unit it makes. A session's unit keeps the loop's unit loaded, so the loop starts
 // again as its unit was first made (#1313). Runtime drop-ins give every unit of that name the same settings, the SSH
 // command included, so systemd's own restart on new code keeps the key (#1404).
-async function dropIns($: EngineInterface, unit: string, ssh: string | undefined) {
+async function dropIns($: EngineInterface, unit: string, ssh: string | undefined, identity: [string, string][]) {
   const runtime = await $.env.get('XDG_RUNTIME_DIR');
   if (!runtime) {
     return;
@@ -28,8 +46,11 @@ async function dropIns($: EngineInterface, unit: string, ssh: string | undefined
   const dir = `${runtime}/systemd/user/${unit}.d`;
   const files: [string, string][] = [['restart.conf', ['[Service]', 'Restart=on-success', 'RestartSec=1', ''].join('\n')]];
   if (ssh) {
-    const quoted = `GIT_SSH_COMMAND=${ssh}`.replaceAll('\\', '\\\\').replaceAll('"', '\\"').replaceAll('%', '%%');
+    const quoted = quote(`GIT_SSH_COMMAND=${ssh}`);
     files.push(['ssh.conf', ['[Service]', `Environment="${quoted}"`, ''].join('\n')]);
+  }
+  if (identity.length > 0) {
+    files.push(['git-identity.conf', ['[Service]', ...identity.map(([key, value]) => `Environment="${quote([key, value].join('='))}"`), ''].join('\n')]);
   }
   let changed = false;
   for (const [file, settings] of files) {
@@ -66,12 +87,14 @@ async function daemon($: EngineInterface, cli: string, repo: string, checkout: s
   // The loop pulls main over SSH (#689). The unit carries the key so systemd's restarts on new code keep it (#1328).
   // A loaded unit keeps the environment it was made with, so the key also goes through the user manager for this start.
   const ssh = await $.env.get('GIT_SSH_COMMAND');
-  const setenv = [...((await $.env.get('GH_TOKEN')) ? ['--setenv=GH_TOKEN'] : []), ...(ssh ? ['--setenv=GIT_SSH_COMMAND'] : [])];
-  if (ssh) {
-    await run($, ['systemctl', '--user', 'set-environment', `GIT_SSH_COMMAND=${ssh}`]);
+  const identity = await gitIdentity($);
+  const passed: [string, string][] = [...(ssh ? [['GIT_SSH_COMMAND', ssh] as [string, string]] : []), ...identity];
+  const setenv = [...((await $.env.get('GH_TOKEN')) ? ['--setenv=GH_TOKEN'] : []), ...passed.map(([key]) => `--setenv=${key}`)];
+  if (passed.length > 0) {
+    await run($, ['systemctl', '--user', 'set-environment', ...passed.map(([key, value]) => `${key}=${value}`)]);
   }
   // The loop exits 0 only on new code (#597); systemd starts it again in a second rather than at the next refresh (#1278).
-  await dropIns($, `tf-run-${name}.service`, ssh);
+  await dropIns($, `tf-run-${name}.service`, ssh, identity);
   const restart = ['--property=Restart=on-success', '--property=RestartSec=1'];
   const started = await run($, [
     'systemd-run',
@@ -90,8 +113,8 @@ async function daemon($: EngineInterface, cli: string, repo: string, checkout: s
   if (started.exitCode !== 0) {
     await run($, ['systemctl', '--user', 'start', `tf-run-${name}.service`]);
   }
-  if (ssh) {
-    await run($, ['systemctl', '--user', 'unset-environment', 'GIT_SSH_COMMAND']);
+  if (passed.length > 0) {
+    await run($, ['systemctl', '--user', 'unset-environment', ...passed.map(([key]) => key)]);
   }
   return claude;
 }
