@@ -5,7 +5,7 @@ Runs one scheduled agent: an agent defined in `agents/<name>/` that tf starts on
 An agent is a folder:
 
 - `agents/<name>/system.md`: the agent's brief.
-- `agents/<name>/agent.json`: its config. `name` is the folder's name. `cron` is a five-field cron expression, read in UTC. `label` goes on the issues it files. `"disabled": true` keeps tf from scheduling it. `runs`, optional, is how many of main's last `tests.yml` runs tf fetches into the worktree for it (#1395). `workflow`, optional, names another workflow to fetch them from, such as `flaky.yml` (#1682). `"runWhileFailing": true` lets it run while main's tests are failing; by default it doesn't (#1625).
+- `agents/<name>/agent.json`: its config. `name` is the folder's name. `cron` is a five-field cron expression, read in UTC. `label` goes on the issues it files. `"disabled": true` keeps tf from scheduling it. `runs`, optional, is how many of main's last `tests.yml` runs tf fetches into the worktree for it (#1395). `workflow`, optional, names another workflow to fetch them from, such as `flaky.yml` (#1682). `"runWhileFailing": true` lets it run while main's tests are failing; by default it doesn't (#1625). `"merged": true` has tf write a brief of what merged into main since the last run into the worktree (#1925). `model`, optional, names the model its subagent runs on, such as `claude-opus-5-5`, whatever model the other agents use (#1925).
 - `agents/<name>/notes/`: optional. tf's prompt tells every agent the folder is there for its own long-running notes, committed with its work, and leaves the use to the agent (#1360).
 
 `tf run` runs this machine on every tick, once per agent (`src/scheduled-agents.ts`, #1125).
@@ -36,7 +36,7 @@ flowchart TD
 
 Actions:
 
-- **NEW_RUN**: checks out `.worktrees/agent-<name>` on `agent-<name>` from `origin/main`, creating it or resetting it, fetches main's last `runs` runs of `workflow`, `tests.yml` by default, into `.state/runs/` when `agent.json` asks for them, and writes the state file as `{ "state": "not-started", "tries": 0, "due": <the cron's latest fire> }`. The next tick enters the agent machine.
+- **NEW_RUN**: checks out `.worktrees/agent-<name>` on `agent-<name>` from `origin/main`, creating it or resetting it, fetches main's last `runs` runs of `workflow`, `tests.yml` by default, into `.state/runs/` when `agent.json` asks for them, writes the merged brief into `.state/merged/` when it sets `merged`, and writes the state file as `{ "state": "not-started", "tries": 0, "due": <the cron's latest fire> }`. The next tick enters the agent machine.
 - **AGENT**: runs the [agent machine](../agent/README.md) with the scheduled parameters. Its subagent is named `agent <name>`, and its brief is `system.md`, which the mod fetches with `tf prompt agent <name>`. Its commits go to `agent-<name>` with a force push, as each run starts the branch afresh from `main`.
 - **WAIT**: nothing.
 
@@ -48,6 +48,7 @@ Decisions:
 - tf's sweep of merged and closed branches leaves `agent-*` worktrees alone, or the state file would go with them and the agent would run again right away.
 - The agent never touches GitHub. It reports through tf: its commits become a pull request, and each file it writes to `.state/issues/` becomes an issue. When the run finishes, tf files them with `fileReportedIssues` (#1120), under `agent.json`'s `label` and naming the run; `comment.md` is never posted. A run with both opens the pull request and files the issues. A run with neither files nothing.
 - The agent has no `gh`, so tf reads the GitHub data it needs through `twilight-gh` before it starts (#1395): `runs.json`, and per run `<id>/jobs.json` and `<id>/<job id>.log`. A failed fetch leaves the state file as it was, so the next tick tries the new run again. tf never reads these files back.
+- The merged brief covers main's first-parent history since the last run's `due`, or the 25 hours before this run's fire when there is none. A train's merge lands each pull request it carried; any other commit on main landed without a train. tf reads the pull requests' and issues' bodies from GitHub's lists of recent ones, two reads per run, so a pull request missing from them shows its commit subject alone. `.state/merged/brief.md` ranks them: flags at level 0 or 1, state machine changes, changed or deleted specs and those without a train first, then by size, docs-only last. Each one's diff is `.state/merged/<number>.diff`.
 - Cron times are UTC, so a run doesn't move with the host's time zone.
 - By default a fire while main's tests are failing waits until main is green, then starts one run (#1625). An agent with `"runWhileFailing": true` runs on its cron regardless. A run already going carries on either way.
 - Main counts as failing while its last completed `tests.yml` run did not pass (#1935). tf files no issue for a failing main (#1809), so the run itself is the signal. tf reads it from the main machine's inputs.
