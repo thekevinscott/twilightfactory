@@ -1,3 +1,6 @@
+/**
+ * How much the main machine reads from GitHub per tick (#1469). It ticks every 200ms while its client polls hourly, so any read past the first poll is a read per tick.
+ */
 import { type ChildProcess, spawn } from 'node:child_process';
 import { cpSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -53,8 +56,7 @@ const ticks = async (fixture: string, token: string) => {
   return requestLog(log);
 };
 
-// #1469, #1809: a passed run on aaa, 30 minutes old, with main's head at bbb. bbb is due its one run, which tf tells
-// from the run's head and main's alone: it reads main's head once across many ticks and compares no commits.
+/** A passed run sits on aaa, 30 minutes old, with main's head at bbb. tf tells bbb is due its one run from the two heads alone, so it reads the head once and compares no commits (#1469, #1809). */
 test("tf run's main machine reads main's head once across many ticks, and compares no commits", async () => {
   const dir = copy('run/go-plain');
   const createdAt = new Date(Date.now() - 30 * 60 * 1000).toISOString();
@@ -77,8 +79,7 @@ test("tf run's main machine reads main's head once across many ticks, and compar
   expect(paths.filter(pathname => pathname.includes('/compare/'))).toEqual([]);
 }, 30_000);
 
-// #1469: main failed on aaa and its head moved to bbb, which has the tree of fix #5, whose own run passed. Whether the
-// latest fix passed is read once, not on every tick.
+/** main failed on aaa and its head moved to bbb, which has the tree of fix #5, whose own run passed. Whether the latest fix passed is read once, not on every tick (#1469). */
 test("tf run's main machine checks whether the fix passed once across many ticks", async () => {
   const requests = await ticks(copy('state/fix-passed'), 'gho_main_tick_fix');
   expect(requests.filter(({ url }) => new URL(url).searchParams.get('labels') === 'run-ci')).toHaveLength(1);

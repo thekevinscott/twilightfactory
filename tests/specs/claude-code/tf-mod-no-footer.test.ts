@@ -1,3 +1,6 @@
+/**
+ * tf's state shows only in the pane, never in Claude Code's footer (#743).
+ */
 import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
@@ -13,7 +16,10 @@ const screen = (term: ReturnType<typeof startClaude>) =>
   // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall's one way to read the whole screen.
   term._getScreenText();
 
-// tf's state lives in the pane's top row; Claude Code's footer shows nothing from tf (#743, #133).
+/**
+ * tf's state lives in the pane's top row; Claude Code's footer shows nothing from tf (#743, #133). After two refreshes the
+ * status text appears once, with no `tf: tf` footer line.
+ */
 test("It keeps tf's state out of Claude Code's footer across a refresh", async ({ terminal }) => {
   const { log } = await proxyRequests();
   const journal = loopJournal();

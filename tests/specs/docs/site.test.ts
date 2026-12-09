@@ -1,3 +1,6 @@
+/**
+ * The docs site builds with VitePress and publishes only from tested commits on main (#1525).
+ */
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -14,6 +17,7 @@ const pages = {
   'how-it-works.html': 'state machines',
 };
 
+/** A real build, so a broken config or page fails here and not on deploy. Asset links are absolute because the site is served from the domain root. */
 test('The docs site builds its index and how-it-works pages, served from the domain root', { timeout: 120_000 }, () => {
   const out = mkdtempSync(path.join(tmpdir(), 'tf-docs-'));
   execFileSync(path.join(docs, 'node_modules/.bin/vitepress'), ['build', '--outDir', out], { cwd: docs, stdio: 'pipe' });
@@ -27,6 +31,7 @@ test('The docs site builds its index and how-it-works pages, served from the dom
   expect(index).toContain('https://github.com/thekevinscott/twilightfactory/blob/main/packages/state-machines/issue/README.md');
 });
 
+/** The site describes main as it is, so it must not publish a commit whose tests failed. */
 test('The docs site publishes only from a main commit whose tests passed', () => {
   const file = path.join(root, '.github/workflows/docs.yml');
   expect(existsSync(file)).toBe(true);

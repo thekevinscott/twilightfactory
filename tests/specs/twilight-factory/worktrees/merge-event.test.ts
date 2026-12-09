@@ -1,3 +1,4 @@
+/** tf cleans up a worktree as soon as its pull request merges (#670). */
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -19,8 +20,7 @@ const repoWithWorktree = () => {
   return repo;
 };
 
-// The poll is set far past the test's end, so only the change in the pull request list can start the pass (#670).
-// TF_HUNG_MS is 1 ms, so the fresh worktree doesn't look like an agent is still working in it (#687).
+/** The poll is set far past the test's end, so only the change in the pull request list can start the sweep (#670). TF_HUNG_MS is 1ms, so the fresh worktree doesn't look like an agent is still working in it (#687). */
 test('It removes the worktree of a pull request that merges while tf runs, without waiting for a poll', async ({ terminal }) => {
   const repo = repoWithWorktree();
   const { term, log } = await startTf(terminal, {

@@ -1,3 +1,6 @@
+/**
+ * Left and right arrows switch tabs in the issue view, as well as the number keys (#1019).
+ */
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall';
@@ -20,7 +23,10 @@ const holdsFocus = (term: ReturnType<typeof startClaude>, text: string) => () =>
   return cells.length > 0 && cells.every(({ row, col }) => term._getCharAt(row, col).reverse);
 };
 
-// Issue #91 in the claude-code/issue-tabs fixture has pull request #95 open on its branch, and no agent: tabs Issue, PR and Diff.
+/**
+ * Issue #91 in the claude-code/issue-tabs fixture has pull request #95 and no agent, so its tabs are Issue, PR and Diff.
+ * Right past the last tab stays on Diff rather than wrapping or leaving the view.
+ */
 test('Right and left move between an issue view’s tabs, stopping at the last (#1019)', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const term = startClaude(terminal, { mod, env: { ...proxyEnv('claude-code/issue-tabs', log), GH_TOKEN: 'gho_mod' }, cols: 160, cwd: gitRepo() });

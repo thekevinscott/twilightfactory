@@ -1,3 +1,4 @@
+/** The command bar shows the keys that work on the ringed issue row (#978). */
 import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
@@ -19,6 +20,9 @@ const ringedText = (term: ReturnType<typeof startClaude>, row: number) =>
     .trim();
 const holdsFocus = (term: ReturnType<typeof startClaude>, text: string) => () => Array.from({ length: 40 }, (_, row) => ringedText(term, row)).includes(text);
 
+/**
+ * The bar shows only while the ring is on the list, so it never lists keys that do nothing where the ring is (#978).
+ */
 test('It shows the keys for the ringed issue row on the pane bottom row, and hides them off the list', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const term = startClaude(terminal, { mod, env: { ...proxyEnv('claude-code/issue-view', log), GH_TOKEN: 'gho_mod' }, cols: 160, cwd: gitRepo() });
@@ -33,7 +37,7 @@ test('It shows the keys for the ringed issue row on the pane bottom row, and hid
   await expect.poll(() => term.getByText(BAR).cells).toEqual([]);
 }, 60_000);
 
-// Pull request #92 closes #91, so no agent can start on it.
+/** Pull request #92 closes #91, so no agent can start on it and the bar must not offer a (#978). */
 test('It leaves a off the bar for an issue row an agent cannot start on', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const term = startClaude(terminal, { mod, env: { ...proxyEnv('claude-code/issue-view-open-pr', log), GH_TOKEN: 'gho_mod' }, cols: 160, cwd: gitRepo() });

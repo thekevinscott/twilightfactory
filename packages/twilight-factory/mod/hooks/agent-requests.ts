@@ -63,6 +63,10 @@ async function spawnShown($: EngineInterface, cwd: string, request: Start, name:
   }
 }
 
+// The worktree each started subagent's state file is in. One a start took over, such as the orchestrator's, works in
+// the session's folder, not there (#1990).
+const worktrees = new Map<string, string>();
+
 // Names whose start is under way. A slow task read outlasts the loop's wait for `working`, and its next tick asks
 // again before the first subagent is listed (#1854).
 const starting = new Set<string>();
@@ -97,6 +101,7 @@ async function startOnce($: EngineInterface, cwd: string, request: Start, name: 
     return;
   }
   begun.set(agentId, { cwd: request.dir, description: name });
+  worktrees.set(agentId, request.dir);
   await markWorking($, stateFile, agentId, seen);
   // A live subagent's recorded end is an earlier turn's.
   const answered = running ? undefined : ended.get(agentId);
@@ -219,8 +224,9 @@ async function silent($: EngineInterface, agentId: string, running: string | und
     );
   }
   // Another session's subagent may share this project's transcripts; its state file holds that session's pid.
-  if (known?.cwd && known.description) {
-    await dropPid($, agentId, known.cwd, known.description, false, Number(await claudePid($)));
+  const cwd = worktrees.get(agentId) ?? known?.cwd;
+  if (cwd && known?.description) {
+    await dropPid($, agentId, cwd, known.description, false, Number(await claudePid($)));
   }
 }
 
@@ -246,10 +252,11 @@ export async function agentEnded($: EngineInterface, agentId: string, answered: 
   if (agent?.description && !TF_AGENT.test(agent.description)) {
     ended.delete(agentId);
   }
-  if (!(agent?.cwd && agent.description && TF_AGENT.test(agent.description))) {
+  const cwd = worktrees.get(agentId) ?? agent?.cwd;
+  if (!(cwd && agent?.description && TF_AGENT.test(agent.description))) {
     return;
   }
-  if (await dropPid($, agentId, agent.cwd, agent.description, answered)) {
+  if (await dropPid($, agentId, cwd, agent.description, answered)) {
     ended.delete(agentId);
   }
 }

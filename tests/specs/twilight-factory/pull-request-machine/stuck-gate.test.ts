@@ -1,9 +1,10 @@
+/**
+ * A pull request whose "Main is green" gate failed or hasn't reported waits for main; it isn't stuck. GitHub doesn't
+ * always flag the gate as required, such as when a ruleset requires it (#1707).
+ */
 import { expect, test } from 'vitest';
 import { type OpenPullRequest, tickPullRequest } from '../../../../packages/twilight-factory/src/pull-request-tick.ts';
 import { fakeGitHub, repo, type Request } from '../implementors/fakes.ts';
-
-// #1707: GitHub doesn't always flag the "Main is green" gate as required, such as when a ruleset requires it.
-// A pull request whose gate failed, or hasn't reported, waits for main; it isn't stuck.
 
 const pr: OpenPullRequest = {
   number: 40,
@@ -54,11 +55,13 @@ const github = (checks: object[]) =>
 
 const tick = (fake: ReturnType<typeof github>) => ({ github: fake.github, repo, cwd: '.' });
 
+/** The failed gate is not marked required here, and it still counts as a known reason for the block. */
 test('A pull request blocked for an hour while its "Main is green" check failed is not stuck', async () => {
   const fake = github([{ __typename: 'CheckRun', name: 'Main is green', conclusion: 'FAILURE', completedAt: minutesAgo(30), isRequired: false }]);
   expect(await tickPullRequest(tick(fake), pr)).toBe('WAIT');
 });
 
+/** With no check on its head yet, the block may be checks still to come, so it isn't stuck. */
 test('A pull request blocked for an hour with no check reported on its head is not stuck', async () => {
   const fake = github([]);
   expect(await tickPullRequest(tick(fake), pr)).toBe('WAIT');

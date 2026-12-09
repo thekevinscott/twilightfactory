@@ -1,3 +1,6 @@
+/**
+ * tf's actions for each state of the issue machine (packages/state-machines/issue/README.md), mapped in #779. They also cover the issue's DELIVER: how an issue agent's commits become a pull request.
+ */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, test } from 'vitest';
@@ -6,12 +9,12 @@ import { issueAgent } from '../../../../packages/twilight-factory/src/implemento
 import { commitChange, changeMachine, fakeGitHub, git, repo } from './fakes.ts';
 import { commitIn, delivering, graphql, setup } from './issue-fakes.ts';
 
-// #779: tf acts on each state of the issue machine (packages/state-machines/issue/README.md).
-
+/** A state the machine can return with no action behind it would stop tf on that issue, so the map must be complete. */
 test('It has an action for every state of the issue machine', () => {
   expect(Object.keys(setup().actions).toSorted()).toEqual(['AGENT', 'CLEANUP', 'CLOSE', 'STOP_AGENT', 'WAIT']);
 });
 
+/** An epic closes once its sub-issues have. CLOSE is one PATCH on the issue and nothing else. */
 test('CLOSE closes the epic', async () => {
   const { github, actions } = setup();
   await actions.CLOSE();
@@ -19,6 +22,7 @@ test('CLOSE closes the epic', async () => {
   expect(github.requests[0]?.body).toMatchObject({ state: 'closed' });
 });
 
+/** tf asks the mod to stop the agent and marks the state file stopped, so the next tick doesn't start it again. */
 test("STOP_AGENT asks the mod to stop the issue's agent and sets its state to stopped", async () => {
   const { cwd, dir, actions, stops } = setup();
   git(cwd, 'worktree', 'add', '-q', dir, '-b', 'issue-12');
@@ -30,6 +34,7 @@ test("STOP_AGENT asks the mod to stop the issue's agent and sets its state to st
   expect(JSON.parse(readFileSync(stateFile, 'utf8'))).toMatchObject({ state: 'stopped', tries: 1 });
 });
 
+/** A closed issue's worktree and local branch are removed, so `.worktrees/` doesn't fill with finished work. */
 test('CLEANUP removes the worktree and its branch', async () => {
   const { cwd, dir, actions } = setup();
   git(cwd, 'worktree', 'add', '-q', dir, '-b', 'issue-12');
@@ -38,6 +43,7 @@ test('CLEANUP removes the worktree and its branch', async () => {
   expect(git(cwd, 'branch', '--list', 'issue-12')).toBe('');
 });
 
+/** AGENT hands over to the agent machine and makes no GitHub call of its own. */
 test('AGENT enters the agent machine', async () => {
   const { github, actions, entered } = setup();
   await actions.AGENT();
@@ -45,6 +51,7 @@ test('AGENT enters the agent machine', async () => {
   expect(github.requests).toEqual([]);
 });
 
+/** The PR targets main from `issue-N`, takes the issue's title and says `Fixes #N`, so merging it closes the issue. It gets no label. */
 test("The issue's DELIVER pushes the branch and opens a PR that fixes the issue, with auto-merge on", async () => {
   const { cwd, origin, dir } = setup();
   commitIn(cwd, dir);
@@ -67,6 +74,7 @@ test("The issue's DELIVER pushes the branch and opens a PR that fixes the issue,
   expect(target).toMatchObject({ branch: 'issue-12', from: 'main', stateFile: '.state/agent/agent.json', keepStateFile: true });
 });
 
+/** A fix for a failing main once got its own label on the PR (#1808). It no longer does: the PR rides a train like any other. */
 test("The issue's DELIVER adds no label to the PR when the issue is labeled red (#1808)", async () => {
   const { cwd, dir } = setup();
   commitIn(cwd, dir);
@@ -82,6 +90,7 @@ test("The issue's DELIVER adds no label to the PR when the issue is labeled red 
   expect(github.requests.some(({ url }) => url.endsWith('/issues/40/labels'))).toBe(false);
 });
 
+/** With a PR already open, delivery is a push. Opening a second PR for the same branch would split the review. */
 test("The issue's DELIVER only pushes once its PR exists", async () => {
   const { cwd, origin, dir } = setup();
   commitIn(cwd, dir);
@@ -92,7 +101,7 @@ test("The issue's DELIVER only pushes once its PR exists", async () => {
   expect(graphql(github.requests)).toEqual([]);
 });
 
-// #1188: an agent that reworks the PR rewrites the body from the branch, so Kevin reviews the current summary.
+/** An agent that reworks the PR rewrites its body from the branch, so Kevin reviews the current summary (#1188). */
 test("The issue's DELIVER rewrites the open PR's body from the branch", async () => {
   const { cwd, dir } = setup();
   git(cwd, 'worktree', 'add', '-q', dir, '-b', 'issue-12');
@@ -104,7 +113,7 @@ test("The issue's DELIVER rewrites the open PR's body from the branch", async ()
   expect(updated?.body?.body).toBe('The thing now returns early on empty input.\n\nFixes #12');
 });
 
-// #1188: the summary follows the agent's latest work, not the commit that opened the PR.
+/** The summary follows the agent's latest work, not the commit that opened the PR (#1188). */
 test("The issue's DELIVER takes the open PR's summary from the commits it pushes now", async () => {
   const { cwd, dir } = setup();
   git(cwd, 'worktree', 'add', '-q', dir, '-b', 'issue-12');
@@ -121,6 +130,7 @@ test("The issue's DELIVER takes the open PR's summary from the commits it pushes
 // #1103: Kevin closing the PR unmerged rejects the change, so tf never opens another PR from those commits.
 const closedUnmerged = (headRefOid: string) => ({ number: 40, headRefName: 'issue-12', headRefOid, merged: false, closed: true, isDraft: true });
 
+/** Kevin closing the PR unmerged rejects the change, so tf never opens another PR from those commits (#1103). */
 test("The issue's DELIVER opens no new PR once the branch's PR closed unmerged", async () => {
   const { cwd, dir } = setup();
   commitIn(cwd, dir);
@@ -141,6 +151,7 @@ const rejectedAndPushed = (cwd: string, dir: string) => {
   return { rejected: git(dir, 'rev-parse', 'HEAD'), stateFile };
 };
 
+/** Rejected commits on the branch don't count as delivered, so the next tick resets the branch instead of waiting on a closed PR (#1115). */
 test("The issue's agent is not delivered while its branch holds the commits of a PR closed unmerged", async () => {
   const { cwd, dir } = setup();
   const { rejected } = rejectedAndPushed(cwd, dir);
@@ -149,6 +160,7 @@ test("The issue's agent is not delivered while its branch holds the commits of a
   expect(await target.delivered(dir)).toBe(false);
 });
 
+/** With the issue still open, a rejected PR gets a fresh try from origin/main and not a stuck issue (#1115). The rejected remote branch is deleted. */
 test("The issue's DELIVER resets a branch whose PR closed unmerged to origin/main and restarts the agent", async () => {
   const { cwd, origin, dir } = setup();
   const { rejected, stateFile } = rejectedAndPushed(cwd, dir);
@@ -161,6 +173,7 @@ test("The issue's DELIVER resets a branch whose PR closed unmerged to origin/mai
   expect(graphql(github.requests)).toEqual([]);
 });
 
+/** After the reset, new commits are new work and get a new PR (#1115). */
 test("The issue's DELIVER opens a new PR from new commits after a PR closed unmerged", async () => {
   const { cwd, origin, dir } = setup();
   const { rejected } = rejectedAndPushed(cwd, dir);
@@ -174,7 +187,7 @@ test("The issue's DELIVER opens a new PR from new commits after a PR closed unme
   expect(git(origin, 'log', '-1', '--format=%s', 'issue-12')).toBe('Fix the thing another way');
 });
 
-// #1207: no pull request waits on Kevin, so a state machine change opens ready with auto-merge like any other.
+/** No pull request waits on Kevin, so a state machine change opens ready with auto-merge like any other (#1207). */
 test("The issue's DELIVER opens a ready PR with auto-merge even when a commit says it needs Kevin's approval", async () => {
   const { cwd, dir } = setup();
   git(cwd, 'worktree', 'add', '-q', dir, '-b', 'issue-12');
@@ -192,7 +205,7 @@ test("The issue's DELIVER opens a ready PR with auto-merge even when a commit sa
   expect(input.body).toContain('Fixes #12');
 });
 
-// #251: the first commit's body is the PR's summary, ahead of the subjects it would otherwise repeat.
+/** The first commit's body is the PR's summary, ahead of the subjects it would otherwise repeat (#251). */
 test("The issue's DELIVER opens the PR body with the first commit's body", async () => {
   const { cwd, dir } = setup();
   git(cwd, 'worktree', 'add', '-q', dir, '-b', 'issue-12');
@@ -206,7 +219,7 @@ test("The issue's DELIVER opens the PR body with the first commit's body", async
   expect(input.body).toBe('The thing crashed on empty input, so it now returns early.\n\nFixes #12');
 });
 
-// #1207: an approval line left in a commit no longer reaches the PR body.
+/** An approval line left in a commit no longer reaches the PR body (#1207). */
 test("The issue's DELIVER leaves an approval line out of the PR body", async () => {
   const { cwd, dir } = setup();
   git(cwd, 'worktree', 'add', '-q', dir, '-b', 'issue-12');
@@ -222,8 +235,7 @@ test("The issue's DELIVER leaves an approval line out of the PR body", async () 
 
 const readme = (lines: string[]) => ['# Issue', '', '```mermaid', 'flowchart TD', ...lines.map(line => `    ${line}`), '```', ''].join('\n');
 
-// #867: a PR that changes a machine carries its diagram, Before and After, with what changed colored. #1207: every
-// such PR, since none waits on approval.
+/** A PR that changes a machine carries its diagram, Before and After, with what changed colored (#867). Every such PR gets one, since none waits on approval (#1207). */
 test("The issue's DELIVER puts Before and After diagrams of a changed machine in the PR's body", async () => {
   const { cwd, dir } = setup();
   const file = 'packages/state-machines/issue/README.md';
@@ -255,8 +267,7 @@ test("The issue's DELIVER puts Before and After diagrams of a changed machine in
   expect(input.body).toContain('Fixes #12');
 });
 
-// #1463: no issue rests and nobody is asked: a fixer or any issue agent that ends with no commits posts nothing and
-// starts again.
+/** No issue rests and nobody is asked (#1463). A fixer or any issue agent that ends with no commits posts nothing and starts again. */
 test.each([['red', 'claim'], ['claim']])("The issue's COMMENT with labels %j posts nothing and starts the agent again", async (...labels) => {
   const { cwd, dir } = setup();
   const github = fakeGitHub();

@@ -1,3 +1,6 @@
+/**
+ * The status text keeps its column when the terminal draws the status emoji narrower than Claude Code expects (#719).
+ */
 import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
@@ -27,8 +30,10 @@ const rowOf = (term: ReturnType<typeof startClaude>, text: RegExp) => () => {
   return Array.from({ length: COLS }, (_, col) => term._getCharAt(cell?.row ?? 0, col).data).join('');
 };
 
-// Some terminals draw 🟢 one column wide where Claude Code counts two. Unicode 6's table stands in for one.
-// The focus ring's redraws then land a column off and leave stray characters (#719).
+/**
+ * Some terminals draw 🟢 one column wide where Claude Code counts two. Unicode 6's table stands in for one. The focus
+ * ring's redraws then land a column off and leave stray characters (#719).
+ */
 test('It keeps the status text in its column when the terminal draws the status emoji narrow', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const term = startClaude(terminal, { mod, env: { ...proxyEnv('claude-code/issue-row-robot-long', log), GH_TOKEN: 'gho_mod' }, cols: COLS, cwd: gitRepo() });

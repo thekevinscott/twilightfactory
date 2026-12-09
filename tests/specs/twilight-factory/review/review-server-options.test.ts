@@ -1,3 +1,7 @@
+/**
+ * The review server takes its host and port from `[review.server]` in .twilightfactory.toml, with a gitignored
+ * .twilightfactory.local.toml for per-machine values (#1401).
+ */
 import { type ChildProcess, execFile, spawn } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -37,6 +41,10 @@ const firstLine = (cwd: string) => {
   });
 };
 
+/**
+ * A host set in the config is where the server listens and what it prints, so the URL Kevin opens is one his machine
+ * can reach.
+ */
 test('The review server listens on the host and port set under [review.server] and prints that URL', async () => {
   const at = port();
   const cwd = repoWith({ '.twilightfactory.toml': `[review.server]\nhost = "${HOST}"\nport = ${at}\n` });
@@ -45,6 +53,10 @@ test('The review server listens on the host and port set under [review.server] a
   expect((await fetch(url)).headers.get('x-tf-review')).toBe('1');
 }, 20_000);
 
+/**
+ * Running `tf review-server` twice reuses the server already up on the configured host rather than starting a second
+ * one.
+ */
 test('A second review server finds the first on the configured host and prints its URL', async () => {
   const at = port();
   const cwd = repoWith({ '.twilightfactory.toml': `[review.server]\nhost = "${HOST}"\nport = ${at}\n` });
@@ -53,6 +65,10 @@ test('A second review server finds the first on the configured host and prints i
   expect(stdout).toBe(`http://${HOST}:${at}/\n`);
 }, 30_000);
 
+/**
+ * Per-machine values override only the keys they set, so the local file can change the host and keep the committed
+ * port.
+ */
 test('.twilightfactory.local.toml is read over the committed file key by key', async () => {
   const at = port();
   const cwd = repoWith({

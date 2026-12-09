@@ -1,3 +1,4 @@
+/** A new agent resets a state file an earlier agent left complete (#1169). */
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -16,8 +17,10 @@ const holdsFocus = (term: ReturnType<typeof startClaude>, text: string) => () =>
   return cells.length > 0 && cells.every(({ row, col }) => term._getCharAt(row, col).reverse);
 };
 
-// #1169: an earlier agent on #91 ended with no commits and left its state file complete. A new agent started there must
-// mark it working, or tf takes the new agent's first commit for a finished delivery.
+/**
+ * An earlier agent on #91 ended with no commits and left its state file complete. A new agent started there must mark
+ * it working, or tf takes the new agent's first commit for a finished delivery (#1169).
+ */
 test('Starting an agent where an earlier one ended complete marks the state file working', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const cwd = gitRepo();

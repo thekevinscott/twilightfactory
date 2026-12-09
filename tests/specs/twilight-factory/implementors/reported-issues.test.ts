@@ -1,11 +1,12 @@
+/**
+ * A scheduled agent writes its findings to .state/issues/, and tf files them, since agents never call GitHub (#1120).
+ */
 import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, test } from 'vitest';
 import { fileReportedIssues } from '../../../../packages/twilight-factory/src/reported-issues.ts';
 import { fakeGitHub, repo } from './fakes.ts';
-
-// #1120: a scheduled agent writes its findings to .state/issues/, and tf files them, as agents never call GitHub.
 
 const RUN = 'https://example.com/runs/7';
 
@@ -34,6 +35,7 @@ const setup = () =>
 const created = (requests: ReturnType<typeof setup>['requests']) =>
   requests.filter(({ method }) => method === 'POST').map(({ url, body }) => ({ path: new URL(url).pathname, body }));
 
+/** Each markdown file becomes one issue: the first line is the title, the rest the body. The run link lets Kevin trace an issue to the run that found it. */
 test('It files each issue an agent reports, with its label and a link back to the run', async () => {
   const github = setup();
   const dir = worktree({
@@ -50,6 +52,7 @@ test('It files each issue an agent reports, with its label and a link back to th
   ]);
 });
 
+/** A scheduled agent can find the same problem every run. Matching on title keeps it from filing a duplicate of an open issue. */
 test('It skips a reported issue whose title matches an open issue', async () => {
   const github = setup();
   const dir = worktree({ 'stale.md': '# Help text is stale\n\nAgain.\n' });
@@ -57,6 +60,7 @@ test('It skips a reported issue whose title matches an open issue', async () => 
   expect(created(github.requests)).toEqual([]);
 });
 
+/** Reports are deleted after filing, so a restarted step or the next tick can't file them again. */
 test('It removes each report once it is filed or skipped, so the next run files nothing twice', async () => {
   const github = setup();
   const dir = worktree({ 'stale.md': '# Help text is stale\n', 'new.md': '# Something new\n\nBody.\n' });
@@ -65,6 +69,7 @@ test('It removes each report once it is filed or skipped, so the next run files 
   expect(existsSync(path.join(dir, '.state/issues/new.md'))).toBe(false);
 });
 
+/** An agent with no findings may not write the folder at all. That is not an error, and tf makes no GitHub call. */
 test('It files nothing when the agent reports nothing', async () => {
   const github = setup();
   const dir = mkdtempSync(path.join(tmpdir(), 'tf-reported-'));

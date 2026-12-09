@@ -1,3 +1,4 @@
+/** Tool calls in tf's chat stay hidden, so the conversation reads clean (#516). */
 import { cpSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -13,7 +14,7 @@ const agentDir = () => {
   return dir;
 };
 
-// #516: tool calls are hidden in the chat; Ctrl+O shows them again.
+/** A fake model runs a bash command. Neither the command nor its output shows until Ctrl+O expands tool calls (#516). */
 test('It hides tool calls in the chat until Ctrl+O shows them', async ({ terminal }) => {
   const { term } = await startTf(terminal, {
     fixture: 'chat-context/hidden-tools',

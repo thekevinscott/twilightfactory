@@ -1,3 +1,4 @@
+/** Unit specs for the system machine, which watches CI on main and dispatches one run per new head (#772). */
 import { expect, test } from 'vitest';
 import { type Run, type SystemInput, systemMachine, systemState } from '../src/index.js';
 
@@ -9,6 +10,7 @@ const green: Run = { status: 'completed', conclusion: 'success', createdAt: ago(
 
 const base: SystemInput = { lastRun: green, head: 'b', fixPassed: false };
 
+/** One case per branch of the design. A failed run files no issue and waits for new commits (#1809), and new commits test at once with no timer. */
 test.each<[string, Partial<SystemInput>, string]>([
   ['no run yet', { lastRun: null }, 'GO'],
   ['the last run is in progress', { lastRun: { ...green, status: 'in_progress', conclusion: '' } }, 'STOP'],
@@ -24,6 +26,7 @@ test.each<[string, Partial<SystemInput>, string]>([
   expect(systemState({ ...base, ...input })).toBe(state);
 });
 
+/** Under trains main is never tested, whatever its last run, since a train lands only once its tests pass (#1924). */
 test.each<[string, Partial<SystemInput>]>([
   ['no run yet', { lastRun: null }],
   ['a green run with new commits', {}],
@@ -46,6 +49,7 @@ const from = async function* from<T>(...values: T[]) {
   }
 };
 
+/** The decision function is wired into a machine over async inputs: a new head goes, then a run on it stops further dispatch. */
 test('It is a machine over async inputs', async () => {
   const seen: string[] = [];
   const states = systemMachine({

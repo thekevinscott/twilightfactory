@@ -1,14 +1,13 @@
+/**
+ * Agents of pull requests that closed: they stop, and their late commits go to a new pull request. PR #1789 merged
+ * while its agent ran, and the agent kept editing its worktree for 14 more minutes (#1836).
+ */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, test } from 'vitest';
 import type { AgentRequests } from '../../../../packages/twilight-factory/src/agent-requests.ts';
 import { tickPullRequests } from '../../../../packages/twilight-factory/src/pull-request-tick.ts';
 import { checkout, commitChange, fakeGitHub, git, repo, type Request } from '../implementors/fakes.ts';
-
-// #1836: PR #1789 merged while its agent ran, and the agent kept editing its worktree for 14 more minutes.
-// #1859: the closed pull request comes from the recent pull request list on each tick, so a close made while tf was
-// down still stops its agent after a restart.
-// #1886: commits the stopped agent made after the merge go to a new PR off main, as #1883 does for a finished one.
 
 const closedPull = {
   number: 40,
@@ -46,6 +45,9 @@ const agentAfterMerge = () => {
   return { cwd, origin, dir, stopped, requests };
 };
 
+/**
+ * tf asks for the agent to stop and marks its state file stopped, so it does no more work on a merged branch (#1836).
+ */
 test('A pull request that merged while its agent works has the agent stopped on the next tick', async () => {
   const { cwd, dir, stopped, requests } = agentAfterMerge();
   const fake = github();
@@ -56,6 +58,10 @@ test('A pull request that merged while its agent works has the agent stopped on 
   expect(JSON.parse(readFileSync(path.join(dir, '.state/pr/agent.json'), 'utf8')).state).toBe('stopped');
 });
 
+/**
+ * Commits the stopped agent made after the merge go to a new PR off main, and the merged branch is not pushed to
+ * (#1886).
+ */
 test("The stopped agent's commits after the merge go to a new PR into main, and the merged branch stays put", async () => {
   const { cwd, origin, dir, requests } = agentAfterMerge();
   const mergedHead = git(origin, 'rev-parse', 'fix-thing');
@@ -74,6 +80,7 @@ test("The stopped agent's commits after the merge go to a new PR into main, and 
   expect(git(origin, 'rev-parse', String(head))).toBe(git(dir, 'rev-parse', 'HEAD'));
 });
 
+/** A finished agent's late commits are kept the same way, as a follow-up PR into main (#1883). */
 test('An agent that finished on its own after its pull request merged has its commits go to a new PR into main', async () => {
   const { cwd, origin, dir, requests } = agentAfterMerge();
   const mergedHead = git(origin, 'rev-parse', 'fix-thing');
@@ -92,6 +99,7 @@ test('An agent that finished on its own after its pull request merged has its co
   expect(git(origin, 'rev-parse', String(head))).toBe(git(dir, 'rev-parse', 'HEAD'));
 });
 
+/** The closed pull request comes from the recent list tf already reads, so no extra per-branch read is spent on it. */
 test("Stopping a closed pull request's agent reads no pull requests by branch", async () => {
   const { cwd, stopped, requests } = agentAfterMerge();
   const fake = github();
@@ -102,6 +110,10 @@ test("Stopping a closed pull request's agent reads no pull requests by branch", 
   expect(fake.requests.filter(({ url }) => new URL(url).searchParams.has('head')).map(({ url }) => url)).toEqual([]);
 });
 
+/**
+ * The closed pull request comes from the recent pull request list on each tick, so a close made while tf was down
+ * still stops its agent after a restart (#1859).
+ */
 test('A pull request that closed while tf was down has its agent stopped on the first tick after a restart', async () => {
   const { cwd, dir, stopped, requests } = agentAfterMerge();
   const fake = github();

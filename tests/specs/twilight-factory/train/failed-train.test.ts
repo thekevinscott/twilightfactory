@@ -1,3 +1,7 @@
+/**
+ * Under merge = "train", a failed train with more than one pull request splits into fix trains, and a failed train with
+ * one sends that pull request back to its agent with the failure (#1856). Before, both waited forever.
+ */
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -8,9 +12,6 @@ import type { AgentRequest, AgentRequests } from '../../../../packages/twilight-
 import { type OpenPullRequest, tickPullRequest } from '../../../../packages/twilight-factory/src/pull-request-tick.ts';
 import { trainTick } from '../../../../packages/twilight-factory/src/train.ts';
 import { fakeGitHub, type Request, repo } from '../implementors/fakes.ts';
-
-// #1856: under merge = "train", a failed train with more than one pull request splits into fix trains, and a failed
-// train with one sends that pull request back to its agent with the failure.
 
 const git = (cwd: string, ...args: string[]) =>
   execFileSync('git', ['-c', 'user.name=tf', '-c', 'user.email=tf@example.com', '-c', 'commit.gpgsign=false', ...args], { cwd, encoding: 'utf8' }).trim();
@@ -125,6 +126,10 @@ const answering = (heads: Head[], trainHead: string) =>
     return rest(pathname);
   });
 
+/**
+ * The loop's train tick runs the split, so a failed batch moves on its own. Each half gets its own `train-fix-*`
+ * branch.
+ */
 test('Under merge = train, one tick on a failed two-member train creates two train-fix-* branches', async () => {
   const { origin, checkout, heads, train } = repos([12, 15]);
   const github = answering(heads, train);
@@ -142,6 +147,10 @@ const mod = (started: AgentRequest[]): AgentRequests => ({
   stop: () => undefined,
 });
 
+/**
+ * A train of one names its pull request as the culprit. Its agent starts once, and its task links the failed run so it
+ * can see what broke.
+ */
 test("Under merge = train, a failed one-member train starts its pull request's agent, whose task carries the failure", async () => {
   const { checkout, heads, train } = repos([12]);
   const [{ head }] = heads as [{ number: number; head: string }];

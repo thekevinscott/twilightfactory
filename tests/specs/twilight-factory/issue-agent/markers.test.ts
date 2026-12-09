@@ -1,3 +1,6 @@
+/**
+ * tf counts its asked and resumed markers only on a line of their own, outside code (#515). The spec drives a real tf in a terminal against a GitHub fixture and a fake model.
+ */
 import { execFileSync } from 'node:child_process';
 import { cpSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -16,8 +19,7 @@ const isAgent = ({ url }: { url: string }) => url.startsWith('https://llm.fixtur
 const isResume = ({ method, url, body }: { method: string; url: string; body: string }) =>
   method === 'POST' && url.endsWith('/issues/91/comments') && body.includes('<!-- tf:resumed -->');
 
-// #91 has a comment that quotes both of tf's markers in prose, inside backticks, as #377's audit comment did (#515).
-// Only a marker on a line of its own, as tf writes it, counts.
+/** #91 has a comment that quotes both markers in prose, inside backticks, as #377's audit comment did. Only a marker on a line of its own, as tf writes it, counts, so the resume says 1 of 3 and the agent still starts. */
 test("A comment that quotes tf's markers in prose neither stops the issue's agents nor counts as a new agent", async ({ terminal }) => {
   const requests = await proxyRequests();
   const cwd = gitRepo();

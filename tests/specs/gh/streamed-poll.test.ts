@@ -1,3 +1,6 @@
+/**
+ * How gh's poll treats pull requests that it also streams with `gh event listen` (#1113).
+ */
 import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -86,7 +89,7 @@ const setup = () => {
   return { hub, calls, reads, lists };
 };
 
-// Refs #1394: a poll reads a pull request only when its head or base moved, so a stream no longer changes what it reads.
+/** A poll reads a pull request only when its head or base moved, so a stream no longer changes what it reads (#1394). The count waits for the first poll, since the stream can start before it. */
 test('It reads neither a streamed pull request nor one without a stream again while nothing moves', async () => {
   const { hub, calls, reads, lists } = setup();
   await vi.waitFor(() => expect(calls()).toContain(listen));

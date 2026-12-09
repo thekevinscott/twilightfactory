@@ -1,3 +1,6 @@
+/**
+ * The a key starts an agent in any repository, not only in twilightfactory (#1330).
+ */
 import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
@@ -13,8 +16,10 @@ const holdsFocus = (term: ReturnType<typeof startClaude>, text: string) => () =>
   return cells.length > 0 && cells.every(({ row, col }) => term._getCharAt(row, col).reverse);
 };
 
-// #1330: the tf-worker agent type lived only in twilightfactory's .claude/agents, so in any other repository `a` started
-// nothing. The mod brings the agent type itself.
+/**
+ * The tf-worker agent type lived only in twilightfactory's .claude/agents, so in any other repository `a` started
+ * nothing. The mod brings the agent type itself (#1330).
+ */
 test('a starts a tf-worker in a repository with no agent types of its own', async ({ terminal }) => {
   const { log, next } = await proxyRequests();
   const cwd = gitRepo();

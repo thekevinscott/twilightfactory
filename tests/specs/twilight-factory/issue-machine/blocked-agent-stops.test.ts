@@ -1,11 +1,12 @@
+/**
+ * An issue that becomes blocked by an open issue, or iceboxed, while its agent runs has that agent stopped within one
+ * tick, and its worktree and commits stay (#1829).
+ */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, test } from 'vitest';
 import { issueMachines } from '../../../../packages/twilight-factory/src/issue-machines.ts';
 import { checkout, fakeGitHub, git, repo } from '../implementors/fakes.ts';
-
-// #1829: an issue that becomes blocked by an open issue, or iceboxed, while its agent runs has that agent stopped
-// within one tick. Its worktree and commits stay.
 
 type Handler = (event: { type: string; key: string; data: unknown; via: 'poll' }) => unknown;
 
@@ -36,6 +37,10 @@ const issue = (number: number, labels: string[] = []) => ({
   url: `https://github.com/${repo}/issues/${number}`,
 });
 
+/**
+ * Kevin blocks or iceboxes an issue to pause it, so a running agent must stop at once instead of finishing work he put
+ * on hold. Keeping the worktree lets the agent pick up where it left off once nothing blocks it.
+ */
 test.each<[string, (emit: (type: string, data: unknown) => void) => void]>([
   ['blocked by an open issue', emit => emit('issues.edited', { ...issue(12, ['claim']), blockedBy: 1 })],
   ['labeled icebox', emit => emit('issues.labeled', { ...issue(12, ['claim', 'icebox']), label: 'icebox' })],
