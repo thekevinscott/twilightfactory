@@ -57,6 +57,7 @@
 
   main {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 1.1rem;
     max-inline-size: 62rem;
     margin-block: 2rem 4rem; margin-inline: auto;
@@ -257,13 +258,13 @@
 
   .diff h3 { margin: 0; padding-block: 0.4rem; padding-inline: 0.75rem; background: rgb(5 4 14 / 50%); font-weight: 400; }
 
-  .diff table { inline-size: 100%; border-collapse: collapse; font: 0.8rem/1.5 var(--mono); }
+  .diff table { min-inline-size: 100%; border-collapse: collapse; font: 0.8rem/1.5 var(--mono); }
 
-  .diff .num { inline-size: 1%; padding-block: 0; padding-inline: 0.6rem; color: var(--muted); text-align: end; }
+  .diff .num { inline-size: 1px; padding-block: 0; padding-inline: 0.5rem; color: var(--muted); text-align: start; white-space: nowrap; }
 
-  .diff .code { padding-block: 0; padding-inline: 0.4rem; white-space: pre; }
+  .diff .code { padding-block: 0; padding-inline: 0.4rem; text-align: start; white-space: pre; }
 
-  .diff .sign { display: inline-block; inline-size: 1.5ch; }
+  .diff .sign { display: inline-block; inline-size: 2ch; }
 
   .diff tr.add { background: rgb(46 160 67 / 22%); }
 
@@ -273,9 +274,11 @@
 
   .diff .inline-comment td { border-block: 1px solid var(--lamp); background: var(--paper); font-family: var(--sans); white-space: normal; }
 
+  .diff .inline-comment .body { contain: inline-size; }
+
   .diff .expand td { padding: 0; background: rgb(167 150 255 / 8%); }
 
-  .diff .expand button { inline-size: 100%; padding-block: 0.1rem; border: 0; border-radius: 0; color: var(--muted); text-align: start; }
+  .diff .expand button { padding-block: 0; padding-inline: 0.5rem; border: 0; border-radius: 0; color: var(--muted); font-size: 0.8rem; line-height: 1.5; }
 
   .subject {
     flex-basis: 100%;
@@ -294,5 +297,4 @@
   .card header a { color: inherit; text-decoration-color: var(--rule); }
 
   .card header a:hover { text-decoration-color: currentColor; }
-
 }
