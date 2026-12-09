@@ -1,7 +1,7 @@
 import { atom, read } from 'claude-code';
 import type { EngineInterface, Register } from 'claude-code';
 
-import { startAgent } from './agents';
+import { askStart, startAgent } from './agents';
 import { clearBusy, markBusy } from './busy';
 import { FAILED, runOk } from './failure';
 import { cliPath } from './format';
@@ -47,6 +47,8 @@ export interface Shown {
   listed: boolean;
   repo: string | undefined;
   issues: Issue[];
+  // The issue an opened issue's start agent starts, when it offers one.
+  start?: number;
 }
 
 // The keys that act on the list's ringed row: each says whether it took the key, or it goes on to the prompt.
@@ -71,9 +73,13 @@ const issueAt = (issues: Issue[], ringed: string | undefined) =>
 
 // a on the list's row `ringed` starts an agent on that issue, as tf's own pane does, or on an epic adds claim, so tf
 // runs its sub-issues (#1134). Whether the key was taken.
-export function agentKey($: EngineInterface, ringed: string | undefined, { listed, repo, issues }: Shown) {
+// In an opened issue it does what start agent does: left to the button's hotkey, a redraw landing with the key drops it (#2041).
+export function agentKey($: EngineInterface, ringed: string | undefined, { listed, repo, issues, start }: Shown) {
   if (!listed) {
-    return false;
+    if (start !== undefined) {
+      askStart(start);
+    }
+    return start !== undefined;
   }
   const issue = issueAt(issues, ringed);
   if (!issue) {

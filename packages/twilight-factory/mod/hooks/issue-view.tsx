@@ -1,7 +1,7 @@
 import { atom, read, update } from 'claude-code';
 import type { AgentInfo, EngineInterface, Register } from 'claude-code';
 
-import { startAgent } from './agents';
+import { askStart } from './agents';
 import { denied, FAILED } from './failure';
 import { AGENT_LOG } from './format';
 import { type AgentLog, issueView, owns, startable, tabs } from './issue';
@@ -110,24 +110,20 @@ export async function openedIssue($: Render$, ui: Ui, shown: Snapshot, shownIssu
       $.ui.toast(`tf: couldn't open the agent: ${FAILED[denied($, agent.id, deny)]}`);
     }
   };
-  const startHere = startable(shown.issues, number, agents)
-    ? () => {
-        if (session.cwd && shown.repo) {
-          void startAgent($, session.cwd, number);
-        }
-      }
-    : undefined;
+  const start = startable(shown.issues, number, agents) && shown.repo ? number : undefined;
+  const startHere = start === undefined ? undefined : () => askStart(start);
   const listed = listedIssue(shown, number);
   const log = agent && tab === 'agent' ? await agentLog($, agent, number) : undefined;
-  return issueView(ui, shownIssue, listed?.pullRequests ?? [], agent, log, { pick: each => pickTab($, each), startHere, back: () => back($), enter }, columns);
+  const element = issueView(ui, shownIssue, listed?.pullRequests ?? [], agent, log, { pick: each => pickTab($, each), startHere, back: () => back($), enter }, columns);
+  return { element, start };
 }
 
 // The review or an opened issue take the pane over until back, as tf's own take its window: a pane opened
-// from a press here would open behind this one.
-export async function takeover($: Render$, ui: Ui, shown: Snapshot, columns: number) {
+// from a press here would open behind this one. `start` is the issue its start agent would start, for the a key.
+export async function takeover($: Render$, ui: Ui, shown: Snapshot, columns: number): Promise<{ element: JSX.Element; start?: number } | undefined> {
   const shownReview = await read($, review);
   if (shownReview.open) {
-    return reviewView(ui, shownReview.url, () => closeReview($));
+    return { element: reviewView(ui, shownReview.url, () => closeReview($)) };
   }
   const shownIssue = await read($, opened);
   return shownIssue.number === 0 ? undefined : openedIssue($, ui, shown, shownIssue, columns);
