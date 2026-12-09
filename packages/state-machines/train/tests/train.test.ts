@@ -13,6 +13,7 @@ const base: TrainInput = { feeders: [feeder('a')], train: riding };
 /**
  * One case per branch of the design. A train in flight is never rebuilt, and a failed train rebuilds only when something changed, so it doesn't retest the same failure.
  * Pull requests that pile up behind a train in flight start another train once three wait or one has waited over 30 minutes (#2217).
+ * Nothing that starts a train run happens while a train run waits for a runner (#2330).
  */
 test.each<[string, Partial<TrainInput>, string]>([
   ['no train PR and no open PRs', { feeders: [], train: null }, 'WAIT'],
@@ -103,6 +104,14 @@ test.each<[string, Partial<TrainInput>, string]>([
     { feeders: [feeder('a'), feeder('b', { conflicting: true })], train: { ...riding, ci: 'failure' } },
     'WAIT',
   ],
+  ['no train PR waits to build while the runners are full (#2330)', { train: null, runnersFull: true }, 'WAIT'],
+  ['a train behind main waits to rebuild while the runners are full (#2330)', { train: { ...riding, behind: true }, runnersFull: true }, 'WAIT'],
+  [
+    "PRs piling up behind a train don't start another while the runners are full (#2330)",
+    { feeders: [feeder('a'), feeder('b'), feeder('c'), feeder('d')], train: { ...riding, ci: 'pending' }, runnersFull: true },
+    'WAIT',
+  ],
+  ['a train PR gets auto-merge while the runners are full', { train: { ...riding, autoMerge: false }, runnersFull: true }, 'AUTO_MERGE'],
 ])('It follows the design: %s', (_, input, state) => {
   expect(trainState({ ...base, ...input })).toBe(state);
 });
