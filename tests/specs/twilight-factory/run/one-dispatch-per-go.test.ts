@@ -16,7 +16,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-// The last run passed on aaa two hours ago and main is at bbb, so tests are due.
+// The last run passed on aaa two hours ago and main is at bbb, so bbb is due a run.
 const laggingGitHub = () => {
   const dispatches: string[] = [];
   let dispatchedAt: number | undefined;
@@ -71,10 +71,9 @@ test('One GO dispatches one run per commit, though the loop reruns main before G
   // The dispatcher is made inside the tick, without a fetch of its own.
   vi.stubGlobal('fetch', fetch);
   const inputs = mainInputs(gh.client(TOKEN, { request: { fetch } }), REPO, WATCH_MS, () => undefined);
-  const cwd = mkdtempSync(path.join(tmpdir(), 'tf-one-dispatch-'));
   try {
-    await expect(currentState(TOKEN, inputs, cwd)).resolves.toMatchObject({ state: 'GO' });
-    await currentState(TOKEN, inputs, cwd);
+    await expect(currentState(TOKEN, inputs)).resolves.toMatchObject({ state: 'GO' });
+    await currentState(TOKEN, inputs);
     expect(dispatches).toHaveLength(1);
   } finally {
     await inputs.stop();

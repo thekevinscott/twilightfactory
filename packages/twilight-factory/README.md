@@ -95,7 +95,6 @@ refresh_ms = 60000               # how often tf reruns main and the issue agents
 watch_ms = 5000                  # how often tf polls each GitHub input of its machines
 after_pull = "pnpm --dir packages/twilight-factory run build"  # run at the repo root after tf fast-forwards main
 worktree_setup = "just install"  # run in each agent worktree tf creates, before the agent starts
-tests_due = '"$TF_TESTS_DUE" 60m'  # decides when tests on main are due
 run_from = "main"                # "green" runs tf's loop from main's last green commit
 merge = "main"                   # "train" lands pull requests through the train branch (state-machines/train)
 
@@ -115,15 +114,6 @@ main's last commit whose tests passed, checks that commit out in
 `.worktrees/green` and runs `after_pull` there. `tf run` then runs the loop
 from that worktree's build, so a merge that breaks tf can't stop the loop
 that tests main. The main checkout still follows main.
-
-`tests_due` runs at the repo root on each tick. It reads JSON on stdin,
-`{ "inProgress", "lastRun": { "startedAt", "endedAt", "conclusion" }, "newCommits" }`,
-and prints `true` when tests on main are due. A command that fails or prints
-anything but `true` or `false` counts as not due, shows `tests_due failed` on
-the status row, and puts its exit code and output in `tf state --json`. `$TF_TESTS_DUE` is the script tf ships
-(`scripts/tests-due.mjs`): due when no run is in progress, main has new
-commits, and the last run started at least the given time ago. At `0m`
-every merge gets a run, but never two at once.
 
 `poll_ms`, `refresh_ms` and `watch_ms` are read when tf starts. The other keys
 are read again each time they are used. `TF_POLL_MS`, `TF_REFRESH_MS`

@@ -7,30 +7,19 @@ const ago = (ms: number) => new Date(now - ms).toISOString();
 
 const green: Run = { status: 'completed', conclusion: 'success', createdAt: ago(2 * HOUR), headSha: 'a' };
 
-const base: SystemInput = { lastRun: green, head: 'b', redIssueOpen: false, fixPassed: false, testsDue: true };
+const base: SystemInput = { lastRun: green, head: 'b', fixPassed: false };
 
 test.each<[string, Partial<SystemInput>, string]>([
   ['no run yet', { lastRun: null }, 'GO'],
   ['the last run is in progress', { lastRun: { ...green, status: 'in_progress', conclusion: '' } }, 'STOP'],
   ['the last run is queued', { lastRun: { ...green, status: 'queued', conclusion: '' } }, 'STOP'],
-  ['the last run failed and a red issue is open', { lastRun: { ...green, conclusion: 'failure' }, head: 'a', redIssueOpen: true }, 'STOP'],
-  ['the last run failed and no red issue is open', { lastRun: { ...green, conclusion: 'failure' }, head: 'a' }, 'FILE_ISSUE'],
-  ['the last run timed out, which GitHub reports as cancelled', { lastRun: { ...green, conclusion: 'cancelled' }, head: 'a' }, 'FILE_ISSUE'],
-  ['the last run ended any way but success', { lastRun: { ...green, conclusion: 'startup_failure' }, head: 'a' }, 'FILE_ISSUE'],
+  ['a failed run with no new commits waits, with no issue to file', { lastRun: { ...green, conclusion: 'failure' }, head: 'a' }, 'STOP'],
+  ['a timed-out run with no new commits waits', { lastRun: { ...green, conclusion: 'cancelled' }, head: 'a' }, 'STOP'],
   ['a failed run with new commits on main tests them', { lastRun: { ...green, conclusion: 'failure' } }, 'GO'],
-  ['a failed run with new commits tests them even with a red issue open', { lastRun: { ...green, conclusion: 'failure' }, redIssueOpen: true }, 'GO'],
-  ['a fresh failed run with new commits tests them', { lastRun: { ...green, conclusion: 'failure', createdAt: ago(1) } }, 'GO'],
   ["a failed run whose new head is the latest fix's green code counts as green", { lastRun: { ...green, conclusion: 'failure' }, fixPassed: true }, 'STOP'],
-  [
-    'a failed run with no new commits files its issue even if the fix passed',
-    { lastRun: { ...green, conclusion: 'failure' }, head: 'a', fixPassed: true },
-    'FILE_ISSUE',
-  ],
-  ['a green run when tests are not due', { testsDue: false }, 'STOP'],
-  ['a green run when tests are due with no new commits', { head: 'a' }, 'STOP'],
-  ['a green run when tests are due with new commits', {}, 'GO'],
-  ['tests due with a last run 10 minutes old', { lastRun: { ...green, createdAt: ago(10 * 60 * 1000) } }, 'GO'],
-  ['a failed run with new commits tests them when tests are not due', { lastRun: { ...green, conclusion: 'failure' }, testsDue: false }, 'GO'],
+  ['a green run with no new commits waits', { head: 'a' }, 'STOP'],
+  ['a green run with new commits tests them', {}, 'GO'],
+  ['a green run 10 minutes old with new commits tests them, with no timer', { lastRun: { ...green, createdAt: ago(10 * 60 * 1000) } }, 'GO'],
 ])('It follows the design: %s', (_, input, state) => {
   expect(systemState({ ...base, ...input })).toBe(state);
 });
@@ -54,12 +43,10 @@ test('It is a machine over async inputs', async () => {
   const states = systemMachine({
     lastRun: from<Run | null>(green, { ...green, conclusion: 'failure', headSha: 'b' }),
     head: once('b'),
-    redIssueOpen: once(false),
     fixPassed: once(false),
-    testsDue: once(true),
   });
   for await (const state of states) {
     seen.push(state);
   }
-  expect(seen).toEqual(['GO', 'FILE_ISSUE']);
+  expect(seen).toEqual(['GO', 'STOP']);
 });

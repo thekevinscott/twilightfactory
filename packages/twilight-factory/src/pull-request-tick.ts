@@ -2,7 +2,7 @@ import { readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import * as gh from 'twilight-gh';
 import { type PullRequestInput, type PullRequestState, pullRequestState } from 'twilight-pull-request-machine';
-import { type AgentRequests, requestAgent, resumeIf } from './agent-requests.js';
+import { type AgentRequests, requestAgent } from './agent-requests.js';
 import { agentWorktree } from './agent-worktree.js';
 import { watchEnd } from './agent-end-watches.js';
 import { stopClosedAgents } from './closed-pull-requests.js';
@@ -166,7 +166,7 @@ const agentOf = (tick: PullRequestTick, pr: OpenPullRequest, { conflicted: confl
       failed ? (await gateVerdict(github, repo, pr.headSha, tick.facts))?.completedAt : undefined,
       named,
     ].filter(at => at !== undefined);
-    const launch = requestAgent(requests, { kind: 'pr', number: pr.number, ...resumeIf(pr.labels.includes(gh.RUN_CI_LABEL)) });
+    const launch = requestAgent(requests, { kind: 'pr', number: pr.number });
     const target = pullRequestAgent({ github, repo, cwd, pr, launch, runCi: pr.labels.includes(gh.RUN_CI_LABEL) });
     const state = await agentStep(target, { lastChange: latest(changes) });
     // tf's own comment counts as acting before its event arrives, so the next tick reads the comments again.

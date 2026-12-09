@@ -7,10 +7,10 @@ import { eachLine } from './notices';
 import { clearStarting, markStarting, refreshAgents } from './pane';
 import { claudePid, refusal } from './session';
 import { workerType } from './worker';
-import { dropPid, endedEarly, markRefused, markWorking, parse, readState } from './state-file';
+import { dropPid, endedEarly, markRefused, markWorking, parse } from './state-file';
 
 // tf's START_AGENT and STOP_AGENT, printed by `tf run` (src/agent-requests.ts, #805). A scheduled agent has a name (#1125).
-type Start = ({ kind: 'issue' | 'pr'; number: number; resume?: true } | { kind: 'agent'; name: string }) & { dir: string; stateFile: string; seen?: string };
+type Start = ({ kind: 'issue' | 'pr'; number: number } | { kind: 'agent'; name: string }) & { dir: string; stateFile: string; seen?: string };
 
 const targetOf = (request: Start) => (request.kind === 'agent' ? request.name : String(request.number));
 const nameOf = (request: Start) => (request.kind === 'agent' ? `agent ${request.name}` : `${request.kind} #${request.number}`);
@@ -31,39 +31,10 @@ async function prompt($: EngineInterface, cwd: string, request: Start) {
   return exitCode === 0 && stdout ? stdout : undefined;
 }
 
-// The agent last started in the worktree: its own kind's, or the issue's, whose fixer a run-ci PR's run goes back to.
-async function previousAgent($: EngineInterface, request: Start) {
-  for (const file of [request.stateFile, `${request.dir}/.state/agent/agent.json`]) {
-    const { agent } = await readState($, file);
-    if (typeof agent === 'string') {
-      return agent;
-    }
-  }
-}
-
-// A message to a subagent that ended resumes it with its context (#1687). One this session can't reach, such as a
-// previous session's, isn't delivered, and a fresh one starts instead.
-async function resume($: EngineInterface, request: Start, task: string) {
-  if (!('resume' in request && request.resume)) {
-    return;
-  }
-  const agentId = await previousAgent($, request);
-  if (agentId === undefined) {
-    return;
-  }
-  const text = `tf started you again on this task. Carry on from what you know; here is its current state:\n\n${task}`;
-  const { isDelivered } = await $.session.send({ to: { agentId }, text }).catch(() => ({ isDelivered: false }));
-  return isDelivered ? agentId : undefined;
-}
-
 async function spawn($: EngineInterface, cwd: string, request: Start, name: string) {
   const task = await prompt($, cwd, request);
   if (task === undefined) {
     return;
-  }
-  const resumed = await resume($, request, task);
-  if (resumed !== undefined) {
-    return resumed;
   }
   const target = request.kind === 'agent' ? name : `#${request.number}`;
   const worker = await workerType($);

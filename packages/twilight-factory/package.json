@@ -52,8 +52,7 @@
     "dist/",
     "docs/",
     "mod/",
-    "review-site/",
-    "scripts/"
+    "review-site/"
   ],
   "wireit": {
     "build": {

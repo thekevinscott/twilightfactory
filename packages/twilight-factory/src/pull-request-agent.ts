@@ -5,7 +5,7 @@ import type { Comment, OpenPullRequest } from './pull-request-tick.js';
 export const REINSTALL =
   'If a merge changed a lockfile, run the `worktree_setup` command from `.twilightfactory.toml` again before you lint and typecheck, so new dependencies are installed.';
 
-// The red issue's agent and its run-ci pull request's agent: on #1593 the fixer read "don't fix main in your PR" as its own rule and quit (#1630).
+// A run-ci pull request's agent: on #1593 the fixer read "don't fix main in your PR" as its own rule and quit (#1630).
 export const FIXER =
   "You are the fixer. Every failure in main's last tests run is yours to fix, whether or not your branch caused it. AGENTS.md's \"don't fix main in your PR\" is for the other agents, not you. Finish only with commits.";
 
@@ -14,16 +14,12 @@ const commentLines = (comments: readonly Comment[]) =>
 
 const commentDir = PULL_REQUEST_STATE_FILE.replace(/\/[^/]+$/, '');
 
-// Kevin wants main fixed in minutes, not one agent's hour (#1643).
-export const FIXER_BRIEF =
-  "Group the failures by cause or area and give each group to its own subagent at once, then merge their commits. Your subagents each take their own angle: each writes code, lints, typechecks and runs its specs with `tf test`, which runs them on GitHub Actions and takes vitest's args; subagents never run tests locally. Brief them so, and run yours the same way, not on this box. The fix merges only once its own tests run passes in full (#1701), so fix every failure, main's included. Leave the test harness alone (`.github/workflows/tests.yml`, `.github/actions/setup-tests/`, `tests/docker/`, `tests/vitest.config.ts`): the gate refuses a fix that changes it, since its own run would judge it.";
-
 const failedRunStep = (failedRun: string | undefined, train: boolean) => {
   if (failedRun && train) {
     return "\n   A train with only this pull request in it failed its tests run; it is below. Find the cause in this pull request's changes and fix it forward, so the next run passes. Never weaken or skip a test to make it pass. Check your fix with `tf test`, which runs specs on GitHub Actions.";
   }
   return failedRun
-    ? `\n   The pull request's own tests run failed; it is below. Find the cause in the code and fix it forward, so the next run passes. Never weaken or skip a test to make it pass. ${FIXER_BRIEF}`
+    ? `\n   The pull request's own tests run failed; it is below. Find the cause in the code and fix it forward, so the next run passes. Never weaken or skip a test to make it pass. Check your fix with \`tf test\`, which runs specs on GitHub Actions.`
     : '';
 };
 

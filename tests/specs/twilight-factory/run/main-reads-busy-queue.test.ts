@@ -1,6 +1,3 @@
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
 import * as gh from 'twilight-gh';
 import { afterEach, expect, test, vi } from 'vitest';
 import { mainInputs, readState } from '../../../../packages/twilight-factory/src/current-state.ts';
@@ -14,8 +11,8 @@ afterEach(() => {
 });
 
 // #1848: with few calls left, the pool spaces its calls out, and many agents' reads fill its queue. A failed run on main
-// with no red issue open must still reach FILE_ISSUE within one tick.
-test("A failed run on main reaches FILE_ISSUE within one tick while the client's queue is busy with other reads", async () => {
+// must still read as failing within one tick.
+test("A failed run on main reads as failing within one tick while the client's queue is busy with other reads", async () => {
   vi.stubEnv('TF_INPUT_WAIT_MS', '5000');
   const session = proxySession('run/red-main');
   // 100 calls left over the 30s to the reset: one call every 300ms.
@@ -37,9 +34,8 @@ test("A failed run on main reaches FILE_ISSUE within one tick while the client's
   );
   const main = gh.client(TOKEN, { request: { fetch } }, { urgent: true });
   const inputs = mainInputs(main, REPO, HOUR_MS, () => undefined);
-  const cwd = mkdtempSync(path.join(tmpdir(), 'tf-main-busy-'));
   try {
-    await expect(readState(main, REPO, cwd, inputs.first)).resolves.toMatchObject({ state: 'FILE_ISSUE' });
+    await expect(readState(main, REPO, inputs.first)).resolves.toMatchObject({ state: 'STOP', failing: true });
   } finally {
     await inputs.stop();
   }

@@ -39,7 +39,7 @@ const dotStyle = ({ main, failure, error }: Snapshot): Style => {
   if (session.busy.has('status')) {
     return { color: 'warning' };
   }
-  if (failure || error || main?.state === 'FILE_ISSUE' || (main?.fixing?.length ?? 0) > 0) {
+  if (failure || error || main?.failing || (main?.fixing?.length ?? 0) > 0) {
     return { color: 'error' };
   }
   return main?.running ? { color: 'success' } : { dimColor: true };

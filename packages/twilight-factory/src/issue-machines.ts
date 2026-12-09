@@ -25,7 +25,7 @@ export interface IssueMachinesOptions {
   repo: string;
   cwd: string;
   // Starts the issue's agent: requestAgent. The mod builds its prompt with issueAgentPrompt (`tf prompt`).
-  launch: (issue: number, labels: readonly string[]) => Launch;
+  launch: (issue: number) => Launch;
   // Stops it (AgentRequests.stop). Without it, STOP_AGENT only marks the state file.
   stop?: (issue: number) => void;
   onError: (error: unknown) => void;
@@ -135,7 +135,7 @@ export const issueMachines = ({
       repo,
       cwd,
       issue: { number, title, labels },
-      launch: launch(number, labels),
+      launch: launch(number),
       closed: () => entry.issue?.state === 'closed',
       merge,
     });

@@ -2,7 +2,6 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import * as gh from 'twilight-gh';
 import { systemState } from 'twilight-system-machine';
 import { systemImplementor } from './implementors/system.js';
-import { type TestsDueFailure, testsDue as runTestsDue } from './tests-due.js';
 import { appConfigFile } from './token.js';
 
 // One tick of the system machine: reads its inputs from GH's main events, decides, and runs the implementor's action (packages/state-machines/system/README.md).
@@ -16,36 +15,20 @@ export interface MainState {
   typical?: number;
   fixing?: number[];
   lastRun?: number;
+  // The last run failed and no fix's own run vouches for main's head.
+  failing?: true;
   progress?: gh.TestsProgress;
-  testsDueFailure?: TestsDueFailure;
   // GitHub refused tf's last dispatch of tests on main's head (#1343).
   dispatchFailed?: true;
 }
 
-// The tests_due command decides on every tick (#1301).
-const askDue = async (cwd: string, run: gh.Run, newCommits: () => Promise<number>) => {
-  if (run.status !== 'completed') {
-    return { due: false };
-  }
-  const lastRun = { startedAt: run.startedAt ?? run.createdAt, endedAt: run.updatedAt ?? null, conclusion: run.conclusion ?? null };
-  return runTestsDue(cwd, { inProgress: false, lastRun, newCommits: await newCommits() });
-};
-
-// What the row flags beside the state: a failed tests_due command, and a dispatch GitHub refused (#1343).
-const warningsFor = async (first: Input, state: string, head: string, failure?: TestsDueFailure) => {
+// What the row flags beside the state: a dispatch GitHub refused (#1343).
+const warningsFor = async (first: Input, state: string, head: string) => {
   const refused = state === 'GO' && head !== '' && (await first('main.dispatch_failed'));
-  return { ...(failure ? { testsDueFailure: failure } : {}), ...(refused ? { dispatchFailed: true as const } : {}) };
+  return refused ? { dispatchFailed: true as const } : {};
 };
 
-type MainType =
-  | 'main.run'
-  | 'main.green_run'
-  | 'main.completed_run'
-  | 'main.head'
-  | 'main.red_issues'
-  | 'main.commits_since_run'
-  | 'main.fix_passed'
-  | 'main.dispatch_failed';
+type MainType = 'main.run' | 'main.green_run' | 'main.completed_run' | 'main.head' | 'main.red_issues' | 'main.fix_passed' | 'main.dispatch_failed';
 export type Input = <K extends MainType>(type: K) => Promise<gh.GHEvents[K]>;
 
 // Each input is the first event of its type. A failed read rejects, so the status shows the error.
@@ -184,38 +167,35 @@ export const greenHead = async (signedIn: () => Promise<{ token: string; repo: s
   return green?.headSha;
 };
 
-const decide = async (cwd: string, first: Input) => {
+const decide = async (first: Input) => {
   // Asked with main.run so both pick from one listing of the runs, which takes GitHub about 2s (#1223).
   const greenRun = first('main.green_run');
   greenRun.catch(() => undefined);
   const run = await first('main.run');
-  // Only what the machine reaches: a run in progress decides alone, only a failed run asks about the red issue, and only
-  // a failed run with new commits asks whether the latest fix passed. With no run, the head marks the first dispatch (#1326).
+  // Only what the machine reaches: a run in progress decides alone, and only a failed run with new commits asks whether
+  // the latest fix passed. The red issues are only shown. With no run, the head marks the first dispatch (#1326).
   const inProgress = run !== null && run.status !== 'completed';
   const red = run !== null && !inProgress && run.conclusion !== 'success';
   const [head, fixing, green] = await Promise.all([inProgress ? '' : first('main.head'), red ? first('main.red_issues') : [], inProgress ? greenRun : null]);
-  // With no run to measure from, the machine goes anyway (#1301).
-  const asked = run === null ? { due: true } : await askDue(cwd, run, () => first('main.commits_since_run'));
-  const testsDue = asked.due;
   const fixPassed = red && head !== run.headSha ? await first('main.fix_passed') : false;
-  const state = systemState({ lastRun: run, head, redIssueOpen: fixing.length > 0, fixPassed, testsDue });
-  const flags = await warningsFor(first, state, head, asked.failure);
+  const state = systemState({ lastRun: run, head, fixPassed });
+  const flags = await warningsFor(first, state, head);
   const shown: MainState =
     run && inProgress
       ? { state, running: gh.runKind(run), started: run.startedAt, typical: (green && gh.duration(green)) ?? undefined, ...flags }
-      : { state, fixing, lastRun: run?.id, ...flags };
+      : { state, fixing, lastRun: run?.id, ...(red && !fixPassed ? { failing: true as const } : {}), ...flags };
   return { state, run, fixing, shown, head };
 };
 
 // With the loop's own main inputs, main's state reads what its main machine heard, so a screen's read lists nothing (#1390).
-export const readState = async (github: GitHub, repo: string, cwd: string, main?: Input): Promise<MainState & { run: gh.Run | null }> => {
+export const readState = async (github: GitHub, repo: string, main?: Input): Promise<MainState & { run: gh.Run | null }> => {
   if (main) {
-    const { shown, run } = await decide(cwd, main);
+    const { shown, run } = await decide(main);
     return { ...shown, run };
   }
   const source = oneShot(github, repo);
   try {
-    const { shown, run } = await decide(cwd, source.first);
+    const { shown, run } = await decide(source.first);
     return { ...shown, run };
   } finally {
     await source.stop();
@@ -225,14 +205,13 @@ export const readState = async (github: GitHub, repo: string, cwd: string, main?
 export const currentState = async (
   token: string,
   inputs: MainInputs,
-  cwd: string,
   skipped?: (reason: string) => void,
   drawn?: (state: MainState & { run: gh.Run | null }) => void,
 ): Promise<MainState & { run: gh.Run | null }> => {
   const { github, repo } = inputs;
   // Read on every refresh so a broken app config shows in the status rather than falling back to the user.
   const app = await gh.readAppConfig(appConfigFile());
-  const { state, run, shown, head } = await decide(cwd, inputs.first);
+  const { state, run, shown, head } = await decide(inputs.first);
   // The screen shows the state before the GO waits for its run, or it reads `checking` for that wait.
   const listed = () => {
     drawn?.({ ...shown, run });

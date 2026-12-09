@@ -136,7 +136,6 @@ export const pullRequestAgent = ({ github, repo, cwd, pr, launch, runCi = false 
     },
     delivered: dir => pushed(dir, pr.head),
     keepStateFile: false,
-    pushesEarly: async () => fixer,
     ...(fixer ? { restarts: true, ...(issue ? { blockedOn: Number(issue) } : {}) } : {}),
   };
 };
