@@ -7,6 +7,7 @@ import { agentWorktree, ensureWorktree, scheduledBranch } from './agent-worktree
 import { database } from './dirsql.js';
 import { type GitHub, git, pushed } from './implementors/action.js';
 import { type AgentTarget, agentStep } from './implementors/agent.js';
+import type { Input } from './current-state.js';
 import { writeMergedBrief } from './merged-brief.js';
 import { fileReportedIssues, REPORTED_ISSUES_DIR } from './reported-issues.js';
 
@@ -81,6 +82,12 @@ export interface ScheduledContext {
   // Whether main's tests are failing (#1625).
   failing: () => Promise<boolean>;
 }
+
+// Main's last completed tests run failed (#1935). tf files no red issue since #1809.
+export const mainFailing = async (first: Input) => {
+  const run = await first('main.completed_run');
+  return run !== null && run.conclusion !== 'success';
+};
 
 const reportsLeft = async (dir: string) => (await readdir(path.join(dir, REPORTED_ISSUES_DIR)).catch(() => [] as string[])).some(name => name.endsWith('.md'));
 
