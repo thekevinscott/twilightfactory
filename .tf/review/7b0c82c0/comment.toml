@@ -1,0 +1,6 @@
+target = "pr"
+commit = "7520add3"
+level = 2
+comment = "Ten mod specs with a fake tf now answer `tf pane --json` in place of `tf state --json`, the state wrapped as the answer's state part, and the robot popover spec takes its agents from that answer (#2111). Flagged because it changes existing specs to fit the issue. No assertion changed. Nothing to check, for the record."
+source = "issue #2111"
+created = 2026-12-09T14:36:43Z
