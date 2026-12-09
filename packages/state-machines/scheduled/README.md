@@ -5,7 +5,7 @@ Runs one scheduled agent: an agent defined in `agents/<name>/` that tf starts on
 An agent is a folder:
 
 - `agents/<name>/system.md`: the agent's brief.
-- `agents/<name>/agent.json`: its config. `name` is the folder's name. `cron` is a five-field cron expression, read in UTC. `label` goes on the issues it files. `"disabled": true` keeps tf from scheduling it. `runs`, optional, is how many of main's last `tests.yml` runs tf fetches into the worktree for it (#1395). `workflow`, optional, names another workflow to fetch them from, such as `flaky.yml` (#1682). `"trains": true` fetches the last finished runs of `train` and `train-fix-*` instead of main's, from `train-tests.yml` by default, each with its branch: under trains nothing runs on main (#2087). `"runWhileFailing": true` lets it run while main's tests are failing; by default it doesn't (#1625). `"merged": true` has tf write a brief of what merged into main since the last run into the worktree (#1925). `model`, optional, names the model its subagent runs on, such as `claude-opus-5-5`, whatever model the other agents use (#1925).
+- `agents/<name>/agent.json`: its config. `name` is the folder's name. `cron` is a five-field cron expression, read in UTC. `label` goes on the issues it files. `"disabled": true` keeps tf from scheduling it. `"active": false` keeps its cron from starting runs while it stays listed, as off; unset, it is active (#2347). `runs`, optional, is how many of main's last `tests.yml` runs tf fetches into the worktree for it (#1395). `workflow`, optional, names another workflow to fetch them from, such as `flaky.yml` (#1682). `"trains": true` fetches the last finished runs of `train` and `train-fix-*` instead of main's, from `train-tests.yml` by default, each with its branch: under trains nothing runs on main (#2087). `"runWhileFailing": true` lets it run while main's tests are failing; by default it doesn't (#1625). `"merged": true` has tf write a brief of what merged into main since the last run into the worktree (#1925). `model`, optional, names the model its subagent runs on, such as `claude-opus-5-5`, whatever model the other agents use (#1925).
 - `agents/<name>/notes/`: optional. tf's prompt tells every agent the folder is there for its own long-running notes, committed with its work, and leaves the use to the agent (#1360).
 
 `tf run` runs this machine on every tick, once per agent (`src/scheduled-agents.ts`, #1125).
@@ -20,6 +20,8 @@ Inputs:
 - the time
 - whether main's tests are failing: main's last completed `tests.yml` run did not pass (GitHub); never under trains
 - `agent.json`'s `runWhileFailing` (git)
+- `agent.json`'s `active` (git)
+- whether a run was asked for now: the state file is there with no `due`
 
 The machine only runs for a folder in `agents/<name>/`; a tick starts there.
 
@@ -27,7 +29,9 @@ The machine only runs for a folder in `agents/<name>/`; a tick starts there.
 flowchart TD
     T[agents/name/] --> R{Run going?}
     R -- yes --> A[AGENT]
-    R -- no --> F{Main failing, and not<br/>runWhileFailing?}
+    R -- no --> I{Inactive, and no<br/>run asked for?}
+    I -- yes --> W
+    I -- no --> F{Main failing, and not<br/>runWhileFailing?}
     F -- yes --> W
     F -- no --> D{Cron fired since<br/>the last run was due?}
     D -- yes --> N[NEW_RUN]
@@ -49,6 +53,8 @@ Decisions:
 - The agent never touches GitHub. It reports through tf: its commits become a pull request, and each file it writes to `.state/issues/` becomes an issue. When the run finishes, tf files them with `fileReportedIssues` (#1120), under `agent.json`'s `label` and naming the run; `comment.md` is never posted. A run with both opens the pull request and files the issues. A run with neither files nothing.
 - The agent has no `gh`, so tf reads the GitHub data it needs through `twilight-gh` before it starts (#1395): `runs.json`, and per run `<id>/jobs.json` and `<id>/<job id>.log`. A failed fetch leaves the state file as it was, so the next tick tries the new run again. tf never reads these files back.
 - The merged brief covers main's first-parent history since the last run's `due`, or the 25 hours before this run's fire when there is none. A train's merge lands each pull request it carried; any other commit on main landed without a train. tf reads the pull requests' and issues' bodies from GitHub's lists of recent ones, two reads per run, so a pull request missing from them shows its commit subject alone. `.state/merged/brief.md` ranks them: flags at level 0 or 1, state machine changes, changed or deleted specs and those without a train first, then by size, docs-only last. Each one's diff is `.state/merged/<number>.diff`.
+- An agent with `"active": false` sits out its cron's fires, and the list (`tf agents`, the robot button, the review site's pane) shows it as off (#2347). Kevin turns agents on one at a time by flipping the flag. Its next fire after that starts a run. A run already going carries on.
+- `tf run-agent <name>`, and Run in the robot button, still start one run of an inactive agent, so Kevin can watch one run without turning its cron on (#2347). It clears the state file's `due`, or, for an agent that never ran, makes its worktree and a state file with no `due`. A state file with no `due` is how the machine tells a run asked for from an agent that never ran, which an inactive agent doesn't start.
 - Cron times are UTC, so a run doesn't move with the host's time zone.
 - By default a fire while main's tests are failing waits until main is green, then starts one run (#1625). An agent with `"runWhileFailing": true` runs on its cron regardless. A run already going carries on either way.
 - Main counts as failing while its last completed `tests.yml` run did not pass (#1935). tf files no issue for a failing main (#1809), so the run itself is the signal. tf reads it from the main machine's inputs. Under `merge = "train"` tf runs no tests on main (#1924), so main always counts as passing (#1956).
@@ -63,3 +69,5 @@ Decisions:
 - `now`: epoch milliseconds, so the machine stays pure.
 - `failing`: whether main's tests are failing.
 - `runWhileFailing`: `agent.json`'s `runWhileFailing`, `false` when unset.
+- `active`: `agent.json`'s `active`, `true` unless set to `false`.
+- `requested`: the state file is there with no `due`.

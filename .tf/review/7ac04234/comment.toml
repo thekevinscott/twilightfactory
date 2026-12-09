@@ -1,0 +1,13 @@
+target = "file"
+commit = "555408cf"
+file = "packages/state-machines/scheduled/src/scheduled.ts"
+line = 1
+column = 1
+level = 0
+comment = """
+Every scheduled agent in agents/ is now off: its cron starts no run, and the robot list and `tf agents` show it as "off" (#2347). You turn one on by setting `"active": true` in its agent.json, or by deleting the line: an agent.json without it counts as active, so agents in other repositories keep running.
+
+Flagged because it changes the scheduled machine. If it is wrong, an agent you turned on could stay silent, or an off one could still run on its cron. Check that once you flip one agent to active, it runs at its next cron time, and that the others stay quiet.
+"""
+source = "issue #2347"
+created = 2026-12-09T19:51:09Z

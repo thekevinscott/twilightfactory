@@ -84,6 +84,8 @@ test('It is a machine over async inputs', async () => {
     now: once(now),
     failing: once(false),
     runWhileFailing: once(false),
+    active: once(true),
+    requested: once(false),
   });
   for await (const state of states) {
     seen.push(state);
