@@ -24,6 +24,7 @@ import {
   treeRows,
 } from '../mod/hooks/pane-look.ts';
 import { escapeHtml } from '/html.js';
+import { linkTo, repoUrl } from '/links.js';
 import { fadeColor, spinFrame } from '/pane-motion.js';
 
 export { hasPullRequest } from '../mod/hooks/pane-look.ts';
@@ -101,6 +102,16 @@ const closedToggle = (epic, shown, ring) => {
   ].join('');
 };
 
+// The site has no pull request page, so the cell links to it on GitHub.
+const prCell = (snapshot, issue, style, ring, key) => {
+  const prKey = `${key}:pr`;
+  const text = pullRequestLabel(issue);
+  const base = hasPullRequest(issue) ? repoUrl(snapshot, issue) : undefined;
+  const inner = base ? linkTo(`${base}/pull/${issue.pullRequests[0]}`, escapeHtml(text)) : escapeHtml(text);
+  const cellStyle = hasPullRequest(issue) ? style : { dimColor: Boolean(text) };
+  return `<span class="${['pr', tone(cellStyle)].filter(Boolean).join(' ')}${ringClass(ring, prKey)}" data-ring="${prKey}">${inner}</span>`;
+};
+
 // The loop marks a row working only while its agent's process lives, so the row shows the robot and a spinning dot as
 // the mod's row does for a live agent (#2123).
 const working = issue => issue.state === 'open' && (issue.atWork === true || issue.status === 'WORKING');
@@ -111,19 +122,15 @@ const dotOf = (issue, now) => (working(issue) ? spinFrame(now) : issueDot(issue)
 
 const dotStyle = (issue, style) => (working(issue) && !style.color ? { color: 'suggestion' } : issueDotStyle(issue, style));
 
-const issueRow = ({ issue, epic }, open, ring, fading, now) => {
+const issueRow = (snapshot, { issue, epic }, open, ring, fading, now) => {
   const start = fading.get(issue.number);
   const style = start === undefined ? { dimColor: issue.state === 'closed' } : { color: fadeColor(start, now), dimColor: false, fade: issue.number };
-  const pr = pullRequestLabel(issue);
   const disclosureClass = ['plain', 'disclosure', tone(style)].filter(Boolean).join(' ');
   const disclosure = isEpicRow(issue, epic)
     ? `<button type="button" class="${disclosureClass}" data-epic="${issue.number}"${fadeAttrs(style)}>${epicMark(open.has(issue.number))}</button>`
     : '<span class="disclosure"></span>';
   const note = issue.note ? span('note', `  ${issue.note}`, { dimColor: true }) : '';
   const key = `#${issue.number}`;
-  const prKey = `${key}:pr`;
-  const prClass = ['pr', tone(hasPullRequest(issue) ? style : { dimColor: Boolean(pr) })].filter(Boolean).join(' ');
-  const prCell = `<span class="${prClass}${ringClass(ring, prKey)}" data-ring="${prKey}">${escapeHtml(pr)}</span>`;
   const rowClass = ['issue-row', epic === undefined ? '' : 'sub', start === undefined ? '' : 'fading', tone(style)].filter(Boolean).join(' ');
   const title = span('title', row(issue), style);
   return [
@@ -132,7 +139,7 @@ const issueRow = ({ issue, epic }, open, ring, fading, now) => {
     lead(emojiOf(issue), dotOf(issue, now), style, dotStyle(issue, style), working(issue)),
     epic === undefined ? '' : `<span class="indent">${SUB_INDENT}</span>`,
     `<span class="text">${title}${note}</span>`,
-    prCell,
+    prCell(snapshot, issue, style, ring, key),
     '</div>',
   ].join('');
 };
@@ -150,6 +157,8 @@ export const issueList = (snapshot, open, withClosed, ring, closed = [], now = D
     return '';
   }
   const header = `<div class="list-header"><span class="issue-header dim">${ISSUE_HEADER}</span><span class="pr-header dim">${PR_HEADER}</span></div>`;
-  const body = rows.map(each => (each.toggle ? closedToggle(each.issue, withClosed.has(each.issue.number), ring) : issueRow(each, open, ring, fading, now)));
+  const body = rows.map(each =>
+    each.toggle ? closedToggle(each.issue, withClosed.has(each.issue.number), ring) : issueRow(snapshot, each, open, ring, fading, now),
+  );
   return `<hr class="rule" />${header}${body.join('')}`;
 };

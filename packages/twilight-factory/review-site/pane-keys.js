@@ -1,10 +1,12 @@
+import { failureRows } from '/failure-rows.js';
+import { followLink } from '/links.js';
 import { closeIssue, commandBar, discussPrompt, epicOf, issueAt, rowOf, startIssue } from '/command-bar.js';
 import { hasPullRequest, issueList, listRows, statusRow } from '/mod-pane.js';
 import { mountViews } from '/mod-pane-views.js';
 import { issueSlot } from '/pane-issue.js';
 import { mountSearch } from '/pane-search.js';
 import { mountToasts } from '/pane-toasts.js';
-import { closedSince, FADE_MS, fadeColor, HOLD_MS, SPIN_MS, spinFrame } from '/pane-motion.js';
+import { FADE_MS, fadeColor, HOLD_MS, readPane, SPIN_MS, spinFrame } from '/pane-motion.js';
 
 // Polls tf's snapshot into `section` and gives it the mod pane's keys (#2104): Up from the chat's empty prompt takes them,
 // Escape gives them back. A click or Enter opens a row's issue in place of the list, as the mod's issue view takes over
@@ -57,7 +59,8 @@ export const mountPane = (section, { pollMs = 3000 } = {}) => {
   };
   const drawList = () => {
     if (shown.opened() === undefined) {
-      list.innerHTML = issueList(visible(), open, withClosed, ring, fading(), Date.now()) + commandBar(visible(), open, withClosed, ring);
+      list.innerHTML =
+        issueList(visible(), open, withClosed, ring, fading(), Date.now()) + failureRows(snapshot) + commandBar(visible(), open, withClosed, ring);
       return;
     }
     shown.paint(list, snapshot.issues ?? []);
@@ -207,7 +210,8 @@ export const mountPane = (section, { pollMs = 3000 } = {}) => {
     return act !== undefined;
   };
   section.addEventListener('keydown', event => {
-    if (event.ctrlKey || event.metaKey || event.altKey || popover.contains(event.target) || search.contains(event.target)) {
+    const onLink = event.key === 'Enter' && event.target.closest('a');
+    if (event.ctrlKey || event.metaKey || event.altKey || onLink || popover.contains(event.target) || search.contains(event.target)) {
       return;
     }
     if (event.key === 'Escape') {
@@ -239,6 +243,9 @@ export const mountPane = (section, { pollMs = 3000 } = {}) => {
     }
   });
   section.addEventListener('click', event => {
+    if (!popover.contains(event.target) && followLink(event, show)) {
+      return;
+    }
     if (!(popover.contains(event.target) || shown.click(event.target, shut))) {
       listClick(event.target);
     }
@@ -276,16 +283,9 @@ export const mountPane = (section, { pollMs = 3000 } = {}) => {
     }
   });
   const load = async () => {
-    const answer = await fetch('/api/pane').catch(() => undefined);
-    const body = answer ? await answer.json().catch(() => undefined) : undefined;
-    const state = body?.state;
-    if (answer?.ok && state && !state.error) {
-      const closed = await closedSince(snapshot.error ? [] : (snapshot.issues ?? []), state.issues ?? [], justClosed);
-      justClosed = [...justClosed, ...closed];
-      snapshot = state;
-    } else {
-      snapshot = { issues: snapshot.issues, error: state?.error ?? body?.error ?? "tf isn't running" };
-    }
+    const { snapshot: next, closed } = await readPane(snapshot, justClosed);
+    snapshot = next;
+    justClosed = [...justClosed, ...closed];
     if (shown.opened() === undefined) {
       draw();
       return;
