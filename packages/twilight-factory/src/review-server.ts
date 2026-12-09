@@ -116,6 +116,7 @@ export const reviewServer = async (checkout: string) => {
     const server = await createServer({
       configFile: false,
       root: fileURLToPath(new URL('../review-site', import.meta.url)),
+      tsconfig: 'tsconfig.json',
       logLevel: 'silent',
       clearScreen: false,
       plugins: repo === undefined ? [filesPage, noRepo] : [filesPage],

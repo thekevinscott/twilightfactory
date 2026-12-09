@@ -1,3 +1,4 @@
+import { hasPullRequest } from './pane-look';
 import type { Issue } from '../types';
 
 // The issue list is a table: the issue and its pull request's cell (#980). The issue cell keeps the row's key, `#N`; the
@@ -7,27 +8,6 @@ export type Arrow = 'up' | 'down' | 'left' | 'right';
 type Kind = 'issue' | 'pr';
 
 const PR = 'pr:';
-
-export const hasPullRequest = (issue: Issue) => issue.state === 'open' && (issue.pullRequests?.length ?? 0) > 0;
-
-const DELIVERING = 'delivering';
-
-// Its agent finished with commits and tf is opening the pull request, so the row never shows neither (#1316).
-export const isDelivering = (issue: Issue) => issue.state === 'open' && issue.status === 'DELIVERING' && !hasPullRequest(issue);
-
-// The PR cell names the pull request Enter on it opens (#997), and says when GitHub keeps it blocked (#1274).
-export const pullRequestLabel = (issue: Issue) => {
-  if (isDelivering(issue)) {
-    return DELIVERING;
-  }
-  if (!hasPullRequest(issue)) {
-    return '';
-  }
-  return issue.status === 'STUCK' ? `#${issue.pullRequests?.[0]} stuck` : `#${issue.pullRequests?.[0]}`;
-};
-
-// Only a top-level row opens: sub-issues are never expanded in turn.
-export const isEpicRow = (issue: Issue, epic: number | undefined) => epic === undefined && (issue.subIssues?.length ?? 0) > 0;
 
 export const prKey = (number: number) => `${PR}#${number}`;
 
