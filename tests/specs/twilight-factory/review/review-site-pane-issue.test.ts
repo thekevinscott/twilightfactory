@@ -1,6 +1,7 @@
 /**
  * The review site opens an issue inside its tf pane, the right column, from the issue's list row, the way the mod's
- * issue view takes over its pane; back returns to the list. The standalone `/issues/<N>` page is gone (#2119).
+ * issue view takes over its pane; back returns to the list. The standalone `/issues/<N>` page is gone (#2119). A click
+ * on a row only rings it, as in the mod, and Enter opens it (#2245).
  */
 import { type ChildProcess, spawn } from 'node:child_process';
 import { existsSync, writeFileSync } from 'node:fs';
@@ -77,10 +78,18 @@ const openSite = async () => {
 
 const pane = (page: Page) => page.locator('section.pane[aria-label="tf"] .mod-pane');
 
-/** A click on a row swaps the list for that issue in the same pane, with start agent; back brings the list back. */
-test('A click on an issue row opens the issue in the tf pane, and back returns to the list', async () => {
+/**
+ * A click on a row rings it and keeps the list, as a click does in the mod (#873, #969); Enter then opens that issue in
+ * the same pane, with start agent, and back brings the list back (#2245).
+ */
+test('A click on an issue row rings it, Enter opens the issue in the tf pane, and back returns to the list', async () => {
   const page = await openSite();
   await pane(page).locator('.issue-row[data-number="6"] .title').click();
+  await pane(page).locator('.issue-row.ringed[data-number="6"]').waitFor({ timeout: WAIT_MS });
+  expect(await pane(page).locator('.issue-view').count()).toBe(0);
+  expect(await pane(page).locator('.issue-row').count()).toBe(2);
+
+  await page.keyboard.press('Enter');
   const heading = pane(page).locator('.issue-view h2');
   await heading.waitFor({ timeout: WAIT_MS });
   expect(await heading.textContent()).toBe('#6 Nobody yet');
@@ -111,12 +120,14 @@ test('Enter on an issue row opens the issue in the tf pane, and Esc returns to t
 /**
  * A start agent press the loop refuses keeps the issue on screen with the failure beside it, and the pane's next
  * poll doesn't clear it, so the message can be read (#2250). With no kind of failure in the answer it reads as the mod's
- * crashed label, never the loop's error text (#835, #2278).
+ * crashed label, never the loop's error text (#835, #2278). A click rings the row and Enter opens it (#2245).
  */
 test('A failed agent start stays on screen beside the issue', async () => {
   const page = await openSite();
   await page.route('**/api/issues/6/start', route => route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ error: 'boom' }) }));
   await pane(page).locator('.issue-row[data-number="6"] .title').click();
+  await pane(page).locator('.issue-row.ringed[data-number="6"]').waitFor({ timeout: WAIT_MS });
+  await page.keyboard.press('Enter');
   await pane(page).locator('.issue-view [data-start]').waitFor({ timeout: WAIT_MS });
   await pane(page).locator('.issue-view [data-start]').click();
   await expect.poll(() => pane(page).locator('.issue-view').textContent(), { timeout: WAIT_MS }).toContain('no agent');
@@ -133,7 +144,7 @@ test('A failed agent start stays on screen beside the issue', async () => {
 
 /**
  * A refused start that names its kind shows the mod's fixed label for that kind, as the mod's toast does for a
- * refused agent, and still no error text from the loop (#835, #2278).
+ * refused agent, and still no error text from the loop (#835, #2278). A click rings the row and Enter opens it (#2245).
  */
 test.each([
   ['denied', 'denied'],
@@ -147,6 +158,8 @@ test.each([
       route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ error: 'boom', kind }) }),
     );
     await pane(page).locator('.issue-row[data-number="6"] .title').click();
+    await pane(page).locator('.issue-row.ringed[data-number="6"]').waitFor({ timeout: WAIT_MS });
+    await page.keyboard.press('Enter');
     await pane(page).locator('.issue-view [data-start]').waitFor({ timeout: WAIT_MS });
     await pane(page).locator('.issue-view [data-start]').click();
     const failure = pane(page).locator('.issue-view .start-failure');
@@ -164,12 +177,14 @@ test('The review site has no standalone issue page', () => {
 
 /**
  * A failed issue read shows the mod's fixed label, as the mod's issue view does, never the loop's error text (#835,
- * #2285).
+ * #2285). A click rings the row and Enter opens it (#2245).
  */
 test('A failed issue read shows a fixed label, not the loop error text', async () => {
   const page = await openSite();
   await page.route('**/api/issue?*', route => route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ error: 'boom' }) }));
   await pane(page).locator('.issue-row[data-number="6"] .title').click();
+  await pane(page).locator('.issue-row.ringed[data-number="6"]').waitFor({ timeout: WAIT_MS });
+  await page.keyboard.press('Enter');
   const failed = pane(page).locator('.issue-view .empty');
   await failed.filter({ hasNotText: 'Loading' }).waitFor({ timeout: WAIT_MS });
   expect(await failed.textContent()).toBe('tf crashed');

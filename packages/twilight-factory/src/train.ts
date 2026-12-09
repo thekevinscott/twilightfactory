@@ -5,8 +5,9 @@ import * as gh from 'twilight-gh';
 import { type Feeder, type Train, trainState } from 'twilight-train-machine';
 import { type Config, loadConfig } from './config.js';
 import { buildFixTrain, fixTrainBranch, fixTrainState, identity, splitFailedTrain, startFixTrain, TRAIN_WORKFLOW } from './fix-train.js';
+import { fixTrainInput } from './fix-train-input.js';
 import { heldBranches, heldCulprits, holdCulprit, releaseHeld } from './held-culprit.js';
-import { fetchRefs, git, hasRef, isAncestor, isFeeder, isTrain, lines, MAIN, membersOf, runOf, TRAIN, TRAIN_BRANCH, TRAIN_CHECK } from './train-refs.js';
+import { fetchRefs, git, hasRef, isAncestor, isFeeder, isTrain, lines, MAIN, membersOf, TRAIN, TRAIN_BRANCH, TRAIN_CHECK } from './train-refs.js';
 import { regularTrainPulls } from './train-suspects.js';
 
 // One tick of the train machine under merge = "train" (packages/state-machines/train/README.md).
@@ -129,7 +130,8 @@ const tickFixTrain = async (context: Context, open: gh.OpenPull, listed: gh.Open
     await git(cwd, 'push', '-q', 'origin', '--delete', open.head);
     return false;
   }
-  const state = fixTrainState({ pulls, current: await isAncestor(cwd, MAIN, ref), run: runOf(headRun), runnersFull });
+  const { input } = await fixTrainInput(cwd, github, repo, ref, pulls, open.headSha, headRun);
+  const state = fixTrainState({ ...input, runnersFull });
   if (state !== 'REBUILD' && state !== 'SPLIT') {
     return false;
   }
@@ -176,9 +178,8 @@ export const trainCulprits = async ({ cwd, github, repo }: Context, { onOldMain 
     if (members.length !== 1 || only === undefined) {
       continue;
     }
-    const run = await gh.headRun(github, repo, open.headSha, TRAIN_WORKFLOW);
-    const current = onOldMain || (await isAncestor(cwd, MAIN, ref));
-    if (run && fixTrainState({ pulls: members, current, run: runOf(run) }) === 'CULPRIT') {
+    const { input, run } = await fixTrainInput(cwd, github, repo, ref, members, open.headSha);
+    if (run && fixTrainState(onOldMain ? { ...input, current: true } : input) === 'CULPRIT') {
       culprits.set(only, run);
     }
   }
