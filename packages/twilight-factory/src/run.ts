@@ -9,6 +9,7 @@ import { timing } from './config.js';
 import { tfCore } from './core.js';
 import { githubRepo } from './github-repo.js';
 import { PAUSED } from './rate-limit.js';
+import type { ChatAsk } from './review-chat.js';
 import { drillIssue, report, snapshot } from './state.js';
 import { closedIssues } from './pane-issues.js';
 import { githubToken } from './token.js';
@@ -145,7 +146,15 @@ export const run = (cwd: string) => {
       diff: async (hash: string) => (await reviewFiles()).reviewDiff(cwd, hash),
       pullRequest: async (hash: string) => (await reviewFiles()).reviewPullRequest(cwd, hash, await core.heldGitHub('first')),
     },
-    files: async (file: string) => (await repoFiles()).repoEntry(cwd, file),
+    files: async (file: string) => {
+      const entry = await (await repoFiles()).repoEntry(cwd, file);
+      if (entry === undefined) {
+        return;
+      }
+      const [{ renderEntry }, repo] = await Promise.all([import('./render-source.js'), githubRepo(cwd)]);
+      return { repo: repo.split('/').at(-1), ...(await renderEntry(entry)) };
+    },
+    chat: async (ask: ChatAsk) => (await import('./review-chat.js')).chat(cwd, ask),
   };
   // A second loop for the repository would unlink the running one's socket and act on GitHub beside it (#1635).
   const serving = githubRepo(cwd).then(async repo => {
