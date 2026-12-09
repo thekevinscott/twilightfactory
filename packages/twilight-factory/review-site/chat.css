@@ -1,23 +1,20 @@
 @layer review {
-  /* A top row for the status bar, when the page has one, then the chat and the pane side by side (#2181). */
+  /* A top row for the status bar, when the page has one, then the chat, its border and the pane side by side (#2181). */
   body {
     --chat: 24rem;
     /* biome-ignore lint/nursery/noZeroLengthUnit: it goes into calc(), which needs a unit */
     --status: 0px;
-    display: grid;
-    grid-template-columns: var(--chat) minmax(0, 1fr);
-    align-items: start;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
   }
 
   body:has(> .status-bar) {
     --status: 2.25rem;
   }
 
-  body.chat-collapsed {
-    --chat: calc(2.75rem + 1px);
-  }
-
   .pane {
+    flex: 1;
     min-inline-size: 0;
   }
 
@@ -29,21 +26,41 @@
     position: sticky;
     inset-block-start: var(--status);
     display: flex;
+    flex: none;
+    inline-size: var(--chat);
     block-size: calc(100vh - var(--status));
-    border-inline-end: 1px solid var(--rule);
     background: var(--night);
   }
 
-  .chat-toggle {
-    align-self: flex-start;
+  .chat-resize {
+    position: sticky;
+    inset-block-start: var(--status);
     flex: none;
-    inline-size: 2.75rem;
+    inline-size: 0.5rem;
+    block-size: calc(100vh - var(--status));
     margin: 0;
-    padding-block: 0.6rem;
-    padding-inline: 0;
     border: 0;
-    border-radius: 0;
-    font-size: 1.2rem;
+    border-inline-start: 1px solid var(--rule);
+    cursor: col-resize;
+    touch-action: none;
+  }
+
+  .chat-resize:hover,
+  body.chat-dragging .chat-resize {
+    background: var(--rule);
+  }
+
+  body.chat-dragging {
+    cursor: col-resize;
+  }
+
+  body.chat-shut .chat,
+  body.pane-shut .pane {
+    display: none;
+  }
+
+  body.pane-shut .chat {
+    flex: 1;
   }
 
   .chat-body {
@@ -52,11 +69,7 @@
     flex-direction: column;
     min-inline-size: 0;
     padding-block: 0.6rem 1rem;
-    padding-inline: 1rem 0;
-  }
-
-  .chat-body[hidden] {
-    display: none;
+    padding-inline: 1rem;
   }
 
   .chat h2 {
