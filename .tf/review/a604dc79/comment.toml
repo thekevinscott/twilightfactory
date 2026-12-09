@@ -1,0 +1,9 @@
+target = "file"
+commit = "3c8b52f8"
+file = "packages/twilight-factory/mod/hooks/notices.ts"
+line = 66
+column = 1
+level = 3
+comment = "After the loop restarts on new code, the chat no longer posts a notice it already posted before the restart, such as the same 'kept .worktrees/issue-N' lines after every merge to main (#2237). The mod remembers what it showed for as long as the Claude Code session lives; the loop stores nothing. Flagged because it is a known gap: a notice that really happens again after a restart, such as 'did not pull main: uncommitted changes' coming back later, stays out of the chat until the session restarts. Within one loop run nothing changes. Check that no notice you need to see again goes missing after a merge."
+source = "issue #2237"
+created = 2026-12-09T17:27:20Z
