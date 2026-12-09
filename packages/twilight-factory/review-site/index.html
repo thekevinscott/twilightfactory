@@ -18,6 +18,7 @@
         <rect class="lamp" x="1003" y="14" width="3" height="3" />
       </svg>
     </header>
+    <label class="show-hidden"><input type="checkbox" data-show-hidden /> show hidden files</label>
     <nav class="deck" aria-label="review files">
       <button type="button" data-step="-1" aria-label="previous">&larr;</button>
       <button type="button" data-step="1" aria-label="next">&rarr;</button>
@@ -44,6 +45,7 @@
       const main = document.querySelector('#reviews');
       const back = document.querySelector('[data-step="-1"]');
       const forward = document.querySelector('[data-step="1"]');
+      const showHidden = document.querySelector('[data-show-hidden]');
 
       let reviews = [];
       let skipped = [];
@@ -64,7 +66,7 @@
           return;
         }
         const review = reviews[index];
-        main.innerHTML = card(review, diffs.get(review.hash), merges.get(review.hash), pullRequests.get(review.hash));
+        main.innerHTML = card(review, diffs.get(review.hash), merges.get(review.hash), pullRequests.get(review.hash), { showHidden: showHidden.checked });
         if (review.commit && !asked.has(review.hash)) { fetchDiff(review.hash); }
         if (review.target === 'pr' && !pullRequests.has(review.hash)) { showPullRequest(review); }
       };
@@ -108,6 +110,7 @@
 
       back.addEventListener('click', () => move(-1));
       forward.addEventListener('click', () => move(1));
+      showHidden.addEventListener('change', show);
 
       document.addEventListener('keydown', event => {
         if (event.target.closest?.('input, textarea, select')) { return; }
