@@ -1,11 +1,10 @@
+/** tf-worker's guard asks whether a staged spec was seen to fail before it lets the commit through (#924). */
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from 'vitest';
-
-// #924: tf-worker's guard asks whether a staged spec was seen to fail before it lets the commit through.
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));
 const guard = `${root}packages/twilight-factory/mod/worker/tf-worker-guard.mjs`;
@@ -30,6 +29,10 @@ const run = (cwd: string, command: string) =>
 
 const spec = 'tests/specs/foo/bar.test.ts';
 
+/**
+ * A commit that stages a spec without a `Red:` section is stopped with a question, whether the message comes from `-m`, a heredoc or
+ * `$(cat ...)`.
+ */
 test.each([
   'git commit -m "Add the spec"',
   'git commit -m "Add the spec" -m "It checks bar."',
@@ -42,6 +45,7 @@ test.each([
   expect(stderr).toContain('Red:');
 });
 
+/** The guard reads a message file the same way, so `-F msg.txt` can't skip the check. */
 test('The guard reads the message from -F <file>', () => {
   const dir = repo(spec);
   writeFileSync(join(dir, 'msg.txt'), 'Add the spec\n\nIt checks bar.\n');
@@ -50,6 +54,7 @@ test('The guard reads the message from -F <file>', () => {
   expect(run(dir, 'git commit -F msg.txt').status).toBe(0);
 });
 
+/** A `Red:` section, or a commit with no inline message such as a plain `git commit` or `--amend --no-edit`, goes through. */
 test.each([
   'git commit -m "Add the spec" -m "Red: bar.test.ts fails: expected 1 to be 2"',
   `git commit -F - <<'EOF'\nAdd the spec\n\nRed: bar.test.ts\n  expected 1 to be 2\nEOF`,
@@ -60,6 +65,7 @@ test.each([
   expect(run(repo(spec), command).status).toBe(0);
 });
 
+/** Only specs under `tests/specs/` count. Source and helper files commit freely. */
 test('The guard lets a commit with no staged spec through', () => {
   expect(run(repo('src/bar.ts', 'tests/helpers/x.ts'), 'git commit -m "Fix bar"').status).toBe(0);
 });
@@ -72,6 +78,7 @@ const unstaged = (file: string, existing: boolean) => {
   return dir;
 };
 
+/** A spec staged by `git add` in the same command is caught too, new or already tracked, and passes once the message has `Red:`. */
 test.each([
   [`git add ${spec} && git commit -m "Add the spec"`, false],
   [`git add ${spec} && git commit -m "Change the spec"`, true],

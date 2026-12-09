@@ -1,3 +1,4 @@
+/** Specs for subscribe(endpoint, callback, { interval }), which keeps one normalized cache per GitHub endpoint and polls it for every subscriber (#1156). */
 import { randomUUID } from 'node:crypto';
 import { afterEach, expect, test, vi } from 'vitest';
 import * as gh from '../src/index.js';
@@ -32,6 +33,7 @@ const cacheOf = (github: ReturnType<typeof fakeGitHub>['github']) => {
   return cache;
 };
 
+/** Entries are keyed by id, so subscribers can compare items across polls. */
 test('The first subscriber gets the endpoint once gh has fetched it, normalized by id', async () => {
   const { github } = fakeGitHub(() => [item(2), item(1)]);
   const seen: gh.Normalized[] = [];
@@ -46,6 +48,7 @@ test('The first subscriber gets the endpoint once gh has fetched it, normalized 
   expect(seen[0]).toEqual({ byId: { 2: item(2), 1: item(1) }, order: ['2', '1'] });
 });
 
+/** A late subscriber costs no request. */
 test('A later subscriber gets the cached copy at once, without a fetch', async () => {
   let items = [item(1)];
   const { github, requests } = fakeGitHub(() => items);
@@ -73,6 +76,7 @@ test('A later subscriber gets the cached copy at once, without a fetch', async (
   expect(requests).toEqual([issuesUrl]);
 });
 
+/** Subscribers hear only real changes, not every poll. */
 test('gh polls the endpoint on the interval and calls back only on a change', async () => {
   vi.useFakeTimers();
   let items = [item(1)];
@@ -97,6 +101,7 @@ test('gh polls the endpoint on the interval and calls back only on a change', as
   expect(seen.map(state => state.order)).toEqual([['1'], ['1', '2']]);
 });
 
+/** A webhook or stream event updates the cache directly, so subscribers hear it before the next poll. */
 test("A pushed event writes into the endpoint's cache and reaches its subscribers", async () => {
   const { github } = fakeGitHub(() => [item(1)]);
   const cache = cacheOf(github);
@@ -117,6 +122,7 @@ test("A pushed event writes into the endpoint's cache and reaches its subscriber
   expect(cache.get(endpoint)).toEqual({ byId: { 3: item(3) }, order: ['3'] });
 });
 
+/** An endpoint nobody reads is not polled, so it costs no rate limit. */
 test('With its last subscriber gone, gh stops polling the endpoint', async () => {
   vi.useFakeTimers();
   const { github, requests } = fakeGitHub(() => [item(1)]);

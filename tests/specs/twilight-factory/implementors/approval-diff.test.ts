@@ -1,11 +1,11 @@
+/**
+ * Whether a PR needed Kevin's approval once followed its diff against main (#1189). Now no PR waits on him, so every one opens ready with auto-merge (#1207), and a draft left from before goes ready through the pull request machine (#1233).
+ */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, test } from 'vitest';
 import { issueAgent } from '../../../../packages/twilight-factory/src/implementors/issue.ts';
 import { checkout, fakeGitHub, git, repo } from './fakes.ts';
-
-// #1189: whether a PR needs Kevin's approval followed its diff against main. #1207: no PR waits on him, so every one
-// opens ready with auto-merge. A draft left waiting from before goes ready through the pull request machine (#1233).
 
 const MACHINE = 'packages/state-machines/issue/src/issue.ts';
 const STATE_MACHINE = "Needs Kevin's approval: changes the state machine";
@@ -72,6 +72,7 @@ const deliver = async (dir: string, cwd: string, github: ReturnType<typeof fakeG
   return (created?.body?.variables as { input?: { draft: boolean; body: string } } | undefined)?.input;
 };
 
+/** A branch that touched the machine and then undid it used to keep its draft. It must open ready like any other. */
 test("The issue's DELIVER opens a ready PR with auto-merge when a reworked branch no longer changes the machine", async () => {
   const { cwd, dir } = setup();
   change(dir, MACHINE, 'export const state = "GO";\n', 'Go on an open issue', STATE_MACHINE);
@@ -84,6 +85,7 @@ test("The issue's DELIVER opens a ready PR with auto-merge when a reworked branc
   expect(graphql(github.requests)).toEqual(['RepositoryId', 'PullRequestCreate', 'EnableAutoMerge']);
 });
 
+/** A state machine change once opened as a draft for Kevin. Now it rides like any other PR and he reviews after the merge (#1207). */
 test("The issue's DELIVER opens a ready PR with auto-merge when the branch changes the machine", async () => {
   const { cwd, dir } = setup();
   change(dir, MACHINE, 'export const state = "GO";\n', 'Go on an open issue', STATE_MACHINE);
@@ -93,6 +95,7 @@ test("The issue's DELIVER opens a ready PR with auto-merge when the branch chang
   expect(graphql(github.requests)).toEqual(['RepositoryId', 'PullRequestCreate', 'EnableAutoMerge']);
 });
 
+/** New stored state was the other change that waited on Kevin. It opens ready too, with no approval line at the top of the body (#1207). */
 test("The issue's DELIVER opens a ready PR with auto-merge when the branch writes new stored state", async () => {
   const { cwd, dir } = setup();
   change(dir, 'packages/twilight-factory/src/flag.ts', 'await writeFile(file, JSON.stringify({ commented: true }));\n', 'Store a flag', STORED_STATE);

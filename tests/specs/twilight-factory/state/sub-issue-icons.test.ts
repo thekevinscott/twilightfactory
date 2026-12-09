@@ -1,8 +1,9 @@
+/** Sub-issue rows in `tf state` (#1145). */
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { expect, test } from 'vitest';
 
-// The pr-pane/epics fixture: epic #120 with sub-issues #121 and #122 (open) and #123 (closed).
+/** Epic #120 has sub-issues #121 and #122 open and #123 closed. Each gets the icon and status a top-level row would, so an epic reads like the rest of the pane. */
 test('It gives sub-issue rows the same icon and status as top-level rows', async () => {
   const cwd = gitRepo();
   const env = startLoop(cwd, { ...process.env, ...proxyEnv('pr-pane/epics'), GH_TOKEN: 'gho_epics' });

@@ -1,3 +1,7 @@
+/**
+ * A session opened before its loop is up still claims and starts agents (#1559). `tf write` exits 2 when no loop
+ * answers (#1541), and the mod reads that as allowed; exit 1, the loop refusing, still stops the write.
+ */
 import { chmodSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -6,9 +10,6 @@ import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
 import { expect, vi } from 'vitest';
 import { startClaude } from '../../claude-code.ts';
-
-// #1559: a session opened before its loop is up still claims and starts agents. `tf write` exits 2 when no loop
-// answers (#1541), and the mod reads that as allowed; exit 1, the loop refusing, still stops the write.
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 
@@ -52,11 +53,13 @@ const pressA = async (code: number, stderr: string, terminal: Parameters<typeof 
   return { term, log };
 };
 
+/** `tf write` exits 2, no loop answering, so the mod goes ahead and labels #91 claim. */
 test("a starts and claims an agent when no loop answers the mod's tf write", async ({ terminal }) => {
   const { log } = await pressA(2, 'tf: no loop answers for thekevinscott/twilightfactory', terminal);
   await expect.poll(() => claims(log, 91), { timeout: 15_000 }).toBe(true);
 }, 60_000);
 
+/** `tf write` exits 1, the loop refusing because another session is active, so the pane says no agent and #91 is not claimed. */
 test("a starts no agent when the loop refuses the mod's tf write", async ({ terminal }) => {
   const { term, log } = await pressA(1, 'tf: read-only: session 1 is active', terminal);
   await expectTerminal(term.getByText(/tf: no agent on #91/)).toBeVisible({ timeout: 15_000 });

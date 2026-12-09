@@ -1,3 +1,4 @@
+/** The mod stays off in the spare process Claude Code keeps warm for background sessions (#655). */
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -9,8 +10,10 @@ import { claudeVersion, startClaude, systemdCalls } from '../../claude-code.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 
-// Claude Code keeps a spare process warm for its next background session, named `claude bg-spare` (#655).
-// Nobody sees it, so it must not become tf's active session or start agents.
+/**
+ * Claude Code keeps a spare process warm for its next background session, named `claude bg-spare`. Nobody sees it, so
+ * it must not become tf's active session or start agents (#655).
+ */
 test('It registers no session and starts no agents in a background spare Claude Code process', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const calls = path.join(mkdtempSync(path.join(tmpdir(), 'tf-systemd-')), 'argv');

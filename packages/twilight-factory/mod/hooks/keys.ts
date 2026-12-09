@@ -51,7 +51,8 @@ export function upKey(on: Parameters<Register>[0]) {
 
 // The keys that act on the list's ringed row: each says whether it took the key, or it goes on to the prompt.
 // One call each: Claude Code's loader refuses $ passed to a function it can't trace to the file's top level (#1173).
-export function rowActionKeys(on: Parameters<Register>[0]) {
+// `shown` says what the pane last drew, for the keys that answer without a $ read.
+export function rowActionKeys(on: Parameters<Register>[0], shown: () => { listed: boolean; issues: Issue[] }) {
   on('ui.key', { component: 'Pane', requestId: PANE, key: 'a' }, async ($, e, next) =>
     !(e.ctrl || e.meta) && (await agentKey($, session.ringed)) ? {} : next(e),
   );
@@ -62,7 +63,7 @@ export function rowActionKeys(on: Parameters<Register>[0]) {
     !(e.ctrl || e.meta) && (await discussKey($, session.ringed)) ? {} : next(e),
   );
   on('ui.key', { component: 'Pane', requestId: PANE, key: 'e' }, async ($, e, next) =>
-    !(e.ctrl || e.meta) && (await expandKey($, session.ringed)) ? {} : next(e),
+    !(e.ctrl || e.meta) && expandKey($, session.ringed, shown().listed, shown().issues) ? {} : next(e),
   );
 }
 
@@ -202,16 +203,17 @@ export async function enterKey($: EngineInterface, ringed: string | undefined) {
 }
 
 // e on an epic's row opens or closes its sub-issues (#1030). Whether the key was taken.
-export async function expandKey($: EngineInterface, ringed: string | undefined) {
-  if ((await read($, opened)).number !== 0 || (await read($, review)).open || (await popoverOpen($))) {
+// `listed` and `issues` are as last drawn: $ reads here would cost the key its 50 ms under load, as for vimKey (#1985).
+export function expandKey($: EngineInterface, ringed: string | undefined, listed: boolean, issues: Issue[]) {
+  if (!listed) {
     return false;
   }
-  const epic = epicAt((await read($, snapshot)).issues, ringed);
+  const epic = epicAt(issues, ringed);
   // Taken on any other row too, or it would land in the prompt and pull the ring off the list.
   if (epic === undefined) {
     return Boolean(ringed && session.rows.includes(rowOf(ringed)));
   }
-  await toggleEpic($, epic);
+  void toggleEpic($, epic);
   return true;
 }
 

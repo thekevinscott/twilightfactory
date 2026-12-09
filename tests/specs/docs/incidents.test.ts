@@ -1,3 +1,6 @@
+/**
+ * The incidents page records each failure seen in practice, and the specs that reproduce one point back to it (#1691).
+ */
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -49,6 +52,7 @@ const tagged = (): Map<string, string[]> => {
   return byId;
 };
 
+/** Each entry gives its id as heading, when it was seen, a plain description, the specs that reproduce it and the issues it led to. */
 test('The docs incidents page has an entry per incident: its id, when it was observed, a description and the specs that reproduce it', () => {
   expect(existsSync(page)).toBe(true);
   const entries = sections(readFileSync(page, 'utf8'));
@@ -64,6 +68,7 @@ test('The docs incidents page has an entry per incident: its id, when it was obs
   }
 });
 
+/** The `incident()` helper tags a spec with its incident's metadata, and every tagged spec must be listed in that incident's entry, so the two can't drift apart. */
 test("A spec written for an observed failure carries its incident's id, observed time and a link to its entry", async () => {
   expect(existsSync(helper)).toBe(true);
   const { incident } = await import(helper);

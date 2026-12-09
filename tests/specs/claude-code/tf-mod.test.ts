@@ -1,3 +1,7 @@
+/**
+ * The core of tf's Claude Code mod: the pane it opens, how it starts tf's loop, and what it tells the model (#543). The
+ * other tf-mod-* specs each cover one feature on top of these.
+ */
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -19,6 +23,7 @@ const start = async (terminal: Parameters<typeof startClaude>[0], cols: number, 
   return { term, log };
 };
 
+/** The pane opens by itself in a wide enough terminal. The mod only reads: it sends nothing but GETs to GitHub. */
 test('It shows the state of main and the issues in a pane nobody asked for', async ({ terminal }) => {
   const { term, log } = await start(terminal, 160);
   await expectTerminal(term.getByText('tests running (plain)')).toBeVisible({ timeout: 15_000 });
@@ -28,6 +33,7 @@ test('It shows the state of main and the issues in a pane nobody asked for', asy
   expect(requestLog(log).filter(({ method, url }) => url.includes('api.github.com') && method !== 'GET')).toEqual([]);
 });
 
+/** At 100 columns the pane doesn't open unasked, so the slash command must still open it. */
 test('It opens the pane from /twilightfactory in a terminal too narrow to seat it unasked', async ({ terminal }) => {
   const { term } = await start(terminal, 100);
   term.submit('/twilightfactory');
@@ -37,6 +43,10 @@ test('It opens the pane from /twilightfactory in a terminal too narrow to seat i
 
 const toModel = ({ url, body }: { url: string; body: string }) => url.includes('/v1/messages') && body.includes('twilight factory');
 
+/**
+ * The mod adds tf's context to the session's prompt, so the model knows the repository and the commands to use without
+ * being told each time.
+ */
 test('It tells the model what tf is and how to read its state and file issues', async ({ terminal }) => {
   const { log, next } = await proxyRequests();
   const env = { ...proxyEnv('pr-pane/recent', log), GH_TOKEN: 'gho_mod' };
@@ -52,6 +62,7 @@ test('It tells the model what tf is and how to read its state and file issues', 
   expect(body).toContain('Keep replies short.');
 });
 
+/** Nothing in tf waits on Kevin, so the prompt tells the model to act and report instead of asking. */
 test('It tells the model to act without asking Kevin for permission', async ({ terminal }) => {
   const { log, next } = await proxyRequests();
   const env = { ...proxyEnv('pr-pane/recent', log), GH_TOKEN: 'gho_mod' };
@@ -74,6 +85,10 @@ const startLogged = (terminal: Parameters<typeof startClaude>[0]) => {
 
 const unit = (name: string) => (call: string[]) => call.some(arg => arg.startsWith(`--unit=${name}`));
 
+/**
+ * The unit is named for the repo, restarts on a clean exit, and stops once no session's unit wants it. Only GH_TOKEN is
+ * passed through by name.
+ */
 test("It starts tf's loop as a systemd user unit named for the repository, stopped once no unit wants it", async ({ terminal }) => {
   const { calls, cwd } = await startLogged(terminal);
   await expect
@@ -100,6 +115,7 @@ const holdsFocus = (term: ReturnType<typeof startClaude>, text: string) => () =>
   return cells.length > 0 && cells.every(({ row, col }) => term._getCharAt(row, col).reverse);
 };
 
+/** ctrl+x tab gives the pane the keys and rings the first row at once; Down moves the ring to the next issue. */
 test('It walks the issues in the pane with the arrow keys', async ({ terminal }) => {
   const { term } = await start(terminal, 160);
   await expectTerminal(term.getByText(/#90 /)).toBeVisible({ timeout: 15_000 });
@@ -111,6 +127,10 @@ test('It walks the issues in the pane with the arrow keys', async ({ terminal })
   await expect.poll(holdsFocus(term, '#90 Open since last week')).toBe(true);
 });
 
+/**
+ * ctrl+x tab rings the first row at once (#565), so no arrow is needed. The view shows the byline, the body to its last
+ * line, and each comment with its author and date.
+ */
 test('It opens the issue on Enter: its header, body and comments', async ({ terminal }) => {
   const { term } = await start(terminal, 160, 'claude-code/issue-view');
   await expectTerminal(term.getByText(/#91 /)).toBeVisible({ timeout: 15_000 });
@@ -125,6 +145,7 @@ test('It opens the issue on Enter: its header, body and comments', async ({ term
   await expectTerminal(term.getByText('Looks right to me')).toBeVisible();
 });
 
+/** A title that wrapped would push the next issue down a row and break the table's columns. */
 test('It cuts a long issue title to one row of the pane', async ({ terminal }) => {
   const { term } = await start(terminal, 160, 'tf-mod/long-title');
   await expectTerminal(term.getByText(/#90 /)).toBeVisible({ timeout: 15_000 });
@@ -134,12 +155,17 @@ test('It cuts a long issue title to one row of the pane', async ({ terminal }) =
   expect(term.getByText('further down the pane than it belongs').cells).toEqual([]);
 });
 
+/** An issue with an open pull request shows 🏷️ and a full dot; an unclaimed one shows an empty dot. */
 test("It heads each issue with the icon of its state in tf's issue machine", async ({ terminal }) => {
   const { term } = await start(terminal, 160, 'tf-mod/issue-states');
   await expectTerminal(term.getByText(/🏷️ +● #91 Open and in review/)).toBeVisible({ timeout: 15_000 });
   await expectTerminal(term.getByText(/◯ #90 Open since last week/)).toBeVisible();
 });
 
+/**
+ * The session's unit tails /dev/null until Claude Code's pid exits, and wants the loop's unit. It starts first, so the
+ * loop is wanted from the moment it starts and stops after the last session.
+ */
 test('It starts a unit that lives as long as this Claude Code process and wants the loop, so the loop stops after the last session exits', async ({
   terminal,
 }) => {
@@ -162,8 +188,10 @@ test('It starts a unit that lives as long as this Claude Code process and wants 
   expect(calls().findIndex(unit('tf-session-'))).toBeLessThan(calls().findIndex(unit('tf-run-')));
 });
 
-// #51 and #55 merged and edited specs. Test changes are checked in the review step instead (#747). The loop's journal
-// says GitHub changed three times, so the mod refreshes four times (#749).
+/**
+ * #51 and #55 merged and edited specs. Test changes are checked in the review step instead (#747). The loop's journal says
+ * GitHub changed three times, so the mod refreshes four times (#749).
+ */
 test('It starts no spec reviewer on a merged pull request that edits a spec', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const journal = loopJournal();
@@ -181,8 +209,10 @@ test('It starts no spec reviewer on a merged pull request that edits a spec', as
   expect(requestLog(log).filter(({ method, url }) => method === 'POST' && url.includes('/comments'))).toEqual([]);
 }, 60_000);
 
-// tf comments on an issue when it asks Kevin: on #90, whose agent's worktree is there with no agent in it. Red issue
-// #93 carries the same comment, but its fixer never waits on Kevin (#1481).
+/**
+ * tf comments on an issue when it asks Kevin: on #90, whose agent's worktree is there with no agent in it. Issue #93, for
+ * a failing main, carries the same comment, but its fixer never waits on Kevin (#1481).
+ */
 test('It shows the question icon on the issues tf asked Kevin about, and never on a red issue', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const env = { ...proxyEnv('tf-mod/needs-kevin', log), GH_TOKEN: 'gho_mod' };
@@ -195,6 +225,9 @@ test('It shows the question icon on the issues tf asked Kevin about, and never o
   expect(term.getByText(/🙋 +● #93 Main fails at aaa/).cells).toEqual([]);
 });
 
+/**
+ * A notice that names an issue, such as a conflict on #91, stays out of the chat, and raw journal lines like `main: STOP` never show.
+ */
 test("It shows tf's notices that name no issue in the chat, and leaves the rest out", async ({ terminal }) => {
   const { log } = await proxyRequests();
   const journal = path.join(mkdtempSync(path.join(tmpdir(), 'tf-journal-')), 'journal');
@@ -206,7 +239,10 @@ test("It shows tf's notices that name no issue in the chat, and leaves the rest 
   expect(term.getByText('main: STOP').cells).toEqual([]);
 });
 
-// #41 and #40 are open, then both close at once, and the loop's journal says GitHub changed (#749); #39 stays open.
+/**
+ * #41 and #40 are open, then both close at once, and the loop's journal says GitHub changed (#749); #39 stays open.
+ * COLORTERM is set so Claude Code draws the exact purple rather than the 256-colour palette's.
+ */
 test('It keeps a merged issue as a purple row, then fades it out of the pane', async ({ terminal }) => {
   const hold = 1500;
   const fade = 1500;
@@ -225,6 +261,7 @@ test('It keeps a merged issue as a purple row, then fades it out of the pane', a
   await expectTerminal(term.getByText(/#39 Stays open/)).toBeVisible();
 }, 40_000);
 
+/** pr-pane/many has 12 open issues, #112 down to #101, and all of them must show without scrolling. */
 test('It opens the pane tall enough to show every issue, not a third of the terminal', async ({ terminal }) => {
   // pr-pane/many has 12 open issues, #112 down to #101.
   const { term } = await start(terminal, 160, 'pr-pane/many');
@@ -232,6 +269,7 @@ test('It opens the pane tall enough to show every issue, not a third of the term
   await expectTerminal(term.getByText(/#101 /)).toBeVisible();
 });
 
+/** `a` in the issue view adds .worktrees/issue-91 and sends the agent its task with the issue's URL. */
 test('It starts an agent on the open issue from its start agent button, in a worktree of its own', async ({ terminal }) => {
   const { log, next } = await proxyRequests();
   const cwd = gitRepo();

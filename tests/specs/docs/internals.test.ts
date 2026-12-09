@@ -1,3 +1,6 @@
+/**
+ * The internals section of the docs site, built from a fixture tests folder so the spec doesn't depend on the real suite (#1526).
+ */
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -34,6 +37,7 @@ const pages: Record<string, string[]> = {
   'budget/launch': ['tf launches in under a second'],
 };
 
+/** Each spec file gets one page at its folder path, with its describes and tests in source order and a link to the file on GitHub. The pages link to each other by folder. */
 test('The docs site has an internals page per spec, grouped by its folder, listing its tests in order', { timeout: 120_000 }, () => {
   const tests = mkdtempSync(path.join(tmpdir(), 'tf-docs-specs-'));
   for (const [file, source] of Object.entries(specs)) {

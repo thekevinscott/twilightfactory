@@ -1,8 +1,9 @@
+/** `tf status`: the text the chat reads to answer "what's going on" (#543). */
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { expect, test } from 'vitest';
 
-// What the chat reads to answer "what's going on": the same lines Pi's tf_status tool returns.
+/** The same lines Pi's tf_status tool returns, read from the loop with no write to GitHub. */
 test('It prints the state, the open issues, the pull requests and the runs on main', async () => {
   const { log } = await proxyRequests();
   const cwd = gitRepo();

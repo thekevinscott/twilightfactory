@@ -1,3 +1,4 @@
+/** An expanded epic hides its closed sub-issues behind a toggle row (#1834). */
 import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
@@ -15,8 +16,10 @@ const holdsFocus = (term: Term, text: string) => () => {
   return cells.length > 0 && cells.every(({ row, col }) => term._getCharAt(row, col).reverse);
 };
 
-// The pr-pane/epics fixture: epic #120 with sub-issues #121 and #122 (open) and #123 (closed), then plain issue #90.
-// Under an expanded epic, the first row shows or hides its closed sub-issues; collapsing the epic forgets it (#1834).
+/**
+ * The pr-pane/epics fixture has epic #120 with open #121 and #122 and closed #123, then plain issue #90. Under an
+ * expanded epic, the first row shows or hides its closed sub-issues; collapsing the epic forgets the choice (#1834).
+ */
 test("An epic's first row toggles its closed sub-issues, and collapsing the epic hides them again", async ({ terminal }) => {
   const { log } = await proxyRequests();
   const env = { ...proxyEnv('pr-pane/epics', log), GH_TOKEN: 'gho_epics' };

@@ -1,3 +1,4 @@
+/** Mouse clicks and Enter on the pane's issue list (#969). */
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall';
@@ -24,7 +25,10 @@ const click = async (term: Term, text: string) => {
   term.write(`\x1b[<0;${col + 1};${row + 1}m`);
 };
 
-// The pr-pane/epics fixture: epic #120 first, plain issue #90 last. Claude Code reports clicks only in fullscreen.
+/**
+ * The pr-pane/epics fixture lists epic #120 first and plain issue #90 last, so Enter opening #90 shows the click moved
+ * the selection, not just the ring. Claude Code reports clicks only in fullscreen (#969).
+ */
 test('Enter after a click on an issue row opens the clicked issue', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const env = { ...proxyEnv('pr-pane/epics', log), GH_TOKEN: 'gho_epics', CLAUDE_CODE_NO_FLICKER: '1' };

@@ -1,3 +1,7 @@
+/**
+ * Specs for fixPassed, which tells whether main's head is the latest fix's code and that fix's own run passed, so main counts as green without a new run
+ * (#498).
+ */
 import { expect, test } from 'vitest';
 import * as gh from '../src/index.js';
 
@@ -55,32 +59,40 @@ const fixes = [
   pull(4, null, ['run-ci'], 'yyy'),
 ];
 
+/** The fix's run on the same tree is proof enough, so main skips a duplicate run. */
 test("fixPassed is true when the latest fix's own run passed on main's head code", async () => {
   const github = fake(fixes, { fff: [apiRun(6, 'fff', 'completed', 'success')] });
   expect(await gh.fixPassed(github, repo, 'mmm')).toBe(true);
 });
 
+/** A failed fix run proves nothing, so main still needs its own. */
 test("fixPassed is false when the latest fix's own run failed", async () => {
   const github = fake(fixes, { fff: [apiRun(6, 'fff', 'completed', 'failure')] });
   expect(await gh.fixPassed(github, repo, 'mmm')).toBe(false);
 });
 
+/** A run still going hasn't passed yet. */
 test("fixPassed is false while the latest fix's own run is going", async () => {
   const github = fake(fixes, { fff: [apiRun(6, 'fff', 'in_progress', null)] });
   expect(await gh.fixPassed(github, repo, 'mmm')).toBe(false);
 });
 
+/** The fix's run only counts for main when main's head holds the same code. */
 test("fixPassed is false when main's head is not the latest fix's code", async () => {
   const github = fake([pull(1, '2026-12-01T00:00:00Z', ['run-ci'], 'ooo')], { ooo: [apiRun(6, 'ooo', 'completed', 'success')] });
   expect(await gh.fixPassed(github, repo, 'mmm')).toBe(false);
 });
 
+/** With nothing to borrow from, main needs its own run. */
 test('fixPassed is false with no merged fix', async () => {
   const github = fake([pull(3, '2026-12-03T00:00:00Z', [], 'fff')], { fff: [apiRun(6, 'fff', 'completed', 'success')] });
   expect(await gh.fixPassed(github, repo, 'mmm')).toBe(false);
 });
 
-// Listing every closed pull request ran to megabytes, and once stalled the state read past the mod's 30s limit (#836).
+/**
+ * Listing every closed pull request ran to megabytes and once stalled the state read past the mod's 30s limit, so the query asks only for merged run-ci
+ * ones (#836).
+ */
 test('fixPassed asks GitHub only for merged run-ci pull requests', async () => {
   const asked: string[] = [];
   const github = fake(fixes, { fff: [apiRun(6, 'fff', 'completed', 'success')] }, asked);

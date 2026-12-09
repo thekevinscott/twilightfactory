@@ -1,3 +1,7 @@
+/**
+ * The status row as the top stop of the pane, whose menu lets Kevin dispatch a plain or measured tests run on main by
+ * hand (#163).
+ */
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -39,6 +43,7 @@ const toStatus = (term: Term) => {
   }
 };
 
+/** The status row is one more stop above the issues, and Down goes back to them. */
 test('Up past the oldest row highlights the status row', async ({ terminal }) => {
   const { term } = await pane(terminal);
   toStatus(term);
@@ -49,6 +54,7 @@ test('Up past the oldest row highlights the status row', async ({ terminal }) =>
   expect(reversed(term, 'tests running')).toBe(false);
 });
 
+/** The menu offers both kinds of run. Closing it must not dispatch anything. */
 test('Enter on the status row opens a menu of runs, and Esc closes it without dispatching', async ({ terminal }) => {
   const { term, requests } = await pane(terminal);
   toStatus(term);
@@ -61,6 +67,7 @@ test('Enter on the status row opens a menu of runs, and Esc closes it without di
   expect(requestLog(requests.log).filter(isDispatch)).toEqual([]);
 });
 
+/** The pick becomes a workflow dispatch on main with its kind, and tf says it started one. */
 test('Picking a run dispatches tests.yml on main and says so', async ({ terminal }) => {
   const { term, requests } = await pane(terminal);
   toStatus(term);

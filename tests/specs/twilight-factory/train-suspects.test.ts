@@ -1,3 +1,7 @@
+/**
+ * Which pull requests ride the regular train while a fix train is testing some of them (#1804). Fix trains are found from git refs,
+ * so tf stores nothing.
+ */
 import { execFile } from 'node:child_process';
 import { mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -31,6 +35,7 @@ const repo = async () => {
   return { dir, one, two };
 };
 
+/** A pull request already in an open fix train stays off the regular train, so one suspect isn't tested in two batches. */
 test('It leaves a pull request in an open fix train out of the regular train', async () => {
   const { dir, one, two } = await repo();
   expect(
@@ -41,6 +46,7 @@ test('It leaves a pull request in an open fix train out of the regular train', a
   ).toEqual([2]);
 });
 
+/** A new push to a suspect doesn't free it while its fix train is still open. */
 test('It keeps a pushed-to suspect out while its fix train is open', async () => {
   const { dir, two } = await repo();
   await git(dir, 'checkout', '-q', 'pr-1');
@@ -54,6 +60,7 @@ test('It keeps a pushed-to suspect out while its fix train is open', async () =>
   ).toEqual([2]);
 });
 
+/** Once the fix train's ref is gone, the suspect's new commits join the regular train. */
 test("It lets a suspect's new commits ride the regular train once its fix train resolves", async () => {
   const { dir, two } = await repo();
   await git(dir, 'checkout', '-q', 'pr-1');
@@ -68,6 +75,7 @@ test("It lets a suspect's new commits ride the regular train once its fix train 
   ).toEqual([1, 2]);
 });
 
+/** A fix train that landed on `main` no longer holds its pull requests back. */
 test("It lets a pull request ride once its fix train's commits land on main", async () => {
   const { dir, two } = await repo();
   await git(dir, 'update-ref', 'refs/remotes/origin/main', 'refs/remotes/origin/train-fix-7');

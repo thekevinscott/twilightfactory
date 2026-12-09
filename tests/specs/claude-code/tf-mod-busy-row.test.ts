@@ -1,3 +1,4 @@
+/** The x key marks an issue row as busy before tf's loop answers (#1070). */
 import { type ChildProcess, spawn, spawnSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -46,7 +47,10 @@ afterEach(() => {
   }
 });
 
-// x waits on tf's loop before it closes anything; a stopped loop holds it there, so the row must already show the close is under way (#1070).
+/**
+ * x waits on tf's loop before it closes anything; a stopped loop holds it there, so the row must already show the
+ * close is under way (#1070).
+ */
 test("x marks the row at once, before tf's loop answers, and the mark clears once the close lands", async ({ terminal }) => {
   const { log } = await proxyRequests();
   const cwd = gitRepo();

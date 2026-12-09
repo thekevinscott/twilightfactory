@@ -1,3 +1,6 @@
+/**
+ * tf runs its loop in a checkout of any repository, here thekevinbot/sample-repo, and never reaches for its own (#1118).
+ */
 import { type ChildProcess, spawn } from 'node:child_process';
 import { afterEach, expect, test } from 'vitest';
 
@@ -22,6 +25,7 @@ const ownRepo = (log: string) =>
     .map(({ url }) => url)
     .filter(url => url.includes('thekevinscott/twilightfactory'));
 
+/** The dispatch goes to sample-repo, and no request names thekevinscott/twilightfactory, which was hard-coded before (#1118). */
 test('It dispatches the tests on main of the repository it runs in', async () => {
   const requests = await run('run/sample-repo-due');
   const dispatch = await requests.next(
@@ -31,6 +35,7 @@ test('It dispatches the tests on main of the repository it runs in', async () =>
   expect(ownRepo(requests.log)).toEqual([]);
 });
 
+/** Auto-merge goes to sample-repo's pull request, with no request to tf's own repository. */
 test('It turns on auto-merge for an open pull request of the repository it runs in', async () => {
   const requests = await run('run/sample-repo-pr');
   const mutation = await requests.next(

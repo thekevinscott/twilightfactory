@@ -1,3 +1,7 @@
+/**
+ * The model waterfall: tf starts an agent on the first model in its list that can run, and falls back down the list when one is out
+ * of tokens (#1357).
+ */
 import { expect, test } from 'vitest';
 import { waterfall } from '../../../../packages/twilight-factory/src/model-waterfall.ts';
 
@@ -19,18 +23,24 @@ const starter = (down: string[]) => {
   return { tried, start };
 };
 
+/** With the first model up, tf uses it and tries no other. */
 test('It starts the agent on the first model when that one runs', async () => {
   const { tried, start } = starter([]);
   expect(await waterfall(MODELS, start, cannotRun)).toEqual({ model: 'openai/codex-astra', result: 'agent on openai/codex-astra' });
   expect(tried).toEqual(['openai/codex-astra']);
 });
 
+/** Each model that can't run passes the start to the next one down. */
 test("It falls back down the list while a model can't run", async () => {
   const { tried, start } = starter(['openai/codex-astra', 'anthropic/claude-opus-5-5']);
   expect(await waterfall(MODELS, start, cannotRun)).toEqual({ model: 'local/qwen', result: 'agent on local/qwen' });
   expect(tried).toEqual(MODELS);
 });
 
+/**
+ * Only a model being unable to run falls through. Any other error, such as a missing worktree, stops at once instead of being
+ * retried on every model.
+ */
 test("It stops on a failure that isn't the model being unable to run", async () => {
   const tried: string[] = [];
   const start = async (model: string) => {
@@ -41,6 +51,7 @@ test("It stops on a failure that isn't the model being unable to run", async () 
   expect(tried).toEqual(['openai/codex-astra']);
 });
 
+/** When the whole list is down, the error names each model and why it failed, so the cause is plain. */
 test('It names every model it tried when none can run', async () => {
   const { start } = starter(MODELS);
   await expect(waterfall(MODELS, start, cannotRun)).rejects.toThrow(
@@ -48,6 +59,7 @@ test('It names every model it tried when none can run', async () => {
   );
 });
 
+/** tf stores no state, so a model that was down last time gets tried again first on the next start. */
 test('It tries the list from the top on every start, keeping nothing between them', async () => {
   const down = ['openai/codex-astra'];
   const { tried, start } = starter(down);

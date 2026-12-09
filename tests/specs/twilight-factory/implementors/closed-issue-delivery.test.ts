@@ -1,9 +1,12 @@
+/**
+ * An issue closed after its agent finished is stopped, never delivered (#1497). gh's events report the close (#1510).
+ */
 import path from 'node:path';
 import { expect, test } from 'vitest';
 import { issueAgent } from '../../../../packages/twilight-factory/src/implementors/issue.ts';
 import { checkout, commitChange, fakeGitHub, git, repo } from './fakes.ts';
 
-// #1497: an issue closed after its agent finished is stopped, never delivered. gh's events report the close (#1510).
+/** An issue closed as not planned still got a PR from its agent's commits. DELIVER now checks the issue first and does nothing. */
 test("The issue's DELIVER neither pushes nor opens a PR once the issue is closed", async () => {
   const { cwd, origin } = checkout();
   const dir = path.join(cwd, '.worktrees', 'issue-12');

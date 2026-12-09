@@ -1,3 +1,6 @@
+/**
+ * The `a` key on an issue row starts an agent on that issue, and tf keeps it going until a PR fixes the issue (#303). Each spec drives a real tf in a terminal against a GitHub fixture and a fake model.
+ */
 import { execFileSync } from 'node:child_process';
 import { cpSync, existsSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -61,7 +64,7 @@ const selectNewest = async (terminal: Parameters<typeof startTf>[0], fixture: st
   return term;
 };
 
-// The fake model's first turn runs `sleep 5` and its second stops. #91's fix PR #95 has merged, so the agent is done.
+/** The agent's task names the issue, and the row's 🟡 shows it is at work. The fake model's first turn runs `sleep 5` and its second stops; #91's fix PR #95 has merged, so the agent is done. */
 test('a on an issue row starts an agent on that issue and marks the row 🟡 while it works', async ({ terminal }) => {
   const requests = await proxyRequests();
   const term = await selectNewest(terminal, 'issue-agent/working', requests.log, 'gho_issue_agent_start');
@@ -72,6 +75,7 @@ test('a on an issue row starts an agent on that issue and marks the row 🟡 whi
   expect(conversation(first).task).toContain(ISSUE_URL);
 }, 45_000);
 
+/** A second `a` must not start a second agent on the same issue. Only one session starts, and the row goes back to ● when the first one ends. */
 test('a again on an issue that already has an agent starts nothing', async ({ terminal }) => {
   const requests = await proxyRequests();
   const term = await selectNewest(terminal, 'issue-agent/working', requests.log, 'gho_issue_agent_twice');
@@ -83,12 +87,14 @@ test('a again on an issue that already has an agent starts nothing', async ({ te
   expect(sessionStarts(requests.log)).toHaveLength(1);
 }, 45_000);
 
+/** The key hint is how Kevin learns the key exists, so it shows whenever an issue row is selected. */
 test('The bottom rule shows the a key while an issue row is selected', async ({ terminal }) => {
   const requests = await proxyRequests();
   const term = await selectNewest(terminal, 'issue-agent/working', requests.log, 'gho_issue_agent_hint');
   await expectTerminal(term.getByText('a agent')).toBeVisible();
 });
 
+/** Each agent works in its own worktree named after the issue, so agents on different issues never share files. */
 test('a starts the agent in its own worktree, .worktrees/issue-<N> on branch issue-<N>', async ({ terminal }) => {
   const requests = await proxyRequests();
   const cwd = gitRepo();
@@ -100,7 +106,7 @@ test('a starts the agent in its own worktree, .worktrees/issue-<N> on branch iss
   expect(execFileSync('git', ['branch', '--show-current'], { cwd: dir, encoding: 'utf8' }).trim()).toBe('issue-91');
 }, 45_000);
 
-// The fake model stops on every turn, so each session ends after one request, and no pull request fixes #91.
+/** An agent that stops before a PR fixes the issue is replaced, and the new one is told why. The fake model stops on every turn, so each session ends after one request. */
 test('When the agent ends without a PR that fixes the issue, tf starts a new agent in its worktree', async ({ terminal }) => {
   const requests = await proxyRequests();
   const term = await selectNewest(terminal, 'issue-agent/no-pr', requests.log, 'gho_issue_agent_no_pr');
@@ -112,7 +118,7 @@ test('When the agent ends without a PR that fixes the issue, tf starts a new age
   expect(message).toContain('#91');
 }, 60_000);
 
-// The worktree outlives tf, so an agent tf no longer runs is replaced without a second `a`.
+/** The worktree outlives tf, so an agent tf no longer runs is replaced without a second `a`. The new one is told to take over. */
 test('On start, tf starts a new agent in an issue worktree it finds with no agent at work', async ({ terminal }) => {
   const requests = await proxyRequests();
   const cwd = gitRepo();
@@ -123,7 +129,7 @@ test('On start, tf starts a new agent in an issue worktree it finds with no agen
   expect(conversation(first).task).toContain('take over');
 }, 45_000);
 
-// Open PR #95 from issue-91 fixes #91, and its pr-tests.yml run 12 at its head failed.
+/** A failing run on the agent's PR starts a new agent with the run's link and the PR number. Here open PR #95 from issue-91 fixes #91, and its pr-tests.yml run 12 at its head failed. */
 test("When the agent's PR goes red, tf starts a new agent with that run", async ({ terminal }) => {
   const requests = await proxyRequests();
   const term = await selectNewest(terminal, 'issue-agent/pr-run-red', requests.log, 'gho_issue_agent_pr_red');
@@ -138,6 +144,7 @@ test("When the agent's PR goes red, tf starts a new agent with that run", async 
 const isAsk = ({ method, url, body }: { method: string; url: string; body: string }) =>
   method === 'POST' && url.endsWith('/issues/91/comments') && body.includes('<!-- tf:asked -->');
 
+/** After three restarts tf stops and asks Kevin once on the issue, so a hopeless issue doesn't spend agent turns forever. Later refreshes start no agent and post no second ask. */
 test('After three new agents without a green PR, tf comments on the issue and starts no more', async ({ terminal }) => {
   const requests = await proxyRequests();
   const term = await selectNewest(terminal, 'issue-agent/no-pr', requests.log, 'gho_issue_agent_cap');
@@ -159,8 +166,7 @@ test('After three new agents without a green PR, tf comments on the issue and st
   expect(requestLog(requests.log).filter(isAsk)).toHaveLength(1);
 }, 90_000);
 
-// #514: the issue list shows an issue whose agents ran out of tries as needing Kevin.
-// #91's comments already hold tf's ask, so tf finds its worktree and starts no agent.
+/** The issue list shows an issue whose agents ran out of tries as needing Kevin (#514). #91's comments already hold tf's ask, so tf finds its worktree and starts no agent. */
 test('Once tf asks Kevin about an issue whose agents got no green PR, its row shows 🙋', async ({ terminal }) => {
   const requests = await proxyRequests();
   const cwd = gitRepo();

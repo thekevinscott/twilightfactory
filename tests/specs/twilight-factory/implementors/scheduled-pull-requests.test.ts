@@ -1,3 +1,6 @@
+/**
+ * A scheduled run's pull request is looked up in gh's issue-to-PR map, which reads again only after a pull request event, never per tick (#1468).
+ */
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, test } from 'vitest';
@@ -5,12 +8,10 @@ import * as gh from '../../../../packages/gh/src/index.ts';
 import { scheduledStep } from '../../../../packages/twilight-factory/src/scheduled-agents.ts';
 import { checkout, fakeGitHub, git, repo } from './fakes.ts';
 
-// #1468: a scheduled run's pull request is looked up in gh's issue-to-PR map, which reads again only after a pull
-// request event, never per tick.
-
 const STATE_FILE = '.state/scheduled/agent.json';
 const QA = { name: 'qa', cron: '0 3 * * *', label: 'qa' };
 
+/** Three ticks with the run's PR open send no `head=` pull list and only the one map read. Per-tick reads would spend the rate limit tf shares with every agent. */
 test("While a run's pull request is open, its ticks read no pull request list of their own", async () => {
   const { cwd } = checkout();
   const nodes: { number: number; headRefName: string; headRefOid: string; [key: string]: unknown }[] = [];

@@ -1,3 +1,4 @@
+/** How the pane shows a tf that crashes on load (#694). */
 import { cpSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -19,6 +20,10 @@ const crashingTf = () => {
   return path.join(pkg, 'mod');
 };
 
+/**
+ * The status row keeps a short fixed label and the error goes to its own rows below; Node's version line is noise to
+ * Kevin (#694).
+ */
 test("It shows a tf crash in the status row as 'tf crashed', its error only in the error rows, and not Node's version", async ({ terminal }) => {
   const { log } = await proxyRequests();
   const env = { ...proxyEnv('pr-pane/recent', log), GH_TOKEN: 'gho_mod' };

@@ -145,7 +145,7 @@ const askClaude = async (checkout: string, req: IncomingMessage, res: ServerResp
 const FILES_PAGE = /^\/files(?:\/|$)/;
 const SYSTEM_PAGE = /^\/system\/?$/;
 
-// `/api/files/<path>` is a folder or file at main's head, drawn for the file browser (#1629).
+// `/api/files/<path>` is a folder or file at main's head, read by the files page's VS Code (#1629, #1965).
 const answerFiles = async (checkout: string, req: IncomingMessage, res: ServerResponse) => {
   if (req.method !== 'GET') {
     return json(res, 405, {});
@@ -156,8 +156,7 @@ const answerFiles = async (checkout: string, req: IncomingMessage, res: ServerRe
     return json(res, 404, {});
   }
   const repo = await githubRepo(checkout);
-  const { renderEntry } = await import('./render-source.js');
-  return json(res, 200, { repo: repo.split('/').at(-1), ...(await renderEntry(entry)) });
+  return json(res, 200, { repo: repo.split('/').at(-1), ...entry });
 };
 
 // `/api/reviews` lists the review files; `/api/reviews/<hash>/<image>` serves an image beside one;
@@ -181,7 +180,7 @@ const reviewApi = (checkout: string): Plugin => ({
       }
       fromLoop(checkout, 'GET', '/system').then(body => json(res, 200, body), failed(res));
     });
-    // Every `/files/<path>` is the one file browser page, which reads its path from the URL.
+    // Every `/files/<path>` is the one files page, which opens the file its URL names.
     server.middlewares.use((req: IncomingMessage, _res: ServerResponse, next: () => void) => {
       const { pathname } = new URL(req.url ?? '/', 'http://tf');
       if (FILES_PAGE.test(pathname)) {

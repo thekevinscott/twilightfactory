@@ -1,3 +1,7 @@
+/**
+ * The Issue tab of the mod's issue view shows the issue's GitHub URL, so Kevin can open it in a browser from the pane
+ * (#1091).
+ */
 import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
@@ -14,6 +18,7 @@ const holdsFocus = (term: ReturnType<typeof startClaude>, text: string) => () =>
   return cells.length > 0 && cells.every(({ row, col }) => term._getCharAt(row, col).reverse);
 };
 
+/** Opens issue #91 from the pane and finds its full URL under the body, on the tab that opens first. */
 test('The Issue tab shows the issue URL (#1091)', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const term = startClaude(terminal, { mod, env: { ...proxyEnv('claude-code/issue-view', log), GH_TOKEN: 'gho_mod' }, cols: 160, cwd: gitRepo() });

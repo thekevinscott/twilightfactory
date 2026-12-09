@@ -1,11 +1,12 @@
+/**
+ * A review card says plainly what it targets: the pull request, the commit or the file, each linked to GitHub (#1503).
+ */
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, test } from 'vitest';
 import { listReviewFiles } from '../../../../packages/twilight-factory/src/review-files.ts';
-
-// #1503: a review card says plainly what it targets: the pull request, the commit or the file, linked to GitHub.
 
 const site = new URL('../../../../packages/twilight-factory/review-site/', import.meta.url);
 
@@ -36,6 +37,10 @@ const flag = (extra: Record<string, unknown>) => ({
   ...extra,
 });
 
+/**
+ * Kevin reads a card without opening the TOML, so the target shows as a GitHub link with its number, subject or path,
+ * and the old "target" row is gone. Subjects are escaped so commit text can't inject markup.
+ */
 test('A review card names its pull request, commit or file and links each to GitHub, with source and commit linked too', async () => {
   const card = await loadCard();
   expect(card).toBeTypeOf('function');
@@ -72,6 +77,10 @@ const review = (cwd: string, hash: string, target: string, commit: string) => {
   );
 };
 
+/**
+ * The card gets its pull request number and title from the merge commit that brought the flagged commit into main. A
+ * commit no merge reached gets no subject and no pull request.
+ */
 test('Listed review files carry the repository, the commit subject and the pull request that merged the commit', async () => {
   const cwd = mkdtempSync(path.join(tmpdir(), 'tf-review-target-'));
   git(cwd, 'init', '-q', '-b', 'main');

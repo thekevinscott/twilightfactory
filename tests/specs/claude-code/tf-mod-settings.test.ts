@@ -1,3 +1,7 @@
+/**
+ * A settings button at the status row's right end opens a popover of the checkout's .twilightfactory/state.json, over
+ * the list as the status menu's is (#1004, #950). Kevin changes tf's settings there without editing the file.
+ */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -5,9 +9,6 @@ import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
 import { expect, vi } from 'vitest';
 import { startClaude } from '../../claude-code.ts';
-
-// #1004: a settings button at the status row's right end opens a popover of the checkout's .twilightfactory/state.json,
-// over the list as the status menu's is (#950).
 
 const COLS = 160;
 
@@ -76,12 +77,14 @@ const rowOf = (term: Term, text: string) => term.getByText(text).cells[0]?.row;
 const start = (terminal: Parameters<typeof startClaude>[0], cwd: string, log: string) =>
   startClaude(terminal, { mod, env: { ...proxyEnv('claude-code/issue-row-robot-long', log), GH_TOKEN: 'gho_mod' }, cols: COLS, cwd });
 
+/** The scheduled agents' robot button arrived later and sits between release and ⚙ (#1239), so ⚙ stays last. */
 test('The status row ends in a settings button, right of release and the robot button (#1239)', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const term = start(terminal, withSettings(), log);
   await expectTerminal(term.getByText(/tests running \(plain\) +review +release +🤖 +⚙/)).toBeVisible({ timeout: 15_000 });
 }, 60_000);
 
+/** The popover draws over the list, so #90 stays on its row, and Esc hands the ring back to ⚙. */
 test('Enter on the settings button opens a popover of each setting over the list, and Esc in it closes it and rings ⚙', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const term = start(terminal, withSettings({ theme: 'light' }), log);
@@ -97,7 +100,7 @@ test('Enter on the settings button opens a popover of each setting over the list
   await until(ringHolds(term, /^⚙$/));
 }, 60_000);
 
-// #1084: auto-pickup is listed before it is ever set, as a toggle Enter flips.
+/** auto-pickup is listed before it is ever set, as a toggle Enter flips (#1084). Flipping it writes the file the loop reads. */
 test('With no settings yet, the settings popover shows auto-pickup off, and Enter on it turns it on in state.json', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const cwd = withSettings();
@@ -118,8 +121,10 @@ const popoverRow = (term: Term, row: number, text: string) =>
   new RegExp(`│(?<inner>[^│]*${text}[^│]*)│`, 'u').exec(Array.from({ length: COLS }, (_, col) => term._getCharAt(row, col).data || ' ').join(''))?.groups
     ?.inner;
 
-// #1452: the toggle row fills the popover, so the long issue title beneath does not show through, and its value is a
-// toggle at the right edge.
+/**
+ * The toggle row fills the popover, so the long issue title beneath does not show through, and its value is a toggle at
+ * the right edge (#1452).
+ */
 test('The settings popover draws auto-pickup as a toggle at the right edge, over the row beneath', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const term = start(terminal, withSettings({ 'auto-pickup': true }), log);
@@ -129,7 +134,7 @@ test('The settings popover draws auto-pickup as a toggle at the right edge, over
   await vi.waitFor(() => expect(popoverRow(term, row ?? -1, 'auto-pickup')).toMatch(/^auto-pickup +━● on$/), { timeout: 15_000 });
 }, 60_000);
 
-// Left and right move the input's cursor: "drak" is fixed to "dark" in place.
+/** Left and right move the input's cursor: "drak" is fixed to "dark" in place. Enter saves the edited value. */
 test('A value edited in the settings popover is written to state.json', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const cwd = withSettings({ theme: 'light' });

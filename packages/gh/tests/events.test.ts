@@ -1,3 +1,4 @@
+/** Specs for GH, the event source that polls GitHub and takes webhooks, with a queue and dedupe, so tf learns of changes as events (#61). */
 import { Webhooks } from '@octokit/webhooks';
 import { expect, test, vi } from 'vitest';
 import type * as gh from '../src/index.js';
@@ -8,6 +9,7 @@ const sleep = (ms: number) =>
     setTimeout(resolve, ms);
   });
 
+/** Watching starts with the first listener, so unused event families cost no requests. */
 test('nothing is polled until something listens', async () => {
   const { hub, requests } = setup();
   await sleep(30);
@@ -18,6 +20,7 @@ test('nothing is polled until something listens', async () => {
   expect(requests[0]?.url).toBe(listUrl);
 });
 
+/** A new listener gets current state right away instead of after a full interval. */
 test('the first poll runs at once, without waiting an interval', async () => {
   const { hub, requests } = setup({ interval: 3_600_000 });
   // One watcher's type: "pull_request" also covers conflicted, whose watcher polls at once too.
@@ -27,6 +30,7 @@ test('the first poll runs at once, without waiting an interval', async () => {
   expect(requests[0]?.url).toBe(listUrl);
 });
 
+/** The bare family name catches every action, for listeners that just need to know something changed. */
 test('pull_request hears every pull request change', async () => {
   const { hub } = setup();
   const seen: gh.GitHubEvent[] = [];
@@ -39,6 +43,7 @@ test('pull_request hears every pull request change', async () => {
   expect(seen.map(({ type }) => type)).toEqual(['pull_request.opened', 'pull_request.edited', 'pull_request.closed']);
 });
 
+/** A listener for one action hears only that action. */
 test('pull_request.opened hears only creations', async () => {
   const { hub } = setup();
   const seen: gh.GitHubEvent[] = [];
@@ -50,6 +55,7 @@ test('pull_request.opened hears only creations', async () => {
   expect(seen).toEqual([{ type: 'pull_request.opened', via: 'webhook', key: '2', data: data(pull(2)) }]);
 });
 
+/** A webhook triggers a follow-up read only for families someone listens to. */
 test('a webhook for a family nobody listens to fetches nothing', async () => {
   const { hub, requests } = setup();
   hub.on('pull_request.opened', () => undefined);
@@ -59,6 +65,7 @@ test('a webhook for a family nobody listens to fetches nothing', async () => {
   expect(requests).toEqual([]);
 });
 
+/** Polling ends when nobody listens, so a stopped watcher costs nothing. */
 test('unsubscribing the last listener stops polling', async () => {
   const { hub, requests, polls } = setup();
   const off = hub.on('pull_request', () => undefined);
@@ -72,6 +79,7 @@ test('unsubscribing the last listener stops polling', async () => {
   expect(requests.length).toBe(before);
 });
 
+/** GitHub may send the same webhook twice. Handlers must not act twice on it. */
 test('a redelivered webhook fires once', async () => {
   const { hub } = setup();
   const seen: gh.GitHubEvent[] = [];
@@ -82,6 +90,7 @@ test('a redelivered webhook fires once', async () => {
   expect(seen).toHaveLength(1);
 });
 
+/** Handlers never overlap, so state machines see events in the order they came. */
 test('handlers run one at a time in arrival order', async () => {
   const { hub } = setup();
   const log: string[] = [];
@@ -96,6 +105,7 @@ test('handlers run one at a time in arrival order', async () => {
   expect(log).toEqual(['start 8', 'end 8', 'start 9', 'end 9']);
 });
 
+/** Sending the ETag lets GitHub answer 304 for free, which keeps polls off the rate limit. */
 test('an unchanged poll sends the etag back', async () => {
   const { hub, state, requests, polls } = setup();
   state.pulls = [pull(10)];
@@ -106,6 +116,7 @@ test('an unchanged poll sends the etag back', async () => {
   expect(requests[1]?.ifNoneMatch).not.toBeNull();
 });
 
+/** Only GitHub can send webhooks, so a forged one is dropped. */
 test('a webhook with a bad signature is rejected and fires nothing', async () => {
   const { hub } = setup();
   const seen: gh.GitHubEvent[] = [];
@@ -116,6 +127,7 @@ test('a webhook with a bad signature is rejected and fires nothing', async () =>
   expect(seen).toEqual([]);
 });
 
+/** One handler throwing must not stop tf hearing later events. */
 test('a failing handler is reported and later events still run', async () => {
   const onError = vi.fn();
   const { hub } = setup({ onError });
@@ -133,6 +145,7 @@ test('a failing handler is reported and later events still run', async () => {
   expect(seen).toHaveLength(2);
 });
 
+/** A repo with no webhook secret still gets events, by poll. */
 test('without a secret it still polls', async () => {
   const { hub, state, polls } = setup({ secret: undefined });
   const seen: gh.GitHubEvent[] = [];
@@ -144,6 +157,7 @@ test('without a secret it still polls', async () => {
   expect(seen[0]).toMatchObject({ key: '15', via: 'poll' });
 });
 
+/** Webhooks can't be checked without a secret, so none are taken. */
 test('without a secret it refuses webhooks', async () => {
   const { hub } = setup({ secret: undefined });
   const seen: gh.GitHubEvent[] = [];

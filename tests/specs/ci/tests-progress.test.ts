@@ -1,3 +1,6 @@
+/**
+ * Each test shard posts its progress as a GitHub check run, so a run shows how far it got and which tests failed before it ends (#1025).
+ */
 import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -27,7 +30,9 @@ const recorder = (fail = false) => {
 const env = { GITHUB_TOKEN: 'token', GITHUB_SHA: 'abc123', GITHUB_REPOSITORY: 'owner/repo' };
 const progress = (done: number, total: number, failed: string[] = [], finished = false) => ({ done, total, failed, finished, ok: failed.length === 0 });
 
+/** The poster script and the vitest reporter that feeds it, plus their wiring in tests.yml. */
 describe('Each test shard reports its progress as a check run (#1025)', () => {
+  /** The first update opens one check run per shard, on the commit being tested. */
   test('It creates a check run named for the shard on the commit under test', async () => {
     const { calls, fetch } = recorder();
     const poster = createPoster({ shard: '3/8', env, fetch, log: () => undefined, now: () => 0 });
@@ -41,6 +46,7 @@ describe('Each test shard reports its progress as a check run (#1025)', () => {
     ]);
   });
 
+  /** Updates are throttled to one every 5 seconds to stay inside the shared GitHub rate limit. */
   test('It updates the title and lists failed tests, at most once every 5 seconds', async () => {
     const { calls, fetch } = recorder();
     let clock = 0;
@@ -58,6 +64,7 @@ describe('Each test shard reports its progress as a check run (#1025)', () => {
     });
   });
 
+  /** The final update always goes out, so a check run never sits in progress after its shard ends. */
   test('It completes the check run when the shard ends, whatever the throttle says', async () => {
     const { calls, fetch } = recorder();
     const poster = createPoster({ shard: '1/8', env, fetch, log: () => undefined, now: () => 0 });
@@ -71,6 +78,7 @@ describe('Each test shard reports its progress as a check run (#1025)', () => {
     expect(green.calls.at(-1)?.body).toMatchObject({ status: 'completed', conclusion: 'success' });
   });
 
+  /** A shard that crashed before vitest finished must not leave a passing check behind. */
   test('A shard that ended without finishing its run completes as a failure', async () => {
     const { calls, fetch } = recorder();
     const poster = createPoster({ shard: '1/8', env, fetch, log: () => undefined, now: () => 0 });
@@ -78,6 +86,7 @@ describe('Each test shard reports its progress as a check run (#1025)', () => {
     expect(calls.at(-1)?.body).toMatchObject({ status: 'completed', conclusion: 'failure' });
   });
 
+  /** Progress is a side channel: a GitHub error must not fail the shard or spill a stack trace into its log. */
   test('A failed API call logs one line and never throws', async () => {
     const { fetch } = recorder(true);
     const lines: string[] = [];
@@ -96,6 +105,7 @@ describe('Each test shard reports its progress as a check run (#1025)', () => {
     expect(lines.every(line => !line.includes('\n'))).toBe(true);
   });
 
+  /** Local runs have no token or commit, so the poster stays silent there. */
   test('Outside CI, with no token or commit, it does nothing', async () => {
     const { calls, fetch } = recorder();
     for (const partial of [{}, { GITHUB_SHA: 'abc123' }, { GITHUB_TOKEN: 'token' }]) {
@@ -106,6 +116,7 @@ describe('Each test shard reports its progress as a check run (#1025)', () => {
     expect(calls).toEqual([]);
   });
 
+  /** The reporter writes a JSON file after each test, which the poster reads to build its update. */
   test('The reporter writes done, total and the full names of failed tests as tests finish', () => {
     const file = join(mkdtempSync(join(tmpdir(), 'tests-progress-')), 'progress.json');
     const reporter = new ProgressReporter(file);
@@ -124,6 +135,7 @@ describe('Each test shard reports its progress as a check run (#1025)', () => {
     expect(read()).toMatchObject({ done: 3, total: 3, finished: true, ok: false });
   });
 
+  /** The check-runs API needs `checks: write`, and each shard must pass its index to the poster. */
   test('tests.yml wires the reporter and the poster into every shard, with checks: write', () => {
     const workflow = parse(readFileSync(new URL('../../../.github/workflows/tests.yml', import.meta.url), 'utf8'));
     const job = workflow.jobs.tests;
