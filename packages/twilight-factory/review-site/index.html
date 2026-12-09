@@ -55,8 +55,13 @@
       let merges = new Map();
       const asked = new Set();
 
+      // The URL's fragment names the card on screen (#1947).
+      const fragment = () => decodeURIComponent(location.hash.slice(1));
+      const address = hash => `#${encodeURIComponent(hash)}`;
+
       const show = () => {
         shown = reviews[index]?.hash ?? null;
+        if (shown !== null && fragment() !== shown) { history.replaceState(null, '', address(shown)); }
         back.disabled = index === 0;
         forward.disabled = index >= reviews.length - 1;
         if (reviews.length === 0) {
@@ -90,8 +95,20 @@
 
       const move = delta => {
         index = step(index, delta, reviews.length);
+        const hash = reviews[index]?.hash;
+        if (hash !== undefined && hash !== fragment()) { history.pushState(null, '', address(hash)); }
         show();
       };
+
+      const follow = () => {
+        const at = reviews.findIndex(review => review.hash === fragment());
+        if (at !== -1 && at !== index) {
+          index = at;
+          show();
+        }
+      };
+      globalThis.addEventListener('popstate', follow);
+      globalThis.addEventListener('hashchange', follow);
 
       const load = async () => {
         const answer = await fetch('/api/reviews');
@@ -101,7 +118,7 @@
         diffs = new Map();
         merges = new Map();
         asked.clear();
-        const kept = reviews.findIndex(review => review.hash === shown);
+        const kept = reviews.findIndex(review => review.hash === (shown ?? fragment()));
         index = step(kept === -1 ? index : kept, 0, reviews.length);
         show();
       };
