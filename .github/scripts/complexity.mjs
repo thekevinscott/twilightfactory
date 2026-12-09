@@ -9,7 +9,7 @@ import { pathToFileURL } from 'node:url';
 
 const RULE = 'lint/complexity/noExcessiveCognitiveComplexity';
 const CODE = /\.(?:[cm]?[jt]sx?)$/;
-const NOT_SOURCE = [/(?:^|\/)tests?\//, /\.test\.[^/]+$/, /(?:^|\/)dist\//, /(?:^|\/)mod-types\//, /^agents\/qa\/sample-repo\//];
+const NOT_SOURCE = [/(?:^|\/)tests?\//, /\.test\.[^/]+$/, /(?:^|\/)dist\//, /(?:^|\/)mod-types\//, /(?:^|\/)mod\/vendor\//, /^agents\/qa\/sample-repo\//];
 
 export const isSource = path => CODE.test(path) && NOT_SOURCE.every(pattern => !pattern.test(path));
 

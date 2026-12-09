@@ -28,7 +28,7 @@ Each finding becomes one issue on `thekevinscott/twilightfactory`, filed through
 
 ## Rules
 
-- Point every `gh` and `git push` at the sample repo: `gh ... -R thekevinbot/sample-repo`, or run it in a clone of it in the same command (`git -C <clone> push`, `cd <clone> && gh ...`). tf's guard checks where each one acts and refuses any other, and anything it can't read, such as `$(...)`.
+- Point every `gh` and `git push` at the sample repo: `gh ... -R thekevinbot/sample-repo`, or run it in a clone of it in the same command (`git -C <clone> push`, `cd <clone> && gh ...`). tf's guard checks where each one acts and refuses any other, and anything it can't read: `$(...)`, `$VAR`, `{a,b}` or a glob in the command.
 - Change only the sample repo. Never push, comment, label, merge or file issues on `thekevinscott/twilightfactory`; tf files your findings.
 - Leave the sample repo in a state the next run can start from: close what you opened unless it is part of a finding.
 - Stop tf and close its tmux window when you finish.

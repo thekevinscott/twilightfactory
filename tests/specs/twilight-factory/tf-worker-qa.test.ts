@@ -77,6 +77,17 @@ describe('tf-worker-guard.mjs', () => {
     expect(run(tfWorktree, command).status).toBe(2);
   });
 
+  /**
+   * In a clone of the sample repo, an expansion that bash turns into `-R` on tf's repo is refused: a brace expansion or an
+   * unquoted variable. The guard reads the line with a real shell parser, which sees those expansions (#2024).
+   */
+  test.each([
+    `cd ${sample} && gh pr comment 5 {-R,thekevinscott/twilightfactory} -b x`,
+    `cd ${sample} && R='-R thekevinscott/twilightfactory'; gh pr comment 5 $R -b x`,
+  ])('The QA agent may not run %s', command => {
+    expect(run(worktree('agent-qa'), command).status).toBe(2);
+  });
+
   /** The exception belongs to the QA agent's worktree. Issue agents and other scheduled agents are still refused. */
   test.each(['gh pr list -R thekevinbot/sample-repo', `git -C ${sample} push origin main`])('Other workers may not run %s', command => {
     expect(run(worktree('issue-12'), command).status).toBe(2);
