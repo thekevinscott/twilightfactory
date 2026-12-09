@@ -105,8 +105,8 @@ test('The chat has no collapse arrow; its border drags, snaps shut at the edges 
   await box.waitFor({ timeout: WAIT_MS });
   expect(Math.abs((await width(page, 'chat')) - 400)).toBeLessThan(12);
 
-  await drag(page, WIDTH * 0.82);
-  expect(Math.abs((await width(page, 'chat')) - WIDTH * 0.82)).toBeLessThan(12);
+  await drag(page, WIDTH * 0.78);
+  expect(Math.abs((await width(page, 'chat')) - WIDTH * 0.78)).toBeLessThan(12);
 
   await drag(page, WIDTH * 0.85);
   await page.getByRole('region', { name: 'tf', exact: true }).waitFor({ state: 'hidden', timeout: WAIT_MS });

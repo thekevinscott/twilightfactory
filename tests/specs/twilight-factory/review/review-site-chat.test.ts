@@ -124,8 +124,8 @@ test('The review page has a chat column on the left that drags shut and open, an
 
   await drag(page, 10);
   await box.waitFor({ state: 'hidden', timeout: WAIT_MS });
-  const rail = await chat.boundingBox();
-  expect(rail === null || rail.width < 64).toBe(true);
+  const pane = await page.getByRole('region', { name: 'tf', exact: true }).boundingBox();
+  expect(pane && pane.x < 64).toBe(true);
 
   await page.reload();
   await showing(page, 'A guess made alone.');
