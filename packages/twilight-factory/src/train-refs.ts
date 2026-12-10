@@ -1,7 +1,7 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import * as gh from 'twilight-gh';
-import { FIX_TRAIN_PREFIX, type FixTrainInput } from './fix-train.js';
+import { FIX_TRAIN_GLOBS, type FixTrainInput, isFixTrainBranch } from './fix-train.js';
 import { stillCurrent } from './train-tick-scope.js';
 import { serially } from './worktrees.js';
 
@@ -34,13 +34,22 @@ export const hasRef = (cwd: string, ref: string) =>
     () => false,
   );
 
-// Main, train and the fix trains in one fetch, so a deleted fix train drops out of the suspects; then the open heads.
+// Main, train and the fix trains of every kind in one fetch, so a deleted fix train drops out of the suspects; then the open heads.
 // Queued with tf's other git writes, so it never races the pull of main on a ref lock (#2239).
 // GitHub can list a pull request before its head ref exists (#2238): on a failed fetch, each head is fetched alone and
 // the ones missing are left out, for a later tick.
 export const fetchRefs = (cwd: string, pulls: number[]): Promise<Set<number>> =>
   serially(async () => {
-    await git(cwd, 'fetch', '-q', '--prune', 'origin', `+refs/heads/main:${MAIN}`, `+refs/heads/${TRAIN_BRANCH}*:${TRAIN}*`);
+    await git(
+      cwd,
+      'fetch',
+      '-q',
+      '--prune',
+      'origin',
+      `+refs/heads/main:${MAIN}`,
+      `+refs/heads/${TRAIN_BRANCH}*:${TRAIN}*`,
+      ...FIX_TRAIN_GLOBS.filter(glob => !glob.startsWith(TRAIN_BRANCH)).map(glob => `+refs/heads/${glob}:refs/remotes/origin/${glob}`),
+    );
     const fetch = (numbers: number[]) =>
       git(cwd, 'fetch', '-q', 'origin', ...numbers.map(number => `refs/pull/${number}/head`)).then(
         () => true,
@@ -58,7 +67,7 @@ export const fetchRefs = (cwd: string, pulls: number[]): Promise<Set<number>> =>
     return fetched;
   });
 
-const isTrainHead = (head: string) => head === TRAIN_BRANCH || head.startsWith(FIX_TRAIN_PREFIX);
+const isTrainHead = (head: string) => head === TRAIN_BRANCH || isFixTrainBranch(head);
 
 export const isFeeder = (pull: Pick<gh.OpenPull, 'base' | 'draft' | 'head'>) => pull.base === 'main' && !pull.draft && !isTrainHead(pull.head);
 

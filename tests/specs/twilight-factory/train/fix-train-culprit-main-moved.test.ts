@@ -7,11 +7,12 @@
 import { expect, test } from 'vitest';
 import { branchHead, buildBranch, contains, feeder, github, landOnMain, repo, repos, runLoop, trainRun } from './train-loop.ts';
 
-// `train-fix-12` built from main with #12, its pull request #40 and its run 900 failed; then main moved on by one commit.
+// `split-40-b`, a half of failed train #40, built from main with #12, its pull request #41 and its run 900 failed;
+// then main moved on by one commit.
 const failedBehindMain = () => {
   const setup = repos([12]);
-  const failed = buildBranch(setup.author, 'train-fix-12', [12], setup.heads);
-  const fixture = github([feeder(12, setup.heads[12] ?? ''), { number: 40, ref: 'train-fix-12', sha: failed, autoMerge: true }]);
+  const failed = buildBranch(setup.author, 'split-40-b', [12], setup.heads);
+  const fixture = github([feeder(12, setup.heads[12] ?? ''), { number: 41, ref: 'split-40-b', sha: failed, autoMerge: true }]);
   fixture.runs(failed, trainRun(900, failed, 'failure'));
   const main = landOnMain(setup.author);
   fixture.mainHead(main);
@@ -26,7 +27,7 @@ test('Under merge = train, a failed one-member fix train behind main is not rebu
   const { origin, checkout, failed, fixture } = failedBehindMain();
   const loop = await runLoop(checkout, fixture.dir, { mod: true });
   await expect.poll(loop.ticks, { timeout: 30_000 }).toBeGreaterThanOrEqual(4);
-  expect(branchHead(origin, 'train-fix-12')).toBe(failed);
+  expect(branchHead(origin, 'split-40-b')).toBe(failed);
 }, 90_000);
 
 /** The same fix train names #12 the culprit with its failed run, so the pull request's agent starts with it. */
@@ -45,6 +46,6 @@ test('Under merge = train, a failed one-member fix train behind main is rebuilt 
   const { origin, checkout, heads, fixture, main } = failedBehindMain();
   fixture.tfComment(12, '2026-12-02T00:20:00Z');
   await runLoop(checkout, fixture.dir);
-  await expect.poll(() => contains(origin, main, 'refs/heads/train-fix-12') || contains(origin, main, 'refs/heads/train'), { timeout: 30_000 }).toBe(true);
-  expect(contains(origin, heads[12] ?? '', 'refs/heads/train-fix-12') || contains(origin, heads[12] ?? '', 'refs/heads/train')).toBe(true);
+  await expect.poll(() => contains(origin, main, 'refs/heads/split-40-b') || contains(origin, main, 'refs/heads/train'), { timeout: 30_000 }).toBe(true);
+  expect(contains(origin, heads[12] ?? '', 'refs/heads/split-40-b') || contains(origin, heads[12] ?? '', 'refs/heads/train')).toBe(true);
 }, 90_000);

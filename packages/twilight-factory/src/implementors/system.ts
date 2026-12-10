@@ -2,6 +2,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import type { Implementor } from 'twilight-state-machine';
 import * as gh from 'twilight-gh';
 import type { SystemState } from 'twilight-system-machine';
+import { failedJobsSection } from '../failed-jobs.js';
 import type { Action, GitHub } from './action.js';
 
 export interface SystemContext {
@@ -11,6 +12,8 @@ export interface SystemContext {
   repo: string;
   head: string;
   lastRun: gh.Run | null;
+  // The newest completed run on main, when it failed: FIX files its fixer's issue (#2464).
+  failed?: gh.Run | null;
   // Why a GO sent no dispatch (#1486).
   skipped?: (reason: string) => void;
   // Resolves once main's run input lists a run newer than lastRun, so the loop's rerun right after a GO sees it (#1887).
@@ -20,6 +23,24 @@ export interface SystemContext {
 }
 
 const DEADLINE = 120_000;
+
+// The fixer's issue names the full commit, which its agent's worktree starts from (#2464).
+const fixerTitle = (run: gh.Run) => `main fails at ${run.headSha.slice(0, 7)}`;
+
+// GitHub's issue lists lag a new issue by seconds, so the open list and the commit's mark are read again right before filing.
+const fileFixer = async ({ github, repo, failed: run }: SystemContext) => {
+  if (!run) {
+    return;
+  }
+  const open = await gh.openRedIssueBodies(github, repo);
+  if (open.length > 0 || (await gh.fixerFiled(github, repo, run.headSha).catch(() => false))) {
+    return;
+  }
+  const failedJobs = await failedJobsSection(github, repo, run.id);
+  const body = [`${gh.WORKFLOW} run ${run.id} on main failed at ${run.headSha}: ${run.url}`, `Conclusion: ${run.conclusion}`, ...failedJobs].join('\n\n');
+  const issue = await gh.createIssue(github, repo, { title: fixerTitle(run), body, labels: [gh.RED_LABEL, 'claim'] });
+  await gh.markRedIssue(github, repo, run.headSha, run.id, issue).catch(() => undefined);
+};
 
 const actions = (context: SystemContext): Implementor<SystemState, Action> => ({
   GO: async () => {
@@ -31,6 +52,7 @@ const actions = (context: SystemContext): Implementor<SystemState, Action> => ({
     await context.listed?.();
   },
   STOP: async () => undefined,
+  FIX: () => fileFixer(context),
 });
 
 const withDeadline =
@@ -54,5 +76,6 @@ export const systemImplementor = (context: SystemContext): Implementor<SystemSta
   return {
     GO: withDeadline('GO', each.GO, deadline),
     STOP: withDeadline('STOP', each.STOP, deadline),
+    FIX: withDeadline('FIX', each.FIX, deadline),
   };
 };

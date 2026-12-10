@@ -32,5 +32,5 @@ test('A train whose "Train tests" run failed splits, though a tests.yml run on i
     workflow_runs: [{ ...trainRun(901, train, 'success'), display_title: 'Tests' }],
   });
   await runLoop(checkout, fixture.dir);
-  await expect.poll(() => fixTrains(origin), { timeout: 30_000 }).toEqual(['train-fix-12', 'train-fix-15']);
+  await expect.poll(() => fixTrains(origin), { timeout: 30_000 }).toEqual(['split-40-a', 'split-40-b']);
 }, 90_000);

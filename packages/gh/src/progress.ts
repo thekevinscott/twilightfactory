@@ -17,7 +17,11 @@ const split = (repo: string) => {
 // `<done>/<total>`, its summary the failed tests' names, one per line (#1024, #2357). Undefined until one has reported.
 export const testsProgress = async (github: Octokit, repo: string, sha: string): Promise<TestsProgress | undefined> => {
   const { data } = await github.rest.checks.listForRef({ ...split(repo), ref: sha, per_page: 100 });
-  const shards = data.check_runs.filter(({ name }) => PROGRESS_CHECK.test(name));
+  return progressOf(data.check_runs);
+};
+
+export const progressOf = (checkRuns: { name: string; output: { title?: string | null; summary?: string | null } }[]): TestsProgress | undefined => {
+  const shards = checkRuns.filter(({ name }) => PROGRESS_CHECK.test(name));
   if (shards.length === 0) {
     return undefined;
   }

@@ -4,16 +4,16 @@
  * `tf run` against a local origin and fixture GitHub (#2370).
  */
 import { expect, test } from 'vitest';
-import { branchHead, buildBranch, contains, feeder, github, landOnMain, repos, runLoop, trainRun } from './train-loop.ts';
+import { branchHead, buildBranch, contains, feeder, fixTrains, github, landOnMain, repos, runLoop, trainRun } from './train-loop.ts';
 
-// A green fix train of #12 and #15, open as pull request #41, and whether GitHub says #41 conflicts with main.
+// A green fix train split-40-a of #12 and #15, open as pull request #41, and whether GitHub says #41 conflicts with main.
 const greenFixTrain = (conflicting = false) => {
   const { origin, author, checkout, heads } = repos([12, 15]);
-  const fixTrain = buildBranch(author, 'train-fix-12', [12, 15], heads);
+  const fixTrain = buildBranch(author, 'split-40-a', [12, 15], heads);
   const fixture = github([
     feeder(12, heads[12] ?? ''),
     feeder(15, heads[15] ?? ''),
-    { number: 41, ref: 'train-fix-12', sha: fixTrain, autoMerge: true, conflicting },
+    { number: 41, ref: 'split-40-a', sha: fixTrain, autoMerge: true, conflicting },
   ]);
   fixture.runs(fixTrain, trainRun(9, fixTrain, 'success'));
   return { origin, author, checkout, heads, fixTrain, fixture };
@@ -28,7 +28,7 @@ test('Under merge = train, ticks leave a green fix train behind main as it is', 
   landOnMain(author);
   const loop = await runLoop(checkout, fixture.dir);
   await expect.poll(loop.ticks, { timeout: 30_000 }).toBeGreaterThanOrEqual(6);
-  expect(branchHead(origin, 'train-fix-12')).toBe(fixTrain);
+  expect(branchHead(origin, 'split-40-a')).toBe(fixTrain);
 }, 90_000);
 
 /**
@@ -39,9 +39,9 @@ test('Under merge = train, a tick rebuilds a fix train that conflicts with main 
   const { origin, author, checkout, heads, fixture } = greenFixTrain(true);
   const main = landOnMain(author);
   await runLoop(checkout, fixture.dir);
-  await expect.poll(() => contains(origin, main, 'refs/heads/train-fix-12'), { timeout: 30_000 }).toBe(true);
+  await expect.poll(() => contains(origin, main, 'refs/heads/split-40-a'), { timeout: 30_000 }).toBe(true);
   for (const head of [heads[12], heads[15]]) {
-    expect(contains(origin, head ?? '', 'refs/heads/train-fix-12')).toBe(true);
+    expect(contains(origin, head ?? '', 'refs/heads/split-40-a')).toBe(true);
   }
 }, 90_000);
 
@@ -53,20 +53,20 @@ test('Under merge = train, ticks leave a green fix train on the current main as 
   const { origin, checkout, fixTrain, fixture } = greenFixTrain();
   const loop = await runLoop(checkout, fixture.dir);
   await expect.poll(loop.ticks, { timeout: 30_000 }).toBeGreaterThanOrEqual(6);
-  expect(branchHead(origin, 'train-fix-12')).toBe(fixTrain);
+  expect(branchHead(origin, 'split-40-a')).toBe(fixTrain);
 }, 90_000);
 
 /**
  * A fix train keeps its branch and pull request when its lowest-numbered member leaves, as a closed pull request does
  * (#2230). Renamed after the next member, the rebuild pushed a branch with no pull request and no run, and that member
- * sat on no train at all. It conflicts with main, since one merely behind main isn't rebuilt (#2462).
+ * sat on no train at all. No other train branch appears. It conflicts with main, since one merely behind main isn't rebuilt (#2462).
  */
 test('Under merge = train, a fix train rebuilt after its lowest member leaves keeps its branch and holds the rest', async () => {
   const { origin, author, checkout, heads, fixTrain, fixture } = greenFixTrain(true);
   const main = landOnMain(author);
-  fixture.listPulls([feeder(15, heads[15] ?? ''), { number: 41, ref: 'train-fix-12', sha: fixTrain, autoMerge: true, conflicting: true }]);
+  fixture.listPulls([feeder(15, heads[15] ?? ''), { number: 41, ref: 'split-40-a', sha: fixTrain, autoMerge: true, conflicting: true }]);
   await runLoop(checkout, fixture.dir);
-  await expect.poll(() => contains(origin, main, 'refs/heads/train-fix-12'), { timeout: 30_000 }).toBe(true);
-  expect(contains(origin, heads[15] ?? '', 'refs/heads/train-fix-12')).toBe(true);
-  expect(branchHead(origin, 'train-fix-15')).toBe('');
+  await expect.poll(() => contains(origin, main, 'refs/heads/split-40-a'), { timeout: 30_000 }).toBe(true);
+  expect(contains(origin, heads[15] ?? '', 'refs/heads/split-40-a')).toBe(true);
+  expect(fixTrains(origin)).toEqual(['split-40-a']);
 }, 90_000);

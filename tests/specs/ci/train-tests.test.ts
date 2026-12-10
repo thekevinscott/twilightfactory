@@ -135,6 +135,10 @@ test('A pull request from train or a train fix runs the suite tests.yml runs', (
   expect(suiteCommand(trainJob())).toBe(suiteCommand(workflow('tests.yml').jobs.tests ?? {}));
   expect(evaluate(callIf(), pr('train'))).toBe(true);
   expect(evaluate(callIf(), pr('train-fix-12'))).toBe(true);
+  // Each kind of train is named for what it is (#2580).
+  for (const branch of ['train-2', 'split-40-a', 'split-40-ab', 'fork-15']) {
+    expect(evaluate(callIf(), pr(branch))).toBe(true);
+  }
 });
 
 /** Kevin asked that a train run take one runner job (#2359): the suite, the budget and the "Train tests" result share it, so a train holds few of the account's concurrent runner jobs. */
@@ -166,6 +170,8 @@ test('A train pull request reports the stable "Train tests" check, and a feeder 
     checks.filter(([, job]) => job.if === undefined || evaluate(job.if, pr(headRef)) === true).map(check => nameOf(check, headRef));
   expect(reported('train')).toEqual(['Train tests']);
   expect(reported('train-fix-3')).toEqual(['Train tests']);
+  expect(reported('split-40-a')).toEqual(['Train tests']);
+  expect(reported('fork-15')).toEqual(['Train tests']);
   // A skipped job counts as passed for a required check, so a feeder's skipped job must carry another name.
   expect(checks.map(check => nameOf(check, 'issue-1800'))).not.toContain('Train tests');
 });

@@ -1,9 +1,10 @@
+// biome-ignore-all lint/style/noExcessiveLinesPerFile: at the limit before #2535's issue-machine read; split it in its own change.
 import * as gh from 'twilight-gh';
 import { loadConfig, timing } from './config.js';
 import { currentState, mainFailing } from './current-state.js';
 import { requestAgent } from './agent-requests.js';
 import { closeAgentTable } from './agent-table.js';
-import { entity, listen } from './entity.js';
+import { entities, listen } from './entity.js';
 import { githubRepo } from './github-repo.js';
 import { issueMachines } from './issue-machines.js';
 import { boundedTick, boundedTrainTick } from './main-tick-bound.js';
@@ -20,10 +21,11 @@ import type { Host, Reactions } from './core-host.js';
 import { loopClients } from './loop-clients.js';
 import { mainSources } from './main-sources.js';
 import { pullRequestRuns } from './pull-request-runs.js';
+import { whileWatched } from './while-watched.js';
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
-export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, afterState, agentRequests, readState }: Host) => {
+export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, afterState, agentRequests, readState, ticked }: Host) => {
   const signIn = (verification: Verification) => screen.signIn(verification);
   const { clientFor, socketClient, heldClient } = loopClients();
   const github = async () => clientFor(await githubToken(() => undefined));
@@ -88,10 +90,14 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
   // One issue machine per issue, from GitHub's events (#781). The timer stands for worktrees and agents' processes.
   let stopIssues: (() => void) | undefined;
   // The issue-to-PR map on the issue machines' GH, which the scheduled machine reads too (#1158, #1468).
-  let pullRequestMap: gh.IssuePullRequestMap | undefined;
-  // Each open issue's open blockers, from the same GH's issue events, which the pane nests it under (#2183).
-  let blockerMap: gh.IssueBlockers | undefined;
-  const blockers = (issue: number) => blockerMap?.of(issue);
+  const pullRequestMap = whileWatched<gh.IssuePullRequestMap>();
+  // From the same GH: each open issue's open blockers, which the pane nests it under (#2183), and what each running
+  // train run is doing, which the system tab shows (#2595).
+  const blockerMap = whileWatched<gh.IssueBlockers>();
+  const trainRuns = whileWatched<gh.TrainActivity>();
+  const blockers = (issue: number) => blockerMap.get()?.of(issue);
+  const trainRun = (runId: number) => trainRuns.get()?.of(runId);
+  let issueMachineSet: ReturnType<typeof issueMachines> | undefined;
   const runIssues = async (every: number, refresh: number): Promise<void> => {
     const found = await signedIn().catch(() => undefined);
     if (stopped || !agentRequests) {
@@ -105,9 +111,10 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
     const { token, repo } = found;
     const failed = unlessRateLimit(error => screen.notify(`tf: issues: ${message(error)}`));
     const client = clientFor(token);
-    const events = new gh.GH({ github: client, repo, interval: every, onError: failed });
-    const named = gh.issueBlockers(events, () => void Promise.all([machines.pane(), machines.state()]));
-    blockerMap = named;
+    const trainRunMs = Number(process.env.TF_TRAIN_RUN_MS);
+    const events = new gh.GH({ github: client, repo, interval: every, onError: failed, ...(trainRunMs ? { intervals: { train_run: trainRunMs } } : {}) });
+    const stopBlockers = blockerMap.keep(gh.issueBlockers(events, () => void Promise.all([machines.pane(), machines.state()])));
+    const stopTrainRuns = trainRuns.keep(gh.trainActivity(events));
     const issues = issueMachines({
       events,
       github: client,
@@ -118,20 +125,15 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
       onError: failed,
       config,
     });
-    const map = gh.issuePullRequestMap(events, client, repo);
-    pullRequestMap = map;
+    const stopPullRequestMap = pullRequestMap.keep(gh.issuePullRequestMap(events, client, repo));
+    issueMachineSet = issues;
     const timer = setInterval(() => void issues.tick(), refresh);
     stopIssues = () => {
       clearInterval(timer);
       issues.stop();
-      map.stop();
-      named.stop();
-      if (pullRequestMap === map) {
-        pullRequestMap = undefined;
-      }
-      if (blockerMap === named) {
-        blockerMap = undefined;
-      }
+      stopBlockers();
+      stopTrainRuns();
+      stopPullRequestMap();
       void events.stop();
     };
   };
@@ -151,55 +153,53 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
 
   // One entity per machine; each reruns alone when one of its inputs changes (#448).
   const machines = {
-    main: entity(boundedTick(runMain, seconds => screen.state(`error: main's tick did not finish in ${seconds}s`))),
-    pane: entity(
-      whenSignedIn((token, repo) =>
-        paneIssues(clientFor(token), repo, blockers).then(
-          screen.issues,
-          unlessRateLimit(error => screen.fail(message(error))),
-        ),
-      ),
-    ),
     // The pull request machine, once per open pull request (#782).
     pullRequests: () => pullRequest(),
-    agents: entity(whenSignedIn((token, repo) => agents.tend(token, repo))),
-    // The scheduled machine, once per agent in agents/ (#1125).
-    scheduled: entity(
-      whenSignedIn(async (token, repo) => {
-        const pullRequests = pullRequestMap;
-        if (!(agentRequests && pullRequests)) {
-          return;
-        }
-        const launch = (name: string, model?: string) => requestAgent(agentRequests, { kind: 'agent', name, ...(model ? { model } : {}) });
-        const first = inputFor(token, repo);
-        await tickScheduledAgents(
-          { github: clientFor(token), repo, cwd, launch, pullRequests, first, failing: async () => mainFailing(first, (await config()).merge === 'train') },
-          unlessRateLimit(error => screen.notify(`tf: scheduled agents: ${message(error)}`)),
-        );
-      }),
-    ),
-    train: entity(
-      boundedTrainTick(
-        whenSignedIn((token, repo) =>
-          trainTick({
-            cwd,
-            github: guardLate(clientFor(token)),
-            repo,
-            config,
-            onRulesError: unlessLate(unlessRateLimit(error => screen.notify(`tf: train rules: ${message(error)}`))),
-            onFixTrainError: unlessLate(error => screen.notify(`tf: train: ${message(error)}`)),
-          }).catch(unlessLate(unlessRateLimit(error => screen.notify(`tf: train: ${message(error)}`)))),
+    ...entities(
+      {
+        main: boundedTick(runMain, seconds => screen.state(`error: main's tick did not finish in ${seconds}s`)),
+        pane: whenSignedIn((token, repo) =>
+          paneIssues(clientFor(token), repo, blockers).then(
+            screen.issues,
+            unlessRateLimit(error => screen.fail(message(error))),
+          ),
         ),
-        seconds => screen.notify(`tf: train: tick did not finish in ${seconds}s`),
-      ),
-    ),
-    // What a screen's state shows, read here so a screen's read sends nothing (#1391).
-    state: entity(
-      whenSignedIn(async (token, repo) => {
-        await readState?.({ github: socketClient(token), repo, main: (await inputsFor(token, repo)).first, blockers })
-          .catch(unlessRateLimit(error => screen.notify(`tf: state: ${message(error)}`)))
-          .finally(stateRead.resolve);
-      }),
+        agents: whenSignedIn((token, repo) => agents.tend(token, repo)),
+        // The scheduled machine, once per agent in agents/ (#1125).
+        scheduled: whenSignedIn(async (token, repo) => {
+          const pullRequests = pullRequestMap.get();
+          if (!(agentRequests && pullRequests)) {
+            return;
+          }
+          const launch = (name: string, model?: string) => requestAgent(agentRequests, { kind: 'agent', name, ...(model ? { model } : {}) });
+          const first = inputFor(token, repo);
+          await tickScheduledAgents(
+            { github: clientFor(token), repo, cwd, launch, pullRequests, first, failing: async () => mainFailing(first, (await config()).merge === 'train') },
+            unlessRateLimit(error => screen.notify(`tf: scheduled agents: ${message(error)}`)),
+          );
+        }),
+        train: boundedTrainTick(
+          whenSignedIn((token, repo) =>
+            trainTick({
+              cwd,
+              github: guardLate(clientFor(token)),
+              repo,
+              config,
+              onRulesError: unlessLate(unlessRateLimit(error => screen.notify(`tf: train rules: ${message(error)}`))),
+              onFixTrainError: unlessLate(error => screen.notify(`tf: train: ${message(error)}`)),
+            }).catch(unlessLate(unlessRateLimit(error => screen.notify(`tf: train: ${message(error)}`)))),
+          ),
+          seconds => screen.notify(`tf: train: tick did not finish in ${seconds}s`),
+          () => screen.notify('tf: train: late tick ended'),
+        ),
+        // What a screen's state shows, read here so a screen's read sends nothing (#1391).
+        state: whenSignedIn(async (token, repo) => {
+          await readState?.({ github: socketClient(token), repo, main: (await inputsFor(token, repo)).first, blockers })
+            .catch(unlessRateLimit(error => screen.notify(`tf: state: ${message(error)}`)))
+            .finally(stateRead.resolve);
+        }),
+      },
+      ticked,
     ),
   };
 
@@ -280,8 +280,10 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
     heldGitHub: async (mode: true | 'first' = true) => {
       const { token, repo } = await signedIn();
       await stateRead.promise;
-      return { github: heldClient(token, mode), repo, main: (await inputsFor(token, repo)).first, blockers };
+      return { github: heldClient(token, mode), repo, main: (await inputsFor(token, repo)).first, blockers, trainRun };
     },
+    // One issue's machine as the loop runs it, for the review site's state diagram (#2535).
+    issueMachine: (number: number) => issueMachineSet?.inspect(number),
     testEvents: async () => tests.events(await signedIn().then(({ token, repo }) => ({ github: clientFor(token), repo })), (await timing(cwd)).watch),
     // A restart reruns every machine once.
     show: () => Promise.all(Object.values(machines).map(rerun => rerun())),

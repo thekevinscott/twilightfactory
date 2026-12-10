@@ -135,7 +135,8 @@ export const recentRuns = async (github: Octokit, repo: string, count = 10, work
 
 export const TRAIN_WORKFLOW = 'train-tests.yml';
 
-const isTrainBranch = (branch: string) => branch === 'train' || branch.startsWith('train-fix-');
+// `train` and every other train by kind (#2580); `train-fix-<N>` is the old name of the others.
+export const isTrainBranch = (branch: string) => /^(?:train|train-\d+|split-\d+-(?:\d+-)?[ab]+|fork-\d+|culprit-\d+|train-fix-\d+)$/.test(branch);
 
 // The last finished runs of a train or fix train, newest first. Feeders' runs of the workflow skip every job (#1800).
 export const trainRuns = async (github: Octokit, repo: string, count: number, workflow = TRAIN_WORKFLOW): Promise<(Run & { headBranch: string })[]> => {
@@ -187,6 +188,15 @@ export const openRedIssueBodies = async (github: Octokit, repo: string): Promise
 };
 
 export const headSha = async (github: Octokit, repo: string): Promise<string> => (await github.rest.repos.getCommit({ ...split(repo), ref: 'HEAD' })).data.sha;
+
+// Cancels a run so it gives way to CI (#2644). GitHub answers 409 for one that already finished, which is what was wanted.
+export const cancelRun = async (github: Octokit, repo: string, runId: number): Promise<void> => {
+  await github.rest.actions.cancelWorkflowRun({ ...split(repo), run_id: runId }).catch((error: unknown) => {
+    if ((error as { status?: number }).status !== 409) {
+      throw error;
+    }
+  });
+};
 
 // Dispatches a workflow on main with the inputs an agent's config names (#2643).
 export const dispatchWorkflow = async (github: Octokit, repo: string, workflow: string, inputs: Record<string, string>): Promise<void> => {
