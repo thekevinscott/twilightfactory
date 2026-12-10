@@ -4,12 +4,13 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import * as gh from 'twilight-gh';
+import { stillCurrent } from './train-tick-scope.js';
 import { serially } from './worktrees.js';
 
 // Every train's one run: train-tests.yml on its pull request, which reports the required check (#1978).
 export const TRAIN_WORKFLOW = 'train-tests.yml';
 
-// A fix train is its branch, train-fix-<lowest pull request>: main plus the heads of half a failed train's pull requests.
+// A fix train is its branch, train-fix-<lowest pull request> when split: main plus the heads of half a failed train's pull requests.
 // Its members are read back from the branch, so tf stores nothing (#1803).
 
 export type FixTrainState = 'WAIT' | 'REBUILD' | 'SPLIT' | 'CULPRIT';
@@ -63,8 +64,12 @@ export const FIX_TRAIN_PREFIX = 'train-fix-';
 
 export const fixTrainBranch = (pulls: number[]) => `${FIX_TRAIN_PREFIX}${Math.min(...pulls)}`;
 
-export const git = async (cwd: string, ...args: string[]) =>
-  (await promisify(execFile)('git', args, { cwd, env: { ...process.env, GIT_TERMINAL_PROMPT: '0' } })).stdout.trim();
+export const git = async (cwd: string, ...args: string[]) => {
+  if (args[0] === 'push') {
+    stillCurrent();
+  }
+  return (await promisify(execFile)('git', args, { cwd, env: { ...process.env, GIT_TERMINAL_PROMPT: '0' } })).stdout.trim();
+};
 
 const isAncestor = (cwd: string, ancestor: string, descendant: string) =>
   git(cwd, 'merge-base', '--is-ancestor', ancestor, descendant).then(
@@ -88,8 +93,8 @@ export const identity = async (cwd: string) =>
     : ['-c', 'user.name=twilight factory', '-c', 'user.email=tf@localhost'];
 
 // Rebuilds the branch from main with each pull request's head; one that conflicts is left out. Returns the branch.
-export const buildFixTrain = async (cwd: string, pulls: number[]): Promise<string> => {
-  const branch = fixTrainBranch(pulls);
+// An open fix train passes its own branch, so it keeps its pull request when its lowest member leaves (#2230).
+export const buildFixTrain = async (cwd: string, pulls: number[], branch = fixTrainBranch(pulls)): Promise<string> => {
   const main = await fetchBranch(cwd, 'main');
   const dir = await mkdtemp(path.join(tmpdir(), `tf-${branch}-`));
   await git(cwd, 'worktree', 'add', '-q', '--detach', dir, main);

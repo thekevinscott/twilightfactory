@@ -1,0 +1,19 @@
+target = "pr"
+commit = "4bb3fe78"
+level = 2
+comment = """
+Nothing changes in tf or in the spec. I found no flake in `train-culprit-held` to remove (#2343).
+
+What I checked:
+
+- The spec reads no clock that can change its outcome. Every git repo is its own temp folder, and every GitHub answer comes from a fake that answers the same way each time. Each tick runs its git and GitHub steps one after another, so nothing can race.
+- It passed 27 of 27 local runs at main's head: 8 with the CPU capped at half a core, and 18 with six copies running at once on two cores. Its slowest test takes about 4 seconds, mostly tf's one-second gap between GitHub writes. The timeout is 20 seconds.
+- The errors quoted in the issue come from other specs (`failed-train` and `one-tick-fails`), not this one.
+- The six failures fall between 07:00 and 14:30 Eastern on 2026-12-09. In that window several pull requests that change the train code were riding trains: piling up into another train (#2217), cancelled runs (#2232), a fix train's body (#2233) and a culprit's run after main moves (#2211). Six failed runs fits one train and the fix trains split from it, failing on a real break and narrowing to the culprit. A flake would not pick one train and its splits like that.
+
+Flagged because I made a guess without Kevin. I had no access to the run logs, so I could not read this spec's own failure messages in runs 48375591074, 48365733163, 48366915210 and 48374022724. If I am wrong, the flake is still there and will keep failing trains.
+
+Check: in those runs, see whether the train or fix train that failed held one of the train-code pull requests above. If this spec keeps failing on trains with no train-code change in them, reopen #2343 and quote this spec's own failure message.
+"""
+source = "issue #2343"
+created = 2026-12-09T19:47:38Z

@@ -1,4 +1,4 @@
-// Reports the median spec time of a tests run from its shards' vitest JSON reports (#268).
+// Reports the median spec time of a tests run from its vitest JSON reports (#268).
 // Kevin's target: "Let's aim to get tests' median to under 1s." Not enforced until the suite gets there (#274).
 // Usage: node .github/scripts/median.mjs <report.json>...
 import { appendFileSync, readFileSync } from 'node:fs';

@@ -185,8 +185,8 @@ export const run = (cwd: string) => {
       return () => noticeListeners.delete(listener);
     },
     system: async () => {
-      const { github, repo } = await core.heldGitHub('first');
-      return (await import('./system-view.js')).systemView(cwd, github, repo);
+      const [{ github, repo, main }, trains] = await Promise.all([core.heldGitHub('first'), trainsOn(cwd)]);
+      return (await import('./system-view.js')).systemView(cwd, github, repo, main, trains);
     },
   };
   // A second loop for the repository would unlink the running one's socket and act on GitHub beside it (#1635).

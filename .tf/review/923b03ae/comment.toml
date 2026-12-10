@@ -1,0 +1,9 @@
+target = "file"
+commit = "a446ede9"
+file = "packages/twilight-factory/src/train.ts"
+line = 136
+column = 1
+level = 2
+comment = "When a fix train behind main loses its lowest pull request, tf now rebuilds it on the same branch and keeps its pull request (#2230). Main had meanwhile fixed the same case another way (#2389): open a new fix train named after the next pull request and delete the old branch. Merging main in, I kept this pull request's way for rebuilds and main's way for splits, which still delete the old branch. Flagged because it picks one of two fixes without Kevin. If wrong, a rebuilt fix train keeps a name and pull request that list a pull request that left. Check that a fix train whose lowest member pushed gets a fresh run and lands or splits."
+source = "pr #2256"
+created = 2026-12-09T22:34:26Z
