@@ -59,7 +59,7 @@ export const mountPane = (section, { statusCell, pollMs = 3000 }) => {
   };
   const ticking = ticker(tick);
   const drawList = () => {
-    if (layered.paint(shown.opened() !== undefined, visible().issues, live, ring)) {
+    if (layered.paint(shown.opened() !== undefined, visible().issues, live, ring, kept(snapshot.iceboxed ?? []))) {
       return;
     }
     if (shown.opened() === undefined) {
