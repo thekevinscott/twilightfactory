@@ -1,8 +1,8 @@
 /**
  * The review site's `mod` tab can show its open issues as a graph of what blocks what (#2171). Two toggle buttons at
  * the top right of the issue table switch between the table, which mimics the mod pane, and the graph. Each open issue
- * is a node drawn like its pane row, and every blocker gets an edge to the issue it blocks, where the table nests each
- * blocked issue under one blocker only. The graph sits on the system view's canvas (#2204): drag to pan, wheel to zoom.
+ * is a node drawn like its pane row, and every blocked issue gets an edge to each issue blocking it, where the table
+ * nests each blocked issue under one blocker only. A blocked issue sits left of its blockers (#2615). The graph sits on the system view's canvas (#2204): drag to pan, wheel to zoom.
  */
 import { type ChildProcess, spawn } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
@@ -126,10 +126,10 @@ describe('The issue graph in the mod tab', () => {
   }, 60_000);
 
   /**
-   * Each open issue is one node with its pane row's emoji, dot, title and PR, and each open blocker draws an edge to the
-   * issue it blocks: #7 gets one from both #3 and #5. Blockers sit left of what they block.
+   * Each open issue is one node with its pane row's emoji, dot, title and PR, and each blocked issue draws an edge to
+   * each open blocker: #7 draws one to both #3 and #5. A blocked issue sits left of what blocks it (#2615).
    */
-  test('Every open issue is a node, and every open blocker draws an edge to what it blocks', async () => {
+  test('Every open issue is a node, and every blocked issue draws an edge to each open blocker', async () => {
     const page = await openGraph();
     const nodes = await pane(page)
       .locator('.node')
@@ -138,7 +138,7 @@ describe('The issue graph in the mod tab', () => {
     const edges = await pane(page)
       .locator('[data-edge]')
       .evaluateAll(each => each.map(edge => edge.getAttribute('data-edge')));
-    expect(edges.sort()).toEqual(['3-7', '5-7', '7-9']);
+    expect(edges.sort()).toEqual(['7-3', '7-5', '9-7']);
 
     const first = pane(page).locator('.node[data-node="3"]');
     expect(await first.locator('.title').textContent()).toBe('#3 First blocker');
@@ -150,8 +150,31 @@ describe('The issue graph in the mod tab', () => {
     const blocker = await boxOf(page, '.node[data-node="3"]');
     const blocked = await boxOf(page, '.node[data-node="7"]');
     const last = await boxOf(page, '.node[data-node="9"]');
-    expect(blocker.x + blocker.width).toBeLessThan(blocked.x);
-    expect(blocked.x + blocked.width).toBeLessThan(last.x);
+    expect(last.x + last.width).toBeLessThan(blocked.x);
+    expect(blocked.x + blocked.width).toBeLessThan(blocker.x);
+  }, 60_000);
+
+  /**
+   * The line between a blocked issue and its blocker reads from the blocked issue on the left to its blocker on the
+   * right: it leaves #9's right edge and ends at #7's left edge (#2615).
+   */
+  test('An edge runs from the right edge of the blocked node to the left edge of its blocker', async () => {
+    const page = await openGraph();
+    const graph = await boxOf(page, '.pane-graph svg.edges');
+    const blocked = await boxOf(page, '.node[data-node="9"]');
+    const blocker = await boxOf(page, '.node[data-node="7"]');
+    expect(await pane(page).locator('[data-edge="9-7"]').count()).toBe(1);
+    const d = await pane(page).locator('[data-edge="9-7"]').getAttribute('d');
+    const [sx, sy, ex, ey] =
+      (d ?? '')
+        .match(/-?[\d.]+/g)
+        ?.map(Number)
+        .filter((_, i, all) => i < 2 || i >= all.length - 2) ?? [];
+    const scale = graph.width / Number(await pane(page).locator('.pane-graph svg.edges').getAttribute('width'));
+    expect(graph.x + (sx ?? 0) * scale).toBeCloseTo(blocked.x + blocked.width, 0);
+    expect(graph.y + (sy ?? 0) * scale).toBeCloseTo(blocked.y + blocked.height / 2, 0);
+    expect(graph.x + (ex ?? 0) * scale).toBeCloseTo(blocker.x, 0);
+    expect(graph.y + (ey ?? 0) * scale).toBeCloseTo(blocker.y + blocker.height / 2, 0);
   }, 60_000);
 
   /** A click on a node opens that issue's view in the pane, as Enter on its row does; back returns to the graph. */
@@ -180,13 +203,13 @@ describe('The issue graph in the mod tab', () => {
         .locator('.node.ringed')
         .evaluateAll(each => each.map(node => Number(node.getAttribute('data-node'))));
     await page.keyboard.press('ArrowDown');
-    expect(await ringedNode()).toEqual([8]);
+    expect(await ringedNode()).toEqual([9]);
     await page.keyboard.press('ArrowDown');
-    expect(await ringedNode()).toEqual([5]);
+    expect(await ringedNode()).toEqual([8]);
     await page.keyboard.press('ArrowRight');
     expect(await ringedNode()).toEqual([7]);
     await page.keyboard.press('ArrowRight');
-    expect(await ringedNode()).toEqual([9]);
+    expect(await ringedNode()).toEqual([5]);
     await page.keyboard.press('ArrowLeft');
     expect(await ringedNode()).toEqual([7]);
     expect(await pane(page).locator('.issue-row').count()).toBe(0);
