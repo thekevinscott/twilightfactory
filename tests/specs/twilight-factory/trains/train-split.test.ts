@@ -90,6 +90,8 @@ describe('A failed train splits', () => {
       'graphql#PullRequestDetails.json': {
         data: { repository: { pr15: { number: 15, title: 'Pull request 15', body: '', closingIssuesReferences: { nodes: [] } } } },
       },
+      // The head commit's date stands for tf's last push, from before the failed run.
+      [`${at}/commits/${heads.get(15)}.json`]: { sha: heads.get(15), commit: { committer: { date: '2099-01-01T00:00:00Z' } } },
       [`${at}/actions/runs/40/jobs.json`]: { total_count: 0, jobs: [] },
       [`${at}/issues.json`]: [],
       [`${at}/issues/comments.json`]: [],
