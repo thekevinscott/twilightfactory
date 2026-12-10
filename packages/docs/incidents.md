@@ -10,6 +10,7 @@ tf's main machine deadlocked on its first GO. Its dispatch through the GitHub Ap
 
 Specs:
 
+- `tests/specs/twilight-factory/run/app-denied.test.ts`
 - `packages/gh/tests/app.test.ts`
 
 ## 2026-12-08-fix-agent-not-restarted

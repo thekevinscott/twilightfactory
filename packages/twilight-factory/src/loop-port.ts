@@ -9,7 +9,8 @@ const LOOP_PORTS = 10_000;
 export const portFor = (socket: string) => FIRST_LOOP_PORT + (createHash('sha256').update(socket).digest().readUInt32BE(0) % LOOP_PORTS);
 
 // Binds the loop's port, trying again while another process holds it, such as the loop this one took over from.
-export const listenPort = (port: number, handler: RequestListener, retryMs: number) => {
+// `shared` lets a test harness's loops hold it together on Linux, so a new loop answers before the old one lets go (#2415).
+export const listenPort = (port: number, handler: RequestListener, retryMs: number, shared = false) => {
   let server: Server | undefined;
   let retry: NodeJS.Timeout | undefined;
   let closed = false;
@@ -21,7 +22,7 @@ export const listenPort = (port: number, handler: RequestListener, retryMs: numb
         retry = setTimeout(bind, retryMs).unref();
       }
     });
-    next.listen(port, LOOP_HOST);
+    next.listen({ port, host: LOOP_HOST, reusePort: shared && process.platform === 'linux' });
   };
   bind();
   return {

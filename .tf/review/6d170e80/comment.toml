@@ -1,0 +1,9 @@
+target = "file"
+commit = "8e300326"
+file = "tests/specs/twilight-factory/rate-limit/poll-pace.test.ts"
+line = 36
+column = 1
+level = 3
+comment = "New specs start tf and check from outside how often it polls GitHub's issue list when GitHub fails or asks for a slower pace (#2378). Each one waits until tf's pull-request poll, which runs at the same pace, has read fifty times, and then expects at most ten issue-list reads. Flagged because the one-in-five ratio is my choice. On a loaded runner both polls slow down together, so the ratio should hold. If one fails a train anyway, lower the ratio rather than count in a fixed time window. Check that these specs don't show up as flaky."
+source = "issue #2378"
+created = 2026-12-09T12:00:00Z
