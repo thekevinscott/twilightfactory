@@ -32,6 +32,13 @@ let showHidden = false;
 const fragment = () => decodeURIComponent(location.hash.slice(1));
 const address = hash => `#${encodeURIComponent(hash)}`;
 
+// Flags filed by one issue's or pull request's agent ride that one pull request.
+const unmarked = review => !(review.reviewed || review.pending);
+const siblings = review =>
+  /^(?:issue|pr) #\d+$/.test(review.source ?? '') && unmarked(review)
+    ? reviews.filter(other => other.source === review.source && unmarked(other)).map(other => other.hash)
+    : [];
+
 const show = () => {
   shown = reviews[index]?.hash ?? null;
   if (shown !== null && onTab() && fragment() !== shown) {
@@ -49,6 +56,7 @@ const show = () => {
     showHidden,
     evidence: opened.has(`${review.hash}:evidence`),
     pullRequest: opened.has(`${review.hash}:pull-request`),
+    siblings: siblings(review),
   });
   for (const file of main.querySelectorAll('details.diff')) {
     if (folded.has(`${review.hash}:${file.querySelector('summary').dataset.file}`)) {
@@ -207,13 +215,17 @@ main.addEventListener('click', event => {
 });
 
 main.addEventListener('click', async event => {
-  const button = event.target.closest('[data-mark]');
+  const button = event.target.closest('[data-mark], [data-mark-all]');
   if (!button) {
     return;
   }
   button.disabled = true;
   markError.hidden = true;
-  const answer = await fetch(`/api/reviews/${encodeURIComponent(button.dataset.mark)}/reviewed`, { method: 'POST' }).catch(() => undefined);
+  const where =
+    button.dataset.markAll === undefined
+      ? `/api/reviews/${encodeURIComponent(button.dataset.mark)}/reviewed`
+      : `/api/reviews/reviewed?hashes=${button.dataset.markAll.split(',').map(encodeURIComponent).join(',')}`;
+  const answer = await fetch(where, { method: 'POST' }).catch(() => undefined);
   if (!answer?.ok) {
     const body = await answer?.json().catch(() => ({}));
     const why = body?.error ?? (answer?.status === 404 ? 'its review file was not found' : `the loop answered ${answer?.status ?? 'nothing'}`);
