@@ -59,6 +59,7 @@ const detail = (number: number) => ({
 });
 
 // The loop is stubbed at the browser, so every poll answers the same snapshot and issue; the counts say how many it made.
+// The site opens on the mod tab, since the review tab is its default (#2182).
 const openSite = async (snapshot = SNAPSHOT) => {
   const cwd = gitRepo();
   writeFileSync(path.join(cwd, '.twilightfactory.toml'), `[review.server]\nport = ${45_000 + Math.floor(Math.random() * 5000)}\n`);
@@ -75,7 +76,7 @@ const openSite = async (snapshot = SNAPSHOT) => {
     const number = Number(new URL(route.request().url()).searchParams.get('number'));
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(detail(number)) });
   });
-  await page.goto(url);
+  await page.goto(new URL('mod/', url).href);
   await page.locator('.mod-pane .issue-row[data-number="6"]').waitFor({ timeout: WAIT_MS });
   return { page, polls };
 };
