@@ -26,7 +26,7 @@ import { isSpare, offInBackground } from './session';
 import { relayAgain, relayChat } from './session-chat';
 import type { Arrow } from './table';
 import { isSettingInput, settingsMove } from './settings';
-import { STATUS_KEYS, statusRow } from './status-row';
+import { STATUS_KEYS, statusRow, toggleMenu } from './status-row';
 import { withPremise, workerGuard } from './worker-guard';
 import type { Fading, Opened, Running, Snapshot } from '../types';
 
@@ -331,9 +331,18 @@ export const register: Register = on => {
   on('ui.key', { component: 'Pane', requestId: PANE, key: 'down' }, async ($, e, next) =>
     !(e.ctrl || e.meta || e.shift) && (moved(arrow($, modal, drawn, table, 'down')) || modal.length > 0) ? {} : next(e),
   );
-  on('ui.key', { component: 'Pane', requestId: PANE, key: 'return' }, async ($, e, next) =>
-    !(e.ctrl || e.meta || e.shift) && enterKey($, session.ringed, shownForKeys().listed) ? {} : next(e),
-  );
+  on('ui.key', { component: 'Pane', requestId: PANE, key: 'return' }, async ($, e, next) => {
+    if (e.ctrl || e.meta || e.shift) {
+      return next(e);
+    }
+    // Taken here, not left to the button: Enter right behind the Up that rang the status reached whatever Claude Code
+    // still had focused (#2782).
+    if (session.ringed === 'status' && shownForKeys().listed) {
+      void toggleMenu($);
+      return {};
+    }
+    return enterKey($, session.ringed, shownForKeys().listed) ? {} : next(e);
+  });
   rowActionKeys(on, shownForKeys);
   on('ui.key', { component: 'Pane', requestId: PANE, key: 'j' }, async ($, e, next) =>
     moved(!(e.ctrl || e.meta) && vimKey($, session.ringed, listShown && modal.length === 0, e)) ? {} : next(e),
