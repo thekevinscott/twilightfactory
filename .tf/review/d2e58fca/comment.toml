@@ -1,0 +1,9 @@
+target = "file"
+commit = "4b7e3b3c"
+file = "tests/stand-in-agents.ts"
+line = 1
+column = 1
+level = 2
+comment = "New specs now check from outside which agents tf starts and stops: closing an issue or pull request stops its agent, iceboxed and blocked issues get none, auto-pickup starts them, and a new pull request comment starts one (#2377). The issue asked for this through `startTf`, but that opens `tf pi`, which starts no agents. So the stand-in runs `tf run` and plays the mod's part instead: it reads the agent requests the loop prints, fetches each task with `tf prompt` and writes the agent's state file as the mod does. Flagged because that copies the mod's side of the protocol. If the mod changes how it answers a start, these specs keep passing against the old behaviour. Check that the stand-in still matches `mod/hooks/agent-requests.ts` when that file changes."
+source = "issue #2377"
+created = 2026-12-09T21:32:54Z
