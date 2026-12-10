@@ -9,6 +9,7 @@ import { fixTrainInput } from './fix-train-input.js';
 import { heldBranches, heldCulprits, holdCulprit, releaseHeld } from './held-culprit.js';
 import { fetchRefs, git, hasRef, isAncestor, isFeeder, isTrain, lines, MAIN, membersOf, TRAIN, TRAIN_BRANCH, TRAIN_CHECK } from './train-refs.js';
 import { regularTrainPulls } from './train-suspects.js';
+import { decided } from './machine-states.js';
 
 // One tick of the train machine under merge = "train" (packages/state-machines/train/README.md).
 type GitHub = ReturnType<typeof gh.client>;
@@ -270,7 +271,9 @@ export const trainTick = async ({
   );
   const train =
     open && (await hasRef(cwd, TRAIN)) ? await trainOf({ cwd, github, repo }, open, runs.get(open.number) ?? null, conflicting.has(open.number)) : null;
-  const state = trainState({ feeders, train, runnersFull });
+  const input = { feeders, train, runnersFull };
+  const state = trainState(input);
+  decided('train', 'train', state, input);
   if (state === 'BUILD') {
     const candidates = feeders.filter(f => !(f.merged || f.conflicting)).toSorted((a, b) => a.number - b.number);
     await build({ cwd, github, repo }, candidates, open);

@@ -5,12 +5,14 @@ import path from 'node:path';
 import { setImmediate as settle } from 'node:timers/promises';
 import type { AgentStateFile } from 'twilight-agent-machine';
 import * as gh from 'twilight-gh';
-import { type IssueInput, type IssueInputs, type IssueState, issueMachine } from 'twilight-issue-machine';
+import { type IssueInput, type IssueInputs, type IssueState, issueState } from 'twilight-issue-machine';
+import { machine } from 'twilight-state-machine';
 import type { Launch } from './agent-requests.js';
 import { type Config, loadConfig } from './config.js';
 import { agentTable } from './agent-table.js';
 import { agentWorktree, branchIssue, issueBranch } from './agent-worktree.js';
 import { entity } from './entity.js';
+import { decided, forget } from './machine-states.js';
 import { type GitHub, nothing } from './implementors/action.js';
 import { agentStep, targetLastChange } from './implementors/agent.js';
 import { ISSUE_STATE_FILE, issueAgent, issueImplementor } from './implementors/issue.js';
@@ -253,7 +255,18 @@ export const issueMachines = ({
       pullRequestAgentWorking: inputs.pullRequestAgentWorking.values,
     };
     void (async () => {
-      for await (const state of issueMachine(values)) {
+      // A closed issue that has nothing left to do leaves the live view.
+      const decide = (input: IssueInput) => {
+        const state = issueState(input);
+        if (input.issue === 'closed' && state === 'WAIT') {
+          forget('issue', number);
+          forget('agent', `issue #${number}`);
+        } else {
+          decided('issue', number, state, input);
+        }
+        return state;
+      };
+      for await (const state of machine(values, decide)) {
         if (state === entry.state) {
           continue;
         }

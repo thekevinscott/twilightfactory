@@ -2,6 +2,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import * as gh from 'twilight-gh';
 import { systemState } from 'twilight-system-machine';
 import { systemImplementor } from './implementors/system.js';
+import { decided } from './machine-states.js';
 import { appConfigFile } from './token.js';
 
 // One tick of the system machine: reads its inputs from GH's main events, decides, and runs the implementor's action (packages/state-machines/system/README.md).
@@ -180,12 +181,13 @@ const decide = async (first: Input) => {
   const red = run !== null && !inProgress && run.conclusion !== 'success';
   const [head, fixing, green] = await Promise.all([inProgress ? '' : first('main.head'), red ? first('main.red_issues') : [], inProgress ? greenRun : null]);
   const fixPassed = red && head !== run.headSha ? await first('main.fix_passed') : false;
-  const state = systemState({ lastRun: run, head, fixPassed });
+  const input = { lastRun: run, head, fixPassed };
+  const state = systemState(input);
   const flags = await warningsFor(first, state, head);
   const shown: MainState = inProgress
     ? { state, running: gh.runKind(run), started: run.startedAt, typical: (green && gh.duration(green)) ?? undefined, ...flags }
     : { state, fixing, lastRun: run?.id, ...(red && !fixPassed ? { failing: true as const } : {}), ...flags };
-  return { state, run, fixing, shown, head };
+  return { state, run, fixing, shown, head, input };
 };
 
 // With the loop's own main inputs, main's state reads what its main machine heard, so a screen's read lists nothing (#1390).
@@ -212,7 +214,8 @@ export const currentState = async (
   const { github, repo } = inputs;
   // Read on every refresh so a broken app config shows in the status rather than falling back to the user.
   const app = await gh.readAppConfig(appConfigFile());
-  const { state, run, shown, head } = await decide(inputs.first);
+  const { state, run, shown, head, input } = await decide(inputs.first);
+  decided('system', 'main', state, input);
   // The screen shows the state before the GO waits for its run, or it reads `checking` for that wait.
   const listed = () => {
     drawn?.({ ...shown, run });

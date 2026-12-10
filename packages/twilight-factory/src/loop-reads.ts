@@ -42,4 +42,6 @@ export interface LoopReads {
   dispatch?: (kind: 'plain') => Promise<object>;
   // Each line the loop prints as a notice from now on, for the review site's toasts; returns the unsubscribe (#2109).
   notices?: (listener: (line: string) => void) => () => void;
+  // Every machine's state and inputs: the whole set at once, then again after each change; returns the unsubscribe (#2533).
+  machines?: (listener: (machines: object[]) => void) => () => void;
 }

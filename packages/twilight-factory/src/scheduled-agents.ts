@@ -8,6 +8,7 @@ import { database } from './dirsql.js';
 import { type GitHub, git, pushed } from './implementors/action.js';
 import { type AgentTarget, agentStep } from './implementors/agent.js';
 import type { Input } from './current-state.js';
+import { decided } from './machine-states.js';
 import { writeMergedBrief } from './merged-brief.js';
 import { dispatchInput, dispatchInputs, dispatchRun } from './scheduled-dispatch.js';
 import { fileReportedIssues, REPORTED_ISSUES_DIR } from './reported-issues.js';
@@ -203,7 +204,7 @@ export const scheduledStep = async (context: ScheduledContext, agent: ScheduledA
   const isRunning = await running(context, dir, branch, stateFile);
   const failing = !(isRunning || agent.runWhileFailing) && (await context.failing());
   const dispatch = agent.dispatch && !isRunning ? await dispatchInput(context, agent, stateFile, now) : undefined;
-  const state = scheduledState({
+  const input = {
     dispatch,
     cron: agent.cron,
     running: isRunning,
@@ -213,7 +214,9 @@ export const scheduledStep = async (context: ScheduledContext, agent: ScheduledA
     runWhileFailing: agent.runWhileFailing === true,
     active: agent.active !== false,
     requested: stateFile !== undefined && stateFile.due === undefined,
-  });
+  };
+  const state = scheduledState(input);
+  decided('scheduled', agent.name, state, input);
   if (state === 'DISPATCH' && dispatch) {
     await dispatchRun(context, agent, { dir, branch, file: SCHEDULED_STATE_FILE }, stateFile, dispatch, now);
   }

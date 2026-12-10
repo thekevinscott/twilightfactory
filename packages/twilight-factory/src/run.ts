@@ -8,6 +8,7 @@ import { journalRequests } from './agent-requests.js';
 import { timing } from './config.js';
 import { tfCore } from './core.js';
 import { githubRepo } from './github-repo.js';
+import { followMachines } from './machine-states.js';
 import { orMissing } from './missing.js';
 import { PAUSED } from './rate-limit.js';
 import { cutRelease, dispatch, drillIssue, report, snapshot } from './state.js';
@@ -187,6 +188,7 @@ export const run = (cwd: string) => {
       noticeListeners.add(listener);
       return () => noticeListeners.delete(listener);
     },
+    machines: followMachines,
     system: async () => {
       const [{ github, repo, main }, { github: held }] = await Promise.all([core.heldGitHub('first'), core.heldGitHub()]);
       return (await import('./system-view.js')).systemView(cwd, github, repo, main, held);

@@ -84,6 +84,14 @@ const streamNotices = (notices: NonNullable<LoopReads['notices']>, req: Incoming
   res.flushHeaders();
 };
 
+// Server-sent events, each the whole system: every machine with its state and the inputs it decided from (#2533).
+const streamMachines = (machines: NonNullable<LoopReads['machines']>, req: IncomingMessage, res: ServerResponse) => {
+  res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache' });
+  res.flushHeaders();
+  const stop = machines(all => res.write(`data: ${JSON.stringify({ machines: all })}\n\n`));
+  req.on('close', stop);
+};
+
 // The review site's routes with a path in them. False when the URL is none of them.
 export const answerReviewSite = async (reads: LoopReads | undefined, req: IncomingMessage, res: ServerResponse, url: URL) => {
   const [top, ...rest] = url.pathname.split('/').filter(Boolean).map(decodeURIComponent);
@@ -91,6 +99,10 @@ export const answerReviewSite = async (reads: LoopReads | undefined, req: Incomi
   const [hash = '', name = ''] = rest;
   if (top === 'notices' && rest.length === 0 && reads?.notices && method === 'GET') {
     streamNotices(reads.notices, req, res);
+    return true;
+  }
+  if (top === 'machines' && rest.length === 0 && reads?.machines && method === 'GET') {
+    streamMachines(reads.machines, req, res);
     return true;
   }
   if (top === 'reviews' && reads?.reviews && rest.length === 2) {
