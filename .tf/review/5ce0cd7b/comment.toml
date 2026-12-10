@@ -1,0 +1,12 @@
+target = "pr"
+commit = "2a5f3ab4"
+level = 2
+comment = """
+The files tab now loads a copy of VS Code that tf builds ahead, when it builds itself, instead of the review server bundling VS Code on demand (#2215). Locally the click to the folder tree went from about 1.8 s on a fresh server, and 0.8 s after, to about 0.5 s.
+
+Flagged because building ahead was my choice, not yours, and it adds a step to tf's build: after each pull, tf's rebuild also runs a Vite build of the files tab, about 2 to 7 seconds and up to about 1.2 GB of memory. If that build fails or is skipped, the files tab stays on "Loading…".
+
+Check that the files tab still opens after tf pulls and rebuilds on your machine, and that the budget's numbers in the CI log stay under a second.
+"""
+source = "issue #2215"
+created = 2026-12-09T17:17:47Z
