@@ -32,8 +32,10 @@ export const leftOutHeads = (body: string): string[] => {
   return at === -1 ? [] : [...body.slice(at).matchAll(/\b[0-9a-f]{40}\b/g)].map(([sha]) => sha);
 };
 
-const trainBody = (merged: Pull[], leftOut: Pull[]) => {
-  const list = (pulls: Pull[]) => pulls.map(({ number, head }) => `- #${number} at ${head}`);
+type Built = Pick<Pull, 'number' | 'branch' | 'head'>;
+
+const trainBody = (merged: Built[], leftOut: Built[]) => {
+  const list = (pulls: Built[]) => pulls.map(({ number, head }) => `- #${number} at ${head}`);
   return [
     'A train: main with these pull requests merged in. It lands them together once its tests pass.',
     ['Riders:', ...list(merged)].join('\n'),
@@ -60,11 +62,11 @@ interface Context {
 }
 
 // Merges each candidate's head onto main with --no-ff; a head that doesn't merge cleanly is aborted and left out.
-const build = async ({ cwd, github, repo }: Context, candidates: Pull[], open: gh.OpenPull | undefined) => {
+const build = async ({ cwd, github, repo }: Context, candidates: Built[], open: gh.OpenPull | undefined) => {
   const dir = await mkdtemp(path.join(tmpdir(), 'tf-train-'));
   await git(cwd, 'worktree', 'add', '-q', '--detach', dir, MAIN);
-  const merged: Pull[] = [];
-  const leftOut: Pull[] = [];
+  const merged: Built[] = [];
+  const leftOut: Built[] = [];
   let empty = false;
   try {
     const as = await identity(dir);
@@ -270,6 +272,48 @@ const startNextTrain = async ({ cwd, github, repo, onFixTrainError = () => undef
     return;
   }
   await startFixTrain(cwd, github, repo, waiting, onFixTrainError, 'started while another train was testing');
+};
+
+// Kevin forks one pull request off the trains: it gets a fix train of its own on main, which lands it like any other,
+// and a regular train carrying it is rebuilt without it, even mid-run, so neither train holds the other back (#2447).
+export const forkTrain = async (context: Context, forked: number) => {
+  const {
+    cwd,
+    github,
+    repo,
+    onFixTrainError = (error: Error) => {
+      throw error;
+    },
+  } = context;
+  const pulls = await gh.openPulls(github, repo);
+  const pull = pulls.find(p => p.number === forked && isFeeder(p));
+  if (!pull) {
+    throw new Error(`#${forked} is not an open pull request into main`);
+  }
+  const openFeeders = pulls.filter(isFeeder);
+  const fetched = await fetchRefs(
+    cwd,
+    openFeeders.map(({ number }) => number),
+  );
+  if (!fetched.has(forked)) {
+    throw new Error(`#${forked} has no head to fetch`);
+  }
+  if (!(await startFixTrain(cwd, github, repo, [forked], onFixTrainError, 'forked off the train'))) {
+    return;
+  }
+  const open = pulls.find(p => p.head === TRAIN_BRANCH && p.base === 'main');
+  if (!(open && (await hasRef(cwd, TRAIN)))) {
+    return;
+  }
+  const riding = new Set(await riders(cwd));
+  if (!riding.has(pull.headSha)) {
+    return;
+  }
+  const others = openFeeders
+    .filter(p => p.number !== forked && fetched.has(p.number) && riding.has(p.headSha))
+    .map(({ number, head, headSha }) => ({ number, branch: head, head: headSha }))
+    .toSorted((a, b) => a.number - b.number);
+  await build(context, others, open);
 };
 
 // Several riders split into two fix trains, once the runners can take their runs; a lone one, the culprit, is held at
