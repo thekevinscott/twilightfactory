@@ -10,7 +10,7 @@ import { type GitHub, git } from './implementors/action.js';
 export const MERGED_DIR = '.state/merged';
 
 const TRAIN_MERGE = /^Merge pull request #\d+ from \S+\/train(?:-fix-\d+)?$/;
-const TRAIN_PULL = /^Train: pull request #(?<number>\d+)$/;
+const TRAIN_PULL = /^(?:Fix train|Train): pull request #(?<number>\d+)(?: from \S+)?$/;
 const PULL_MERGE = /^Merge pull request #(?<number>\d+) from /;
 const SQUASHED = /\(#(?<number>\d+)\)$/;
 const CLOSES = /\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s+#(?<number>\d+)/gi;

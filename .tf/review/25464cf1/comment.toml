@@ -1,6 +1,6 @@
 target = "commit"
 commit = "5b7d5de2"
-level = 2
+level = 4
 comment = "The allowlist is every GET route and GraphQL query found in packages/gh and tf's source, not the audit's own list, which tf can't read here."
 source = "issue #1451"
 created = 2026-12-08T01:21:09Z

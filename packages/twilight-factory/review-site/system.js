@@ -53,7 +53,7 @@ export const systemView = ({ lanes, apart, main }) => {
   const trains = lanes.length > 0 ? lanes.map(lane).join('') : empty(NO_TRAIN);
   const shown = [`<div class="trains">${trains}</div>`];
   if (apart.length > 0) {
-    shown.push(`<section class="apart"><h2>Queued</h2>${cells(apart)}</section>`);
+    shown.push(`<section class="apart" aria-label="Queued">${cells(apart)}</section>`);
   }
   shown.push(mainCard(main));
   return shown.join('');

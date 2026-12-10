@@ -37,7 +37,8 @@ const texts = (content: unknown) => {
   return content.flatMap((block: Block) => (block?.type === 'text' && typeof block.text === 'string' ? [block.text] : []));
 };
 
-export const turnOf = (line: string, at: number): Turn[] => {
+// `sidechain` reads a subagent's own transcript, every line of which is marked as one (#2641).
+export const turnOf = (line: string, at: number, sidechain = false): Turn[] => {
   if (!(line.includes('"type":"user"') || line.includes('"type":"assistant"'))) {
     return [];
   }
@@ -47,7 +48,7 @@ export const turnOf = (line: string, at: number): Turn[] => {
   } catch {
     return [];
   }
-  if (entry.isMeta || entry.isSidechain || entry.isCompactSummary) {
+  if (entry.isMeta || (entry.isSidechain && !sidechain) || entry.isCompactSummary) {
     return [];
   }
   const text = texts(entry.message?.content).join('\n\n').trim();
@@ -88,18 +89,18 @@ export const lastLineEnd = (fd: number, size: number) => {
 };
 
 // The turns of whole lines in `bytes`, which starts at `offset` in the transcript.
-export const turnsIn = (bytes: Buffer, offset: number) => {
+export const turnsIn = (bytes: Buffer, offset: number, sidechain = false) => {
   const turns: Turn[] = [];
   let start = 0;
   for (let end = bytes.indexOf(NEWLINE); end !== -1; end = bytes.indexOf(NEWLINE, start)) {
-    turns.push(...turnOf(bytes.subarray(start, end).toString('utf8'), offset + start));
+    turns.push(...turnOf(bytes.subarray(start, end).toString('utf8'), offset + start, sidechain));
     start = end + 1;
   }
   return turns;
 };
 
 // The last RECENT turns of the lines before `end`, oldest first, read back a chunk at a time.
-export const recentTurns = (fd: number, end: number) => {
+export const recentTurns = (fd: number, end: number, sidechain = false) => {
   const found: Turn[][] = [];
   let count = 0;
   // The start of a line whose head lies in an earlier chunk.
@@ -111,7 +112,7 @@ export const recentTurns = (fd: number, end: number) => {
     if (from > 0 && cut === 0) {
       carry = bytes;
     } else {
-      const turns = turnsIn(bytes.subarray(cut), from + cut);
+      const turns = turnsIn(bytes.subarray(cut), from + cut, sidechain);
       found.unshift(turns);
       count += turns.length;
       carry = bytes.subarray(0, cut);
