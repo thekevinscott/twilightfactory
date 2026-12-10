@@ -216,11 +216,17 @@ async function extraRows($: EngineInterface, number: number) {
   return (await $.agent.list()).some(owns(number)) ? 1 : 0;
 }
 
+let resizes = 0;
+
 export async function resize($: EngineInterface) {
+  resizes += 1;
+  const mine = resizes;
   const shownIssue = await read($, opened);
   // The review is one row: back and the URL.
   const next = (await read($, review)).open ? 1 : wanted(await read($, snapshot), shownIssue) + (await extraRows($, shownIssue.number));
-  if (next === session.paneRows || (await $.ui.panes()).every(pane => pane.id !== PANE)) {
+  const panes = await $.ui.panes();
+  // A refresh's resize that read before a key's change must not land after it and shrink the pane back (#2810).
+  if (mine !== resizes || next === session.paneRows || panes.every(pane => pane.id !== PANE)) {
     return;
   }
   session.paneRows = next;

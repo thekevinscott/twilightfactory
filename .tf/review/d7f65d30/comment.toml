@@ -1,0 +1,11 @@
+target = "pr"
+commit = "e3ffae4e"
+level = 2
+comment = """
+Changed: Nothing in tf for most of the table in #2810: those failures were real breakages, and their splits found real culprits.
+Why: Each failed again down its own split's lineage, on a pull request that touched that code (the mod not loading, #2700's system tab, #2572's issue reads, new reads without fixtures).
+Risk: The review-list budget missed 500 ms by 9 ms once, and it is left as is: the only fixes are raising the budget or timing a warm server, and both are Kevin's call. The status-menu flake is left to #2783.
+Check: Whether the review-list budget should time a cold Vite server.
+"""
+source = "issue #2810"
+created = 2026-12-10T23:23:31Z

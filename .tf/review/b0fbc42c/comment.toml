@@ -1,0 +1,14 @@
+target = "file"
+commit = "e3ffae4e"
+file = "packages/twilight-factory/mod/hooks/pane.ts"
+line = 219
+column = 1
+level = 2
+comment = """
+Changed: When two pane resizes overlap, the pane now keeps the newest one's size instead of whichever finished last.
+Why: The epics spec once showed only the first sub-issue after expanding (#2810), and a refresh that read the collapsed list could land its smaller size after the expand's.
+Risk: The race is read from the code, not caught in a failing run, so the epics flake may have another cause.
+Check: That tf-mod-epics stops failing on trains.
+"""
+source = "issue #2810"
+created = 2026-12-10T23:23:31Z
