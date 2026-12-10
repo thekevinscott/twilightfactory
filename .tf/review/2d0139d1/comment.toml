@@ -1,0 +1,6 @@
+target = "pr"
+commit = "16455fab"
+level = 2
+comment = "Nothing changed. In the review site's pane, one click on a row already opens its issue, and nothing waits for a double click (#2119; the review site's spec 'A click on an issue row opens the issue in the tf pane' covers it). #2149 asked for that, so it is already done. Flagged because the issue's premise doesn't match the mod: in the mod pane a click only rings a row, and Enter opens it (#873, #969, spec 'A click on an issue row selects it without opening it'). So the browser opens on a click and the mod does not. If 'precisely mimic' was the point, the browser should ring on a click and open on Enter, which would undo #2119's click-to-open. Check which of the two you want; that becomes a new issue."
+source = "issue #2149"
+created = 2026-12-09T17:23:24Z
