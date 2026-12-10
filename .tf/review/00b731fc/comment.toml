@@ -1,0 +1,9 @@
+target = "file"
+commit = "5ec6ba6e"
+file = "packages/test-proxy/src/fixtures.ts"
+line = 108
+column = 1
+level = 3
+comment = "The test proxy now has two ways to make a fixture answer late: this pull request's `~<ms>` in the file name, and main's `<file>.delay.json` beside it. Merging main in, I kept both, with the `.delay.json` file winning when a fixture has both. Flagged because two ways to say the same thing is a shortcut. If it matters, a later change could drop one and move its fixtures to the other. Check whether you want only one."
+source = "pr #2469"
+created = 2026-12-10T02:29:42Z
