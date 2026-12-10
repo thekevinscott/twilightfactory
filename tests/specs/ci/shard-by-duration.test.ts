@@ -52,17 +52,21 @@ describe('Shards split by duration', () => {
     expect(read('tests/vitest.config.ts')).toMatch(/sequencer: DurationSequencer/);
   });
 
-  /** Durations come only from main's runs, and every shard must have them before its tests start. */
-  test("Main's median job saves the durations, and every shard restores them before it runs", () => {
+  /**
+   * Durations come only from main's runs, and every shard must have them before its tests start. A job of their own saves them,
+   * only on main, so a train runs no job but its tests (#2454).
+   */
+  test("Main's durations job saves the durations, and every shard restores them before it runs", () => {
     const { jobs } = parse(read('.github/workflows/tests.yml'));
-    const median = jobs.median.steps;
-    const write = median.findIndex((step: { run?: string }) => step.run?.includes('.github/scripts/test-durations.mjs'));
-    const save = median.findIndex(
+    expect(Object.keys(jobs)).toContain('durations');
+    const { durations: job } = jobs;
+    const write = job.steps.findIndex((step: { run?: string }) => step.run?.includes('.github/scripts/test-durations.mjs'));
+    const save = job.steps.findIndex(
       (step: { uses?: string; with?: { path?: string } }) => step.uses?.startsWith('actions/cache/save@') && step.with?.path === '.cache/test-durations',
     );
     expect(write).toBeGreaterThan(-1);
     expect(save).toBeGreaterThan(write);
-    expect(median[save].if).toContain("github.ref == 'refs/heads/main'");
+    expect(job.if).toContain("github.ref == 'refs/heads/main'");
     const { steps } = jobs.tests;
     const restore = steps.findIndex(
       (step: { uses?: string; with?: { path?: string } }) => step.uses?.startsWith('actions/cache/restore@') && step.with?.path === '.cache/test-durations',
@@ -70,5 +74,11 @@ describe('Shards split by duration', () => {
     const run = steps.findIndex((step: { run?: string }) => step.run?.includes('tests/docker/run.sh'));
     expect(restore).toBeGreaterThan(-1);
     expect(run).toBeGreaterThan(restore);
+  });
+
+  /** Kevin never asked for the median report, so CI no longer runs it (#2454). */
+  test('CI runs no median job', () => {
+    const { jobs } = parse(read('.github/workflows/tests.yml'));
+    expect(Object.keys(jobs)).not.toContain('median');
   });
 });

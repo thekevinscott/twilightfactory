@@ -1,0 +1,6 @@
+target = "pr"
+commit = "d6c299bb"
+level = 2
+comment = "CI no longer runs the median job (#2454). It also saved each spec's duration on main so the shards split by time (#1590), so that save moved to a new `durations` job that runs only on main. Flagged because the issue says a train runs one test job and nothing else: on a train the durations job shows as skipped, and the `budget` job still runs, since the issue named only median. If Kevin wants budget gone too, that is a new issue. Check that a train's checks list only the shards, budget and a skipped durations job."
+source = "issue #2454"
+created = 2026-12-10T00:52:55Z
