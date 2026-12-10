@@ -1,6 +1,8 @@
+import { createHash } from 'node:crypto';
 import { EventEmitter } from 'node:events';
-import { closeSync, fstatSync, mkdirSync, openSync, statSync, watch } from 'node:fs';
+import { closeSync, fstatSync, mkdirSync, openSync, statSync, watch, writeFileSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { lastLineEnd, NEWLINE, readAt, recentTurns, type Turn, turnsIn } from './session-transcript.js';
 
@@ -156,12 +158,36 @@ const earlier = async (res: ServerResponse, url: URL, active: () => Promise<stri
   }
 };
 
-// POST `/chat` with `{ message }`: into the active session, as if Kevin typed it there.
+interface Image {
+  type?: unknown;
+  data?: unknown;
+}
+
+// A mod's prompt can't carry image bytes into Claude Code (#2579), so each image goes to a file the session can open,
+// named by its bytes, and the message names its path.
+const saveImages = (images: Image[]) => {
+  const dir = path.join(tmpdir(), 'tf-chat-images');
+  mkdirSync(dir, { recursive: true });
+  return images.map(({ type, data }) => {
+    const bytes = Buffer.from(String(data), 'base64');
+    const ext = /^image\/(?<ext>[a-z0-9.+-]+)$/.exec(String(type))?.groups?.ext?.replace(/\W.*$/, '') ?? 'png';
+    const file = path.join(dir, `${createHash('sha256').update(bytes).digest('hex').slice(0, 16)}.${ext}`);
+    writeFileSync(file, bytes);
+    return file;
+  });
+};
+
+const isImage = (image: Image) => typeof image?.data === 'string' && image.data !== '' && typeof image.type === 'string' && image.type.startsWith('image/');
+
+// POST `/chat` with `{ message, images? }`: into the active session, as if Kevin typed it there. Each image is
+// `{ type, data }`, its MIME type and base64 bytes.
 const send = async (req: IncomingMessage, res: ServerResponse, active: () => Promise<string | undefined>) => {
   const parsed = await readBody(req)
-    .then(body => JSON.parse(body) as { message?: unknown })
+    .then(body => JSON.parse(body) as { message?: unknown; images?: unknown })
     .catch(() => undefined);
-  if (typeof parsed?.message !== 'string' || parsed.message.trim() === '') {
+  const message = typeof parsed?.message === 'string' ? parsed.message.trim() : undefined;
+  const images = Array.isArray(parsed?.images) ? (parsed.images as Image[]) : [];
+  if (message === undefined || !images.every(isImage) || (message === '' && images.length === 0)) {
     return json(res, 400, {});
   }
   const pid = await active().catch(() => undefined);
@@ -169,7 +195,7 @@ const send = async (req: IncomingMessage, res: ServerResponse, active: () => Pro
   if (!to) {
     return json(res, 409, { error: 'no Claude Code session runs tf here' });
   }
-  to.send(parsed.message);
+  to.send([message, ...saveImages(images)].filter(Boolean).join('\n\n'));
   return json(res, 200, { sent: true });
 };
 
