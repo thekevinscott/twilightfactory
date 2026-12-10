@@ -220,6 +220,56 @@
     color: var(--muted);
   }
 
+  .mod-pane .issue-view .machine {
+    border: 1px solid var(--rule);
+    padding-block: 0.25rem;
+    padding-inline: 0.75rem;
+    margin-block: 0.75rem;
+  }
+
+  .mod-pane .issue-view .machine h3 {
+    margin-block: 0.25rem;
+    font: 600 0.85rem var(--mono);
+  }
+
+  .mod-pane .issue-view .machine .states {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    padding: 0;
+    margin-block: 0.5rem;
+    list-style: none;
+  }
+
+  .mod-pane .issue-view .machine .states li {
+    border: 1px solid var(--rule);
+    padding-block: 0.1rem;
+    padding-inline: 0.5rem;
+    color: var(--muted);
+    font-family: var(--mono);
+  }
+
+  .mod-pane .issue-view .machine .states li.current {
+    border-color: rgb(255 181 71);
+    color: inherit;
+    font-weight: 600;
+  }
+
+  .mod-pane .issue-view .machine .inputs {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 0 1rem;
+    margin-block: 0.5rem;
+  }
+
+  .mod-pane .issue-view .machine .inputs dt {
+    color: var(--muted);
+  }
+
+  .mod-pane .issue-view .machine .inputs dd {
+    margin: 0;
+  }
+
   .mod-pane .issue-view .comment {
     border-block-start: 1px solid var(--rule);
     margin-block-start: 1rem;
