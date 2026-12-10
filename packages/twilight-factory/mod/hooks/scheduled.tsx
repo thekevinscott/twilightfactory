@@ -28,6 +28,9 @@ const rowKey = (name: string) => `scheduled-${name}`;
 // Cron times are UTC, so the list says so rather than move them to the host's zone.
 const shownFire = (iso: string | undefined) => (iso ? `${iso.slice(0, 10)} ${iso.slice(11, 16)} UTC` : 'no next run');
 
+// An inactive agent's cron starts nothing (#2347), so it shows as off; Run still starts it once.
+const shownNext = (agent: ScheduledAgent) => (agent.active === false ? 'off' : shownFire(agent.next));
+
 async function load($: EngineInterface) {
   const { value, failure } = await readPane<ScheduledAgent[]>($, 'agents');
   await update($, scheduled, last => ({ open: last.open, ...(value ? { agents: value } : { failure }) }));
@@ -127,7 +130,7 @@ export async function scheduledPopover($: EngineInterface, { Box, Button, Text }
         ? empty
         : listed.map(agent => (
             <Button key={rowKey(agent.name)} plain={true} onPress={() => void confirmRun($, agent)}>
-              <Text>{pad(`${agent.name.padEnd(nameWidth)}${shownFire(agent.next)}`)}</Text>
+              <Text>{pad(`${agent.name.padEnd(nameWidth)}${shownNext(agent)}`)}</Text>
             </Button>
           ))}
     </Box>

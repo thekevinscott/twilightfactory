@@ -14,5 +14,5 @@ test("A scheduled agent's next fire is read in UTC, not the machine's time zone"
   writeFileSync(path.join(cwd, 'agents', 'nightly', 'agent.json'), JSON.stringify({ name: 'nightly', cron: '0 3 * * *' }));
   const env = startLoop(cwd, { ...process.env, ...proxyEnv('review/review-files'), GH_TOKEN: 'gho_cron_utc', TZ: 'Pacific/Kiritimati' });
   const agents = JSON.parse(execFileSync(cli[0], [...cli.slice(1), 'agents', '--json'], { cwd, env, encoding: 'utf8' }));
-  expect(agents).toEqual([{ name: 'nightly', cron: '0 3 * * *', next: expect.stringMatching(/T03:00:00\.000Z$/) }]);
+  expect(agents).toEqual([{ name: 'nightly', cron: '0 3 * * *', next: expect.stringMatching(/T03:00:00\.000Z$/), active: true }]);
 }, 60_000);

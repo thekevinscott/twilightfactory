@@ -326,4 +326,81 @@
   .mod-pane .command-bar {
     margin-block-start: 0.2rem;
   }
+
+  .mod-pane .pane-layouts:not([hidden]) {
+    display: flex;
+    justify-content: flex-end;
+    gap: calc(1 * var(--cell));
+  }
+
+  .mod-pane .pane-layouts button {
+    padding-block: 0;
+    padding-inline: calc(1 * var(--cell));
+    border: 1px solid var(--rule);
+    border-radius: 3px;
+    background: none;
+    color: var(--muted);
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .mod-pane .pane-layouts button[aria-pressed="true"] {
+    color: var(--ink);
+    background: var(--paper);
+  }
+
+  /* The issue graph pans and zooms like the system view (#2171, #2204). */
+  .mod-pane .pane-graph {
+    position: relative;
+    block-size: 70vh;
+    margin-block-start: 0.2rem;
+    border-block-start: 1px solid var(--rule);
+    overflow: hidden;
+    cursor: grab;
+    touch-action: none;
+  }
+
+  .mod-pane .pane-graph.panning {
+    cursor: grabbing;
+  }
+
+  .mod-pane .pane-graph .canvas {
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline-start: 0;
+    transform-origin: 0 0;
+  }
+
+  .mod-pane .pane-graph .edges {
+    position: absolute;
+    inset: 0;
+    overflow: visible;
+    fill: none;
+    stroke: var(--muted);
+    stroke-width: 1.5;
+  }
+
+  .mod-pane .pane-graph .node {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    box-sizing: border-box;
+    padding-inline: calc(1 * var(--cell));
+    border: 1px solid var(--rule);
+    border-radius: 4px;
+    background: var(--paper);
+    overflow: hidden;
+  }
+
+  .mod-pane .pane-graph .node .title {
+    flex: 1;
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .mod-pane .pane-graph .node .pr {
+    flex: none;
+    padding-inline-start: calc(1 * var(--cell));
+  }
 }
