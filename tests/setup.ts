@@ -1,7 +1,9 @@
-import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import { type ChildProcess, execFileSync, spawn, spawnSync } from 'node:child_process';
+import { once } from 'node:events';
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal, Terminal } from 'curtaincall';
 import type { TerminalFactory } from 'curtaincall/vitest';
@@ -93,7 +95,7 @@ const sessions = new Map<string, { id: string; fixture: string }>();
 const loops = new Map<string, string>();
 const served = new Set<string>();
 // Each spec loop's restart, by its spec's session and by the journal file its mod follows.
-const restarts = new Map<string, () => void>();
+const restarts = new Map<string, () => Promise<void>>();
 
 const proxyEnv = (fixture: string, log?: string) => {
   const dir = fixtures(fixture);
@@ -222,14 +224,24 @@ const startLoop = <Env extends Record<string, string | undefined>>(cwd: string, 
   spawnSync('sh', ['-c', wait, 'sh', sockets]);
   // The loop reads the state only when its own hourly watch sees GitHub change, and a screen's read sends nothing
   // (#1391). So a spec that changes GitHub starts a new loop, which reads the fixture the spec switched to. The old one
-  // exits first, or it could take the socket back from the new one (#1635, #2298). A zombie counts as exited.
-  const gone = 'for _ in $(seq 100); do ps -o stat= -p "$1" | grep -qv "^Z" || exit 0; sleep 0.05; done; exit 1';
+  // is paused while the new one starts, or it could take the socket back from it (#1635, #2298). Then it answers the
+  // reads it already took, such as the mod's, and exits; the returned promise settles once it has (#2301).
+  const drained = 'ss -xpH state established | grep "pid=$1," | grep -qF "$2/"';
+  const drain = async (old: ChildProcess, tries = 200): Promise<void> => {
+    if (tries > 0 && spawnSync('sh', ['-c', drained, 'sh', String(old.pid), sockets]).status === 0) {
+      await sleep(50);
+      return drain(old, tries - 1);
+    }
+  };
+  const retire = async (old: ChildProcess) => {
+    await drain(old);
+    const exit = old.exitCode === null && old.signalCode === null ? once(old, 'exit') : undefined;
+    old.kill('SIGKILL');
+    await exit;
+  };
   const restart = () => {
     const old = running.at(-1);
-    if (old?.pid !== undefined) {
-      old.kill('SIGKILL');
-      spawnSync('sh', ['-c', gone, 'sh', String(old.pid)]);
-    }
+    old?.kill('SIGSTOP');
     for (const file of readdirSync(sockets)) {
       if (file.endsWith('.sock')) {
         rmSync(path.join(sockets, file));
@@ -237,6 +249,8 @@ const startLoop = <Env extends Record<string, string | undefined>>(cwd: string, 
     }
     running.push(begin());
     spawnSync('sh', ['-c', wait, 'sh', sockets]);
+    old?.kill('SIGCONT');
+    return old === undefined ? Promise.resolve() : retire(old);
   };
   restarts.set(spec.id, restart);
   if (env.TF_JOURNAL !== undefined) {

@@ -25,15 +25,15 @@ const loopsOn = (runtime: string) =>
 describe("A spec's loop socket", () => {
   /**
    * A spec that changes GitHub starts a new loop. If the old one still ran, it could take the socket back from the new
-   * one (#1635), and the new loop saw it answer and exited (#2298). So the restart waits for the old loop to exit before
-   * it starts the new one (#2301).
+   * one (#1635), and the new loop saw it answer and exited (#2298). So the restart pauses the old loop while the new one
+   * starts, and once the old one has answered the reads it already took, it exits (#2301).
    */
   test('A restart leaves only the new loop running', async () => {
     const { log } = await proxyRequests();
     const cwd = gitRepo();
     const env = startLoop(cwd, { ...process.env, ...proxyEnv('chat-context/repo', log), GH_TOKEN: 'gho_spec_loop' });
     const runtime = env.XDG_RUNTIME_DIR ?? '';
-    githubChanged(log);
+    await githubChanged(log);
     expect(loopsOn(runtime)).toHaveLength(1);
   }, 30_000);
 
