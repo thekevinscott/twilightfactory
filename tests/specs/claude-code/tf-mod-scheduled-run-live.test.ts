@@ -10,6 +10,7 @@ import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
 import { expect, vi } from 'vitest';
 import { loopJournal, startClaude } from '../../claude-code.ts';
+import { pressUntil } from '../../press-until.ts';
 
 const COLS = 160;
 
@@ -40,22 +41,6 @@ const until = (check: () => boolean) =>
     },
     { timeout: 15_000 },
   );
-
-const ringText = (term: Term) =>
-  ringed(term)()
-    .filter(text => text.trim())
-    .join('|');
-
-// One key at a time, each waiting for the ring to move: a fixed pause let a slow render take a second key past the
-// target on a loaded runner (#2299).
-const pressUntil = async (term: Term, key: string, target: RegExp) => {
-  for (let step = 0; step < 4 && !ringHolds(term, target)(); step += 1) {
-    const before = ringText(term);
-    term.write(key);
-    await until(() => ![before, ''].includes(ringText(term)));
-  }
-  await until(ringHolds(term, target));
-};
 
 const settle = () =>
   new Promise(resolve => {
@@ -116,11 +101,11 @@ test('Run now on a scheduled agent whose subagent is live says it is already run
   await until(ringHolds(term, /#91 /));
   term.write('\x1b[A');
   await until(ringHolds(term, /tests running \(plain\)$/));
-  await pressUntil(term, '\x1b[C', ROBOT_RING);
+  await pressUntil(term, '\x1b[C', ringHolds(term, ROBOT_RING), { timeout: 15_000 });
   term.write('\r');
   await expectTerminal(term.getByText('Esc close')).toBeVisible({ timeout: 15_000 });
   await expectTerminal(term.getByText(/qa +\d{4}-/)).toBeVisible({ timeout: 15_000 });
-  await pressUntil(term, '\x1b[B', /^qa\b/);
+  await pressUntil(term, '\x1b[B', ringHolds(term, /^qa\b/), { timeout: 15_000 });
   term.write('\r');
   await expectTerminal(term.getByText('Run qa now?')).toBeVisible({ timeout: 15_000 });
   // The dialog takes no keys for a moment after it shows: Down until the ring leaves Run, then back up to it.

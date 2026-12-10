@@ -94,7 +94,8 @@ test('A train tick whose ruleset read never answers prints a train error within 
     ...process.env,
     ...proxyEnv(fixture(dir, head), requests.log),
     GH_TOKEN: 'gho_train_tick_bound',
-    TF_TRAIN_TICK_MS: '2000',
+    // A tick here takes about two seconds, and one past its bound pushes nothing (#2384), so the bound leaves room.
+    TF_TRAIN_TICK_MS: '6000',
     TF_GITHUB_STALL_MS: '1000',
     TF_REFRESH_MS: '200',
     TF_WATCH_MS: HOUR_MS,

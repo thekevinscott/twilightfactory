@@ -100,7 +100,17 @@ const toLoop = (repo: string): ProxyOptions => ({
     proxy.on('error', (_error, _req, res) => {
       if (res instanceof ServerResponse && !res.headersSent) {
         noLoop(res);
+      } else {
+        res.destroy();
       }
+    });
+    // A loop that dies mid-answer leaves the page's open stream hanging unless it ends too, so the page can follow again (#2265).
+    proxy.on('proxyRes', (proxyRes, _req, res) => {
+      proxyRes.on('close', () => {
+        if (!proxyRes.complete) {
+          res.destroy();
+        }
+      });
     });
   },
 });

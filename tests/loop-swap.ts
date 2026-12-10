@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { linkSync, renameSync, rmSync } from 'node:fs';
+import { existsSync, linkSync, readdirSync, renameSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { portFor } from '../packages/twilight-factory/src/loop-port.ts';
 
@@ -28,4 +28,25 @@ export const swapIn = (socket: string, targets: (string | undefined)[]) => {
     linkSync(socket, staged);
     renameSync(staged, target);
   }
+};
+
+// Synchronous, so a sync caller can wait too. The socket needs only git, not the proxy this blocks.
+const SOCKET = 'for _ in $(seq 150); do ls "$1"/*.sock >/dev/null 2>&1 && exit 0; sleep 0.1; done; exit 1';
+
+// Waits for a new loop's socket in `listening`, then swaps it in over the commands' one in `sockets` and over
+// `previous`, the old loop's, once both share `port`. Returns the socket and the port, or no socket when none listened.
+export const handOver = (listening: string, sockets: string, previous: string | undefined, port: number | undefined) => {
+  spawnSync('sh', ['-c', SOCKET, 'sh', listening]);
+  const [file] = existsSync(listening) ? readdirSync(listening).filter(name => name.endsWith('.sock')) : [];
+  if (file === undefined) {
+    return { socket: undefined, port };
+  }
+  const socket = path.join(listening, file);
+  const shared = port ?? portFor(socket);
+  waitForListeners(shared, `-ge ${previous === undefined ? 1 : 2}`);
+  swapIn(socket, [path.join(sockets, file), previous]);
+  if (previous !== undefined) {
+    waitForListeners(shared, '-le 1');
+  }
+  return { socket, port: shared };
 };

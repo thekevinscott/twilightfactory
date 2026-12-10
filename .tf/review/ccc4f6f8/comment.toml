@@ -1,0 +1,6 @@
+target = "pr"
+commit = "4e028281"
+level = 3
+comment = "Nothing to change for #2247: its work already landed on main. The spec (review-site-long-chat.test.ts), the fix that draws the chat log at most once a frame, and their flags came in with pull request #2290 through fix train train-fix-2290 (merge 4e028281, main's head when this agent started). The issue was still open, so tf started a new agent on it. Flagged because an issue whose pull request landed through a fix train may not close by itself. Check that #2247 closes once this lands, and whether #2290 closed its issue when train-fix-2290 merged."
+source = "issue #2247"
+created = 2026-12-09T20:21:06Z

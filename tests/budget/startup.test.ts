@@ -6,7 +6,7 @@ import { type TerminalFactory, test } from 'curtaincall/vitest';
 import { expect } from 'vitest';
 
 // tf's start-up budget (#268): how long from spawn until tf shows its status row, and until that row has left `checking`.
-// This file runs alone on its own runner (SUITE=budget, see tests/vitest.config.ts), so other specs' load doesn't move it.
+// This file runs alone, after the other specs (SUITE=budget, see tests/vitest.config.ts), so their load doesn't move it.
 // Limits set on 2026-12-01 from CI: about 1.3s to the first status with nothing else running (#274's launch A/B).
 // Ratchet them down as #274 lands; Kevin's aim is that tf "should start up almost instantly and be ready almost instantly".
 const FIRST_STATUS_MS = 2000;

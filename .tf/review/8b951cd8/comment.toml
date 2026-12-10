@@ -1,0 +1,9 @@
+target = "file"
+commit = "2ba1f4e3"
+file = ".github/workflows/tests.yml"
+line = 30
+column = 1
+level = 2
+comment = "The test suite now runs in one job with two vitest workers and a 45-minute limit, instead of eight jobs of two workers with 30 minutes each (#2357), so a train run takes about four runner jobs, not ten. It first used three workers, but on the PR's own train the review site's long-chat timing spec took 2.26 s against its 2 s budget, so it went back to two, as the shards had. Flagged because the 45-minute limit is a guess: with three workers the suite took about 15 minutes, so two should take about 23. If it is wrong, a train run hits the limit and fails, which would split every train. Check the first few train runs' tests job time against the limit."
+source = "issue #2357"
+created = 2026-12-09T20:51:39Z
