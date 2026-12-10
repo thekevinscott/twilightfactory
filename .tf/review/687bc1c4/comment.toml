@@ -1,0 +1,9 @@
+target = "file"
+commit = "8edcd75e"
+file = "packages/twilight-factory/src/session-agents.ts"
+line = 15
+column = 1
+level = 3
+comment = "The review chat now lists the session's subagents above its turns: each one's name, such as `issue #9`, and its latest step, and a click opens its own messages (#2641). An agent leaves the list once Claude Code marks it finished in the meta file beside its transcript. Flagged for two guesses. An agent whose process died never gets that mark, so one that has written nothing for 30 minutes is dropped too; an agent quietly waiting on a long run would vanish early, and a dead one shows for up to half an hour. And the chat looks at the subagents folder once a second per open page, rather than watching it, since the folder doesn't exist until the first agent starts. Check that the list matches Claude Code's own agent list on a busy session."
+source = "issue #2641"
+created = 2026-12-10T15:57:28Z
