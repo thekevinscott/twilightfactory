@@ -175,6 +175,8 @@ test('The system tab shows each train as a lane of the pull requests riding it, 
   expect(await lane(page, 'train').locator('.state').textContent()).toBe('testing');
   expect(await cells(lane(page, 'train'))).toEqual(['#11', '#12']);
   expect(await lane(page, 'train').locator('li.cell', { hasText: '#11' }).locator('.title').textContent()).toBe('Add the first rider');
+  // Its branch is issue-11, so its circle links issue #11 too (#2213).
+  expect(await lane(page, 'train').locator('li.cell[data-pull="11"] a.issue').getAttribute('href')).toBe(`https://github.com/${REPO}/issues/11`);
 
   expect(await lane(page, 'train-fix-16').locator('.state').textContent()).toBe('failed');
   expect(await cells(lane(page, 'train-fix-16'))).toEqual(['#16']);
