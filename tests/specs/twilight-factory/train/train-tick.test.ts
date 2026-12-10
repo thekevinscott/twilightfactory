@@ -2,7 +2,6 @@
  * Under merge = "train", tf's loop runs the train machine, so a tick builds the train and opens its pull request
  * (#1818). Driven through `tf run` against a local origin and fixture GitHub (#2370).
  */
-import { setTimeout as sleep } from 'node:timers/promises';
 import { expect, test } from 'vitest';
 import { bodyOf, branchHead, contains, feeder, git, github, mutation, pathOf, repos, runLoop } from './train-loop.ts';
 
@@ -35,8 +34,12 @@ test('Under merge = main, a tick builds no train and sends nothing about one', a
   const { origin, checkout, heads } = repos([12, 15], 'main');
   const fixture = github([feeder(12, heads[12] ?? ''), feeder(15, heads[15] ?? '')]);
   const loop = await runLoop(checkout, fixture.dir);
-  await expect.poll(() => loop.sent().filter(request => pathOf(request) === '/pulls').length, { timeout: 30_000 }).toBeGreaterThan(2);
-  await sleep(5000);
+  const polls = () => loop.sent().filter(request => pathOf(request) === '/pulls').length;
+  await expect.poll(polls, { timeout: 30_000 }).toBeGreaterThan(2);
+  // Four more polls of the open list, two seconds at least. A train tick starts on the first poll, and its first call reads
+  // the rulesets.
+  const seen = polls();
+  await expect.poll(polls, { timeout: 30_000 }).toBeGreaterThanOrEqual(seen + 4);
   expect(branchHead(origin, 'train')).toBe('');
   const trainRequests = loop
     .sent()

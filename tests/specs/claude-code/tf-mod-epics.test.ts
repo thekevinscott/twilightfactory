@@ -3,7 +3,6 @@ import { execFile } from 'node:child_process';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { expect as expectTerminal } from 'curtaincall';
@@ -121,9 +120,10 @@ test('Left on a sub-issue in the pane keeps the ring on it and the epic open', a
   term.write('\x1b[B');
   await expect.poll(holdsFocus(term, '#122 Second child task')).toBe(true);
   term.write('\x1b[D');
-  await sleep(500);
-  expect(holdsFocus(term, '#122 Second child task')()).toBe(true);
-  await expectTerminal(term.getByText('#121 First child task')).toBeVisible();
+  // Up reaches #121 only from #122 with the epic open, so it shows Left moved nothing.
+  term.write('\x1b[A');
+  await expect.poll(holdsFocus(term, '#121 First child task')).toBe(true);
+  await expectTerminal(term.getByText('#122 Second child task')).toBeVisible();
 });
 
 /**

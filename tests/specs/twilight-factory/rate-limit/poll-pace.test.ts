@@ -7,13 +7,12 @@ import { cpSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { setTimeout as sleep } from 'node:timers/promises';
 import { expect } from 'vitest';
 import { test } from 'curtaincall/vitest';
 
 const API = 'https://api.github.com/repos/thekevinscott/twilightfactory';
 const ISSUES = 'api.github.com/repos/thekevinscott/twilightfactory/issues';
-// The pull-request poll's reads tf makes while the issue poll is measured: about five seconds at 200ms.
+// The pull-request poll's reads tf makes while the issue poll is measured: about two and a half seconds at 100ms.
 const WINDOW = 50;
 
 const fixture = (files: Record<string, string>) => {
@@ -32,10 +31,9 @@ const polls = (log: string, pathname: string) =>
 // Runs tf until its pull-request poll has read WINDOW times, then counts the issue poll's reads in the same span.
 const issuePollsPer = async (terminal: Parameters<typeof startTf>[0], files: Record<string, string>, token: string) => {
   const { log } = await proxyRequests();
-  await startTf(terminal, { fixture: fixture(files), log, env: { GH_TOKEN: token, TF_REFRESH_MS: '200', TF_POLL_MS: '200' } });
-  while (polls(log, '/pulls') < WINDOW) {
-    await sleep(50);
-  }
+  await startTf(terminal, { fixture: fixture(files), log, env: { GH_TOKEN: token, TF_REFRESH_MS: '200', TF_POLL_MS: '100' } });
+  // biome-ignore lint/suspicious/noMisplacedAssertion: called only from inside tests.
+  await expect.poll(() => polls(log, '/pulls'), { timeout: 30_000, interval: 50 }).toBeGreaterThanOrEqual(WINDOW);
   return polls(log, '/issues');
 };
 

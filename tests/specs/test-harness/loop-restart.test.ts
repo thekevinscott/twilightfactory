@@ -8,26 +8,23 @@ import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { readdirSync, readFileSync, readlinkSync } from 'node:fs';
 import path from 'node:path';
-import { setTimeout as sleep } from 'node:timers/promises';
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 
-// Connects to the socket, or to the port when it is a number, every 10ms until its stdin closes, then prints how many
-// connects worked and which failed.
+// Connects to the socket, or to the port when it is a number, every 10ms until its stdin closes, and prints a line
+// per connect: "ok", or the code it failed with.
 const PROBE = `
 const net = require('node:net');
 const target = process.argv[1];
-const tally = { ok: 0, failed: [] };
 let open = true;
 process.stdin.on('end', () => { open = false; });
 process.stdin.resume();
 const next = () => {
   if (!open) {
-    process.stdout.write(JSON.stringify(tally));
     return;
   }
   const socket = /^\\d+$/.test(target) ? net.connect(Number(target), process.argv[2]) : net.connect(target);
-  socket.once('connect', () => { tally.ok += 1; socket.destroy(); setTimeout(next, 10); });
-  socket.once('error', error => { tally.failed.push(error.code); setTimeout(next, 10); });
+  socket.once('connect', () => { process.stdout.write('ok\\n'); socket.destroy(); setTimeout(next, 10); });
+  socket.once('error', error => { process.stdout.write(\`\${error.code}\\n\`); setTimeout(next, 10); });
 };
 next();
 `;
@@ -62,28 +59,41 @@ const portsOf = (pid: string) => {
     .map(fields => Number.parseInt(fields[1]?.split(':')[1] ?? '', 16));
 };
 
-// Probes `target` from a process of its own, so the probe runs on while githubChanged blocks this one.
+// Probes `target` from a process of its own, so the probe runs on while githubChanged blocks this one. `connects(n)`
+// settles once the probe has tried `n` connects in all, and `stop` returns how many worked and which failed.
 const probe = (target: string) => {
   const child = spawn(process.execPath, ['-e', PROBE, target, '127.0.0.1'], { stdio: ['pipe', 'pipe', 'ignore'] });
   let out = '';
+  const lines = () => out.split('\n').filter(Boolean);
   child.stdout.on('data', chunk => {
     out += chunk;
   });
   const exited = once(child, 'exit');
-  return async () => {
+  const connects = (n: number) =>
+    vi.waitFor(
+      () => {
+        if (lines().length < n) {
+          throw new Error(`the probe tried ${lines().length} of ${n} connects`);
+        }
+      },
+      { timeout: 15_000, interval: 10 },
+    );
+  const stop = async () => {
     child.stdin.end();
     await exited;
-    return JSON.parse(out) as { ok: number; failed: string[] };
+    return { ok: lines().filter(line => line === 'ok').length, failed: lines().filter(line => line !== 'ok') };
   };
+  return { connects, seen: () => lines().length, stop };
 };
 
 /** Every connect to the loop's socket while a spec swaps its GitHub fixture finds a loop that answers: no read lands in a gap between the old loop and the new one (#2415). */
 test('A read of the loop during a GitHub refresh always finds a loop', async () => {
   const { log, socket } = await loopOn();
-  const stop = probe(socket);
-  await sleep(200);
+  const { connects, seen, stop } = probe(socket);
+  await connects(1);
   githubChanged(log);
-  await sleep(200);
+  // The swap is done when githubChanged returns; 20 more connects, about 200ms, read the socket past it.
+  await connects(seen() + 20);
   const tally = await stop();
   expect(tally.ok).toBeGreaterThan(0);
   expect(tally.failed).toEqual([]);
@@ -102,8 +112,8 @@ test("The loop's port answers through a GitHub refresh, and from the new fixture
       .then(async response => ((await response.json()) as { main: { progress?: unknown } }).main.progress)
       .catch((error: unknown) => ({ unreachable: String(error) }));
   expect(await progress()).toMatchObject({ done: 55, total: 200 });
-  const stop = probe(String(port));
-  await sleep(200);
+  const { connects, stop } = probe(String(port));
+  await connects(1);
   proxyEnv('state/progress-none', log);
   expect(await progress()).toBeUndefined();
   const tally = await stop();
@@ -127,13 +137,13 @@ const loopsIn = (cwd: string) =>
  * The old loop, left running beside the new one, found its socket gone and took the path back before the new loop
  * listened. The new loop then saw a loop answering and exited, so once the old one was killed the mod's pane said
  * "tf's loop did not answer" (#2180). Past the old loop's check of its socket, every 5 seconds, the new loop still runs.
+ * The swap returns only once the old loop's check has let go of the shared port, and settles once the old loop has exited.
  */
 test('The new loop keeps running once a spec says GitHub changed', async () => {
   const cwd = gitRepo();
   const { log } = await proxyRequests();
   startLoop(cwd, { ...process.env, ...proxyEnv('pr-pane/recent', log), GH_TOKEN: 'gho_harness' });
   const before = new Set(loopsIn(cwd));
-  githubChanged(log);
-  await sleep(6000);
+  await githubChanged(log);
   expect(loopsIn(cwd).filter(pid => !before.has(pid))).toHaveLength(1);
 }, 60_000);

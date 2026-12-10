@@ -1,5 +1,4 @@
 /** A click on the pane works while the prompt holds the keys (#918). */
-import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
@@ -18,10 +17,9 @@ const holdsFocus = (term: Term, text: string) => () => {
 };
 
 // A plain left click, press then release, on the first cell of `text`.
-const click = async (term: Term, text: string) => {
+const click = (term: Term, text: string) => {
   const [{ row, col }] = term.getByText(text).cells;
   term.write(`\x1b[<0;${col + 1};${row + 1}M`);
-  await sleep(150);
   term.write(`\x1b[<0;${col + 1};${row + 1}m`);
 };
 
@@ -36,7 +34,7 @@ test('One click on an issue row while the prompt has the keys puts the ring on i
   await expectTerminal(term.getByText(`Claude Code v${claudeVersion}`)).toBeVisible({ timeout: 15_000 });
   await expectTerminal(term.getByText('#90 A plain issue')).toBeVisible({ timeout: 15_000 });
   await clickable(Date.now());
-  await click(term, '#90 A plain issue');
+  click(term, '#90 A plain issue');
   await expect.poll(holdsFocus(term, '#90 A plain issue')).toBe(true);
   expect(term.getByText('Esc back').cells).toEqual([]);
 });
