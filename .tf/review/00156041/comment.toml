@@ -1,0 +1,14 @@
+target = "file"
+commit = "080160cf"
+file = "tests/specs/twilight-factory/chat-context/orchestrator.test.ts"
+line = 29
+column = 1
+level = 2
+comment = """
+Changed: The orchestrator's prompt now says tf files a failing main's issue and fixer, and its spec expects that wording instead of "no issue and no fixer".
+Why: #2464 reverses #1809, which that sentence stated.
+Risk: A test changed to fit an issue. The orchestrator is still told not to file or start anything for a failing main itself.
+Check: Nothing, for the record.
+"""
+source = "issue #2464"
+created = 2026-12-10T19:06:29Z
