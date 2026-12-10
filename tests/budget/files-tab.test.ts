@@ -1,7 +1,7 @@
 /**
- * The review site's files tab budget: how long from a click on the files tab to main's folder tree (#2215). Kevin's
- * aim was under a second: the tab boots VS Code in the browser, and it took long enough to notice. Every pane now
- * loads in under half a second (#2315).
+ * The review site's files tab budget: how long from a click on the files tab to VS Code's folder tree (#2215). The tab
+ * boots VS Code in the browser, and Kevin set its budget at one second (#2556): a placeholder list shown while VS Code
+ * starts doesn't count as loaded, so the half-second budget other panes keep (#2315) doesn't apply here.
  */
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -9,7 +9,7 @@ import path from 'node:path';
 import { type Browser, chromium, type Page } from 'playwright-core';
 import { afterAll, beforeAll, expect, onTestFinished, test } from 'vitest';
 
-const FILES_TAB_MS = 500;
+const FILES_TAB_MS = 1000;
 
 // Each visit in a fresh browser context, so no visit reads another's HTTP cache.
 const VISITS = 3;
@@ -76,8 +76,8 @@ const shown = async (page: Page, selector: string) => {
   return Math.round((await drawn.jsonValue()) as number);
 };
 
-// From the click on the files tab, on a review page already shown, to the first row of main's folder tree, and to
-// VS Code's explorer row for the same folder. The first counts: it is what the tab shows first (#2315).
+// From the click on the files tab, on a review page already shown, to the first row of main's folder tree in VS
+// Code's explorer. Only VS Code's own tree counts as loaded (#2556).
 const visit = async (url: string) => {
   const context = await browser.newContext();
   try {
@@ -89,10 +89,7 @@ const visit = async (url: string) => {
       document.addEventListener('click', () => Object.assign(globalThis, { clicked: performance.now() }), { capture: true, once: true });
     });
     await tab.click();
-    const tree = await shown(page, '#workbench [role="treeitem"][aria-label="docs"]');
-    const explorer = await shown(page, '.explorer-folders-view [role="treeitem"][aria-label="docs"]');
-    await page.locator('.explorer-folders-view').getByRole('treeitem', { name: 'docs', exact: true }).waitFor();
-    return { tree, explorer };
+    return await shown(page, '.explorer-folders-view [role="treeitem"][aria-label="docs"]');
   } finally {
     await context.close();
   }
@@ -102,21 +99,19 @@ const median = (values: number[]) => [...values].sort((a, b) => a - b)[Math.floo
 
 /**
  * The first click after the server starts counts, as does the median of the visits after it, since Kevin's first
- * click on a fresh server is the one he waits on. The tree's first row counts, whether VS Code drew it or the tab
- * showed it while VS Code starts; VS Code's own time is logged. Soft asserts report both numbers when one fails.
+ * click on a fresh server is the one he waits on. Only VS Code's explorer row counts, not any list shown before it
+ * (#2556). Soft asserts report both numbers when one fails.
  */
-test(`The files tab shows main's folder tree within ${FILES_TAB_MS}ms of the click`, { timeout: 600_000 }, async () => {
+test(`The files tab shows VS Code's folder tree within ${FILES_TAB_MS}ms of the click`, { timeout: 600_000 }, async () => {
   const url = await serve();
-  const { tree: first, explorer } = await visit(url);
-  const visits: { tree: number; explorer: number }[] = [];
+  const first = await visit(url);
+  const visits: number[] = [];
   while (visits.length < VISITS) {
     visits.push(await visit(url));
   }
-  const later = median(visits.map(({ tree }) => tree));
+  const later = median(visits);
   // biome-ignore lint/suspicious/noConsole: the CI log keeps the numbers, so the limit can be ratcheted from them.
-  console.log(
-    `files tab in ms: first click ${first}, median later ${later} (budget ${FILES_TAB_MS}); VS Code's explorer: first click ${explorer}, median later ${median(visits.map(({ explorer: ms }) => ms))}; visits ${JSON.stringify(visits)}`,
-  );
-  expect.soft(first, 'ms from the first click on the files tab to the folder tree').toBeLessThanOrEqual(FILES_TAB_MS);
-  expect.soft(later, 'median ms from a later click on the files tab to the folder tree').toBeLessThanOrEqual(FILES_TAB_MS);
+  console.log(`files tab in ms: first click ${first}, median later ${later} (budget ${FILES_TAB_MS}); visits ${JSON.stringify(visits)}`);
+  expect.soft(first, "ms from the first click on the files tab to VS Code's folder tree").toBeLessThanOrEqual(FILES_TAB_MS);
+  expect.soft(later, "median ms from a later click on the files tab to VS Code's folder tree").toBeLessThanOrEqual(FILES_TAB_MS);
 });
