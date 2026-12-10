@@ -262,7 +262,7 @@ export const trainTick = async ({
   if (state === 'AUTO_MERGE' && open) {
     await gh.enableAutoMerge(github, { nodeId: open.nodeId, draft: open.draft });
   }
-  if (state === 'WAIT' && open && train?.ci === 'failure' && !train.behind) {
+  if (state === 'WAIT' && open && train?.ci === 'failure') {
     await unloadFailedTrain(context, open.headSha, train.riders, listed, runnersFull);
   }
 };

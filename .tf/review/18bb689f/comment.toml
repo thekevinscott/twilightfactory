@@ -1,0 +1,6 @@
+target = "pr"
+commit = "70b6a78a"
+level = 0
+comment = "When a train fails and main gains a commit before tf's next look, tf now splits the train into fix trains, or holds its one pull request as the culprit, instead of rebuilding the same pull requests on the newer main and testing them again (#2273). A failed run is never retried (#1961). Flagged because it changes the train machine: a failed train with pull requests on it no longer follows the rule that a train behind main is rebuilt. If it is wrong, a train that failed only because of something main has since fixed would still be split, costing extra fix-train runs. A held lone culprit still rides again once main moves (#1992), so it is released on the following tick. Check that a failed train after a main move splits rather than reruns."
+source = "issue #2273"
+created = 2026-12-09T17:31:15Z
