@@ -27,6 +27,16 @@ const oldTrain = (cwd: string, main: string, heads: Map<number, string>, name = 
   return sha;
 };
 
+// A train repo whose pull request heads were committed an hour ago, so each has waited over 30 minutes.
+const longWaiting = (pulls: number[]) => {
+  process.env.GIT_COMMITTER_DATE = new Date(Date.now() - 60 * 60_000).toISOString();
+  try {
+    return trainRepo(pulls);
+  } finally {
+    delete process.env.GIT_COMMITTER_DATE;
+  }
+};
+
 // Each train tick reads main's rulesets once, so their count in the log counts ticks.
 const rulesetReads = (log: string) =>
   requestLog(log).filter(({ method, url }) => method === 'GET' && new URL(url).pathname === `/repos/${repo}/rulesets`).length;
@@ -167,11 +177,11 @@ describe('A train run waiting for a runner', () => {
   }, 45_000);
 
   /**
-   * Three pull requests waiting behind a train in flight start another train for them (#2217). That starts a run, so
-   * while the train's own run is still queued, tf starts none and leaves `train` alone.
+   * Pull requests waiting behind a train in flight start another train once one has waited over 30 minutes (#2217,
+   * #2618). That starts a run, so while the train's own run is still queued, tf starts none and leaves `train` alone.
    */
-  test('It starts no next train for three waiting pull requests while the train run is queued', async ({ terminal }) => {
-    const { cwd, origin, main, heads } = trainRepo([12, 21, 22, 23]);
+  test('It starts no next train for pull requests waiting over 30 minutes while the train run is queued', async ({ terminal }) => {
+    const { cwd, origin, main, heads } = longWaiting([12, 21, 22, 23]);
     const train = oldTrain(cwd, main, new Map([[12, heads.get(12) ?? '']]));
     const requests = await proxyRequests();
     const runs = { [train]: { status: 'queued' as const } };
@@ -184,11 +194,11 @@ describe('A train run waiting for a runner', () => {
   }, 45_000);
 
   /**
-   * The same three pull requests behind a train whose run has a runner: tf starts their train, `train-2`, and
-   * opens its pull request. This shows the queued case above held back a train that would otherwise start.
+   * The same pull requests behind a train whose run has a runner: tf starts their train, `train-2`, and opens its
+   * pull request. This shows the queued case above held back a train that would otherwise start.
    */
-  test('It starts the next train for three waiting pull requests once the train run has a runner', async ({ terminal }) => {
-    const { cwd, origin, main, heads } = trainRepo([12, 21, 22, 23]);
+  test('It starts the next train for pull requests waiting over 30 minutes once the train run has a runner', async ({ terminal }) => {
+    const { cwd, origin, main, heads } = longWaiting([12, 21, 22, 23]);
     const train = oldTrain(cwd, main, new Map([[12, heads.get(12) ?? '']]));
     const requests = await proxyRequests();
     const runs = { [train]: { status: 'in_progress' as const } };

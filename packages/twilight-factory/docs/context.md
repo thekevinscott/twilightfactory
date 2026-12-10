@@ -37,7 +37,7 @@ The [issue machine](../../state-machines/issue/README.md) (`packages/state-machi
 
 The [pull-request machine](../../state-machines/pull-request/README.md) (`packages/state-machines/pull-request/README.md`) runs one open pull request. Under trains it leaves a feeder's auto-merge off, since the train lands it; otherwise it turns auto-merge on. When the pull request has merge conflicts, or new comments since tf last pushed or commented on it, it starts an agent in the pull request's worktree, which merges `main` in, acts on the comments, and has tf push its commits. A pull request a split train named the culprit starts its agent the same way, with the train's failing tests in its task. Otherwise the machine waits.
 
-The [train machine](../../state-machines/train/README.md) (`packages/state-machines/train/README.md`) runs only under `merge = "train"`. It builds `train` from `main` by merging in each open pull request that doesn't conflict, opens one pull request from `train` into `main` with auto-merge on, and that pull request runs "Train tests", the train's one test run. While that run is in flight it leaves `train` alone; new pull requests wait for the next train, until three wait or one has waited 30 minutes, when they start another train from `main` (#2217). A train behind `main` is rebuilt and tested again. GitHub lands a green train with a merge commit. A failed one splits into two fix trains, `split-<its PR>-a` and `-b`, each with its own pull request into `main`; each half splits again on failure, and a fix train of one pull request names it the culprit.
+The [train machine](../../state-machines/train/README.md) (`packages/state-machines/train/README.md`) runs only under `merge = "train"`. It builds `train` from `main` by merging in each open pull request that doesn't conflict, opens one pull request from `train` into `main` with auto-merge on, and that pull request runs "Train tests", the train's one test run. While that run is in flight it leaves `train` alone; new pull requests wait for the next train, until one has waited 30 minutes, when they start another train from `main` together (#2217, #2618). A train behind `main` is rebuilt and tested again. GitHub lands a green train with a merge commit. A failed one splits into two fix trains, `split-<its PR>-a` and `-b`, each with its own pull request into `main`; each half splits again on failure, and a fix train of one pull request names it the culprit.
 
 The [agent machine](../../state-machines/agent/README.md) (`packages/state-machines/agent/README.md`) runs one agent in a worktree until it has delivered, and both the issue and pull-request machines enter it. It creates the worktree and a state file under `.state/`, starts a Claude Code subagent named `issue #N` or `pr #N`, and restarts it if its process dies or the target gets new comments or commits. When the agent finishes with commits, tf delivers them: CREATE_PR or a push for an issue, a push for a pull request. An issue's agent never comments: with nothing to change it commits a review file, whose pull request closes the issue. A blocked one names its blocker, and the issue gets a GitHub blocked-by link to it and stays open. One that finishes with neither starts again. A pull request's agent with no commits has its `comment.md` posted on the pull request. Agents never touch GitHub themselves.
 
@@ -66,16 +66,25 @@ Kevin reviews after the merge, so flag anything he might want to find later. A f
 - `source`: who wrote it: the implementing agent by its name, `issue #N` or `pr #N`, or a review, as `review` and the run it came from, such as `review 2026-12-07T12:00:00Z`.
 - `created`: when it was written, a TOML datetime.
 
-Write `comment` for Kevin, who knows the design but not the code. Use plain words, with no state or input names. Say:
+Write `comment` for Kevin, who knows the design but not the code. Use plain words, with no state or input names. Write it in four labeled parts, each on its own line and one or two sentences long:
 
-1. what tf now does differently, as he would see it;
-2. why the change was made: the issue and its reason;
-3. why it is flagged: which rule or decision it touches, and what could go wrong if it is wrong;
-4. what he should check, or "nothing, for the record" when there is nothing to check.
+1. `Changed:` what tf now does differently, as he would see it;
+2. `Why:` why the change was made: the issue and its reason;
+3. `Risk:` why it is flagged: which rule or decision it touches, and what could go wrong if it is wrong;
+4. `Check:` what he should check, or "nothing, for the record" when there is nothing to check.
+
+The review card shows each part under its label, with `Check:` set apart (#2593).
 
 Bad: "Pull-request machine change: an optional `feeder` input sends a feeder with no agent work to WAIT, so no SET_TO_AUTOMERGE and no STUCK under trains."
 
-Good: "Under trains, tf no longer turns on auto-merge for a pull request or marks it stuck. The train lands it instead (#1802). Flagged because it changes the pull-request machine. If it is wrong, a pull request left off every train would sit open without anything noticing. Check that every open pull request rides a train."
+Good:
+
+```text
+Changed: Under trains, tf no longer turns on auto-merge for a pull request or marks it stuck.
+Why: The train lands it instead (#1802).
+Risk: It changes the pull-request machine. If it is wrong, a pull request left off every train would sit open without anything noticing.
+Check: That every open pull request rides a train.
+```
 
 - `level = 0`: changes a state machine or stored state.
 - `level = 1`: could break tf or lose work if wrong: auth, git history, or what gets pushed or merged.

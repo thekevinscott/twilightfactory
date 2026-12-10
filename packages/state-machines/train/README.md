@@ -21,7 +21,7 @@ flowchart TD
     C -- yes --> B[BUILD]
     C -- no --> W[WAIT]
     P -- yes --> R{Its CI<br/>in flight?}
-    R -- yes --> N{3 PRs waiting off it, or<br/>one waiting over 30 minutes?}
+    R -- yes --> N{A PR off it waiting<br/>over 30 minutes?}
     N -- yes --> X[NEXT]
     N -- no --> W
     R -- no --> BH{Train conflicts with main,<br/>or its CI cancelled?}
@@ -41,7 +41,7 @@ Actions:
 
 - **BUILD**: checks out `train` from `origin/main` and merges each candidate feeder's current head into it with `--no-ff`, never squash or rebase. A head that doesn't merge cleanly is aborted and left out. It force-pushes `train`, then opens the train PR into main with auto-merge on (merge commit), or updates the open one. The PR body lists the riders and the left-out heads. A build that merges nothing and leaves nothing out closes the open train PR instead, so an empty train never sits open with nothing to test and the next candidate opens a new one (#2065). The push runs "Train tests" (`train-tests.yml`) on the train PR; tf dispatches no run of its own, so each train head is tested once, by the run the required check reads (#1978).
 - **AUTO_MERGE**: turns auto-merge on for the train PR, merge commit.
-- **NEXT**: starts another train for the pull requests waiting behind the one in flight: candidate feeders not riding it. It builds them on main as a fix train, `train-2`, or the lowest free number from 2, titled "Train 2", and opens its pull request into main with auto-merge on (#2217). From then on they are that train's, as a fix train's members are: it is rebuilt when it conflicts with main, splits on failure and names a lone culprit, and the regular train leaves them out until it lands or they leave it.
+- **NEXT**: once one of the pull requests waiting behind the train in flight has waited over 30 minutes, starts another train for all of them: candidate feeders not riding it. It builds them on main as a fix train, `train-2`, or the lowest free number from 2, titled "Train 2",, and opens its pull request into main with auto-merge on (#2217). From then on they are that train's, as a fix train's members are: it is rebuilt when it conflicts with main, splits on failure and names a lone culprit, and the regular train leaves them out until it lands or they leave it.
 - **WAIT**: nothing. Also what BUILD and NEXT become while the runners are full. GitHub lands a passed train PR on its own; tf never moves main.
 
 Before the machine runs, each tick makes main's ruleset require the "Train tests" check, not up to date with main, and allow merge commits, so no pull request lands on main beside the train (#1877). A ruleset already set up that way is left alone. A failure is shown in tf's pane and the tick goes on.
@@ -57,7 +57,7 @@ Decisions (the train epic and #1799):
 - Merge each feeder's head into `train` with `--no-ff`; never squash or rebase.
 - The train PR runs from `train` into main, with auto-merge on and a merge commit. GitHub lands it when the required check passes.
 - While the train PR's CI is in flight, `train` is not touched. New pull requests and new commits wait for the next train.
-- (#2217) Unless enough pile up: once 3 candidate feeders wait behind a train in flight, or one has waited over 30 minutes since its head was committed, they start another train. It is built on main, not on `train`, so it lands on its own whether or not `train` does. (Claude, #2217) 3 and 30 minutes were picked without measuring a train run.
+- (#2217, #2618) Unless one has waited long: once a candidate feeder behind a train in flight has waited over 30 minutes since its head was committed, the waiting ones start another train together. How many wait doesn't count: a count of 3 kept starting small trains side by side, each on a runner of its own (#2618). It is built on main, not on `train`, so it lands on its own whether or not `train` does. (Claude, #2217) 30 minutes was picked without measuring a train run; #2596 tunes it.
 - (#2330) tf starts no more train runs than the runners can take, whatever their limit in the repository. A train run that waits for a runner means they are full: until it gets one, no train is built, rebuilt, split or started, so the runs in flight finish instead of queueing. A run tf started this tick has no runner yet either, so a tick starts at most one build, rebuild or split. Fix trains come before the regular train in a tick. Naming a culprit and holding it start no run, so they go on. (Claude, #2330) A run counts as waiting while GitHub shows it queued, before any of its jobs starts; one with some jobs running and others queued counts as moving, so tf can overshoot by one run.
 - (#2447) Kevin can fork one pull request off the trains with `tf fork <N>`. The regular train it rode is rebuilt without it at once, though its run is in flight: the fork exists to free a pull request from a train that is stuck.
 - After the train PR merges, the next tick has no train PR and builds the next train from main.

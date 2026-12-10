@@ -57,7 +57,11 @@ const meta = review =>
     .filter(Boolean)
     .join(' <span class="sep">·</span> ');
 
-const status = review => {
+// `siblings` are the unmarked flags from this flag's pull request, itself included (#2592).
+const markAll = siblings =>
+  siblings.length > 1 ? ` <button type="button" data-mark-all="${escapeHtml(siblings.join(','))}">Mark all on this pull request reviewed</button>` : '';
+
+const status = (review, siblings = []) => {
   if (review.reviewed) {
     return `<span class="status">reviewed by ${escapeHtml(review.reviewedBy)} on ${when(review.reviewedOn)}</span>`;
   }
@@ -65,7 +69,7 @@ const status = review => {
     return '<span class="status">marked reviewed; its PR merges into main</span>';
   }
   const hash = escapeHtml(review.hash);
-  return `<span class="verdict"><button type="button" data-mark="${hash}">Mark reviewed</button></span>`;
+  return `<span class="verdict"><button type="button" data-mark="${hash}">Mark reviewed</button>${markAll(siblings)}</span>`;
 };
 
 const imageUrl = (review, name) => `/api/reviews/${escapeHtml(encodeURIComponent(review.hash))}/${escapeHtml(encodeURIComponent(name))}`;
@@ -98,17 +102,24 @@ const fullToggle = (files, full) =>
     ? `<p class="full-diff"><button type="button" data-full aria-expanded="${full}">${full ? 'Show only the flagged lines' : 'Show the full diff'}</button></p>`
     : '';
 
+// A train's merge carries no title, so the header takes GitHub's (#2585).
+const titled = (review, merged) =>
+  review.pr && !review.pr.title && merged?.title && Number(merged.number) === Number(review.pr.number)
+    ? { ...review, pr: { ...review.pr, title: merged.title } }
+    : review;
+
 // One flag as a work order: who filed it and where as the header, then the hunk it points at (the whole diff when
 // full), the comment inline at the flagged line or as the body, and a pr flag's merged pull request. A non-array
 // second argument is that pull request.
-export const card = (review, second, merge = null, mergedPr = null, options = {}) => {
+export const card = (flagged, second, merge = null, mergedPr = null, options = {}) => {
   const full = options.full === true;
   const [files, merged] = Array.isArray(second) ? [second, mergedPr] : [[], second ?? null];
+  const review = titled(flagged, merged);
   const classes = ['card', `level-${Number(review.level)}`, review.reviewed && 'reviewed', review.pending && 'pending'].filter(Boolean).join(' ');
   return `<article class="${classes}">
   <header>
     <p class="meta">${meta(review)}</p>
-    ${status(review)}
+    ${status(review, options.siblings)}
   </header>
   ${ownCommitOnly(review, files, merge)}
   ${fullToggle(files, full)}
