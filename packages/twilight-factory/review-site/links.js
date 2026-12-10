@@ -33,12 +33,17 @@ export const repoUrl = (snapshot, issue) => {
   return REPO_NAME.test(snapshot.repo ?? '') ? `https://github.com/${snapshot.repo}` : undefined;
 };
 
+// A link to an issue: one linkTo drew, or one in an issue's markdown (#2151). A new-tab link stays one, such as the
+// issue view's own link to GitHub.
+const issueOf = link => link.dataset.issue ?? (link.target ? undefined : GITHUB_ISSUE.exec(link.href)?.groups?.number);
+
 // A click on a link: an issue's opens in the pane, any other goes as the browser takes it. False when it hit no link.
 export const followLink = (event, show) => {
   const link = event.target.closest('a');
-  if (link?.dataset.issue) {
+  const issue = link ? issueOf(link) : undefined;
+  if (issue) {
     event.preventDefault();
-    show(Number(link.dataset.issue));
+    show(Number(issue));
   }
   return link !== null;
 };
