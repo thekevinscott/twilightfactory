@@ -1,0 +1,41 @@
+[
+  {
+    "id": 101,
+    "node_id": "IC_101",
+    "body": "On the closed issue",
+    "user": {
+      "login": "thekevinscott",
+      "type": "User"
+    },
+    "html_url": "https://github.com/thekevinscott/twilightfactory/issues/2#issuecomment-101",
+    "issue_url": "https://api.github.com/repos/thekevinscott/twilightfactory/issues/2",
+    "created_at": "2026-01-15T00:00:00Z",
+    "updated_at": "2026-01-15T00:00:00Z"
+  },
+  {
+    "id": 102,
+    "node_id": "IC_102",
+    "body": "On the pull request",
+    "user": {
+      "login": "thekevinscott",
+      "type": "User"
+    },
+    "html_url": "https://github.com/thekevinscott/twilightfactory/pull/3#issuecomment-102",
+    "issue_url": "https://api.github.com/repos/thekevinscott/twilightfactory/issues/3",
+    "created_at": "2026-02-15T00:00:00Z",
+    "updated_at": "2026-02-15T00:00:00Z"
+  },
+  {
+    "id": 103,
+    "node_id": "IC_103",
+    "body": "On the open issue",
+    "user": {
+      "login": "thekevinscott",
+      "type": "User"
+    },
+    "html_url": "https://github.com/thekevinscott/twilightfactory/issues/1#issuecomment-103",
+    "issue_url": "https://api.github.com/repos/thekevinscott/twilightfactory/issues/1",
+    "created_at": "2026-11-01T00:00:00Z",
+    "updated_at": "2026-11-01T00:00:00Z"
+  }
+]
