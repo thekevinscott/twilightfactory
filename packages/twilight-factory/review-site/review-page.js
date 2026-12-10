@@ -187,18 +187,26 @@ main.addEventListener('click', event => {
   show();
 });
 
+// Mark reviewed, and File an issue, which also marks the flag reviewed (#2591).
+const ACTIONS = [
+  { attribute: 'data-mark', key: 'mark', route: 'reviewed', name: 'Mark reviewed' },
+  { attribute: 'data-file-issue', key: 'fileIssue', route: 'issue', name: 'File an issue' },
+];
+
 main.addEventListener('click', async event => {
-  const button = event.target.closest('[data-mark]');
+  const action = ACTIONS.find(({ attribute }) => event.target.closest(`[${attribute}]`));
+  const button = action && event.target.closest(`[${action.attribute}]`);
   if (!button) {
     return;
   }
   button.disabled = true;
   markError.hidden = true;
-  const answer = await fetch(`/api/reviews/${encodeURIComponent(button.dataset.mark)}/reviewed`, { method: 'POST' }).catch(() => undefined);
+  const hash = button.dataset[action.key];
+  const answer = await fetch(`/api/reviews/${encodeURIComponent(hash)}/${action.route}`, { method: 'POST' }).catch(() => undefined);
   if (!answer?.ok) {
     const body = await answer?.json().catch(() => ({}));
     const why = body?.error ?? (answer?.status === 404 ? 'its review file was not found' : `the loop answered ${answer?.status ?? 'nothing'}`);
-    markError.textContent = `Mark reviewed failed: ${why}`;
+    markError.textContent = `${action.name} failed: ${why}`;
     markError.hidden = false;
     button.disabled = false;
     return;

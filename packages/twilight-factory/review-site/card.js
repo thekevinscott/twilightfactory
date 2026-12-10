@@ -65,7 +65,7 @@ const status = review => {
     return '<span class="status">marked reviewed; its PR merges into main</span>';
   }
   const hash = escapeHtml(review.hash);
-  return `<span class="verdict"><button type="button" data-mark="${hash}">Mark reviewed</button></span>`;
+  return `<span class="verdict"><button type="button" data-mark="${hash}" title="Records that you have read this flag.">Mark reviewed</button> <button type="button" data-file-issue="${hash}" title="Opens an issue that quotes this flag, and marks it reviewed.">File an issue</button></span>`;
 };
 
 const imageUrl = (review, name) => `/api/reviews/${escapeHtml(encodeURIComponent(review.hash))}/${escapeHtml(encodeURIComponent(name))}`;

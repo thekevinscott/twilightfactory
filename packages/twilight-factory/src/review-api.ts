@@ -21,10 +21,15 @@ type Reviews = NonNullable<LoopReads['reviews']>;
 
 // `/reviews/<hash>/<image>` serves an image beside a review file; `/reviews/<hash>/diff` is its commit's diff (#1504);
 // `/reviews/<hash>/pull-request` is a `target = "pr"` one's merged pull request (#1507);
-// POST `/reviews/<hash>/reviewed` marks one reviewed through a PR of its own (#1446, #1460).
+// POST `/reviews/<hash>/reviewed` marks one reviewed through a PR of its own (#1446, #1460);
+// POST `/reviews/<hash>/issue` files an issue quoting it, then marks it reviewed (#2591).
 const answerReview = async (reviews: Reviews, method: string, hash: string, name: string, res: ServerResponse) => {
   if (method === 'POST' && name === 'reviewed') {
     const { found, url } = await reviews.mark(hash);
+    return json(res, found ? 200 : 404, { hash, url });
+  }
+  if (method === 'POST' && name === 'issue' && reviews.fileIssue) {
+    const { found, url } = await reviews.fileIssue(hash);
     return json(res, found ? 200 : 404, { hash, url });
   }
   if (method !== 'GET') {

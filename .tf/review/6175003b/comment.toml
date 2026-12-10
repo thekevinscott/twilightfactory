@@ -1,0 +1,10 @@
+target = "pr"
+commit = "68bbaf5e"
+level = 2
+comment = """
+Each review card now has File an issue beside Mark reviewed (#2591). It opens an issue titled "Review <hash>: <first line of the flag>", whose body links the flag's file on main, names who filed it and quotes the flag. Then it marks the flag reviewed, through the same pull request Mark reviewed opens. Mark reviewed's hint, "Records that you have read this flag.", is a tooltip on the button rather than a visible line, so the card's header stays one line (#1939).
+
+Flagged because the issue's title and body format, and the tooltip over a visible line, were picked without you. The issue gets no labels, so with auto-pickup on an agent starts on it right away. If the tooltip is too hidden, the hint does not help. Check that a filed issue reads well enough for an agent to act on, and whether you want the hint visible.
+"""
+source = "issue #2591"
+created = 2026-12-10T15:12:47Z

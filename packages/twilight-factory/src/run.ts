@@ -158,6 +158,7 @@ export const run = (cwd: string) => {
       list: async () => (await reviewFiles()).listReviewFiles(cwd),
       image: async (hash: string, name: string) => (await reviewFiles()).reviewImagePath(cwd, hash, name),
       mark: async (hash: string) => (await reviewFiles()).markReviewFileReviewed(cwd, hash),
+      fileIssue: async (hash: string) => (await reviewFiles()).fileReviewIssue(cwd, hash),
       changed: async (seen: number) => (await reviewFiles()).reviewChanges(cwd, seen),
       diff: async (hash: string) => (await reviewFiles()).reviewDiff(cwd, hash),
       pullRequest: async (hash: string) => (await reviewFiles()).reviewPullRequest(cwd, hash, await core.heldGitHub('first')),
