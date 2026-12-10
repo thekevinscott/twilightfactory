@@ -5,8 +5,8 @@ import { hideWhen } from '/html.js';
 import { mountCanvas } from '/system.js';
 
 // The open issues in columns by status, left to right as work moves (#2597), each drawn as its pane row, and an edge
-// from every open blocker to the issue it blocks (#2171). The pane knows nothing of trains, so every open pull request
-// with no agent on it and no conflict shares one review column.
+// from every blocked issue to each open blocker (#2171, #2615). The pane knows nothing of trains, so every open pull
+// request with no agent on it and no conflict shares one review column.
 
 const WIDTH = 300;
 const HEIGHT = 28;
@@ -84,7 +84,7 @@ export const issueGraph = (issues, now = Date.now(), live = [], ring = '') => {
   }
   const width = PAD * 2 + COLUMNS.length * WIDTH + (COLUMNS.length - 1) * GAP_X;
   const height = PAD * 2 + HEAD + Math.max(...counts) * (HEIGHT + GAP_Y);
-  const edges = open.flatMap(issue => blockersOf(issue, listed).map(from => edge(from, issue.number, at.get(from), at.get(issue.number))));
+  const edges = open.flatMap(issue => blockersOf(issue, listed).map(to => edge(issue.number, to, at.get(issue.number), at.get(to))));
   const svg = `<svg class="edges" width="${width}" height="${height}" aria-hidden="true">${edges.join('')}</svg>`;
   const nodes = open.map(issue => node(issue, at.get(issue.number), now, live, ring)).join('');
   return { html: svg + COLUMNS.map(head).join('') + nodes, width, height, at };

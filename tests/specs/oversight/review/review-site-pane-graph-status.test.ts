@@ -114,7 +114,7 @@ describe('The issue graph groups issues by status', () => {
   /**
    * Four headed columns run left to right: waiting, working, fixing and review. An issue with no agent, blocked or
    * asking Kevin waits; one with an agent and no pull request works; a pull request that conflicts or has an agent on it
-   * is fixing; any other open pull request is in review. The blocked-by edge from #1 to #2 still draws.
+   * is fixing; any other open pull request is in review. The blocked-by edge from #2 to its blocker #1 still draws (#2615).
    */
   test('Each card sits under the heading of its status column', async () => {
     const page = await openGraph({ current: ISSUES });
@@ -137,7 +137,7 @@ describe('The issue graph groups issues by status', () => {
     const edges = await pane(page)
       .locator('[data-edge]')
       .evaluateAll(each => each.map(edge => edge.getAttribute('data-edge')));
-    expect(edges).toEqual(['1-2']);
+    expect(edges).toEqual(['2-1']);
   }, 60_000);
 
   /** When #3's agent finishes and its pull request opens, the next poll moves its card from working to review. */
