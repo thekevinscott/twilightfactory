@@ -5,7 +5,7 @@ import { LRUCache } from 'lru-cache';
 import { Octokit } from '@octokit/rest';
 import { type Calls, counted, takePoolCalls } from './calls.js';
 import { holder } from './held.js';
-import { inLine, lineOf } from './lines.js';
+import { inLine, lineOf, stallMs } from './lines.js';
 import { PATH_HEADER, pathOf } from './request-path.js';
 import { type Fetch, timed } from './timed-fetch.js';
 
@@ -134,7 +134,9 @@ const conditional = async (pool: string, { method, url, headers }: Endpoint, sen
 };
 
 // Identical GETs in flight on one pool share one request: several machines often read the same input at once (#448).
-const inFlight = new Map<string, Promise<Response>>();
+// Only while it is younger than a stall: one GitHub never answered held every later identical read, so a bounded
+// train tick ran again into the same hang (#2383).
+const inFlight = new Map<string, { since: number; response: Promise<Response> }>();
 
 const coalesced = (pool: string, { method, url, headers }: Endpoint, send: () => Promise<Response>) => {
   if (method !== 'GET' || headers['if-none-match'] !== undefined) {
@@ -142,11 +144,15 @@ const coalesced = (pool: string, { method, url, headers }: Endpoint, send: () =>
   }
   const key = `${pool} ${url} ${String(headers.accept)}`;
   const existing = inFlight.get(key);
-  if (existing) {
-    return existing;
+  if (existing && Date.now() - existing.since < stallMs()) {
+    return existing.response;
   }
-  const started = send().finally(() => inFlight.delete(key));
-  inFlight.set(key, started);
+  const started = send().finally(() => {
+    if (inFlight.get(key)?.response === started) {
+      inFlight.delete(key);
+    }
+  });
+  inFlight.set(key, { since: Date.now(), response: started });
   return started;
 };
 

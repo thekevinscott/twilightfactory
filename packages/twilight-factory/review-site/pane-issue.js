@@ -88,10 +88,10 @@ export const issueSlot = ({ changed }) => {
       changed();
     },
     refresh: () => (opened === undefined ? undefined : read(opened)),
-    paint: (list, issues, live) => {
-      list.innerHTML = `<hr class="rule" /><div class="issue-view">${viewHtml(detail, issues, live, failure, refused)}</div>`;
+    paint: (put, list, issues, live) => {
+      put(`<hr class="rule" /><div class="issue-view">${viewHtml(detail, issues, live, failure, refused)}</div>`);
       const button = list.querySelector('[data-start]');
-      if (button && asked) {
+      if (button && asked && button.textContent !== asked) {
         button.disabled = true;
         button.textContent = asked;
       }

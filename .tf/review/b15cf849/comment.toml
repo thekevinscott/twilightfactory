@@ -1,0 +1,9 @@
+target = "file"
+commit = "7d352c1b"
+file = "packages/gh/src/client.ts"
+line = 145
+column = 1
+level = 2
+comment = "When GitHub hasn't answered a read for 30 seconds (`TF_GITHUB_STALL_MS`), tf now sends the same read again instead of waiting on the first one. Before, every later copy of that read joined the hung one, so bounding the train's tick (#2383) wasn't enough: the next tick hung on the same read and no train was built. Flagged because it changes how all of tf's GitHub reads are shared, and 30 seconds was reused from the write lines without measuring. If a read GitHub answers slowly but surely takes longer than that, tf sends it twice and spends more of the rate limit. Check that the call counts per refresh don't rise."
+source = "pr #2385"
+created = 2026-12-10T00:38:20Z
