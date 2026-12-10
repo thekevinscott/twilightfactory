@@ -17,8 +17,10 @@ test('tests.yml runs the suite in one job of two vitest workers', () => {
   expect(job.name).toBe('tests');
 });
 
-/** The budget specs stay on a runner of their own, so the suite's load doesn't move their numbers (#268). */
-test('The budget job still runs on its own runner', () => {
-  expect(workflow.jobs.budget.env.SUITE).toBe('budget');
-  expect(workflow.jobs.budget.needs).toBeUndefined();
+/** A run takes one runner job (#2359). The budget specs run after the suite in that job, so the suite's load doesn't move their numbers (#268). */
+test('tests.yml runs the budget after the suite, in the same job', () => {
+  expect(Object.keys(workflow.jobs)).toEqual(['tests']);
+  const steps: { run?: string; env?: { SUITE?: string } }[] = job.steps;
+  const budget = steps.findIndex(step => step.env?.SUITE === 'budget' && step.run?.includes('tests/docker/run.sh'));
+  expect(budget).toBeGreaterThan(steps.findIndex(step => step.run === command));
 });
