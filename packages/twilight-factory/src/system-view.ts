@@ -3,6 +3,7 @@ import { branchIssue } from './agent-worktree.js';
 import { type Input, readState } from './current-state.js';
 import { FIX_TRAIN_PREFIX, fixTrainState } from './fix-train.js';
 import { fixTrainInput } from './fix-train-input.js';
+import { comments } from './pull-request-comments.js';
 import { mainLabel, type Tone } from './main-label.js';
 import { leftOutHeads } from './train.js';
 import { hasRef, isFeeder, isTrain, membersOf, TRAIN_BRANCH } from './train-refs.js';
@@ -51,6 +52,7 @@ export const systemView = async (
   github: GitHub,
   repo: string,
   main?: Input,
+  held: GitHub = github,
 ): Promise<{ lanes: SystemLane[]; apart: SystemCell[]; main?: SystemMain }> => {
   const health = mainState(github, repo, main);
   const listed = await gh.openPulls(github, repo);
@@ -86,7 +88,9 @@ export const systemView = async (
   for (const open of trains) {
     const ref = `refs/remotes/origin/${open.head}`;
     const members = (await hasRef(cwd, ref)) ? await membersOf(cwd, ref, feeders) : [];
-    const { input } = await fixTrainInput(cwd, github, repo, ref, members, open.headSha).catch(() => ({
+    // Comments only as the train tick last read them, so a poll sends none (#2634).
+    const answers = (_: GitHub, at: string, number: number) => comments(held, at, number).catch(() => []);
+    const { input } = await fixTrainInput(cwd, github, repo, ref, members, open.headSha, undefined, false, answers).catch(() => ({
       input: { pulls: members, current: true, run: 'none' as const, answered: false },
     }));
     const { run } = input;

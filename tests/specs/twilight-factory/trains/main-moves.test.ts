@@ -2,7 +2,7 @@
  * Main moving under trains, from outside (#2379). Main moves whenever a train or fix train lands, often while other
  * trains are still testing. These specs check that tf never cuts a run short when that happens, that main moving alone
  * rebuilds nothing, that a train GitHub marks as conflicting is rebuilt once its run has ended (#2462), and that pull requests waiting behind a train in flight start a train
- * of their own once enough pile up (#2217). They watch only what tf pushes to the origin and sends GitHub (#2367).
+ * of their own once one has waited over 30 minutes (#2217, #2618). They watch only what tf pushes to the origin and sends GitHub (#2367).
  */
 import { test } from 'curtaincall/vitest';
 import { describe, expect, vi } from 'vitest';
@@ -33,6 +33,17 @@ const land = (cwd: string, head: string, message: string) => {
   const sha = git(cwd, 'rev-parse', 'HEAD');
   git(cwd, 'checkout', '-q', 'main');
   return sha;
+};
+
+// A pull request whose head was committed `minutes` ago: tf counts how long a pull request has waited from its head's
+// commit time.
+const pullAt = (cwd: string, main: string, pull: number, minutes: number) => {
+  process.env.GIT_COMMITTER_DATE = new Date(Date.now() - minutes * 60_000).toISOString();
+  try {
+    return commitOn(cwd, main, `refs/pull/${pull}/head`, `pr-${pull}.txt`, `${pull}\n`);
+  } finally {
+    delete process.env.GIT_COMMITTER_DATE;
+  }
 };
 
 const running: RunOn = { status: 'in_progress', at: '2099-01-01T01:00:00Z' };
@@ -156,22 +167,57 @@ describe('Trains when main moves', () => {
   }, 45_000);
 
   /**
-   * Once three pull requests wait behind a train in flight, they start another train rather than wait for it: built
-   * on main as `train-fix-<lowest>` with its own pull request into main, while `train` and its run are untouched
-   * (#2379, #2217).
+   * Agents open pull requests faster than a train run takes, so a count of waiting pull requests kept starting small
+   * trains side by side, each on a runner of its own. Five pull requests opened within the last 10 minutes start no
+   * other train: they wait for the one in flight (#2618).
    */
-  test('It starts another train on main as train-fix-<lowest> once three pull requests wait behind the train in flight', async ({ terminal }) => {
-    const { cwd, origin, main, heads } = trainRepo([12, 15, 17, 19]);
+  test('It starts no other train for five pull requests opened within 10 minutes behind the train in flight', async ({ terminal }) => {
+    const { cwd, origin, main, heads } = trainRepo([12]);
+    for (const [pull, ago] of [
+      [15, 10],
+      [17, 8],
+      [19, 6],
+      [21, 4],
+      [23, 2],
+    ]) {
+      heads.set(pull, pullAt(cwd, main, pull, ago));
+    }
+    const train = pushTrain(cwd, main, new Map([[12, heads.get(12) ?? '']]));
+    const requests = await proxyRequests();
+    await startTf(terminal, { fixture: fixture(heads, { train, runs: { [train]: running } }), log: requests.log, cwd, env });
+
+    await ticked(requests.log, train, 5);
+    expect([branch(origin, 'train'), ...[15, 17, 19, 21, 23].map(pull => branch(origin, `train-fix-${pull}`))]).toEqual([train, '', '', '', '', '']);
+    expect(opened(requests.log)).toEqual([]);
+  }, 45_000);
+
+  /**
+   * Once the oldest of those pull requests has waited over 30 minutes, one train starts that carries all five: built
+   * on main as `train-fix-<lowest>` with its own pull request into main, while `train` and its run are untouched
+   * (#2379, #2217, #2618).
+   */
+  test('It starts one train on main as train-fix-<lowest> carrying all five once the oldest has waited over 30 minutes', async ({ terminal }) => {
+    const { cwd, origin, main, heads } = trainRepo([12]);
+    for (const [pull, ago] of [
+      [15, 35],
+      [17, 33],
+      [19, 31],
+      [21, 28],
+      [23, 26],
+    ]) {
+      heads.set(pull, pullAt(cwd, main, pull, ago));
+    }
     const train = pushTrain(cwd, main, new Map([[12, heads.get(12) ?? '']]));
     const requests = await proxyRequests();
     await startTf(terminal, { fixture: fixture(heads, { train, runs: { [train]: running } }), log: requests.log, cwd, env });
 
     const next = await pushed(origin, 'train-fix-15');
-    expect([15, 17, 19, 12].map(pull => contains(origin, heads.get(pull) ?? '', next))).toEqual([true, true, true, false]);
+    expect([15, 17, 19, 21, 23, 12].map(pull => contains(origin, heads.get(pull) ?? '', next))).toEqual([true, true, true, true, true, false]);
     expect(contains(origin, main, next)).toBe(true);
     await vi.waitFor(() => expect(opened(requests.log)).toContainEqual(expect.objectContaining({ head: 'train-fix-15', base: 'main' })), {
       timeout: 15_000,
     });
+    expect(opened(requests.log).filter(({ head }) => head.startsWith('train-fix-'))).toHaveLength(1);
     expect(branch(origin, 'train')).toBe(train);
   }, 45_000);
 

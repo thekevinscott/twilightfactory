@@ -1,6 +1,6 @@
 target = "commit"
 commit = "77b7e8ce"
-level = 2
+level = 4
 comment = "my picks, no ask from Kevin on name or time."
 source = "issue #1451"
 created = 2026-12-08T01:21:09Z

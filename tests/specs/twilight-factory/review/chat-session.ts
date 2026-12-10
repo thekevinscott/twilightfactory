@@ -24,7 +24,7 @@ const entry = (role: Role, text: string) =>
     : { type: 'assistant', message: { role, content: [{ type: 'text', text }] } };
 
 // Starts the relay in `cwd` once the loop runs there. The transcript opens with `lines`, raw transcript text, then
-// `turns`. `say` adds a turn to the transcript; `sent` is every message the page sent, in order.
+// `turns`. `say` adds a turn to the transcript; `sent` is every message the page sent, in order; `transcript` is its path.
 export const chatSession = (cwd: string, env: Record<string, string | undefined>, turns: { role: Role; text: string }[] = [], lines = '') => {
   const transcript = path.join(mkdtempSync(path.join(tmpdir(), 'tf-session-')), 'session.jsonl');
   writeFileSync(transcript, lines);
@@ -49,5 +49,5 @@ export const chatSession = (cwd: string, env: Record<string, string | undefined>
       .split('\n')
       .filter(Boolean)
       .map(line => (JSON.parse(line) as { text: string }).text);
-  return { say, sent };
+  return { say, sent, transcript };
 };

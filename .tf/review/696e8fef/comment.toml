@@ -1,6 +1,6 @@
 target = "commit"
 commit = "e2591440"
-level = 3
+level = 4
 comment = "held: \"first\" sends a read the loop doesn't hold yet (an issue's own GET today) rather than fail the agent start; it goes out once, from the loop's client."
 source = "issue #1451"
 created = 2026-12-08T01:21:09Z
