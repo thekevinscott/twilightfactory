@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, readlinkSync, realpathSync, renameSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readlinkSync, realpathSync, renameSync, symlinkSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DirSQL } from 'dirsql';
@@ -24,32 +24,6 @@ const linkSchema = (root: string) => {
   return link;
 };
 
-const EMBEDDINGS = fileURLToPath(new URL('../embeddings.dirsql.toml', import.meta.url));
-
-// For dirsql's embeddings plugin, which tf never loads (#2660). A copy, not a link: dirsql's CLI anchors a linked
-// config's globs at its target.
-const copyEmbeddings = (root: string) => {
-  const copy = path.join(root, SETTINGS_DIR, 'embeddings.dirsql.toml');
-  const read = (file: string) => {
-    try {
-      return readFileSync(file, 'utf8');
-    } catch {
-      return null;
-    }
-  };
-  const wanted = read(EMBEDDINGS);
-  if (wanted === null || read(copy) === wanted) {
-    return;
-  }
-  try {
-    const temp = `${copy}.${process.pid}`;
-    writeFileSync(temp, wanted);
-    renameSync(temp, copy);
-  } catch {
-    // tf never reads it, so a failed copy only costs the plugin's search.
-  }
-};
-
 // Where the schema's globs start.
 const ANCHORS = ['.worktrees', 'agents', '.tf/review', path.join(SETTINGS_DIR, 'issues')];
 
@@ -68,7 +42,6 @@ export const database = (root: string) => {
   for (const dir of ANCHORS) {
     mkdirSync(path.join(key, dir), { recursive: true });
   }
-  copyEmbeddings(key);
   // `.worktrees/` and `.twilightfactory/` are often gitignored.
   const db = new DirSQL({ root: key, config: linkSchema(key), noIgnore: true });
   open.set(key, db);

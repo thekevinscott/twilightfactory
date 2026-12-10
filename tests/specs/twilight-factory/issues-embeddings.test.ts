@@ -1,9 +1,9 @@
 /**
- * tf puts a dirsql config for dirsql's embeddings plugin in the checkout's `.twilightfactory/` folder, which embeds each
- * issue tf keeps a copy of, so issues can be searched by similarity (#2660). tf's loop never loads it: the plugin runs
- * a local model, so it is for `uvx --with dirsql-plugin-embeddings dirsql`. The container has no network for the
- * model, so the spec stands in for the plugin with sqlite-vec and a worker that embeds by words, and queries tf's
- * config with dirsql's own CLI.
+ * The issues tf keeps a copy of in the checkout's `.twilightfactory/issues/` can be searched by similarity with
+ * dirsql's embeddings plugin, through the query in tf's one dirsql config (#2660). tf's loop never loads the plugin:
+ * it runs a local model, so the query is for `uvx --with dirsql-plugin-embeddings dirsql`. The container has no
+ * network for the model, so the spec stands in for the plugin with sqlite-vec and a worker that embeds by words, and
+ * runs the query with dirsql's own CLI.
  */
 import { execFile } from 'node:child_process';
 import { mkdtempSync, writeFileSync } from 'node:fs';
@@ -55,11 +55,16 @@ deterministic = true
   return config;
 };
 
-// Rows of `sql` over tf's embeddings config, or none while it or the issues are not there yet.
-const query = async (cwd: string, plugin: string, sql: string): Promise<unknown[]> => {
+// The query in tf's .dirsql.toml, above its issues table.
+const NEAREST = (question: string, k: number) => `
+  SELECT content ->> 'number' AS number, content ->> 'title' AS title,
+    vec_distance_cosine(embed(content ->> 'title' || char(10, 10) || coalesce(content ->> 'body', '')), embed('${question}')) AS distance
+  FROM './.twilightfactory/issues/*.json' WHERE content ->> 'title' IS NOT NULL ORDER BY distance LIMIT ${k}`;
+
+// Rows of `sql`, or none while the issues are not there yet.
+const query = async (cwd: string, plugin: string, sql: string): Promise<Record<string, unknown>[]> => {
   try {
-    const config = path.join(cwd, '.twilightfactory/embeddings.dirsql.toml');
-    const { stdout } = await promisify(execFile)(DIRSQL, [sql, '-c', plugin, '-c', config], { cwd, encoding: 'utf8' });
+    const { stdout } = await promisify(execFile)(DIRSQL, [sql, '-c', plugin], { cwd, encoding: 'utf8' });
     return JSON.parse(stdout);
   } catch {
     return [];
@@ -67,22 +72,17 @@ const query = async (cwd: string, plugin: string, sql: string): Promise<unknown[
 };
 
 /**
- * Each issue the loop hears of gets a vector of its title and body, and a question finds the issue nearest it. The
+ * Each issue the loop hears of is embedded by its title and body, and a question finds the issue nearest it. The
  * fixture's #5 is "An epic".
  */
-test('tf embeds each issue it keeps, so issues can be searched by similarity', async () => {
+test('the issues tf keeps can be searched by similarity', async () => {
   const cwd = gitRepo();
   const plugin = pluginStandIn();
   startLoop(cwd, { ...process.env, ...proxyEnv('pane-issues/list'), GH_TOKEN: 'gho_issues_embeddings' });
   await expect
-    .poll(
-      () =>
-        query(
-          cwd,
-          plugin,
-          "SELECT t.number, t.title FROM issue_vectors v JOIN issue_texts t ON t.number = v.rowid WHERE v.embedding MATCH embed('an epic') AND k = 1",
-        ),
-      { timeout: 20_000, interval: 500 },
-    )
+    .poll(() => query(cwd, plugin, NEAREST('an epic', 1)).then(rows => rows.map(({ number, title }) => ({ number, title }))), {
+      timeout: 20_000,
+      interval: 500,
+    })
     .toEqual([{ number: 5, title: 'An epic' }]);
 }, 40_000);

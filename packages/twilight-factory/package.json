@@ -71,7 +71,6 @@
     ".claude-plugin/",
     ".dirsql.toml",
     "dist/",
-    "embeddings.dirsql.toml",
     "docs/",
     "mod/",
     "review-dist/",
