@@ -1,0 +1,9 @@
+target = "file"
+commit = "b9902e85"
+file = "packages/twilight-factory/review-site/pane-graph.js"
+line = 86
+column = 1
+level = 2
+comment = "With the issue graph showing on the review site's mod tab, the arrow keys now move the highlight between graph nodes and Enter opens the highlighted node's issue (#2428). Before, they moved over the hidden table. Flagged because how the arrows move over a graph was picked without you: Up and Down stay in a column, Left and Right jump to the nearest node in the next column, and the first press lands on the top node of the leftmost column. If that feels wrong, some nodes may be hard to reach by keys. Check that moving around a real graph feels natural."
+source = "issue #2428"
+created = 2026-12-10T04:54:08Z
