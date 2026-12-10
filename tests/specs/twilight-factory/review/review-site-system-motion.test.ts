@@ -161,12 +161,12 @@ describe('Motion on the system canvas', () => {
     expect(spread(riding)).toBeLessThan(0.5);
   }, 60_000);
 
-  /** The lane names its "Train tests" run and how it stands. */
-  test('A train card shows its Train tests run', async () => {
+  /** The lane says how its run stands, without the old "Train tests" label (#2574). */
+  test('A train card shows how its run stands', async () => {
     const { page } = await openSystem({ lanes: [lane('train', 20, 'testing', [pull(11)])], apart: [] });
     const run = page.locator('section.lane[data-branch="train"] .run');
     expect(await run.count()).toBe(1);
-    expect(((await run.textContent()) ?? '').replace(/\s+/g, ' ').trim()).toBe('Train tests testing');
+    expect(((await run.textContent()) ?? '').replace(/\s+/g, ' ').trim()).toBe('testing');
   }, 60_000);
 
   /** When a train takes a queued pull request, its circle slides across from the queue into the train's card. */

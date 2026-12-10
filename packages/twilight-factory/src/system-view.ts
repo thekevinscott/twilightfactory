@@ -29,6 +29,8 @@ export interface SystemLane {
   number: number;
   url: string;
   state: (typeof STATES)[keyof typeof STATES];
+  // What a running run is doing now, with how long since it started (#2574).
+  doing?: string;
   riders: SystemCell[];
 }
 
@@ -43,6 +45,45 @@ const mainState = (github: GitHub, repo: string, main: Input | undefined, trains
     ({ run: _run, ...state }) => mainLabel(state),
     () => undefined,
   );
+
+const elapsed = (since: string | undefined, now: number) => {
+  const minutes = since ? Math.max(0, Math.floor((now - Date.parse(since)) / 60_000)) : Number.NaN;
+  if (Number.isNaN(minutes)) {
+    return '';
+  }
+  return minutes < 60 ? `${minutes}m` : `${Math.floor(minutes / 60)}h${String(minutes % 60).padStart(2, '0')}m`;
+};
+
+// The step names are train-tests.yml's; any other step before them is setup.
+const stepDoing = (step: string, progress: gh.TestsProgress | undefined) => {
+  if (step === 'Specs') {
+    return progress ? `running specs, ${progress.done} of ${progress.total}` : 'running specs';
+  }
+  if (step === 'Timing budgets') {
+    return 'running timing budgets';
+  }
+  return step.startsWith('Post ') || step === 'Complete job' ? 'finishing' : 'setting up';
+};
+
+// Read with the held client: the train tick reads the same jobs and progress check each tick.
+const doing = async (github: GitHub, repo: string, run: gh.Run): Promise<string> => {
+  const [jobs, progress] = await Promise.all([
+    gh.runJobs(github, repo, run.id).catch(() => []),
+    gh.testsProgress(github, repo, run.headSha).catch(() => undefined),
+  ]);
+  const job = jobs.find(({ status }) => status === 'in_progress');
+  const step = job?.steps.find(({ status }) => status === 'in_progress')?.name;
+  let now = 'running';
+  if (gh.waitingForRunner(run) || (!job && jobs.some(({ status }) => gh.waitingForRunner({ status })))) {
+    now = 'waiting for a runner';
+  } else if (step) {
+    now = stepDoing(step, progress);
+  } else if (progress) {
+    now = `running specs, ${progress.done} of ${progress.total}`;
+  }
+  const since = elapsed(run.startedAt ?? run.createdAt, Date.now());
+  return since ? `${now}, ${since}` : now;
+};
 
 const laneOrder = (branch: string) => (branch === TRAIN_BRANCH ? -1 : Number(branch.slice(FIX_TRAIN_PREFIX.length)) || 0);
 
@@ -87,8 +128,9 @@ export const systemView = async (
   for (const open of trains) {
     const ref = `refs/remotes/origin/${open.head}`;
     const members = (await hasRef(cwd, ref)) ? await membersOf(cwd, ref, feeders) : [];
-    const { input } = await fixTrainInput(cwd, github, repo, ref, members, open.headSha).catch(() => ({
+    const { input, run: found } = await fixTrainInput(cwd, github, repo, ref, members, open.headSha).catch(() => ({
       input: { pulls: members, current: true, run: 'none' as const, answered: false },
+      run: null,
     }));
     const { run } = input;
     const culprit = members.length === 1 && fixTrainState(input) === 'CULPRIT';
@@ -100,6 +142,7 @@ export const systemView = async (
       number: open.number,
       url: open.url,
       state: STATES[run],
+      ...(found && run === 'running' ? { doing: await doing(github, repo, found) } : {}),
       riders: feeders.filter(({ number }) => members.includes(number)).map(pull => cell(pull, culprit ? { culprit: true } : {})),
     });
   }
