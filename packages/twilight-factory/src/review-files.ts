@@ -272,15 +272,15 @@ const quote = (text: string) =>
     .map(line => (line ? `> ${line}` : '>'))
     .join('\n');
 
-// Kevin's way to disagree with a flag from its card: an issue that quotes and links it, then the flag marked reviewed.
-export const fileReviewIssue = async (cwd: string, hash: string, now = new Date()): Promise<{ found: boolean; url?: string }> => {
+// Kevin's way to disagree with a flag from its card: an issue led by his text that quotes and links it, then the flag marked reviewed.
+export const fileReviewIssue = async (cwd: string, hash: string, text: string, now = new Date()): Promise<{ found: boolean; url?: string }> => {
   const known = await database(cwd).query('SELECT 1 FROM review_files WHERE hash = ?', [hash]);
   const file = `${REVIEW_FILES_DIR}/${hash}/comment.toml`;
-  const text = known.length > 0 ? await git(cwd, ['show', `origin/main:${file}`]).catch(() => undefined) : undefined;
-  if (text === undefined) {
+  const toml = known.length > 0 ? await git(cwd, ['show', `origin/main:${file}`]).catch(() => undefined) : undefined;
+  if (toml === undefined) {
     return { found: false };
   }
-  const flag = parse(text);
+  const flag = parse(toml);
   const comment = typeof flag.comment === 'string' ? flag.comment : '';
   const first = comment.trim().split('\n')[0] ?? '';
   const headline = first.length > 70 ? `${first.slice(0, 69)}…` : first;
@@ -288,7 +288,7 @@ export const fileReviewIssue = async (cwd: string, hash: string, now = new Date(
   const { github, repo } = await signedIn(cwd);
   const { url } = await gh.createIssue(github, repo, {
     title: `Review ${hash}: ${headline}`,
-    body: [`From review flag \`${hash}\`: [${file}](https://github.com/${repo}/blob/main/${file})${by}.`, '', quote(comment)].join('\n'),
+    body: [text.trim(), '', `From review flag \`${hash}\`: [${file}](https://github.com/${repo}/blob/main/${file})${by}.`, '', quote(comment)].join('\n'),
   });
   const { found } = await markReviewFileReviewed(cwd, hash, now);
   return { found, url };

@@ -25,6 +25,8 @@ const asked = new Set();
 const full = new Set();
 // Files collapsed in each card, as hash:file, so a redraw keeps them shut.
 const folded = new Set();
+// File an issue's open text boxes, by hash, with what has been typed in each.
+const drafts = new Map();
 
 // The URL's fragment names the card on screen (#1947).
 const fragment = () => decodeURIComponent(location.hash.slice(1));
@@ -45,6 +47,7 @@ const show = () => {
   main.innerHTML = card(review, diffs.get(review.hash), merges.get(review.hash), pullRequests.get(review.hash), {
     full: full.has(review.hash),
     showHidden: showHidden.checked,
+    draft: drafts.get(review.hash),
   });
   for (const file of main.querySelectorAll('details.diff')) {
     if (folded.has(`${review.hash}:${file.querySelector('summary').dataset.file}`)) {
@@ -187,31 +190,89 @@ main.addEventListener('click', event => {
   show();
 });
 
-// Mark reviewed, and File an issue, which also marks the flag reviewed (#2591).
-const ACTIONS = [
-  { attribute: 'data-mark', key: 'mark', route: 'reviewed', name: 'Mark reviewed' },
-  { attribute: 'data-file-issue', key: 'fileIssue', route: 'issue', name: 'File an issue' },
-];
+const post = async (name, hash, path, init) => {
+  markError.hidden = true;
+  const answer = await fetch(`/api/reviews/${encodeURIComponent(hash)}/${path}`, { method: 'POST', ...init }).catch(() => undefined);
+  if (answer?.ok) {
+    return true;
+  }
+  const body = await answer?.json().catch(() => ({}));
+  const why = body?.error ?? (answer?.status === 404 ? 'its review file was not found' : `the loop answered ${answer?.status ?? 'nothing'}`);
+  markError.textContent = `${name} failed: ${why}`;
+  markError.hidden = false;
+  return false;
+};
 
 main.addEventListener('click', async event => {
-  const action = ACTIONS.find(({ attribute }) => event.target.closest(`[${attribute}]`));
-  const button = action && event.target.closest(`[${action.attribute}]`);
+  const button = event.target.closest('[data-mark]');
   if (!button) {
     return;
   }
   button.disabled = true;
-  markError.hidden = true;
-  const hash = button.dataset[action.key];
-  const answer = await fetch(`/api/reviews/${encodeURIComponent(hash)}/${action.route}`, { method: 'POST' }).catch(() => undefined);
-  if (!answer?.ok) {
-    const body = await answer?.json().catch(() => ({}));
-    const why = body?.error ?? (answer?.status === 404 ? 'its review file was not found' : `the loop answered ${answer?.status ?? 'nothing'}`);
-    markError.textContent = `${action.name} failed: ${why}`;
-    markError.hidden = false;
-    button.disabled = false;
+  if (await post('Mark reviewed', button.dataset.mark, 'reviewed')) {
+    await load();
     return;
   }
-  await load();
+  button.disabled = false;
+});
+
+const closeDraft = hash => {
+  drafts.delete(hash);
+  show();
+};
+
+main.addEventListener('click', event => {
+  const open = event.target.closest('[data-file-issue]');
+  if (open) {
+    const hash = open.dataset.fileIssue;
+    drafts.set(hash, drafts.get(hash) ?? '');
+    show();
+    main.querySelector('[data-issue-form] textarea')?.focus();
+    return;
+  }
+  const cancel = event.target.closest('[data-cancel-issue]');
+  if (cancel) {
+    closeDraft(cancel.closest('[data-issue-form]').dataset.issueForm);
+  }
+});
+
+main.addEventListener('input', event => {
+  const form = event.target.closest('[data-issue-form]');
+  if (form) {
+    drafts.set(form.dataset.issueForm, event.target.value);
+  }
+});
+
+main.addEventListener('keydown', event => {
+  const form = event.key === 'Escape' && event.target.closest('[data-issue-form]');
+  if (form) {
+    event.preventDefault();
+    closeDraft(form.dataset.issueForm);
+  }
+});
+
+main.addEventListener('submit', async event => {
+  const form = event.target.closest('[data-issue-form]');
+  if (!form) {
+    return;
+  }
+  event.preventDefault();
+  const textarea = form.querySelector('textarea');
+  const text = textarea.value.trim();
+  if (!text) {
+    textarea.focus();
+    return;
+  }
+  const submit = form.querySelector('button');
+  submit.disabled = true;
+  const hash = form.dataset.issueForm;
+  const init = { headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text }) };
+  if (await post('File an issue', hash, 'issue', init)) {
+    drafts.delete(hash);
+    await load();
+    return;
+  }
+  submit.disabled = false;
 });
 
 mountPane(document.querySelector('.mod-pane'), { statusCell: document.querySelector('.status-bar') });

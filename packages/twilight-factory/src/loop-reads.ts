@@ -20,8 +20,8 @@ export interface LoopReads {
     list: () => Promise<object[]>;
     image: (hash: string, name: string) => Promise<string | undefined>;
     mark: (hash: string) => Promise<{ found: boolean; url?: string }>;
-    // Files an issue quoting the flag, then marks it reviewed; `url` is the issue's (#2591).
-    fileIssue?: (hash: string) => Promise<{ found: boolean; url?: string }>;
+    // Files an issue led by Kevin's text and quoting the flag, then marks it reviewed; `url` is the issue's (#2591, #2609).
+    fileIssue?: (hash: string, text: string) => Promise<{ found: boolean; url?: string }>;
     // Answers once the review files change past `seen`, so the review site pushes them to its page (#1482).
     changed: (seen: number) => Promise<number>;
     // The flagged commit's diff, read from git (#1504).
