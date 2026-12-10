@@ -84,11 +84,17 @@ const run = (sha: string, status: string, conclusion: string | null) => ({
 
 // Open pull requests #11 to #14: #11 and #12 ride train, whose tests run, and #13 rides split-19-a, a half of failed
 // train #19, whose tests failed. Every answer carries an ETag, as GitHub's do, so an unchanged REST read answers 304 and costs nothing.
-const setUp = () => {
+// With `mainMoved`, main gains a commit after both trains were built, so #13's lone failed fix train is behind it.
+const setUp = (mainMoved: boolean) => {
   const cwd = gitRepo(REPO);
   const heads = Object.fromEntries([11, 12, 13, 14].map(number => [number, head(cwd, number)]));
   const train = trainBranch(cwd, 'train', [heads[11] ?? '', heads[12] ?? '']);
   const fix = trainBranch(cwd, 'split-19-a', [heads[13] ?? '']);
+  if (mainMoved) {
+    git(cwd, 'checkout', '-q', 'main');
+    git(cwd, 'commit', '-q', '--allow-empty', '-m', 'main moves on');
+    git(cwd, 'update-ref', 'refs/remotes/origin/main', git(cwd, 'rev-parse', 'HEAD'));
+  }
   git(cwd, 'checkout', '-q', 'main');
   const dir = mkdtempSync(path.join(tmpdir(), 'tf-system-tab-'));
   let tag = 0;
@@ -133,10 +139,14 @@ const tally = (requests: { url: string; body: string }[]) => {
 /**
  * Runs the real loop against two trains and their riders, measures its GitHub calls over 30 s with nothing open, then
  * over 30 s of a tab polling /system every 3 s. The tab may cost no more than the idle loop, and its p95 answer must
- * stay under 500 ms. Both are logged so the limits can be ratcheted from CI's numbers (#2268).
+ * stay under 500 ms. Both are logged so the limits can be ratcheted from CI's numbers (#2268). A poll never reads
+ * issues or their comments, also once main has moved past a lone failed fix train, whose culprit the view names (#2634).
  */
-test(`an open system tab costs no GitHub calls and answers within ${P95_MS} ms`, { timeout: 120_000 }, async () => {
-  const { cwd, fixture } = setUp();
+test.each([
+  { when: 'with main at the trains base', mainMoved: false },
+  { when: 'once main moved past the failed fix train', mainMoved: true },
+])(`an open system tab costs no GitHub calls and answers within ${P95_MS} ms $when`, { timeout: 120_000 }, async ({ mainMoved }) => {
+  const { cwd, fixture } = setUp(mainMoved);
   const { log } = await proxyRequests();
   const env = startLoop(cwd, { ...process.env, ...proxyEnv(fixture, log), GH_TOKEN: 'gho_system_tab' });
   process.env.XDG_RUNTIME_DIR = env.XDG_RUNTIME_DIR;
@@ -180,6 +190,10 @@ test(`an open system tab costs no GitHub calls and answers within ${P95_MS} ms`,
     `system tab over ${WINDOW_MS / 1000} s, ${requests.length} requests in all: idle ${idle.length} calls ${tally(idle)}; polling ${polled.length} calls ${tally(polled)}; answers ms ${sorted.map(Math.round).join(',')}, p95 ${Math.round(p95)}`,
   );
   expect(lanes.at(-1), 'the read shows both trains').toHaveLength(2);
+  expect(
+    polled.filter(({ url }) => new URL(url).pathname.includes('/issues')),
+    `issue reads while polling: ${tally(polled)}`,
+  ).toEqual([]);
   expect(polled.length, `calls while polling: ${tally(polled)}; idle: ${tally(idle)}`).toBeLessThanOrEqual(idle.length);
   expect(p95, `answer times in ms: ${sorted.map(Math.round).join(', ')}`).toBeLessThan(P95_MS);
 });

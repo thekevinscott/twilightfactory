@@ -188,6 +188,8 @@ describe('A failed train names its culprit and sends it back to its agent', () =
     expect(await pushed(origin, 'culprit-12')).toBe(train);
     // With #12 held, the failed train has nothing left on it, so tf closes its pull request.
     await vi.waitFor(() => expect(closedPulls(log)).toContain(TRAIN_PR), { timeout: 15_000, interval: 100 });
+    // The start runs `tf prompt` in its own process, which can outlast the ticks below on a loaded runner (#2640).
+    await vi.waitFor(() => expect(agents.started.map(({ name }) => name)).toEqual(['pr #12']), { timeout: 20_000, interval: 200 });
     proxyEnv(fixture(heads, { runs: failedRun, files }), log);
     await ticked(log, openList, 6);
     expect(branch(origin, 'culprit-12')).toBe(train);
