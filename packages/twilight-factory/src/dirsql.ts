@@ -25,7 +25,7 @@ const linkSchema = (root: string) => {
 };
 
 // Where the schema's globs start.
-const ANCHORS = ['.worktrees', 'agents', '.tf/review', path.join(SETTINGS_DIR, 'trains'), path.join(SETTINGS_DIR, 'issues')];
+const ANCHORS = ['.worktrees', 'agents', '.tf/review', '.tf/runs', path.join(SETTINGS_DIR, 'trains'), path.join(SETTINGS_DIR, 'issues')];
 
 const open = new Map<string, DirSQL>();
 
