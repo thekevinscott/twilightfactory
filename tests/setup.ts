@@ -1,15 +1,14 @@
-import { type ChildProcess, execFileSync, spawn, spawnSync } from 'node:child_process';
-import { once } from 'node:events';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal, Terminal } from 'curtaincall';
 import type { TerminalFactory } from 'curtaincall/vitest';
 import { launch, type Mode, type Proxy as TestProxy, startProxy } from 'test-proxy';
 import { afterAll, afterEach, expect, onTestFinished } from 'vitest';
 import { label } from '../packages/twilight-factory/src/status-row.ts';
+import { retire } from './loop-retire.ts';
 import { offPath } from './request-paths.ts';
 
 interface StartOptions {
@@ -226,19 +225,6 @@ const startLoop = <Env extends Record<string, string | undefined>>(cwd: string, 
   // (#1391). So a spec that changes GitHub starts a new loop, which reads the fixture the spec switched to. The old one
   // is paused while the new one starts, or it could take the socket back from it (#1635, #2298). Then it answers the
   // reads it already took, such as the mod's, and exits; the returned promise settles once it has (#2301).
-  const drained = 'ss -xpH state established | grep "pid=$1," | grep -qF "$2/"';
-  const drain = async (old: ChildProcess, tries = 200): Promise<void> => {
-    if (tries > 0 && spawnSync('sh', ['-c', drained, 'sh', String(old.pid), sockets]).status === 0) {
-      await sleep(50);
-      return drain(old, tries - 1);
-    }
-  };
-  const retire = async (old: ChildProcess) => {
-    await drain(old);
-    const exit = old.exitCode === null && old.signalCode === null ? once(old, 'exit') : undefined;
-    old.kill('SIGKILL');
-    await exit;
-  };
   const restart = () => {
     const old = running.at(-1);
     old?.kill('SIGSTOP');
@@ -250,7 +236,7 @@ const startLoop = <Env extends Record<string, string | undefined>>(cwd: string, 
     running.push(begin());
     spawnSync('sh', ['-c', wait, 'sh', sockets]);
     old?.kill('SIGCONT');
-    return old === undefined ? Promise.resolve() : retire(old);
+    return old === undefined ? Promise.resolve() : retire(old, sockets);
   };
   restarts.set(spec.id, restart);
   if (env.TF_JOURNAL !== undefined) {
