@@ -128,6 +128,22 @@ describe('Working issues on the system tab', () => {
     expect(await working.locator('a.issue').getAttribute('href')).toBe(`https://github.com/${REPO}/issues/30`);
     expect(await working.getAttribute('title')).toBe('Show working issues');
 
+    // Like the queued column (#2573), the working column is no card: no heading, border or background, its circles at the canvas's left.
+    const column = page.locator('section.working');
+    expect(await column.locator('h2').count()).toBe(0);
+    const look = await column.evaluate(node => {
+      const style = getComputedStyle(node);
+      return {
+        border: style.borderInlineStartStyle,
+        background: style.backgroundColor,
+        list: getComputedStyle(node.querySelector('ul') as Element).flexDirection,
+      };
+    });
+    expect(look).toEqual({ border: 'none', background: 'rgba(0, 0, 0, 0)', list: 'column' });
+    const canvas = await page.locator('.canvas').boundingBox();
+    const circle = await working.boundingBox();
+    expect(circle && canvas && circle.x - canvas.x).toBeLessThan(30);
+
     proxyEnv(fixture(true), log);
     await page.locator('section.apart li.cell[data-pull="31"]').waitFor({ timeout: WAIT_MS });
     expect(await issueCells(page, 30).count()).toBe(1);
