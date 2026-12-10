@@ -9,9 +9,9 @@ Speed numbers are only accurate on CI. Never run the suite locally, and don't ti
 Read the last few tests runs on `main`. tf puts them in your worktree before you start, under `.state/runs/`. Never call GitHub yourself: no `gh`, no API calls.
 
 - `.state/runs/runs.json` lists the runs, newest first, with their IDs, conclusions, head commits and start and end times.
-- `.state/runs/<run id>/jobs.json` lists each run's jobs: `tests`, `budget`, `median` and the rest, each with its start and end, so its duration.
+- `.state/runs/<run id>/jobs.json` lists each run's jobs: `tests`, `budget` and the rest, each with its start and end, so its duration.
 - `.state/runs/<run id>/<job id>.log` is each job's log. The `tests` job's log has vitest's report, with each spec file's duration.
-- The `median` job runs `.github/scripts/median.mjs` over the `tests` job's report, and its log prints the run's median spec time, for the whole suite and for the specs that start tf, against the 1s target.
+- No CI job reports the median spec time anymore (#2454). `.github/scripts/median.mjs` computes it from vitest JSON reports, for the whole suite and for the specs that start tf, against the 1s target.
 - The `budget` job runs `tests/budget/startup.test.ts` alone on its runner. Its log has a `tf start-up in ms:` line: first status and ready, against the limits in that file.
 
 Compare a few runs, so one slow runner doesn't read as a trend.

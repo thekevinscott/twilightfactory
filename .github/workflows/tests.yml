@@ -82,7 +82,7 @@ jobs:
         with:
           path: .cache/pnpm-store
           key: ${{ env.PNPM_STORE_KEY }}
-      # For the median job, whether the tests passed or not.
+      # For the durations job, whether the tests passed or not.
       - if: always()
         uses: actions/upload-artifact@v6
         with:
@@ -102,11 +102,10 @@ jobs:
       - uses: ./.github/actions/setup-tests
       - run: tests/docker/run.sh replay
 
-  # Reports the suite's median spec time against Kevin's 1s target (#268). Not a gate until the suite meets it (#274).
-  median:
+  # Each spec file's duration (#1590). Main only, so branches don't evict each other.
+  durations:
     needs: tests
-    if: always()
-    continue-on-error: true
+    if: always() && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -118,12 +117,8 @@ jobs:
         with:
           name: test-results
           path: test-results
-      - run: node .github/scripts/median.mjs test-results/*.json
-      # Main only, so branches don't evict each other (#1590).
-      - if: github.ref == 'refs/heads/main'
-        run: node .github/scripts/test-durations.mjs .cache/test-durations/durations.json test-results/*.json
-      - if: github.ref == 'refs/heads/main'
-        uses: actions/cache/save@v5
+      - run: node .github/scripts/test-durations.mjs .cache/test-durations/durations.json test-results/*.json
+      - uses: actions/cache/save@v5
         with:
           path: .cache/test-durations
           key: test-durations-${{ github.run_id }}-${{ github.run_attempt }}

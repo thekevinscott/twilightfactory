@@ -3,7 +3,7 @@ import { dirname } from 'node:path';
 import type { Reporter, TestCase, TestModule, TestRunEndReason } from 'vitest/node';
 
 // Writes the run's progress to a file; .github/scripts/tests-progress.mjs posts it from the runner, since the container has no network (#1025).
-// Not under test-results/: the median job reads every JSON file there as a test report.
+// Not under test-results/: the durations job reads every JSON file there as a test report.
 export default class ProgressReporter implements Reporter {
   private readonly file: string;
   private done = 0;

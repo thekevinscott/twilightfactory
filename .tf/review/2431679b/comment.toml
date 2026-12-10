@@ -1,0 +1,15 @@
+target = "file"
+commit = "7dee59c0"
+file = "packages/twilight-factory/src/review-server.ts"
+line = 10
+column = 1
+level = 2
+comment = """
+The review site's address moves: its port is now between 30000 and 30999 instead of 41000 to 41999, still picked from the checkout so every session of one checkout finds the same site (#2442).
+
+Why: 41000-41999 sits inside the ports Linux gives out for outgoing connections. On a busy train runner a connection can already hold the site's port, so the site quits before it prints an address and the pane stays on "starting the review site…". The status-row spec timed out that way. #2342 fixed the same clash for the other review specs by having them ask for any free port; this one runs on the default port, so the default had to move.
+
+Flagged because I could not read the failed train's logs, so the clash is the likely cause, not a confirmed one: the issue's own runs and #2342's matching failure point to it. The new range was my pick. A bookmarked review address goes stale once, and a machine that sets its outgoing range lower than Linux's default can still clash. Check that the status-row spec stops timing out on trains.
+"""
+source = "issue #2442"
+created = 2026-12-10T00:35:01Z
