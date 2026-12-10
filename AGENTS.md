@@ -30,7 +30,7 @@ Run one test by its name with vitest's `-t` filter, or one file by its path:
 
 ```sh
 just test -t 'It shows help'
-just test tests/specs/twilight-factory/basic.test.ts
+just test tests/specs/reliability/basic.test.ts
 ```
 
 To run specs off this box, which we recommend, `tf test` takes the same args. tf's loop pushes HEAD to a throwaway `tf-test/` ref, runs them there with `pr-tests.yml`, prints each failure and deletes the ref. It exits 1 when anything failed. These runs never count as runs on `main`.

@@ -4,9 +4,10 @@ import { execFileSync } from 'node:child_process';
 import { appendFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
+// Sources whose specs go by another name.
 const MAPPED = {
-  'packages/twilight-factory/src/claude-executable.ts': 'tests/specs/twilight-factory/claude-binary/',
-  'packages/twilight-factory/docs/context.md': 'tests/specs/twilight-factory/context/',
+  'packages/twilight-factory/src/claude-executable.ts': 'claude-binary',
+  'packages/twilight-factory/docs/context.md': 'context',
 };
 
 const SHARED = [
@@ -36,13 +37,19 @@ const BUDGET_DIR = 'tests/budget/';
 
 const folderOf = path => `${path.slice(0, path.lastIndexOf('/'))}/`;
 
-const byName = (specs, prefix, name) => {
-  const file = `${prefix}${name}.test.ts`;
-  if (specs.includes(file)) {
-    return file;
+const escapeRegExp = text => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+// Specs sit in folders named for what they guard, not for the package they cover (#2626), so a name
+// matches a spec file or folder at the top of tests/specs or one folder down.
+const byName = (specs, name) => {
+  const at = `^tests/specs/(?:[^/]+/)?${escapeRegExp(name)}`;
+  const file = new RegExp(`${at}\\.test\\.ts$`);
+  const found = specs.find(spec => file.test(spec));
+  if (found) {
+    return found;
   }
-  const folder = `${prefix}${name}/`;
-  return specs.some(spec => spec.startsWith(folder)) ? folder : null;
+  const folder = new RegExp(`${at}/`);
+  return specs.map(spec => spec.match(folder)?.[0]).find(Boolean) ?? null;
 };
 
 const specFile = ({ status, path }) => {
@@ -57,15 +64,16 @@ const fixture = (specs, name) => {
   return folders.size === 1 ? [[...folders][0], 'fixture folder of the same name'] : [FULL, 'fixture with no single spec folder of its name'];
 };
 
-const source = (specs, prefix, name) => {
-  const spec = byName(specs, prefix, name);
+const source = (specs, name) => {
+  const spec = byName(specs, name);
   return spec ? [spec, 'spec of the same name'] : [FULL, 'no spec of the same name'];
 };
 
 const classify = (change, specs) => {
   const { path } = change;
   if (MAPPED[path]) {
-    return [MAPPED[path], 'mapped'];
+    const spec = byName(specs, MAPPED[path]);
+    return spec ? [spec, 'mapped'] : [FULL, 'mapped to no spec'];
   }
   if (OUTSIDE_SUITE.some(pattern => pattern.test(path))) {
     return [NOTHING, 'package test outside the spec suite'];
@@ -87,13 +95,13 @@ const classify = (change, specs) => {
   if (fixtureMatch) {
     return fixture(specs, fixtureMatch.groups.name);
   }
-  const packageMatch = path.match(/^packages\/(?<pkg>[^/]+)\/src\/(?<name>[^/]+)\.ts$/);
+  const packageMatch = path.match(/^packages\/[^/]+\/src\/(?<name>[^/]+)\.ts$/);
   if (packageMatch) {
-    return source(specs, `tests/specs/${packageMatch.groups.pkg}/`, packageMatch.groups.name);
+    return source(specs, packageMatch.groups.name);
   }
   const scriptMatch = path.match(/^\.github\/scripts\/(?<name>[^/]+)\.mjs$/);
   if (scriptMatch) {
-    return source(specs, 'tests/specs/', scriptMatch.groups.name);
+    return source(specs, scriptMatch.groups.name);
   }
 
   return [FULL, 'matches no rule'];

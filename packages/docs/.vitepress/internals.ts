@@ -16,18 +16,18 @@ interface Entry {
 }
 
 export interface Spec {
-  // The page's route under internals/, such as twilight-factory/review/flag.
+  // The page's route under internals/, such as oversight/review/flag.
   route: string;
-  // The file's path in the repository, such as tests/specs/twilight-factory/review/flag.test.ts.
+  // The file's path in the repository, such as tests/specs/oversight/review/flag.test.ts.
   file: string;
   doc?: string;
   entries: Entry[];
 }
 
 export interface Area {
-  // The area's route under internals/, such as twilight-factory or packages/gh.
+  // The area's route under internals/, such as guardrails or packages/gh.
   route: string;
-  // Its README in the repository, such as tests/specs/twilight-factory/README.md.
+  // Its README in the repository, such as tests/specs/guardrails/README.md.
   readme: string;
   intro?: string;
   specs: Spec[];

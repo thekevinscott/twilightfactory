@@ -15,8 +15,10 @@ const median = values => {
   return sorted.length % 2 === 1 ? sorted[mid] : Math.round((sorted[mid - 1] + sorted[mid]) / 2);
 };
 
-// The specs that start tf, apart from the sub-100ms unit tests that make up much of the rest.
-const launchesTf = file => file.includes('/tests/specs/twilight-factory/');
+// The specs that start tf, apart from the sub-100ms unit tests that make up much of the rest. They fill the folders
+// for tf's own behaviour (#2626); guardrails, agent-briefs, test-runs and docs hold mostly units and builds.
+const TF_FOLDERS = ['agent-lifecycle', 'merging', 'oversight', 'reliability'];
+const launchesTf = file => TF_FOLDERS.some(folder => file.includes(`/tests/specs/${folder}/`));
 
 export const medians = reports => {
   const results = reports.flatMap(shard =>
