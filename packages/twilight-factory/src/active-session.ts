@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process';
 import { createHmac, timingSafeEqual } from 'node:crypto';
-import { mkdirSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, statSync, watch } from 'node:fs';
 import { createServer, type IncomingMessage, type RequestListener, request, type Server } from 'node:http';
 import { connect } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -113,11 +113,13 @@ const ownSocketMs = () => Number(process.env.TF_OWN_SOCKET_MS) || OWN_SOCKET_MS;
 const inode = (file: string) => statSync(file, { throwIfNoEntry: false })?.ino;
 
 // Listens on the socket, taking it over from a loop that died. A file that replaced it while no loop answers there
-// is taken back, so a stray `tf run` that unlinked it and exited leaves this loop reachable (#1635).
-const listenOwn = (file: string, handler: RequestListener) => {
+// is taken back, so a stray `tf run` that unlinked it and exited leaves this loop reachable (#1635). One whose loop
+// answers has taken over: `lost` runs, so this loop hands that loop its port too, and `regained` once it takes it back (#2415).
+const listenOwn = (file: string, handler: RequestListener, { lost, regained }: { lost?: () => void; regained?: () => void }) => {
   let server: Server | undefined;
   let own: number | undefined;
   const bind = () => {
+    own = undefined;
     server?.close();
     rmSync(file, { force: true });
     const next = createServer(handler);
@@ -133,8 +135,11 @@ const listenOwn = (file: string, handler: RequestListener) => {
     }
     checking = true;
     try {
-      if (!(await answers(file))) {
+      if (await answers(file)) {
+        lost?.();
+      } else {
         bind();
+        regained?.();
       }
     } finally {
       checking = false;
@@ -143,10 +148,48 @@ const listenOwn = (file: string, handler: RequestListener) => {
   mkdirSync(path.dirname(file), { recursive: true });
   bind();
   const timer = setInterval(() => void check(), ownSocketMs()).unref();
+  // A harness's takeover is a rename in the folder, so the watch sees it at once; the timer covers a missed one.
+  // A removed socket is left alone: a spec removes it to start a new loop there (#2298).
+  const watcher =
+    lost === undefined
+      ? undefined
+      : watch(path.dirname(file), () => {
+          if (inode(file) !== undefined) {
+            void check();
+          }
+        });
+  watcher?.on('error', () => watcher.close());
+  watcher?.unref();
   return {
     close: () => {
       clearInterval(timer);
+      watcher?.close();
       server?.close();
+    },
+  };
+};
+
+// The socket, and the port. Only a test harness sets TF_LOOP_PORT, to start a loop in a folder of its own that serves
+// the port its readers expect. Its loops share that port and hand it over with the socket; a real loop holds its own
+// port alone (#2415).
+const listenBoth = (file: string, onSocket: RequestListener, onPort: RequestListener) => {
+  const harness = Number(process.env.TF_LOOP_PORT) || undefined;
+  const portNumber = harness ?? portFor(file);
+  let port: { close: () => void } | undefined;
+  const closePort = () => {
+    port?.close();
+    port = undefined;
+  };
+  const openPort = () => {
+    closePort();
+    port = listenPort(portNumber, onPort, OWN_SOCKET_MS, harness !== undefined);
+  };
+  const socket = listenOwn(file, onSocket, harness === undefined ? {} : { lost: closePort, regained: openPort });
+  openPort();
+  return {
+    close: () => {
+      socket.close();
+      closePort();
     },
   };
 };
@@ -279,14 +322,7 @@ export const serveActiveSession = (repo: string, reads?: LoopReads, { buildMs = 
       }
       return handler(req, res);
     };
-  const socket = listenOwn(file, gated(true));
-  const port = listenPort(portFor(file), gated(false), OWN_SOCKET_MS);
-  return {
-    close: () => {
-      socket.close();
-      port.close();
-    },
-  };
+  return listenBoth(file, gated(true), gated(false));
 };
 
 export const askLoop = (repo: string, method: 'GET' | 'POST', pathname: string) =>

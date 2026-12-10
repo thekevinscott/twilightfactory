@@ -136,6 +136,7 @@
         "globals": [
           "cli",
           "gitRepo",
+          "originRepo",
           "proxyEnv",
           "proxySession",
           "startTf",
