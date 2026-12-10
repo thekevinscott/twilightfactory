@@ -7,9 +7,7 @@ import { expect as expectTerminal, Terminal } from 'curtaincall';
 import type { TerminalFactory } from 'curtaincall/vitest';
 import { launch, type Mode, type Proxy as TestProxy, startProxy } from 'test-proxy';
 import { afterAll, afterEach, expect, onTestFinished } from 'vitest';
-import { LOOP_HOST, portFor } from '../packages/twilight-factory/src/loop-port.ts';
 import { label } from '../packages/twilight-factory/src/status-row.ts';
-import { answersNow, portFree } from './loop-probes.ts';
 import { offPath } from './request-paths.ts';
 
 interface StartOptions {
@@ -191,9 +189,6 @@ const runtimeDir = () => mkdtempSync(path.join(tmpdir(), 'tf-runtime-'));
 
 const HOUR_MS = String(60 * 60 * 1000);
 
-const ANSWER_MS = 500;
-const OLD_LOOP_MS = 10_000;
-
 // Only tf's loop reads GitHub, so `tf state` and `tf status` need one to ask (#1159). This is `tf run` in `cwd` on the
 // fixture of `env`'s proxy session, logging in a session of its own: the spec's log keeps only what the commands send,
 // and `loopLog` names the loop's. Its machines watch hourly, so they run once, unless `watch` says how often the loop
@@ -227,36 +222,18 @@ const startLoop = <Env extends Record<string, string | undefined>>(cwd: string, 
   spawnSync('sh', ['-c', wait, 'sh', sockets]);
   // The loop reads the state only when its own hourly watch sees GitHub change, and a screen's read sends nothing
   // (#1391). So a spec that changes GitHub starts a new loop, which reads the fixture the spec switched to. The old one
-  // holds the port the review site reads, and a new loop that finds it taken tries again only seconds later, so the
-  // site kept showing the old fixture (#2424). So an old loop that answers dies first. One still on its first read holds
-  // a read the mod sent it, so it dies once that read ends, and the new loop takes the port on its next try.
-  // With the old one gone, none can take back the socket from the new one either (#2298).
+  // lives on a while, so a read the mod already sent it still gets its answer.
+  // The old one takes back no socket (TF_OWN_SOCKET_MS), or it could win it from the new one (#2298).
   const restart = () => {
-    const files = readdirSync(sockets).filter(file => file.endsWith('.sock'));
-    const answering = files.every(file => spawnSync(process.execPath, ['-e', answersNow, path.join(sockets, file), String(ANSWER_MS)]).status === 0);
-    const old = [...running];
-    if (answering) {
-      for (const loop of old) {
-        loop.kill('SIGKILL');
+    const old = running.at(-1);
+    for (const file of readdirSync(sockets)) {
+      if (file.endsWith('.sock')) {
+        rmSync(path.join(sockets, file));
       }
-      for (const file of files) {
-        spawnSync(process.execPath, ['-e', portFree, LOOP_HOST, String(portFor(path.join(sockets, file)))]);
-      }
-    } else {
-      const ports = files.map(file => portFor(path.join(sockets, file)));
-      const kill = () => {
-        for (const loop of old) {
-          loop.kill('SIGKILL');
-        }
-      };
-      setTimeout(kill, OLD_LOOP_MS).unref();
-      Promise.all(ports.map(port => fetch(`http://${LOOP_HOST}:${port}/state`).then(answer => answer.text()))).then(kill, kill);
-    }
-    for (const file of files) {
-      rmSync(path.join(sockets, file), { force: true });
     }
     running.push(begin());
     spawnSync('sh', ['-c', wait, 'sh', sockets]);
+    setTimeout(() => old?.kill('SIGKILL'), 10_000).unref();
   };
   restarts.set(spec.id, restart);
   if (env.TF_JOURNAL !== undefined) {

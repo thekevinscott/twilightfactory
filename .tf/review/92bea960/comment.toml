@@ -1,9 +1,0 @@
-target = "file"
-commit = "2d0427f2"
-file = "tests/setup.ts"
-line = 236
-column = 1
-level = 3
-comment = "When a spec switches its GitHub fixture, the test harness now stops the old test loop before it starts the new one, instead of letting the old one run 10 more seconds. The old loop kept the port the review site reads, so the site showed the old fixture for up to 15 seconds and the system tab's spec timed out waiting for \"passed\" (#2424). An old loop still on its first read is left running until that read ends, since the screen may be waiting on it; stopping it at once made the pane show \"tf crashed\" (train run 48437746364). In that case the new loop gets the port up to 5 seconds later. Flagged because #2415's open fix gives each test loop a folder of its own, which moves each loop to a different port than the one the review site reads; whichever lands second has to keep the port on the new loop. Only the harness changed; tf itself is untouched. Check that the review-site specs that switch fixtures pass after #2415 merges."
-source = "issue #2424"
-created = 2026-12-09T23:38:59Z
