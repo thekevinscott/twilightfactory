@@ -18,6 +18,7 @@
   }
 
   #workbench {
+    position: relative;
     display: block;
     flex: 1;
     min-block-size: 0;
@@ -33,5 +34,49 @@
 
   #workbench > .empty {
     padding-inline: 2rem;
+  }
+
+  .files-host {
+    position: absolute;
+    inset: 0;
+  }
+
+  /* Main's top folder over VS Code while it starts, in its Dark Modern sidebar's look (#2315). */
+  #workbench > .files-first {
+    position: absolute;
+    z-index: 1;
+    inset: 0;
+    padding-inline-start: 48px;
+    background: rgb(24 24 24);
+    color: rgb(204 204 204);
+    font:
+      13px system-ui,
+      sans-serif;
+  }
+
+  .files-first h2 {
+    margin: 0;
+    padding-block: 0;
+    padding-inline: 20px;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 22px;
+    text-transform: uppercase;
+  }
+
+  .files-first ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .files-first li {
+    padding-inline-start: 20px;
+    line-height: 22px;
+  }
+
+  .files-first li.tree::before {
+    margin-inline-end: 6px;
+    content: "\203A";
   }
 }
