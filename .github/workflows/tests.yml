@@ -43,12 +43,6 @@ jobs:
         with:
           node-version: 24
       - uses: ./.github/actions/setup-tests
-      # Each spec file's duration on main's last run, for vitest's --shard when a run splits (#1590).
-      - uses: actions/cache/restore@v5
-        with:
-          path: .cache/test-durations
-          key: test-durations-${{ github.run_id }}
-          restore-keys: test-durations-
       # The container has no network, so the reporter writes progress to a file and the runner posts it as a check run (#1025).
       - env:
           GITHUB_TOKEN: ${{ github.token }}
@@ -82,13 +76,6 @@ jobs:
         with:
           path: .cache/pnpm-store
           key: ${{ env.PNPM_STORE_KEY }}
-      # For the durations job, whether the tests passed or not.
-      - if: always()
-        uses: actions/upload-artifact@v6
-        with:
-          name: test-results
-          path: test-results/
-          if-no-files-found: ignore
 
   # tf's start-up budget (#268), alone on its own runner so the suite's load doesn't move it.
   budget:
@@ -101,24 +88,3 @@ jobs:
       - uses: actions/checkout@v5
       - uses: ./.github/actions/setup-tests
       - run: tests/docker/run.sh replay
-
-  # Each spec file's duration (#1590). Main only, so branches don't evict each other.
-  durations:
-    needs: tests
-    if: always() && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 24
-      - uses: actions/download-artifact@v7
-        with:
-          name: test-results
-          path: test-results
-      - run: node .github/scripts/test-durations.mjs .cache/test-durations/durations.json test-results/*.json
-      - uses: actions/cache/save@v5
-        with:
-          path: .cache/test-durations
-          key: test-durations-${{ github.run_id }}-${{ github.run_attempt }}

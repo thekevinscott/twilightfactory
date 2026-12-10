@@ -1,0 +1,9 @@
+target = "file"
+commit = "53443a42"
+file = "packages/twilight-factory/review-site/files.js"
+line = 212
+column = 1
+level = 3
+comment = "The files tab now keeps the text of every file you open in it until the page reloads, and Refresh reads those files again, so a reopened file shows main's new text (#2267). The first fix failed on the train: the markdown preview kept drawing its old render, because a reopened file started over at the same version number. Flagged as a workaround: a long session that opens many large files holds them all in the tab's memory. Nothing to check unless the files tab grows slow after heavy browsing."
+source = "pr #2295"
+created = 2026-12-09T21:12:03Z

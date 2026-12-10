@@ -65,7 +65,7 @@ const openSite = async () => {
   const page = await browser.newPage();
   onTestFinished(() => page.close());
   await page.goto(url);
-  return { url, page };
+  return { url, page, cwd };
 };
 
 // VS Code's explorer: one row per folder or file, with its depth.
@@ -163,4 +163,43 @@ test('A markdown file opens rendered, its source opens in its place, and the URL
   await page.locator('.monaco-editor .view-lines', { hasText: 'return greeting;' }).waitFor({ timeout: WAIT_MS });
   expect(new URL(page.url()).pathname).toBe('/files/src/main.ts');
   expect(await stayed(page)).toBe(true);
+}, 120_000);
+
+// The rendered markdown sits in a webview's frame; its text, once a frame draws the heading.
+const renderedText = async (page: Page, heading: string) => {
+  for (const frame of page.frames()) {
+    const h1 = frame.locator('h1', { hasText: heading });
+    if ((await h1.count().catch(() => 0)) > 0) {
+      return frame.locator('body').textContent();
+    }
+  }
+};
+
+/**
+ * Under trains main moves several times an hour, and the files tab says it shows main's head (#1629). So an open tab
+ * that Kevin refreshes lists what main gained, and a file he reopens shows main's new text, not what it held when the
+ * tab first loaded (#2267).
+ */
+test("After main moves, Refresh lists main's new files and a reopened README shows main's new text", async () => {
+  const { url, page, cwd } = await openSite();
+  await page.goto(new URL('files/README.md', url).href);
+  await expect.poll(() => renderedText(page, 'Demo repo'), { timeout: WAIT_MS }).toContain('Top readme.');
+  await page
+    .locator('.tabs-container .tab')
+    .getByRole('button', { name: /^Close/ })
+    .click();
+  await expect.poll(() => page.locator('.tabs-container .tab').count(), { timeout: WAIT_MS }).toBe(0);
+
+  writeFileSync(path.join(cwd, 'new.txt'), 'brand new\n');
+  writeFileSync(path.join(cwd, 'README.md'), '# Demo repo\n\nMain moved.\n');
+  git(cwd, 'add', 'new.txt', 'README.md');
+  git(cwd, 'commit', '-q', '-m', 'main moves');
+  git(cwd, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
+
+  await page.locator('.explorer-folders-view').hover();
+  await page.getByRole('button', { name: 'Refresh Explorer' }).click();
+  await expect.poll(() => tree(page), { timeout: WAIT_MS }).toContain('1 new.txt');
+
+  await row(page, 'README.md').click();
+  await expect.poll(() => renderedText(page, 'Demo repo'), { timeout: WAIT_MS }).toContain('Main moved.');
 }, 120_000);

@@ -1,0 +1,9 @@
+target = "file"
+commit = "0e0b76d5"
+file = "packages/twilight-factory/review-site/system.js"
+line = 33
+column = 1
+level = 2
+comment = "The system page now shows main as its own card on the right, always marked passing (#2210). The issue asks for main with its state, but also says to read nothing new, and the page's data carries no state for main. Under trains tf already shows main as passing, since only a green batch moves it (#1924), so the card says that. Flagged because it is a guess: in a repository without trains the card would still say passing. Check that the system page is only used under trains, or file an issue to add main's state to the page's data."
+source = "issue #2210"
+created = 2026-12-09T22:48:13Z
