@@ -1,4 +1,4 @@
-import { diffView, flaggedHunk, inline } from './diff.js';
+import { diffView, flaggedHunk } from './diff.js';
 import { escapeHtml } from './html.js';
 
 const when = value => escapeHtml(String(value).replace('T', ' ').slice(0, 16));
@@ -79,12 +79,16 @@ const local = (review, html) =>
     return `${start}${imageUrl(review, name)}"`;
   });
 
-const pull = (review, merged) =>
+// The pull request's body, folded under the evidence.
+const pull = (review, merged, open) =>
   merged
-    ? `<section class="pull-request">
-  <h2><a href="${escapeHtml(merged.url)}">#${Number(merged.number)}</a> ${escapeHtml(merged.title ?? '')}</h2>
-  <div class="body">${local(review, merged.html)}</div>
-</section>`
+    ? `<details class="pull-request-body" data-keep="pull-request"${open ? ' open' : ''}>
+  <summary>Pull request body</summary>
+  <section class="pull-request">
+    <h3><a href="${escapeHtml(merged.url)}">#${Number(merged.number)}</a> ${escapeHtml(merged.title ?? '')}</h3>
+    <div class="body">${local(review, merged.html)}</div>
+  </section>
+</details>`
     : '';
 
 // A pr flag's diff is its merge; without one it is only the flagged commit's, and the card says so.
@@ -93,28 +97,42 @@ const ownCommitOnly = (review, files, merge) =>
     ? '<p class="note">No merge commit found for this pull request: showing only its flagged commit.</p>'
     : '';
 
-const fullToggle = (files, full) =>
-  files.length > 0
-    ? `<p class="full-diff"><button type="button" data-full aria-expanded="${full}">${full ? 'Show only the flagged lines' : 'Show the full diff'}</button></p>`
-    : '';
+const fullToggle = full => `<button type="button" data-full aria-expanded="${full}">${full ? 'Show only the flagged lines' : 'Show the full diff'}</button>`;
 
-// One flag as a work order: who filed it and where as the header, then the hunk it points at (the whole diff when
-// full), the comment inline at the flagged line or as the body, and a pr flag's merged pull request. A non-array
-// second argument is that pull request.
-export const card = (review, second, merge = null, mergedPr = null, options = {}) => {
+const hiddenToggle = showHidden =>
+  `<label class="show-hidden"><input type="checkbox" data-show-hidden${showHidden ? ' checked' : ''} /> show dot paths, such as .tf/ and .github/</label>`;
+
+// The diff behind one toggle, so the card leads with its point rather than its controls (#2586).
+const evidence = (review, files, merge, options) => {
+  if (files.length === 0) {
+    return '';
+  }
   const full = options.full === true;
+  return `<details class="evidence" data-keep="evidence"${options.evidence ? ' open' : ''}>
+  <summary>Evidence: the diff</summary>
+  ${ownCommitOnly(review, files, merge)}
+  <p class="evidence-controls">${fullToggle(full)}${hiddenToggle(options.showHidden === true)}</p>
+  ${full ? diffView(review, files, options) : flaggedHunk(review, files, options)}
+</details>`;
+};
+
+// What the card is about: the pull request the flag came from, else its commit, else who filed it.
+const title = (review, merged) => review.pr?.title || merged?.title || review.subject || review.source || 'Flag';
+
+// One flag, top-down: what it is about, the comment, the actions, then the evidence and the pull request's body,
+// both folded. A non-array second argument is the merged pull request.
+export const card = (review, second, merge = null, mergedPr = null, options = {}) => {
   const [files, merged] = Array.isArray(second) ? [second, mergedPr] : [[], second ?? null];
   const classes = ['card', `level-${Number(review.level)}`, review.reviewed && 'reviewed', review.pending && 'pending'].filter(Boolean).join(' ');
   return `<article class="${classes}">
+  <h2 class="title">${escapeHtml(title(review, merged))}</h2>
   <header>
     <p class="meta">${meta(review)}</p>
-    ${status(review)}
   </header>
-  ${ownCommitOnly(review, files, merge)}
-  ${fullToggle(files, full)}
-  ${full ? diffView(review, files, options) : flaggedHunk(review, files, options)}
-  ${inline(review, files, options) ? '' : `<div class="body">${local(review, review.html)}</div>`}
-  ${pull(review, merged)}
+  <div class="body">${local(review, review.html)}</div>
   ${review.images.length > 0 ? `<div class="images">${review.images.map(name => image(review, name)).join('')}</div>` : ''}
+  <p class="actions">${status(review)}</p>
+  ${evidence(review, files, merge, options)}
+  ${pull(review, merged, options.pullRequest === true)}
 </article>`;
 };

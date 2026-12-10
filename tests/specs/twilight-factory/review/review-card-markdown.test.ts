@@ -120,7 +120,8 @@ test('A review card renders a markdown file by default, and a toggle shows its l
   await page.goto(url);
   const drawn = () => page.locator('#reviews').innerHTML();
 
-  // A commit flag's card keeps its diff collapsed until expanded (#1950).
+  // A commit flag's card keeps its diff in its collapsed evidence (#2586), and to the flagged lines until expanded (#1950).
+  await page.locator('#reviews summary', { hasText: /evidence/i }).click({ timeout: WAIT_MS });
   await page.locator('#reviews [data-full]').click({ timeout: WAIT_MS });
   await page.locator('#reviews [data-view]').waitFor({ timeout: WAIT_MS });
   const rendered = await drawn();
