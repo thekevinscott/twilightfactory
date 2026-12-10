@@ -1,6 +1,7 @@
 import { hasPullRequest, pullRequestLabel, row } from '../mod/hooks/pane-look.ts';
 import { markAtWork } from '../mod/hooks/live-marks.ts';
 import { issueLead, span } from '/mod-pane.js';
+import { hideWhen } from '/html.js';
 import { mountCanvas } from '/system.js';
 
 // The open issues as a graph of what blocks what (#2171): one node per issue, drawn as its pane row, and an edge from
@@ -85,30 +86,37 @@ const toggle = (name, layout) => `<button type="button" data-layout="${name}" ar
 
 // The table and graph toggles at the list's top right, and the graph on the system view's canvas. Which one shows, and
 // the pan and zoom, live on screen alone. `paint` is true when the graph took the list's place; `open` opens an issue.
-export const mountLayouts = ({ list, changed, open }) => {
+export const mountLayouts = ({ list, put, changed, open }) => {
   const layouts = Object.assign(document.createElement('div'), { className: 'pane-layouts' });
   const view = Object.assign(document.createElement('div'), { className: 'pane-graph', hidden: true });
   view.setAttribute('aria-label', 'issue graph');
   list.before(layouts);
   list.after(view);
   const canvas = mountCanvas(view);
+  const size = (property, value) => {
+    if (canvas.style[property] !== value) {
+      canvas.style[property] = value;
+    }
+  };
   let layout = 'table';
   return {
+    // Writes only what changed, so a poll that brings nothing new leaves the pane alone (#2249).
     paint: (opened, issues, live) => {
-      layouts.hidden = opened;
-      layouts.innerHTML = toggle('table', layout) + toggle('graph', layout);
+      hideWhen(layouts, opened);
+      put(layouts, toggle('table', layout) + toggle('graph', layout));
       const graphed = !opened && layout === 'graph';
-      view.hidden = !graphed;
-      list.hidden = graphed;
+      hideWhen(view, !graphed);
+      hideWhen(list, graphed);
       if (!graphed) {
-        canvas.replaceChildren();
+        put(canvas, '');
         return false;
       }
-      list.replaceChildren();
-      const { html, width, height } = issueGraph(issues, Date.now(), live);
-      canvas.innerHTML = html;
-      canvas.style.inlineSize = `${width}px`;
-      canvas.style.blockSize = `${height}px`;
+      put(list, '');
+      // Drawn at a fixed time, as the table is: the tick spins the dots in place.
+      const { html, width, height } = issueGraph(issues, 0, live);
+      put(canvas, html);
+      size('inlineSize', `${width}px`);
+      size('blockSize', `${height}px`);
       return true;
     },
     // A press on a toggle or a node; true when it was one.
