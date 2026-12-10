@@ -1,7 +1,7 @@
 target = "file"
 commit = "9cbf48d4"
 file = "packages/twilight-factory/src/active-session.ts"
-line = 108
+line = 111
 column = 1
 level = 3
 comment = "tf's loop reads a new setting, TF_OWN_SOCKET_MS: how often it checks that its socket is still its own (default 5 seconds, as before). The loops that specs start set it to an hour. Why (#2298): a spec that changes GitHub swaps its loop by removing the old loop's socket and starting a new one. If the old loop's 5-second check fell in that gap, it took the socket back, the new loop saw it answering and quit, and the Claude Code pane kept showing the old state until the spec timed out. Flagged because it is a test-only knob in tf's code, and spec loops no longer exercise the take-back from #1635 (that spec only needs one of the two loops to keep answering). Nothing to check, for the record."
