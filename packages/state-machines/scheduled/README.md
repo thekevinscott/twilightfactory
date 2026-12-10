@@ -22,7 +22,7 @@ Inputs:
 - `agent.json`'s `runWhileFailing` (git)
 - `agent.json`'s `active` (git)
 - whether a run was asked for now: the state file is there with no `due`
-- with `dispatch` (#2643): the workflow's newest run on main and whether it finished (GitHub); the state file's `run`, the workflow's newest run when tf dispatched, or the run the agent last read; and when a run of `tests.yml`, `train-tests.yml` or `pr-tests.yml` last started or ended, now while one is going (GitHub)
+- with `dispatch` (#2643): the workflow's newest run on main and whether it finished (GitHub); the state file's `run`, the workflow's newest run when tf dispatched, or the run the agent last read; and when a run of `tests.yml`, `train-tests.yml` or `pr-tests.yml` last started or ended, now while one is going (GitHub). Both GitHub inputs come from gh's watch of the repository's 100 newest runs (`runs.newest`, `runs.ci`), with no read of their own on a tick (#2652).
 
 The machine only runs for a folder in `agents/<name>/`; a tick starts there.
 
@@ -90,4 +90,4 @@ Decisions:
 - `runWhileFailing`: `agent.json`'s `runWhileFailing`, `false` when unset.
 - `active`: `agent.json`'s `active`, `true` unless set to `false`.
 - `requested`: the state file is there with no `due`.
-- `dispatch`: only for an agent with `dispatch`: `latest`, the workflow's newest run on main as `{ id, completed, createdAt }`, `undefined` for none; `read`, the state file's `run`; `lastCi`, when a CI run (`tests.yml`, `train-tests.yml` or `pr-tests.yml`) last started or ended, `now` while one is going. tf reads GitHub for it only while the agent could start a run: when it is active, a run was asked for, or it dispatched in the last day.
+- `dispatch`: only for an agent with `dispatch`: `latest`, the workflow's newest run on main as `{ id, completed, createdAt }`, `undefined` for none; `read`, the state file's `run`; `lastCi`, when a CI run (`tests.yml`, `train-tests.yml` or `pr-tests.yml`) last started or ended, `now` while one is going. tf reads gh's watch for it only while the agent could start a run: when it is active, a run was asked for, or it dispatched in the last day.

@@ -1,6 +1,6 @@
 import type * as gh from 'twilight-gh';
 import { timing } from './config.js';
-import { type MainInputs, mainInputs } from './current-state.js';
+import { type Input, type MainInputs, mainInputs } from './current-state.js';
 
 interface Hooks {
   stopped: () => boolean;
@@ -33,6 +33,13 @@ export const mainSources = (cwd: string, clientFor: (token: string) => ReturnTyp
     mainSource = { client, repo, inputs };
     return inputs;
   };
+  // One of main's inputs, for a machine that reads it outside main's tick, such as the scheduled machine (#2652).
+  const inputFor =
+    (token: string, repo: string): Input =>
+    async type => {
+      const { first } = await inputsFor(token, repo);
+      return first(type);
+    };
   const stop = () => {
     void mainSource?.inputs.then(
       old => old.stop(),
@@ -40,5 +47,5 @@ export const mainSources = (cwd: string, clientFor: (token: string) => ReturnTyp
     );
     mainSource = undefined;
   };
-  return { inputsFor, stop };
+  return { inputsFor, inputFor, stop };
 };

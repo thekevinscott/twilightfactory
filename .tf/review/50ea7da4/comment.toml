@@ -1,0 +1,14 @@
+target = "pr"
+commit = "ea6f33b6b"
+level = 3
+comment = """
+Changed: to decide when to dispatch flaky.yml, tf now reads the repository's 100 newest runs once per poll, as part of gh's watch, instead of listing flaky.yml's, tests.yml's, train-tests.yml's and pr-tests.yml's runs itself on every tick.
+
+Why: #2652. AGENTS.md says tf learns about GitHub from gh's events and never adds a direct read; #2643 had added four.
+
+Risk: a workflow whose newest run on main is older than the repository's 100 newest runs looks like it has none. For flaky.yml, tf then falls back on when it last dispatched, so a day still has to pass. A finished flaky run that drops out of the 100 before tf sees it finish would not start the agent on it. A CI run going but older than the 100 newest would not hold the flaky run back.
+
+Check: on a busy day, that the flaky agent still starts on each run tf dispatched.
+"""
+source = "issue #2652"
+created = 2026-12-10T17:29:24Z
