@@ -5,6 +5,8 @@ export interface LoopReads {
   state: () => Promise<object>;
   status: () => Promise<string[]>;
   issue?: (number: number) => Promise<object>;
+  // One issue's machine as the loop runs it, for the review site's state diagram (#2535).
+  machine?: (number: number) => Promise<object>;
   // `tf issue list`, through the issue backend the loop's client reads (#2662).
   issues?: (query: IssueQuery) => Promise<object>;
   // The loop's first read. The socket listens before it ends, so state and issue wait for it (#1667).
