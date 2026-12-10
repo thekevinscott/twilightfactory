@@ -1,0 +1,12 @@
+target = "file"
+commit = "6c20dd17"
+file = "tests/specs/twilight-factory/trains/culprit.test.ts"
+line = 196
+column = 5
+level = 3
+comment = """Changed: nothing in tf. This pull request's train failed on one culprit spec, and I re-rode it with only a merge of main.
+Why: the failing spec checks that a held culprit's agent starts. This pull request only changes where the system tab reads comments; the loop's own train ticks read them as before, so it cannot reach that path. The same spec passed on Actions at this head (run 48600728061).
+Risk: the spec checks the agent started right after six ticks, without waiting, so under a loaded full run it can fail by timing. If that is the cause, it will fail other trains too and name an innocent pull request the culprit.
+Check: whether the spec fails again on other trains; if so, it wants its own issue to wait for the agent instead of asserting once."""
+source = "pr #2638"
+created = 2026-12-10T17:10:31Z
