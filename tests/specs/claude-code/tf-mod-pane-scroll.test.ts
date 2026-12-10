@@ -1,6 +1,6 @@
 /**
  * The issue list scrolls to keep the selected row in view, so every issue stays reachable when the list is taller than
- * the pane (#1647). Each step waits for the screen to settle before the next key, so a key never lands mid-draw (#2472).
+ * the pane (#1647). Each scroll waits for the screen to settle before the next key, so a key never lands mid-draw (#2472).
  */
 import { cpSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -74,9 +74,9 @@ const frame = (term: Term) => {
   return rows.join('\n');
 };
 
-// Claude Code gives the pane's key hook 50 ms. A key sent while it still draws the last move's frames can miss that on
-// a loaded runner and go to the prompt (#2472), so each key waits for the screen to hold still for longer than that.
-const QUIET_MS = 150;
+// Claude Code gives the pane's key hook 50 ms. A key sent while it still draws a scroll's frames can miss that on a
+// loaded runner and go to the prompt (#2472), so the key after a scroll waits for the screen to hold still for longer.
+const QUIET_MS = 100;
 const settled = (term: Term) => {
   let last = frame(term);
   let since = Date.now();
@@ -111,10 +111,13 @@ const ringOnTop = async (terminal: Parameters<typeof startClaude>[0]) => {
 const walk = async (term: Term, key: string, from: number, to: number) => {
   const step = from < to ? 1 : -1;
   for (let number = from + step; number !== to + step; number += step) {
+    const scrolls = term.getByText(label(number)).cells.length === 0;
     term.write(key);
     await expectTerminal(term.getByText(label(number))).toBeVisible();
     await ringOn(term, label(number));
-    await settled(term);
+    if (scrolls) {
+      await settled(term);
+    }
   }
 };
 

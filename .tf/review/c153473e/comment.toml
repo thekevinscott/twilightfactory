@@ -1,13 +1,13 @@
 target = "file"
 commit = "2e3dfd9e7"
 file = "tests/specs/claude-code/tf-mod-pane-scroll.test.ts"
-line = 79
+line = 78
 column = 1
 level = 2
 comment = """
-Changed: The pane-scroll spec now waits, after the ring lands on each issue, until the screen has held still for 150 ms before it presses the next key.
+Changed: The pane-scroll spec now waits, after the ring lands on each issue, until the screen has held still for 100 ms after each step that scrolled the list, before it presses the next key.
 Why: A key pressed while Claude Code is still drawing the last move can miss the 50 ms Claude Code gives the pane to answer, and goes to the prompt (#2472). The spec already waited for the ring on each row, so the next state to wait for is a still screen.
-Risk: It changes an existing spec, and 150 ms is my pick. If the ~55 ms stall seen in #2472 comes with no redraw, the screen looks still and the flake stays; I could not prove the stall always follows a redraw. Anything that animates in the pane would make the wait time out after 5 s.
+Risk: It changes an existing spec, and 100 ms is my pick. If the ~55 ms stall seen in #2472 comes with no redraw, the screen looks still and the flake stays; I could not prove the stall always follows a redraw. Anything that animates in the pane would make the wait time out after 5 s.
 Check: Whether tf-mod-pane-scroll still fails on trains. If it does, the lost key is Claude Code's deadline alone, and no spec-side wait removes it.
 """
 source = "issue #2472"
