@@ -8,17 +8,18 @@ import { describe, expect, test } from 'vitest';
 const site = new URL('../../../../packages/twilight-factory/review-site/', import.meta.url);
 const read = (name: string) => readFileSync(new URL(name, site), 'utf8');
 
-const PAGES = ['index.html', 'files.html', 'system.html'];
-
-/** Kevin asked for the header gone except for the tabs, on every page of the site. */
+/**
+ * Kevin asked for the header gone except for the tabs, on every page of the site. Files and system are tabs of
+ * index.html since #2182, so it is the one page left.
+ */
 describe("The review site's header", () => {
-  /** The header holds the tab row and nothing else: no title, no skyline drawing. */
-  test.each(PAGES)('%s shows only the tabs at the top', name => {
-    const html = read(name);
+  /** The pane's top row is the tab row and nothing else: no title, no skyline drawing. */
+  test('index.html shows only the tabs at the top', () => {
+    const html = read('index.html');
     expect(html).not.toMatch(/<h1/);
     expect(html).not.toMatch(/skyline/);
-    const header = html.match(/<header class="masthead">(?<inner>[\s\S]*?)<\/header>/)?.groups?.inner.trim() ?? '';
-    expect(header).toMatch(/^<nav class="pages">[\s\S]*<\/nav>$/);
+    const top = html.match(/<section class="pane"[^>]*>\s*(?<first><[^>]+>)/)?.groups?.first ?? '';
+    expect(top).toMatch(/^<nav class="pages"/);
   });
 
   /** The styles drop the title and the skyline, and the room the skyline sat in under the tabs. */

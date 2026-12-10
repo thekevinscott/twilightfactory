@@ -1,4 +1,4 @@
-import { closeIssue, commandBar, discussPrompt, epicOf, issueAt, rowOf, startIssue } from '/command-bar.js';
+import { closeIssue, commandBar, discussPrompt, epicOf, issueAt, liveOf, rowOf, startIssue } from '/command-bar.js';
 import { hasPullRequest, issueList, listRows, statusRow } from '/mod-pane.js';
 import { mountViews } from '/mod-pane-views.js';
 import { issueSlot } from '/pane-issue.js';
@@ -7,8 +7,8 @@ import { mountToasts } from '/pane-toasts.js';
 import { closedSince, FADE_MS, fadeColor, HOLD_MS, SPIN_MS, spinFrame } from '/pane-motion.js';
 
 // Polls tf's snapshot into `section` and gives it the mod pane's keys (#2104): Up from the chat's empty prompt takes them,
-// Escape gives them back. A click or Enter opens a row's issue in place of the list, as the mod's issue view takes over
-// its pane, and back or Escape returns to the list with that row ringed (#2119). The command bar's buttons do the ringed
+// Escape gives them back. A click rings a row, as in the mod (#2245). Enter opens its issue in place of the list, as the
+// mod's issue view takes over its pane, and back or Escape returns to the list with that row ringed (#2119). The command bar's buttons do the ringed
 // row's keys. The ring and the open epics live in this page alone, as the pane keeps them in its session. The robot and
 // gear open their views outside what a poll redraws, and the keys leave those views' inputs alone. A row that just
 // closed stays a moment and fades, as the mod keeps its fade (#2123). / searches the list, the status button opens the run
@@ -19,6 +19,7 @@ export const mountPane = (section, { pollMs = 3000 } = {}) => {
   const chat = document.querySelector('.chat');
   const prompt = chat?.querySelector('textarea');
   let snapshot = { issues: [] };
+  let live = []; // The session's agents at work, which the rows and start agent follow as the mod's do (#2144).
   let ring;
   let justClosed = [];
   let ticking;
@@ -57,10 +58,10 @@ export const mountPane = (section, { pollMs = 3000 } = {}) => {
   };
   const drawList = () => {
     if (shown.opened() === undefined) {
-      list.innerHTML = issueList(visible(), open, withClosed, ring, fading(), Date.now()) + commandBar(visible(), open, withClosed, ring);
+      list.innerHTML = issueList(visible(), open, withClosed, ring, fading(), Date.now(), live) + commandBar(visible(), open, withClosed, ring, live);
       return;
     }
-    shown.paint(list, snapshot.issues ?? []);
+    shown.paint(list, snapshot.issues ?? [], live);
   };
   const draw = () => {
     row.innerHTML = statusRow(snapshot, views?.opened(), ring);
@@ -142,7 +143,7 @@ export const mountPane = (section, { pollMs = 3000 } = {}) => {
   };
   // The row keys, as mod/hooks/keys.ts's agentKey, closeKey, discussKey and expandKey do them.
   const ROW_KEYS = {
-    a: issue => startIssue(issue, tell),
+    a: issue => startIssue(issue, tell, snapshot.issues ?? [], live),
     x: issue => closeIssue(issue, tell),
     d: issue => {
       const form = chat?.querySelector('form');
@@ -263,10 +264,6 @@ export const mountPane = (section, { pollMs = 3000 } = {}) => {
     if (!at || at.classList.contains('status-row')) {
       return;
     }
-    if (at.classList.contains('issue-row')) {
-      show(Number(at.dataset.number));
-      return;
-    }
     ringAt(at.dataset.ring);
   };
   // Focus leaves the section when an Enter on a focused row redraws it away, so Escape still has to close the issue.
@@ -283,6 +280,7 @@ export const mountPane = (section, { pollMs = 3000 } = {}) => {
       const closed = await closedSince(snapshot.error ? [] : (snapshot.issues ?? []), state.issues ?? [], justClosed);
       justClosed = [...justClosed, ...closed];
       snapshot = state;
+      live = liveOf(body);
     } else {
       snapshot = { issues: snapshot.issues, error: state?.error ?? body?.error ?? "tf isn't running" };
     }

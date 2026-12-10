@@ -1,99 +1,75 @@
-// A tab swaps the page area in place, so the chat keeps its turns, scroll, draft and connection (#2224). Each tab's
-// HTML page still serves its URL, for a reload, and its pane holds the script that runs it. A tab once shown keeps
-// its nodes and state for the next visit.
-const TABS = [
-  { name: 'files', title: 'tf files', page: '/files.html', path: /^\/files(?:\/|$)/ },
-  { name: 'system', title: 'tf system', page: '/system.html', path: /^\/system\/?$/ },
-  { name: 'review', title: 'tf review', page: '/', path: /^/ },
-];
+import { mountSystem } from './system.js';
 
-const SHEETS = 'link[rel=stylesheet]';
+// Every tab is a panel of index.html, so switching shows one and hides the rest, and the chat keeps its turns,
+// scroll, draft and connection (#2224). The URL names the tab: /mod/, / for review, /files/<path> and /system/ (#2182).
+const tabOf = pathname => {
+  if (/^\/mod\/?$/.test(pathname)) {
+    return 'mod';
+  }
+  if (/^\/files(?:\/|$)/.test(pathname)) {
+    return 'files';
+  }
+  return /^\/system\/?$/.test(pathname) ? 'system' : 'review';
+};
 
-const tabAt = pathname => TABS.find(tab => tab.path.test(pathname));
+const TITLES = { mod: 'tf mod', review: 'tf review', files: 'tf files', system: 'tf system' };
+
+// Files and system start on their first visit, so the review tab doesn't load VS Code.
+const STARTS = {
+  files: () => import('./files.js'),
+  system: () => mountSystem(document.querySelector('#system')),
+};
 
 export const mountTabs = () => {
-  const pane = document.querySelector('.pane');
-  const links = pane.querySelectorAll('.pages a');
-  const content = new Map();
-  const where = new Map();
-  let current = tabAt(location.pathname);
-  let attached = current.name;
-  content.set(current.name, Promise.resolve([...pane.children].filter(node => !node.matches('.masthead'))));
+  const tabs = document.querySelector('nav[aria-label="tabs"]');
+  const started = new Set();
+  // Where each tab was left, so going back to it returns there. Screen-only.
+  const left = { mod: '/mod/', review: '/', files: '/files/', system: '/system/' };
+  let tab;
 
-  const mark = () => {
-    for (const link of links) {
-      if (tabAt(new URL(link.href).pathname) === current) {
+  const open = name => {
+    tab = name;
+    // The tab's layout keys off the body, not :has(), which restyles the page on every chat turn.
+    document.body.dataset.tab = name;
+    document.title = TITLES[name];
+    for (const panel of document.querySelectorAll('.tab')) {
+      panel.hidden = panel.dataset.tab !== name;
+    }
+    for (const link of tabs.querySelectorAll('a')) {
+      if (link.dataset.tab === name) {
         link.setAttribute('aria-current', 'page');
       } else {
         link.removeAttribute('aria-current');
       }
     }
-    document.title = current.title;
+    if (!started.has(name)) {
+      started.add(name);
+      STARTS[name]?.();
+    }
+    globalThis.dispatchEvent(new CustomEvent('tf:tab', { detail: name }));
+    // VS Code lays out on resize, and its container had no size while hidden.
+    if (name === 'files') {
+      globalThis.dispatchEvent(new Event('resize'));
+    }
   };
 
-  const fetchContent = async tab => {
-    const html = await (await fetch(tab.page)).text();
-    const page = new DOMParser().parseFromString(html, 'text/html');
-    const base = new URL(tab.page, location.href);
-    const loaded = new Set(Array.from(document.querySelectorAll(SHEETS), sheet => sheet.href));
-    for (const sheet of page.querySelectorAll(SHEETS)) {
-      const { href } = new URL(sheet.getAttribute('href'), base);
-      if (!loaded.has(href)) {
-        document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href }));
-      }
-    }
-    // A parsed script never runs; a new one does, once.
-    return [...page.querySelector('.pane').children]
-      .filter(node => !node.matches('.masthead'))
-      .map(node =>
-        node.matches('script')
-          ? Object.assign(document.createElement('script'), { type: node.type, src: new URL(node.getAttribute('src'), base).href })
-          : document.adoptNode(node),
-      );
-  };
-
-  const show = async tab => {
-    if (tab === current) {
-      return;
-    }
-    current = tab;
-    mark();
-    if (!content.has(tab.name)) {
-      content.set(tab.name, fetchContent(tab));
-    }
-    const nodes = await content.get(tab.name).catch(() => undefined);
-    if (nodes === undefined) {
-      location.reload();
-      return;
-    }
-    if (current !== tab) {
-      return;
-    }
-    const leaving = await content.get(attached);
-    for (const node of leaving) {
-      node.remove();
-    }
-    pane.append(...nodes);
-    attached = tab.name;
-    // VS Code lays itself out again on a resize, after its nodes were out of the page.
-    globalThis.dispatchEvent(new Event('resize'));
-  };
-
-  pane.querySelector('.pages').addEventListener('click', event => {
-    const link = event.target.closest('a');
+  tabs.addEventListener('click', event => {
+    const link = event.target.closest('a[data-tab]');
     if (!link || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
       return;
     }
     event.preventDefault();
-    const tab = tabAt(new URL(link.href).pathname);
-    if (tab === current) {
+    if (link.dataset.tab === tab) {
       return;
     }
-    where.set(current.name, `${location.pathname}${location.hash}`);
-    history.pushState(null, '', where.get(tab.name) ?? link.href);
-    show(tab);
+    left[tab] = location.pathname + location.hash;
+    history.pushState(null, '', left[link.dataset.tab]);
+    open(link.dataset.tab);
   });
-  globalThis.addEventListener('popstate', () => show(tabAt(location.pathname)));
-
-  mark();
+  globalThis.addEventListener('popstate', () => {
+    if (tabOf(location.pathname) !== tab) {
+      open(tabOf(location.pathname));
+    }
+  });
+  open(tabOf(location.pathname));
 };
