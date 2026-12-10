@@ -60,7 +60,7 @@ export const systemView = ({ lanes, apart, working = [], main }) => {
   const trains = lanes.length > 0 ? lanes.map(lane).join('') : empty(NO_TRAIN);
   const shown = [`<div class="trains">${trains}</div>`];
   if (working.length > 0) {
-    shown.push(`<section class="working"><h2>Working</h2><ul class="riders">${working.map(issueCell).join('')}</ul></section>`);
+    shown.push(`<section class="working"><ul class="riders">${working.map(issueCell).join('')}</ul></section>`);
   }
   if (apart.length > 0) {
     shown.push(`<section class="apart"><h2>Queued</h2>${cells(apart)}</section>`);
