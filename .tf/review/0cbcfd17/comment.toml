@@ -1,0 +1,9 @@
+target = "file"
+commit = "9fa48f61"
+file = "packages/twilight-factory/review-site/system.js"
+line = 83
+column = 3
+level = 2
+comment = "The system tab now opens shrunk to fit the window's width, so main's card no longer runs off the right edge on a laptop (#2567). It stays fitted as trains come and go or the window resizes, until you pan or zoom; after that it keeps your view. Flagged because the fix is a guess made without you: it shrinks to no less than half size, the canvas's own zoom-out limit, so a window narrower than about 650px of tab still cuts the right side off. The issue graph, which shares this canvas, is unchanged. Check that the tab reads well at your usual window width and that half size is small enough."
+source = "issue #2567"
+created = 2026-12-10T14:57:06Z
