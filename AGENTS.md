@@ -16,7 +16,7 @@ Every feature and fix starts with a failing test.
 
 Work with no behaviour to test, such as docs or a refactor covered by existing specs, says so in one line under `Red:` instead. This is soft: nothing blocks a PR without it.
 
-Every spec file and every `describe` and `test` in it carries a leading `/** */` doc comment: what it checks, why it exists, and the issue it came from as `#N`. The file's comment opens the file, before its imports. The docs' internals pages show this prose (#1969), so write it for a reader who doesn't know the code. A new folder under `tests/specs/`, or a package with tests, gets a `README.md` beside them for its area's intro page. `tests/specs/docs/spec-prose.test.ts` fails on any test without one.
+Every spec file and every `describe` and `test` in it carries a leading `/** */` doc comment: what it checks, why it exists, and the issue it came from as `#N`. The file's comment opens the file, before its imports. The docs' internals pages show this prose (#1969), so write it for a reader who doesn't know the code. A new folder under `tests/specs/`, or a package with tests, gets a `README.md` beside them for its area's intro page. `packages/docs/tests/spec-prose.test.ts` fails on any test without one when an agent runs it; as a package test, CI doesn't (#2361).
 
 Step 2 is the one local run we recommend. Run any other spec on GitHub Actions with `tf test` (#1650), below. It is a recommendation, not a rule: nothing blocks a local run. One local spec run can take minutes, and a fixer that ran fifteen in a row spent most of its hour on them (#1692). Never run the full suite locally: CI is the source of truth, and speed and memory numbers are only accurate there.
 
@@ -115,7 +115,7 @@ These move to the READMEs of the packages under `packages/state-machines/` (#770
 
 No pull request waits on Kevin, a state machine change included. It opens ready and rides a train like any other. Kevin reviews ad hoc, after the merge, and his feedback becomes new issues.
 
-- Keep a machine change small: the machine's diff, its unit test and its doc, so it reads in one sitting when he gets to it. Land fetchers, fixtures, prompts and display in their own PRs.
+- Keep a machine change small: the machine's diff, its integration spec under `tests/specs/` and its doc, so it reads in one sitting when he gets to it. Land fetchers, fixtures, prompts and display in their own PRs.
 - tf opens the PR body with your first commit's body. Start it with one short paragraph on what Kevin will see tf do differently. Write it from what he sees: no state names or machine inputs, and say it once. tf adds Before and After diagrams of each changed machine itself.
 - Good: "tf starts an agent on every open issue by itself when auto-pickup is on, except ones labeled `icebox`. With auto-pickup off, you still add `claim` to start one."
 - Bad: "The issue machine gains one input, the auto-pickup setting. An open, non-epic issue without claim used to WAIT; now it goes to AGENT when auto-pickup is on." It names states and inputs, and a second paragraph that says it again makes it worse.
