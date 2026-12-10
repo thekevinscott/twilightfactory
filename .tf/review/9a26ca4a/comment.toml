@@ -1,0 +1,9 @@
+target = "file"
+commit = "8cad0bd5"
+file = "tests/specs/twilight-factory/review/review-site-mod-pane-keys.test.ts"
+line = 105
+column = 1
+level = 2
+comment = "Merging main into #2181's pull request: the review site's status row now sits in the page's top row, and the browser pane's keys (#2104) still ring it there when you arrow up past the newest issue. The chat's draggable border from main keeps working below the top row. Flagged because main's keys spec looked for the ringed status row inside the pane, and #2181 moves that row out of the pane, so the spec now looks in the top row too. The assertion itself is unchanged. Check that arrowing up past the first issue rings the top row's status."
+source = "pr #2190"
+created = 2026-12-09T17:22:59Z
