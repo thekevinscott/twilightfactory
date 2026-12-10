@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, test } from 'vitest';
 import { journalRequests, requestAgent } from '../../../../packages/twilight-factory/src/agent-requests.ts';
-import { mainFailing, scheduledAgents, scheduledStep } from '../../../../packages/twilight-factory/src/scheduled-agents.ts';
+import { mainFailing, requestScheduledRun, scheduledAgents, scheduledStep } from '../../../../packages/twilight-factory/src/scheduled-agents.ts';
 import { checkout, fakeGitHub, git, repo } from './fakes.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '../../../..');
@@ -273,4 +273,35 @@ test("Under trains, a fire runs even when main's last tests run failed", async (
   const inputs: Record<string, unknown> = { 'main.completed_run': { id: 7, status: 'completed', conclusion: 'failure' } };
   const first = (async (type: string) => inputs[type]) as Parameters<typeof mainFailing>[0];
   expect(await scheduledStep({ ...context, failing: () => mainFailing(first, true) }, QA, NOW)).toBe('NEW_RUN');
+});
+
+/**
+ * Kevin turns scheduled agents on one at a time to watch each (#2347). An agent with `"active": false` in its agent.json
+ * sits out its due fires; once it is active again, its next due fire starts a run.
+ */
+test('An inactive agent whose cron is due does not start, and flipping it to active starts it on the next due fire', async () => {
+  const { stateFile, readState, withState, step, context } = setup();
+  await step(Date.parse('2026-12-05T04:00:00Z'));
+  withState({ ...readState(), state: 'complete', tries: 1 });
+  expect(await scheduledStep(context, { ...QA, active: false }, NOW)).toBe('WAIT');
+  expect(readState()).toEqual({ state: 'complete', tries: 1, due: '2026-12-05T03:00:00.000Z' });
+  const never = setup();
+  expect(await scheduledStep(never.context, { ...QA, active: false }, NOW)).toBe('WAIT');
+  expect(existsSync(never.stateFile)).toBe(false);
+  expect(await scheduledStep(context, QA, NOW)).toBe('NEW_RUN');
+  expect(JSON.parse(readFileSync(stateFile, 'utf8'))).toEqual({ state: 'not-started', tries: 0, due: DUE });
+});
+
+/**
+ * `tf run-agent` still runs an inactive agent once, so Kevin can watch one run without turning its cron on (#2347). An
+ * agent that never ran gets its worktree and a state file with no `due`, which counts as asked for.
+ */
+test('Run now starts one run of an inactive agent, even one that never ran, and its cron stays off', async () => {
+  const { cwd, readState, withState, context } = setup();
+  mkdirSync(path.join(cwd, 'agents', 'qa'), { recursive: true });
+  writeFileSync(path.join(cwd, 'agents', 'qa', 'agent.json'), JSON.stringify({ ...QA, active: false }));
+  expect(await requestScheduledRun(cwd, 'qa')).toEqual({ queued: true, message: "qa runs on tf's next tick" });
+  expect(await scheduledStep(context, { ...QA, active: false }, NOW)).toBe('NEW_RUN');
+  withState({ ...readState(), state: 'complete', tries: 1 });
+  expect(await scheduledStep(context, { ...QA, active: false }, Date.parse('2026-12-08T04:00:00Z'))).toBe('WAIT');
 });

@@ -1,0 +1,13 @@
+target = "file"
+commit = "555408cf"
+file = "packages/twilight-factory/src/scheduled-agents.ts"
+line = 1
+column = 1
+level = 2
+comment = """
+Run in the robot list, and `tf run-agent <name>`, still start one run of an agent that is off, so you can watch a single run without turning its cron on (#2347). For an agent that never ran, it now makes the agent's worktree right away, so the loop can tell your request apart from a new agent that simply never ran.
+
+Flagged because the issue left this choice open and I picked "yes, run it once". If you would rather an off agent be fully off, Run would need to refuse it instead. Nothing to check unless you want that.
+"""
+source = "issue #2347"
+created = 2026-12-09T19:51:09Z

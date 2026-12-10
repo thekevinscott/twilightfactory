@@ -49,10 +49,11 @@ for (const file of process.argv.slice(1)) {
 # tf fetches into its worktree, null for none (#1395). `workflow` is the workflow they come from, null for tests.yml (#1682).
 # `trains` is 1 for an agent whose runs come from train and train-fix-*, not main (#2087). `while_failing` is 1 for an
 # agent that runs while main's tests are failing (#1625). `merged` is 1 for an agent that gets a brief of what merged
-# since its last run, and `model` the model its subagent runs on, null for the default (#1925).
+# since its last run, and `model` the model its subagent runs on, null for the default (#1925). `active` is 0 for an agent
+# whose cron starts no run until Kevin turns it on, 1 when unset (#2347).
 [[table]]
 name = "scheduled"
-ddl = "CREATE TABLE scheduled (name TEXT PRIMARY KEY, cron TEXT, label TEXT, disabled INTEGER, runs INTEGER, workflow TEXT, trains INTEGER, while_failing INTEGER, merged INTEGER, model TEXT)"
+ddl = "CREATE TABLE scheduled (name TEXT PRIMARY KEY, cron TEXT, label TEXT, disabled INTEGER, runs INTEGER, workflow TEXT, trains INTEGER, while_failing INTEGER, merged INTEGER, model TEXT, active INTEGER)"
 glob = "../agents/*/agent.json"
 on-file = '''node -e "
 const path = require('node:path');
@@ -65,7 +66,7 @@ for (const file of process.argv.slice(1)) {
   const runs = Number.isInteger(parsed.runs) && parsed.runs > 0 ? parsed.runs : null;
   const workflow = typeof parsed.workflow === 'string' ? parsed.workflow : null;
   const model = typeof parsed.model === 'string' ? parsed.model : null;
-  console.log(JSON.stringify({ name, cron: parsed.cron, label, disabled: parsed.disabled === true ? 1 : 0, runs, workflow, trains: parsed.trains === true ? 1 : 0, while_failing: parsed.runWhileFailing === true ? 1 : 0, merged: parsed.merged === true ? 1 : 0, model }));
+  console.log(JSON.stringify({ name, cron: parsed.cron, label, disabled: parsed.disabled === true ? 1 : 0, runs, workflow, trains: parsed.trains === true ? 1 : 0, while_failing: parsed.runWhileFailing === true ? 1 : 0, merged: parsed.merged === true ? 1 : 0, model, active: parsed.active === false ? 0 : 1 }));
 }"'''
 
 # One flag per folder, .tf/review/<hash>/comment.toml (#1445), for the review site (#1446). smol-toml resolves from tf's
