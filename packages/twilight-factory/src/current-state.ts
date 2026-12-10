@@ -34,6 +34,7 @@ type MainType =
   | 'main.completed_run'
   | 'main.head'
   | 'main.red_issues'
+  | 'main.fixer_filed'
   | 'main.fix_passed'
   | 'main.dispatch_failed'
   | 'runs.newest'
@@ -169,23 +170,44 @@ export const mainFailing = async (first: Input, train = false) => {
   return run !== null && run.conclusion !== 'success';
 };
 
-const decide = async (first: Input) => {
+// The newest completed run when it failed, which a fixer works from: while a run is in progress, the one before it (#2464).
+const failedRun = async (first: Input, run: gh.Run | null, inProgress: boolean) => {
+  const completed = inProgress ? await first('main.completed_run') : run;
+  return completed !== null && gh.isRed(completed) ? completed : null;
+};
+
+const readMain = async (first: Input) => {
   // Asked with main.run so both pick from one listing of the runs, which takes GitHub about 2s (#1223).
   const greenRun = first('main.green_run');
   greenRun.catch(() => undefined);
   const run = await first('main.run');
   // Only what the machine reaches: a run in progress decides alone, and only a failed run with new commits asks whether
-  // the latest fix passed. The red issues are only shown. With no run, the head marks the first dispatch (#1326).
+  // the latest fix passed. A failed run reads the red issues, as a fixer waits for an open one (#2464). With no run, the
+  // head marks the first dispatch (#1326).
   const inProgress = run !== null && run.status !== 'completed';
   const red = run !== null && !inProgress && run.conclusion !== 'success';
-  const [head, fixing, green] = await Promise.all([inProgress ? '' : first('main.head'), red ? first('main.red_issues') : [], inProgress ? greenRun : null]);
+  const failed = await failedRun(first, run, inProgress);
+  const [head, fixing, green, filed] = await Promise.all([
+    inProgress ? '' : first('main.head'),
+    red || failed ? first('main.red_issues') : [],
+    inProgress ? greenRun : null,
+    failed ? first('main.fixer_filed') : false,
+  ]);
   const fixPassed = red && head !== run.headSha ? await first('main.fix_passed') : false;
-  const state = systemState({ lastRun: run, head, fixPassed });
+  const state = systemState({ lastRun: run, head, fixPassed, failed, fixing: fixing.length > 0, filed });
+  return { run, inProgress, red, failed, head, fixing, green, fixPassed, state };
+};
+
+const decide = async (first: Input) => {
+  const { run, inProgress, red, failed, head, fixing, green, fixPassed, state } = await readMain(first);
   const flags = await warningsFor(first, state, head);
-  const shown: MainState = inProgress
-    ? { state, running: gh.runKind(run), started: run.startedAt, typical: (green && gh.duration(green)) ?? undefined, ...flags }
-    : { state, fixing, lastRun: run?.id, ...(red && !fixPassed ? { failing: true as const } : {}), ...flags };
-  return { state, run, fixing, shown, head };
+  // Filing a fixer leaves main as it was, so the row draws it as STOP.
+  const drawn = state === 'FIX' ? 'STOP' : state;
+  const shown: MainState =
+    run !== null && inProgress
+      ? { state: drawn, running: gh.runKind(run), started: run.startedAt, typical: (green && gh.duration(green)) ?? undefined, ...flags }
+      : { state: drawn, fixing, lastRun: run?.id, ...(red && !fixPassed ? { failing: true as const } : {}), ...flags };
+  return { state, run, fixing, shown, head, failed };
 };
 
 // With the loop's own main inputs, main's state reads what its main machine heard, so a screen's read lists nothing (#1390).
@@ -212,12 +234,12 @@ export const currentState = async (
   const { github, repo } = inputs;
   // Read on every refresh so a broken app config shows in the status rather than falling back to the user.
   const app = await gh.readAppConfig(appConfigFile());
-  const { state, run, shown, head } = await decide(inputs.first);
+  const { state, run, shown, head, failed } = await decide(inputs.first);
   // The screen shows the state before the GO waits for its run, or it reads `checking` for that wait.
   const listed = () => {
     drawn?.({ ...shown, run });
     return inputs.runListed(run?.id, LISTED_WAIT);
   };
-  await systemImplementor({ github, dispatcher: gh.dispatchClient(token, app), repo, head, lastRun: run, skipped, listed })[state]();
+  await systemImplementor({ github, dispatcher: gh.dispatchClient(token, app), repo, head, lastRun: run, failed, skipped, listed })[state]();
   return { ...shown, run };
 };

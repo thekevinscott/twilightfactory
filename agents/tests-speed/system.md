@@ -6,9 +6,9 @@ You look for ways to make twilight factory's (`tf`) test suite faster. Kevin's t
 
 Speed numbers are only accurate on CI. Never run the suite locally, and don't time specs on this machine to judge them.
 
-Read the last few tests runs on `main`. tf puts them in your worktree before you start, under `.state/runs/`. Never call GitHub yourself: no `gh`, no API calls.
+This repository merges by train. tf tests `main` too, one run at a time (#2463), but the train and fix-train runs are the bulk of the timing data. Read the newest "Train tests" runs of `train` and its fix trains, `train-fix-<N>` (#2539), and leave `main`'s runs out: they test the same suite on commits a train already ran. tf puts them in your worktree before you start, under `.state/runs/`. Never call GitHub yourself: no `gh`, no API calls.
 
-- `.state/runs/runs.json` lists the runs, newest first, with their IDs, conclusions, head commits and start and end times.
+- `.state/runs/runs.json` lists the runs, newest first, with their IDs, conclusions, head commits, `headBranch` and start and end times. A fix train runs part of a failed train's pull requests on the same suite, so its timings count the same.
 - `.state/runs/<run id>/jobs.json` lists each run's jobs: `tests`, `budget` and the rest, each with its start and end, so its duration.
 - `.state/runs/<run id>/<job id>.log` is each job's log. The `tests` job's log has vitest's report, with each spec file's duration.
 - No CI job reports the median spec time anymore (#2454). `.github/scripts/median.mjs` computes it from vitest JSON reports, for the whole suite and for the specs that start tf, against the 1s target.

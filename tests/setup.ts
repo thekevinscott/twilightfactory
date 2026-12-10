@@ -1,4 +1,4 @@
-import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { existsSync, mkdtempSync, readdirSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -7,7 +7,7 @@ import { expect as expectTerminal, Terminal } from 'curtaincall';
 import type { TerminalFactory } from 'curtaincall/vitest';
 import { launch, type Mode, type Proxy as TestProxy, startProxy } from 'test-proxy';
 import { afterAll, afterEach, expect, onTestFinished } from 'vitest';
-import { handOver, harnessPort } from './loop-swap.ts';
+import { handOver, harnessPort, listeners } from './loop-swap.ts';
 import { label } from '../packages/twilight-factory/src/status-row.ts';
 import { retire } from './loop-retire.ts';
 import * as origins from './origin-repo.ts';
@@ -198,18 +198,6 @@ const runtimeDir = () => mkdtempSync(path.join(tmpdir(), 'tf-runtime-'));
 
 const HOUR_MS = String(60 * 60 * 1000);
 
-// A loop the spec killed may not be reaped yet, so its exit code can still be unset; /proc shows it as a zombie.
-const alive = (loop: ChildProcess) => {
-  if (loop.exitCode !== null || loop.signalCode !== null || loop.pid === undefined) {
-    return false;
-  }
-  try {
-    return !/^\d+ \(.*\) Z/.test(readFileSync(`/proc/${loop.pid}/stat`, 'utf8'));
-  } catch {
-    return false;
-  }
-};
-
 // Only tf's loop reads GitHub, so `tf state` and `tf status` need one to ask (#1159). This is `tf run` in `cwd` on the
 // fixture of `env`'s proxy session, logging in a session of its own: the spec's log keeps only what the commands send,
 // and `loopLog` names the loop's. Its machines watch hourly, so they run once, unless `watch` says how often the loop
@@ -236,12 +224,12 @@ const startLoop = <Env extends Record<string, string | undefined>>(cwd: string, 
   // A new loop listens in a runtime folder of its own, beside the old one, and shares its port. Once both answer, its
   // socket is hard-linked and renamed over the commands' one and the old loop's own, so a read finds the old loop or
   // the new one, never no file. The old loop sees its socket taken and lets go of the port (#2415).
-  const begin = (previous?: { loop: ChildProcess; socket?: string }) => {
+  const begin = (previous?: string) => {
     const loopRuntime = previous === undefined ? runtime : runtimeDir();
     const portEnv = port === undefined ? {} : { TF_LOOP_PORT: String(port) };
+    const live = previous !== undefined && (port === undefined || listeners(port) !== 0);
     const loop = spawn(cli[0], [...cli.slice(1), 'run'], { cwd, env: { ...loopEnv, ...portEnv, XDG_RUNTIME_DIR: loopRuntime }, stdio: 'ignore' });
-    const listening = path.join(loopRuntime, 'twilightfactory');
-    const { socket, port: loopPort } = handOver(listening, sockets, previous?.socket, port, previous === undefined || alive(previous.loop));
+    const { socket, port: loopPort } = handOver(path.join(loopRuntime, 'twilightfactory'), sockets, previous, port, live);
     port = loopPort;
     return { loop, socket };
   };
@@ -257,7 +245,7 @@ const startLoop = <Env extends Record<string, string | undefined>>(cwd: string, 
   // the mod's, and exits; the returned promise settles once it has (#2301).
   const restart = () => {
     const old = running.at(-1);
-    running.push(begin(old?.socket === undefined ? undefined : old));
+    running.push(begin(old?.socket));
     return old === undefined ? Promise.resolve() : retire(old.loop, old.socket === undefined ? sockets : path.dirname(old.socket));
   };
   restarts.set(spec.id, restart);

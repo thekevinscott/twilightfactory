@@ -201,6 +201,18 @@ const addDispatch = (postsAt: Map<string, (url: URL) => Promise<object>>, dispat
   }
 };
 
+// `tf issue list` waits for the loop's first read, as `tf issue` does (#1667).
+const addIssues = (readsAt: Map<string, (url: URL) => Promise<object>>, reads?: LoopReads) => {
+  const issues = reads?.issues;
+  if (issues) {
+    readsAt.set('/issues', async url => {
+      await reads.ready?.catch(() => undefined);
+      const which = url.searchParams.get('state');
+      return issues({ state: which === 'closed' || which === 'all' ? which : 'open', search: url.searchParams.get('search') ?? undefined });
+    });
+  }
+};
+
 export const serveActiveSession = (repo: string, reads?: LoopReads, { buildMs = BUILD_MS } = {}) => {
   const file = socketPath(repo);
   const afterReady =
@@ -223,6 +235,7 @@ export const serveActiveSession = (repo: string, reads?: LoopReads, { buildMs = 
   if (asked) {
     readsAt.set('/issue', url => asked(Number(url.searchParams.get('number'))));
   }
+  addIssues(readsAt, reads);
   const param = (url: URL, name: string) => url.searchParams.get(name) ?? '';
   const prompt = reads?.prompt;
   const agentPrompt = reads?.agentPrompt;
@@ -346,7 +359,7 @@ const NO_READ = "tf's loop could not read GitHub";
 // The loop's answer to a read. It throws when no loop runs, or when the loop's read failed with nothing to answer with.
 export const fromLoop = async (
   cwd: string,
-  pathname: `/${'state' | 'status' | 'settings' | 'pane'}` | `/agents${string}` | `/${'state' | 'pane' | 'issue' | 'prompt' | 'settings'}?${string}`,
+  pathname: `/${'state' | 'status' | 'settings' | 'pane'}` | `/agents${string}` | `/${'state' | 'pane' | 'issue' | 'issues' | 'prompt' | 'settings'}?${string}`,
   method: 'GET' | 'POST' = 'GET',
 ) => {
   const answer = await askLoop(await githubRepo(cwd), method, pathname).catch(() => undefined);
