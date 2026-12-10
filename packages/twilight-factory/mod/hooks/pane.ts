@@ -3,7 +3,7 @@ import type { EngineInterface, Hook } from 'claude-code';
 
 import { FADE_MS, HOLD_MS } from './fade';
 import { wanted } from './format';
-import { owns } from './issue';
+import { owns } from './live-marks';
 import { MENU_ROWS } from './menu';
 import { liveAgents } from './running';
 import { treeRows } from './pane-look';
