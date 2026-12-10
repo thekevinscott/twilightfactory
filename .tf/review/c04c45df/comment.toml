@@ -1,0 +1,6 @@
+target = "pr"
+commit = "2ba1f4e3"
+level = 3
+comment = "Only the main test run moved to one job. The per-file timing cache still gets restored and saved, as #2357 asked, but nothing uses it unless a run splits with --shard, so for now it does nothing. The optional PR test run still splits the full suite in four, since each of its steps is capped at 5 minutes, and the flaky-test workflow still runs eight shards per round. Flagged as a known gap. If you want those on one job too, or the timing cache removed, that is a new issue."
+source = "issue #2357"
+created = 2026-12-09T20:51:39Z
