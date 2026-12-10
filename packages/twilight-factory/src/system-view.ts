@@ -87,12 +87,9 @@ const stepDoing = (step: string, progress: gh.TestsProgress | undefined) => {
   return step.startsWith('Post ') || step === 'Complete job' ? 'finishing' : 'setting up';
 };
 
-// Read with the held client: the train tick reads the same jobs and progress check each tick.
-const doing = async (github: GitHub, repo: string, run: gh.Run): Promise<string> => {
-  const [jobs, progress] = await Promise.all([
-    gh.runJobs(github, repo, run.id).catch(() => []),
-    gh.testsProgress(github, repo, run.headSha).catch(() => undefined),
-  ]);
+// From gh's train watch, so the tab sends no read of its own (#2595).
+const doing = (run: gh.Run, activity: gh.TrainRun | undefined): string => {
+  const { jobs = [], progress } = activity ?? {};
   const job = jobs.find(({ status }) => status === 'in_progress');
   const step = job?.steps.find(({ status }) => status === 'in_progress')?.name;
   let now = 'running';
@@ -182,6 +179,7 @@ export const systemView = async (
   repo: string,
   main?: Input,
   held: GitHub = github,
+  trainRun: (runId: number) => gh.TrainRun | undefined = () => undefined,
 ): Promise<{ lanes: SystemLane[]; apart: SystemCell[]; main?: SystemMain }> => {
   const health = mainState(github, repo, main);
   const listed = await gh.openPulls(github, repo);
@@ -235,7 +233,7 @@ export const systemView = async (
       number: open.number,
       url: open.url,
       state: STATES[run],
-      ...(found && run === 'running' ? { doing: await doing(github, repo, found) } : {}),
+      ...(found && run === 'running' ? { doing: doing(found, trainRun(found.id)) } : {}),
       riders: feeders.filter(({ number }) => members.includes(number)).map(pull => cell(pull, culprit ? { culprit: true } : {})),
       ...(lineage ? { lineage } : {}),
     });

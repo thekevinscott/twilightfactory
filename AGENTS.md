@@ -69,9 +69,9 @@ Agents don't wait on CI, and they don't touch GitHub: tf's mod refuses them `gh`
 
 ## Red main
 
-With trains, `main` moves only on a green batch. tf still tests `main` one run at a time, with its newest head next, so every commit on it has been or is being checked (#2463). It files no issue and starts no fixer when a run fails (#1809). A failed train is not a red `main`: it splits, and its culprit's agent fixes it.
+With trains, `main` moves only on a green batch. tf still tests `main` one run at a time, with its newest head next, so every commit on it has been or is being checked (#2463). When a run fails, tf files a `red` issue for the commit it tested and its agent fixes it from that commit, one fixer at a time (#2464). A failed train is not a red `main`: it splits, and its culprit's agent fixes it.
 
-- No agent and no orchestrator files issues for a red `main`, starts agents on it, or reports it to Kevin.
+- No agent and no orchestrator files issues for a red `main`, starts agents on it, or reports it to Kevin. tf files its fixer.
 - If you find `main` broken while working on something else, keep to your own change. Don't fix `main` in your PR.
 
 ## Talking to Kevin

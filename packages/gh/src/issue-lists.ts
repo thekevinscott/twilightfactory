@@ -23,3 +23,6 @@ export const subIssueList = async (github: Octokit, repo: string, number: number
 // The repository's newest 100 comments, across every issue and pull request.
 export const recentRepoComments = async (github: Octokit, repo: string): Promise<RepoComment[]> =>
   (await github.rest.issues.listCommentsForRepo({ ...split(repo), sort: 'created', direction: 'desc', per_page: 100 })).data;
+
+export const issueList = async (github: Octokit, repo: string, state: 'open' | 'closed' | 'all'): Promise<ListedIssue[]> =>
+  (await github.rest.issues.listForRepo({ ...split(repo), state, per_page: 100 })).data;
