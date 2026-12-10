@@ -59,14 +59,14 @@ const openPage = async (pagePath: string) => {
 
 /** Each page loaded first, before the review tab, draws the status row across its top (#2181). */
 describe('The status row on a page loaded first', () => {
-  /** The files and system pages each show main's state in a top row above the chat and the pane. */
+  /** The files and system pages each show main's state, in the status dot's tooltip (#2185), in a top row above the chat and the pane. */
   test.each(['/files/', '/system/'])(
     '%s shows the status row across the top',
     async pagePath => {
       const page = await openPage(pagePath);
       const status = page.locator('header.status-bar .status-row');
       await status.waitFor({ timeout: WAIT_MS });
-      expect(await status.locator('.state').textContent()).toBe('fixing #7');
+      expect(await status.locator('[role="tooltip"]').textContent()).toBe('fixing #7');
       const bar = await page.locator('header.status-bar').boundingBox();
       const chat = await page.locator('.chat').boundingBox();
       expect(bar && { x: bar.x, y: bar.y, width: bar.width }).toEqual({ x: 0, y: 0, width: 1600 });
