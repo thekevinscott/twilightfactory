@@ -1,0 +1,14 @@
+target = "file"
+commit = "df921e51c"
+file = "packages/twilight-factory/src/session-chat.ts"
+line = 130
+column = 1
+level = 3
+comment = """
+Changed: The review page's chat and notice streams now try again 250 ms after they drop, not after the browser's 3 s.
+Why: The chat came back slowly after each loop restart (#2754).
+Risk: 250 ms was the issue's example, kept without Kevin. While the loop is down, the page still waits its own 1 s between tries, and review-site-chat-loop-restart.test.ts still waits 5 s, which its comment ties to the old 3 s; shortening that spec is left for its own change.
+Check: Whether that spec's 5 s wait should drop now.
+"""
+source = "issue #2754"
+created = 2026-12-10T21:28:02Z
