@@ -1,5 +1,5 @@
 import * as gh from 'twilight-gh';
-import { branchIssue } from './agent-worktree.js';
+import { agentIssues, branchIssue } from './agent-worktree.js';
 import { type Input, readState } from './current-state.js';
 import { FIX_TRAIN_PREFIX, fixTrainState } from './fix-train.js';
 import { fixTrainInput } from './fix-train-input.js';
@@ -22,6 +22,13 @@ export interface SystemCell {
   issue?: { number: number; url: string };
   culprit?: true;
   reason?: string;
+}
+
+// An issue tf's agent works on with no pull request yet (#2568).
+export interface SystemIssue {
+  number: number;
+  title: string;
+  url: string;
 }
 
 export interface SystemLane {
@@ -52,8 +59,10 @@ export const systemView = async (
   repo: string,
   main?: Input,
   underTrains = false,
-): Promise<{ lanes: SystemLane[]; apart: SystemCell[]; main?: SystemMain }> => {
+): Promise<{ lanes: SystemLane[]; apart: SystemCell[]; working: SystemIssue[]; main?: SystemMain }> => {
   const health = mainState(github, repo, main, underTrains);
+  const issues = gh.openIssues(github, repo).catch(() => []);
+  const agents = agentIssues(cwd).catch(() => []);
   const listed = await gh.openPulls(github, repo);
   // In GitHub's order, as tf's state read asks, so the held client answers it.
   const details = new Map(
@@ -130,6 +139,13 @@ export const systemView = async (
     return 'waiting for the next train';
   };
   const apart = pulls.filter(pull => !(isTrain(pull) || riding.has(pull.number))).map(pull => cell(pull, { reason: reason(pull) }));
+  // An issue's agent works while tf's worktree issue-<N> exists; once a pull request names the issue, its circle shows it.
+  const paired = new Set(pulls.flatMap(pull => issueOf(pull).issue?.number ?? []));
+  const worked = new Set((await agents).map(({ issue }) => issue));
+  const working = (await issues)
+    .filter(({ number }) => worked.has(number) && !paired.has(number))
+    .map(({ number, title, url }) => ({ number, title, url }))
+    .toSorted((a, b) => a.number - b.number);
   const shown = await health;
-  return { lanes, apart, ...(shown ? { main: shown } : {}) };
+  return { lanes, apart, working, ...(shown ? { main: shown } : {}) };
 };

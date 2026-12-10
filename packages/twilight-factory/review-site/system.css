@@ -36,8 +36,8 @@
     inset-block-start: 0;
     inset-inline-start: 0;
     display: grid;
-    grid-template-areas: "queued trains main";
-    grid-template-columns: 20rem 44rem 12rem;
+    grid-template-areas: "working queued trains main";
+    grid-template-columns: auto 20rem 44rem 12rem;
     align-items: start;
     gap: 1.25rem;
     box-sizing: border-box;
@@ -53,6 +53,7 @@
   }
 
   .lane,
+  .working,
   .apart,
   .main {
     box-sizing: border-box;
@@ -60,6 +61,11 @@
     border: 1px solid var(--rule);
     border-radius: 6px;
     overflow: hidden;
+  }
+
+  .working {
+    grid-area: working;
+    inline-size: 20rem;
   }
 
   .apart {
@@ -136,6 +142,7 @@
     font: 0.9rem var(--mono);
   }
 
+  .working h2,
   .apart h2,
   .main h2 {
     margin: 0;
@@ -218,6 +225,7 @@
   }
 
   /* Queued work drifts like bubbles; `translate` leaves `transform` free for the moves. */
+  .working .cell,
   .apart .cell {
     animation: drift 7s ease-in-out var(--drift, 0s) infinite;
   }
@@ -244,6 +252,7 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
+    .working .cell,
     .apart .cell,
     .lane[data-state="testing"] .state {
       animation: none;
