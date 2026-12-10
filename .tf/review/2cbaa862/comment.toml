@@ -1,0 +1,11 @@
+target = "pr"
+commit = "e89fee81b"
+level = 2
+comment = """
+Changed: 34 fixed sleeps in specs became waits on events: a later key's effect on the pane, a count of polls or ticks, a socket returning, the review page's refused stream. A few "nothing happened" windows got shorter by running tf faster (main-one-gh, main-tick-reads, state-no-reads) rather than by an event, since tf prints nothing per tick there.
+Why: Kevin wants every test under a second (#2756).
+Risk: Several "nothing else happened" checks now prove the window passed through a follow-up key or a poll count instead of elapsed time, and issue-view-tab-arrows dropped its look at Diff after the extra Right in favour of the Left that follows. If a follow-up is weaker than I judged, a regression could pass.
+Check: The 13 sleeps left: agent-start-once (2), fade-stale, one-dispatch-per-go, rate-limit (2), pacing, agent-end, state-no-reads' quiet window, changed-burst's burst spacing, spec-loop-socket's 5 s socket check, and the ones train-tick-late keeps under #2748. Each is the scenario itself or waits on a tf timer with no setting or outside event.
+"""
+source = "issue #2756"
+created = 2026-12-10T21:42:57Z
