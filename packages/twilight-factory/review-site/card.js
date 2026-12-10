@@ -20,7 +20,7 @@ const sourceLink = review => {
 
 const filePath = file => file.split('/').map(encodeURIComponent).join('/');
 
-const commitNamed = review => commitLink(review, review.subject ? escapeHtml(review.subject) : short(review.commit));
+const commitNamed = review => commitLink(review, review.subject ? escapeHtml(review.subject) : 'its commit');
 
 const pullRequest = review => {
   if (review.pr) {
@@ -46,18 +46,33 @@ const TARGETS = {
 const subject = review =>
   `<span class="subject">${Object.hasOwn(TARGETS, review.target ?? '') ? TARGETS[review.target](review) : escapeHtml(review.target ?? 'unknown target')}</span>`;
 
-const meta = review =>
-  [
-    `<span class="stamp" title="level ${Number(review.level)}">L${Number(review.level)}</span>`,
-    review.source && sourceLink(review),
-    review.created && when(review.created),
-    review.commit && commitLink(review, short(review.commit)),
-    subject(review),
-  ]
+// The flag levels as AGENTS.md defines them.
+const LEVELS = [
+  'changes a state machine or stored state',
+  'could break tf or lose work',
+  'a guess made without Kevin',
+  'a workaround, a shortcut or a known gap',
+  'minor, for the record',
+];
+
+const meta = review => {
+  const level = Number(review.level);
+  const meaning = LEVELS[level] && `<span class="meaning">${LEVELS[level]}</span>`;
+  return [`<span class="stamp">L${level}</span>`, meaning, review.source && `from ${sourceLink(review)}`, subject(review)]
     .filter(Boolean)
     .join(' <span class="sep">·</span> ');
+};
 
-const status = review => {
+const evidence = review => {
+  const parts = [review.created && `filed ${when(review.created)}`, review.commit && `commit ${commitLink(review, short(review.commit))}`].filter(Boolean);
+  return parts.length > 0 ? `<details class="evidence"><summary>Filed and commit</summary><p>${parts.join(' <span class="sep">·</span> ')}</p></details>` : '';
+};
+
+// `siblings` are the unmarked flags from this flag's pull request, itself included (#2592).
+const markAll = siblings =>
+  siblings.length > 1 ? ` <button type="button" data-mark-all="${escapeHtml(siblings.join(','))}">Mark all on this pull request reviewed</button>` : '';
+
+const status = (review, siblings = []) => {
   if (review.reviewed) {
     return `<span class="status">reviewed by ${escapeHtml(review.reviewedBy)} on ${when(review.reviewedOn)}</span>`;
   }
@@ -65,7 +80,7 @@ const status = review => {
     return '<span class="status">marked reviewed; its PR merges into main</span>';
   }
   const hash = escapeHtml(review.hash);
-  return `<span class="verdict"><button type="button" data-mark="${hash}">Mark reviewed</button></span>`;
+  return `<span class="verdict"><button type="button" data-mark="${hash}">Mark reviewed</button>${markAll(siblings)}</span>`;
 };
 
 const imageUrl = (review, name) => `/api/reviews/${escapeHtml(encodeURIComponent(review.hash))}/${escapeHtml(encodeURIComponent(name))}`;
@@ -115,8 +130,9 @@ export const card = (flagged, second, merge = null, mergedPr = null, options = {
   return `<article class="${classes}">
   <header>
     <p class="meta">${meta(review)}</p>
-    ${status(review)}
+    ${status(review, options.siblings)}
   </header>
+  ${evidence(review)}
   ${ownCommitOnly(review, files, merge)}
   ${fullToggle(files, full)}
   ${full ? diffView(review, files, options) : flaggedHunk(review, files, options)}
