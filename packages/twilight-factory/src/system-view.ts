@@ -112,8 +112,11 @@ export const systemView = async (
   trainRun: (runId: number) => gh.TrainRun | undefined = () => undefined,
 ): Promise<{ lanes: SystemLane[]; apart: SystemCell[]; working: SystemIssue[]; main?: SystemMain }> => {
   const health = mainState(github, repo, main);
-  const issues = gh.openIssues(github, repo).catch(() => []);
-  const agents = agentIssues(cwd).catch(() => []);
+  // Held only: tf's state read lists open issues, so the tab sends no issue read of its own.
+  const issues = (async () => {
+    const agents = await agentIssues(cwd);
+    return { agents, open: agents.length > 0 ? await gh.openIssues(held, repo) : [] };
+  })().catch(() => ({ agents: [], open: [] }));
   const listed = await gh.openPulls(github, repo);
   // In GitHub's order, as tf's state read asks, so the held client answers it.
   const details = new Map(
@@ -196,8 +199,9 @@ export const systemView = async (
   const apart = pulls.filter(pull => !(isTrain(pull) || riding.has(pull.number))).map(pull => cell(pull, { reason: reason(pull) }));
   // An issue's agent works while tf's worktree issue-<N> exists; once a pull request names the issue, its circle shows it.
   const paired = new Set(pulls.flatMap(pull => issueOf(pull).issue?.number ?? []));
-  const worked = new Set((await agents).map(({ issue }) => issue));
-  const working = (await issues)
+  const { agents, open } = await issues;
+  const worked = new Set(agents.map(({ issue }) => issue));
+  const working = open
     .filter(({ number }) => worked.has(number) && !paired.has(number))
     .map(({ number, title, url }) => ({ number, title, url }))
     .toSorted((a, b) => a.number - b.number);
