@@ -48,6 +48,10 @@ token`, then `$XDG_CONFIG_HOME/twilightfactory/github-token` (default
 `~/.config`). With none, it signs in through GitHub's device flow, which needs
 `TF_GITHUB_CLIENT_ID`, and saves the token to that file.
 
+The review site's key, in the URL `tf review-server` prints, comes from
+`review-secret` in the same folder, which tf makes on first use. Delete it to
+turn away every page the old key opened.
+
 ## What tf does
 
 Each time one of its inputs changes, and every `refresh_ms`, the state machine
