@@ -1,0 +1,14 @@
+target = "file"
+commit = "cf671013"
+file = "packages/twilight-factory/src/entity.ts"
+line = 1
+column = 1
+level = 3
+comment = """
+Changed: The system tab no longer asks the loop every 3 s. The loop pushes the view to it, reading it again after any machine finishes a run and sending it only when it changed.
+Why: The tab should update on each event with no polling (#2536).
+Risk: Every machine's run, issue and pull request machines included, triggers a fresh read per open tab, folded so only one more read follows the one under way. In a busy loop that can mean reads back to back, more often than the old 3 s poll. The tab still does one plain read when it opens.
+Check: That the loop's CPU stays flat with the system tab open on a busy repository.
+"""
+source = "issue #2536"
+created = 2026-12-10T19:58:16Z

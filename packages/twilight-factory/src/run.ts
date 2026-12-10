@@ -7,6 +7,7 @@ import { agentPrompt } from './agent-prompt.js';
 import { journalRequests } from './agent-requests.js';
 import { timing } from './config.js';
 import { tfCore } from './core.js';
+import { onRan } from './entity.js';
 import { githubRepo } from './github-repo.js';
 import { orMissing } from './missing.js';
 import { PAUSED } from './rate-limit.js';
@@ -191,6 +192,7 @@ export const run = (cwd: string) => {
       const [{ github, repo, main }, { github: held }] = await Promise.all([core.heldGitHub('first'), core.heldGitHub()]);
       return (await import('./system-view.js')).systemView(cwd, github, repo, main, held);
     },
+    systemChanges: onRan,
   };
   // A second loop for the repository would unlink the running one's socket and act on GitHub beside it (#1635).
   const serving = githubRepo(cwd).then(async repo => {
