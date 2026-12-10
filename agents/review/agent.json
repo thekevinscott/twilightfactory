@@ -3,5 +3,6 @@
   "cron": "0 6 * * *",
   "label": "review",
   "merged": true,
-  "model": "claude-opus-5-5"
+  "model": "claude-opus-5-5",
+  "active": false
 }

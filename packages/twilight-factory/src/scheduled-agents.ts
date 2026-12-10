@@ -28,6 +28,8 @@ export interface ScheduledAgent {
   merged?: true | undefined;
   // The model its subagent runs on, whatever the other agents use (#1925).
   model?: string | undefined;
+  // Off until Kevin turns it on: its cron starts no run, though a run asked for now still starts (#2347).
+  active?: false | undefined;
 }
 
 export const SCHEDULED_STATE_FILE = '.state/scheduled/agent.json';
@@ -41,7 +43,7 @@ const readJson = <T>(file: string) =>
 
 export const scheduledAgents = async (cwd: string): Promise<ScheduledAgent[]> => {
   const rows = await database(cwd).query(
-    'SELECT name, cron, label, runs, workflow, trains, while_failing, merged, model FROM scheduled WHERE disabled = 0 ORDER BY name',
+    'SELECT name, cron, label, runs, workflow, trains, while_failing, merged, model, active FROM scheduled WHERE disabled = 0 ORDER BY name',
   );
   return rows.map(row => ({
     name: String(row.name),
@@ -53,6 +55,7 @@ export const scheduledAgents = async (cwd: string): Promise<ScheduledAgent[]> =>
     runWhileFailing: row.while_failing === 1 ? true : undefined,
     merged: row.merged === 1 ? true : undefined,
     model: typeof row.model === 'string' ? row.model : undefined,
+    active: row.active === 0 ? false : undefined,
   }));
 };
 
@@ -204,7 +207,16 @@ export const scheduledStep = async (context: ScheduledContext, agent: ScheduledA
   const stateFile = await readJson<ScheduledStateFile>(path.join(dir, SCHEDULED_STATE_FILE));
   const isRunning = await running(context, dir, branch, stateFile);
   const failing = !(isRunning || agent.runWhileFailing) && (await context.failing());
-  const state = scheduledState({ cron: agent.cron, running: isRunning, due: stateFile?.due, now, failing, runWhileFailing: agent.runWhileFailing === true });
+  const state = scheduledState({
+    cron: agent.cron,
+    running: isRunning,
+    due: stateFile?.due,
+    now,
+    failing,
+    runWhileFailing: agent.runWhileFailing === true,
+    active: agent.active !== false,
+    requested: stateFile !== undefined && stateFile.due === undefined,
+  });
   if (state === 'NEW_RUN') {
     await newRun(context, agent, dir, branch, latestFire(agent.cron, now), stateFile?.due);
   }
@@ -232,6 +244,8 @@ export interface ListedScheduledAgent {
   cron: string;
   // The cron's next fire, as the robot button lists it; undefined for a cron that doesn't parse.
   next?: string;
+  // An inactive agent's cron starts nothing, so the list shows it as off (#2347).
+  active: boolean;
 }
 
 const fire = (find: (cron: string, now: number) => string, cron: string, now: number) => {
@@ -243,21 +257,23 @@ const fire = (find: (cron: string, now: number) => string, cron: string, now: nu
 };
 
 export const listScheduledAgents = async (root: string, now = Date.now()): Promise<ListedScheduledAgent[]> => {
-  const rows = await database(root).query('SELECT name, cron FROM scheduled WHERE disabled = 0 ORDER BY name');
+  const rows = await database(root).query('SELECT name, cron, active FROM scheduled WHERE disabled = 0 ORDER BY name');
   return rows.map(row => {
     const [name, cron] = [String(row.name), String(row.cron)];
-    return { name, cron, next: fire(nextFire, cron, now) };
+    return { name, cron, next: fire(nextFire, cron, now), active: row.active !== 0 };
   });
 };
 
 // Run now, as the robot popover's confirm does (#1253): the scheduled machine starts a run when the state file has no
-// `due`. No state file means the agent never ran, which is due already. The review site's pane asks for it (#2108).
+// `due`, an inactive agent's included (#2347). An agent that never ran gets its worktree and such a state file, as it is
+// due already only while active. The review site's pane asks for it (#2108).
 export const requestScheduledRun = async (root: string, name: string) => {
   const [known] = await database(root).query('SELECT name FROM scheduled WHERE name = ? AND disabled = 0', [name]);
   if (known === undefined) {
     return { queued: false, message: `${name} is not a scheduled agent` };
   }
-  const file = path.join(await agentWorktree(root, scheduledBranch(name)), SCHEDULED_STATE_FILE);
+  const dir = await agentWorktree(root, scheduledBranch(name));
+  const file = path.join(dir, SCHEDULED_STATE_FILE);
   const text = await readFile(file, 'utf8').catch(() => '');
   if (text) {
     const { due: _, ...state } = JSON.parse(text) as ScheduledStateFile;
@@ -265,6 +281,11 @@ export const requestScheduledRun = async (root: string, name: string) => {
       return { queued: false, message: `${name} is already running` };
     }
     await writeFile(file, `${JSON.stringify(state)}\n`);
+  } else {
+    await ensureWorktree(root, dir, scheduledBranch(name), 'main');
+    await mkdir(path.dirname(file), { recursive: true });
+    await writeFile(path.join(dir, '.state', '.gitignore'), '*\n');
+    await writeFile(file, `${JSON.stringify({ state: 'complete', tries: 0 })}\n`);
   }
   return { queued: true, message: `${name} runs on tf's next tick` };
 };
