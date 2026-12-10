@@ -150,9 +150,13 @@ test('Mark reviewed moves to the next unreviewed card, and a card has no Skip bu
   expect(git(bare, 'diff', '--name-only', 'review-marks^', 'review-marks')).toBe('.tf/review/bbbb/comment.toml');
 }, 45_000);
 
-/** Clicking a level leaves only that level's cards in the deck, so Kevin can work one level at a time (#2589). */
+/**
+ * Clicking a level leaves only that level's cards in the deck, so Kevin can work one level at a time (#2589). The
+ * extra flag shares its pull request with the others, so the deck groups it beside them (#2590) and All has a card
+ * after it.
+ */
 test("Clicking a level leaves only that level's cards reachable by the arrows", async () => {
-  const { page } = await openSite({ ...FLAGS, dddd: 'target = "pr"\nlevel = 0\ncomment = "Another machine."\nsource = "issue #2589"\n' });
+  const { page } = await openSite({ ...FLAGS, dddd: 'target = "pr"\nlevel = 0\ncomment = "Another machine."\nsource = "issue #1513"\n' });
   const forward = page.getByRole('button', { name: 'next' });
   await showing(page, 'Changes a machine.');
 
