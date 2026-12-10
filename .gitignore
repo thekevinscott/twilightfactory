@@ -1,5 +1,7 @@
 node_modules/
 dist/
+# The review site's VS Code, built ahead (#2215).
+review-dist/
 coverage/
 *.log
 .DS_Store
