@@ -9,7 +9,6 @@ import { once } from 'node:events';
 import { readdirSync, readFileSync, readlinkSync } from 'node:fs';
 import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { LOOP_HOST, portFor } from '../../../packages/twilight-factory/src/loop-port.ts';
 import { expect, test } from 'vitest';
 
 // Connects to the socket, or to the port when it is a number, every 10ms until its stdin closes, then prints how many
@@ -33,19 +32,39 @@ const next = () => {
 next();
 `;
 
-// A loop on the fixture whose open tests run reports progress, and the path of the socket the commands read it on.
+// A loop on the fixture whose open tests run reports progress, its repo, and the path of the socket the commands read it on.
 const loopOn = async () => {
   const cwd = gitRepo();
   const { log } = await proxyRequests();
   const env = startLoop(cwd, { ...process.env, ...proxyEnv('state/progress', log), GH_TOKEN: 'gho_state' });
   const sockets = path.join(env.XDG_RUNTIME_DIR ?? '', 'twilightfactory');
   const [socket] = readdirSync(sockets).filter(file => file.endsWith('.sock'));
-  return { log, socket: path.join(sockets, socket ?? '') };
+  return { cwd, log, socket: path.join(sockets, socket ?? '') };
+};
+
+// Where the link points, or nothing once the process or descriptor has gone.
+const linkOf = (file: string) => {
+  try {
+    return readlinkSync(file);
+  } catch {
+    return '';
+  }
+};
+
+// The localhost ports the process listens on, found by its socket inodes in /proc/net/tcp.
+const portsOf = (pid: string) => {
+  const inodes = new Set(readdirSync(`/proc/${pid}/fd`).map(fd => /^socket:\[(?<inode>\d+)\]$/.exec(linkOf(`/proc/${pid}/fd/${fd}`))?.groups?.inode));
+  return readFileSync('/proc/net/tcp', 'utf8')
+    .split('\n')
+    .slice(1)
+    .map(line => line.trim().split(/\s+/))
+    .filter(fields => fields[3] === '0A' && fields[1]?.startsWith('0100007F:') && inodes.has(fields[9]))
+    .map(fields => Number.parseInt(fields[1]?.split(':')[1] ?? '', 16));
 };
 
 // Probes `target` from a process of its own, so the probe runs on while githubChanged blocks this one.
 const probe = (target: string) => {
-  const child = spawn(process.execPath, ['-e', PROBE, target, LOOP_HOST], { stdio: ['pipe', 'pipe', 'ignore'] });
+  const child = spawn(process.execPath, ['-e', PROBE, target, '127.0.0.1'], { stdio: ['pipe', 'pipe', 'ignore'] });
   let out = '';
   child.stdout.on('data', chunk => {
     out += chunk;
@@ -72,14 +91,18 @@ test('A read of the loop during a GitHub refresh always finds a loop', async () 
 
 /** The review site reads the loop over the port its socket's path names. Through a GitHub refresh every connect there finds a loop, and the first read after it answers from the new loop's fixture (#2415). */
 test("The loop's port answers through a GitHub refresh, and from the new fixture right after it", async () => {
-  const { log, socket } = await loopOn();
-  const url = `http://${LOOP_HOST}:${portFor(socket)}/state`;
+  const { cwd, log } = await loopOn();
+  const [pid = ''] = loopsIn(cwd);
+  const ports = portsOf(pid);
+  expect(ports).toHaveLength(1);
+  const [port = 0] = ports;
+  const url = `http://127.0.0.1:${port}/state`;
   const progress = () =>
     fetch(url)
       .then(async response => ((await response.json()) as { main: { progress?: unknown } }).main.progress)
       .catch((error: unknown) => ({ unreachable: String(error) }));
   expect(await progress()).toMatchObject({ done: 55, total: 200 });
-  const stop = probe(String(portFor(socket)));
+  const stop = probe(String(port));
   await sleep(200);
   proxyEnv('state/progress-none', log);
   expect(await progress()).toBeUndefined();

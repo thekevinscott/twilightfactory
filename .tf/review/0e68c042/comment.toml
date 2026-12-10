@@ -1,0 +1,9 @@
+target = "file"
+commit = "8364ec75"
+file = "tests/specs/twilight-factory/train/fix-train-dropped-suspect.test.ts"
+line = 57
+column = 1
+level = 2
+comment = "The spec main brought in for #2270, that a fix train which leaves a pull request out carries no extra bookkeeping commit, now runs through tf's loop like the rest of this file (#2370). It used to call the fix-train code directly. Flagged because the assertion moved: it now reads the fix train tf pushed to origin after main moved under it, instead of one built in-process. If tf's rebuild never happens in that setup, the test fails on its wait rather than on the commit list. Check that the spec passes on the next train."
+source = "pr #2371"
+created = 2026-12-10T05:55:53Z

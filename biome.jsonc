@@ -249,7 +249,8 @@
       "includes": [
         "packages/twilight-factory/review-site/style.css",
         "packages/twilight-factory/src/train.ts",
-        "packages/twilight-factory/src/active-session.ts"
+        "packages/twilight-factory/src/active-session.ts",
+        "tests/setup.ts"
       ],
       "linter": { "rules": { "style": { "noExcessiveLinesPerFile": "off" } } }
     },
