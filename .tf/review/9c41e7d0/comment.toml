@@ -1,0 +1,9 @@
+target = "file"
+commit = "6db49b2f"
+file = "packages/twilight-factory/src/train.ts"
+line = 153
+column = 1
+level = 2
+comment = "When a fix train with several pull requests fails and splits, tf now always deletes its branch, which closes its pull request, and opens two new ones. Before, one half could keep the old branch and pull request when its name matched; the new names never match (#2580). Also, the system tab now orders the other trains by their pull request number instead of the number in the old branch name, and a pull request held off the train shows \"held off the train\" instead of \"held by a fix train\". Flagged because these are choices made without Kevin. If wrong, a split closes one more pull request than before, which is cosmetic. Nothing to check, for the record."
+source = "issue #2580"
+created = 2026-12-10T15:14:39Z

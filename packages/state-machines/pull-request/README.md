@@ -9,7 +9,7 @@ Inputs:
 - whether an agent is working on the PR: from its start until it has delivered or commented
 - whether its issue's agent is working: `.state/agent/agent.json` in the same worktree says `working`
 - whether it is a feeder: `merge = "train"` in `.twilightfactory.toml`, and the pull request is not a train
-- whether it is a train: `merge = "train"`, and the pull request is from `train` or `train-fix-<N>` into `main`
+- whether it is a train: `merge = "train"`, and the pull request is from `train` or another train's branch (`train-<N>`, `split-*`, `fork-<N>`, or the old `train-fix-<N>`) into `main`
 - its merge state, auto-merge request and required checks (GitHub)
 
 ```mermaid

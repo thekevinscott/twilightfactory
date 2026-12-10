@@ -8,12 +8,12 @@
 import { describe, expect, test } from 'vitest';
 import { branchHead, buildBranch, feeder, github, landOnMain, repos, runLoop, trainRun } from './train-loop.ts';
 
-// A fix train of #12 and #15, open as pull request #41 with one run on its head, then main moves under it, as when
-// another fix train lands.
+// split-40-a, a half of failed train #40 with #12 and #15, open as pull request #41 with one run on its head, then
+// main moves under it, as when another fix train lands.
 const leftBehind = (status: 'in_progress' | 'completed') => {
   const { origin, author, checkout, heads } = repos([12, 15]);
-  const fixTrain = buildBranch(author, 'train-fix-12', [12, 15], heads);
-  const fixture = github([feeder(12, heads[12] ?? ''), feeder(15, heads[15] ?? ''), { number: 41, ref: 'train-fix-12', sha: fixTrain, autoMerge: true }]);
+  const fixTrain = buildBranch(author, 'split-40-a', [12, 15], heads);
+  const fixture = github([feeder(12, heads[12] ?? ''), feeder(15, heads[15] ?? ''), { number: 41, ref: 'split-40-a', sha: fixTrain, autoMerge: true }]);
   fixture.runs(fixTrain, trainRun(9, fixTrain, status === 'completed' ? 'success' : null, status));
   landOnMain(author);
   return { origin, checkout, fixTrain, fixture };
@@ -29,7 +29,7 @@ describe('Under merge = train, a fix train left behind main by another landing',
     const { origin, checkout, fixTrain, fixture } = leftBehind('in_progress');
     const loop = await runLoop(checkout, fixture.dir);
     await expect.poll(loop.ticks, { timeout: 30_000 }).toBeGreaterThanOrEqual(6);
-    expect(branchHead(origin, 'train-fix-12')).toBe(fixTrain);
+    expect(branchHead(origin, 'split-40-a')).toBe(fixTrain);
   }, 90_000);
 
   /**
@@ -40,6 +40,6 @@ describe('Under merge = train, a fix train left behind main by another landing',
     const { origin, checkout, fixTrain, fixture } = leftBehind('completed');
     const loop = await runLoop(checkout, fixture.dir);
     await expect.poll(loop.ticks, { timeout: 30_000 }).toBeGreaterThanOrEqual(6);
-    expect(branchHead(origin, 'train-fix-12')).toBe(fixTrain);
+    expect(branchHead(origin, 'split-40-a')).toBe(fixTrain);
   }, 90_000);
 });

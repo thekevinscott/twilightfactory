@@ -122,9 +122,8 @@ export const failedRun = (id: number, sha: string, at: string) => ({
   ],
 });
 
-// A fix train already built and pushed, as tf builds one: main with each pull request's head merged in, --no-ff.
-export const pushFixTrain = (cwd: string, main: string, heads: Map<number, string>, pulls: number[]) => {
-  const name = `train-fix-${Math.min(...pulls)}`;
+// A fix train already built and pushed to `name`, as tf builds one: main with each pull request's head merged in, --no-ff.
+export const pushFixTrain = (cwd: string, main: string, heads: Map<number, string>, pulls: number[], name: string) => {
   git(cwd, 'checkout', '-q', '--detach', main);
   for (const pull of pulls) {
     git(cwd, 'merge', '-q', '--no-ff', '-m', `Fix train: pull request #${pull}`, heads.get(pull) ?? '');

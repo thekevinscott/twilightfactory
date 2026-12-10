@@ -171,3 +171,51 @@ for (const file of process.argv.slice(1)) {
     }
   }
 }"'''
+
+# A copy of each issue tf hears of from GitHub, .twilightfactory/issues/<number>.json, written from gh's events (#2659).
+# No machine reads it. `labels` is a JSON array. A file with no title holds only comments and gives no row.
+[[table]]
+name = "issues"
+ddl = "CREATE TABLE issues (number INTEGER PRIMARY KEY, title TEXT, body TEXT, state TEXT, labels TEXT, author TEXT, url TEXT)"
+glob = "issues/*.json"
+on-file = '''node -e "
+for (const file of process.argv.slice(1)) {
+  let issue;
+  try { issue = JSON.parse(require('node:fs').readFileSync(file, 'utf8')); } catch { continue; }
+  if (!Number.isInteger(issue?.number) || typeof issue.title !== 'string') { continue; }
+  const text = value => (typeof value === 'string' ? value : null);
+  console.log(JSON.stringify({
+    number: issue.number,
+    title: issue.title,
+    body: text(issue.body),
+    state: text(issue.state),
+    labels: JSON.stringify(Array.isArray(issue.labels) ? issue.labels : []),
+    author: text(issue.author),
+    url: text(issue.url),
+  }));
+}"'''
+
+# The comments in each of those files, one row each. `bot` is 1 for a GitHub App or other bot account.
+[[table]]
+name = "issue_comments"
+ddl = "CREATE TABLE issue_comments (id INTEGER PRIMARY KEY, issue INTEGER, author TEXT, body TEXT, url TEXT, created_at TEXT, bot INTEGER)"
+glob = "issues/*.json"
+on-file = '''node -e "
+for (const file of process.argv.slice(1)) {
+  let issue;
+  try { issue = JSON.parse(require('node:fs').readFileSync(file, 'utf8')); } catch { continue; }
+  if (!Number.isInteger(issue?.number) || !Array.isArray(issue.comments)) { continue; }
+  for (const comment of issue.comments) {
+    if (!Number.isInteger(comment?.id)) { continue; }
+    const text = value => (typeof value === 'string' ? value : null);
+    console.log(JSON.stringify({
+      id: comment.id,
+      issue: issue.number,
+      author: text(comment.author),
+      body: text(comment.body),
+      url: text(comment.url),
+      created_at: text(comment.createdAt),
+      bot: comment.bot === true ? 1 : 0,
+    }));
+  }
+}"'''
