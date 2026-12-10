@@ -34,6 +34,8 @@ export interface SystemLane {
   doing?: string;
   // Each spec a running run has failed so far, with its first message line (#2725).
   failures?: { name: string; message: string }[];
+  // Its running job on GitHub Actions, else its run (#2724).
+  runUrl?: string;
   riders: SystemCell[];
 }
 
@@ -82,7 +84,7 @@ const timing = (run: gh.Run, typicalMs: number | undefined, now: number) => {
 };
 
 // From gh's train watch, so the tab sends no read of its own (#2595).
-const doing = (run: gh.Run, activity: gh.TrainRun | undefined): string => {
+const doing = (run: gh.Run, activity: gh.TrainRun | undefined): { doing: string; runUrl: string } => {
   const { jobs = [], progress, typicalMs } = activity ?? {};
   const job = jobs.find(({ status }) => status === 'in_progress');
   const step = job?.steps.find(({ status }) => status === 'in_progress')?.name;
@@ -94,12 +96,20 @@ const doing = (run: gh.Run, activity: gh.TrainRun | undefined): string => {
   } else if (progress) {
     now = specs(progress);
   }
-  return [now, ...timing(run, typicalMs, Date.now())].join(', ');
+  return { doing: [now, ...timing(run, typicalMs, Date.now())].join(', '), runUrl: job?.url || run.url };
 };
 
 const failures = (activity: gh.TrainRun | undefined) => {
   const { failed = [], messages = {} } = activity?.progress ?? {};
   return failed.length > 0 ? { failures: failed.map(name => ({ name, message: messages[name] ?? '' })) } : {};
+};
+
+// A running run's step, job and failures, else the run that ended, when there is one.
+const runActivity = (found: gh.Run | null, run: keyof typeof STATES, trainRun: (runId: number) => gh.TrainRun | undefined) => {
+  if (!found) {
+    return {};
+  }
+  return run === 'running' ? { ...doing(found, trainRun(found.id)), ...failures(trainRun(found.id)) } : { runUrl: found.url };
 };
 
 // The regular train first, then the others by pull request.
@@ -163,7 +173,7 @@ export const systemView = async (
       number: open.number,
       url: open.url,
       state: STATES[run],
-      ...(found && run === 'running' ? { doing: doing(found, trainRun(found.id)), ...failures(trainRun(found.id)) } : {}),
+      ...runActivity(found, run, trainRun),
       riders: feeders.filter(({ number }) => members.includes(number)).map(pull => cell(pull, culprit ? { culprit: true } : {})),
     });
   }
