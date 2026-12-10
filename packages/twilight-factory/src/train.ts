@@ -4,7 +4,17 @@ import path from 'node:path';
 import * as gh from 'twilight-gh';
 import { type Feeder, type Train, trainState } from 'twilight-train-machine';
 import { type Config, loadConfig } from './config.js';
-import { buildFixTrain, fixTrainState, forkBranch, identity, nextTrainBranch, splitFailedTrain, startFixTrain, TRAIN_WORKFLOW } from './fix-train.js';
+import {
+  buildFixTrain,
+  fixTrainState,
+  forkBranch,
+  identity,
+  nextTrainBranch,
+  relistRebuilt,
+  splitFailedTrain,
+  startFixTrain,
+  TRAIN_WORKFLOW,
+} from './fix-train.js';
 import { fixTrainInput } from './fix-train-input.js';
 import { heldBranches, heldCulprits, holdCulprit, releaseHeld } from './held-culprit.js';
 import { fetchRefs, git, hasRef, isAncestor, isFeeder, isTrain, lines, MAIN, membersOf, TRAIN, TRAIN_BRANCH, TRAIN_CHECK } from './train-refs.js';
@@ -147,7 +157,7 @@ const tickFixTrain = async (
   // A rebuild keeps this branch and its pull request (#2230). A split goes to new branches, one per half, and this one
   // goes, or it would keep its old head and split again every tick (#2389).
   if (state === 'REBUILD') {
-    await buildFixTrain(cwd, pulls, open.head);
+    await relistRebuilt(github, repo, open.number, open.head, await buildFixTrain(cwd, pulls, open.head));
     return true;
   }
   const started = await splitFailedTrain(cwd, github, repo, { branch: open.head, number: open.number }, pulls, onFixTrainError);
@@ -293,7 +303,7 @@ const startNextTrain = async ({ cwd, github, repo, onFixTrainError = () => undef
     return;
   }
   const taken = lines(await git(cwd, 'for-each-ref', '--format=%(refname:lstrip=3)', 'refs/remotes/origin/train-*'));
-  await startFixTrain(cwd, github, repo, nextTrainBranch(taken), waiting, onFixTrainError, 'started while another train was testing');
+  await startFixTrain(cwd, github, repo, nextTrainBranch(taken), waiting, onFixTrainError);
 };
 
 // Kevin forks one pull request off the trains: it gets a fix train of its own on main, which lands it like any other,
@@ -320,7 +330,7 @@ export const forkTrain = async (context: Context, forked: number) => {
   if (!fetched.has(forked)) {
     throw new Error(`#${forked} has no head to fetch`);
   }
-  if (!(await startFixTrain(cwd, github, repo, forkBranch(forked), [forked], onFixTrainError, 'forked off the train'))) {
+  if (!(await startFixTrain(cwd, github, repo, forkBranch(forked), [forked], onFixTrainError))) {
     return;
   }
   const open = pulls.find(p => p.head === TRAIN_BRANCH && p.base === 'main');

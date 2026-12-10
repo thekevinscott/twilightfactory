@@ -1,0 +1,14 @@
+target = "file"
+commit = "ab1e4c19"
+file = "packages/twilight-factory/src/train-suspects.ts"
+line = 40
+column = 1
+level = 2
+comment = """
+Changed: A pull request a second train or fix train couldn't merge, because it clashed with another of that train's pull requests, now rides the next regular train when it merges cleanly onto main. A fix train's pull request body now lists only what it actually carries, and a rebuild rewrites it.
+Why: Four pull requests sat on no train for hours after train-fix-2682 left them out (#2721).
+Risk: It narrows #2234: one that doesn't merge onto a fix train is still held back, but only when it also doesn't merge onto main. If such a pull request does belong to the fix train's failure, the regular train could carry it and fail.
+Check: That pull requests left out of a fix train show up on the next regular train, and that held-back suspects of a rebuilt fix train still wait for their agent's push.
+"""
+source = "issue #2721"
+created = 2026-12-10T20:48:25Z
