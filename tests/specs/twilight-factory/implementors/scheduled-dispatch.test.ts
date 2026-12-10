@@ -42,7 +42,7 @@ const run = (id: number, workflow: string, at: string) => ({
 
 const listing = (runs: unknown[]) => ({ total_count: runs.length, workflow_runs: runs });
 
-// The last flaky.yml run and the last CI run of any workflow, each that long ago.
+// The last flaky.yml run and the last CI run, a train's, each that long ago.
 const fixture = ({ flaky, ci }: { flaky: number; ci: number }) => {
   const dir = mkdtempSync(path.join(tmpdir(), 'tf-dispatch-fixture-'));
   const flakyRun = run(9, 'flaky.yml', ago(flaky));
@@ -54,7 +54,8 @@ const fixture = ({ flaky, ci }: { flaky: number; ci: number }) => {
     [`${API}/commits/HEAD.json`]: { sha: 'abc' },
     [`${API}/actions/workflows/tests.yml/runs.json`]: listing([]),
     [`${API}/actions/workflows/flaky.yml/runs.json`]: listing([flakyRun]),
-    [`${API}/actions/runs.json`]: listing([ciRun, flakyRun]),
+    [`${API}/actions/workflows/train-tests.yml/runs.json`]: listing([ciRun]),
+    [`${API}/actions/workflows/pr-tests.yml/runs.json`]: listing([]),
     [`${API}/actions/runs/9/jobs.json`]: { total_count: 0, jobs: [] },
     [`${API}/actions/workflows/flaky.yml/dispatches.204.json`]: {},
   };
