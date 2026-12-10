@@ -1,15 +1,20 @@
 /**
- * The train-tests workflow runs the suite only on train pull requests and reports the one required "Train tests" check. Feeder pull requests run nothing, since the train tests them in a batch (#1798, #1800).
+ * The train-tests workflow runs the suite only on train pull requests and reports the one required "Train tests" check. Feeder pull requests run nothing, since the train tests them in a batch (#1798, #1800). A train run takes one runner job (#2359).
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import { parse } from 'yaml';
 
+interface Step {
+  run?: string;
+  env?: Record<string, string>;
+}
 interface Job {
   name?: string;
   if?: string;
   uses?: string;
   needs?: string | string[];
+  steps?: Step[];
 }
 interface Workflow {
   on: Record<string, { branches?: string[] } | null>;
@@ -107,7 +112,16 @@ const evaluate = (expression: string, context: { headRef: string; event: string 
 
 const pr = (headRef: string) => ({ headRef, event: 'pull_request' });
 const train = () => workflow('train-tests.yml');
-const callIf = () => Object.values(train().jobs).find(job => job.uses === './.github/workflows/tests.yml')?.if ?? "''";
+const nameOf = ([id, job]: [string, Job], headRef: string) => (job.name?.includes('${{') ? String(evaluate(job.name, pr(headRef))) : (job.name ?? id));
+const trainJob = () => Object.entries(train().jobs).find(entry => nameOf(entry, 'train') === 'Train tests')?.[1] ?? {};
+const callIf = () => trainJob().if ?? "''";
+const runs = (job: Job) => (job.steps ?? []).filter(step => step.run?.includes('tests/docker/run.sh'));
+const suiteCommand = (job: Job) => runs(job).find(step => step.env?.SUITE === undefined)?.run;
+// A reused workflow starts one runner job for each job it holds.
+const jobsStarted = (headRef: string) =>
+  Object.values(train().jobs)
+    .filter(job => job.if === undefined || evaluate(job.if, pr(headRef)) === true)
+    .reduce((count, job) => count + (job.uses ? Object.keys(workflow(job.uses.replace('./.github/workflows/', '')).jobs).length : 1), 0);
 
 /** GitHub runs this workflow on every pull request into main; the jobs decide which ones test. */
 test('Pull requests into main trigger the train tests workflow', () => {
@@ -115,21 +129,35 @@ test('Pull requests into main trigger the train tests workflow', () => {
   expect(train().on.pull_request?.branches).toEqual(['main']);
 });
 
-/** tests.yml is reused through workflow_call, so the train and its fix trains run the same suite as main. */
-test('A pull request from train or a train fix runs tests.yml', () => {
-  expect(workflow('tests.yml').on).toHaveProperty('workflow_call');
+/** The train and its fix trains run the same suite command as tests.yml, so a train tests what main would (#1800). */
+test('A pull request from train or a train fix runs the suite tests.yml runs', () => {
+  expect(suiteCommand(trainJob())).toBeDefined();
+  expect(suiteCommand(trainJob())).toBe(suiteCommand(workflow('tests.yml').jobs.tests ?? {}));
   expect(evaluate(callIf(), pr('train'))).toBe(true);
   expect(evaluate(callIf(), pr('train-fix-12'))).toBe(true);
+});
+
+/** Kevin asked that a train run take one runner job (#2359): the suite, the budget and the "Train tests" result share it, so a train holds few of the account's concurrent runner jobs. */
+test('A train run starts one runner job', () => {
+  expect(jobsStarted('train')).toBe(1);
+  expect(jobsStarted('train-fix-3')).toBe(1);
+});
+
+/** The budget runs after the suite in the same job, so the suite's load doesn't move its numbers (#268, #2359). */
+test('The train job runs the budget after the suite', () => {
+  const steps = trainJob().steps ?? [];
+  const budget = steps.findIndex(step => step.env?.SUITE === 'budget' && step.run?.includes('tests/docker/run.sh'));
+  const tests = steps.findIndex(step => step.run === suiteCommand(trainJob()));
+  expect(tests).toBeGreaterThanOrEqual(0);
+  expect(budget).toBeGreaterThan(tests);
 });
 
 /** A feeder rides the train, so testing it alone would spend runners for nothing. Its branch name must not match by prefix alone. */
 test('A feeder pull request runs no tests', () => {
   expect(evaluate(callIf(), pr('issue-1800'))).toBe(false);
   expect(evaluate(callIf(), pr('trainee'))).toBe(false);
-  expect(Object.keys(workflow('tests.yml').on).sort()).toEqual(['workflow_call', 'workflow_dispatch']);
+  expect(Object.keys(workflow('tests.yml').on)).toEqual(['workflow_dispatch']);
 });
-
-const nameOf = ([id, job]: [string, Job], headRef: string) => (job.name?.includes('${{') ? String(evaluate(job.name, pr(headRef))) : (job.name ?? id));
 
 /** "Train tests" is the one required check. A skipped job counts as passed for it, so a feeder's skipped job must carry another name. */
 test('A train pull request reports the stable "Train tests" check, and a feeder never does', () => {

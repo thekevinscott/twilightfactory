@@ -6,7 +6,7 @@ A flake can fail a train and name an innocent pull request its culprit (#1798). 
 
 ## Where the numbers are
 
-This repository merges by train, so nothing runs on `main` (#1924). The runs you read are the trains' "Train tests" runs (`.github/workflows/train-tests.yml`, which runs `tests.yml`). A train that fails splits into fix trains, `train-fix-<N>`, each with part of its pull requests, until one holds a single pull request: the culprit. A flake there names an innocent pull request the culprit (#2087).
+This repository merges by train, so nothing runs on `main` (#1924). The runs you read are the trains' "Train tests" runs (`.github/workflows/train-tests.yml`, one job that runs the suite and then the budget). A train that fails splits into fix trains, `train-fix-<N>`, each with part of its pull requests, until one holds a single pull request: the culprit. A flake there names an innocent pull request the culprit (#2087).
 
 tf puts the last finished runs of `train` and `train-fix-*` in your worktree before you start, under `.state/runs/`. Never call GitHub yourself: no `gh`, no API calls. Never run the suite locally.
 
