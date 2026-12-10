@@ -1,5 +1,5 @@
 import { card } from './card.js';
-import { order, step } from './deck.js';
+import { done, order, step } from './deck.js';
 import { expand } from './diff.js';
 import { mountPane } from './pane-keys.js';
 
@@ -9,10 +9,14 @@ const back = document.querySelector('[data-step="-1"]');
 const forward = document.querySelector('[data-step="1"]');
 const showHidden = document.querySelector('[data-show-hidden]');
 const markError = document.querySelector('.mark-error');
+const levels = document.querySelector('.deck .levels');
 // The review tab owns the URL and the arrow keys only while it is open (#2182).
 const onTab = () => !main.closest('.tab').hidden;
 
+let all = [];
+// The deck the arrows step through: every card, or one level's when a level is picked (#2589).
 let reviews = [];
+let level = null;
 let loaded = false;
 let index = 0;
 let shown = null;
@@ -30,15 +34,31 @@ const folded = new Set();
 const fragment = () => decodeURIComponent(location.hash.slice(1));
 const address = hash => `#${encodeURIComponent(hash)}`;
 
-// Flags filed by one issue's or pull request's agent ride that one pull request.
-const unmarked = review => !(review.reviewed || review.pending);
+const narrow = () => {
+  reviews = level === null ? all : all.filter(review => Number(review.level) === level);
+};
+
+const levelButton = (label, value) => {
+  const button = Object.assign(document.createElement('button'), { type: 'button', textContent: label });
+  button.setAttribute('aria-pressed', String(level === value));
+  button.addEventListener('click', () => pick(level === value ? null : value));
+  return button;
+};
+
+const filters = () => {
+  const present = [...new Set(all.map(review => Number(review.level)))].sort((a, b) => a - b);
+  levels.replaceChildren(...(present.length === 0 ? [] : [levelButton('All', null)]), ...present.map(value => levelButton(`L${value}`, value)));
+};
+
+// Flags filed by one issue's or pull request's agent ride that one pull request, whatever their level.
 const siblings = review =>
-  /^(?:issue|pr) #\d+$/.test(review.source ?? '') && unmarked(review)
-    ? reviews.filter(other => other.source === review.source && unmarked(other)).map(other => other.hash)
+  /^(?:issue|pr) #\d+$/.test(review.source ?? '') && !done(review)
+    ? all.filter(other => other.source === review.source && !done(other)).map(other => other.hash)
     : [];
 
 const show = () => {
   shown = reviews[index]?.hash ?? null;
+  filters();
   if (shown !== null && onTab() && fragment() !== shown) {
     history.replaceState(null, '', address(shown));
   }
@@ -101,7 +121,24 @@ const move = delta => {
   show();
 };
 
+const pick = value => {
+  level = value;
+  narrow();
+  const at = reviews.findIndex(review => review.hash === shown);
+  index = at === -1 ? 0 : at;
+  const hash = reviews[index]?.hash;
+  if (hash !== undefined && hash !== fragment()) {
+    history.pushState(null, '', address(hash));
+  }
+  show();
+};
+
 const follow = () => {
+  const inDeck = reviews.some(review => review.hash === fragment());
+  if (level !== null && !inDeck && all.some(review => review.hash === fragment())) {
+    level = null;
+    narrow();
+  }
   const at = reviews.findIndex(review => review.hash === fragment());
   if (at !== -1 && at !== index) {
     index = at;
@@ -111,18 +148,19 @@ const follow = () => {
 globalThis.addEventListener('popstate', follow);
 globalThis.addEventListener('hashchange', follow);
 
-const load = async () => {
+const load = async (prefer = null) => {
   const answer = await fetch('/api/reviews');
   const body = await answer.json();
   if (!answer.ok) {
     throw new Error(body.error ?? `the review list answered ${answer.status}`);
   }
-  reviews = order(body);
+  all = order(body);
+  narrow();
   loaded = true;
   diffs = new Map();
   merges = new Map();
   asked.clear();
-  const kept = reviews.findIndex(review => review.hash === (shown ?? fragment()));
+  const kept = reviews.findIndex(review => review.hash === (prefer ?? shown ?? fragment()));
   index = step(kept === -1 ? index : kept, 0, reviews.length);
   show();
 };
@@ -202,10 +240,13 @@ main.addEventListener('click', async event => {
   }
   button.disabled = true;
   markError.hidden = true;
+  const marked = button.dataset.markAll === undefined ? [button.dataset.mark] : button.dataset.markAll.split(',');
+  const fresh = review => !(done(review) || marked.includes(review.hash));
+  const next = reviews.slice(index + 1).find(fresh) ?? reviews.find(fresh);
   const where =
     button.dataset.markAll === undefined
       ? `/api/reviews/${encodeURIComponent(button.dataset.mark)}/reviewed`
-      : `/api/reviews/reviewed?hashes=${button.dataset.markAll.split(',').map(encodeURIComponent).join(',')}`;
+      : `/api/reviews/reviewed?hashes=${marked.map(encodeURIComponent).join(',')}`;
   const answer = await fetch(where, { method: 'POST' }).catch(() => undefined);
   if (!answer?.ok) {
     const body = await answer?.json().catch(() => ({}));
@@ -215,7 +256,7 @@ main.addEventListener('click', async event => {
     button.disabled = false;
     return;
   }
-  await load();
+  await load(next?.hash ?? null);
 });
 
 mountPane(document.querySelector('.mod-pane'), { statusCell: document.querySelector('.status-bar') });

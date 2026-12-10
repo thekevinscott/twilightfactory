@@ -1,3 +1,5 @@
+export const done = review => Boolean(review.reviewed || review.pending);
+
 // One pull request's flags sit together (#2590). A flag names its writer, `issue #N` or `pr #N`, and every flag of one
 // pull request shares it.
 const group = review => review.source || review.pr?.number || review.commit || review.hash;
@@ -10,12 +12,12 @@ const byFlag = (a, b) => Number(a.level) - Number(b.level) || newest(a, b);
 export const order = reviews => {
   const groups = new Map();
   for (const review of reviews) {
-    const key = `${Boolean(review.reviewed)}\u0000${group(review)}`;
+    const key = `${done(review)}\u0000${group(review)}`;
     groups.set(key, [...(groups.get(key) ?? []), review]);
   }
   return [...groups.values()]
     .map(flags => flags.sort(byFlag))
-    .sort((a, b) => Number(Boolean(a[0].reviewed)) - Number(Boolean(b[0].reviewed)) || byFlag(a[0], b[0]))
+    .sort((a, b) => Number(done(a[0])) - Number(done(b[0])) || byFlag(a[0], b[0]))
     .flat();
 };
 
