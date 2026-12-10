@@ -47,7 +47,7 @@ const repos = () => {
   return { dir, origin, checkout, head };
 };
 
-// GitHub's answers: one open pull request, and a first ruleset read that answers after eight seconds.
+// GitHub's answers: one open pull request, and a first ruleset read that answers after fourteen seconds.
 const fixture = (dir: string, head: string) => {
   const root = path.join(dir, 'fixture');
   const api = path.join(root, 'api.github.com');
@@ -67,7 +67,7 @@ const fixture = (dir: string, head: string) => {
     },
   ]);
   json(path.join(repo, 'issues.json'), []);
-  json(path.join(repo, 'rulesets@1~8000.json'), []);
+  json(path.join(repo, 'rulesets@1~14000.json'), []);
   json(path.join(repo, 'rulesets@2.json'), []);
   const conflicts = 'Conflicts';
   json(path.join(api, `graphql#${conflicts}.json`), {
@@ -96,7 +96,8 @@ test("A train tick whose ruleset read answers after its bound pushes nothing, an
     ...process.env,
     ...proxyEnv(fixture(dir, head), requests.log),
     GH_TOKEN: 'gho_train_tick_late',
-    TF_TRAIN_TICK_MS: '2000',
+    // A tick here takes about two seconds, and one past its bound pushes nothing (#2384), so the bound leaves room.
+    TF_TRAIN_TICK_MS: '6000',
     TF_GITHUB_STALL_MS: '1000',
     TF_REFRESH_MS: '200',
     TF_WATCH_MS: HOUR_MS,
