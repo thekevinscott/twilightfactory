@@ -112,6 +112,14 @@ export const startProxy = async ({ mode = 'replay', recordings, refuse }: { mode
     return { session, request };
   };
 
+  // 000: a server that never answers; `~<ms>`: one that answers late.
+  const answerTime = ({ status, delay }: { status: number; delay: number }) =>
+    new Promise<void>(resolve => {
+      if (status !== 0) {
+        setTimeout(resolve, delay);
+      }
+    });
+
   if (mode === 'replay') {
     await server.forAnyRequest().thenCallback(async req => {
       const { session, request } = (await record(req)) ?? {};
@@ -119,11 +127,7 @@ export const startProxy = async ({ mode = 'replay', recordings, refuse }: { mode
       if (!found) {
         return { statusCode: 502, body: `no fixture for ${req.url}` };
       }
-      if (found.status === 0) {
-        return new Promise<never>(() => {
-          /* 000: a server that never answers */
-        });
-      }
+      await answerTime(found);
       // As GitHub does: a fixture whose `etag` header matches answers 304 with no body.
       if (found.headers.etag !== undefined && found.headers.etag === request?.ifNoneMatch) {
         return { statusCode: 304, headers: found.headers };
