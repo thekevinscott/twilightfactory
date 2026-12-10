@@ -5,7 +5,7 @@
  */
 import { test } from 'curtaincall/vitest';
 import { describe, expect, vi } from 'vitest';
-import { branch, commitOn, contains, env, fixture, moveMain, opened, pushed, pushTrain, repo, TRAIN_PR, trainRepo } from './train-harness.ts';
+import { branch, commitOn, contains, env, fixture, moveMain, opened, otherTrains, pushed, pushTrain, repo, TRAIN_PR, trainRepo } from './train-harness.ts';
 
 type Logged = ReturnType<typeof requestLog>[number];
 
@@ -139,8 +139,8 @@ describe('A feeder pushed mid-train', () => {
   }, 45_000);
 
   /**
-   * Of a failed train of three, #15 pushes. #12 and #18 still split onto fix trains of their own, neither carrying #15,
-   * and only then is `train` rebuilt from main with #15's new head alone (#2379, #1975).
+   * Of a failed train of three, #15 pushes. #12 and #18 still split onto `split-40-a` and `split-40-b`, and no train
+   * carries #15. Only then is `train` rebuilt from main with #15's new head alone (#2379, #1975).
    */
   test('It still splits the other riders of a failed train when one pushes, then rebuilds with the pushed one', async ({ terminal }) => {
     const { cwd, origin, main, heads } = trainRepo([12, 15, 18]);
@@ -154,8 +154,8 @@ describe('A feeder pushed mid-train', () => {
       env,
     });
 
-    const twelve = await pushed(origin, 'train-fix-12');
-    const eighteen = await pushed(origin, 'train-fix-18');
+    const twelve = await pushed(origin, 'split-40-a');
+    const eighteen = await pushed(origin, 'split-40-b');
     expect([contains(origin, headOf(heads, 12), twelve), contains(origin, headOf(heads, 15), twelve), contains(origin, headOf(heads, 18), twelve)]).toEqual([
       true,
       false,
@@ -174,7 +174,7 @@ describe('A feeder pushed mid-train', () => {
       contains(origin, headOf(heads, 12), rebuilt),
       contains(origin, headOf(heads, 18), rebuilt),
     ]).toEqual([true, true, false, false]);
-    expect(branch(origin, 'train-fix-15')).toBe('');
+    expect(otherTrains(origin)).toEqual(['split-40-a', 'split-40-b']);
   }, 45_000);
 });
 
@@ -184,8 +184,8 @@ describe('A feeder pushed mid-train', () => {
  */
 describe('A feeder closed mid-train', () => {
   /**
-   * Of a failed train of #12, #15 and #18, #15 closes. #12 and #18 split onto fix trains without it, and `train` is
-   * then rebuilt from main with only #21, which waited off it (#2379, #1975).
+   * Of a failed train of #12, #15 and #18, #15 closes. #12 and #18 split onto `split-40-a` and `split-40-b` without it,
+   * no train holds #15, and `train` is then rebuilt from main with only #21, which waited off it (#2379, #1975).
    */
   test('It splits a failed train without its closed rider and rebuilds once every rider has left', async ({ terminal }) => {
     const { cwd, origin, main, heads } = trainRepo([12, 15, 18, 21]);
@@ -194,8 +194,8 @@ describe('A feeder closed mid-train', () => {
     const requests = await proxyRequests();
     await startTf(terminal, { fixture: fixture(heads, { train, failed: '2099-01-01T01:00:00Z', closed: [15] }), log: requests.log, cwd, env });
 
-    const twelve = await pushed(origin, 'train-fix-12');
-    const eighteen = await pushed(origin, 'train-fix-18');
+    const twelve = await pushed(origin, 'split-40-a');
+    const eighteen = await pushed(origin, 'split-40-b');
     expect([contains(origin, headOf(heads, 12), twelve), contains(origin, headOf(heads, 15), twelve), contains(origin, headOf(heads, 18), twelve)]).toEqual([
       true,
       false,
@@ -209,6 +209,6 @@ describe('A feeder closed mid-train', () => {
 
     const rebuilt = await pushed(origin, 'train', head => head !== train);
     expect([main, ...[21, 12, 15, 18].map(pull => headOf(heads, pull))].map(sha => contains(origin, sha, rebuilt))).toEqual([true, true, false, false, false]);
-    expect(branch(origin, 'train-fix-15')).toBe('');
+    expect(otherTrains(origin)).toEqual(['split-40-a', 'split-40-b']);
   }, 45_000);
 });

@@ -13,18 +13,18 @@ import { branchHead, buildBranch, feeder, github, landOnMain, repos, runLoop, tr
  */
 test('Under merge = train, a tick starts no train run while another train run waits for a runner', async () => {
   const { origin, author, checkout, heads } = repos([12, 15]);
-  const behind = buildBranch(author, 'train-fix-12', [12], heads);
-  const queued = buildBranch(author, 'train-fix-15', [15], heads);
+  const behind = buildBranch(author, 'split-40-a', [12], heads);
+  const queued = buildBranch(author, 'split-40-b', [15], heads);
   landOnMain(author);
   const fixture = github([
     feeder(12, heads[12] ?? ''),
     feeder(15, heads[15] ?? ''),
-    { number: 41, ref: 'train-fix-12', sha: behind, autoMerge: true, conflicting: true },
-    { number: 42, ref: 'train-fix-15', sha: queued, autoMerge: true },
+    { number: 41, ref: 'split-40-a', sha: behind, autoMerge: true, conflicting: true },
+    { number: 42, ref: 'split-40-b', sha: queued, autoMerge: true },
   ]);
   fixture.runs(behind, trainRun(9, behind, 'success'));
   fixture.runs(queued, trainRun(10, queued, null, 'queued'));
   const loop = await runLoop(checkout, fixture.dir);
   await expect.poll(loop.ticks, { timeout: 30_000 }).toBeGreaterThanOrEqual(6);
-  expect(branchHead(origin, 'train-fix-12')).toBe(behind);
+  expect(branchHead(origin, 'split-40-a')).toBe(behind);
 }, 90_000);
