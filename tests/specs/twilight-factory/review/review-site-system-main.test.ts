@@ -1,6 +1,6 @@
 /**
- * The system canvas's `main` card shows main's state as tf derives it, the same one the pane shows (#2408). Under trains
- * that is always passing (#1924), but without trains tf tests main itself and a run can fail.
+ * The system canvas's `main` card shows main's state as tf derives it, the same one the pane shows (#2408). tf tests
+ * main itself, with or without trains (#2463), so a run can fail.
  */
 import { type ChildProcess, spawn } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
