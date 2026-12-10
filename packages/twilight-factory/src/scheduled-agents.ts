@@ -9,6 +9,7 @@ import { type GitHub, git, pushed } from './implementors/action.js';
 import { type AgentTarget, agentStep } from './implementors/agent.js';
 import type { Input } from './current-state.js';
 import { writeMergedBrief } from './merged-brief.js';
+import { dispatchInput, dispatchInputs, dispatchRun } from './scheduled-dispatch.js';
 import { fileReportedIssues, REPORTED_ISSUES_DIR } from './reported-issues.js';
 
 // An agent in agents/<name>/ that tf starts on its cron (packages/state-machines/scheduled/README.md).
@@ -30,6 +31,7 @@ export interface ScheduledAgent {
   model?: string | undefined;
   // Off until Kevin turns it on: its cron starts no run, though a run asked for now still starts (#2347).
   active?: false | undefined;
+  dispatch?: Record<string, string> | undefined;
 }
 
 export const SCHEDULED_STATE_FILE = '.state/scheduled/agent.json';
@@ -43,7 +45,7 @@ const readJson = <T>(file: string) =>
 
 export const scheduledAgents = async (cwd: string): Promise<ScheduledAgent[]> => {
   const rows = await database(cwd).query(
-    'SELECT name, cron, label, runs, workflow, trains, while_failing, merged, model, active FROM scheduled WHERE disabled = 0 ORDER BY name',
+    'SELECT name, cron, label, runs, workflow, trains, while_failing, merged, model, active, dispatch FROM scheduled WHERE disabled = 0 ORDER BY name',
   );
   return rows.map(row => ({
     name: String(row.name),
@@ -56,6 +58,7 @@ export const scheduledAgents = async (cwd: string): Promise<ScheduledAgent[]> =>
     merged: row.merged === 1 ? true : undefined,
     model: typeof row.model === 'string' ? row.model : undefined,
     active: row.active === 0 ? false : undefined,
+    dispatch: dispatchInputs(row.dispatch),
   }));
 };
 
@@ -64,7 +67,7 @@ export const scheduledAgentPrompt = async (cwd: string, name: string) => {
   const [row] = await database(cwd).query('SELECT label FROM scheduled WHERE name = ?', [name]);
   const brief = await readFile(path.join(cwd, 'agents', name, 'system.md'), 'utf8');
   return [
-    `You are the scheduled agent \`${name}\`. tf starts you on the cron in \`agents/${name}/agent.json\`.`,
+    `You are the scheduled agent \`${name}\`. tf starts you as \`agents/${name}/agent.json\` says.`,
     '',
     `You are in your own worktree, on branch \`${scheduledBranch(name)}\`, fresh from main. Commit what you change there; tf pushes it and opens a pull request with auto-merge on.`,
     `To report something you can't fix, write one markdown file per finding under \`${REPORTED_ISSUES_DIR}/\` in this worktree: the title on its first line, the body after. Once you finish, tf files each as an issue labeled \`${row?.label ?? name}\`. Never call GitHub yourself.`,
@@ -144,7 +147,7 @@ const fetchRuns = async ({ github, repo }: ScheduledContext, dir: string, { runs
 const DAY_AND_AN_HOUR_MS = 25 * 60 * 60_000;
 
 // `last` is the fire the previous run answered; with none, the brief covers the day before this fire.
-const newRun = async (context: ScheduledContext, agent: ScheduledAgent, dir: string, branch: string, due: string, last: string | undefined) => {
+const newRun = async (context: ScheduledContext, agent: ScheduledAgent, dir: string, branch: string, due: string, last: string | undefined, run?: number) => {
   const { cwd } = context;
   await git(cwd, 'fetch', '-q', 'origin', 'main').catch(() => undefined);
   await ensureWorktree(cwd, dir, branch, 'main');
@@ -159,7 +162,7 @@ const newRun = async (context: ScheduledContext, agent: ScheduledAgent, dir: str
   if (agent.merged) {
     await writeMergedBrief(context.github, context.repo, dir, last ?? new Date(Date.parse(due) - DAY_AND_AN_HOUR_MS).toISOString());
   }
-  await writeFile(path.join(dir, SCHEDULED_STATE_FILE), `${JSON.stringify({ state: 'not-started', tries: 0, due })}\n`);
+  await writeFile(path.join(dir, SCHEDULED_STATE_FILE), `${JSON.stringify({ state: 'not-started', tries: 0, due, run })}\n`);
 };
 
 const reportedRun = (agent: ScheduledAgent, due: string | undefined) => `the scheduled agent \`${agent.name}\`, on its run due ${due ?? 'now'}`;
@@ -207,7 +210,9 @@ export const scheduledStep = async (context: ScheduledContext, agent: ScheduledA
   const stateFile = await readJson<ScheduledStateFile>(path.join(dir, SCHEDULED_STATE_FILE));
   const isRunning = await running(context, dir, branch, stateFile);
   const failing = !(isRunning || agent.runWhileFailing) && (await context.failing());
+  const dispatch = agent.dispatch && !isRunning ? await dispatchInput(context, agent, stateFile, now) : undefined;
   const state = scheduledState({
+    dispatch,
     cron: agent.cron,
     running: isRunning,
     due: stateFile?.due,
@@ -217,8 +222,12 @@ export const scheduledStep = async (context: ScheduledContext, agent: ScheduledA
     active: agent.active !== false,
     requested: stateFile !== undefined && stateFile.due === undefined,
   });
+  if (state === 'DISPATCH' && dispatch) {
+    await dispatchRun(context, agent, { dir, branch, file: SCHEDULED_STATE_FILE }, stateFile, dispatch, now);
+  }
   if (state === 'NEW_RUN') {
-    await newRun(context, agent, dir, branch, latestFire(agent.cron, now), stateFile?.due);
+    const due = dispatch ? (stateFile?.due ?? new Date(now).toISOString()) : latestFire(agent.cron, now);
+    await newRun(context, agent, dir, branch, due, stateFile?.due, dispatch?.latest?.id);
   }
   if (state !== 'AGENT') {
     return state;
@@ -260,7 +269,7 @@ export const listScheduledAgents = async (root: string, now = Date.now()): Promi
   const rows = await database(root).query('SELECT name, cron, active FROM scheduled WHERE disabled = 0 ORDER BY name');
   return rows.map(row => {
     const [name, cron] = [String(row.name), String(row.cron)];
-    return { name, cron, next: fire(nextFire, cron, now), active: row.active !== 0 };
+    return { name, cron, next: cron ? fire(nextFire, cron, now) : undefined, active: row.active !== 0 };
   });
 };
 
