@@ -21,7 +21,7 @@ export interface ScheduledAgent {
   runs?: number | undefined;
   // The workflow those runs come from, when not tests.yml (#1682).
   workflow?: string | undefined;
-  // Fetch the runs from train and train-fix-* instead of main, as nothing runs on main under trains (#2087).
+  // Fetch the runs from train and the other trains instead of main, as nothing runs on main under trains (#2087).
   trains?: true | undefined;
   // Runs while main's tests are failing; by default its fire waits until main is green (#1625).
   runWhileFailing?: true | undefined;

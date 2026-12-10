@@ -174,6 +174,7 @@ export {
   trainRuns,
   runKind,
   tested,
+  isTrainBranch,
   waitingForRunner,
   WORKFLOW,
 } from './runs.js';

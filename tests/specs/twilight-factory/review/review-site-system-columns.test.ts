@@ -1,6 +1,6 @@
 /**
  * The system canvas reads left to right the way work flows (#2210): the queued pull requests no train has taken on
- * the left, the trains in the middle with `train` above its fix trains, and `main` on the right.
+ * the left, the trains in the middle with `train` above the other trains, and `main` on the right.
  */
 import { type ChildProcess, spawn } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
@@ -36,7 +36,7 @@ const serve = (cwd: string) => {
   });
 };
 
-// The main train with one rider, one fix train with its culprit, and one pull request queued.
+// The main train with one rider, one split half with its culprit, and one pull request queued.
 const SYSTEM = {
   lanes: [
     {
@@ -47,7 +47,7 @@ const SYSTEM = {
       riders: [{ number: 11, title: 'Add the first rider', url: `${REPO}/pull/11` }],
     },
     {
-      branch: 'train-fix-16',
+      branch: 'split-19-a',
       number: 21,
       url: `${REPO}/pull/21`,
       state: 'failed',
@@ -68,7 +68,7 @@ const box = async (page: Page, selector: string) => {
 /** Each part of the system sits in its own column, in the order a pull request moves through them. */
 describe('The system canvas columns', () => {
   /** Queued, then the trains stacked with `train` on top, then main, left to right. */
-  test('Queued, trains and main sit left to right, with the main train above its fix trains', async () => {
+  test('Queued, trains and main sit left to right, with the main train above the other trains', async () => {
     const cwd = gitRepo();
     writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
     const url = await serve(cwd);
@@ -80,7 +80,7 @@ describe('The system canvas columns', () => {
 
     const queued = await box(page, 'section.apart');
     const train = await box(page, 'section.lane[data-branch="train"]');
-    const fix = await box(page, 'section.lane[data-branch="train-fix-16"]');
+    const fix = await box(page, 'section.lane[data-branch="split-19-a"]');
 
     expect(queued.x + queued.width).toBeLessThanOrEqual(train.x);
     expect(await page.locator('section.main').count()).toBe(1);

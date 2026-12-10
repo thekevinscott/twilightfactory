@@ -82,14 +82,14 @@ const run = (sha: string, status: string, conclusion: string | null) => ({
   ],
 });
 
-// Open pull requests #11 to #14: #11 and #12 ride train, whose tests run, and #13 rides train-fix-13, whose tests
-// failed. Every answer carries an ETag, as GitHub's do, so an unchanged REST read answers 304 and costs nothing.
+// Open pull requests #11 to #14: #11 and #12 ride train, whose tests run, and #13 rides split-19-a, a half of failed
+// train #19, whose tests failed. Every answer carries an ETag, as GitHub's do, so an unchanged REST read answers 304 and costs nothing.
 // With `mainMoved`, main gains a commit after both trains were built, so #13's lone failed fix train is behind it.
 const setUp = (mainMoved: boolean) => {
   const cwd = gitRepo(REPO);
   const heads = Object.fromEntries([11, 12, 13, 14].map(number => [number, head(cwd, number)]));
   const train = trainBranch(cwd, 'train', [heads[11] ?? '', heads[12] ?? '']);
-  const fix = trainBranch(cwd, 'train-fix-13', [heads[13] ?? '']);
+  const fix = trainBranch(cwd, 'split-19-a', [heads[13] ?? '']);
   if (mainMoved) {
     git(cwd, 'checkout', '-q', 'main');
     git(cwd, 'commit', '-q', '--allow-empty', '-m', 'main moves on');
@@ -110,10 +110,10 @@ const setUp = (mainMoved: boolean) => {
   answer(`${repo}/pulls`, [
     ...Object.entries(titles).map(([number, title]) => pull(Number(number), title, `issue-${number}`, heads[Number(number)] ?? '')),
     pull(20, 'Train', 'train', train),
-    pull(21, 'Fix train train-fix-13', 'train-fix-13', fix),
+    pull(21, 'Split of #19, half a', 'split-19-a', fix),
   ]);
   const details = Object.fromEntries(
-    [...Object.entries(titles), ['20', 'Train'], ['21', 'Fix train train-fix-13']].map(([number, title]) => [
+    [...Object.entries(titles), ['20', 'Train'], ['21', 'Split of #19, half a']].map(([number, title]) => [
       `pr${number}`,
       { number: Number(number), title, body: '', mergeable: 'MERGEABLE', closingIssuesReferences: { nodes: [] } },
     ]),
