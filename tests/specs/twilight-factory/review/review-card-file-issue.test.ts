@@ -1,7 +1,7 @@
 /**
  * A review card offers File an issue beside Mark reviewed, so Kevin can disagree with a flag from the card, and Mark
- * reviewed says what marking records (#2591). Run in Chromium against a review server that reads through tf's loop,
- * with GitHub faked by the test proxy.
+ * reviewed says what marking records (#2591). File an issue asks what Kevin wants changed before it files (#2609).
+ * Run in Chromium against a review server that reads through tf's loop, with GitHub faked by the test proxy.
  */
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
@@ -67,18 +67,49 @@ const openSite = async () => {
   return { log, page };
 };
 
-/** File an issue opens one issue that quotes the flag and names its hash, then marks the flag reviewed. */
-test('Clicking File an issue on a review card creates one issue quoting the flag and its hash, and marks the card reviewed', async () => {
-  const { log, page } = await openSite();
+const issuesCreated = (log: string) =>
+  requestLog(loopLog(log)).filter(({ method, url }) => method === 'POST' && url.endsWith('/repos/thekevinscott/twilightfactory/issues'));
 
-  const file = page.getByRole('button', { name: 'File an issue' });
-  expect(await file.count()).toBe(1);
-  await file.click();
+/**
+ * File an issue alone files nothing: it opens a text box on the card for what Kevin wants changed, and Esc or Cancel
+ * closes it, so no agent starts on an issue that holds only the flag (#2609).
+ */
+test('Clicking File an issue opens a text box and files nothing, and Esc or Cancel closes it', async () => {
+  const { log, page } = await openSite();
+  const box = page.locator('article.card textarea');
+
+  await page.getByRole('button', { name: 'File an issue' }).click();
+  expect(await box.count()).toBe(1);
+  await box.press('Escape');
+  await box.waitFor({ state: 'detached', timeout: WAIT_MS });
+
+  await page.getByRole('button', { name: 'File an issue' }).click();
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  await box.waitFor({ state: 'detached', timeout: WAIT_MS });
+
+  expect(issuesCreated(log)).toHaveLength(0);
+  expect(await page.locator('article.card .status', { hasText: 'marked reviewed' }).count()).toBe(0);
+}, 45_000);
+
+/**
+ * Submitting the box files one issue led by Kevin's text, above the quoted flag and its hash, then marks the card
+ * reviewed. Submitting it empty files nothing (#2591, #2609).
+ */
+test('Typing in File an issue and submitting creates one issue led by that text, quoting the flag and its hash, and marks the card reviewed', async () => {
+  const { log, page } = await openSite();
+  const ask = 'Thirty seconds is too short for the budget specs.';
+
+  await page.getByRole('button', { name: 'File an issue' }).click();
+  await page.getByRole('button', { name: 'Submit' }).click();
+  expect(await page.locator('article.card textarea').count()).toBe(1);
+  await page.locator('article.card textarea').fill(ask);
+  await page.getByRole('button', { name: 'Submit' }).click();
   await page.locator('article.card .status', { hasText: 'marked reviewed' }).waitFor({ timeout: WAIT_MS });
 
-  const created = requestLog(loopLog(log)).filter(({ method, url }) => method === 'POST' && url.endsWith('/repos/thekevinscott/twilightfactory/issues'));
+  const created = issuesCreated(log);
   expect(created).toHaveLength(1);
   const body = String(JSON.parse(created[0]?.body ?? '{}').body ?? '');
+  expect(body.startsWith(ask)).toBe(true);
   expect(body).toContain(COMMENT);
   expect(body).toContain(HASH);
   expect(await page.getByRole('button', { name: 'File an issue' }).count()).toBe(0);
