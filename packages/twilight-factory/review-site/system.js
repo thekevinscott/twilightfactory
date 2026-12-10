@@ -68,34 +68,21 @@ const LINE_PX = 16;
 
 const clamp = scale => Math.min(MAX_SCALE, Math.max(MIN_SCALE, scale));
 
-// Pans and zooms `canvas` inside `view` like a Figma canvas. Pan and zoom live only on screen. With `fit`, the canvas
-// shrinks to the view's width until the reader pans or zooms, so nothing starts off the page (#2567).
-export const mountCanvas = (view, { fit = false } = {}) => {
+// Pans and zooms `canvas` inside `view` like a Figma canvas. Pan and zoom live only on screen.
+export const mountCanvas = view => {
   const canvas = Object.assign(document.createElement('div'), { className: 'canvas' });
   view.replaceChildren(canvas);
   let x = 0;
   let y = 0;
   let scale = 1;
-  let fitting = fit;
   const draw = () => {
     canvas.style.transform = `translate(${x}px, ${y}px) scale(${scale})`;
-  };
-  const refit = () => {
-    const room = view.clientWidth;
-    if (!fitting || room === 0 || canvas.offsetWidth === 0) {
-      return;
-    }
-    x = 0;
-    y = 0;
-    scale = clamp(Math.min(1, room / canvas.offsetWidth));
-    draw();
   };
   const local = (clientX, clientY) => {
     const box = view.getBoundingClientRect();
     return { px: clientX - box.left, py: clientY - box.top };
   };
   const zoomAt = (px, py, wanted) => {
-    fitting = false;
     const next = clamp(wanted);
     x = px - ((px - x) * next) / scale;
     y = py - ((py - y) * next) / scale;
@@ -144,7 +131,6 @@ export const mountCanvas = (view, { fit = false } = {}) => {
       zoomAt(mid.px, mid.py, (pinch.scale * distance) / pinch.distance);
       return;
     }
-    fitting = false;
     x += event.clientX - last.x;
     y += event.clientY - last.y;
     draw();
@@ -159,17 +145,24 @@ export const mountCanvas = (view, { fit = false } = {}) => {
   view.addEventListener('pointerup', release);
   view.addEventListener('pointercancel', release);
   draw();
-  if (fit) {
-    // A mutation answers before the next paint, so a redraw never shows a frame at the old size.
-    new MutationObserver(refit).observe(canvas, { childList: true, subtree: true });
-    new ResizeObserver(refit).observe(view);
-  }
   return canvas;
 };
 
+// A redraw keeps the lanes scrolled where the reader left them.
+const redraw = (board, html) => {
+  const scrolled = board.querySelector('.trains')?.scrollTop ?? 0;
+  board.innerHTML = html;
+  const trains = board.querySelector('.trains');
+  if (trains) {
+    trains.scrollTop = scrolled;
+  }
+};
+
 // The loop answers from what it holds, so a poll sends nothing to GitHub.
+// The tab is a fixed layout that fills its width, with no pan or zoom (#2633); only the lanes scroll.
 export const mountSystem = (view, { pollMs = 3000 } = {}) => {
-  const main = mountCanvas(view, { fit: true });
+  const main = Object.assign(document.createElement('div'), { className: 'board' });
+  view.replaceChildren(main);
   // An unchanged answer leaves the DOM alone, so a poll never detaches the elements a reader or a test is holding.
   let drawn;
   const show = text => {
@@ -185,7 +178,7 @@ export const mountSystem = (view, { pollMs = 3000 } = {}) => {
     const html = systemView(body);
     if (html !== drawn) {
       const before = drawn === undefined || still() ? undefined : snapshot(main);
-      main.innerHTML = html;
+      redraw(main, html);
       drawn = html;
       if (before) {
         animate(main, before);
