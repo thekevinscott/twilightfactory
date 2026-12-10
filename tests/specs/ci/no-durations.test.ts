@@ -19,6 +19,12 @@ describe('CI keeps no spec durations', () => {
     expect(steps.filter(step => step.run?.includes('test-durations') || step.with?.path?.includes('test-durations'))).toEqual([]);
   });
 
+  /** Kevin never asked for the median report, so CI no longer runs it (#2454). It moved here with the duration spec's removal. */
+  test('CI runs no median job', () => {
+    const { jobs } = parse(read('.github/workflows/tests.yml'));
+    expect(Object.keys(jobs)).not.toContain('median');
+  });
+
   /** Vitest splits specs its own way, so the duration sequencer and its script are gone. */
   test('Vitest uses its default sequencer, and the durations script is gone', () => {
     expect(read('tests/vitest.config.ts')).not.toMatch(/DurationSequencer/);

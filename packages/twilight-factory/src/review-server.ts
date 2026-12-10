@@ -8,7 +8,9 @@ import { loadConfig } from './config.js';
 import { githubRepo } from './github-repo.js';
 
 const MARK = 'x-tf-review';
-const FIRST_PORT = 41_000;
+// Below Linux's range for outgoing connections (32768 up), where a connection on a busy machine could already hold it
+// (#2442), and above the loop's ports (loop-port.ts).
+const FIRST_PORT = 30_000;
 const PORTS = 1000;
 
 // The port comes from the checkout, so every session of one checkout finds the server another started.
