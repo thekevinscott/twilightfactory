@@ -27,8 +27,12 @@ export const registerStateCommands = (program: Command) => {
     .description('print one issue with its body and comments, changing nothing')
     .requiredOption('--json', 'as JSON')
     .action(async (number: string) => {
-      const { loopIssue } = await import('./loop-asks.js');
-      process.stdout.write(`${JSON.stringify(await loopIssue(process.cwd(), Number(number)), null, 2)}\n`);
+      const [{ loopIssue }, { printMissing, targetNumber }] = await Promise.all([import('./loop-asks.js'), import('./missing.js')]);
+      try {
+        process.stdout.write(`${JSON.stringify(await loopIssue(process.cwd(), targetNumber('issue', number)), null, 2)}\n`);
+      } catch (error) {
+        printMissing(error);
+      }
     });
 
   program
