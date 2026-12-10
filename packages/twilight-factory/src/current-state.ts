@@ -28,7 +28,16 @@ const warningsFor = async (first: Input, state: string, head: string) => {
   return refused ? { dispatchFailed: true as const } : {};
 };
 
-type MainType = 'main.run' | 'main.green_run' | 'main.completed_run' | 'main.head' | 'main.red_issues' | 'main.fix_passed' | 'main.dispatch_failed';
+type MainType =
+  | 'main.run'
+  | 'main.green_run'
+  | 'main.completed_run'
+  | 'main.head'
+  | 'main.red_issues'
+  | 'main.fix_passed'
+  | 'main.dispatch_failed'
+  | 'runs.newest'
+  | 'runs.ci';
 export type Input = <K extends MainType>(type: K) => Promise<gh.GHEvents[K]>;
 
 // Each input is the first event of its type. A failed read rejects, so the status shows the error.
@@ -149,6 +158,16 @@ export const mainInputs = (shared: GitHub, repo: string, interval: number, chang
 };
 
 export type MainInputs = ReturnType<typeof mainInputs>;
+
+// Main's last completed tests run failed (#1935). tf files no red issue since #1809.
+// Under trains tf runs no tests on main (#1924), so its last run is stale and main counts as passing (#1956).
+export const mainFailing = async (first: Input, train = false) => {
+  if (train) {
+    return false;
+  }
+  const run = await first('main.completed_run');
+  return run !== null && run.conclusion !== 'success';
+};
 
 const decide = async (first: Input) => {
   // Asked with main.run so both pick from one listing of the runs, which takes GitHub about 2s (#1223).

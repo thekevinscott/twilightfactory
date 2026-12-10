@@ -2,7 +2,8 @@
  * A scheduled agent can have tf dispatch a workflow for it instead of firing on a cron (#2643). The tests-flaky agent
  * runs the suite n times this way: tf dispatches flaky.yml once at least a day has passed since its last run and no CI
  * run has started or finished in the last 30 minutes, so it never competes with real work. Each spec runs `tf run` on a
- * repo of its own and reads the dispatches it sends.
+ * repo of its own and reads the dispatches it sends. Its inputs come from gh's watch of the repository's runs, so a tick
+ * sends no read of its own (#2652).
  */
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs';
@@ -56,6 +57,7 @@ const fixture = ({ flaky, ci }: { flaky: number; ci: number }) => {
     [`${API}/actions/workflows/flaky.yml/runs.json`]: listing([flakyRun]),
     [`${API}/actions/workflows/train-tests.yml/runs.json`]: listing([ciRun]),
     [`${API}/actions/workflows/pr-tests.yml/runs.json`]: listing([]),
+    [`${API}/actions/runs.json`]: listing([ciRun, flakyRun].toSorted((a, b) => b.created_at.localeCompare(a.created_at))),
     [`${API}/actions/runs/9/jobs.json`]: { total_count: 0, jobs: [] },
     [`${API}/actions/workflows/flaky.yml/dispatches.204.json`]: {},
   };
@@ -96,9 +98,17 @@ const loop = async (fixtureDir: string) => {
   const requests = () => requestLog(log);
   return {
     dispatches: () => requests().filter(({ method, url }) => method === 'POST' && url.endsWith('/actions/workflows/flaky.yml/dispatches')),
-    flakyReads: () => requests().filter(({ method, url }) => method === 'GET' && url.includes('/actions/workflows/flaky.yml/runs')),
+    // The flaky run's listing, read directly or as the repository's runs.
+    runReads: () => requests().filter(({ method, url }) => method === 'GET' && RUN_LISTING.test(url)),
+    // A run listing read on a tick rather than by gh's watch, which marks its own requests as events.
+    plainRunReads: () =>
+      requests()
+        .filter(({ method, url, headers }) => method === 'GET' && RUN_LISTING.test(url) && headers['x-tf-path'] !== 'event')
+        .map(({ url }) => url),
   };
 };
+
+const RUN_LISTING = /\/actions\/(?:runs|workflows\/[^/]+\/runs)(?:\?|$)/;
 
 const poll = { timeout: 30_000, interval: 100 };
 
@@ -106,24 +116,31 @@ const poll = { timeout: 30_000, interval: 100 };
 describe('A scheduled agent that dispatches a workflow', () => {
   /** Both conditions hold, so tf dispatches flaky.yml on main with the agent's n, once: later ticks see the run it asked for. */
   test('tf dispatches flaky.yml once when its last run was 25 hours ago and the last CI run 40 minutes ago', async () => {
-    const { dispatches, flakyReads } = await loop(fixture({ flaky: 25 * HOUR_MS, ci: 40 * MINUTE_MS }));
+    const { dispatches, runReads } = await loop(fixture({ flaky: 25 * HOUR_MS, ci: 40 * MINUTE_MS }));
     await expect.poll(() => dispatches().map(({ body }) => JSON.parse(body as string)), poll).toEqual([{ ref: 'main', inputs: { n: '10' } }]);
-    const seen = flakyReads().length;
-    await expect.poll(() => flakyReads().length, poll).toBeGreaterThan(seen + 2);
+    const seen = runReads().length;
+    await expect.poll(() => runReads().length, poll).toBeGreaterThan(seen + 2);
     expect(dispatches()).toHaveLength(1);
   }, 60_000);
 
   /** A CI run 10 minutes ago means real work may still be going, so the flaky run waits for a quiet spell. */
   test('tf dispatches nothing when the last CI run was 10 minutes ago', async () => {
-    const { dispatches, flakyReads } = await loop(fixture({ flaky: 25 * HOUR_MS, ci: 10 * MINUTE_MS }));
-    await expect.poll(() => flakyReads().length, poll).toBeGreaterThan(3);
+    const { dispatches, runReads } = await loop(fixture({ flaky: 25 * HOUR_MS, ci: 10 * MINUTE_MS }));
+    await expect.poll(() => runReads().length, poll).toBeGreaterThan(3);
     expect(dispatches()).toEqual([]);
   }, 60_000);
 
   /** It runs at most once a day, so a run 20 hours ago holds the next one back however quiet CI is. */
   test('tf dispatches nothing when the last flaky run was 20 hours ago', async () => {
-    const { dispatches, flakyReads } = await loop(fixture({ flaky: 20 * HOUR_MS, ci: 40 * MINUTE_MS }));
-    await expect.poll(() => flakyReads().length, poll).toBeGreaterThan(3);
+    const { dispatches, runReads } = await loop(fixture({ flaky: 20 * HOUR_MS, ci: 40 * MINUTE_MS }));
+    await expect.poll(() => runReads().length, poll).toBeGreaterThan(3);
     expect(dispatches()).toEqual([]);
+  }, 60_000);
+
+  /** gh's watch of the repository's runs feeds the flaky run and the last CI run, so no tick lists runs itself (#2652). */
+  test("tf lists no runs outside gh's watch while the flaky agent waits for a quiet spell", async () => {
+    const { runReads, plainRunReads } = await loop(fixture({ flaky: 25 * HOUR_MS, ci: 10 * MINUTE_MS }));
+    await expect.poll(() => runReads().length, poll).toBeGreaterThan(3);
+    expect(plainRunReads()).toEqual([]);
   }, 60_000);
 });
