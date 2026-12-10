@@ -3,5 +3,6 @@
   "cron": "0 6 * * *",
   "label": "flaky",
   "runs": 20,
-  "trains": true
+  "trains": true,
+  "active": false
 }
