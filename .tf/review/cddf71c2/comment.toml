@@ -1,0 +1,9 @@
+target = "file"
+commit = "1d0be9d6"
+file = "biome.jsonc"
+line = 253
+column = 1
+level = 3
+comment = "The lint hook no longer checks the length of `tests/setup.ts`. Main landed it at 307 lines, over the 300-line cap, and the hook checks every staged file in a merge commit, so no branch could merge main in without it. I added it to the existing list of files main landed over the limit, rather than split the file inside this pull request. Flagged because it turns a rule off. Check that someone splits `tests/setup.ts` and drops it from that list."
+source = "pr #2371"
+created = 2026-12-09T00:00:00Z

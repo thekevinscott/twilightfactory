@@ -1,0 +1,9 @@
+target = "file"
+commit = "68a55219"
+file = "tests/specs/twilight-factory/run/loop-port-own.test.ts"
+line = 66
+column = 1
+level = 2
+comment = "The spec for #2415, that a repository's loop keeps its localhost port to itself, is rewritten. It used tf's own port formula to find two folders whose loops would land on the same port, then started a loop in each and checked only one listened. #2370 asks that no spec import tf's packages, and the formula is not visible from outside, so the spec can no longer set up that clash. Now it starts one plain `tf run`, finds the port it listens on from the OS, and checks that a listener asking to share that port is refused and the port still has one listener. Flagged because the assertion changed: it no longer starts a second tf loop. That second loop never asked to share anyway, so the old check passed no matter what the first loop did; the new one fails if a real loop ever opens its port for sharing. What it no longer covers: that a second loop whose port is taken keeps running and answering on its socket. Check whether that needs its own spec."
+source = "pr #2371"
+created = 2026-12-10T04:58:17Z

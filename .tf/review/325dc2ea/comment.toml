@@ -1,0 +1,15 @@
+target = "pr"
+commit = "c9258692"
+level = 2
+comment = """
+Four kept specs check less than they did, because the old numbers came from tf's internals and don't show from outside (#2370):
+
+- `pull-request-machine/tick-reads` no longer counts one query per tick or lists each pull request's state. The loop sends other queries and may tick more than once.
+- `pane-issues` no longer counts requests.
+- `implementors/worktree-setup` changed its second test's assertion to what the loop does on disk.
+- `shared-worktree-agents` narrowed its check on non-GET requests.
+
+Flagged because AGENTS.md says never to weaken an assertion. These were rewritten to fit the move to public APIs, not to make a test pass. If it is wrong, a regression in GitHub call counts could land unseen. Check whether the request budgets need a budget spec under `tests/budget/` instead.
+"""
+source = "issue #2370"
+created = 2026-12-09T21:54:27Z
