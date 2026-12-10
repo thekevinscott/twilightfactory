@@ -168,7 +168,6 @@ export const github = (pulls: Listed[]) => {
   };
   const listPulls = (open: Listed[]) => {
     write('pulls?state=open.json', open.map(listed));
-    // biome-ignore lint/security/noSecrets: a fixture file name, not a secret.
     write('../../../graphql#Conflicts.json', {
       data: { repository: { pullRequests: { nodes: open.map(({ number }) => ({ number, mergeable: 'MERGEABLE', mergeStateStatus: 'CLEAN' })) } } },
     });
