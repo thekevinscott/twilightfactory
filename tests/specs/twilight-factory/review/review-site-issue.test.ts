@@ -72,7 +72,7 @@ const opened = async (issues: Record<string, unknown>[], shown = detail(), epic?
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ state, settings: {}, agents: [] }) }),
   );
   await page.route('**/api/issue?*', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(shown) }));
-  await page.goto(url);
+  await page.goto(new URL('mod/', url).href);
   const pane = page.locator('section.pane[aria-label="tf"] .mod-pane');
   if (epic !== undefined) {
     await pane.locator(`[data-epic="${epic}"]`).click({ timeout: WAIT_MS });

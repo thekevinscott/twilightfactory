@@ -59,7 +59,7 @@ const openPane = async (issues: Issue[]) => {
   await page.route('**/api/pane*', route =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ state, settings: {}, agents: [] }) }),
   );
-  await page.goto(url);
+  await page.goto(new URL('mod/', url).href);
   await page.locator(`.mod-pane .issue-row[data-number="${issues[0]?.number}"]`).waitFor({ timeout: WAIT_MS });
   const cell = (number: number, name: 'emoji' | 'dot') => page.locator(`.mod-pane .issue-row[data-number="${number}"] .${name}`).textContent();
   return { emoji: (number: number) => cell(number, 'emoji'), dot: (number: number) => cell(number, 'dot') };
