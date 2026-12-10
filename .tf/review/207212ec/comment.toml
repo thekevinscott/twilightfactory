@@ -1,0 +1,14 @@
+target = "file"
+commit = "53eae78ad"
+file = "tests/specs/twilight-factory/train/train-tick-late.test.ts"
+line = 69
+column = 1
+level = 3
+comment = """
+Changed: The late-tick spec now waits on tf's own tick lines, as main does, with this pull request's shorter tick bound and a late read of eight seconds.
+Why: Main and this pull request (#2748) both replaced the spec's sleeps, in different ways, and they conflicted.
+Risk: Eight seconds is a guess at a margin past the two ticks the spec waits for. If ticks run slower on CI, the spec fails its check that the late tick had not ended yet.
+Check: That this spec passes on the train without flaking.
+"""
+source = "pr #2755"
+created = 2026-12-10T12:00:00Z
