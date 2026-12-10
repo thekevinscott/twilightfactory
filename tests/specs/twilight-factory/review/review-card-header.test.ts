@@ -1,6 +1,7 @@
 /**
- * A review card's header is one compact line in smaller type, links kept, with the buttons at its end (#1939). It
- * leaves room on the card for the comment itself.
+ * A review card's header is compact, in smaller type, links kept, with the buttons at its end (#1939). It leaves room
+ * on the card for the comment itself. Since #2588 it spells out the level, labels its source, wraps instead of cutting
+ * the subject off, and leaves the date and commit to the collapsed evidence below it.
  */
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
@@ -40,8 +41,11 @@ const text = (html: string) =>
     .replace(/\s+/g, ' ')
     .trim();
 
-/** The header's parts sit on a single line in order, smaller than the comment, with the buttons last. */
-test('A review card header is one line: level, source, filed, commit and pull request, then the buttons, in smaller type', async () => {
+/**
+ * The header's parts sit in order, smaller than the comment, with the buttons last; the date and commit sit in the
+ * evidence below it (#2588).
+ */
+test('A review card header reads: level and its meaning, source and pull request, then the buttons, in smaller type', async () => {
   const card = await loadCard();
   expect(card).toBeTypeOf('function');
   if (card === undefined) {
@@ -51,13 +55,15 @@ test('A review card header is one line: level, source, filed, commit and pull re
   const html = card(flag);
   const header = /<header>(?<inner>[\s\S]*?)<\/header>/.exec(html)?.groups?.inner ?? '';
   expect(header).not.toMatch(/<dt>|<dl>/);
-  expect(text(header)).toBe("L0 · issue #1666 · 2026-12-08 14:08 · d63c335 · #1676 tf pushes a fixer's commits as they land Mark reviewed");
+  expect(text(header)).toBe("L0 · changes a state machine or stored state · from issue #1666 · #1676 tf pushes a fixer's commits as they land Mark reviewed");
   expect(header).toContain(`href="https://github.com/${REPO}/issues/1666"`);
-  expect(header).toContain(`href="https://github.com/${REPO}/commit/${SHA}"`);
   expect(header).toContain(`href="https://github.com/${REPO}/pull/1676"`);
+  const evidence = /<details class="evidence">(?<inner>[\s\S]*?)<\/details>/.exec(html)?.groups?.inner ?? '';
+  expect(text(evidence)).toContain('2026-12-08 14:08');
+  expect(evidence).toContain(`href="https://github.com/${REPO}/commit/${SHA}"`);
 
   const css = readFileSync(new URL('style.css', site), 'utf8');
   const rule = /\.card header\s*\{(?<body>[^}]*)\}/.exec(css)?.groups?.body ?? '';
-  expect(rule).toMatch(/flex-wrap:\s*nowrap/);
+  expect(rule).toMatch(/flex-wrap:\s*wrap/);
   expect(rule).toMatch(/font-size:\s*0?\.[0-8]\d*rem/);
 });
