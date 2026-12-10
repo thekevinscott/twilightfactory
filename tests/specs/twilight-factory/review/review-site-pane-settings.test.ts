@@ -86,17 +86,18 @@ test("The mod pane's settings and scheduled views open from its status row and a
   await page.locator('nav.pages').getByRole('link', { name: 'mod', exact: true }).click();
   const pane = page.locator('section.pane[aria-label="tf"] .mod-pane');
   const status = page.locator('header.status-bar .status-row');
+  const dropdown = page.locator('header.status-bar .pane-popover');
 
   await status.getByRole('button', { name: 'settings' }).click();
-  const autoPickup = pane.getByRole('switch', { name: 'auto-pickup' });
+  const autoPickup = dropdown.getByRole('switch', { name: 'auto-pickup' });
   await autoPickup.waitFor({ timeout: WAIT_MS });
   expect(await autoPickup.getAttribute('aria-checked')).toBe('false');
   await autoPickup.click();
-  await pane.getByRole('switch', { name: 'auto-pickup', checked: true }).waitFor({ timeout: WAIT_MS });
+  await dropdown.getByRole('switch', { name: 'auto-pickup', checked: true }).waitFor({ timeout: WAIT_MS });
   expect(readJson(path.join(cwd, '.twilightfactory', 'state.json'))['auto-pickup']).toBe(true);
 
   await status.getByRole('button', { name: 'scheduled agents' }).click();
-  const row = pane.locator('.scheduled-agent', { hasText: 'nightly' });
+  const row = dropdown.locator('.scheduled-agent', { hasText: 'nightly' });
   await row.waitFor({ timeout: WAIT_MS });
   expect(await row.locator('.next').textContent()).toMatch(/^\d{4}-\d{2}-\d{2} 03:00 UTC$/);
 
