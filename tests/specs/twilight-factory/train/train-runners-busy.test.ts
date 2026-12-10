@@ -78,13 +78,25 @@ const runsOn = (trains: OpenTrain[], sha: string | null) => {
   return { total_count: train ? 1 : 0, workflow_runs: train ? [run(train.sha, train.status)] : [] };
 };
 
-// GitHub with the feeders and the open fix trains, each with its run's status on its head.
+// GitHub with the feeders and the open fix trains, each with its run's status on its head. Every fix train conflicts
+// with main, so each would be rebuilt (#2462).
 const answering = (heads: Heads, trains: OpenTrain[]) =>
   fakeGitHub(({ method, url, body }: Request) => {
     const { pathname, searchParams } = new URL(url);
     if (url.endsWith('/graphql')) {
       return String(body?.query).includes('Conflicts')
-        ? { data: { repository: { pullRequests: { nodes: heads.map(({ number }) => ({ number, mergeable: 'MERGEABLE', mergeStateStatus: 'CLEAN' })) } } } }
+        ? {
+            data: {
+              repository: {
+                pullRequests: {
+                  nodes: [
+                    ...heads.map(({ number }) => ({ number, mergeable: 'MERGEABLE', mergeStateStatus: 'CLEAN' })),
+                    ...trains.map(({ number }) => ({ number, mergeable: 'CONFLICTING', mergeStateStatus: 'DIRTY' })),
+                  ],
+                },
+              },
+            },
+          }
         : { data: {} };
     }
     if (pathname.endsWith('/pulls') && method === 'GET') {
@@ -117,7 +129,7 @@ const landOnMain = (author: string) => {
 };
 
 /**
- * A fix train behind main would be rebuilt, which starts its run again. While another train's run still waits for a
+ * A fix train that conflicts with main would be rebuilt, which starts its run again. While another train's run still waits for a
  * runner, that run would only queue behind it, so the tick leaves the fix train as it is.
  */
 test('Under merge = train, a tick starts no train run while another train run waits for a runner', async () => {
@@ -134,10 +146,10 @@ test('Under merge = train, a tick starts no train run while another train run wa
 });
 
 /**
- * A train landing leaves every fix train behind main at once. Rebuilding them all in one tick would start every run
- * together and flood the runners, so a tick starts one and the next tick sees whether it got a runner.
+ * A train landing can leave several fix trains conflicting with main at once. Rebuilding them all in one tick would
+ * start every run together and flood the runners, so a tick starts one and the next tick sees whether it got a runner.
  */
-test('Under merge = train, one tick rebuilds only one of two fix trains behind main', async () => {
+test('Under merge = train, one tick rebuilds only one of two fix trains that conflict with main', async () => {
   const { origin, author, checkout, heads } = repos([12, 15]);
   const first = await builtFixTrain(origin, checkout, [12]);
   const second = await builtFixTrain(origin, checkout, [15]);

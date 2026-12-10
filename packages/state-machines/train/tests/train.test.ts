@@ -6,12 +6,13 @@ const feeder = (head: string, more: Partial<Feeder> = {}): Feeder => ({ head, me
 
 const minutes = (n: number) => n * 60_000;
 
-const riding: Train = { ci: 'success', behind: false, autoMerge: true, riders: ['a'], leftOut: [] };
+const riding: Train = { ci: 'success', conflicting: false, autoMerge: true, riders: ['a'], leftOut: [] };
 
 const base: TrainInput = { feeders: [feeder('a')], train: riding };
 
 /**
  * One case per branch of the design. A train in flight is never rebuilt, and a failed train rebuilds only when something changed, so it doesn't retest the same failure.
+ * A train is rebuilt on main only when it conflicts with main; main moving alone rebuilds nothing (#2462).
  * Pull requests that pile up behind a train in flight start another train once three wait or one has waited over 30 minutes (#2217).
  * Nothing that starts a train run happens while a train run waits for a runner (#2330).
  */
@@ -24,7 +25,7 @@ test.each<[string, Partial<TrainInput>, string]>([
   ["the train's CI is in flight", { train: { ...riding, ci: 'pending' } }, 'WAIT'],
   ["a new PR waits while the train's CI is in flight", { feeders: [feeder('a'), feeder('b')], train: { ...riding, ci: 'pending' } }, 'WAIT'],
   ["a rider's new commit waits while the train's CI is in flight", { feeders: [feeder('a2')], train: { ...riding, ci: 'pending' } }, 'WAIT'],
-  ['a train behind main waits while its CI is in flight', { train: { ...riding, ci: 'pending', behind: true } }, 'WAIT'],
+  ['a train that conflicts with main waits while its CI is in flight', { train: { ...riding, ci: 'pending', conflicting: true } }, 'WAIT'],
   ["two new PRs wait while the train's CI is in flight", { feeders: [feeder('a'), feeder('b'), feeder('c')], train: { ...riding, ci: 'pending' } }, 'WAIT'],
   [
     "three new PRs start another train while the train's CI is in flight (#2217)",
@@ -54,8 +55,8 @@ test.each<[string, Partial<TrainInput>, string]>([
     { feeders: [feeder('a'), feeder('b'), feeder('c'), feeder('d')], train: { ...riding, ci: 'failure' } },
     'WAIT',
   ],
-  ['a train behind main is rebuilt from main', { train: { ...riding, behind: true } }, 'BUILD'],
-  ['a failed train behind main is rebuilt from main', { train: { ...riding, ci: 'failure', behind: true } }, 'BUILD'],
+  ['a passed train that conflicts with main is rebuilt from main (#2462)', { train: { ...riding, conflicting: true } }, 'BUILD'],
+  ['a failed train that conflicts with main is rebuilt from main (#2462)', { train: { ...riding, ci: 'failure', conflicting: true } }, 'BUILD'],
   ['a train PR without auto-merge gets it', { train: { ...riding, autoMerge: false } }, 'AUTO_MERGE'],
   ['a passed train lands on its own', {}, 'WAIT'],
   ['a passed train lands before a new PR rides', { feeders: [feeder('a'), feeder('b')] }, 'WAIT'],
@@ -105,7 +106,11 @@ test.each<[string, Partial<TrainInput>, string]>([
     'WAIT',
   ],
   ['no train PR waits to build while the runners are full (#2330)', { train: null, runnersFull: true }, 'WAIT'],
-  ['a train behind main waits to rebuild while the runners are full (#2330)', { train: { ...riding, behind: true }, runnersFull: true }, 'WAIT'],
+  [
+    'a train that conflicts with main waits to rebuild while the runners are full (#2330)',
+    { train: { ...riding, conflicting: true }, runnersFull: true },
+    'WAIT',
+  ],
   [
     "PRs piling up behind a train don't start another while the runners are full (#2330)",
     { feeders: [feeder('a'), feeder('b'), feeder('c'), feeder('d')], train: { ...riding, ci: 'pending' }, runnersFull: true },

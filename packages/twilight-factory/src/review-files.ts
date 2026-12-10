@@ -10,6 +10,7 @@ import * as gh from 'twilight-gh';
 import { database } from './dirsql.js';
 import { githubRepo } from './github-repo.js';
 import { signedIn } from './state.js';
+import { commitsOf, mergedBy, mergesOf } from './review-commits.js';
 import { around, changedFiles, contents, covers, type DiffFile, numbered, withMarkdown } from './review-diff-files.js';
 
 // One flag per folder: `.tf/review/<hash>/comment.toml`, images beside it (#1445).
@@ -55,41 +56,6 @@ const markedBranches = async (cwd: string) => {
   return new Set(refs.split('\n').filter(Boolean));
 };
 
-const subjectOf = (cwd: string, sha: string) => git(cwd, ['log', '-1', '--format=%s', sha, '--']).catch(() => null);
-
-const MERGE_FORMAT = `${['%H', '%P', '%s', '%b'].join('%x1f')}%x1e`;
-
-const MERGED = /^Merge pull request #(?<number>\d+) /;
-
-const isAncestor = (cwd: string, sha: string, of: string) =>
-  git(cwd, ['merge-base', '--is-ancestor', sha, of]).then(
-    () => true,
-    () => false,
-  );
-
-// GitHub's merge commit names the PR in its subject and carries its title as the body's first line, so this needs no
-// GitHub read. The PR is the oldest such merge whose first parent lacked the commit.
-const mergedBy = async (cwd: string, commit: string) => {
-  const log = await git(cwd, ['log', '--merges', '--ancestry-path', '--reverse', `--format=${MERGE_FORMAT}`, `${commit}..HEAD`]).catch(() => '');
-  for (const entry of log.split('\x1e')) {
-    const [sha = '', parents = '', subject = '', body = ''] = entry.trim().split('\x1f');
-    const number = MERGED.exec(subject)?.groups?.number;
-    const [first = ''] = parents.split(' ');
-    if (number !== undefined && !(await isAncestor(cwd, commit, first))) {
-      return { number: Number(number), title: body.trim().split('\n')[0] ?? '', sha };
-    }
-  }
-  return null;
-};
-
-const commitTarget = async (cwd: string, target: string | null, sha: string | null) => {
-  if (sha === null || !/^[0-9a-f]{4,40}$/i.test(sha)) {
-    return { subject: null, pr: null };
-  }
-  const [subject, merged] = await Promise.all([subjectOf(cwd, sha), target === 'pr' ? mergedBy(cwd, sha) : null]);
-  return { subject: subject || null, pr: merged && { number: merged.number, title: merged.title } };
-};
-
 // Unreviewed first, then most important.
 export const listReviewFiles = async (cwd: string): Promise<ReviewFile[]> => {
   const db = database(cwd);
@@ -99,7 +65,22 @@ export const listReviewFiles = async (cwd: string): Promise<ReviewFile[]> => {
   const images = await db.query('SELECT hash, name FROM review_images ORDER BY name');
   const pending = await markedBranches(cwd);
   const repo = await githubRepo(cwd).catch(() => null);
-  const described = await Promise.all(rows.map(row => commitTarget(cwd, row.target as string | null, row.sha as string | null)));
+  const commits = await commitsOf(
+    cwd,
+    rows.map(row => (row.sha as string | null) ?? ''),
+  );
+  const merges = await mergesOf(
+    cwd,
+    rows.flatMap(row => {
+      const sha = commits.get((row.sha as string | null) ?? '')?.sha;
+      return row.target === 'pr' && sha !== undefined ? [sha] : [];
+    }),
+  );
+  const described = rows.map(row => {
+    const commit = commits.get((row.sha as string | null) ?? '');
+    const merged = commit && row.target === 'pr' ? merges.get(commit.sha) : undefined;
+    return { subject: commit?.subject || null, pr: merged ? { number: merged.number, title: merged.title } : null };
+  });
   return rows.map((row, index) => ({
     hash: row.hash as string,
     target: row.target as string | null,

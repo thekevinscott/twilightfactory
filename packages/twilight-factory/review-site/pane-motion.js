@@ -1,5 +1,26 @@
 // The mod's spin and fade, from its own module so the two can't drift (#2155).
+import { SPIN_MS, spinFrame } from '../mod/hooks/fade.ts';
+
 export { FADE_MS, fadeColor, HOLD_MS, SPIN_MS, spinFrame } from '../mod/hooks/fade.ts';
+
+export const spinDots = (root, now) => {
+  for (const dot of root.querySelectorAll('[data-spin]')) {
+    dot.textContent = spinFrame(now);
+  }
+};
+
+// Runs `tick` every spin frame while the pane has something moving, and stops it when nothing does.
+export const ticker = tick => {
+  let id;
+  return moving => {
+    if (moving && id === undefined) {
+      id = setInterval(tick, SPIN_MS);
+    } else if (!moving && id !== undefined) {
+      clearInterval(id);
+      id = undefined;
+    }
+  };
+};
 
 // A failed read counts as fixed, as the mod's does. An issue still open, such as one iceboxed, isn't closed at all (#2248).
 const closedStatus = async number => {
@@ -22,4 +43,18 @@ export const closedSince = async (previous, current, fading) => {
   const statuses = await Promise.all(left.map(({ number }) => closedStatus(number)));
   const start = Date.now();
   return left.map(({ atWork: _, ...issue }, i) => statuses[i] && { issue: { ...issue, state: 'closed', status: statuses[i] }, start }).filter(Boolean);
+};
+
+// One read of tf's snapshot, its body and the rows that closed since the last. A failed read keeps the last issues under
+// its error, which the error rows show as the mod's show its own failed reads (#2152), and has no body.
+export const readPane = async (snapshot, fading) => {
+  const answer = await fetch('/api/pane').catch(() => undefined);
+  const body = answer ? await answer.json().catch(() => undefined) : undefined;
+  const state = body?.state;
+  if (!(answer?.ok && state && !state.error)) {
+    const error = state?.error ?? body?.error ?? "tf isn't running";
+    return { snapshot: { issues: snapshot.issues, error, failureDetail: error }, closed: [] };
+  }
+  const closed = await closedSince(snapshot.error ? [] : (snapshot.issues ?? []), state.issues ?? [], fading);
+  return { snapshot: state, closed, body };
 };

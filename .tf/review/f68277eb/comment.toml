@@ -1,0 +1,10 @@
+target = "pr"
+commit = "81cff704"
+level = 3
+comment = """CI now runs only the specs under `tests/`. The packages' own tests (`packages/gh`, `packages/test-proxy`, every state machine) no longer run on any train, and the optional PR test run no longer picks them (#2361).
+
+Flagged because the issue also asks for an integration spec wherever only a unit test covered a behaviour, and this change does not do that audit. About 3,800 lines of package tests left CI at once. The ones most likely to have no outside spec: the state machines' decision tables (each README row), the gh package's poll and rate-limit counts, and `packages/gh/tests/app.test.ts`, the only spec the incident `2026-12-07-main-hung-on-first-go` names in `packages/docs/incidents.md`. If one of those behaviours breaks, no train catches it now.
+
+Check: file a follow-up to compare each package test against `tests/specs/` and add the missing integration specs, starting with that incident's hang."""
+source = "issue #2361"
+created = 2026-12-09T21:01:36Z

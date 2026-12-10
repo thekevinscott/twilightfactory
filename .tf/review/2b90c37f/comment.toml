@@ -1,0 +1,12 @@
+target = "pr"
+commit = "bb7a8cd2"
+level = 2
+comment = """
+When a fix train is rebuilt on a newer main and one of its pull requests no longer merges, tf now keeps that pull request off the regular train until its agent pushes. Before, it rode the next train with no verdict (#2234): on 2026-12-09 #2145 and #2191 did, and two trains failed with both aboard.
+
+How it remembers without stored state: the rebuild adds an empty commit on top of the fix train, "Fix train: left out pull request #N at <head>". While the pull request's head is still that commit, it stays out. Later rebuilds carry the line forward while the head is unchanged. When the fix train lands, that empty commit lands on main with it.
+
+Flagged because it extends #1804 to a new case, and the empty commit on main was picked without you. Known gap: if a rebuild leaves out every member, the fix train has no members and is deleted on the next tick, which frees them all. Check that a dropped suspect rides only after its agent's push, and that the empty commits on main don't bother you.
+"""
+source = "issue #2234"
+created = 2026-12-09T17:27:36Z

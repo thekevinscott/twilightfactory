@@ -6,7 +6,7 @@ import { agentEnded, agentRequest, followTranscripts } from './agent-requests';
 import { agentRows } from './agent-row';
 import { serveStarts } from './agents';
 import { columnHeight } from './column-height';
-import { commandBar, ringedCommands } from './command-bar';
+import { commandBar, ringedCommands, sameBar } from './command-bar';
 import { FADE_MS, HOLD_MS, envMs } from './fade';
 import { readPane } from './pane-read';
 import { failureRowCount, failureRows } from './failure-rows';
@@ -18,7 +18,7 @@ import { arrowKey, enterKey, rowActionKeys, upKey, vimKey } from './keys';
 import { findHome } from './home';
 import { originRepo, startLoop } from './loop';
 import { followNotices } from './notices';
-import { PANE, TITLE, cellOf, refreshAgents, resize, ringAfter, ringMoved, scrollList, session } from './pane';
+import { PANE, TITLE, cellOf, refreshAgents, resize, ringAfter, ringMoved, scrollList, session, toReveal } from './pane';
 import { popoverKeys, popovers } from './popovers';
 import { about } from './prompts';
 import { SEARCH, searchField, searchKeys, searchOpen, searched } from './search';
@@ -50,6 +50,10 @@ const AGENTS_MS = 500;
 // A loop back from a restart may miss its first read while it builds its first snapshot (#1309).
 const RETRY_MS = 5000;
 const REFOCUS_MS = 50;
+
+// The rows the issue list may take in a viewport of `rows`.
+const listRoom = (rows: number | undefined, shown: Snapshot, searching: boolean) =>
+  Math.max(1, (rows ?? 24) - 5 - failureRowCount(shown) - (session.bar ? 1 : 0) - Number(searching));
 
 // The review or an opened issue take the pane over until back, as tf's own take its window: a pane opened
 // from a press here would open behind this one.
@@ -250,6 +254,8 @@ export const register: Register = on => {
   let listShown = false;
   // The snapshot the pane last drew from.
   let lastShown: Snapshot = { issues: [] };
+  // The cell the command bar was last drawn for.
+  let barFor: string | undefined;
   // The issue the opened issue's start agent starts, as last drawn.
   let start: number | undefined;
   const shownForKeys = () => ({ listed: listShown && modal.length === 0, repo: lastShown.repo, issues: lastShown.issues, start });
@@ -266,12 +272,32 @@ export const register: Register = on => {
     }
     return now >= 0 && now !== at ? session.ringed : undefined;
   };
-  // The command bar follows the ring.
+  // The command bar follows the ring, redrawn only when it would change, and once for all the moves made while a
+  // render is in flight. Each redraw holds Claude Code's main thread, and on a loaded runner a key that lands during
+  // one misses the 50 ms its hook has and goes to the prompt (#2434).
+  let rendering = 0;
+  let ringedWhileRendering = false;
+  const barStale = () =>
+    barFor !== session.ringed &&
+    !(barFor !== undefined && drawn.includes(barFor) && drawn.includes(session.ringed ?? '') && sameBar(lastShown, barFor, session.ringed));
+  // Whether the last render in flight ended with the bar behind the ring.
+  const rendered = () => {
+    rendering -= 1;
+    if (rendering > 0 || !ringedWhileRendering) {
+      return false;
+    }
+    ringedWhileRendering = false;
+    return barStale();
+  };
   on('ui.focus', { component: 'Pane', requestId: PANE }, async ($, e, next) => {
     session.ringed = cellOf(e.element);
     ringMoved(session.ringed);
     const focused = await next(e);
-    $.ui.invalidate('ui.render');
+    if (rendering > 0) {
+      ringedWhileRendering = true;
+    } else if (barStale()) {
+      $.ui.invalidate('ui.render');
+    }
     return focused;
   });
   // The ring's own ui.focus can land after the next key under load, so a move records where it put the ring.
@@ -323,46 +349,56 @@ export const register: Register = on => {
   );
 
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
-    const ui = $.ui.resolve(e);
-    const shown = await read($, snapshot);
-    lastShown = shown;
-    const over = await takeover($, ui, shown, e.props.bodyColumns);
-    listShown = !over;
-    start = over?.start;
-    if (over) {
-      drawn = [];
-      table = [];
-      modal = [];
-      return over.element;
+    rendering += 1;
+    try {
+      const ui = $.ui.resolve(e);
+      const shown = await read($, snapshot);
+      lastShown = shown;
+      const over = await takeover($, ui, shown, e.props.bodyColumns);
+      listShown = !over;
+      start = over?.start;
+      if (over) {
+        drawn = [];
+        table = [];
+        modal = [];
+        return over.element;
+      }
+      const popover = await popovers($, ui, e.props.bodyColumns);
+      modal = popover?.modal ?? [];
+      barFor = e.props.isFocused ? session.ringed : undefined;
+      const commands = await ringedCommands($, shown, barFor);
+      const [live, open, withClosed, searching] = [await read($, agents), await read($, expanded), await read($, closedShown), await searchOpen($)];
+      const room = listRoom(e.viewport?.rows, shown, searching);
+      const { shown: listed, faded } = await searched($, shown, await read($, fading));
+      const { table: keys, cells, revealed } = scrollList(rowKeys(listed, faded, open, withClosed), room, searching ? [SEARCH] : []);
+      table = keys;
+      const before = drawn;
+      const now = [...STATUS_KEYS, ...cells, ...(popover?.keys ?? [])];
+      const refocus = ringAfter(
+        $,
+        follow(now),
+        toReveal(before, now, revealed),
+        cells.filter(cell => cell !== SEARCH),
+      );
+      if (refocus) {
+        $.clock.after(REFOCUS_MS, refocus);
+      }
+      const { Box } = ui;
+      return (
+        <Box flexDirection="column" flexGrow={1} minHeight={columnHeight(e.props.placement, e.props.scroll.bodyRows, popover?.rows)}>
+          {statusRow($, ui, shown, e.props.bodyColumns, faded.now)}
+          {await searchField($, ui)}
+          {issueRows($, ui, listed, faded, open, withClosed, room, live, e.props.bodyColumns)}
+          {failureRows(ui, shown)}
+          <Box flexGrow={1} />
+          {commandBar($, ui, commands)}
+          {popover?.element}
+        </Box>
+      );
+    } finally {
+      if (rendered()) {
+        $.ui.invalidate('ui.render');
+      }
     }
-    const popover = await popovers($, ui, e.props.bodyColumns);
-    modal = popover?.modal ?? [];
-    const commands = await ringedCommands($, shown, e.props.isFocused ? session.ringed : undefined);
-    const [live, open, withClosed, searching] = [await read($, agents), await read($, expanded), await read($, closedShown), await searchOpen($)];
-    const room = Math.max(1, (e.viewport?.rows ?? 24) - 5 - failureRowCount(shown) - (session.bar ? 1 : 0) - Number(searching));
-    const { shown: listed, faded } = await searched($, shown, await read($, fading));
-    const { table: keys, cells, revealed } = scrollList(rowKeys(listed, faded, open, withClosed), room, searching ? [SEARCH] : []);
-    table = keys;
-    const refocus = ringAfter(
-      $,
-      follow([...STATUS_KEYS, ...cells, ...(popover?.keys ?? [])]),
-      revealed,
-      cells.filter(cell => cell !== SEARCH),
-    );
-    if (refocus) {
-      $.clock.after(REFOCUS_MS, refocus);
-    }
-    const { Box } = ui;
-    return (
-      <Box flexDirection="column" flexGrow={1} minHeight={columnHeight(e.props.placement, e.props.scroll.bodyRows, popover?.rows)}>
-        {statusRow($, ui, shown, e.props.bodyColumns, faded.now)}
-        {await searchField($, ui)}
-        {issueRows($, ui, listed, faded, open, withClosed, room, live, e.props.bodyColumns)}
-        {failureRows(ui, shown)}
-        <Box flexGrow={1} />
-        {commandBar($, ui, commands)}
-        {popover?.element}
-      </Box>
-    );
   });
 };

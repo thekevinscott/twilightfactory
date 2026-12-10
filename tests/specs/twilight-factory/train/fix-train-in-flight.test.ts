@@ -1,8 +1,8 @@
 /**
  * When a failed train splits into several fix trains, each one that lands moves main and leaves the others behind it.
  * A fix train whose run is still in progress keeps that run: tf does not rebuild it until the run ends, so splitting n
- * pull requests costs about n runs rather than n squared (#2320). It still lands only on a green run of what it lands:
- * once its run ends behind main, it is rebuilt on the new main and tested again.
+ * pull requests costs about n runs rather than n squared (#2320). Once its run passes it lands as it is, though behind
+ * main: main moving alone rebuilds nothing (#2462).
  */
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync } from 'node:fs';
@@ -21,15 +21,6 @@ const commit = (cwd: string, file: string) => {
   git(cwd, 'add', file);
   git(cwd, 'commit', '-q', '-m', `edit ${file}`);
   return git(cwd, 'rev-parse', 'HEAD');
-};
-
-const contains = (cwd: string, ancestor: string, ref: string) => {
-  try {
-    git(cwd, 'merge-base', '--is-ancestor', ancestor, ref);
-    return true;
-  } catch {
-    return false;
-  }
 };
 
 // An origin with main and pull/<n>/head refs, and tf's checkout of it under merge = train.
@@ -109,9 +100,9 @@ const leftBehind = async () => {
   }
   const fixTrain = git(origin, 'rev-parse', 'refs/heads/train-fix-12');
   git(author, 'checkout', '-q', '-B', 'main', 'origin/main');
-  const main = commit(author, 'landed.txt');
+  commit(author, 'landed.txt');
   git(author, 'push', '-q', 'origin', 'HEAD:main');
-  return { origin, checkout, heads, fixTrain, main };
+  return { origin, checkout, heads, fixTrain };
 };
 
 /** A fix train left behind main by another one landing, while its own run is in progress and after it ends (#2320). */
@@ -128,16 +119,13 @@ describe('Under merge = train, a fix train left behind main by another landing',
   });
 
   /**
-   * A run that passed on the old main says nothing about the new one, and main requires its check up to date, so once
-   * the run ends the fix train is rebuilt on the new main to be tested again before it lands.
+   * Main doesn't require branches up to date, so a run that passed lands the fix train though main moved under it.
+   * Rebuilding it would retest it for nothing (#2462).
    */
-  test('is rebuilt on the new main once its run has ended', async () => {
-    const { origin, checkout, heads, fixTrain, main } = await leftBehind();
+  test('is not rebuilt once its run has passed: one tick leaves its branch as it is', async () => {
+    const { origin, checkout, heads, fixTrain } = await leftBehind();
     const github = answering(heads, fixTrain, 'completed');
     await trainTick({ cwd: checkout, github: github.github, repo });
-    expect(contains(origin, main, 'refs/heads/train-fix-12')).toBe(true);
-    for (const { head } of heads) {
-      expect(contains(origin, head, 'refs/heads/train-fix-12')).toBe(true);
-    }
+    expect(git(origin, 'rev-parse', 'refs/heads/train-fix-12')).toBe(fixTrain);
   });
 });

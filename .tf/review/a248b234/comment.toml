@@ -1,0 +1,9 @@
+target = "file"
+commit = "272ffd02"
+file = "tests/specs/twilight-factory/review/review-site-system.test.ts"
+line = 197
+column = 1
+level = 3
+comment = "The train holding only this pull request (the pane's release button, #2252) failed on the system tab spec: it waited 20 seconds for the train lane to turn to passed and never saw it. This pull request doesn't touch the system tab or how the loop reads train runs. The same spec passed twice on Actions at this branch with main merged in (runs 48431373544 and 48431804885), so I changed no code and only merged main. Flagged because it looks like a timing flake on a loaded runner: if it is one, it can fail other trains too. Check whether that spec fails again on later trains."
+source = "pr #2287"
+created = 2026-12-09T23:37:08Z
