@@ -1,0 +1,11 @@
+target = "pr"
+commit = "ea7833363"
+level = 2
+comment = """
+Changed: tf now puts a second dirsql config in each checkout's .twilightfactory/ folder. Run with dirsql's embeddings plugin, it embeds every issue tf keeps a copy of and finds the issues nearest a question: `uvx --with dirsql-plugin-embeddings dirsql query "..." -c .twilightfactory/embeddings.dirsql.toml`. The query is in the file's header.
+Why: Kevin asked for issues to be embedded with the plugin so they can be searched by similarity (#2660).
+Risk: tf's own loop does not embed anything. The plugin is a Python package that downloads a model of about 130 MB, and an embedding error inside tf's database would break every table the machines read. So the vectors are built when someone runs the query, cached on disk by the plugin. The model is pinned to potion-retrieval-32M, the plugin's default. The spec has no network, so it uses a stand-in worker in place of the plugin.
+Check: Whether you wanted tf's loop to keep the vectors live, or a tf command to run the search.
+"""
+source = "issue #2660"
+created = 2026-12-10T21:46:43Z
