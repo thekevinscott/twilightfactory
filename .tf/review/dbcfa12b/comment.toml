@@ -1,0 +1,9 @@
+target = "file"
+commit = "f9c19e03"
+file = "packages/twilight-factory/src/review-api.ts"
+line = 1
+column = 1
+level = 3
+comment = "The review site's \"release due\" button now cuts a release: it asks to confirm with the mod's question, then tf's loop creates the GitHub release at the offered commit (#2252). Flagged because the loop cuts it itself, where the mod first checks that its session is the one allowed to write. The loop is that writer, and a write from the browser still needs the review site's key, so nothing else can trigger it. The release is still refused if main moved past the offered commit. Nothing to check, for the record."
+source = "issue #2252"
+created = 2026-12-09T17:30:15Z
