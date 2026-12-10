@@ -1,0 +1,14 @@
+target = "file"
+commit = "7cd9946fe"
+file = ".github/workflows/train-tests.yml"
+line = 45
+column = 1
+level = 2
+comment = """
+Changed: Trains and main's test runs now run the suite on three vitest workers instead of two.
+Why: Two was kept only because a timing budget missed under load, and the budgets now run in their own step (#2453, #2750). The expected saving is about 3 minutes a train.
+Risk: Memory on the runner was not measured before this change. If three workers run the runner out of memory, or make specs time out, trains start failing and splitting for no culprit.
+Check: The first few trains after this lands: their run time, and that none fail with out-of-memory or timeout errors. flaky.yml stays on two workers.
+"""
+source = "issue #2750"
+created = 2026-12-10T21:21:53Z
