@@ -19,14 +19,24 @@ const trainBranches = (origin: string) =>
 const opened = (sent: Sent[]) =>
   sent.flatMap(request => (request.method === 'POST' && pathOf(request) === '/pulls' ? [[bodyOf(request).head, bodyOf(request).title]] : []));
 
+// Pull requests whose heads were committed an hour ago, so they have waited long enough to start a train (#2618).
+const longWaiting = (pulls: number[]) => {
+  process.env.GIT_COMMITTER_DATE = new Date(Date.now() - 60 * 60_000).toISOString();
+  try {
+    return repos(pulls);
+  } finally {
+    delete process.env.GIT_COMMITTER_DATE;
+  }
+};
+
 /** The names tf gives each kind of train it starts (#2580). */
 describe('Under merge = train, a train is named by what it is', () => {
   /**
-   * A second regular train, started for the pull requests piling up behind one in flight (#2217), is `train-2`: the
-   * lowest free number. Nothing failed, so nothing in its name says "fix".
+   * A second regular train, started for the pull requests waiting over 30 minutes behind one in flight (#2217, #2618),
+   * is `train-2`: the lowest free number. Nothing failed, so nothing in its name says "fix".
    */
-  test('Three pull requests waiting behind a train in flight start train-2, titled "Train 2"', async () => {
-    const { origin, author, checkout, heads } = repos([12, 13, 14, 15]);
+  test('Pull requests waiting over 30 minutes behind a train in flight start train-2, titled "Train 2"', async () => {
+    const { origin, author, checkout, heads } = longWaiting([12, 13, 14, 15]);
     const train = buildBranch(author, 'train', [12], heads);
     const fixture = github([...[12, 13, 14, 15].map(number => feeder(number, heads[number] ?? '')), { number: 40, ref: 'train', sha: train, autoMerge: true }]);
     fixture.runs(train, trainRun(9, train, null, 'in_progress'));
