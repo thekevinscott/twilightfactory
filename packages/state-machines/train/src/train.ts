@@ -67,8 +67,9 @@ const decide = ({ feeders, train }: TrainInput): TrainState => {
   if (train.ci === 'pending') {
     return overflowing(feeders, train) ? 'NEXT' : 'WAIT';
   }
-  // A cancelled run tested nothing, so the train is rebuilt to run again rather than split (#2232).
-  if (train.behind || train.ci === 'cancelled') {
+  // A cancelled run tested nothing, so the train is rebuilt to run again rather than split (#2232). A failed train with
+  // riders splits, or holds its culprit, before main moving can rebuild it: a failed run is never retried (#1961, #2273).
+  if (train.ci === 'cancelled' || (train.behind && !(train.ci === 'failure' && train.riders.length > 0))) {
     return 'BUILD';
   }
   if (!train.autoMerge) {

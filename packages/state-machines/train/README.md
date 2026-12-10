@@ -25,7 +25,9 @@ flowchart TD
     N -- yes --> X[NEXT]
     N -- no --> W
     R -- no --> BH{Train behind main,<br/>or its CI cancelled?}
-    BH -- yes --> B
+    BH -- yes --> FR{CI failed with riders?}
+    FR -- no --> B
+    FR -- yes --> AM
     BH -- no --> AM{Auto-merge on?}
     AM -- no --> A[AUTO_MERGE]
     AM -- yes --> OK{CI passed?}
@@ -62,6 +64,7 @@ Decisions (the train epic and #1799):
 - (#2447) Kevin can fork one pull request off the trains with `tf fork <N>`. The regular train it rode is rebuilt without it at once, though its run is in flight: the fork exists to free a pull request from a train that is stuck.
 - After the train PR merges, the next tick has no train PR and builds the next train from main.
 - A train PR behind main, tested on an old main, is rebuilt from main and reruns before it can land.
+- (#2273) A failed train with riders is not rebuilt because main moved. It splits, or holds its one rider as the culprit, first, as it would on a current main: a failed run is never retried (#1961).
 - (#1978) One test run per train head: the "Train tests" run on its pull request, which is the run tf reads.
 - Everything is derived from git and GitHub; nothing is stored.
 - (#2320) A fix train whose run is in progress is not rebuilt when main moves, as when another fix train lands. Its run finishes; behind main, it is then rebuilt and tested again before it lands.
