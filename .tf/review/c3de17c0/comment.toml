@@ -1,6 +1,6 @@
 target = "commit"
 commit = "605ed860"
-level = 3
+level = 4
 comment = "Any gh CLI request passes as `event`, so a new `api` call through the CLI would too; #1397's static check covers it."
 source = "issue #1451"
 created = 2026-12-08T01:21:09Z

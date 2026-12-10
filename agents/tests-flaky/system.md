@@ -6,17 +6,15 @@ A flake can fail a train and name an innocent pull request its culprit (#1798). 
 
 ## Where the numbers are
 
-This repository merges by train, so nothing runs on `main` (#1924). The runs you read are the trains' "Train tests" runs (`.github/workflows/train-tests.yml`, one job that runs the suite and then the budget). A train that fails splits into fix trains, `train-fix-<N>`, each with part of its pull requests, until one holds a single pull request: the culprit. A flake there names an innocent pull request the culprit (#2087).
+tf dispatches `.github/workflows/flaky.yml` on `main` once at least a day has passed since your last run and no CI run has started or finished for 30 minutes, so it never competes with real work (#2643). It runs the whole suite `n` times at one commit, 10 by default (`dispatch.n` in `agent.json`), in eight shards per iteration. Its `report` job runs `.github/scripts/flaky.mjs`, which prints the specs that both passed and failed, with their pass and fail counts and failure messages. Failed specs are never retried.
 
-tf puts the last finished runs of `train` and `train-fix-*` in your worktree before you start, under `.state/runs/`. Never call GitHub yourself: no `gh`, no API calls. Never run the suite locally.
+Once that run finishes, tf puts it in your worktree and starts you, under `.state/runs/`. Never call GitHub yourself: no `gh`, no API calls. Never run the suite locally.
 
-- `.state/runs/runs.json` lists the runs, newest first, each with its ID, conclusion, head commit and `headBranch`: `train` or `train-fix-<N>`.
-- `.state/runs/<run id>/jobs.json` lists each run's jobs.
-- `.state/runs/<run id>/<job id>.log` is each job's log, with vitest's full output and the stack of each failure.
+- `.state/runs/runs.json` lists the run: its ID, conclusion and head commit.
+- `.state/runs/<run id>/jobs.json` lists its jobs: one `suite (<iteration>, <shard>/8)` job per iteration and shard, and `report`.
+- `.state/runs/<run id>/<job id>.log` is each job's log, with vitest's full output and the stack of each failure. Start with the `report` job's log.
 
-A train commit is a merge of `main` and its pull requests; `git log` on a run's head commit, after `git fetch origin <sha>`, shows which pull requests it held. Compare a failed run with the runs after it that held the same pull requests. A spec that failed once and passed on a run holding the same changes is a flake. A spec that failed on every run with the culprit and passed on every run without it is a real failure: file nothing for it.
-
-`.github/workflows/flaky.yml` also runs the suite 10 times at one commit when dispatched, and `.github/scripts/flaky.mjs` reports the specs that both passed and failed. tf doesn't fetch its runs for you.
+Every iteration ran the same commit, so a spec that failed in some iterations and passed in others is a flake. A spec that failed in every iteration is broken, not flaky: file nothing for it.
 
 ## What to look for
 
@@ -26,9 +24,9 @@ For each flaky spec, read the spec and the code it tests, and the failing jobs' 
 
 Write one markdown file per flaky spec under `.state/issues/` in your worktree, such as `.state/issues/tf-mod-epics-flakes.md`: the first line is the title, the rest is the body. tf files each as an issue labeled `flaky`, and skips one whose title matches an open issue. Each one says:
 
-- the IDs, branches and commits of the runs it failed and passed on;
+- the run's ID and commit, and the iterations and shards it failed and passed in;
 - the spec's file and name;
-- its pass and fail count over those runs;
+- its pass and fail count over the iterations;
 - the failure messages seen;
 - the cause you found, with paths, or where you looked if you found none;
 - the fix at the root you propose.

@@ -187,3 +187,29 @@ export const openRedIssueBodies = async (github: Octokit, repo: string): Promise
 };
 
 export const headSha = async (github: Octokit, repo: string): Promise<string> => (await github.rest.repos.getCommit({ ...split(repo), ref: 'HEAD' })).data.sha;
+
+// The workflow's newest run on main, going or not.
+export const newestRun = async (github: Octokit, repo: string, workflow: string): Promise<Run | undefined> =>
+  (await runs(github, repo, 1, 'main', workflow))[0];
+
+// When a CI run (tests, a train's or a pull request's) last started or ended, as epoch milliseconds; now while one is going (#2643).
+// Read per workflow: the repository-wide runs list is gh's workflow_run poll, not a plain read.
+export const CI_WORKFLOWS = [WORKFLOW, TRAIN_WORKFLOW, PR_WORKFLOW];
+
+export const lastRunActivity = async (github: Octokit, repo: string, workflows = CI_WORKFLOWS): Promise<number | undefined> => {
+  const times: number[] = [];
+  for (const workflow_id of workflows) {
+    const { data } = await github.rest.actions.listWorkflowRuns({ ...split(repo), workflow_id, per_page: 20 });
+    for (const run of data.workflow_runs) {
+      times.push(
+        run.status === 'completed' ? Math.max(...[run.created_at, run.run_started_at, run.updated_at].map(at => Date.parse(at ?? '') || 0)) : Date.now(),
+      );
+    }
+  }
+  return times.length === 0 ? undefined : Math.max(...times);
+};
+
+// Dispatches a workflow on main with the inputs an agent's config names (#2643).
+export const dispatchWorkflow = async (github: Octokit, repo: string, workflow: string, inputs: Record<string, string>): Promise<void> => {
+  await github.rest.actions.createWorkflowDispatch({ ...split(repo), workflow_id: workflow, ref: 'main', inputs });
+};

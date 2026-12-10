@@ -1,6 +1,6 @@
 target = "commit"
 commit = "6fe73dce"
-level = 2
+level = 4
 comment = "The pacing reset is 20s and the bound 6, where the issue suggests 12s and about 4-5. Paced spacing is about 1.8s, so 3s holds about 2 calls with room to spare. Unpaced 200ms polling makes dozens."
 source = "issue #1451"
 created = 2026-12-08T01:21:09Z

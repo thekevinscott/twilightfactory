@@ -1,5 +1,6 @@
 import { execFile } from 'node:child_process';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { randomBytes } from 'node:crypto';
+import { link, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
@@ -10,6 +11,8 @@ export type { Verification } from 'twilight-gh';
 const configDir = () => path.join(process.env.XDG_CONFIG_HOME || path.join(homedir(), '.config'), 'twilightfactory');
 
 const tokenFile = () => path.join(configDir(), 'github-token');
+
+const secretFile = () => path.join(configDir(), 'review-secret');
 
 export const appConfigFile = () => path.join(configDir(), 'github-app.json');
 
@@ -59,4 +62,19 @@ export const githubToken = async (onVerification: (verification: Verification) =
     pendingSignIn = undefined;
   });
   return pendingSignIn;
+};
+
+// Made once and kept, so the review site's key outlives loop restarts and token changes (#2578). Written whole beside
+// it and linked in, so a reader never sees it half written, and two loops that start at once agree on the first link.
+export const reviewSecret = async (): Promise<string> => {
+  const kept = await readFile(secretFile(), 'utf8').catch(() => '');
+  if (kept.trim()) {
+    return kept.trim();
+  }
+  await mkdir(configDir(), { recursive: true, mode: 0o700 });
+  const draft = `${secretFile()}.${process.pid}.${randomBytes(4).toString('hex')}`;
+  await writeFile(draft, `${randomBytes(32).toString('hex')}\n`, { mode: 0o600 });
+  await link(draft, secretFile()).catch(() => undefined);
+  await rm(draft, { force: true });
+  return (await readFile(secretFile(), 'utf8')).trim();
 };
