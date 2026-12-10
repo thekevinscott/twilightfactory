@@ -1,6 +1,7 @@
 import { closeIssue, commandBar, discussPrompt, epicOf, issueAt, rowOf, startIssue } from '/command-bar.js';
 import { hasPullRequest, issueList, listRows, statusRow } from '/mod-pane.js';
 import { mountViews } from '/mod-pane-views.js';
+import { mountLayouts } from '/pane-graph.js';
 import { issueSlot } from '/pane-issue.js';
 import { mountSearch } from '/pane-search.js';
 import { mountToasts } from '/pane-toasts.js';
@@ -12,7 +13,7 @@ import { closedSince, FADE_MS, fadeColor, HOLD_MS, SPIN_MS, spinFrame } from '/p
 // row's keys. The ring and the open epics live in this page alone, as the pane keeps them in its session. The robot and
 // gear open their views outside what a poll redraws, and the keys leave those views' inputs alone. A row that just
 // closed stays a moment and fades, as the mod keeps its fade (#2123). / searches the list, the status button opens the run
-// menu, and what tf says shows as toasts (#2109).
+// menu, and what tf says shows as toasts (#2109). Toggles at the list's top right swap it for the issue graph (#2171).
 export const mountPane = (section, { pollMs = 3000 } = {}) => {
   const open = new Set();
   const withClosed = new Set();
@@ -56,6 +57,9 @@ export const mountPane = (section, { pollMs = 3000 } = {}) => {
     }
   };
   const drawList = () => {
+    if (layered.paint(shown.opened() !== undefined, visible().issues)) {
+      return;
+    }
     if (shown.opened() === undefined) {
       list.innerHTML = issueList(visible(), open, withClosed, ring, fading(), Date.now()) + commandBar(visible(), open, withClosed, ring);
       return;
@@ -75,6 +79,7 @@ export const mountPane = (section, { pollMs = 3000 } = {}) => {
     }
   };
   const shown = issueSlot({ changed: draw });
+  const layered = mountLayouts({ list, changed: draw, open: number => show(number) });
   views = mountViews({ popover, toast: tell, changed: draw });
   const flip = (set, number) => {
     if (!set.delete(number)) {
@@ -239,7 +244,7 @@ export const mountPane = (section, { pollMs = 3000 } = {}) => {
     }
   });
   section.addEventListener('click', event => {
-    if (!(popover.contains(event.target) || shown.click(event.target, shut))) {
+    if (!(popover.contains(event.target) || shown.click(event.target, shut) || layered.click(event.target))) {
       listClick(event.target);
     }
   });
