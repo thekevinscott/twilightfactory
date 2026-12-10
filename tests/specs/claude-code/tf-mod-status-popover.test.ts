@@ -6,6 +6,7 @@ import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
 import { expect, vi } from 'vitest';
 import { startClaude } from '../../claude-code.ts';
+import { pressUntil } from '../../press-until.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 
@@ -45,11 +46,7 @@ test('The status row menu opens as a popover over the list, and the rows under i
   term.write('\x18');
   term.write('\t');
   await until(holdsFocus(term, '#91 Open and in review'));
-  for (let step = 0; step < 4 && !ringsStatus(term)(); step += 1) {
-    term.write('\x1b[A');
-    await settle();
-  }
-  await until(ringsStatus(term));
+  await pressUntil(term, '\x1b[A', ringsStatus(term));
   const before = rowOf(term, 'last week');
   term.write('\r');
   await expectTerminal(term.getByText('plain run')).toBeVisible();
