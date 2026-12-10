@@ -7,7 +7,6 @@ const NONE = 'No review files in .tf/review/.';
 const main = document.querySelector('#reviews');
 const back = document.querySelector('[data-step="-1"]');
 const forward = document.querySelector('[data-step="1"]');
-const showHidden = document.querySelector('[data-show-hidden]');
 const markError = document.querySelector('.mark-error');
 const levels = document.querySelector('.deck .levels');
 // The review tab owns the URL and the arrow keys only while it is open (#2182).
@@ -29,6 +28,9 @@ const asked = new Set();
 const full = new Set();
 // Files collapsed in each card, as hash:file, so a redraw keeps them shut.
 const folded = new Set();
+// Sections opened in each card, as hash:section, so a redraw keeps them open.
+const opened = new Set();
+let showHidden = false;
 
 // The URL's fragment names the card on screen (#1947).
 const fragment = () => decodeURIComponent(location.hash.slice(1));
@@ -71,7 +73,9 @@ const show = () => {
   const review = reviews[index];
   main.innerHTML = card(review, diffs.get(review.hash), merges.get(review.hash), pullRequests.get(review.hash), {
     full: full.has(review.hash),
-    showHidden: showHidden.checked,
+    showHidden,
+    evidence: opened.has(`${review.hash}:evidence`),
+    pullRequest: opened.has(`${review.hash}:pull-request`),
     siblings: siblings(review),
   });
   for (const file of main.querySelectorAll('details.diff')) {
@@ -167,7 +171,12 @@ const load = async (prefer = null) => {
 
 back.addEventListener('click', () => move(-1));
 forward.addEventListener('click', () => move(1));
-showHidden.addEventListener('change', show);
+main.addEventListener('change', event => {
+  if (event.target.matches('[data-show-hidden]')) {
+    showHidden = event.target.checked;
+    show();
+  }
+});
 
 document.addEventListener('keydown', event => {
   if (!onTab() || event.target.closest?.('input, textarea, select')) {
@@ -195,6 +204,16 @@ main.addEventListener('click', event => {
 main.addEventListener(
   'toggle',
   event => {
+    const section = event.target.dataset?.keep;
+    if (section) {
+      const key = `${reviews[index]?.hash}:${section}`;
+      if (event.target.open) {
+        opened.add(key);
+      } else {
+        opened.delete(key);
+      }
+      return;
+    }
     const summary = event.target.matches?.('details.diff') && event.target.querySelector('summary');
     if (!summary) {
       return;
