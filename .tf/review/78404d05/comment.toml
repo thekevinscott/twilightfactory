@@ -1,0 +1,14 @@
+target = "file"
+commit = "094f8eec2"
+file = "packages/twilight-factory/mod/hooks/review.ts"
+line = 12
+column = 1
+level = 3
+comment = """
+Changed: Every tf session now starts the review site when it starts, without waiting for the review button, and starts it again 5 seconds after it stops for any reason.
+Why: A mod reload killed the review server and nothing restarted it, so the URL the pane showed refused connections (#2766).
+Risk: While another session of the same checkout serves the site, this session checks every 5 seconds by starting a short-lived tf process. The 5 seconds was picked without Kevin.
+Check: That the review site answers after a train lands and the mod reloads.
+"""
+source = "issue #2766"
+created = 2026-12-10T21:51:07Z
