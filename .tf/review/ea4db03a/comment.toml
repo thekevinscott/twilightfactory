@@ -1,0 +1,11 @@
+target = "pr"
+commit = "d50d6725f"
+level = 2
+comment = """
+Changed: On the review site, the robot, gear and run menu in the header now drop down from the header over whatever tab shows. They no longer switch to the mod tab first.
+Why: Opening the agents dropdown on System jumped back to Mod (#2735). The tab switch came from #2420, which only needed the buttons to work on every tab.
+Risk: Three existing specs looked for the dropdown inside the mod pane, so their locators now look in the header; no assertion changed. Toasts from a picked agent still show in the mod pane, so on another tab you won't see them.
+Check: That the dropdown sits where you expect under the header on each tab.
+"""
+source = "issue #2735"
+created = 2026-12-10T21:00:32Z

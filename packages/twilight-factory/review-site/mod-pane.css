@@ -26,8 +26,9 @@
     background: var(--night);
   }
 
-  .status-bar .status-row {
+  .status-bar .status-line {
     flex: 1;
+    min-inline-size: 0;
   }
 
   :is(.mod-pane, .status-bar) button.plain {
@@ -258,17 +259,17 @@
     font: inherit;
   }
 
-  .mod-pane .run-menu {
+  .status-bar .run-menu {
     margin: 0;
     padding: 0;
     list-style: none;
   }
 
-  /* A dropdown under the status row's buttons that floats over the pane, so opening it moves nothing (#2621). */
-  .mod-pane .pane-popover {
+  /* A dropdown under the status row's buttons that floats over whichever tab shows, so opening it moves nothing (#2621, #2735). */
+  .status-bar .pane-popover {
     position: absolute;
-    inset-block-start: 0;
-    inset-inline-end: 0;
+    inset-block-start: 100%;
+    inset-inline-end: 1rem;
     z-index: 2;
     min-inline-size: 18rem;
     margin-block: 0.3rem;
@@ -281,8 +282,8 @@
     white-space: normal;
   }
 
-  .mod-pane .settings,
-  .mod-pane .scheduled {
+  .status-bar .settings,
+  .status-bar .scheduled {
     display: grid;
     gap: 0.2rem;
     margin: 0;
@@ -290,15 +291,15 @@
     list-style: none;
   }
 
-  .mod-pane .setting {
+  .status-bar .setting {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 1rem;
   }
 
-  .mod-pane .setting button,
-  .mod-pane .scheduled-agent {
+  .status-bar .setting button,
+  .status-bar .scheduled-agent {
     background: none;
     border: none;
     color: var(--ink);
@@ -306,7 +307,7 @@
     cursor: pointer;
   }
 
-  .mod-pane .scheduled-agent {
+  .status-bar .scheduled-agent {
     display: flex;
     justify-content: space-between;
     gap: 1rem;
@@ -316,7 +317,7 @@
     text-align: start;
   }
 
-  .mod-pane .scheduled-agent .next {
+  .status-bar .scheduled-agent .next {
     color: var(--muted);
   }
 }
