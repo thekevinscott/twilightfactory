@@ -392,6 +392,10 @@
     overflow: hidden;
   }
 
+  .mod-pane .pane-graph .node.ringed {
+    background: rgb(136 136 136 / 22%);
+  }
+
   .mod-pane .pane-graph .node .title {
     flex: 1;
     min-inline-size: 0;
