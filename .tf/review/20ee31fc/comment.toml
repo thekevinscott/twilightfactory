@@ -1,0 +1,6 @@
+target = "pr"
+commit = "abcfec17"
+level = 3
+comment = "The train that held only this pull request failed on the files-tab spec over plain http: its review server quit before printing a URL. This pull request only adds a spec for the long chat and changes no review-server code, and the same spec passed on Actions at this branch merged with main (run 48387392901). So nothing was changed for it. Flagged because the failure looks like a flake, likely two specs in one shard picking the same random port, and that would hit other trains too. Check whether review specs keep failing with 'exited 1 before printing a URL'."
+source = "pr #2290"
+created = 2026-12-09T19:38:19Z

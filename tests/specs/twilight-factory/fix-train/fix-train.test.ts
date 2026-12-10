@@ -17,11 +17,13 @@ import {
   splitTrain,
 } from '../../../../packages/twilight-factory/src/fix-train.ts';
 
-const failed: FixTrainInput = { pulls: [12, 15], current: true, run: 'failed' };
+const failed: FixTrainInput = { pulls: [12, 15], current: true, conflicting: false, run: 'failed', answered: false };
 
 /**
- * The fix-train machine's states. A fix train behind main is rebuilt before anything else, since its result no longer
- * says anything about main; a failed current one splits, or names its culprit when only one pull request is left.
+ * The fix-train machine's states. A fix train is rebuilt on main only when it conflicts with main, once its run has
+ * ended; main moving alone rebuilds nothing, so a green one lands though behind main (#2462). A failed one splits, or
+ * names its culprit when only one pull request is left. A failed one of one pull request stays the culprit behind main
+ * until its agent answers the run, and is then rebuilt on the newer main, so a failed run is never retried (#2231).
  * A rebuild or a split starts a train run, so either waits while the runners are full (#2330).
  */
 test.each<[string, Partial<FixTrainInput>, string]>([
@@ -30,10 +32,16 @@ test.each<[string, Partial<FixTrainInput>, string]>([
   ['it passed on the current main', { run: 'passed' }, 'WAIT'],
   ['its run is in progress on the current main', { run: 'running' }, 'WAIT'],
   ['it has no run yet on the current main', { run: 'none' }, 'WAIT'],
-  ['it passed, but behind main', { run: 'passed', current: false }, 'REBUILD'],
-  ['it failed, but behind main', { current: false }, 'REBUILD'],
-  ['its run is in progress behind main', { run: 'running', current: false }, 'REBUILD'],
-  ['it is behind main while the runners are full (#2330)', { current: false, runnersFull: true }, 'WAIT'],
+  ['it passed, but behind main (#2462)', { run: 'passed', current: false }, 'WAIT'],
+  ['it failed with more than one pull request, behind main (#2462)', { current: false }, 'SPLIT'],
+  ['it passed, but conflicts with main (#2462)', { run: 'passed', conflicting: true }, 'REBUILD'],
+  ['it failed with more than one pull request and conflicts with main (#2462)', { conflicting: true }, 'REBUILD'],
+  ['its run is in progress and it conflicts with main', { run: 'running', conflicting: true }, 'WAIT'],
+  ['it failed with one pull request, then main moved', { pulls: [12], current: false }, 'CULPRIT'],
+  ['it failed with one pull request whose agent answered, then main moved', { pulls: [12], current: false, answered: true }, 'REBUILD'],
+  ['it failed with one pull request whose agent answered on the current main', { pulls: [12], answered: true }, 'CULPRIT'],
+  ['its run is in progress behind main', { run: 'running', current: false }, 'WAIT'],
+  ['it conflicts with main while the runners are full (#2330)', { conflicting: true, runnersFull: true }, 'WAIT'],
   ['it failed with more than one pull request while the runners are full (#2330)', { runnersFull: true }, 'WAIT'],
   ['it failed with one pull request while the runners are full (#2330)', { pulls: [12], runnersFull: true }, 'CULPRIT'],
 ])('A fix train: %s', (_, input, state) => {

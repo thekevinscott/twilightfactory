@@ -69,7 +69,7 @@ const openSite = async (flags: Record<string, string>) => {
   const bare = mkdtempSync(path.join(tmpdir(), 'tf-review-origin-'));
   execFileSync('git', ['init', '-q', '--bare', bare]);
   git(cwd, 'config', 'remote.origin.pushurl', bare);
-  writeFileSync(path.join(cwd, '.twilightfactory.toml'), `[review.server]\nport = ${45_000 + Math.floor(Math.random() * 5000)}\n`);
+  writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
   const { log } = await proxyRequests();
   const env = startLoop(cwd, { ...process.env, ...proxyEnv('review/review-files', log), GH_TOKEN: 'gho_review' });
   const url = await serve(cwd, env);
@@ -163,3 +163,28 @@ test("The page's URL fragment follows the card on screen, and opening a fragment
   await showing(page, 'For the record.');
   expect(new URL(page.url()).hash).toBe('#cccc');
 }, 45_000);
+
+/**
+ * A failed Mark reviewed says so. The page used to ignore the answer and reload, so a failure left the card unmarked
+ * with no reason (#2251). The loop answers 404 when it can't find the file, and a broken loop answers 500.
+ */
+test.each([
+  { status: 500, body: { error: 'git push failed' }, says: /git push failed/ },
+  { status: 404, body: { found: false }, says: /not found|404/i },
+])(
+  'When Mark reviewed answers $status, the page shows an error and the card is not marked pending',
+  async ({ status, body, says }) => {
+    const { page } = await openSite(FLAGS);
+    await showing(page, 'Changes a machine.');
+    await page.route('**/api/reviews/*/reviewed', route => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) }));
+
+    await page.getByRole('button', { name: 'Mark reviewed' }).click();
+
+    await page.getByRole('alert').filter({ hasText: says }).waitFor({ timeout: WAIT_MS });
+    await showing(page, 'Changes a machine.');
+    expect(await page.locator('article.card.pending').count()).toBe(0);
+    expect(await page.locator('article.card .status', { hasText: 'marked reviewed' }).count()).toBe(0);
+    expect(await page.getByRole('button', { name: 'Mark reviewed' }).isEnabled()).toBe(true);
+  },
+  45_000,
+);

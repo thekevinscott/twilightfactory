@@ -1,0 +1,17 @@
+target = "file"
+commit = "978fad35"
+file = "packages/twilight-factory/mod/hooks/register.tsx"
+line = 292
+column = 1
+level = 3
+comment = """
+The tf pane now redraws less while you walk the issue list with j and k. Moving between two issue rows whose bottom bar of keys is the same no longer redraws the pane, and a scroll that already lands the ring on the new row no longer focuses it a second time (#2434).
+
+Why: Claude Code gives a pane's key hook 50 ms to answer. A key that arrives while the pane is redrawing on a busy machine misses that, goes to the prompt (it shows `❯ j`), and the pane loses the keyboard. That is the flake in tf-mod-pane-scroll. Each ring move used to cost one or two extra redraws.
+
+Flagged because this only narrows the race. With Claude Code capped at half a CPU, the spec passed 4 of 10 runs before and 6 of 8 after; the failures left all come right after a ~55 ms stall inside Claude Code during the scroll steps, with the mod idle. A key typed during any slow redraw can still be lost. Pane hotkeys and a client-side key handler were considered and not used: both drop presses during redraws too, or are much larger changes.
+
+Check: whether tf-mod-pane-scroll still fails on trains. If it does, the remaining fix is in Claude Code's key deadline, or in the spec waiting for the pane to settle between keys.
+"""
+source = "issue #2434"
+created = 2026-12-09T12:00:00Z
