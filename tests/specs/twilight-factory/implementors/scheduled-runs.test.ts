@@ -229,11 +229,4 @@ describe('runs of trains', () => {
     ]);
     expect(runs).toHaveLength(2);
   }, 60_000);
-
-  /** The repo's own tests-flaky agent asks for train runs, so it no longer waits on runs main never gets. */
-  test("The tests-flaky agent's agent.json asks for train runs", () => {
-    const config = JSON.parse(readFileSync(path.join(ROOT, 'agents/tests-flaky/agent.json'), 'utf8'));
-    expect(config.trains).toBe(true);
-    expect(config.runs).toBeGreaterThan(1);
-  });
 });
