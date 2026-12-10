@@ -35,7 +35,8 @@ const SOCKET = 'for _ in $(seq 150); do ls "$1"/*.sock >/dev/null 2>&1 && exit 0
 
 // Waits for a new loop's socket in `listening`, then swaps it in over the commands' one in `sockets` and over
 // `previous`, the old loop's, once both share `port`. Returns the socket and the port, or no socket when none listened.
-export const handOver = (listening: string, sockets: string, previous: string | undefined, port: number | undefined) => {
+// An old loop that already died holds no port, so the new one listens alone: waiting for two ran to the 15 s timeout (#2748).
+export const handOver = (listening: string, sockets: string, previous: string | undefined, port: number | undefined, previousAlive = true) => {
   spawnSync('sh', ['-c', SOCKET, 'sh', listening]);
   const [file] = existsSync(listening) ? readdirSync(listening).filter(name => name.endsWith('.sock')) : [];
   if (file === undefined) {
@@ -43,9 +44,10 @@ export const handOver = (listening: string, sockets: string, previous: string | 
   }
   const socket = path.join(listening, file);
   const shared = port ?? portFor(socket);
-  waitForListeners(shared, `-ge ${previous === undefined ? 1 : 2}`);
+  const sharing = previous !== undefined && previousAlive;
+  waitForListeners(shared, `-ge ${sharing ? 2 : 1}`);
   swapIn(socket, [path.join(sockets, file), previous]);
-  if (previous !== undefined) {
+  if (sharing) {
     waitForListeners(shared, '-le 1');
   }
   return { socket, port: shared };

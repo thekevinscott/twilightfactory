@@ -1,0 +1,11 @@
+target = "pr"
+commit = "5dffccba"
+level = 3
+comment = """
+Changed: Only the worst fixed waits went: train-tick-late, tf-mod-adopted-agent, the harness's wait for two loops when the old one is already dead (15 s in review-site-chat-loop-restart and any spec that restarts a dead loop), and the one-second GitHub spacing in specs.
+Why: #2748 asks for every fixed wait to become an event wait, file by file; that is more than one pull request.
+Risk: The issue closes with this pull request while most of the 43 literal sleep() calls, the review chat's 5 s down time and the Pi and Claude Code start floors remain. train-tick-late still sleeps 1 s twice, as tf shows no sign when a tick ends; and no per-test times were taken before and after.
+Check: Whether to file a follow-up for the remaining sleeps, starting from the slow list in notes/ci-speed.md on issue-2737.
+"""
+source = "issue #2748"
+created = 2026-12-10T21:25:25Z
