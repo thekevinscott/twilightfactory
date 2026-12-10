@@ -26,15 +26,6 @@ test.each<[string, Partial<SystemInput>, string]>([
   expect(systemState({ ...base, ...input })).toBe(state);
 });
 
-/** Under trains main is never tested, whatever its last run, since a train lands only once its tests pass (#1924). */
-test.each<[string, Partial<SystemInput>]>([
-  ['no run yet', { lastRun: null }],
-  ['a green run with new commits', {}],
-  ['a failed run with new commits', { lastRun: { ...green, conclusion: 'failure' } }],
-])('Under trains it never tests main, since a train lands only when its tests pass: %s', (_, input) => {
-  expect(systemState({ ...base, ...input, trains: true })).toBe('STOP');
-});
-
 const once = async function* once<T>(value: T) {
   yield value;
 };

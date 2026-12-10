@@ -69,28 +69,16 @@
     grid-area: queued;
   }
 
-  /* A goal line the queue and trains move toward (#2628), coloured by main's state. */
+  /* A goal line the queue and trains move toward (#2628): green while main passes or tests run, red otherwise (#2630). */
   .main {
     grid-area: main;
     align-self: stretch;
     box-sizing: border-box;
-    border-inline-start: 4px solid var(--rule);
+    border-inline-start: 4px solid rgb(255 90 90);
   }
 
   .main[data-tone="green"] {
     border-inline-start-color: rgb(80 200 120);
-  }
-
-  .main[data-tone="red"] {
-    border-inline-start-color: rgb(255 90 90);
-  }
-
-  .main[data-tone="orange"] {
-    border-inline-start-color: rgb(255 181 71);
-  }
-
-  .main[data-tone="blue"] {
-    border-inline-start-color: rgb(167 150 255);
   }
 
   .lane header {
