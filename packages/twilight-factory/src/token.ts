@@ -13,6 +13,8 @@ const tokenFile = () => path.join(configDir(), 'github-token');
 
 export const appConfigFile = () => path.join(configDir(), 'github-app.json');
 
+export const reviewSecretFile = () => path.join(configDir(), 'review-secret');
+
 const fromGh = async (): Promise<string | undefined> => {
   try {
     // biome-ignore lint/plugin: reads gh's local login; no API call (#1397).

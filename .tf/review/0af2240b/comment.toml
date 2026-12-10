@@ -1,0 +1,9 @@
+target = "file"
+commit = "1d7972a7"
+file = "packages/twilight-factory/src/active-session.ts"
+line = 61
+column = 1
+level = 0
+comment = "The review site's write key no longer comes from tf's GitHub token. tf now makes a random secret once, saves it as `~/.config/twilightfactory/review-secret` (readable only by you, beside the token tf saves at sign-in), and derives the key from that. So a browser that loaded the printed URL once keeps writing after the token changes (#2623). The likely cause of the failing auto-pickup switch: the loop takes its token from whichever session started it (`GH_TOKEN`, else gh's login), so a loop restarted from another session got a new key and every saved cookie went stale. The port was ruled out: cookies ignore the port, and the gate accepts any of them. Flagged because it adds stored state, a small file that decides nothing about what tf does. If it is wrong, deleting the file makes every saved cookie stale once, as a token change used to. Check that a site opened once keeps working across loop restarts."
+source = "issue #2623"
+created = 2026-12-10T15:28:41Z

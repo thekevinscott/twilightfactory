@@ -1,6 +1,7 @@
 import { execFile } from 'node:child_process';
-import { createHmac, timingSafeEqual } from 'node:crypto';
+import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { mkdirSync, readFileSync, rmSync, statSync, watch } from 'node:fs';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { createServer, type IncomingMessage, type RequestListener, request, type Server } from 'node:http';
 import { connect } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -15,7 +16,7 @@ import { LOOP_HOST, listenPort, portFor } from './loop-port.js';
 import { answerReviewSite } from './review-api.js';
 import { answerSessionChat } from './session-chat.js';
 import type { LoopReads } from './loop-reads.js';
-import { githubToken } from './token.js';
+import { reviewSecretFile } from './token.js';
 
 // One Claude Code session per repository writes: the oldest whose tf-session unit runs. tf's loop answers
 // for it over HTTP on a Unix socket, and derives it from systemd on every call, so a restart changes nothing.
@@ -57,10 +58,23 @@ export const activeSession = async (repo: string): Promise<string | undefined> =
 
 export type { LoopReads } from './loop-reads.js';
 
-// The review site's key to the loop's writes. From the token the loop already holds, so a restart keeps it and
-// nothing is stored; only the loop's socket, which only its user can open, gives it out (#2148).
+// A random secret only this user can read, made once and kept beside tf's token. Not the token itself: a new token
+// made every browser's saved key stale, and the site Kevin had open stopped taking writes (#2623).
+const reviewSecret = async (): Promise<string> => {
+  const file = reviewSecretFile();
+  const saved = (await readFile(file, 'utf8').catch(() => '')).trim();
+  if (saved) {
+    return saved;
+  }
+  await mkdir(path.dirname(file), { recursive: true, mode: 0o700 });
+  // `wx` so two loops starting at once agree on the one that landed first.
+  await writeFile(file, `${randomBytes(32).toString('hex')}\n`, { mode: 0o600, flag: 'wx' }).catch(() => undefined);
+  return (await readFile(file, 'utf8')).trim();
+};
+
+// The review site's key to the loop's writes. Only the loop's socket, which only its user can open, gives it out (#2148).
 const reviewKey = async (repo: string) =>
-  createHmac('sha256', await githubToken(() => undefined))
+  createHmac('sha256', await reviewSecret())
     .update(`tf review site ${repo}`)
     .digest('hex');
 
