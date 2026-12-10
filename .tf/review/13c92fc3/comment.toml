@@ -1,0 +1,6 @@
+target = "pr"
+commit = "f41056fb"
+level = 3
+comment = "A review card under trains now names the pull request the flag came from, and its full diff is that pull request's alone, instead of the train's (#2585). The issue suggested also showing the train, collapsed, as \"Landed in train #N\". I left that out: it was optional, and the card is already busy. Flagged as a known gap. The header takes the pull request's title from GitHub, since tf's train merges carry only the number, so it shows the number alone until the pull request section loads. Check an older flag's card, such as #2447's, and say if you want the train line."
+source = "issue #2585"
+created = 2026-12-10T15:11:47Z
