@@ -2,6 +2,7 @@ import { createReadStream } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import path from 'node:path';
 import type { LoopReads } from './active-session.js';
+import { STREAM_RETRY_MS } from './session-chat.js';
 
 const IMAGE_TYPES: Record<string, string> = {
   png: 'image/png',
@@ -112,7 +113,7 @@ const streamNotices = (notices: NonNullable<LoopReads['notices']>, req: Incoming
   const stop = notices(line => res.write(`data: ${line}\n\n`));
   req.on('close', stop);
   res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache' });
-  res.flushHeaders();
+  res.write(`retry: ${STREAM_RETRY_MS}\n\n`);
 };
 
 // Server-sent events, each the whole system: every machine with its state and the inputs it decided from (#2533).

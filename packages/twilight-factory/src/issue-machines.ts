@@ -7,6 +7,7 @@ import type { AgentStateFile } from 'twilight-agent-machine';
 import * as gh from 'twilight-gh';
 import { type IssueInput, type IssueInputs, type IssueState, issueState } from 'twilight-issue-machine';
 import { machine } from 'twilight-state-machine';
+import { syncRuns } from './actions-runs.js';
 import type { Launch } from './agent-requests.js';
 import { type Config, loadConfig } from './config.js';
 import { agentTable } from './agent-table.js';
@@ -280,6 +281,8 @@ export const issueMachines = ({
   };
 
   const stops = [
+    // Not an issue's, but it lives as long as the issue machines do, beside #2659's issues (#2688).
+    syncRuns(github, repo, cwd),
     issueFiles(events, cwd, onError),
     events.on('issues', ({ type, data }) => {
       const entry = track(data.number);

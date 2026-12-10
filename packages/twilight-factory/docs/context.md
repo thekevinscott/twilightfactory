@@ -86,7 +86,7 @@ Risk: It changes the pull-request machine. If it is wrong, a pull request left o
 Check: That every open pull request rides a train.
 ```
 
-- `level = 0`: changes a state machine or stored state.
+- `level = 0`: changes a state machine or stored state, or adds or changes a package in a `package.json`'s dependencies.
 - `level = 1`: could break tf or lose work if wrong: auth, git history, or what gets pushed or merged.
 - `level = 2`: a guess made without Kevin, or a test changed to fit an issue.
 - `level = 3`: a workaround, a shortcut or a known gap.

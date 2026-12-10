@@ -1,0 +1,11 @@
+target = "pr"
+commit = "985bb5d7e"
+level = 0
+comment = """
+Changed: tf now keeps a copy of every GitHub Actions run in the checkout it runs in, one JSON file per run under `.tf/runs/`, with each finished run's jobs and failing tests. dirsql reads them as the `runs`, `run_jobs` and `run_failures` tables.
+Why: Kevin wants the share of pull requests that bring a bug worked out with one SQL query over the runs, beside the issues #2659 syncs (#2688).
+Risk: This is new stored state, derived from GitHub. tf never reads it to decide anything, but a file can go stale if tf misses a change, and nothing ever deletes old run files.
+Check: That nothing in tf starts reading `.tf/runs/` to make a decision, and that the folder's size stays reasonable over months.
+"""
+source = "issue #2688"
+created = 2026-12-10T19:58:49Z
