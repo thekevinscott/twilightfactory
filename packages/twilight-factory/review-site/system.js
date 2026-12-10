@@ -164,23 +164,21 @@ const redraw = (board, html) => {
   }
 };
 
-// The loop answers from what it holds, so a poll sends nothing to GitHub.
+// A browser shuts an EventSource for good on the 503 the review server answers while tf's loop restarts (#2265).
+const RETRY_MS = 3000;
+
+// The first read draws the tab; the loop's stream then sends each change, with no poll (#2536).
 // The tab is a fixed layout that fills its width, with no pan or zoom (#2633); only the lanes scroll.
-export const mountSystem = (view, { pollMs = 3000 } = {}) => {
+export const mountSystem = view => {
   const main = Object.assign(document.createElement('div'), { className: 'board' });
   view.replaceChildren(main);
-  // An unchanged answer leaves the DOM alone, so a poll never detaches the elements a reader or a test is holding.
+  // An unchanged answer leaves the DOM alone, so an update never detaches the elements a reader or a test is holding.
   let drawn;
   const show = text => {
     drawn = undefined;
     main.replaceChildren(Object.assign(document.createElement('p'), { className: 'empty', textContent: text }));
   };
-  const load = async () => {
-    const answer = await fetch('/api/system');
-    const body = await answer.json();
-    if (!answer.ok) {
-      throw new Error(body.error ?? `the system view answered ${answer.status}`);
-    }
+  const draw = body => {
     const html = systemView(body);
     if (html !== drawn) {
       const before = drawn === undefined || still() ? undefined : snapshot(main);
@@ -191,9 +189,30 @@ export const mountSystem = (view, { pollMs = 3000 } = {}) => {
       }
     }
   };
-  const poll = () =>
-    load()
-      .catch(error => show(error.message))
-      .finally(() => setTimeout(poll, pollMs));
-  poll();
+  const load = async () => {
+    const answer = await fetch('/api/system');
+    const body = await answer.json();
+    if (!answer.ok) {
+      throw new Error(body.error ?? `the system view answered ${answer.status}`);
+    }
+    // The stream may have drawn something newer while this read was out.
+    if (drawn === undefined) {
+      draw(body);
+    }
+  };
+  const follow = () => {
+    const changes = new EventSource('/api/system/stream');
+    changes.addEventListener('message', event => draw(JSON.parse(event.data)));
+    changes.addEventListener('error', () => {
+      if (changes.readyState === EventSource.CLOSED) {
+        setTimeout(follow, RETRY_MS);
+      }
+    });
+  };
+  load().catch(error => {
+    if (drawn === undefined) {
+      show(error.message);
+    }
+  });
+  follow();
 };
