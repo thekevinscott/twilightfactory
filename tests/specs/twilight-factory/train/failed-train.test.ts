@@ -4,7 +4,7 @@
  * `tf run` against a local origin and fixture GitHub, with the spec answering agent starts as the mod would (#2370).
  */
 import { expect, test } from 'vitest';
-import { buildBranch, feeder, fixTrains, github, repo, repos, runLoop, trainRun } from './train-loop.ts';
+import { branchHead, buildBranch, feeder, fixTrains, github, landOnMain, repo, repos, runLoop, trainRun } from './train-loop.ts';
 
 // GitHub after the train's tests failed: the feeders without auto-merge, the train's pull request #40 with it.
 const failedTrain = (pulls: number[], run = 900) => {
@@ -12,7 +12,7 @@ const failedTrain = (pulls: number[], run = 900) => {
   const train = buildBranch(author, 'train', pulls, heads);
   const fixture = github([...pulls.map(number => feeder(number, heads[number] ?? '')), { number: 40, ref: 'train', sha: train, autoMerge: true }]);
   fixture.runs(train, trainRun(run, train, 'failure'));
-  return { origin, checkout, fixture };
+  return { origin, author, checkout, fixture, train };
 };
 
 /**
@@ -23,6 +23,18 @@ test('Under merge = train, a failed two-member train becomes two train-fix-* bra
   const { origin, checkout, fixture } = failedTrain([12, 15]);
   await runLoop(checkout, fixture.dir);
   await expect.poll(() => fixTrains(origin), { timeout: 30_000 }).toEqual(['train-fix-12', 'train-fix-15']);
+}, 90_000);
+
+/**
+ * A failed run is never retried (#1961), so main moving right after a failed train must not rebuild it with the same
+ * pull requests. The loop splits it into fix trains and leaves `train` at the head that failed (#2273).
+ */
+test('Under merge = train, a failed train of two pull requests splits even when main moved after it failed', async () => {
+  const { origin, author, checkout, fixture, train } = failedTrain([12, 15]);
+  fixture.mainHead(landOnMain(author));
+  await runLoop(checkout, fixture.dir);
+  await expect.poll(() => fixTrains(origin), { timeout: 30_000 }).toEqual(['train-fix-12', 'train-fix-15']);
+  expect(branchHead(origin, 'train')).toBe(train);
 }, 90_000);
 
 /**
