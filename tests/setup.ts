@@ -8,6 +8,7 @@ import type { TerminalFactory } from 'curtaincall/vitest';
 import { launch, type Mode, type Proxy as TestProxy, startProxy } from 'test-proxy';
 import { afterAll, afterEach, expect, onTestFinished } from 'vitest';
 import { label } from '../packages/twilight-factory/src/status-row.ts';
+import { retire } from './loop-retire.ts';
 import { offPath } from './request-paths.ts';
 
 interface StartOptions {
@@ -93,7 +94,7 @@ const sessions = new Map<string, { id: string; fixture: string }>();
 const loops = new Map<string, string>();
 const served = new Set<string>();
 // Each spec loop's restart, by its spec's session and by the journal file its mod follows.
-const restarts = new Map<string, () => void>();
+const restarts = new Map<string, () => Promise<void>>();
 
 const proxyEnv = (fixture: string, log?: string) => {
   const dir = fixtures(fixture);
@@ -208,7 +209,7 @@ const startLoop = <Env extends Record<string, string | undefined>>(cwd: string, 
   if (!loops.has(spec.id)) {
     loops.set(spec.id, session.id);
   }
-  const loopEnv = { ...process.env, ...shared, ...session.env, TF_WATCH_MS: watch, TF_REFRESH_MS: HOUR_MS, TF_POLL_MS: HOUR_MS, TF_OWN_SOCKET_MS: HOUR_MS };
+  const loopEnv = { ...process.env, ...shared, ...session.env, TF_WATCH_MS: watch, TF_REFRESH_MS: HOUR_MS, TF_POLL_MS: HOUR_MS };
   const sockets = path.join(runtime, 'twilightfactory');
   const begin = () => spawn(cli[0], [...cli.slice(1), 'run'], { cwd, env: loopEnv, stdio: 'ignore' });
   const running = [begin()];
@@ -222,10 +223,11 @@ const startLoop = <Env extends Record<string, string | undefined>>(cwd: string, 
   spawnSync('sh', ['-c', wait, 'sh', sockets]);
   // The loop reads the state only when its own hourly watch sees GitHub change, and a screen's read sends nothing
   // (#1391). So a spec that changes GitHub starts a new loop, which reads the fixture the spec switched to. The old one
-  // lives on a while, so a read the mod already sent it still gets its answer.
-  // The old one takes back no socket (TF_OWN_SOCKET_MS), or it could win it from the new one (#2298).
+  // is paused while the new one starts, or it could take the socket back from it (#1635, #2298). Then it answers the
+  // reads it already took, such as the mod's, and exits; the returned promise settles once it has (#2301).
   const restart = () => {
     const old = running.at(-1);
+    old?.kill('SIGSTOP');
     for (const file of readdirSync(sockets)) {
       if (file.endsWith('.sock')) {
         rmSync(path.join(sockets, file));
@@ -233,7 +235,8 @@ const startLoop = <Env extends Record<string, string | undefined>>(cwd: string, 
     }
     running.push(begin());
     spawnSync('sh', ['-c', wait, 'sh', sockets]);
-    setTimeout(() => old?.kill('SIGKILL'), 10_000).unref();
+    old?.kill('SIGCONT');
+    return old === undefined ? Promise.resolve() : retire(old, sockets);
   };
   restarts.set(spec.id, restart);
   if (env.TF_JOURNAL !== undefined) {
