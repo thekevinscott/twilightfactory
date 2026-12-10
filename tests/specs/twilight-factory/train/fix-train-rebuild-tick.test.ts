@@ -55,3 +55,18 @@ test('Under merge = train, ticks leave a green fix train on the current main as 
   await expect.poll(loop.ticks, { timeout: 30_000 }).toBeGreaterThanOrEqual(6);
   expect(branchHead(origin, 'train-fix-12')).toBe(fixTrain);
 }, 90_000);
+
+/**
+ * A fix train keeps its branch and pull request when its lowest-numbered member leaves, as a closed pull request does
+ * (#2230). Renamed after the next member, the rebuild pushed a branch with no pull request and no run, and that member
+ * sat on no train at all. It conflicts with main, since one merely behind main isn't rebuilt (#2462).
+ */
+test('Under merge = train, a fix train rebuilt after its lowest member leaves keeps its branch and holds the rest', async () => {
+  const { origin, author, checkout, heads, fixTrain, fixture } = greenFixTrain(true);
+  const main = landOnMain(author);
+  fixture.listPulls([feeder(15, heads[15] ?? ''), { number: 41, ref: 'train-fix-12', sha: fixTrain, autoMerge: true, conflicting: true }]);
+  await runLoop(checkout, fixture.dir);
+  await expect.poll(() => contains(origin, main, 'refs/heads/train-fix-12'), { timeout: 30_000 }).toBe(true);
+  expect(contains(origin, heads[15] ?? '', 'refs/heads/train-fix-12')).toBe(true);
+  expect(branchHead(origin, 'train-fix-15')).toBe('');
+}, 90_000);
