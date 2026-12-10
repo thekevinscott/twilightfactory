@@ -4,7 +4,8 @@ import type { AgentInfo, EngineInterface, Register } from 'claude-code';
 import { askStart } from './agents';
 import { denied, FAILED } from './failure';
 import { AGENT_LOG } from './format';
-import { type AgentLog, issueView, owns, startable, tabs } from './issue';
+import { type AgentLog, issueView, startable, tabs } from './issue';
+import { owns } from './live-marks';
 import { PANE, resize, session } from './pane';
 import type { Render$, Ui } from './pane';
 import { closeReview } from './review';
@@ -114,7 +115,15 @@ export async function openedIssue($: Render$, ui: Ui, shown: Snapshot, shownIssu
   const startHere = start === undefined ? undefined : () => askStart(start);
   const listed = listedIssue(shown, number);
   const log = agent && tab === 'agent' ? await agentLog($, agent, number) : undefined;
-  const element = issueView(ui, shownIssue, listed?.pullRequests ?? [], agent, log, { pick: each => pickTab($, each), startHere, back: () => back($), enter }, columns);
+  const element = issueView(
+    ui,
+    shownIssue,
+    listed?.pullRequests ?? [],
+    agent,
+    log,
+    { pick: each => pickTab($, each), startHere, back: () => back($), enter },
+    columns,
+  );
   return { element, start };
 }
 

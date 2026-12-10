@@ -1,4 +1,5 @@
 import { hasPullRequest, pullRequestLabel, row } from '../mod/hooks/pane-look.ts';
+import { markAtWork } from '../mod/hooks/live-marks.ts';
 import { issueLead, span } from '/mod-pane.js';
 import { mountCanvas } from '/system.js';
 
@@ -37,13 +38,13 @@ const depths = (issues, listed) => {
   return found;
 };
 
-const node = (issue, { x, y }, now) => {
+const node = (issue, { x, y }, now, live) => {
   const style = {};
   const pr = pullRequestLabel(issue);
   const prStyle = hasPullRequest(issue) ? style : { dimColor: Boolean(pr) };
   return [
     `<button type="button" class="plain node" data-node="${issue.number}" style="left: ${x}px; top: ${y}px; inline-size: ${WIDTH}px; block-size: ${HEIGHT}px">`,
-    issueLead(issue, style, now),
+    issueLead(issue, style, now, live),
     span('title', row(issue), style),
     span('pr', pr, prStyle),
     '</button>',
@@ -56,8 +57,11 @@ const edge = (from, to, { x: x1, y: y1 }, { x: x2, y: y2 }) => {
   return `<path data-edge="${from}-${to}" d="M ${sx} ${sy} C ${sx + bend} ${sy}, ${ex - bend} ${ey}, ${ex} ${ey}" />`;
 };
 
-export const issueGraph = (issues, now = Date.now()) => {
-  const open = [...issues].filter(issue => issue.state === 'open').sort((a, b) => b.number - a.number);
+export const issueGraph = (issues, now = Date.now(), live = []) => {
+  const open = [...issues]
+    .map(markAtWork(live))
+    .filter(issue => issue.state === 'open')
+    .sort((a, b) => b.number - a.number);
   if (open.length === 0) {
     return { html: '', width: 0, height: 0 };
   }
@@ -74,7 +78,7 @@ export const issueGraph = (issues, now = Date.now()) => {
   const height = PAD * 2 + Math.max(...columns.filter(Boolean)) * (HEIGHT + GAP_Y) - GAP_Y;
   const edges = open.flatMap(issue => blockersOf(issue, listed).map(from => edge(from, issue.number, at.get(from), at.get(issue.number))));
   const svg = `<svg class="edges" width="${width}" height="${height}" aria-hidden="true">${edges.join('')}</svg>`;
-  return { html: svg + open.map(issue => node(issue, at.get(issue.number), now)).join(''), width, height };
+  return { html: svg + open.map(issue => node(issue, at.get(issue.number), now, live)).join(''), width, height };
 };
 
 const toggle = (name, layout) => `<button type="button" data-layout="${name}" aria-pressed="${layout === name}">${name}</button>`;
@@ -90,7 +94,7 @@ export const mountLayouts = ({ list, changed, open }) => {
   const canvas = mountCanvas(view);
   let layout = 'table';
   return {
-    paint: (opened, issues) => {
+    paint: (opened, issues, live) => {
       layouts.hidden = opened;
       layouts.innerHTML = toggle('table', layout) + toggle('graph', layout);
       const graphed = !opened && layout === 'graph';
@@ -101,7 +105,7 @@ export const mountLayouts = ({ list, changed, open }) => {
         return false;
       }
       list.replaceChildren();
-      const { html, width, height } = issueGraph(issues);
+      const { html, width, height } = issueGraph(issues, Date.now(), live);
       canvas.innerHTML = html;
       canvas.style.inlineSize = `${width}px`;
       canvas.style.blockSize = `${height}px`;
