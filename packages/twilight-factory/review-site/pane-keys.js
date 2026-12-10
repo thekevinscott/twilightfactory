@@ -1,3 +1,5 @@
+import { failureRows } from '/failure-rows.js';
+import { followLink } from '/links.js';
 import { closeIssue, commandBar, discussPrompt, epicOf, issueAt, liveOf, rowOf, startIssue } from '/command-bar.js';
 import { hasPullRequest, issueList, listRows, statusRow } from '/mod-pane.js';
 import { hideWhen, htmlWriter } from '/html.js';
@@ -6,7 +8,7 @@ import { issueSlot } from '/pane-issue.js';
 import { mountSearch } from '/pane-search.js';
 import { mountToasts } from '/pane-toasts.js';
 import { releaseButton } from '/pane-release.js';
-import { closedSince, FADE_MS, fadeColor, HOLD_MS, spinDots, ticker } from '/pane-motion.js';
+import { FADE_MS, fadeColor, HOLD_MS, readPane, spinDots, ticker } from '/pane-motion.js';
 
 // Polls tf's snapshot into `section` and gives it the mod pane's keys (#2104): Up from the chat's empty prompt takes them,
 // Escape gives them back. A click rings a row, as in the mod (#2245). Enter opens its issue in place of the list, as the
@@ -63,7 +65,9 @@ export const mountPane = (section, { pollMs = 3000 } = {}) => {
       // Drawn at a fixed time unless a row fades, so the spinning dots alone don't make each poll a change.
       const fades = fading();
       const at = fades.length > 0 ? Date.now() : 0;
-      if (put(list, issueList(visible(), open, withClosed, ring, fades, at, live) + commandBar(visible(), open, withClosed, ring, live))) {
+      if (
+        put(list, issueList(visible(), open, withClosed, ring, fades, at, live) + failureRows(snapshot) + commandBar(visible(), open, withClosed, ring, live))
+      ) {
         spinDots(section, Date.now());
       }
       return;
@@ -209,7 +213,8 @@ export const mountPane = (section, { pollMs = 3000 } = {}) => {
     return act !== undefined;
   };
   section.addEventListener('keydown', event => {
-    if (event.ctrlKey || event.metaKey || event.altKey || popover.contains(event.target) || search.contains(event.target)) {
+    const onLink = event.key === 'Enter' && event.target.closest('a');
+    if (event.ctrlKey || event.metaKey || event.altKey || onLink || popover.contains(event.target) || search.contains(event.target)) {
       return;
     }
     if (event.key === 'Escape') {
@@ -241,6 +246,9 @@ export const mountPane = (section, { pollMs = 3000 } = {}) => {
     }
   });
   section.addEventListener('click', event => {
+    if (!popover.contains(event.target) && followLink(event, show)) {
+      return;
+    }
     if (!(popover.contains(event.target) || shown.click(event.target, shut))) {
       listClick(event.target);
     }
@@ -274,16 +282,11 @@ export const mountPane = (section, { pollMs = 3000 } = {}) => {
     }
   });
   const load = async () => {
-    const answer = await fetch('/api/pane').catch(() => undefined);
-    const body = answer ? await answer.json().catch(() => undefined) : undefined;
-    const state = body?.state;
-    if (answer?.ok && state && !state.error) {
-      const closed = await closedSince(snapshot.error ? [] : (snapshot.issues ?? []), state.issues ?? [], justClosed);
-      justClosed = [...justClosed, ...closed];
-      snapshot = state;
+    const { snapshot: next, closed, body } = await readPane(snapshot, justClosed);
+    snapshot = next;
+    justClosed = [...justClosed, ...closed];
+    if (body) {
       live = liveOf(body);
-    } else {
-      snapshot = { issues: snapshot.issues, error: state?.error ?? body?.error ?? "tf isn't running" };
     }
     if (shown.opened() === undefined) {
       draw();

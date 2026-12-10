@@ -8,8 +8,8 @@ import { expect, test } from 'vitest';
 import { branchHead, buildBranch, feeder, github, landOnMain, repos, runLoop, trainRun } from './train-loop.ts';
 
 /**
- * A fix train behind main would be rebuilt, which starts its run again. While another train's run still waits for a
- * runner, that run would only queue behind it, so tick after tick leaves the fix train as it is.
+ * A fix train that conflicts with main would be rebuilt, which starts its run again (#2462). While another train's run
+ * still waits for a runner, that run would only queue behind it, so tick after tick leaves the fix train as it is.
  */
 test('Under merge = train, a tick starts no train run while another train run waits for a runner', async () => {
   const { origin, author, checkout, heads } = repos([12, 15]);
@@ -19,7 +19,7 @@ test('Under merge = train, a tick starts no train run while another train run wa
   const fixture = github([
     feeder(12, heads[12] ?? ''),
     feeder(15, heads[15] ?? ''),
-    { number: 41, ref: 'train-fix-12', sha: behind, autoMerge: true },
+    { number: 41, ref: 'train-fix-12', sha: behind, autoMerge: true, conflicting: true },
     { number: 42, ref: 'train-fix-15', sha: queued, autoMerge: true },
   ]);
   fixture.runs(behind, trainRun(9, behind, 'success'));

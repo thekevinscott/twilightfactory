@@ -109,6 +109,7 @@ export interface Listed {
   ref: string;
   sha: string;
   autoMerge?: boolean;
+  conflicting?: boolean;
 }
 
 export const listed = ({ number, ref, sha, autoMerge = false }: Listed) => ({
@@ -155,9 +156,12 @@ export const RULESET_IN_PLACE = {
   conditions: { ref_name: { include: ['~DEFAULT_BRANCH'], exclude: [] } },
   rules: [
     { type: 'pull_request', parameters: { allowed_merge_methods: ['merge'] } },
-    { type: 'required_status_checks', parameters: { strict_required_status_checks_policy: true, required_status_checks: [{ context: 'Train tests' }] } },
+    { type: 'required_status_checks', parameters: { strict_required_status_checks_policy: false, required_status_checks: [{ context: 'Train tests' }] } },
   ],
 };
+
+const mergeState = ({ number, conflicting }: Listed) =>
+  conflicting ? { number, mergeable: 'CONFLICTING', mergeStateStatus: 'DIRTY' } : { number, mergeable: 'MERGEABLE', mergeStateStatus: 'CLEAN' };
 
 export const github = (pulls: Listed[]) => {
   const dir = mkdtempSync(path.join(tmpdir(), 'tf-train-github-'));
@@ -169,7 +173,7 @@ export const github = (pulls: Listed[]) => {
   const listPulls = (open: Listed[]) => {
     write('pulls?state=open.json', open.map(listed));
     write('../../../graphql#Conflicts.json', {
-      data: { repository: { pullRequests: { nodes: open.map(({ number }) => ({ number, mergeable: 'MERGEABLE', mergeStateStatus: 'CLEAN' })) } } },
+      data: { repository: { pullRequests: { nodes: open.map(mergeState) } } },
     });
     for (const pull of open) {
       write(`pulls/${pull.number}.json`, listed(pull));
