@@ -52,7 +52,8 @@ test("Enter on the review button opens the review site's URL, and back closes it
   await expect.poll(ringed(term)).toContainEqual(expect.stringMatching(/^review$/));
   term.write('\r');
   await expectTerminal(term.getByText(/http:\/\/localhost:\d+\//)).toBeVisible({ timeout: 15_000 });
-  // The ring starts on the way back.
+  // The ring starts on the way back. Enter before it lands there missed back and left the URL up (#2810).
+  await expect.poll(ringed(term)).toContain('← back');
   term.write('\r');
   await expectTerminal(term.getByText(/http:\/\/localhost:\d+\//)).notToBeVisible();
   await expectTerminal(term.getByText(/review\s+release due/)).toBeVisible();
