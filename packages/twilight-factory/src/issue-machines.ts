@@ -6,6 +6,7 @@ import { setImmediate as settle } from 'node:timers/promises';
 import type { AgentStateFile } from 'twilight-agent-machine';
 import * as gh from 'twilight-gh';
 import { type IssueInput, type IssueInputs, type IssueState, issueMachine } from 'twilight-issue-machine';
+import { syncRuns } from './actions-runs.js';
 import type { Launch } from './agent-requests.js';
 import { type Config, loadConfig } from './config.js';
 import { agentTable } from './agent-table.js';
@@ -266,6 +267,8 @@ export const issueMachines = ({
   };
 
   const stops = [
+    // Not an issue's, but this GH is the loop's one that outlives its ticks, beside #2659's issues (#2688).
+    syncRuns(events, cwd, onError),
     events.on('issues', ({ type, data }) => {
       const entry = track(data.number);
       if ((type === 'issues.labeled' || type === 'issues.unlabeled') && 'label' in data && data.label === 'claim') {
