@@ -3,6 +3,8 @@ export interface LoopReads {
   state: () => Promise<object>;
   status: () => Promise<string[]>;
   issue?: (number: number) => Promise<object>;
+  // One issue's machine as the loop runs it, for the review site's state diagram (#2535).
+  machine?: (number: number) => Promise<object>;
   // The loop's first read. The socket listens before it ends, so state and issue wait for it (#1667).
   ready?: Promise<unknown>;
   prompt?: (kind: 'issue' | 'pr', number: number) => Promise<object>;

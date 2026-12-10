@@ -130,6 +130,7 @@ export const run = (cwd: string) => {
     status: async () => report(await core.gitHub()),
     // Sends the issue's own read when the loop holds none, so the view shows its body and comments.
     issue: async (number: number) => orMissing(`issue #${number}`, async () => drillIssue(await core.heldGitHub('first'), number)),
+    machine: async (number: number) => (await import('./issue-machine-view.js')).issueMachineView(cwd, number, core.issueMachine(number)),
     prompt: async (kind: 'issue' | 'pr', number: number) => {
       const { github, repo } = await core.heldGitHub('first');
       return { prompt: await orMissing(`${kind === 'pr' ? 'pull request' : 'issue'} #${number}`, () => agentPrompt(github, repo, kind, number, cwd)) };

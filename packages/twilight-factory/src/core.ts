@@ -1,3 +1,4 @@
+// biome-ignore-all lint/style/noExcessiveLinesPerFile: at the limit before #2535's issue-machine read; split it in its own change.
 import * as gh from 'twilight-gh';
 import { loadConfig, timing } from './config.js';
 import { currentState, mainFailing } from './current-state.js';
@@ -92,6 +93,7 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
   // Each open issue's open blockers, from the same GH's issue events, which the pane nests it under (#2183).
   let blockerMap: gh.IssueBlockers | undefined;
   const blockers = (issue: number) => blockerMap?.of(issue);
+  let issueMachineSet: ReturnType<typeof issueMachines> | undefined;
   const runIssues = async (every: number, refresh: number): Promise<void> => {
     const found = await signedIn().catch(() => undefined);
     if (stopped || !agentRequests) {
@@ -120,6 +122,7 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
     });
     const map = gh.issuePullRequestMap(events, client, repo);
     pullRequestMap = map;
+    issueMachineSet = issues;
     const timer = setInterval(() => void issues.tick(), refresh);
     stopIssues = () => {
       clearInterval(timer);
@@ -282,6 +285,8 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
       await stateRead.promise;
       return { github: heldClient(token, mode), repo, main: (await inputsFor(token, repo)).first, blockers };
     },
+    // One issue's machine as the loop runs it, for the review site's state diagram (#2535).
+    issueMachine: (number: number) => issueMachineSet?.inspect(number),
     testEvents: async () => tests.events(await signedIn().then(({ token, repo }) => ({ github: clientFor(token), repo })), (await timing(cwd)).watch),
     // A restart reruns every machine once.
     show: () => Promise.all(Object.values(machines).map(rerun => rerun())),
