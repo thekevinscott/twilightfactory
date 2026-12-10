@@ -50,3 +50,29 @@ Gotchas:
 - I did not run `apply.sh`. Main has extra QA functions and `docs/qa-under.md`, but its tests are green (run 48220760058).
 
 Next time: a failing main, pushed with the `git -C` form. A conflict on an issue PR while its agent works. Comments on an issue whose PR is still open.
+
+## 2026-12-09 (second run, 22:00 local)
+
+Setup: fresh clone in `/tmp/claude/qa-1209b/sample-repo`, scratch clone beside it for pushes to main. Trust prompt again: Down, then Enter twice (the first Enter came too fast). Stop with `systemctl --user stop tf-run-thekevinbot-sample-repo.service`, then kill the window.
+
+Found:
+
+- tf's own main Claude Code session resolved PR #23's conflict itself and ran `git push` and `gh`, racing the pr agent tf started on the same worktree. tf then posted "The agent finished with no commits and nothing to say." on the PR. Filed as `main-session-resolves-pr-conflict-itself`. Seen once in three hand-backs. The session transcript is at `~/.claude/projects/-tmp-claude-<clone path>/<session>.jsonl`, with subagents under `<session>/subagents/`. That is where to look when a commit appears from nowhere.
+
+Worked well:
+
+- Failing main, pushed with `git -C <clone> push git@github.com:thekevinbot/sample-repo.git main`: GO in 9s, pane showed "failing" 6s after the run ended. No fixer, no issue, by design without trains.
+- Conflict on an issue PR: pr agent started 13s after the PR opened. PR merged about 90s later.
+- A comment on an issue whose PR was open restarted the issue agent in 26s. The new commits reached the PR about 60s after the comment.
+- A PR closed by hand: tf reset the branch, restarted the agent and opened a new PR (#29) in about 2 min, as the issue README says (#1115).
+- Title edit showed in the pane after one tick (60s). `x` in the pane closes the issue on GitHub at once, but its row stays for about 44s.
+- Up from an empty prompt focuses the pane, Enter opens the issue, Esc goes back.
+
+Not filed, minor:
+
+- The header says "tests running" while the Tests run is still queued (seen for 50s+).
+- The sample repo's "Main is green" check passed on PR #25 while main's newest commit was failing but not yet tested, so #25 merged onto a failing main. That is the seed workflow, not tf.
+
+Gotchas: `cd` into an agent worktree makes the guard treat you as a `tf-worker` and refuse the command. Use absolute paths. `$(...)` in any command is refused.
+
+Next time: auto-pickup on with several issues at once; a human push to an issue PR branch after it opens; the pane's `a` key to start an agent; the release cell.
