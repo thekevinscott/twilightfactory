@@ -31,7 +31,7 @@
     inset: 0;
     display: grid;
     grid-template-areas: "queued trains main";
-    grid-template-columns: 20rem minmax(0, 1fr) 12rem;
+    grid-template-columns: 16rem minmax(0, 1fr) 12rem;
     grid-template-rows: minmax(0, 1fr);
     align-items: start;
     gap: 1.25rem;
@@ -42,6 +42,7 @@
   .trains {
     display: grid;
     grid-area: trains;
+    grid-auto-rows: max-content;
     align-content: start;
     align-self: stretch;
     gap: 1.25rem;
