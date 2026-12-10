@@ -1,0 +1,14 @@
+target = "file"
+commit = "3d5b6452"
+file = "packages/twilight-factory/src/train-ask.ts"
+line = 1
+column = 1
+level = 0
+comment = """
+Changed: A click on "Start a train now" writes .twilightfactory/train-now in tf's checkout. tf removes it once a train took the ask, or when there is nothing for it to start, and keeps it while the runners are full.
+Why: The issue asks that an ask made while the runners are full starts its train once they have room (#2732), so it has to outlive the tick, and a restart of the loop.
+Risk: It is stored state, which tf otherwise avoids. A stale file would start a train early for pull requests that came later; tf drops it on the first tick with nothing waiting, which limits that.
+Check: That the file goes away after the train starts.
+"""
+source = "issue #2732"
+created = 2026-12-10T20:55:47Z
