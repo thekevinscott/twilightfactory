@@ -3,7 +3,7 @@ import type { AgentRequests } from './agent-requests.js';
 import type { Config } from './config.js';
 import type { ConflictReactions } from './conflicts.js';
 import type { Input } from './current-state.js';
-import type { IssueStatus } from './pane-issues.js';
+import type { Blockers, IssueStatus } from './pane-issues.js';
 import type { ClosedReactions } from './pull-request-events.js';
 import type { Verification } from './token.js';
 
@@ -30,7 +30,7 @@ export interface Host {
   // START_AGENT and STOP_AGENT, which the Claude Code mod carries out (#805). Without them no issue or pull request machine starts agents.
   agentRequests?: AgentRequests;
   // Reads what a screen's state shows, so the answers are held for it (#1391).
-  readState?: (github: { github: ReturnType<typeof gh.client>; repo: string; main: Input }) => Promise<unknown>;
+  readState?: (github: { github: ReturnType<typeof gh.client>; repo: string; main: Input; blockers: Blockers }) => Promise<unknown>;
 }
 export interface Reactions {
   // Absent when the host shows no conflicts.

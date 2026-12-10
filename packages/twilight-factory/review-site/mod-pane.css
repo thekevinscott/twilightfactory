@@ -96,6 +96,10 @@
     opacity: 0.7;
   }
 
+  .mod-pane .bold {
+    font-weight: 700;
+  }
+
   .mod-pane .tone-warning {
     color: rgb(255 193 7);
     opacity: 1;
@@ -131,6 +135,11 @@
   .mod-pane .issue-buttons {
     display: flex;
     gap: 1rem;
+  }
+
+  .mod-pane .issue-view .start-failure {
+    margin-block: 0.75rem 0;
+    color: var(--claude);
   }
 
   .mod-pane .issue-view h2 {

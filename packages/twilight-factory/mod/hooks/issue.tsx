@@ -3,28 +3,16 @@ import type { AgentInfo, ElementTable } from 'claude-code';
 import type { Issue, IssueDetail, Opened, Tab } from '../types';
 import { FAILED } from './failure';
 import { byline, DIFF_TAB, diffColor } from './format';
-import { issueBranch } from './worktree';
 
-// The issue's agent works in the issue's worktree, as tf's do, or its description names the issue.
-// An agent the orchestrator starts reports the session's folder as its cwd, whatever worktree it works in (#685).
-export const owns =
-  (issue: number) =>
-  ({ cwd, description }: Pick<AgentInfo, 'cwd' | 'description'>) =>
-    cwd.endsWith(`/.worktrees/${issueBranch(issue)}`) || new RegExp(`(?:#|\\bissue[- ]?)${issue}(?!\\d)`, 'i').test(description);
+import { canStart, owns } from './live-marks';
 
 const LIVE = new Set(['pending', 'running', 'waiting']);
 
 // The one check of an agent at work on the issue, for the pane and the a key alike: a finished one doesn't count (#1276).
 export const workingOn = (issue: number) => (agent: AgentInfo) => owns(issue)(agent) && LIVE.has(agent.status);
 
-// An agent can usefully start on an open issue with none at work on it and no open pull request that closes it:
-// tf's pull-request machine starts the agents on those (#938). Never on an epic: agents work its sub-issues (#1028).
-export const startable = (issues: Issue[], number: number, agents: AgentInfo[]) => {
-  const issue = [...issues, ...issues.flatMap(top => top.subIssues ?? [])].find(listed => listed.number === number);
-  const working = agents.some(workingOn(number));
-  const epic = (issue?.subIssues ?? []).length > 0;
-  return issue?.state === 'open' && !epic && (issue.pullRequests ?? []).length === 0 && !working;
-};
+// The pane's check, on this session's agents (#938, #1028).
+export const startable = (issues: Issue[], number: number, agents: AgentInfo[]) => canStart(issues, number, agents.some(workingOn(number)));
 
 const START_AGENT = 'start agent';
 

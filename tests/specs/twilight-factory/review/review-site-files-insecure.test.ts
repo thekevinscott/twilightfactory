@@ -50,8 +50,7 @@ test('A markdown file opens rendered on a non-loopback hostname over plain http'
   git(cwd, 'add', '.');
   git(cwd, 'commit', '-q', '-m', 'files');
   git(cwd, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
-  const port = 45_000 + Math.floor(Math.random() * 5000);
-  writeFileSync(path.join(cwd, '.twilightfactory.toml'), `[review.server]\nport = ${port}\nallowedHosts = ["${HOST}"]\n`);
+  writeFileSync(path.join(cwd, '.twilightfactory.toml'), `[review.server]\nport = 0\nallowedHosts = ["${HOST}"]\n`);
   const { log } = await proxyRequests();
   const env = startLoop(cwd, { ...process.env, ...proxyEnv('review/review-files', log), GH_TOKEN: 'gho_review' });
   const printed = new URL(await serve(cwd, env));

@@ -42,7 +42,7 @@ const STATE_FILE = '.worktrees/agent-nightly/.state/scheduled/agent.json';
 // A checkout with one scheduled agent that ran already and is due again next year.
 const setUp = () => {
   const cwd = gitRepo();
-  writeFileSync(path.join(cwd, '.twilightfactory.toml'), `[review.server]\nport = ${45_000 + Math.floor(Math.random() * 5000)}\n`);
+  writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
   mkdirSync(path.join(cwd, 'agents', 'nightly'), { recursive: true });
   writeFileSync(path.join(cwd, 'agents', 'nightly', 'agent.json'), JSON.stringify({ name: 'nightly', cron: '0 3 * * *' }));
   mkdirSync(path.dirname(path.join(cwd, STATE_FILE)), { recursive: true });
@@ -71,7 +71,7 @@ const until = async (check: () => boolean) => {
 /**
  * The status row's settings button lists auto-pickup as a switch that writes through the loop, and its robot lists the
  * scheduled agent with its next run in UTC and, once confirmed, marks it to run on the loop's next tick. There is no
- * separate pane page, since the mod has none (#2117).
+ * separate pane page, since the mod has none (#2117). The pane is the right column's `mod` tab (#2182).
  */
 test("The mod pane's settings and scheduled views open from its status row and act through tf's loop", async () => {
   const cwd = setUp();
@@ -82,7 +82,8 @@ test("The mod pane's settings and scheduled views open from its status row and a
   onTestFinished(() => page.close());
   await page.goto(url);
 
-  expect(await page.locator('nav.pages a').allInnerTexts()).toEqual(['review', 'files', 'system']);
+  expect(await page.locator('nav.pages a').allInnerTexts()).toEqual(['mod', 'review', 'files', 'system']);
+  await page.locator('nav.pages').getByRole('link', { name: 'mod', exact: true }).click();
   const pane = page.locator('section.pane[aria-label="tf"] .mod-pane');
 
   await pane.locator('.status-row').getByRole('button', { name: 'settings' }).click();
