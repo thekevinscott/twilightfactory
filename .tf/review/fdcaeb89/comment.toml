@@ -1,0 +1,12 @@
+target = "pr"
+commit = "8515038d"
+level = 1
+comment = """
+A train tick that runs past its five-minute bound now stops touching GitHub and pushing branches once it wakes. Before, it carried on from what it had read earlier and could push `train` or open and split fix trains beside the newer tick (#2384).
+
+Flagged because it changes what gets pushed. The check sits on every GitHub call and every `git push` the train tick makes, and only for the tick that ran late. A tick that is slow but healthy, past five minutes, now stops partway: for example after pushing `train` but before opening its pull request. The next tick picks up from what is on GitHub, so it should finish the job, but that is the case to watch.
+
+Check that no `tf: train: tick did not finish` line is followed by a train left without its pull request for more than a tick or two.
+"""
+source = "issue #2384"
+created = 2026-12-10T01:26:28Z
