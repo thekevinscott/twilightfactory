@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { AddressInfo } from 'node:net';
-import { type IncomingMessage, ServerResponse } from 'node:http';
+import { get, type IncomingMessage, ServerResponse } from 'node:http';
 import { fileURLToPath } from 'node:url';
 import { createServer, type Plugin, type ProxyOptions, type ServerOptions, type ViteDevServer } from 'vite';
 import { askLoop, loopUrl } from './active-session.js';
@@ -16,10 +16,17 @@ const PORTS = 1000;
 // The port comes from the checkout, so every session of one checkout finds the server another started.
 export const reviewPort = (checkout: string) => FIRST_PORT + (createHash('sha256').update(checkout).digest().readUInt32BE(0) % PORTS);
 
-const serving = async (url: string) => {
-  const answer = await fetch(url, { signal: AbortSignal.timeout(2000) }).catch(() => undefined);
-  return answer?.headers.get(MARK) === '1';
-};
+// Plain http, not fetch: fetch sends a localhost URL through any HTTP proxy the environment names, which then
+// never finds the server (#2766).
+const serving = (url: string) =>
+  new Promise<boolean>(resolve => {
+    const ask = get(url, { timeout: 2000 }, answer => {
+      answer.resume();
+      resolve(answer.headers[MARK] === '1');
+    });
+    ask.on('timeout', () => ask.destroy());
+    ask.on('error', () => resolve(false));
+  });
 
 const LOSER_WAIT_MS = 15_000;
 
