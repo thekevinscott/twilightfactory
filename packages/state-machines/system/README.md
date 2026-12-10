@@ -7,7 +7,6 @@ Inputs:
 - `tests.yml` runs on `main`: whether any exist, and the last one's status, conclusion and age (GitHub)
 - `main`'s head commit, against the last run's (GitHub)
 - whether `main`'s head has the latest fix's code and that fix's own run passed (GitHub)
-- whether the repo merges by train (`merge = "train"` in `.twilightfactory.toml`)
 
 ## v2
 
@@ -17,9 +16,7 @@ CI machine:
 
 ```mermaid
 flowchart TD
-    T[Tick] --> TR{Merges by train?}
-    TR -- yes --> S[STOP]
-    TR -- no --> N{Any run yet?}
+    T[Tick] --> N{Any run yet?}
     N -- no --> G[GO]
     N -- yes --> C{Last run<br/>in progress?}
     C -- yes --> S[STOP]
@@ -52,12 +49,11 @@ Decisions (Kevin, 11-24):
 - (#1808) Trains replaced the "Main is green" gate, its recheck workflows and the `run-ci` label. `main` moves only when a train's tests pass, and the fixer's pull request rides a train like any other, so the struck-through decisions above no longer apply.
 - (Kevin, 12-08) No FILE_ISSUE and no timer runs on `main`: trains keep `main` green, so tf files no issue for a failed run and starts no fixer (#1809). Without the tests-due timer, `main` is tested once per new head, so releases still have a run to read.
 - (Kevin, 12-08) Under trains, no runs on `main` at all: "remove main's runs, they're redundant. trains don't merge unless they're green." The machine always STOPs, the status row shows `main` as passing, and releases are cut from `main`'s head without a run on it (#1924).
+- (Kevin, 12-10) Main is tested under trains too, reversing #1924: "we always ensure that all of main's commits have been or are being checked." One run at a time: a merge to `main` starts a run if none is in progress, and otherwise the run on `main`'s newest head starts as soon as the current one ends. On reversing #1924, Kevin: "I don't care." Releases are out of scope (#2463).
 
-## Under trains
+## One run at a time
 
-With `merge = "train"`, `main` moves only when a train's "Train tests" run passes (see [train](../train/README.md)), so a run on `main` would test a tree that already passed. This machine always STOPs and dispatches nothing (#1924). tf reads no run on `main`: its status row shows `main` as passing, and a release is cut from `main`'s head. A failed train is not a red `main`. The train splits, and its culprit goes back to its pull request's agent (#1798).
-
-Without trains, the machine tests each new head of `main` once and files no issue when a run fails (#1809).
+With or without trains, the machine tests `main` one run at a time (#2463). While a run is in progress it STOPs. Once that run ends, a `main` that moved meanwhile goes to GO, which dispatches one run on `main`'s newest head, so every commit on `main` has been or is being checked. The commits in between are not tested one by one: the newest head holds them all. tf files no issue when a run fails (#1809), and under trains a failed train is not a red `main`: the train splits, and its culprit goes back to its pull request's agent (#1798).
 
 ## Package
 
@@ -66,11 +62,10 @@ Without trains, the machine tests each new head of `main` once and files no issu
 ```typescript
 import { type SystemState, systemMachine, systemState } from 'twilight-system-machine';
 
-systemState({ lastRun, head, fixPassed, trains }); // 'GO' | 'STOP'
+systemState({ lastRun, head, fixPassed }); // 'GO' | 'STOP'
 systemMachine({ lastRun, head, fixPassed }); // the same over async iterables
 ```
 
 - `lastRun`: the last `tests.yml` run on `main` (`status`, `conclusion`, `createdAt`, `headSha`), or `null` if there is none.
 - `head`: `main`'s head commit.
-- `trains`: whether the repo merges by train; `true` always STOPs.
 - `fixPassed`: whether `main`'s head has the same tree as the most recently merged `run-ci` PR's head, and that PR's newest `tests.yml` run succeeded (`gh.fixPassed`). `run-ci` is gone since #1808, so no PR has it now.
