@@ -12,6 +12,8 @@ export interface AgentRow {
   pid: number | null;
   // JSON of { kind, text }: why Claude Code refused the last start, until the next one (#1293).
   refusal: string | null;
+  // The pid of the mod's session while it asks for the subagent, before the state says working (#2283).
+  starting: number | null;
 }
 
 type Ended = (row: AgentRow) => void;
@@ -55,7 +57,7 @@ const open = async (cwd: string) => {
   const all = listeners(db);
   const mine = new Set<Ended>();
   return {
-    rows: async () => (await db.query('SELECT worktree, kind, state, pid, refusal FROM agents')) as unknown as AgentRow[],
+    rows: async () => (await db.query('SELECT worktree, kind, state, pid, refusal, starting FROM agents')) as unknown as AgentRow[],
     // Each time an agent's state file turns complete, so tf delivers without waiting for its next tick (#1186).
     onEnd: (ended: Ended) => {
       const listener: Ended = row => ended(row);
