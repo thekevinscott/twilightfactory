@@ -1,5 +1,4 @@
 /** Mouse clicks and Enter on the pane's issue list (#969). */
-import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
@@ -18,10 +17,9 @@ const holdsFocus = (term: Term, text: string) => () => {
 };
 
 // A plain left click, press then release, on the first cell of `text`.
-const click = async (term: Term, text: string) => {
+const click = (term: Term, text: string) => {
   const [{ row, col }] = term.getByText(text).cells;
   term.write(`\x1b[<0;${col + 1};${row + 1}M`);
-  await sleep(150);
   term.write(`\x1b[<0;${col + 1};${row + 1}m`);
 };
 
@@ -40,7 +38,7 @@ test('Enter after a click on an issue row opens the clicked issue', async ({ ter
   term.write('\t');
   await expect.poll(holdsFocus(term, '#120 Nest the pane')).toBe(true);
   await clickable(seenAt);
-  await click(term, '#90 A plain issue');
+  click(term, '#90 A plain issue');
   await expect.poll(holdsFocus(term, '#90 A plain issue')).toBe(true);
   term.write('\r');
   await expectTerminal(term.getByText('Esc back')).toBeVisible({ timeout: 15_000 });

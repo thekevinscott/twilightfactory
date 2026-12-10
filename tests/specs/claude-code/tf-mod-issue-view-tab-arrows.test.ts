@@ -1,7 +1,6 @@
 /**
  * Left and right arrows switch tabs in the issue view, as well as the number keys (#1019).
  */
-import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
@@ -45,10 +44,8 @@ test('Right and left move between an issue view’s tabs, stopping at the last (
   term.write(RIGHT);
   await expectTerminal(term.getByText(DIFF_LINE)).toBeVisible({ timeout: 15_000 });
 
+  // Left landing on PR next shows this Right kept Diff: wrapped to Issue, Left would leave the view.
   term.write(RIGHT);
-  await sleep(1000);
-  await expectTerminal(term.getByText(DIFF_LINE)).toBeVisible();
-
   term.write(LEFT);
   await expectTerminal(term.getByText(PR_BODY)).toBeVisible({ timeout: 15_000 });
   expect(term.getByText(DIFF_LINE).cells).toEqual([]);

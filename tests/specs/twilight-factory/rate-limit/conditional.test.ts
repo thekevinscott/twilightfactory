@@ -3,7 +3,6 @@ import { cpSync, mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { setTimeout as sleep } from 'node:timers/promises';
 import { expect } from 'vitest';
 import { test } from 'curtaincall/vitest';
 
@@ -21,7 +20,7 @@ const withETags = () => {
 };
 
 /**
- * Every fixture answer carries an ETag, and the proxy answers a matching If-None-Match with 304, as GitHub does. Over a few seconds
+ * Every fixture answer carries an ETag, and the proxy answers a matching If-None-Match with 304, as GitHub does. Over many rounds
  * of fast polling, every repeat read sends its ETag.
  */
 test('It reads GitHub again with conditional requests, which cost no rate limit when nothing changed', async ({ terminal }) => {
@@ -32,8 +31,10 @@ test('It reads GitHub again with conditional requests, which cost no rate limit 
     env: { GH_TOKEN: 'gho_etags', TF_REFRESH_MS: '200', TF_POLL_MS: '200' },
   });
   await waitForStatus(term, /tests running/);
-  await sleep(3000);
-  const reads = requestLog(requests.log).filter(({ method, url }) => method === 'GET' && url.startsWith('https://api.github.com/'));
+  const githubReads = () => requestLog(requests.log).filter(({ method, url }) => method === 'GET' && url.startsWith('https://api.github.com/'));
+  // Three reads a URL on average, so every URL polled on the 200ms clock has come back more than once.
+  await expect.poll(() => githubReads().length / new Set(githubReads().map(({ url }) => url)).size, { timeout: 30_000 }).toBeGreaterThanOrEqual(3);
+  const reads = githubReads();
   const seen = new Set<string>();
   const unconditional = reads.filter(({ url, ifNoneMatch }) => {
     const repeat = seen.has(url);

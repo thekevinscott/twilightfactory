@@ -2,7 +2,6 @@
  * The mod keeps the left arrow from Claude Code across the pane. Passed on to Claude Code, left backgrounds the session and
  * the pane goes with it (#947).
  */
-import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
@@ -31,12 +30,9 @@ const ringed = (term: Term) => () =>
       .join(''),
   );
 
-// Passed on to Claude Code, left backgrounds the session and the pane goes with it (#947).
-const leftKeeps = async (term: Term, shown: string | RegExp) => {
-  term.write('\x1b[D');
-  await sleep(1000);
-  await expectTerminal(term.getByText(shown)).toBeVisible();
-};
+// Passed on to Claude Code, left backgrounds the session and the pane goes with it (#947). Keys land in order, so the
+// next key's effect on the pane shows Left was handled.
+const LEFT = '\x1b[D';
 
 /**
  * The pr-pane/epics fixture: epic #120 with sub-issues #121 and #122, then plain issue #90. Left keeps the ring on the
@@ -52,9 +48,8 @@ test('Left keeps the pane on an epic, a sub-issue and a plain issue row', async 
   term.write('\x18');
   term.write('\t');
   await expect.poll(holdsFocus(term, '#120 Nest the pane')).toBe(true);
-  await leftKeeps(term, /▸ .*#120 Nest the pane/);
   // Left keeps the ring on the epic, where e expands it (#1030).
-  await expect.poll(holdsFocus(term, '#120 Nest the pane')).toBe(true);
+  term.write(LEFT);
   term.write('e');
   await expectTerminal(term.getByText('#121 First child task')).toBeVisible();
   await expect.poll(holdsFocus(term, '#120 Nest the pane')).toBe(true);
@@ -62,11 +57,15 @@ test('Left keeps the pane on an epic, a sub-issue and a plain issue row', async 
   term.write('\x1b[B');
   term.write('\x1b[B');
   await expect.poll(holdsFocus(term, '#121 First child task')).toBe(true);
-  await leftKeeps(term, '#121 First child task');
+  term.write(LEFT);
   term.write('\x1b[B');
   term.write('\x1b[B');
   await expect.poll(holdsFocus(term, '#90 A plain issue')).toBe(true);
-  await leftKeeps(term, '#90 A plain issue');
+  await expectTerminal(term.getByText('#121 First child task')).toBeVisible();
+  term.write(LEFT);
+  term.write('\x1b[A');
+  await expect.poll(holdsFocus(term, '#122 Second child task')).toBe(true);
+  await expectTerminal(term.getByText('#90 A plain issue')).toBeVisible();
 }, 60_000);
 
 /**
@@ -83,7 +82,9 @@ test('Left in the issue view goes back to the list and keeps the pane', async ({
   await expect.poll(holdsFocus(term, '#91 Open and in review')).toBe(true);
   term.write('\r');
   await expectTerminal(term.getByText('Last line of the body')).toBeVisible({ timeout: 15_000 });
-  await leftKeeps(term, '#91 Open and in review');
+  term.write(LEFT);
+  await expectTerminal(term.getByText('Last line of the body')).notToBeVisible({ timeout: 15_000 });
+  await expectTerminal(term.getByText('#91 Open and in review')).toBeVisible();
 }, 60_000);
 
 /** The review button on the status row opens a local review server; left there must not close the pane or the server's URL. */
@@ -102,5 +103,9 @@ test('Left in the review keeps the review shown', async ({ terminal }) => {
   await expect.poll(ringed(term)).toContainEqual(expect.stringMatching(/^review$/));
   term.write('\r');
   await expectTerminal(term.getByText(/http:\/\/localhost:\d+\//)).toBeVisible({ timeout: 15_000 });
-  await leftKeeps(term, /http:\/\/localhost:\d+\//);
+  // Enter on back, where the review puts the ring, closes it back to the status row only if Left kept both.
+  term.write(LEFT);
+  term.write('\r');
+  await expectTerminal(term.getByText(/http:\/\/localhost:\d+\//)).notToBeVisible({ timeout: 15_000 });
+  await expectTerminal(term.getByText(/review +release/)).toBeVisible({ timeout: 15_000 });
 }, 60_000);
