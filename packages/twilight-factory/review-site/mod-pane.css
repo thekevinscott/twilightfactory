@@ -8,6 +8,7 @@
   }
 
   .mod-pane {
+    position: relative;
     margin-block-end: 1rem;
   }
 
@@ -263,8 +264,16 @@
     list-style: none;
   }
 
+  /* A dropdown under the status row's buttons that floats over the pane, so opening it moves nothing (#2621). */
   .mod-pane .pane-popover {
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline-end: 0;
+    z-index: 2;
+    min-inline-size: 18rem;
     margin-block: 0.3rem;
+    background: var(--night);
+    box-shadow: 0 4px 12px rgb(0 0 0 / 40%);
     padding-block: 0.4rem;
     padding-inline: 0.6rem;
     border: 1px solid var(--rule);
