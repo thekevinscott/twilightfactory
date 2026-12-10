@@ -9,11 +9,11 @@ const workflow = parse(readFileSync(new URL('../../../.github/workflows/tests.ym
 const job = workflow.jobs.tests;
 const command: string = job.steps.find((step: { run?: string }) => step.run?.includes('tests/docker/run.sh')).run;
 
-/** Eight shards took about 10 of the account's 20 concurrent runner jobs per run, so only two runs fit at once (#2357). One job of three vitest workers, vitest's own default on a 4-vCPU runner, leaves one vCPU for vitest itself, docker and the progress poster. */
-test('tests.yml runs the suite in one job of three vitest workers', () => {
+/** Eight shards took about 10 of the account's 20 concurrent runner jobs per run, so only two runs fit at once (#2357). The one job keeps the shards' two vitest workers: with three, a timing spec ran a quarter slower and missed its budget on a train (#274, #2357). */
+test('tests.yml runs the suite in one job of two vitest workers', () => {
   expect(job.strategy).toBeUndefined();
   expect(command).not.toContain('--shard');
-  expect(command).toContain('--maxWorkers=3');
+  expect(command).toContain('--maxWorkers=2');
   expect(job.name).toBe('tests');
 });
 
