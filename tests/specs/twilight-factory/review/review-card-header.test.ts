@@ -51,7 +51,7 @@ test('A review card header is one line: level, source, filed, commit and pull re
   const html = card(flag);
   const header = /<header>(?<inner>[\s\S]*?)<\/header>/.exec(html)?.groups?.inner ?? '';
   expect(header).not.toMatch(/<dt>|<dl>/);
-  expect(text(header)).toBe("L0 · issue #1666 · 2026-12-08 14:08 · d63c335 · #1676 tf pushes a fixer's commits as they land Mark reviewed");
+  expect(text(header)).toBe("L0 · issue #1666 · 2026-12-08 14:08 · d63c335 · #1676 tf pushes a fixer's commits as they land Mark reviewed File an issue");
   expect(header).toContain(`href="https://github.com/${REPO}/issues/1666"`);
   expect(header).toContain(`href="https://github.com/${REPO}/commit/${SHA}"`);
   expect(header).toContain(`href="https://github.com/${REPO}/pull/1676"`);
