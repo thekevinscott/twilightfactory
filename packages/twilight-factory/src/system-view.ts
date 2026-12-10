@@ -1,7 +1,7 @@
 import * as gh from 'twilight-gh';
 import { branchIssue } from './agent-worktree.js';
 import { type Input, readState } from './current-state.js';
-import { FIX_TRAIN_PREFIX, fixTrainState } from './fix-train.js';
+import { fixTrainState } from './fix-train.js';
 import { fixTrainInput } from './fix-train-input.js';
 import { comments } from './pull-request-comments.js';
 import { mainLabel, type Tone } from './main-label.js';
@@ -66,12 +66,9 @@ const stepDoing = (step: string, progress: gh.TestsProgress | undefined) => {
   return step.startsWith('Post ') || step === 'Complete job' ? 'finishing' : 'setting up';
 };
 
-// Read with the held client: the train tick reads the same jobs and progress check each tick.
-const doing = async (github: GitHub, repo: string, run: gh.Run): Promise<string> => {
-  const [jobs, progress] = await Promise.all([
-    gh.runJobs(github, repo, run.id).catch(() => []),
-    gh.testsProgress(github, repo, run.headSha).catch(() => undefined),
-  ]);
+// From gh's train watch, so the tab sends no read of its own (#2595).
+const doing = (run: gh.Run, activity: gh.TrainRun | undefined): string => {
+  const { jobs = [], progress } = activity ?? {};
   const job = jobs.find(({ status }) => status === 'in_progress');
   const step = job?.steps.find(({ status }) => status === 'in_progress')?.name;
   let now = 'running';
@@ -86,7 +83,8 @@ const doing = async (github: GitHub, repo: string, run: gh.Run): Promise<string>
   return since ? `${now}, ${since}` : now;
 };
 
-const laneOrder = (branch: string) => (branch === TRAIN_BRANCH ? -1 : Number(branch.slice(FIX_TRAIN_PREFIX.length)) || 0);
+// The regular train first, then the others by pull request.
+const laneOrder = ({ head, number }: gh.OpenPull) => (head === TRAIN_BRANCH ? -1 : number);
 
 export const systemView = async (
   cwd: string,
@@ -94,6 +92,7 @@ export const systemView = async (
   repo: string,
   main?: Input,
   held: GitHub = github,
+  trainRun: (runId: number) => gh.TrainRun | undefined = () => undefined,
 ): Promise<{ lanes: SystemLane[]; apart: SystemCell[]; main?: SystemMain }> => {
   const health = mainState(github, repo, main);
   const listed = await gh.openPulls(github, repo);
@@ -123,7 +122,7 @@ export const systemView = async (
     ...more,
   });
   const feeders = pulls.filter(isFeeder);
-  const trains = pulls.filter(isTrain).toSorted((a, b) => laneOrder(a.head) - laneOrder(b.head));
+  const trains = pulls.filter(isTrain).toSorted((a, b) => laneOrder(a) - laneOrder(b));
   const riding = new Set<number>();
   const lanes: SystemLane[] = [];
   for (const open of trains) {
@@ -145,7 +144,7 @@ export const systemView = async (
       number: open.number,
       url: open.url,
       state: STATES[run],
-      ...(found && run === 'running' ? { doing: await doing(github, repo, found) } : {}),
+      ...(found && run === 'running' ? { doing: doing(found, trainRun(found.id)) } : {}),
       riders: feeders.filter(({ number }) => members.includes(number)).map(pull => cell(pull, culprit ? { culprit: true } : {})),
     });
   }
@@ -171,7 +170,7 @@ export const systemView = async (
       return 'left out of the last build';
     }
     if (!regular.has(pull.number)) {
-      return 'held by a fix train';
+      return 'held off the train';
     }
     return 'waiting for the next train';
   };

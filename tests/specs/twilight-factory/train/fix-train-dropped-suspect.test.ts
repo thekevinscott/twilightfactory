@@ -15,9 +15,9 @@ import { bodyOf, buildBranch, commit, contains, feeder, git, github, type Listed
  */
 test('A suspect left out of a fix-train rebuild for conflicting stays off the regular train until its agent pushes', async () => {
   const { origin, author, checkout, heads } = repos([12, 15]);
-  const fixTrain = buildBranch(author, 'train-fix-12', [12, 15], heads);
+  const fixTrain = buildBranch(author, 'split-40-a', [12, 15], heads);
   const pulls = (twelve: string, fix: Listed) => [feeder(12, twelve), feeder(15, heads[15] ?? ''), fix];
-  const fixture = github(pulls(heads[12] ?? '', { number: 41, ref: 'train-fix-12', sha: fixTrain, autoMerge: true, conflicting: true }));
+  const fixture = github(pulls(heads[12] ?? '', { number: 41, ref: 'split-40-a', sha: fixTrain, autoMerge: true, conflicting: true }));
   fixture.runs(fixTrain, trainRun(9, fixTrain, 'success'));
   writeFileSync(path.join(author, 'pull-12.txt'), 'from main\n');
   git(author, 'add', 'pull-12.txt');
@@ -27,11 +27,11 @@ test('A suspect left out of a fix-train rebuild for conflicting stays off the re
   fixture.mainHead(main);
 
   const loop = await runLoop(checkout, fixture.dir);
-  await expect.poll(() => contains(origin, main, 'refs/heads/train-fix-12'), { timeout: 30_000 }).toBe(true);
-  expect(contains(origin, heads[12] ?? '', 'refs/heads/train-fix-12')).toBe(false);
-  expect(contains(origin, heads[15] ?? '', 'refs/heads/train-fix-12')).toBe(true);
-  const rebuilt = git(origin, 'rev-parse', 'refs/heads/train-fix-12');
-  fixture.listPulls(pulls(heads[12] ?? '', { number: 41, ref: 'train-fix-12', sha: rebuilt, autoMerge: true }));
+  await expect.poll(() => contains(origin, main, 'refs/heads/split-40-a'), { timeout: 30_000 }).toBe(true);
+  expect(contains(origin, heads[12] ?? '', 'refs/heads/split-40-a')).toBe(false);
+  expect(contains(origin, heads[15] ?? '', 'refs/heads/split-40-a')).toBe(true);
+  const rebuilt = git(origin, 'rev-parse', 'refs/heads/split-40-a');
+  fixture.listPulls(pulls(heads[12] ?? '', { number: 41, ref: 'split-40-a', sha: rebuilt, autoMerge: true }));
   const trainOpened = () => loop.sent().some(request => request.method === 'POST' && pathOf(request) === '/pulls' && bodyOf(request).head === 'train');
   const settled = loop.ticks();
   await expect.poll(loop.ticks, { timeout: 30_000 }).toBeGreaterThanOrEqual(settled + 6);
@@ -47,7 +47,7 @@ test('A suspect left out of a fix-train rebuild for conflicting stays off the re
   const pushed = git(author, 'rev-parse', 'HEAD');
   git(author, 'checkout', '-q', 'main');
   pushPull(author, 12, pushed);
-  fixture.listPulls(pulls(pushed, { number: 41, ref: 'train-fix-12', sha: rebuilt, autoMerge: true }));
+  fixture.listPulls(pulls(pushed, { number: 41, ref: 'split-40-a', sha: rebuilt, autoMerge: true }));
   await expect.poll(() => contains(origin, pushed, 'refs/heads/train'), { timeout: 30_000 }).toBe(true);
 }, 120_000);
 
@@ -57,11 +57,11 @@ test('A suspect left out of a fix-train rebuild for conflicting stays off the re
  */
 test('A fix-train rebuild that leaves a suspect out adds no commit beyond its merges', async () => {
   const { origin, author, checkout, heads } = repos([12, 15]);
-  const fixTrain = buildBranch(author, 'train-fix-12', [12, 15], heads);
+  const fixTrain = buildBranch(author, 'split-40-a', [12, 15], heads);
   const fixture = github([
     feeder(12, heads[12] ?? ''),
     feeder(15, heads[15] ?? ''),
-    { number: 41, ref: 'train-fix-12', sha: fixTrain, autoMerge: true, conflicting: true },
+    { number: 41, ref: 'split-40-a', sha: fixTrain, autoMerge: true, conflicting: true },
   ]);
   fixture.runs(fixTrain, trainRun(9, fixTrain, 'success'));
   writeFileSync(path.join(author, 'pull-12.txt'), 'from main\n');
@@ -72,8 +72,8 @@ test('A fix-train rebuild that leaves a suspect out adds no commit beyond its me
   fixture.mainHead(main);
 
   await runLoop(checkout, fixture.dir);
-  await expect.poll(() => contains(origin, main, 'refs/heads/train-fix-12'), { timeout: 30_000 }).toBe(true);
-  expect(git(origin, 'log', '--format=%s', '--first-parent', 'refs/heads/train-fix-12', '--not', 'refs/heads/main').split('\n')).toEqual([
+  await expect.poll(() => contains(origin, main, 'refs/heads/split-40-a'), { timeout: 30_000 }).toBe(true);
+  expect(git(origin, 'log', '--format=%s', '--first-parent', 'refs/heads/split-40-a', '--not', 'refs/heads/main').split('\n')).toEqual([
     'Fix train: pull request #15',
   ]);
 }, 120_000);

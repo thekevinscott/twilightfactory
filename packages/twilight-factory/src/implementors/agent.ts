@@ -29,6 +29,8 @@ export interface AgentTarget {
   // The worktree is .worktrees/<branch>; a new branch starts from origin/<from>.
   branch: string;
   from: string;
+  // A new branch starts from this commit instead, as a fixer from the commit main failed on (#2464).
+  start?: string;
   // Relative to the worktree.
   stateFile: string;
   // Asks the Claude Code mod for the agent, which keeps the state file (requestAgent).
@@ -130,10 +132,10 @@ export const agentImplementor = (target: AgentTarget, seen?: string): Implemento
     await rm(comment, { force: true });
     await rm(blocker, { force: true });
     // An agent with nothing committed has nothing to lose by catching up, so one claimed again long after starts
-    // from today's base (#1164).
+    // from today's base (#1164). A fixer stays on the commit main failed on (#2464).
     await git(dir, 'fetch', '-q', 'origin', target.from).catch(() => undefined);
     const ahead = await git(dir, 'rev-list', '--count', `origin/${target.from}..HEAD`).catch(() => 'unknown');
-    if (ahead === '0') {
+    if (ahead === '0' && target.start === undefined) {
       const before = await git(dir, 'rev-parse', 'HEAD').catch(() => undefined);
       await git(dir, 'merge', '-q', '--ff-only', `origin/${target.from}`).catch(() => undefined);
       // The new base can add a dependency (#1426).
@@ -151,7 +153,7 @@ export const agentImplementor = (target: AgentTarget, seen?: string): Implemento
   return {
     CREATE_WORKTREE: async () => {
       const { dir, stateFile } = await where();
-      await ensureWorktree(target.cwd, dir, target.branch, target.from);
+      await ensureWorktree(target.cwd, dir, target.branch, target.from, target.start);
       // Ignored from inside, so tf needs no entry in each repo's .gitignore.
       await mkdir(path.join(dir, '.state'), { recursive: true });
       await writeFile(path.join(dir, '.state', '.gitignore'), '*\n');

@@ -13,6 +13,7 @@ import { agentTable } from './agent-table.js';
 import { agentWorktree, branchIssue, issueBranch } from './agent-worktree.js';
 import { entity } from './entity.js';
 import { decided, forget } from './machine-states.js';
+import { issueFiles } from './issue-files.js';
 import { type GitHub, nothing } from './implementors/action.js';
 import { agentStep, targetLastChange } from './implementors/agent.js';
 import { ISSUE_STATE_FILE, issueAgent, issueImplementor } from './implementors/issue.js';
@@ -129,14 +130,14 @@ export const issueMachines = ({
       entry.comments = [...(await gh.datedIssueComments(github, repo, number)), ...entry.comments];
       entry.commentsRead = true;
     }
-    const { title, labels } = entry.issue;
+    const { title, labels, body } = entry.issue;
     // A broken config leaves tf on the default, merging into main, as the pull-request and train ticks do.
     const merge = (await config().catch(() => undefined))?.merge;
     const target = issueAgent({
       github,
       repo,
       cwd,
-      issue: { number, title, labels },
+      issue: { number, title, labels, body },
       launch: launch(number),
       held: () => entry.state !== 'AGENT',
       closed: () => entry.issue?.state === 'closed',
@@ -279,6 +280,7 @@ export const issueMachines = ({
   };
 
   const stops = [
+    issueFiles(events, cwd, onError),
     events.on('issues', ({ type, data }) => {
       const entry = track(data.number);
       if ((type === 'issues.labeled' || type === 'issues.unlabeled') && 'label' in data && data.label === 'claim') {

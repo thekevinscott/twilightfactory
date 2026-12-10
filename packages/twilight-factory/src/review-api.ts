@@ -19,13 +19,44 @@ const json = (res: ServerResponse, status: number, body: unknown) => {
 
 type Reviews = NonNullable<LoopReads['reviews']>;
 
+const readText = (req: IncomingMessage) =>
+  new Promise<string>((resolve, reject) => {
+    let body = '';
+    req.on('data', chunk => {
+      body += String(chunk);
+    });
+    req.on('end', () => {
+      try {
+        const { text } = JSON.parse(body || '{}');
+        resolve(typeof text === 'string' ? text.trim() : '');
+      } catch {
+        resolve('');
+      }
+    });
+    req.on('error', reject);
+  });
+
+const fileIssue = async (file: NonNullable<Reviews['fileIssue']>, req: IncomingMessage, hash: string, res: ServerResponse) => {
+  const text = await readText(req);
+  if (!text) {
+    return json(res, 400, { hash, error: 'say what should change' });
+  }
+  const { found, url } = await file(hash, text);
+  return json(res, found ? 200 : 404, { hash, url });
+};
+
 // `/reviews/<hash>/<image>` serves an image beside a review file; `/reviews/<hash>/diff` is its commit's diff (#1504);
 // `/reviews/<hash>/pull-request` is a `target = "pr"` one's merged pull request (#1507);
-// POST `/reviews/<hash>/reviewed` marks one reviewed on the one marks pull request (#1446, #1460, #2592).
-const answerReview = async (reviews: Reviews, method: string, hash: string, name: string, res: ServerResponse) => {
+// POST `/reviews/<hash>/reviewed` marks one reviewed on the one marks pull request (#1446, #1460, #2592);
+// POST `/reviews/<hash>/issue` with `{ text }` files an issue led by that text and quoting it, then marks it reviewed (#2591, #2609).
+const answerReview = async (reviews: Reviews, req: IncomingMessage, hash: string, name: string, res: ServerResponse) => {
+  const method = req.method ?? '';
   if (method === 'POST' && name === 'reviewed') {
     const { found, url } = await reviews.mark([hash]);
     return json(res, found ? 200 : 404, { hash, url });
+  }
+  if (method === 'POST' && name === 'issue' && reviews.fileIssue) {
+    return fileIssue(reviews.fileIssue, req, hash, res);
   }
   if (method !== 'GET') {
     return json(res, 405, {});
@@ -106,7 +137,7 @@ export const answerReviewSite = async (reads: LoopReads | undefined, req: Incomi
     return true;
   }
   if (top === 'reviews' && reads?.reviews && rest.length === 2) {
-    await answerReview(reads.reviews, method, hash, name, res);
+    await answerReview(reads.reviews, req, hash, name, res);
     return true;
   }
   // `/files/<path>` is a folder or file at main's head, read by the files page's VS Code (#1629, #1965).
