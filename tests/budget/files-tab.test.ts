@@ -95,7 +95,10 @@ const visit = async (url: string) => {
             (e.name.includes('/api/') || e.name.endsWith('files.js') || e.name.includes('rolldown') || e.name.includes('Iframe') || e.name.includes('codicon')),
         )
         .map(e => `${Math.round(e.startTime - c)}-${Math.round(e.responseEnd - c)} ${e.name.replace(location.origin, '')}`)
-        .join('\n');
+        .join(' ')
+        .replaceAll('/workbench/assets/', '')
+        .replaceAll('/api/files/', 'F:')
+        .replace(/\?parentOrigin[^ ]*/g, '');
     });
     probes.push(
       `VISIT ${Math.round(took)} loaded-at ${Math.round(await page.evaluate(() => performance.getEntriesByType('navigation')[0]?.duration ?? 0))}\n${timings}`,
@@ -124,7 +127,7 @@ test(`The files tab shows main's folder tree within ${FILES_TAB_MS}ms of the cli
   const later = median(visits);
   // biome-ignore lint/suspicious/noConsole: the CI log keeps the numbers, so the limit can be ratcheted from them.
   console.log(`files tab in ms: first click ${first}, median later ${later} (budget ${FILES_TAB_MS}); visits ${JSON.stringify(visits)}`);
-  expect(probes.join('\n\n'), 'PROBE').toBe('');
+  expect(1, `PROBE ${probes.join(' || ')}`).toBe(0);
   expect.soft(first, 'ms from the first click on the files tab to the folder tree').toBeLessThanOrEqual(FILES_TAB_MS);
   expect.soft(later, 'median ms from a later click on the files tab to the folder tree').toBeLessThanOrEqual(FILES_TAB_MS);
 });
