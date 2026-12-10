@@ -130,14 +130,23 @@ export const mountCanvas = view => {
 // The loop answers from what it holds, so a poll sends nothing to GitHub.
 export const mountSystem = (view, { pollMs = 3000 } = {}) => {
   const main = mountCanvas(view);
-  const show = text => main.replaceChildren(Object.assign(document.createElement('p'), { className: 'empty', textContent: text }));
+  // An unchanged answer leaves the DOM alone, so a poll never detaches the elements a reader or a test is holding.
+  let drawn;
+  const show = text => {
+    drawn = undefined;
+    main.replaceChildren(Object.assign(document.createElement('p'), { className: 'empty', textContent: text }));
+  };
   const load = async () => {
     const answer = await fetch('/api/system');
     const body = await answer.json();
     if (!answer.ok) {
       throw new Error(body.error ?? `the system view answered ${answer.status}`);
     }
-    main.innerHTML = systemView(body);
+    const html = systemView(body);
+    if (html !== drawn) {
+      main.innerHTML = html;
+      drawn = html;
+    }
   };
   const poll = () =>
     load()
