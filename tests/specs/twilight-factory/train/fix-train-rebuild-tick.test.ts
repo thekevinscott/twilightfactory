@@ -161,7 +161,7 @@ test('Under merge = train, one tick leaves a green fix train on the current main
 /**
  * A fix train keeps its branch and pull request when its lowest-numbered member leaves, as a closed pull request does
  * (#2230). Renamed after the next member, the rebuild pushed a branch with no pull request and no run, and that member
- * sat on no train at all.
+ * sat on no train at all. It conflicts with main, since one merely behind main isn't rebuilt (#2462).
  */
 test('Under merge = train, a fix train rebuilt after its lowest member leaves keeps its branch and holds the rest', async () => {
   const { origin, author, checkout, heads } = repos([12, 15]);
@@ -170,7 +170,7 @@ test('Under merge = train, a fix train rebuilt after its lowest member leaves ke
   const main = commit(author, 'later.txt');
   git(author, 'push', '-q', 'origin', 'HEAD:main');
   const remaining = heads.filter(({ number }) => number !== 12);
-  const github = answering(remaining, fixTrain);
+  const github = answering(remaining, fixTrain, true);
   await trainTick({ cwd: checkout, github: github.github, repo });
   expect(contains(origin, main, 'refs/heads/train-fix-12')).toBe(true);
   expect(contains(origin, remaining[0]?.head ?? '', 'refs/heads/train-fix-12')).toBe(true);
