@@ -222,7 +222,10 @@ describe('An empty train', () => {
     expect(opened(requests.log)).toEqual([]);
   }, 45_000);
 
-  /** The open train's only rider is already in main, so the train is behind main and its rebuild has nothing to merge. */
+  /**
+   * The open train's only rider is already in main, as when another train landed it, and the train's run was cancelled.
+   * Its rebuild has nothing to merge (#2232, #2462).
+   */
   test('It closes the open train pull request once its only rider merged into main, and opens none', async ({ terminal }) => {
     const { cwd, origin, main, heads } = trainRepo([12]);
     const train = oldTrain(cwd, main, heads);
@@ -230,7 +233,7 @@ describe('An empty train', () => {
     git(cwd, 'push', '-q', 'origin', 'HEAD:main');
     const merged = git(cwd, 'rev-parse', 'HEAD');
     const requests = await proxyRequests();
-    const runs = { [train]: { status: 'completed' as const, conclusion: 'success' as const } };
+    const runs = { [train]: { status: 'completed' as const, conclusion: 'cancelled' as const } };
     await startTf(terminal, { fixture: fixture(heads, { train, runs }), log: requests.log, cwd, env });
 
     await vi.waitFor(() => expect(closedPulls(requests.log)).toContain(TRAIN_PR), { timeout: 15_000 });

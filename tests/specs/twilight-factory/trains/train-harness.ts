@@ -186,7 +186,7 @@ export const fixture = (heads: Map<number, string>, options: FixtureOptions = {}
       conditions: { ref_name: { include: ['~DEFAULT_BRANCH'], exclude: [] } },
       rules: [
         { type: 'pull_request', parameters: { allowed_merge_methods: ['merge'] } },
-        { type: 'required_status_checks', parameters: { strict_required_status_checks_policy: true, required_status_checks: [{ context: 'Train tests' }] } },
+        { type: 'required_status_checks', parameters: { strict_required_status_checks_policy: false, required_status_checks: [{ context: 'Train tests' }] } },
       ],
     },
     [`${at}/pulls?state=open.json`]: pulls,

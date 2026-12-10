@@ -123,7 +123,7 @@ describe('A failed train names its culprit and sends it back to its agent', () =
     expect(started?.task).toContain(train);
     expect(started?.task).toContain(FAILING_TEST);
     expect(started?.task).toContain(FAILURE);
-    expect(branch(origin, 'train-fix-12')).toBe(train);
+    expect(await pushed(origin, 'train-fix-12')).toBe(train);
   }, 60_000);
 
   /**

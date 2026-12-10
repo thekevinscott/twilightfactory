@@ -1,12 +1,12 @@
 /**
  * Main moving under trains, from outside (#2379). Main moves whenever a train or fix train lands, often while other
- * trains are still testing. These specs check that tf never cuts a run short when that happens, that it rebuilds a
- * train left behind main once its run has ended, and that pull requests waiting behind a train in flight start a train
+ * trains are still testing. These specs check that tf never cuts a run short when that happens, that main moving alone
+ * rebuilds nothing, that a train GitHub marks as conflicting is rebuilt once its run has ended (#2462), and that pull requests waiting behind a train in flight start a train
  * of their own once enough pile up (#2217). They watch only what tf pushes to the origin and sends GitHub (#2367).
  */
 import { test } from 'curtaincall/vitest';
 import { describe, expect, vi } from 'vitest';
-import { branch, commitOn, contains, env, fixture, git, moveMain, opened, pushed, pushTrain, type RunOn, trainRepo } from './train-harness.ts';
+import { branch, commitOn, contains, env, fixture, git, moveMain, opened, pushed, pushTrain, type RunOn, TRAIN_PR, trainRepo } from './train-harness.ts';
 
 // How many times tf has asked GitHub for the run on `sha`: once per train tick for each open train at that head.
 const asked = (log: string, sha: string) => requestLog(log).filter(({ url }) => url.includes(`head_sha=${sha}`)).length;
@@ -42,15 +42,13 @@ const ended = (conclusion: 'success' | 'failure'): RunOn => ({ status: 'complete
 describe('Trains when main moves', () => {
   /**
    * The regular train's run tests the train as built, and rebuilding the branch mid-run would cancel it. So while its
-   * run is in progress tf leaves `train` alone even behind main. Once the run passes, the result is for an old main,
-   * and main requires its check up to date, so tf rebuilds `train` on the new main to test it again (#2379, #1799).
+   * run is in progress tf leaves `train` alone even behind main. Main requires its check but not up to date, so once the
+   * run passes, auto-merge lands the train as it is: tf rebuilds nothing for main moving alone (#2379, #2462).
    */
-  test('It leaves the regular train alone behind main while its run is in progress, then rebuilds it on the new main once the run passes', async ({
-    terminal,
-  }) => {
+  test('It leaves the regular train alone behind main while its run is in progress, and after the run passes', async ({ terminal }) => {
     const { cwd, origin, main, heads } = trainRepo([12, 15]);
     const train = pushTrain(cwd, main, heads);
-    const newMain = moveMain(cwd);
+    moveMain(cwd);
     const requests = await proxyRequests();
     await startTf(terminal, { fixture: fixture(heads, { train, runs: { [train]: running } }), log: requests.log, cwd, env });
 
@@ -58,44 +56,47 @@ describe('Trains when main moves', () => {
     expect(branch(origin, 'train')).toBe(train);
 
     proxyEnv(fixture(heads, { train, runs: { [train]: ended('success') } }), requests.log);
-    const rebuilt = await pushed(origin, 'train', head => head !== train);
-    expect([contains(origin, newMain, rebuilt), ...[...heads.values()].map(head => contains(origin, head, rebuilt))]).toEqual([true, true, true]);
+    await ticked(requests.log, train);
+    expect(branch(origin, 'train')).toBe(train);
+    expect(opened(requests.log)).toEqual([]);
   }, 45_000);
 
   /**
-   * The same holds when the run fails: a train behind main is rebuilt on the new main before anything splits, since a
-   * failure on an old main may not hold on the new one (#2379, #1799).
+   * A train behind main that GitHub marks as conflicting can't land, but rebuilding it mid-run would still cancel its
+   * run. tf leaves it until the run ends, then rebuilds it on the new main with its riders (#2379, #2462).
    */
-  test('It leaves the regular train alone behind main while its run is in progress, then rebuilds it on the new main once the run fails', async ({
+  test('It leaves a conflicting regular train alone while its run is in progress, then rebuilds it on the new main once the run fails', async ({
     terminal,
   }) => {
     const { cwd, origin, main, heads } = trainRepo([12, 15]);
     const train = pushTrain(cwd, main, heads);
     const newMain = moveMain(cwd);
     const requests = await proxyRequests();
-    await startTf(terminal, { fixture: fixture(heads, { train, runs: { [train]: running } }), log: requests.log, cwd, env });
+    const conflicting = [TRAIN_PR];
+    await startTf(terminal, { fixture: fixture(heads, { train, conflicting, runs: { [train]: running } }), log: requests.log, cwd, env });
 
     await ticked(requests.log, train);
     expect(branch(origin, 'train')).toBe(train);
 
-    proxyEnv(fixture(heads, { train, runs: { [train]: ended('failure') } }), requests.log);
+    proxyEnv(fixture(heads, { train, conflicting, runs: { [train]: ended('failure') } }), requests.log);
     const rebuilt = await pushed(origin, 'train', head => head !== train);
     expect([contains(origin, newMain, rebuilt), ...[...heads.values()].map(head => contains(origin, head, rebuilt))]).toEqual([true, true, true]);
   }, 45_000);
 
   /**
    * When one fix train lands, every other fix train falls behind main. Rebuilding one whose run is in progress would
-   * cancel that run, so each landing would throw away the others' runs. tf leaves it until its run ends, then rebuilds
-   * it on the new main so it is tested again before it lands (#2379, #2320).
+   * cancel that run, so each landing would throw away the others' runs. tf leaves it until its run ends. Behind main
+   * alone it then lands as it is; one GitHub marks as conflicting is rebuilt on the new main (#2379, #2320, #2462).
    */
-  test('It leaves a fix train alone behind main while its run is in progress, then rebuilds it on the new main once the run ends', async ({ terminal }) => {
+  test('It leaves a conflicting fix train alone while its run is in progress, then rebuilds it on the new main once the run ends', async ({ terminal }) => {
     const { cwd, origin, main, heads } = trainRepo([12, 15]);
     const fixTrain = pushTrain(cwd, main, heads, 'train-fix-12');
     const newMain = moveMain(cwd);
     const fixTrains = [{ number: 50, branch: 'train-fix-12', sha: fixTrain }];
+    const conflicting = [50];
     const requests = await proxyRequests();
     await startTf(terminal, {
-      fixture: fixture(heads, { fixTrains, runs: { [fixTrain]: { ...running, branch: 'train-fix-12' } } }),
+      fixture: fixture(heads, { fixTrains, conflicting, runs: { [fixTrain]: { ...running, branch: 'train-fix-12' } } }),
       log: requests.log,
       cwd,
       env,
@@ -104,7 +105,7 @@ describe('Trains when main moves', () => {
     await ticked(requests.log, fixTrain);
     expect(branch(origin, 'train-fix-12')).toBe(fixTrain);
 
-    proxyEnv(fixture(heads, { fixTrains, runs: { [fixTrain]: { ...ended('success'), branch: 'train-fix-12' } } }), requests.log);
+    proxyEnv(fixture(heads, { fixTrains, conflicting, runs: { [fixTrain]: { ...ended('success'), branch: 'train-fix-12' } } }), requests.log);
     const rebuilt = await pushed(origin, 'train-fix-12', head => head !== fixTrain);
     expect([contains(origin, newMain, rebuilt), ...[...heads.values()].map(head => contains(origin, head, rebuilt))]).toEqual([true, true, true]);
     expect(branch(origin, 'train')).toBe('');
