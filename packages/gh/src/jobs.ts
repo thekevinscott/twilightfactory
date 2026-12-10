@@ -51,19 +51,34 @@ const failureMessage = (after: string[]): string[] => {
   return location ? [...message, location] : message;
 };
 
+export interface FailingTest {
+  test: string;
+  message: string;
+}
+
 // Vitest's summary names each failing test as `FAIL file > name`, then its error.
-const failingTests = (log: string): string[] => {
+const failures = (log: string): FailingTest[] => {
   const lines = log.split('\n').map(line => line.replace(TIMESTAMP, '').replace(ANSI, '').trim());
-  const found = new Map<string, string>();
+  const found = new Map<string, string[]>();
   for (const [index, line] of lines.entries()) {
     const name = FAIL.exec(line)?.groups?.name;
     if (name && !found.has(name) && found.size < MAX_FAILING_TESTS) {
-      const message = failureMessage(lines.slice(index + 1));
-      found.set(name, [name, ...message.map(text => `  ${text}`)].join('\n'));
+      found.set(name, failureMessage(lines.slice(index + 1)));
     }
   }
-  return Array.from(found.values());
+  return Array.from(found, ([test, message]) => ({ test, message: message.join('\n') }));
 };
+
+const failingTests = (log: string): string[] =>
+  failures(log).map(({ test, message }) =>
+    [
+      test,
+      ...message
+        .split('\n')
+        .filter(Boolean)
+        .map(text => `  ${text}`),
+    ].join('\n'),
+  );
 
 export const jobLog = async (github: Octokit, repo: string, jobId: number): Promise<string> => {
   const { data } = await github.rest.actions.downloadJobLogsForWorkflowRun({ ...split(repo), job_id: jobId });
@@ -139,4 +154,47 @@ export const toJob = (job: ApiJob): Job => ({
 export const runJobs = async (github: Octokit, repo: string, runId: number): Promise<Job[]> => {
   const { data } = await github.rest.actions.listJobsForWorkflowRun({ ...split(repo), run_id: runId, filter: 'latest', per_page: 100 });
   return data.jobs.map(toJob);
+};
+
+export interface RunJob {
+  id: number;
+  name: string;
+  status: string;
+  conclusion: string;
+  startedAt: string;
+  completedAt: string;
+  // A failed job's: the step it failed in, the line that says why its tests never ran, or its failing tests.
+  step?: string;
+  error?: string | undefined;
+  failures?: FailingTest[];
+}
+
+// Every job of a run's latest attempt, and for each failed one its log's reason or failing tests (#2688).
+export const runJobDetails = async (github: Octokit, repo: string, runId: number): Promise<RunJob[]> => {
+  const { data } = await github.rest.actions.listJobsForWorkflowRun({ ...split(repo), run_id: runId, filter: 'latest', per_page: 100 });
+  return Promise.all(
+    data.jobs.map(async job => {
+      const found: RunJob = {
+        id: job.id,
+        name: job.name,
+        status: job.status,
+        conclusion: job.conclusion ?? '',
+        startedAt: job.started_at,
+        completedAt: job.completed_at ?? '',
+      };
+      if (job.conclusion === null || !STEP_FAILED.has(job.conclusion)) {
+        return found;
+      }
+      const steps = (job.steps ?? []).map(({ name, conclusion }) => ({ name, conclusion }));
+      const failedAt = steps.findIndex(({ conclusion }) => conclusion !== null && STEP_FAILED.has(conclusion));
+      found.step = steps[failedAt]?.name ?? 'unknown';
+      const log = await jobLog(github, repo, job.id).catch(() => '');
+      if (failedAt >= 0 && skippedTests(steps, failedAt)) {
+        found.error = errorLine(log, found.step);
+      } else {
+        found.failures = failures(log);
+      }
+      return found;
+    }),
+  );
 };
