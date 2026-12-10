@@ -95,7 +95,8 @@ describe('The system tab as a fixed layout', () => {
     const from = { x: before.queued.x + before.queued.width / 2, y: before.queued.y + before.queued.height + 60 };
     await page.mouse.move(from.x, from.y);
     await page.mouse.down();
-    await page.mouse.move(from.x - 150, from.y - 90, { steps: 5 });
+    // Rightward, so the pointer never lets go over the chat's resize border.
+    await page.mouse.move(from.x + 150, from.y - 90, { steps: 5 });
     await page.mouse.up();
     expect(await places(page)).toEqual(before);
   }, 60_000);
