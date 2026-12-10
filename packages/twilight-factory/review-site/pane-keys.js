@@ -60,7 +60,7 @@ export const mountPane = (section, { statusCell, pollMs = 3000 }) => {
   };
   const ticking = ticker(tick);
   const drawList = () => {
-    if (layered.paint(shown.opened() !== undefined, visible().issues, live)) {
+    if (layered.paint(shown.opened() !== undefined, visible().issues, live, ring)) {
       return;
     }
     if (shown.opened() === undefined) {
@@ -83,7 +83,7 @@ export const mountPane = (section, { statusCell, pollMs = 3000 }) => {
     ticking(justClosed.length > 0 || section.querySelector('[data-spin]') !== null);
   };
   const shown = issueSlot({ changed: draw });
-  const layered = mountLayouts({ list, put, changed: draw, open: number => show(number) });
+  const layered = mountLayouts({ list, put, changed: draw, open: number => show(number), ring: number => ringAt(`#${number}`) });
   views = mountViews({ popover, toast: tell, changed: draw });
   const flip = (set, number) => {
     if (!set.delete(number)) {
@@ -222,7 +222,7 @@ export const mountPane = (section, { statusCell, pollMs = 3000 }) => {
     }
     if (event.key === 'Escape') {
       back();
-    } else if (shown.opened() !== undefined || !listKey(event.key, event.target)) {
+    } else if (shown.opened() !== undefined || !(layered.key(event.key, event.target, ring) || listKey(event.key, event.target))) {
       return;
     }
     event.preventDefault();
