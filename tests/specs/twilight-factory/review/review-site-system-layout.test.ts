@@ -66,6 +66,8 @@ const openSystem = async (answer: () => object, width = 1280) => {
   await page.route('**/api/system*', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(answer()) }));
   await page.goto(new URL('/system/', url).href);
   await page.locator('section.lane[data-branch="train"]').waitFor({ timeout: WAIT_MS });
+  // A late font shifts the columns by a few pixels, which would read as the drag moving them.
+  await page.evaluate(() => document.fonts.ready);
   return page;
 };
 
