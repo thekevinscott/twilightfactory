@@ -99,8 +99,3 @@ export const dispatchPullRequestTests = async (github: Octokit, repo: string, br
   }
   await github.rest.actions.createWorkflowDispatch({ ...split(repo), workflow_id: PR_WORKFLOW, ref: branch });
 };
-
-// Only asks: nothing waits on the review (#2774).
-export const requestReview = async (github: Octokit, repo: string, number: number, reviewers: string[]) => {
-  await github.rest.pulls.requestReviewers({ ...split(repo), pull_number: number, reviewers });
-};

@@ -6,7 +6,6 @@ import path from 'node:path';
 import { agentWorktree } from '../agent-worktree.js';
 import { type Action, type GitHub, git, nothing, push, pushed } from './action.js';
 import { type AgentTarget, agentWorking } from './agent.js';
-import { askPackageReview, changesPackages } from './package-review.js';
 import { pullRequestBody } from './pull-request-body.js';
 
 export const PULL_REQUEST_STATE_FILE = '.state/pr/agent.json';
@@ -127,13 +126,9 @@ export const pullRequestAgent = ({ github, repo, cwd, pr, launch }: PullRequestA
         return;
       }
       const body = issue ? await pullRequestBody(dir, Number(issue)) : undefined;
-      const packages = await changesPackages(dir, pr.head);
       await push(dir, pr.head);
       if (body !== undefined) {
         await gh.updatePullRequestBody(github, repo, pr.number, body);
-      }
-      if (packages) {
-        await askPackageReview(github, repo, cwd, pr.number);
       }
     },
     delivered: dir => pushed(dir, pr.head),

@@ -99,16 +99,12 @@ watch_ms = 5000                  # how often tf polls each GitHub input of its m
 after_pull = "pnpm --dir packages/twilight-factory run build"  # run at the repo root after tf fast-forwards main
 worktree_setup = "just install"  # run in each agent worktree tf creates, before the agent starts
 merge = "main"                   # "train" lands pull requests through the train branch (state-machines/train)
-package_reviewers = ["kevin"]    # asked to review a pull request whose agent commits change a package.json
 
 [review.server]                  # passed through to Vite's server options for the review site
 host = "myhost"                  # binds this host and shows http://myhost:<port>/ (default 127.0.0.1)
 ```
 
-The defaults are the values above, except `after_pull`, `worktree_setup` and `package_reviewers`, which have none.
-
-tf asks `package_reviewers` for a review when it pushes an agent's commits that change a `package.json`, on that
-pull request only: never on a train, split or fork pull request. Nothing waits on the review.
+The defaults are the values above, except `after_pull` and `worktree_setup`, which have none.
 
 `.twilightfactory.local.toml`, next to it, is read over it key by key and is
 gitignored. Values that belong to one machine, like the review server's
