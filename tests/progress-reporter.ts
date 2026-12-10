@@ -2,6 +2,17 @@ import { mkdirSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import type { Reporter, TestCase, TestModule, TestRunEndReason } from 'vitest/node';
 
+const firstLine = (error: { message?: string; name?: string } | undefined) => {
+  const line = error?.message
+    ?.split('\n')
+    .find(text => text.trim() !== '')
+    ?.trim();
+  if (!line) {
+    return;
+  }
+  return error?.name && !line.startsWith(error.name) ? `${error.name}: ${line}` : line;
+};
+
 // Writes the run's progress to a file; .github/scripts/tests-progress.mjs posts it from the runner, since the container has no network (#1025).
 // Not under test-results/: the durations job reads every JSON file there as a test report.
 export default class ProgressReporter implements Reporter {
@@ -21,8 +32,11 @@ export default class ProgressReporter implements Reporter {
 
   onTestCaseResult(testCase: TestCase) {
     this.done += 1;
-    if (testCase.result().state === 'failed') {
-      this.failed.push(testCase.fullName);
+    const result = testCase.result();
+    if (result.state === 'failed') {
+      const message = firstLine(result.errors?.[0]);
+      // Indented under its name, so the check's summary still reads one failed test per line (#2725).
+      this.failed.push(message ? `${testCase.fullName}\n  ${message}` : testCase.fullName);
     }
     this.write(false, 'interrupted');
   }

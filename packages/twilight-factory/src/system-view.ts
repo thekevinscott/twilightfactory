@@ -32,6 +32,8 @@ export interface SystemLane {
   state: (typeof STATES)[keyof typeof STATES];
   // What a running run is doing now, with how long since it started (#2574).
   doing?: string;
+  // Each spec a running run has failed so far, with its first message line (#2725).
+  failures?: { name: string; message: string }[];
   // Its running job on GitHub Actions, else its run (#2724).
   runUrl?: string;
   riders: SystemCell[];
@@ -49,18 +51,20 @@ const mainState = (github: GitHub, repo: string, main: Input | undefined): Promi
     () => undefined,
   );
 
-const elapsed = (since: string | undefined, now: number) => {
-  const minutes = since ? Math.max(0, Math.floor((now - Date.parse(since)) / 60_000)) : Number.NaN;
-  if (Number.isNaN(minutes)) {
-    return '';
-  }
-  return minutes < 60 ? `${minutes}m` : `${Math.floor(minutes / 60)}h${String(minutes % 60).padStart(2, '0')}m`;
+const minutes = (ms: number) => {
+  const whole = Math.max(0, Math.floor(ms / 60_000));
+  return whole < 60 ? `${whole}m` : `${Math.floor(whole / 60)}h${String(whole % 60).padStart(2, '0')}m`;
+};
+
+const specs = (progress: gh.TestsProgress) => {
+  const count = `running specs, ${progress.done} of ${progress.total}`;
+  return progress.failed.length > 0 ? `${count}, ${progress.failed.length} failed` : count;
 };
 
 // The step names are train-tests.yml's; any other step before them is setup.
 const stepDoing = (step: string, progress: gh.TestsProgress | undefined) => {
   if (step === 'Specs') {
-    return progress ? `running specs, ${progress.done} of ${progress.total}` : 'running specs';
+    return progress ? specs(progress) : 'running specs';
   }
   if (step === 'Timing budgets') {
     return 'running timing budgets';
@@ -68,9 +72,20 @@ const stepDoing = (step: string, progress: gh.TestsProgress | undefined) => {
   return step.startsWith('Post ') || step === 'Complete job' ? 'finishing' : 'setting up';
 };
 
+// How long it has run, and about how long is left against recent green train runs (#2725); past that, elapsed alone.
+const timing = (run: gh.Run, typicalMs: number | undefined, now: number) => {
+  const started = Date.parse(run.startedAt ?? run.createdAt);
+  if (Number.isNaN(started)) {
+    return [];
+  }
+  const ran = now - started;
+  const left = typicalMs === undefined ? 0 : typicalMs - ran;
+  return left >= 60_000 ? [minutes(ran), `about ${minutes(left)} left`] : [minutes(ran)];
+};
+
 // From gh's train watch, so the tab sends no read of its own (#2595).
 const doing = (run: gh.Run, activity: gh.TrainRun | undefined): { doing: string; runUrl: string } => {
-  const { jobs = [], progress } = activity ?? {};
+  const { jobs = [], progress, typicalMs } = activity ?? {};
   const job = jobs.find(({ status }) => status === 'in_progress');
   const step = job?.steps.find(({ status }) => status === 'in_progress')?.name;
   let now = 'running';
@@ -79,18 +94,22 @@ const doing = (run: gh.Run, activity: gh.TrainRun | undefined): { doing: string;
   } else if (step) {
     now = stepDoing(step, progress);
   } else if (progress) {
-    now = `running specs, ${progress.done} of ${progress.total}`;
+    now = specs(progress);
   }
-  const since = elapsed(run.startedAt ?? run.createdAt, Date.now());
-  return { doing: since ? `${now}, ${since}` : now, runUrl: job?.url || run.url };
+  return { doing: [now, ...timing(run, typicalMs, Date.now())].join(', '), runUrl: job?.url || run.url };
 };
 
-// A running run's step and its job, else the run that ended, when there is one.
+const failures = (activity: gh.TrainRun | undefined) => {
+  const { failed = [], messages = {} } = activity?.progress ?? {};
+  return failed.length > 0 ? { failures: failed.map(name => ({ name, message: messages[name] ?? '' })) } : {};
+};
+
+// A running run's step, job and failures, else the run that ended, when there is one.
 const runActivity = (found: gh.Run | null, run: keyof typeof STATES, trainRun: (runId: number) => gh.TrainRun | undefined) => {
   if (!found) {
     return {};
   }
-  return run === 'running' ? doing(found, trainRun(found.id)) : { runUrl: found.url };
+  return run === 'running' ? { ...doing(found, trainRun(found.id)), ...failures(trainRun(found.id)) } : { runUrl: found.url };
 };
 
 // The regular train first, then the others by pull request.
