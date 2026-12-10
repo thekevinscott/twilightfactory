@@ -1,6 +1,6 @@
 target = "commit"
 commit = "c77f255c"
-level = 3
+level = 4
 comment = "Every spec in worktrees.test.ts, the existing ones included, also fails locally on the #1396 proxy check (\"a plain read outside tests/request-paths.ts\" for tests.yml runs and graphql). That is not from this change; the fixer owns it."
 source = "issue #1451"
 created = 2026-12-08T01:21:09Z
