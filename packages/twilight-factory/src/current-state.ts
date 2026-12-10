@@ -36,7 +36,9 @@ type MainType =
   | 'main.red_issues'
   | 'main.fixer_filed'
   | 'main.fix_passed'
-  | 'main.dispatch_failed';
+  | 'main.dispatch_failed'
+  | 'runs.newest'
+  | 'runs.ci';
 export type Input = <K extends MainType>(type: K) => Promise<gh.GHEvents[K]>;
 
 // Each input is the first event of its type. A failed read rejects, so the status shows the error.
@@ -157,6 +159,16 @@ export const mainInputs = (shared: GitHub, repo: string, interval: number, chang
 };
 
 export type MainInputs = ReturnType<typeof mainInputs>;
+
+// Main's last completed tests run failed (#1935). tf files no red issue since #1809.
+// Under trains tf runs no tests on main (#1924), so its last run is stale and main counts as passing (#1956).
+export const mainFailing = async (first: Input, train = false) => {
+  if (train) {
+    return false;
+  }
+  const run = await first('main.completed_run');
+  return run !== null && run.conclusion !== 'success';
+};
 
 // The newest completed run when it failed, which a fixer works from: while a run is in progress, the one before it (#2464).
 const failedRun = async (first: Input, run: gh.Run | null, inProgress: boolean) => {

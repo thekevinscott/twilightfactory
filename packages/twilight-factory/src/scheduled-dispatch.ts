@@ -32,9 +32,10 @@ export const dispatchRun = async (
   await writeFile(path.join(dir, file), `${JSON.stringify(next)}\n`);
 };
 
-// GitHub's reads for the machine, skipped while the agent can't start a run: inactive, with nothing asked for or dispatched.
+// The machine's inputs from gh's watch of the runs, skipped while the agent can't start a run: inactive, with nothing
+// asked for or dispatched.
 export const dispatchInput = async (
-  { github, repo }: ScheduledContext,
+  { first }: ScheduledContext,
   agent: ScheduledAgent,
   state: ScheduledStateFile | undefined,
   now: number,
@@ -44,7 +45,8 @@ export const dispatchInput = async (
   if (!(agent.active !== false || requested || recent)) {
     return { latest: undefined, read: state?.run, lastCi: undefined };
   }
-  const newest = await gh.newestRun(github, repo, agent.workflow ?? gh.WORKFLOW);
+  const [runs, ci] = await Promise.all([first('runs.newest'), first('runs.ci')]);
+  const newest = runs[agent.workflow ?? gh.WORKFLOW];
   const latest = newest && { id: newest.id, completed: newest.status === 'completed', createdAt: Date.parse(newest.createdAt) };
-  return { latest, read: state?.run, lastCi: await gh.lastRunActivity(github, repo) };
+  return { latest, read: state?.run, lastCi: ci.going ? now : (ci.last ?? undefined) };
 };

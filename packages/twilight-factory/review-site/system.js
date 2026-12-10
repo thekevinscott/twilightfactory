@@ -16,10 +16,13 @@ const link = (url, inner, name = '') => `<a class="${name}" href="${escapeHtml(u
 const DRIFT_STEPS = 7;
 const DRIFT_STEP_S = 0.9;
 
-// A circle: its issue's number over its pull request's, with the title and why it waits in the hover (#2213).
+// A circle: its issue's number over a PR button, or its own number when it has no issue, with the title and why it
+// waits in the hover (#2213, #2571).
 const cell = ({ number, title, url, issue, culprit, reason }) => {
-  const parts = issue ? [link(issue.url, escapeHtml(numbered(issue.number)), 'issue')] : [];
-  parts.push(link(url, [span('number', numbered(number)), span('title', title)].join(' '), 'pull'));
+  const parts = issue
+    ? [link(issue.url, span('number', numbered(issue.number)), 'issue'), link(url, 'PR', 'pull')]
+    : [link(url, span('number', numbered(number)), 'pull')];
+  parts.push(span('title', title));
   if (culprit) {
     parts.push(span('mark', 'culprit'));
   }
@@ -34,8 +37,9 @@ const cell = ({ number, title, url, issue, culprit, reason }) => {
 
 const cells = list => `<ul class="riders">${list.map(cell).join('')}</ul>`;
 
-const lane = ({ branch, number, url, state, riders }) => {
-  const run = `<span class="run">Train tests ${span('state', state)}</span>`;
+// What a running train's run is doing, else how it ended (#2574).
+const lane = ({ branch, number, url, state, doing, riders }) => {
+  const run = `<span class="run">${span('state', doing ?? state)}</span>`;
   const header = [link(url, escapeHtml(branch), 'branch'), span('pull', numbered(number)), run].join(' ');
   const body = riders.length > 0 ? cells(riders) : empty(NO_RIDERS);
   return `<section class="lane" data-branch="${escapeHtml(branch)}" data-pull="${number}" data-state="${escapeHtml(state)}"><header>${header}</header>${body}</section>`;
@@ -68,34 +72,21 @@ const LINE_PX = 16;
 
 const clamp = scale => Math.min(MAX_SCALE, Math.max(MIN_SCALE, scale));
 
-// Pans and zooms `canvas` inside `view` like a Figma canvas. Pan and zoom live only on screen. With `fit`, the canvas
-// shrinks to the view's width until the reader pans or zooms, so nothing starts off the page (#2567).
-export const mountCanvas = (view, { fit = false } = {}) => {
+// Pans and zooms `canvas` inside `view` like a Figma canvas. Pan and zoom live only on screen.
+export const mountCanvas = view => {
   const canvas = Object.assign(document.createElement('div'), { className: 'canvas' });
   view.replaceChildren(canvas);
   let x = 0;
   let y = 0;
   let scale = 1;
-  let fitting = fit;
   const draw = () => {
     canvas.style.transform = `translate(${x}px, ${y}px) scale(${scale})`;
-  };
-  const refit = () => {
-    const room = view.clientWidth;
-    if (!fitting || room === 0 || canvas.offsetWidth === 0) {
-      return;
-    }
-    x = 0;
-    y = 0;
-    scale = clamp(Math.min(1, room / canvas.offsetWidth));
-    draw();
   };
   const local = (clientX, clientY) => {
     const box = view.getBoundingClientRect();
     return { px: clientX - box.left, py: clientY - box.top };
   };
   const zoomAt = (px, py, wanted) => {
-    fitting = false;
     const next = clamp(wanted);
     x = px - ((px - x) * next) / scale;
     y = py - ((py - y) * next) / scale;
@@ -144,7 +135,6 @@ export const mountCanvas = (view, { fit = false } = {}) => {
       zoomAt(mid.px, mid.py, (pinch.scale * distance) / pinch.distance);
       return;
     }
-    fitting = false;
     x += event.clientX - last.x;
     y += event.clientY - last.y;
     draw();
@@ -159,17 +149,24 @@ export const mountCanvas = (view, { fit = false } = {}) => {
   view.addEventListener('pointerup', release);
   view.addEventListener('pointercancel', release);
   draw();
-  if (fit) {
-    // A mutation answers before the next paint, so a redraw never shows a frame at the old size.
-    new MutationObserver(refit).observe(canvas, { childList: true, subtree: true });
-    new ResizeObserver(refit).observe(view);
-  }
   return canvas;
 };
 
+// A redraw keeps the lanes scrolled where the reader left them.
+const redraw = (board, html) => {
+  const scrolled = board.querySelector('.trains')?.scrollTop ?? 0;
+  board.innerHTML = html;
+  const trains = board.querySelector('.trains');
+  if (trains) {
+    trains.scrollTop = scrolled;
+  }
+};
+
 // The loop answers from what it holds, so a poll sends nothing to GitHub.
+// The tab is a fixed layout that fills its width, with no pan or zoom (#2633); only the lanes scroll.
 export const mountSystem = (view, { pollMs = 3000 } = {}) => {
-  const main = mountCanvas(view, { fit: true });
+  const main = Object.assign(document.createElement('div'), { className: 'board' });
+  view.replaceChildren(main);
   // An unchanged answer leaves the DOM alone, so a poll never detaches the elements a reader or a test is holding.
   let drawn;
   const show = text => {
@@ -185,7 +182,7 @@ export const mountSystem = (view, { pollMs = 3000 } = {}) => {
     const html = systemView(body);
     if (html !== drawn) {
       const before = drawn === undefined || still() ? undefined : snapshot(main);
-      main.innerHTML = html;
+      redraw(main, html);
       drawn = html;
       if (before) {
         animate(main, before);
