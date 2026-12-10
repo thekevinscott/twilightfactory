@@ -424,4 +424,72 @@
     flex: none;
     padding-inline-start: calc(1 * var(--cell));
   }
+
+  /* The issue board's columns share the pane's width and scroll sideways once they can't (#2689). */
+  .mod-pane .pane-board .board {
+    display: grid;
+    grid-auto-columns: minmax(12rem, 1fr);
+    grid-auto-flow: column;
+    gap: calc(1 * var(--cell));
+    margin-block-start: 0.2rem;
+    padding-block-start: 0.2rem;
+    border-block-start: 1px solid var(--rule);
+    overflow-x: auto;
+  }
+
+  .mod-pane .pane-board .board-column {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    min-inline-size: 0;
+  }
+
+  .mod-pane .pane-board :is(h3, h4) {
+    margin: 0;
+    font: inherit;
+    color: var(--muted);
+  }
+
+  .mod-pane .pane-board h3 {
+    border-block-end: 1px solid var(--rule);
+  }
+
+  .mod-pane .pane-board .board-epic {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    padding-inline-start: calc(1 * var(--cell));
+    border-inline-start: 1px solid var(--rule);
+  }
+
+  .mod-pane .pane-board h4 {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .mod-pane .pane-board .board-card {
+    display: flex;
+    align-items: center;
+    padding-inline: calc(1 * var(--cell));
+    border: 1px solid var(--rule);
+    border-radius: 4px;
+    background: var(--paper);
+    text-align: start;
+    overflow: hidden;
+    cursor: pointer;
+  }
+
+  .mod-pane .pane-board .board-card .title {
+    flex: 1;
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .mod-pane .pane-board .board-card .pr {
+    flex: none;
+    padding-inline-start: calc(1 * var(--cell));
+  }
 }
