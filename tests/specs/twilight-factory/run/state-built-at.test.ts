@@ -1,33 +1,16 @@
-/** A state answer from tf's loop says when its snapshot was built (#1238). */
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
-import { afterEach, expect, test } from 'vitest';
-import { askLoop, serveActiveSession } from '../../../../packages/twilight-factory/src/active-session.ts';
-
-const servers: { close: () => void }[] = [];
-afterEach(() => {
-  for (const server of servers.splice(0)) {
-    server.close();
-  }
-});
+/** A state answer from tf's loop says when its snapshot was built (#1238). The spec reads it with `tf state --json` (#2370). */
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import { expect, test } from 'vitest';
 
 /** A read may answer with an earlier snapshot, so the answer carries `builtAt` and the screen can tell how old it is (#1238). */
 test("tf's loop answers a state read with the time its snapshot was built", async () => {
-  process.env.XDG_RUNTIME_DIR = mkdtempSync(path.join(tmpdir(), 'tf-runtime-'));
-  const repo = 'thekevinscott/state-built-at';
-  servers.push(serveActiveSession(repo, { state: async () => ({ build: 1 }), status: async () => [] }));
   const before = Date.now();
-  await expect
-    .poll(() =>
-      askLoop(repo, 'GET', '/state').then(
-        ({ body }) => body,
-        () => undefined,
-      ),
-    )
-    .toMatchObject({ build: 1 });
-  const { body: answer } = await askLoop(repo, 'GET', '/state');
-  const builtAt = Date.parse(String(answer.builtAt));
+  const cwd = gitRepo();
+  const { log } = await proxyRequests();
+  const env = startLoop(cwd, { ...process.env, ...proxyEnv('pr-pane/recent', log), GH_TOKEN: 'gho_state_built_at' });
+  const { stdout } = await promisify(execFile)(cli[0], [...cli.slice(1), 'state', '--json'], { cwd, env, encoding: 'utf8' });
+  const builtAt = Date.parse(String(JSON.parse(stdout).builtAt));
   expect(builtAt).toBeGreaterThanOrEqual(before - 1000);
   expect(builtAt).toBeLessThanOrEqual(Date.now());
-});
+}, 30_000);

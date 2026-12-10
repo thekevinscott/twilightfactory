@@ -4,15 +4,14 @@
  * mod/hooks/search.tsx does, the status button opens the run menu of mod/hooks/menu.tsx and starts a plain run through
  * tf's loop, and what tf says shows as toasts that go away: the pane's own answers, and the loop's notices in the fixed
  * words mod/hooks/notices.ts shows, never a process's output. The pane is the right column's `mod` tab, at `/mod/` (#2182).
+ * The loop's side runs a real loop (#2370).
  */
 import { type ChildProcess, spawn } from 'node:child_process';
-import { mkdtempSync, writeFileSync } from 'node:fs';
-import { request } from 'node:http';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { type Browser, chromium, type Page } from 'playwright-core';
-import { afterAll, afterEach, beforeAll, describe, expect, onTestFinished, test } from 'vitest';
-import { askLoop, serveActiveSession, socketPath } from '../../../../packages/twilight-factory/src/active-session.ts';
+import { afterAll, beforeAll, describe, expect, onTestFinished, test } from 'vitest';
 
 const WAIT_MS = 15_000;
 
@@ -24,15 +23,8 @@ afterAll(async () => {
   await browser?.close();
 });
 
-const servers: { close: () => void }[] = [];
-afterEach(() => {
-  for (const server of servers.splice(0)) {
-    server.close();
-  }
-});
-
-const serve = (cwd: string) => {
-  const child: ChildProcess = spawn(cli[0], [...cli.slice(1), 'review-server'], { cwd, stdio: ['ignore', 'pipe', 'pipe'] });
+const serve = (cwd: string, env: NodeJS.ProcessEnv = process.env) => {
+  const child: ChildProcess = spawn(cli[0], [...cli.slice(1), 'review-server'], { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
   onTestFinished(() => {
     child.kill('SIGKILL');
   });
@@ -163,57 +155,39 @@ describe("The browser pane has the mod pane's search, menu and toasts", () => {
   }, 60_000);
 });
 
-/** tf's loop answers the menu and the notices: POST /dispatch starts a plain run, and GET /notices streams its notices. */
-test("tf's loop starts a plain run and streams its notices", async () => {
-  process.env.XDG_RUNTIME_DIR = mkdtempSync(path.join(tmpdir(), 'tf-runtime-'));
-  const repo = 'thekevinscott/pane-menu';
-  const dispatched: string[] = [];
-  const listeners = new Set<(line: string) => void>();
-  const reads = {
-    state: async () => ({}),
-    status: async () => [],
-    dispatch: async (kind: string) => {
-      dispatched.push(kind);
-      return {};
-    },
-    notices: (listener: (line: string) => void) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
+/**
+ * tf's loop answers the menu: POST /dispatch starts a plain run and refuses a measured one. Sent through the review
+ * server to a running loop, read from the requests the loop sends GitHub. The repo merges by train, so the loop
+ * dispatches no run of its own (#2370).
+ */
+test("tf's loop starts a plain run", async () => {
+  const fixture = mkdtempSync(path.join(tmpdir(), 'tf-dispatch-through-loop-'));
+  const repo = path.join(fixture, 'api.github.com', 'repos', 'thekevinscott', 'twilightfactory');
+  const answers: Record<string, unknown> = {
+    'issues.json': [],
+    'pulls.json': [],
+    'actions/workflows/tests.yml/runs.json': { total_count: 0, workflow_runs: [] },
+    'actions/workflows/tests.yml/dispatches.json': {},
   };
-  servers.push(serveActiveSession(repo, reads));
-  await expect
-    .poll(() =>
-      askLoop(repo, 'GET', '/status').then(
-        ({ status }) => status,
-        () => undefined,
-      ),
-    )
-    .toBe(200);
-
-  expect((await askLoop(repo, 'POST', '/dispatch?kind=plain')).status).toBe(200);
-  // biome-ignore lint/security/noSecrets: a run kind, not a secret.
-  expect((await askLoop(repo, 'POST', '/dispatch?kind=measured')).status).not.toBe(200);
-  expect(dispatched).toEqual(['plain']);
-
-  const streamed = await new Promise<string>((resolve, reject) => {
-    const req = request({ socketPath: socketPath(repo), method: 'GET', path: '/notices' }, res => {
-      expect(res.headers['content-type']).toBe('text/event-stream');
-      let data = '';
-      res.on('data', (chunk: Buffer) => {
-        data += chunk.toString();
-        if (data.includes('pulled main')) {
-          req.destroy();
-          resolve(data);
-        }
-      });
-      for (const listener of listeners) {
-        listener('notice: pulled main');
-      }
-    });
-    req.on('error', reject);
-    req.end();
+  for (const [file, answer] of Object.entries(answers)) {
+    mkdirSync(path.dirname(path.join(repo, file)), { recursive: true });
+    writeFileSync(path.join(repo, file), JSON.stringify(answer));
+  }
+  const cwd = gitRepo();
+  writeFileSync(path.join(cwd, '.twilightfactory.toml'), 'merge = "train"\n\n[review.server]\nport = 0\n');
+  const { log } = await proxyRequests();
+  const env = startLoop(cwd, {
+    ...process.env,
+    ...proxyEnv(fixture, log),
+    GH_TOKEN: 'gho_dispatch_loop',
+    XDG_CONFIG_HOME: mkdtempSync(path.join(tmpdir(), 'tf-config-')),
   });
-  expect(streamed).toContain('data: notice: pulled main\n\n');
-  await expect.poll(() => listeners.size).toBe(0);
-}, 20_000);
+  const url = await serve(cwd, env);
+
+  expect((await fetch(`${url}api/dispatch?kind=plain`, { method: 'POST' })).status).toBe(200);
+  expect((await fetch(`${url}api/dispatch?kind=measured`, { method: 'POST' })).status).not.toBe(200);
+  const dispatched = requestLog(loopLog(log))
+    .filter(({ method, url: sent }) => method === 'POST' && sent.endsWith('/actions/workflows/tests.yml/dispatches'))
+    .map(({ body }) => JSON.parse(String(body)).inputs.kind);
+  expect(dispatched).toEqual(['plain']);
+}, 60_000);
