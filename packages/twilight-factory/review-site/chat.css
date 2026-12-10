@@ -1,8 +1,16 @@
 @layer review {
+  /* A top row for the status bar, when the page has one, then the chat, its border and the pane side by side (#2181). */
   body {
     --chat: 24rem;
+    /* biome-ignore lint/nursery/noZeroLengthUnit: it goes into calc(), which needs a unit */
+    --status: 0px;
     display: flex;
+    flex-wrap: wrap;
     align-items: flex-start;
+  }
+
+  body:has(> .status-bar) {
+    --status: 2.25rem;
   }
 
   .pane {
@@ -16,20 +24,20 @@
 
   .chat {
     position: sticky;
-    inset-block-start: 0;
+    inset-block-start: var(--status);
     display: flex;
     flex: none;
     inline-size: var(--chat);
-    block-size: 100vh;
+    block-size: calc(100vh - var(--status));
     background: var(--night);
   }
 
   .chat-resize {
     position: sticky;
-    inset-block-start: 0;
+    inset-block-start: var(--status);
     flex: none;
     inline-size: 0.5rem;
-    block-size: 100vh;
+    block-size: calc(100vh - var(--status));
     margin: 0;
     border: 0;
     border-inline-start: 1px solid var(--rule);

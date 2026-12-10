@@ -7,6 +7,7 @@ const WIDTH = 'tf-review-chat-width';
 // Kevin's snap points: the chat shuts below 5% of the window, the right side below 20%.
 const CHAT_SNAP = 0.05;
 const PANE_SNAP = 0.2;
+const RETRY_MS = 1000;
 
 // Undefined for a send that went through; else the error the server gave, or its status when it gave none.
 const whyFailed = async answer => {
@@ -28,9 +29,18 @@ export const mountChat = aside => {
   const send = form.querySelector('button');
   const turns = mountTurns(log);
 
-  const transcript = new EventSource('/api/chat/stream');
-  transcript.addEventListener('reset', () => turns.reset());
-  transcript.addEventListener('turn', event => turns.add(JSON.parse(event.data)));
+  // A browser shuts an EventSource for good on the 503 the review server answers while tf's loop restarts (#2265).
+  const follow = () => {
+    const transcript = new EventSource('/api/chat/stream');
+    transcript.addEventListener('reset', () => turns.reset());
+    transcript.addEventListener('turn', event => turns.add(JSON.parse(event.data)));
+    transcript.addEventListener('error', () => {
+      if (transcript.readyState === EventSource.CLOSED) {
+        setTimeout(follow, RETRY_MS);
+      }
+    });
+  };
+  follow();
 
   const size = width => {
     document.body.classList.toggle('chat-shut', width === 'shut');
