@@ -19,7 +19,8 @@ export interface LoopReads {
   reviews?: {
     list: () => Promise<object[]>;
     image: (hash: string, name: string) => Promise<string | undefined>;
-    mark: (hash: string) => Promise<{ found: boolean; url?: string }>;
+    // Marks go on one branch and pull request until it merges (#2592).
+    mark: (hashes: string[]) => Promise<{ found: boolean; url?: string }>;
     // Answers once the review files change past `seen`, so the review site pushes them to its page (#1482).
     changed: (seen: number) => Promise<number>;
     // The flagged commit's diff, read from git (#1504).

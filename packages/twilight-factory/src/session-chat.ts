@@ -1,7 +1,10 @@
+import { createHash } from 'node:crypto';
 import { EventEmitter } from 'node:events';
-import { closeSync, fstatSync, mkdirSync, openSync, statSync, watch } from 'node:fs';
+import { closeSync, fstatSync, mkdirSync, openSync, statSync, watch, writeFileSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { runningSubagents, subagentTurns } from './session-agents.js';
 import { lastLineEnd, NEWLINE, readAt, recentTurns, type Turn, turnsIn } from './session-transcript.js';
 
 // The review site's chat is the Claude Code session that runs tf's mod (#2172). Its transcript on disk is the chat:
@@ -75,6 +78,26 @@ const readBody = (req: IncomingMessage) =>
     req.on('error', reject);
   });
 
+// How often the chat looks again at the session's subagents.
+const AGENTS_MS = 1000;
+
+// Calls `write` with the session's running subagents, then again each time the list or an agent's activity changes,
+// until `stop` resolves. A poll: their folder may not exist until the first one starts.
+const followAgents = (transcript: string, write: (agents: unknown) => void, stop: Promise<unknown>) => {
+  let last: string | undefined;
+  const look = () => {
+    const agents = runningSubagents(transcript);
+    const now = JSON.stringify(agents);
+    if (now !== last) {
+      last = now;
+      write(agents);
+    }
+  };
+  const timer = setInterval(look, AGENTS_MS);
+  void stop.then(() => clearInterval(timer));
+  look();
+};
+
 const open = (res: ServerResponse) => !(res.destroyed || res.writableEnded);
 
 const json = (res: ServerResponse, status: number, body: unknown) => {
@@ -124,6 +147,7 @@ const stream = (res: ServerResponse, active: () => Promise<string | undefined>) 
       stopFollowing = resolve;
     });
     followTurns(transcript, turn => open(res) && res.write(`event: turn\ndata: ${JSON.stringify(turn)}\n\n`), stop);
+    followAgents(transcript, agents => open(res) && res.write(`event: agents\ndata: ${JSON.stringify(agents)}\n\n`), stop);
   };
   const onChange = () => void follow();
   bridged.on('change', onChange);
@@ -156,12 +180,46 @@ const earlier = async (res: ServerResponse, url: URL, active: () => Promise<stri
   }
 };
 
-// POST `/chat` with `{ message }`: into the active session, as if Kevin typed it there.
+// GET `/chat/agent?id=<id>`: the latest turns of one of the active session's subagents.
+const agent = async (res: ServerResponse, url: URL, active: () => Promise<string | undefined>) => {
+  const pid = await active().catch(() => undefined);
+  const transcript = pid === undefined ? undefined : bridges.get(pid)?.transcript;
+  if (transcript === undefined) {
+    return json(res, 409, { turns: [] });
+  }
+  return json(res, 200, { turns: subagentTurns(transcript, url.searchParams.get('id') ?? '') });
+};
+
+interface Image {
+  type?: unknown;
+  data?: unknown;
+}
+
+// A mod's prompt can't carry image bytes into Claude Code (#2579), so each image goes to a file the session can open,
+// named by its bytes, and the message names its path.
+const saveImages = (images: Image[]) => {
+  const dir = path.join(tmpdir(), 'tf-chat-images');
+  mkdirSync(dir, { recursive: true });
+  return images.map(({ type, data }) => {
+    const bytes = Buffer.from(String(data), 'base64');
+    const ext = /^image\/(?<ext>[a-z0-9.+-]+)$/.exec(String(type))?.groups?.ext?.replace(/\W.*$/, '') ?? 'png';
+    const file = path.join(dir, `${createHash('sha256').update(bytes).digest('hex').slice(0, 16)}.${ext}`);
+    writeFileSync(file, bytes);
+    return file;
+  });
+};
+
+const isImage = (image: Image) => typeof image?.data === 'string' && image.data !== '' && typeof image.type === 'string' && image.type.startsWith('image/');
+
+// POST `/chat` with `{ message, images? }`: into the active session, as if Kevin typed it there. Each image is
+// `{ type, data }`, its MIME type and base64 bytes.
 const send = async (req: IncomingMessage, res: ServerResponse, active: () => Promise<string | undefined>) => {
   const parsed = await readBody(req)
-    .then(body => JSON.parse(body) as { message?: unknown })
+    .then(body => JSON.parse(body) as { message?: unknown; images?: unknown })
     .catch(() => undefined);
-  if (typeof parsed?.message !== 'string' || parsed.message.trim() === '') {
+  const message = typeof parsed?.message === 'string' ? parsed.message.trim() : undefined;
+  const images = Array.isArray(parsed?.images) ? (parsed.images as Image[]) : [];
+  if (message === undefined || !images.every(isImage) || (message === '' && images.length === 0)) {
     return json(res, 400, {});
   }
   const pid = await active().catch(() => undefined);
@@ -169,7 +227,7 @@ const send = async (req: IncomingMessage, res: ServerResponse, active: () => Pro
   if (!to) {
     return json(res, 409, { error: 'no Claude Code session runs tf here' });
   }
-  to.send(parsed.message);
+  to.send([message, ...saveImages(images)].filter(Boolean).join('\n\n'));
   return json(res, 200, { sent: true });
 };
 
@@ -186,6 +244,10 @@ export const answerSessionChat = async (req: IncomingMessage, res: ServerRespons
   }
   if (method === 'GET' && url.pathname === '/chat/earlier') {
     await earlier(res, url, active);
+    return true;
+  }
+  if (method === 'GET' && url.pathname === '/chat/agent') {
+    await agent(res, url, active);
     return true;
   }
   if (method === 'POST' && url.pathname === '/chat') {

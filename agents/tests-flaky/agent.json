@@ -1,8 +1,8 @@
 {
   "name": "tests-flaky",
-  "cron": "0 6 * * *",
   "label": "flaky",
-  "runs": 20,
-  "trains": true,
+  "runs": 1,
+  "workflow": "flaky.yml",
+  "dispatch": { "n": 10 },
   "active": false
 }

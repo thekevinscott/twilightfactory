@@ -89,11 +89,74 @@
     overflow-y: auto;
   }
 
+  .chat-agents {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    gap: 0.25rem;
+    max-block-size: 40%;
+    margin-block: 0 0.75rem;
+    margin-inline: 0;
+    padding-block: 0 0.5rem;
+    padding-inline: 0;
+    overflow-y: auto;
+    border-block-end: 1px solid var(--rule);
+    list-style: none;
+  }
+
+  .chat-agent-head {
+    display: grid;
+    grid-template-columns: 1.5ch auto minmax(0, 1fr);
+    column-gap: 1ch;
+    inline-size: 100%;
+    padding-block: 0.15rem;
+    padding-inline: 0;
+    border: 0;
+    background: transparent;
+    color: var(--ink);
+    font: 0.85rem / 1.5 var(--mono);
+    text-align: start;
+    cursor: pointer;
+  }
+
+  .chat-agent-head::before {
+    content: "▸";
+    color: var(--muted);
+  }
+
+  .chat-agent-head[aria-expanded="true"]::before {
+    content: "▾";
+  }
+
+  .chat-agent-activity {
+    overflow: hidden;
+    color: var(--muted);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .chat-agent-log {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+    max-block-size: 20rem;
+    overflow-y: auto;
+    padding-inline-start: 2.5ch;
+  }
+
+  .chat-agent-log[hidden] {
+    display: none;
+  }
+
   .chat-turns {
     display: flex;
     flex: none;
     flex-direction: column;
     gap: 0.6rem;
+  }
+
+  .chat-agents[hidden] {
+    display: none;
   }
 
   .message {
@@ -159,5 +222,16 @@
 
   .prompt button {
     align-self: end;
+  }
+
+  .prompt-images {
+    grid-column: 2 / -1;
+    margin: 0;
+    margin-block-start: 0.25rem;
+    color: var(--muted);
+  }
+
+  .prompt-images[hidden] {
+    display: none;
   }
 }
