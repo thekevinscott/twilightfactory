@@ -1,0 +1,9 @@
+target = "file"
+commit = "6b1919b5"
+file = "packages/twilight-factory/src/train.ts"
+line = 161
+column = 1
+level = 3
+comment = "Each train tick now also reads a running train's job steps and its progress check, two more GitHub reads per running train, so the system tab can say what the run is doing (#2574) without sending reads of its own. Flagged because the issue asked for these to come through gh's events, and no event carries them: the tab answers from what the loop last read, as it already does for the train's run. If it is wrong, the tick spends more of the shared rate limit while a train runs; unchanged answers come back as free 304s, but the progress check changes every few seconds. The step names come from train-tests.yml, which now names its steps Specs and Timing budgets; renaming them there makes the tab say setting up. Check the rate limit while a train runs."
+source = "issue #2574"
+created = 2026-12-10T15:05:35Z

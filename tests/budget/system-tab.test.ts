@@ -115,6 +115,12 @@ const setUp = () => {
   answer(`${GRAPHQL}#PullRequestDetails`, { data: { repository: details } });
   answer(`${repo}/actions/workflows/train-tests.yml/runs?head_sha=${train}`, run(train, 'in_progress', null));
   answer(`${repo}/actions/workflows/train-tests.yml/runs?head_sha=${fix}`, run(fix, 'completed', 'failure'));
+  // The running train's job and progress check, which its header reads (#2574).
+  answer(`${repo}/actions/runs/${Number.parseInt(train.slice(0, 6), 16)}/jobs`, {
+    total_count: 1,
+    jobs: [{ id: 7, name: 'Train tests', status: 'in_progress', conclusion: null, started_at: '2026-12-01T00:01:00Z', completed_at: null, steps: [] }],
+  });
+  answer(`${repo}/commits/${train}/check-runs`, { total_count: 0, check_runs: [] });
   return { cwd, fixture: dir };
 };
 
