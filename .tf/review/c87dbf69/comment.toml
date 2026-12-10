@@ -1,0 +1,9 @@
+target = "file"
+commit = "168f2f32"
+file = "packages/twilight-factory/review-site/tabs.js"
+line = 19
+column = 1
+level = 3
+comment = "The files tab now loads the VS Code built ahead (#2215) from the one-page tabs that replaced its own HTML page on main. Main dropped files.html, which held the link to the built script, so the tab now adds that script and its stylesheet itself on its first visit. Flagged because the script's address sits in a variable so Vite won't bundle the source again; if Vite ever follows it anyway, the first click is slow again. Check that the files tab budget passes."
+source = "pr #2227"
+created = 2026-12-09T23:42:07Z
