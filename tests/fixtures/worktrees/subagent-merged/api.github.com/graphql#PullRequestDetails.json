@@ -1,0 +1,14 @@
+{
+  "data": {
+    "repository": {
+      "pr50": {
+        "number": 50,
+        "title": "Issue 12, merged",
+        "body": "",
+        "closingIssuesReferences": {
+          "nodes": []
+        }
+      }
+    }
+  }
+}

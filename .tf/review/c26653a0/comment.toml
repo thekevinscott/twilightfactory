@@ -1,0 +1,9 @@
+target = "file"
+commit = "68a55219"
+file = "tests/specs/twilight-factory/train/fix-train-dropped-suspect.test.ts"
+line = 1
+column = 1
+level = 2
+comment = "The spec for #2234, that a pull request dropped from a fix-train rebuild for conflicting with main stays off the regular train until its agent pushes, now runs `tf run` instead of asking tf's code which pull requests may ride, which #2370 forbids under tests/specs. It checks what tf does on git and GitHub: the rebuilt fix train leaves #12 out and keeps #15, tf opens no regular train and puts #12 on none for six ticks, and once #12's agent merges main in and pushes, the regular train carries it. Flagged because the checks moved from tf's answer to what it does with that answer, and because the spec assumes GitHub still reports #12 as clean after main moved, as in the incident. If GitHub reported it as conflicting, tf would keep it off the train for that reason alone and the spec would prove nothing. Check that this matches how the incident looked on GitHub."
+source = "pr #2371"
+created = 2026-12-10T04:59:49Z
