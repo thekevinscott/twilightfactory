@@ -1,0 +1,9 @@
+target = "file"
+commit = "fdbc3cf4"
+file = "tests/setup.ts"
+line = 230
+column = 1
+level = 3
+comment = "This pull request now adds only a spec: when a spec says GitHub changed, the new loop the test harness starts keeps running (#2180). Its earlier fixes, killing and then pausing the old loop, made the mod's pane say \"tf's loop did not answer\" on every run, so they are gone. Main already fixed the cause another way (#2298): a spec's old loop never takes its socket back. Flagged because the fix this issue asked for came from another pull request. Check that no mod spec fails with \"did not answer\" right after it switches fixtures."
+source = "pr #2189"
+created = 2026-12-09T23:58:00Z
