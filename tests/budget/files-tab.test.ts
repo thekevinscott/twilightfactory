@@ -85,6 +85,21 @@ const visit = async (url: string) => {
       { polling: 'raf', timeout: WAIT_MS },
     );
     const took = (await drawn.jsonValue()) as number;
+    const timings = await page.evaluate(() => {
+      const c = (globalThis as unknown as { clicked: number }).clicked;
+      return performance
+        .getEntriesByType('resource')
+        .filter(
+          e =>
+            e.startTime >= c - 5 &&
+            (e.name.includes('/api/') || e.name.endsWith('files.js') || e.name.includes('rolldown') || e.name.includes('Iframe') || e.name.includes('codicon')),
+        )
+        .map(e => `${Math.round(e.startTime - c)}-${Math.round(e.responseEnd - c)} ${e.name.replace(location.origin, '')}`)
+        .join('\n');
+    });
+    probes.push(
+      `VISIT ${Math.round(took)} loaded-at ${Math.round(await page.evaluate(() => performance.getEntriesByType('navigation')[0]?.duration ?? 0))}\n${timings}`,
+    );
     await page.locator('.explorer-folders-view').getByRole('treeitem', { name: 'docs', exact: true }).waitFor();
     return Math.round(took);
   } finally {
@@ -92,6 +107,7 @@ const visit = async (url: string) => {
   }
 };
 
+const probes: string[] = [];
 const median = (values: number[]) => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)] as number;
 
 /**
@@ -108,6 +124,7 @@ test(`The files tab shows main's folder tree within ${FILES_TAB_MS}ms of the cli
   const later = median(visits);
   // biome-ignore lint/suspicious/noConsole: the CI log keeps the numbers, so the limit can be ratcheted from them.
   console.log(`files tab in ms: first click ${first}, median later ${later} (budget ${FILES_TAB_MS}); visits ${JSON.stringify(visits)}`);
+  expect(probes.join('\n\n'), 'PROBE').toBe('');
   expect.soft(first, 'ms from the first click on the files tab to the folder tree').toBeLessThanOrEqual(FILES_TAB_MS);
   expect.soft(later, 'median ms from a later click on the files tab to the folder tree').toBeLessThanOrEqual(FILES_TAB_MS);
 });
