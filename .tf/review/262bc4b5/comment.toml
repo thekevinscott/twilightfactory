@@ -1,0 +1,14 @@
+target = "file"
+commit = "c0f8475b3"
+file = "packages/twilight-factory/src/fix-train.ts"
+line = 85
+column = 1
+level = 2
+comment = """
+Changed: When a train pull request fails again while halves of its earlier split are still open, tf names the new halves split-<PR>-2-a and -b, titled "Split 2 of #<PR>", instead of overwriting split-<PR>-a and -b.
+Why: The second split force-pushed over the open halves and their pull requests silently lost members (#2722).
+Risk: The numbered name is my pick. tf looks up which split names are taken on origin at split time; if that lookup misses a branch, the old overwrite comes back.
+Check: That a train failing twice shows both splits' halves on the system tab.
+"""
+source = "issue #2722"
+created = 2026-12-10T20:47:36Z
