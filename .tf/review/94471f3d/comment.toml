@@ -1,0 +1,11 @@
+target = "pr"
+commit = "e514c35c"
+level = 3
+comment = """
+Changed: `tf run --ticks` prints `tick: <machine> <n>` each time one of the loop's machines finishes a tick, and the train specs wait on those lines instead of sleeping or counting GitHub reads. Plain `tf run` prints none of them, but now always prints `tf: train: late tick ended` once a train tick that ran past its time limit finally finishes.
+Why: Specs could not tell when a tick had ended, so they slept or polled (#2757).
+Risk: I picked a flag over always printing, so the journal stays quiet: always on, six machines a minute would add about ten thousand lines a day. The pull request and issue machines get no tick lines, since they run once per pull request or issue rather than as one tick.
+Check: Nothing, for the record.
+"""
+source = "issue #2757"
+created = 2026-12-10T21:32:40Z

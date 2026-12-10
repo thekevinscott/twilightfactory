@@ -68,7 +68,7 @@ const folded = (cwd: string, write: () => void) => {
 
 // tf's loop with no screen: it prints what a screen would show, each line once until it changes.
 // The Claude Code mod runs the issue agents from the `agent:` lines START_AGENT and STOP_AGENT print (#805).
-export const run = (cwd: string) => {
+export const run = (cwd: string, { ticks = false }: { ticks?: boolean } = {}) => {
   const onError = (error: unknown) => process.stderr.write(`tf: ${message(error)}\n`);
   const last = new Map<string, string>();
   const print = (kind: string, text: string | undefined) => {
@@ -84,6 +84,7 @@ export const run = (cwd: string) => {
   const core = tfCore({
     cwd,
     agentRequests: journalRequests(line => process.stdout.write(line)),
+    ...(ticks ? { ticked: (machine: string, count: number) => process.stdout.write(`tick: ${machine} ${count}\n`) } : {}),
     readState: signedIn => Promise.all([snapshot(cwd, signedIn), closedIssues(signedIn.github, signedIn.repo).catch(() => [])]),
     screen: {
       signIn: verification => print('sign in', verification && `enter ${verification.userCode} at ${verification.verificationUri}`),
