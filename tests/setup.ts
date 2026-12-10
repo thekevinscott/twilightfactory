@@ -8,6 +8,7 @@ import type { TerminalFactory } from 'curtaincall/vitest';
 import { launch, type Mode, type Proxy as TestProxy, startProxy } from 'test-proxy';
 import { afterAll, afterEach, expect, onTestFinished } from 'vitest';
 import { label } from '../packages/twilight-factory/src/status-row.ts';
+import * as origins from './origin-repo.ts';
 import { offPath } from './request-paths.ts';
 
 interface StartOptions {
@@ -254,12 +255,27 @@ const proxyRequests = async () => {
   return { log: session.id, next: session.next };
 };
 
-const helpers = { cli, gitRepo, proxyEnv, proxySession, startTf, waitForStatus, requestLog, proxyRequests, startLoop, loopLog, githubChanged, runtimeDir };
+const helpers = {
+  cli,
+  gitRepo,
+  originRepo: origins.originRepo,
+  proxyEnv,
+  proxySession,
+  startTf,
+  waitForStatus,
+  requestLog,
+  proxyRequests,
+  startLoop,
+  loopLog,
+  githubChanged,
+  runtimeDir,
+};
 Object.assign(globalThis, helpers);
 
 declare global {
   var cli: typeof helpers.cli;
   var gitRepo: typeof helpers.gitRepo;
+  var originRepo: typeof helpers.originRepo;
   var proxyEnv: typeof helpers.proxyEnv;
   var proxySession: typeof helpers.proxySession;
   var startTf: typeof helpers.startTf;
