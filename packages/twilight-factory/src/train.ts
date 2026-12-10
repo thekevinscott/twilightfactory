@@ -359,7 +359,7 @@ const forkFixers = async (context: Context, open: gh.OpenPull | undefined, liste
     if (!free.has(number) || riding.has(headSha) || (await isAncestor(cwd, headSha, MAIN))) {
       continue;
     }
-    if (await startFixTrain(cwd, github, repo, forkBranch(number), [number], onFixTrainError, "the fixer's pull request, tested on its own")) {
+    if (await startFixTrain(cwd, github, repo, forkBranch(number), [number], onFixTrainError)) {
       forked.add(number);
       return forked;
     }
