@@ -1,4 +1,4 @@
-// Writes each spec file's duration from a tests run's shard reports, so the next run packs shards by time (#1590).
+// Writes each spec file's duration from a tests run's reports, so a sharded run packs shards by time (#1590).
 // Usage: node .github/scripts/test-durations.mjs <out.json> <report.json>...
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, relative } from 'node:path';
