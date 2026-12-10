@@ -11,6 +11,7 @@ import { type Launch, processAlive } from '../agent-requests.js';
 import { type Action, type GitHub, git, MergeConflict, nothing, pushed } from './action.js';
 import { parseReport } from '../reported-issues.js';
 import { PushRefused } from './push-refused.js';
+import { agentKey, holdMachine } from '../machine-held.js';
 
 const COMMENT_MARKER = '<!-- tf:agent-comment -->';
 // Starts, counting the first, after which a push that still conflicts or is refused drops the agent's commits for the
@@ -251,7 +252,7 @@ export const agentStep = async (target: AgentTarget, { lastChange }: TargetInput
   const alive = processAlive(stateFile?.pid);
   const ahead = stateFile?.state === 'complete' && (await commitsAhead(dir, target));
   const landed = stateFile?.state === 'complete' && !ahead && (await merged(dir, target));
-  const state = agentState({
+  const input = {
     stateFile,
     alive,
     lastChange,
@@ -259,7 +260,9 @@ export const agentStep = async (target: AgentTarget, { lastChange }: TargetInput
     // Only asked when it matters, as the issue's check reads GitHub.
     delivered: landed || (ahead && (await target.delivered(dir))),
     restartBeforeDelivery: target.restarts,
-  });
+  };
+  const state = agentState(input);
+  holdMachine(agentKey(target.stateFile, target.number), state, input);
   await agentImplementor(target, lastChange)[state]();
   return state;
 };

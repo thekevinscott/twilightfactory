@@ -1,6 +1,7 @@
 import { marked } from 'marked';
 import { canStart, owns } from '../mod/hooks/live-marks.ts';
 import { escapeHtml } from './html.js';
+import { diagramHtml } from './machine-diagram.js';
 
 const START_AGENT = 'start agent';
 const ESC_HINT = 'Esc back';
@@ -57,32 +58,59 @@ const stateList = (states, current) => {
   return items.length > 0 ? `<ol class="states">${items.join('')}</ol>` : '';
 };
 
-const machineSection = ({ machine, name, state, states, inputs, entered = [] }, inner = []) => {
+// Drawn as its README's flowchart when the loop sends it (#2705), else as a row of its states.
+const stateView = ({ diagram, state, states }, ready) => (diagram ? diagramHtml(diagram, state, ready) : stateList(states, state));
+
+const machineSection = ({ machine, name, state, states, diagram, inputs }, ready, inner = []) => {
   const title = [`${machine} machine`, name].filter(Boolean).join(': ');
   const current = state ? ` data-state="${escapeHtml(state)}"` : '';
   return [
     `<section class="machine" data-machine="${escapeHtml(machine)}"${current}>`,
     `<h3>${escapeHtml(title)}</h3>`,
-    stateList(states, state),
+    stateView({ diagram, state, states }, ready),
     inputList(inputs),
-    ...entered.map(each => machineSection(each)),
     ...inner,
     '</section>',
   ].join('');
 };
 
+// A machine the issue entered, its agent or its pull request: its title opens its own machine in place, read from the
+// loop on the click (#2705). Until then it shows what the issue's read knows of it.
+const enteredSection = (machine, label, known, opened, ready) => {
+  const view = opened ?? known ?? {};
+  const stateAttribute = view.state ? ` data-state="${escapeHtml(view.state)}"` : '';
+  const heading = escapeHtml(machine.concat(' machine'));
+  const opener = `<button type="button" class="plain" data-open-machine="${escapeHtml(machine)}" aria-expanded="${Boolean(opened)}">${heading}</button>`;
+  const named = label ? ': '.concat(label) : '';
+  return [
+    `<section class="machine" data-machine="${escapeHtml(machine)}"${stateAttribute}>`,
+    `<h3>${opener}${named}</h3>`,
+    opened ? stateView(opened, ready) : '',
+    inputList(view.inputs),
+    '</section>',
+  ].join('');
+};
+
 // The pull request is the issue's own read; the loop's machine read has the rest (#2535).
-const pullRequestSection = pull =>
+const pullRequestSection = (pull, opened, ready) =>
   pull
-    ? `<section class="machine" data-machine="pull-request"><h3>pull-request machine: <a href="${escapeHtml(pull.url)}" target="_blank" rel="noreferrer">#${pull.number}</a></h3></section>`
+    ? enteredSection('pull-request', `<a href="${escapeHtml(pull.url)}" target="_blank" rel="noreferrer">#${pull.number}</a>`, undefined, opened, ready)
     : '';
 
-// The issue's state diagram: its machine with the current state marked, the inputs that decided it, and the machines it
-// entered (#2535).
-const machineView = (machine, detail) => (machine ? machineSection(machine, [pullRequestSection(detail.pullRequest)]) : '');
+const agentSection = (agent, opened, ready) => enteredSection('agent', escapeHtml(agent.name ?? ''), agent, opened, ready);
+
+// The issue's state diagram: its machine with the current state lit, the inputs that decided it, and the machines it
+// entered, each opened on a click (#2535, #2705).
+const machineView = (machine, detail, { opened = {}, ready = () => undefined } = {}) =>
+  machine
+    ? machineSection(machine, ready, [
+        ...(machine.entered ?? []).filter(each => each.machine === 'agent').map(each => agentSection(each, opened.agent, ready)),
+        pullRequestSection(detail.pullRequest, opened['pull-request'], ready),
+      ])
+    : '';
 
 // One issue as the mod's issue view shows it in the tf pane, with its back and start agent buttons (#2105, #2119, #2120).
-export const issueView = (detail, issues, live, machine) => {
+export const issueView = (detail, issues, live, machine, machines) => {
   const buttons = [`<button type="button" class="back" data-back>${ESC_HINT}</button>`];
   const working = workingOn(issues, detail.number, live);
   if (canStart(issues, detail.number, working)) {
@@ -94,7 +122,7 @@ export const issueView = (detail, issues, live, machine) => {
     `<h2>${escapeHtml(heading)}</h2>`,
     `<p class="byline">${escapeHtml(byline(detail))}</p>`,
     `<p class="byline"><a href="${escapeHtml(detail.url)}" target="_blank" rel="noreferrer">${escapeHtml(detail.url)}</a></p>`,
-    machineView(machine, detail),
+    machineView(machine, detail, machines),
     markdown(detail.body),
     ...detail.comments.map(comment),
   ].join('');

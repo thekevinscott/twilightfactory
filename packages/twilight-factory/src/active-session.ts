@@ -204,7 +204,7 @@ const addDispatch = (postsAt: Map<string, (url: URL) => Promise<object>>, dispat
 // The review site's state diagram reads one issue's machine (#2535).
 const addMachine = (readsAt: Map<string, (url: URL) => Promise<object>>, machine: LoopReads['machine']) => {
   if (machine) {
-    readsAt.set('/machine', url => machine(Number(url.searchParams.get('number'))));
+    readsAt.set('/machine', url => machine(url.searchParams));
   }
 };
 

@@ -8,7 +8,7 @@ const EDGE = /^(?<from>.+?)\s*(?<arrow>--\s.*?\s-->|-->(?:\|[^|]*\|)?|==>|-\.->|
 const NODE = /^(?<id>[\w-]+)(?<shape>.*)$/;
 const DIRECTIVE = /^(?:flowchart|graph|classDef|class|linkStyle|style|%%)\b/;
 
-const mermaid = (text: string) => {
+export const mermaidLines = (text: string) => {
   const lines = text.split('\n');
   const start = lines.findIndex(line => line.trim() === '```mermaid');
   if (start < 0) {
@@ -80,8 +80,8 @@ export const machineDiagrams = async (dir: string) => {
   const files = (await git(dir, 'diff', '--name-only', base, 'HEAD', '--', README)).split('\n').filter(Boolean);
   const sections = await Promise.all(
     files.map(async file => {
-      const before = mermaid(await show(dir, base, file));
-      const after = mermaid(await show(dir, 'HEAD', file));
+      const before = mermaidLines(await show(dir, base, file));
+      const after = mermaidLines(await show(dir, 'HEAD', file));
       if (after.length === 0 || before.join('\n') === after.join('\n')) {
         return;
       }

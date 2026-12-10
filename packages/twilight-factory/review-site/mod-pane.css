@@ -232,6 +232,16 @@
     font: 600 0.85rem var(--mono);
   }
 
+  .mod-pane .issue-view .machine .diagram {
+    overflow-x: auto;
+    margin-block: 0.5rem;
+  }
+
+  .mod-pane .issue-view .machine .diagram svg {
+    max-inline-size: 100%;
+    block-size: auto;
+  }
+
   .mod-pane .issue-view .machine .states {
     display: flex;
     flex-wrap: wrap;

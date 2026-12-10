@@ -21,6 +21,7 @@ import { isFeeder, isTrain } from './train-refs.js';
 import { baseDate, keepHeads, type PullRequestFacts } from './pull-request-facts.js';
 import { knownComments, latest, newComments } from './pull-request-comments.js';
 import { culpritRun, type TrainView, trainViewOf } from './pull-request-train.js';
+import { holdMachine, pullRequestKey } from './machine-held.js';
 
 export { addComment, comments } from './pull-request-comments.js';
 export type { TrainView } from './pull-request-train.js';
@@ -179,6 +180,7 @@ export const tickPullRequest = async (given: PullRequestTick, pr: OpenPullReques
   const { github, repo } = tick;
   const input = await pullRequestInput(tick, pr, isConflicted, isStuck);
   const state = pullRequestState(input);
+  holdMachine(pullRequestKey(pr.number), state, input);
   await pullRequestImplementor({ github, repo, pr, agent: agentOf(tick, pr, input) })[state]();
   await watchEnd(tick.cwd, tick.onAgentEnd, pr);
   return state;

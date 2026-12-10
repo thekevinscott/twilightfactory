@@ -1,0 +1,14 @@
+target = "file"
+commit = "150a9fce"
+file = "packages/twilight-factory/src/machine-held.ts"
+line = 1
+column = 1
+level = 0
+comment = """
+Changed: tf's loop keeps, in memory, the last state and inputs of each pull request's and agent's machine, and the review site shows them when you open that machine.
+Why: #2705 asks that clicking a pull request or agent open its machine with its current state and inputs, the same way issues do.
+Risk: It is stored state, for display only: nothing in tf decides on it, and a restart empties it until the next tick, when the review site shows no machine for a pull request or agent tf hasn't ticked yet. Entries for closed pull requests are never dropped, which costs a little memory over a long run.
+Check: Nothing, for the record.
+"""
+source = "issue #2705"
+created = 2026-12-10T23:27:05Z

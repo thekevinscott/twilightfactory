@@ -44,6 +44,7 @@
     "diff": "^9.0.0",
     "dirsql": "^0.4.183",
     "marked": "^18.4.0",
+    "mermaid": "^12.4.1",
     "pi-claude-bridge": "0.13.1",
     "pi-subagents": "0.90.0",
     "smol-toml": "^1.9.1",
