@@ -53,7 +53,8 @@ test('A suspect left out of a fix-train rebuild for conflicting stays off the re
 
 /**
  * A rebuild that leaves a suspect out writes no record of it on the fix train (#2270). The regular train derives the
- * dropped suspect from git instead, so no bookkeeping commit lands on main with the fix train.
+ * dropped suspect from git instead, so no bookkeeping commit lands on main with the fix train. Each merge names the
+ * pull request's branch, as a regular train's does, so tf throughput can count its issue (#2727).
  */
 test('A fix-train rebuild that leaves a suspect out adds no commit beyond its merges', async () => {
   const { origin, author, checkout, heads } = repos([12, 15]);
@@ -74,6 +75,6 @@ test('A fix-train rebuild that leaves a suspect out adds no commit beyond its me
   await runLoop(checkout, fixture.dir);
   await expect.poll(() => contains(origin, main, 'refs/heads/split-40-a'), { timeout: 30_000 }).toBe(true);
   expect(git(origin, 'log', '--format=%s', '--first-parent', 'refs/heads/split-40-a', '--not', 'refs/heads/main').split('\n')).toEqual([
-    'Fix train: pull request #15',
+    'Fix train: pull request #15 from issue-15',
   ]);
 }, 120_000);

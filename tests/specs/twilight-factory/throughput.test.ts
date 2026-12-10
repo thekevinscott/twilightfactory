@@ -82,3 +82,28 @@ test('tf throughput counts each pull request a train lands as one merge', async 
     [8, 6],
   ]);
 });
+
+/**
+ * A fix train merges each pull request with `Fix train:` and its branch, as a regular train does with `Train:`, so
+ * throughput counts the issue of a pull request a fix train lands (#2727).
+ */
+test('tf throughput counts the issue of a pull request a fix train lands', async () => {
+  const cwd = gitRepo();
+  const at = '2026-12-07T10:00:00Z';
+  const env = { ...process.env, GIT_AUTHOR_DATE: at, GIT_COMMITTER_DATE: at };
+  const git = (...args: string[]) => execFileSync('git', ['-c', 'user.name=tf', '-c', 'user.email=tf@example.com', ...args], { cwd, env, stdio: 'ignore' });
+  git('checkout', '-q', '-b', 'issue-5', 'main');
+  writeFileSync(path.join(cwd, 'issue-5.txt'), 'line\n');
+  git('add', '.');
+  git('commit', '-q', '-m', 'issue-5');
+  git('checkout', '-q', '-b', 'train-fix-42', 'main');
+  git('merge', '-q', '--no-ff', '-m', 'Fix train: pull request #7 from issue-5', 'issue-5');
+  git('checkout', '-q', 'main');
+  git('merge', '-q', '--no-ff', '-m', 'Merge pull request #43 from thekevinbot/train-fix-42', 'train-fix-42');
+  git('update-ref', 'refs/remotes/origin/main', 'HEAD');
+
+  const report = JSON.parse(await throughput(cwd, '--since', '2026-12-07', '--json'));
+
+  expect(report.days).toMatchObject([{ day: '2026-12-07', merges: 1, issues: 1, lines: 1 }]);
+  expect(report.merges.map(({ pullRequest, issue }: { pullRequest: number; issue?: number }) => [pullRequest, issue])).toEqual([[7, 5]]);
+});
