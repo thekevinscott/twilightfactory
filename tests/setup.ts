@@ -7,7 +7,7 @@ import { expect as expectTerminal, Terminal } from 'curtaincall';
 import type { TerminalFactory } from 'curtaincall/vitest';
 import { launch, type Mode, type Proxy as TestProxy, startProxy } from 'test-proxy';
 import { afterAll, afterEach, expect, onTestFinished } from 'vitest';
-import { handOver, harnessPort } from './loop-swap.ts';
+import { handOver, harnessPort, listeners } from './loop-swap.ts';
 import { label } from '../packages/twilight-factory/src/status-row.ts';
 import { retire } from './loop-retire.ts';
 import * as origins from './origin-repo.ts';
@@ -221,8 +221,9 @@ const startLoop = <Env extends Record<string, string | undefined>>(cwd: string, 
   const begin = (previous?: string) => {
     const loopRuntime = previous === undefined ? runtime : runtimeDir();
     const portEnv = port === undefined ? {} : { TF_LOOP_PORT: String(port) };
+    const live = previous !== undefined && (port === undefined || listeners(port) !== 0);
     const loop = spawn(cli[0], [...cli.slice(1), 'run'], { cwd, env: { ...loopEnv, ...portEnv, XDG_RUNTIME_DIR: loopRuntime }, stdio: 'ignore' });
-    const { socket, port: loopPort } = handOver(path.join(loopRuntime, 'twilightfactory'), sockets, previous, port);
+    const { socket, port: loopPort } = handOver(path.join(loopRuntime, 'twilightfactory'), sockets, previous, port, live);
     port = loopPort;
     return { loop, socket };
   };
