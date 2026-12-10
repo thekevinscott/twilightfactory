@@ -380,6 +380,14 @@
     stroke-width: 1.5;
   }
 
+  .mod-pane .pane-graph .column-head {
+    position: absolute;
+    box-sizing: border-box;
+    padding-inline: calc(1 * var(--cell));
+    border-block-end: 1px solid var(--rule);
+    color: var(--muted);
+  }
+
   .mod-pane .pane-graph .node {
     position: absolute;
     display: flex;

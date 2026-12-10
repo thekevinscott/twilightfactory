@@ -3,6 +3,7 @@ import { marked } from 'marked';
 import type { DirSQL } from 'dirsql';
 import * as gh from 'twilight-gh';
 import { database } from './dirsql.js';
+import { commentHtml } from './review-comment.js';
 import { githubRepo } from './github-repo.js';
 import { REVIEW_FILES_DIR } from './review-git.js';
 import { markedHashes, markReviewed } from './review-marks.js';
@@ -67,7 +68,7 @@ export const listReviewFiles = async (cwd: string): Promise<ReviewFile[]> => {
     file: row.file as string | null,
     line: row.line as number | null,
     level: row.level as number,
-    html: marked.parse(row.comment as string, { async: false }),
+    html: commentHtml(row.comment as string),
     source: row.source as string | null,
     created: row.created as string | null,
     images: images.filter(image => image.hash === row.hash).map(image => image.name as string),
