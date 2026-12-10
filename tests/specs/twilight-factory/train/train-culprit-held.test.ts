@@ -88,7 +88,7 @@ const completedRun = (sha: string, conclusion: 'failure' | 'success', id = 7) =>
 
 // GitHub with the feeders and the open train PR #40, whose run on train's head failed. Given origin, PR #40 follows
 // origin's train, closes as GitHub closes it once train holds nothing beyond main, and only the failed head has a run.
-// Without origin, every train head answers with the failed run, unless othersPass gives every other head a passed one.
+// Without origin, every train head answers with the failed run. othersPass gives every other head a passed run.
 const answering = (heads: Heads, train: string, origin?: string, othersPass = false) => {
   let opened = 40;
   const trainHead = () => (origin ? git(origin, 'rev-parse', 'refs/heads/train') : train);
@@ -162,7 +162,7 @@ test("Under merge = train, a failed one-rider train's culprit is held off train 
 test('Under merge = train, a held culprit whose agent pushed nothing rides a later train once main gains a commit', async () => {
   const { origin, author, checkout, heads, train } = repos([12, 15], [12]);
   // The train rebuilt without the culprit passes: a failed one behind main would split before any rebuild (#2273).
-  const github = answering(heads, train, undefined, true);
+  const github = answering(heads, train, origin, true);
   await trainTick({ cwd: checkout, github: github.github, repo });
   await trainTick({ cwd: checkout, github: github.github, repo });
   git(author, 'checkout', '-q', '-B', 'main', 'origin/main');
