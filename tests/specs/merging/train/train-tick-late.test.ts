@@ -4,7 +4,6 @@
  */
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
-import { setTimeout as sleep } from 'node:timers/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, expect, test } from 'vitest';
@@ -104,7 +103,7 @@ test("A train tick whose ruleset read answers after its bound pushes nothing, an
     TF_POLL_MS: HOUR_MS,
     XDG_RUNTIME_DIR: mkdtempSync(path.join(tmpdir(), 'tf-runtime-')),
   };
-  const child = spawn(cli[0], [...cli.slice(1), 'run'], { cwd: checkout, env, stdio: ['ignore', 'pipe', 'pipe'] });
+  const child = spawn(cli[0], [...cli.slice(1), 'run', '--ticks'], { cwd: checkout, env, stdio: ['ignore', 'pipe', 'pipe'] });
   started.push(child);
   let output = '';
   child.stdout.on('data', (chunk: Buffer) => {
@@ -113,10 +112,12 @@ test("A train tick whose ruleset read answers after its bound pushes nothing, an
   await expect.poll(() => output, { timeout: 10_000 }).toMatch(/^tf: train: .*did not finish.*$/m);
   await expect.poll(() => branchHead(origin, 'train'), { timeout: 15_000 }).not.toBe('');
   writeFileSync(path.join(checkout, '.twilightfactory.local.toml'), 'merge = "main"\n');
-  // A newer tick that read the config before the change may still be pushing.
-  await sleep(1500);
+  // A newer tick that read the config before the change may still be pushing; the second tick to end after it did not.
+  const ticks = () => output.match(/^tick: train \d+$/gm)?.length ?? 0;
+  const before = ticks();
+  await expect.poll(ticks, { timeout: 15_000 }).toBeGreaterThanOrEqual(before + 2);
   const newer = branchHead(origin, 'train');
-  // Past the late read's answer, with time for the late tick to build and push.
-  await sleep(10_000);
+  // The late tick has settled once its read answered, past anything it would have built and pushed (#2757).
+  await expect.poll(() => output, { timeout: 30_000 }).toMatch(/^tf: train: late tick ended$/m);
   expect(branchHead(origin, 'train')).toBe(newer);
 }, 50_000);
