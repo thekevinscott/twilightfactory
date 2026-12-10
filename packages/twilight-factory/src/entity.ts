@@ -10,6 +10,16 @@ export interface Inputs {
   timer?: number;
 }
 
+// Every listener hears each machine's run end, so the review site's system stream reads again (#2536).
+const ranListeners = new Set<() => void>();
+
+export const onRan = (listener: () => void) => {
+  ranListeners.add(listener);
+  return () => {
+    ranListeners.delete(listener);
+  };
+};
+
 // One machine's rerun. An event only says "rerun": the machine still reads every input fresh, so a missed or doubled
 // event changes nothing. Reruns never overlap; events during a run fold into one more run after it.
 export const entity = (run: () => Promise<void>) => {
@@ -28,6 +38,9 @@ export const entity = (run: () => Promise<void>) => {
     }
     running = loop().finally(() => {
       running = undefined;
+      for (const listener of ranListeners) {
+        listener();
+      }
     });
     return running;
   };
