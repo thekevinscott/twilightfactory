@@ -14,9 +14,9 @@ const tabOf = pathname => {
 
 const TITLES = { mod: 'tf mod', review: 'tf review', files: 'tf files', system: 'tf system' };
 
-// The files tab's VS Code, built ahead into the server's public folder (#2215). A name, not a literal, so Vite leaves the
-// import alone instead of bundling the source on the first click.
-const WORKBENCH = '/workbench/files.js';
+// The files tab's VS Code, built ahead into the server's public folder (#2215). A full URL, not a path, so Vite's dev
+// server neither bundles the source nor adds the ?import that makes it refuse a public file.
+const WORKBENCH = new URL('/workbench/files.js', location.href).href;
 
 const startFiles = () => {
   for (const [rel, href, extra] of [
