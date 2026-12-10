@@ -1,5 +1,6 @@
 {
   "name": "refactor",
   "cron": "0 5 * * *",
-  "label": "refactor"
+  "label": "refactor",
+  "active": false
 }

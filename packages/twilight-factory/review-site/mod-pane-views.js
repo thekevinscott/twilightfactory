@@ -31,8 +31,9 @@ export const settingsView = values => {
   return entries.length > 0 ? `<ul class="settings">${entries.map(setting).join('')}</ul>` : empty(NO_SETTINGS);
 };
 
-const agent = ({ name, next }) =>
-  `<li><button type="button" class="scheduled-agent" data-agent="${escapeHtml(name)}"><span class="name">${escapeHtml(name)}</span><span class="next">${escapeHtml(shownFire(next))}</span></button></li>`;
+// An inactive agent's cron starts nothing (#2347), so it shows as off.
+const agent = ({ name, next, active }) =>
+  `<li><button type="button" class="scheduled-agent" data-agent="${escapeHtml(name)}"><span class="name">${escapeHtml(name)}</span><span class="next">${escapeHtml(active === false ? 'off' : shownFire(next))}</span></button></li>`;
 
 export const scheduledView = ({ agents }) => (agents.length > 0 ? `<ul class="scheduled">${agents.map(agent).join('')}</ul>` : empty(NO_AGENTS));
 
@@ -140,5 +141,15 @@ export const mountViews = ({ popover, toast: say, changed }) => {
       close();
     }
   });
-  return { select, opened: () => open };
+  // The views open in the mod tab's pane, so a press on another tab brings that tab up and opens, never shuts (#2420).
+  const press = view => {
+    if (popover.closest('.tab')?.hidden) {
+      document.querySelector('nav.pages a[data-tab="mod"]')?.click();
+      if (open === view) {
+        return;
+      }
+    }
+    select(view);
+  };
+  return { select, press, opened: () => open };
 };

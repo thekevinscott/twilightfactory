@@ -14,9 +14,23 @@ const tabOf = pathname => {
 
 const TITLES = { mod: 'tf mod', review: 'tf review', files: 'tf files', system: 'tf system' };
 
+// The files tab's VS Code, built ahead into the server's public folder (#2215). A full URL, not a path, so Vite's dev
+// server neither bundles the source nor adds the ?import that makes it refuse a public file.
+const WORKBENCH = new URL('/workbench/files.js', location.href).href;
+
+const startFiles = () => {
+  for (const [rel, href, extra] of [
+    ['preload', '/api/files/', { as: 'fetch', crossOrigin: '' }],
+    ['stylesheet', '/workbench/files.css', {}],
+  ]) {
+    document.head.append(Object.assign(document.createElement('link'), { rel, href, ...extra }));
+  }
+  return import(/* @vite-ignore */ WORKBENCH);
+};
+
 // Files and system start on their first visit, so the review tab doesn't load VS Code.
 const STARTS = {
-  files: () => import('./files.js'),
+  files: startFiles,
   system: () => mountSystem(document.querySelector('#system')),
 };
 

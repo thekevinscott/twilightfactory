@@ -80,3 +80,20 @@ test('A suspect left out of a fix-train rebuild for conflicting stays off the re
     ]),
   ).toEqual([12]);
 });
+
+/**
+ * A rebuild that leaves a suspect out writes no record of it on the fix train (#2270). The regular train derives the
+ * dropped suspect from git instead, so no bookkeeping commit lands on main with the fix train.
+ */
+test('A fix-train rebuild that leaves a suspect out adds no commit beyond its merges', async () => {
+  const { author, checkout } = repos();
+  await buildFixTrain(checkout, [12, 15]);
+  git(author, 'checkout', '-q', '-B', 'main', 'origin/main');
+  commit(author, 'shared.txt', 'main\n');
+  git(author, 'push', '-q', 'origin', 'HEAD:main');
+  await buildFixTrain(checkout, [12, 15]);
+  fetchPulls(checkout);
+  expect(git(checkout, 'log', '--format=%s', '--first-parent', 'origin/train-fix-12', '--not', 'origin/main').split('\n')).toEqual([
+    'Fix train: pull request #15',
+  ]);
+});
