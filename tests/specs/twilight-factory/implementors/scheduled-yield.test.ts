@@ -44,30 +44,51 @@ const run = (id: number, workflow: string, at: string, status: Status) => ({
 
 const listing = (runs: unknown[]) => ({ total_count: runs.length, workflow_runs: runs });
 
-// The newest flaky.yml run and the newest train run, each with its status and how long ago it started or ended.
-const fixture = ({ flaky, train }: { flaky: { status: Status; ago: number }; train: { status: Status; ago: number } }) => {
-  const dir = mkdtempSync(path.join(tmpdir(), 'tf-yield-fixture-'));
-  const flakyRun = run(9, 'flaky.yml', ago(flaky.ago), flaky.status);
-  const trainRun = run(12, 'train-tests.yml', ago(train.ago), train.status);
-  const answers = {
-    [`${API}/issues.json`]: [],
-    [`${API}/pulls.json`]: [],
-    [`${API}/commits/HEAD.json`]: { sha: 'abc' },
-    [`${API}/actions/workflows/tests.yml/runs.json`]: listing([]),
-    [`${API}/actions/workflows/flaky.yml/runs.json`]: listing([flakyRun]),
-    [`${API}/actions/workflows/train-tests.yml/runs.json`]: listing([trainRun]),
-    [`${API}/actions/workflows/pr-tests.yml/runs.json`]: listing([]),
-    [`${API}/actions/runs.json`]: listing([trainRun, flakyRun].toSorted((a, b) => b.created_at.localeCompare(a.created_at))),
-    [`${API}/actions/runs/9/jobs.json`]: { total_count: 0, jobs: [] },
-    [`${API}/actions/runs/9/cancel.202.json`]: {},
-    [`${API}/actions/workflows/flaky.yml/dispatches.204.json`]: {},
-  };
+interface Runs {
+  flaky: { status: Status; ago: number };
+  train: { status: Status; ago: number };
+}
+
+const write = (dir: string, answers: Record<string, unknown>) => {
   for (const [file, answer] of Object.entries(answers)) {
     mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
     writeFileSync(path.join(dir, file), JSON.stringify(answer));
   }
+};
+
+// GitHub's run listings: the newest flaky.yml run, 9, and the newest train run, each with its status and how long ago it
+// started or ended.
+const runListings = ({ flaky, train }: Runs) => {
+  const flakyRun = run(9, 'flaky.yml', ago(flaky.ago), flaky.status);
+  const trainRun = run(12, 'train-tests.yml', ago(train.ago), train.status);
+  return {
+    [`${API}/actions/workflows/flaky.yml/runs.json`]: listing([flakyRun]),
+    [`${API}/actions/workflows/train-tests.yml/runs.json`]: listing([trainRun]),
+    [`${API}/actions/runs.json`]: listing([trainRun, flakyRun].toSorted((a, b) => b.created_at.localeCompare(a.created_at))),
+  };
+};
+
+const fixture = (runs: Runs) => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'tf-yield-fixture-'));
+  write(dir, {
+    [`${API}/issues.json`]: [],
+    [`${API}/pulls.json`]: [],
+    [`${API}/commits/HEAD.json`]: { sha: 'abc' },
+    [`${API}/actions/workflows/tests.yml/runs.json`]: listing([]),
+    [`${API}/actions/workflows/pr-tests.yml/runs.json`]: listing([]),
+    [`${API}/actions/runs/9/jobs.json`]: { total_count: 0, jobs: [] },
+    [`${API}/actions/runs/9/cancel.202.json`]: {},
+    [`${API}/actions/workflows/flaky.yml/dispatches.204.json`]: {},
+    ...runListings(runs),
+  });
   return dir;
 };
+
+// GitHub's answer once the cancel took: the flaky run ended cancelled, and the train's tests ended `train` ago.
+const cancelled = (dir: string, train: number) =>
+  write(dir, runListings({ flaky: { status: 'cancelled', ago: train + MINUTE_MS }, train: { status: 'success', ago: train } }));
+
+const GOING: Runs = { flaky: { status: 'in_progress', ago: 50 * MINUTE_MS }, train: { status: 'in_progress', ago: 45 * MINUTE_MS } };
 
 // origin/main holds a tests-flaky agent that has tf dispatch flaky.yml. tf dispatched run 8 an hour ago, so run 9 is the
 // one it asked for.
@@ -119,7 +140,7 @@ const poll = { timeout: 30_000, interval: 100 };
 describe('A scheduled agent whose dispatched run is not urgent', () => {
   /** A train's tests start while the flaky run is going, so tf cancels the flaky run to free the runners. */
   test('tf cancels its going flaky.yml run when a train run starts', async () => {
-    const { cancels } = await loop(fixture({ flaky: { status: 'in_progress', ago: 10 * MINUTE_MS }, train: { status: 'in_progress', ago: MINUTE_MS } }));
+    const { cancels } = await loop(fixture(GOING));
     await expect.poll(() => cancels().length, poll).toBeGreaterThan(0);
   }, 60_000);
 
@@ -132,16 +153,30 @@ describe('A scheduled agent whose dispatched run is not urgent', () => {
     expect(cancels()).toEqual([]);
   }, 60_000);
 
-  /** A cancelled flaky run is requeued: once CI has been quiet 30 minutes, tf dispatches it again, without waiting a day from the cancelled one. */
-  test('tf dispatches flaky.yml again once CI is quiet after its run was cancelled', async () => {
-    const { dispatches } = await loop(fixture({ flaky: { status: 'cancelled', ago: 50 * MINUTE_MS }, train: { status: 'success', ago: 40 * MINUTE_MS } }));
+  /** A run tf cancelled is requeued: once CI has been quiet 30 minutes, tf dispatches it again, without waiting a day from the cancelled one. */
+  test('tf dispatches flaky.yml again once CI is quiet after it cancelled the run', async () => {
+    const dir = fixture(GOING);
+    const { cancels, dispatches } = await loop(dir);
+    await expect.poll(() => cancels().length, poll).toBeGreaterThan(0);
+    cancelled(dir, 40 * MINUTE_MS);
     await expect.poll(() => dispatches().map(({ body }) => JSON.parse(body as string)), poll).toEqual([{ ref: 'main', inputs: { n: '10' } }]);
   }, 60_000);
 
-  /** It gives way to CI on its requeue too: a CI run 10 minutes ago holds the cancelled run back. */
-  test('tf does not requeue a cancelled flaky.yml run while CI ran 10 minutes ago', async () => {
+  /** It gives way to CI on its requeue too: a CI run that ended 10 minutes ago holds the cancelled run back. */
+  test('tf does not requeue the flaky.yml run it cancelled while CI ran 10 minutes ago', async () => {
+    const dir = fixture(GOING);
+    const { cancels, dispatches, runReads } = await loop(dir);
+    await expect.poll(() => cancels().length, poll).toBeGreaterThan(0);
+    cancelled(dir, 10 * MINUTE_MS);
+    const seen = runReads().length;
+    await expect.poll(() => runReads().length, poll).toBeGreaterThan(seen + 3);
+    expect(dispatches()).toEqual([]);
+  }, 60_000);
+
+  /** A flaky run cancelled by someone else, or by a job's timeout, is not tf's to requeue: tf starts the agent on it as on any finished run. */
+  test('tf does not requeue a cancelled flaky.yml run it did not cancel', async () => {
     const { dispatches, runReads } = await loop(
-      fixture({ flaky: { status: 'cancelled', ago: 50 * MINUTE_MS }, train: { status: 'success', ago: 10 * MINUTE_MS } }),
+      fixture({ flaky: { status: 'cancelled', ago: 50 * MINUTE_MS }, train: { status: 'success', ago: 40 * MINUTE_MS } }),
     );
     await expect.poll(() => runReads().length, poll).toBeGreaterThan(3);
     expect(dispatches()).toEqual([]);
