@@ -44,7 +44,7 @@ jobs:
           node .github/scripts/tests-progress.mjs tests-progress/progress.json &
           progress=$!
           status=0
-          tests/docker/run.sh replay --maxWorkers=2 --reporter=default --reporter=json --outputFile.json=test-results/tests.json --reporter=./tests/progress-reporter.ts || status=$?
+          tests/docker/run.sh replay --maxWorkers=3 --reporter=default --reporter=json --outputFile.json=test-results/tests.json --reporter=./tests/progress-reporter.ts || status=$?
           kill -TERM "$progress" || true
           wait "$progress" || true
           exit "$status"
