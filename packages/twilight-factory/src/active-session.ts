@@ -15,7 +15,7 @@ import { LOOP_HOST, listenPort, portFor } from './loop-port.js';
 import { answerReviewSite } from './review-api.js';
 import { answerSessionChat } from './session-chat.js';
 import type { LoopReads } from './loop-reads.js';
-import { githubToken } from './token.js';
+import { reviewSecret } from './token.js';
 
 // One Claude Code session per repository writes: the oldest whose tf-session unit runs. tf's loop answers
 // for it over HTTP on a Unix socket, and derives it from systemd on every call, so a restart changes nothing.
@@ -57,10 +57,11 @@ export const activeSession = async (repo: string): Promise<string | undefined> =
 
 export type { LoopReads } from './loop-reads.js';
 
-// The review site's key to the loop's writes. From the token the loop already holds, so a restart keeps it and
-// nothing is stored; only the loop's socket, which only its user can open, gives it out (#2148).
+// The review site's key to the loop's writes, from a secret tf keeps beside its token file. Not from the token: a loop
+// restarted on another token would turn away every page already open (#2578). Only the loop's socket, which only its
+// user can open, gives it out (#2148).
 const reviewKey = async (repo: string) =>
-  createHmac('sha256', await githubToken(() => undefined))
+  createHmac('sha256', await reviewSecret())
     .update(`tf review site ${repo}`)
     .digest('hex');
 

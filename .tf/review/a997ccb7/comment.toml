@@ -1,6 +1,6 @@
 target = "commit"
 commit = "5b7d5de2"
-level = 3
+level = 4
 comment = "Only GitHub hosts are checked, so Claude Code's own traffic in the mod specs passes. The real gh CLI in the test image (`gh event subscription create`) sends no header; a spec that reaches it now fails, as #1396 asks."
 source = "issue #1451"
 created = 2026-12-08T01:21:09Z

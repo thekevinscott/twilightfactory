@@ -63,7 +63,7 @@ export const systemView = ({ lanes, apart, working = [], main }) => {
     shown.push(`<section class="working"><ul class="riders">${working.map(issueCell).join('')}</ul></section>`);
   }
   if (apart.length > 0) {
-    shown.push(`<section class="apart"><h2>Queued</h2>${cells(apart)}</section>`);
+    shown.push(`<section class="apart" aria-label="Queued">${cells(apart)}</section>`);
   }
   shown.push(mainCard(main));
   return shown.join('');

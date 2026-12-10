@@ -127,7 +127,7 @@ test('Mark reviewed marks a card pending, and a card has no Skip button', async 
   await page.locator('article.card .status', { hasText: 'marked reviewed; its PR merges into main' }).waitFor({ timeout: WAIT_MS });
   await showing(page, 'A guess made alone.');
   expect(await page.getByRole('button', { name: 'Mark reviewed' }).count()).toBe(0);
-  expect(git(bare, 'diff', '--name-only', 'review-bbbb^', 'review-bbbb')).toBe('.tf/review/bbbb/comment.toml');
+  expect(git(bare, 'diff', '--name-only', 'review-marks^', 'review-marks')).toBe('.tf/review/bbbb/comment.toml');
 }, 45_000);
 
 /** A flag an agent commits while the page is open appears on its own, so Kevin never has to reload. */
