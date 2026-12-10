@@ -1,0 +1,11 @@
+target = "pr"
+commit = "6199c741"
+level = 2
+comment = """
+Changed: tf's agents and their subagents can run `pnpm add` in their own worktree without asking, even where auto mode or settings would refuse it. A `pnpm add` elsewhere, a global one, or one mixed with other commands still goes through the normal checks, and a deny rule in settings still wins.
+Why: The #2535 agent had `pnpm add mermaid` refused and drew a list instead of a graph, which pushes agents toward hand-rolling (#2704).
+Risk: The refusal's source was never recorded; it was most likely auto mode's classifier, since no tf hook or settings rule blocks pnpm. Letting `pnpm add` past the classifier means a package an agent picks installs with no second look. A Claude Code sandbox, if one is turned on, can still block pnpm's store and is not lifted here.
+Check: That the next agent that needs a package installs it, and whether you want new dependencies to get a second look.
+"""
+source = "issue #2704"
+created = 2026-12-10T20:04:32Z
