@@ -1,11 +1,10 @@
-/** The retired `run_from = "green"` setting moves no green branch and makes no green worktree (#1698). */
+/** The retired `run_from = "green"` setting moves no green branch and makes no green worktree (#1698). Both specs run tf itself (#2370). */
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect } from 'vitest';
 import { test } from 'curtaincall/vitest';
-import { loadConfig } from '../../../../packages/twilight-factory/src/config.ts';
 import { greenFixture } from '../../../green-run.ts';
 
 const git = (cwd: string, ...args: string[]) =>
@@ -56,7 +55,8 @@ test('With run_from = "green" left in the config, tf moves no green branch and m
 });
 
 /** Loading the config warns about `run_from`, so a repository with the old key learns it does nothing. */
-test('run_from is an unknown key in the config', async () => {
-  const { repo } = behind('run_from = "green"\n');
-  expect((await loadConfig(repo)).warning).toBe('.twilightfactory.toml: unknown key run_from');
+test('run_from is an unknown key in the config', async ({ terminal }) => {
+  const { repo, green } = behind('run_from = "green"\n');
+  const { term } = await startIn(terminal, repo, green);
+  await waitForStatus(term, /⚠ \.twilightfactory\.toml: unknown key run_from/);
 });

@@ -1,0 +1,7 @@
+target = "commit"
+commit = "758671f0"
+file = "tests/specs/twilight-factory/issue-machine/iceboxed-before-start.test.ts"
+level = 2
+comment = "Main's new spec for #2240 (an issue iceboxed seconds after it is filed gets no agent) is deleted in this pull request, which moves every spec onto tf's public surface (#2370). It drove tf's issue code in-process to land the icebox label at exact moments, such as while tf is starting the agent, and that can't be timed from outside the loop. Flagged because #2240's fix, which stops an agent launch when the issue goes on hold mid-start, now has no spec: if it breaks, a fresh issue iceboxed within a tick could get an agent started and stopped again. The plain rule, icebox holds an issue even with auto-pickup on, is still a row in the issue machine's own test. Main's two other new specs, a fix train keeping its run in progress (#2320) and a split whose fix trains get no pull request (#2389), are rewritten to drive tf run instead. Check whether #2240 needs a public way to test that race."
+source = "pr #2371"
+created = 2026-12-09T22:35:05Z

@@ -1,7 +1,8 @@
 /**
  * The QA agent stages situations on the sample repo with gh and git push. Its guard lets those through for the sample repo only;
  * tf's own repo and every other worker stay refused (#1248). The guard decides by where each command acts, the remote a push
- * writes to and the repo gh acts on, not by whether the text mentions the sample repo (#2013).
+ * writes to and the repo gh acts on, not by whether the text mentions the sample repo (#2013). The mod's guard shares that check;
+ * tf-worker's runs on its own, so it is the one held here (#2370).
  */
 import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync } from 'node:fs';
@@ -9,7 +10,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, test } from 'vitest';
-import { workerGuard } from '../../../packages/twilight-factory/mod/hooks/worker-guard.ts';
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));
 const guard = `${root}packages/twilight-factory/mod/worker/tf-worker-guard.mjs`;
@@ -92,54 +92,5 @@ describe('tf-worker-guard.mjs', () => {
   test.each(['gh pr list -R thekevinbot/sample-repo', `git -C ${sample} push origin main`])('Other workers may not run %s', command => {
     expect(run(worktree('issue-12'), command).status).toBe(2);
     expect(run(worktree('agent-other'), command).status).toBe(2);
-  });
-});
-
-interface Agent {
-  id: string;
-  type: string;
-  description: string;
-  cwd?: string;
-}
-type Check = ($: unknown, e: { agentId?: string; input: { command: string } }, next: (e: unknown) => unknown) => Promise<{ decision: string } | undefined>;
-
-const check = (agent: Agent, command: string) => {
-  let hook: Check | undefined;
-  workerGuard(((_event: string, _match: unknown, fn: Check) => {
-    hook = fn;
-  }) as never);
-  const $ = {
-    agent: { list: async () => [agent] },
-    session: { cwd: async () => agent.cwd ?? tmpdir() },
-    process: {
-      run: async (argv: readonly string[], init?: { cwd?: string }) => {
-        const [file = '', ...args] = argv;
-        const ran = spawnSync(file, args, { cwd: init?.cwd, encoding: 'utf8' });
-        return { exitCode: ran.status ?? 1, stdout: ran.stdout, stderr: ran.stderr };
-      },
-    },
-  };
-  return hook?.($, { agentId: agent.id, input: { command } }, () => ({ decision: 'allow' }));
-};
-
-/** The mod's guard, which holds `agent qa` by its name. It reads where the agent runs from the agent's cwd (#2013). */
-describe('the mod guard', () => {
-  /** In a sample-repo clone, a push that never names the sample repo is allowed, as the QA run expected in step 1 (#2013). */
-  test.each([`cd ${sample} && git push -q origin main`, `git -C ${sample} push origin main`, `cd ${sample}; gh pr list`])(
-    'The QA agent may run %s',
-    async command => {
-      const qa = { id: 'q1', type: 'general-purpose', description: 'agent qa', cwd: tfWorktree };
-      expect(await check(qa, command)).toEqual({ decision: 'allow' });
-    },
-  );
-
-  /** From any other checkout, a push is refused even when a later command or an `echo` names the sample repo (#2013). */
-  test.each([
-    'git push -q origin qa-draft; gh pr create -R thekevinbot/sample-repo --fill',
-    'git push origin main; echo sample-repo',
-    'gh issue list -R thekevinscott/twilightfactory',
-  ])('The QA agent may not run %s from a clone of tf', async command => {
-    const qa = { id: 'q1', type: 'general-purpose', description: 'agent qa', cwd: tf };
-    expect(await check(qa, command)).toMatchObject({ decision: 'deny', reason: expect.stringContaining('no gh and no git push') });
   });
 });
