@@ -7,8 +7,8 @@ export const fixtureBase = (dir: string, url: string) => {
   return path.join(dir, host, pathname);
 };
 
-// After the path's last segment: `#<operation>`, `?<query>`, `@<step>`, `.<status>`, each optional, in that order.
-const FIXTURE_NAME = /^(?:#(?<operation>[^?@.]+))?(?:\?(?<query>[^@]*?))?(?:@(?<step>\d+))?(?:\.(?<status>\d{3}))?\.json$/;
+// After the path's last segment: `#<operation>`, `?<query>`, `@<step>`, `~<ms>`, `.<status>`, each optional, in that order.
+const FIXTURE_NAME = /^(?:#(?<operation>[^?@.~]+))?(?:\?(?<query>[^@~]*?))?(?:@(?<step>\d+))?(?:~(?<delay>\d+))?(?:\.(?<status>\d{3}))?\.json$/;
 
 interface Graphql {
   name?: string;
@@ -43,6 +43,7 @@ interface Candidate {
   rank: number;
   step?: number;
   status: number;
+  delay: number;
 }
 
 const candidate = (file: string, name: string, graphql: Graphql | null, params: URLSearchParams): Candidate[] => {
@@ -50,7 +51,7 @@ const candidate = (file: string, name: string, graphql: Graphql | null, params: 
   if (!parts) {
     return [];
   }
-  const { operation, query = '', step, status } = parts;
+  const { operation, query = '', step, delay, status } = parts;
   if (operation !== undefined && operation !== graphql?.name) {
     return [];
   }
@@ -65,12 +66,13 @@ const candidate = (file: string, name: string, graphql: Graphql | null, params: 
       rank: (operation === undefined ? 0 : 1000) + wanted.length,
       step: step === undefined ? undefined : Number(step),
       status: status === undefined ? 200 : Number(status),
+      delay: delay === undefined ? 0 : Number(delay),
     },
   ];
 };
 
 /**
- * `<path>.json` answers 200 and `<path>.<status>.json` that status; `000` never answers. `?<query>` narrows a file to requests carrying
+ * `<path>.json` answers 200 and `<path>.<status>.json` that status; `000` never answers, and `~<ms>` answers after that many ms. `?<query>` narrows a file to requests carrying
  * those params (GraphQL variables count too), `#<operation>` to a GraphQL operation, and `@<n>` files answer in turn.
  * The most specific match wins; `calls` holds each sequence's position.
  */
@@ -78,7 +80,7 @@ export const findFixture = (
   dir: string,
   url: string,
   { body, calls }: { body?: string; calls?: Map<string, number> } = {},
-): { status: number; body: Buffer; headers: Record<string, string> } | undefined => {
+): { status: number; delay: number; body: Buffer; headers: Record<string, string> } | undefined => {
   const base = fixtureBase(dir, url);
   const parent = path.dirname(base);
   const name = path.basename(base);
@@ -103,5 +105,5 @@ export const findFixture = (
   }
   const headersFile = path.join(parent, chosen.file.replace(/\.json$/, '.headers.json'));
   const headers = existsSync(headersFile) ? (JSON.parse(readFileSync(headersFile, 'utf8')) as Record<string, string>) : {};
-  return { status: chosen.status, body: readFileSync(path.join(parent, chosen.file)), headers };
+  return { status: chosen.status, delay: chosen.delay, body: readFileSync(path.join(parent, chosen.file)), headers };
 };
