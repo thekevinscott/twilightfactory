@@ -123,16 +123,20 @@ export interface Job {
   steps: { name: string; status: string }[];
 }
 
+export type ApiJob = Awaited<ReturnType<Octokit['rest']['actions']['listJobsForWorkflowRun']>>['data']['jobs'][number];
+
+export const toJob = (job: ApiJob): Job => ({
+  id: job.id,
+  name: job.name,
+  status: job.status,
+  conclusion: job.conclusion ?? '',
+  startedAt: job.started_at,
+  completedAt: job.completed_at ?? '',
+  steps: (job.steps ?? []).map(({ name, status }) => ({ name, status })),
+});
+
 // Every job of a run's latest attempt, with when it started and finished.
 export const runJobs = async (github: Octokit, repo: string, runId: number): Promise<Job[]> => {
   const { data } = await github.rest.actions.listJobsForWorkflowRun({ ...split(repo), run_id: runId, filter: 'latest', per_page: 100 });
-  return data.jobs.map(job => ({
-    id: job.id,
-    name: job.name,
-    status: job.status,
-    conclusion: job.conclusion ?? '',
-    startedAt: job.started_at,
-    completedAt: job.completed_at ?? '',
-    steps: (job.steps ?? []).map(({ name, status }) => ({ name, status })),
-  }));
+  return data.jobs.map(toJob);
 };
