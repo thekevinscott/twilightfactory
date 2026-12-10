@@ -45,11 +45,13 @@ describe('Under merge = train, a train is named by what it is', () => {
     const fixture = github([feeder(12, heads[12] ?? ''), feeder(15, heads[15] ?? ''), { number: 40, ref: 'train', sha: train, autoMerge: true }]);
     fixture.runs(train, trainRun(900, train, 'failure'));
     const loop = await runLoop(checkout, fixture.dir);
-    await expect.poll(() => trainBranches(origin), { timeout: 30_000 }).toEqual(['split-40-a', 'split-40-b']);
-    expect(opened(loop.sent())).toEqual([
-      ['split-40-a', 'Split of #40, half a'],
-      ['split-40-b', 'Split of #40, half b'],
-    ]);
+    await expect
+      .poll(() => opened(loop.sent()), { timeout: 30_000 })
+      .toEqual([
+        ['split-40-a', 'Split of #40, half a'],
+        ['split-40-b', 'Split of #40, half b'],
+      ]);
+    expect(trainBranches(origin)).toEqual(['split-40-a', 'split-40-b']);
     expect(contains(origin, heads[12] ?? '', 'refs/heads/split-40-a')).toBe(true);
     expect(contains(origin, heads[15] ?? '', 'refs/heads/split-40-b')).toBe(true);
   }, 90_000);
@@ -66,11 +68,13 @@ describe('Under merge = train, a train is named by what it is', () => {
     ]);
     fixture.runs(half, trainRun(900, half, 'failure'));
     const loop = await runLoop(checkout, fixture.dir);
+    await expect
+      .poll(() => opened(loop.sent()), { timeout: 30_000 })
+      .toEqual([
+        ['split-40-aa', 'Split of #40, half aa'],
+        ['split-40-ab', 'Split of #40, half ab'],
+      ]);
     await expect.poll(() => trainBranches(origin), { timeout: 30_000 }).toEqual(['split-40-aa', 'split-40-ab']);
-    expect(opened(loop.sent())).toEqual([
-      ['split-40-aa', 'Split of #40, half aa'],
-      ['split-40-ab', 'Split of #40, half ab'],
-    ]);
   }, 90_000);
 
   /** A failed train's lone pull request is held at the head that failed on `culprit-<N>`, with no pull request (#1961). */
