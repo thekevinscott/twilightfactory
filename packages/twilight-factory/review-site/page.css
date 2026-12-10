@@ -97,10 +97,6 @@
     min-inline-size: 3rem;
   }
 
-  .deck .position {
-    margin: 0;
-  }
-
   .deck .levels {
     display: flex;
     gap: 0.4rem;

@@ -9,7 +9,6 @@ const back = document.querySelector('[data-step="-1"]');
 const forward = document.querySelector('[data-step="1"]');
 const showHidden = document.querySelector('[data-show-hidden]');
 const markError = document.querySelector('.mark-error');
-const position = document.querySelector('.deck .position');
 const levels = document.querySelector('.deck .levels');
 // The review tab owns the URL and the arrow keys only while it is open (#2182).
 const onTab = () => !main.closest('.tab').hidden;
@@ -39,32 +38,21 @@ const narrow = () => {
   reviews = level === null ? all : all.filter(review => Number(review.level) === level);
 };
 
-const levelButton = (label, value, open) => {
-  const button = Object.assign(document.createElement('button'), { type: 'button', textContent: `${label} ${open}` });
+const levelButton = (label, value) => {
+  const button = Object.assign(document.createElement('button'), { type: 'button', textContent: label });
   button.setAttribute('aria-pressed', String(level === value));
   button.addEventListener('click', () => pick(level === value ? null : value));
   return button;
 };
 
-const count = () => {
-  const open = reviews.filter(review => !done(review)).length;
-  const current = reviews[index];
-  if (current === undefined) {
-    position.textContent = '';
-  } else {
-    position.textContent = done(current) ? `reviewed · ${open} unreviewed` : `${index + 1} of ${open} unreviewed`;
-  }
+const filters = () => {
   const present = [...new Set(all.map(review => Number(review.level)))].sort((a, b) => a - b);
-  const unreviewed = value => all.filter(review => !done(review) && (value === null || Number(review.level) === value)).length;
-  levels.replaceChildren(
-    ...(present.length === 0 ? [] : [levelButton('All', null, unreviewed(null))]),
-    ...present.map(value => levelButton(`L${value}`, value, unreviewed(value))),
-  );
+  levels.replaceChildren(...(present.length === 0 ? [] : [levelButton('All', null)]), ...present.map(value => levelButton(`L${value}`, value)));
 };
 
 const show = () => {
   shown = reviews[index]?.hash ?? null;
-  count();
+  filters();
   if (shown !== null && onTab() && fragment() !== shown) {
     history.replaceState(null, '', address(shown));
   }
