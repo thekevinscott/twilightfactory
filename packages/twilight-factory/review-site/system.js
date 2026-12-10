@@ -44,8 +44,9 @@ const issueCell = ({ number, title, url }) => {
 
 const cells = list => `<ul class="riders">${list.map(cell).join('')}</ul>`;
 
-const lane = ({ branch, number, url, state, riders }) => {
-  const run = `<span class="run">Train tests ${span('state', state)}</span>`;
+// What a running train's run is doing, else how it ended (#2574).
+const lane = ({ branch, number, url, state, doing, riders }) => {
+  const run = `<span class="run">${span('state', doing ?? state)}</span>`;
   const header = [link(url, escapeHtml(branch), 'branch'), span('pull', numbered(number)), run].join(' ');
   const body = riders.length > 0 ? cells(riders) : empty(NO_RIDERS);
   return `<section class="lane" data-branch="${escapeHtml(branch)}" data-pull="${number}" data-state="${escapeHtml(state)}"><header>${header}</header>${body}</section>`;
