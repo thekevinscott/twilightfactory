@@ -8,7 +8,7 @@ import { type AgentLog, issueView, startable, tabs } from './issue';
 import { owns } from './live-marks';
 import { PANE, resize, session } from './pane';
 import type { Render$, Ui } from './pane';
-import { closeReview } from './review';
+import { closeReview, copyReview } from './review';
 import { reviewView } from './review-view';
 import { isSettingInput } from './settings';
 import { issueWorktree } from './worktree';
@@ -132,7 +132,7 @@ export async function openedIssue($: Render$, ui: Ui, shown: Snapshot, shownIssu
 export async function takeover($: Render$, ui: Ui, shown: Snapshot, columns: number): Promise<{ element: JSX.Element; start?: number } | undefined> {
   const shownReview = await read($, review);
   if (shownReview.open) {
-    return { element: reviewView(ui, shownReview.url, () => closeReview($)) };
+    return { element: reviewView(ui, shownReview.url, () => closeReview($), () => copyReview($, shownReview.url)) };
   }
   const shownIssue = await read($, opened);
   return shownIssue.number === 0 ? undefined : openedIssue($, ui, shown, shownIssue, columns);

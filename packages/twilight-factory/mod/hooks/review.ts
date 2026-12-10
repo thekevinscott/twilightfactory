@@ -33,3 +33,7 @@ export async function openReview($: EngineInterface) {
 export function closeReview($: EngineInterface) {
   void update($, review, last => ({ ...last, open: false })).then(() => resize($));
 }
+
+export function copyReview($: EngineInterface, url: string) {
+  void $.ui.copy({ text: url }).then(({ isCopied }) => $.ui.toast(isCopied ? "tf: copied the review site's link" : "tf: couldn't copy the review site's link"));
+}
