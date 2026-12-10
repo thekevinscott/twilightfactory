@@ -1,7 +1,7 @@
 /**
  * On the system canvas, `main` is a goal line on the right (#2628): a line as tall as the lanes beside it, right of
  * every train, so the queue and the trains read as moving toward it. The line is green while main passes and red
- * while it fails.
+ * while it fails. It has only those two colours (#2630): fixing and tests due draw red too.
  */
 import { type ChildProcess, spawn } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
@@ -115,4 +115,22 @@ describe('The main goal line', () => {
     expect(colour.r).toBeGreaterThan(colour.g + 50);
     expect(await page.locator('section.main .health').textContent()).toBe('failing');
   }, 60_000);
+
+  /**
+   * The line has two colours only (#2630): a main being fixed, or with tests due, draws red like a failing one. Its
+   * word stays as it is.
+   */
+  test.each([
+    { label: 'fixing #7', tone: 'orange' },
+    { label: 'tests due', tone: 'blue' },
+  ])(
+    'The line is red while main is $label',
+    async main => {
+      const failing = await lineColour(await open(system({ label: 'failing', tone: 'red' })));
+      const page = await open(system(main));
+      expect(await lineColour(page)).toEqual(failing);
+      expect(await page.locator('section.main .health').textContent()).toBe(main.label);
+    },
+    60_000,
+  );
 });

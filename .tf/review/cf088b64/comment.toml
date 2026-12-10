@@ -1,6 +1,6 @@
 target = "commit"
 commit = "4abd45a8"
-level = 1
+level = 4
 comment = "Loosens tf-worker's gh/push guard for one agent. The QA agent is told apart by its worktree, `.worktrees/agent-qa` (or its subagent name `agent qa` in the mod), and a command passes only when it names `sample-repo` and not `thekevinscott/twilightfactory`."
 source = "issue #1451"
 created = 2026-12-08T01:21:09Z

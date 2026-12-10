@@ -1,0 +1,6 @@
+target = "pr"
+commit = "97de4dee"
+level = 2
+comment = "The system tab's queued pull requests now float as bare circles in one column at the left edge, with no box and no \"Queued\" heading (#2573). Flagged for two reasons. The existing system-tab test asserted the \"Queued\" heading; it now asserts there is none, since the issue drops the card. And the \"Working\" column from #2568 is not on main yet, so this change does not touch it; if #2568 lands with its own card, that column still needs the same treatment. Check the Working column once #2568 has merged."
+source = "issue #2573"
+created = 2026-12-10T15:01:40Z
