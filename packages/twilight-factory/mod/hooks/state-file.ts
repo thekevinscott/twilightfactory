@@ -20,8 +20,23 @@ export async function writeState($: EngineInterface, file: string, state: object
 
 export async function markWorking($: EngineInterface, stateFile: string, agentId: string, seen?: string) {
   // A new run has its own comment to post (#1463).
-  const { refusal: _, finished: __, ...state } = await readState($, stateFile);
+  const { refusal: _, finished: __, starting: ___, ...state } = await readState($, stateFile);
   await writeState($, stateFile, { ...state, state: 'working', pid: Number(await claudePid($)), agent: agentId, ...(seen === undefined ? {} : { seen }) });
+}
+
+// While the session asks for the subagent, so tf's loop serves it to the browser's pane as the mod's lists it (#2283).
+// Only a state file tf made: one the ask finds missing stays so.
+export async function markAsking($: EngineInterface, stateFile: string) {
+  if (await $.fs.exists(stateFile)) {
+    await writeState($, stateFile, { ...(await readState($, stateFile)), starting: Number(await claudePid($)) });
+  }
+}
+
+export async function clearAsking($: EngineInterface, stateFile: string) {
+  const { starting, ...state } = await readState($, stateFile);
+  if (starting !== undefined) {
+    await writeState($, stateFile, state);
+  }
 }
 
 // Why Claude Code refused the start, for `tf state --json`; the pane shows only the kind's label (#835, #1293). A worktree
