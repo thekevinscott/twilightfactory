@@ -2,7 +2,8 @@
  * The review site's `mod` tab can show its open issues as a graph of what blocks what (#2171). Two toggle buttons at
  * the top right of the issue table switch between the table, which mimics the mod pane, and the graph. Each open issue
  * is a node drawn like its pane row, and every blocked issue gets an edge to each issue blocking it, where the table
- * nests each blocked issue under one blocker only. A blocked issue sits left of its blockers (#2615). The graph sits on the system view's canvas (#2204): drag to pan, wheel to zoom.
+ * nests each blocked issue under one blocker only (#2615). The graph sits on the system view's canvas (#2204): drag to
+ * pan, wheel to zoom.
  */
 import { type ChildProcess, spawn } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
@@ -53,7 +54,7 @@ const SNAPSHOT = {
 
 const detail = (number: number) => ({
   number,
-  title: 'Needs both',
+  title: SNAPSHOT.issues.find(issue => issue.number === number)?.title,
   url: `https://github.com/thekevinscott/twilightfactory/issues/${number}`,
   state: 'open',
   author: 'thekevinscott',
@@ -127,7 +128,8 @@ describe('The issue graph in the mod tab', () => {
 
   /**
    * Each open issue is one node with its pane row's emoji, dot, title and PR, and each blocked issue draws an edge to
-   * each open blocker: #7 draws one to both #3 and #5. A blocked issue sits left of what blocks it (#2615).
+   * each open blocker: #7 draws one to both #3 and #5 (#2615). Cards sit in columns by status (#2597), so a blocker may
+   * sit in any column: #7 and #9, both waiting, share one.
    */
   test('Every open issue is a node, and every blocked issue draws an edge to each open blocker', async () => {
     const page = await openGraph();
@@ -147,24 +149,24 @@ describe('The issue graph in the mod tab', () => {
     expect(await first.locator('.pr').textContent()).toBe('#30');
     expect(await pane(page).locator('.node[data-node="9"] .emoji').textContent()).toBe('🚧');
 
-    const blocker = await boxOf(page, '.node[data-node="3"]');
+    const working = await boxOf(page, '.node[data-node="5"]');
     const blocked = await boxOf(page, '.node[data-node="7"]');
     const last = await boxOf(page, '.node[data-node="9"]');
-    expect(last.x + last.width).toBeLessThan(blocked.x);
-    expect(blocked.x + blocked.width).toBeLessThan(blocker.x);
+    expect(blocked.x).toBe(last.x);
+    expect(blocked.x + blocked.width).toBeLessThan(working.x);
   }, 60_000);
 
   /**
-   * The line between a blocked issue and its blocker reads from the blocked issue on the left to its blocker on the
-   * right: it leaves #9's right edge and ends at #7's left edge (#2615).
+   * The line between a blocked issue and its blocker reads from the blocked issue to its blocker: when the blocker sits
+   * in a later column, it leaves waiting #7's right edge and ends at working #5's left edge (#2615).
    */
   test('An edge runs from the right edge of the blocked node to the left edge of its blocker', async () => {
     const page = await openGraph();
     const graph = await boxOf(page, '.pane-graph svg.edges');
-    const blocked = await boxOf(page, '.node[data-node="9"]');
-    const blocker = await boxOf(page, '.node[data-node="7"]');
-    expect(await pane(page).locator('[data-edge="9-7"]').count()).toBe(1);
-    const d = await pane(page).locator('[data-edge="9-7"]').getAttribute('d');
+    const blocked = await boxOf(page, '.node[data-node="7"]');
+    const blocker = await boxOf(page, '.node[data-node="5"]');
+    expect(await pane(page).locator('[data-edge="7-5"]').count()).toBe(1);
+    const d = await pane(page).locator('[data-edge="7-5"]').getAttribute('d');
     const [sx, sy, ex, ey] =
       (d ?? '')
         .match(/-?[\d.]+/g)
@@ -194,7 +196,8 @@ describe('The issue graph in the mod tab', () => {
   /**
    * With the graph showing, the arrows ring graph nodes rather than the hidden table's rows, and Enter opens the ringed
    * node's issue (#2428). The first arrow rings the top node of the first column; Up and Down move within a column, and
-   * Left and Right move to the nearest node in the next column.
+   * Left and Right move to the nearest node in the next column that has one. #9, #8 and #7 wait, #5 works and #3 is in
+   * review (#2597).
    */
   test('The arrows move the ring over the graph and Enter opens the ringed node', async () => {
     const page = await openGraph();
@@ -206,18 +209,20 @@ describe('The issue graph in the mod tab', () => {
     expect(await ringedNode()).toEqual([9]);
     await page.keyboard.press('ArrowDown');
     expect(await ringedNode()).toEqual([8]);
-    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ArrowDown');
     expect(await ringedNode()).toEqual([7]);
     await page.keyboard.press('ArrowRight');
     expect(await ringedNode()).toEqual([5]);
+    await page.keyboard.press('ArrowRight');
+    expect(await ringedNode()).toEqual([3]);
     await page.keyboard.press('ArrowLeft');
-    expect(await ringedNode()).toEqual([7]);
+    expect(await ringedNode()).toEqual([5]);
     expect(await pane(page).locator('.issue-row').count()).toBe(0);
 
     await page.keyboard.press('Enter');
     const heading = pane(page).locator('.issue-view h2');
     await heading.waitFor({ timeout: WAIT_MS });
-    expect(await heading.textContent()).toBe('#7 Needs both');
+    expect(await heading.textContent()).toBe('#5 Second blocker');
   }, 60_000);
 
   /** The graph pans and zooms as the system canvas does, and a poll's redraw keeps where it was left. */
