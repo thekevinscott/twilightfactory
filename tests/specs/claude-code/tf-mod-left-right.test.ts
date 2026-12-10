@@ -1,7 +1,6 @@
 /**
  * Left then right on a plain issue row leaves the pane and its focus where they were (#928).
  */
-import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
@@ -34,9 +33,8 @@ test('Left then right on a plain issue row keeps the pane open with the ring on 
   await expect.poll(holdsFocus(term, '#90 A plain issue')).toBe(true);
   term.write('\x1b[D');
   term.write('\x1b[C');
-  await sleep(1000);
-  await expectTerminal(term.getByText('#90 A plain issue')).toBeVisible();
-  expect(holdsFocus(term, '#90 A plain issue')()).toBe(true);
+  // Up reaches the epic only from #90 on the open pane, so it shows the two keys left both where they were.
   term.write('\x1b[A');
   await expect.poll(holdsFocus(term, '#120 Nest the pane')).toBe(true);
+  await expectTerminal(term.getByText('#90 A plain issue')).toBeVisible();
 }, 60_000);

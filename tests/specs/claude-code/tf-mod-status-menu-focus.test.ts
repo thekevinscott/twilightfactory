@@ -1,7 +1,6 @@
 /**
  * Opening the status row's menu puts the focus ring on its first item, so the keyboard works in it at once (#951).
  */
-import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
@@ -66,7 +65,6 @@ test('A click on the status row while the prompt has the keys opens its menu wit
   await clickable(Date.now());
   const { row, col } = statusCell(term) ?? { row: 0, col: 0 };
   term.write(`\x1b[<0;${col + 1};${row + 1}M`);
-  await sleep(150);
   term.write(`\x1b[<0;${col + 1};${row + 1}m`);
   await expectTerminal(term.getByText('plain run')).toBeVisible();
   await expect.poll(holdsFocus(term, 'plain run')).toBe(true);

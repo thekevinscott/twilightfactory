@@ -6,14 +6,11 @@
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
 import { mkdirSync, readdirSync, readFileSync, readlinkSync, realpathSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { setTimeout as sleep } from 'node:timers/promises';
 import { type Browser, chromium } from 'playwright-core';
 import { afterAll, beforeAll, onTestFinished, test } from 'vitest';
 import { chatSession, sessionEnv } from './chat-session.ts';
 
 const WAIT_MS = 15_000;
-// Longer than a browser's 3 s retry, so the page tries the stream at least once while the loop is down.
-const DOWN_MS = 5000;
 
 let browser: Browser;
 beforeAll(async () => {
@@ -61,8 +58,8 @@ const stopLoops = (cwd: string) => {
 };
 
 /**
- * With a chat open on a turn, tf's loop stops for longer than the browser's retry and starts again. A turn the session
- * adds after that shows in the open page with no reload.
+ * With a chat open on a turn, tf's loop stops until the page's stream has been refused with a 503, and starts again. A
+ * turn the session adds after that shows in the open page with no reload.
  */
 test('The review chat resumes after tf loop restarts, without a reload', async () => {
   const cwd = gitRepo();
@@ -84,8 +81,10 @@ test('The review chat resumes after tf loop restarts, without a reload', async (
   const chat = page.getByRole('complementary', { name: 'chat' });
   await chat.getByText('Why level 0?').waitFor({ timeout: WAIT_MS });
 
+  // The loop stays down until the page's stream has met the 503 that shuts a browser's EventSource for good.
+  const refused = page.waitForResponse(response => response.url().endsWith('/api/chat/stream') && response.status() === 503, { timeout: WAIT_MS });
   stopLoops(realpathSync(cwd));
-  await sleep(DOWN_MS);
+  await refused;
   githubChanged(log);
 
   session.say('assistant', 'Back again.');

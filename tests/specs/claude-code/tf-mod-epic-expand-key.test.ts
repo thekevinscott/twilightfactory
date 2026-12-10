@@ -1,5 +1,4 @@
 /** The e key expands and collapses epics in the pane (#1030). */
-import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
@@ -60,9 +59,12 @@ test("e on an epic's row expands and collapses it, and the bar names the key", a
 test("Left on an epic's row keeps the ring on the epic, never on its disclosure cell", async ({ terminal }) => {
   const { term } = await onEpic(terminal);
   term.write('\x1b[D');
-  await sleep(1000);
-  expect(holdsFocus(term, '#120 Nest the pane')()).toBe(true);
+  // Keys land in order, so e's expansion shows Left was handled; on the disclosure cell e would not expand.
+  term.write('e');
+  await expectTerminal(term.getByText('#121 First child task')).toBeVisible();
+  await expect.poll(holdsFocus(term, '#120 Nest the pane')).toBe(true);
   expect(anyFocus(term, '▸')).toBe(false);
+  expect(anyFocus(term, '▾')).toBe(false);
 }, 60_000);
 
 /** e has nothing to expand on a plain issue, so the bar does not offer it and the key is a no-op (#1030). */
@@ -70,12 +72,14 @@ test('A row that is no epic leaves e off the bar, and e there does nothing', asy
   const { term } = await onEpic(terminal);
   term.write('\x1b[B');
   await expect.poll(holdsFocus(term, '#90 A plain issue')).toBe(true);
-  await sleep(500);
+  // #90's own key on the bar shows the bar was drawn for #90.
+  await expectTerminal(term.getByText('a start an agent')).toBeVisible();
   expect(term.getByText(/e (?:expand|collapse)/).cells).toEqual([]);
   term.write('e');
-  await sleep(1000);
+  // Up lands on the epic only from #90 with the epic collapsed, so it shows e moved and expanded nothing.
+  term.write('\x1b[A');
+  await expect.poll(holdsFocus(term, '#120 Nest the pane')).toBe(true);
   await expectTerminal(term.getByText('#121')).notToBeVisible();
-  expect(holdsFocus(term, '#90 A plain issue')()).toBe(true);
 }, 60_000);
 
 /** e took over expanding, so Enter keeps its usual job and opens the epic's view (#1030). */
@@ -96,7 +100,6 @@ test("A click on the bar's e expand expands the epic", async ({ terminal }) => {
   await clickable(Date.now());
   const [{ row, col }] = term.getByText('e expand').cells;
   term.write(`\x1b[<0;${col + 1};${row + 1}M`);
-  await sleep(150);
   term.write(`\x1b[<0;${col + 1};${row + 1}m`);
   await expectTerminal(term.getByText('#121 First child task')).toBeVisible();
 }, 60_000);

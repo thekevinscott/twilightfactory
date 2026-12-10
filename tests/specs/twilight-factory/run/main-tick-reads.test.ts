@@ -1,5 +1,5 @@
 /**
- * How much the main machine reads from GitHub per tick (#1469). It ticks every 200ms while its client polls hourly, so any read past the first poll is a read per tick.
+ * How much the main machine reads from GitHub per tick (#1469). It ticks every 50ms while its client polls hourly, so any read past the first poll is a read per tick.
  */
 import { type ChildProcess, spawn } from 'node:child_process';
 import { cpSync, mkdtempSync, writeFileSync } from 'node:fs';
@@ -18,6 +18,9 @@ afterEach(() => {
 
 const HOUR_MS = String(60 * 60 * 1000);
 const REPO = 'api.github.com/repos/thekevinscott/twilightfactory';
+// The loop prints nothing per tick, so the spec gives it a span of ticks: 15 at this refresh.
+const TICK_MS = 50;
+const TICKS_MS = 15 * TICK_MS;
 
 const copy = (fixture: string) => {
   const dir = mkdtempSync(path.join(tmpdir(), 'tf-main-tick-'));
@@ -25,7 +28,7 @@ const copy = (fixture: string) => {
   return dir;
 };
 
-// tf run on `fixture`, its main machine ticking every 200ms while its GH polls hourly, so only the first poll reads.
+// tf run on `fixture`, its main machine ticking every 50ms while its GH polls hourly, so only the first poll reads.
 const ticks = async (fixture: string, token: string) => {
   const { log } = await proxyRequests();
   // A runtime folder of its own: another spec's loop on this repo holds the shared one's socket, and this loop would exit.
@@ -33,7 +36,7 @@ const ticks = async (fixture: string, token: string) => {
     ...process.env,
     ...proxyEnv(fixture, log),
     GH_TOKEN: token,
-    TF_REFRESH_MS: '200',
+    TF_REFRESH_MS: String(TICK_MS),
     TF_WATCH_MS: HOUR_MS,
     TF_POLL_MS: HOUR_MS,
     XDG_RUNTIME_DIR: mkdtempSync(path.join(tmpdir(), 'tf-runtime-')),
@@ -52,7 +55,7 @@ const ticks = async (fixture: string, token: string) => {
     },
     { timeout: 15_000 },
   );
-  await sleep(3000);
+  await sleep(TICKS_MS);
   return requestLog(log);
 };
 

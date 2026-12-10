@@ -1,7 +1,6 @@
 /** No agent starts on an epic from the pane (#1028). */
 import { existsSync } from 'node:fs';
 import path from 'node:path';
-import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
@@ -33,6 +32,7 @@ test("It leaves a off the bar on an epic's row, and a there starts no agent", as
   await expect.poll(holdsFocus(term, '#120 Nest the pane')).toBe(true);
   expect(term.getByText(BAR).cells).toEqual([]);
   term.write('a');
-  await sleep(2000);
+  // a on an epic claims it (#1134); its toast shows the key was handled.
+  await expectTerminal(term.getByText(/tf: (?:claimed #120|couldn't claim #120|#120 not claimed)/)).toBeVisible({ timeout: 15_000 });
   expect(existsSync(path.join(cwd, '.worktrees/issue-120'))).toBe(false);
 }, 60_000);
