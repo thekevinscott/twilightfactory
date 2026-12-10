@@ -1,7 +1,7 @@
 import { CronExpressionParser } from 'cron-parser';
 import { machine } from 'twilight-state-machine';
 
-export type ScheduledState = 'NEW_RUN' | 'AGENT' | 'WAIT';
+export type ScheduledState = 'NEW_RUN' | 'AGENT' | 'DISPATCH' | 'WAIT';
 
 // The agent machine's state file, plus `due`: the cron fire this run answers.
 export interface ScheduledStateFile {
@@ -10,6 +10,18 @@ export interface ScheduledStateFile {
   pid?: number;
   seen?: string;
   due?: string;
+  // An agent that dispatches its workflow: the workflow's newest run when tf dispatched it, or the run the agent read (#2643).
+  run?: number;
+}
+
+// For an agent whose agent.json sets `dispatch` (#2643), read from GitHub.
+export interface DispatchInput {
+  // The workflow's newest run on main; undefined when it has none.
+  latest: { id: number; completed: boolean; createdAt: number } | undefined;
+  // The state file's `run`; undefined before tf first dispatched.
+  read: number | undefined;
+  // Epoch milliseconds of the newest start or end of any workflow run; `now` while one is going.
+  lastCi: number | undefined;
 }
 
 export interface ScheduledInput {
@@ -29,6 +41,8 @@ export interface ScheduledInput {
   active: boolean;
   // A run was asked for now: the state file is there with no `due` (#1253).
   requested: boolean;
+  // Set for an agent that has tf dispatch its workflow instead of firing on a cron (#2643).
+  dispatch?: DispatchInput | undefined;
 }
 
 export type ScheduledInputs = { [K in keyof ScheduledInput]: AsyncIterable<ScheduledInput[K]> };
@@ -45,9 +59,39 @@ export const nextFire = (cron: string, now: number): string =>
     .next()
     .toISOString() ?? '';
 
-export const scheduledState = ({ cron, running, due, now, failing, runWhileFailing, active, requested }: ScheduledInput): ScheduledState => {
+export const DISPATCH_EVERY_MS = 24 * 60 * 60_000;
+export const QUIET_MS = 30 * 60_000;
+
+// A day since the last run, the later of the dispatch and the workflow's newest, and no CI run started or ended for 30 minutes.
+const quietDay = (due: string | undefined, now: number, newest: number | undefined, lastCi: number | undefined) => {
+  const last = Math.max(due === undefined ? Number.NEGATIVE_INFINITY : Date.parse(due), newest ?? Number.NEGATIVE_INFINITY);
+  return now - last >= DISPATCH_EVERY_MS && (lastCi === undefined || now - lastCi > QUIET_MS);
+};
+
+// A run is due a day after the last, once CI is quiet (#2643).
+const dispatchState = ({ due, now, failing, runWhileFailing, active, requested }: ScheduledInput, { latest, read, lastCi }: DispatchInput): ScheduledState => {
+  if (latest !== undefined && read !== undefined && latest.id !== read) {
+    return latest.completed ? 'NEW_RUN' : 'WAIT';
+  }
+  if (latest !== undefined && !latest.completed) {
+    return 'WAIT';
+  }
+  if (!(active || requested)) {
+    return 'WAIT';
+  }
+  if (failing && !runWhileFailing) {
+    return 'WAIT';
+  }
+  return requested || quietDay(due, now, latest?.createdAt, lastCi) ? 'DISPATCH' : 'WAIT';
+};
+
+export const scheduledState = (input: ScheduledInput): ScheduledState => {
+  const { cron, running, due, now, failing, runWhileFailing, active, requested, dispatch } = input;
   if (running) {
     return 'AGENT';
+  }
+  if (dispatch !== undefined) {
+    return dispatchState(input, dispatch);
   }
   if (!(active || requested)) {
     return 'WAIT';

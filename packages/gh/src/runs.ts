@@ -187,3 +187,21 @@ export const openRedIssueBodies = async (github: Octokit, repo: string): Promise
 };
 
 export const headSha = async (github: Octokit, repo: string): Promise<string> => (await github.rest.repos.getCommit({ ...split(repo), ref: 'HEAD' })).data.sha;
+
+// The workflow's newest run on main, going or not.
+export const newestRun = async (github: Octokit, repo: string, workflow: string): Promise<Run | undefined> =>
+  (await runs(github, repo, 1, 'main', workflow))[0];
+
+// When a run of any workflow last started or ended, as epoch milliseconds; now while one is going (#2643).
+export const lastRunActivity = async (github: Octokit, repo: string): Promise<number | undefined> => {
+  const { data } = await github.rest.actions.listWorkflowRunsForRepo({ ...split(repo), per_page: 20 });
+  const times = data.workflow_runs.map(run =>
+    run.status === 'completed' ? Math.max(...[run.created_at, run.run_started_at, run.updated_at].map(at => Date.parse(at ?? '') || 0)) : Date.now(),
+  );
+  return times.length === 0 ? undefined : Math.max(...times);
+};
+
+// Dispatches a workflow on main with the inputs an agent's config names (#2643).
+export const dispatchWorkflow = async (github: Octokit, repo: string, workflow: string, inputs: Record<string, string>): Promise<void> => {
+  await github.rest.actions.createWorkflowDispatch({ ...split(repo), workflow_id: workflow, ref: 'main', inputs });
+};
