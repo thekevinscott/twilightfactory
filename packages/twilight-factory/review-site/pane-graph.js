@@ -5,7 +5,7 @@ import { hideWhen } from '/html.js';
 import { mountCanvas } from '/system.js';
 
 // The open issues as a graph of what blocks what (#2171): one node per issue, drawn as its pane row, and an edge from
-// every open blocker to the issue it blocks. Blockers sit in the column left of what they block.
+// every blocked issue to each open blocker. A blocked issue sits in the column left of its blockers (#2615).
 
 const WIDTH = 300;
 const HEIGHT = 28;
@@ -15,8 +15,14 @@ const PAD = 20;
 
 const blockersOf = (issue, listed) => [...new Set(issue.blockedBy ?? [])].filter(number => number !== issue.number && listed.has(number));
 
-// The longest chain of blockers above each issue; an issue in a cycle stops the walk where it loops.
+// The longest chain of issues waiting on each issue; an issue in a cycle stops the walk where it loops.
 const depths = (issues, listed) => {
+  const waiting = new Map(issues.map(issue => [issue.number, []]));
+  for (const issue of issues) {
+    for (const number of blockersOf(issue, listed)) {
+      waiting.get(number).push(issue);
+    }
+  }
   const found = new Map();
   const walking = new Set();
   const depthOf = issue => {
@@ -27,7 +33,7 @@ const depths = (issues, listed) => {
       return -1;
     }
     walking.add(issue.number);
-    const above = blockersOf(issue, listed).map(number => depthOf(listed.get(number)));
+    const above = waiting.get(issue.number).map(depthOf);
     walking.delete(issue.number);
     const depth = Math.max(-1, ...above) + 1;
     found.set(issue.number, depth);
@@ -78,7 +84,7 @@ export const issueGraph = (issues, now = Date.now(), live = [], ring = '') => {
   }
   const width = PAD * 2 + columns.length * WIDTH + (columns.length - 1) * GAP_X;
   const height = PAD * 2 + Math.max(...columns.filter(Boolean)) * (HEIGHT + GAP_Y) - GAP_Y;
-  const edges = open.flatMap(issue => blockersOf(issue, listed).map(from => edge(from, issue.number, at.get(from), at.get(issue.number))));
+  const edges = open.flatMap(issue => blockersOf(issue, listed).map(to => edge(issue.number, to, at.get(issue.number), at.get(to))));
   const svg = `<svg class="edges" width="${width}" height="${height}" aria-hidden="true">${edges.join('')}</svg>`;
   return { html: svg + open.map(issue => node(issue, at.get(issue.number), now, live, ring)).join(''), width, height, at };
 };
