@@ -33,6 +33,23 @@ export const entity = (run: () => Promise<void>) => {
   };
 };
 
+// One entity per machine, by name. `ticked` hears each machine's finished runs, counted from 1, failed ones included.
+export const entities = <T extends Record<string, () => Promise<void>>>(runs: T, ticked?: (machine: string, count: number) => void) =>
+  Object.fromEntries(
+    Object.entries(runs).map(([name, run]) => {
+      let count = 0;
+      const counted = async () => {
+        try {
+          await run();
+        } finally {
+          count += 1;
+          ticked?.(name, count);
+        }
+      };
+      return [name, entity(counted)];
+    }),
+  ) as { [K in keyof T]: () => Promise<void> };
+
 // Starts the entity's listeners; returns what stops them.
 export const listen = (hub: gh.Subscriptions, { endpoints = [], watch, timer }: Inputs, rerun: () => void) => {
   const unsubscribe = endpoints.map(endpoint => hub.subscribe(endpoint, watch, rerun));

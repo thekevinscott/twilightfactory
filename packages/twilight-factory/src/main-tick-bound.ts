@@ -10,7 +10,7 @@ export const trainTickMs = () => Number(process.env.TF_TRAIN_TICK_MS) || TRAIN_T
 // A tick that never settles would hold every later one, since reruns fold into it (#1575, #2383). Past the bound it fails and the next runs.
 // Its signal aborts then, for a tick that must stop writing once it wakes (#2384).
 export const boundedTick =
-  (run: (signal: AbortSignal) => Promise<void>, late: (seconds: number) => void, boundMs: () => number = mainTickMs) =>
+  (run: (signal: AbortSignal) => Promise<void>, late: (seconds: number) => void, boundMs: () => number = mainTickMs, ended?: () => void) =>
   async () => {
     const bound = boundMs();
     const controller = new AbortController();
@@ -18,13 +18,19 @@ export const boundedTick =
     const timeout = new Promise<'late'>(resolve => {
       timer = setTimeout(() => resolve('late'), bound);
     });
-    const result = await Promise.race([run(controller.signal), timeout]).finally(() => clearTimeout(timer));
+    const running = run(controller.signal);
+    const result = await Promise.race([running, timeout]).finally(() => clearTimeout(timer));
     if (result === 'late') {
       controller.abort();
       late(bound / 1000);
+      void running.then(
+        () => ended?.(),
+        () => ended?.(),
+      );
     }
   };
 
 // A train tick past its bound pushes nothing and calls GitHub no more once it wakes (#2384).
-export const boundedTrainTick = (run: () => Promise<void>, late: (seconds: number) => void) =>
-  boundedTick(signal => inTrainTick(signal, run), late, trainTickMs);
+// `ended` hears when a late tick's run finally settles, so a spec can wait it out (#2757).
+export const boundedTrainTick = (run: () => Promise<void>, late: (seconds: number) => void, ended?: () => void) =>
+  boundedTick(signal => inTrainTick(signal, run), late, trainTickMs, ended);

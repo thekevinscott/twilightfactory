@@ -1,5 +1,6 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
+import { isTrainBranch } from 'twilight-gh';
 
 export interface Merge {
   sha: string;
@@ -30,7 +31,7 @@ const parse = (chunk: string): Merge & { train: [string, string] | undefined } =
     pullRequest: Number(subject.match(/^(?:Merge|Train:|Fix train:) pull request #(?<number>\d+)/)?.groups?.number) || null,
     issue: Number(subject.match(/ from (?:\S+\/)?issue-(?<number>\d+)$/)?.groups?.number) || null,
     lines: count('insertion') + count('deletion'),
-    train: / from \S+\/train(?:-fix-\d+)?$/.test(subject) ? (parents.split(' ') as [string, string]) : undefined,
+    train: isTrainBranch(subject.match(/ from \S+\/(?<branch>\S+)$/)?.groups?.branch ?? '') ? (parents.split(' ') as [string, string]) : undefined,
   };
 };
 
