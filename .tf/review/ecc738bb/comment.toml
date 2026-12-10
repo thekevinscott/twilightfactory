@@ -1,0 +1,9 @@
+target = "file"
+commit = "fd5cc6f0"
+file = "tests/specs/twilight-factory/train/train-tick-bound.test.ts"
+line = 97
+column = 1
+level = 2
+comment = "The two train-tick specs now give a tick six seconds instead of two before calling it late. A late tick no longer pushes anything (#2384), and a normal tick in these specs takes a little over two seconds, so under the old two-second bound every tick ran late and no train was ever built. Before #2384 that went unnoticed because a late tick still pushed. Flagged because it changes the timing of an existing spec from main. The assertions are unchanged. If six seconds is still too tight on a slow runner, these specs will fail by never building a train. Check that both specs pass steadily on trains."
+source = "pr #2469"
+created = 2026-12-09T03:40:00Z

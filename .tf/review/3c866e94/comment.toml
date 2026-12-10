@@ -1,0 +1,12 @@
+target = "pr"
+commit = "1ce4a9cc"
+level = 4
+comment = """
+Nothing to change: tf already gives tests-flaky the trains' runs, starting with its next run (2026-12-10 06:00 UTC).
+
+The run at 2026-12-09 06:00 UTC started from main as it was then, 79eff8b3 (#2084). That was main's head at the time: it merged 15 seconds before the run's worktree was made. There, `agents/tests-flaky/agent.json` still asked for one run of `flaky.yml` on main, and nothing runs on main under trains (#1924), so `runs.json` came out empty. The fix for that, #2087 (438076bb), made the agent ask for the last 20 finished runs of `train` and `train-fix-*`. It landed five minutes after the run, at 06:05 UTC. The main checkout tf reads agents from has it now. `tests/specs/twilight-factory/implementors/scheduled-train-runs.test.ts` is the test the issue asks for: a scheduled start with finished train runs on GitHub fills `runs.json` with them. Each new run already resets its worktree to current main, so the old commit is only the last run's leftover.
+
+Flagged for the record. Check that tomorrow's `.worktrees/agent-tests-flaky/.state/runs/runs.json` lists train runs. If it is still empty, the likely cause is feeder pull requests' skipped runs filling the 100 runs tf lists, and the fix is to page further back.
+"""
+source = "issue #2346"
+created = 2026-12-09T19:48:32Z

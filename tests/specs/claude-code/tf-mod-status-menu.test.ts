@@ -6,6 +6,7 @@ import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
 import { expect, vi } from 'vitest';
 import { startClaude } from '../../claude-code.ts';
+import { pressUntil } from '../../press-until.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 
@@ -37,22 +38,13 @@ const settle = () =>
     setTimeout(resolve, 300);
   });
 
-// Presses the key until the check holds, over the status row's other buttons on the way.
-const walk = async (term: ReturnType<typeof startClaude>, key: string, check: () => boolean) => {
-  for (let step = 0; step < 4 && !check(); step += 1) {
-    term.write(key);
-    await settle();
-  }
-  await until(check);
-};
-
 // ctrl+x tab rings the first issue; Up rings the status, and Enter on that opens its menu.
 const openMenu = async (term: ReturnType<typeof startClaude>) => {
   await expectTerminal(term.getByText(/#91 /)).toBeVisible({ timeout: 15_000 });
   term.write('\x18');
   term.write('\t');
   await until(holdsFocus(term, '#91 Open and in review'));
-  await walk(term, '\x1b[A', ringsStatus(term));
+  await pressUntil(term, '\x1b[A', ringsStatus(term));
   term.write('\r');
   await expectTerminal(term.getByText('trigger plain run')).toBeVisible();
 };
@@ -60,7 +52,7 @@ const openMenu = async (term: ReturnType<typeof startClaude>) => {
 // The menu sits under the status row and its buttons.
 const pickInMenu = async (term: ReturnType<typeof startClaude>, items: string[]) => {
   for (const item of items) {
-    await walk(term, '\x1b[B', holdsFocus(term, item));
+    await pressUntil(term, '\x1b[B', holdsFocus(term, item));
   }
   term.write('\r');
 };
