@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { generateCACertificate, getLocal, type CompletedRequest } from 'mockttp';
 import { fetch as undiciFetch, ProxyAgent } from 'undici';
 import { findFixture, fixtureBase } from './fixtures.js';
@@ -13,6 +14,8 @@ export interface Request {
   url: string;
   authorization: string | null;
   ifNoneMatch?: string;
+  /** Every header sent, by lowercase name; repeated headers joined with `, `. */
+  headers: Record<string, string>;
   body: string;
 }
 
@@ -46,6 +49,19 @@ export type Refuse = (request: Request, headers: Record<string, string | string[
 export type Mode = 'replay' | 'record' | 'live';
 
 const TAG = 'socket-metadata:';
+
+const replay = (found: NonNullable<ReturnType<typeof findFixture>>, ifNoneMatch: string | undefined) => {
+  if (found.status === 0) {
+    return new Promise<never>(() => {
+      /* 000: a server that never answers */
+    });
+  }
+  // As GitHub does: a fixture whose `etag` header matches answers 304 with no body.
+  if (found.headers.etag !== undefined && found.headers.etag === ifNoneMatch) {
+    return { statusCode: 304, headers: found.headers };
+  }
+  return { statusCode: found.status, body: found.body, headers: { 'content-type': 'application/json', ...found.headers } };
+};
 
 export const startProxy = async ({ mode = 'replay', recordings, refuse }: { mode?: Mode; recordings?: string; refuse?: Refuse } = {}): Promise<Proxy> => {
   const ca = await generateCACertificate({ subject: { commonName: 'test-proxy CA' } });
@@ -97,6 +113,9 @@ export const startProxy = async ({ mode = 'replay', recordings, refuse }: { mode
       url: req.url,
       authorization: typeof authorization === 'string' ? authorization : null,
       ifNoneMatch: typeof ifNoneMatch === 'string' ? ifNoneMatch : undefined,
+      headers: Object.fromEntries(
+        Object.entries(req.headers).flatMap(([name, value]) => (value === undefined ? [] : [[name.toLowerCase(), [value].flat().join(', ')]])),
+      ),
       body: (await req.body.getText()) ?? '',
     };
     const reason = refuse?.(request, req.headers);
@@ -119,16 +138,8 @@ export const startProxy = async ({ mode = 'replay', recordings, refuse }: { mode
       if (!found) {
         return { statusCode: 502, body: `no fixture for ${req.url}` };
       }
-      if (found.status === 0) {
-        return new Promise<never>(() => {
-          /* 000: a server that never answers */
-        });
-      }
-      // As GitHub does: a fixture whose `etag` header matches answers 304 with no body.
-      if (found.headers.etag !== undefined && found.headers.etag === request?.ifNoneMatch) {
-        return { statusCode: 304, headers: found.headers };
-      }
-      return { statusCode: found.status, body: found.body, headers: { 'content-type': 'application/json', ...found.headers } };
+      await sleep(found.delay);
+      return replay(found, request?.ifNoneMatch);
     });
   } else {
     await server.forAnyRequest().thenPassThrough({

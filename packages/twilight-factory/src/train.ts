@@ -121,7 +121,14 @@ const build = async ({ cwd, github, repo }: Context, candidates: Built[], open: 
 
 // A fix train is split or rebuilt as fixTrainState decides. One whose members all left, as a culprit's push does, is
 // deleted, which closes its pull request and lets them ride again. Returns whether it started a train run.
-const tickFixTrain = async (context: Context, open: gh.OpenPull, listed: gh.OpenPull[], headRun: gh.Run | null, runnersFull: boolean) => {
+const tickFixTrain = async (
+  context: Context,
+  open: gh.OpenPull,
+  listed: gh.OpenPull[],
+  headRun: gh.Run | null,
+  runnersFull: boolean,
+  conflicting: Set<number>,
+) => {
   const { cwd, github, repo, onFixTrainError = () => undefined } = context;
   const ref = `refs/remotes/origin/${open.head}`;
   if (!(await hasRef(cwd, ref))) {
@@ -132,7 +139,7 @@ const tickFixTrain = async (context: Context, open: gh.OpenPull, listed: gh.Open
     await git(cwd, 'push', '-q', 'origin', '--delete', open.head);
     return false;
   }
-  const { input } = await fixTrainInput(cwd, github, repo, ref, pulls, open.headSha, headRun);
+  const { input } = await fixTrainInput(cwd, github, repo, ref, pulls, open.headSha, headRun, conflicting.has(open.number));
   const state = fixTrainState({ ...input, runnersFull });
   if (state !== 'REBUILD' && state !== 'SPLIT') {
     return false;
@@ -220,11 +227,12 @@ export const trainTick = async ({
   // A run that waits for a runner means the runners are full, whatever their limit in this repository. A run started
   // this tick has no runner yet either, so a tick starts at most one action's runs (#2330).
   let runnersFull = [...runs.values()].some(run => run !== null && gh.waitingForRunner(run));
+  const { conflicting } = await gh.mergeStates(github, repo);
   // Released before the build, so a culprit freed by main moving on rides the train rebuilt for that main.
   await releaseHeld(cwd, await heldBranches(cwd, new Set(fixTrains.map(({ head }) => head))), ref => membersOf(cwd, ref, listed));
   // Also before the build: a fix train its culprit's push emptied is deleted here, so that culprit rides this tick's train (#2051).
   for (const pull of fixTrains) {
-    const started = await tickFixTrain(context, pull, listed, runs.get(pull.number) ?? null, runnersFull);
+    const started = await tickFixTrain(context, pull, listed, runs.get(pull.number) ?? null, runnersFull, conflicting);
     runnersFull ||= started;
   }
   const regular = new Set(
@@ -233,7 +241,6 @@ export const trainTick = async ({
       listed.map(({ number, headSha }) => ({ number, head: headSha })),
     ),
   );
-  const { conflicting } = await gh.mergeStates(github, repo);
   const feeders: Pull[] = await Promise.all(
     listed
       .filter(({ number }) => regular.has(number))
@@ -246,7 +253,8 @@ export const trainTick = async ({
         waited: Date.now() - Number(await git(cwd, 'log', '-1', '--format=%ct', headSha)) * 1000,
       })),
   );
-  const train = open && (await hasRef(cwd, TRAIN)) ? await trainOf({ cwd, github, repo }, open, runs.get(open.number) ?? null) : null;
+  const train =
+    open && (await hasRef(cwd, TRAIN)) ? await trainOf({ cwd, github, repo }, open, runs.get(open.number) ?? null, conflicting.has(open.number)) : null;
   const state = trainState({ feeders, train, runnersFull });
   if (state === 'BUILD') {
     const candidates = feeders.filter(f => !(f.merged || f.conflicting)).toSorted((a, b) => a.number - b.number);
@@ -258,7 +266,7 @@ export const trainTick = async ({
   if (state === 'AUTO_MERGE' && open) {
     await gh.enableAutoMerge(github, { nodeId: open.nodeId, draft: open.draft });
   }
-  if (state === 'WAIT' && open && train?.ci === 'failure' && !train.behind) {
+  if (state === 'WAIT' && open && train?.ci === 'failure') {
     await unloadFailedTrain(context, open.headSha, train.riders, listed, runnersFull);
   }
 };
@@ -335,14 +343,13 @@ const unloadFailedTrain = async (
   }
 };
 
-// The body is read only when the machine reaches it: a failed, current train with auto-merge on.
-const trainOf = async ({ cwd, github, repo }: Context, open: gh.OpenPull, headRun: gh.Run | null): Promise<Train> => {
+// The body is read only when the machine reaches it: a failed train that merges cleanly, with auto-merge on.
+const trainOf = async ({ cwd, github, repo }: Context, open: gh.OpenPull, headRun: gh.Run | null, conflicting: boolean): Promise<Train> => {
   const ci = ciOf(headRun);
-  const behind = !(await isAncestor(cwd, MAIN, TRAIN));
-  const needsBody = ci === 'failure' && !behind && open.autoMerge;
+  const needsBody = ci === 'failure' && !conflicting && open.autoMerge;
   return {
     ci,
-    behind,
+    conflicting,
     autoMerge: open.autoMerge,
     riders: await riders(cwd),
     leftOut: needsBody ? leftOutHeads((await gh.pullRequestBody(github, repo, open.number)).body) : [],
