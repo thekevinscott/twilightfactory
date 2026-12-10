@@ -47,21 +47,37 @@ const lane = ({ branch, number, url, state, doing, runUrl, riders }) => {
   return `<section class="lane" data-branch="${escapeHtml(branch)}" data-pull="${number}" data-state="${escapeHtml(state)}"><header>${header}</header>${body}</section>`;
 };
 
+// How often pull requests broke trains over the last day (#2817).
+const BREAKS = [
+  ['rode', 'rode'],
+  ['culprits', 'culprits'],
+  ['failed', 'trains failed'],
+];
+
+const breaksList = breaks => {
+  if (!breaks) {
+    return '';
+  }
+  const rows = BREAKS.map(([kind, label]) => `<div data-kind="${kind}"><dt>${label}</dt><dd>${Number(breaks[kind])}</dd></div>`);
+  const period = span('period', `last ${Number(breaks.hours)}h`);
+  return `<div class="breaks">${period}<dl>${rows.join('')}</dl></div>`;
+};
+
 // Main's state as tf's pane shows it (#2408); under trains that is always passing (#1924).
-const mainCard = main => {
+const mainCard = (main, breaks) => {
   const health = main ? `<p>${span('health', main.label)}</p>` : '';
   const tone = main?.tone ? ` data-tone="${escapeHtml(main.tone)}"` : '';
-  return `<section class="main"${tone}><h2>main</h2>${health}</section>`;
+  return `<section class="main"${tone}><h2>main</h2>${health}${breaksList(breaks)}</section>`;
 };
 
 // Columns are placed by the stylesheet: queued, trains, main left to right (#2210).
-export const systemView = ({ lanes, apart, main }) => {
+export const systemView = ({ lanes, apart, main, breaks }) => {
   const trains = lanes.length > 0 ? lanes.map(lane).join('') : empty(NO_TRAIN);
   const shown = [`<div class="trains">${trains}</div>`];
   if (apart.length > 0) {
     shown.push(`<section class="apart" aria-label="Queued">${cells(apart)}</section>`);
   }
-  shown.push(mainCard(main));
+  shown.push(mainCard(main, breaks));
   return shown.join('');
 };
 
