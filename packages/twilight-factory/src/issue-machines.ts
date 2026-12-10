@@ -11,6 +11,7 @@ import { type Config, loadConfig } from './config.js';
 import { agentTable } from './agent-table.js';
 import { agentWorktree, branchIssue, issueBranch } from './agent-worktree.js';
 import { entity } from './entity.js';
+import { issueFiles } from './issue-files.js';
 import { type GitHub, nothing } from './implementors/action.js';
 import { agentStep, targetLastChange } from './implementors/agent.js';
 import { ISSUE_STATE_FILE, issueAgent, issueImplementor } from './implementors/issue.js';
@@ -266,6 +267,7 @@ export const issueMachines = ({
   };
 
   const stops = [
+    issueFiles(events, cwd, onError),
     events.on('issues', ({ type, data }) => {
       const entry = track(data.number);
       if ((type === 'issues.labeled' || type === 'issues.unlabeled') && 'label' in data && data.label === 'claim') {

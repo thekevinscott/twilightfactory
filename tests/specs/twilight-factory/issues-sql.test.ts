@@ -1,9 +1,10 @@
 /**
  * tf keeps a copy of every issue's state under the checkout's `.twilightfactory/` folder, and dirsql indexes it, so
  * issues can be queried with SQL without asking GitHub (#2659). The spec runs tf's loop on a fixture of issues and
- * queries the folder with dirsql's own CLI, through the schema tf links there.
+ * queries the folder with dirsql's own CLI, with the schema tf links there.
  */
 import { execFile } from 'node:child_process';
+import { copyFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
@@ -11,10 +12,12 @@ import { expect, test } from 'vitest';
 
 const DIRSQL = fileURLToPath(new URL('../../../packages/twilight-factory/node_modules/.bin/dirsql', import.meta.url));
 
-// Rows of `sql` over `cwd`'s tf folder, or none while the folder or its schema link is not there yet.
+// Rows of `sql` over `cwd`'s tf folder, or none while the folder or its schema link is not there yet. dirsql's CLI
+// anchors globs at a linked config's target, so it reads a copy of tf's link.
 const query = async (cwd: string, sql: string): Promise<unknown[]> => {
-  const config = path.join(cwd, '.twilightfactory/dirsql.toml');
+  const config = path.join(cwd, '.twilightfactory/spec.dirsql.toml');
   try {
+    copyFileSync(path.join(cwd, '.twilightfactory/dirsql.toml'), config);
     const { stdout } = await promisify(execFile)(DIRSQL, [sql, '-c', config], { cwd, encoding: 'utf8' });
     return JSON.parse(stdout);
   } catch {
