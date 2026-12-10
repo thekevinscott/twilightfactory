@@ -149,7 +149,15 @@ const listenOwn = (file: string, handler: RequestListener, { lost, regained }: {
   bind();
   const timer = setInterval(() => void check(), ownSocketMs()).unref();
   // A harness's takeover is a rename in the folder, so the watch sees it at once; the timer covers a missed one.
-  const watcher = lost === undefined ? undefined : watch(path.dirname(file), () => void check());
+  // A removed socket is left alone: a spec removes it to start a new loop there (#2298).
+  const watcher =
+    lost === undefined
+      ? undefined
+      : watch(path.dirname(file), () => {
+          if (inode(file) !== undefined) {
+            void check();
+          }
+        });
   watcher?.on('error', () => watcher.close());
   watcher?.unref();
   return {
