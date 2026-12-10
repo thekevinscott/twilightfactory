@@ -59,7 +59,7 @@ const parsed = text => {
   }
 };
 
-// Opens one view at a time below the status row, as the mod opens its popovers; `changed` redraws the row's buttons.
+// Opens one view at a time as a dropdown over the page from the status row, as the mod opens its popovers (#2622); `changed` redraws the row's buttons.
 export const mountViews = ({ popover, toast: say, changed }) => {
   let open;
   const show = html => {
@@ -79,6 +79,7 @@ export const mountViews = ({ popover, toast: say, changed }) => {
     const hadKeys = popover.contains(document.activeElement);
     open = undefined;
     popover.hidden = true;
+    delete popover.dataset.view;
     popover.replaceChildren();
     if (hadKeys) {
       popover.parentElement.focus({ preventScroll: true });
@@ -90,6 +91,7 @@ export const mountViews = ({ popover, toast: say, changed }) => {
       return close();
     }
     open = view;
+    popover.dataset.view = view;
     popover.hidden = false;
     show(empty('loading…'));
     changed();
@@ -138,6 +140,12 @@ export const mountViews = ({ popover, toast: say, changed }) => {
   });
   document.addEventListener('keydown', event => {
     if (event.key === 'Escape' && open) {
+      close();
+    }
+  });
+  // A press off the dropdown closes it; the status row's own buttons toggle it themselves.
+  document.addEventListener('pointerdown', event => {
+    if (open && !popover.contains(event.target) && !event.target.closest?.('.status-bar [aria-expanded], .status-bar [data-action="status"]')) {
       close();
     }
   });

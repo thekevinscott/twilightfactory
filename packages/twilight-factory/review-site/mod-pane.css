@@ -263,13 +263,26 @@
     list-style: none;
   }
 
+  /* A dropdown hanging from the status row's buttons, over the page, so the tab's content stays put (#2622). The run
+     menu hangs from the status dot on the left; the robot's and the gear's views from the right. */
   .mod-pane .pane-popover {
-    margin-block: 0.3rem;
+    position: fixed;
+    inset-block-start: calc(var(--status) + 0.3rem);
+    inset-inline-end: 1rem;
+    z-index: 3;
+    max-block-size: calc(100vh - var(--status) - 1rem);
+    overflow: auto;
+    background: var(--night);
+    box-shadow: 0 6px 18px rgb(0 0 0 / 50%);
     padding-block: 0.4rem;
     padding-inline: 0.6rem;
     border: 1px solid var(--rule);
     border-radius: 6px;
     white-space: normal;
+  }
+
+  .mod-pane .pane-popover[data-view="menu"] {
+    inset-inline: 1rem auto;
   }
 
   .mod-pane .settings,

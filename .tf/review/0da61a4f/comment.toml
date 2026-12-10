@@ -1,0 +1,9 @@
+target = "file"
+commit = "38de50a5"
+file = "packages/twilight-factory/review-site/mod-pane.css"
+line = 266
+column = 1
+level = 2
+comment = "The gear's settings panel now floats over the page from the top right, and a click outside it or Escape closes it (#2622). The robot's scheduled-agents panel and the status dot's run menu share the same panel, so they float too: the robot's from the top right, the run menu from the top left under the dot. That covers the agents panel #2621 asks for as well. Flagged because the run menu's change was not asked for, and its left-hand placement was my pick. Check that the run menu reads well hanging from the dot."
+source = "issue #2622"
+created = 2026-12-10T15:27:14Z
