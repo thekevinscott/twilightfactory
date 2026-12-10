@@ -14,6 +14,8 @@ const review = atom({ plugin: 'tf', key: 'review' } as const, { open: false, url
 // reload killing it or another session's server going away, it runs again, so the URL shown keeps answering (#2766).
 const AGAIN_MS = 5000;
 let serving = false;
+// Held here until the review opens, so the server starting with the session doesn't redraw the pane under the keys (#2766).
+let servedUrl = '';
 
 function serveReview($: EngineInterface) {
   const server = spawn($, { argv: ['node', cliPath($.plugin.root), 'review-server'], cwd: session.cwd });
@@ -21,7 +23,8 @@ function serveReview($: EngineInterface) {
     if (!line.startsWith('http://')) {
       return;
     }
-    void read($, review).then(shown => (shown.url === line ? undefined : update($, review, last => ({ ...last, url: line }))));
+    servedUrl = line;
+    void read($, review).then(shown => (shown.url === line || !shown.open ? undefined : update($, review, last => ({ ...last, url: line }))));
   })
     .catch(() => undefined)
     .then(() => $.clock.after(AGAIN_MS, () => serveReview($)));
@@ -39,7 +42,7 @@ export function keepReviewServed($: EngineInterface) {
 // The review view takes the pane over until back.
 export async function openReview($: EngineInterface) {
   keepReviewServed($);
-  await update($, review, last => ({ ...last, open: true }));
+  await update($, review, last => ({ ...last, open: true, url: servedUrl || last.url }));
   await resize($);
   await $.ui.focus({ requestId: PANE, key: 'back' });
 }

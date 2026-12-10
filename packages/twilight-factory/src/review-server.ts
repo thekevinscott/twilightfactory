@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import type { AddressInfo } from 'node:net';
 import { type IncomingMessage, ServerResponse } from 'node:http';
 import { fileURLToPath } from 'node:url';
-import { createServer, type Plugin, type ProxyOptions, type ServerOptions } from 'vite';
+import { createServer, type Plugin, type ProxyOptions, type ServerOptions, type ViteDevServer } from 'vite';
 import { askLoop, loopUrl } from './active-session.js';
 import { loadConfig } from './config.js';
 import { githubRepo } from './github-repo.js';
@@ -19,6 +19,21 @@ export const reviewPort = (checkout: string) => FIRST_PORT + (createHash('sha256
 const serving = async (url: string) => {
   const answer = await fetch(url, { signal: AbortSignal.timeout(2000) }).catch(() => undefined);
   return answer?.headers.get(MARK) === '1';
+};
+
+const LOSER_WAIT_MS = 15_000;
+
+const answersSoon = async (url: string) => {
+  const until = Date.now() + LOSER_WAIT_MS;
+  while (Date.now() < until) {
+    if (await serving(url)) {
+      return true;
+    }
+    await new Promise(resolve => {
+      setTimeout(resolve, 250);
+    });
+  }
+  return false;
 };
 
 // The URL names the configured host, so the page opens from another machine and the check below finds a server
@@ -143,6 +158,21 @@ const followReviews = async (repo: string, send: () => void) => {
   follow((await changed(repo, -1)) ?? -1);
 };
 
+// Two sessions of one checkout can start at once, as a mod's own server and the review command (#2766). The one
+// that loses the port prints the winner's URL once it answers.
+const listenOrFind = async (server: ViteDevServer, port: number, url: () => string) => {
+  try {
+    await server.listen();
+    return (server.httpServer?.address() as AddressInfo | null)?.port ?? port;
+  } catch (error) {
+    await server.close();
+    if (port === 0 || !(await answersSoon(url()))) {
+      throw error;
+    }
+    return port;
+  }
+};
+
 // Prints the review site's URL: at once when a server for this checkout already answers, else once it has
 // started one, which then runs until this process ends.
 export const reviewServer = async (checkout: string) => {
@@ -175,8 +205,7 @@ export const reviewServer = async (checkout: string) => {
     if (repo !== undefined) {
       await followReviews(repo, () => server.ws.send({ type: 'custom', event: 'tf:reviews' }));
     }
-    await server.listen();
-    port = (server.httpServer?.address() as AddressInfo | null)?.port ?? port;
+    port = await listenOrFind(server, port, url);
   }
   const key = await loopKey(repo);
   process.stdout.write(key === undefined ? `${url()}\n` : `${url()}k/${key}/\n`);
