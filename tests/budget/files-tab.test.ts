@@ -61,7 +61,9 @@ const serve = async () => {
   });
 };
 
-// From the click on the files tab, on a review page already shown, to the tree's first row.
+// From the click on the files tab, on a review page already shown, to the first frame that shows the tree's row. Both
+// ends are on the page's own clock: Playwright's waitFor polls up to 500ms apart, which read a tree drawn at 600ms as
+// over a second.
 const visit = async (url: string) => {
   const context = await browser.newContext();
   try {
@@ -69,10 +71,21 @@ const visit = async (url: string) => {
     await page.goto(url);
     const tab = page.getByRole('link', { name: 'files' });
     await tab.waitFor();
-    const clicked = performance.now();
+    await page.evaluate(() => {
+      document.addEventListener('click', () => Object.assign(globalThis, { clicked: performance.now() }), { capture: true, once: true });
+    });
     await tab.click();
-    await page.locator('.explorer-folders-view').getByRole('treeitem', { name: 'docs', exact: true }).waitFor({ timeout: WAIT_MS });
-    return Math.round(performance.now() - clicked);
+    const drawn = await page.waitForFunction(
+      () => {
+        const row = document.querySelector('.explorer-folders-view [role="treeitem"][aria-label="docs"]');
+        return row?.checkVisibility() && performance.now() - (globalThis as unknown as { clicked: number }).clicked;
+      },
+      undefined,
+      { polling: 'raf', timeout: WAIT_MS },
+    );
+    const took = (await drawn.jsonValue()) as number;
+    await page.locator('.explorer-folders-view').getByRole('treeitem', { name: 'docs', exact: true }).waitFor();
+    return Math.round(took);
   } finally {
     await context.close();
   }
