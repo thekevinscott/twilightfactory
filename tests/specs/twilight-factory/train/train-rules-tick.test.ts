@@ -1,5 +1,6 @@
 /**
  * Under merge = "train", tf's loop makes main's ruleset require "Train tests" once, and leaves it alone after (#1877).
+ * It never requires branches up to date, so a green train lands though main moved since it was built (#2462).
  */
 import { expect, test } from 'vitest';
 import { trainTick } from '../../../../packages/twilight-factory/src/train.ts';
@@ -52,7 +53,7 @@ const rulesetWrites = (requests: Request[]) => requests.filter(({ method, url })
  * Requiring the train's check keeps any pull request from landing beside the train. Once the rule is in place, later
  * ticks must not rewrite the ruleset.
  */
-test('Under merge = train, one tick makes main\'s ruleset require "Train tests", and a second tick writes no ruleset', async () => {
+test('Under merge = train, one tick makes main\'s ruleset require "Train tests" without up-to-date branches, and a second tick writes no ruleset', async () => {
   const { cwd } = checkout();
   const github = fakeRepo();
   const tick = () => trainTick({ cwd, github: github.github, repo, config: async () => ({ merge: 'train' }) });
@@ -62,9 +63,13 @@ test('Under merge = train, one tick makes main\'s ruleset require "Train tests",
   expect(first).toHaveLength(1);
   expect(first[0]?.method).toBe('PUT');
   expect(new URL(first[0]?.url ?? '').pathname).toBe(rulesetPath);
-  const rules = (first[0]?.body?.rules ?? []) as { type: string; parameters?: { required_status_checks?: { context: string }[] } }[];
-  const checks = rules.find(({ type }) => type === 'required_status_checks')?.parameters?.required_status_checks?.map(({ context }) => context);
-  expect(checks).toContain('Train tests');
+  const rules = (first[0]?.body?.rules ?? []) as {
+    type: string;
+    parameters?: { strict_required_status_checks_policy?: boolean; required_status_checks?: { context: string }[] };
+  }[];
+  const required = rules.find(({ type }) => type === 'required_status_checks')?.parameters;
+  expect(required?.required_status_checks?.map(({ context }) => context)).toContain('Train tests');
+  expect(required?.strict_required_status_checks_policy).toBe(false);
 
   github.requests.length = 0;
   await tick();
