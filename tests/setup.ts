@@ -1,5 +1,5 @@
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -7,7 +7,10 @@ import { expect as expectTerminal, Terminal } from 'curtaincall';
 import type { TerminalFactory } from 'curtaincall/vitest';
 import { launch, type Mode, type Proxy as TestProxy, startProxy } from 'test-proxy';
 import { afterAll, afterEach, expect, onTestFinished } from 'vitest';
+import { portFor } from '../packages/twilight-factory/src/loop-port.ts';
+import { harnessPort, swapIn, waitForListeners } from './loop-swap.ts';
 import { label } from '../packages/twilight-factory/src/status-row.ts';
+import * as origins from './origin-repo.ts';
 import { offPath } from './request-paths.ts';
 
 interface StartOptions {
@@ -210,30 +213,46 @@ const startLoop = <Env extends Record<string, string | undefined>>(cwd: string, 
   }
   const loopEnv = { ...process.env, ...shared, ...session.env, TF_WATCH_MS: watch, TF_REFRESH_MS: HOUR_MS, TF_POLL_MS: HOUR_MS, TF_OWN_SOCKET_MS: HOUR_MS };
   const sockets = path.join(runtime, 'twilightfactory');
-  const begin = () => spawn(cli[0], [...cli.slice(1), 'run'], { cwd, env: loopEnv, stdio: 'ignore' });
+  // Synchronous, so a sync caller can wait too. The socket needs only git, not the proxy this blocks.
+  const wait = 'for _ in $(seq 150); do ls "$1"/*.sock >/dev/null 2>&1 && exit 0; sleep 0.1; done; exit 1';
+  // Every loop serves the port the commands' socket names, which the review site reads, and shares it (#2415).
+  let port = harnessPort(cwd, sockets);
+  // A new loop listens in a runtime folder of its own, beside the old one, and shares its port. Once both answer, its
+  // socket is hard-linked and renamed over the commands' one and the old loop's own, so a read finds the old loop or
+  // the new one, never no file. The old loop sees its socket taken and lets go of the port (#2415).
+  const begin = (previous?: string) => {
+    const loopRuntime = previous === undefined ? runtime : runtimeDir();
+    const listening = path.join(loopRuntime, 'twilightfactory');
+    const portEnv = port === undefined ? {} : { TF_LOOP_PORT: String(port) };
+    const loop = spawn(cli[0], [...cli.slice(1), 'run'], { cwd, env: { ...loopEnv, ...portEnv, XDG_RUNTIME_DIR: loopRuntime }, stdio: 'ignore' });
+    spawnSync('sh', ['-c', wait, 'sh', listening]);
+    const [file] = existsSync(listening) ? readdirSync(listening).filter(name => name.endsWith('.sock')) : [];
+    if (file === undefined) {
+      return { loop, socket: undefined };
+    }
+    const socket = path.join(listening, file);
+    port ??= portFor(socket);
+    waitForListeners(port, `-ge ${previous === undefined ? 1 : 2}`);
+    swapIn(socket, [path.join(sockets, file), previous]);
+    if (previous !== undefined) {
+      waitForListeners(port, '-le 1');
+    }
+    return { loop, socket };
+  };
   const running = [begin()];
   onTestFinished(() => {
-    for (const loop of running) {
+    for (const { loop } of running) {
       loop.kill('SIGKILL');
     }
   });
-  // Synchronous, so a sync caller can wait too. The socket needs only git, not the proxy this blocks.
-  const wait = 'for _ in $(seq 150); do ls "$1"/*.sock >/dev/null 2>&1 && exit 0; sleep 0.1; done; exit 1';
-  spawnSync('sh', ['-c', wait, 'sh', sockets]);
   // The loop reads the state only when its own hourly watch sees GitHub change, and a screen's read sends nothing
   // (#1391). So a spec that changes GitHub starts a new loop, which reads the fixture the spec switched to. The old one
   // lives on a while, so a read the mod already sent it still gets its answer.
   // The old one takes back no socket (TF_OWN_SOCKET_MS), or it could win it from the new one (#2298).
   const restart = () => {
     const old = running.at(-1);
-    for (const file of readdirSync(sockets)) {
-      if (file.endsWith('.sock')) {
-        rmSync(path.join(sockets, file));
-      }
-    }
-    running.push(begin());
-    spawnSync('sh', ['-c', wait, 'sh', sockets]);
-    setTimeout(() => old?.kill('SIGKILL'), 10_000).unref();
+    running.push(begin(old?.socket));
+    setTimeout(() => old?.loop.kill('SIGKILL'), 10_000).unref();
   };
   restarts.set(spec.id, restart);
   if (env.TF_JOURNAL !== undefined) {
@@ -254,12 +273,27 @@ const proxyRequests = async () => {
   return { log: session.id, next: session.next };
 };
 
-const helpers = { cli, gitRepo, proxyEnv, proxySession, startTf, waitForStatus, requestLog, proxyRequests, startLoop, loopLog, githubChanged, runtimeDir };
+const helpers = {
+  cli,
+  gitRepo,
+  originRepo: origins.originRepo,
+  proxyEnv,
+  proxySession,
+  startTf,
+  waitForStatus,
+  requestLog,
+  proxyRequests,
+  startLoop,
+  loopLog,
+  githubChanged,
+  runtimeDir,
+};
 Object.assign(globalThis, helpers);
 
 declare global {
   var cli: typeof helpers.cli;
   var gitRepo: typeof helpers.gitRepo;
+  var originRepo: typeof helpers.originRepo;
   var proxyEnv: typeof helpers.proxyEnv;
   var proxySession: typeof helpers.proxySession;
   var startTf: typeof helpers.startTf;
