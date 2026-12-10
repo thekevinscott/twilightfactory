@@ -1,0 +1,9 @@
+target = "file"
+commit = "77784c4e"
+file = "packages/twilight-factory/review-site/system.js"
+line = 33
+column = 1
+level = 3
+comment = "The review site's main card now shows main's state as the pane does: failing, tests running, fixing and so on (#2408). When the loop can't read main's state, the card shows only the name main, with no state under it. Flagged because that choice was made without you: before, it always said passing. If it is wrong, a failed read hides main's state instead of saying it is unknown. Nothing to check unless you want a word there."
+source = "issue #2408"
+created = 2026-12-10T02:31:37Z
