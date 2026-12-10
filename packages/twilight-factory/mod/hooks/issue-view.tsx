@@ -8,8 +8,8 @@ import { type AgentLog, issueView, startable, tabs } from './issue';
 import { owns } from './live-marks';
 import { PANE, resize, session } from './pane';
 import type { Render$, Ui } from './pane';
-import { closeReview } from './review';
-import { reviewView } from './review-view';
+import { closeReview, copyReview } from './review';
+import { REVIEW_ROW, reviewView } from './review-view';
 import { isSettingInput } from './settings';
 import { issueWorktree } from './worktree';
 import type { Opened, Review, Snapshot, Tab } from '../types';
@@ -129,10 +129,24 @@ export async function openedIssue($: Render$, ui: Ui, shown: Snapshot, shownIssu
 
 // The review or an opened issue take the pane over until back, as tf's own take its window: a pane opened
 // from a press here would open behind this one. `start` is the issue its start agent would start, for the a key.
-export async function takeover($: Render$, ui: Ui, shown: Snapshot, columns: number): Promise<{ element: JSX.Element; start?: number } | undefined> {
+// `row` is the review's buttons in drawn order, which left and right walk.
+export async function takeover(
+  $: Render$,
+  ui: Ui,
+  shown: Snapshot,
+  columns: number,
+): Promise<{ element: JSX.Element; start?: number; row?: string[] } | undefined> {
   const shownReview = await read($, review);
   if (shownReview.open) {
-    return { element: reviewView(ui, shownReview.url, () => closeReview($)) };
+    return {
+      element: reviewView(
+        ui,
+        shownReview.url,
+        () => closeReview($),
+        () => copyReview($, shownReview.url),
+      ),
+      row: REVIEW_ROW,
+    };
   }
   const shownIssue = await read($, opened);
   return shownIssue.number === 0 ? undefined : openedIssue($, ui, shown, shownIssue, columns);

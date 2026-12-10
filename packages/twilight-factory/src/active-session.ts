@@ -79,6 +79,9 @@ const mayWrite = async (repo: string, req: IncomingMessage) => {
   return key !== undefined && cookies(req.headers.cookie).some(value => sameKey(value, key));
 };
 
+// The review view's link wraps in its column, so a click on it opens the plain address with no key (#2736).
+const NO_KEY = "press copy link in tf's review view in Claude Code, then open the link it copies";
+
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 // The snapshot with the warnings only its answer knows ahead of the ones it was built with.
@@ -339,7 +342,7 @@ export const serveActiveSession = (repo: string, reads?: LoopReads, { buildMs = 
         );
       }
       if (!fromSocket && req.method !== 'GET' && !(await mayWrite(repo, req))) {
-        return reply(403, { error: 'open the review site from the URL tf prints to act on it' });
+        return reply(403, { error: NO_KEY });
       }
       return handler(req, res);
     };
