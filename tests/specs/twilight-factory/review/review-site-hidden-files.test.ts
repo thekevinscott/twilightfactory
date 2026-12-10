@@ -1,6 +1,7 @@
 /**
  * A card's diff hides hidden files, any path with a segment that starts with `.`, such as a flag's
- * `comment.toml` under `.tf/review/` (#1932). A "show hidden files" toggle at the top of the page brings them back.
+ * `comment.toml` under `.tf/review/` (#1932). A toggle inside the card's collapsed evidence, named for the paths it
+ * shows, such as `.tf/` and `.github/`, brings them back (#2586).
  */
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
@@ -45,12 +46,21 @@ test('A card hides hidden files in its diff unless asked to show them', async ()
   expect(shown).toContain('src/.hidden/b.ts');
 });
 
-/** The toggle sits at the top of the page, where it is found before the cards. */
-test('The review page has a show hidden files toggle at the top', () => {
+/** The toggle sits with the diff it changes, inside the card's evidence, not at the top of the page (#2586). */
+test("The hidden files toggle sits inside a card's evidence and names the paths it shows", async () => {
+  const card = await loadCard();
+  expect(card).toBeTypeOf('function');
+  if (card === undefined) {
+    return;
+  }
+
+  const shown = card(review, files);
+  const evidence = shown.search(/<details[^>]*>\s*<summary>[^<]*evidence/i);
+  const toggle = shown.search(/<input[^>]*type="checkbox"[^>]*data-show-hidden/);
+  expect(evidence).toBeGreaterThan(-1);
+  expect(toggle).toBeGreaterThan(evidence);
+  expect(shown).toMatch(/data-show-hidden[^>]*\/>[^<]*\.tf\/[^<]*\.github\//);
+
   const page = readFileSync(new URL('index.html', site), 'utf8');
-  const main = page.indexOf('<main');
-  const toggle = page.search(/<input[^>]*type="checkbox"[^>]*data-show-hidden/);
-  expect(toggle).toBeGreaterThan(-1);
-  expect(toggle).toBeLessThan(main);
-  expect(page).toMatch(/show hidden files/i);
+  expect(page).not.toMatch(/data-show-hidden/);
 });
