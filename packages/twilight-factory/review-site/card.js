@@ -20,7 +20,7 @@ const sourceLink = review => {
 
 const filePath = file => file.split('/').map(encodeURIComponent).join('/');
 
-const commitNamed = review => commitLink(review, review.subject ? escapeHtml(review.subject) : short(review.commit));
+const commitNamed = review => commitLink(review, review.subject ? escapeHtml(review.subject) : 'its commit');
 
 const pullRequest = review => {
   if (review.pr) {
@@ -46,16 +46,27 @@ const TARGETS = {
 const subject = review =>
   `<span class="subject">${Object.hasOwn(TARGETS, review.target ?? '') ? TARGETS[review.target](review) : escapeHtml(review.target ?? 'unknown target')}</span>`;
 
-const meta = review =>
-  [
-    `<span class="stamp" title="level ${Number(review.level)}">L${Number(review.level)}</span>`,
-    review.source && sourceLink(review),
-    review.created && when(review.created),
-    review.commit && commitLink(review, short(review.commit)),
-    subject(review),
-  ]
+// The flag levels as AGENTS.md defines them.
+const LEVELS = [
+  'changes a state machine or stored state',
+  'could break tf or lose work',
+  'a guess made without Kevin',
+  'a workaround, a shortcut or a known gap',
+  'minor, for the record',
+];
+
+const meta = review => {
+  const level = Number(review.level);
+  const meaning = LEVELS[level] && `<span class="meaning">${LEVELS[level]}</span>`;
+  return [`<span class="stamp">L${level}</span>`, meaning, review.source && `from ${sourceLink(review)}`, subject(review)]
     .filter(Boolean)
     .join(' <span class="sep">·</span> ');
+};
+
+const filed = review => {
+  const parts = [review.created && `filed ${when(review.created)}`, review.commit && `commit ${commitLink(review, short(review.commit))}`].filter(Boolean);
+  return parts.length > 0 ? `<details class="evidence"><summary>Filed and commit</summary><p>${parts.join(' <span class="sep">·</span> ')}</p></details>` : '';
+};
 
 // `siblings` are the unmarked flags from this flag's pull request, itself included (#2592).
 const markAll = siblings =>
@@ -118,7 +129,7 @@ const evidence = (review, files, merge, options) => {
     return '';
   }
   const full = options.full === true;
-  return `<details class="evidence" data-keep="evidence"${options.evidence ? ' open' : ''}>
+  return `<details class="evidence-diff" data-keep="evidence"${options.evidence ? ' open' : ''}>
   <summary>Evidence: the diff</summary>
   ${ownCommitOnly(review, files, merge)}
   <p class="evidence-controls">${fullToggle(full)}${hiddenToggle(options.showHidden === true)}</p>
@@ -129,8 +140,8 @@ const evidence = (review, files, merge, options) => {
 // What the card is about: the pull request the flag came from, else its commit, else who filed it.
 const title = (review, merged) => review.pr?.title || merged?.title || review.subject || review.source || 'Flag';
 
-// One flag, top-down: what it is about, the comment, the actions, then the evidence and the pull request's body,
-// both folded. A non-array second argument is the merged pull request.
+// One flag, top-down: what it is about, the comment, the actions, then when it was filed, the evidence and the pull
+// request's body, all folded. A non-array second argument is the merged pull request.
 export const card = (flagged, second, merge = null, mergedPr = null, options = {}) => {
   const [files, merged] = Array.isArray(second) ? [second, mergedPr] : [[], second ?? null];
   const review = titled(flagged, merged);
@@ -143,6 +154,7 @@ export const card = (flagged, second, merge = null, mergedPr = null, options = {
   <div class="body">${local(review, review.html)}</div>
   ${review.images.length > 0 ? `<div class="images">${review.images.map(name => image(review, name)).join('')}</div>` : ''}
   <p class="actions">${status(review, options.siblings)}</p>
+  ${filed(review)}
   ${evidence(review, files, merge, options)}
   ${pull(review, merged, options.pullRequest === true)}
 </article>`;
