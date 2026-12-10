@@ -176,37 +176,55 @@ const buildFailure = (error: unknown) => {
   return [...lines(stderr), ...lines(stdout)].find(line => /\berror\b/i.test(line)) ?? lines(stderr).at(-1) ?? lines(stdout).at(-1) ?? failure(error);
 };
 
-let building = false;
-// True while after_pull runs: its build changes tf's code a package at a time (#1174).
-export const afterPullRunning = () => building;
+let building = 0;
+// True while after_pull runs or waits to: its build changes tf's code a package at a time (#1174).
+export const afterPullRunning = () => building > 0;
+
+// Builds queue apart from git writes, so a train tick's fetches don't wait minutes on one (#2261).
+let builds: Promise<unknown> = Promise.resolve();
+const oneBuildAtATime = <T>(task: () => Promise<T>): Promise<T> => {
+  const next = builds.then(task, task);
+  builds = next.catch(() => null);
+  return next;
+};
 
 const afterPull = async (cwd: string): Promise<{ line: string; built: boolean } | undefined> => {
   const command = (await loadConfig(cwd).catch(() => undefined))?.after_pull;
   if (!command) {
     return undefined;
   }
-  building = true;
+  building += 1;
   try {
-    await promisify(execFile)('sh', ['-c', command], { cwd: await git(cwd, 'rev-parse', '--show-toplevel') });
+    await oneBuildAtATime(async () => promisify(execFile)('sh', ['-c', command], { cwd: await git(cwd, 'rev-parse', '--show-toplevel') }));
   } catch (error) {
     return { line: `after_pull failed: ${buildFailure(error)}`, built: false };
   } finally {
-    building = false;
+    building -= 1;
   }
   return { line: `ran after_pull: ${command}`, built: true };
 };
 
 // Fast-forwards the checkout tf runs from. `lines` are the ones to show, none when main was already current.
 // `built` says after_pull ran and finished, so tf's code on disk is whole again (#464).
-export const pullMain = (cwd: string): Promise<{ lines: string[]; built: boolean }> =>
+export const pullMain = async (cwd: string): Promise<{ lines: string[]; built: boolean }> => {
+  const pull = await fastForwardMain(cwd);
+  if (!pull.pulled) {
+    return { lines: pull.lines, built: false };
+  }
+  const ran = await afterPull(cwd);
+  return ran ? { lines: [pull.pulled, ran.line], built: ran.built } : { lines: [pull.pulled], built: false };
+};
+
+// Only the git part of a pull holds the queue; after_pull runs once it is done (#2261).
+const fastForwardMain = (cwd: string): Promise<{ lines: string[]; pulled?: string }> =>
   serially(async () => {
     const branch = await git(cwd, 'rev-parse', '--abbrev-ref', 'HEAD');
     if (branch !== 'main') {
-      return { lines: [`did not pull main: the checkout is on ${branch}`], built: false };
+      return { lines: [`did not pull main: the checkout is on ${branch}`] };
     }
     const before = await git(cwd, 'rev-parse', 'HEAD');
     if (!(await git(cwd, 'config', 'branch.main.merge').catch(() => ''))) {
-      return { lines: ['did not pull main: There is no tracking information for main'], built: false };
+      return { lines: ['did not pull main: There is no tracking information for main'] };
     }
     // A local edit doesn't block the pull: git refuses only when the incoming commits touch an edited file (#1742).
     // Merges the upstream ref, not FETCH_HEAD, which overlapping fetches can fill with several heads (#732).
@@ -214,14 +232,12 @@ export const pullMain = (cwd: string): Promise<{ lines: string[]; built: boolean
       await git(cwd, 'fetch', '--quiet', '--no-write-fetch-head');
       await git(cwd, 'merge', '--ff-only', '--quiet', '@{upstream}');
     } catch (error) {
-      return { lines: [`did not pull main: ${failure(error)}`], built: false };
+      return { lines: [`did not pull main: ${failure(error)}`] };
     }
     if ((await git(cwd, 'rev-parse', 'HEAD')) === before) {
-      return { lines: [], built: false };
+      return { lines: [] };
     }
-    const pulled = `pulled main to ${await git(cwd, 'rev-parse', '--short', 'HEAD')}`;
-    const ran = await afterPull(cwd);
-    return ran ? { lines: [pulled, ran.line], built: ran.built } : { lines: [pulled], built: false };
+    return { lines: [], pulled: `pulled main to ${await git(cwd, 'rev-parse', '--short', 'HEAD')}` };
   });
 
 // tf pulls main within a minute or two of a merge, so main still behind origin/main past this means the pull failed.

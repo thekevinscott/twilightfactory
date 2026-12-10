@@ -225,8 +225,8 @@ export const trainsOn = (cwd: string) =>
   );
 
 // The release the button offers, cut only while it is still the one offered: main may have moved since.
-export const cutRelease = async (cwd: string, sha: string) => {
-  const { github, repo } = await signedIn(cwd);
+export const cutRelease = async (cwd: string, sha: string, connect: typeof signedIn = signedIn) => {
+  const { github, repo } = await connect(cwd);
   const candidate = await gh.releaseCandidate(github, repo, undefined, undefined, await trainsOn(cwd));
   if (!isDue(candidate) || candidate.sha !== sha) {
     throw new Error(`no release due at ${sha.slice(0, 7)}`);

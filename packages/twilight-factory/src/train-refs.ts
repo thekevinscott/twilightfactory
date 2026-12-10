@@ -2,6 +2,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import * as gh from 'twilight-gh';
 import { FIX_TRAIN_PREFIX, type FixTrainInput } from './fix-train.js';
+import { serially } from './worktrees.js';
 
 // Git refs and GitHub runs that the train tick and the system view read.
 
@@ -29,21 +30,28 @@ export const hasRef = (cwd: string, ref: string) =>
   );
 
 // Main, train and the fix trains in one fetch, so a deleted fix train drops out of the suspects; then the open heads.
+// Queued with tf's other git writes, so it never races the pull of main on a ref lock (#2239).
 // GitHub can list a pull request before its head ref exists (#2238): on a failed fetch, each head is fetched alone and
 // the ones missing are left out, for a later tick.
-export const fetchRefs = async (cwd: string, pulls: number[]): Promise<Set<number>> => {
-  await git(cwd, 'fetch', '-q', '--prune', 'origin', `+refs/heads/main:${MAIN}`, `+refs/heads/${TRAIN_BRANCH}*:${TRAIN}*`);
-  const fetch = (numbers: number[]) =>
-    git(cwd, 'fetch', '-q', 'origin', ...numbers.map(number => `refs/pull/${number}/head`)).then(
-      () => true,
-      () => false,
-    );
-  if (pulls.length === 0 || (await fetch(pulls))) {
-    return new Set(pulls);
-  }
-  const fetched = await Promise.all(pulls.map(number => fetch([number])));
-  return new Set(pulls.filter((_, index) => fetched[index]));
-};
+export const fetchRefs = (cwd: string, pulls: number[]): Promise<Set<number>> =>
+  serially(async () => {
+    await git(cwd, 'fetch', '-q', '--prune', 'origin', `+refs/heads/main:${MAIN}`, `+refs/heads/${TRAIN_BRANCH}*:${TRAIN}*`);
+    const fetch = (numbers: number[]) =>
+      git(cwd, 'fetch', '-q', 'origin', ...numbers.map(number => `refs/pull/${number}/head`)).then(
+        () => true,
+        () => false,
+      );
+    if (pulls.length === 0 || (await fetch(pulls))) {
+      return new Set(pulls);
+    }
+    const fetched = new Set<number>();
+    for (const number of pulls) {
+      if (await fetch([number])) {
+        fetched.add(number);
+      }
+    }
+    return fetched;
+  });
 
 const isTrainHead = (head: string) => head === TRAIN_BRANCH || head.startsWith(FIX_TRAIN_PREFIX);
 

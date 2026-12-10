@@ -97,6 +97,19 @@ program
   });
 
 program
+  .command('fork <pullRequest>')
+  .description('start a fix train with only this pull request, built on main, and take it off the regular train')
+  .action(async (pullRequest: string) => {
+    const [{ signedIn }, { forkTrain }] = await Promise.all([import('./state.js'), import('./train.js')]);
+    try {
+      await forkTrain({ cwd: process.cwd(), ...(await signedIn(process.cwd())) }, Number(pullRequest));
+    } catch (error) {
+      process.stderr.write(`tf: couldn't fork #${pullRequest}: ${error instanceof Error ? error.message : String(error)}\n`);
+      process.exitCode = 1;
+    }
+  });
+
+program
   .command('claim <issue>')
   .description('add claim to an issue, so tf starts its agents')
   .option('--started', 'its agent is already running, so tf starts no other')
