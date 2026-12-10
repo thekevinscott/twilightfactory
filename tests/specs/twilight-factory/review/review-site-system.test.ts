@@ -282,9 +282,10 @@ test("A running train's step and specs count come from gh's watch, with no jobs 
     });
     write(dir, `${repo}/commits/${train}/check-runs.headers.json`, { etag: '"checks-1"' });
   };
+  // gh watches a running train each minute; the spec's loop watches it as often as it polls pull requests.
   const env = startLoop(
     cwd,
-    { ...process.env, ...proxyEnv(fixture(run(train, 'in_progress', null), progress), log), GH_TOKEN: 'gho_review' },
+    { ...process.env, ...proxyEnv(fixture(run(train, 'in_progress', null), progress), log), GH_TOKEN: 'gho_review', TF_TRAIN_RUN_MS: '300' },
     { watch: '300' },
   );
   const url = await serve(cwd, env);
