@@ -100,9 +100,7 @@ const visit = async (url: string) => {
         .replaceAll('/api/files/', 'F:')
         .replace(/\?parentOrigin[^ ]*/g, '');
     });
-    probes.push(
-      `VISIT ${Math.round(took)} loaded-at ${Math.round(await page.evaluate(() => performance.getEntriesByType('navigation')[0]?.duration ?? 0))}\n${timings}`,
-    );
+    probes.push(`V${Math.round(took)} ${timings}`);
     await page.locator('.explorer-folders-view').getByRole('treeitem', { name: 'docs', exact: true }).waitFor();
     return Math.round(took);
   } finally {
