@@ -1,0 +1,6 @@
+target = "pr"
+commit = "0904ce5e"
+level = 2
+comment = "Merging main into this PR, the mod pane's keys spec (new on main) now opens the mod tab at /mod/ instead of the review page, since the mod pane is its own tab here (#2182) and is hidden on the review tab. The system view's pan-and-zoom canvas from main now sits inside the system tab, and its sizing rules were moved from the old system page to that tab. Flagged because an existing spec's page changed to fit #2182. If wrong, the keys spec would pass on a page Kevin doesn't use. Check that the mod tab answers the arrow keys from the chat prompt, and that the system tab pans and zooms."
+source = "pr #2195"
+created = 2026-12-09T17:23:22Z

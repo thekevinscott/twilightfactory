@@ -1,4 +1,5 @@
 import { escapeHtml } from '/html.js';
+import { animate, snapshot, still } from './system-motion.js';
 
 const NO_RIDERS = 'No open pull request rides it.';
 const NO_TRAIN = 'No train is open.';
@@ -11,30 +12,46 @@ const span = (name, text) => `<span class="${name}">${escapeHtml(text)}</span>`;
 
 const link = (url, inner, name = '') => `<a class="${name}" href="${escapeHtml(url)}" target="_blank" rel="noreferrer">${inner}</a>`;
 
-const cell = ({ number, title, url, culprit, reason }) => {
-  const parts = [link(url, [span('number', numbered(number)), span('title', title)].join(' '))];
+// Bubbles drift out of step, each by its own number, so the queue never moves as one.
+const DRIFT_STEPS = 7;
+const DRIFT_STEP_S = 0.9;
+
+// A circle: its issue's number over its pull request's, with the title and why it waits in the hover (#2213).
+const cell = ({ number, title, url, issue, culprit, reason }) => {
+  const parts = issue ? [link(issue.url, escapeHtml(numbered(issue.number)), 'issue')] : [];
+  parts.push(link(url, [span('number', numbered(number)), span('title', title)].join(' '), 'pull'));
   if (culprit) {
     parts.push(span('mark', 'culprit'));
   }
   if (reason) {
     parts.push(span('reason', reason));
   }
-  return `<li class="${culprit ? 'cell culprit' : 'cell'}">${parts.join('')}</li>`;
+  const names = ['cell', issue ? 'paired' : '', culprit ? 'culprit' : ''].filter(Boolean).join(' ');
+  const hint = [title, reason].filter(Boolean).join(': ');
+  const drift = `--drift: -${(number % DRIFT_STEPS) * DRIFT_STEP_S}s`;
+  return `<li class="${names}" data-pull="${number}" title="${escapeHtml(hint)}" style="${drift}">${parts.join('')}</li>`;
 };
 
 const cells = list => `<ul class="riders">${list.map(cell).join('')}</ul>`;
 
 const lane = ({ branch, number, url, state, riders }) => {
-  const header = [link(url, escapeHtml(branch), 'branch'), span('pull', numbered(number)), span('state', state)].join(' ');
+  const run = `<span class="run">Train tests ${span('state', state)}</span>`;
+  const header = [link(url, escapeHtml(branch), 'branch'), span('pull', numbered(number)), run].join(' ');
   const body = riders.length > 0 ? cells(riders) : empty(NO_RIDERS);
-  return `<section class="lane" data-branch="${escapeHtml(branch)}" data-state="${escapeHtml(state)}"><header>${header}</header>${body}</section>`;
+  return `<section class="lane" data-branch="${escapeHtml(branch)}" data-pull="${number}" data-state="${escapeHtml(state)}"><header>${header}</header>${body}</section>`;
 };
 
+// Under trains only a green batch moves main, so tf shows it as passing (#1924).
+const MAIN = `<section class="main"><h2>main</h2><p>${span('health', 'passing')}</p></section>`;
+
+// Columns are placed by the stylesheet: queued, trains, main left to right (#2210).
 export const systemView = ({ lanes, apart }) => {
-  const shown = lanes.length > 0 ? lanes.map(lane) : [empty(NO_TRAIN)];
+  const trains = lanes.length > 0 ? lanes.map(lane).join('') : empty(NO_TRAIN);
+  const shown = [`<div class="trains">${trains}</div>`];
   if (apart.length > 0) {
-    shown.push(`<section class="apart"><h2>On no train</h2>${cells(apart)}</section>`);
+    shown.push(`<section class="apart"><h2>Queued</h2>${cells(apart)}</section>`);
   }
+  shown.push(MAIN);
   return shown.join('');
 };
 
@@ -125,4 +142,36 @@ export const mountCanvas = view => {
   view.addEventListener('pointercancel', release);
   draw();
   return canvas;
+};
+
+// The loop answers from what it holds, so a poll sends nothing to GitHub.
+export const mountSystem = (view, { pollMs = 3000 } = {}) => {
+  const main = mountCanvas(view);
+  // An unchanged answer leaves the DOM alone, so a poll never detaches the elements a reader or a test is holding.
+  let drawn;
+  const show = text => {
+    drawn = undefined;
+    main.replaceChildren(Object.assign(document.createElement('p'), { className: 'empty', textContent: text }));
+  };
+  const load = async () => {
+    const answer = await fetch('/api/system');
+    const body = await answer.json();
+    if (!answer.ok) {
+      throw new Error(body.error ?? `the system view answered ${answer.status}`);
+    }
+    const html = systemView(body);
+    if (html !== drawn) {
+      const before = drawn === undefined || still() ? undefined : snapshot(main);
+      main.innerHTML = html;
+      drawn = html;
+      if (before) {
+        animate(main, before);
+      }
+    }
+  };
+  const poll = () =>
+    load()
+      .catch(error => show(error.message))
+      .finally(() => setTimeout(poll, pollMs));
+  poll();
 };

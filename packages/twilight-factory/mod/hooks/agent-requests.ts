@@ -7,7 +7,7 @@ import { eachLine } from './notices';
 import { clearStarting, markStarting, refreshAgents } from './pane';
 import { claudePid, refusal } from './session';
 import { workerType } from './worker';
-import { dropPid, markRefused, markWorking, parse } from './state-file';
+import { clearAsking, dropPid, markAsking, markRefused, markWorking, parse } from './state-file';
 
 // tf's START_AGENT and STOP_AGENT, printed by `tf run` (src/agent-requests.ts, #805). A scheduled agent has a name (#1125).
 type Start = ({ kind: 'issue' | 'pr'; number: number } | { kind: 'agent'; name: string; model?: string }) & { dir: string; stateFile: string; seen?: string };
@@ -53,12 +53,19 @@ async function spawn($: EngineInterface, cwd: string, request: Start, name: stri
   return agentId;
 }
 
-// The task's read of GitHub can take seconds, so the row shows the agent from the ask on (#1334).
+// The task's read of GitHub can take seconds, so the row shows the agent from the ask on (#1334), and so does the
+// browser's, from the state file (#2283). A started subagent's mark goes when its state file says working.
 async function spawnShown($: EngineInterface, cwd: string, request: Start, name: string) {
   await markStarting($, { id: `starting:${name}`, description: name, cwd: request.dir });
+  await markAsking($, request.stateFile);
+  let agentId: string | undefined;
   try {
-    return await spawn($, cwd, request, name);
+    agentId = await spawn($, cwd, request, name);
+    return agentId;
   } finally {
+    if (!agentId) {
+      await clearAsking($, request.stateFile);
+    }
     await clearStarting($, name);
   }
 }

@@ -16,7 +16,7 @@ const line = (key: string) => {
 
 // GitHub sometimes stalls an answer, and undici waits five minutes for it. A line holds no slot that long: every write
 // in the process waited behind one, so finished agents' pull requests opened minutes late (#1842).
-const stallMs = () => Number(process.env.TF_GITHUB_STALL_MS) || 30_000;
+export const stallMs = () => Number(process.env.TF_GITHUB_STALL_MS) || 30_000;
 
 // A read someone waits on (`paced: false`) skips that line. A background client's queries keep a line of their own,
 // so the loop's sweep over every worktree doesn't hold up an agent's PR by half a minute (#1324).

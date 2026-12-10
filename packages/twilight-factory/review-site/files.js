@@ -1,13 +1,17 @@
-import { getService, IEditorService, initialize } from '@codingame/monaco-vscode-api';
-import { Event } from '@codingame/monaco-vscode-api/vscode/vs/base/common/event';
+import { getService, IEditorService, ITextModelService, IWebviewService, initialize } from '@codingame/monaco-vscode-api';
+import { Emitter, Event } from '@codingame/monaco-vscode-api/vscode/vs/base/common/event';
+import { StringSHA1 } from '@codingame/monaco-vscode-api/vscode/vs/base/common/hash';
 import { Disposable } from '@codingame/monaco-vscode-api/vscode/vs/base/common/lifecycle';
+import { FileAccess } from '@codingame/monaco-vscode-api/vscode/vs/base/common/network';
 import { URI } from '@codingame/monaco-vscode-api/vscode/vs/base/common/uri';
+import { decodeAuthority } from '@codingame/monaco-vscode-api/vscode/vs/workbench/contrib/webview/common/webview';
 import EditorWorker from '@codingame/monaco-vscode-api/workers/editor.worker?worker';
 import extensionHostWorker from '@codingame/monaco-vscode-api/workers/extensionHost.worker?worker&url';
 import getConfiguration, { initUserConfiguration } from '@codingame/monaco-vscode-configuration-service-override';
 import getExplorer from '@codingame/monaco-vscode-explorer-service-override';
 import getExtensions from '@codingame/monaco-vscode-extensions-service-override';
 import {
+  FileChangeType,
   FilePermission,
   FileSystemProviderCapabilities,
   FileSystemProviderError,
@@ -47,26 +51,79 @@ globalThis.MonacoEnvironment = {
   getWorkerOptions: (_id, label) => (label === EXTENSION_HOST ? { type: 'module' } : undefined),
 };
 
+// Plain http on any host but localhost is no secure context, so the browser hides crypto.subtle and service workers,
+// and VS Code starts neither its extension host nor a webview: markdown showed blank (#2264). VS Code hashes only to
+// name an origin, which SHA-1 does as well as SHA-256.
+const insecure = !globalThis.isSecureContext;
+if (insecure && !globalThis.crypto.subtle) {
+  const digest = async (_algorithm, data) => {
+    const sha = new StringSHA1();
+    sha.update(new TextDecoder().decode(data));
+    return Uint8Array.from(sha.digest().match(/../g), byte => Number.parseInt(byte, 16)).buffer;
+  };
+  Object.defineProperty(globalThis.crypto, 'subtle', { value: { digest } });
+}
+
+// With no service worker to answer a webview's resource URLs, it loads the extension's files, such as the markdown
+// preview's script, from where this server serves them.
+const WEBVIEW_RESOURCE = /https:\/\/(?<scheme>[a-z][\w.-]*)(?:\+|%2B)(?<authority>[\w-]*)\.vscode-resource\.vscode-cdn\.net(?<path>\/[^"'\s?#]*)/g;
+const servedUrl = (url, ...rest) => {
+  const { scheme, authority, path } = rest.at(-1);
+  const served = FileAccess.uriToBrowserUri(URI.from({ scheme, authority: decodeAuthority(authority), path: URI.parse(`x:${path}`).path }));
+  return served.scheme === 'http' || served.scheme === 'https' ? served.toString(true) : url;
+};
+
 const HIDDEN = 'Binary or large file not shown.';
 const encode = path => path.split('/').filter(Boolean).map(encodeURIComponent).join('/');
 
-const entries = new Map();
-const read = path => {
-  if (!entries.has(path)) {
-    const entry = fetch(`/api/files/${encode(path)}`).then(async answer => {
-      if (answer.status === 404) {
-        return null;
-      }
-      const body = await answer.json();
-      if (!answer.ok) {
-        throw new Error(body.error ?? `the file browser answered ${answer.status}`);
-      }
-      return body;
-    });
-    entries.set(path, entry);
+// VS Code reloads a file only when its mtime or size changes, so the mtime stands for the text.
+const version = (text = '') => {
+  let hash = 0;
+  for (const char of text) {
+    hash = (hash * 31 + char.codePointAt(0)) % 2 ** 32;
   }
-  return entries.get(path);
+  return hash;
 };
+
+// VS Code keeps a file's text after its tab closes, until it hears the file changed, so a file whose text moved with
+// main is announced as changed (#2267).
+const changes = new Emitter();
+const versions = new Map();
+const announce = (path, entry) => {
+  if (entry?.kind !== 'blob') {
+    return;
+  }
+  const now = version(entry.text ?? undefined);
+  const before = versions.get(path);
+  versions.set(path, now);
+  if (before !== undefined && before !== now) {
+    changes.fire(path);
+  }
+};
+
+// Main moves under the tab, so answers are shared only while in flight: Refresh asks again (#2267).
+const pending = new Map();
+const read = path => {
+  if (!pending.has(path)) {
+    const entry = fetch(`/api/files/${encode(path)}`)
+      .then(async answer => {
+        if (answer.status === 404) {
+          return null;
+        }
+        const body = await answer.json();
+        if (!answer.ok) {
+          throw new Error(body.error ?? `the file browser answered ${answer.status}`);
+        }
+        announce(path, body);
+        return body;
+      })
+      .finally(() => pending.delete(path));
+    pending.set(path, entry);
+  }
+  return pending.get(path);
+};
+
+const onTab = () => location.pathname.startsWith('/files');
 
 const start = async container => {
   const { repo } = await read('');
@@ -86,18 +143,25 @@ const start = async container => {
     // biome-ignore lint/suspicious/noBitwiseOperators: VS Code's capabilities are bit flags.
     capabilities: FileSystemProviderCapabilities.FileReadWrite | FileSystemProviderCapabilities.PathCaseSensitive | FileSystemProviderCapabilities.Readonly,
     onDidChangeCapabilities: Event.None,
-    onDidChangeFile: Event.None,
+    onDidChangeFile: listener => changes.event(path => listener([{ type: FileChangeType.UPDATED, resource: URI.file(`${root}/${path}`) }])),
     watch: () => Disposable.None,
     stat: async uri => {
       const entry = await found(uri);
       const type = entry.kind === 'tree' ? FileType.Directory : FileType.File;
-      return { type, size: entry.size ?? 0, ctime: 0, mtime: 0, permissions: FilePermission.Readonly };
+      return { type, size: entry.size ?? 0, ctime: 0, mtime: version(entry.text ?? undefined), permissions: FilePermission.Readonly };
     },
-    // A submodule's files live in another repo.
-    readdir: async uri =>
-      (await found(uri)).entries
-        .filter(entry => entry.type !== 'commit')
-        .map(entry => [entry.name, entry.type === 'tree' ? FileType.Directory : FileType.File]),
+    // A folder read again, as on Refresh, reads again the files in it that VS Code has seen.
+    readdir: async uri => {
+      const entry = await found(uri);
+      for (const child of entry.entries) {
+        const path = [repoPath(uri), child.name].filter(Boolean).join('/');
+        if (versions.has(path)) {
+          read(path).catch(() => undefined);
+        }
+      }
+      // A submodule's files live in another repo.
+      return entry.entries.filter(child => child.type !== 'commit').map(child => [child.name, child.type === 'tree' ? FileType.Directory : FileType.File]);
+    },
     readFile: async uri => new TextEncoder().encode((await found(uri)).text ?? HIDDEN),
     writeFile: refuse,
     mkdir: refuse,
@@ -129,13 +193,36 @@ const start = async container => {
     { workspaceProvider: { trusted: true, open: async () => false, workspace: { folderUri: URI.file(root) } } },
   );
 
+  if (insecure) {
+    const webviews = await getService(IWebviewService);
+    const create = webviews.createWebviewElement.bind(webviews);
+    // The service is a lazy proxy that caches each method it hands out, so a plain assignment never reaches callers.
+    Object.defineProperty(webviews, 'createWebviewElement', {
+      value: info => {
+        const webview = create({ ...info, options: { ...info.options, disableServiceWorker: true } });
+        const setHtml = webview.setHtml.bind(webview);
+        webview.setHtml = html => setHtml(html.replace(WEBVIEW_RESOURCE, servedUrl));
+        return webview;
+      },
+    });
+  }
+
   const editors = await getService(IEditorService);
+  const textModels = await getService(ITextModelService);
+  // The markdown preview caches a render by the text's version, which starts over when a closed file reopens, so main's
+  // new text showed the old render. Each opened file's text stays alive instead, and reloads when main moves it (#2267).
+  const held = new Set();
   let following = Disposable.None;
   // The URL names the open file, and its selected lines as GitHub does: #L3 or #L3-L5.
   editors.onDidActiveEditorChange(() => {
     const uri = editors.activeEditor?.resource;
-    if (!(uri && inRepo(uri))) {
+    // The files tab owns the URL only while it is open.
+    if (!(uri && inRepo(uri) && onTab())) {
       return;
+    }
+    if (!held.has(uri.path)) {
+      held.add(uri.path);
+      textModels.createModelReference(uri).catch(() => held.delete(uri.path));
     }
     const address = `/files/${encode(repoPath(uri))}`;
     if (address !== location.pathname) {
@@ -144,7 +231,7 @@ const start = async container => {
     following.dispose();
     following =
       editors.activeTextEditorControl?.onDidChangeCursorSelection?.(({ selection, source }) => {
-        if (source === 'api') {
+        if (source === 'api' || !onTab()) {
           return;
         }
         const { startLineNumber: first, endLineNumber, endColumn } = selection;
@@ -157,6 +244,9 @@ const start = async container => {
 
   // The file the URL names, with the lines its hash names selected.
   const openFromUrl = async () => {
+    if (!onTab()) {
+      return;
+    }
     const opened = location.pathname
       .replace(/^\/files\/?/, '')
       .split('/')

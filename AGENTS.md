@@ -16,6 +16,12 @@ Every feature and fix starts with a failing test.
 
 Work with no behaviour to test, such as docs or a refactor covered by existing specs, says so in one line under `Red:` instead. This is soft: nothing blocks a PR without it.
 
+Specs are black box (#2367):
+
+- Behaviour with no integration spec may be removed later, so everything that exists should have one.
+- Specs go through public APIs only: the `tf` CLI, the mod and its pane, the review site and its `/api`, and tf's effects on GitHub and git. No spec imports a package's internals or calls one of its functions directly.
+- Specs say nothing about how the code is built. A unit test whose behaviour can't be seen from outside gets no spec. Don't rewrite it as an integration test that reaches into a package.
+
 Every spec file and every `describe` and `test` in it carries a leading `/** */` doc comment: what it checks, why it exists, and the issue it came from as `#N`. The file's comment opens the file, before its imports. The docs' internals pages show this prose (#1969), so write it for a reader who doesn't know the code. A new folder under `tests/specs/`, or a package with tests, gets a `README.md` beside them for its area's intro page. `tests/specs/docs/spec-prose.test.ts` fails on any test without one.
 
 Step 2 is the one local run we recommend. Run any other spec on GitHub Actions with `tf test` (#1650), below. It is a recommendation, not a rule: nothing blocks a local run. One local spec run can take minutes, and a fixer that ran fifteen in a row spent most of its hour on them (#1692). Never run the full suite locally: CI is the source of truth, and speed and memory numbers are only accurate there.
@@ -46,7 +52,7 @@ A PR that modifies or deletes an existing file under `tests/specs/` must link th
 
 ## Pull requests
 
-This repository merges by train (`merge = "train"` in `.twilightfactory.toml`, #1798). A pull request never lands on its own. tf merges the head of each open pull request into a `train` branch built from `main`, and opens one pull request from `train` into `main` with auto-merge on (`packages/state-machines/train/README.md`). `main` moves only when that batch passes its "Train tests" check, so it lands with a merge commit only on a green batch. A pull request opened or pushed while a train is testing waits for the next one.
+This repository merges by train (`merge = "train"` in `.twilightfactory.toml`, #1798). A pull request never lands on its own. tf merges the head of each open pull request into a `train` branch built from `main`, and opens one pull request from `train` into `main` with auto-merge on (`packages/state-machines/train/README.md`). `main` moves only when that batch passes its "Train tests" check, so it lands with a merge commit only on a green batch. A pull request opened or pushed while a train is testing waits for the next one, until three wait or one has waited 30 minutes: then they start another train from `main` (#2217).
 
 A train that fails doesn't land. tf splits its pull requests into two fix trains, `train-fix-<N>`, each tested with its own pull request into `main`. A half that passes lands. A half that fails splits again, until a fix train holds one pull request: the culprit. tf starts the culprit's pull-request agent with the failing tests and their messages from that run, so it can check its fix with `tf test`. Once it pushes, it rides the regular train again (#1805).
 
@@ -115,7 +121,7 @@ These move to the READMEs of the packages under `packages/state-machines/` (#770
 
 No pull request waits on Kevin, a state machine change included. It opens ready and rides a train like any other. Kevin reviews ad hoc, after the merge, and his feedback becomes new issues.
 
-- Keep a machine change small: the machine's diff, its unit test and its doc, so it reads in one sitting when he gets to it. Land fetchers, fixtures, prompts and display in their own PRs.
+- Keep a machine change small: the machine's diff, its integration spec under `tests/specs/` and its doc, so it reads in one sitting when he gets to it. Land fetchers, fixtures, prompts and display in their own PRs.
 - tf opens the PR body with your first commit's body. Start it with one short paragraph on what Kevin will see tf do differently. Write it from what he sees: no state names or machine inputs, and say it once. tf adds Before and After diagrams of each changed machine itself.
 - Good: "tf starts an agent on every open issue by itself when auto-pickup is on, except ones labeled `icebox`. With auto-pickup off, you still add `claim` to start one."
 - Bad: "The issue machine gains one input, the auto-pickup setting. An open, non-epic issue without claim used to WAIT; now it goes to AGENT when auto-pickup is on." It names states and inputs, and a second paragraph that says it again makes it worse.

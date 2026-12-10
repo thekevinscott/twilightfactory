@@ -1,0 +1,116 @@
+/**
+ * A spec that says GitHub changed starts a new loop on the new fixture. The screen's reads must reach a loop all the
+ * way through that swap, or the pane draws "tf's loop did not answer" and any spec reading the screen then flakes
+ * (#2410, #2415). The review site reads the loop over its TCP port instead, so the port must not drop either. Past the
+ * old loop's socket check, only the new loop runs (#2180).
+ */
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { readdirSync, readFileSync, readlinkSync } from 'node:fs';
+import path from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { LOOP_HOST, portFor } from '../../../packages/twilight-factory/src/loop-port.ts';
+import { expect, test } from 'vitest';
+
+// Connects to the socket, or to the port when it is a number, every 10ms until its stdin closes, then prints how many
+// connects worked and which failed.
+const PROBE = `
+const net = require('node:net');
+const target = process.argv[1];
+const tally = { ok: 0, failed: [] };
+let open = true;
+process.stdin.on('end', () => { open = false; });
+process.stdin.resume();
+const next = () => {
+  if (!open) {
+    process.stdout.write(JSON.stringify(tally));
+    return;
+  }
+  const socket = /^\\d+$/.test(target) ? net.connect(Number(target), process.argv[2]) : net.connect(target);
+  socket.once('connect', () => { tally.ok += 1; socket.destroy(); setTimeout(next, 10); });
+  socket.once('error', error => { tally.failed.push(error.code); setTimeout(next, 10); });
+};
+next();
+`;
+
+// A loop on the fixture whose open tests run reports progress, and the path of the socket the commands read it on.
+const loopOn = async () => {
+  const cwd = gitRepo();
+  const { log } = await proxyRequests();
+  const env = startLoop(cwd, { ...process.env, ...proxyEnv('state/progress', log), GH_TOKEN: 'gho_state' });
+  const sockets = path.join(env.XDG_RUNTIME_DIR ?? '', 'twilightfactory');
+  const [socket] = readdirSync(sockets).filter(file => file.endsWith('.sock'));
+  return { log, socket: path.join(sockets, socket ?? '') };
+};
+
+// Probes `target` from a process of its own, so the probe runs on while githubChanged blocks this one.
+const probe = (target: string) => {
+  const child = spawn(process.execPath, ['-e', PROBE, target, LOOP_HOST], { stdio: ['pipe', 'pipe', 'ignore'] });
+  let out = '';
+  child.stdout.on('data', chunk => {
+    out += chunk;
+  });
+  const exited = once(child, 'exit');
+  return async () => {
+    child.stdin.end();
+    await exited;
+    return JSON.parse(out) as { ok: number; failed: string[] };
+  };
+};
+
+/** Every connect to the loop's socket while a spec swaps its GitHub fixture finds a loop that answers: no read lands in a gap between the old loop and the new one (#2415). */
+test('A read of the loop during a GitHub refresh always finds a loop', async () => {
+  const { log, socket } = await loopOn();
+  const stop = probe(socket);
+  await sleep(200);
+  githubChanged(log);
+  await sleep(200);
+  const tally = await stop();
+  expect(tally.ok).toBeGreaterThan(0);
+  expect(tally.failed).toEqual([]);
+});
+
+/** The review site reads the loop over the port its socket's path names. Through a GitHub refresh every connect there finds a loop, and the first read after it answers from the new loop's fixture (#2415). */
+test("The loop's port answers through a GitHub refresh, and from the new fixture right after it", async () => {
+  const { log, socket } = await loopOn();
+  const url = `http://${LOOP_HOST}:${portFor(socket)}/state`;
+  const progress = () =>
+    fetch(url)
+      .then(async response => ((await response.json()) as { main: { progress?: unknown } }).main.progress)
+      .catch((error: unknown) => ({ unreachable: String(error) }));
+  expect(await progress()).toMatchObject({ done: 55, total: 200 });
+  const stop = probe(String(portFor(socket)));
+  await sleep(200);
+  proxyEnv('state/progress-none', log);
+  expect(await progress()).toBeUndefined();
+  const tally = await stop();
+  expect(tally.ok).toBeGreaterThan(0);
+  expect(tally.failed).toEqual([]);
+});
+
+// The `tf run` processes working in `cwd`.
+const loopsIn = (cwd: string) =>
+  readdirSync('/proc')
+    .filter(pid => /^\d+$/.test(pid))
+    .filter(pid => {
+      try {
+        return readlinkSync(`/proc/${pid}/cwd`) === cwd && readFileSync(`/proc/${pid}/cmdline`, 'utf8').split('\0').at(-2) === 'run';
+      } catch {
+        return false;
+      }
+    });
+
+/**
+ * The old loop, left running beside the new one, found its socket gone and took the path back before the new loop
+ * listened. The new loop then saw a loop answering and exited, so once the old one was killed the mod's pane said
+ * "tf's loop did not answer" (#2180). Past the old loop's check of its socket, every 5 seconds, the new loop still runs.
+ */
+test('The new loop keeps running once a spec says GitHub changed', async () => {
+  const cwd = gitRepo();
+  const { log } = await proxyRequests();
+  startLoop(cwd, { ...process.env, ...proxyEnv('pr-pane/recent', log), GH_TOKEN: 'gho_harness' });
+  const before = new Set(loopsIn(cwd));
+  githubChanged(log);
+  await sleep(6000);
+  expect(loopsIn(cwd).filter(pid => !before.has(pid))).toHaveLength(1);
+}, 60_000);

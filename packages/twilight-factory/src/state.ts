@@ -13,7 +13,7 @@ import { pausedLine } from './rate-limit.js';
 import { isDue, releaseTag } from './release.js';
 import { appConfigFile, githubToken } from './token.js';
 import { behindOrigin } from './worktrees.js';
-import { type IssueStatus, listedIssue, paneIssues, type TfNote, tfNotes } from './pane-issues.js';
+import { type Blockers, type IssueStatus, listedIssue, paneIssues, type TfNote, tfNotes } from './pane-issues.js';
 import { type Refusal, refusalsOf } from './refusals.js';
 export type { Refusal } from './refusals.js';
 
@@ -41,6 +41,7 @@ export interface SignedIn {
   github: GitHub;
   repo: string;
   main?: Input;
+  blockers?: Blockers;
 }
 
 const asked = (github: GitHub, repo: string, number: number) => gh.issueComments(github, repo, number).then(askedKevin, () => false);
@@ -136,14 +137,14 @@ const release = async (github: GitHub, repo: string, main: Input | undefined, tr
 
 // What tf derives on a refresh, read once and changed by nothing: for a screen that isn't tf's own.
 // A rate limit shows as tf's own pause line in place of main's state.
-export const snapshot = async (cwd: string, { github, repo, main }: SignedIn) => {
+export const snapshot = async (cwd: string, { github, repo, main, blockers }: SignedIn) => {
   const config = await loadConfig(cwd);
   const { warning } = config;
   const trains = config.merge === 'train';
   try {
     const [state, issues, { marks, closers, refusals }, due, notes, behind] = await Promise.all([
       readState(github, repo, main, trains).then(({ run, ...read }) => withProgress(github, repo, run, read)),
-      paneIssues(github, repo).catch((error: unknown) => ({ error: message(error) })),
+      paneIssues(github, repo, blockers).catch((error: unknown) => ({ error: message(error) })),
       issueMarks(github, repo, cwd),
       release(github, repo, main, trains),
       tfNotes(github, repo).catch(() => []),
@@ -225,8 +226,8 @@ export const trainsOn = (cwd: string) =>
   );
 
 // The release the button offers, cut only while it is still the one offered: main may have moved since.
-export const cutRelease = async (cwd: string, sha: string) => {
-  const { github, repo } = await signedIn(cwd);
+export const cutRelease = async (cwd: string, sha: string, connect: typeof signedIn = signedIn) => {
+  const { github, repo } = await connect(cwd);
   const candidate = await gh.releaseCandidate(github, repo, undefined, undefined, await trainsOn(cwd));
   if (!isDue(candidate) || candidate.sha !== sha) {
     throw new Error(`no release due at ${sha.slice(0, 7)}`);

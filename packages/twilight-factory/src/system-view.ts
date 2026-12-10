@@ -1,7 +1,9 @@
 import * as gh from 'twilight-gh';
-import { FIX_TRAIN_PREFIX, fixTrainState, TRAIN_WORKFLOW } from './fix-train.js';
+import { branchIssue } from './agent-worktree.js';
+import { FIX_TRAIN_PREFIX, fixTrainState } from './fix-train.js';
+import { fixTrainInput } from './fix-train-input.js';
 import { leftOutHeads } from './train.js';
-import { hasRef, isAncestor, isFeeder, isTrain, MAIN, membersOf, runOf, TRAIN_BRANCH } from './train-refs.js';
+import { hasRef, isFeeder, isTrain, membersOf, TRAIN_BRANCH } from './train-refs.js';
 import { regularTrainPulls } from './train-suspects.js';
 
 // The review site's system tab (#1926): each open train pull request as a lane of its riders, and every other open
@@ -9,12 +11,13 @@ import { regularTrainPulls } from './train-suspects.js';
 
 type GitHub = ReturnType<typeof gh.client>;
 
-const STATES = { none: 'not started', running: 'testing', passed: 'passed', failed: 'failed' } as const;
+const STATES = { none: 'not started', running: 'testing', passed: 'passed', failed: 'failed', cancelled: 'cancelled' } as const;
 
 export interface SystemCell {
   number: number;
   title: string;
   url: string;
+  issue?: { number: number; url: string };
   culprit?: true;
   reason?: string;
 }
@@ -44,10 +47,16 @@ export const systemView = async (cwd: string, github: GitHub, repo: string): Pro
     ).map(detail => [detail.number, detail]),
   );
   const pulls = listed.toSorted((a, b) => a.number - b.number);
+  // Its issue by tf's issue-<N> branch (#701), else the first one it closes (#2213).
+  const issueOf = (pull: gh.OpenPull) => {
+    const number = branchIssue(pull.head) ?? details.get(pull.number)?.closes[0];
+    return number ? { issue: { number, url: pull.url.replace(/\/pull\/\d+$/, `/issues/${number}`) } } : {};
+  };
   const cell = (pull: gh.OpenPull, more: Pick<SystemCell, 'culprit' | 'reason'> = {}): SystemCell => ({
     number: pull.number,
     title: details.get(pull.number)?.title ?? '',
     url: pull.url,
+    ...issueOf(pull),
     ...more,
   });
   const feeders = pulls.filter(isFeeder);
@@ -57,8 +66,11 @@ export const systemView = async (cwd: string, github: GitHub, repo: string): Pro
   for (const open of trains) {
     const ref = `refs/remotes/origin/${open.head}`;
     const members = (await hasRef(cwd, ref)) ? await membersOf(cwd, ref, feeders) : [];
-    const run = runOf(await gh.headRun(github, repo, open.headSha, TRAIN_WORKFLOW).catch(() => null));
-    const culprit = members.length === 1 && fixTrainState({ pulls: members, current: await isAncestor(cwd, MAIN, ref), run }) === 'CULPRIT';
+    const { input } = await fixTrainInput(cwd, github, repo, ref, members, open.headSha).catch(() => ({
+      input: { pulls: members, current: true, run: 'none' as const, answered: false },
+    }));
+    const { run } = input;
+    const culprit = members.length === 1 && fixTrainState(input) === 'CULPRIT';
     for (const number of members) {
       riding.add(number);
     }

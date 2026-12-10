@@ -45,11 +45,47 @@ const answerReview = async (reviews: Reviews, method: string, hash: string, name
   createReadStream(image).pipe(res);
 };
 
+// The pane's writes, each as the mod's key or button does it.
+const answerWrite = async (reads: LoopReads | undefined, res: ServerResponse, url: URL, top: string | undefined, rest: string[]) => {
+  const [hash = '', name = ''] = rest;
+  // POST `/issues/<N>/start` is start agent on the tf pane's issue view (#2105, #2119).
+  const issue = Number(hash);
+  const onIssue = top === 'issues' && rest.length === 2 && Number.isInteger(issue) && issue > 0;
+  if (onIssue && name === 'start' && reads?.start) {
+    json(res, 200, await reads.start(issue));
+    return true;
+  }
+  // POST `/issues/<N>/close?pullRequests=<a>,<b>` is the pane's x (#2104).
+  if (onIssue && name === 'close' && reads?.close) {
+    const pullRequests = (url.searchParams.get('pullRequests') ?? '').split(',').filter(Boolean).map(Number).filter(Number.isInteger);
+    json(res, 200, await reads.close(issue, pullRequests));
+    return true;
+  }
+  // POST `/release?sha=<sha>` is the pane's release button (#2252).
+  if (top === 'release' && rest.length === 0 && reads?.release) {
+    json(res, 200, await reads.release(url.searchParams.get('sha') ?? ''));
+    return true;
+  }
+  return false;
+};
+
+// Server-sent events, one per notice from now on: nothing is kept, so a page sees only what comes while it listens (#2109).
+const streamNotices = (notices: NonNullable<LoopReads['notices']>, req: IncomingMessage, res: ServerResponse) => {
+  const stop = notices(line => res.write(`data: ${line}\n\n`));
+  req.on('close', stop);
+  res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache' });
+  res.flushHeaders();
+};
+
 // The review site's routes with a path in them. False when the URL is none of them.
 export const answerReviewSite = async (reads: LoopReads | undefined, req: IncomingMessage, res: ServerResponse, url: URL) => {
   const [top, ...rest] = url.pathname.split('/').filter(Boolean).map(decodeURIComponent);
   const method = req.method ?? '';
   const [hash = '', name = ''] = rest;
+  if (top === 'notices' && rest.length === 0 && reads?.notices && method === 'GET') {
+    streamNotices(reads.notices, req, res);
+    return true;
+  }
   if (top === 'reviews' && reads?.reviews && rest.length === 2) {
     await answerReview(reads.reviews, method, hash, name, res);
     return true;
@@ -60,17 +96,5 @@ export const answerReviewSite = async (reads: LoopReads | undefined, req: Incomi
     json(res, entry ? 200 : 404, entry ?? {});
     return true;
   }
-  // POST `/issues/<N>/start` is start agent on the tf pane's issue view (#2105, #2119).
-  const issue = Number(hash);
-  if (top === 'issues' && rest.length === 2 && name === 'start' && Number.isInteger(issue) && issue > 0 && reads?.start && method === 'POST') {
-    json(res, 200, await reads.start(issue));
-    return true;
-  }
-  // POST `/issues/<N>/close?pullRequests=<a>,<b>` is the pane's x (#2104).
-  if (top === 'issues' && rest.length === 2 && name === 'close' && Number.isInteger(issue) && issue > 0 && reads?.close && method === 'POST') {
-    const pullRequests = (url.searchParams.get('pullRequests') ?? '').split(',').filter(Boolean).map(Number).filter(Number.isInteger);
-    json(res, 200, await reads.close(issue, pullRequests));
-    return true;
-  }
-  return false;
+  return method === 'POST' && answerWrite(reads, res, url, top, rest);
 };

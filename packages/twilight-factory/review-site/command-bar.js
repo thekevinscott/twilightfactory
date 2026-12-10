@@ -1,3 +1,4 @@
+import { canStart, owns } from '../mod/hooks/live-marks.ts';
 import { listRows, span } from '/mod-pane.js';
 
 // The command bar under the browser pane's list, and what its keys read off the ringed row (#2104).
@@ -10,9 +11,12 @@ export const issueAt = (issues, ring) => (ring?.startsWith('#') ? allIssues(issu
 
 export const isEpic = issue => (issue?.subIssues ?? []).length > 0;
 
-// The mod's check (mod/hooks/issue.tsx), on the snapshot alone: an open issue that is no epic, with no pull request that
-// closes it and no agent at work on it.
-export const startable = issue => issue?.state === 'open' && !isEpic(issue) && (issue.pullRequests ?? []).length === 0 && issue.status !== 'WORKING';
+// A failed read of the live agents answers its error instead of a list.
+export const liveOf = body => (Array.isArray(body?.live) ? body.live : []);
+
+// The mod's check (mod/hooks/issue.tsx) on the session's live agents the loop serves: an open issue that is no epic,
+// with no pull request that closes it and no agent at work on it (#2144).
+export const startable = (issues, issue, live) => issue !== undefined && canStart(issues, issue.number, live.some(owns(issue.number)));
 
 // The epic `e` opens or shuts from the ringed row: the epic's own row, or a sub-issue's under it.
 export const epicOf = (rows, ring) => {
@@ -28,19 +32,19 @@ export const epicOf = (rows, ring) => {
 
 // The keys mod/hooks/command-bar.tsx lists for the ringed issue row; here every one is a button too.
 const COMMANDS = [
-  { key: 'a', label: () => 'start an agent', shows: row => startable(row.issue) },
+  { key: 'a', label: () => 'start an agent', shows: row => row.startable },
   { key: 'x', label: () => 'close', shows: row => row.issue?.state === 'open' },
   { key: 'd', label: () => 'discuss', shows: row => row.issue?.asking === true },
   { key: 'e', label: row => (row.open ? 'collapse' : 'expand'), shows: row => row.epic !== undefined },
 ];
 
-export const commandBar = (snapshot, open, withClosed, ring) => {
+export const commandBar = (snapshot, open, withClosed, ring, live = []) => {
   const issue = issueAt(snapshot.issues ?? [], ring);
   if (!issue) {
     return '';
   }
   const epic = epicOf(listRows(snapshot.issues ?? [], open, withClosed), ring);
-  const row = { issue, epic, open: epic !== undefined && open.has(epic) };
+  const row = { issue, epic, open: epic !== undefined && open.has(epic), startable: startable(snapshot.issues ?? [], issue, live) };
   const shown = COMMANDS.filter(({ shows }) => shows(row));
   if (shown.length === 0) {
     return '';
@@ -66,4 +70,28 @@ export const discussPrompt = (repo, { number, title, url, pullRequests = [] }) =
     'Link every claim: the issue comment, the pull request description, the failing run, and the exact lines of code as GitHub permalinks with #L line anchors.',
     "Don't act on the question yourself. Kevin answers it here.",
   ].join('\n');
+};
+
+const post = async (path, done, failed, tell) => {
+  const answer = await fetch(path, { method: 'POST' }).catch(() => undefined);
+  tell(answer?.ok ? done : failed);
+};
+
+// The mod's a and x (mod/hooks/keys.ts), through tf's loop, each told as a toast.
+export const startIssue = (issue, tell, issues, live) => {
+  if (issue.state === 'open' && (isEpic(issue) || startable(issues, issue, live))) {
+    tell(`tf: starting #${issue.number}…`);
+    void post(`/api/issues/${issue.number}/start`, `tf: claimed #${issue.number}`, `tf: couldn't claim #${issue.number}`, tell);
+  }
+};
+
+export const closeIssue = (issue, tell) => {
+  if (issue.state !== 'open') {
+    return;
+  }
+  const prs = issue.pullRequests ?? [];
+  const query = prs.length > 0 ? `?pullRequests=${prs.join(',')}` : '';
+  tell(`tf: closing #${issue.number}…`);
+  const also = prs.map(pr => ` and PR #${pr}`).join('');
+  void post(`/api/issues/${issue.number}/close${query}`, `tf: closed #${issue.number}${also}`, `tf: couldn't close #${issue.number}`, tell);
 };

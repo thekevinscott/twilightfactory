@@ -12,6 +12,8 @@ export interface LoopReads {
   // `tf test`: runs the specs `args` name on GitHub Actions at `sha` and answers once the run ends (#1650).
   test?: (sha: string, args: string[]) => Promise<object>;
   agents?: () => Promise<object[]>;
+  // The session's subagents at work, as the mod's agent list holds them, for the review site's pane rows (#2144).
+  live?: () => Promise<object[]>;
   // Clears a scheduled agent's `due`, so the loop runs it on its next tick (#2108).
   runAgent?: (name: string) => Promise<object>;
   reviews?: {
@@ -33,4 +35,10 @@ export interface LoopReads {
   start?: (number: number) => Promise<object>;
   // The review site's pane closes an issue and the pull requests it names, as the mod's x does (#2104).
   close?: (number: number, pullRequests: number[]) => Promise<object>;
+  // The review site's pane cuts the release its button offers at `sha`, as the mod's does (#2252).
+  release?: (sha: string) => Promise<object>;
+  // The review site's status menu starts a plain run on main, as the mod's does (#2109).
+  dispatch?: (kind: 'plain') => Promise<object>;
+  // Each line the loop prints as a notice from now on, for the review site's toasts; returns the unsubscribe (#2109).
+  notices?: (listener: (line: string) => void) => () => void;
 }

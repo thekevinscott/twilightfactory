@@ -22,14 +22,11 @@ const SHARED = [
 
 const LINT_ONLY = [/\.md$/, /^docs\//, /^LICENSE$/, /^biome\.jsonc$/, /^lefthook\.yml$/, /^\.gitignore$/, /^\.github\/workflows\//];
 
-// Packages whose tests/ folder is in tests/vitest.config.ts. Any change inside one also runs that folder.
-const TESTED_PACKAGES = [/^packages\/gh\//, /^packages\/state-machines\/[^/]+\//];
-
-// Other packages' own tests are not in the vitest include, so they never run in CI.
-const OUTSIDE_SUITE = [/^packages\/[^/]+\/tests\//, /^packages\/[^/]+\/src\/.*\.test\.ts$/];
+// Packages' own unit tests are not in the vitest include, so they never run in CI (#2361).
+const OUTSIDE_SUITE = [/^packages\/(?:state-machines\/)?[^/]+\/tests\//, /^packages\/(?:state-machines\/)?[^/]+\/src\/.*\.test\.ts$/];
 
 // Spec files in the vitest include. An added or changed one runs repeatedly, so a timing flake shows before merge.
-const SPEC_FILE = [/^tests\/.*\.test\.ts$/, /^packages\/(?:gh|test-proxy)\/tests\/.*\.test\.ts$/, /^packages\/state-machines\/[^/]+\/tests\/.*\.test\.ts$/];
+const SPEC_FILE = [/^tests\/.*\.test\.ts$/];
 
 const FULL = Symbol('full');
 const NOTHING = Symbol('nothing');
@@ -65,27 +62,19 @@ const source = (specs, prefix, name) => {
   return spec ? [spec, 'spec of the same name'] : [FULL, 'no spec of the same name'];
 };
 
-const packageTests = path => {
-  const root = TESTED_PACKAGES.map(pattern => path.match(pattern)?.[0]).find(Boolean);
-  return root ? `${root}tests/` : null;
-};
-
 const classify = (change, specs) => {
   const { path } = change;
   if (MAPPED[path]) {
     return [MAPPED[path], 'mapped'];
   }
-  if (packageTests(path) && path.startsWith(packageTests(path))) {
-    return [packageTests(path), 'package test'];
+  if (OUTSIDE_SUITE.some(pattern => pattern.test(path))) {
+    return [NOTHING, 'package test outside the spec suite'];
   }
   if (SHARED.some(pattern => pattern.test(path))) {
     return [FULL, 'shared by every spec'];
   }
   if (LINT_ONLY.some(pattern => pattern.test(path))) {
     return [NOTHING, 'covered by lint only'];
-  }
-  if (OUTSIDE_SUITE.some(pattern => pattern.test(path))) {
-    return [NOTHING, 'package test outside the spec suite'];
   }
   if (path.startsWith('tests/specs/')) {
     return specFile(change);
@@ -127,8 +116,7 @@ export const select = (changes, specs) => {
     return { mode: 'full', specs: [], budget: true, repeat, reasons };
   }
   const budget = reasons.some(({ target }) => target === BUDGET);
-  const owned = changes.map(({ path }) => packageTests(path)).filter(Boolean);
-  const targets = new Set([...reasons.map(({ target }) => target).filter(target => typeof target === 'string'), ...owned]);
+  const targets = new Set(reasons.map(({ target }) => target).filter(target => typeof target === 'string'));
   const covered = target => [...targets].some(other => other !== target && other.endsWith('/') && target.startsWith(other));
   const chosen = [...targets].filter(target => !covered(target)).sort();
   return { mode: chosen.length > 0 || budget ? 'subset' : 'none', specs: chosen, budget, repeat, reasons };
@@ -154,6 +142,22 @@ export const shards = ({ mode, specs, budget = false }) => {
   return [{ name: 'lint only', args: '' }];
 };
 
+// Flags whose next arg is a value, never a spec path.
+const VALUE_FLAGS = new Set(['-t', '--testNamePattern', '--shard', '--repeats', '--project']);
+
+// `tf test`'s args (#1650). A path under tests/budget runs only with SUITE=budget, so it gets a job of its own (#2386).
+export const named = args => {
+  const paths = args.map((arg, i) => !(arg.startsWith('-') || VALUE_FLAGS.has(args[i - 1])) && (arg.includes('/') || arg.endsWith('.test.ts')));
+  const budget = args.map((arg, i) => paths[i] && arg.replace(/^\.\//, '').startsWith(BUDGET_DIR.slice(0, -1)));
+  const specs = args.filter((_, i) => !budget[i]);
+  const budgetArgs = args.filter((_, i) => budget[i] || !paths[i]);
+  const others = paths.some((path, i) => path && !budget[i]);
+  return [
+    ...(others || !budget.some(Boolean) ? [{ name: 'specs', args: JSON.stringify(specs), suite: '' }] : []),
+    ...(budget.some(Boolean) ? [{ name: 'budget', args: JSON.stringify(budgetArgs), suite: 'budget' }] : []),
+  ];
+};
+
 const label = target => {
   if (target === FULL) {
     return 'full suite';
@@ -168,6 +172,14 @@ const label = target => {
 };
 
 const main = () => {
+  if (process.env.ARGS) {
+    const jobs = named(JSON.parse(process.env.ARGS));
+    console.log(jobs.map(({ name, args }) => `${name}: ${args}`).join('\n'));
+    if (process.env.GITHUB_OUTPUT) {
+      appendFileSync(process.env.GITHUB_OUTPUT, `named=${JSON.stringify({ include: jobs })}\n`);
+    }
+    return;
+  }
   const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim();
   const base = git('merge-base', process.env.BASE ?? 'origin/main', 'HEAD');
   const changes = git('diff', '--name-status', '--no-renames', base, 'HEAD')
@@ -181,9 +193,7 @@ const main = () => {
 
   const { mode, specs: chosen, budget, repeat, reasons } = select(changes, specs);
   for (const { path, target, why } of reasons) {
-    const own = packageTests(path);
-    const plus = own && own !== target ? `, plus ${own} (package tests)` : '';
-    console.log(`${path} -> ${label(target)} (${why})${plus}`);
+    console.log(`${path} -> ${label(target)} (${why})`);
   }
   console.log(`Mode: ${mode}`);
   for (const spec of chosen) {
