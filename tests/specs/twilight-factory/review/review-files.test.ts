@@ -116,9 +116,9 @@ test('Marking a review file reviewed pushes [reviewed] by and on on a branch fro
   expect(await answer.json()).toMatchObject({ url: 'https://github.com/thekevinscott/twilightfactory/pull/901' });
 
   expect(git(cwd, 'status', '--porcelain')).toBe('');
-  expect(git(bare, 'rev-parse', 'review-dddd^')).toBe(main);
-  expect(git(bare, 'diff', '--name-only', main, 'review-dddd')).toBe('.tf/review/dddd/comment.toml');
-  const written = parse(git(bare, 'show', 'review-dddd:.tf/review/dddd/comment.toml')) as Record<string, unknown>;
+  expect(git(bare, 'rev-parse', 'review-marks^')).toBe(main);
+  expect(git(bare, 'diff', '--name-only', main, 'review-marks')).toBe('.tf/review/dddd/comment.toml');
+  const written = parse(git(bare, 'show', 'review-marks:.tf/review/dddd/comment.toml')) as Record<string, unknown>;
   expect(written.comment).toBe('Could lose work.\n');
   const reviewed = written.reviewed as Record<string, unknown>;
   expect(typeof reviewed.by).toBe('string');
@@ -127,9 +127,48 @@ test('Marking a review file reviewed pushes [reviewed] by and on on a branch fro
 
   const requests = requestLog(loopLog(log));
   const created = requests.find(({ method, url: sent }) => method === 'POST' && sent.endsWith('/repos/thekevinscott/twilightfactory/pulls'));
-  expect(JSON.parse(created?.body ?? '{}')).toMatchObject({ head: 'review-dddd', base: 'main' });
+  expect(JSON.parse(created?.body ?? '{}')).toMatchObject({ head: 'review-marks', base: 'main' });
   const autoMerge = requests.find(({ body }) => body.includes('EnableAutoMerge'));
   expect(JSON.parse(autoMerge?.body ?? '{}').variables).toMatchObject({ pullRequestId: 'PR_kwDOreview901', mergeMethod: 'MERGE' });
 
   expect((await list(url)).find(({ hash }) => hash === 'dddd')).toMatchObject({ reviewed: false, pending: true });
+}, 30_000);
+
+/**
+ * A flag's comment comes in four labeled parts, Changed, Why, Risk and Check, so Kevin finds what to act on without
+ * reading a paragraph (#2593). Each part renders under its label, and Check sits apart from the rest. A flag written
+ * before the parts existed renders as plain markdown, as it always has.
+ */
+test('A comment in labeled parts renders each part under its label with Check set apart; an old comment renders as before', async () => {
+  const cwd = gitRepo();
+  review(
+    cwd,
+    'eeee',
+    flag(
+      0,
+      'Changed: A forked pull request now lands on its own.\nWhy: Trains cannot merge forks (#2447).\nRisk: A **broken** fork could land untested.\nCheck: That a forked pull request lands on its own.',
+    ),
+  );
+  review(cwd, 'ffff', flag(2, 'A **guess** made alone. Check: nothing, for the record.'));
+  const { log } = await proxyRequests();
+  const url = await serve(cwd, log);
+
+  const rows = await list(url);
+  const parts = rows.find(({ hash }) => hash === 'eeee')?.html ?? '';
+  const labeled = [...parts.matchAll(/<section class="flag-part" data-part="(?<part>\w+)">\s*<h4>(?<label>\w+)<\/h4>/g)].map(match => [
+    match.groups?.part,
+    match.groups?.label,
+  ]);
+  expect(labeled).toEqual([
+    ['changed', 'Changed'],
+    ['why', 'Why'],
+    ['risk', 'Risk'],
+  ]);
+  expect(parts).toContain('<strong>broken</strong>');
+  expect(parts).toMatch(
+    /<\/section>\s*<aside class="flag-check" data-part="check">\s*<h4>Check<\/h4>\s*<p>That a forked pull request lands on its own.<\/p>\s*<\/aside>/,
+  );
+  expect(parts).not.toContain('Changed:');
+
+  expect(rows.find(({ hash }) => hash === 'ffff')?.html).toBe('<p>A <strong>guess</strong> made alone. Check: nothing, for the record.</p>\n');
 }, 30_000);

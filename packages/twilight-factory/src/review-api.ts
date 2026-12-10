@@ -47,12 +47,12 @@ const fileIssue = async (file: NonNullable<Reviews['fileIssue']>, req: IncomingM
 
 // `/reviews/<hash>/<image>` serves an image beside a review file; `/reviews/<hash>/diff` is its commit's diff (#1504);
 // `/reviews/<hash>/pull-request` is a `target = "pr"` one's merged pull request (#1507);
-// POST `/reviews/<hash>/reviewed` marks one reviewed through a PR of its own (#1446, #1460);
+// POST `/reviews/<hash>/reviewed` marks one reviewed on the one marks pull request (#1446, #1460, #2592);
 // POST `/reviews/<hash>/issue` with `{ text }` files an issue led by that text and quoting it, then marks it reviewed (#2591, #2609).
 const answerReview = async (reviews: Reviews, req: IncomingMessage, hash: string, name: string, res: ServerResponse) => {
   const method = req.method ?? '';
   if (method === 'POST' && name === 'reviewed') {
-    const { found, url } = await reviews.mark(hash);
+    const { found, url } = await reviews.mark([hash]);
     return json(res, found ? 200 : 404, { hash, url });
   }
   if (method === 'POST' && name === 'issue' && reviews.fileIssue) {
@@ -90,6 +90,13 @@ const answerWrite = async (reads: LoopReads | undefined, res: ServerResponse, ur
   if (onIssue && name === 'close' && reads?.close) {
     const pullRequests = (url.searchParams.get('pullRequests') ?? '').split(',').filter(Boolean).map(Number).filter(Number.isInteger);
     json(res, 200, await reads.close(issue, pullRequests));
+    return true;
+  }
+  // POST `/reviews/reviewed?hashes=<a>,<b>` is "Mark all on this pull request reviewed" (#2592).
+  if (top === 'reviews' && rest.length === 1 && hash === 'reviewed' && reads?.reviews) {
+    const hashes = (url.searchParams.get('hashes') ?? '').split(',').filter(Boolean);
+    const { found, url: opened } = await reads.reviews.mark(hashes);
+    json(res, found ? 200 : 404, { hashes, url: opened });
     return true;
   }
   // POST `/release?sha=<sha>` is the pane's release button (#2252).

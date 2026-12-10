@@ -1,6 +1,7 @@
 import { card } from './card.js';
 import { order, step } from './deck.js';
 import { expand } from './diff.js';
+import { mountIssueForm } from './issue-form.js';
 import { mountPane } from './pane-keys.js';
 
 const NONE = 'No review files in .tf/review/.';
@@ -32,6 +33,13 @@ const drafts = new Map();
 const fragment = () => decodeURIComponent(location.hash.slice(1));
 const address = hash => `#${encodeURIComponent(hash)}`;
 
+// Flags filed by one issue's or pull request's agent ride that one pull request.
+const unmarked = review => !(review.reviewed || review.pending);
+const siblings = review =>
+  /^(?:issue|pr) #\d+$/.test(review.source ?? '') && unmarked(review)
+    ? reviews.filter(other => other.source === review.source && unmarked(other)).map(other => other.hash)
+    : [];
+
 const show = () => {
   shown = reviews[index]?.hash ?? null;
   if (shown !== null && onTab() && fragment() !== shown) {
@@ -48,6 +56,7 @@ const show = () => {
     full: full.has(review.hash),
     showHidden: showHidden.checked,
     draft: drafts.get(review.hash),
+    siblings: siblings(review),
   });
   for (const file of main.querySelectorAll('details.diff')) {
     if (folded.has(`${review.hash}:${file.querySelector('summary').dataset.file}`)) {
@@ -190,9 +199,9 @@ main.addEventListener('click', event => {
   show();
 });
 
-const post = async (name, hash, path, init) => {
+const post = async (name, where, init) => {
   markError.hidden = true;
-  const answer = await fetch(`/api/reviews/${encodeURIComponent(hash)}/${path}`, { method: 'POST', ...init }).catch(() => undefined);
+  const answer = await fetch(where, { method: 'POST', ...init }).catch(() => undefined);
   if (answer?.ok) {
     return true;
   }
@@ -204,76 +213,23 @@ const post = async (name, hash, path, init) => {
 };
 
 main.addEventListener('click', async event => {
-  const button = event.target.closest('[data-mark]');
+  const button = event.target.closest('[data-mark], [data-mark-all]');
   if (!button) {
     return;
   }
   button.disabled = true;
-  if (await post('Mark reviewed', button.dataset.mark, 'reviewed')) {
+  const where =
+    button.dataset.markAll === undefined
+      ? `/api/reviews/${encodeURIComponent(button.dataset.mark)}/reviewed`
+      : `/api/reviews/reviewed?hashes=${button.dataset.markAll.split(',').map(encodeURIComponent).join(',')}`;
+  if (await post('Mark reviewed', where)) {
     await load();
     return;
   }
   button.disabled = false;
 });
 
-const closeDraft = hash => {
-  drafts.delete(hash);
-  show();
-};
-
-main.addEventListener('click', event => {
-  const open = event.target.closest('[data-file-issue]');
-  if (open) {
-    const hash = open.dataset.fileIssue;
-    drafts.set(hash, drafts.get(hash) ?? '');
-    show();
-    main.querySelector('[data-issue-form] textarea')?.focus();
-    return;
-  }
-  const cancel = event.target.closest('[data-cancel-issue]');
-  if (cancel) {
-    closeDraft(cancel.closest('[data-issue-form]').dataset.issueForm);
-  }
-});
-
-main.addEventListener('input', event => {
-  const form = event.target.closest('[data-issue-form]');
-  if (form) {
-    drafts.set(form.dataset.issueForm, event.target.value);
-  }
-});
-
-main.addEventListener('keydown', event => {
-  const form = event.key === 'Escape' && event.target.closest('[data-issue-form]');
-  if (form) {
-    event.preventDefault();
-    closeDraft(form.dataset.issueForm);
-  }
-});
-
-main.addEventListener('submit', async event => {
-  const form = event.target.closest('[data-issue-form]');
-  if (!form) {
-    return;
-  }
-  event.preventDefault();
-  const textarea = form.querySelector('textarea');
-  const text = textarea.value.trim();
-  if (!text) {
-    textarea.focus();
-    return;
-  }
-  const submit = form.querySelector('button');
-  submit.disabled = true;
-  const hash = form.dataset.issueForm;
-  const init = { headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text }) };
-  if (await post('File an issue', hash, 'issue', init)) {
-    drafts.delete(hash);
-    await load();
-    return;
-  }
-  submit.disabled = false;
-});
+mountIssueForm(main, { drafts, show, load, post });
 
 mountPane(document.querySelector('.mod-pane'), { statusCell: document.querySelector('.status-bar') });
 

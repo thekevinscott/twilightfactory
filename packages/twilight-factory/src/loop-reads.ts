@@ -19,7 +19,8 @@ export interface LoopReads {
   reviews?: {
     list: () => Promise<object[]>;
     image: (hash: string, name: string) => Promise<string | undefined>;
-    mark: (hash: string) => Promise<{ found: boolean; url?: string }>;
+    // Marks go on one branch and pull request until it merges (#2592).
+    mark: (hashes: string[]) => Promise<{ found: boolean; url?: string }>;
     // Files an issue led by Kevin's text and quoting the flag, then marks it reviewed; `url` is the issue's (#2591, #2609).
     fileIssue?: (hash: string, text: string) => Promise<{ found: boolean; url?: string }>;
     // Answers once the review files change past `seen`, so the review site pushes them to its page (#1482).

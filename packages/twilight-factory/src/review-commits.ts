@@ -68,7 +68,9 @@ const history = async (cwd: string) => {
 
 const MERGE_FORMAT = `${['%H', '%P', '%s', '%b'].join('%x1f')}%x1e`;
 
-const MERGED = /^Merge pull request #(?<number>\d+) /;
+// GitHub's merge of a pull request, or tf's merge of one onto a train (#2585). The train's own pull request lands in a
+// later GitHub merge, so the oldest match is the pull request the commit came from.
+const MERGED = /^(?:Merge pull request|Train: pull request|Fix train: pull request) #(?<number>\d+)(?: |$)/;
 
 export interface Merge {
   number: number;
@@ -76,16 +78,17 @@ export interface Merge {
   sha: string;
 }
 
-// GitHub's merge commits into HEAD, oldest first, each with its first parent's number.
+// Pull request merges into HEAD, oldest first, each with its first parent's number. A train's merge has no title.
 const pullRequestMerges = async (cwd: string, index: Map<string, number>) =>
-  (await git(cwd, ['log', '--merges', `--format=${MERGE_FORMAT}`, 'HEAD']).catch(() => ''))
+  (await git(cwd, ['log', '--merges', '--topo-order', `--format=${MERGE_FORMAT}`, 'HEAD']).catch(() => ''))
     .split('\x1e')
     .map(entry => entry.trim().split('\x1f'))
     .flatMap(([sha = '', parents = '', subject = '', body = '']) => {
       const number = MERGED.exec(subject)?.groups?.number;
+      const title = subject.startsWith('Merge pull request') ? (body.trim().split('\n')[0] ?? '') : '';
       const at = index.get(sha);
       const first = index.get(parents.split(' ')[0] ?? '') ?? -1;
-      return number === undefined || at === undefined ? [] : [{ at, first, merge: { number: Number(number), title: body.trim().split('\n')[0] ?? '', sha } }];
+      return number === undefined || at === undefined ? [] : [{ at, first, merge: { number: Number(number), title, sha } }];
     })
     .reverse();
 

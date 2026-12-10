@@ -52,7 +52,7 @@ A PR that modifies or deletes an existing file under `tests/specs/` must link th
 
 ## Pull requests
 
-This repository merges by train (`merge = "train"` in `.twilightfactory.toml`, #1798). A pull request never lands on its own. tf merges the head of each open pull request into a `train` branch built from `main`, and opens one pull request from `train` into `main` with auto-merge on (`packages/state-machines/train/README.md`). `main` moves only when that batch passes its "Train tests" check, so it lands with a merge commit only on a green batch. A pull request opened or pushed while a train is testing waits for the next one, until three wait or one has waited 30 minutes: then they start another train from `main` (#2217).
+This repository merges by train (`merge = "train"` in `.twilightfactory.toml`, #1798). A pull request never lands on its own. tf merges the head of each open pull request into a `train` branch built from `main`, and opens one pull request from `train` into `main` with auto-merge on (`packages/state-machines/train/README.md`). `main` moves only when that batch passes its "Train tests" check, so it lands with a merge commit only on a green batch. A pull request opened or pushed while a train is testing waits for the next one, until one has waited 30 minutes: then they start another train from `main` together (#2217, #2618).
 
 A train that fails doesn't land. tf splits its pull requests into two fix trains, `train-fix-<N>`, each tested with its own pull request into `main`. A half that passes lands. A half that fails splits again, until a fix train holds one pull request: the culprit. tf starts the culprit's pull-request agent with the failing tests and their messages from that run, so it can check its fix with `tf test`. Once it pushes, it rides the regular train again (#1805).
 
@@ -157,7 +157,12 @@ file = "packages/twilight-factory/src/tests-due.ts"
 line = 14
 column = 1
 level = 3
-comment = "tf now gives up on a test run after 30 seconds (#1423), so a hung run no longer blocks the loop. Flagged because 30 seconds was picked without Kevin. If it is too short, slow but healthy runs count as failed. Check that no run on main times out."
+comment = """
+Changed: tf now gives up on a test run after 30 seconds, so a hung run no longer blocks the loop.
+Why: A hung run stalled every agent behind it (#1423).
+Risk: 30 seconds was picked without Kevin. If it is too short, slow but healthy runs count as failed.
+Check: That no run on main times out.
+"""
 source = "issue #1423"
 created = 2026-12-07T11:30:00Z
 ```
@@ -170,16 +175,25 @@ created = 2026-12-07T11:30:00Z
 - `source`: who wrote it: the implementing agent by its name, `issue #N` or `pr #N`, or a review, as `review` and the run it came from, such as `review 2026-12-07T12:00:00Z`.
 - `created`: when it was written, a TOML datetime.
 
-Write `comment` for Kevin, who knows the design but not the code. Use plain words, with no state or input names. Say:
+Write `comment` for Kevin, who knows the design but not the code. Use plain words, with no state or input names. Write it in four labeled parts, each on its own line and one or two sentences long:
 
-1. what tf now does differently, as he would see it;
-2. why the change was made: the issue and its reason;
-3. why it is flagged: which rule or decision it touches, and what could go wrong if it is wrong;
-4. what he should check, or "nothing, for the record" when there is nothing to check.
+1. `Changed:` what tf now does differently, as he would see it;
+2. `Why:` why the change was made: the issue and its reason;
+3. `Risk:` why it is flagged: which rule or decision it touches, and what could go wrong if it is wrong;
+4. `Check:` what he should check, or "nothing, for the record" when there is nothing to check.
+
+The review card shows each part under its label, with `Check:` set apart (#2593).
 
 Bad: "Pull-request machine change: an optional `feeder` input sends a feeder with no agent work to WAIT, so no SET_TO_AUTOMERGE and no STUCK under trains."
 
-Good: "Under trains, tf no longer turns on auto-merge for a pull request or marks it stuck. The train lands it instead (#1802). Flagged because it changes the pull-request machine. If it is wrong, a pull request left off every train would sit open without anything noticing. Check that every open pull request rides a train."
+Good:
+
+```text
+Changed: Under trains, tf no longer turns on auto-merge for a pull request or marks it stuck.
+Why: The train lands it instead (#1802).
+Risk: It changes the pull-request machine. If it is wrong, a pull request left off every train would sit open without anything noticing.
+Check: That every open pull request rides a train.
+```
 
 The level runs from 0, most important, to 4, least, like P0:
 
