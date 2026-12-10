@@ -1,0 +1,6 @@
+target = "pr"
+commit = "70b6a78a"
+level = 2
+comment = "This pull request no longer changes how tf runs trains. Main's #2462 already stopped rebuilding a train only because main moved, so a failed train now splits, or holds its one pull request as the culprit, after main gains a commit, which is what #2273 asked for. On merging main in, the train machine, its README, its unit tests and the held-culprit spec were taken from main, and this pull request's two earlier flags were removed with the code they described. What remains is the spec that a failed train of two pull requests splits even when main moved after it failed (#2273). Flagged because the fix for #2273 now comes from #2462, a guess that nothing else in #2273 is left to do. Check that #2273 needs nothing beyond that spec."
+source = "pr #2291"
+created = 2026-12-10T02:52:21Z

@@ -261,7 +261,6 @@
         "packages/twilight-factory/src/agent-tools.ts",
         "**/vitest.config.ts",
         "tests/progress-reporter.ts",
-        "tests/duration-sequencer.ts",
         "packages/docs/.vitepress/config.ts"
       ],
       "linter": { "rules": { "style": { "noDefaultExport": "off" } } }
