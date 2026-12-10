@@ -1,4 +1,3 @@
-import { escapeHtml } from '/html.js';
 import { mountSystem } from './system.js';
 
 // Every tab is a panel of index.html, so switching shows one and hides the rest, and the chat keeps its turns,
@@ -19,26 +18,7 @@ const TITLES = { mod: 'tf mod', review: 'tf review', files: 'tf files', system: 
 // server neither bundles the source nor adds the ?import that makes it refuse a public file.
 const WORKBENCH = new URL('/workbench/files.js', location.href).href;
 
-// Main's top folder, drawn from the loop's answer while VS Code starts, which takes most of a second (#2315). files.js
-// takes it down once VS Code's explorer shows. A row is a plain row: VS Code opens files.
-const firstTree = async workbench => {
-  const answer = await fetch('/api/files/').catch(() => undefined);
-  const body = answer?.ok ? await answer.json().catch(() => undefined) : undefined;
-  const loading = workbench.querySelector(':scope > .empty');
-  if (body?.kind !== 'tree' || !loading) {
-    return;
-  }
-  const rows = body.entries
-    .filter(entry => entry.type !== 'commit')
-    .map(({ name, type }) => `<li role="treeitem" aria-level="1" aria-label="${escapeHtml(name)}" class="${type}">${escapeHtml(name)}</li>`);
-  const tree = Object.assign(document.createElement('nav'), { className: 'files-first', ariaLabel: "main's files" });
-  tree.innerHTML = `<h2>${escapeHtml(body.repo ?? '')}</h2><ul role="tree">${rows.join('')}</ul>`;
-  loading.replaceWith(tree);
-};
-
 const startFiles = () => {
-  const workbench = document.querySelector('#workbench');
-  firstTree(workbench);
   document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href: '/workbench/files.css' }));
   return import(/* @vite-ignore */ WORKBENCH);
 };
