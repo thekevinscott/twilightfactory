@@ -267,7 +267,7 @@ export const issueMachines = ({
   };
 
   const stops = [
-    issueFiles(events, cwd, onError),
+    issueFiles(events, cwd, onError, { github, repo }),
     events.on('issues', ({ type, data }) => {
       const entry = track(data.number);
       if ((type === 'issues.labeled' || type === 'issues.unlabeled') && 'label' in data && data.label === 'claim') {

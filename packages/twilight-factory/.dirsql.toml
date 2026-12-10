@@ -113,11 +113,12 @@ for (const file of process.argv.slice(1)) {
   console.log(JSON.stringify({ hash: path.basename(path.dirname(file)), name: path.basename(file) }));
 }"'''
 
-# A copy of each issue tf hears of from GitHub, .twilightfactory/issues/<number>.json, written from gh's events (#2659).
+# A copy of every issue in the repository, open and closed, .twilightfactory/issues/<number>.json (#2659). tf fills it
+# from GitHub's issue and comment lists, then from what is newer than its newest item and from gh's events (#2693).
 # No machine reads it. `labels` is a JSON array. A file with no title holds only comments and gives no row.
 [[table]]
 name = "issues"
-ddl = "CREATE TABLE issues (number INTEGER PRIMARY KEY, title TEXT, body TEXT, state TEXT, labels TEXT, author TEXT, url TEXT)"
+ddl = "CREATE TABLE issues (number INTEGER PRIMARY KEY, title TEXT, body TEXT, state TEXT, labels TEXT, author TEXT, url TEXT, created_at TEXT, closed_at TEXT)"
 glob = "issues/*.json"
 on-file = '''node -e "
 for (const file of process.argv.slice(1)) {
@@ -133,6 +134,8 @@ for (const file of process.argv.slice(1)) {
     labels: JSON.stringify(Array.isArray(issue.labels) ? issue.labels : []),
     author: text(issue.author),
     url: text(issue.url),
+    created_at: text(issue.createdAt),
+    closed_at: text(issue.closedAt),
   }));
 }"'''
 
