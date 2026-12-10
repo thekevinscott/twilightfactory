@@ -12,14 +12,14 @@ const empty = text => `<p class="empty">${escapeHtml(text)}</p>`;
 
 const refusal = text => `<p class="start-failure">${escapeHtml(text)}</p>`;
 
-const viewHtml = (detail, issues, failure, refused) => {
+const viewHtml = (detail, issues, live, failure, refused) => {
   if (failure) {
     return empty(failure);
   }
   if (!detail) {
     return empty(LOADING);
   }
-  const view = issueView(detail, issues);
+  const view = issueView(detail, issues, live);
   return refused ? view.replace('</nav>', `</nav>${refusal(refused)}`) : view;
 };
 
@@ -88,10 +88,10 @@ export const issueSlot = ({ changed }) => {
       changed();
     },
     refresh: () => (opened === undefined ? undefined : read(opened)),
-    paint: (list, issues) => {
-      list.innerHTML = `<hr class="rule" /><div class="issue-view">${viewHtml(detail, issues, failure, refused)}</div>`;
+    paint: (put, list, issues, live) => {
+      put(`<hr class="rule" /><div class="issue-view">${viewHtml(detail, issues, live, failure, refused)}</div>`);
       const button = list.querySelector('[data-start]');
-      if (button && asked) {
+      if (button && asked && button.textContent !== asked) {
         button.disabled = true;
         button.textContent = asked;
       }
