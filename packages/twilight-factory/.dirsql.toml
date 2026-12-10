@@ -113,6 +113,76 @@ for (const file of process.argv.slice(1)) {
   console.log(JSON.stringify({ hash: path.basename(path.dirname(file)), name: path.basename(file) }));
 }"'''
 
+# A copy of every pull request in the repository, .twilightfactory/pull-requests/<number>.json (#2694). No machine
+# reads it. `head` and `head_sha` join with runs by branch and commit; `state` is open, closed or merged.
+[[table]]
+name = "pull_requests"
+ddl = "CREATE TABLE pull_requests (number INTEGER PRIMARY KEY, title TEXT, body TEXT, url TEXT, author TEXT, head TEXT, base TEXT, head_sha TEXT, state TEXT, created_at TEXT, updated_at TEXT, merged_at TEXT, merge_commit TEXT)"
+glob = "pull-requests/*.json"
+on-file = '''node -e "
+for (const file of process.argv.slice(1)) {
+  let pr;
+  try { pr = JSON.parse(require('node:fs').readFileSync(file, 'utf8')); } catch { continue; }
+  if (!Number.isInteger(pr?.number)) { continue; }
+  const text = value => (typeof value === 'string' ? value : null);
+  console.log(JSON.stringify({
+    number: pr.number,
+    title: text(pr.title),
+    body: text(pr.body),
+    url: text(pr.url),
+    author: text(pr.author),
+    head: text(pr.head),
+    base: text(pr.base),
+    head_sha: text(pr.headSha),
+    state: text(pr.state),
+    created_at: text(pr.createdAt),
+    updated_at: text(pr.updatedAt),
+    merged_at: text(pr.mergedAt),
+    merge_commit: text(pr.mergeCommit),
+  }));
+}"'''
+
+# The issues each of those pull requests closes when it merges, by GitHub's closing references: one row per pair.
+[[table]]
+name = "pull_request_fixes"
+ddl = "CREATE TABLE pull_request_fixes (pull_request INTEGER, issue INTEGER, PRIMARY KEY (pull_request, issue))"
+glob = "pull-requests/*.json"
+on-file = '''node -e "
+for (const file of process.argv.slice(1)) {
+  let pr;
+  try { pr = JSON.parse(require('node:fs').readFileSync(file, 'utf8')); } catch { continue; }
+  if (!Number.isInteger(pr?.number) || !Array.isArray(pr.fixes)) { continue; }
+  for (const issue of new Set(pr.fixes.filter(Number.isInteger))) {
+    console.log(JSON.stringify({ pull_request: pr.number, issue }));
+  }
+}"'''
+
+# Their comments, one row each. `kind` is comment for the conversation, review for a review comment, which has a `path`.
+[[table]]
+name = "pull_request_comments"
+ddl = "CREATE TABLE pull_request_comments (id INTEGER, kind TEXT, pull_request INTEGER, author TEXT, body TEXT, url TEXT, created_at TEXT, path TEXT, PRIMARY KEY (kind, id))"
+glob = "pull-requests/*.json"
+on-file = '''node -e "
+for (const file of process.argv.slice(1)) {
+  let pr;
+  try { pr = JSON.parse(require('node:fs').readFileSync(file, 'utf8')); } catch { continue; }
+  if (!Number.isInteger(pr?.number) || !Array.isArray(pr.comments)) { continue; }
+  const text = value => (typeof value === 'string' ? value : null);
+  for (const comment of pr.comments) {
+    if (!Number.isInteger(comment?.id)) { continue; }
+    console.log(JSON.stringify({
+      id: comment.id,
+      kind: comment.kind === 'review' ? 'review' : 'comment',
+      pull_request: pr.number,
+      author: text(comment.author),
+      body: text(comment.body),
+      url: text(comment.url),
+      created_at: text(comment.createdAt),
+      path: text(comment.path),
+    }));
+  }
+}"'''
+
 # A copy of each issue tf hears of from GitHub, .twilightfactory/issues/<number>.json, written from gh's events (#2659).
 # No machine reads it. `labels` is a JSON array. A file with no title holds only comments and gives no row.
 [[table]]
