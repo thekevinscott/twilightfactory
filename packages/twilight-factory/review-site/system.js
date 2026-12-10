@@ -16,10 +16,13 @@ const link = (url, inner, name = '') => `<a class="${name}" href="${escapeHtml(u
 const DRIFT_STEPS = 7;
 const DRIFT_STEP_S = 0.9;
 
-// A circle: its issue's number over its pull request's, with the title and why it waits in the hover (#2213).
+// A circle: its issue's number over a PR button, or its own number when it has no issue, with the title and why it
+// waits in the hover (#2213, #2571).
 const cell = ({ number, title, url, issue, culprit, reason }) => {
-  const parts = issue ? [link(issue.url, escapeHtml(numbered(issue.number)), 'issue')] : [];
-  parts.push(link(url, [span('number', numbered(number)), span('title', title)].join(' '), 'pull'));
+  const parts = issue
+    ? [link(issue.url, span('number', numbered(issue.number)), 'issue'), link(url, 'PR', 'pull')]
+    : [link(url, span('number', numbered(number)), 'pull')];
+  parts.push(span('title', title));
   if (culprit) {
     parts.push(span('mark', 'culprit'));
   }
