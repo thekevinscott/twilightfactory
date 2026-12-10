@@ -193,7 +193,8 @@ describe('A failed train names its culprit and sends it back to its agent', () =
     expect(branch(origin, 'train-fix-12')).toBe(train);
     expect(opened(log)).toEqual([]);
     expect(contains(origin, head12, branch(origin, 'train'))).toBe(false);
-    expect(agents.started.map(({ name }) => name)).toEqual(['pr #12']);
+    // The agent starts in its own worktree, which can take longer than six ticks under a loaded run.
+    await vi.waitFor(() => expect(agents.started.map(({ name }) => name)).toEqual(['pr #12']), { timeout: 15_000, interval: 100 });
 
     const landed = landOnMain(origin);
     await vi.waitFor(() => expect(branch(origin, 'train-fix-12')).toBe(''), { timeout: 15_000, interval: 100 });
