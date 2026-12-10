@@ -10,8 +10,11 @@ import type { Review } from '../types';
 // The review view, open or not, and the review site's URL once its server answers (#1208). The URL is all it shows (#1400).
 const review = atom({ plugin: 'tf', key: 'review' } as const, { open: false, url: '' } as Review, { shape: 'review-1' });
 
-// The server lives while this loop reads it, so until the mod unloads. A server this checkout already runs answers
-// at once, and the call that found it ends.
+// A server this checkout already runs answers at once, and the call that found it ends. Whatever ends it, as a mod
+// reload killing it or another session's server going away, it runs again, so the URL shown keeps answering (#2766).
+const AGAIN_MS = 5000;
+let serving = false;
+
 function serveReview($: EngineInterface) {
   const server = spawn($, { argv: ['node', cliPath($.plugin.root), 'review-server'], cwd: session.cwd });
   void eachLine(server, line => {
@@ -19,12 +22,23 @@ function serveReview($: EngineInterface) {
       return;
     }
     void read($, review).then(shown => (shown.url === line ? undefined : update($, review, last => ({ ...last, url: line }))));
-  }).catch(() => undefined);
+  })
+    .catch(() => undefined)
+    .then(() => $.clock.after(AGAIN_MS, () => serveReview($)));
+}
+
+// Once per mod load, from the session's start, so a reload serves the site again before anyone opens the review.
+export function keepReviewServed($: EngineInterface) {
+  if (serving) {
+    return;
+  }
+  serving = true;
+  serveReview($);
 }
 
 // The review view takes the pane over until back.
 export async function openReview($: EngineInterface) {
-  serveReview($);
+  keepReviewServed($);
   await update($, review, last => ({ ...last, open: true }));
   await resize($);
   await $.ui.focus({ requestId: PANE, key: 'back' });
