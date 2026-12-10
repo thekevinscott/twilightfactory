@@ -6,6 +6,7 @@ import { setImmediate as settle } from 'node:timers/promises';
 import type { AgentStateFile } from 'twilight-agent-machine';
 import * as gh from 'twilight-gh';
 import { type IssueInput, type IssueInputs, type IssueState, issueMachine } from 'twilight-issue-machine';
+import { syncRuns } from './actions-runs.js';
 import type { Launch } from './agent-requests.js';
 import { type Config, loadConfig } from './config.js';
 import { agentTable } from './agent-table.js';
@@ -36,6 +37,7 @@ export interface IssueMachinesOptions {
 // One machine input, fed by pushes.
 const channel = <T>() => {
   const queued: T[] = [];
+  let last: { value: T } | undefined;
   let waiting: ((result: IteratorResult<T, undefined>) => void) | undefined;
   let ended = false;
   const done = { value: undefined, done: true } as const;
@@ -63,6 +65,7 @@ const channel = <T>() => {
     },
   };
   const push = (value: T) => {
+    last = { value };
     if (!waiting) {
       queued.push(value);
       return;
@@ -71,7 +74,7 @@ const channel = <T>() => {
     waiting = undefined;
     resolve({ value, done: false });
   };
-  return { values, push, end };
+  return { values, push, end, latest: () => last };
 };
 
 type Channels = { [K in keyof IssueInput]: ReturnType<typeof channel<IssueInput[K]>> };
@@ -267,6 +270,8 @@ export const issueMachines = ({
   };
 
   const stops = [
+    // Not an issue's, but it lives as long as the issue machines do, beside #2659's issues (#2688).
+    syncRuns(github, repo, cwd),
     issueFiles(events, cwd, onError),
     events.on('issues', ({ type, data }) => {
       const entry = track(data.number);
@@ -292,6 +297,20 @@ export const issueMachines = ({
   ];
 
   return {
+    // The issue's state with the inputs last pushed, for the review site's state diagram (#2535); undefined when untracked.
+    inspect: (number: number) => {
+      const entry = tracked.get(number);
+      if (!entry) {
+        return;
+      }
+      const inputs = Object.fromEntries(
+        Object.entries(entry.inputs).flatMap(([name, input]) => {
+          const pushed = input.latest();
+          return pushed ? [[name, pushed.value]] : [];
+        }),
+      ) as Partial<IssueInput>;
+      return { state: entry.state, inputs };
+    },
     // Its parent epic is open and labeled claim. #1130 feeds it to the issue machine.
     epicClaimed: (number: number) => {
       const parent = epicOf.get(number);

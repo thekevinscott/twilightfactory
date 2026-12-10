@@ -49,7 +49,7 @@ export const contains = (cwd: string, ancestor: string, ref: string) => {
   }
 };
 
-const FIX_TRAINS = /^(?:train-\d+|split-\d+-[ab]+|fork-\d+|culprit-\d+|train-fix-\d+)$/gm;
+const FIX_TRAINS = /^(?:train-\d+|split-\d+-(?:\d+-)?[ab]+|fork-\d+|culprit-\d+|train-fix-\d+)$/gm;
 export const fixTrains = (origin: string) => git(origin, 'for-each-ref', '--format=%(refname:short)', 'refs/heads/').match(FIX_TRAINS)?.toSorted() ?? [];
 
 // Pushes a pull request's head as GitHub keeps it, and as its branch for an agent's worktree.
@@ -260,7 +260,7 @@ export const runLoop = async (checkout: string, fixture: string, { refresh = 200
     TF_REFRESH_MS: String(refresh),
     TF_POLL_MS: HOUR_MS,
   };
-  const child = spawn(cli[0], [...cli.slice(1), 'run'], { cwd: checkout, env, stdio: ['ignore', 'pipe', 'pipe'] });
+  const child = spawn(cli[0], [...cli.slice(1), 'run', '--ticks'], { cwd: checkout, env, stdio: ['ignore', 'pipe', 'pipe'] });
   onTestFinished(() => {
     child.kill('SIGKILL');
   });
@@ -292,8 +292,8 @@ export const runLoop = async (checkout: string, fixture: string, { refresh = 200
     output: () => output,
     sent,
     starts: (number: number) => [...output.matchAll(/^agent: start (?<request>.*)$/gm)].filter(([, request]) => json(request ?? '').number === number).length,
-    // How many ticks of the train have read the merge states so far.
-    ticks: () => sent().filter(request => pathOf(request) === '/graphql' && String(bodyOf(request).query ?? '').includes('Conflicts')).length,
+    // How many ticks of the train have finished so far, from the loop's own tick lines (#2757).
+    ticks: () => output.match(/^tick: train \d+$/gm)?.length ?? 0,
     prompt: async (number: number) =>
       (await promisify(execFile)(cli[0], [...cli.slice(1), 'prompt', 'pr', String(number)], { cwd: checkout, env, encoding: 'utf8' })).stdout,
   };
