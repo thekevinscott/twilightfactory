@@ -1,6 +1,7 @@
 /**
  * The review site's files tab budget: how long from a click on the files tab to main's folder tree (#2215). Kevin's
- * aim is under a second: the tab boots VS Code in the browser, and it took long enough to notice.
+ * aim was under a second: the tab boots VS Code in the browser, and it took long enough to notice. Every pane now
+ * loads in under half a second (#2315).
  */
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -8,7 +9,7 @@ import path from 'node:path';
 import { type Browser, chromium } from 'playwright-core';
 import { afterAll, beforeAll, expect, onTestFinished, test } from 'vitest';
 
-const FILES_TAB_MS = 1000;
+const FILES_TAB_MS = 500;
 
 // Each visit in a fresh browser context, so no visit reads another's HTTP cache.
 const VISITS = 3;

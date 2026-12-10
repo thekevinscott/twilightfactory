@@ -8,9 +8,9 @@ import path from 'node:path';
 import { type Browser, chromium } from 'playwright-core';
 import { afterAll, beforeAll, expect, onTestFinished, test } from 'vitest';
 
-// Kevin's aim from #2246: about 2 seconds for both.
-const LIST_MS = 2000;
-const CARD_MS = 2000;
+// Kevin's aim from #2246 was about 2 seconds for both; every pane now loads in under half a second (#2315).
+const LIST_MS = 500;
+const CARD_MS = 500;
 
 const FLAGS = 600;
 

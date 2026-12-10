@@ -1,7 +1,7 @@
 /**
  * The review page's paint budget with a long chat (#2247, #2293). On 2026-12-09 the pane's first row took 17 to 19 s to
- * appear while the page replayed a long session's transcript. The pane's list and the first review card draw within 2 s
- * of load, however long the chat is. The pane is the `mod` tab, at `/mod/`, and the first card the `review` tab, at `/`,
+ * appear while the page replayed a long session's transcript. The pane's list and the first review card draw within
+ * 500 ms of load, however long the chat is (#2315). The pane is the `mod` tab, at `/mod/`, and the first card the `review` tab, at `/`,
  * so each is timed on its own load (#2182). It runs alone on its own runner (SUITE=budget), so other specs' load doesn't move
  * the number; tests/specs/twilight-factory/review/review-site-long-chat.test.ts checks the same page without a clock.
  */
@@ -11,7 +11,7 @@ import path from 'node:path';
 import { type Browser, chromium } from 'playwright-core';
 import { afterAll, beforeAll, expect, onTestFinished, test } from 'vitest';
 
-const BUDGET_MS = 2000;
+const BUDGET_MS = 500;
 const WAIT_MS = 30_000;
 
 let browser: Browser;
@@ -106,10 +106,10 @@ const drawnAt = async (url: string, tab: string, selector: string) => {
 
 /**
  * With an 800 KB chat streamed in, the first issue row on the mod tab and the first review card on the review tab each
- * paint within 2 s of the page starting to load. Each time is taken on the page's own clock at the first frame after it
+ * paint within 500 ms of the page starting to load. Each time is taken on the page's own clock at the first frame after it
  * appears, so a main thread busy with the chat counts against it. Soft asserts report both numbers when one fails.
  */
-test('The review site draws the pane and the first card within 2 s however long the chat is', async () => {
+test('The review site draws the pane and the first card within 500 ms however long the chat is', async () => {
   const cwd = gitRepo();
   writeFileSync(path.join(cwd, '.twilightfactory.toml'), `[review.server]\nport = ${45_000 + Math.floor(Math.random() * 5000)}\n`);
   const url = await serve(cwd);
