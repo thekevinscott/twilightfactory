@@ -1,6 +1,6 @@
 target = "commit"
 commit = "4abd45a8"
-level = 3
+level = 4
 comment = "The brief still asks QA to read and search issues on thekevinscott/twilightfactory; the guard keeps gh refused there, as the issue asks, so that step has no path yet."
 source = "issue #1451"
 created = 2026-12-08T01:21:09Z
