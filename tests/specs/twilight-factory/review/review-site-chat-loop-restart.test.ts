@@ -58,8 +58,8 @@ const stopLoops = (cwd: string) => {
 };
 
 /**
- * With a chat open on a turn, tf's loop stops until the page's stream has been refused with a 503, and starts again. A
- * turn the session adds after that shows in the open page with no reload.
+ * With a chat open on a turn, tf's loop stops until the browser's retry meets the review server's 503, and starts again. A turn the session
+ * adds after that shows in the open page with no reload.
  */
 test('The review chat resumes after tf loop restarts, without a reload', async () => {
   const cwd = gitRepo();
@@ -81,7 +81,7 @@ test('The review chat resumes after tf loop restarts, without a reload', async (
   const chat = page.getByRole('complementary', { name: 'chat' });
   await chat.getByText('Why level 0?').waitFor({ timeout: WAIT_MS });
 
-  // The loop stays down until the page's stream has met the 503 that shuts a browser's EventSource for good.
+  // The loop stays down until the page has tried the stream and met the 503, rather than for a fixed time (#2747).
   const refused = page.waitForResponse(response => response.url().endsWith('/api/chat/stream') && response.status() === 503, { timeout: WAIT_MS });
   stopLoops(realpathSync(cwd));
   await refused;

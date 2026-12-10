@@ -1,0 +1,14 @@
+target = "file"
+commit = "397c5099"
+file = "packages/twilight-factory/src/throughput.ts"
+line = 34
+column = 1
+level = 3
+comment = """
+Changed: tf throughput now counts each pull request landed by any kind of train, including train-2, split and fork trains.
+Why: It only knew the old train names, so those trains counted as one merge with no issue (#2723).
+Risk: Split, fork and old fix trains still merge each pull request without naming its branch, so those riders count as merges and lines but with no issue, and the issues column stays low for them.
+Check: Whether the issues column matters enough to add the branch to those merge messages in a follow-up.
+"""
+source = "issue #2723"
+created = 2026-12-10T20:46:49Z

@@ -1,8 +1,12 @@
+import type { IssueQuery } from './issue-backend.js';
+
 // What the loop reads with its own client, so `tf state` and `tf status` cost no reads of their own (#1158).
 export interface LoopReads {
   state: () => Promise<object>;
   status: () => Promise<string[]>;
   issue?: (number: number) => Promise<object>;
+  // `tf issue list`, through the issue backend the loop's client reads (#2662).
+  issues?: (query: IssueQuery) => Promise<object>;
   // The loop's first read. The socket listens before it ends, so state and issue wait for it (#1667).
   ready?: Promise<unknown>;
   prompt?: (kind: 'issue' | 'pr', number: number) => Promise<object>;
