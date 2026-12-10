@@ -273,7 +273,8 @@ describe('GitHub failing mid-tick', () => {
       }),
       log: requests.log,
       cwd,
-      env: { ...env, TF_TRAIN_TICK_MS: '2000' },
+      // A stall shorter than the bound, so the next tick sends its own read instead of sharing the hung one.
+      env: { ...env, TF_TRAIN_TICK_MS: '2000', TF_GITHUB_STALL_MS: '1000' },
     });
 
     await expectTerminal(term.getByText(/tf: train: tick did not finish/)).toBeVisible({ timeout: 15_000 });
