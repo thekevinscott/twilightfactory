@@ -1,11 +1,12 @@
 /**
  * A spec that says GitHub changed starts a new loop on the new fixture. The screen's reads must reach a loop all the
  * way through that swap, or the pane draws "tf's loop did not answer" and any spec reading the screen then flakes
- * (#2410, #2415). The review site reads the loop over its TCP port instead, so the port must not drop either.
+ * (#2410, #2415). The review site reads the loop over its TCP port instead, so the port must not drop either. Past the
+ * old loop's socket check, only the new loop runs (#2180).
  */
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { readdirSync } from 'node:fs';
+import { readdirSync, readFileSync, readlinkSync } from 'node:fs';
 import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { LOOP_HOST, portFor } from '../../../packages/twilight-factory/src/loop-port.ts';
@@ -86,3 +87,30 @@ test("The loop's port answers through a GitHub refresh, and from the new fixture
   expect(tally.ok).toBeGreaterThan(0);
   expect(tally.failed).toEqual([]);
 });
+
+// The `tf run` processes working in `cwd`.
+const loopsIn = (cwd: string) =>
+  readdirSync('/proc')
+    .filter(pid => /^\d+$/.test(pid))
+    .filter(pid => {
+      try {
+        return readlinkSync(`/proc/${pid}/cwd`) === cwd && readFileSync(`/proc/${pid}/cmdline`, 'utf8').split('\0').at(-2) === 'run';
+      } catch {
+        return false;
+      }
+    });
+
+/**
+ * The old loop, left running beside the new one, found its socket gone and took the path back before the new loop
+ * listened. The new loop then saw a loop answering and exited, so once the old one was killed the mod's pane said
+ * "tf's loop did not answer" (#2180). Past the old loop's check of its socket, every 5 seconds, the new loop still runs.
+ */
+test('The new loop keeps running once a spec says GitHub changed', async () => {
+  const cwd = gitRepo();
+  const { log } = await proxyRequests();
+  startLoop(cwd, { ...process.env, ...proxyEnv('pr-pane/recent', log), GH_TOKEN: 'gho_harness' });
+  const before = new Set(loopsIn(cwd));
+  githubChanged(log);
+  await sleep(6000);
+  expect(loopsIn(cwd).filter(pid => !before.has(pid))).toHaveLength(1);
+}, 60_000);
