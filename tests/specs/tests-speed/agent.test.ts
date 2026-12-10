@@ -30,6 +30,19 @@ describe('The tests-speed agent', () => {
     expect(brief).toContain('.state/issues/');
   });
 
+  /**
+   * Under trains nothing runs on main (#1924), so main's newest runs never change and the agent read the same five
+   * stale runs every day (#2539). It asks for the trains' runs instead, as tests-flaky did in #2087.
+   */
+  test("reads the newest train and fix-train runs, not main's", () => {
+    const config: { runs: number; trains?: boolean } = JSON.parse(read('agent.json'));
+    expect(config.trains).toBe(true);
+    expect(config.runs).toBeGreaterThan(0);
+    const brief = read('system.md');
+    expect(brief).toContain('train-fix-');
+    expect(brief).not.toContain('tests runs on `main`');
+  });
+
   /** tf fetches the runs into the worktree; agents never run the gh CLI (#1395). */
   test('reads the runs tf put in its worktree, not the gh CLI', () => {
     const brief = read('system.md');

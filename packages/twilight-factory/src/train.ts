@@ -156,24 +156,9 @@ const tickFixTrain = async (
   return started;
 };
 
-// What a running train's run is doing, read here so the system tab's read sends nothing and stays current (#2574).
-const readActivity = async ({ github, repo }: Context, run: gh.Run | null) => {
-  if (run && run.status !== 'completed') {
-    await Promise.all([gh.runJobs(github, repo, run.id), gh.testsProgress(github, repo, run.headSha)]).catch(() => undefined);
-  }
-};
-
 // Each open train's run on its head, read once per tick.
-const headRuns = async (context: Context, trains: gh.OpenPull[]) =>
-  new Map(
-    await Promise.all(
-      trains.map(async ({ number, headSha }) => {
-        const run = await gh.headRun(context.github, context.repo, headSha, TRAIN_WORKFLOW);
-        await readActivity(context, run);
-        return [number, run] as const;
-      }),
-    ),
-  );
+const headRuns = async ({ github, repo }: Context, trains: gh.OpenPull[]) =>
+  new Map(await Promise.all(trains.map(async ({ number, headSha }) => [number, await gh.headRun(github, repo, headSha, TRAIN_WORKFLOW)] as const)));
 
 // The lone pull request of a failed train tested on the current main, with that run: the culprit, sent to its agent (#1805).
 // The agent's task reads it again when the agent starts, after main may have moved on, so it takes `onOldMain` (#2211).
