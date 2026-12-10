@@ -168,6 +168,35 @@ describe('The issue graph in the mod tab', () => {
     expect(await pane(page).locator('.issue-view').count()).toBe(0);
   }, 60_000);
 
+  /**
+   * With the graph showing, the arrows ring graph nodes rather than the hidden table's rows, and Enter opens the ringed
+   * node's issue (#2428). The first arrow rings the top node of the first column; Up and Down move within a column, and
+   * Left and Right move to the nearest node in the next column.
+   */
+  test('The arrows move the ring over the graph and Enter opens the ringed node', async () => {
+    const page = await openGraph();
+    const ringedNode = () =>
+      pane(page)
+        .locator('.node.ringed')
+        .evaluateAll(each => each.map(node => Number(node.getAttribute('data-node'))));
+    await page.keyboard.press('ArrowDown');
+    expect(await ringedNode()).toEqual([8]);
+    await page.keyboard.press('ArrowDown');
+    expect(await ringedNode()).toEqual([5]);
+    await page.keyboard.press('ArrowRight');
+    expect(await ringedNode()).toEqual([7]);
+    await page.keyboard.press('ArrowRight');
+    expect(await ringedNode()).toEqual([9]);
+    await page.keyboard.press('ArrowLeft');
+    expect(await ringedNode()).toEqual([7]);
+    expect(await pane(page).locator('.issue-row').count()).toBe(0);
+
+    await page.keyboard.press('Enter');
+    const heading = pane(page).locator('.issue-view h2');
+    await heading.waitFor({ timeout: WAIT_MS });
+    expect(await heading.textContent()).toBe('#7 Needs both');
+  }, 60_000);
+
   /** The graph pans and zooms as the system canvas does, and a poll's redraw keeps where it was left. */
   test('The graph pans by dragging its background and zooms with the wheel', async () => {
     const page = await openGraph();
