@@ -1,7 +1,7 @@
 /**
  * The review site as a user sees it, in Chromium, against a review server that reads through tf's loop (#1474), from
- * #1513. It covers one card at a time (#1473), no counts (#1501, #1505), Mark reviewed (#1506), no Skip (#1946),
- * and live reload (#1482).
+ * #1513. It covers one card at a time (#1473), its position and counts per level (#2589, which replaced the no
+ * counts of #1501 and #1505), Mark reviewed (#1506), no Skip (#1946), and live reload (#1482).
  */
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
@@ -79,6 +79,13 @@ const openSite = async (flags: Record<string, string>) => {
   return { cwd, bare, page };
 };
 
+const position = (page: Page, text: string) => page.locator('.deck .position', { hasText: new RegExp(`^${text}$`) }).waitFor({ timeout: WAIT_MS });
+
+const levels = async (page: Page) => {
+  await page.getByRole('button', { name: /^All \d+$/ }).waitFor({ timeout: WAIT_MS });
+  return (await page.locator('.deck .levels button').allInnerTexts()).map(text => text.replace(/\s+/g, ' ').trim());
+};
+
 const showing = async (page: Page, text: string) => {
   await page.locator('article.card', { hasText: text }).waitFor({ timeout: WAIT_MS });
   // biome-ignore lint/suspicious/noMisplacedAssertion: called only from inside tests.
@@ -86,25 +93,25 @@ const showing = async (page: Page, text: string) => {
 };
 
 /**
- * The site is a feed to dip into, not an inbox to clear, so it shows no totals and no "2 of 3". Stepping stops at
- * either end instead of wrapping.
+ * The deck says where Kevin is and how much is left, as "2 of 3 unreviewed", with each level's unreviewed count
+ * beside it (#2589). Stepping stops at either end instead of wrapping.
  */
-test('The review page shows one card at a time, stepped by the arrow buttons and keys, with no counts or position', async () => {
+test('The review page shows one card at a time, stepped by the arrow buttons and keys, with its position and counts per level', async () => {
   const { page } = await openSite(FLAGS);
   const back = page.getByRole('button', { name: 'previous' });
   const forward = page.getByRole('button', { name: 'next' });
 
   await showing(page, 'Changes a machine.');
   expect(await back.isDisabled()).toBe(true);
-  // biome-ignore lint/performance/useDomNodeTextContent: the text a user sees; textContent includes the page's script.
-  const text = await page.locator('body').innerText();
-  expect(text).not.toMatch(/\b\d+ (?:open|reviewed|at level)\b/);
-  expect(text).not.toMatch(/\b\d+ ?(?:\/|of) ?\d+\b/);
+  await position(page, '1 of 3 unreviewed');
+  expect(await levels(page)).toEqual(['All 3', 'L0 1', 'L2 1', 'L4 1']);
 
   await forward.click();
   await showing(page, 'A guess made alone.');
+  await position(page, '2 of 3 unreviewed');
   await page.keyboard.press('ArrowRight');
   await showing(page, 'For the record.');
+  await position(page, '3 of 3 unreviewed');
   expect(await forward.isDisabled()).toBe(true);
   await page.keyboard.press('ArrowRight');
   await showing(page, 'For the record.');
@@ -115,19 +122,51 @@ test('The review page shows one card at a time, stepped by the arrow buttons and
   await showing(page, 'Changes a machine.');
 }, 45_000);
 
-/** Mark reviewed leaves the card in place, marked as waiting on its pull request. A card has no Skip button (#1946). */
-test('Mark reviewed marks a card pending, and a card has no Skip button', async () => {
+/**
+ * Mark reviewed moves on to the next unreviewed card and drops the count by one (#2589). The marked card stays
+ * reachable by the arrows, marked as waiting on its pull request. A card has no Skip button (#1946).
+ */
+test('Mark reviewed moves to the next unreviewed card, and a card has no Skip button', async () => {
   const { bare, page } = await openSite(FLAGS);
   await showing(page, 'Changes a machine.');
   expect(await page.getByRole('button', { name: 'Skip' }).count()).toBe(0);
 
   await page.keyboard.press('ArrowRight');
   await showing(page, 'A guess made alone.');
+  await position(page, '2 of 3 unreviewed');
   await page.getByRole('button', { name: 'Mark reviewed' }).click();
+  await showing(page, 'For the record.');
+  await position(page, '2 of 2 unreviewed');
+  expect(await levels(page)).toEqual(['All 2', 'L0 1', 'L2 0', 'L4 1']);
+
+  await page.keyboard.press('ArrowRight');
   await page.locator('article.card .status', { hasText: 'marked reviewed; its PR merges into main' }).waitFor({ timeout: WAIT_MS });
   await showing(page, 'A guess made alone.');
   expect(await page.getByRole('button', { name: 'Mark reviewed' }).count()).toBe(0);
   expect(git(bare, 'diff', '--name-only', 'review-bbbb^', 'review-bbbb')).toBe('.tf/review/bbbb/comment.toml');
+}, 45_000);
+
+/** Clicking a level leaves only that level's cards in the deck, so Kevin can work one level at a time (#2589). */
+test("Clicking a level's count leaves only that level's cards reachable by the arrows", async () => {
+  const { page } = await openSite({ ...FLAGS, dddd: 'target = "pr"\nlevel = 0\ncomment = "Another machine."\nsource = "issue #2589"\n' });
+  const forward = page.getByRole('button', { name: 'next' });
+  await showing(page, 'Changes a machine.');
+  await position(page, '1 of 4 unreviewed');
+
+  await page.getByRole('button', { name: 'L0 2' }).click();
+  expect(await page.getByRole('button', { name: 'L0 2' }).getAttribute('aria-pressed')).toBe('true');
+  await position(page, '1 of 2 unreviewed');
+  await forward.click();
+  await showing(page, 'Another machine.');
+  await position(page, '2 of 2 unreviewed');
+  expect(await forward.isDisabled()).toBe(true);
+  await page.keyboard.press('ArrowRight');
+  await showing(page, 'Another machine.');
+
+  await page.getByRole('button', { name: 'All 4' }).click();
+  await position(page, '2 of 4 unreviewed');
+  await forward.click();
+  await showing(page, 'A guess made alone.');
 }, 45_000);
 
 /** A flag an agent commits while the page is open appears on its own, so Kevin never has to reload. */
