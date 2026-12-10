@@ -36,19 +36,38 @@
     inset-block-start: 0;
     inset-inline-start: 0;
     display: grid;
+    grid-template-areas: "queued trains main";
+    grid-template-columns: 20rem 44rem 12rem;
+    align-items: start;
     gap: 1.25rem;
     box-sizing: border-box;
-    inline-size: 62rem;
+    inline-size: max-content;
     padding: 1.25rem;
     transform-origin: 0 0;
   }
 
+  .trains {
+    display: grid;
+    grid-area: trains;
+    gap: 1.25rem;
+  }
+
   .lane,
-  .apart {
+  .apart,
+  .main {
+    box-sizing: border-box;
     background: var(--paper);
     border: 1px solid var(--rule);
     border-radius: 6px;
     overflow: hidden;
+  }
+
+  .apart {
+    grid-area: queued;
+  }
+
+  .main {
+    grid-area: main;
   }
 
   .lane header {
@@ -66,12 +85,16 @@
     text-decoration: none;
   }
 
-  .lane .pull {
+  .lane header .pull {
+    color: var(--muted);
+  }
+
+  .lane .run {
+    margin-inline-start: auto;
     color: var(--muted);
   }
 
   .lane .state {
-    margin-inline-start: auto;
     padding-inline: 0.5rem;
     border-radius: 3px;
     background: rgb(167 150 255 / 18%);
@@ -87,13 +110,34 @@
 
   .lane[data-state="testing"] .state {
     background: rgb(255 181 71 / 30%);
+    animation: testing 1.6s ease-in-out infinite;
+  }
+
+  @keyframes testing {
+    50% {
+      background: rgb(255 181 71 / 10%);
+    }
   }
 
   .lane .empty {
     padding-inline: 1rem;
   }
 
-  .apart h2 {
+  .main p {
+    margin: 0;
+    padding-block: 0.75rem;
+    padding-inline: 1rem;
+  }
+
+  .main .health {
+    padding-inline: 0.5rem;
+    border-radius: 3px;
+    background: rgb(80 200 120 / 30%);
+    font: 0.9rem var(--mono);
+  }
+
+  .apart h2,
+  .main h2 {
     margin: 0;
     padding-block: 0.5rem;
     padding-inline: 1rem;
@@ -112,15 +156,40 @@
     list-style: none;
   }
 
+  /* A circle: its issue's number over its pull request's, split by a line across the middle (#2213). */
   .cell {
+    position: relative;
     display: grid;
-    gap: 0.15rem;
-    max-inline-size: 18rem;
-    padding-block: 0.35rem;
-    padding-inline: 0.6rem;
+    place-items: center;
+    box-sizing: border-box;
+    inline-size: 3.75rem;
+    block-size: 3.75rem;
     border: 1px solid var(--rule);
-    border-radius: 4px;
-    font-size: 0.8rem;
+    border-radius: 50%;
+    background: var(--paper);
+    font: 0.75rem var(--mono);
+  }
+
+  .cell.paired {
+    grid-template-rows: 1fr 1fr;
+  }
+
+  .cell.paired::before {
+    position: absolute;
+    inset-block-start: 50%;
+    inset-inline: 0.35rem;
+    border-block-start: 1px solid var(--rule);
+    content: "";
+  }
+
+  .cell.paired .issue {
+    align-self: end;
+    padding-block-end: 0.15rem;
+  }
+
+  .cell.paired .pull {
+    align-self: start;
+    padding-block-start: 0.15rem;
   }
 
   .cell a {
@@ -129,21 +198,55 @@
   }
 
   .cell .number {
-    font-family: var(--mono);
     color: rgb(255 181 71);
   }
 
+  .cell .title,
   .cell .reason,
   .cell .mark {
-    color: var(--muted);
-    font: 0.75rem var(--mono);
+    position: absolute;
+    overflow: hidden;
+    inline-size: 1px;
+    block-size: 1px;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 
   .cell.culprit {
     border-color: rgb(255 90 90);
+    border-width: 2px;
   }
 
-  .cell.culprit .mark {
-    color: rgb(255 120 120);
+  /* Queued work drifts like bubbles; `translate` leaves `transform` free for the moves. */
+  .apart .cell {
+    animation: drift 7s ease-in-out var(--drift, 0s) infinite;
+  }
+
+  @keyframes drift {
+    25% {
+      translate: 3px -4px;
+    }
+
+    50% {
+      translate: -2px -6px;
+    }
+
+    75% {
+      translate: -3px -2px;
+    }
+  }
+
+  .canvas > .flight {
+    position: absolute;
+    z-index: 2;
+    margin: 0;
+    pointer-events: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .apart .cell,
+    .lane[data-state="testing"] .state {
+      animation: none;
+    }
   }
 }

@@ -173,6 +173,20 @@
     opacity: 1;
   }
 
+  .mod-pane a {
+    color: inherit;
+  }
+
+  .mod-pane .failure-rows .heading {
+    font-weight: 700;
+  }
+
+  .mod-pane .failure-rows .detail {
+    max-block-size: 2lh;
+    overflow: hidden;
+    white-space: pre-wrap;
+  }
+
   .mod-pane .issue-row {
     cursor: pointer;
   }

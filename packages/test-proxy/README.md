@@ -10,7 +10,7 @@ const session = proxy.session('tests/fixtures/run'); // a fixture folder; each s
 launch(terminal, ['node', 'cli.js'], session, { env: { GH_TOKEN: 'x' } });
 const dispatch = await session.next(({ method }) => method === 'POST');
 new Octokit({ request: { fetch: session.fetch } }); // in-process: undici's fetch, routed through the session
-session.requests; // [{ method, url, authorization, body }]
+session.requests; // [{ method, url, authorization, headers, body }]; headers by lowercase name
 await proxy.stop();
 ```
 
@@ -43,6 +43,8 @@ llm.fixture/v1/chat/
 ```
 
 A `<fixture>.headers.json` next to a fixture file holds response headers for it, e.g. `issues.403.headers.json` with `{"x-ratelimit-remaining": "0"}`.
+
+A `<fixture>.delay.json` next to a fixture file holds the ms to wait before answering, e.g. `pulls/7@1.delay.json` with `9000`, to stall the first answer past a client's timeout. The request is logged when it arrives.
 
 Shells treat `?` and `#` specially, so quote these paths. A param value can't hold `/`.
 
