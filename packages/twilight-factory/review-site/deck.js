@@ -1,3 +1,22 @@
-export const order = reviews => [...reviews].sort((a, b) => Number(Boolean(a.reviewed)) - Number(Boolean(b.reviewed)) || Number(a.level) - Number(b.level));
+// One pull request's flags sit together (#2590). A flag names its writer, `issue #N` or `pr #N`, and every flag of one
+// pull request shares it.
+const group = review => review.source || review.pr?.number || review.commit || review.hash;
+
+const newest = (a, b) => String(b.created ?? '').localeCompare(String(a.created ?? ''));
+
+const byFlag = (a, b) => Number(a.level) - Number(b.level) || newest(a, b);
+
+// Unreviewed first, then groups by their most severe flag, then newest.
+export const order = reviews => {
+  const groups = new Map();
+  for (const review of reviews) {
+    const key = `${Boolean(review.reviewed)}\u0000${group(review)}`;
+    groups.set(key, [...(groups.get(key) ?? []), review]);
+  }
+  return [...groups.values()]
+    .map(flags => flags.sort(byFlag))
+    .sort((a, b) => Number(Boolean(a[0].reviewed)) - Number(Boolean(b[0].reviewed)) || byFlag(a[0], b[0]))
+    .flat();
+};
 
 export const step = (index, delta, length) => Math.min(Math.max(index + delta, 0), Math.max(length - 1, 0));
