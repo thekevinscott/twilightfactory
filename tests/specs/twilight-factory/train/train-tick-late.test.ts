@@ -4,7 +4,6 @@
  */
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
-import { setTimeout as sleep } from 'node:timers/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, expect, test } from 'vitest';
@@ -47,7 +46,7 @@ const repos = () => {
   return { dir, origin, checkout, head };
 };
 
-// GitHub's answers: one open pull request, and a first ruleset read that answers after five seconds.
+// GitHub's answers: one open pull request, and a first ruleset read that answers after eight seconds, past the two ticks the spec waits for.
 const fixture = (dir: string, head: string) => {
   const root = path.join(dir, 'fixture');
   const api = path.join(root, 'api.github.com');
@@ -67,7 +66,7 @@ const fixture = (dir: string, head: string) => {
     },
   ]);
   json(path.join(repo, 'issues.json'), []);
-  json(path.join(repo, 'rulesets@1~5000.json'), []);
+  json(path.join(repo, 'rulesets@1~8000.json'), []);
   json(path.join(repo, 'rulesets@2.json'), []);
   const conflicts = 'Conflicts';
   json(path.join(api, `graphql#${conflicts}.json`), {
@@ -104,7 +103,7 @@ test("A train tick whose ruleset read answers after its bound pushes nothing, an
     TF_POLL_MS: HOUR_MS,
     XDG_RUNTIME_DIR: mkdtempSync(path.join(tmpdir(), 'tf-runtime-')),
   };
-  const child = spawn(cli[0], [...cli.slice(1), 'run'], { cwd: checkout, env, stdio: ['ignore', 'pipe', 'pipe'] });
+  const child = spawn(cli[0], [...cli.slice(1), 'run', '--ticks'], { cwd: checkout, env, stdio: ['ignore', 'pipe', 'pipe'] });
   started.push(child);
   let output = '';
   child.stdout.on('data', (chunk: Buffer) => {
@@ -113,20 +112,14 @@ test("A train tick whose ruleset read answers after its bound pushes nothing, an
   await expect.poll(() => output, { timeout: 10_000 }).toMatch(/^tf: train: .*did not finish.*$/m);
   await expect.poll(() => branchHead(origin, 'train'), { timeout: 15_000 }).not.toBe('');
   writeFileSync(path.join(checkout, '.twilightfactory.local.toml'), 'merge = "main"\n');
-  const late = requestLog(requests.log).find(({ url }) => url.includes('/rulesets'));
-  let lateAnswered = false;
-  const answered = requests
-    .next(request => request === late)
-    .then(() => {
-      lateAnswered = true;
-    });
-  // A newer tick that read the config before the change may still be pushing.
-  await sleep(1000);
+  // A newer tick that read the config before the change may still be pushing; the second tick to end after it did not.
+  const ticks = () => output.match(/^tick: train \d+$/gm)?.length ?? 0;
+  const before = ticks();
+  await expect.poll(ticks, { timeout: 10_000 }).toBeGreaterThanOrEqual(before + 2);
   const newer = branchHead(origin, 'train');
   // Otherwise the late tick could have pushed already and this spec would check nothing.
-  expect(lateAnswered).toBe(false);
-  await answered;
-  // Time for the late tick to build and push, which takes tens of milliseconds.
-  await sleep(1000);
+  expect(output).not.toMatch(/^tf: train: late tick ended$/m);
+  // The late tick has settled once its read answered, past anything it would have built and pushed (#2757).
+  await expect.poll(() => output, { timeout: 10_000 }).toMatch(/^tf: train: late tick ended$/m);
   expect(branchHead(origin, 'train')).toBe(newer);
 }, 30_000);
