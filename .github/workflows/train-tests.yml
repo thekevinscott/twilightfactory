@@ -1,7 +1,9 @@
 name: Train tests
 
-# Runs tests.yml on pull requests from train and train-fix-* into main, and reports the "Train tests" check
-# main's branch rules require. GitHub can't filter pull_request by head branch, so feeders skip every job (#1800).
+# Runs the suite on pull requests from train and train-fix-* into main, and reports the "Train tests" check
+# main's branch rules require. GitHub can't filter pull_request by head branch, so feeders skip the job (#1800).
+# One runner job per train run (#2359): a reused tests.yml would start a job of its own plus one for the check.
+# The suite step matches tests.yml's; tests/specs/ci/train-tests.test.ts keeps them equal.
 on:
   pull_request:
     branches: [main]
@@ -14,23 +16,36 @@ permissions:
   contents: read
 
 jobs:
+  # A skipped job passes a required check, so a feeder's skipped job carries another name.
   tests:
+    name: ${{ (github.head_ref == 'train' || startsWith(github.head_ref, 'train-fix-')) && 'Train tests' || 'Train tests (not a train)' }}
     if: github.head_ref == 'train' || startsWith(github.head_ref, 'train-fix-')
-    uses: ./.github/workflows/tests.yml
-    with:
-      kind: plain
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
     permissions:
       contents: read
+      # The progress check run (#1025).
       checks: write
-      actions: write
-
-  # A skipped job passes a required check, so a feeder's skipped job carries another name.
-  result:
-    name: ${{ (github.head_ref == 'train' || startsWith(github.head_ref, 'train-fix-')) && 'Train tests' || 'Train tests (not a train)' }}
-    needs: tests
-    if: always() && (github.head_ref == 'train' || startsWith(github.head_ref, 'train-fix-'))
-    runs-on: ubuntu-latest
+    env:
+      pnpm_config_frozen_lockfile: "false"
     steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - uses: ./.github/actions/setup-tests
       - env:
-          RESULT: ${{ needs.tests.result }}
-        run: test "$RESULT" = success
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          node .github/scripts/tests-progress.mjs tests-progress/progress.json &
+          progress=$!
+          status=0
+          tests/docker/run.sh replay --maxWorkers=2 --reporter=default --reporter=json --outputFile.json=test-results/tests.json --reporter=./tests/progress-reporter.ts || status=$?
+          kill -TERM "$progress" || true
+          wait "$progress" || true
+          exit "$status"
+      # tf's start-up budget (#268), after the suite so its load doesn't move the numbers.
+      - if: ${{ !cancelled() }}
+        env:
+          SUITE: budget
+        run: tests/docker/run.sh replay
