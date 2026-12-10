@@ -1,0 +1,9 @@
+target = "file"
+commit = "e2909c3f"
+file = "tests/request-paths.ts"
+line = 24
+column = 1
+level = 2
+comment = "The test proxy now lets tf read main's rulesets, so a spec can run tf with trains on (#2376). Each tick reads them to check main still requires the train's tests. Flagged because the allowlist files every read under one of the audit issues (#1387 to #1394), and none of them names the train's call site, which came later. I filed it under #1387, which holds the train tick's other per-tick reads, such as the conflicts query. If that is the wrong audit, closing #1387 could drop the entry and these specs would fail on the refusal. Check which audit should own the ruleset reads."
+source = "issue #2376"
+created = 2026-12-09T21:27:00Z

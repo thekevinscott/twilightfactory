@@ -30,11 +30,17 @@ const lane = ({ branch, number, url, state, riders }) => {
   return `<section class="lane" data-branch="${escapeHtml(branch)}" data-state="${escapeHtml(state)}"><header>${header}</header>${body}</section>`;
 };
 
+// Under trains only a green batch moves main, so tf shows it as passing (#1924).
+const MAIN = `<section class="main"><h2>main</h2><p>${span('health', 'passing')}</p></section>`;
+
+// Columns are placed by the stylesheet: queued, trains, main left to right (#2210).
 export const systemView = ({ lanes, apart }) => {
-  const shown = lanes.length > 0 ? lanes.map(lane) : [empty(NO_TRAIN)];
+  const trains = lanes.length > 0 ? lanes.map(lane).join('') : empty(NO_TRAIN);
+  const shown = [`<div class="trains">${trains}</div>`];
   if (apart.length > 0) {
     shown.push(`<section class="apart"><h2>Queued</h2>${cells(apart)}</section>`);
   }
+  shown.push(MAIN);
   return shown.join('');
 };
 
@@ -130,14 +136,23 @@ export const mountCanvas = view => {
 // The loop answers from what it holds, so a poll sends nothing to GitHub.
 export const mountSystem = (view, { pollMs = 3000 } = {}) => {
   const main = mountCanvas(view);
-  const show = text => main.replaceChildren(Object.assign(document.createElement('p'), { className: 'empty', textContent: text }));
+  // An unchanged answer leaves the DOM alone, so a poll never detaches the elements a reader or a test is holding.
+  let drawn;
+  const show = text => {
+    drawn = undefined;
+    main.replaceChildren(Object.assign(document.createElement('p'), { className: 'empty', textContent: text }));
+  };
   const load = async () => {
     const answer = await fetch('/api/system');
     const body = await answer.json();
     if (!answer.ok) {
       throw new Error(body.error ?? `the system view answered ${answer.status}`);
     }
-    main.innerHTML = systemView(body);
+    const html = systemView(body);
+    if (html !== drawn) {
+      main.innerHTML = html;
+      drawn = html;
+    }
   };
   const poll = () =>
     load()

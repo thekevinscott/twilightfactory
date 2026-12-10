@@ -1,0 +1,14 @@
+target = "pr"
+commit = "4b7e3b3c"
+level = 4
+comment = """
+Nothing changes: main already does what #2275 asks. #2235's pull request (#2276) dropped the timestamped blocker count before it landed, so tf keeps no in-memory record of when it read GitHub's count.
+
+On main, an issue waits while GitHub lists an open blocker for it. A blocker the agent names in `blocked-by.md` is linked on GitHub as blocking the issue, so it counts in that list too; tf reads no separate count from the file. gh rereads an issue's blockers each poll it changes, including the first poll after a restart, and `packages/gh/tests/blocker-closes-at-restart.test.ts` covers #2235's restart case.
+
+#2193 (for #2167) and #2235 kept one design: #2167's, with the fix in gh.
+
+Nothing to check, for the record.
+"""
+source = "issue #2275"
+created = 2026-12-09T21:06:55Z
