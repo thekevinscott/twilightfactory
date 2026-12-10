@@ -111,7 +111,7 @@ describe('The issue graph in the mod tab', () => {
     expect(await graph.getAttribute('aria-pressed')).toBe('false');
     const header = await boxOf(page, '.list-header');
     const toggle = await boxOf(page, layout('graph'));
-    const firstRow = await boxOf(page, '.issue-row');
+    const firstRow = await boxOf(page, '.issue-row >> nth=0');
     expect(toggle.x).toBeGreaterThan(header.x + header.width / 2);
     expect(toggle.y).toBeLessThan(firstRow.y);
 
@@ -173,14 +173,14 @@ describe('The issue graph in the mod tab', () => {
     const page = await openGraph();
     const view = await boxOf(page, '.pane-graph');
     const before = await boxOf(page, '.node[data-node="7"]');
-    const from = { x: view.x + view.width - 20, y: view.y + view.height - 20 };
+    const from = { x: view.x + view.width - 200, y: view.y + view.height - 200 };
     await page.mouse.move(from.x, from.y);
     await page.mouse.down();
-    await page.mouse.move(from.x - 120, from.y - 60, { steps: 5 });
+    await page.mouse.move(from.x + 120, from.y + 60, { steps: 5 });
     await page.mouse.up();
     const panned = await boxOf(page, '.node[data-node="7"]');
-    expect(panned.x - before.x).toBeCloseTo(-120, 0);
-    expect(panned.y - before.y).toBeCloseTo(-60, 0);
+    expect(panned.x - before.x).toBeCloseTo(120, 0);
+    expect(panned.y - before.y).toBeCloseTo(60, 0);
 
     const at = { x: panned.x + panned.width * 0.25, y: panned.y + panned.height * 0.5 };
     await page.mouse.move(at.x, at.y);
