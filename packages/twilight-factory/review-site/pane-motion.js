@@ -44,3 +44,16 @@ export const closedSince = async (previous, current, fading) => {
   const start = Date.now();
   return left.map(({ atWork: _, ...issue }, i) => statuses[i] && { issue: { ...issue, state: 'closed', status: statuses[i] }, start }).filter(Boolean);
 };
+
+// One read of tf's snapshot, its body and the rows that closed since the last. A failed read keeps the last issues under
+// its error and has no body.
+export const readPane = async (snapshot, fading) => {
+  const answer = await fetch('/api/pane').catch(() => undefined);
+  const body = answer ? await answer.json().catch(() => undefined) : undefined;
+  const state = body?.state;
+  if (!(answer?.ok && state && !state.error)) {
+    return { snapshot: { issues: snapshot.issues, error: state?.error ?? body?.error ?? "tf isn't running" }, closed: [] };
+  }
+  const closed = await closedSince(snapshot.error ? [] : (snapshot.issues ?? []), state.issues ?? [], fading);
+  return { snapshot: state, closed, body };
+};
