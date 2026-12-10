@@ -1,0 +1,6 @@
+target = "pr"
+commit = "dc46809a"
+level = 3
+comment = "The train run for this pull request failed the memory budget by 1 MB (251 MB against a 250 MB ceiling, run 48438968554). Nothing was changed for it: this pull request adds a timer per train tick and changes no memory use, and the budget spec doesn't run trains. Flagged because I couldn't check it on Actions: `tf test` doesn't run the budget suite. If it is not noise, the next train fails the same way. Check whether the loop now sits at the ceiling on main."
+source = "pr #2385"
+created = 2026-12-10T00:38:20Z
