@@ -10,6 +10,7 @@
     --claude: rgb(215 119 87);
     --paper: rgb(255 255 255 / 4%);
     --mono: ui-monospace, "JetBrains Mono", "SFMono-Regular", Menlo, Consolas, monospace;
+    --prose: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   }
 
   * {
@@ -157,7 +158,9 @@
   .body {
     padding-block: 0.4rem 0.6rem;
     padding-inline: 1.1rem;
-    font-weight: calc(var(--weight) / 2 + 200);
+    max-inline-size: 70ch;
+    font-family: var(--prose);
+    font-weight: 400;
   }
 
   .body pre {
