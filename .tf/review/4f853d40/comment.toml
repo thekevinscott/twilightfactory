@@ -1,0 +1,14 @@
+target = "file"
+commit = "3b1fa716"
+file = "packages/twilight-factory/review-site/system-motion.js"
+line = 116
+column = 1
+level = 3
+comment = """
+Changed: On the System tab, a moving circle or a fading or failed train card now moves with the lanes when you scroll them mid-move.
+Why: Scrolling fast left dots behind where the lane used to be (#2807).
+Risk: A green train sliding into main's card does not follow the scroll, since main stays put. If you scroll during that slide, its start point stays where the lane was.
+Check: That a landing train still looks right when you scroll while it slides into main.
+"""
+source = "issue #2807"
+created = 2026-12-10T23:19:27Z
