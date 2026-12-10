@@ -38,8 +38,7 @@ type MainType =
   | 'main.fix_passed'
   | 'main.dispatch_failed'
   | 'runs.newest'
-  | 'runs.ci'
-  | 'runs.queued';
+  | 'runs.ci';
 export type Input = <K extends MainType>(type: K) => Promise<gh.GHEvents[K]>;
 
 // Each input is the first event of its type. A failed read rejects, so the status shows the error.
