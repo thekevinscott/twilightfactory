@@ -125,10 +125,13 @@ const bridge = (res: ServerResponse, url: URL) => {
   });
 };
 
+// A browser waits 3 s before it follows a dropped stream again; the loop restarts often (#2754).
+export const STREAM_RETRY_MS = 250;
+
 // GET `/chat/stream`: the active session's turns as server-sent events, `reset` first whenever the session changes.
 const stream = (res: ServerResponse, active: () => Promise<string | undefined>) => {
   res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive' });
-  res.write(': tf\n\n');
+  res.write(`retry: ${STREAM_RETRY_MS}\n: tf\n\n`);
   let following: string | undefined;
   let stopFollowing: () => void = () => undefined;
   const follow = async () => {

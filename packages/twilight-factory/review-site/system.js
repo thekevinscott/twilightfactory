@@ -64,8 +64,10 @@ const lineageOf = ({ origin, chain, leftOut }) => {
 };
 
 // What a running train's run is doing, else how it ended (#2574).
-const lane = ({ branch, number, url, state, doing, riders, lineage }) => {
-  const run = `<span class="run">${span('state', doing ?? state)}</span>`;
+// It links the running job, else the run (#2724).
+const lane = ({ branch, number, url, state, doing, runUrl, riders, lineage }) => {
+  const shown = span('state', doing ?? state);
+  const run = runUrl ? link(runUrl, shown, 'run') : `<span class="run">${shown}</span>`;
   const header = [link(url, escapeHtml(branch), 'branch'), span('pull', numbered(number)), run].join(' ');
   const body = riders.length > 0 ? cells(riders) : empty(NO_RIDERS);
   const from = lineage ? lineageOf(lineage) : '';

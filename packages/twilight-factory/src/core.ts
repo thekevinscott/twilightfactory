@@ -3,7 +3,7 @@ import { loadConfig, timing } from './config.js';
 import { currentState, mainFailing } from './current-state.js';
 import { requestAgent } from './agent-requests.js';
 import { closeAgentTable } from './agent-table.js';
-import { entity, listen } from './entity.js';
+import { entities, listen } from './entity.js';
 import { githubRepo } from './github-repo.js';
 import { issueMachines } from './issue-machines.js';
 import { boundedTick, boundedTrainTick } from './main-tick-bound.js';
@@ -24,7 +24,7 @@ import { whileWatched } from './while-watched.js';
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
-export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, afterState, agentRequests, readState }: Host) => {
+export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, afterState, agentRequests, readState, ticked }: Host) => {
   const signIn = (verification: Verification) => screen.signIn(verification);
   const { clientFor, socketClient, heldClient } = loopClients();
   const github = async () => clientFor(await githubToken(() => undefined));
@@ -150,55 +150,53 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
 
   // One entity per machine; each reruns alone when one of its inputs changes (#448).
   const machines = {
-    main: entity(boundedTick(runMain, seconds => screen.state(`error: main's tick did not finish in ${seconds}s`))),
-    pane: entity(
-      whenSignedIn((token, repo) =>
-        paneIssues(clientFor(token), repo, blockers).then(
-          screen.issues,
-          unlessRateLimit(error => screen.fail(message(error))),
-        ),
-      ),
-    ),
     // The pull request machine, once per open pull request (#782).
     pullRequests: () => pullRequest(),
-    agents: entity(whenSignedIn((token, repo) => agents.tend(token, repo))),
-    // The scheduled machine, once per agent in agents/ (#1125).
-    scheduled: entity(
-      whenSignedIn(async (token, repo) => {
-        const pullRequests = pullRequestMap.get();
-        if (!(agentRequests && pullRequests)) {
-          return;
-        }
-        const launch = (name: string, model?: string) => requestAgent(agentRequests, { kind: 'agent', name, ...(model ? { model } : {}) });
-        const first = inputFor(token, repo);
-        await tickScheduledAgents(
-          { github: clientFor(token), repo, cwd, launch, pullRequests, first, failing: async () => mainFailing(first, (await config()).merge === 'train') },
-          unlessRateLimit(error => screen.notify(`tf: scheduled agents: ${message(error)}`)),
-        );
-      }),
-    ),
-    train: entity(
-      boundedTrainTick(
-        whenSignedIn((token, repo) =>
-          trainTick({
-            cwd,
-            github: guardLate(clientFor(token)),
-            repo,
-            config,
-            onRulesError: unlessLate(unlessRateLimit(error => screen.notify(`tf: train rules: ${message(error)}`))),
-            onFixTrainError: unlessLate(error => screen.notify(`tf: train: ${message(error)}`)),
-          }).catch(unlessLate(unlessRateLimit(error => screen.notify(`tf: train: ${message(error)}`)))),
+    ...entities(
+      {
+        main: boundedTick(runMain, seconds => screen.state(`error: main's tick did not finish in ${seconds}s`)),
+        pane: whenSignedIn((token, repo) =>
+          paneIssues(clientFor(token), repo, blockers).then(
+            screen.issues,
+            unlessRateLimit(error => screen.fail(message(error))),
+          ),
         ),
-        seconds => screen.notify(`tf: train: tick did not finish in ${seconds}s`),
-      ),
-    ),
-    // What a screen's state shows, read here so a screen's read sends nothing (#1391).
-    state: entity(
-      whenSignedIn(async (token, repo) => {
-        await readState?.({ github: socketClient(token), repo, main: (await inputsFor(token, repo)).first, blockers })
-          .catch(unlessRateLimit(error => screen.notify(`tf: state: ${message(error)}`)))
-          .finally(stateRead.resolve);
-      }),
+        agents: whenSignedIn((token, repo) => agents.tend(token, repo)),
+        // The scheduled machine, once per agent in agents/ (#1125).
+        scheduled: whenSignedIn(async (token, repo) => {
+          const pullRequests = pullRequestMap.get();
+          if (!(agentRequests && pullRequests)) {
+            return;
+          }
+          const launch = (name: string, model?: string) => requestAgent(agentRequests, { kind: 'agent', name, ...(model ? { model } : {}) });
+          const first = inputFor(token, repo);
+          await tickScheduledAgents(
+            { github: clientFor(token), repo, cwd, launch, pullRequests, first, failing: async () => mainFailing(first, (await config()).merge === 'train') },
+            unlessRateLimit(error => screen.notify(`tf: scheduled agents: ${message(error)}`)),
+          );
+        }),
+        train: boundedTrainTick(
+          whenSignedIn((token, repo) =>
+            trainTick({
+              cwd,
+              github: guardLate(clientFor(token)),
+              repo,
+              config,
+              onRulesError: unlessLate(unlessRateLimit(error => screen.notify(`tf: train rules: ${message(error)}`))),
+              onFixTrainError: unlessLate(error => screen.notify(`tf: train: ${message(error)}`)),
+            }).catch(unlessLate(unlessRateLimit(error => screen.notify(`tf: train: ${message(error)}`)))),
+          ),
+          seconds => screen.notify(`tf: train: tick did not finish in ${seconds}s`),
+          () => screen.notify('tf: train: late tick ended'),
+        ),
+        // What a screen's state shows, read here so a screen's read sends nothing (#1391).
+        state: whenSignedIn(async (token, repo) => {
+          await readState?.({ github: socketClient(token), repo, main: (await inputsFor(token, repo)).first, blockers })
+            .catch(unlessRateLimit(error => screen.notify(`tf: state: ${message(error)}`)))
+            .finally(stateRead.resolve);
+        }),
+      },
+      ticked,
     ),
   };
 

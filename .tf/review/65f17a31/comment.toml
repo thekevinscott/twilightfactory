@@ -1,0 +1,11 @@
+target = "pr"
+commit = "26f32e55e"
+level = 2
+comment = """
+Changed: On the review site's system tab, what a train's run is doing now links to the job running it on GitHub Actions, or to the run before a job starts. A finished train's state links to its run.
+Why: "running specs" alone said little (#2724).
+Risk: The issue also asks for a link on each train line in the pane, but the pane shows no train lines today, so only the system tab got one. Linking finished runs too was my call.
+Check: Whether the pane should gain train lines; that would be its own issue.
+"""
+source = "issue #2724"
+created = 2026-12-10T20:48:18Z
