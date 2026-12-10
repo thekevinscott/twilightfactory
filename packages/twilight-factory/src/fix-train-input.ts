@@ -15,13 +15,14 @@ export const fixTrainInput = async (
   headSha: string,
   known?: gh.Run | null,
   conflicting = false,
+  read: typeof comments = comments,
 ) => {
   const found = known === undefined ? await gh.headRun(github, repo, headSha, TRAIN_WORKFLOW) : known;
   const run = runOf(found);
   const current = await isAncestor(cwd, MAIN, ref);
   const [only] = pulls;
   const answeredAt =
-    found && run === 'failed' && !current && pulls.length === 1 && only !== undefined ? tfCommented(await comments(github, repo, only)) : undefined;
+    found && run === 'failed' && !current && pulls.length === 1 && only !== undefined ? tfCommented(await read(github, repo, only)) : undefined;
   const answered = answeredAt !== undefined && found?.updatedAt !== undefined && Date.parse(answeredAt) > Date.parse(found.updatedAt);
   const input: FixTrainInput = { pulls, current, conflicting, run, answered };
   return { input, run: found };

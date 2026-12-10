@@ -50,23 +50,25 @@ for (const file of process.argv.slice(1)) {
 # `trains` is 1 for an agent whose runs come from train and train-fix-*, not main (#2087). `while_failing` is 1 for an
 # agent that runs while main's tests are failing (#1625). `merged` is 1 for an agent that gets a brief of what merged
 # since its last run, and `model` the model its subagent runs on, null for the default (#1925). `active` is 0 for an agent
-# whose cron starts no run until Kevin turns it on, 1 when unset (#2347).
+# whose cron starts no run until Kevin turns it on, 1 when unset (#2347). `dispatch` is the inputs, as JSON, of the
+# workflow tf dispatches for an agent instead of a cron, which it then needs none of, and `cron` is '' (#2643).
 [[table]]
 name = "scheduled"
-ddl = "CREATE TABLE scheduled (name TEXT PRIMARY KEY, cron TEXT, label TEXT, disabled INTEGER, runs INTEGER, workflow TEXT, trains INTEGER, while_failing INTEGER, merged INTEGER, model TEXT, active INTEGER)"
+ddl = "CREATE TABLE scheduled (name TEXT PRIMARY KEY, cron TEXT, label TEXT, disabled INTEGER, runs INTEGER, workflow TEXT, trains INTEGER, while_failing INTEGER, merged INTEGER, model TEXT, active INTEGER, dispatch TEXT)"
 glob = "../agents/*/agent.json"
 on-file = '''node -e "
 const path = require('node:path');
 for (const file of process.argv.slice(1)) {
   let parsed;
   try { parsed = JSON.parse(require('node:fs').readFileSync(file, 'utf8')); } catch { continue; }
-  if (typeof parsed?.cron !== 'string') { continue; }
+  const dispatch = parsed?.dispatch && typeof parsed.dispatch === 'object' && !Array.isArray(parsed.dispatch) ? JSON.stringify(parsed.dispatch) : null;
+  if (typeof parsed?.cron !== 'string' && dispatch === null) { continue; }
   const name = path.basename(path.dirname(file));
   const label = typeof parsed.label === 'string' ? parsed.label : name;
   const runs = Number.isInteger(parsed.runs) && parsed.runs > 0 ? parsed.runs : null;
   const workflow = typeof parsed.workflow === 'string' ? parsed.workflow : null;
   const model = typeof parsed.model === 'string' ? parsed.model : null;
-  console.log(JSON.stringify({ name, cron: parsed.cron, label, disabled: parsed.disabled === true ? 1 : 0, runs, workflow, trains: parsed.trains === true ? 1 : 0, while_failing: parsed.runWhileFailing === true ? 1 : 0, merged: parsed.merged === true ? 1 : 0, model, active: parsed.active === false ? 0 : 1 }));
+  console.log(JSON.stringify({ name, cron: dispatch === null ? parsed.cron : '', label, disabled: parsed.disabled === true ? 1 : 0, runs, workflow, trains: parsed.trains === true ? 1 : 0, while_failing: parsed.runWhileFailing === true ? 1 : 0, merged: parsed.merged === true ? 1 : 0, model, active: parsed.active === false ? 0 : 1, dispatch }));
 }"'''
 
 # One flag per folder, .tf/review/<hash>/comment.toml (#1445), for the review site (#1446). smol-toml resolves from tf's

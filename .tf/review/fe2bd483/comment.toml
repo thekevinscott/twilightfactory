@@ -3,7 +3,7 @@ commit = "68559677"
 file = "tests/specs/twilight-factory/flag-markers.test.ts"
 line = 14
 column = 1
-level = 2
+level = 4
 comment = """
 The inline markers in `lefthook.yml` (line 12) and `.lefthook/install-pre-push.sh` (line 22) stay: tf's hook refuses agent edits to the signed-commit check's files (#1286). Their text is in review files already, and the spec skips those two files. Deleting the two comment lines, and the spec's exclusion, needs Kevin.
 

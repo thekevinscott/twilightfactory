@@ -1,6 +1,6 @@
 target = "commit"
 commit = "faeba532"
-level = 3
+level = 4
 comment = "A base tip that can't be read (a test fixture without the ref, a deleted base) falls back to reading the pull request every poll, as before; a rate limit still fails the poll."
 source = "issue #1451"
 created = 2026-12-08T01:21:09Z
