@@ -1,0 +1,11 @@
+target = "pr"
+commit = "13658bd6e"
+level = 2
+comment = """
+Changed: The pane-scroll spec stops walking once the list first scrolls, about one pane's height of keys, and reaches the last issue with G instead of walking all 60 rows.
+Why: Every key the walk sent was another chance for a busy runner to drop one past Claude Code's 50 ms key deadline (#2712).
+Risk: It changes an existing spec. The middle of a long walk, rows 20 to 40 or so, is no longer stepped through key by key, so a bug that only shows after several scrolls in a row would slip past.
+Check: That tf-mod-pane-scroll stops failing on trains. If it still flakes, the remaining keys are the next thing to cut, with a shorter terminal.
+"""
+source = "issue #2712"
+created = 2026-12-10T20:08:36Z

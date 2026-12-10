@@ -1,7 +1,9 @@
 import { card } from './card.js';
 import { done, order, step } from './deck.js';
 import { expand } from './diff.js';
+import { mountIssueForm } from './issue-form.js';
 import { mountPane } from './pane-keys.js';
+import { postTo } from './post.js';
 
 const NONE = 'No review files in .tf/review/.';
 const main = document.querySelector('#reviews');
@@ -28,6 +30,8 @@ const asked = new Set();
 const full = new Set();
 // Files collapsed in each card, as hash:file, so a redraw keeps them shut.
 const folded = new Set();
+// File an issue's open text boxes, by hash, with what has been typed in each.
+const drafts = new Map();
 // Sections opened in each card, as hash:section, so a redraw keeps them open.
 const opened = new Set();
 let showHidden = false;
@@ -73,6 +77,7 @@ const show = () => {
   const review = reviews[index];
   main.innerHTML = card(review, diffs.get(review.hash), merges.get(review.hash), pullRequests.get(review.hash), {
     full: full.has(review.hash),
+    draft: drafts.get(review.hash),
     showHidden,
     evidence: opened.has(`${review.hash}:evidence`),
     pullRequest: opened.has(`${review.hash}:pull-request`),
@@ -252,13 +257,14 @@ main.addEventListener('click', event => {
   show();
 });
 
+const post = postTo(markError);
+
 main.addEventListener('click', async event => {
   const button = event.target.closest('[data-mark], [data-mark-all]');
   if (!button) {
     return;
   }
   button.disabled = true;
-  markError.hidden = true;
   const marked = button.dataset.markAll === undefined ? [button.dataset.mark] : button.dataset.markAll.split(',');
   const fresh = review => !(done(review) || marked.includes(review.hash));
   const next = reviews.slice(index + 1).find(fresh) ?? reviews.find(fresh);
@@ -266,17 +272,14 @@ main.addEventListener('click', async event => {
     button.dataset.markAll === undefined
       ? `/api/reviews/${encodeURIComponent(button.dataset.mark)}/reviewed`
       : `/api/reviews/reviewed?hashes=${marked.map(encodeURIComponent).join(',')}`;
-  const answer = await fetch(where, { method: 'POST' }).catch(() => undefined);
-  if (!answer?.ok) {
-    const body = await answer?.json().catch(() => ({}));
-    const why = body?.error ?? (answer?.status === 404 ? 'its review file was not found' : `the loop answered ${answer?.status ?? 'nothing'}`);
-    markError.textContent = `Mark reviewed failed: ${why}`;
-    markError.hidden = false;
-    button.disabled = false;
+  if (await post('Mark reviewed', where)) {
+    await load(next?.hash ?? null);
     return;
   }
-  await load(next?.hash ?? null);
+  button.disabled = false;
 });
+
+mountIssueForm(main, { drafts, show, load, post });
 
 mountPane(document.querySelector('.mod-pane'), { statusCell: document.querySelector('.status-bar') });
 

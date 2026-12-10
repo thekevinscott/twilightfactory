@@ -6,7 +6,7 @@
 import { describe, expect, test } from 'vitest';
 import { branchHead, buildBranch, feeder, fixTrains, github, repos, runLoop, trainRun } from './train-loop.ts';
 
-// The branch, open as pull request #40, whose head run GitHub cancelled.
+// The branch, open as pull request #40, whose head run GitHub cancelled. A fix train is split-39-a, a half of train #39.
 const cancelled = (pulls: number[], branch: string) => {
   const { origin, author, checkout, heads } = repos(pulls);
   const head = buildBranch(author, branch, pulls, heads);
@@ -43,9 +43,9 @@ describe('A fix train whose head run was cancelled', () => {
    * starts a new run, rather than leaving it to wait.
    */
   test('Under merge = train, a tick rebuilds a cancelled fix train on the current main', async () => {
-    const { origin, checkout, head, fixture } = cancelled([12, 15], 'train-fix-12');
+    const { origin, checkout, head, fixture } = cancelled([12, 15], 'split-39-a');
     await runLoop(checkout, fixture.dir);
-    await expect.poll(() => branchHead(origin, 'train-fix-12'), { timeout: 30_000 }).not.toBe(head);
-    expect(fixTrains(origin)).toEqual(['train-fix-12']);
+    await expect.poll(() => branchHead(origin, 'split-39-a'), { timeout: 30_000 }).not.toBe(head);
+    expect(fixTrains(origin)).toEqual(['split-39-a']);
   }, 90_000);
 });

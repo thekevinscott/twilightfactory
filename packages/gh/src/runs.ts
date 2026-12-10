@@ -135,7 +135,8 @@ export const recentRuns = async (github: Octokit, repo: string, count = 10, work
 
 export const TRAIN_WORKFLOW = 'train-tests.yml';
 
-const isTrainBranch = (branch: string) => branch === 'train' || branch.startsWith('train-fix-');
+// `train` and every other train by kind (#2580); `train-fix-<N>` is the old name of the others.
+export const isTrainBranch = (branch: string) => /^(?:train|train-\d+|split-\d+-[ab]+|fork-\d+|culprit-\d+|train-fix-\d+)$/.test(branch);
 
 // The last finished runs of a train or fix train, newest first. Feeders' runs of the workflow skip every job (#1800).
 export const trainRuns = async (github: Octokit, repo: string, count: number, workflow = TRAIN_WORKFLOW): Promise<(Run & { headBranch: string })[]> => {

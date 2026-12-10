@@ -10,8 +10,8 @@ import { serially } from './worktrees.js';
 // Every train's one run: train-tests.yml on its pull request, which reports the required check (#1978).
 export const TRAIN_WORKFLOW = 'train-tests.yml';
 
-// A fix train is its branch, train-fix-<lowest pull request> when split: main plus the heads of half a failed train's pull requests.
-// Its members are read back from the branch, so tf stores nothing (#1803).
+// A fix train is its branch: main plus the heads of its pull requests. Its members are read back from the branch, so tf
+// stores nothing (#1803). The branch names its kind (#2580).
 
 export type FixTrainState = 'WAIT' | 'REBUILD' | 'SPLIT' | 'CULPRIT';
 
@@ -60,9 +60,42 @@ export const splitTrain = (pulls: number[]): [number[], number[]] => {
   return [sorted.slice(0, half), sorted.slice(half)];
 };
 
-export const FIX_TRAIN_PREFIX = 'train-fix-';
+// Every train but `train`, named by kind (#2580). `train-fix-<N>` was the one name for all of them; open ones finish under it.
+export const isFixTrainBranch = (branch: string) => branch !== 'train' && gh.isTrainBranch(branch);
 
-export const fixTrainBranch = (pulls: number[]) => `${FIX_TRAIN_PREFIX}${Math.min(...pulls)}`;
+// Globs over origin's branches that cover every fix train, for fetch and for-each-ref; filter with isFixTrainBranch.
+export const FIX_TRAIN_GLOBS = ['train-*', 'split-*', 'fork-*', 'culprit-*'];
+
+export const forkBranch = (pull: number) => `fork-${pull}`;
+
+export const culpritBranch = (pull: number) => `culprit-${pull}`;
+
+// Another regular train, started while one is testing (#2217): the lowest number from 2 that no branch has.
+export const nextTrainBranch = (taken: Iterable<string>) => {
+  const names = new Set(taken);
+  let number = 2;
+  while (names.has(`train-${number}`)) {
+    number += 1;
+  }
+  return `train-${number}`;
+};
+
+// The halves of a failed train, after its pull request. A half that splits again adds a letter.
+export const splitBranches = (branch: string, pullRequest: number): [string, string] => {
+  const stem = branch.startsWith('split-') ? branch : `split-${pullRequest}-`;
+  return [`${stem}a`, `${stem}b`];
+};
+
+export const trainTitle = (branch: string) => {
+  const { next, pull, half, fork } = /^(?:train-(?<next>\d+)|split-(?<pull>\d+)-(?<half>[ab]+)|fork-(?<fork>\d+))$/.exec(branch)?.groups ?? {};
+  if (next) {
+    return `Train ${next}`;
+  }
+  if (pull && half) {
+    return `Split of #${pull}, half ${half}`;
+  }
+  return fork ? `Fork of #${fork}` : `Fix train ${branch}`;
+};
 
 export const git = async (cwd: string, ...args: string[]) => {
   if (args[0] === 'push') {
@@ -94,7 +127,7 @@ export const identity = async (cwd: string) =>
 
 // Rebuilds the branch from main with each pull request's head; one that conflicts is left out. Returns the branch.
 // An open fix train passes its own branch, so it keeps its pull request when its lowest member leaves (#2230).
-export const buildFixTrain = async (cwd: string, pulls: number[], branch = fixTrainBranch(pulls)): Promise<string> => {
+export const buildFixTrain = async (cwd: string, pulls: number[], branch: string): Promise<string> => {
   const main = await fetchBranch(cwd, 'main');
   const dir = await mkdtemp(path.join(tmpdir(), `tf-${branch}-`));
   await git(cwd, 'worktree', 'add', '-q', '--detach', dir, main);
@@ -147,15 +180,13 @@ export const openFixTrain = async (github: GitHub, repo: string, branch: string,
   const list = ascending(pulls)
     .map(pull => `- #${pull}`)
     .join('\n');
-  const body = `A fix train: main with these pull requests, ${why}.\n\n${list}`;
-  const opened = await gh
-    .openPullRequest(github, repo, { head: branch, base: 'main', title: `Fix train ${branch}`, body })
-    .catch((error: { status?: number }) => {
-      if (error.status === 422) {
-        return null;
-      }
-      throw error;
-    });
+  const body = `A train: main with these pull requests, ${why}.\n\n${list}`;
+  const opened = await gh.openPullRequest(github, repo, { head: branch, base: 'main', title: trainTitle(branch), body }).catch((error: { status?: number }) => {
+    if (error.status === 422) {
+      return null;
+    }
+    throw error;
+  });
   if (!opened) {
     return relistFixTrain(github, repo, branch, body);
   }
@@ -167,8 +198,16 @@ export const NO_PULL_REQUEST = 'a fix train has no pull request';
 
 // Builds and opens a fix train. Returns whether its pull request is open, which starts its run. A branch left with
 // none is deleted: its members would stay suspects with no run to clear them (#2389).
-export const startFixTrain = async (cwd: string, github: GitHub, repo: string, pulls: number[], onError: (error: Error) => void, why?: string) => {
-  const branch = await buildFixTrain(cwd, pulls);
+export const startFixTrain = async (
+  cwd: string,
+  github: GitHub,
+  repo: string,
+  branch: string,
+  pulls: number[],
+  onError: (error: Error) => void,
+  why?: string,
+) => {
+  await buildFixTrain(cwd, pulls, branch);
   if (await openFixTrain(github, repo, branch, pulls, why)) {
     return true;
   }
@@ -177,12 +216,20 @@ export const startFixTrain = async (cwd: string, github: GitHub, repo: string, p
   return false;
 };
 
-// A failed train with more than one pull request becomes two fix trains, each with its own pull request into main.
-// Returns whether either opened.
-export const splitFailedTrain = async (cwd: string, github: GitHub, repo: string, pulls: number[], onError: (error: Error) => void = () => undefined) => {
+// A failed train with more than one pull request becomes two fix trains, each with its own pull request into main,
+// named after the failed train's. Returns whether either opened.
+export const splitFailedTrain = async (
+  cwd: string,
+  github: GitHub,
+  repo: string,
+  failed: { branch: string; number: number },
+  pulls: number[],
+  onError: (error: Error) => void = () => undefined,
+) => {
+  const names = splitBranches(failed.branch, failed.number);
   let started = false;
-  for (const half of splitTrain(pulls)) {
-    started = (await startFixTrain(cwd, github, repo, half, onError)) || started;
+  for (const [index, half] of splitTrain(pulls).entries()) {
+    started = (await startFixTrain(cwd, github, repo, names[index] ?? '', half, onError)) || started;
   }
   return started;
 };

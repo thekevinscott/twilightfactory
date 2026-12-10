@@ -54,7 +54,7 @@ A PR that modifies or deletes an existing file under `tests/specs/` must link th
 
 This repository merges by train (`merge = "train"` in `.twilightfactory.toml`, #1798). A pull request never lands on its own. tf merges the head of each open pull request into a `train` branch built from `main`, and opens one pull request from `train` into `main` with auto-merge on (`packages/state-machines/train/README.md`). `main` moves only when that batch passes its "Train tests" check, so it lands with a merge commit only on a green batch. A pull request opened or pushed while a train is testing waits for the next one, until one has waited 30 minutes: then they start another train from `main` together (#2217, #2618).
 
-A train that fails doesn't land. tf splits its pull requests into two fix trains, `train-fix-<N>`, each tested with its own pull request into `main`. A half that passes lands. A half that fails splits again, until a fix train holds one pull request: the culprit. tf starts the culprit's pull-request agent with the failing tests and their messages from that run, so it can check its fix with `tf test`. Once it pushes, it rides the regular train again (#1805).
+A train that fails doesn't land. tf splits its pull requests into two fix trains, `split-<the train's PR>-a` and `-b`, each tested with its own pull request into `main`. A half that passes lands. A half that fails splits again, until a fix train holds one pull request: the culprit. tf starts the culprit's pull-request agent with the failing tests and their messages from that run, so it can check its fix with `tf test`. Once it pushes, it rides the regular train again (#1805).
 
 "Train tests" is the one required check. Don't add required checks or propose them.
 
@@ -69,9 +69,9 @@ Agents don't wait on CI, and they don't touch GitHub: tf's mod refuses them `gh`
 
 ## Red main
 
-With trains, `main` moves only on a green batch. tf still tests `main` one run at a time, with its newest head next, so every commit on it has been or is being checked (#2463). It files no issue and starts no fixer when a run fails (#1809). A failed train is not a red `main`: it splits, and its culprit's agent fixes it.
+With trains, `main` moves only on a green batch. tf still tests `main` one run at a time, with its newest head next, so every commit on it has been or is being checked (#2463). When a run fails, tf files a `red` issue for the commit it tested and its agent fixes it from that commit, one fixer at a time (#2464). A failed train is not a red `main`: it splits, and its culprit's agent fixes it.
 
-- No agent and no orchestrator files issues for a red `main`, starts agents on it, or reports it to Kevin.
+- No agent and no orchestrator files issues for a red `main`, starts agents on it, or reports it to Kevin. tf files its fixer.
 - If you find `main` broken while working on something else, keep to your own change. Don't fix `main` in your PR.
 
 ## Talking to Kevin
