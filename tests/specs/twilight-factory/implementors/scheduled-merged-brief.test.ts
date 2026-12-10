@@ -70,7 +70,7 @@ const history = ({ later = false } = {}) => {
   branch('issue-5', 'main', { 'packages/old.ts': 'export const old = 1;\n' });
   merge('main', 'issue-5', 'Merge pull request #5 from owner/issue-5');
   date = NEW;
-  // A train with two pull requests.
+  // A train with two pull requests, merged with the subjects tf's train writes (#2604).
   branch('issue-11', 'main', {
     'packages/a.ts': 'export const a = 2;\nexport const b = 3;\n',
     'tests/specs/x.test.ts': "test('x', () => { expect(1).toBe(1); });\n",
@@ -79,17 +79,22 @@ const history = ({ later = false } = {}) => {
   });
   branch('issue-12', 'main', { 'docs/guide.md': '# Guide\n\nMore words.\n' });
   git('checkout', '-q', '-B', 'train', 'main');
-  merge('train', 'issue-11', 'Train: pull request #11');
-  merge('train', 'issue-12', 'Train: pull request #12');
+  merge('train', 'issue-11', 'Train: pull request #11 from issue-11');
+  merge('train', 'issue-12', 'Train: pull request #12 from issue-12');
   merge('main', 'train', 'Merge pull request #20 from owner/train');
   // Admin-merged, no train.
   branch('issue-13', 'main', { 'packages/b.ts': 'export const b = 1;\n'.repeat(5) });
   merge('main', 'issue-13', 'Merge pull request #13 from owner/issue-13');
+  // A fix train that lands one pull request (#2604).
+  branch('issue-15', 'main', { 'packages/d.ts': 'export const d = 1;\n' });
+  git('checkout', '-q', '-B', 'train-fix-30', 'main');
+  merge('train-fix-30', 'issue-15', 'Fix train: pull request #15');
+  merge('main', 'train-fix-30', 'Merge pull request #31 from owner/train-fix-30');
   if (later) {
     date = LATER;
     branch('issue-14', 'main', { 'packages/c.ts': 'export const c = 1;\n' });
     git('checkout', '-q', '-B', 'train', 'main');
-    merge('train', 'issue-14', 'Train: pull request #14');
+    merge('train', 'issue-14', 'Train: pull request #14 from issue-14');
     merge('main', 'train', 'Merge pull request #21 from owner/train');
   }
   git('checkout', '-q', 'main');
@@ -101,6 +106,7 @@ const PULLS = [
   { number: 11, title: 'Rank the brief', body: 'Ranks it.\n\nFixes #101', state: 'closed', merged_at: NEW, head: { ref: 'issue-11', sha: 'a' } },
   { number: 12, title: 'Reword the guide', body: 'Words.\n\nFixes #102', state: 'closed', merged_at: NEW, head: { ref: 'issue-12', sha: 'b' } },
   { number: 13, title: 'Add b', body: 'Adds b.', state: 'closed', merged_at: NEW, head: { ref: 'issue-13', sha: 'c' } },
+  { number: 15, title: 'Add d', body: 'Adds d.', state: 'closed', merged_at: NEW, head: { ref: 'issue-15', sha: 'e' } },
   { number: 14, title: 'Add c', body: 'Adds c.', state: 'closed', merged_at: LATER, head: { ref: 'issue-14', sha: 'd' } },
 ];
 const ISSUES = [
@@ -176,6 +182,17 @@ test('A new run of an agent that sets merged gets a brief of each pull request m
   expect(text).not.toContain('packages/old.ts');
   expect(readFileSync(path.join(dir, '.state/merged/11.diff'), 'utf8')).toContain('export const b = 3;');
   expect(existsSync(path.join(dir, '.state/merged/13.diff'))).toBe(true);
+}, 60_000);
+
+/**
+ * A train's merges onto `train` end with the branch, and a fix train's start with "Fix train", so the brief reads both
+ * to list each pull request a train landed by number (#2604).
+ */
+test('The brief lists each pull request a train or a fix train landed', async () => {
+  const { text } = await firstBrief();
+  expect(text).toContain('## #11 Rank the brief');
+  expect(text).toContain('## #12 Reword the guide');
+  expect(text).toContain('## #15 Add d');
 }, 60_000);
 
 /** A pull request's flags read most important first, so the level 0 ones aren't missed. */
