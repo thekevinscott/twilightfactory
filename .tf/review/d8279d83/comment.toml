@@ -1,0 +1,12 @@
+target = "pr"
+commit = "fffafe74"
+level = 2
+comment = """
+The system canvas now draws each pull request as a small circle: its issue's number on top, its own number below (#2213). The title, why a queued one waits, and the culprit mark no longer show as text on the canvas. They sit in the circle's hover tooltip, and a culprit gets a thicker red ring.
+
+Flagged because the issue asked for circles with numbers and said nothing about the titles and reasons the old cells showed, so hiding them in the hover was my guess. The issue number comes from tf's issue-N branch name, or else the first issue the pull request closes; one with neither shows only its own number.
+
+Check that you can still tell why a queued pull request waits without hovering each circle. If not, the reason could sit under the queue's circles as text.
+"""
+source = "issue #2213"
+created = 2026-12-10T02:38:08Z
