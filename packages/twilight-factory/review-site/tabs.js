@@ -23,7 +23,20 @@ const startFiles = () => {
   return import(/* @vite-ignore */ WORKBENCH);
 };
 
-// Files and system start on their first visit, so the review tab doesn't load VS Code.
+// VS Code loads in the background a second after the page loads, once the open pane has shown its content (#2315), so
+// the files tab is ready when clicked without slowing that pane (#2557).
+const PRELOAD_AFTER_MS = 1000;
+const afterLoad = start => {
+  const idle = globalThis.requestIdleCallback ?? (callback => callback());
+  const later = () => setTimeout(() => idle(start), PRELOAD_AFTER_MS);
+  if (document.readyState === 'complete') {
+    later();
+  } else {
+    globalThis.addEventListener('load', later, { once: true });
+  }
+};
+
+// System starts on its first visit; files on its first visit or once the page has loaded.
 const STARTS = {
   files: startFiles,
   system: () => mountSystem(document.querySelector('#system')),
@@ -35,6 +48,13 @@ export const mountTabs = () => {
   // Where each tab was left, so going back to it returns there. Screen-only.
   const left = { mod: '/mod/', review: '/', files: '/files/', system: '/system/' };
   let tab;
+
+  const start = name => {
+    if (!started.has(name)) {
+      started.add(name);
+      STARTS[name]?.();
+    }
+  };
 
   const open = name => {
     tab = name;
@@ -51,10 +71,7 @@ export const mountTabs = () => {
         link.removeAttribute('aria-current');
       }
     }
-    if (!started.has(name)) {
-      started.add(name);
-      STARTS[name]?.();
-    }
+    start(name);
     globalThis.dispatchEvent(new CustomEvent('tf:tab', { detail: name }));
     // VS Code lays out on resize, and its container had no size while hidden.
     if (name === 'files') {
@@ -81,4 +98,5 @@ export const mountTabs = () => {
     }
   });
   open(tabOf(location.pathname));
+  afterLoad(() => start('files'));
 };

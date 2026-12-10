@@ -1,7 +1,8 @@
 /**
  * The review site's files tab budget: how long from a click on the files tab to VS Code's folder tree (#2215). The tab
  * boots VS Code in the browser, and Kevin set its budget at one second (#2556): a placeholder list shown while VS Code
- * starts doesn't count as loaded, so the half-second budget other panes keep (#2315) doesn't apply here.
+ * starts doesn't count as loaded, so the half-second budget other panes keep (#2315) doesn't apply here. Once the page
+ * settles, VS Code has loaded in the background (#2557).
  */
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -10,6 +11,12 @@ import { type Browser, chromium, type Page } from 'playwright-core';
 import { afterAll, beforeAll, expect, onTestFinished, test } from 'vitest';
 
 const FILES_TAB_MS = 1000;
+
+// Well under the 1 s VS Code budget of #2556: once the page has settled, VS Code has loaded in the background (#2557).
+const PRELOADED_MS = 200;
+
+// The page has settled once it has fetched nothing for this long.
+const QUIET_MS = 3000;
 
 // Each visit in a fresh browser context, so no visit reads another's HTTP cache.
 const VISITS = 3;
@@ -114,4 +121,36 @@ test(`The files tab shows VS Code's folder tree within ${FILES_TAB_MS}ms of the 
   console.log(`files tab in ms: first click ${first}, median later ${later} (budget ${FILES_TAB_MS}); visits ${JSON.stringify(visits)}`);
   expect.soft(first, "ms from the first click on the files tab to VS Code's folder tree").toBeLessThanOrEqual(FILES_TAB_MS);
   expect.soft(later, "median ms from a later click on the files tab to VS Code's folder tree").toBeLessThanOrEqual(FILES_TAB_MS);
+});
+
+/**
+ * Once the review page has shown its content, VS Code loads in the background, so the files tab is ready when it is
+ * clicked (#2557). Kevin: "load the rest of the page then begin loading it in the background". The visit waits until
+ * the page has fetched nothing for a few seconds, then clicks the files tab and times VS Code's own explorer row.
+ */
+test(`Once the page settles, the files tab shows VS Code's explorer within ${PRELOADED_MS}ms of the click`, { timeout: 600_000 }, async () => {
+  const url = await serve();
+  const context = await browser.newContext();
+  onTestFinished(() => context.close());
+  const page = await context.newPage();
+  await page.addInitScript(() => {
+    performance.setResourceTimingBufferSize(100_000);
+    Object.assign(globalThis, { fetched: performance.now() });
+    new PerformanceObserver(() => Object.assign(globalThis, { fetched: performance.now() })).observe({ type: 'resource' });
+  });
+  await page.goto(url);
+  const tab = page.getByRole('link', { name: 'files' });
+  await tab.waitFor();
+  await page.waitForFunction(quiet => performance.now() - (globalThis as unknown as { fetched: number }).fetched > quiet, QUIET_MS, {
+    polling: 250,
+    timeout: WAIT_MS,
+  });
+  await page.evaluate(() => {
+    document.addEventListener('click', () => Object.assign(globalThis, { clicked: performance.now() }), { capture: true, once: true });
+  });
+  await tab.click();
+  const explorer = await shown(page, '.explorer-folders-view [role="treeitem"][aria-label="docs"]');
+  // biome-ignore lint/suspicious/noConsole: the CI log keeps the numbers, so the limit can be ratcheted from them.
+  console.log(`files tab after the page settled, VS Code's explorer in ms: ${explorer} (budget ${PRELOADED_MS})`);
+  expect(explorer, "ms from a click on the files tab of a settled page to VS Code's explorer").toBeLessThanOrEqual(PRELOADED_MS);
 });
