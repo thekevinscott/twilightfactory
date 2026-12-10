@@ -86,7 +86,9 @@ const pane = (page: Page) => page.locator('section.pane[aria-label="tf"] .mod-pa
 /** Text selected in an open issue's body stays selected through the poll that reads the same issue again. */
 test('A poll that brings nothing new keeps the text selected in an open issue', async () => {
   const { page, polls } = await openSite();
+  // A click rings the row and Enter opens it (#2245).
   await pane(page).locator('.issue-row[data-number="6"] .title').click();
+  await page.keyboard.press('Enter');
   await pane(page).locator('.issue-view .markdown p').waitFor({ timeout: WAIT_MS });
   await page.evaluate(() => {
     const body = document.querySelector('.mod-pane .issue-view .markdown p');
