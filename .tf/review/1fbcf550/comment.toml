@@ -1,0 +1,15 @@
+target = "file"
+commit = "a92e3efc"
+file = "packages/twilight-factory/review-site/review-page.js"
+line = 35
+column = 1
+level = 2
+comment = """
+"Mark all on this pull request reviewed" counts flags as being on the same pull request when they share the same source, such as `issue #2447`: one agent's issue opens one pull request (#2592). The button shows only on a flag whose source names an issue or pull request, and only when two or more of that source's flags are unmarked.
+
+Flagged because the grouping was my pick. A pull request's own agent writes `pr #N` rather than the issue's number, so flags added later by a fix on that pull request form a separate group.
+
+Check: on a card with many flags from one pull request, the button marks them all, and no others.
+"""
+source = "issue #2592"
+created = 2026-12-10T15:13:46Z
