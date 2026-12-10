@@ -26,7 +26,7 @@ permissions:
 
 jobs:
   # One job, not shards, so a run takes few of the account's concurrent runner jobs (#2357).
-  # Three workers is vitest's default on a 4-vCPU runner; each tf launch keeps a vCPU busy, and the fourth runs vitest and docker.
+  # Two workers, as the shards had: each tf launch keeps a vCPU busy, and with three a timing spec missed its budget (#274).
   tests:
     name: tests
     runs-on: ubuntu-latest
@@ -56,7 +56,7 @@ jobs:
           node .github/scripts/tests-progress.mjs tests-progress/progress.json &
           progress=$!
           status=0
-          tests/docker/run.sh replay --maxWorkers=3 --reporter=default --reporter=json --outputFile.json=test-results/tests.json --reporter=./tests/progress-reporter.ts || status=$?
+          tests/docker/run.sh replay --maxWorkers=2 --reporter=default --reporter=json --outputFile.json=test-results/tests.json --reporter=./tests/progress-reporter.ts || status=$?
           kill -TERM "$progress" || true
           wait "$progress" || true
           exit "$status"
