@@ -8,12 +8,14 @@ import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { afterEach, expect, test } from 'vitest';
 
-// The loop's resident memory plus its children's, at its peak over several refreshes (#2236). Set on 2026-12-09 from a
-// local run's 179 MB (loop 156 MB, 22 children 24 MB); ratchet it from the numbers CI logs.
-const CEILING_MB = 250;
+// The loop's resident memory plus its children's, the median of the samples over three refreshes once it has settled
+// (#2236, #2373). Set from CI's ubuntu-latest runner, which logged 165 MB (loop 130 MB, 22 children 35 MB), flat from
+// its first refresh to its twelfth; ratchet it from the numbers CI logs.
+const CEILING_MB = 180;
 
 const REFRESH_MS = 5000;
-const WARM_UP_MS = 2 * REFRESH_MS;
+// Past the 40 seconds over which V8 grew the loop's heap before #2373, at a pace that changed from run to run.
+const WARM_UP_MS = 6 * REFRESH_MS;
 const MEASURED_MS = 3 * REFRESH_MS;
 const SAMPLE_MS = 250;
 
@@ -197,8 +199,8 @@ const tree = (root: number) => {
 
 const mb = (kb: number) => Math.round(kb / 1024);
 
-/** Runs the real loop against 22 claimed issues with delivered agents and open pull requests, with a gh listener per pull request as the live loop has, and samples the resident memory of the loop and every process under it (#2236). The peak is logged so the ceiling can be ratcheted down. The stand-in listeners hold about 1 MB each where the real gh holds about 18 MB, so the loop itself is most of what this measures. */
-test(`tf's loop and its children stay under ${CEILING_MB} MB resident with ${PULLS.length} open pull requests`, { timeout: 90_000 }, async () => {
+/** Runs the real loop against 22 claimed issues with delivered agents and open pull requests, with a gh listener per pull request as the live loop has, and samples the resident memory of the loop and every process under it (#2236). It takes the median of those samples after six refreshes, so one sample that lands on a child forked a moment before it runs its program, still sharing the loop's pages, doesn't count them twice (#2373). The median and the peak are logged so the ceiling can be ratcheted down. The stand-in listeners hold about 1 MB each where the real gh holds about 18 MB, so the loop itself is most of what this measures. */
+test(`tf's loop and its children stay under ${CEILING_MB} MB resident with ${PULLS.length} open pull requests`, { timeout: 120_000 }, async () => {
   const cwd = repoWithAgents();
   const requests = await proxyRequests();
   const env = {
@@ -215,17 +217,17 @@ test(`tf's loop and its children stay under ${CEILING_MB} MB resident with ${PUL
   started.push(loop);
   const pid = loop.pid ?? 0;
   await sleep(WARM_UP_MS);
-  let peak = { loopKb: 0, childrenKb: 0, children: 0 };
+  const samples: ReturnType<typeof tree>[] = [];
   for (let waited = 0; waited < MEASURED_MS; waited += SAMPLE_MS) {
-    const now = tree(pid);
-    if (now.loopKb + now.childrenKb > peak.loopKb + peak.childrenKb) {
-      peak = now;
-    }
+    samples.push(tree(pid));
     await sleep(SAMPLE_MS);
   }
-  const total = mb(peak.loopKb + peak.childrenKb);
-  const numbers = `loop ${mb(peak.loopKb)} MB + ${peak.children} children ${mb(peak.childrenKb)} MB = ${total} MB (ceiling ${CEILING_MB} MB)`;
+  samples.sort((a, b) => a.loopKb + a.childrenKb - (b.loopKb + b.childrenKb));
+  const median = samples[Math.floor(samples.length / 2)] ?? { loopKb: 0, childrenKb: 0, children: 0 };
+  const peak = samples.at(-1) ?? median;
+  const total = mb(median.loopKb + median.childrenKb);
+  const numbers = `loop ${mb(median.loopKb)} MB + ${median.children} children ${mb(median.childrenKb)} MB = ${total} MB (ceiling ${CEILING_MB} MB)`;
   // biome-ignore lint/suspicious/noConsole: the CI log keeps the numbers, so the ceiling can be ratcheted from them.
-  console.log(`peak resident memory over ${MEASURED_MS / REFRESH_MS} refreshes: ${numbers}`);
+  console.log(`median resident memory over ${MEASURED_MS / REFRESH_MS} refreshes: ${numbers}; peak ${mb(peak.loopKb + peak.childrenKb)} MB`);
   expect(total, numbers).toBeLessThanOrEqual(CEILING_MB);
 });

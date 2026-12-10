@@ -1,0 +1,3 @@
+# Trains, from outside
+
+These specs start tf with `merge = "train"` through `startTf` and watch trains only from outside (#2376): what tf pushes to the repo's origin and what it sends GitHub. The repo comes from `originRepo()` in `tests/origin-repo.ts`, whose origin is a local bare repo, so tf's pushes of `train` and `train-fix-<N>` land somewhere a spec can read. Each spec builds its fixture folder itself, since the pull request heads it lists are made fresh. They cover a train built with its pull request into main, a failed train split into fix trains, and a lone pull request of a failed train held as the culprit.

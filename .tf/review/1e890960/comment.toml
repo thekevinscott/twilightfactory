@@ -1,0 +1,13 @@
+target = "file"
+commit = "050eb841"
+file = "packages/twilight-factory/src/active-session.ts"
+line = 165
+column = 1
+level = 3
+comment = """
+tf's loop gains a setting, TF_LOOP_PORT, that only the test harness sets (#2415). With it, a loop serves that port, shares it with the harness's next loop, and lets go of it once that loop has taken its socket. That is how a spec swaps loops with no gap on the review site's port. Without the setting, a real loop holds its port alone, exactly as before, and a new spec checks that two repositories' loops never share a port.
+
+Flagged because it is a test seam in tf's own code. If anything outside the harness ever set TF_LOOP_PORT, loops could share a port and the review site could read the wrong one. Nothing to check, for the record.
+"""
+source = "issue #2415"
+created = 2026-12-09T23:51:04Z

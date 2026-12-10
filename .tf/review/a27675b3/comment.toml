@@ -1,0 +1,9 @@
+target = "file"
+commit = "f9c2ac32"
+file = "tests/setup.ts"
+line = 213
+column = 1
+level = 3
+comment = "When a spec says GitHub changed, the test harness no longer deletes the loop's socket before the new loop is up. Each test loop now listens in a folder of its own, and once it answers, its socket is swapped in over the old one in one step (#2415). This removes the moment where the pane's read found no loop and drew \"tf's loop did not answer\" (#2410's flake). Flagged because the swap relies on Linux letting a socket file be hard-linked and renamed while it listens, and because each test loop now skips tf's one-loop-per-repo check by living in its own folder. Only the harness changed; tf itself is untouched. Nothing to check, for the record."
+source = "issue #2415"
+created = 2026-12-09T23:14:09Z

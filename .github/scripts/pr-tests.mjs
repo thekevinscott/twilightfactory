@@ -142,6 +142,22 @@ export const shards = ({ mode, specs, budget = false }) => {
   return [{ name: 'lint only', args: '' }];
 };
 
+// Flags whose next arg is a value, never a spec path.
+const VALUE_FLAGS = new Set(['-t', '--testNamePattern', '--shard', '--repeats', '--project']);
+
+// `tf test`'s args (#1650). A path under tests/budget runs only with SUITE=budget, so it gets a job of its own (#2386).
+export const named = args => {
+  const paths = args.map((arg, i) => !(arg.startsWith('-') || VALUE_FLAGS.has(args[i - 1])) && (arg.includes('/') || arg.endsWith('.test.ts')));
+  const budget = args.map((arg, i) => paths[i] && arg.replace(/^\.\//, '').startsWith(BUDGET_DIR.slice(0, -1)));
+  const specs = args.filter((_, i) => !budget[i]);
+  const budgetArgs = args.filter((_, i) => budget[i] || !paths[i]);
+  const others = paths.some((path, i) => path && !budget[i]);
+  return [
+    ...(others || !budget.some(Boolean) ? [{ name: 'specs', args: JSON.stringify(specs), suite: '' }] : []),
+    ...(budget.some(Boolean) ? [{ name: 'budget', args: JSON.stringify(budgetArgs), suite: 'budget' }] : []),
+  ];
+};
+
 const label = target => {
   if (target === FULL) {
     return 'full suite';
@@ -156,6 +172,14 @@ const label = target => {
 };
 
 const main = () => {
+  if (process.env.ARGS) {
+    const jobs = named(JSON.parse(process.env.ARGS));
+    console.log(jobs.map(({ name, args }) => `${name}: ${args}`).join('\n'));
+    if (process.env.GITHUB_OUTPUT) {
+      appendFileSync(process.env.GITHUB_OUTPUT, `named=${JSON.stringify({ include: jobs })}\n`);
+    }
+    return;
+  }
   const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim();
   const base = git('merge-base', process.env.BASE ?? 'origin/main', 'HEAD');
   const changes = git('diff', '--name-status', '--no-renames', base, 'HEAD')
