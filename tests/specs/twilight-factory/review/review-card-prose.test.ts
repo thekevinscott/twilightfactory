@@ -71,6 +71,9 @@ test("Every level's card body reads as prose: proportional, normal weight, about
   await page.goto(url);
 
   for (const level of [0, 1, 2, 3, 4]) {
+    await page.evaluate(hash => {
+      location.hash = hash;
+    }, `level${level}`);
     const body = page.locator(`#reviews .card.level-${level} .body`);
     await body.waitFor({ timeout: WAIT_MS });
     const look = await body.evaluate(element => {
