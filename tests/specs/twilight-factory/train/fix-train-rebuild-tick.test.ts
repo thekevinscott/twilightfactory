@@ -1,6 +1,6 @@
 /**
- * A fix train left behind main by a landed train is rebuilt on the new main by the train tick itself (#2050). Main's
- * ruleset requires "Train tests" up to date (#1877), so without the rebuild a fix train behind main never lands.
+ * A fix train that conflicts with main is rebuilt on main by the train tick itself (#2050). One merely behind main is
+ * left as it is: main doesn't require branches up to date, so it lands once its tests pass (#2462).
  */
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync } from 'node:fs';
@@ -75,14 +75,20 @@ const passedRun = (sha: string) => ({
 
 type Heads = { number: number; head: string }[];
 
-// GitHub with the feeders and the open fix-train PR #41, whose run on its head passed.
-const answering = (heads: Heads, fixTrain: string) =>
+const mergeable = (number: number, conflicting = false) =>
+  conflicting ? { number, mergeable: 'CONFLICTING', mergeStateStatus: 'DIRTY' } : { number, mergeable: 'MERGEABLE', mergeStateStatus: 'CLEAN' };
+
+const mergeStates = (heads: Heads, conflicting: boolean) => ({
+  data: { repository: { pullRequests: { nodes: [...heads.map(({ number }) => mergeable(number)), mergeable(41, conflicting)] } } },
+});
+
+// GitHub with the feeders and the open fix-train PR #41, whose run on its head passed, and whether GitHub says #41
+// conflicts with main.
+const answering = (heads: Heads, fixTrain: string, conflicting = false) =>
   fakeGitHub(({ method, url, body }: Request) => {
     const { pathname } = new URL(url);
     if (url.endsWith('/graphql')) {
-      return String(body?.query).includes('Conflicts')
-        ? { data: { repository: { pullRequests: { nodes: heads.map(({ number }) => ({ number, mergeable: 'MERGEABLE', mergeStateStatus: 'CLEAN' })) } } } }
-        : { data: {} };
+      return String(body?.query).includes('Conflicts') ? mergeStates(heads, conflicting) : { data: {} };
     }
     if (pathname.endsWith('/pulls') && method === 'GET') {
       return [...heads.map(({ number, head }) => listedPull(number, `issue-${number}`, head)), listedPull(41, 'train-fix-12', fixTrain)];
@@ -108,16 +114,31 @@ const builtFixTrain = async (origin: string, checkout: string) => {
 };
 
 /**
- * A train landing while a fix train is open leaves that fix train behind main, even a green one. One tick must rebuild
- * it on the new main with the same pull requests, or it sits blocked and its members stay off every regular train.
+ * A train landing while a fix train is open leaves that fix train behind main. Rebuilding it there would test it again
+ * for nothing: its passed run stands and it lands as it is (#2462).
  */
-test('Under merge = train, one tick rebuilds a fix train behind main on the new main with the same pull requests', async () => {
+test('Under merge = train, one tick leaves a green fix train behind main as it is', async () => {
+  const { origin, author, checkout, heads } = repos([12, 15]);
+  const fixTrain = await builtFixTrain(origin, checkout);
+  git(author, 'checkout', '-q', '-B', 'main', 'origin/main');
+  commit(author, 'later.txt');
+  git(author, 'push', '-q', 'origin', 'HEAD:main');
+  const github = answering(heads, fixTrain);
+  await trainTick({ cwd: checkout, github: github.github, repo });
+  expect(git(origin, 'rev-parse', 'refs/heads/train-fix-12')).toBe(fixTrain);
+});
+
+/**
+ * A fix train that conflicts with main can't land, so one tick rebuilds it on the new main with the same pull requests,
+ * or it sits blocked and its members stay off every regular train (#2462).
+ */
+test('Under merge = train, one tick rebuilds a fix train that conflicts with main on the new main with the same pull requests', async () => {
   const { origin, author, checkout, heads } = repos([12, 15]);
   const fixTrain = await builtFixTrain(origin, checkout);
   git(author, 'checkout', '-q', '-B', 'main', 'origin/main');
   const main = commit(author, 'later.txt');
   git(author, 'push', '-q', 'origin', 'HEAD:main');
-  const github = answering(heads, fixTrain);
+  const github = answering(heads, fixTrain, true);
   await trainTick({ cwd: checkout, github: github.github, repo });
   expect(contains(origin, main, 'refs/heads/train-fix-12')).toBe(true);
   for (const { head } of heads) {
