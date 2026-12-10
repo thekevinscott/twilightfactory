@@ -115,7 +115,7 @@ These move to the READMEs of the packages under `packages/state-machines/` (#770
 
 No pull request waits on Kevin, a state machine change included. It opens ready and rides a train like any other. Kevin reviews ad hoc, after the merge, and his feedback becomes new issues.
 
-- Keep a machine change small: the machine's diff, its unit test and its doc, so it reads in one sitting when he gets to it. Land fetchers, fixtures, prompts and display in their own PRs.
+- Keep a machine change small: the machine's diff, its integration spec under `tests/specs/` and its doc, so it reads in one sitting when he gets to it. Land fetchers, fixtures, prompts and display in their own PRs.
 - tf opens the PR body with your first commit's body. Start it with one short paragraph on what Kevin will see tf do differently. Write it from what he sees: no state names or machine inputs, and say it once. tf adds Before and After diagrams of each changed machine itself.
 - Good: "tf starts an agent on every open issue by itself when auto-pickup is on, except ones labeled `icebox`. With auto-pickup off, you still add `claim` to start one."
 - Bad: "The issue machine gains one input, the auto-pickup setting. An open, non-epic issue without claim used to WAIT; now it goes to AGENT when auto-pickup is on." It names states and inputs, and a second paragraph that says it again makes it worse.

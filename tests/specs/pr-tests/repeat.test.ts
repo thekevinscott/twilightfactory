@@ -31,9 +31,9 @@ describe('Repeated specs', () => {
     ]);
   });
 
-  /** Tests inside a package count as specs too. */
-  test('a modified package test runs repeatedly', () => {
-    expect(pick(['M', 'packages/gh/tests/gh.test.ts']).repeat).toEqual(['packages/gh/tests/gh.test.ts']);
+  /** A package's unit tests are not in the suite, so they never run in CI, repeated or not (#2361). */
+  test('a modified package test does not run repeatedly', () => {
+    expect(pick(['M', 'packages/gh/tests/gh.test.ts']).repeat).toEqual([]);
   });
 
   /** Repeats come on top of the full suite, not instead of it. */

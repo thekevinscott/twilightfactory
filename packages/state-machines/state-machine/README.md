@@ -44,4 +44,4 @@ Each machine lives in `packages/state-machines/<name>`, with its own `package.js
 - its pure decision function, from an input object to a state;
 - optionally, the machine built from it with `machine(...)`.
 
-Tests in `packages/state-machines/*/tests/` run in the repo's suite.
+Tests in `packages/state-machines/*/tests/` are unit tests for agents' own use. They never run in CI and no rule requires them: a machine's behaviour is checked by integration specs under `tests/specs/` (#2361).
