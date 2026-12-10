@@ -120,6 +120,17 @@ test('Enter on the robot button lists each scheduled agent with its next run, an
   await until(ringHolds(term, ROBOT_RING));
 }, 60_000);
 
+/** An agent with `"active": false` reads as off in the list, in place of a next run its cron won't start (#2347). */
+test('The robot list shows an inactive agent as off', async ({ terminal }) => {
+  const { log } = await proxyRequests();
+  const cwd = withAgents();
+  writeFileSync(path.join(cwd, 'agents', 'nightly', 'agent.json'), JSON.stringify({ name: 'nightly', cron: '0 22 * * *', label: 'nightly', active: false }));
+  const term = start(terminal, cwd, log);
+  await openAgents(term);
+  await expectTerminal(term.getByText(/nightly +off\b/)).toBeVisible({ timeout: 15_000 });
+  await expectTerminal(term.getByText(new RegExp(`qa +${nextDaily(3)}`))).toBeVisible();
+}, 60_000);
+
 // The last fire of `0 H * * *` at or before now, in UTC.
 const lastDaily = (hour: number) => {
   const now = new Date();

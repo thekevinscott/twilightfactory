@@ -8,6 +8,7 @@ import { journalRequests } from './agent-requests.js';
 import { timing } from './config.js';
 import { tfCore } from './core.js';
 import { githubRepo } from './github-repo.js';
+import { orMissing } from './missing.js';
 import { PAUSED } from './rate-limit.js';
 import { cutRelease, dispatch, drillIssue, report, snapshot, trainsOn } from './state.js';
 import { closedIssues } from './pane-issues.js';
@@ -128,12 +129,14 @@ export const run = (cwd: string) => {
     state: async () => snapshot(cwd, await core.heldGitHub()),
     status: async () => report(await core.gitHub(), await trainsOn(cwd)),
     // Sends the issue's own read when the loop holds none, so the view shows its body and comments.
-    issue: async (number: number) => drillIssue(await core.heldGitHub('first'), number),
+    issue: async (number: number) => orMissing(`issue #${number}`, async () => drillIssue(await core.heldGitHub('first'), number)),
     prompt: async (kind: 'issue' | 'pr', number: number) => {
       const { github, repo } = await core.heldGitHub('first');
-      return { prompt: await agentPrompt(github, repo, kind, number, cwd) };
+      return { prompt: await orMissing(`${kind === 'pr' ? 'pull request' : 'issue'} #${number}`, () => agentPrompt(github, repo, kind, number, cwd)) };
     },
-    agentPrompt: async (name: string) => ({ prompt: await (await scheduledModule()).scheduledAgentPrompt(cwd, name) }),
+    agentPrompt: async (name: string) => ({
+      prompt: await orMissing(`scheduled agent ${name} in agents/`, async () => (await scheduledModule()).scheduledAgentPrompt(cwd, name)),
+    }),
     settings: {
       list: async () => (await settingsModule()).listSettings(cwd),
       set: async (key: string, value: unknown) => {

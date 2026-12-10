@@ -98,16 +98,18 @@ const ranBefore = (cwd: string, name: string, state: object) => {
   return dir;
 };
 
+const loopEnv = (fixtureDir: string, log: string, every = 200, runtime = runtimeDir()) => ({
+  ...process.env,
+  ...proxyEnv(fixtureDir, log),
+  GH_TOKEN: 'gho_scheduled',
+  TF_WATCH_MS: String(every),
+  TF_REFRESH_MS: String(every),
+  XDG_RUNTIME_DIR: runtime,
+});
+
 // `tf run` in `cwd`, ticking every `every` ms. Returns its journal so far.
-const loop = (cwd: string, fixtureDir: string, log: string, every = 200) => {
-  const env = {
-    ...process.env,
-    ...proxyEnv(fixtureDir, log),
-    GH_TOKEN: 'gho_scheduled',
-    TF_WATCH_MS: String(every),
-    TF_REFRESH_MS: String(every),
-    XDG_RUNTIME_DIR: runtimeDir(),
-  };
+const loop = (cwd: string, fixtureDir: string, log: string, every = 200, runtime = runtimeDir()) => {
+  const env = loopEnv(fixtureDir, log, every, runtime);
   const child = spawn(cli[0], [...cli.slice(1), 'run'], { cwd, env, stdio: ['ignore', 'pipe', 'ignore'] });
   started.push(child);
   let output = '';
@@ -230,4 +232,49 @@ test('A scheduled agent whose step fails leaves the other scheduled agents to ru
   );
   expect(errors.size).toBe(1);
   expect(existsSync(worktree(cwd, 'bad'))).toBe(false);
+}, 60_000);
+
+/**
+ * Kevin turns scheduled agents on one at a time to watch each (#2347). An agent with `"active": false` in its agent.json
+ * sits out its due fires, whether it ran before or never did; once it is active again, its next due fire starts a run.
+ */
+test('An inactive agent whose cron is due does not start, and flipping it to active starts it on the next due fire', async () => {
+  const { log } = await proxyRequests();
+  const cwd = repoWith({ qa: { cron: YEARLY, active: false }, never: { cron: YEARLY, active: false }, witness: { cron: YEARLY } });
+  const finished = { state: 'complete', tries: 1, due: LAST_YEAR };
+  ranBefore(cwd, 'qa', finished);
+  const journal = loop(cwd, fixture(), log);
+  // The witness's start is a second tick, and every tick steps the inactive agents too.
+  await expect.poll(() => starts(journal()).some(({ name }) => name === 'witness'), poll).toBe(true);
+  expect(stateOf(cwd, 'qa')).toEqual(finished);
+  expect(existsSync(worktree(cwd, 'never'))).toBe(false);
+  started.pop()?.kill('SIGKILL');
+  writeFileSync(path.join(cwd, 'agents', 'qa', 'agent.json'), JSON.stringify({ name: 'qa', label: 'qa', cron: YEARLY, active: true }));
+  loop(cwd, fixture(), log, 3000);
+  await expect.poll(() => stateOf(cwd, 'qa'), poll).toEqual({ state: 'not-started', tries: 0, due: DUE });
+}, 60_000);
+
+/**
+ * `tf run-agent` still runs an inactive agent once, so Kevin can watch one run without turning its cron on (#2347). An
+ * agent that never ran gets its worktree and its run.
+ */
+test('Run now starts one run of an inactive agent, even one that never ran', async () => {
+  const { log } = await proxyRequests();
+  const cwd = repoWith({ qa: { cron: YEARLY, active: false } });
+  const fixtureDir = fixture();
+  const runtime = runtimeDir();
+  const journal = loop(cwd, fixtureDir, log, 200, runtime);
+  const env = loopEnv(fixtureDir, log, 200, runtime);
+  const runAgent = () => {
+    try {
+      return JSON.parse(
+        execFileSync(cli[0], [...cli.slice(1), 'run-agent', 'qa', '--json'], { cwd, env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }),
+      );
+    } catch {
+      // The loop's socket isn't listening yet.
+    }
+  };
+  await expect.poll(runAgent, poll).toEqual({ queued: true, message: "qa runs on tf's next tick" });
+  await expect.poll(() => stateOf(cwd, 'qa'), poll).toMatchObject({ due: DUE });
+  await expect.poll(() => starts(journal()).some(({ name }) => name === 'qa'), poll).toBe(true);
 }, 60_000);

@@ -1,0 +1,6 @@
+target = "pr"
+commit = "32a55f03"
+level = 3
+comment = "The new train split specs (#2401) check each step of a failed batch on its own: a train splitting into halves, a fix train of two splitting again, and a fix train of one naming its culprit. No single spec follows one batch from the first failure all the way to the culprit, because the GitHub answers a spec gives tf are fixed for its whole run. Flagged as a known gap: if the steps stopped handing off to each other, these specs would not notice. Also, the older specs that drive tf's internals (train/train-split, train/fix-train-body, train-suspects) are still in the tree on this branch, though the issue says #2370 removed them; this PR leaves them alone. Nothing to check unless you want an end-to-end spec."
+source = "issue #2401"
+created = 2026-12-10T02:40:36Z

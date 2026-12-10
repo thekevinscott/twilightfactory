@@ -25,6 +25,10 @@ export interface ScheduledInput {
   failing: boolean;
   // agent.json's `runWhileFailing`; off by default (#1625).
   runWhileFailing: boolean;
+  // agent.json's `active`; on unless set to false (#2347).
+  active: boolean;
+  // A run was asked for now: the state file is there with no `due` (#1253).
+  requested: boolean;
 }
 
 export type ScheduledInputs = { [K in keyof ScheduledInput]: AsyncIterable<ScheduledInput[K]> };
@@ -41,9 +45,12 @@ export const nextFire = (cron: string, now: number): string =>
     .next()
     .toISOString() ?? '';
 
-export const scheduledState = ({ cron, running, due, now, failing, runWhileFailing }: ScheduledInput): ScheduledState => {
+export const scheduledState = ({ cron, running, due, now, failing, runWhileFailing, active, requested }: ScheduledInput): ScheduledState => {
   if (running) {
     return 'AGENT';
+  }
+  if (!(active || requested)) {
+    return 'WAIT';
   }
   if (failing && !runWhileFailing) {
     return 'WAIT';

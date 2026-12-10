@@ -123,7 +123,8 @@ export const standInAgents = (cwd: string, env: Record<string, string | undefine
     started,
     stopped,
     // Whether the stand-in for this name still runs.
-    running: (name: string) => live.has(name),
+    // A killed one counts as stopped at once: its exit event can land after the spec sees the stop.
+    running: (name: string) => live.get(name)?.killed === false,
     // Runs a tf command, such as `tf set`, against this loop.
     tf: (...args: string[]) => execFileSync(cli[0], [...cli.slice(1), ...args], { cwd, env: loopEnv, encoding: 'utf8' }),
   };

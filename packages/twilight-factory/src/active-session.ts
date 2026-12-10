@@ -9,6 +9,7 @@ import { promisify } from 'node:util';
 import { paneRead } from './pane-read.js';
 import { githubRepo } from './github-repo.js';
 import { answerWarnings } from './main-label.js';
+import { Missing } from './missing.js';
 import { BUILD_MS, latest } from './latest-build.js';
 import { LOOP_HOST, listenPort, portFor } from './loop-port.js';
 import { answerReviewSite } from './review-api.js';
@@ -107,8 +108,6 @@ export const loopAnswers = (repo: string) => answers(socketPath(repo));
 
 // How often the loop checks its socket file is still its own (#1635), and retries its port.
 const OWN_SOCKET_MS = 5000;
-// A spec that swaps its loop for a new one sets the socket check long, or the old loop could win the socket (#2298).
-const ownSocketMs = () => Number(process.env.TF_OWN_SOCKET_MS) || OWN_SOCKET_MS;
 
 const inode = (file: string) => statSync(file, { throwIfNoEntry: false })?.ino;
 
@@ -147,9 +146,9 @@ const listenOwn = (file: string, handler: RequestListener, { lost, regained }: {
   };
   mkdirSync(path.dirname(file), { recursive: true });
   bind();
-  const timer = setInterval(() => void check(), ownSocketMs()).unref();
+  const timer = setInterval(() => void check(), OWN_SOCKET_MS).unref();
   // A harness's takeover is a rename in the folder, so the watch sees it at once; the timer covers a missed one.
-  // A removed socket is left alone: a spec removes it to start a new loop there (#2298).
+  // A removed socket is left to the timer.
   const watcher =
     lost === undefined
       ? undefined
@@ -276,11 +275,11 @@ export const serveActiveSession = (repo: string, reads?: LoopReads, { buildMs = 
       res.end(JSON.stringify(body));
     };
     const url = new URL(req.url ?? '/', 'http://tf');
-    // A failed read answers 500.
+    // A failed read answers 500, and one whose target doesn't exist 404.
     const read = (from: () => Promise<object>) =>
       from().then(
         body => reply(200, body),
-        (error: unknown) => reply(500, { error: message(error) }),
+        (error: unknown) => reply(error instanceof Missing ? 404 : 500, { error: message(error) }),
       );
     const answer = { GET: readsAt, POST: postsAt }[req.method ?? '']?.get(url.pathname);
     if (answer) {
@@ -352,6 +351,9 @@ export const fromLoop = async (
   const answer = await askLoop(await githubRepo(cwd), method, pathname).catch(() => undefined);
   if (!answer) {
     throw new Error(NO_LOOP);
+  }
+  if (answer.status === 404 && typeof answer.body.error === 'string') {
+    throw new Missing(answer.body.error);
   }
   if (answer.status !== 200) {
     throw new Error(NO_READ);

@@ -126,6 +126,10 @@ const dotOf = (issue, now, live) => (spins(live)(issue) ? spinFrame(now) : issue
 
 const dotStyle = (issue, style, live) => (spins(live)(issue) && !style.color ? { color: 'suggestion' } : issueDotStyle(issue, style));
 
+// An issue's emoji and status dot, as its row leads with them.
+export const issueLead = (issue, style, now, live = []) =>
+  lead(issueEmoji(issue), dotOf(issue, now, live), style, dotStyle(issue, style, live), spins(live)(issue));
+
 const issueRow = (snapshot, { issue, epic }, open, ring, fading, now, live) => {
   const start = fading.get(issue.number);
   const style = start === undefined ? { dimColor: issue.state === 'closed' } : { color: fadeColor(start, now), dimColor: false, fade: issue.number };
@@ -140,7 +144,7 @@ const issueRow = (snapshot, { issue, epic }, open, ring, fading, now, live) => {
   return [
     `<div class="${rowClass}${ringClass(ring, key)}" data-number="${issue.number}" data-ring="${key}" tabindex="0">`,
     disclosure,
-    lead(issueEmoji(issue), dotOf(issue, now, live), style, dotStyle(issue, style, live), spins(live)(issue)),
+    issueLead(issue, style, now, live),
     epic === undefined ? '' : `<span class="indent">${SUB_INDENT}</span>`,
     `<span class="text">${title}${note}</span>`,
     prCell(snapshot, issue, style, ring, key),
