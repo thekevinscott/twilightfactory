@@ -242,7 +242,7 @@ export const mountPane = (section, { statusCell, pollMs = 3000 }) => {
   statusCell.addEventListener('click', event => {
     const view = event.target.closest('[aria-expanded], [data-action="status"]');
     if (view) {
-      views.select(view.dataset.action === 'status' ? 'menu' : view.dataset.action);
+      views.press(view.dataset.action === 'status' ? 'menu' : view.dataset.action);
     }
   });
   section.addEventListener('click', event => {
