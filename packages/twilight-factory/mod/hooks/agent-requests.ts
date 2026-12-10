@@ -56,8 +56,9 @@ async function spawn($: EngineInterface, cwd: string, request: Start, name: stri
 // The task's read of GitHub can take seconds, so the row shows the agent from the ask on (#1334), and so does the
 // browser's, from the state file (#2283). A started subagent's mark goes when its state file says working.
 async function spawnShown($: EngineInterface, cwd: string, request: Start, name: string) {
-  await markStarting($, { id: `starting:${name}`, description: name, cwd: request.dir });
+  // The file first: once the row shows the agent, its state file already says so.
   await markAsking($, request.stateFile);
+  await markStarting($, { id: `starting:${name}`, description: name, cwd: request.dir });
   let agentId: string | undefined;
   try {
     agentId = await spawn($, cwd, request, name);

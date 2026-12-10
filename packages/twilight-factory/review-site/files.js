@@ -74,7 +74,6 @@ const servedUrl = (url, ...rest) => {
 };
 
 const HIDDEN = 'Binary or large file not shown.';
-const EMPTY_TREE_MS = 3000;
 const encode = path => path.split('/').filter(Boolean).map(encodeURIComponent).join('/');
 
 // VS Code reloads a file only when its mtime or size changes, so the mtime stands for the text.
@@ -178,20 +177,9 @@ const start = async container => {
       'security.workspace.trust.enabled': false,
     }),
   );
-  // VS Code draws under the folder tree tabs.js shows while it starts, and takes that down once its explorer shows.
   const host = Object.assign(document.createElement('div'), { className: 'files-host' });
   container.querySelector(':scope > .empty')?.remove();
   container.append(host);
-  const drawn = new MutationObserver(() => {
-    if (host.querySelector('.explorer-folders-view [role="treeitem"]')) {
-      firstTreeDone();
-    }
-  });
-  const firstTreeDone = () => {
-    drawn.disconnect();
-    container.querySelector(':scope > .files-first')?.remove();
-  };
-  drawn.observe(host, { childList: true, subtree: true });
   await initialize(
     {
       ...getConfiguration(),
@@ -279,8 +267,6 @@ const start = async container => {
     await editors.openEditor({ resource: URI.file(`${root}/${opened}`), options: { pinned: true, ...reveal } });
   };
   globalThis.addEventListener('hashchange', openFromUrl);
-  // A folder with nothing in it never draws a row.
-  setTimeout(firstTreeDone, EMPTY_TREE_MS);
   await openFromUrl();
 };
 
