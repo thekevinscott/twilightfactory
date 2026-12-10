@@ -97,7 +97,7 @@ const flag = (cwd: string, hash: string, toml: string) => {
 };
 
 // The review site showing one card, with tf's loop stubbed at the browser: /api/reviews lists `review`, and its diff
-// answers `files` and `merge`. Returns once the card has its diff, which brings its full diff toggle.
+// answers `files` and `merge`. Returns once the card has its diff and its evidence is open, showing its full diff toggle.
 const openCard = async (review: Record<string, unknown>, files: DiffFile[], merge: string | null) => {
   const url = await serve(gitRepo());
   const page: Page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
@@ -110,6 +110,8 @@ const openCard = async (review: Record<string, unknown>, files: DiffFile[], merg
   await page.route('**/api/reviews/*/diff', route => route.fulfill(json({ files, merge })));
   await page.route('**/api/reviews/*/pull-request', route => route.fulfill({ status: 404, contentType: 'application/json', body: '{}' }));
   await page.goto(url);
+  // The diff sits in the card's collapsed evidence (#2586).
+  await page.locator('#reviews summary', { hasText: /evidence/i }).click({ timeout: WAIT_MS });
   await page.locator('#reviews [data-full]').waitFor({ timeout: WAIT_MS });
   return { page, url };
 };
@@ -237,8 +239,9 @@ test('A review card draws the diff with the flagged line lit, the comment inline
   const card = await drawn(page);
   expect(card).toMatch(/<tr class="del"[^>]*>[\s\S]*?line 15/);
   expect(card).toMatch(/<tr class="add flagged"[^>]*>[\s\S]*?changed 15/);
-  expect(card.indexOf(review.html)).toBeGreaterThan(card.indexOf('changed 15'));
-  expect(card.indexOf(review.html)).toBeLessThan(card.indexOf('>added<'));
+  // The comment also leads the card, above its evidence (#2586), so its inline copy is the last one.
+  expect(card.lastIndexOf(review.html)).toBeGreaterThan(card.indexOf('changed 15'));
+  expect(card.lastIndexOf(review.html)).toBeLessThan(card.indexOf('>added<'));
   expect(card).toMatch(/<button[^>]*data-expand="up"/);
   expect(card).toMatch(/<button[^>]*data-expand="down"/);
 

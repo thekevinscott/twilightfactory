@@ -11,12 +11,11 @@ import { mountToasts } from '/pane-toasts.js';
 import { releaseButton } from '/pane-release.js';
 import { FADE_MS, fadeColor, HOLD_MS, readPane, spinDots, ticker } from '/pane-motion.js';
 
-// Polls tf's snapshot into `section`, and its status row into `statusCell`, the page's top row (#2181). The section gets the mod pane's keys (#2104): Up from
-// the chat's empty prompt takes them, Escape gives them back. A click rings a row, as in the mod (#2245). Enter opens its issue in place of the list, as the
-// mod's issue view takes over its pane, and back or Escape returns to the list with that row ringed (#2119). The command bar's buttons do the ringed row's
-// keys. The ring and the open epics live in this page alone, as the pane keeps them in its session. The robot and gear open their views outside what a poll
-// redraws, and the keys leave those views' inputs alone. A row that just closed stays a moment and fades, as the mod keeps its fade (#2123). / searches the
-// list, the status button opens the run menu, and what tf says shows as toasts (#2109). Toggles at the top right swap in the issue graph (#2171).
+// Polls tf's snapshot into `section`, and its status row into `statusCell`, the page's top row (#2181). The section gets the mod pane's keys (#2104): Up
+// from the chat's empty prompt takes them, Escape gives them back. A click on a row, or Enter, opens its issue in place of the list (#2647), and back or
+// Escape returns to the list with that row ringed (#2119). The command bar's buttons do the ringed row's keys. The ring and open epics live in this page alone.
+// The robot and gear open their views outside what a poll redraws, and the keys leave those views' inputs alone. A row that just closed fades, as in the mod
+// (#2123). / searches the list, the status button opens the run menu, and what tf says shows as toasts (#2109). Toggles swap in the issue graph (#2171).
 export const mountPane = (section, { statusCell, pollMs = 3000 }) => {
   const open = new Set();
   const withClosed = new Set();
@@ -270,10 +269,11 @@ export const mountPane = (section, { statusCell, pollMs = 3000 }) => {
       flip(withClosed, Number(closed.dataset.closed));
     }
     const at = target.closest('[data-ring]');
-    if (!at || at.classList.contains('status-row')) {
-      return;
+    if (at?.classList.contains('issue-row')) {
+      show(Number(at.dataset.number));
+    } else if (at && !at.classList.contains('status-row')) {
+      ringAt(at.dataset.ring);
     }
-    ringAt(at.dataset.ring);
   };
   // Focus leaves the section when an Enter on a focused row redraws it away, so Escape still has to close the issue.
   document.addEventListener('keydown', event => {

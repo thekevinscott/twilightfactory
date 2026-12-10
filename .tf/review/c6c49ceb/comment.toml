@@ -1,0 +1,9 @@
+target = "file"
+commit = "58387d06"
+file = "tests/specs/twilight-factory/review/review-site-mod-pane-keys.test.ts"
+line = 170
+column = 1
+level = 2
+comment = "In the browser, a click on an issue row now opens that issue, as Enter does (#2647). Before, it only selected the row, copying the terminal mod (#2245). Flagged because four existing specs changed to fit: the command-bar spec now selects a row by clicking it and pressing back, since a click alone leaves the list. If that is wrong, the mouse has no one-step way to select a row for the start agent and close buttons. Check that clicking then back is fine for using the command bar with the mouse."
+source = "issue #2647"
+created = 2026-12-10T16:03:42Z
