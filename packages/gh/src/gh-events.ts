@@ -24,6 +24,7 @@ export interface GHEvents {
   'main.completed_run': MainValues['main.completed_run'];
   'main.head': MainValues['main.head'];
   'main.red_issues': MainValues['main.red_issues'];
+  'main.fixer_filed': MainValues['main.fixer_filed'];
   'main.commits_since_run': MainValues['main.commits_since_run'];
   'main.fix_passed': MainValues['main.fix_passed'];
   'main.dispatch_failed': MainValues['main.dispatch_failed'];
