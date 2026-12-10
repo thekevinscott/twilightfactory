@@ -1,5 +1,5 @@
 /**
- * The system canvas moves (#2213). Each pull request is a circle with its issue's number over its own, queued circles
+ * The system canvas moves (#2213). Each pull request is a circle with its issue's number over a PR button (#2571), queued circles
  * drift like bubbles, and each change in what the loop serves at `/api/system` plays out on screen: circles slide into
  * the train that takes them, a green train slides into main while a new one grows at the top, and a failed train slides
  * down as its circles move into two fix trains.
@@ -131,10 +131,10 @@ const box = async (page: Page, selector: string, hasText?: string) => {
 
 /** What the canvas draws for each pull request, and how it moves between two answers from the loop. */
 describe('Motion on the system canvas', () => {
-  /** A circle holds its issue's number on top and its pull request's below, each a link that opens a new tab. */
-  test('Each pull request is a circle with its issue number over its own', async () => {
+  /** A circle holds its issue's number on top and a PR button below (#2571), each a link that opens a new tab. */
+  test('Each pull request is a circle with its issue number over a PR button', async () => {
     const { page } = await openSystem({ lanes: [lane('train', 20, 'testing', [pull(11, 2213)])], apart: [queued(13)] });
-    const circle = await box(page, 'li.cell', '#11');
+    const circle = await box(page, 'li.cell[data-pull="11"]');
     expect(circle.width).toBeGreaterThan(20);
     expect(circle.width).toBeCloseTo(circle.height, 0);
     const issue = page.locator('li.cell[data-pull="11"] a.issue');

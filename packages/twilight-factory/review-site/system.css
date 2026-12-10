@@ -184,7 +184,7 @@
     padding: 0;
   }
 
-  /* A circle: its issue's number over its pull request's, split by a line across the middle (#2213). */
+  /* A circle: its issue's number, large, over a small PR button (#2213, #2571). */
   .cell {
     position: relative;
     display: grid;
@@ -199,25 +199,21 @@
   }
 
   .cell.paired {
-    grid-template-rows: 1fr 1fr;
-  }
-
-  .cell.paired::before {
-    position: absolute;
-    inset-block-start: 50%;
-    inset-inline: 0.35rem;
-    border-block-start: 1px solid var(--rule);
-    content: "";
+    grid-template-rows: 1fr auto;
+    padding-block: 0.6rem 0.45rem;
   }
 
   .cell.paired .issue {
-    align-self: end;
-    padding-block-end: 0.15rem;
+    align-self: center;
+    font-size: 0.9rem;
   }
 
   .cell.paired .pull {
-    align-self: start;
-    padding-block-start: 0.15rem;
+    padding-inline: 0.3rem;
+    border: 1px solid var(--rule);
+    border-radius: 0.25rem;
+    font-size: 0.55rem;
+    line-height: 1.4;
   }
 
   .cell a {
