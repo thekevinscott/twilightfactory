@@ -1,4 +1,5 @@
 import { escapeHtml } from '/html.js';
+import { machinesView } from './system-machines.js';
 import { animate, snapshot, still } from './system-motion.js';
 
 const NO_RIDERS = 'No open pull request rides it.';
@@ -53,8 +54,9 @@ const mainCard = main => {
 };
 
 // Columns are placed by the stylesheet: queued, trains, main left to right (#2210).
-export const systemView = ({ lanes, apart, main }) => {
-  const trains = lanes.length > 0 ? lanes.map(lane).join('') : empty(NO_TRAIN);
+// The machines' diagrams sit below the lanes and scroll with them (#2534).
+export const systemView = ({ lanes, apart, main, machines, counts }) => {
+  const trains = (lanes.length > 0 ? lanes.map(lane).join('') : empty(NO_TRAIN)) + machinesView({ machines, counts });
   const shown = [`<div class="trains">${trains}</div>`];
   if (apart.length > 0) {
     shown.push(`<section class="apart" aria-label="Queued">${cells(apart)}</section>`);

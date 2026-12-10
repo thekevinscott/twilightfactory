@@ -1,0 +1,14 @@
+target = "file"
+commit = "ebecd5ca"
+file = "packages/twilight-factory/src/system-machines.ts"
+line = 70
+column = 1
+level = 2
+comment = """
+Changed: Above the diagrams, the system tab counts open issues by the status tf's pane shows, open pull requests by their train's run or why they wait, and agents by the state in their state file.
+Why: The issue asks for counts of issues, pull requests and agents in each of their states, without saying which states (#2534).
+Risk: These are a guess at which states to count. Issue counts come from the pane's own read on every poll, which adds to the tab's answer time.
+Check: That these are the states you want counted, and that the system tab's timing budget still passes.
+"""
+source = "issue #2534"
+created = 2026-12-10T20:00:13Z

@@ -8,6 +8,7 @@ import { mainLabel, type Tone } from './main-label.js';
 import { leftOutHeads } from './train.js';
 import { hasRef, isFeeder, isTrain, membersOf, TRAIN_BRANCH } from './train-refs.js';
 import { regularTrainPulls } from './train-suspects.js';
+import { type Counts, type SystemMachine, systemCounts, systemMachines, type TrainRead } from './system-machines.js';
 
 // The review site's system tab (#1926): each open train pull request as a lane of its riders, and every other open
 // pull request apart with why. Read with the loop's held client and git's refs as the train tick last fetched them.
@@ -40,11 +41,11 @@ export interface SystemMain {
   tone?: Tone;
 }
 
-// Main's state as the pane shows it (#2408); a failed read leaves the card without one.
-const mainState = (github: GitHub, repo: string, main: Input | undefined): Promise<SystemMain | undefined> =>
+// Main's state as the pane shows it (#2408), and the system machine's; a failed read leaves the card without one.
+const mainState = (github: GitHub, repo: string, main: Input | undefined): Promise<{ shown?: SystemMain; state?: string }> =>
   readState(github, repo, main).then(
-    ({ run: _run, ...state }) => mainLabel(state),
-    () => undefined,
+    ({ run: _run, ...state }) => ({ shown: mainLabel(state), state: state.state }),
+    () => ({}),
   );
 
 const elapsed = (since: string | undefined, now: number) => {
@@ -86,6 +87,31 @@ const doing = async (github: GitHub, repo: string, run: gh.Run): Promise<string>
   return since ? `${now}, ${since}` : now;
 };
 
+interface LaneRead {
+  open: gh.OpenPull;
+  run: keyof typeof STATES;
+  found: gh.Run | null;
+  members: number[];
+}
+
+// What the train machine reads, from the lanes as the tab read them (#2534).
+const trainRead = (ran: LaneRead[], feeders: gh.OpenPull[], details: Map<number, { conflicted: boolean; body: string }>): TrainRead => {
+  const conflicting = (number: number) => details.get(number)?.conflicted ?? false;
+  const regular = ran.find(({ open }) => open.head === TRAIN_BRANCH);
+  const train = regular && {
+    pull: regular.open,
+    run: regular.run,
+    conflicting: conflicting(regular.open.number),
+    riders: feeders.filter(({ number }) => regular.members.includes(number)).map(({ headSha }) => headSha),
+    leftOut: leftOutHeads(details.get(regular.open.number)?.body ?? ''),
+  };
+  return {
+    feeders: feeders.map(pull => ({ pull, conflicting: conflicting(pull.number) })),
+    ...(train ? { train } : {}),
+    runnersFull: ran.some(({ found }) => found !== null && gh.waitingForRunner(found)),
+  };
+};
+
 const laneOrder = (branch: string) => (branch === TRAIN_BRANCH ? -1 : Number(branch.slice(FIX_TRAIN_PREFIX.length)) || 0);
 
 export const systemView = async (
@@ -94,7 +120,8 @@ export const systemView = async (
   repo: string,
   main?: Input,
   held: GitHub = github,
-): Promise<{ lanes: SystemLane[]; apart: SystemCell[]; main?: SystemMain }> => {
+  issues: () => Promise<string[]> = async () => [],
+): Promise<{ lanes: SystemLane[]; apart: SystemCell[]; main?: SystemMain; machines: SystemMachine[]; counts: Counts }> => {
   const health = mainState(github, repo, main);
   const listed = await gh.openPulls(github, repo);
   // In GitHub's order, as tf's state read asks, so the held client answers it.
@@ -126,6 +153,7 @@ export const systemView = async (
   const trains = pulls.filter(isTrain).toSorted((a, b) => laneOrder(a.head) - laneOrder(b.head));
   const riding = new Set<number>();
   const lanes: SystemLane[] = [];
+  const ran: LaneRead[] = [];
   for (const open of trains) {
     const ref = `refs/remotes/origin/${open.head}`;
     const members = (await hasRef(cwd, ref)) ? await membersOf(cwd, ref, feeders) : [];
@@ -140,6 +168,7 @@ export const systemView = async (
     for (const number of members) {
       riding.add(number);
     }
+    ran.push({ open, run, found, members });
     lanes.push({
       branch: open.head,
       number: open.number,
@@ -176,6 +205,13 @@ export const systemView = async (
     return 'waiting for the next train';
   };
   const apart = pulls.filter(pull => !(isTrain(pull) || riding.has(pull.number))).map(pull => cell(pull, { reason: reason(pull) }));
-  const shown = await health;
-  return { lanes, apart, ...(shown ? { main: shown } : {}) };
+  const { shown, state } = await health;
+  const train = trainRead(
+    ran,
+    feeders.filter(({ number }) => regular.has(number)),
+    details,
+  );
+  const placed = [...lanes.flatMap(({ state: at, riders }) => riders.map(() => at)), ...apart.map(({ reason: why = '' }) => why)];
+  const [machines, counts] = await Promise.all([systemMachines(cwd, state, train), systemCounts(cwd, placed, issues)]);
+  return { lanes, apart, ...(shown ? { main: shown } : {}), machines, counts };
 };

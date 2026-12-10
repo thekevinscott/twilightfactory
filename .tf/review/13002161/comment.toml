@@ -1,0 +1,14 @@
+target = "file"
+commit = "ebecd5ca"
+file = "packages/twilight-factory/src/system-machines.ts"
+line = 46
+column = 1
+level = 2
+comment = """
+Changed: The system tab highlights the train machine's current state, worked out from the open pull requests and train runs the tab already reads.
+Why: The issue asks for the current state highlighted, and tf stores no state, so the tab can't ask the train tick what it last decided (#2534).
+Risk: It runs the same decision on the tab's own reads, so it can briefly disagree with the tick, for example right after a culprit is released or a fix train starts.
+Check: That the highlighted train state matches what tf does on the next tick.
+"""
+source = "issue #2534"
+created = 2026-12-10T20:00:13Z

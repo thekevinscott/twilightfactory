@@ -20,7 +20,7 @@ const mermaid = (text: string) => {
 
 const parse = (block: string[]) => {
   const nodes = new Map<string, string>();
-  const edges: { key: string; line: string }[] = [];
+  const edges: { key: string; line: string; from: string; to: string; arrow: string }[] = [];
   const node = (token: string) => {
     const { id = token, shape = '' } = token.trim().match(NODE)?.groups ?? {};
     if (shape || !nodes.has(id)) {
@@ -38,9 +38,29 @@ const parse = (block: string[]) => {
       node(line);
       continue;
     }
-    edges.push({ key: `${node(edge.from ?? '')} ${edge.arrow} ${node(edge.to ?? '')}`, line });
+    const from = node(edge.from ?? '');
+    const to = node(edge.to ?? '');
+    edges.push({ key: `${from} ${edge.arrow} ${to}`, line, from, to, arrow: edge.arrow ?? '' });
   }
   return { nodes, edges };
+};
+
+export interface MachineGraph {
+  nodes: { id: string; label: string; decision: boolean }[];
+  edges: { from: string; to: string; label: string }[];
+}
+
+const shapeLabel = (shape: string) => (shape.trim().match(/^[[{(]+"?(?<label>.*?)"?[\]})]+$/)?.groups?.label ?? '').replaceAll(/<br\s*\/?>/g, '\n');
+
+const arrowLabel = (arrow: string) => (arrow.match(/^--\s(?<label>.*?)\s-->$/) ?? arrow.match(/\|(?<label>[^|]*)\|/))?.groups?.label?.trim() ?? '';
+
+// A machine's diagram as its README draws it, for the system tab to lay out (#2534).
+export const machineGraph = (readme: string): MachineGraph => {
+  const { nodes, edges } = parse(mermaid(readme));
+  return {
+    nodes: [...nodes].map(([id, shape]) => ({ id, label: shapeLabel(shape) || id, decision: shape.startsWith('{') })),
+    edges: edges.map(({ from, to, arrow }) => ({ from, to, label: arrowLabel(arrow) })),
+  };
 };
 
 const quote = (item: string) => `\`${item}\``;

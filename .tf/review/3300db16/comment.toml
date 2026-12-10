@@ -1,0 +1,14 @@
+target = "file"
+commit = "ebecd5ca"
+file = "packages/twilight-factory/review-site/system-machines.js"
+line = 1
+column = 1
+level = 3
+comment = """
+Changed: The system tab draws the system and train diagrams itself as SVG, laid out in rows from the READMEs' mermaid blocks.
+Why: Loading mermaid in the browser would add a large dependency to a tab with a first-paint budget, and the issue graph already draws its own SVG (#2534).
+Risk: This is a small hand-written layout, against the rule to use an existing tool. Crowded diagrams may draw arrows across boxes where mermaid would route around them.
+Check: That the diagrams read well; if not, swap in mermaid or elkjs.
+"""
+source = "issue #2534"
+created = 2026-12-10T20:00:13Z

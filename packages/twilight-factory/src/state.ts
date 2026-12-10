@@ -163,7 +163,7 @@ export const snapshot = async (cwd: string, { github, repo, main, blockers }: Si
     }
     const note = (shown: number) => latestNote(notes, shown, closers.get(shown) ?? []);
     // The open pull requests that close each issue, so the mod offers no agent where tf's pull-request machine starts them (#938).
-    const row = (listed: IssueStatus): IssueStatus & { pullRequests: number[]; asking?: true; refusal?: Refusal } =>
+    const row = (listed: IssueStatus): IssueStatus & { pullRequests: number[]; status: string; asking?: true; refusal?: Refusal } =>
       Object.assign(listed, {
         pullRequests: closers.get(listed.number) ?? [],
         icon: stateIcon(listed, marks),
