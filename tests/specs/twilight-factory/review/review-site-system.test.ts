@@ -244,3 +244,45 @@ test('A train whose run is in its specs shows the step and the specs count, with
   await header.locator('.state', { hasText: 'running specs, 312 of 545' }).waitFor({ timeout: WAIT_MS });
   expect(await header.textContent()).not.toContain('Train tests');
 }, 90_000);
+
+// A train's run in its specs, with its one job's page on GitHub, or with no job yet.
+const runningJob = (sha: string, jobs: unknown[]) => (dir: string, repo: string) => {
+  write(dir, `${repo}/actions/runs/${Number.parseInt(sha.slice(0, 6), 16)}/jobs.json`, { total_count: jobs.length, jobs });
+};
+
+const JOB_URL = `https://github.com/${REPO}/actions/runs/1/job/149472726106`;
+
+const inSpecs = {
+  id: 149_472_726_106,
+  name: 'Train tests',
+  html_url: JOB_URL,
+  status: 'in_progress',
+  conclusion: null,
+  started_at: '2026-12-01T00:01:00Z',
+  completed_at: null,
+  steps: [{ name: 'Specs', number: 1, status: 'in_progress', conclusion: null }],
+};
+
+// The system tab with train #20's run in progress, and the link its header's run text carries.
+const runLink = async (jobs: unknown[]) => {
+  const { cwd, train, fixture } = setUp();
+  const { log } = await proxyRequests();
+  const env = startLoop(cwd, { ...process.env, ...proxyEnv(fixture(run(train, 'in_progress', null), runningJob(train, jobs)), log), GH_TOKEN: 'gho_review' });
+  const url = await serve(cwd, env);
+  const page = await browser.newPage();
+  onTestFinished(() => page.close());
+  await page.goto(url);
+  await page.locator('nav.pages').getByRole('link', { name: 'system', exact: true }).click();
+  const link = lane(page, 'train').locator('header a.run');
+  await link.waitFor({ timeout: WAIT_MS });
+  return link.getAttribute('href');
+};
+
+/**
+ * What a train's run is doing links to where it runs (#2724). "running specs" alone said little, so the text opens
+ * the job on GitHub Actions, where its log shows what it is running now.
+ */
+test('A train lane links its running job, or its run before any job has started', async () => {
+  expect(await runLink([inSpecs])).toBe(JOB_URL);
+  expect(await runLink([])).toBe(`https://github.com/${REPO}/actions/runs/1`);
+}, 180_000);
