@@ -17,7 +17,7 @@ probe();
 export const answersNow = `
 const http = require('node:http');
 const [socketPath, ms] = process.argv.slice(1);
-const req = http.get({ socketPath, path: '/status' }, res => { res.resume(); res.on('end', () => process.exit(0)); });
+const req = http.get({ socketPath, path: '/state' }, res => { res.resume(); res.on('end', () => process.exit(0)); });
 req.setTimeout(Number(ms), () => process.exit(1));
 req.on('error', () => process.exit(1));
 `;

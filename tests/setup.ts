@@ -250,7 +250,7 @@ const startLoop = <Env extends Record<string, string | undefined>>(cwd: string, 
         }
       };
       setTimeout(kill, OLD_LOOP_MS).unref();
-      Promise.all(ports.map(port => fetch(`http://${LOOP_HOST}:${port}/status`).then(answer => answer.text()))).then(kill, kill);
+      Promise.all(ports.map(port => fetch(`http://${LOOP_HOST}:${port}/state`).then(answer => answer.text()))).then(kill, kill);
     }
     for (const file of files) {
       rmSync(path.join(sockets, file), { force: true });
