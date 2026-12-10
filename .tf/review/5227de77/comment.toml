@@ -1,0 +1,11 @@
+target = "pr"
+commit = "430b29ef"
+level = 2
+comment = """
+Changed: tf's review view in Claude Code has a copy link button that copies the review site's whole keyed link, and a review page with no key now says to use it.
+Why: Your review view sits in a narrow column, so the link wraps over three lines and a click opens only the first: the plain address, with no key, so chat refused every send (#2736). Your tmux has no hyperlinks feature on, so a terminal link that opens the whole URL wouldn't reach the browser either.
+Risk: The copy goes through Claude Code's clipboard, over tmux and mosh by OSC 52. If your terminal drops it, the button says copied while nothing lands, and the page still can't act until one keyed visit.
+Check: That copy link, then pasting into the browser, lets chat send; after that one visit the plain address and bookmarks keep working for 400 days.
+"""
+source = "issue #2736"
+created = 2026-12-10T21:07:24Z

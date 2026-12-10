@@ -94,14 +94,15 @@ test('A message sent from the review page reopened at its plain address after a 
 }, 60_000);
 
 /**
- * A page tf's key never reached may not act (#2148), so its send fails. The chat then says what the loop answered: to
- * open the review site from the URL tf prints. It does not claim that no session runs.
+ * A page tf's key never reached may not act (#2148), so its send fails. The chat then says what the loop answered, in
+ * one line Kevin can act on from the browser's side: copy the link from tf's review view, whose wrapped link opens
+ * only the plain address when clicked (#2736). It does not claim that no session runs.
  */
 test('A send the loop turns down shows the loop’s reason in the chat', async () => {
   const { session, url } = await startSite();
   const plain = new URL(url).origin;
   const chat = await sendFrom(await newContext(), `${plain}/`, 'Without the key.');
-  await chat.getByText('open the review site from the URL tf prints').waitFor({ timeout: WAIT_MS });
+  await chat.getByText("Press copy link in tf's review view in Claude Code, then open the link it copies.").waitFor({ timeout: WAIT_MS });
   expect(await chat.getByText('No Claude Code session runs tf here.').count()).toBe(0);
   expect(session.sent()).toEqual([]);
 }, 60_000);
