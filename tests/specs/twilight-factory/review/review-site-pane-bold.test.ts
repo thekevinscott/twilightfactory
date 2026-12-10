@@ -1,7 +1,7 @@
 /**
  * The review site's copy of the mod pane draws every text style the shared pane look names, bold included, so it
  * matches the terminal pane (#2156). The mod draws a due release's label in bold; the browser used to drop it. The pane is the right column's `mod`
- * tab, at `/mod/` (#2182).
+ * tab, at `/mod/` (#2182). The status row sits in the page's top row (#2181).
  */
 import { type ChildProcess, spawn } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
@@ -49,7 +49,7 @@ const openSite = async (release: { due: boolean }) => {
 };
 
 const releaseWeight = async (page: Page, text: string) => {
-  const label = page.locator('.mod-pane .status-row button', { hasText: text }).locator('span');
+  const label = page.locator('header.status-bar .status-row button', { hasText: text }).locator('span');
   await label.waitFor({ timeout: 15_000 });
   return Number(await label.evaluate(element => getComputedStyle(element).fontWeight));
 };

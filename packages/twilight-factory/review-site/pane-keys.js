@@ -5,6 +5,7 @@ import { mountViews } from '/mod-pane-views.js';
 import { issueSlot } from '/pane-issue.js';
 import { mountSearch } from '/pane-search.js';
 import { mountToasts } from '/pane-toasts.js';
+import { releaseButton } from '/pane-release.js';
 import { closedSince, FADE_MS, fadeColor, HOLD_MS, spinDots, ticker } from '/pane-motion.js';
 
 // Polls tf's snapshot into `section`, and its status row into `statusCell`, the page's top row (#2181). The section gets
@@ -36,6 +37,7 @@ export const mountPane = (section, { statusCell, pollMs = 3000 }) => {
   const put = htmlWriter();
   let finder;
   const tell = mountToasts(toasts);
+  const release = releaseButton({ row: statusCell, offered: () => snapshot.release, changed: () => draw(), tell });
   const kept = issues => finder?.kept(issues) ?? issues;
   const visible = () => ({ ...snapshot, issues: kept(snapshot.issues ?? []) });
   const fading = () => justClosed.filter(({ issue }) => kept([issue]).length > 0);
@@ -69,7 +71,7 @@ export const mountPane = (section, { statusCell, pollMs = 3000 }) => {
     shown.paint(html => put(list, html), list, snapshot.issues ?? [], live);
   };
   const draw = () => {
-    put(statusCell, statusRow(snapshot, views?.opened(), ring));
+    put(statusCell, statusRow(snapshot, views?.opened(), ring, release.releasing()));
     hideWhen(search, !finder?.showing() || shown.opened() !== undefined);
     drawList();
     ticking(justClosed.length > 0 || section.querySelector('[data-spin]') !== null);
