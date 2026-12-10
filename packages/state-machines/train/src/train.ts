@@ -39,14 +39,13 @@ export type TrainInputs = { [K in keyof TrainInput]: AsyncIterable<TrainInput[K]
 const candidates = (feeders: Feeder[]): Feeder[] => feeders.filter(f => !(f.merged || f.conflicting));
 
 // Picked without measuring a train run (#2217).
-export const NEXT_AFTER_PULLS = 3;
 export const NEXT_AFTER_MS = 30 * 60_000;
 
-// Pull requests that pile up behind a train in flight ride a train of their own, built from main (#2217).
+// Pull requests that pile up behind a train in flight ride a train of their own, built from main, once one has
+// waited long enough. Counting them instead started many small trains side by side (#2217, #2618).
 const overflowing = (feeders: Feeder[], { riders }: Train): boolean => {
   const onTrain = new Set(riders);
-  const waiting = candidates(feeders).filter(f => !onTrain.has(f.head));
-  return waiting.length >= NEXT_AFTER_PULLS || waiting.some(f => f.waited > NEXT_AFTER_MS);
+  return candidates(feeders).some(f => !onTrain.has(f.head) && f.waited > NEXT_AFTER_MS);
 };
 
 // A failed train with riders is rebuilt only once they have all left: split off, held, pushed or closed. Until then

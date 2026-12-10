@@ -13,7 +13,7 @@ const base: TrainInput = { feeders: [feeder('a')], train: riding };
 /**
  * One case per branch of the design. A train in flight is never rebuilt, and a failed train rebuilds only when something changed, so it doesn't retest the same failure.
  * A train is rebuilt on main only when it conflicts with main; main moving alone rebuilds nothing (#2462).
- * Pull requests that pile up behind a train in flight start another train once three wait or one has waited over 30 minutes (#2217).
+ * Pull requests that pile up behind a train in flight start another train only once one has waited over 30 minutes, however many wait (#2217, #2618).
  * Nothing that starts a train run happens while a train run waits for a runner (#2330).
  */
 test.each<[string, Partial<TrainInput>, string]>([
@@ -28,9 +28,12 @@ test.each<[string, Partial<TrainInput>, string]>([
   ['a train that conflicts with main waits while its CI is in flight', { train: { ...riding, ci: 'pending', conflicting: true } }, 'WAIT'],
   ["two new PRs wait while the train's CI is in flight", { feeders: [feeder('a'), feeder('b'), feeder('c')], train: { ...riding, ci: 'pending' } }, 'WAIT'],
   [
-    "three new PRs start another train while the train's CI is in flight (#2217)",
-    { feeders: [feeder('a'), feeder('b'), feeder('c'), feeder('d')], train: { ...riding, ci: 'pending' } },
-    'NEXT',
+    "five new PRs that waited under 30 minutes wait while the train's CI is in flight (#2618)",
+    {
+      feeders: [feeder('a'), ...['b', 'c', 'd', 'e', 'f'].map(head => feeder(head, { waited: minutes(10) }))],
+      train: { ...riding, ci: 'pending' },
+    },
+    'WAIT',
   ],
   [
     'a new PR that has waited over 30 minutes starts another train (#2217)',
@@ -113,7 +116,7 @@ test.each<[string, Partial<TrainInput>, string]>([
   ],
   [
     "PRs piling up behind a train don't start another while the runners are full (#2330)",
-    { feeders: [feeder('a'), feeder('b'), feeder('c'), feeder('d')], train: { ...riding, ci: 'pending' }, runnersFull: true },
+    { feeders: [feeder('a'), feeder('b', { waited: minutes(31) })], train: { ...riding, ci: 'pending' }, runnersFull: true },
     'WAIT',
   ],
   ['a train PR gets auto-merge while the runners are full', { train: { ...riding, autoMerge: false }, runnersFull: true }, 'AUTO_MERGE'],
