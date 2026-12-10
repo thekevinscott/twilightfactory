@@ -70,20 +70,24 @@ const serve = (cwd: string, env: Record<string, string | undefined>) => {
   });
   return new Promise<string>((resolve, reject) => {
     let out = '';
+    let err = '';
+    child.stderr?.on('data', chunk => {
+      err += String(chunk);
+    });
     child.stdout?.on('data', chunk => {
       out += String(chunk);
       if (out.includes('\n')) {
         resolve(out.split('\n')[0] ?? '');
       }
     });
-    child.on('exit', code => reject(new Error(`review-server exited ${code} before printing a URL`)));
+    child.on('exit', code => reject(new Error(`review-server exited ${code} before printing a URL: ${err}`)));
   });
 };
 
 const site = async () => {
   const cwd = gitRepo();
   flags(cwd, mergedPullRequests(cwd));
-  writeFileSync(path.join(cwd, '.twilightfactory.toml'), `[review.server]\nport = ${45_000 + Math.floor(Math.random() * 5000)}\n`);
+  writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
   const { log } = await proxyRequests();
   const env = startLoop(cwd, { ...process.env, ...proxyEnv('review/review-files', log), GH_TOKEN: 'gho_review' });
   return serve(cwd, env);
