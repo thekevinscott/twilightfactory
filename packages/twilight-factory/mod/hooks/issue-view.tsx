@@ -138,7 +138,15 @@ export async function takeover(
 ): Promise<{ element: JSX.Element; start?: number; row?: string[] } | undefined> {
   const shownReview = await read($, review);
   if (shownReview.open) {
-    return { element: reviewView(ui, shownReview.url, () => closeReview($), () => copyReview($, shownReview.url)), row: REVIEW_ROW };
+    return {
+      element: reviewView(
+        ui,
+        shownReview.url,
+        () => closeReview($),
+        () => copyReview($, shownReview.url),
+      ),
+      row: REVIEW_ROW,
+    };
   }
   const shownIssue = await read($, opened);
   return shownIssue.number === 0 ? undefined : openedIssue($, ui, shown, shownIssue, columns);
