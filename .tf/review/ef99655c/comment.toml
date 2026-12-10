@@ -1,0 +1,6 @@
+target = "pr"
+commit = "351e64f7"
+level = 2
+comment = "In the review site's tf pane, an issue a failure line names now opens in the pane's own issue view, in place of the list, as a clicked row does (#2119). A pull request or a run opens on GitHub in a new tab (#2107). Flagged because I read \"inline in the browser pane\" as that issue view; it first went to a separate issue page, which #2119 removed while this was open. Check that opening an issue from an error row feels right."
+source = "pr #2150"
+created = 2026-12-09T16:10:00Z

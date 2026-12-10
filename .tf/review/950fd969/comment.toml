@@ -1,0 +1,9 @@
+target = "file"
+commit = "9c1859da"
+file = "packages/twilight-factory/review-site/pane-motion.js"
+line = 49
+column = 1
+level = 3
+comment = "The review site's tf pane now shows its own failed reads under ERROR, such as the loop's error text or \"tf isn't running\", as the terminal pane does with its own failed tf reads (#2152). Flagged for a known gap: the terminal pane also shows the loop's pull notices there, which it hears on its own, and the browser has no such feed, so those still don't show in the browser. Check whether the site should show pull notices too; if so it is its own issue."
+source = "issue #2152"
+created = 2026-12-10T02:46:09Z

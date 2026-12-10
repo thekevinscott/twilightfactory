@@ -189,6 +189,40 @@ test.each([
   60_000,
 );
 
+/**
+ * The loop answers a start press once it adds `claim`; the mod's spawn runs later and may refuse it, writing the kind
+ * to the agent's state file, which the pane's snapshot carries on the issue's row. The browser then shows the mod's
+ * toast with that kind's label, never the refusal's text (#835, #2395). A click rings the row and Enter opens it (#2245).
+ */
+test('A start the mod refuses after the loop accepted it shows the mod label for its kind', async () => {
+  const page = await openSite();
+  let pressed = false;
+  await page.route('**/api/issues/6/start', route => {
+    pressed = true;
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true }) });
+  });
+  await page.route('**/api/pane*', route => {
+    const issues = SNAPSHOT.issues.map(issue =>
+      pressed && issue.number === 6 ? { ...issue, refusal: { kind: 'hook-refused', text: 'boom from the hook' } } : issue,
+    );
+    return route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ state: { ...SNAPSHOT, issues }, settings: {}, agents: [], live: LIVE }),
+    });
+  });
+  await pane(page).locator('.issue-row[data-number="6"] .title').click();
+  await pane(page).locator('.issue-row.ringed[data-number="6"]').waitFor({ timeout: WAIT_MS });
+  await page.keyboard.press('Enter');
+  await pane(page).locator('.issue-view [data-start]').waitFor({ timeout: WAIT_MS });
+  await pane(page).locator('.issue-view [data-start]').click();
+  const failure = pane(page).locator('.issue-view .start-failure');
+  await expect
+    .poll(() => failure.count().then(count => (count ? failure.textContent() : undefined)), { timeout: WAIT_MS })
+    .toBe('tf: no agent on #6: a hook or permission rule refused it');
+  expect(await page.content()).not.toContain('boom from the hook');
+}, 60_000);
+
 /** The issue view lives only in the pane now, so the site ships no separate issue page. */
 test('The review site has no standalone issue page', () => {
   expect(existsSync(new URL('issue.html', site))).toBe(false);

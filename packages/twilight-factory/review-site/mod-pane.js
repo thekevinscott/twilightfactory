@@ -24,6 +24,7 @@ import {
 } from '../mod/hooks/pane-look.ts';
 import { markAtWork, spins } from '../mod/hooks/live-marks.ts';
 import { escapeHtml } from '/html.js';
+import { linkTo, repoUrl } from '/links.js';
 import { fadeColor, spinFrame } from '/pane-motion.js';
 
 export { hasPullRequest } from '../mod/hooks/pane-look.ts';
@@ -62,16 +63,19 @@ const ringClass = (ring, key) => (ring === key ? ' ringed' : '');
 
 const viewButton = (view, name, inner, opened) => button(view, inner, ` aria-label="${name}" aria-expanded="${opened === view}"`);
 
+// While the loop cuts a release the button reads as the mod's busy label does (mod/hooks/status-row.tsx).
+const releasingLabel = { text: 'releasing…', style: { color: 'warning' } };
+
 // Main's word shows in an HTML tooltip on hover or focus rather than in the row (#2185). The dot opens the run menu, as
 // the word's button did; it is no <button>, so the row's buttons stay release, robot and settings.
 const statusDot = (dot, word) =>
   `<span class="status-dot" role="button" tabindex="0" data-action="status">${dot}<span class="tooltip" role="tooltip">${escapeHtml(word)}</span></span>`;
 
-export const statusRow = (snapshot, opened, ring) => {
+export const statusRow = (snapshot, opened, ring, releasing = false) => {
   const parts = statusParts(snapshot);
   const icon = snapshot.main ? parts.icon : '';
   const release = snapshot.release ?? { due: false };
-  const { text: releaseText, style: releaseStyle } = releaseLabel(release);
+  const { text: releaseText, style: releaseStyle } = releasing ? releasingLabel : releaseLabel(release);
   return [
     `<div class="status-row${ringClass(ring, 'status')}" data-ring="status">`,
     '<span class="state-cell"><span class="disclosure"></span>',
@@ -107,24 +111,30 @@ const closedToggle = (epic, shown, ring) => {
   ].join('');
 };
 
+// The site has no pull request page, so the cell links to it on GitHub.
+const prCell = (snapshot, issue, style, ring, key) => {
+  const prKey = `${key}:pr`;
+  const text = pullRequestLabel(issue);
+  const base = hasPullRequest(issue) ? repoUrl(snapshot, issue) : undefined;
+  const inner = base ? linkTo(`${base}/pull/${issue.pullRequests[0]}`, escapeHtml(text)) : escapeHtml(text);
+  const cellStyle = hasPullRequest(issue) ? style : { dimColor: Boolean(text) };
+  return `<span class="${['pr', tone(cellStyle)].filter(Boolean).join(' ')}${ringClass(ring, prKey)}" data-ring="${prKey}">${inner}</span>`;
+};
+
 // The row's emoji, dot and dot colour follow the session's live agents, as the mod's do (#2123, #2144).
 const dotOf = (issue, now, live) => (spins(live)(issue) ? spinFrame(now) : issueDot(issue));
 
 const dotStyle = (issue, style, live) => (spins(live)(issue) && !style.color ? { color: 'suggestion' } : issueDotStyle(issue, style));
 
-const issueRow = ({ issue, epic }, open, ring, fading, now, live) => {
+const issueRow = (snapshot, { issue, epic }, open, ring, fading, now, live) => {
   const start = fading.get(issue.number);
   const style = start === undefined ? { dimColor: issue.state === 'closed' } : { color: fadeColor(start, now), dimColor: false, fade: issue.number };
-  const pr = pullRequestLabel(issue);
   const disclosureClass = ['plain', 'disclosure', tone(style)].filter(Boolean).join(' ');
   const disclosure = isEpicRow(issue, epic)
     ? `<button type="button" class="${disclosureClass}" data-epic="${issue.number}"${fadeAttrs(style)}>${epicMark(open.has(issue.number))}</button>`
     : '<span class="disclosure"></span>';
   const note = issue.note ? span('note', `  ${issue.note}`, { dimColor: true }) : '';
   const key = `#${issue.number}`;
-  const prKey = `${key}:pr`;
-  const prClass = ['pr', tone(hasPullRequest(issue) ? style : { dimColor: Boolean(pr) })].filter(Boolean).join(' ');
-  const prCell = `<span class="${prClass}${ringClass(ring, prKey)}" data-ring="${prKey}">${escapeHtml(pr)}</span>`;
   const rowClass = ['issue-row', epic === undefined ? '' : 'sub', start === undefined ? '' : 'fading', tone(style)].filter(Boolean).join(' ');
   const title = span('title', row(issue), style);
   return [
@@ -133,7 +143,7 @@ const issueRow = ({ issue, epic }, open, ring, fading, now, live) => {
     lead(issueEmoji(issue), dotOf(issue, now, live), style, dotStyle(issue, style, live), spins(live)(issue)),
     epic === undefined ? '' : `<span class="indent">${SUB_INDENT}</span>`,
     `<span class="text">${title}${note}</span>`,
-    prCell,
+    prCell(snapshot, issue, style, ring, key),
     '</div>',
   ].join('');
 };
@@ -152,7 +162,7 @@ export const issueList = (snapshot, open, withClosed, ring, closed = [], now = D
   }
   const header = `<div class="list-header"><span class="issue-header dim">${ISSUE_HEADER}</span><span class="pr-header dim">${PR_HEADER}</span></div>`;
   const body = rows.map(each =>
-    each.toggle ? closedToggle(each.issue, withClosed.has(each.issue.number), ring) : issueRow(each, open, ring, fading, now, live),
+    each.toggle ? closedToggle(each.issue, withClosed.has(each.issue.number), ring) : issueRow(snapshot, each, open, ring, fading, now, live),
   );
   return `<hr class="rule" />${header}${body.join('')}`;
 };

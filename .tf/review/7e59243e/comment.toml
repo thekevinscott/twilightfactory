@@ -1,9 +1,0 @@
-target = "file"
-commit = "a49777d9"
-file = "tests/specs/twilight-factory/train/train-culprit-held.test.ts"
-line = 162
-column = 1
-level = 2
-comment = "The spec where a held culprit rides a later train once main moves now gives the train rebuilt without the culprit a passed run. Its fake GitHub used to report the old failed run for every train head, so that rebuilt train looked failed, and since #2273 a failed train behind main splits or holds its rider before any rebuild. The assertion is unchanged. Flagged because an existing spec's fixture changed to fit #2273. Also for the record: the train's memory budget failed at 251 MB against a 250 MB ceiling; this pull request changes no memory use, so it was left as is. Check that the budget job passes on the next train."
-source = "pr #2291"
-created = 2026-12-10T01:40:11Z
