@@ -10,6 +10,7 @@
     --claude: rgb(215 119 87);
     --paper: rgb(255 255 255 / 4%);
     --mono: ui-monospace, "JetBrains Mono", "SFMono-Regular", Menlo, Consolas, monospace;
+    --prose: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   }
 
   * {
@@ -109,7 +110,7 @@
 
   .card header {
     display: flex;
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
     align-items: center;
     gap: 1rem;
     padding-block: 0.4rem;
@@ -120,12 +121,26 @@
   }
 
   .meta {
-    flex: 1;
+    flex: 1 1 16rem;
     min-inline-size: 0;
     margin: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
+  }
+
+  .evidence {
+    padding-block: 0.3rem 0;
+    padding-inline: 1.1rem;
+    color: var(--muted);
+    font-family: var(--mono);
+    font-size: 0.75rem;
+  }
+
+  .evidence summary {
+    cursor: pointer;
+  }
+
+  .evidence p {
+    margin-block: 0.2rem 0;
   }
 
   .meta .sep {
@@ -157,7 +172,9 @@
   .body {
     padding-block: 0.4rem 0.6rem;
     padding-inline: 1.1rem;
-    font-weight: calc(var(--weight) / 2 + 200);
+    max-inline-size: 70ch;
+    font-family: var(--prose);
+    font-weight: 400;
   }
 
   .body pre {
