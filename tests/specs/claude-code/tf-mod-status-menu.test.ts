@@ -88,3 +88,18 @@ test('Esc closes the status row menu without a dispatch, and the ring goes back 
   await settle();
   expect(requestLog(log).filter(isDispatch)).toEqual([]);
 });
+
+/**
+ * Enter typed right behind the Up that rings the status still opens its menu. The press used to ride the status
+ * button's own press, which a redraw landing with the key drops, so a loaded runner sometimes never saw the menu (#2782).
+ */
+test('Enter right after the Up that rings the status opens its menu', async ({ terminal }) => {
+  const { log } = await proxyRequests();
+  const term = startClaude(terminal, { mod, env: { ...proxyEnv('pr-pane/status-menu', log), GH_TOKEN: 'gho_mod' }, cols: 160, cwd: gitRepo() });
+  await expectTerminal(term.getByText(/#91 /)).toBeVisible({ timeout: 15_000 });
+  term.write('\x18');
+  term.write('\t');
+  await until(holdsFocus(term, '#91 Open and in review'));
+  term.write('\x1b[A\r');
+  await expectTerminal(term.getByText('trigger plain run')).toBeVisible();
+});
