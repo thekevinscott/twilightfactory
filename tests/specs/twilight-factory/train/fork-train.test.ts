@@ -16,7 +16,7 @@ const forked = async () => {
   const train = buildBranch(author, 'train', [12, 15], heads);
   const fixture = github([feeder(12, heads[12] ?? ''), feeder(15, heads[15] ?? ''), { number: 40, ref: 'train', sha: train, autoMerge: true }]);
   fixture.runs(train, trainRun(9, train, null, 'in_progress'));
-  fixture.write('pulls.json', listed({ number: 41, ref: 'train-fix-15', sha: '' }));
+  fixture.write('pulls.json', listed({ number: 41, ref: 'fork-15', sha: '' }));
   const { log } = await proxyRequests();
   const env = { ...process.env, ...proxyEnv(fixture.dir, log), GH_TOKEN: 'gho_fork', XDG_RUNTIME_DIR: runtimeDir() };
   await promisify(execFile)(cli[0], [...cli.slice(1), 'fork', '15'], { cwd: checkout, env, encoding: 'utf8' });
@@ -26,15 +26,15 @@ const forked = async () => {
 /** Forking one pull request off a regular train in flight (#2447). */
 describe('Under merge = train, forking pull request A off a train in flight that carries it', () => {
   /**
-   * The fork is a fix train named after A, built on main with A's head and nothing else, so its run tests A alone and
+   * The fork is a train named fork-A (#2580), built on main with A's head and nothing else, so its run tests A alone and
    * its pull request into main lands it like any fix train.
    */
-  test('gives a train-fix-A branch with only A, whose pull request into main has auto-merge on', async () => {
+  test('gives a fork-A branch with only A, whose pull request into main has auto-merge on', async () => {
     const { origin, heads, sent } = await forked();
-    expect(contains(origin, heads[15] ?? '', 'refs/heads/train-fix-15')).toBe(true);
-    expect(contains(origin, heads[12] ?? '', 'refs/heads/train-fix-15')).toBe(false);
+    expect(contains(origin, heads[15] ?? '', 'refs/heads/fork-15')).toBe(true);
+    expect(contains(origin, heads[12] ?? '', 'refs/heads/fork-15')).toBe(false);
     const opened = sent.filter(request => request.method === 'POST' && pathOf(request) === '/pulls');
-    expect(opened.map(request => [bodyOf(request).head, bodyOf(request).base])).toEqual([['train-fix-15', 'main']]);
+    expect(opened.map(request => [bodyOf(request).head, bodyOf(request).base])).toEqual([['fork-15', 'main']]);
     const autoMerge = sent.map(request => mutation(request, 'enablePullRequestAutoMerge')).filter(variables => variables !== undefined);
     expect(autoMerge.map(variables => variables.pullRequestId)).toEqual(['PR_41']);
   }, 60_000);
