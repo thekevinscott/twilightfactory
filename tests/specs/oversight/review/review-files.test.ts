@@ -116,9 +116,9 @@ test('Marking a review file reviewed pushes [reviewed] by and on on a branch fro
   expect(await answer.json()).toMatchObject({ url: 'https://github.com/thekevinscott/twilightfactory/pull/901' });
 
   expect(git(cwd, 'status', '--porcelain')).toBe('');
-  expect(git(bare, 'rev-parse', 'review-dddd^')).toBe(main);
-  expect(git(bare, 'diff', '--name-only', main, 'review-dddd')).toBe('.tf/review/dddd/comment.toml');
-  const written = parse(git(bare, 'show', 'review-dddd:.tf/review/dddd/comment.toml')) as Record<string, unknown>;
+  expect(git(bare, 'rev-parse', 'review-marks^')).toBe(main);
+  expect(git(bare, 'diff', '--name-only', main, 'review-marks')).toBe('.tf/review/dddd/comment.toml');
+  const written = parse(git(bare, 'show', 'review-marks:.tf/review/dddd/comment.toml')) as Record<string, unknown>;
   expect(written.comment).toBe('Could lose work.\n');
   const reviewed = written.reviewed as Record<string, unknown>;
   expect(typeof reviewed.by).toBe('string');
@@ -127,7 +127,7 @@ test('Marking a review file reviewed pushes [reviewed] by and on on a branch fro
 
   const requests = requestLog(loopLog(log));
   const created = requests.find(({ method, url: sent }) => method === 'POST' && sent.endsWith('/repos/thekevinscott/twilightfactory/pulls'));
-  expect(JSON.parse(created?.body ?? '{}')).toMatchObject({ head: 'review-dddd', base: 'main' });
+  expect(JSON.parse(created?.body ?? '{}')).toMatchObject({ head: 'review-marks', base: 'main' });
   const autoMerge = requests.find(({ body }) => body.includes('EnableAutoMerge'));
   expect(JSON.parse(autoMerge?.body ?? '{}').variables).toMatchObject({ pullRequestId: 'PR_kwDOreview901', mergeMethod: 'MERGE' });
 
