@@ -1,6 +1,6 @@
 target = "commit"
 commit = "97da7439"
-level = 2
+level = 4
 comment = "existing spec changed to fit an issue."
 source = "issue #1451"
 created = 2026-12-08T01:21:09Z
