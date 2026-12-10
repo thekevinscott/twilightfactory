@@ -1,6 +1,6 @@
 import * as gh from 'twilight-gh';
 import { loadConfig, timing } from './config.js';
-import { currentState } from './current-state.js';
+import { currentState, mainFailing } from './current-state.js';
 import { requestAgent } from './agent-requests.js';
 import { closeAgentTable } from './agent-table.js';
 import { entity, listen } from './entity.js';
@@ -10,7 +10,7 @@ import { boundedTick, boundedTrainTick } from './main-tick-bound.js';
 import { pullRequestEvents } from './pull-request-events.js';
 import { addComment, stopAgentEndWatches } from './pull-request-tick.js';
 import { pausedLine, unlessRateLimit } from './rate-limit.js';
-import { mainFailing, tickScheduledAgents } from './scheduled-agents.js';
+import { tickScheduledAgents } from './scheduled-agents.js';
 import { testWatch } from './test-run.js';
 import { trainTick } from './train.js';
 import { guardLate, unlessLate } from './train-tick-scope.js';
@@ -40,7 +40,7 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
     stopped: () => stopped,
     changed: () => void Promise.all([machines.main(), machines.state(), events?.pull()]),
   });
-  const { inputsFor } = mainSource;
+  const { inputsFor, inputFor } = mainSource;
 
   const tests = testWatch(unlessRateLimit(error => screen.notify(`tf: tests: ${message(error)}`)));
   // Each reason once, as a skip repeats on every tick of its grace.
@@ -171,9 +171,9 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
           return;
         }
         const launch = (name: string, model?: string) => requestAgent(agentRequests, { kind: 'agent', name, ...(model ? { model } : {}) });
-        const failing = async () => mainFailing((await inputsFor(token, repo)).first, (await config()).merge === 'train');
+        const first = inputFor(token, repo);
         await tickScheduledAgents(
-          { github: clientFor(token), repo, cwd, launch, pullRequests, failing },
+          { github: clientFor(token), repo, cwd, launch, pullRequests, first, failing: async () => mainFailing(first, (await config()).merge === 'train') },
           unlessRateLimit(error => screen.notify(`tf: scheduled agents: ${message(error)}`)),
         );
       }),

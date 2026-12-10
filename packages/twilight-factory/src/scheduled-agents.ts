@@ -90,17 +90,9 @@ export interface ScheduledContext {
   pullRequests: Pick<gh.IssuePullRequestMap, 'branch' | 'refresh'>;
   // Whether main's tests are failing (#1625).
   failing: () => Promise<boolean>;
+  // The loop's inputs from gh's events, which a dispatching agent's runs come from (#2652).
+  first: Input;
 }
-
-// Main's last completed tests run failed (#1935). tf files no red issue since #1809.
-// Under trains tf runs no tests on main (#1924), so its last run is stale and main counts as passing (#1956).
-export const mainFailing = async (first: Input, train = false) => {
-  if (train) {
-    return false;
-  }
-  const run = await first('main.completed_run');
-  return run !== null && run.conclusion !== 'success';
-};
 
 const reportsLeft = async (dir: string) => (await readdir(path.join(dir, REPORTED_ISSUES_DIR)).catch(() => [] as string[])).some(name => name.endsWith('.md'));
 
