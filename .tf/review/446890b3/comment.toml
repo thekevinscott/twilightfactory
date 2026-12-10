@@ -1,6 +1,6 @@
 target = "pr"
 commit = "2d0427f2"
 level = 3
-comment = "This pull request now adds only a spec: once a spec switches its GitHub fixture, the review site's port must answer from the new test loop (#2424). It no longer changes the test harness. The fix comes from #2415, where test loops share one port and the old loop gives it up only once the new one holds it. Two other harness rewrites here added sleeps, retries and a gap of up to 5 seconds, which goes against #2415's rule of no failed read during a refresh. Flagged because the new spec fails until #2415 lands, so a train that carries this pull request without #2415 fails on it. Check that this spec and the review site's system tab spec pass once #2415 has merged."
+comment = "This pull request now changes no code and adds no spec. The fix for #2424 comes from #2415: test loops share one port, and the old loop gives it up only once the new one holds it, so the review site never reads a stale loop. #2415's spec \"The loop's port answers through a GitHub refresh, and from the new fixture right after it\" covers #2424, so this pull request's own spec was dropped to avoid a duplicate that would fail every train without #2415. Flagged because #2424's fix now rests on another pull request. Check that the review site's system tab spec passes once #2415 has merged."
 source = "pr #2426"
-created = 2026-12-10T00:31:45Z
+created = 2026-12-10T00:40:00Z
