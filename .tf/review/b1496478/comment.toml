@@ -1,0 +1,14 @@
+target = "file"
+commit = "a8ec8bb5"
+file = "packages/gh/src/train-run-watcher.ts"
+line = 1
+column = 1
+level = 3
+comment = """
+Changed: While a train runs, gh's train watch also reads the last ten green train runs, once a poll, and the system tab shows about how long is left from their median.
+Why: #2725 asked for an estimate of time left from recent train runs.
+Risk: Ten runs and the median were picked without you. A green run's length is taken from its start to GitHub's last update of it, so a rerun counts from its own start.
+Check: That the estimate lands close on a few real trains.
+"""
+source = "issue #2725"
+created = 2026-12-10T21:47:42Z

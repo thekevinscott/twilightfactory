@@ -118,6 +118,30 @@
     animation: testing 1.6s ease-in-out infinite;
   }
 
+  .lane .failures {
+    margin: 0;
+    padding-block: 0.4rem;
+    padding-inline: 1rem;
+    list-style: none;
+    border-block-end: 1px solid var(--rule);
+    font: 0.8rem var(--mono);
+  }
+
+  .lane .failures li {
+    display: flex;
+    flex-direction: column;
+    padding-block: 0.15rem;
+  }
+
+  .lane .failures .name {
+    color: rgb(255 90 90);
+  }
+
+  .lane .failures .message {
+    padding-inline-start: 1rem;
+    color: var(--muted);
+  }
+
   @keyframes testing {
     50% {
       background: rgb(255 181 71 / 10%);

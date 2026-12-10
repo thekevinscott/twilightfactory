@@ -22,7 +22,9 @@ const output = ({ done, total, failed }) => {
 };
 
 export const createPoster = ({ env, fetch, log, now }) => {
-  const { GITHUB_TOKEN: token, GITHUB_SHA: sha, GITHUB_REPOSITORY: repo } = env;
+  // A pull_request run's GITHUB_SHA is GitHub's merge commit; train-tests.yml names the head tf reads instead (#2725).
+  const { GITHUB_TOKEN: token, GITHUB_REPOSITORY: repo } = env;
+  const sha = env.PROGRESS_SHA || env.GITHUB_SHA;
   const enabled = Boolean(token && sha && repo);
   const base = `https://api.github.com/repos/${repo}/check-runs`;
   let id = null;
