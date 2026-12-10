@@ -1,0 +1,9 @@
+target = "file"
+commit = "15360a6f"
+file = "tests/specs/twilight-factory/review/review-site-system-motion.test.ts"
+line = 135
+column = 1
+level = 2
+comment = "The system tab's circle test now finds a circle by its pull request rather than by the text \"#11\", and its title says \"issue number over a PR button\". Changed because #2571 removes the pull request number from the circle, so that text is no longer on the page. Flagged because it edits an existing spec. Its other checks still hold: the issue link sits above the pull request link and both open new tabs. Nothing to check, for the record."
+source = "issue #2571"
+created = 2026-12-10T15:10:00Z

@@ -23,33 +23,31 @@
     margin: 0;
     padding: 0;
     overflow: hidden;
-    cursor: grab;
-    touch-action: none;
   }
 
-  .system.panning {
-    cursor: grabbing;
-  }
-
-  .system .canvas {
+  /* Working and queued on the left, main pinned to the right edge; only the lanes between them scroll (#2633). */
+  .system .board {
     position: absolute;
-    inset-block-start: 0;
-    inset-inline-start: 0;
+    inset: 0;
     display: grid;
     grid-template-areas: "working queued trains main";
-    grid-template-columns: auto auto 44rem 8rem;
+    grid-template-columns: auto auto minmax(0, 1fr) 8rem;
+    grid-template-rows: minmax(0, 1fr);
     align-items: start;
     gap: 1.25rem;
     box-sizing: border-box;
-    inline-size: max-content;
     padding: 1.25rem;
-    transform-origin: 0 0;
   }
 
   .trains {
     display: grid;
     grid-area: trains;
+    grid-auto-rows: max-content;
+    align-content: start;
+    align-self: stretch;
     gap: 1.25rem;
+    min-block-size: 0;
+    overflow-y: auto;
   }
 
   .lane {
@@ -172,7 +170,7 @@
     padding: 0;
   }
 
-  /* A circle: its issue's number over its pull request's, split by a line across the middle (#2213). */
+  /* A circle: its issue's number, large, over a small PR button (#2213, #2571). */
   .cell {
     position: relative;
     display: grid;
@@ -187,25 +185,21 @@
   }
 
   .cell.paired {
-    grid-template-rows: 1fr 1fr;
-  }
-
-  .cell.paired::before {
-    position: absolute;
-    inset-block-start: 50%;
-    inset-inline: 0.35rem;
-    border-block-start: 1px solid var(--rule);
-    content: "";
+    grid-template-rows: 1fr auto;
+    padding-block: 0.6rem 0.45rem;
   }
 
   .cell.paired .issue {
-    align-self: end;
-    padding-block-end: 0.15rem;
+    align-self: center;
+    font-size: 0.9rem;
   }
 
   .cell.paired .pull {
-    align-self: start;
-    padding-block-start: 0.15rem;
+    padding-inline: 0.3rem;
+    border: 1px solid var(--rule);
+    border-radius: 0.25rem;
+    font-size: 0.55rem;
+    line-height: 1.4;
   }
 
   .cell a {
@@ -253,7 +247,7 @@
     }
   }
 
-  .canvas > .flight {
+  .board > .flight {
     position: absolute;
     z-index: 2;
     margin: 0;

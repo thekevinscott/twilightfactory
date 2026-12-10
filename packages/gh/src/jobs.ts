@@ -120,6 +120,7 @@ export interface Job {
   conclusion: string;
   startedAt: string;
   completedAt: string;
+  steps: { name: string; status: string }[];
 }
 
 // Every job of a run's latest attempt, with when it started and finished.
@@ -132,5 +133,6 @@ export const runJobs = async (github: Octokit, repo: string, runId: number): Pro
     conclusion: job.conclusion ?? '',
     startedAt: job.started_at,
     completedAt: job.completed_at ?? '',
+    steps: (job.steps ?? []).map(({ name, status }) => ({ name, status })),
   }));
 };
