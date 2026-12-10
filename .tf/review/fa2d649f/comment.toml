@@ -1,0 +1,15 @@
+target = "file"
+commit = "302d8528a"
+file = "tests/specs/twilight-factory/trains/culprit.test.ts"
+line = 196
+column = 5
+level = 2
+comment = """Changed: the held-culprit spec now waits up to 15 seconds for the culprit's agent to start, where it used to check once after six reads of the pull request list. tf's behaviour is unchanged.
+
+Why: the train for pr #2583 failed on that one check. The same spec passed alone on Actions (run 48591780439), and this pull request's code doesn't run on that spec's path, so the check raced the agent's worktree setup under the full suite's load.
+
+Risk: it edits an existing spec outside the issue the pull request fixes (#2574). The expected value is the same, so nothing is weakened, but a real slowdown in starting a culprit's agent of under 15 seconds would no longer fail here.
+
+Check: nothing, for the record."""
+source = "pr #2583"
+created = 2026-12-10T16:23:57Z
