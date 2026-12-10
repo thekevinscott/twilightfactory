@@ -1,6 +1,6 @@
-import type { AgentReportInput, AgentReportResult, EngineInterface, Register } from 'claude-code';
+import type { AgentReportInput, AgentReportResult, EngineInterface, Register, ToolCheckResult } from 'claude-code';
 
-import { gitCall, runsGhOrPush, runsTests, skipsHook, walk } from '../worker/runs-gh.mjs';
+import { addsDependencyIn, gitCall, runsGhOrPush, runsTests, skipsHook, walk } from '../worker/runs-gh.mjs';
 import { onSampleRepo } from '../worker/sample-repo.mjs';
 import { isWorkerType } from './worker';
 
@@ -19,6 +19,7 @@ const NO_SKIP = 'tf-worker: commit through the pre-commit hook: no --no-verify, 
 // It keeps gh: the orchestrator files issues with it.
 const MAIN_NO_PUSH =
   "tf: the main session runs no git push. tf pushes its agents' commits, and a pull request's conflict belongs to the agent tf starts for it.";
+const ADD_DEPENDENCY = 'tf: an agent may add dependencies in its own worktree.';
 const PREMISE = "tf: before you file or relay this report, check its premise against Kevin's decisions. Where they conflict, the agent is wrong.";
 
 type Agent = Awaited<ReturnType<EngineInterface['agent']['list']>>[number];
@@ -61,6 +62,11 @@ async function refusal($: EngineInterface, found: { agent: Agent; subagent: bool
   return found.agent.description === QA_AGENT && (await onSampleRepo(command, found.agent.cwd, git)) ? undefined : REASON;
 }
 
+// An agent adds the package its issue calls for rather than hand-rolling it; nothing else allowed the #2535 agent's (#2704).
+// A deny rule in settings still stands.
+const addDependency = (verdict: ToolCheckResult): ToolCheckResult =>
+  verdict.decision === 'deny' && verdict.rule ? verdict : { decision: 'allow', reason: ADD_DEPENDENCY };
+
 export function workerGuard(on: Parameters<Register>[0]) {
   on('tool.check', { tool: 'Bash' }, async ($, e, next) => {
     const command = String((e.input as { command?: unknown } | undefined)?.command ?? '');
@@ -72,7 +78,10 @@ export function workerGuard(on: Parameters<Register>[0]) {
       return next(e);
     }
     const reason = await refusal($, found, command);
-    return reason ? { decision: 'deny', reason } : next(e);
+    if (reason) {
+      return { decision: 'deny', reason };
+    }
+    return addsDependencyIn(command, found.agent.cwd) ? addDependency(await next(e)) : next(e);
   });
 }
 
