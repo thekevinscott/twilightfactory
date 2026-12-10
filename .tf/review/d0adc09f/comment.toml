@@ -1,0 +1,6 @@
+target = "pr"
+commit = "fc062bd1"
+level = 2
+comment = "The mod tab now has two buttons, table and graph, above the issue list on the right (#2171). Graph draws each open issue as a box like its pane row, with a line from every open blocker to the issue it blocks, blockers in the column to the left. Closed issues and lines from closed blockers are left out. Clicking a box opens that issue in the pane. Flagged because the button names, the left-to-right layout and leaving closed issues out were picked without Kevin. If they are wrong, the graph reads poorly or hides a blocker he expects to see. Check the graph with a few real blocked issues open."
+source = "issue #2171"
+created = 2026-12-09T23:47:34Z
