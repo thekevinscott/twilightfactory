@@ -116,6 +116,7 @@ export const failedJobAnnotations = async (github: Octokit, repo: string, runId:
 export interface Job {
   id: number;
   name: string;
+  url: string;
   status: string;
   conclusion: string;
   startedAt: string;
@@ -128,6 +129,7 @@ export type ApiJob = Awaited<ReturnType<Octokit['rest']['actions']['listJobsForW
 export const toJob = (job: ApiJob): Job => ({
   id: job.id,
   name: job.name,
+  url: job.html_url ?? '',
   status: job.status,
   conclusion: job.conclusion ?? '',
   startedAt: job.started_at,
