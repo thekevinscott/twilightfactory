@@ -32,7 +32,9 @@ const drain = async (loop: ChildProcess, sockets: string, tries = 200): Promise<
 };
 
 // Kills a spec's replaced loop once it has answered the reads it already took, such as the mod's (#2301), or after 10s.
+// A read still in its socket's backlog holds no socket of the loop's yet, so the loop gets a second to take it.
 export const retire = async (loop: ChildProcess, sockets: string) => {
+  await sleep(1000);
   await drain(loop, sockets);
   const exit = loop.exitCode === null && loop.signalCode === null ? once(loop, 'exit') : undefined;
   loop.kill('SIGKILL');
