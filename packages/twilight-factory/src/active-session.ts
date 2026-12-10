@@ -105,8 +105,10 @@ const answers = (file: string) =>
 
 export const loopAnswers = (repo: string) => answers(socketPath(repo));
 
-// How often the loop checks its socket file is still its own (#1635).
+// How often the loop checks its socket file is still its own (#1635), and retries its port.
 const OWN_SOCKET_MS = 5000;
+// A spec that swaps its loop for a new one sets the socket check long, or the old loop could win the socket (#2298).
+const ownSocketMs = () => Number(process.env.TF_OWN_SOCKET_MS) || OWN_SOCKET_MS;
 
 const inode = (file: string) => statSync(file, { throwIfNoEntry: false })?.ino;
 
@@ -140,7 +142,7 @@ const listenOwn = (file: string, handler: RequestListener) => {
   };
   mkdirSync(path.dirname(file), { recursive: true });
   bind();
-  const timer = setInterval(() => void check(), OWN_SOCKET_MS).unref();
+  const timer = setInterval(() => void check(), ownSocketMs()).unref();
   return {
     close: () => {
       clearInterval(timer);
@@ -223,7 +225,7 @@ export const serveActiveSession = (repo: string, reads?: LoopReads, { buildMs = 
   }
   const answerState = readsAt.get('/state');
   if (answerState) {
-    readsAt.set('/pane', paneRead(answerState, settings?.list, agents));
+    readsAt.set('/pane', paneRead(answerState, settings?.list, agents, reads?.live));
   }
   const handler: RequestListener = async (req, res) => {
     const reply = (status: number, body: object) => {
