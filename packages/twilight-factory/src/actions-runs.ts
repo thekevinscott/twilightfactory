@@ -1,6 +1,7 @@
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import type * as gh from 'twilight-gh';
+import * as gh from 'twilight-gh';
+import { timing } from './config.js';
 
 // Every Actions run gh hears of, one file each for dirsql's runs tables (#2688). Derived from GitHub, so ignored by git.
 export const RUNS_DIR = path.join('.tf', 'runs');
@@ -17,7 +18,7 @@ const read = async (file: string): Promise<gh.ActionsRun | undefined> => {
 const merged = (run: gh.ActionsRun, known: gh.ActionsRun | undefined): gh.ActionsRun =>
   run.jobs === undefined && run.status === 'completed' && known?.jobs !== undefined && known.attempt === run.attempt ? { ...run, jobs: known.jobs } : run;
 
-export const syncRuns = (events: Pick<gh.GH, 'on'>, cwd: string, onError: (error: unknown) => void) => {
+const writer = (cwd: string) => {
   const dir = path.join(cwd, RUNS_DIR);
   let queue = Promise.resolve();
   const write = async (run: gh.ActionsRun) => {
@@ -29,7 +30,30 @@ export const syncRuns = (events: Pick<gh.GH, 'on'>, cwd: string, onError: (error
     await writeFile(temp, text);
     await rename(temp, file);
   };
-  return events.on('runs.run', ({ data }) => {
-    queue = queue.then(() => write(data)).catch(onError);
+  return (run: gh.ActionsRun) => {
+    queue = queue.then(() => write(run)).catch(() => undefined);
+  };
+};
+
+// A GH of its own, polled at tf's slow interval, whose failures stay quiet: the copy is for queries, and nothing in tf
+// waits on it. A failed read is tried again on the next poll, and a failed write on the run's next change.
+export const syncRuns = (github: ReturnType<typeof gh.client>, repo: string, cwd: string) => {
+  let stop: (() => void) | undefined;
+  let stopped = false;
+  void timing(cwd).then(({ poll }) => {
+    if (stopped) {
+      return;
+    }
+    const events = new gh.GH({ github, repo, interval: poll, onError: () => undefined });
+    const write = writer(cwd);
+    const off = events.on('runs.run', ({ data }) => write(data));
+    stop = () => {
+      off();
+      void events.stop();
+    };
   });
+  return () => {
+    stopped = true;
+    stop?.();
+  };
 };

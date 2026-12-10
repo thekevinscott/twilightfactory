@@ -42,6 +42,7 @@ const loop = (cwd: string, fixtureDir: string, log: string) => {
     ...proxyEnv(fixtureDir, log),
     GH_TOKEN: 'gho_actions_runs',
     TF_WATCH_MS: '200',
+    TF_POLL_MS: '200',
     TF_REFRESH_MS: '200',
     XDG_RUNTIME_DIR: runtimeDir(),
   };

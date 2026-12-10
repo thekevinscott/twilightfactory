@@ -267,8 +267,8 @@ export const issueMachines = ({
   };
 
   const stops = [
-    // Not an issue's, but this GH is the loop's one that outlives its ticks, beside #2659's issues (#2688).
-    syncRuns(events, cwd, onError),
+    // Not an issue's, but it lives as long as the issue machines do, beside #2659's issues (#2688).
+    syncRuns(github, repo, cwd),
     events.on('issues', ({ type, data }) => {
       const entry = track(data.number);
       if ((type === 'issues.labeled' || type === 'issues.unlabeled') && 'label' in data && data.label === 'claim') {
