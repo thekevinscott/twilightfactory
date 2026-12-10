@@ -32,6 +32,12 @@ export const issueAgentPrompt = async (github: GitHub, repo: string, issue: numb
     "Give your first commit message a body of one or two plain sentences on what changed and why, without restating the title. tf opens the pull request's body with it.",
     "Decisions: before you finish, check your change against Kevin's decisions: the issue, the AGENTS.md rules and the machine READMEs. Your hand-back and your first commit's body, before `Red:`, each need a `Decisions:` section that names every decision the change touches and says whether it keeps or overrides it. An override needs a review file at `level = 0` that says which decision it overrides. When it touches none, write `None`.",
     "Red/green: your first commit holds only the new or changed spec. Run only that spec, watch it fail on its assertion (not a setup or import error), and end that commit's body with a `Red:` section that names the spec and quotes the failure. Commit the fix after it, and don't run the spec again: the train's run is the green check. For work with no behaviour to test, say why in one line under `Red:` instead. For any other spec you run, prefer `tf test`, which runs it on GitHub Actions with the same args, to a local run.",
+    // A fixer's worktree starts from the commit main failed on, and stays there (#2464).
+    ...(data.red
+      ? [
+          "This issue is main's failing tests run. Your branch starts from the commit that run tested; don't merge newer main in unless your fix conflicts with it. Fix the failures below forward; the failing specs are your red check, so say so under `Red:`.",
+        ]
+      : []),
     '',
     'The issue:',
     '',

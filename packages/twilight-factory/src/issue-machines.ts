@@ -127,14 +127,14 @@ export const issueMachines = ({
       entry.comments = [...(await gh.datedIssueComments(github, repo, number)), ...entry.comments];
       entry.commentsRead = true;
     }
-    const { title, labels } = entry.issue;
+    const { title, labels, body } = entry.issue;
     // A broken config leaves tf on the default, merging into main, as the pull-request and train ticks do.
     const merge = (await config().catch(() => undefined))?.merge;
     const target = issueAgent({
       github,
       repo,
       cwd,
-      issue: { number, title, labels },
+      issue: { number, title, labels, body },
       launch: launch(number),
       held: () => entry.state !== 'AGENT',
       closed: () => entry.issue?.state === 'closed',
