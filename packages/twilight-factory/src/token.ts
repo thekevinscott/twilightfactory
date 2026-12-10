@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { link, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
@@ -64,18 +64,17 @@ export const githubToken = async (onVerification: (verification: Verification) =
   return pendingSignIn;
 };
 
-// Made once and kept, so the review site's key outlives loop restarts and token changes (#2578). `wx` lets two loops
-// that start at once agree on the first one written.
+// Made once and kept, so the review site's key outlives loop restarts and token changes (#2578). Written whole beside
+// it and linked in, so a reader never sees it half written, and two loops that start at once agree on the first link.
 export const reviewSecret = async (): Promise<string> => {
   const kept = await readFile(secretFile(), 'utf8').catch(() => '');
   if (kept.trim()) {
     return kept.trim();
   }
   await mkdir(configDir(), { recursive: true, mode: 0o700 });
-  await writeFile(secretFile(), `${randomBytes(32).toString('hex')}\n`, { mode: 0o600, flag: 'wx' }).catch(() => undefined);
-  const secret = (await readFile(secretFile(), 'utf8')).trim();
-  if (!secret) {
-    throw new Error('the review secret is still being written');
-  }
-  return secret;
+  const draft = `${secretFile()}.${process.pid}.${randomBytes(4).toString('hex')}`;
+  await writeFile(draft, `${randomBytes(32).toString('hex')}\n`, { mode: 0o600 });
+  await link(draft, secretFile()).catch(() => undefined);
+  await rm(draft, { force: true });
+  return (await readFile(secretFile(), 'utf8')).trim();
 };
