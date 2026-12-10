@@ -1,6 +1,6 @@
 target = "commit"
 commit = "944d57d8"
-level = 2
+level = 4
 comment = "test changed to fit an issue."
 source = "issue #1451"
 created = 2026-12-08T01:21:09Z

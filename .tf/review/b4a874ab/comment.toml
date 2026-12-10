@@ -1,0 +1,12 @@
+target = "pr"
+commit = "98e20243"
+level = 3
+comment = """
+The review site now shows all 248 flags from the bulk conversion under issue #1451 after the flags agents wrote, because each is now level 4 (#2594). Their text is unchanged and none is marked reviewed.
+
+Flagged because 19 of them were at level 0 or 1, which mean a state machine or stored-state change, or something that could lose work. Those now sit at the back of the deck with the rest. If one of them still matters, it will be easy to miss.
+
+Check: `grep -l 'source = \"issue #1451\"' .tf/review/*/comment.toml | xargs grep -l 'level = 4'` lists them all; skim the ones whose comment names a machine or stored state.
+"""
+source = "issue #2594"
+created = 2026-12-10T15:10:41Z
