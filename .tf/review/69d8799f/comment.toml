@@ -1,0 +1,11 @@
+target = "pr"
+commit = "860340d38"
+level = 0
+comment = """
+Changed: tf's loop now keeps, in memory, the last value it fed each input of every issue's machine, so the review site can show what decided an issue's state.
+Why: Clicking an issue should show its machine, its current state and the inputs that decided it (#2535).
+Risk: It touches the no-stored-state rule. It decides nothing and is rebuilt from GitHub and the worktrees on restart, but it is a record kept between ticks.
+Check: That a display-only copy of the machine's inputs is acceptable, or whether the page should derive them again on each click.
+"""
+source = "issue #2535"
+created = 2026-12-10T19:59:07Z

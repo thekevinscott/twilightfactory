@@ -1,0 +1,11 @@
+target = "pr"
+commit = "860340d38"
+level = 3
+comment = """
+Changed: An opened issue in the review site shows its machine as a row of its states with the current one marked, its inputs, its agent's state file and a link to its pull request.
+Why: The first click-through of the state-diagram epic (#2535).
+Risk: The issue's machine is drawn as a list of states, not the flowchart in its README: adding mermaid to render it was refused here. The agent and pull request show no machine state of their own, they can't be opened on their own yet, and the loop's new read has no spec against a running loop.
+Check: Whether to add mermaid for real flowcharts, and file the pull request and agent click-throughs.
+"""
+source = "issue #2535"
+created = 2026-12-10T19:59:07Z
