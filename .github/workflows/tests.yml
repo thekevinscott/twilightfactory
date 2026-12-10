@@ -25,7 +25,7 @@ permissions:
   contents: read
 
 jobs:
-  # One job, not shards, so a run takes few of the account's concurrent runner jobs (#2357).
+  # One job, not shards, budgets included (#2453), so a run takes few of the account's concurrent runner jobs (#2357).
   # Two workers, as the shards had: each tf launch keeps a vCPU busy, and with three a timing spec missed its budget (#274).
   tests:
     name: tests
@@ -54,6 +54,11 @@ jobs:
           kill -TERM "$progress" || true
           wait "$progress" || true
           exit "$status"
+      # The timing budgets, in the same job as the suite (#2453) but after it, so its load doesn't move their numbers (#268).
+      - if: ${{ !cancelled() }}
+        env:
+          SUITE: budget
+        run: tests/docker/run.sh replay
       # Only main saves, so branches don't evict each other (#274).
       - if: always() && github.ref == 'refs/heads/main'
         uses: actions/cache/save@v5
@@ -76,15 +81,3 @@ jobs:
         with:
           path: .cache/pnpm-store
           key: ${{ env.PNPM_STORE_KEY }}
-
-  # tf's start-up budget (#268), alone on its own runner so the suite's load doesn't move it.
-  budget:
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    env:
-      pnpm_config_frozen_lockfile: "false"
-      SUITE: budget
-    steps:
-      - uses: actions/checkout@v5
-      - uses: ./.github/actions/setup-tests
-      - run: tests/docker/run.sh replay
