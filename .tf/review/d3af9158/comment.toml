@@ -1,0 +1,14 @@
+target = "file"
+commit = "080160cf"
+file = "packages/twilight-factory/src/implementors/agent.ts"
+line = 137
+column = 1
+level = 1
+comment = """
+Changed: A fixer's worktree starts from the commit main failed on, read from its issue's body, and tf no longer fast-forwards it to newer main before starting its agent.
+Why: You asked that the fixer work from that specific main and not be updated after the fact (#2464).
+Risk: Its pull request is based on an older commit, so it may conflict with main and need its agent to merge main in before it rides a train.
+Check: That fixer pull requests land without getting stuck on conflicts.
+"""
+source = "issue #2464"
+created = 2026-12-10T19:06:29Z
