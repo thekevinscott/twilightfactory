@@ -1,0 +1,14 @@
+target = "file"
+commit = "2da3d691"
+file = "packages/state-machines/scheduled/src/scheduled.ts"
+line = 1
+column = 1
+level = 2
+comment = """
+Changed: Nothing about when the first flaky run of a day starts: it still needs a day since the last run and 30 quiet minutes on CI. Only the requeue skips the day.
+Why: #2644 says the flaky agent could then run on a loop, but your #2643 conditions are a decision, and a loop of ten full suites would use far more Actions minutes.
+Risk: A guess made without you. If you wanted the loop now, the flaky agent still runs at most about once a day.
+Check: Whether to drop the day or the 30 minutes in a follow-up issue.
+"""
+source = "issue #2644"
+created = 2026-12-10T19:58:49Z

@@ -22,7 +22,7 @@ Inputs:
 - `agent.json`'s `runWhileFailing` (git)
 - `agent.json`'s `active` (git)
 - whether a run was asked for now: the state file is there with no `due`
-- with `dispatch` (#2643): the workflow's newest run on main and whether it finished (GitHub); the state file's `run`, the workflow's newest run when tf dispatched, or the run the agent last read; and when a run of `tests.yml`, `train-tests.yml` or `pr-tests.yml` last started or ended, now while one is going (GitHub). Both GitHub inputs come from gh's watch of the repository's 100 newest runs (`runs.newest`, `runs.ci`), with no read of their own on a tick (#2652).
+- with `dispatch` (#2643): the workflow's newest run on main and whether it finished (GitHub); the state file's `run`, the workflow's newest run when tf dispatched, or the run the agent last read; and when a run of `tests.yml`, `train-tests.yml` or `pr-tests.yml` last started or ended, now while one is going, and whether one is going (GitHub); whether the workflow's newest run was cancelled (GitHub), and the state file's `yielded`, the run tf cancelled so it gave way to CI (#2644). Both GitHub inputs come from gh's watch of the repository's 100 newest runs (`runs.newest`, `runs.ci`), with no read of their own on a tick (#2652).
 
 The machine only runs for a folder in `agents/<name>/`; a tick starts there.
 
@@ -31,12 +31,17 @@ flowchart TD
     T[agents/name/] --> R{Run going?}
     R -- yes --> A[AGENT]
     R -- no --> X{dispatch set?}
-    X -- yes --> DP{A newer run than<br/>the state file's run?}
-    DP -- finished --> N
-    DP -- going --> W
-    DP -- no --> DG{Its newest run going?}
-    DG -- yes --> W
-    DG -- no --> DI{Inactive, and no<br/>run asked for?}
+    X -- yes --> DG{Its newest run going?}
+    DG -- yes --> DC{A CI run going?}
+    DC -- yes --> C[CANCEL]
+    DC -- no --> W
+    DG -- no --> DY{Its newest run is the one<br/>tf cancelled?}
+    DY -- yes --> DYQ{30 quiet minutes on CI, and main<br/>not failing or runWhileFailing?}
+    DYQ -- yes --> DS
+    DYQ -- no --> W
+    DY -- no --> DP{A newer run than<br/>the state file's run?}
+    DP -- yes --> N
+    DP -- no --> DI{Inactive, and no<br/>run asked for?}
     DI -- yes --> W
     DI -- no --> DF{Main failing, and not<br/>runWhileFailing?}
     DF -- yes --> W
@@ -57,7 +62,8 @@ flowchart TD
 Actions:
 
 - **NEW_RUN**: checks out `.worktrees/agent-<name>` on `agent-<name>` from `origin/main`, creating it or resetting it, fetches main's last `runs` runs of `workflow`, `tests.yml` by default, or with `trains` the trains' last finished runs, into `.state/runs/` when `agent.json` asks for them, writes the merged brief into `.state/merged/` when it sets `merged`, and writes the state file as `{ "state": "not-started", "tries": 0, "due": <the cron's latest fire> }`. The next tick enters the agent machine.
-- **DISPATCH**: dispatches `workflow` on main with `dispatch`'s inputs, creates the worktree when it is missing, and writes the state file's `due` as now and `run` as the workflow's newest run before the dispatch, 0 for none. Nothing else in the worktree changes until that run finishes, when NEW_RUN fetches it with `runs` and writes the state file with `run` as the run read.
+- **DISPATCH**: dispatches `workflow` on main with `dispatch`'s inputs, creates the worktree when it is missing, and writes the state file's `due` as now and `run` as the workflow's newest run before the dispatch, 0 for none, and clears `yielded`. Nothing else in the worktree changes until that run finishes, when NEW_RUN fetches it with `runs` and writes the state file with `run` as the run read.
+- **CANCEL**: cancels the workflow's newest run, creates the worktree when it is missing, and writes the run's ID to the state file's `yielded`, with `due` as now when the file had none (#2644).
 - **AGENT**: runs the [agent machine](../agent/README.md) with the scheduled parameters. Its subagent is named `agent <name>`, and its brief is `system.md`, which the mod fetches with `tf prompt agent <name>`. Its commits go to `agent-<name>` with a force push, as each run starts the branch afresh from `main`.
 - **WAIT**: nothing.
 
@@ -73,6 +79,7 @@ Decisions:
 - An agent with `"active": false` sits out its cron's fires, and the list (`tf agents`, the robot button, the review site's pane) shows it as off (#2347). Kevin turns agents on one at a time by flipping the flag. Its next fire after that starts a run. A run already going carries on.
 - `tf run-agent <name>`, and Run in the robot button, still start one run of an inactive agent, so Kevin can watch one run without turning its cron on (#2347). It clears the state file's `due`, or, for an agent that never ran, makes its worktree and a state file with no `due`. A state file with no `due` is how the machine tells a run asked for from an agent that never ran, which an inactive agent doesn't start.
 - An agent with `dispatch` has no cron (#2643). Kevin: "It should run the test suite `n` times. It should run under 2 conditions: at least 24 hours have passed since the last run, and > 30m have passed since the last CI run." Its last run is the later of the state file's `due` and the workflow's newest run. The last CI run is the newest start or end of a run of `tests.yml`, `train-tests.yml` (a train's "Train tests") or `pr-tests.yml`, so a run still going holds it back. A run asked for skips both conditions and dispatches at once. The agent never dispatches: tf does, then waits for the run, fetches it and starts the agent on it.
+- A dispatched run is not urgent (#2644). GitHub Actions has no run priority, so tf is the priority layer. Kevin confirmed the design: "dispatch not-urgent runs only when no train waits; cancel and requeue them when one does." While the workflow's run is going and a run of `tests.yml`, `train-tests.yml` or `pr-tests.yml` is going, tf cancels it. Once that run ends cancelled, tf dispatches the workflow again after 30 quiet minutes on CI, without waiting a day: the cancelled run never ran. It notes the run it cancelled in `yielded`, so a run that someone else cancelled, or that a job's timeout ended, is not requeued: it is read like any finished run. A run tf cancelled that finished first is read too.
 - A new run of the workflow that tf didn't dispatch, such as one Kevin starts by hand, also starts the agent on it once it finishes, once tf has dispatched before.
 - Cron times are UTC, so a run doesn't move with the host's time zone.
 - By default a fire while main's tests are failing waits until main is green, then starts one run (#1625). An agent with `"runWhileFailing": true` runs on its cron regardless. A run already going carries on either way.
@@ -90,4 +97,4 @@ Decisions:
 - `runWhileFailing`: `agent.json`'s `runWhileFailing`, `false` when unset.
 - `active`: `agent.json`'s `active`, `true` unless set to `false`.
 - `requested`: the state file is there with no `due`.
-- `dispatch`: only for an agent with `dispatch`: `latest`, the workflow's newest run on main as `{ id, completed, createdAt }`, `undefined` for none; `read`, the state file's `run`; `lastCi`, when a CI run (`tests.yml`, `train-tests.yml` or `pr-tests.yml`) last started or ended, `now` while one is going. tf reads gh's watch for it only while the agent could start a run: when it is active, a run was asked for, or it dispatched in the last day.
+- `dispatch`: only for an agent with `dispatch`: `latest`, the workflow's newest run on main as `{ id, completed, createdAt }`, `undefined` for none; `latest.cancelled`, whether it ended cancelled; `read`, the state file's `run`; `yielded`, the state file's `yielded`; `lastCi`, when a CI run (`tests.yml`, `train-tests.yml` or `pr-tests.yml`) last started or ended, `now` while one is going; `ciGoing`, whether one is going (#2644). tf reads gh's watch for it only while the agent could start a run: when it is active, a run was asked for, or it dispatched in the last day.

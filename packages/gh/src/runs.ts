@@ -188,6 +188,15 @@ export const openRedIssueBodies = async (github: Octokit, repo: string): Promise
 
 export const headSha = async (github: Octokit, repo: string): Promise<string> => (await github.rest.repos.getCommit({ ...split(repo), ref: 'HEAD' })).data.sha;
 
+// Cancels a run so it gives way to CI (#2644). GitHub answers 409 for one that already finished, which is what was wanted.
+export const cancelRun = async (github: Octokit, repo: string, runId: number): Promise<void> => {
+  await github.rest.actions.cancelWorkflowRun({ ...split(repo), run_id: runId }).catch((error: unknown) => {
+    if ((error as { status?: number }).status !== 409) {
+      throw error;
+    }
+  });
+};
+
 // Dispatches a workflow on main with the inputs an agent's config names (#2643).
 export const dispatchWorkflow = async (github: Octokit, repo: string, workflow: string, inputs: Record<string, string>): Promise<void> => {
   await github.rest.actions.createWorkflowDispatch({ ...split(repo), workflow_id: workflow, ref: 'main', inputs });

@@ -6,7 +6,7 @@ A flake can fail a train and name an innocent pull request its culprit (#1798). 
 
 ## Where the numbers are
 
-tf dispatches `.github/workflows/flaky.yml` on `main` once at least a day has passed since your last run and no CI run has started or finished for 30 minutes, so it never competes with real work (#2643). It runs the whole suite `n` times at one commit, 10 by default (`dispatch.n` in `agent.json`), in eight shards per iteration. Its `report` job runs `.github/scripts/flaky.mjs`, which prints the specs that both passed and failed, with their pass and fail counts and failure messages. Failed specs are never retried.
+tf dispatches `.github/workflows/flaky.yml` on `main` once at least a day has passed since your last run and no CI run has started or finished for 30 minutes, so it never competes with real work (#2643). If CI starts while it runs, tf cancels it and dispatches it again once CI is quiet (#2644), so you only ever read a run that finished. It runs the whole suite `n` times at one commit, 10 by default (`dispatch.n` in `agent.json`), in eight shards per iteration. Its `report` job runs `.github/scripts/flaky.mjs`, which prints the specs that both passed and failed, with their pass and fail counts and failure messages. Failed specs are never retried.
 
 Once that run finishes, tf puts it in your worktree and starts you, under `.state/runs/`. Never call GitHub yourself: no `gh`, no API calls. Never run the suite locally.
 
