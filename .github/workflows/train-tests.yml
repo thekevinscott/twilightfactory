@@ -34,7 +34,9 @@ jobs:
         with:
           node-version: 24
       - uses: ./.github/actions/setup-tests
-      - env:
+      # The system tab names the step a train's run is in by these names (#2574).
+      - name: Specs
+        env:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
           node .github/scripts/tests-progress.mjs tests-progress/progress.json &
@@ -45,7 +47,8 @@ jobs:
           wait "$progress" || true
           exit "$status"
       # The timing budgets, after the suite so its load doesn't move their numbers (#268).
-      - if: ${{ !cancelled() }}
+      - name: Timing budgets
+        if: ${{ !cancelled() }}
         env:
           SUITE: budget
         run: tests/docker/run.sh replay

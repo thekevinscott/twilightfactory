@@ -1,0 +1,17 @@
+target = "file"
+commit = "43f6960c7"
+file = "tests/specs/twilight-factory/review/review-card-header.test.ts"
+line = 1
+column = 1
+level = 2
+comment = """
+Changed: on a review card, Mark reviewed now sits below the comment, not at the end of the header. The header keeps the spelled-out level and labeled source from #2588. The filed date and commit sit in their own small "Filed and commit" fold just above the diff's evidence fold.
+
+Why: #2588 (already on main) put the buttons at the header's end, and its spec checked that. #2586, this pull request, moves them below the comment so the card reads top-down. Merging main in, I kept #2586's placement and dropped "Mark reviewed" from the header text #2588's spec expects.
+
+Risk: this edits a spec #2588 added, choosing #2586's layout over it. If Kevin wanted the buttons in the header, the card now has them in the wrong place. The card also has two folds now, "Filed and commit" and "Evidence: the diff", where one might read cleaner.
+
+Check: open a card on the review site and see whether Mark reviewed below the comment, and the two folds, read well.
+"""
+source = "pr #2614"
+created = 2026-12-10T17:53:04Z

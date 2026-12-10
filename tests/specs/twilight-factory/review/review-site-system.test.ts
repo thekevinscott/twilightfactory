@@ -1,6 +1,6 @@
 /**
- * The review site has a system tab (#1926). Each open train pull request is a lane with its "Train tests" state, every
- * open pull request a cell on the train it rides, the rest apart with why, and a split's culprit marked.
+ * The review site has a system tab (#1926). Each open train pull request is a lane with what its test run is doing
+ * (#2574), every open pull request a cell on the train it rides, the rest apart with why, and a split's culprit marked.
  */
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
@@ -121,7 +121,7 @@ const setUp = () => {
   const trainBody = ['A train.', `Riders:\n- #11 at ${heads[11]}\n- #12 at ${heads[12]}`, `Left out, as they don't merge cleanly:\n- #15 at ${heads[15]}`].join(
     '\n\n',
   );
-  const fixture = (trainRun: ReturnType<typeof run>) => {
+  const fixture = (trainRun: ReturnType<typeof run>, more: (dir: string, repo: string) => void = () => undefined) => {
     const dir = mkdtempSync(path.join(tmpdir(), 'tf-system-fixture-'));
     const repo = `repos/${REPO}`;
     write(dir, `${repo}/pulls.json`, [
@@ -144,6 +144,7 @@ const setUp = () => {
     write(dir, 'graphql#PullRequestDetails.json', { data: { repository: details } });
     write(dir, `${repo}/actions/workflows/train-tests.yml/runs?head_sha=${train}.json`, trainRun);
     write(dir, `${repo}/actions/workflows/train-tests.yml/runs?head_sha=${fix}.json`, run(fix, 'completed', 'failure'));
+    more(dir, repo);
     return dir;
   };
   return { cwd, train, fixture };
@@ -172,7 +173,7 @@ test('The system tab shows each train as a lane of the pull requests riding it, 
   expect(await page.locator('nav.pages a[aria-current="page"]').textContent()).toBe('system');
 
   expect(await page.locator('section.lane').evaluateAll(lanes => lanes.map(each => (each as HTMLElement).dataset.branch))).toEqual(['train', 'split-19-a']);
-  expect(await lane(page, 'train').locator('.state').textContent()).toBe('testing');
+  expect(await lane(page, 'train').getAttribute('data-state')).toBe('testing');
   expect(await cells(lane(page, 'train'))).toEqual(['#11', '#12']);
   expect(await lane(page, 'train').locator('li.cell', { hasText: '#11' }).locator('.title').textContent()).toBe('Add the first rider');
   // Its branch is issue-11, so its circle links issue #11 too (#2213).
@@ -198,4 +199,48 @@ test('The system tab shows each train as a lane of the pull requests riding it, 
 
   proxyEnv(fixture(run(train, 'completed', 'success')), log);
   await lane(page, 'train').locator('.state', { hasText: 'passed' }).waitFor({ timeout: WAIT_MS });
+}, 90_000);
+
+/**
+ * A train's header says what its run is doing now, read from the run's job steps and its progress check (#1025), in
+ * place of a bare "Train tests testing" (#2574).
+ */
+test('A train whose run is in its specs shows the step and the specs count, with no "Train tests" label', async () => {
+  const { cwd, train, fixture } = setUp();
+  const { log } = await proxyRequests();
+  const id = Number.parseInt(train.slice(0, 6), 16);
+  const progress = (dir: string, repo: string) => {
+    write(dir, `${repo}/actions/runs/${id}/jobs.json`, {
+      total_count: 1,
+      jobs: [
+        {
+          id: 7,
+          name: 'Train tests',
+          status: 'in_progress',
+          conclusion: null,
+          started_at: '2026-12-01T00:01:00Z',
+          completed_at: null,
+          steps: [
+            { name: 'Set up job', number: 1, status: 'completed', conclusion: 'success' },
+            { name: 'Specs', number: 2, status: 'in_progress', conclusion: null },
+            { name: 'Timing budgets', number: 3, status: 'queued', conclusion: null },
+          ],
+        },
+      ],
+    });
+    write(dir, `${repo}/commits/${train}/check-runs.json`, {
+      total_count: 1,
+      check_runs: [{ id: 8, name: 'tests progress', status: 'in_progress', conclusion: null, output: { title: '312/545', summary: '' } }],
+    });
+  };
+  const env = startLoop(cwd, { ...process.env, ...proxyEnv(fixture(run(train, 'in_progress', null), progress), log), GH_TOKEN: 'gho_review' });
+  const url = await serve(cwd, env);
+  const page = await browser.newPage();
+  onTestFinished(() => page.close());
+  await page.goto(url);
+
+  await page.locator('nav.pages').getByRole('link', { name: 'system', exact: true }).click();
+  const header = lane(page, 'train').locator('header');
+  await header.locator('.state', { hasText: 'running specs, 312 of 545' }).waitFor({ timeout: WAIT_MS });
+  expect(await header.textContent()).not.toContain('Train tests');
 }, 90_000);

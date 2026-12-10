@@ -65,28 +65,16 @@
     grid-area: queued;
   }
 
-  /* A goal line the queue and trains move toward (#2628), coloured by main's state. */
+  /* A goal line the queue and trains move toward (#2628): green while main passes or tests run, red otherwise (#2630). */
   .main {
     grid-area: main;
     align-self: stretch;
     box-sizing: border-box;
-    border-inline-start: 4px solid var(--rule);
+    border-inline-start: 4px solid rgb(255 90 90);
   }
 
   .main[data-tone="green"] {
     border-inline-start-color: rgb(80 200 120);
-  }
-
-  .main[data-tone="red"] {
-    border-inline-start-color: rgb(255 90 90);
-  }
-
-  .main[data-tone="orange"] {
-    border-inline-start-color: rgb(255 181 71);
-  }
-
-  .main[data-tone="blue"] {
-    border-inline-start-color: rgb(167 150 255);
   }
 
   .lane header {
@@ -179,7 +167,7 @@
     padding: 0;
   }
 
-  /* A circle: its issue's number over its pull request's, split by a line across the middle (#2213). */
+  /* A circle: its issue's number, large, over a small PR button (#2213, #2571). */
   .cell {
     position: relative;
     display: grid;
@@ -194,25 +182,21 @@
   }
 
   .cell.paired {
-    grid-template-rows: 1fr 1fr;
-  }
-
-  .cell.paired::before {
-    position: absolute;
-    inset-block-start: 50%;
-    inset-inline: 0.35rem;
-    border-block-start: 1px solid var(--rule);
-    content: "";
+    grid-template-rows: 1fr auto;
+    padding-block: 0.6rem 0.45rem;
   }
 
   .cell.paired .issue {
-    align-self: end;
-    padding-block-end: 0.15rem;
+    align-self: center;
+    font-size: 0.9rem;
   }
 
   .cell.paired .pull {
-    align-self: start;
-    padding-block-start: 0.15rem;
+    padding-inline: 0.3rem;
+    border: 1px solid var(--rule);
+    border-radius: 0.25rem;
+    font-size: 0.55rem;
+    line-height: 1.4;
   }
 
   .cell a {
