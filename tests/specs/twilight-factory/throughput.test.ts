@@ -82,3 +82,37 @@ test('tf throughput counts each pull request a train lands as one merge', async 
     [8, 6],
   ]);
 });
+
+/**
+ * Every kind of train lands its pull requests the same way: another regular train (`train-2`), a failed train's half
+ * (`split-<PR>-a`), a fork (`fork-<N>`) and the old `train-fix-<N>`. The last three merge with `Fix train:` and no branch.
+ * Throughput counts each pull request on them, not the train (#2723).
+ */
+test('tf throughput counts the pull requests every kind of train lands', async () => {
+  const cwd = gitRepo();
+  const at = '2026-12-07T10:00:00Z';
+  const env = { ...process.env, GIT_AUTHOR_DATE: at, GIT_COMMITTER_DATE: at };
+  const git = (...args: string[]) => execFileSync('git', ['-c', 'user.name=tf', '-c', 'user.email=tf@example.com', ...args], { cwd, env, stdio: 'ignore' });
+  const trains: [string, string, number, string][] = [
+    ['train-2', 'Train: pull request #7 from issue-5', 20, 'issue-5'],
+    ['split-40-a', 'Fix train: pull request #8', 21, 'issue-6'],
+    ['fork-41', 'Fix train: pull request #9', 22, 'issue-7'],
+    ['train-fix-42', 'Fix train: pull request #10', 23, 'issue-8'],
+  ];
+  for (const [train, message, pullRequest, branch] of trains) {
+    git('checkout', '-q', '-b', branch, 'main');
+    writeFileSync(path.join(cwd, `${branch}.txt`), 'line\n');
+    git('add', '.');
+    git('commit', '-q', '-m', branch);
+    git('checkout', '-q', '-b', train, 'main');
+    git('merge', '-q', '--no-ff', '-m', message, branch);
+    git('checkout', '-q', 'main');
+    git('merge', '-q', '--no-ff', '-m', `Merge pull request #${pullRequest} from thekevinbot/${train}`, train);
+  }
+  git('update-ref', 'refs/remotes/origin/main', 'HEAD');
+
+  const report = JSON.parse(await throughput(cwd, '--since', '2026-12-07', '--json'));
+
+  expect(report.days).toMatchObject([{ day: '2026-12-07', merges: 4, lines: 4 }]);
+  expect(report.merges.map(({ pullRequest }: { pullRequest: number }) => pullRequest)).toEqual([7, 8, 9, 10]);
+});
