@@ -1,6 +1,6 @@
 import type { ChildProcess } from 'node:child_process';
 import { once } from 'node:events';
-import { existsSync, readdirSync, readFileSync, readlinkSync } from 'node:fs';
+import { readdirSync, readFileSync, readlinkSync } from 'node:fs';
 import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 
@@ -13,10 +13,19 @@ const link = (file: string) => {
   }
 };
 
+// A process that is exiting refuses its fd folder (EACCES), and holds no reads by then.
+const fdsOf = (pid: number) => {
+  try {
+    return readdirSync(`/proc/${pid}/fd`);
+  } catch {
+    return [];
+  }
+};
+
 // A read the loop took is a connected socket of its on a path in `sockets`. The spec image has no `ss`, so this reads /proc.
 const holdsReads = (pid: number, sockets: string) => {
   const fds = `/proc/${pid}/fd`;
-  const inodes = new Set((existsSync(fds) ? readdirSync(fds) : []).map(fd => /^socket:\[(?<inode>\d+)\]$/.exec(link(path.join(fds, fd)))?.groups?.inode));
+  const inodes = new Set(fdsOf(pid).map(fd => /^socket:\[(?<inode>\d+)\]$/.exec(link(path.join(fds, fd)))?.groups?.inode));
   return readFileSync('/proc/net/unix', 'utf8')
     .split('\n')
     .map(line => line.trim().split(/\s+/))

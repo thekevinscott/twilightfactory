@@ -223,11 +223,15 @@ const startLoop = <Env extends Record<string, string | undefined>>(cwd: string, 
   spawnSync('sh', ['-c', wait, 'sh', sockets]);
   // The loop reads the state only when its own hourly watch sees GitHub change, and a screen's read sends nothing
   // (#1391). So a spec that changes GitHub starts a new loop, which reads the fixture the spec switched to. The old one
-  // is paused while the new one starts, or it could take the socket back from it (#1635, #2298). Then it answers the
-  // reads it already took, such as the mod's, and exits; the returned promise settles once it has (#2301).
+  // is paused while the new one starts, or it could take the socket back from it (#1635, #2298). So is any older loop
+  // still answering its last reads: one left running finds the socket missing and takes it (#2431). Then the old one
+  // answers the reads it already took, such as the mod's, and exits; the returned promise settles once it has (#2301).
   const restart = () => {
     const old = running.at(-1);
-    old?.kill('SIGSTOP');
+    const live = running.filter(loop => loop.exitCode === null && loop.signalCode === null);
+    for (const loop of live) {
+      loop.kill('SIGSTOP');
+    }
     for (const file of readdirSync(sockets)) {
       if (file.endsWith('.sock')) {
         rmSync(path.join(sockets, file));
@@ -235,7 +239,9 @@ const startLoop = <Env extends Record<string, string | undefined>>(cwd: string, 
     }
     running.push(begin());
     spawnSync('sh', ['-c', wait, 'sh', sockets]);
-    old?.kill('SIGCONT');
+    for (const loop of live) {
+      loop.kill('SIGCONT');
+    }
     return old === undefined ? Promise.resolve() : retire(old, sockets);
   };
   restarts.set(spec.id, restart);
