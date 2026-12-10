@@ -1,7 +1,7 @@
 import * as gh from 'twilight-gh';
 import { branchIssue } from './agent-worktree.js';
 import { type Input, readState } from './current-state.js';
-import { FIX_TRAIN_PREFIX, fixTrainState } from './fix-train.js';
+import { fixTrainState } from './fix-train.js';
 import { fixTrainInput } from './fix-train-input.js';
 import { mainLabel, type Tone } from './main-label.js';
 import { leftOutHeads } from './train.js';
@@ -44,7 +44,8 @@ const mainState = (github: GitHub, repo: string, main: Input | undefined, trains
     () => undefined,
   );
 
-const laneOrder = (branch: string) => (branch === TRAIN_BRANCH ? -1 : Number(branch.slice(FIX_TRAIN_PREFIX.length)) || 0);
+// The regular train first, then the others by pull request.
+const laneOrder = ({ head, number }: gh.OpenPull) => (head === TRAIN_BRANCH ? -1 : number);
 
 export const systemView = async (
   cwd: string,
@@ -81,7 +82,7 @@ export const systemView = async (
     ...more,
   });
   const feeders = pulls.filter(isFeeder);
-  const trains = pulls.filter(isTrain).toSorted((a, b) => laneOrder(a.head) - laneOrder(b.head));
+  const trains = pulls.filter(isTrain).toSorted((a, b) => laneOrder(a) - laneOrder(b));
   const riding = new Set<number>();
   const lanes: SystemLane[] = [];
   for (const open of trains) {
@@ -125,7 +126,7 @@ export const systemView = async (
       return 'left out of the last build';
     }
     if (!regular.has(pull.number)) {
-      return 'held by a fix train';
+      return 'held off the train';
     }
     return 'waiting for the next train';
   };

@@ -1,5 +1,6 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
+import { FIX_TRAIN_GLOBS, isFixTrainBranch } from './fix-train.js';
 
 export interface TrainPull {
   number: number;
@@ -21,7 +22,9 @@ const merges = (cwd: string, head: string, onto: string) =>
 // merge (#2234). Read from git each time, so the fix train carries no record of it (#2270). Reads origin's refs as last
 // fetched; the caller fetches.
 export const regularTrainPulls = async (cwd: string, pulls: TrainPull[]): Promise<number[]> => {
-  const fixTrains = lines(await git(cwd, 'for-each-ref', '--format=%(refname)', 'refs/remotes/origin/train-fix-*'));
+  const fixTrains = lines(await git(cwd, 'for-each-ref', '--format=%(refname)', ...FIX_TRAIN_GLOBS.map(glob => `refs/remotes/origin/${glob}`))).filter(ref =>
+    isFixTrainBranch(ref.slice('refs/remotes/origin/'.length)),
+  );
   const suspect = new Set(fixTrains.length > 0 ? lines(await git(cwd, 'rev-list', ...fixTrains, '--not', 'refs/remotes/origin/main')) : []);
   if (suspect.size === 0) {
     return pulls.map(pull => pull.number);
