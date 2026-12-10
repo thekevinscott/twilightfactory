@@ -2,6 +2,7 @@ import { EventEmitter } from 'node:events';
 import { closeSync, fstatSync, mkdirSync, openSync, statSync, watch } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import path from 'node:path';
+import { runningSubagents, subagentTurns } from './session-agents.js';
 import { lastLineEnd, NEWLINE, readAt, recentTurns, type Turn, turnsIn } from './session-transcript.js';
 
 // The review site's chat is the Claude Code session that runs tf's mod (#2172). Its transcript on disk is the chat:
@@ -75,6 +76,26 @@ const readBody = (req: IncomingMessage) =>
     req.on('error', reject);
   });
 
+// How often the chat looks again at the session's subagents.
+const AGENTS_MS = 1000;
+
+// Calls `write` with the session's running subagents, then again each time the list or an agent's activity changes,
+// until `stop` resolves. A poll: their folder may not exist until the first one starts.
+const followAgents = (transcript: string, write: (agents: unknown) => void, stop: Promise<unknown>) => {
+  let last: string | undefined;
+  const look = () => {
+    const agents = runningSubagents(transcript);
+    const now = JSON.stringify(agents);
+    if (now !== last) {
+      last = now;
+      write(agents);
+    }
+  };
+  const timer = setInterval(look, AGENTS_MS);
+  void stop.then(() => clearInterval(timer));
+  look();
+};
+
 const open = (res: ServerResponse) => !(res.destroyed || res.writableEnded);
 
 const json = (res: ServerResponse, status: number, body: unknown) => {
@@ -124,6 +145,7 @@ const stream = (res: ServerResponse, active: () => Promise<string | undefined>) 
       stopFollowing = resolve;
     });
     followTurns(transcript, turn => open(res) && res.write(`event: turn\ndata: ${JSON.stringify(turn)}\n\n`), stop);
+    followAgents(transcript, agents => open(res) && res.write(`event: agents\ndata: ${JSON.stringify(agents)}\n\n`), stop);
   };
   const onChange = () => void follow();
   bridged.on('change', onChange);
@@ -156,6 +178,16 @@ const earlier = async (res: ServerResponse, url: URL, active: () => Promise<stri
   }
 };
 
+// GET `/chat/agent?id=<id>`: the latest turns of one of the active session's subagents.
+const agent = async (res: ServerResponse, url: URL, active: () => Promise<string | undefined>) => {
+  const pid = await active().catch(() => undefined);
+  const transcript = pid === undefined ? undefined : bridges.get(pid)?.transcript;
+  if (transcript === undefined) {
+    return json(res, 409, { turns: [] });
+  }
+  return json(res, 200, { turns: subagentTurns(transcript, url.searchParams.get('id') ?? '') });
+};
+
 // POST `/chat` with `{ message }`: into the active session, as if Kevin typed it there.
 const send = async (req: IncomingMessage, res: ServerResponse, active: () => Promise<string | undefined>) => {
   const parsed = await readBody(req)
@@ -186,6 +218,10 @@ export const answerSessionChat = async (req: IncomingMessage, res: ServerRespons
   }
   if (method === 'GET' && url.pathname === '/chat/earlier') {
     await earlier(res, url, active);
+    return true;
+  }
+  if (method === 'GET' && url.pathname === '/chat/agent') {
+    await agent(res, url, active);
     return true;
   }
   if (method === 'POST' && url.pathname === '/chat') {

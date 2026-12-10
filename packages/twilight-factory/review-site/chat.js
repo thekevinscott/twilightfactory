@@ -1,3 +1,4 @@
+import { mountAgents } from './chat-agents.js';
 import { mountTurns } from './chat-turns.js';
 
 // The chat is the Claude Code session that runs tf's mod (#2172). tf's loop streams its transcript, so turns typed
@@ -28,12 +29,17 @@ export const mountChat = aside => {
   const box = form.querySelector('textarea');
   const send = form.querySelector('button');
   const turns = mountTurns(log);
+  const agents = mountAgents(aside.querySelector('.chat-agents'));
 
   // A browser shuts an EventSource for good on the 503 the review server answers while tf's loop restarts (#2265).
   const follow = () => {
     const transcript = new EventSource('/api/chat/stream');
-    transcript.addEventListener('reset', () => turns.reset());
+    transcript.addEventListener('reset', () => {
+      turns.reset();
+      agents.reset();
+    });
     transcript.addEventListener('turn', event => turns.add(JSON.parse(event.data)));
+    transcript.addEventListener('agents', event => agents.show(JSON.parse(event.data)));
     transcript.addEventListener('error', () => {
       if (transcript.readyState === EventSource.CLOSED) {
         setTimeout(follow, RETRY_MS);
