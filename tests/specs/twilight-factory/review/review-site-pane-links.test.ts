@@ -39,7 +39,7 @@ const serve = (cwd: string) => {
 const ISSUE_URL = 'https://github.com/o/r/issues/8';
 const RUN_URL = 'https://github.com/o/r/actions/runs/99';
 
-// A snapshot as tf's loop answers /state, with one pull request on an issue and a failure line that names two targets.
+// A snapshot as tf's loop answers /pane, with one pull request on an issue and a failure line that names two targets.
 const SNAPSHOT = {
   builtAt: new Date().toISOString(),
   main: { state: 'STOP', label: 'passing', tone: 'green' },
@@ -54,8 +54,10 @@ const openSite = async () => {
   const url = await serve(cwd);
   const page: Page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
   onTestFinished(() => page.close());
-  await page.route('**/api/state*', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(SNAPSHOT) }));
-  await page.goto(url);
+  await page.route('**/api/pane*', route =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ state: SNAPSHOT, settings: {}, agents: [] }) }),
+  );
+  await page.goto(new URL('mod/', url).href);
   return page;
 };
 
