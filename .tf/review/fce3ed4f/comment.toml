@@ -1,0 +1,9 @@
+target = "file"
+commit = "fa5f22ad"
+file = "packages/twilight-factory/review-site/card.js"
+line = 1
+column = 1
+level = 2
+comment = "Each review card now opens with a heading: the title of the pull request that merged the flag (#2586). Flagged because the issue asks for the title of the issue or pull request the flag came from, and the card only knows the pull request's title, read from its merge commit. A flag not merged yet falls back to its commit's subject, then to its source such as `issue #2447`. Check that the headings on the review page say what each card is about."
+source = "issue #2586"
+created = 2026-12-10T15:14:26Z
