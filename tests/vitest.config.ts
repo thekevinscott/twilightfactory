@@ -1,6 +1,5 @@
 import { fileURLToPath } from 'node:url';
 import { configDefaults, defineConfig, type ViteUserConfig } from 'vitest/config';
-import DurationSequencer from './duration-sequencer.ts';
 
 // SUITE=budget runs only the timing budgets in tests/budget, which need a runner to themselves (#268).
 const budget = process.env.SUITE === 'budget';
@@ -24,8 +23,6 @@ export default defineConfig({
     maxWorkers: '50%',
     // Longer than waitForStatus's 15s.
     testTimeout: 20_000,
-    // Shards by duration on main's last run, not by file count (#1590).
-    sequence: { sequencer: DurationSequencer },
     // One file at a time, so no launch competes with another for the CPU.
     ...(budget ? { fileParallelism: false } : {}),
   },
