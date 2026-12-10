@@ -1,0 +1,6 @@
+target = "pr"
+commit = "26d780d2"
+level = 2
+comment = "The review page now shows tf's status row (main's state, review, release, the robot and the gear) as a bar across the top of the page, with the chat and the right pane side by side below it (#2181). The bar stays put when the page scrolls, and the chat sits just under it. Flagged because two choices were made without you: the bar is only on the review page, since the files and system pages don't draw tf's pane at all yet, so switching to them drops the bar; and the settings and scheduled-agents views the robot and gear open still show in the right pane, under its issue list's notice, not in the top bar. Check that both feel right, and that the bar doesn't hide the top of a card when you scroll."
+source = "issue #2181"
+created = 2026-12-09T16:03:00Z

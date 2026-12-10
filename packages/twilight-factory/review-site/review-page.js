@@ -206,7 +206,7 @@ main.addEventListener('click', async event => {
   await load();
 });
 
-mountPane(document.querySelector('.mod-pane'));
+mountPane(document.querySelector('.mod-pane'), { statusCell: document.querySelector('.status-bar') });
 
 globalThis.addEventListener('tf:tab', event => {
   if (event.detail === 'review' && loaded) {
