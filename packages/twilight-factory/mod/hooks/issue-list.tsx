@@ -2,8 +2,9 @@ import { atom, read, update } from 'claude-code';
 import type { EngineInterface, UiPressArgument } from 'claude-code';
 
 import { DISCLOSURE_CELLS, LEAD_CELLS, lead } from './columns';
-import { TICK_MS, hex, spinFrame } from './fade';
-import { owns, startable } from './issue';
+import { TICK_MS, fadeColor, spinFrame } from './fade';
+import { startable } from './issue';
+import { markAtWork, owns, spins } from './live-marks';
 import { runJson } from './failure';
 import { cliPath } from './format';
 import { PANE, TITLE, cellOf, drawnKey, resize, session, treeRowKey } from './pane';
@@ -60,9 +61,6 @@ export async function resumeFading($: EngineInterface) {
   }
 }
 
-// The dot spins exactly while a live agent owns the issue or its pull request, whatever the row's emoji (#995).
-const spins = (live: Running[]) => (issue: Issue) =>
-  issue.state === 'open' && live.some(agent => [issue.number, ...(issue.pullRequests ?? [])].some(number => owns(number)(agent)));
 const anySpins = (live: Running[], issues: Issue[]): boolean => issues.some(issue => spins(live)(issue) || anySpins(live, issue.subIssues ?? []));
 
 // The clock runs while a dot spins, unless a spec pinned its frame.
@@ -91,16 +89,21 @@ const dotStyle = (issue: Issue, style: Style, live: Running[]): Style => {
   return issueDotStyle(issue, style);
 };
 
+// One that moved under an epic is still listed (#2248).
 const gone = (previous: Issue[], current: Issue[], known: Set<number>) => {
-  const still = new Set(current.map(({ number }) => number));
+  const still = new Set(current.flatMap(issue => [issue.number, ...(issue.subIssues ?? []).map(({ number }) => number)]));
   return previous.filter(({ number }) => !(still.has(number) || known.has(number)));
 };
 
 // Read before the open list drops them, so a row never shows without its status. A failed read counts as fixed (#914).
+// One still open, such as one iceboxed, gets no status and never fades (#2248).
 export async function closedStatuses($: EngineInterface, previous: Issue[], current: Issue[]) {
   const known = new Set((await read($, fading)).issues.map(({ issue }) => issue.number));
   const statusOf = async ({ number }: Issue) => {
     const { value } = await runJson<IssueDetail>($, ['node', cliPath($.plugin.root), 'issue', String(number), '--json']);
+    if (value?.state === 'open') {
+      return [number, 'OPEN'] as const;
+    }
     return [number, value?.stateReason === 'not_planned' ? 'CLOSED' : 'MERGED'] as const;
   };
   return new Map(await Promise.all(gone(previous, current, known).map(statusOf)));
@@ -112,26 +115,18 @@ export async function trackClosed($: EngineInterface, previous: Issue[], current
   const now = await $.clock.now();
   const { issues } = await update($, fading, last => {
     const left = gone(previous, current, new Set(last.issues.map(({ issue }) => issue.number)));
-    const closed = left.map(({ atWork: _, ...issue }) => ({
-      issue: { ...issue, state: 'closed' as const, status: statuses.get(issue.number) ?? 'MERGED' },
-      start: now,
-    }));
+    const closed = left
+      .filter(({ number }) => statuses.get(number) !== 'OPEN')
+      .map(({ atWork: _, ...issue }) => ({
+        issue: { ...issue, state: 'closed' as const, status: statuses.get(issue.number) ?? 'MERGED' },
+        start: now,
+      }));
     return { now, issues: [...last.issues, ...closed] };
   });
   if (issues.length > 0) {
     startTicking($);
   }
 }
-
-// An open issue or sub-issue with one of this session's agents at work on it shows a robot (#659, #682).
-// The mod starts each as `issue #N`.
-const atWork =
-  (live: Running[]) =>
-  (issue: Issue): Issue => {
-    const subIssues = issue.subIssues?.map(atWork(live));
-    const marked = subIssues ? { ...issue, subIssues } : issue;
-    return issue.state === 'open' && live.some(({ description }) => description === `issue #${issue.number}`) ? { ...marked, atWork: true as const } : marked;
-  };
 
 // Newest first, as tf state lists them, so a fading row keeps its place. A fading row wins over a lagging read that lists it open (#715).
 const listed = (issues: Issue[], faded: Fading) => {
@@ -239,10 +234,10 @@ export function issueRows(
     await $.ui.focus({ requestId: PANE, key: element }).catch(() => undefined);
   };
   const starts = new Map(faded.issues.map(({ issue, start }) => [issue.number, start]));
-  const rows = listed(shown.issues.map(atWork(live)), faded);
+  const rows = listed(shown.issues.map(markAtWork(live)), faded);
   const color = (issue: Issue) => {
     const start = starts.get(issue.number);
-    return start === undefined ? undefined : hex(Math.min(1, Math.max(0, 1 - (faded.now - start - session.hold) / session.duration)));
+    return start === undefined ? undefined : fadeColor(start, faded.now, session.hold, session.duration);
   };
   // The emoji and dot sit outside the button, so the focus ring paints only the text.
   const all = treeRows(rows, open, withClosed);

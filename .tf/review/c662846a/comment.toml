@@ -1,0 +1,9 @@
+target = "file"
+commit = "c83c037b"
+file = "tests/specs/twilight-factory/review/review-site-chat-scroll.test.ts"
+line = 88
+column = 1
+level = 2
+comment = "The chat scroll spec now waits two frames after scrolling the chat to the top before it notes the chat's height. It read that height before the chat redrew its top turns, which are shorter than the chat's guess, so the chat shrank and a new turn did not make it taller than the old reading. That failed this pull request's train and one of three tf test runs. Flagged because it changes an existing spec; its assertions are the same. The other train failure, tf-mod-no-footer, passed twice on Actions and this pull request does not touch the mod, so it was left alone. Check that neither spec fails on later trains."
+source = "pr #2243"
+created = 2026-12-09T23:03:54Z

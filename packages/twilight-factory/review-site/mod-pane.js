@@ -1,5 +1,4 @@
 import {
-  AT_WORK,
   closedToggleText,
   epicMark,
   hasPullRequest,
@@ -23,6 +22,7 @@ import {
   statusParts,
   treeRows,
 } from '../mod/hooks/pane-look.ts';
+import { markAtWork, spins } from '../mod/hooks/live-marks.ts';
 import { escapeHtml } from '/html.js';
 import { linkTo, repoUrl } from '/links.js';
 import { fadeColor, spinFrame } from '/pane-motion.js';
@@ -32,8 +32,9 @@ export { hasPullRequest } from '../mod/hooks/pane-look.ts';
 // tf's mod pane drawn from the loop's snapshot, as mod/hooks/status-row.tsx and issue-list.tsx draw it in the terminal
 // (#2103), with the labels, icons and colours of the module they share (#2124).
 
-// A theme name from the mod's Text props, as a class. A fading row's colour is drawn inline instead.
-const tone = ({ color, dimColor } = {}) => [color && !color.startsWith('#') ? `tone-${color}` : '', dimColor ? 'dim' : ''].filter(Boolean).join(' ');
+// The mod's Text style props, as classes. A fading row's colour is drawn inline instead.
+const tone = ({ color, dimColor, bold } = {}) =>
+  [color && !color.startsWith('#') ? `tone-${color}` : '', dimColor ? 'dim' : '', bold ? 'bold' : ''].filter(Boolean).join(' ');
 
 const fadeAttrs = ({ color, fade } = {}) => (fade === undefined ? '' : ` data-fade="${fade}" style="color: ${color}"`);
 
@@ -112,17 +113,12 @@ const prCell = (snapshot, issue, style, ring, key) => {
   return `<span class="${['pr', tone(cellStyle)].filter(Boolean).join(' ')}${ringClass(ring, prKey)}" data-ring="${prKey}">${inner}</span>`;
 };
 
-// The loop marks a row working only while its agent's process lives, so the row shows the robot and a spinning dot as
-// the mod's row does for a live agent (#2123).
-const working = issue => issue.state === 'open' && (issue.atWork === true || issue.status === 'WORKING');
+// The row's emoji, dot and dot colour follow the session's live agents, as the mod's do (#2123, #2144).
+const dotOf = (issue, now, live) => (spins(live)(issue) ? spinFrame(now) : issueDot(issue));
 
-const emojiOf = issue => (working(issue) ? AT_WORK : issueEmoji(issue));
+const dotStyle = (issue, style, live) => (spins(live)(issue) && !style.color ? { color: 'suggestion' } : issueDotStyle(issue, style));
 
-const dotOf = (issue, now) => (working(issue) ? spinFrame(now) : issueDot(issue));
-
-const dotStyle = (issue, style) => (working(issue) && !style.color ? { color: 'suggestion' } : issueDotStyle(issue, style));
-
-const issueRow = (snapshot, { issue, epic }, open, ring, fading, now) => {
+const issueRow = (snapshot, { issue, epic }, open, ring, fading, now, live) => {
   const start = fading.get(issue.number);
   const style = start === undefined ? { dimColor: issue.state === 'closed' } : { color: fadeColor(start, now), dimColor: false, fade: issue.number };
   const disclosureClass = ['plain', 'disclosure', tone(style)].filter(Boolean).join(' ');
@@ -136,7 +132,7 @@ const issueRow = (snapshot, { issue, epic }, open, ring, fading, now) => {
   return [
     `<div class="${rowClass}${ringClass(ring, key)}" data-number="${issue.number}" data-ring="${key}" tabindex="0">`,
     disclosure,
-    lead(emojiOf(issue), dotOf(issue, now), style, dotStyle(issue, style), working(issue)),
+    lead(issueEmoji(issue), dotOf(issue, now, live), style, dotStyle(issue, style, live), spins(live)(issue)),
     epic === undefined ? '' : `<span class="indent">${SUB_INDENT}</span>`,
     `<span class="text">${title}${note}</span>`,
     prCell(snapshot, issue, style, ring, key),
@@ -150,15 +146,15 @@ const listed = (issues, closed) => {
   return [...issues.filter(({ number }) => !fadingNow.has(number)), ...closed.map(({ issue }) => issue)];
 };
 
-export const issueList = (snapshot, open, withClosed, ring, closed = [], now = Date.now()) => {
+export const issueList = (snapshot, open, withClosed, ring, closed = [], now = Date.now(), live = []) => {
   const fading = new Map(closed.map(({ issue, start }) => [issue.number, start]));
-  const rows = listRows(listed(snapshot.issues ?? [], closed), open, withClosed);
+  const rows = listRows(listed((snapshot.issues ?? []).map(markAtWork(live)), closed), open, withClosed);
   if (rows.length === 0) {
     return '';
   }
   const header = `<div class="list-header"><span class="issue-header dim">${ISSUE_HEADER}</span><span class="pr-header dim">${PR_HEADER}</span></div>`;
   const body = rows.map(each =>
-    each.toggle ? closedToggle(each.issue, withClosed.has(each.issue.number), ring) : issueRow(snapshot, each, open, ring, fading, now),
+    each.toggle ? closedToggle(each.issue, withClosed.has(each.issue.number), ring) : issueRow(snapshot, each, open, ring, fading, now, live),
   );
   return `<hr class="rule" />${header}${body.join('')}`;
 };
