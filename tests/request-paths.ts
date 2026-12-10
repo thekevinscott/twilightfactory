@@ -30,6 +30,8 @@ export const plainReads: Record<string, number[]> = {
   'query IssuePullRequests': [1391, 1392],
   'query OpenPullRequestCloses': [1389, 1390, 1391],
   'query PullRequestDetails': [1387, 1391],
+  'query PullRequestRecord': [2694],
+  'query PullRequestRecords': [2694],
   'query RepositoryId': [1389],
 };
 

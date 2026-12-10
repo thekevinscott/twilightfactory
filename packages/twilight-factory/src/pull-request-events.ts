@@ -3,6 +3,7 @@ import { type ConflictReactions, conflictPass } from './conflicts.js';
 import { entity, listen } from './entity.js';
 import { githubRepo } from './github-repo.js';
 import { addHead, type PullRequestFacts } from './pull-request-facts.js';
+import { pullRequestFiles } from './pull-request-files.js';
 import { githubToken, type Verification } from './token.js';
 import { closedBranches, pullMain, sweepWorktrees } from './worktrees.js';
 
@@ -94,6 +95,7 @@ export const pullRequestEvents = async (
           onPullRequest(data.issue);
         }),
       );
+      stops.push(pullRequestFiles(events, github, repo, cwd, onError));
       if (facts) {
         stops.push(events.on('pull_request_head', ({ data }) => addHead(facts, data)));
       }

@@ -220,7 +220,8 @@
         "!packages/twilight-factory/src/agent-table.ts",
         "!packages/twilight-factory/src/review-files.ts",
         "!packages/twilight-factory/src/pi-database.ts",
-        "!packages/twilight-factory/src/transcripts.ts"
+        "!packages/twilight-factory/src/transcripts.ts",
+        "!packages/twilight-factory/src/pull-request-files.ts"
       ],
       "linter": {
         "rules": {
