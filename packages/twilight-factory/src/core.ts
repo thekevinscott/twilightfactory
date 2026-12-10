@@ -6,7 +6,7 @@ import { closeAgentTable } from './agent-table.js';
 import { entity, listen } from './entity.js';
 import { githubRepo } from './github-repo.js';
 import { issueMachines } from './issue-machines.js';
-import { boundedTick } from './main-tick-bound.js';
+import { boundedTick, trainTickMs } from './main-tick-bound.js';
 import { pullRequestEvents } from './pull-request-events.js';
 import { addComment, stopAgentEndWatches } from './pull-request-tick.js';
 import { pausedLine, unlessRateLimit } from './rate-limit.js';
@@ -178,14 +178,19 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
       }),
     ),
     train: entity(
-      whenSignedIn((token, repo) =>
-        trainTick({
-          cwd,
-          github: clientFor(token),
-          repo,
-          config,
-          onRulesError: unlessRateLimit(error => screen.notify(`tf: train rules: ${message(error)}`)),
-        }).catch(unlessRateLimit(error => screen.notify(`tf: train: ${message(error)}`))),
+      boundedTick(
+        whenSignedIn((token, repo) =>
+          trainTick({
+            cwd,
+            github: clientFor(token),
+            repo,
+            config,
+            onRulesError: unlessRateLimit(error => screen.notify(`tf: train rules: ${message(error)}`)),
+            onFixTrainError: error => screen.notify(`tf: train: ${message(error)}`),
+          }).catch(unlessRateLimit(error => screen.notify(`tf: train: ${message(error)}`))),
+        ),
+        seconds => screen.notify(`tf: train: tick did not finish in ${seconds}s`),
+        trainTickMs,
       ),
     ),
     // What a screen's state shows, read here so a screen's read sends nothing (#1391).

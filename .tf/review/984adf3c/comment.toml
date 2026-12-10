@@ -1,0 +1,15 @@
+target = "file"
+commit = "75ab9e4c"
+file = "packages/twilight-factory/src/live-agents.ts"
+line = 1
+column = 1
+level = 2
+comment = """
+The review site's pane now marks rows and offers start agent from the same agents the mod sees, so a row tf marks working with no agent of the session shows the yellow dot and offers start agent, and a pull request's agent spins its issue's dot (#2144). tf's loop reads them from the agents' state files, where the mod keeps each running subagent's session, and counts only the session that runs tf.
+
+Flagged because two corners were picked without you. The browser can't see an agent in the few seconds between the mod asking for it and the subagent starting, which the mod already shows as at work. And a pull request's agent is matched to its row by its worktree, so one working in a worktree not named after an issue spins no row in the browser. If either is wrong, a row in the browser shows activity a moment late or not at all.
+
+Check that a row with an agent at work looks the same in the browser and the terminal.
+"""
+source = "issue #2144"
+created = 2026-12-09T17:29:53Z

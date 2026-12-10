@@ -8,7 +8,9 @@ import { loadConfig } from './config.js';
 import { githubRepo } from './github-repo.js';
 
 const MARK = 'x-tf-review';
-const FIRST_PORT = 41_000;
+// Below Linux's range for outgoing connections (32768 up), where a connection on a busy machine could already hold it
+// (#2442), and above the loop's ports (loop-port.ts).
+const FIRST_PORT = 30_000;
 const PORTS = 1000;
 
 // The port comes from the checkout, so every session of one checkout finds the server another started.
@@ -28,20 +30,16 @@ const urlHost = (host: unknown) => {
   return host.includes(':') ? `[${host}]` : host;
 };
 
-const FILES_PAGE = /^\/files(?:\/|$)/;
-const SYSTEM_PAGE = /^\/system\/?$/;
+// The pane's tabs are one page, which reads its tab, and the files tab its path, from the URL (#2182).
+const TAB_PAGE = /^\/(?:mod\/?|system\/?|files(?:\/.*)?)$/;
 
-// Every `/files/<path>` is the one file browser page, which reads its path from the URL.
 const filesPage: Plugin = {
   name: 'tf-files-page',
   configureServer(server) {
     server.middlewares.use((req: IncomingMessage, _res: ServerResponse, next: () => void) => {
       const { pathname } = new URL(req.url ?? '/', 'http://tf');
-      if (FILES_PAGE.test(pathname)) {
-        req.url = '/files.html';
-      }
-      if (SYSTEM_PAGE.test(pathname)) {
-        req.url = '/system.html';
+      if (TAB_PAGE.test(pathname)) {
+        req.url = '/index.html';
       }
       next();
     });
