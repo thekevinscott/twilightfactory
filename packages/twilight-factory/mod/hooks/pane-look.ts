@@ -33,7 +33,7 @@ export const FAILED: Record<Failure, string> = {
 
 const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
 
-// Elapsed against the last green run's duration; job counts sit still and then jump, as the shards finish together (#1023).
+// Elapsed against the last green run's duration; job counts sit still and then jump, as the jobs finish together (#1023).
 const runElapsed = ({ started, typical }: Main) => {
   const elapsed = (Date.now() - Date.parse(started ?? '')) / 1000;
   if (!(elapsed >= 0)) {
