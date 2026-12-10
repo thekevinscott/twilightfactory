@@ -68,12 +68,9 @@ const stepDoing = (step: string, progress: gh.TestsProgress | undefined) => {
   return step.startsWith('Post ') || step === 'Complete job' ? 'finishing' : 'setting up';
 };
 
-// Read with the held client: the train tick reads the same jobs and progress check each tick.
-const doing = async (github: GitHub, repo: string, run: gh.Run): Promise<{ doing: string; runUrl: string }> => {
-  const [jobs, progress] = await Promise.all([
-    gh.runJobs(github, repo, run.id).catch(() => []),
-    gh.testsProgress(github, repo, run.headSha).catch(() => undefined),
-  ]);
+// From gh's train watch, so the tab sends no read of its own (#2595).
+const doing = (run: gh.Run, activity: gh.TrainRun | undefined): { doing: string; runUrl: string } => {
+  const { jobs = [], progress } = activity ?? {};
   const job = jobs.find(({ status }) => status === 'in_progress');
   const step = job?.steps.find(({ status }) => status === 'in_progress')?.name;
   let now = 'running';
@@ -89,11 +86,11 @@ const doing = async (github: GitHub, repo: string, run: gh.Run): Promise<{ doing
 };
 
 // A running run's step and its job, else the run that ended, when there is one.
-const activity = async (github: GitHub, repo: string, found: gh.Run | null, run: keyof typeof STATES) => {
+const runActivity = (found: gh.Run | null, run: keyof typeof STATES, trainRun: (runId: number) => gh.TrainRun | undefined) => {
   if (!found) {
     return {};
   }
-  return run === 'running' ? doing(github, repo, found) : { runUrl: found.url };
+  return run === 'running' ? doing(found, trainRun(found.id)) : { runUrl: found.url };
 };
 
 // The regular train first, then the others by pull request.
@@ -105,6 +102,7 @@ export const systemView = async (
   repo: string,
   main?: Input,
   held: GitHub = github,
+  trainRun: (runId: number) => gh.TrainRun | undefined = () => undefined,
 ): Promise<{ lanes: SystemLane[]; apart: SystemCell[]; main?: SystemMain }> => {
   const health = mainState(github, repo, main);
   const listed = await gh.openPulls(github, repo);
@@ -156,7 +154,7 @@ export const systemView = async (
       number: open.number,
       url: open.url,
       state: STATES[run],
-      ...(await activity(github, repo, found, run)),
+      ...runActivity(found, run, trainRun),
       riders: feeders.filter(({ number }) => members.includes(number)).map(pull => cell(pull, culprit ? { culprit: true } : {})),
     });
   }
