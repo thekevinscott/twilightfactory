@@ -50,3 +50,30 @@ test('A suspect left out of a fix-train rebuild for conflicting stays off the re
   fixture.listPulls(pulls(pushed, { number: 41, ref: 'train-fix-12', sha: rebuilt, autoMerge: true }));
   await expect.poll(() => contains(origin, pushed, 'refs/heads/train'), { timeout: 30_000 }).toBe(true);
 }, 120_000);
+
+/**
+ * A rebuild that leaves a suspect out writes no record of it on the fix train (#2270). The regular train derives the
+ * dropped suspect from git instead, so no bookkeeping commit lands on main with the fix train.
+ */
+test('A fix-train rebuild that leaves a suspect out adds no commit beyond its merges', async () => {
+  const { origin, author, checkout, heads } = repos([12, 15]);
+  const fixTrain = buildBranch(author, 'train-fix-12', [12, 15], heads);
+  const fixture = github([
+    feeder(12, heads[12] ?? ''),
+    feeder(15, heads[15] ?? ''),
+    { number: 41, ref: 'train-fix-12', sha: fixTrain, autoMerge: true, conflicting: true },
+  ]);
+  fixture.runs(fixTrain, trainRun(9, fixTrain, 'success'));
+  writeFileSync(path.join(author, 'pull-12.txt'), 'from main\n');
+  git(author, 'add', 'pull-12.txt');
+  git(author, 'commit', '-q', '-m', 'from main');
+  git(author, 'push', '-q', 'origin', 'HEAD:refs/heads/main');
+  const main = git(author, 'rev-parse', 'HEAD');
+  fixture.mainHead(main);
+
+  await runLoop(checkout, fixture.dir);
+  await expect.poll(() => contains(origin, main, 'refs/heads/train-fix-12'), { timeout: 30_000 }).toBe(true);
+  expect(git(origin, 'log', '--format=%s', '--first-parent', 'refs/heads/train-fix-12', '--not', 'refs/heads/main').split('\n')).toEqual([
+    'Fix train: pull request #15',
+  ]);
+}, 120_000);

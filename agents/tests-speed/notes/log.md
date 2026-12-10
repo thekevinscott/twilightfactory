@@ -21,3 +21,10 @@ Runs read: 48210510107, 48203208065 (green), 48208624617, 48199708222, 481990078
 - Filed: each job loads the fully cached test image via buildx, 25-45s per job (buildx boot 4-15s, layer pull 9-22s, tarball into docker 9-17s).
 - Pre-vitest setup per shard is 80-100s: image ~35s, cache restores ~10s, install in container ~18s, progress step + run.sh ~10s.
 - Slowest files: dispatch.test.ts 44-54s (cap test 14s, "a again" 9s; same as 12-07), worktrees.test.ts 35-55s (22 tests at 1.3-2.2s, each starts tf). Next: read worktrees.test.ts for tests that could call the cleanup function instead of starting tf.
+
+## 2026-12-09 (second pass)
+
+Same five runs as the first pass; nothing new to measure.
+
+- Dropped lead: worktrees.test.ts (22 tests, 35-52s; each test 1.3-3.4s, uniform). Calling the cleanup function instead of starting tf breaks the black-box spec rule (#2367), so it is not a valid finding. The per-test cost is tf start-up plus one sweep; the lever is start-up itself, which the budget spec tracks.
+- Possible later lead: test.concurrent inside files whose tests each use their own tmp repo (worktrees.test.ts qualifies). No spec uses it today. Shards are balanced by duration, so the gain is unclear without a measured run; don't file on a guess.
