@@ -1,6 +1,9 @@
 import * as gh from 'twilight-gh';
+import { branchIssue } from './agent-worktree.js';
+import { type Input, readState } from './current-state.js';
 import { FIX_TRAIN_PREFIX, fixTrainState } from './fix-train.js';
 import { fixTrainInput } from './fix-train-input.js';
+import { mainLabel, type Tone } from './main-label.js';
 import { leftOutHeads } from './train.js';
 import { hasRef, isFeeder, isTrain, membersOf, TRAIN_BRANCH } from './train-refs.js';
 import { regularTrainPulls } from './train-suspects.js';
@@ -16,6 +19,7 @@ export interface SystemCell {
   number: number;
   title: string;
   url: string;
+  issue?: { number: number; url: string };
   culprit?: true;
   reason?: string;
 }
@@ -28,9 +32,28 @@ export interface SystemLane {
   riders: SystemCell[];
 }
 
+export interface SystemMain {
+  label: string;
+  tone?: Tone;
+}
+
+// Main's state as the pane shows it (#2408); a failed read leaves the card without one.
+const mainState = (github: GitHub, repo: string, main: Input | undefined, trains: boolean): Promise<SystemMain | undefined> =>
+  readState(github, repo, main, trains).then(
+    ({ run: _run, ...state }) => mainLabel(state),
+    () => undefined,
+  );
+
 const laneOrder = (branch: string) => (branch === TRAIN_BRANCH ? -1 : Number(branch.slice(FIX_TRAIN_PREFIX.length)) || 0);
 
-export const systemView = async (cwd: string, github: GitHub, repo: string): Promise<{ lanes: SystemLane[]; apart: SystemCell[] }> => {
+export const systemView = async (
+  cwd: string,
+  github: GitHub,
+  repo: string,
+  main?: Input,
+  underTrains = false,
+): Promise<{ lanes: SystemLane[]; apart: SystemCell[]; main?: SystemMain }> => {
+  const health = mainState(github, repo, main, underTrains);
   const listed = await gh.openPulls(github, repo);
   // In GitHub's order, as tf's state read asks, so the held client answers it.
   const details = new Map(
@@ -45,10 +68,16 @@ export const systemView = async (cwd: string, github: GitHub, repo: string): Pro
     ).map(detail => [detail.number, detail]),
   );
   const pulls = listed.toSorted((a, b) => a.number - b.number);
+  // Its issue by tf's issue-<N> branch (#701), else the first one it closes (#2213).
+  const issueOf = (pull: gh.OpenPull) => {
+    const number = branchIssue(pull.head) ?? details.get(pull.number)?.closes[0];
+    return number ? { issue: { number, url: pull.url.replace(/\/pull\/\d+$/, `/issues/${number}`) } } : {};
+  };
   const cell = (pull: gh.OpenPull, more: Pick<SystemCell, 'culprit' | 'reason'> = {}): SystemCell => ({
     number: pull.number,
     title: details.get(pull.number)?.title ?? '',
     url: pull.url,
+    ...issueOf(pull),
     ...more,
   });
   const feeders = pulls.filter(isFeeder);
@@ -101,5 +130,6 @@ export const systemView = async (cwd: string, github: GitHub, repo: string): Pro
     return 'waiting for the next train';
   };
   const apart = pulls.filter(pull => !(isTrain(pull) || riding.has(pull.number))).map(pull => cell(pull, { reason: reason(pull) }));
-  return { lanes, apart };
+  const shown = await health;
+  return { lanes, apart, ...(shown ? { main: shown } : {}) };
 };

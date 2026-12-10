@@ -11,12 +11,13 @@ import { mountToasts } from '/pane-toasts.js';
 import { releaseButton } from '/pane-release.js';
 import { FADE_MS, fadeColor, HOLD_MS, readPane, spinDots, ticker } from '/pane-motion.js';
 
-// Polls tf's snapshot into `section` and gives it the mod pane's keys (#2104): Up from the chat's empty prompt takes them, Escape gives them back. A click
-// rings a row, as in the mod (#2245). Enter opens its issue in place of the list, and back or Escape returns to the list with that row ringed (#2119). The
-// command bar's buttons do the ringed row's keys. The ring and the open epics live in this page alone, as the pane keeps them in its session. The robot and
-// gear's views sit outside what a poll redraws, and the keys leave their inputs alone. A row that just closed stays a moment and fades, as the mod keeps its
-// fade (#2123). / searches the list, the status button opens the run menu, and tf speaks in toasts (#2109). Toggles at the top right swap in the issue graph (#2171).
-export const mountPane = (section, { pollMs = 3000 } = {}) => {
+// Polls tf's snapshot into `section`, and its status row into `statusCell`, the page's top row (#2181). The section gets the mod pane's keys (#2104): Up from
+// the chat's empty prompt takes them, Escape gives them back. A click rings a row, as in the mod (#2245). Enter opens its issue in place of the list, as the
+// mod's issue view takes over its pane, and back or Escape returns to the list with that row ringed (#2119). The command bar's buttons do the ringed row's
+// keys. The ring and the open epics live in this page alone, as the pane keeps them in its session. The robot and gear open their views outside what a poll
+// redraws, and the keys leave those views' inputs alone. A row that just closed stays a moment and fades, as the mod keeps its fade (#2123). / searches the
+// list, the status button opens the run menu, and what tf says shows as toasts (#2109). Toggles at the top right swap in the issue graph (#2171).
+export const mountPane = (section, { statusCell, pollMs = 3000 }) => {
   const open = new Set();
   const withClosed = new Set();
   const chat = document.querySelector('.chat');
@@ -27,18 +28,17 @@ export const mountPane = (section, { pollMs = 3000 } = {}) => {
   let justClosed = [];
   section.tabIndex = -1;
   section.innerHTML = [
-    '<div class="pane-status"></div>',
     '<div class="pane-toasts dim" aria-live="polite"></div>',
     '<div class="pane-popover" hidden></div>',
     '<form class="pane-search" hidden><label>Search <input name="search" autocomplete="off" /></label></form>',
     '<div class="pane-list"></div>',
   ].join('');
-  const [row, toasts, popover, search, list] = section.children;
+  const [toasts, popover, search, list] = section.children;
   let views;
   const put = htmlWriter();
   let finder;
   const tell = mountToasts(toasts);
-  const release = releaseButton({ row, offered: () => snapshot.release, changed: () => draw(), tell });
+  const release = releaseButton({ row: statusCell, offered: () => snapshot.release, changed: () => draw(), tell });
   const kept = issues => finder?.kept(issues) ?? issues;
   const visible = () => ({ ...snapshot, issues: kept(snapshot.issues ?? []) });
   const fading = () => justClosed.filter(({ issue }) => kept([issue]).length > 0);
@@ -77,7 +77,7 @@ export const mountPane = (section, { pollMs = 3000 } = {}) => {
     shown.paint(html => put(list, html), list, snapshot.issues ?? [], live);
   };
   const draw = () => {
-    put(row, statusRow(snapshot, views?.opened(), ring, release.releasing()));
+    put(statusCell, statusRow(snapshot, views?.opened(), ring, release.releasing()));
     hideWhen(search, !finder?.showing() || shown.opened() !== undefined);
     drawList();
     ticking(justClosed.length > 0 || section.querySelector('[data-spin]') !== null);
@@ -242,7 +242,7 @@ export const mountPane = (section, { pollMs = 3000 } = {}) => {
     event.preventDefault();
     section.focus({ preventScroll: true });
   });
-  row.addEventListener('click', event => {
+  statusCell.addEventListener('click', event => {
     const view = event.target.closest('[aria-expanded], [data-action="status"]');
     if (view) {
       views.select(view.dataset.action === 'status' ? 'menu' : view.dataset.action);

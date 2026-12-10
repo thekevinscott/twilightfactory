@@ -6,6 +6,7 @@ import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
 import { expect, vi } from 'vitest';
 import { isGithubWrite, startReadOnly } from '../../claude-code.ts';
+import { pressUntil } from '../../press-until.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 
@@ -36,15 +37,6 @@ const until = (check: () => boolean) =>
     }
   });
 
-// Presses the key until the check holds, over the status row's other buttons on the way.
-const walk = async (term: Term, key: string, check: () => boolean) => {
-  for (let step = 0; step < 4 && !check(); step += 1) {
-    term.write(key);
-    await settle();
-  }
-  await until(check);
-};
-
 const ringHolds = (term: Term, pattern: RegExp) => () => ringed(term)().some(text => pattern.test(text));
 
 /**
@@ -58,7 +50,7 @@ test('A read-only session cuts no release when Kevin confirms one', async ({ ter
   await expect.poll(ringed(term)).toContainEqual(expect.stringMatching(/#91 /));
   term.write('\x1b[A');
   await until(ringHolds(term, /tests running \(plain\)/));
-  await walk(term, '\x1b[C', ringHolds(term, /^release due$/));
+  await pressUntil(term, '\x1b[C', ringHolds(term, /^release due$/));
   term.write('\r');
   await expectTerminal(term.getByText(/Release ccccccc as v\d{4}\.\d{2}\.\d{2}-ccccccc\?/)).toBeVisible();
   // The dialog takes no keys for a moment after it shows: Down until the ring leaves Release, then back up to it.
@@ -89,11 +81,11 @@ const pickInMenu = async (term: Term, items: RegExp[]) => {
   term.write('\x18');
   term.write('\t');
   await until(ringHolds(term, /#91 /));
-  await walk(term, '\x1b[A', ringHolds(term, /tests running \(plain\)/));
+  await pressUntil(term, '\x1b[A', ringHolds(term, /tests running \(plain\)/));
   term.write('\r');
   await expectTerminal(term.getByText('plain run')).toBeVisible();
   for (const item of items) {
-    await walk(term, '\x1b[B', ringHolds(term, item));
+    await pressUntil(term, '\x1b[B', ringHolds(term, item));
   }
   term.write('\r');
 };

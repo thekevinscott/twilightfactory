@@ -46,13 +46,14 @@ export const closedSince = async (previous, current, fading) => {
 };
 
 // One read of tf's snapshot, its body and the rows that closed since the last. A failed read keeps the last issues under
-// its error and has no body.
+// its error, which the error rows show as the mod's show its own failed reads (#2152), and has no body.
 export const readPane = async (snapshot, fading) => {
   const answer = await fetch('/api/pane').catch(() => undefined);
   const body = answer ? await answer.json().catch(() => undefined) : undefined;
   const state = body?.state;
   if (!(answer?.ok && state && !state.error)) {
-    return { snapshot: { issues: snapshot.issues, error: state?.error ?? body?.error ?? "tf isn't running" }, closed: [] };
+    const error = state?.error ?? body?.error ?? "tf isn't running";
+    return { snapshot: { issues: snapshot.issues, error, failureDetail: error }, closed: [] };
   }
   const closed = await closedSince(snapshot.error ? [] : (snapshot.issues ?? []), state.issues ?? [], fading);
   return { snapshot: state, closed, body };

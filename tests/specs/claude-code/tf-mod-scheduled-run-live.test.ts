@@ -10,6 +10,7 @@ import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
 import { expect, vi } from 'vitest';
 import { loopJournal, startClaude } from '../../claude-code.ts';
+import { pressUntil } from '../../press-until.ts';
 
 const COLS = 160;
 
@@ -100,19 +101,11 @@ test('Run now on a scheduled agent whose subagent is live says it is already run
   await until(ringHolds(term, /#91 /));
   term.write('\x1b[A');
   await until(ringHolds(term, /tests running \(plain\)$/));
-  for (let step = 0; step < 4 && !ringHolds(term, ROBOT_RING)(); step += 1) {
-    term.write('\x1b[C');
-    await settle();
-  }
-  await until(ringHolds(term, ROBOT_RING));
+  await pressUntil(term, '\x1b[C', ringHolds(term, ROBOT_RING), { timeout: 15_000 });
   term.write('\r');
   await expectTerminal(term.getByText('Esc close')).toBeVisible({ timeout: 15_000 });
   await expectTerminal(term.getByText(/qa +\d{4}-/)).toBeVisible({ timeout: 15_000 });
-  for (let step = 0; step < 4 && !ringHolds(term, /^qa\b/)(); step += 1) {
-    term.write('\x1b[B');
-    await settle();
-  }
-  await until(ringHolds(term, /^qa\b/));
+  await pressUntil(term, '\x1b[B', ringHolds(term, /^qa\b/), { timeout: 15_000 });
   term.write('\r');
   await expectTerminal(term.getByText('Run qa now?')).toBeVisible({ timeout: 15_000 });
   // The dialog takes no keys for a moment after it shows: Down until the ring leaves Run, then back up to it.

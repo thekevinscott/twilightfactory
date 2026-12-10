@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import * as gh from 'twilight-gh';
+import { stillCurrent } from './train-tick-scope.js';
 import { serially } from './worktrees.js';
 
 // Every train's one run: train-tests.yml on its pull request, which reports the required check (#1978).
@@ -18,6 +19,8 @@ export interface FixTrainInput {
   pulls: number[];
   // main's head is in the branch's history.
   current: boolean;
+  // GitHub says its pull request doesn't merge cleanly into main. Main moving alone rebuilds nothing (#2462).
+  conflicting?: boolean;
   // The newest tests run on the branch's head. Cancelled is neither passed nor failed (#2232).
   run: 'none' | 'running' | 'passed' | 'failed' | 'cancelled';
   // tf commented on its lone member after the failed run, as its agent's comment.md is posted.
@@ -26,20 +29,21 @@ export interface FixTrainInput {
   runnersFull?: boolean;
 }
 
-// WAIT covers a green one too: its pull request's auto-merge lands it. A failed one of one pull request stays the
-// culprit behind main until its agent answered, so main moving right after the failure retries nothing (#2231).
+// WAIT covers a green one too, behind main or not: its pull request's auto-merge lands it (#2462). A failed one of one
+// pull request stays the culprit behind main until its agent answered, so main moving right after the failure retries nothing (#2231).
 // REBUILD and SPLIT start train runs, so they wait while the runners are full (#2330). CULPRIT starts none.
-export const fixTrainState = ({ pulls, current, run, answered, runnersFull = false }: FixTrainInput): FixTrainState => {
+export const fixTrainState = ({ pulls, current, conflicting = false, run, answered, runnersFull = false }: FixTrainInput): FixTrainState => {
   if (run === 'failed' && pulls.length === 1 && (current || !answered)) {
     return 'CULPRIT';
   }
-  // A run in progress finishes even behind main: rebuilding would cancel it, and another fix train landing would throw
-  // away every other one's run (#2320). It is rebuilt once the run ends.
+  // A run in progress finishes, even on a conflict: rebuilding would cancel it (#2320).
   if (run === 'running') {
     return 'WAIT';
   }
-  // A cancelled run never passes the required check, so it is rebuilt to run again (#2232).
-  if (!current || run === 'cancelled') {
+  // A cancelled run never passes the required check, so it is rebuilt to run again (#2232). A lone culprit its agent
+  // answered is retried on the newer main (#2231).
+  const answeredCulprit = run === 'failed' && pulls.length === 1;
+  if (conflicting || run === 'cancelled' || answeredCulprit) {
     return runnersFull ? 'WAIT' : 'REBUILD';
   }
   if (run !== 'failed') {
@@ -60,8 +64,12 @@ export const FIX_TRAIN_PREFIX = 'train-fix-';
 
 export const fixTrainBranch = (pulls: number[]) => `${FIX_TRAIN_PREFIX}${Math.min(...pulls)}`;
 
-export const git = async (cwd: string, ...args: string[]) =>
-  (await promisify(execFile)('git', args, { cwd, env: { ...process.env, GIT_TERMINAL_PROMPT: '0' } })).stdout.trim();
+export const git = async (cwd: string, ...args: string[]) => {
+  if (args[0] === 'push') {
+    stillCurrent();
+  }
+  return (await promisify(execFile)('git', args, { cwd, env: { ...process.env, GIT_TERMINAL_PROMPT: '0' } })).stdout.trim();
+};
 
 const isAncestor = (cwd: string, ancestor: string, descendant: string) =>
   git(cwd, 'merge-base', '--is-ancestor', ancestor, descendant).then(

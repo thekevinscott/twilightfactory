@@ -1,0 +1,9 @@
+target = "file"
+commit = "e517520b"
+file = "packages/twilight-factory/mod/hooks/worker-guard.ts"
+line = 66
+column = 1
+level = 2
+comment = "The Claude Code session tf runs in can no longer `git push`. The mod refuses it the way it refuses tf's agents (#2515). It still runs `gh` and commits. Why: the session resolved a pull request's conflict and pushed it while tf's own agent worked the same worktree, and tf then left a 'nothing to say' comment on the pull request. Flagged because it is a guess at scope: the issue also asked for no `gh` writes and no commits in an agent's worktree, but the session files issues with `gh`, and an existing spec keeps `gh` in the main session. The session can still commit or merge in an agent's worktree, so that race is narrowed, not closed. In a downstream repo, a user who pushes from tf's session now gets refused. Check that this is the scope you want."
+source = "issue #2515"
+created = 2026-12-10T03:30:55Z

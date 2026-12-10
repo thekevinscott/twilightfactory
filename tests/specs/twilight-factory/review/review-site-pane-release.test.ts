@@ -1,7 +1,7 @@
 /**
  * The review site's mod pane cuts a release from its status row, as the mod does (#2252). Its "release due" button asks
  * Kevin to confirm with the mod's own question, then asks tf's loop to cut it and reads "releasing…" until the loop
- * answers. Before, the button drew but a click did nothing. The pane is the right column's `mod` tab, at `/mod/` (#2182).
+ * answers. Before, the button drew but a click did nothing. The pane is the right column's `mod` tab, at `/mod/` (#2182). The status row sits in the page's top row (#2181).
  */
 import { type ChildProcess, spawn } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
@@ -73,7 +73,7 @@ test('The review site cuts a release from the mod pane status row once confirmed
   });
   await page.goto(new URL('mod/', url).href);
 
-  const status = page.locator('section.pane[aria-label="tf"] .mod-pane .status-row');
+  const status = page.locator('header.status-bar .status-row');
   const release = status.locator('button', { hasText: /^releas/ });
   await status.locator('button', { hasText: 'release due' }).waitFor({ timeout: WAIT_MS });
   await release.click();
