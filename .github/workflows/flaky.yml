@@ -3,6 +3,7 @@ run-name: Flaky (${{ inputs.n || 10 }})
 
 # Runs the whole suite n times at one commit and reports the specs that both passed and failed (#1682).
 # tf dispatches it for the tests-flaky agent once a day when CI is quiet, and the agent reads the report (#2643).
+# tf cancels it when CI starts, and dispatches it again once CI is quiet (#2644).
 # Failed specs are never retried.
 on:
   workflow_dispatch:

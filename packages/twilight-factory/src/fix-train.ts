@@ -138,7 +138,8 @@ export const identity = async (cwd: string) =>
     ? []
     : ['-c', 'user.name=twilight factory', '-c', 'user.email=tf@localhost'];
 
-// Rebuilds the branch from main with each pull request's head; one that conflicts is left out. Returns what it built.
+// Rebuilds the branch from main with each pull request's head; one that conflicts is left out. Returns what it built; its members
+// are the ones merged (#2721).
 // An open fix train passes its own branch, so it keeps its pull request when its lowest member leaves (#2230).
 export const buildFixTrain = async (cwd: string, pulls: number[], branch: string): Promise<Build> => {
   const main = await fetchBranch(cwd, 'main');
@@ -193,12 +194,26 @@ const relistFixTrain = async (github: GitHub, repo: string, branch: string, body
   return open[0]?.number;
 };
 
-// Opens the branch's pull request into main with auto-merge on. Returns the number of its open pull request, if any.
-export const openFixTrain = async (github: GitHub, repo: string, branch: string, pulls: number[], why = 'split from a failed train') => {
-  const list = ascending(pulls)
+const whyOf = (branch: string) => {
+  if (branch.startsWith('fork-')) {
+    return 'forked off the train';
+  }
+  return /^train-\d+$/.test(branch) ? 'started while another train was testing' : 'split from a failed train';
+};
+
+const fixTrainBody = (branch: string, members: number[]) =>
+  `A train: main with these pull requests, ${whyOf(branch)}.\n\n${ascending(members)
     .map(pull => `- #${pull}`)
-    .join('\n');
-  const body = `A train: main with these pull requests, ${why}.\n\n${list}`;
+    .join('\n')}`;
+
+// A rebuild's pull request names the members it merged, not the ones it was asked for (#2721).
+export const relistRebuilt = async (github: GitHub, repo: string, number: number, branch: string, members: number[]) =>
+  gh.updatePullRequestBody(github, repo, number, fixTrainBody(branch, members));
+
+// Opens the branch's pull request into main with auto-merge on, listing the members its build merged (#2721). Returns
+// the number of its open pull request, if any.
+export const openFixTrain = async (github: GitHub, repo: string, branch: string, members: number[]) => {
+  const body = fixTrainBody(branch, members);
   const opened = await gh.openPullRequest(github, repo, { head: branch, base: 'main', title: trainTitle(branch), body }).catch((error: { status?: number }) => {
     if (error.status === 422) {
       return null;
@@ -224,10 +239,14 @@ export const startFixTrain = async (
   pulls: number[],
   onError: (error: Error) => void,
   origin: Origin,
-  why?: string,
 ) => {
   const built = await buildFixTrain(cwd, pulls, branch);
-  const number = await openFixTrain(github, repo, branch, pulls, why);
+  const number = await openFixTrain(
+    github,
+    repo,
+    branch,
+    built.members.map(({ pull_request }) => pull_request),
+  );
   if (number !== undefined) {
     recordTrain(cwd, branch, number, origin, built);
     return true;

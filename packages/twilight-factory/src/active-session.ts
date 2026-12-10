@@ -201,6 +201,13 @@ const addDispatch = (postsAt: Map<string, (url: URL) => Promise<object>>, dispat
   }
 };
 
+// The review site's state diagram reads one issue's machine (#2535).
+const addMachine = (readsAt: Map<string, (url: URL) => Promise<object>>, machine: LoopReads['machine']) => {
+  if (machine) {
+    readsAt.set('/machine', url => machine(Number(url.searchParams.get('number'))));
+  }
+};
+
 // `tf issue list` waits for the loop's first read, as `tf issue` does (#1667).
 const addIssues = (readsAt: Map<string, (url: URL) => Promise<object>>, reads?: LoopReads) => {
   const issues = reads?.issues;
@@ -235,6 +242,7 @@ export const serveActiveSession = (repo: string, reads?: LoopReads, { buildMs = 
   if (asked) {
     readsAt.set('/issue', url => asked(Number(url.searchParams.get('number'))));
   }
+  addMachine(readsAt, reads?.machine);
   addIssues(readsAt, reads);
   const param = (url: URL, name: string) => url.searchParams.get(name) ?? '';
   const prompt = reads?.prompt;
