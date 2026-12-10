@@ -40,6 +40,8 @@ test('An issue row shows its agent within a second of the start request and drop
   journal.write(`agent: start ${JSON.stringify({ kind: 'issue', number: 91, dir, stateFile })}`);
   await expect.poll(shown, { timeout: 20_000, interval: 50 }).toBe(true);
   expect(Date.now() - asked).toBeLessThan(BOUND_MS);
+  // The state file notes the ask under the session's pid, so the browser's pane shows the agent as soon (#2283).
+  expect(JSON.parse(readFileSync(stateFile, 'utf8'))).toMatchObject({ state: 'not-started', starting: expect.any(Number) });
 
   await vi.waitFor(() => expect(JSON.parse(readFileSync(stateFile, 'utf8'))).toMatchObject({ state: 'working', pid: expect.any(Number) }), { timeout: 20_000 });
   const stopped = Date.now();
