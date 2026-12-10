@@ -29,7 +29,7 @@ describe('The tests-flaky agent', () => {
   test('reads the train runs tf put in its worktree and files each flake as an issue', () => {
     const brief = read('agents/tests-flaky/system.md');
     expect(brief).toContain('.state/runs/');
-    expect(brief).toContain('train-fix-');
+    expect(brief).toContain('split-');
     expect(brief).toContain('.state/issues/');
     expect(brief).not.toMatch(/`gh /);
   });

@@ -6,7 +6,7 @@
 import { execFileSync } from 'node:child_process';
 import { test } from 'curtaincall/vitest';
 import { describe, expect, vi } from 'vitest';
-import { branch, closedPulls, contains, env, fixture, git, opened, pushed, repo, TRAIN_PR, trainRepo } from './train-harness.ts';
+import { branch, closedPulls, contains, env, fixture, git, opened, otherTrains, pushed, repo, TRAIN_PR, trainRepo } from './train-harness.ts';
 
 // A train pushed as tf builds one, but dated long ago, so tf's own rebuild on the same main can never share its sha.
 const oldTrain = (cwd: string, main: string, heads: Map<number, string>, name = 'train') => {
@@ -26,8 +26,6 @@ const oldTrain = (cwd: string, main: string, heads: Map<number, string>, name = 
   run('checkout', '-q', 'main');
   return sha;
 };
-
-const fixTrainBranches = (origin: string) => git(origin, 'for-each-ref', '--format=%(refname:short)', 'refs/heads/train-fix-*').split('\n').filter(Boolean);
 
 // Each train tick reads main's rulesets once, so their count in the log counts ticks.
 const rulesetReads = (log: string) =>
@@ -70,12 +68,12 @@ describe('A train whose run was cancelled', () => {
       true,
     ]);
     await ticks(requests.log);
-    expect(fixTrainBranches(origin)).toEqual([]);
+    expect(otherTrains(origin)).toEqual([]);
     expect(opened(requests.log)).toEqual([]);
   }, 45_000);
 
   /**
-   * A lone rider would be held on `train-fix-<N>` as the culprit on a failure, and sent back to its agent. On a cancel,
+   * A lone rider would be held on `culprit-<N>` as the culprit on a failure, and sent back to its agent. On a cancel,
    * tf rebuilds `train` with it instead, and holds nothing.
    */
   test('It rebuilds a cancelled train of one pull request with it, and holds no culprit', async ({ terminal }) => {
@@ -88,32 +86,32 @@ describe('A train whose run was cancelled', () => {
     const rebuilt = await pushed(origin, 'train', head => head !== train);
     expect(contains(origin, heads.get(12) ?? '', rebuilt)).toBe(true);
     await ticks(requests.log);
-    expect(fixTrainBranches(origin)).toEqual([]);
+    expect(otherTrains(origin)).toEqual([]);
     expect(opened(requests.log)).toEqual([]);
   }, 45_000);
 
   /**
    * A fix train on the current main whose run was cancelled never passes its check, so auto-merge never lands it. tf
-   * rebuilds it on its branch with the same members, and splits it no further.
+   * rebuilds it on its branch, here the half `split-40-b`, with the same members, and splits it no further.
    */
   test('It rebuilds a cancelled fix train on the current main with its members, and splits nothing', async ({ terminal }) => {
     const { cwd, origin, main, heads } = trainRepo([12, 15]);
-    const fixTrain = oldTrain(cwd, main, heads, 'train-fix-12');
+    const fixTrain = oldTrain(cwd, main, heads, 'split-40-b');
     const requests = await proxyRequests();
     const options = {
-      fixTrains: [{ number: 42, branch: 'train-fix-12', sha: fixTrain }],
-      runs: { [fixTrain]: { status: 'completed' as const, conclusion: 'cancelled' as const, branch: 'train-fix-12' } },
+      fixTrains: [{ number: 42, branch: 'split-40-b', sha: fixTrain }],
+      runs: { [fixTrain]: { status: 'completed' as const, conclusion: 'cancelled' as const, branch: 'split-40-b' } },
     };
     await startTf(terminal, { fixture: fixture(heads, options), log: requests.log, cwd, env });
 
-    const rebuilt = await pushed(origin, 'train-fix-12', head => head !== fixTrain);
+    const rebuilt = await pushed(origin, 'split-40-b', head => head !== fixTrain);
     expect([contains(origin, main, rebuilt), contains(origin, heads.get(12) ?? '', rebuilt), contains(origin, heads.get(15) ?? '', rebuilt)]).toEqual([
       true,
       true,
       true,
     ]);
     await ticks(requests.log);
-    expect(fixTrainBranches(origin)).toEqual(['train-fix-12']);
+    expect(otherTrains(origin)).toEqual(['split-40-b']);
     expect(opened(requests.log)).toEqual([]);
   }, 45_000);
 });
@@ -125,41 +123,41 @@ describe('A train whose run was cancelled', () => {
  */
 describe('A train run waiting for a runner', () => {
   /**
-   * A failed train of two would split into two fix trains, which starts two runs. While another fix train's run is
-   * queued, tf leaves the failed train as it is and pushes no fix train for it.
+   * A failed train of two would split into two fix trains, which starts two runs. While another train's run is
+   * queued, here `train-2`'s, tf leaves the failed train as it is and pushes no fix train for it.
    */
   test('It does not split a failed train of two while another train run is queued', async ({ terminal }) => {
     const { cwd, origin, main, heads } = trainRepo([12, 15, 20]);
     const riders = new Map([...heads].filter(([pull]) => pull !== 20));
-    const fixTrain = oldTrain(cwd, main, new Map([[20, heads.get(20) ?? '']]), 'train-fix-20');
+    const fixTrain = oldTrain(cwd, main, new Map([[20, heads.get(20) ?? '']]), 'train-2');
     const train = oldTrain(cwd, main, riders);
     const requests = await proxyRequests();
     const options = {
       train,
       failed: '2099-01-01T01:00:00Z',
-      fixTrains: [{ number: 42, branch: 'train-fix-20', sha: fixTrain }],
-      runs: { [fixTrain]: { status: 'queued' as const, branch: 'train-fix-20' } },
+      fixTrains: [{ number: 42, branch: 'train-2', sha: fixTrain }],
+      runs: { [fixTrain]: { status: 'queued' as const, branch: 'train-2' } },
     };
     await startTf(terminal, { fixture: fixture(heads, options), log: requests.log, cwd, env });
 
     await ticks(requests.log);
-    expect(fixTrainBranches(origin)).toEqual(['train-fix-20']);
-    expect(branch(origin, 'train-fix-20')).toBe(fixTrain);
+    expect(otherTrains(origin)).toEqual(['train-2']);
+    expect(branch(origin, 'train-2')).toBe(fixTrain);
     expect(branch(origin, 'train')).toBe(train);
     expect(opened(requests.log)).toEqual([]);
   }, 45_000);
 
   /**
-   * With no train open, a new pull request would get one built and opened, which starts its run. While a fix train's
-   * run is queued, tf builds no `train` and opens no pull request.
+   * With no train open, a new pull request would get one built and opened, which starts its run. While another train's
+   * run is queued, here `train-2`'s, tf builds no `train` and opens no pull request.
    */
-  test('It builds no train for a new pull request while a fix train run is queued', async ({ terminal }) => {
+  test("It builds no train for a new pull request while another train's run is queued", async ({ terminal }) => {
     const { cwd, origin, main, heads } = trainRepo([12, 20]);
-    const fixTrain = oldTrain(cwd, main, new Map([[20, heads.get(20) ?? '']]), 'train-fix-20');
+    const fixTrain = oldTrain(cwd, main, new Map([[20, heads.get(20) ?? '']]), 'train-2');
     const requests = await proxyRequests();
     const options = {
-      fixTrains: [{ number: 42, branch: 'train-fix-20', sha: fixTrain }],
-      runs: { [fixTrain]: { status: 'queued' as const, branch: 'train-fix-20' } },
+      fixTrains: [{ number: 42, branch: 'train-2', sha: fixTrain }],
+      runs: { [fixTrain]: { status: 'queued' as const, branch: 'train-2' } },
     };
     await startTf(terminal, { fixture: fixture(heads, options), log: requests.log, cwd, env });
 
@@ -180,13 +178,13 @@ describe('A train run waiting for a runner', () => {
     await startTf(terminal, { fixture: fixture(heads, { train, runs }), log: requests.log, cwd, env });
 
     await ticks(requests.log);
-    expect(fixTrainBranches(origin)).toEqual([]);
+    expect(otherTrains(origin)).toEqual([]);
     expect(branch(origin, 'train')).toBe(train);
     expect(opened(requests.log)).toEqual([]);
   }, 45_000);
 
   /**
-   * The same three pull requests behind a train whose run has a runner: tf starts their train, `train-fix-21`, and
+   * The same three pull requests behind a train whose run has a runner: tf starts their train, `train-2`, and
    * opens its pull request. This shows the queued case above held back a train that would otherwise start.
    */
   test('It starts the next train for three waiting pull requests once the train run has a runner', async ({ terminal }) => {
@@ -196,9 +194,9 @@ describe('A train run waiting for a runner', () => {
     const runs = { [train]: { status: 'in_progress' as const } };
     await startTf(terminal, { fixture: fixture(heads, { train, runs }), log: requests.log, cwd, env });
 
-    const next = await pushed(origin, 'train-fix-21');
+    const next = await pushed(origin, 'train-2');
     expect([21, 22, 23].map(pull => contains(origin, heads.get(pull) ?? '', next))).toEqual([true, true, true]);
-    await vi.waitFor(() => expect(opened(requests.log).map(({ head }) => head)).toContain('train-fix-21'), { timeout: 15_000 });
+    await vi.waitFor(() => expect(opened(requests.log).map(({ head }) => head)).toContain('train-2'), { timeout: 15_000 });
     expect(branch(origin, 'train')).toBe(train);
   }, 45_000);
 });

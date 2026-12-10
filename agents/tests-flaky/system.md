@@ -6,11 +6,11 @@ A flake can fail a train and name an innocent pull request its culprit (#1798). 
 
 ## Where the numbers are
 
-This repository merges by train, so nothing runs on `main` (#1924). The runs you read are the trains' "Train tests" runs (`.github/workflows/train-tests.yml`, one job that runs the suite and then the budget). A train that fails splits into fix trains, `train-fix-<N>`, each with part of its pull requests, until one holds a single pull request: the culprit. A flake there names an innocent pull request the culprit (#2087).
+This repository merges by train, so nothing runs on `main` (#1924). The runs you read are the trains' "Train tests" runs (`.github/workflows/train-tests.yml`, one job that runs the suite and then the budget). A second train started while one is testing is `train-<N>`. A train that fails splits into two halves, `split-<PR>-a` and `split-<PR>-b` after the failed train's pull request, and a half that fails splits again (`split-<PR>-aa`), until one holds a single pull request: the culprit. `tf fork <N>` tests one pull request alone on `fork-<N>`. Older splits are named `train-fix-<N>`. A flake there names an innocent pull request the culprit (#2087).
 
-tf puts the last finished runs of `train` and `train-fix-*` in your worktree before you start, under `.state/runs/`. Never call GitHub yourself: no `gh`, no API calls. Never run the suite locally.
+tf puts the last finished runs of every train in your worktree before you start, under `.state/runs/`. Never call GitHub yourself: no `gh`, no API calls. Never run the suite locally.
 
-- `.state/runs/runs.json` lists the runs, newest first, each with its ID, conclusion, head commit and `headBranch`: `train` or `train-fix-<N>`.
+- `.state/runs/runs.json` lists the runs, newest first, each with its ID, conclusion, head commit and `headBranch`: `train`, `train-<N>`, `split-<PR>-<half>`, `fork-<N>` or `train-fix-<N>`.
 - `.state/runs/<run id>/jobs.json` lists each run's jobs.
 - `.state/runs/<run id>/<job id>.log` is each job's log, with vitest's full output and the stack of each failure.
 

@@ -102,12 +102,12 @@ const write = (dir: string, file: string, body: unknown) => {
 };
 
 // Open pull requests: #11 and #12 ride train, #13 came after it was built, #14 conflicts with main, #15 was left out
-// of the last build, and #16 rides train-fix-16 alone, whose tests failed.
+// of the last build, and #16 rides split-19-a alone, a half of failed train #19, whose tests failed.
 const setUp = () => {
   const cwd = gitRepo();
   const heads = Object.fromEntries([11, 12, 13, 14, 15, 16].map(number => [number, head(cwd, number)]));
   const train = trainBranch(cwd, 'train', [heads[11] ?? '', heads[12] ?? '']);
-  const fix = trainBranch(cwd, 'train-fix-16', [heads[16] ?? '']);
+  const fix = trainBranch(cwd, 'split-19-a', [heads[16] ?? '']);
   git(cwd, 'checkout', '-q', 'main');
   writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
   const titles: Record<number, string> = {
@@ -127,10 +127,10 @@ const setUp = () => {
     write(dir, `${repo}/pulls.json`, [
       ...Object.entries(titles).map(([number, title]) => pull(Number(number), title, `issue-${number}`, heads[Number(number)] ?? '')),
       pull(20, 'Train', 'train', train),
-      pull(21, 'Fix train train-fix-16', 'train-fix-16', fix),
+      pull(21, 'Split of #19, half a', 'split-19-a', fix),
     ]);
     const details = Object.fromEntries(
-      [...Object.entries(titles), ['20', 'Train'], ['21', 'Fix train train-fix-16']].map(([number, title]) => [
+      [...Object.entries(titles), ['20', 'Train'], ['21', 'Split of #19, half a']].map(([number, title]) => [
         `pr${number}`,
         {
           number: Number(number),
@@ -171,16 +171,16 @@ test('The system tab shows each train as a lane of the pull requests riding it, 
   expect(new URL(page.url()).pathname).toBe('/system/');
   expect(await page.locator('nav.pages a[aria-current="page"]').textContent()).toBe('system');
 
-  expect(await page.locator('section.lane').evaluateAll(lanes => lanes.map(each => (each as HTMLElement).dataset.branch))).toEqual(['train', 'train-fix-16']);
+  expect(await page.locator('section.lane').evaluateAll(lanes => lanes.map(each => (each as HTMLElement).dataset.branch))).toEqual(['train', 'split-19-a']);
   expect(await lane(page, 'train').locator('.state').textContent()).toBe('testing');
   expect(await cells(lane(page, 'train'))).toEqual(['#11', '#12']);
   expect(await lane(page, 'train').locator('li.cell', { hasText: '#11' }).locator('.title').textContent()).toBe('Add the first rider');
   // Its branch is issue-11, so its circle links issue #11 too (#2213).
   expect(await lane(page, 'train').locator('li.cell[data-pull="11"] a.issue').getAttribute('href')).toBe(`https://github.com/${REPO}/issues/11`);
 
-  expect(await lane(page, 'train-fix-16').locator('.state').textContent()).toBe('failed');
-  expect(await cells(lane(page, 'train-fix-16'))).toEqual(['#16']);
-  expect(await lane(page, 'train-fix-16').locator('li.cell.culprit .number').allInnerTexts()).toEqual(['#16']);
+  expect(await lane(page, 'split-19-a').locator('.state').textContent()).toBe('failed');
+  expect(await cells(lane(page, 'split-19-a'))).toEqual(['#16']);
+  expect(await lane(page, 'split-19-a').locator('li.cell.culprit .number').allInnerTexts()).toEqual(['#16']);
   expect(await lane(page, 'train').locator('li.cell.culprit').count()).toBe(0);
 
   const apart = page.locator('section.apart');

@@ -123,30 +123,30 @@ describe('A failed train names its culprit and sends it back to its agent', () =
     expect(started?.task).toContain(train);
     expect(started?.task).toContain(FAILING_TEST);
     expect(started?.task).toContain(FAILURE);
-    expect(await pushed(origin, 'train-fix-12')).toBe(train);
+    expect(await pushed(origin, 'culprit-12')).toBe(train);
   }, 60_000);
 
   /**
-   * A failed train of #12 and #15 was split into two fix trains, and the runs came back mixed: #12's half passed and
-   * #15's failed, as when #15 broke something or a flaky spec hit only that run. The half that passed is left to land on
-   * its own auto-merge: tf doesn't rebuild it, test it again or close it. #15, alone on the failed half, is the culprit,
-   * and only its agent starts, with its own half's run (#1805, #1856).
+   * Train #40 of #12 and #15 failed and was split into `split-40-a` and `split-40-b`, and the runs came back mixed:
+   * #12's half passed and #15's failed, as when #15 broke something or a flaky spec hit only that run. The half that
+   * passed is left to land on its own auto-merge: tf doesn't rebuild it, test it again or close it. #15, alone on the
+   * failed half, is the culprit, and only its agent starts, with its own half's run (#1805, #1856).
    */
   test('It leaves a passing fix train to land and sends only the lone pull request of the failing one to its agent', async () => {
     const { cwd, origin, main, heads } = trainRepo([12, 15]);
     const [head12, head15] = [heads.get(12) ?? '', heads.get(15) ?? ''];
-    const passing = pushTrain(cwd, main, new Map([[12, head12]]), 'train-fix-12');
-    const failing = pushTrain(cwd, main, new Map([[15, head15]]), 'train-fix-15');
+    const passing = pushTrain(cwd, main, new Map([[12, head12]]), 'split-40-a');
+    const failing = pushTrain(cwd, main, new Map([[15, head15]]), 'split-40-b');
     pushBranches(cwd, heads);
     const { log } = await proxyRequests();
     const dir = fixture(heads, {
       fixTrains: [
-        { number: 41, branch: 'train-fix-12', sha: passing },
-        { number: 42, branch: 'train-fix-15', sha: failing },
+        { number: 41, branch: 'split-40-a', sha: passing },
+        { number: 42, branch: 'split-40-b', sha: failing },
       ],
       runs: {
-        [passing]: { status: 'completed', conclusion: 'success', id: 8, branch: 'train-fix-12' },
-        [failing]: { status: 'completed', conclusion: 'failure', id: 9, branch: 'train-fix-15' },
+        [passing]: { status: 'completed', conclusion: 'success', id: 8, branch: 'split-40-a' },
+        [failing]: { status: 'completed', conclusion: 'failure', id: 9, branch: 'split-40-b' },
       },
       files: { ...pullFiles(heads), ...failedJobFiles(9) },
     });
@@ -158,17 +158,17 @@ describe('A failed train names its culprit and sends it back to its agent', () =
 
     await ticked(log, runsOn(passing));
     expect(agents.started.map(({ name }) => name)).toEqual(['pr #15']);
-    expect(branch(origin, 'train-fix-12')).toBe(passing);
-    expect(branch(origin, 'train-fix-15')).toBe(failing);
+    expect(branch(origin, 'split-40-a')).toBe(passing);
+    expect(branch(origin, 'split-40-b')).toBe(failing);
     expect(branch(origin, 'train')).toBe('');
     expect(opened(log)).toEqual([]);
     expect(closedPulls(log)).toEqual([]);
   }, 60_000);
 
   /**
-   * #12 failed a train alone, so tf holds it on `train-fix-12` at the head that failed. Its agent found only flaky specs
-   * and pushed nothing. tf must not test that head again: no pull request opens for the hold and the branch stays put,
-   * tick after tick (#1961). Once another train lands on main, the hold is released and #12 rides a new train built on
+   * #12 failed a train alone, so tf holds it on `culprit-12` at the head that failed (#2580). Its agent found only
+   * flaky specs and pushed nothing. tf must not test that head again: no pull request opens for the hold and the branch
+   * stays put, tick after tick (#1961). Once another train lands on main, the hold is released and #12 rides a new train built on
    * the newer main, tested there rather than at the head that failed (#1992).
    */
   test('It never tests a held culprit again on the head that failed, and lets it ride once main moves on', async () => {
@@ -185,20 +185,20 @@ describe('A failed train names its culprit and sends it back to its agent', () =
       GH_TOKEN: 'gho_culprit_held',
     });
 
-    expect(await pushed(origin, 'train-fix-12')).toBe(train);
+    expect(await pushed(origin, 'culprit-12')).toBe(train);
     // With #12 held, the failed train has nothing left on it, so tf closes its pull request.
     await vi.waitFor(() => expect(closedPulls(log)).toContain(TRAIN_PR), { timeout: 15_000, interval: 100 });
     proxyEnv(fixture(heads, { runs: failedRun, files }), log);
     await ticked(log, openList, 6);
-    expect(branch(origin, 'train-fix-12')).toBe(train);
+    expect(branch(origin, 'culprit-12')).toBe(train);
     expect(opened(log)).toEqual([]);
     expect(contains(origin, head12, branch(origin, 'train'))).toBe(false);
     expect(agents.started.map(({ name }) => name)).toEqual(['pr #12']);
 
     const landed = landOnMain(origin);
-    await vi.waitFor(() => expect(branch(origin, 'train-fix-12')).toBe(''), { timeout: 15_000, interval: 100 });
+    await vi.waitFor(() => expect(branch(origin, 'culprit-12')).toBe(''), { timeout: 15_000, interval: 100 });
     await pushed(origin, 'train', head => contains(origin, landed, head) && contains(origin, head12, head));
     await vi.waitFor(() => expect(opened(log)).toContainEqual(expect.objectContaining({ head: 'train', base: 'main' })), { timeout: 15_000 });
-    expect(opened(log).map(({ head }) => head)).not.toContain('train-fix-12');
+    expect(opened(log).map(({ head }) => head)).not.toContain('culprit-12');
   }, 60_000);
 });
