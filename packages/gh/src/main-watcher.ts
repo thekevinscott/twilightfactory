@@ -3,7 +3,7 @@ import type { Found, PollContext } from './events.js';
 import { defineWatcher } from './events.js';
 import { commitsSince, fixPassed } from './fix.js';
 import { headSha, isGreen, isRed, listRuns, openRedIssues, picker, type Run, tested } from './runs.js';
-import { testsDispatchFailed } from './statuses.js';
+import { fixerFiled, testsDispatchFailed } from './statuses.js';
 
 // What tf's main machine reads, each the current value rather than a change.
 export interface MainValues {
@@ -19,6 +19,8 @@ export interface MainValues {
   'main.completed_run': Run | null;
   'main.head': string;
   'main.red_issues': number[];
+  // Whether tf already filed a fixer's issue for the newest completed run's commit, when that run failed (#2464).
+  'main.fixer_filed': boolean;
   // Commits from `main.run`'s head to main's, while that run is complete; 0 otherwise.
   'main.commits_since_run': number;
   // While `main.run` failed and main's head moved: whether the head is the latest fix's code and its own run passed.
@@ -83,6 +85,10 @@ const read = async (context: PollContext, reads: ReturnType<typeof shared>, want
     'main.completed_run': () => pick(listed => listed.status === 'completed' && tested(listed)),
     'main.head': head,
     'main.red_issues': redIssues,
+    'main.fixer_filed': async () => {
+      const last = await pick(listed => listed.status === 'completed' && tested(listed));
+      return last !== null && isRed(last) && fixerFiled(github, repo, last.headSha).catch(() => false);
+    },
     'main.commits_since_run': commits,
     'main.fix_passed': fixed,
     // Only a GO state shows it, which the watcher can't tell, so a failed read shows no flag rather than failing the poll.
@@ -129,6 +135,7 @@ export const mainWatcher = () => {
       'main.completed_run',
       'main.head',
       'main.red_issues',
+      'main.fixer_filed',
       'main.commits_since_run',
       'main.fix_passed',
       'main.dispatch_failed',

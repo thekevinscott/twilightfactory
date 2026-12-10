@@ -49,8 +49,8 @@ export const contains = (cwd: string, ancestor: string, ref: string) => {
   }
 };
 
-export const fixTrains = (origin: string) =>
-  git(origin, 'for-each-ref', '--format=%(refname:short)', 'refs/heads/train-fix-*').split('\n').filter(Boolean).toSorted();
+const FIX_TRAINS = /^(?:train-\d+|split-\d+-[ab]+|fork-\d+|culprit-\d+|train-fix-\d+)$/gm;
+export const fixTrains = (origin: string) => git(origin, 'for-each-ref', '--format=%(refname:short)', 'refs/heads/').match(FIX_TRAINS)?.toSorted() ?? [];
 
 // Pushes a pull request's head as GitHub keeps it, and as its branch for an agent's worktree.
 export const pushPull = (author: string, number: number, head: string) => {

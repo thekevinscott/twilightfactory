@@ -100,6 +100,12 @@
     font-size: 0.75rem;
   }
 
+  .file-issue textarea {
+    box-sizing: border-box;
+    inline-size: 100%;
+    font: inherit;
+  }
+
   .pages {
     display: flex;
     gap: 1.25rem;

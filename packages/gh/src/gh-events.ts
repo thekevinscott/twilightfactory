@@ -3,8 +3,10 @@ import type { MainValues } from './main-watcher.js';
 import type { PullRequestHead } from './pull-request-head-watchers.js';
 import type { CheckedPullRequest, ClosedPullRequest, ConflictedPullRequest, PullRequest, ReviewedPullRequest } from './pull-requests.js';
 import type { Run } from './runs.js';
+import type { RunsValues } from './runs-watcher.js';
 import type { SubIssueChange } from './sub-issues.js';
 import type { TestRun } from './test-run-watcher.js';
+import type { TrainRun } from './train-run-watcher.js';
 
 // What each event type carries. A family (`pull_request`) gets every event of its types.
 export interface GHEvents {
@@ -23,9 +25,13 @@ export interface GHEvents {
   'main.completed_run': MainValues['main.completed_run'];
   'main.head': MainValues['main.head'];
   'main.red_issues': MainValues['main.red_issues'];
+  'main.fixer_filed': MainValues['main.fixer_filed'];
   'main.commits_since_run': MainValues['main.commits_since_run'];
   'main.fix_passed': MainValues['main.fix_passed'];
   'main.dispatch_failed': MainValues['main.dispatch_failed'];
+  runs: RunsValues[keyof RunsValues];
+  'runs.newest': RunsValues['runs.newest'];
+  'runs.ci': RunsValues['runs.ci'];
   issues: Issue | LabeledIssue;
   'issues.opened': Issue;
   'issues.edited': Issue;
@@ -48,4 +54,6 @@ export interface GHEvents {
   'pull_request_head.pushed': PullRequestHead;
   test_run: TestRun;
   'test_run.completed': TestRun;
+  train_run: TrainRun;
+  'train_run.activity': TrainRun;
 }
