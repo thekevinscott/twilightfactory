@@ -99,9 +99,19 @@ const answerWrite = async (reads: LoopReads | undefined, res: ServerResponse, ur
     json(res, found ? 200 : 404, { hashes, url: opened });
     return true;
   }
+  return answerLoopWrite(reads, res, url, top, rest);
+};
+
+// The writes that act on the loop's machines rather than on one issue or review.
+const answerLoopWrite = async (reads: LoopReads | undefined, res: ServerResponse, url: URL, top: string | undefined, rest: string[]) => {
   // POST `/release?sha=<sha>` is the pane's release button (#2252).
   if (top === 'release' && rest.length === 0 && reads?.release) {
     json(res, 200, await reads.release(url.searchParams.get('sha') ?? ''));
+    return true;
+  }
+  // POST `/train/start` is the system tab's "Start a train now" (#2732).
+  if (top === 'train' && rest.join('/') === 'start' && reads?.startTrain) {
+    json(res, 200, await reads.startTrain());
     return true;
   }
   return false;

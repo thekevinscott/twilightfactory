@@ -32,6 +32,8 @@ export interface TrainInput {
   train: Train | null;
   // A train run waits for a runner, or tf started one this tick: another would only queue behind it (#2330).
   runnersFull?: boolean;
+  // Kevin asked for the next train now, from the system tab, so the waiting ones needn't wait 30 minutes (#2732).
+  asked?: boolean;
 }
 
 export type TrainInputs = { [K in keyof TrainInput]: AsyncIterable<TrainInput[K]> };
@@ -43,9 +45,9 @@ export const NEXT_AFTER_MS = 30 * 60_000;
 
 // Pull requests that pile up behind a train in flight ride a train of their own, built from main, once one has
 // waited long enough. Counting them instead started many small trains side by side (#2217, #2618).
-const overflowing = (feeders: Feeder[], { riders }: Train): boolean => {
+const overflowing = (feeders: Feeder[], { riders }: Train, asked = false): boolean => {
   const onTrain = new Set(riders);
-  return candidates(feeders).some(f => !onTrain.has(f.head) && f.waited > NEXT_AFTER_MS);
+  return candidates(feeders).some(f => !onTrain.has(f.head) && (asked || f.waited > NEXT_AFTER_MS));
 };
 
 // A failed train with riders is rebuilt only once they have all left: split off, held, pushed or closed. Until then
@@ -59,12 +61,12 @@ const stale = (feeders: Feeder[], { riders, leftOut }: Train): boolean => {
   return candidates(feeders).some(f => !tried.has(f.head));
 };
 
-const decide = ({ feeders, train }: TrainInput): TrainState => {
+const decide = ({ feeders, train, asked = false }: TrainInput): TrainState => {
   if (train === null) {
     return candidates(feeders).length > 0 ? 'BUILD' : 'WAIT';
   }
   if (train.ci === 'pending') {
-    return overflowing(feeders, train) ? 'NEXT' : 'WAIT';
+    return overflowing(feeders, train, asked) ? 'NEXT' : 'WAIT';
   }
   // A cancelled run tested nothing, so the train is rebuilt to run again rather than split (#2232).
   if (train.conflicting || train.ci === 'cancelled') {
@@ -75,7 +77,7 @@ const decide = ({ feeders, train }: TrainInput): TrainState => {
   }
   // A passed train lands on auto-merge; anything new waits for the next one.
   if (train.ci === 'success') {
-    return 'WAIT';
+    return asked && overflowing(feeders, train, true) ? 'NEXT' : 'WAIT';
   }
   return stale(feeders, train) ? 'BUILD' : 'WAIT';
 };

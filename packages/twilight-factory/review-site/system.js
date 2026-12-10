@@ -52,13 +52,32 @@ const mainCard = main => {
   return `<section class="main"${tone}><h2>main</h2>${health}</section>`;
 };
 
-// Columns are placed by the stylesheet: queued, trains, main left to right (#2210).
-export const systemView = ({ lanes, apart, main }) => {
-  const trains = lanes.length > 0 ? lanes.map(lane).join('') : empty(NO_TRAIN);
-  const shown = [`<div class="trains">${trains}</div>`];
-  if (apart.length > 0) {
-    shown.push(`<section class="apart" aria-label="Queued">${cells(apart)}</section>`);
+// The system view's reason for a pull request no train holds yet.
+const WAITING = 'waiting for the next train';
+const RUNNERS_FULL = 'The runners are full: it starts once they have room.';
+
+// Starts a train at once for the waiting pull requests, as tf does on its own after 30 minutes (#2732).
+const startTrain = (apart, { asked = false, runnersFull = false } = {}) => {
+  const waiting = apart.filter(({ reason }) => reason === WAITING).length;
+  let why = runnersFull ? RUNNERS_FULL : '';
+  if (waiting === 0) {
+    why = 'No pull request is waiting for a train.';
+  } else if (asked) {
+    why = runnersFull ? `Asked. ${RUNNERS_FULL}` : 'Asked. The train is starting.';
   }
+  const disabled = waiting === 0 || asked ? ' disabled' : '';
+  const line = why ? `<p class="why">${escapeHtml(why)}</p>` : '';
+  return `<section class="ask-train"><button type="button" class="start-train"${disabled}>Start a train now</button>${line}</section>`;
+};
+
+// Columns are placed by the stylesheet: queued, trains, main left to right (#2210).
+export const systemView = ({ lanes, apart, nextTrain, main }) => {
+  const trains = lanes.length > 0 ? lanes.map(lane).join('') : empty(NO_TRAIN);
+  const queue = [startTrain(apart, nextTrain)];
+  if (apart.length > 0) {
+    queue.push(`<section class="apart" aria-label="Queued">${cells(apart)}</section>`);
+  }
+  const shown = [`<div class="trains">${trains}</div>`, `<div class="queue">${queue.join('')}</div>`];
   shown.push(mainCard(main));
   return shown.join('');
 };
@@ -189,6 +208,22 @@ export const mountSystem = (view, { pollMs = 3000 } = {}) => {
       }
     }
   };
+  main.addEventListener('click', async event => {
+    const button = event.target.closest('button.start-train');
+    if (!button || button.disabled) {
+      return;
+    }
+    button.disabled = true;
+    const answer = await fetch('/api/train/start', { method: 'POST' }).catch(() => undefined);
+    if (!answer?.ok) {
+      const body = await answer?.json().catch(() => ({}));
+      button.disabled = false;
+      const why = body?.error ?? `the loop answered ${answer?.status ?? 'nothing'}`;
+      button.after(Object.assign(document.createElement('p'), { className: 'why', textContent: `Couldn't ask: ${why}` }));
+      return;
+    }
+    await load().catch(error => show(error.message));
+  });
   const poll = () =>
     load()
       .catch(error => show(error.message))

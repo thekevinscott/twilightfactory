@@ -40,6 +40,8 @@ export interface LoopReads {
   close?: (number: number, pullRequests: number[]) => Promise<object>;
   // The review site's pane cuts the release its button offers at `sha`, as the mod's does (#2252).
   release?: (sha: string) => Promise<object>;
+  // The system tab's button asks the train machine for the next train now (#2732).
+  startTrain?: () => Promise<object>;
   // The review site's status menu starts a plain run on main, as the mod's does (#2109).
   dispatch?: (kind: 'plain') => Promise<object>;
   // Each line the loop prints as a notice from now on, for the review site's toasts; returns the unsubscribe (#2109).
