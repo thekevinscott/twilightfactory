@@ -41,3 +41,33 @@ test('The review site shows one card at a time, in order, stepped by buttons and
   expect(step(0, -1, 245)).toBe(0);
   expect(step(244, 1, 245)).toBe(244);
 });
+
+/**
+ * Flags from one pull request sit together, so Kevin reads one change at a time instead of switching between
+ * unrelated ones (#2590). Before this, flags at one level were sorted by their random names and scattered.
+ */
+test('The review site keeps one pull request’s flags together', async () => {
+  const { order, step } = await loadDeck();
+  expect(order).toBeTypeOf('function');
+  expect(step).toBeTypeOf('function');
+  if (order === undefined || step === undefined) {
+    return;
+  }
+
+  const flag = (hash: string, source: string, created: string) => ({ ...review(hash, 2), source, created });
+  const sorted = order([
+    flag('a1', 'pr #10', '2026-12-01T10:00:00Z'),
+    flag('b1', 'pr #20', '2026-12-01T12:00:00Z'),
+    flag('c1', 'pr #10', '2026-12-01T11:00:00Z'),
+    flag('d1', 'pr #10', '2026-12-01T09:00:00Z'),
+  ]);
+
+  const visited: string[] = [];
+  let index = 0;
+  for (const _ of sorted) {
+    visited.push(sorted[index]?.source as string);
+    index = step(index, 1, sorted.length);
+  }
+  const first = visited.indexOf('pr #10');
+  expect(visited.slice(first, first + 3)).toEqual(['pr #10', 'pr #10', 'pr #10']);
+});

@@ -223,4 +223,15 @@
   .prompt button {
     align-self: end;
   }
+
+  .prompt-images {
+    grid-column: 2 / -1;
+    margin: 0;
+    margin-block-start: 0.25rem;
+    color: var(--muted);
+  }
+
+  .prompt-images[hidden] {
+    display: none;
+  }
 }

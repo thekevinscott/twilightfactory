@@ -141,6 +141,14 @@ export const mountViews = ({ popover, toast: say, changed }) => {
       close();
     }
   });
+  // A dropdown shuts on a click outside it (#2621). The status row's view buttons open and shut it themselves, and a
+  // click that redrew the view has a target no longer on the page.
+  document.addEventListener('click', event => {
+    const { target } = event;
+    if (open && target.isConnected && !popover.contains(target) && !target.closest('[aria-expanded], [data-action="status"]')) {
+      close();
+    }
+  });
   // The views open in the mod tab's pane, so a press on another tab brings that tab up and opens, never shuts (#2420).
   const press = view => {
     if (popover.closest('.tab')?.hidden) {
