@@ -76,6 +76,13 @@
     font: 0.85rem var(--mono);
   }
 
+  .pane > .pages {
+    margin: 0;
+    padding-block: 0.6rem;
+    padding-inline: 1.25rem;
+    border-block-end: 1px solid var(--rule);
+  }
+
   .pages a {
     color: var(--muted);
     text-decoration: none;
@@ -105,5 +112,12 @@
   .full-diff {
     margin-block: 0.8rem 0;
     margin-inline: 1.1rem;
+  }
+
+  .mark-error {
+    margin-block: 0.6rem 0;
+    margin-inline: 2rem;
+    font: 0.85rem var(--mono);
+    color: rgb(255 90 61);
   }
 }
