@@ -143,7 +143,7 @@ export const snapshot = async (cwd: string, { github, repo, main, blockers }: Si
   const trains = config.merge === 'train';
   try {
     const [state, issues, { marks, closers, refusals }, due, notes, behind] = await Promise.all([
-      readState(github, repo, main, trains).then(({ run, ...read }) => withProgress(github, repo, run, read)),
+      readState(github, repo, main).then(({ run, ...read }) => withProgress(github, repo, run, read)),
       paneIssues(github, repo, blockers).catch((error: unknown) => ({ error: message(error) })),
       issueMarks(github, repo, cwd),
       release(github, repo, main, trains),
@@ -239,9 +239,9 @@ export const cutRelease = async (cwd: string, sha: string, connect: typeof signe
 export const section = (title: string, lines: string[]) => (lines.length > 0 ? [`${title}:`, ...lines.map(line => `  ${line}`)] : [`${title}: none`]);
 
 // Everything at once for a status question, as lines for a chat to read.
-export const report = async ({ github, repo, main: inputs }: SignedIn, trains = false) => {
+export const report = async ({ github, repo, main: inputs }: SignedIn) => {
   const [main, issues, pullRequests, runs] = await Promise.all([
-    readState(github, repo, inputs, trains),
+    readState(github, repo, inputs),
     gh.openIssues(github, repo),
     gh.pullRequestSummaries(github, repo),
     gh.recentRuns(github, repo),
