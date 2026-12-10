@@ -81,19 +81,31 @@ export const nextTrainBranch = (taken: Iterable<string>) => {
   return `train-${number}`;
 };
 
-// The halves of a failed train, after its pull request. A half that splits again adds a letter.
-export const splitBranches = (branch: string, pullRequest: number): [string, string] => {
-  const stem = branch.startsWith('split-') ? branch : `split-${pullRequest}-`;
-  return [`${stem}a`, `${stem}b`];
+// The halves of a failed train, after its pull request. A half that splits again adds a letter. A train pull request
+// that fails again while an earlier split of it is open numbers its next split, so it never overwrites those halves (#2722).
+export const splitBranches = (branch: string, pullRequest: number, taken: Iterable<string> = []): [string, string] => {
+  if (branch.startsWith('split-')) {
+    return [`${branch}a`, `${branch}b`];
+  }
+  const names = [...taken];
+  const stem = (n: number) => (n === 1 ? `split-${pullRequest}-` : `split-${pullRequest}-${n}-`);
+  const open = (n: number) => names.some(name => new RegExp(`^${stem(n)}[ab]+$`).test(name));
+  let nth = 1;
+  while (open(nth)) {
+    nth += 1;
+  }
+  return [`${stem(nth)}a`, `${stem(nth)}b`];
 };
 
 export const trainTitle = (branch: string) => {
-  const { next, pull, half, fork } = /^(?:train-(?<next>\d+)|split-(?<pull>\d+)-(?<half>[ab]+)|fork-(?<fork>\d+))$/.exec(branch)?.groups ?? {};
+  const { next, pull, split, half, fork } =
+    /^(?:train-(?<next>\d+)|split-(?<pull>\d+)-(?:(?<split>\d+)-)?(?<half>[ab]+)|fork-(?<fork>\d+))$/.exec(branch)?.groups ?? {};
   if (next) {
     return `Train ${next}`;
   }
   if (pull && half) {
-    return `Split of #${pull}, half ${half}`;
+    const which = split ? `Split ${split}` : 'Split';
+    return `${which} of #${pull}, half ${half}`;
   }
   return fork ? `Fork of #${fork}` : `Fix train ${branch}`;
 };
@@ -236,7 +248,9 @@ export const splitFailedTrain = async (
   onError: (error: Error) => void = () => undefined,
   run?: number,
 ) => {
-  const names = splitBranches(failed.branch, failed.number);
+  const listing = await git(cwd, 'ls-remote', '--heads', 'origin', `refs/heads/split-${failed.number}-*`);
+  const taken = listing.split('\n').map(line => line.replace(/^.*\trefs\/heads\//, ''));
+  const names = splitBranches(failed.branch, failed.number, taken);
   const origin: Origin = {
     kind: 'split',
     trigger: 'split',
