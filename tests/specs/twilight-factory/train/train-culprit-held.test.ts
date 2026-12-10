@@ -91,19 +91,23 @@ describe('A held culprit', () => {
 describe('Releasing a held culprit', () => {
   /**
    * A culprit that failed only on flaky specs gets no commit from its agent, which writes only a comment. Main moving on
-   * puts it back on a train, tested with the new main rather than at the head that failed (#1992). #12 rides alone, for
-   * the reason the next test gives.
+   * puts it back on a train, tested with the new main rather than at the head that failed (#1992). The train in flight
+   * isn't rebuilt for it when main moves (#2462), so it rides the train after that one lands.
    */
   test('Under merge = train, a held culprit whose agent pushed nothing rides a later train once main gains a commit', async () => {
-    const { origin, author, checkout, heads, fixture } = held([12]);
+    const { origin, author, checkout, heads, fixture } = held([12, 15]);
     await runLoop(checkout, fixture.dir);
     await expect.poll(() => branchHead(origin, 'train-fix-12'), { timeout: 30_000 }).not.toBe('');
-    const main = landOnMain(author);
-    fixture.mainHead(main);
+    await expect.poll(() => contains(origin, heads[15] ?? '', 'refs/heads/train'), { timeout: 30_000 }).toBe(true);
+    fixture.mainHead(landOnMain(author));
     await expect.poll(() => branchHead(origin, 'train-fix-12'), { timeout: 30_000 }).toBe('');
-    // The failed train already held #12, so the rebuilt one is the train on the new main.
-    await expect.poll(() => contains(origin, main, 'refs/heads/train'), { timeout: 30_000 }).toBe(true);
-    expect(contains(origin, heads[12] ?? '', 'refs/heads/train')).toBe(true);
+    expect(contains(origin, heads[12] ?? '', 'refs/heads/train')).toBe(false);
+    // The train in flight lands, as GitHub lands it once its run passes.
+    git(author, 'fetch', '-q', 'origin');
+    git(author, 'merge', '-q', '--no-ff', '-m', 'Merge train', 'origin/train');
+    git(author, 'push', '-q', 'origin', 'HEAD:refs/heads/main');
+    fixture.mainHead(git(author, 'rev-parse', 'HEAD'));
+    await expect.poll(() => contains(origin, heads[12] ?? '', 'refs/heads/train'), { timeout: 30_000 }).toBe(true);
   }, 90_000);
 
   /**

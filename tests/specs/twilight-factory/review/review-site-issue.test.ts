@@ -60,8 +60,8 @@ const row = (extra: Record<string, unknown> = {}) => ({
 });
 
 // The site's tf pane with the loop stubbed at the browser, #42 rung by a click and opened with Enter (#2245). `epic` opens that epic first, so its
-// sub-issue rows show. Returns the opened issue's markup.
-const opened = async (issues: Record<string, unknown>[], shown = detail(), epic?: number) => {
+// sub-issue rows show; `live` are the session's agents at work. Returns the opened issue's markup.
+const opened = async (issues: Record<string, unknown>[], shown = detail(), epic?: number, live: Record<string, unknown>[] = []) => {
   const cwd = gitRepo();
   writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
   const url = await serve(cwd);
@@ -69,7 +69,7 @@ const opened = async (issues: Record<string, unknown>[], shown = detail(), epic?
   onTestFinished(() => page.close());
   const state = { builtAt: new Date().toISOString(), main: { state: 'STOP' }, issues };
   await page.route('**/api/pane*', route =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ state, settings: {}, agents: [] }) }),
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ state, settings: {}, agents: [], live }) }),
   );
   await page.route('**/api/issue?*', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(shown) }));
   await page.goto(new URL('mod/', url).href);
@@ -120,7 +120,7 @@ describe('The issue page', () => {
 
   /** An agent already at work on the issue needs no second one, so the page offers none, as the mod doesn't (#1276, #2120). */
   test('offers no start agent while an agent works on the issue', async () => {
-    const shown = await opened([row({ status: 'WORKING' })]);
+    const shown = await opened([row({ status: 'WORKING' })], detail(), undefined, [{ cwd: '/repo/.worktrees/issue-42', description: 'issue #42' }]);
     expect(shown).toContain('#42 Open an issue in the browser');
     expect(shown).not.toContain('data-start');
   }, 60_000);
