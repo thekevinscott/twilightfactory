@@ -1,0 +1,20 @@
+[
+  {
+    "number": 95,
+    "node_id": "PR_node95",
+    "title": "Fix the widget",
+    "body": "The widget no longer breaks on empty input.",
+    "state": "open",
+    "html_url": "https://github.com/thekevinscott/twilightfactory/pull/95",
+    "draft": false,
+    "labels": [],
+    "user": { "login": "thekevinbot" },
+    "head": { "ref": "fix-widget", "sha": "sha95" },
+    "base": { "ref": "main" },
+    "created_at": "2026-12-01T00:00:00Z",
+    "updated_at": "2026-12-02T00:00:00Z",
+    "closed_at": null,
+    "merged_at": null,
+    "auto_merge": null
+  }
+]

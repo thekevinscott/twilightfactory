@@ -3,6 +3,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { enableCompileCache } from 'node:module';
 import { homedir } from 'node:os';
 import path from 'node:path';
+import { setFlagsFromString } from 'node:v8';
 
 // Static imports compile before this module's body runs, so the rest of tf loads after the cache is on.
 // Not Node's default under the shared tmpdir: a directory there made by another user is not writable.
@@ -35,6 +36,9 @@ const crash = async (error: unknown) => {
 };
 
 if (loop) {
+  // Under the loop's churn V8 grows its young generation toward 128 MB, and its RSS from 110 MB to 220 MB with 24 MB
+  // live, at a time that varies from run to run (#2373). Kept at its first size, the young generation costs no more.
+  setFlagsFromString('--semi-space-growth-factor=1');
   process.on('uncaughtException', error => void crash(error));
   process.on('unhandledRejection', error => void crash(error));
 }

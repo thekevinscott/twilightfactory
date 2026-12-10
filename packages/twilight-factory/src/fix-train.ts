@@ -89,14 +89,36 @@ export const identity = async (cwd: string) =>
     ? []
     : ['-c', 'user.name=twilight factory', '-c', 'user.email=tf@localhost'];
 
-// Rebuilds the branch from main with each pull request's head; one that conflicts is left out. Returns the branch.
+// A rebuild's record of a pull request it left out for conflicting, so it stays off the regular train until it pushes (#2234).
+export const leftOutRecord = (pull: number, head: string) => `Fix train: left out pull request #${pull} at ${head}`;
+
+export const leftOutRecords = (text: string) =>
+  [...text.matchAll(/^Fix train: left out pull request #(?<pull>\d+) at (?<head>[0-9a-f]{40})$/gm)].map(({ groups }) => ({
+    pull: Number(groups?.pull),
+    head: groups?.head ?? '',
+  }));
+
+// The left-out records already on the branch, so a later rebuild doesn't free them.
+const earlierLeftOut = async (cwd: string, branch: string, main: string) => {
+  const ref = `refs/remotes/origin/${branch}`;
+  const exists = await git(cwd, 'rev-parse', '--verify', '-q', ref).then(
+    () => true,
+    () => false,
+  );
+  return exists ? leftOutRecords(await git(cwd, 'log', '--format=%B', ref, '--not', main)) : [];
+};
+
+// Rebuilds the branch from main with each pull request's head; one that conflicts is left out, and recorded in an empty
+// commit on top while its head is unchanged. Returns the branch.
 export const buildFixTrain = async (cwd: string, pulls: number[]): Promise<string> => {
   const branch = fixTrainBranch(pulls);
   const main = await fetchBranch(cwd, 'main');
+  const earlier = await earlierLeftOut(cwd, branch, main);
   const dir = await mkdtemp(path.join(tmpdir(), `tf-${branch}-`));
   await git(cwd, 'worktree', 'add', '-q', '--detach', dir, main);
   try {
     const as = await identity(dir);
+    const leftOut: string[] = [];
     for (const pull of ascending(pulls)) {
       await git(dir, 'fetch', '-q', 'origin', `refs/pull/${pull}/head`);
       const merged = await git(dir, ...as, 'merge', '-q', '--no-ff', '-m', `Fix train: pull request #${pull}`, 'FETCH_HEAD').then(
@@ -105,7 +127,23 @@ export const buildFixTrain = async (cwd: string, pulls: number[]): Promise<strin
       );
       if (!merged) {
         await git(dir, 'merge', '--abort').catch(() => undefined);
+        leftOut.push(leftOutRecord(pull, await git(dir, 'rev-parse', 'FETCH_HEAD')));
       }
+    }
+    for (const { pull, head } of earlier) {
+      if (pulls.includes(pull)) {
+        continue;
+      }
+      const current = await git(dir, 'fetch', '-q', 'origin', `refs/pull/${pull}/head`).then(
+        () => git(dir, 'rev-parse', 'FETCH_HEAD'),
+        () => '',
+      );
+      if (current === head) {
+        leftOut.push(leftOutRecord(pull, head));
+      }
+    }
+    if (leftOut.length > 0) {
+      await git(dir, ...as, 'commit', '-q', '--allow-empty', '-m', leftOut.join('\n'));
     }
     await git(dir, 'push', '-q', '--force', 'origin', `HEAD:refs/heads/${branch}`);
     return branch;

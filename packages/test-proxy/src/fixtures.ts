@@ -74,13 +74,13 @@ const candidate = (file: string, name: string, graphql: Graphql | null, params: 
 /**
  * `<path>.json` answers 200 and `<path>.<status>.json` that status; `000` never answers, and `~<ms>` answers after that many ms. `?<query>` narrows a file to requests carrying
  * those params (GraphQL variables count too), `#<operation>` to a GraphQL operation, and `@<n>` files answer in turn.
- * The most specific match wins; `calls` holds each sequence's position.
+ * The most specific match wins; `calls` holds each sequence's position. A `<file>.delay.json` holds the ms to wait before answering.
  */
 export const findFixture = (
   dir: string,
   url: string,
   { body, calls }: { body?: string; calls?: Map<string, number> } = {},
-): { status: number; delay: number; body: Buffer; headers: Record<string, string> } | undefined => {
+): { status: number; body: Buffer; headers: Record<string, string>; delay: number } | undefined => {
   const base = fixtureBase(dir, url);
   const parent = path.dirname(base);
   const name = path.basename(base);
@@ -105,5 +105,7 @@ export const findFixture = (
   }
   const headersFile = path.join(parent, chosen.file.replace(/\.json$/, '.headers.json'));
   const headers = existsSync(headersFile) ? (JSON.parse(readFileSync(headersFile, 'utf8')) as Record<string, string>) : {};
-  return { status: chosen.status, delay: chosen.delay, body: readFileSync(path.join(parent, chosen.file)), headers };
+  const delayFile = path.join(parent, chosen.file.replace(/\.json$/, '.delay.json'));
+  const delay = existsSync(delayFile) ? Number(JSON.parse(readFileSync(delayFile, 'utf8'))) : chosen.delay;
+  return { status: chosen.status, body: readFileSync(path.join(parent, chosen.file)), headers, delay };
 };
