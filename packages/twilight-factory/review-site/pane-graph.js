@@ -2,6 +2,7 @@ import { hasPullRequest, pullRequestLabel, row } from '../mod/hooks/pane-look.ts
 import { markAtWork, spins } from '../mod/hooks/live-marks.ts';
 import { issueLead, span } from '/mod-pane.js';
 import { hideWhen } from '/html.js';
+import { boardLoading, issueBoard, trainRiders } from '/pane-board.js';
 import { mountCanvas } from '/system.js';
 
 // The open issues in columns by status, left to right as work moves (#2597), each drawn as its pane row, and an edge
@@ -110,15 +111,18 @@ const GRAPH_KEYS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', '
 
 const toggle = (name, layout) => `<button type="button" data-layout="${name}" aria-pressed="${layout === name}">${name}</button>`;
 
-// The table and graph toggles at the list's top right, and the graph on the system view's canvas. Which one shows, and
-// the pan and zoom, live on screen alone. `paint` is true when the graph took the list's place; `open` opens an issue
+// The table, graph and board toggles at the list's top right, the graph on the system view's canvas, and the board
+// (#2689). Which one shows, and the pan and zoom, live on screen alone. `paint` is true when the graph took the list's place; `open` opens an issue
 // and `ringNode` rings one.
 export const mountLayouts = ({ list, put, changed, open, ring: ringNode }) => {
   const layouts = Object.assign(document.createElement('div'), { className: 'pane-layouts' });
   const view = Object.assign(document.createElement('div'), { className: 'pane-graph', hidden: true });
   view.setAttribute('aria-label', 'issue graph');
+  const board = Object.assign(document.createElement('div'), { className: 'pane-board', hidden: true });
+  board.setAttribute('aria-label', 'issue board');
   list.before(layouts);
-  list.after(view);
+  list.after(view, board);
+  const riders = trainRiders(changed);
   const canvas = mountCanvas(view);
   const size = (property, value) => {
     if (canvas.style[property] !== value) {
@@ -129,12 +133,23 @@ export const mountLayouts = ({ list, put, changed, open, ring: ringNode }) => {
   let shownAt;
   return {
     // Writes only what changed, so a poll that brings nothing new leaves the pane alone (#2249).
-    paint: (opened, issues, live, ring) => {
+    paint: (opened, issues, live, ring, iceboxed = []) => {
       hideWhen(layouts, opened);
-      put(layouts, toggle('table', layout) + toggle('graph', layout));
+      put(layouts, toggle('table', layout) + toggle('graph', layout) + toggle('board', layout));
       const graphed = !opened && layout === 'graph';
+      const boarded = !opened && layout === 'board';
       hideWhen(view, !graphed);
-      hideWhen(list, graphed);
+      hideWhen(board, !boarded);
+      hideWhen(list, graphed || boarded);
+      if (boarded) {
+        shownAt = undefined;
+        put(canvas, '');
+        put(list, '');
+        const onTrains = riders();
+        put(board, onTrains ? issueBoard(issues, iceboxed, live, onTrains) : boardLoading());
+        return true;
+      }
+      put(board, '');
       if (!graphed) {
         shownAt = undefined;
         put(canvas, '');
