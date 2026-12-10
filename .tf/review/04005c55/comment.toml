@@ -1,0 +1,14 @@
+target = "file"
+commit = "528ba9830"
+file = "tests/specs/claude-code/tf-mod-status-menu.test.ts"
+line = 49
+column = 3
+level = 3
+comment = """
+Changed: Nothing. This pull request's train failed on the mod pane's status menu spec, which this pull request does not touch.
+Why: The pull request only changes the review site's header dropdowns (#2735). The same spec passed on this branch with main merged in, on Actions (run 48661116762), and its two sibling tests passed in the failed train.
+Risk: The spec looks flaky: after Up rings the status row, the Enter sometimes opens no menu within the wait. Left alone, it can fail other trains.
+Check: Whether this spec fails again on other trains; if so it needs its own issue.
+"""
+source = "pr #2742"
+created = 2026-12-10T22:21:10Z
