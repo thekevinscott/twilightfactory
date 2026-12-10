@@ -106,6 +106,9 @@ test('A message sent from an open review page after tf loop restarts with anothe
   runLoop(cwd, { ...env, GH_TOKEN: 'gho_rotated' });
   const active = `${new URL(url).origin}/api/active`;
   await expect.poll(async () => (await fetch(active).catch(() => undefined))?.status, { timeout: WAIT_MS }).toBe(200);
+  // The session's relay reopens its request to the new loop a moment later; a turn shown in the page says it has.
+  session.say('assistant', 'Back again.');
+  await chat.getByText('Back again.').waitFor({ timeout: WAIT_MS });
 
   await chat.getByRole('textbox').fill('After the restart.');
   await chat.getByRole('button', { name: 'Send' }).click();
