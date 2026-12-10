@@ -3,8 +3,9 @@
  * of Claude Code with the pane. The status row and the issue list read tf's snapshot and show what the terminal pane
  * shows: the same columns, labels, order, colours and epic expansion. The pane sits beside the chat, not inside it,
  * and the chat keeps its own width (#2122). It reads the loop's /pane, the mod's own snapshot in one read, and shows an
- * agent at work and a row that just closed as the mod does (#2123). The status row sits across the top of the page,
- * above the chat and the pane (#2181). The pane opens on its `mod` tab, at `/mod/` (#2182).
+ * agent at work and a row that just closed as the mod does (#2123), from the session's live agents the loop serves
+ * with it (#2144). The status row sits across the top of the page, above the chat and the pane (#2181). The pane
+ * opens on its `mod` tab, at `/mod/` (#2182).
  */
 import { type ChildProcess, spawn } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
@@ -63,6 +64,9 @@ const SNAPSHOT = {
   ],
 };
 
+// The session's live agents the loop serves beside the state: #5's issue agent, in its worktree.
+const LIVE = [{ description: 'issue #5', cwd: '/repo/.worktrees/issue-5' }];
+
 // Every issue number the page ever drew as a fading row, from before the first poll draws anything.
 const watchFading = (page: Page) =>
   page.addInitScript(() => {
@@ -79,7 +83,7 @@ const fadingSeen = (page: Page) => page.evaluate(() => [...(globalThis as unknow
 
 // The loop is stubbed at the browser, so the page reads exactly these snapshots: each read of /pane answers the next
 // one, and the last one from then on.
-const openSite = async (states: object[] = [SNAPSHOT], issue: object = { number: 6, state: 'closed', stateReason: 'not_planned' }) => {
+const openSite = async (states: object[] = [SNAPSHOT], live: object[] = LIVE, issue: object = { number: 6, state: 'closed', stateReason: 'not_planned' }) => {
   const cwd = gitRepo();
   writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
   const url = await serve(cwd);
@@ -89,7 +93,7 @@ const openSite = async (states: object[] = [SNAPSHOT], issue: object = { number:
   await page.route('**/api/pane*', route => {
     const state = states[Math.min(reads, states.length - 1)];
     reads += 1;
-    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ state, settings: {}, agents: [] }) });
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ state, settings: {}, agents: [], live }) });
   });
   await page.route('**/api/issue*', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(issue) }));
   await watchFading(page);
@@ -176,6 +180,30 @@ test('The review site shows an agent at work on its row with the robot and a spi
 }, 60_000);
 
 /**
+ * The rows follow the session's live agents, not the loop's working mark, as the mod's rows do (#2144). A row tf marks
+ * working with no live agent of the session shows tf's yellow dot and a still dot. A pull request's agent in an issue's
+ * worktree spins that row's dot and keeps its emoji, and an issue agent shows the robot even where tf asks Kevin.
+ */
+test('The review site marks each row from the live agents, as the mod does', async () => {
+  const asking = { ...SNAPSHOT, issues: [...SNAPSHOT.issues, { number: 16, title: 'Asks Kevin', state: 'open', status: 'NEEDS_KEVIN' }] };
+  const live = [
+    { description: 'pr issue-8', cwd: '/repo/.worktrees/issue-8' },
+    { description: 'issue #16', cwd: '/repo/.worktrees/issue-16' },
+  ];
+  const page = await openSite([asking], live);
+  const row = (number: number) => page.locator(`.mod-pane .issue-row[data-number="${number}"]`);
+  await row(16).waitFor({ timeout: WAIT_MS });
+  expect(await row(5).locator('.emoji').textContent()).toBe('🟡');
+  expect(await row(5).locator('.dot').textContent()).toBe('●');
+  expect(await row(5).locator('.dot').getAttribute('data-spin')).toBeNull();
+  expect(await row(8).locator('.emoji').textContent()).toBe('❌');
+  expect(SPIN).toContain(await row(8).locator('.dot').textContent());
+  expect(await row(8).locator('.dot').getAttribute('class')).toContain('tone-suggestion');
+  expect(await row(16).locator('.emoji').textContent()).toBe('🤖');
+  expect(SPIN).toContain(await row(16).locator('.dot').textContent());
+}, 60_000);
+
+/**
  * An issue that leaves the open list stays a moment as a closed row, 🚫 when closed without a fix, then goes, as the
  * mod's pane fades it out (#2123).
  */
@@ -198,7 +226,7 @@ const OPEN_SIX = { number: 6, state: 'open' };
  */
 test('The review site drops an iceboxed issue without fading it out as closed', async () => {
   const iceboxed = { ...SNAPSHOT, issues: SNAPSHOT.issues.filter(({ number }) => number !== 6) };
-  const page = await openSite([SNAPSHOT, iceboxed], OPEN_SIX);
+  const page = await openSite([SNAPSHOT, iceboxed], LIVE, OPEN_SIX);
   await page.locator('.mod-pane .issue-row[data-number="9"]').waitFor({ timeout: WAIT_MS });
   await expect.poll(() => rowNumbers(page), { timeout: WAIT_MS }).toEqual(['9', '8', '5']);
   expect(await fadingSeen(page)).toEqual([]);
@@ -213,7 +241,7 @@ test('The review site shows an issue moved under an epic there, without fading i
   const epic = SNAPSHOT.issues.find(({ number }) => number === 9);
   const others = SNAPSHOT.issues.filter(({ number }) => number !== 6 && number !== 9);
   const nested = { ...SNAPSHOT, issues: [{ ...epic, subIssues: [six, ...(epic?.subIssues ?? [])] }, ...others] };
-  const page = await openSite([SNAPSHOT, nested], OPEN_SIX);
+  const page = await openSite([SNAPSHOT, nested], LIVE, OPEN_SIX);
   await expect.poll(() => rowNumbers(page), { timeout: WAIT_MS }).toEqual(['9', '8', '5']);
   await page.locator('.mod-pane .issue-row[data-number="9"] .disclosure').click();
   expect(await rowNumbers(page)).toContain('6');
