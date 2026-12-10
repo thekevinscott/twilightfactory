@@ -11,7 +11,7 @@ const git = async (cwd: string, ...args: string[]) => (await promisify(execFile)
 const lines = (text: string) => (text ? text.split('\n') : []);
 
 const merges = (cwd: string, head: string, onto: string) =>
-  git(cwd, 'merge-tree', '--write-tree', '--quiet', onto, head).then(
+  git(cwd, 'merge-tree', '--write-tree', onto, head).then(
     () => true,
     () => false,
   );
