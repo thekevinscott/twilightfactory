@@ -9,6 +9,13 @@
     align-items: flex-start;
   }
 
+  /* A narrow screen splits the default width, so the pane beside the chat keeps room to read (#2588). */
+  @media (width < 40rem) {
+    body {
+      --chat: 50vw;
+    }
+  }
+
   body:has(> .status-bar) {
     --status: 2.25rem;
   }

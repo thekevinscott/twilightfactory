@@ -1,0 +1,17 @@
+target = "file"
+commit = "a9afd4a2f"
+file = "packages/twilight-factory/review-site/chat.css"
+line = 12
+column = 1
+level = 2
+comment = """
+**Changed:** On a screen narrower than 40rem (about 640px), the review site's chat now opens at half the width instead of its fixed 24rem. A card header's text also takes the full row and pushes the Mark reviewed button below it once the row gets narrow.
+
+**Why:** The narrow-screen spec for #2588 failed on the train. The 24rem chat left the review pane 28px wide, so no header could show its subject.
+
+**Risk:** The half-width default on narrow screens was picked without you. A width you drag the chat to still wins. Wide screens keep 24rem.
+
+**Check:** That half and half suits a phone or a narrow window, or whether the chat should stack above the pane there instead.
+"""
+source = "pr #2605"
+created = 2026-12-10T16:22:44Z

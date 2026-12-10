@@ -120,7 +120,7 @@
   }
 
   .meta {
-    flex: 1;
+    flex: 1 1 16rem;
     min-inline-size: 0;
     margin: 0;
     overflow-wrap: anywhere;
