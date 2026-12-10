@@ -1,0 +1,6 @@
+target = "pr"
+commit = "0904ce5e"
+level = 3
+comment = "The mod tab shows the whole mod pane, its status row included, so on the review, files and system tabs the status row is out of sight (#2182). Flagged because #2181 moves the status row to the top of the site, above both columns; until it lands, you only see main's state on the mod tab. Check that once #2181 lands, the status row shows on every tab."
+source = "issue #2182"
+created = 2026-12-09T16:05:55Z

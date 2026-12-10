@@ -1,0 +1,6 @@
+target = "pr"
+commit = "0904ce5e"
+level = 2
+comment = "The review site still opens on the review tab at its plain address. The mod tab lives at `/mod/`, files at `/files/` and system at `/system/`, and the tab row lists them in your order: mod, review, files, system (#2182). Flagged because the issue doesn't say which tab opens first, and I kept review there so existing links to cards keep working. If you want the site to open on mod, like Claude Code with the pane, check which tab the plain address should show."
+source = "issue #2182"
+created = 2026-12-09T16:05:55Z

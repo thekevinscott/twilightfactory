@@ -1,6 +1,6 @@
 /**
  * The chat on the review site is a docked column (#1934), on the left like Claude Code's (#2100). The page's content
- * sits beside it, so nothing, not even a wide code block, runs behind the chat or its draggable border (#2174).
+ * sits beside it, so nothing, not even a wide code block, runs behind the chat or its draggable border (#2174). Only the open tab's `main` is on screen (#2182).
  */
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -93,7 +93,7 @@ test('The chat docks as a column beside the page, so no content sits behind it, 
     }
     const edge = await border.boundingBox();
     const end = edge ? edge.x + edge.width : Number.POSITIVE_INFINITY;
-    for (const selector of ['.masthead', '.deck', 'main', 'article.card']) {
+    for (const selector of ['.pages', '.deck', 'main:visible', 'article.card']) {
       const left = await leftEdge(page, selector);
       if (left < end) {
         behind.push(`${state}: ${selector} starts at ${left}, the chat ends at ${end}`);

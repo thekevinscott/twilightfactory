@@ -72,6 +72,20 @@ const openSite = async () => {
   return { page, session };
 };
 
+const frames = (log: Locator) =>
+  log.evaluate(
+    () =>
+      new Promise<void>(resolve => {
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+      }),
+  );
+
+const settledHeight = async (log: Locator, last = -1): Promise<number> => {
+  await frames(log);
+  const height = await log.evaluate(element => element.scrollHeight);
+  return height === last ? height : settledHeight(log, height);
+};
+
 const fromBottom = (log: Locator) => log.evaluate(element => element.scrollHeight - element.scrollTop - element.clientHeight);
 
 /**
@@ -92,8 +106,9 @@ test('A new chat turn keeps the scroll while Kevin reads older turns, and follow
       requestAnimationFrame(() => requestAnimationFrame(settled));
     });
   });
-  // The chat draws only turns near the viewport (#2220), so the new turn shows as a taller log, not as its text.
-  const before = await log.evaluate(element => element.scrollHeight);
+  // The chat draws only turns near the viewport (#2220), so the new turn shows as a taller log, not as its text. The
+  // scroll redraws the top turns at their measured heights, so the log's height is read once that redraw settles.
+  const before = await settledHeight(log);
   session.say('assistant', 'A turn while reading back.');
   await expect.poll(() => log.evaluate(element => element.scrollHeight), { timeout: WAIT_MS }).toBeGreaterThan(before);
   expect(await log.evaluate(element => element.scrollTop)).toBe(0);
