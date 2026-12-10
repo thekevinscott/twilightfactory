@@ -35,4 +35,18 @@ describe('The median spec time', () => {
       'specs that start tf: median 650ms over 2 tests, target under 1000ms: met',
     );
   });
+
+  /** Specs that start tf sit in folders named for what they guard, not in one tf folder (#2626). A pure unit beside them still counts only toward the whole suite. */
+  test('It counts specs that start tf in every folder that holds them', () => {
+    const reports = [
+      {
+        testResults: [
+          file('/repo/tests/specs/merging/train/failed-train.test.ts', 2000),
+          file('/repo/tests/specs/oversight/tf-mod-up.test.ts', 1000),
+          file('/repo/tests/specs/test-runs/median.test.ts', 5),
+        ],
+      },
+    ];
+    expect(medians(reports).tf).toEqual({ count: 2, median: 1500 });
+  });
 });

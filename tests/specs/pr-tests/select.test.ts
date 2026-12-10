@@ -15,6 +15,8 @@ const specs = [
   'tests/specs/twilight-factory/pr-pane/pr-pane.test.ts',
   'tests/specs/twilight-factory/pr-pane/pr-pane-keys.test.ts',
   'tests/specs/twilight-factory/chat-context/chat-context.test.ts',
+  'tests/specs/oversight/settings/store.test.ts',
+  'tests/specs/test-runs/median.test.ts',
 ];
 
 const pick = (...paths: string[]) =>
@@ -84,6 +86,19 @@ describe('Source files', () => {
   /** A script under .github/scripts maps to its spec folder by name, like source files. */
   test('a GitHub script runs the spec folder of the same name', () => {
     expect(pick('.github/scripts/main-is-green.mjs')).toMatchObject({ mode: 'subset', specs: ['tests/specs/main-is-green/'] });
+  });
+
+  /** Specs sit in folders named for what they guard, not for the package they cover (#2626), so a source finds its spec folder under any of them. */
+  test('a source file runs the spec folder of the same name under any purpose folder', () => {
+    expect(pick('packages/twilight-factory/src/settings.ts')).toMatchObject({
+      mode: 'subset',
+      specs: ['tests/specs/oversight/settings/'],
+    });
+  });
+
+  /** A script's spec file sits in a purpose folder too (#2626). */
+  test('a GitHub script runs the spec file of the same name under a purpose folder', () => {
+    expect(pick('.github/scripts/median.mjs')).toMatchObject({ mode: 'subset', specs: ['tests/specs/test-runs/median.test.ts'] });
   });
 
   /** When nothing maps a source file to specs, nothing can rule out what it breaks, so everything runs. */
