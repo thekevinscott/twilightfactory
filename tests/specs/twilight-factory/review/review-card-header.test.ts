@@ -55,7 +55,9 @@ test('A review card header reads: level and its meaning, source and pull request
   const html = card(flag);
   const header = /<header>(?<inner>[\s\S]*?)<\/header>/.exec(html)?.groups?.inner ?? '';
   expect(header).not.toMatch(/<dt>|<dl>/);
-  expect(text(header)).toBe("L0 · changes a state machine or stored state · from issue #1666 · #1676 tf pushes a fixer's commits as they land Mark reviewed");
+  expect(text(header)).toBe(
+    "L0 · changes a state machine or stored state · from issue #1666 · #1676 tf pushes a fixer's commits as they land Mark reviewed File an issue",
+  );
   expect(header).toContain(`href="https://github.com/${REPO}/issues/1666"`);
   expect(header).toContain(`href="https://github.com/${REPO}/pull/1676"`);
   const evidence = /<details class="evidence">(?<inner>[\s\S]*?)<\/details>/.exec(html)?.groups?.inner ?? '';

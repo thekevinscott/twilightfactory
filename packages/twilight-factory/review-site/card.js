@@ -80,8 +80,17 @@ const status = (review, siblings = []) => {
     return '<span class="status">marked reviewed; its PR merges into main</span>';
   }
   const hash = escapeHtml(review.hash);
-  return `<span class="verdict"><button type="button" data-mark="${hash}">Mark reviewed</button>${markAll(siblings)}</span>`;
+  return `<span class="verdict"><button type="button" data-mark="${hash}" title="Records that you have read this flag.">Mark reviewed</button>${markAll(siblings)} <button type="button" data-file-issue="${hash}" title="Asks what you want changed, then opens an issue led by that and quoting this flag, and marks it reviewed.">File an issue</button></span>`;
 };
+
+// File an issue's text box: Kevin's words lead the issue, so an agent starting on it knows what is wrong (#2609).
+const issueForm = (review, draft) =>
+  typeof draft === 'string'
+    ? `<form class="file-issue" data-issue-form="${escapeHtml(review.hash)}">
+  <textarea aria-label="What should change" placeholder="What should change?" rows="4">${escapeHtml(draft)}</textarea>
+  <p class="actions"><button type="submit">Submit</button> <button type="button" data-cancel-issue>Cancel</button></p>
+</form>`
+    : '';
 
 const imageUrl = (review, name) => `/api/reviews/${escapeHtml(encodeURIComponent(review.hash))}/${escapeHtml(encodeURIComponent(name))}`;
 
@@ -137,6 +146,7 @@ export const card = (flagged, second, merge = null, mergedPr = null, options = {
   ${fullToggle(files, full)}
   ${full ? diffView(review, files, options) : flaggedHunk(review, files, options)}
   ${inline(review, files, options) ? '' : `<div class="body">${local(review, review.html)}</div>`}
+  ${issueForm(review, options.draft)}
   ${pull(review, merged)}
   ${review.images.length > 0 ? `<div class="images">${review.images.map(name => image(review, name)).join('')}</div>` : ''}
 </article>`;

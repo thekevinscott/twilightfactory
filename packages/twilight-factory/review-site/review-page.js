@@ -1,6 +1,7 @@
 import { card } from './card.js';
 import { order, step } from './deck.js';
 import { expand } from './diff.js';
+import { mountIssueForm } from './issue-form.js';
 import { mountPane } from './pane-keys.js';
 
 const NONE = 'No review files in .tf/review/.';
@@ -25,6 +26,8 @@ const asked = new Set();
 const full = new Set();
 // Files collapsed in each card, as hash:file, so a redraw keeps them shut.
 const folded = new Set();
+// File an issue's open text boxes, by hash, with what has been typed in each.
+const drafts = new Map();
 
 // The URL's fragment names the card on screen (#1947).
 const fragment = () => decodeURIComponent(location.hash.slice(1));
@@ -52,6 +55,7 @@ const show = () => {
   main.innerHTML = card(review, diffs.get(review.hash), merges.get(review.hash), pullRequests.get(review.hash), {
     full: full.has(review.hash),
     showHidden: showHidden.checked,
+    draft: drafts.get(review.hash),
     siblings: siblings(review),
   });
   for (const file of main.querySelectorAll('details.diff')) {
@@ -195,28 +199,37 @@ main.addEventListener('click', event => {
   show();
 });
 
+const post = async (name, where, init) => {
+  markError.hidden = true;
+  const answer = await fetch(where, { method: 'POST', ...init }).catch(() => undefined);
+  if (answer?.ok) {
+    return true;
+  }
+  const body = await answer?.json().catch(() => ({}));
+  const why = body?.error ?? (answer?.status === 404 ? 'its review file was not found' : `the loop answered ${answer?.status ?? 'nothing'}`);
+  markError.textContent = `${name} failed: ${why}`;
+  markError.hidden = false;
+  return false;
+};
+
 main.addEventListener('click', async event => {
   const button = event.target.closest('[data-mark], [data-mark-all]');
   if (!button) {
     return;
   }
   button.disabled = true;
-  markError.hidden = true;
   const where =
     button.dataset.markAll === undefined
       ? `/api/reviews/${encodeURIComponent(button.dataset.mark)}/reviewed`
       : `/api/reviews/reviewed?hashes=${button.dataset.markAll.split(',').map(encodeURIComponent).join(',')}`;
-  const answer = await fetch(where, { method: 'POST' }).catch(() => undefined);
-  if (!answer?.ok) {
-    const body = await answer?.json().catch(() => ({}));
-    const why = body?.error ?? (answer?.status === 404 ? 'its review file was not found' : `the loop answered ${answer?.status ?? 'nothing'}`);
-    markError.textContent = `Mark reviewed failed: ${why}`;
-    markError.hidden = false;
-    button.disabled = false;
+  if (await post('Mark reviewed', where)) {
+    await load();
     return;
   }
-  await load();
+  button.disabled = false;
 });
+
+mountIssueForm(main, { drafts, show, load, post });
 
 mountPane(document.querySelector('.mod-pane'), { statusCell: document.querySelector('.status-bar') });
 
