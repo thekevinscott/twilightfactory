@@ -1,5 +1,5 @@
 /** `tf issue` and `tf prompt` asked for something that doesn't exist (#2241). */
-import { type ChildProcess, spawn, spawnSync } from 'node:child_process';
+import { type ChildProcess, execFile, spawn, spawnSync } from 'node:child_process';
 import { cpSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -52,8 +52,13 @@ const withLoop = async () => {
   started.push(spawn(cli[0], [...cli.slice(1), 'run'], { cwd, env: { ...shared, ...proxyEnv(dir, loopLog) }, stdio: 'ignore' }));
   const env = { ...shared, ...proxyEnv(dir, commandLog) };
   await answered(() => spawnSync(cli[0], [...cli.slice(1), 'active', '--json'], { cwd, env }).status === 0);
-  // A command that hangs fails here rather than block the spec's process. An issue read first waits out the loop's first read.
-  return (...args: string[]) => spawnSync(cli[0], [...cli.slice(1), ...args], { cwd, env, encoding: 'utf8', timeout: 40_000 });
+  // Async, since the test proxy answers the loop from this process: a sync run would block it until the command times out.
+  return (...args: string[]) =>
+    new Promise<{ stderr: string; status: number }>(resolve => {
+      execFile(cli[0], [...cli.slice(1), ...args], { cwd, env, encoding: 'utf8', timeout: 40_000 }, (error, _stdout, stderr) =>
+        resolve({ stderr, status: error === null ? 0 : Number(error.code) }),
+      );
+    });
 };
 
 /** Each of these used to print a Node stack trace that blamed tf's loop for not reading GitHub, when the input named nothing that exists (#2241). Now each prints one line that names what is missing and exits 1. */
@@ -67,7 +72,7 @@ describe('a target that does not exist', () => {
     'tf $args.0 $args.1 says plainly that $target does not exist',
     async ({ args, target }) => {
       const tf = await withLoop();
-      const { stderr, status } = tf(...args);
+      const { stderr, status } = await tf(...args);
       expect(stderr).not.toContain("tf's loop could not read GitHub");
       expect(stderr).not.toMatch(/^\s+at /m);
       expect(stderr.trimEnd().split('\n')).toEqual([expect.stringContaining(target)]);
