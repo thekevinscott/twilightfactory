@@ -1,0 +1,9 @@
+target = "file"
+commit = "a7014191"
+file = "tests/setup.ts"
+line = 226
+column = 1
+level = 3
+comment = "tf-mod-no-footer now checks the screen only once its last refresh has drawn, a measured run it switches to for that refresh (#2410). Its flake came from the specs' loop harness: when a spec says GitHub changed, the harness deletes the loop's socket and starts a new loop, and a pane read that reaches the socket before the new loop listens shows \"tf's loop did not answer\" until the next read. Flagged because that gap stays in the harness, so any other spec that reads the screen right after a refresh can flake the same way. Check whether other specs fail with \"did not answer\" after a refresh; if they do, the harness's restart is the place to fix it."
+source = "issue #2410"
+created = 2026-12-09T23:10:21Z
