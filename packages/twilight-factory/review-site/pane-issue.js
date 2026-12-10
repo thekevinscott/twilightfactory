@@ -1,29 +1,32 @@
+import { FAILED } from '../mod/hooks/pane-look.ts';
 import { escapeHtml } from '/html.js';
 import { issueView } from '/issue.js';
 
 const LOADING = 'Loading…';
 // The mod's label for a failed read; the loop's own words never reach the page (#835).
 const READ_FAILED = 'tf crashed';
+// The mod's toast for a refused agent, with its fixed label for the kind; crashed when the loop names none (#835).
+const startFailed = (number, kind) => `tf: no agent on #${number}: ${Object.hasOwn(FAILED, kind) ? FAILED[kind] : FAILED.crashed}`;
 
 const empty = text => `<p class="empty">${escapeHtml(text)}</p>`;
 
 const refusal = text => `<p class="start-failure">${escapeHtml(text)}</p>`;
 
-const viewHtml = (detail, issues, failure, refused) => {
+const viewHtml = (detail, issues, live, failure, refused) => {
   if (failure) {
     return empty(failure);
   }
   if (!detail) {
     return empty(LOADING);
   }
-  const view = issueView(detail, issues);
+  const view = issueView(detail, issues, live);
   return refused ? view.replace('</nav>', `</nav>${refusal(refused)}`) : view;
 };
 
 const answered = async answer => {
   const body = await answer.json();
   if (!answer.ok) {
-    throw new Error(body.error ?? `tf's loop answered ${answer.status}`);
+    throw Object.assign(new Error(body.error ?? `tf's loop answered ${answer.status}`), { kind: body.kind });
   }
   return body;
 };
@@ -62,7 +65,7 @@ export const issueSlot = ({ changed }) => {
         },
         error => {
           asked = undefined;
-          refused = opened === number ? `no agent: ${error.message}` : undefined;
+          refused = opened === number ? startFailed(number, error?.kind) : undefined;
         },
       );
     if (opened === number) {
@@ -85,8 +88,8 @@ export const issueSlot = ({ changed }) => {
       changed();
     },
     refresh: () => (opened === undefined ? undefined : read(opened)),
-    paint: (list, issues) => {
-      list.innerHTML = `<hr class="rule" /><div class="issue-view">${viewHtml(detail, issues, failure, refused)}</div>`;
+    paint: (list, issues, live) => {
+      list.innerHTML = `<hr class="rule" /><div class="issue-view">${viewHtml(detail, issues, live, failure, refused)}</div>`;
       const button = list.querySelector('[data-start]');
       if (button && asked) {
         button.disabled = true;

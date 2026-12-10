@@ -2,8 +2,9 @@ import { atom, read, update } from 'claude-code';
 import type { EngineInterface, UiPressArgument } from 'claude-code';
 
 import { DISCLOSURE_CELLS, LEAD_CELLS, lead } from './columns';
-import { TICK_MS, hex, spinFrame } from './fade';
-import { owns, startable } from './issue';
+import { TICK_MS, fadeColor, spinFrame } from './fade';
+import { startable } from './issue';
+import { markAtWork, owns, spins } from './live-marks';
 import { runJson } from './failure';
 import { cliPath } from './format';
 import { PANE, TITLE, cellOf, drawnKey, resize, session, treeRowKey } from './pane';
@@ -60,9 +61,6 @@ export async function resumeFading($: EngineInterface) {
   }
 }
 
-// The dot spins exactly while a live agent owns the issue or its pull request, whatever the row's emoji (#995).
-const spins = (live: Running[]) => (issue: Issue) =>
-  issue.state === 'open' && live.some(agent => [issue.number, ...(issue.pullRequests ?? [])].some(number => owns(number)(agent)));
 const anySpins = (live: Running[], issues: Issue[]): boolean => issues.some(issue => spins(live)(issue) || anySpins(live, issue.subIssues ?? []));
 
 // The clock runs while a dot spins, unless a spec pinned its frame.
@@ -129,16 +127,6 @@ export async function trackClosed($: EngineInterface, previous: Issue[], current
     startTicking($);
   }
 }
-
-// An open issue or sub-issue with one of this session's agents at work on it shows a robot (#659, #682).
-// The mod starts each as `issue #N`.
-const atWork =
-  (live: Running[]) =>
-  (issue: Issue): Issue => {
-    const subIssues = issue.subIssues?.map(atWork(live));
-    const marked = subIssues ? { ...issue, subIssues } : issue;
-    return issue.state === 'open' && live.some(({ description }) => description === `issue #${issue.number}`) ? { ...marked, atWork: true as const } : marked;
-  };
 
 // Newest first, as tf state lists them, so a fading row keeps its place. A fading row wins over a lagging read that lists it open (#715).
 const listed = (issues: Issue[], faded: Fading) => {
@@ -246,10 +234,10 @@ export function issueRows(
     await $.ui.focus({ requestId: PANE, key: element }).catch(() => undefined);
   };
   const starts = new Map(faded.issues.map(({ issue, start }) => [issue.number, start]));
-  const rows = listed(shown.issues.map(atWork(live)), faded);
+  const rows = listed(shown.issues.map(markAtWork(live)), faded);
   const color = (issue: Issue) => {
     const start = starts.get(issue.number);
-    return start === undefined ? undefined : hex(Math.min(1, Math.max(0, 1 - (faded.now - start - session.hold) / session.duration)));
+    return start === undefined ? undefined : fadeColor(start, faded.now, session.hold, session.duration);
   };
   // The emoji and dot sit outside the button, so the focus ring paints only the text.
   const all = treeRows(rows, open, withClosed);
