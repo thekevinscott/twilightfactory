@@ -59,7 +59,7 @@ const row = (extra: Record<string, unknown> = {}) => ({
   ...extra,
 });
 
-// The site's tf pane with the loop stubbed at the browser, #42 opened from its row. `epic` opens that epic first, so its
+// The site's tf pane with the loop stubbed at the browser, #42 rung by a click and opened with Enter (#2245). `epic` opens that epic first, so its
 // sub-issue rows show. Returns the opened issue's markup.
 const opened = async (issues: Record<string, unknown>[], shown = detail(), epic?: number) => {
   const cwd = gitRepo();
@@ -78,6 +78,8 @@ const opened = async (issues: Record<string, unknown>[], shown = detail(), epic?
     await pane.locator(`[data-epic="${epic}"]`).click({ timeout: WAIT_MS });
   }
   await pane.locator('.issue-row[data-number="42"] .title').click({ timeout: WAIT_MS });
+  await pane.locator('.issue-row.ringed[data-number="42"]').waitFor({ timeout: WAIT_MS });
+  await page.keyboard.press('Enter');
   await pane.locator('.issue-view h2').waitFor({ timeout: WAIT_MS });
   return pane.locator('.issue-view').innerHTML();
 };
