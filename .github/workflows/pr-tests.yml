@@ -20,13 +20,14 @@ permissions:
 
 jobs:
   select:
-    if: github.ref != 'refs/heads/main' && inputs.args == ''
+    if: github.ref != 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 2
     outputs:
       mode: ${{ steps.select.outputs.mode }}
       repeat: ${{ steps.select.outputs.repeat }}
       matrix: ${{ steps.select.outputs.matrix }}
+      named: ${{ steps.select.outputs.named }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -36,11 +37,15 @@ jobs:
           node-version: 24
       - name: Select specs
         id: select
+        env:
+          # Set by `tf test`: then the script plans only the named jobs.
+          ARGS: ${{ inputs.args }}
         run: node .github/scripts/pr-tests.mjs
 
   tests:
     name: tests (${{ matrix.name }})
     needs: select
+    if: inputs.args == ''
     runs-on: ubuntu-latest
     timeout-minutes: 12
     strategy:
@@ -60,17 +65,23 @@ jobs:
         run: tests/docker/run.sh replay $ARGS
 
   named:
-    name: named specs
-    if: github.ref != 'refs/heads/main' && inputs.args != ''
+    name: named specs (${{ matrix.name }})
+    needs: select
+    if: inputs.args != ''
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      # A spec under tests/budget runs with SUITE=budget on a runner of its own, like the train's budget step (#2386).
+      matrix: ${{ fromJSON(needs.select.outputs.named) }}
     steps:
       - uses: actions/checkout@v5
       - uses: ./.github/actions/setup-tests
       - name: Tests
         timeout-minutes: 10
         env:
-          ARGS: ${{ inputs.args }}
+          ARGS: ${{ matrix.args }}
+          SUITE: ${{ matrix.suite }}
         # An array, so a test name with spaces stays one arg.
         run: |
           readarray -t args < <(node -e 'for (const arg of JSON.parse(process.env.ARGS)) console.log(arg)')
