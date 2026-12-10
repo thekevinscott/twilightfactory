@@ -50,6 +50,12 @@ const filters = () => {
   levels.replaceChildren(...(present.length === 0 ? [] : [levelButton('All', null)]), ...present.map(value => levelButton(`L${value}`, value)));
 };
 
+// Flags filed by one issue's or pull request's agent ride that one pull request, whatever their level.
+const siblings = review =>
+  /^(?:issue|pr) #\d+$/.test(review.source ?? '') && !done(review)
+    ? all.filter(other => other.source === review.source && !done(other)).map(other => other.hash)
+    : [];
+
 const show = () => {
   shown = reviews[index]?.hash ?? null;
   filters();
@@ -66,6 +72,7 @@ const show = () => {
   main.innerHTML = card(review, diffs.get(review.hash), merges.get(review.hash), pullRequests.get(review.hash), {
     full: full.has(review.hash),
     showHidden: showHidden.checked,
+    siblings: siblings(review),
   });
   for (const file of main.querySelectorAll('details.diff')) {
     if (folded.has(`${review.hash}:${file.querySelector('summary').dataset.file}`)) {
@@ -227,15 +234,20 @@ main.addEventListener('click', event => {
 });
 
 main.addEventListener('click', async event => {
-  const button = event.target.closest('[data-mark]');
+  const button = event.target.closest('[data-mark], [data-mark-all]');
   if (!button) {
     return;
   }
   button.disabled = true;
   markError.hidden = true;
-  const marked = button.dataset.mark;
-  const next = reviews.slice(index + 1).find(review => !done(review)) ?? reviews.find(review => !done(review) && review.hash !== marked);
-  const answer = await fetch(`/api/reviews/${encodeURIComponent(button.dataset.mark)}/reviewed`, { method: 'POST' }).catch(() => undefined);
+  const marked = button.dataset.markAll === undefined ? [button.dataset.mark] : button.dataset.markAll.split(',');
+  const fresh = review => !(done(review) || marked.includes(review.hash));
+  const next = reviews.slice(index + 1).find(fresh) ?? reviews.find(fresh);
+  const where =
+    button.dataset.markAll === undefined
+      ? `/api/reviews/${encodeURIComponent(button.dataset.mark)}/reviewed`
+      : `/api/reviews/reviewed?hashes=${marked.map(encodeURIComponent).join(',')}`;
+  const answer = await fetch(where, { method: 'POST' }).catch(() => undefined);
   if (!answer?.ok) {
     const body = await answer?.json().catch(() => ({}));
     const why = body?.error ?? (answer?.status === 404 ? 'its review file was not found' : `the loop answered ${answer?.status ?? 'nothing'}`);

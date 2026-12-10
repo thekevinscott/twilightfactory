@@ -147,7 +147,7 @@ test('Mark reviewed moves to the next unreviewed card, and a card has no Skip bu
   await page.locator('article.card .status', { hasText: 'marked reviewed; its PR merges into main' }).waitFor({ timeout: WAIT_MS });
   await showing(page, 'A guess made alone.');
   expect(await page.getByRole('button', { name: 'Mark reviewed' }).count()).toBe(0);
-  expect(git(bare, 'diff', '--name-only', 'review-bbbb^', 'review-bbbb')).toBe('.tf/review/bbbb/comment.toml');
+  expect(git(bare, 'diff', '--name-only', 'review-marks^', 'review-marks')).toBe('.tf/review/bbbb/comment.toml');
 }, 45_000);
 
 /** Clicking a level leaves only that level's cards in the deck, so Kevin can work one level at a time (#2589). */
