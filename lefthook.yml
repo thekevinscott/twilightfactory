@@ -1,7 +1,7 @@
 pre-commit:
   commands:
     biome:
-      glob: "*.{js,mjs,cjs,ts,mts,cts,json,jsonc,md,css,html}"
+      glob: "*.{js,mjs,cjs,ts,mts,cts,tsx,jsx,json,jsonc,md,css,html}"
       # Writes the format and safe fixes into the staged files and re-stages them, so no commit is left unformatted (#1831).
       stage_fixed: true
       run: bash .lefthook/lint-staged.sh {staged_files}
