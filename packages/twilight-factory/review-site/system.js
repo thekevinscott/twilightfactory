@@ -32,6 +32,13 @@ const cell = ({ number, title, url, issue, culprit, reason }) => {
   return `<li class="${names}" data-pull="${number}" title="${escapeHtml(hint)}" style="${drift}">${parts.join('')}</li>`;
 };
 
+// An issue tf's agent works on before it has a pull request: its own circle, with its title in the hover (#2568).
+const issueCell = ({ number, title, url }) => {
+  const parts = [link(url, escapeHtml(numbered(number)), 'issue'), span('title', title)];
+  const drift = `--drift: -${(number % DRIFT_STEPS) * DRIFT_STEP_S}s`;
+  return `<li class="cell working" data-issue="${number}" title="${escapeHtml(title)}" style="${drift}">${parts.join('')}</li>`;
+};
+
 const cells = list => `<ul class="riders">${list.map(cell).join('')}</ul>`;
 
 const lane = ({ branch, number, url, state, riders }) => {
@@ -48,10 +55,13 @@ const mainCard = main => {
   return `<section class="main"${tone}><h2>main</h2>${health}</section>`;
 };
 
-// Columns are placed by the stylesheet: queued, trains, main left to right (#2210).
-export const systemView = ({ lanes, apart, main }) => {
+// Columns are placed by the stylesheet: working, queued, trains, main left to right (#2210, #2568).
+export const systemView = ({ lanes, apart, working = [], main }) => {
   const trains = lanes.length > 0 ? lanes.map(lane).join('') : empty(NO_TRAIN);
   const shown = [`<div class="trains">${trains}</div>`];
+  if (working.length > 0) {
+    shown.push(`<section class="working"><ul class="riders">${working.map(issueCell).join('')}</ul></section>`);
+  }
   if (apart.length > 0) {
     shown.push(`<section class="apart" aria-label="Queued">${cells(apart)}</section>`);
   }

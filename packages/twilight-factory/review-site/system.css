@@ -36,8 +36,8 @@
     inset-block-start: 0;
     inset-inline-start: 0;
     display: grid;
-    grid-template-areas: "queued trains main";
-    grid-template-columns: auto 44rem 8rem;
+    grid-template-areas: "working queued trains main";
+    grid-template-columns: auto auto 44rem 8rem;
     align-items: start;
     gap: 1.25rem;
     box-sizing: border-box;
@@ -60,7 +60,11 @@
     overflow: hidden;
   }
 
-  /* Queued circles float in one column with no card around them (#2573). */
+  /* Working and queued circles float in one column each, with no card around them (#2568, #2573). */
+  .working {
+    grid-area: working;
+  }
+
   .apart {
     grid-area: queued;
   }
@@ -173,6 +177,7 @@
     list-style: none;
   }
 
+  .working .riders,
   .apart .riders {
     flex-direction: column;
     flex-wrap: nowrap;
@@ -241,6 +246,7 @@
   }
 
   /* Queued work drifts like bubbles; `translate` leaves `transform` free for the moves. */
+  .working .cell,
   .apart .cell {
     animation: drift 7s ease-in-out var(--drift, 0s) infinite;
   }
@@ -267,6 +273,7 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
+    .working .cell,
     .apart .cell,
     .lane[data-state="testing"] .state {
       animation: none;
