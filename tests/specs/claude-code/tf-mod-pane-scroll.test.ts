@@ -1,6 +1,6 @@
 /**
  * The issue list scrolls to keep the selected row in view, so every issue stays reachable when the list is taller than
- * the pane (#1647). Each scroll waits for the screen to settle before the next key, so a key never lands mid-draw (#2472).
+ * the pane (#1647).
  */
 import { cpSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -64,37 +64,6 @@ const ringOn = (term: Term, text: string) =>
     }
   });
 
-// The screen's text and reverse video, the ring included.
-const frame = (term: Term) => {
-  // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall's one way to map the viewport to buffer rows.
-  const top = term._scrollbackLen();
-  // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall's one way to read a cell's style.
-  const cell = (row: number, col: number, text: string) => (term._getCharAt(top + row, col).reverse ? `\x1b${text}` : text);
-  const rows = term.getViewableBuffer().map((cells, row) => cells.map((text, col) => cell(row, col, text)).join(''));
-  return rows.join('\n');
-};
-
-// Claude Code gives the pane's key hook 50 ms. A key sent while it still draws a scroll's frames can miss that on a
-// loaded runner and go to the prompt (#2472), so the key after a scroll waits for the screen to hold still for longer.
-const QUIET_MS = 100;
-const settled = (term: Term) => {
-  let last = frame(term);
-  let since = Date.now();
-  return vi.waitFor(
-    () => {
-      const now = frame(term);
-      if (now !== last) {
-        last = now;
-        since = Date.now();
-      }
-      if (Date.now() - since < QUIET_MS) {
-        throw new Error('the screen is still drawing');
-      }
-    },
-    { timeout: 5000, interval: 20 },
-  );
-};
-
 // Newest first: #60 at the top, #1 at the bottom. ctrl+x tab gives the pane the keys on the top row.
 const ringOnTop = async (terminal: Parameters<typeof startClaude>[0]) => {
   const { log } = await proxyRequests();
@@ -104,20 +73,15 @@ const ringOnTop = async (terminal: Parameters<typeof startClaude>[0]) => {
   term.write('\x18');
   term.write('\t');
   await ringOn(term, label(COUNT));
-  await settled(term);
   return term;
 };
 
 const walk = async (term: Term, key: string, from: number, to: number) => {
   const step = from < to ? 1 : -1;
   for (let number = from + step; number !== to + step; number += step) {
-    const scrolls = term.getByText(label(number)).cells.length === 0;
     term.write(key);
     await expectTerminal(term.getByText(label(number))).toBeVisible();
     await ringOn(term, label(number));
-    if (scrolls) {
-      await settled(term);
-    }
   }
 };
 
