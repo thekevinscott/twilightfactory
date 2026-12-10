@@ -1,0 +1,11 @@
+target = "pr"
+commit = "0b681062"
+level = 0
+comment = """
+Changed: tf cancels the flaky run only when another run is waiting for a runner behind it, and dispatches it again as soon as the cancel ends, instead of after 30 quiet minutes. A run counts as low priority when its title starts with `[low]`; flaky.yml now sets that in its run-name.
+Why: Kevin's clarification of #2644 in #2816: low-priority runs yield only to queued normal runs and go straight to the back of the queue.
+Risk: It changes the scheduled machine. tf only sees whole runs queued, so a train whose run has started but whose shard jobs wait for runners does not make the flaky run yield; and any workflow without `[low]`, including ones outside CI, now counts as normal.
+Check: That a train queued behind a flaky run gets it cancelled and requeued, and that flaky runs still finish on a busy day.
+"""
+source = "issue #2816"
+created = 2026-12-10T23:30:44Z

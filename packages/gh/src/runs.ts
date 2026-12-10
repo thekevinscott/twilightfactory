@@ -21,6 +21,11 @@ export interface Run {
   updatedAt?: string;
 }
 
+// A workflow marks its runs low priority with a `run-name:` that starts with this, so the runs list alone tells them from
+// normal runs (#2816).
+export const LOW_PRIORITY = '[low]';
+export const isLowPriority = (run: Pick<Run, 'displayTitle'>) => run.displayTitle.startsWith(LOW_PRIORITY);
+
 export const runKind = (run: Pick<Run, 'displayTitle'>): Kind => (run.displayTitle.includes('(measured)') ? 'measured' : 'plain');
 
 const split = (repo: string) => {
@@ -189,7 +194,7 @@ export const openRedIssueBodies = async (github: Octokit, repo: string): Promise
 
 export const headSha = async (github: Octokit, repo: string): Promise<string> => (await github.rest.repos.getCommit({ ...split(repo), ref: 'HEAD' })).data.sha;
 
-// Cancels a run so it gives way to CI (#2644). GitHub answers 409 for one that already finished, which is what was wanted.
+// Cancels a low-priority run so a normal run goes first (#2644, #2816). GitHub answers 409 for one that already finished, which is what was wanted.
 export const cancelRun = async (github: Octokit, repo: string, runId: number): Promise<void> => {
   await github.rest.actions.cancelWorkflowRun({ ...split(repo), run_id: runId }).catch((error: unknown) => {
     if ((error as { status?: number }).status !== 409) {

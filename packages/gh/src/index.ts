@@ -174,6 +174,8 @@ export {
   runKind,
   tested,
   isTrainBranch,
+  isLowPriority,
+  LOW_PRIORITY,
   waitingForRunner,
   WORKFLOW,
 } from './runs.js';

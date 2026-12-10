@@ -32,8 +32,8 @@ const dispatchRun = async (
   await writeFile(path.join(dir, file), `${JSON.stringify(next)}\n`);
 };
 
-// Cancels the workflow's going run so it gives way to CI, and notes it, so tf dispatches it again once CI is quiet and
-// leaves alone a run cancelled any other way (#2644).
+// Cancels the workflow's going run so a normal run queued behind it goes first, and notes it, so tf dispatches it again
+// once it ends and leaves alone a run cancelled any other way (#2644, #2816).
 const cancelRun = async (
   { github, repo, cwd }: ScheduledContext,
   { dir, branch, file }: { dir: string; branch: string; file: string },
@@ -78,15 +78,16 @@ export const dispatchInput = async (
   const requested = state !== undefined && state.due === undefined;
   const recent = state?.due !== undefined && state.run !== undefined && now - Date.parse(state.due) < DAY_MS;
   if (!(agent.active !== false || requested || recent)) {
-    return { latest: undefined, read: state?.run, yielded: state?.yielded, lastCi: undefined, ciGoing: false };
+    return { latest: undefined, read: state?.run, yielded: state?.yielded, lastCi: undefined, queued: undefined };
   }
-  const [runs, ci] = await Promise.all([first('runs.newest'), first('runs.ci')]);
+  const [runs, ci, queued] = await Promise.all([first('runs.newest'), first('runs.ci'), first('runs.queued')]);
   const newest = runs[agent.workflow ?? gh.WORKFLOW];
   const latest = newest && {
     id: newest.id,
     completed: newest.status === 'completed',
     cancelled: newest.conclusion === 'cancelled',
+    low: gh.isLowPriority(newest),
     createdAt: Date.parse(newest.createdAt),
   };
-  return { latest, read: state?.run, yielded: state?.yielded, lastCi: ci.going ? now : (ci.last ?? undefined), ciGoing: ci.going };
+  return { latest, read: state?.run, yielded: state?.yielded, lastCi: ci.going ? now : (ci.last ?? undefined), queued: queued ?? undefined };
 };

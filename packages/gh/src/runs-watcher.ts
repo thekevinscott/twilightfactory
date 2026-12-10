@@ -1,7 +1,7 @@
 import type { Found, PollContext } from './events.js';
 import { defineWatcher } from './events.js';
 import { type RunJob, runJobDetails } from './jobs.js';
-import { type ApiRun, PR_WORKFLOW, type Run, toRun, TRAIN_WORKFLOW, WORKFLOW } from './runs.js';
+import { type ApiRun, isLowPriority, PR_WORKFLOW, type Run, toRun, TRAIN_WORKFLOW, WORKFLOW, waitingForRunner } from './runs.js';
 
 // When a CI run last started or ended, as epoch milliseconds, and whether one is going now (#2643).
 export interface CiActivity {
@@ -15,6 +15,8 @@ export interface RunsValues {
   'runs.newest': Record<string, Run>;
   // Runs of tests.yml, train-tests.yml and pr-tests.yml.
   'runs.ci': CiActivity;
+  // When the newest normal-priority run of any workflow waiting for a runner was created (ms), or null for none (#2816).
+  'runs.queued': number | null;
 }
 
 // One run of any workflow, as tf keeps it in the checkout for dirsql (#2688). `jobs` comes once the run has ended.
@@ -93,6 +95,13 @@ const ci = (runs: ListedRun[]): CiActivity => {
   return { going: own.some(run => run.status !== 'completed'), last: times.length === 0 ? null : Math.max(...times) };
 };
 
+const queued = (runs: ListedRun[]) => {
+  const times = runs
+    .filter(run => waitingForRunner({ status: run.status ?? '' }) && !isLowPriority({ displayTitle: run.display_title }))
+    .map(run => Date.parse(run.created_at));
+  return times.length === 0 ? null : Math.max(...times);
+};
+
 // One read of the repository's runs list per poll, and again on any workflow_run webhook. Fires each value when it
 // differs from the one before, and on the first read after its type gains a listener. `runs.run` fires per run instead:
 // each run whose listing changed, with its jobs read once when it is seen to end.
@@ -125,7 +134,7 @@ export const runsWatcher = () => {
       }
     }
     const { workflow_runs: runs } = await context.get<{ workflow_runs: ListedRun[] }>('GET /repos/{owner}/{repo}/actions/runs', { per_page: 100 });
-    const values: RunsValues = { 'runs.newest': newest(runs), 'runs.ci': ci(runs) };
+    const values: RunsValues = { 'runs.newest': newest(runs), 'runs.ci': ci(runs), 'runs.queued': queued(runs) };
     const current = Object.entries(values).flatMap(([type, data]) => {
       const now = JSON.stringify(data);
       if (!context.listens(type) || last.get(type) === now) {
@@ -138,7 +147,7 @@ export const runsWatcher = () => {
     return [...current, ...(await runChanges(context, runs))];
   };
   return defineWatcher({
-    types: ['runs.newest', 'runs.ci', 'runs.run'],
+    types: ['runs.newest', 'runs.ci', 'runs.queued', 'runs.run'],
     webhook: { event: 'workflow_run', changes: (_event, context) => changed(context) },
     poll: changed,
   });
