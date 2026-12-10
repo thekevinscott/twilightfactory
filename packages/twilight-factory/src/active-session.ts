@@ -9,6 +9,7 @@ import { promisify } from 'node:util';
 import { paneRead } from './pane-read.js';
 import { githubRepo } from './github-repo.js';
 import { answerWarnings } from './main-label.js';
+import { Missing } from './missing.js';
 import { BUILD_MS, latest } from './latest-build.js';
 import { LOOP_HOST, listenPort, portFor } from './loop-port.js';
 import { answerReviewSite } from './review-api.js';
@@ -276,11 +277,11 @@ export const serveActiveSession = (repo: string, reads?: LoopReads, { buildMs = 
       res.end(JSON.stringify(body));
     };
     const url = new URL(req.url ?? '/', 'http://tf');
-    // A failed read answers 500.
+    // A failed read answers 500, and one whose target doesn't exist 404.
     const read = (from: () => Promise<object>) =>
       from().then(
         body => reply(200, body),
-        (error: unknown) => reply(500, { error: message(error) }),
+        (error: unknown) => reply(error instanceof Missing ? 404 : 500, { error: message(error) }),
       );
     const answer = { GET: readsAt, POST: postsAt }[req.method ?? '']?.get(url.pathname);
     if (answer) {
@@ -352,6 +353,9 @@ export const fromLoop = async (
   const answer = await askLoop(await githubRepo(cwd), method, pathname).catch(() => undefined);
   if (!answer) {
     throw new Error(NO_LOOP);
+  }
+  if (answer.status === 404 && typeof answer.body.error === 'string') {
+    throw new Missing(answer.body.error);
   }
   if (answer.status !== 200) {
     throw new Error(NO_READ);
