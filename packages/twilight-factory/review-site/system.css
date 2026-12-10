@@ -37,7 +37,7 @@
     inset-inline-start: 0;
     display: grid;
     grid-template-areas: "working queued trains main";
-    grid-template-columns: auto 20rem 44rem 12rem;
+    grid-template-columns: auto 20rem 44rem 8rem;
     align-items: start;
     gap: 1.25rem;
     box-sizing: border-box;
@@ -53,8 +53,7 @@
   }
 
   .lane,
-  .apart,
-  .main {
+  .apart {
     box-sizing: border-box;
     background: var(--paper);
     border: 1px solid var(--rule);
@@ -71,8 +70,28 @@
     grid-area: queued;
   }
 
+  /* A goal line the queue and trains move toward (#2628), coloured by main's state. */
   .main {
     grid-area: main;
+    align-self: stretch;
+    box-sizing: border-box;
+    border-inline-start: 4px solid var(--rule);
+  }
+
+  .main[data-tone="green"] {
+    border-inline-start-color: rgb(80 200 120);
+  }
+
+  .main[data-tone="red"] {
+    border-inline-start-color: rgb(255 90 90);
+  }
+
+  .main[data-tone="orange"] {
+    border-inline-start-color: rgb(255 181 71);
+  }
+
+  .main[data-tone="blue"] {
+    border-inline-start-color: rgb(167 150 255);
   }
 
   .lane header {
@@ -146,9 +165,12 @@
     margin: 0;
     padding-block: 0.5rem;
     padding-inline: 1rem;
-    border-block-end: 1px solid var(--rule);
     color: var(--muted);
     font: 0.9rem var(--mono);
+  }
+
+  .apart h2 {
+    border-block-end: 1px solid var(--rule);
   }
 
   .riders {
