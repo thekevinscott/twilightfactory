@@ -1,0 +1,11 @@
+target = "file"
+commit = "c9258692"
+file = "tests/request-paths.ts"
+level = 3
+comment = """
+The test proxy now allows four more plain GitHub reads: rulesets, one ruleset, and the `IssuePullRequestMap` and `RepositoryId` queries (#2370). Specs that used to fake tf's GitHub layer now run the real loop, and it sends these.
+
+Flagged because this list is meant to shrink as reads move onto `gh`'s events. If it is wrong, the extra reads stay hidden instead of getting fixed. Nothing to check for this PR, for the record.
+"""
+source = "issue #2370"
+created = 2026-12-09T21:54:27Z
