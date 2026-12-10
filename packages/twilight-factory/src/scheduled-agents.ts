@@ -9,7 +9,7 @@ import { type GitHub, git, pushed } from './implementors/action.js';
 import { type AgentTarget, agentStep } from './implementors/agent.js';
 import type { Input } from './current-state.js';
 import { writeMergedBrief } from './merged-brief.js';
-import { dispatchInput, dispatchInputs, dispatchRun } from './scheduled-dispatch.js';
+import { dispatchAction, dispatchInput, dispatchInputs } from './scheduled-dispatch.js';
 import { fileReportedIssues, REPORTED_ISSUES_DIR } from './reported-issues.js';
 
 // An agent in agents/<name>/ that tf starts on its cron (packages/state-machines/scheduled/README.md).
@@ -214,8 +214,8 @@ export const scheduledStep = async (context: ScheduledContext, agent: ScheduledA
     active: agent.active !== false,
     requested: stateFile !== undefined && stateFile.due === undefined,
   });
-  if (state === 'DISPATCH' && dispatch) {
-    await dispatchRun(context, agent, { dir, branch, file: SCHEDULED_STATE_FILE }, stateFile, dispatch, now);
+  if (dispatch) {
+    await dispatchAction(context, agent, state, { dir, branch, file: SCHEDULED_STATE_FILE }, stateFile, dispatch, now);
   }
   if (state === 'NEW_RUN') {
     const due = dispatch ? (stateFile?.due ?? new Date(now).toISOString()) : latestFire(agent.cron, now);

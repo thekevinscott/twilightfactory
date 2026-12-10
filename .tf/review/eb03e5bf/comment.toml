@@ -1,0 +1,11 @@
+target = "pr"
+commit = "75baf1926"
+level = 0
+comment = """
+Changed: GitHub no longer asks you to review any pull request for a package.json change. Instead, an agent that adds or changes a package in a package.json's dependencies flags it at level 0, and you find it on the review site once.
+Why: CODEOWNERS asked you again on every train, split and fork pull request that carried the change (#2774), and you chose a level 0 flag over review requests.
+Risk: The flag depends on agents following the rule in AGENTS.md; nothing checks it, so a dependency change an agent forgets to flag reaches main unseen. The review card's level 0 label still reads only "changes a state machine or stored state".
+Check: That the next dependency change arrives with a level 0 flag.
+"""
+source = "issue #2774"
+created = 2026-12-10T21:59:58Z

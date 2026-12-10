@@ -60,7 +60,7 @@ const parsed = text => {
 };
 
 // Opens one view at a time below the status row, as the mod opens its popovers; `changed` redraws the row's buttons.
-export const mountViews = ({ popover, toast: say, changed }) => {
+export const mountViews = ({ popover, home, toast: say, changed }) => {
   let open;
   const show = html => {
     popover.innerHTML = html;
@@ -81,7 +81,7 @@ export const mountViews = ({ popover, toast: say, changed }) => {
     popover.hidden = true;
     popover.replaceChildren();
     if (hadKeys) {
-      popover.parentElement.focus({ preventScroll: true });
+      home.focus({ preventScroll: true });
     }
     changed();
   };
@@ -149,15 +149,5 @@ export const mountViews = ({ popover, toast: say, changed }) => {
       close();
     }
   });
-  // The views open in the mod tab's pane, so a press on another tab brings that tab up and opens, never shuts (#2420).
-  const press = view => {
-    if (popover.closest('.tab')?.hidden) {
-      document.querySelector('nav.pages a[data-tab="mod"]')?.click();
-      if (open === view) {
-        return;
-      }
-    }
-    select(view);
-  };
-  return { select, press, opened: () => open };
+  return { select, opened: () => open };
 };

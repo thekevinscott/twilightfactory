@@ -1,0 +1,14 @@
+target = "file"
+commit = "985bb5d7e"
+file = "packages/twilight-factory/.dirsql.toml"
+line = 1
+column = 1
+level = 2
+comment = """
+Changed: The runs files live in `.tf/runs/`, beside `.tf/review/`, with a `.gitignore` of their own so they are never committed. The bug-rate query itself is not written yet.
+Why: The issue says the repo's tf folder; `.tf/` is the one that exists in every repo, and the runs are local copies, not history (#2688). The query waits on the report on how to measure the bug rate and on #2659's issues.
+Risk: `dirsql query -c .twilightfactory/dirsql.toml` from the shell finds no rows: dirsql's CLI follows tf's schema link to its target and reads that folder, while its SDK, which tf uses, reads the checkout. Querying by hand needs the SDK or a copy of the schema until dirsql keeps the link's own folder.
+Check: Whether dirsql's CLI should read globs from the link's folder; that is a dirsql issue, not a tf one.
+"""
+source = "issue #2688"
+created = 2026-12-10T19:58:49Z
