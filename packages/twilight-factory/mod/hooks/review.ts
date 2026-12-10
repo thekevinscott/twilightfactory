@@ -35,5 +35,8 @@ export function closeReview($: EngineInterface) {
 }
 
 export function copyReview($: EngineInterface, url: string) {
+  if (!url) {
+    return;
+  }
   void $.ui.copy({ text: url }).then(({ isCopied }) => $.ui.toast(isCopied ? "tf: copied the review site's link" : "tf: couldn't copy the review site's link"));
 }
