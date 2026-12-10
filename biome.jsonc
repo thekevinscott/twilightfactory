@@ -254,13 +254,14 @@
       "linter": { "rules": { "style": { "noExcessiveLinesPerFile": "off" } } }
     },
     {
-      // Pi loads extensions, vitest loads configs and reporters, and VitePress loads its config, through a default export.
+      // Pi loads extensions, vitest and vite load configs and reporters, and VitePress loads its config, through a default export.
       "includes": [
         "packages/twilight-factory/src/extension.ts",
         "packages/twilight-factory/src/agent-tools.ts",
         "**/vitest.config.ts",
         "tests/progress-reporter.ts",
-        "packages/docs/.vitepress/config.ts"
+        "packages/docs/.vitepress/config.ts",
+        "packages/twilight-factory/review-workbench.config.js"
       ],
       "linter": { "rules": { "style": { "noDefaultExport": "off" } } }
     }
