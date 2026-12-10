@@ -30,7 +30,8 @@ test("A closed issue's finished agent has its commits left undelivered and its w
   writeState(dir, ISSUE_STATE, { state: 'complete', tries: 1 });
   const loop = await runLoop(checkout, fixture.dir);
   await expect.poll(() => existsSync(dir), poll).toBe(false);
-  expect(git(checkout, 'branch', '--list', BRANCH)).toBe('');
+  // tf deletes the branch just after it removes the worktree, so the directory can go a moment before the branch.
+  await expect.poll(() => git(checkout, 'branch', '--list', BRANCH), poll).toBe('');
   await moreTicks(loop.sent, 2);
   expect(remoteHead(origin, BRANCH)).toBe('');
   expect(created(loop.sent())).toEqual([]);
