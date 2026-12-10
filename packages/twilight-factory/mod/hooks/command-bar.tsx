@@ -1,3 +1,5 @@
+import type { AgentInfo } from 'claude-code';
+
 import { epicAt, isExpanded, toggleEpic } from './epics';
 import { startable } from './issue';
 import { PANE, TITLE, drawnKey, resize, session } from './pane';
@@ -52,19 +54,36 @@ async function grow($: Render$) {
   }
 }
 
-async function barRow($: Render$, shown: Snapshot, ringed: string | undefined): Promise<BarRow | undefined> {
-  if (!ringed?.startsWith('#')) {
-    return;
-  }
-  const epic = epicAt(shown.issues, ringed);
+// The agents the bar last drew from.
+let agentsSeen: AgentInfo[] = [];
+
+const rowFacts = (shown: Snapshot, ringed: string, agents: AgentInfo[]) => {
   const issue = [...shown.issues, ...shown.issues.flatMap(top => top.subIssues ?? [])].find(({ number }) => `#${number}` === rowOf(ringed));
   return {
     closable: issue?.state === 'open',
     asking: issue?.asking === true,
-    startable: startable(shown.issues, Number(ringed.slice(1)), await $.agent.list()),
-    epic,
-    open: epic !== undefined && (await isExpanded($, epic)),
+    startable: startable(shown.issues, Number(ringed.slice(1)), agents),
+    epic: epicAt(shown.issues, ringed),
   };
+};
+
+async function barRow($: Render$, shown: Snapshot, ringed: string | undefined): Promise<BarRow | undefined> {
+  if (!ringed?.startsWith('#')) {
+    return;
+  }
+  agentsSeen = await $.agent.list();
+  const facts = rowFacts(shown, ringed, agentsSeen);
+  return { ...facts, open: facts.epic !== undefined && (await isExpanded($, facts.epic)) };
+}
+
+// Whether the bar draws the same for issue rows `from` and `to`, decided with no $ call. An epic's reads whether it is
+// open, so an epic row never counts as the same.
+export function sameBar(shown: Snapshot, from: string | undefined, to: string | undefined) {
+  if (!(from?.startsWith('#') && to?.startsWith('#'))) {
+    return false;
+  }
+  const [was, now] = [rowFacts(shown, from, agentsSeen), rowFacts(shown, to, agentsSeen)];
+  return was.epic === undefined && now.epic === undefined && was.closable === now.closable && was.asking === now.asking && was.startable === now.startable;
 }
 
 export interface Shown {

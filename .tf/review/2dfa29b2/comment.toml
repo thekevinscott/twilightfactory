@@ -1,0 +1,6 @@
+target = "pr"
+commit = "b2c96081"
+level = 2
+comment = "Nothing changes for #2146: the review site already has one deck. #2146 asked to make the tf pane's review deck (#2106) the only one and remove the page's deck. But the pane's deck never landed. Main removed the pane's review button in #2186, which says review is reached through the page's review tab, and #2106's pull request dropped its in-pane deck with that button (flag cd69c731). The deck left is the page's, which already has the arrow keys, show-hidden-files and the full-diff toggle kept across cards. Flagged because closing #2146 this way picks #2186's design over this issue, a call made without you. Doing #2146 as written would bring back the pane's way into review that #2186 took out. If you still want the deck inside the pane, file it as a new issue that says how it opens. Check that the page's review tab is the deck you want."
+source = "issue #2146"
+created = 2026-12-09T22:46:18Z
