@@ -32,6 +32,8 @@ export interface SystemLane {
   state: (typeof STATES)[keyof typeof STATES];
   // What a running run is doing now, with how long since it started (#2574).
   doing?: string;
+  // Its running job on GitHub Actions, else its run (#2724).
+  runUrl?: string;
   riders: SystemCell[];
 }
 
@@ -67,7 +69,7 @@ const stepDoing = (step: string, progress: gh.TestsProgress | undefined) => {
 };
 
 // Read with the held client: the train tick reads the same jobs and progress check each tick.
-const doing = async (github: GitHub, repo: string, run: gh.Run): Promise<string> => {
+const doing = async (github: GitHub, repo: string, run: gh.Run): Promise<{ doing: string; runUrl: string }> => {
   const [jobs, progress] = await Promise.all([
     gh.runJobs(github, repo, run.id).catch(() => []),
     gh.testsProgress(github, repo, run.headSha).catch(() => undefined),
@@ -83,7 +85,15 @@ const doing = async (github: GitHub, repo: string, run: gh.Run): Promise<string>
     now = `running specs, ${progress.done} of ${progress.total}`;
   }
   const since = elapsed(run.startedAt ?? run.createdAt, Date.now());
-  return since ? `${now}, ${since}` : now;
+  return { doing: since ? `${now}, ${since}` : now, runUrl: job?.url || run.url };
+};
+
+// A running run's step and its job, else the run that ended, when there is one.
+const activity = async (github: GitHub, repo: string, found: gh.Run | null, run: keyof typeof STATES) => {
+  if (!found) {
+    return {};
+  }
+  return run === 'running' ? doing(github, repo, found) : { runUrl: found.url };
 };
 
 // The regular train first, then the others by pull request.
@@ -146,7 +156,7 @@ export const systemView = async (
       number: open.number,
       url: open.url,
       state: STATES[run],
-      ...(found && run === 'running' ? { doing: await doing(github, repo, found) } : {}),
+      ...(await activity(github, repo, found, run)),
       riders: feeders.filter(({ number }) => members.includes(number)).map(pull => cell(pull, culprit ? { culprit: true } : {})),
     });
   }
