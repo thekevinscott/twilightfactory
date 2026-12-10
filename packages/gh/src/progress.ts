@@ -6,15 +6,15 @@ export interface TestsProgress {
   failed: string[];
 }
 
-const PROGRESS_CHECK = /^tests progress \(\d+\/\d+\)$/;
+const PROGRESS_CHECK = /^tests progress(?: \(\d+\/\d+\))?$/;
 
 const split = (repo: string) => {
   const [owner = '', name = ''] = repo.split('/');
   return { owner, repo: name };
 };
 
-// Each shard of a tests run reports `tests progress (<k>/<n>)` on its head commit, titled `<done>/<total>`, its
-// summary the failed tests' names, one per line (#1024). Undefined until a shard has reported.
+// A tests run reports `tests progress` on its head commit, or one `tests progress (<k>/<n>)` per shard, titled
+// `<done>/<total>`, its summary the failed tests' names, one per line (#1024, #2357). Undefined until one has reported.
 export const testsProgress = async (github: Octokit, repo: string, sha: string): Promise<TestsProgress | undefined> => {
   const { data } = await github.rest.checks.listForRef({ ...split(repo), ref: sha, per_page: 100 });
   const shards = data.check_runs.filter(({ name }) => PROGRESS_CHECK.test(name));

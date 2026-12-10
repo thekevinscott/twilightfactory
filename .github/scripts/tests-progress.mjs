@@ -1,6 +1,6 @@
-// Posts one test shard's progress, as tests/progress-reporter.ts writes it, to a check run on the commit under test (#1025).
+// Posts the tests job's progress, as tests/progress-reporter.ts writes it, to a check run on the commit under test (#1025).
 // The tests run in a container with no network, so the reporter writes a file and this posts it from the runner.
-// Usage: node tests-progress.mjs <k>/<n> <progress.json>; SIGTERM completes the check run.
+// Usage: node tests-progress.mjs <progress.json>; SIGTERM completes the check run.
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
@@ -21,7 +21,7 @@ const output = ({ done, total, failed }) => {
   return { title: `${done}/${total}`, summary };
 };
 
-export const createPoster = ({ shard, env, fetch, log, now }) => {
+export const createPoster = ({ env, fetch, log, now }) => {
   const { GITHUB_TOKEN: token, GITHUB_SHA: sha, GITHUB_REPOSITORY: repo } = env;
   const enabled = Boolean(token && sha && repo);
   const base = `https://api.github.com/repos/${repo}/check-runs`;
@@ -50,7 +50,7 @@ export const createPoster = ({ shard, env, fetch, log, now }) => {
 
   const send = async body => {
     if (id === null) {
-      const created = await call('POST', base, { name: `tests progress (${shard})`, head_sha: sha, ...body });
+      const created = await call('POST', base, { name: 'tests progress', head_sha: sha, ...body });
       id = created?.id ?? null;
       return;
     }
@@ -86,8 +86,8 @@ const read = file => {
   }
 };
 
-const main = ([shard, file]) => {
-  const poster = createPoster({ shard, env: process.env, fetch: globalThis.fetch, log: line => console.log(line), now: Date.now });
+const main = ([file]) => {
+  const poster = createPoster({ env: process.env, fetch: globalThis.fetch, log: line => console.log(line), now: Date.now });
   const empty = { done: 0, total: 0, failed: [], finished: false, ok: false };
   let busy = null;
   const tick = () => {

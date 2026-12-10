@@ -1,6 +1,6 @@
 /**
  * The review site's mod pane opens its settings and scheduled-agents views from its status row, as the mod opens them
- * (#2108, moved off a page of their own by #2117). Their toggles act through tf's loop as the mod's do: a setting flips
+ * (#2108, moved off a page of their own by #2117). The status row sits in the page's top row (#2181). Their toggles act through tf's loop as the mod's do: a setting flips
  * in `.twilightfactory/state.json`, and asking a scheduled agent to run now clears its `due`, so the loop starts it on its
  * next tick.
  */
@@ -85,8 +85,9 @@ test("The mod pane's settings and scheduled views open from its status row and a
   expect(await page.locator('nav.pages a').allInnerTexts()).toEqual(['mod', 'review', 'files', 'system']);
   await page.locator('nav.pages').getByRole('link', { name: 'mod', exact: true }).click();
   const pane = page.locator('section.pane[aria-label="tf"] .mod-pane');
+  const status = page.locator('header.status-bar .status-row');
 
-  await pane.locator('.status-row').getByRole('button', { name: 'settings' }).click();
+  await status.getByRole('button', { name: 'settings' }).click();
   const autoPickup = pane.getByRole('switch', { name: 'auto-pickup' });
   await autoPickup.waitFor({ timeout: WAIT_MS });
   expect(await autoPickup.getAttribute('aria-checked')).toBe('false');
@@ -94,7 +95,7 @@ test("The mod pane's settings and scheduled views open from its status row and a
   await pane.getByRole('switch', { name: 'auto-pickup', checked: true }).waitFor({ timeout: WAIT_MS });
   expect(readJson(path.join(cwd, '.twilightfactory', 'state.json'))['auto-pickup']).toBe(true);
 
-  await pane.locator('.status-row').getByRole('button', { name: 'scheduled agents' }).click();
+  await status.getByRole('button', { name: 'scheduled agents' }).click();
   const row = pane.locator('.scheduled-agent', { hasText: 'nightly' });
   await row.waitFor({ timeout: WAIT_MS });
   expect(await row.locator('.next').textContent()).toMatch(/^\d{4}-\d{2}-\d{2} 03:00 UTC$/);

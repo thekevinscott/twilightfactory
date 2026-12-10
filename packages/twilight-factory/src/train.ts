@@ -144,18 +144,14 @@ const tickFixTrain = async (
   if (state !== 'REBUILD' && state !== 'SPLIT') {
     return false;
   }
-  // A fix train is named after its lowest pull request. Once that one leaves, as by a push, the rebuild or split goes
-  // to another branch, and this one would keep its old head and act again every tick (#2389), so it is deleted.
-  const renamed = fixTrainBranch(pulls) !== open.head;
-  let started = true;
-  if (state === 'SPLIT') {
-    started = await splitFailedTrain(cwd, github, repo, pulls, onFixTrainError);
-  } else if (renamed) {
-    started = await startFixTrain(cwd, github, repo, pulls, onFixTrainError, 'rebuilt on main');
-  } else {
-    await buildFixTrain(cwd, pulls);
+  // A rebuild keeps this branch and its pull request (#2230). A split goes to branches named after each half's lowest
+  // pull request; when this one's lowest has left, it would keep its old head and split again every tick (#2389).
+  if (state === 'REBUILD') {
+    await buildFixTrain(cwd, pulls, open.head);
+    return true;
   }
-  if (renamed) {
+  const started = await splitFailedTrain(cwd, github, repo, pulls, onFixTrainError);
+  if (fixTrainBranch(pulls) !== open.head) {
     await git(cwd, 'push', '-q', 'origin', '--delete', open.head);
   }
   return started;
