@@ -38,8 +38,8 @@ export interface SystemMain {
 }
 
 // Main's state as the pane shows it (#2408); a failed read leaves the card without one.
-const mainState = (github: GitHub, repo: string, main: Input | undefined, trains: boolean): Promise<SystemMain | undefined> =>
-  readState(github, repo, main, trains).then(
+const mainState = (github: GitHub, repo: string, main: Input | undefined): Promise<SystemMain | undefined> =>
+  readState(github, repo, main).then(
     ({ run: _run, ...state }) => mainLabel(state),
     () => undefined,
   );
@@ -51,9 +51,8 @@ export const systemView = async (
   github: GitHub,
   repo: string,
   main?: Input,
-  underTrains = false,
 ): Promise<{ lanes: SystemLane[]; apart: SystemCell[]; main?: SystemMain }> => {
-  const health = mainState(github, repo, main, underTrains);
+  const health = mainState(github, repo, main);
   const listed = await gh.openPulls(github, repo);
   // In GitHub's order, as tf's state read asks, so the held client answers it.
   const details = new Map(
