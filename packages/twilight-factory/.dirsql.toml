@@ -112,3 +112,65 @@ for (const file of process.argv.slice(1)) {
   if (!/[.](png|jpe?g|gif|webp|svg)$/i.test(file)) { continue; }
   console.log(JSON.stringify({ hash: path.basename(path.dirname(file)), name: path.basename(file) }));
 }"'''
+
+# Each train build tf pushed, .twilightfactory/trains/<sha>.json, written once (#2720). No machine reads it: only the
+# system tab, for each train's lineage. A culprit hold reuses its failed head, so rows key on sha and branch.
+[[table]]
+name = "trains"
+ddl = "CREATE TABLE trains (sha TEXT, branch TEXT, pull_request INTEGER, kind TEXT, trigger TEXT, parent_sha TEXT, parent_run INTEGER, parent_pull_request INTEGER, beside INTEGER, base TEXT, built_at TEXT, reconstructed INTEGER, PRIMARY KEY (sha, branch))"
+glob = "trains/*.json"
+on-file = '''node -e "
+for (const file of process.argv.slice(1)) {
+  let train;
+  try { train = JSON.parse(require('node:fs').readFileSync(file, 'utf8')); } catch { continue; }
+  if (typeof train?.sha !== 'string' || typeof train.branch !== 'string') { continue; }
+  const text = value => (typeof value === 'string' ? value : null);
+  const number = value => (Number.isInteger(value) ? value : null);
+  console.log(JSON.stringify({
+    sha: train.sha,
+    branch: train.branch,
+    pull_request: number(train.pull_request),
+    kind: text(train.kind),
+    trigger: text(train.trigger),
+    parent_sha: text(train.parent_sha),
+    parent_run: number(train.parent_run),
+    parent_pull_request: number(train.parent_pull_request),
+    beside: number(train.beside),
+    base: text(train.base),
+    built_at: text(train.built_at),
+    reconstructed: train.reconstructed === true ? 1 : 0,
+  }));
+}"'''
+
+# The pull requests each of those builds merged, with the head it merged.
+[[table]]
+name = "train_members"
+ddl = "CREATE TABLE train_members (sha TEXT, branch TEXT, pull_request INTEGER, head TEXT, PRIMARY KEY (sha, branch, pull_request))"
+glob = "trains/*.json"
+on-file = '''node -e "
+for (const file of process.argv.slice(1)) {
+  let train;
+  try { train = JSON.parse(require('node:fs').readFileSync(file, 'utf8')); } catch { continue; }
+  if (typeof train?.sha !== 'string' || typeof train.branch !== 'string' || !Array.isArray(train.members)) { continue; }
+  for (const member of train.members) {
+    if (!Number.isInteger(member?.pull_request)) { continue; }
+    console.log(JSON.stringify({ sha: train.sha, branch: train.branch, pull_request: member.pull_request, head: typeof member.head === 'string' ? member.head : null }));
+  }
+}"'''
+
+# The pull requests a build asked for and couldn't merge, with why.
+[[table]]
+name = "train_left_out"
+ddl = "CREATE TABLE train_left_out (sha TEXT, branch TEXT, pull_request INTEGER, head TEXT, why TEXT, PRIMARY KEY (sha, branch, pull_request))"
+glob = "trains/*.json"
+on-file = '''node -e "
+for (const file of process.argv.slice(1)) {
+  let train;
+  try { train = JSON.parse(require('node:fs').readFileSync(file, 'utf8')); } catch { continue; }
+  if (typeof train?.sha !== 'string' || typeof train.branch !== 'string' || !Array.isArray(train.left_out)) { continue; }
+  for (const left of train.left_out) {
+    if (!Number.isInteger(left?.pull_request)) { continue; }
+    const text = value => (typeof value === 'string' ? value : null);
+    console.log(JSON.stringify({ sha: train.sha, branch: train.branch, pull_request: left.pull_request, head: text(left.head), why: text(left.why) }));
+  }
+}"'''

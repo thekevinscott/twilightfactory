@@ -128,6 +128,29 @@
     padding-inline: 1rem;
   }
 
+  /* Where the train came from, opened to its chain (#2720). */
+  .lane .lineage {
+    padding-block: 0.35rem;
+    padding-inline: 1rem;
+    border-block-end: 1px solid var(--rule);
+    color: var(--muted);
+    font: 0.8rem var(--mono);
+  }
+
+  .lane .lineage summary {
+    cursor: pointer;
+  }
+
+  .lane .lineage ol,
+  .lane .lineage ul {
+    margin-block: 0.4rem 0;
+    padding-inline-start: 1.25rem;
+  }
+
+  .lane .lineage .result {
+    color: inherit;
+  }
+
   .main p {
     margin: 0;
     padding-block: 0.75rem;
