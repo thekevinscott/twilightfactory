@@ -55,8 +55,8 @@ const branchExists = (cwd: string, branch: string) =>
     () => false,
   );
 
-// From a fresh origin/<from>; an offline fetch leaves the last one fetched. True when this call made it.
-export const ensureWorktree = async (cwd: string, dir: string, branch: string, from = 'main') => {
+// From a fresh origin/<from>, or `start`, a commit on it; an offline fetch leaves the last one fetched. True when this call made it.
+export const ensureWorktree = async (cwd: string, dir: string, branch: string, from = 'main', start?: string) => {
   if (existsSync(dir)) {
     return false;
   }
@@ -70,7 +70,7 @@ export const ensureWorktree = async (cwd: string, dir: string, branch: string, f
       await git(cwd, 'worktree', 'add', '-q', dir, branch);
       return true;
     }
-    await git(cwd, 'worktree', 'add', '-q', '--no-track', dir, '-b', branch, `origin/${from}`);
+    await git(cwd, 'worktree', 'add', '-q', '--no-track', dir, '-b', branch, start ?? `origin/${from}`);
     await underConfigLock(() => git(cwd, 'branch', '-q', `--set-upstream-to=origin/${from}`, branch));
     return true;
   });
