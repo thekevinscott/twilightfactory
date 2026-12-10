@@ -1,0 +1,11 @@
+target = "pr"
+commit = "75baf1926"
+level = 2
+comment = """
+Changed: tf, not GitHub's code owners, now asks you to review a pull request when an agent's pushed commits change a package.json. Trains, splits and forks never ask. Who gets asked is a new setting, package_reviewers, set to you in this repo.
+Why: CODEOWNERS asked you again on every train that carried a package change (#2774).
+Risk: The setting's name and the rule are my choice. tf asks again each time a later push changes a package.json, and a package.json changed by hand, outside an agent, asks nobody.
+Check: That the next package change asks you once, on its own pull request, and its train does not.
+"""
+source = "issue #2774"
+created = 2026-12-10T21:58:46Z

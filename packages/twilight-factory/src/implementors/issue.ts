@@ -7,6 +7,7 @@ import type { Implementor } from 'twilight-state-machine';
 import { agentWorktree, dropWorktree, issueBranch } from '../agent-worktree.js';
 import { type Action, type GitHub, git, nothing, push, pushed } from './action.js';
 import type { AgentTarget } from './agent.js';
+import { askPackageReview, changesPackages } from './package-review.js';
 import { pullRequestBody } from './pull-request-body.js';
 
 export const ISSUE_STATE_FILE = '.state/agent/agent.json';
@@ -140,13 +141,20 @@ const deliver = (context: IssueAgentContext, branch: string) => async (dir: stri
   }
   const open = pulls.find(isOpen);
   const body = await pullRequestBody(dir, issue.number);
+  const packages = await changesPackages(dir, branch);
   await push(dir, branch);
   if (open) {
     await gh.updatePullRequestBody(github, repo, open.number, body);
+    if (packages) {
+      await askPackageReview(github, repo, context.cwd, open.number);
+    }
     return;
   }
   const url = await gh.createPullRequest(github, repo, { head: branch, base: 'main', title: issue.title, body });
   const number = Number(url.split('/').at(-1));
+  if (packages) {
+    await askPackageReview(github, repo, context.cwd, number);
+  }
   if (context.merge !== 'train') {
     await gh.autoMerge(github, repo, number);
   }

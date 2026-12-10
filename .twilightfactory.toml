@@ -6,3 +6,5 @@ after_pull = "just install && WIREIT_CACHE=none pnpm --dir packages/twilight-fac
 worktree_setup = "just install"
 # Land pull requests in batches through the train branch; main moves only on a green batch (#1807).
 merge = "train"
+# Asked to review a pull request whose commits change a package.json; trains never ask (#2774).
+package_reviewers = ["thekevinscott"]
