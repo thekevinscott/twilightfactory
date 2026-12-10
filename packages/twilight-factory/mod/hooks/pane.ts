@@ -218,7 +218,7 @@ async function extraRows($: EngineInterface, number: number) {
 
 export async function resize($: EngineInterface) {
   const shownIssue = await read($, opened);
-  // The review is one row: back and the URL.
+  // The review is one row: back, copy link and the URL.
   const next = (await read($, review)).open ? 1 : wanted(await read($, snapshot), shownIssue) + (await extraRows($, shownIssue.number));
   if (next === session.paneRows || (await $.ui.panes()).every(pane => pane.id !== PANE)) {
     return;
