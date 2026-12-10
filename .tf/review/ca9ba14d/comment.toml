@@ -1,6 +1,6 @@
 target = "commit"
 commit = "8cbbc5c9"
-level = 3
+level = 4
 comment = "The 48s restart gap in #1309 is not fixed here: the repository's tf-run unit predates #1278, and a transient unit that stays loaded keeps the properties it was made with, so systemd never restarts it itself (no \"Scheduled restart job\" in its journal, unlike thekevinbot/sample-repo's). It picks up Restart=on-success once it is unloaded and made again."
 source = "issue #1451"
 created = 2026-12-08T01:21:09Z

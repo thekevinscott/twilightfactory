@@ -37,7 +37,7 @@
     inset-inline-start: 0;
     display: grid;
     grid-template-areas: "queued trains main";
-    grid-template-columns: 20rem 44rem 8rem;
+    grid-template-columns: auto 44rem 8rem;
     align-items: start;
     gap: 1.25rem;
     box-sizing: border-box;
@@ -52,8 +52,7 @@
     gap: 1.25rem;
   }
 
-  .lane,
-  .apart {
+  .lane {
     box-sizing: border-box;
     background: var(--paper);
     border: 1px solid var(--rule);
@@ -61,6 +60,7 @@
     overflow: hidden;
   }
 
+  /* Queued circles float in one column with no card around them (#2573). */
   .apart {
     grid-area: queued;
   }
@@ -155,17 +155,12 @@
     font: 0.9rem var(--mono);
   }
 
-  .apart h2,
   .main h2 {
     margin: 0;
     padding-block: 0.5rem;
     padding-inline: 1rem;
     color: var(--muted);
     font: 0.9rem var(--mono);
-  }
-
-  .apart h2 {
-    border-block-end: 1px solid var(--rule);
   }
 
   .riders {
@@ -176,6 +171,12 @@
     padding-block: 0.75rem;
     padding-inline: 1rem;
     list-style: none;
+  }
+
+  .apart .riders {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    padding: 0;
   }
 
   /* A circle: its issue's number, large, over a small PR button (#2213, #2571). */
