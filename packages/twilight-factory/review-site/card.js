@@ -57,7 +57,11 @@ const meta = review =>
     .filter(Boolean)
     .join(' <span class="sep">·</span> ');
 
-const status = review => {
+// `siblings` are the unmarked flags from this flag's pull request, itself included (#2592).
+const markAll = siblings =>
+  siblings.length > 1 ? ` <button type="button" data-mark-all="${escapeHtml(siblings.join(','))}">Mark all on this pull request reviewed</button>` : '';
+
+const status = (review, siblings = []) => {
   if (review.reviewed) {
     return `<span class="status">reviewed by ${escapeHtml(review.reviewedBy)} on ${when(review.reviewedOn)}</span>`;
   }
@@ -65,7 +69,7 @@ const status = review => {
     return '<span class="status">marked reviewed; its PR merges into main</span>';
   }
   const hash = escapeHtml(review.hash);
-  return `<span class="verdict"><button type="button" data-mark="${hash}">Mark reviewed</button></span>`;
+  return `<span class="verdict"><button type="button" data-mark="${hash}">Mark reviewed</button>${markAll(siblings)}</span>`;
 };
 
 const imageUrl = (review, name) => `/api/reviews/${escapeHtml(encodeURIComponent(review.hash))}/${escapeHtml(encodeURIComponent(name))}`;
@@ -115,7 +119,7 @@ export const card = (flagged, second, merge = null, mergedPr = null, options = {
   return `<article class="${classes}">
   <header>
     <p class="meta">${meta(review)}</p>
-    ${status(review)}
+    ${status(review, options.siblings)}
   </header>
   ${ownCommitOnly(review, files, merge)}
   ${fullToggle(files, full)}
