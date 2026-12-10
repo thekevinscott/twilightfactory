@@ -75,29 +75,50 @@ const ringOnTop = async (terminal: Parameters<typeof startClaude>[0]) => {
   await ringOn(term, label(COUNT));
   return term;
 };
-
-const walk = async (term: Term, key: string, from: number, to: number) => {
-  const step = from < to ? 1 : -1;
-  for (let number = from + step; number !== to + step; number += step) {
+// Moves the ring one row at a time with `key` from issue `from`, until issue `gone` has scrolled out of view. Stopping
+// there, not at the list's end, keeps the keys to about one pane's height: each is one more chance for a busy runner to
+// miss Claude Code's 50 ms key deadline (#2712). The issue the ring ends on.
+const walkUntilGone = async (term: Term, key: string, from: number, gone: number) => {
+  const step = key === 'j' ? -1 : 1;
+  let number = from;
+  while (term.getByText(label(gone)).cells.length > 0 && number + step >= 1 && number + step <= COUNT) {
+    number += step;
     term.write(key);
-    await expectTerminal(term.getByText(label(number))).toBeVisible();
     await ringOn(term, label(number));
   }
+  return number;
 };
 
-/** 60 issues in a 40-row terminal. Walking down to #1 scrolls #60 out of view, and walking back up scrolls #1 out. */
-test('Moving down past the last row the pane shows scrolls the list to the selected issue, and back up to the first', async ({ terminal }) => {
+/**
+ * 60 issues in a 40-row terminal. Moving down from #60 past the pane's last row scrolls the list one row, so #60 goes out
+ * of view and #59 stays. The walk stops there, so it sends about a pane's height of keys (#2712).
+ */
+test('Moving down past the last row the pane shows scrolls the list one row to the selected issue', async ({ terminal }) => {
   const term = await ringOnTop(terminal);
-  await walk(term, 'j', COUNT, 1);
-  expect(term.getByText(label(COUNT)).cells).toEqual([]);
-  await walk(term, 'k', 1, COUNT);
-  expect(term.getByText(label(1)).cells).toEqual([]);
+  const ringed = await walkUntilGone(term, 'j', COUNT, COUNT);
+  expect(ringed).toBeGreaterThan(1);
+  await expectTerminal(term.getByText(label(COUNT - 1))).toBeVisible();
 });
 
-/** Reaching the bottom row is not enough: Enter on it must open that issue's view. */
+/**
+ * G scrolls the list to #1 at the bottom. Moving up from there past the pane's first row scrolls back one row, so #1 goes
+ * out of view and #2 stays (#2712).
+ */
+test('Moving up past the first row the pane shows scrolls the list one row back to the selected issue', async ({ terminal }) => {
+  const term = await ringOnTop(terminal);
+  term.write('G');
+  await ringOn(term, label(1));
+  expect(term.getByText(label(COUNT)).cells).toEqual([]);
+  const ringed = await walkUntilGone(term, 'k', 1, 1);
+  expect(ringed).toBeLessThan(COUNT);
+  await expectTerminal(term.getByText(label(2))).toBeVisible();
+});
+
+/** Reaching the bottom row is not enough: Enter on it must open that issue's view. G gets there in one key (#2712). */
 test('The last issue of a list taller than the pane can be reached and opened', async ({ terminal }) => {
   const term = await ringOnTop(terminal);
-  await walk(term, 'j', COUNT, 1);
+  term.write('G');
+  await ringOn(term, label(1));
   term.write('\r');
   await expectTerminal(term.getByText('Body of issue 1')).toBeVisible({ timeout: 15_000 });
 });

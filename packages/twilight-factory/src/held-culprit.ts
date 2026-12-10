@@ -1,7 +1,7 @@
 import * as gh from 'twilight-gh';
-import { FIX_TRAIN_PREFIX, fixTrainBranch, git, TRAIN_WORKFLOW } from './fix-train.js';
+import { culpritBranch, FIX_TRAIN_GLOBS, git, isFixTrainBranch, TRAIN_WORKFLOW } from './fix-train.js';
 
-// A lone culprit is held on a fix train at the train head that failed, with no pull request, so nothing tests that head
+// A lone culprit is held on `culprit-<N>` (#2580) at the train head that failed, with no pull request, so nothing tests that head
 // again and the rest ride without it. Its agent's push empties the branch and tf deletes it (#1961). So does main moving
 // on: an agent that found only flaky specs pushes nothing, and the culprit rides again on the newer main (#1992).
 
@@ -23,13 +23,13 @@ const onMain = async (cwd: string, ref: string) => {
 const holding = async (cwd: string, ref: string, members: Members) => (await onMain(cwd, ref)) && (await members(ref)).length > 0;
 
 export const holdCulprit = async (cwd: string, pull: number, failed: string) => {
-  await git(cwd, 'push', '-q', '--force', 'origin', `${failed}:refs/heads/${fixTrainBranch([pull])}`);
+  await git(cwd, 'push', '-q', '--force', 'origin', `${failed}:refs/heads/${culpritBranch(pull)}`);
 };
 
 // The fix-train branches with no open pull request. Reads origin's refs as last fetched; the caller fetches.
 export const heldBranches = async (cwd: string, opened: Set<string>): Promise<string[]> => {
-  const refs = await git(cwd, 'for-each-ref', '--format=%(refname)', `${REMOTE}${FIX_TRAIN_PREFIX}*`);
-  return (refs ? refs.split('\n') : []).map(ref => ref.slice(REMOTE.length)).filter(branch => !opened.has(branch));
+  const refs = await git(cwd, 'for-each-ref', '--format=%(refname)', ...FIX_TRAIN_GLOBS.map(glob => `${REMOTE}${glob}`));
+  return (refs ? refs.split('\n') : []).map(ref => ref.slice(REMOTE.length)).filter(branch => isFixTrainBranch(branch) && !opened.has(branch));
 };
 
 export const releaseHeld = async (cwd: string, branches: string[], members: Members) => {

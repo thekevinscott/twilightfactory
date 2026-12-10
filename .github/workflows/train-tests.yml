@@ -1,6 +1,6 @@
 name: Train tests
 
-# Runs the suite on pull requests from train and train-fix-* into main, and reports the "Train tests" check
+# Runs the suite on pull requests from train, train-<N>, split-*, fork-* and the old train-fix-* into main, and reports the "Train tests" check
 # main's branch rules require. GitHub can't filter pull_request by head branch, so feeders skip the job (#1800).
 # One runner job per train run (#2359): a reused tests.yml would start a job of its own plus one for the check.
 # The suite step matches tests.yml's; tests/specs/test-runs/train-tests.test.ts keeps them equal.
@@ -18,8 +18,8 @@ permissions:
 jobs:
   # A skipped job passes a required check, so a feeder's skipped job carries another name.
   tests:
-    name: ${{ (github.head_ref == 'train' || startsWith(github.head_ref, 'train-fix-')) && 'Train tests' || 'Train tests (not a train)' }}
-    if: github.head_ref == 'train' || startsWith(github.head_ref, 'train-fix-')
+    name: ${{ (github.head_ref == 'train' || startsWith(github.head_ref, 'train-') || startsWith(github.head_ref, 'split-') || startsWith(github.head_ref, 'fork-')) && 'Train tests' || 'Train tests (not a train)' }}
+    if: github.head_ref == 'train' || startsWith(github.head_ref, 'train-') || startsWith(github.head_ref, 'split-') || startsWith(github.head_ref, 'fork-')
     runs-on: ubuntu-latest
     timeout-minutes: 75
     permissions:
