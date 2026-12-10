@@ -65,8 +65,9 @@ export const session = {
   rows: [] as string[],
   // The list draws only the rows that fit, from this one down, and scrolls to keep the ring among them (#1647).
   top: 0,
-  // A row the ring moved to before it was drawn, focused once it is.
+  // A row the ring moved to before it was drawn, focused once it is, and the cell the ring left for it.
   reveal: undefined as string | undefined,
+  revealFrom: undefined as string | undefined,
   // The list's rows the pane draws now, by key.
   drawn: [] as string[],
   // The key event doesn't say which row holds the ring, so the focus hook, the key moves and a row's press record it.
@@ -143,9 +144,18 @@ export function ringCell($: EngineInterface, key: string) {
     void $.ui.focus({ requestId: PANE, key: drawnKey(key) }).catch(() => undefined);
     return;
   }
+  session.revealFrom = session.ringed;
   session.ringed = key;
   session.reveal = key;
   $.ui.invalidate('ui.render');
+}
+
+// The revealed row still to ring once drawn, in keys `before` and `now` as drawn. Claude Code keeps the ring at its
+// index on a redraw, so a list scrolled one row under it already rings it there, and a focus of its own would only draw
+// again, past the next key's 50 ms on a loaded runner (#2434).
+export function toReveal(before: string[], now: string[], revealed: string | undefined) {
+  const at = session.revealFrom === undefined ? -1 : before.indexOf(session.revealFrom);
+  return revealed !== undefined && at >= 0 && now.indexOf(revealed) === at ? undefined : revealed;
 }
 
 const RING_TRIES = 20;
