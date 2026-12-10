@@ -1,5 +1,4 @@
 import {
-  AT_WORK,
   closedToggleText,
   epicMark,
   hasPullRequest,
@@ -23,6 +22,7 @@ import {
   statusParts,
   treeRows,
 } from '../mod/hooks/pane-look.ts';
+import { markAtWork, spins } from '../mod/hooks/live-marks.ts';
 import { escapeHtml } from '/html.js';
 import { fadeColor, spinFrame } from '/pane-motion.js';
 
@@ -65,6 +65,11 @@ const viewButton = (view, name, inner, opened) => button(view, inner, ` aria-lab
 // While the loop cuts a release the button reads as the mod's busy label does (mod/hooks/status-row.tsx).
 const releasingLabel = { text: 'releasing…', style: { color: 'warning' } };
 
+// Main's word shows in an HTML tooltip on hover or focus rather than in the row (#2185). The dot opens the run menu, as
+// the word's button did; it is no <button>, so the row's buttons stay release, robot and settings.
+const statusDot = (dot, word) =>
+  `<span class="status-dot" role="button" tabindex="0" data-action="status">${dot}<span class="tooltip" role="tooltip">${escapeHtml(word)}</span></span>`;
+
 export const statusRow = (snapshot, opened, ring, releasing = false) => {
   const parts = statusParts(snapshot);
   const icon = snapshot.main ? parts.icon : '';
@@ -73,8 +78,8 @@ export const statusRow = (snapshot, opened, ring, releasing = false) => {
   return [
     `<div class="status-row${ringClass(ring, 'status')}" data-ring="status">`,
     '<span class="state-cell"><span class="disclosure"></span>',
-    lead(icon, mainDot(snapshot, icon), {}, mainDotStyle(snapshot)),
-    button('status', span('state', parts.text || PASSING)),
+    span('emoji', icon),
+    statusDot(span('dot', mainDot(snapshot, icon), mainDotStyle(snapshot)), parts.text || PASSING),
     runProgress(snapshot),
     '</span>',
     '<span class="right-cell">',
@@ -105,17 +110,12 @@ const closedToggle = (epic, shown, ring) => {
   ].join('');
 };
 
-// The loop marks a row working only while its agent's process lives, so the row shows the robot and a spinning dot as
-// the mod's row does for a live agent (#2123).
-const working = issue => issue.state === 'open' && (issue.atWork === true || issue.status === 'WORKING');
+// The row's emoji, dot and dot colour follow the session's live agents, as the mod's do (#2123, #2144).
+const dotOf = (issue, now, live) => (spins(live)(issue) ? spinFrame(now) : issueDot(issue));
 
-const emojiOf = issue => (working(issue) ? AT_WORK : issueEmoji(issue));
+const dotStyle = (issue, style, live) => (spins(live)(issue) && !style.color ? { color: 'suggestion' } : issueDotStyle(issue, style));
 
-const dotOf = (issue, now) => (working(issue) ? spinFrame(now) : issueDot(issue));
-
-const dotStyle = (issue, style) => (working(issue) && !style.color ? { color: 'suggestion' } : issueDotStyle(issue, style));
-
-const issueRow = ({ issue, epic }, open, ring, fading, now) => {
+const issueRow = ({ issue, epic }, open, ring, fading, now, live) => {
   const start = fading.get(issue.number);
   const style = start === undefined ? { dimColor: issue.state === 'closed' } : { color: fadeColor(start, now), dimColor: false, fade: issue.number };
   const pr = pullRequestLabel(issue);
@@ -133,7 +133,7 @@ const issueRow = ({ issue, epic }, open, ring, fading, now) => {
   return [
     `<div class="${rowClass}${ringClass(ring, key)}" data-number="${issue.number}" data-ring="${key}" tabindex="0">`,
     disclosure,
-    lead(emojiOf(issue), dotOf(issue, now), style, dotStyle(issue, style), working(issue)),
+    lead(issueEmoji(issue), dotOf(issue, now, live), style, dotStyle(issue, style, live), spins(live)(issue)),
     epic === undefined ? '' : `<span class="indent">${SUB_INDENT}</span>`,
     `<span class="text">${title}${note}</span>`,
     prCell,
@@ -147,13 +147,15 @@ const listed = (issues, closed) => {
   return [...issues.filter(({ number }) => !fadingNow.has(number)), ...closed.map(({ issue }) => issue)];
 };
 
-export const issueList = (snapshot, open, withClosed, ring, closed = [], now = Date.now()) => {
+export const issueList = (snapshot, open, withClosed, ring, closed = [], now = Date.now(), live = []) => {
   const fading = new Map(closed.map(({ issue, start }) => [issue.number, start]));
-  const rows = listRows(listed(snapshot.issues ?? [], closed), open, withClosed);
+  const rows = listRows(listed((snapshot.issues ?? []).map(markAtWork(live)), closed), open, withClosed);
   if (rows.length === 0) {
     return '';
   }
   const header = `<div class="list-header"><span class="issue-header dim">${ISSUE_HEADER}</span><span class="pr-header dim">${PR_HEADER}</span></div>`;
-  const body = rows.map(each => (each.toggle ? closedToggle(each.issue, withClosed.has(each.issue.number), ring) : issueRow(each, open, ring, fading, now)));
+  const body = rows.map(each =>
+    each.toggle ? closedToggle(each.issue, withClosed.has(each.issue.number), ring) : issueRow(each, open, ring, fading, now, live),
+  );
   return `<hr class="rule" />${header}${body.join('')}`;
 };

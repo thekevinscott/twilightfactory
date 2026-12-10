@@ -2,7 +2,7 @@ import * as gh from 'twilight-gh';
 import { closeSuperseded } from './agent-owner.js';
 import { agentIssues } from './agent-worktree.js';
 import { watchCode } from './code-version.js';
-import { type LoopReads, loopAnswers, serveActiveSession } from './active-session.js';
+import { activeSession, type LoopReads, loopAnswers, serveActiveSession } from './active-session.js';
 import { agentPrompt } from './agent-prompt.js';
 import { journalRequests } from './agent-requests.js';
 import { timing } from './config.js';
@@ -142,6 +142,10 @@ export const run = (cwd: string) => {
       },
     },
     agents: async () => (await scheduledModule()).listScheduledAgents(cwd),
+    live: async () => {
+      const session = await activeSession(await githubRepo(cwd)).catch(() => undefined);
+      return (await import('./live-agents.js')).liveAgents(cwd, session);
+    },
     runAgent: async (name: string) => (await scheduledModule()).requestScheduledRun(cwd, name),
     test: async (sha: string, args: string[]) => {
       const [{ testRemotely }, { github, repo }, events] = await Promise.all([import('./test-run.js'), core.gitHub(), core.testEvents()]);

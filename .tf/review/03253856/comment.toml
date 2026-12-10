@@ -1,0 +1,6 @@
+target = "pr"
+commit = "4bc6873f"
+level = 0
+comment = "`tf fork <N>` now starts a train of its own for pull request N, built on main and tested alone, and its pull request into main lands it like any fix train (#2447). If N is riding the regular train, tf rebuilds that train without N straight away, even while its tests are running, which restarts that run. Flagged because it overrides the train rule that a train in flight is never touched; the override applies only when you fork. The issue asks that N leave the regular train, and waiting for the run to end would leave N on a train that could still land it, or keep failing whole. If it is wrong, each fork costs the regular train one restarted run. Check that a forked pull request lands on its own and the rest of its old train still rides."
+source = "issue #2447"
+created = 2026-12-10T00:43:50Z

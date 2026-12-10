@@ -1,11 +1,12 @@
-import { closeIssue, commandBar, discussPrompt, epicOf, issueAt, rowOf, startIssue } from '/command-bar.js';
+import { closeIssue, commandBar, discussPrompt, epicOf, issueAt, liveOf, rowOf, startIssue } from '/command-bar.js';
 import { hasPullRequest, issueList, listRows, statusRow } from '/mod-pane.js';
+import { hideWhen, htmlWriter } from '/html.js';
 import { mountViews } from '/mod-pane-views.js';
 import { issueSlot } from '/pane-issue.js';
 import { mountSearch } from '/pane-search.js';
 import { mountToasts } from '/pane-toasts.js';
 import { releaseButton } from '/pane-release.js';
-import { closedSince, FADE_MS, fadeColor, HOLD_MS, SPIN_MS, spinFrame } from '/pane-motion.js';
+import { closedSince, FADE_MS, fadeColor, HOLD_MS, spinDots, ticker } from '/pane-motion.js';
 
 // Polls tf's snapshot into `section` and gives it the mod pane's keys (#2104): Up from the chat's empty prompt takes them,
 // Escape gives them back. A click rings a row, as in the mod (#2245). Enter opens its issue in place of the list, as the
@@ -20,9 +21,9 @@ export const mountPane = (section, { pollMs = 3000 } = {}) => {
   const chat = document.querySelector('.chat');
   const prompt = chat?.querySelector('textarea');
   let snapshot = { issues: [] };
+  let live = []; // The session's agents at work, which the rows and start agent follow as the mod's do (#2144).
   let ring;
   let justClosed = [];
-  let ticking;
   section.tabIndex = -1;
   section.innerHTML = [
     '<div class="pane-status"></div>',
@@ -33,6 +34,7 @@ export const mountPane = (section, { pollMs = 3000 } = {}) => {
   ].join('');
   const [row, toasts, popover, search, list] = section.children;
   let views;
+  const put = htmlWriter();
   let finder;
   const tell = mountToasts(toasts);
   const release = releaseButton({ row, offered: () => snapshot.release, changed: () => draw(), tell });
@@ -49,32 +51,30 @@ export const mountPane = (section, { pollMs = 3000 } = {}) => {
       draw();
       return;
     }
-    for (const dot of section.querySelectorAll('[data-spin]')) {
-      dot.textContent = spinFrame(now);
-    }
+    spinDots(section, now);
     const starts = new Map(justClosed.map(({ issue, start }) => [String(issue.number), start]));
     for (const each of section.querySelectorAll('[data-fade]')) {
       each.style.color = fadeColor(starts.get(each.dataset.fade) ?? now, now);
     }
   };
+  const ticking = ticker(tick);
   const drawList = () => {
     if (shown.opened() === undefined) {
-      list.innerHTML = issueList(visible(), open, withClosed, ring, fading(), Date.now()) + commandBar(visible(), open, withClosed, ring);
+      // Drawn at a fixed time unless a row fades, so the spinning dots alone don't make each poll a change.
+      const fades = fading();
+      const at = fades.length > 0 ? Date.now() : 0;
+      if (put(list, issueList(visible(), open, withClosed, ring, fades, at, live) + commandBar(visible(), open, withClosed, ring, live))) {
+        spinDots(section, Date.now());
+      }
       return;
     }
-    shown.paint(list, snapshot.issues ?? []);
+    shown.paint(html => put(list, html), list, snapshot.issues ?? [], live);
   };
   const draw = () => {
-    row.innerHTML = statusRow(snapshot, views?.opened(), ring, release.releasing());
-    search.hidden = !finder?.showing() || shown.opened() !== undefined;
+    put(row, statusRow(snapshot, views?.opened(), ring, release.releasing()));
+    hideWhen(search, !finder?.showing() || shown.opened() !== undefined);
     drawList();
-    const moving = justClosed.length > 0 || section.querySelector('[data-spin]') !== null;
-    if (moving && ticking === undefined) {
-      ticking = setInterval(tick, SPIN_MS);
-    } else if (!moving && ticking !== undefined) {
-      clearInterval(ticking);
-      ticking = undefined;
-    }
+    ticking(justClosed.length > 0 || section.querySelector('[data-spin]') !== null);
   };
   const shown = issueSlot({ changed: draw });
   views = mountViews({ popover, toast: tell, changed: draw });
@@ -144,7 +144,7 @@ export const mountPane = (section, { pollMs = 3000 } = {}) => {
   };
   // The row keys, as mod/hooks/keys.ts's agentKey, closeKey, discussKey and expandKey do them.
   const ROW_KEYS = {
-    a: issue => startIssue(issue, tell),
+    a: issue => startIssue(issue, tell, snapshot.issues ?? [], live),
     x: issue => closeIssue(issue, tell),
     d: issue => {
       const form = chat?.querySelector('form');
@@ -281,6 +281,7 @@ export const mountPane = (section, { pollMs = 3000 } = {}) => {
       const closed = await closedSince(snapshot.error ? [] : (snapshot.issues ?? []), state.issues ?? [], justClosed);
       justClosed = [...justClosed, ...closed];
       snapshot = state;
+      live = liveOf(body);
     } else {
       snapshot = { issues: snapshot.issues, error: state?.error ?? body?.error ?? "tf isn't running" };
     }
