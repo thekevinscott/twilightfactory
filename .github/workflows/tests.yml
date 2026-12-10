@@ -19,7 +19,7 @@ permissions:
   contents: read
 
 jobs:
-  # One job, not shards or a budget job, so a run takes one of the account's concurrent runner jobs (#2357, #2359).
+  # One job, not shards, budgets included (#2453), so a run takes one of the account's concurrent runner jobs (#2357, #2359).
   # Two workers, as the shards had: each tf launch keeps a vCPU busy, and with three a timing spec missed its budget (#274).
   tests:
     name: tests
@@ -48,7 +48,7 @@ jobs:
           kill -TERM "$progress" || true
           wait "$progress" || true
           exit "$status"
-      # tf's start-up budget (#268), after the suite so its load doesn't move the numbers.
+      # The timing budgets, in the same job as the suite (#2453) but after it, so its load doesn't move their numbers (#268).
       - if: ${{ !cancelled() }}
         env:
           SUITE: budget

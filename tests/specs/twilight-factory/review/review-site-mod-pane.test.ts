@@ -4,7 +4,8 @@
  * shows: the same columns, labels, order, colours and epic expansion. The pane sits beside the chat, not inside it,
  * and the chat keeps its own width (#2122). It reads the loop's /pane, the mod's own snapshot in one read, and shows an
  * agent at work and a row that just closed as the mod does (#2123), from the session's live agents the loop serves
- * with it (#2144). The pane opens on its `mod` tab, at `/mod/` (#2182).
+ * with it (#2144). The status row sits across the top of the page, above the chat and the pane (#2181). The pane
+ * opens on its `mod` tab, at `/mod/` (#2182).
  */
 import { type ChildProcess, spawn } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
@@ -107,9 +108,9 @@ const rowNumbers = (page: Page) => page.locator('.mod-pane .issue-row').evaluate
  * the right pane's `review` tab (#2186). Main's status word shows only in an HTML tooltip when you hover the dot, not
  * as text in the row and not as a `title` attribute (#2185).
  */
-test('The review site draws the mod pane status row in its right column', async () => {
+test('The review site draws the mod pane status row in its top row', async () => {
   const page = await openSite();
-  const status = page.locator('section.pane[aria-label="tf"] .mod-pane .status-row');
+  const status = page.locator('header.status-bar .status-row');
   await status.waitFor({ timeout: WAIT_MS });
   expect(await status.locator('.emoji').textContent()).toBe('🟠');
   expect(await status.locator('.dot').textContent()).toBe('◯');
@@ -268,4 +269,28 @@ test('The review site draws the mod pane beside the chat, not inside it', async 
     rem: Number.parseFloat(getComputedStyle(document.documentElement).fontSize),
   }));
   expect(widths.chat).toBe(24 * widths.rem);
+}, 60_000);
+
+/**
+ * Kevin wants the status row on the top of the page, with the chat and the right pane side by side below it (#2181). The
+ * row spans the page's full width and ends where both columns start, and neither column holds a status row of its own.
+ */
+test('The review site puts the status row across the top, above the chat and the pane', async () => {
+  const page = await openSite();
+  await page.locator('header.status-bar .status-row').waitFor({ timeout: WAIT_MS });
+  expect(await page.locator('.chat .status-row, section.pane .status-row').count()).toBe(0);
+  const box = async (selector: string) => {
+    const found = await page.locator(selector).boundingBox();
+    if (!found) {
+      throw new Error(`${selector} has no box`);
+    }
+    return found;
+  };
+  const bar = await box('header.status-bar');
+  const chat = await box('.chat');
+  const pane = await box('section.pane[aria-label="tf"]');
+  expect({ x: bar.x, y: bar.y, width: bar.width }).toEqual({ x: 0, y: 0, width: 1600 });
+  expect(chat.y).toBeGreaterThanOrEqual(bar.y + bar.height);
+  expect(pane.y).toBeGreaterThanOrEqual(bar.y + bar.height);
+  expect(pane.x).toBeGreaterThanOrEqual(chat.x + chat.width);
 }, 60_000);

@@ -44,7 +44,7 @@ jobs:
           kill -TERM "$progress" || true
           wait "$progress" || true
           exit "$status"
-      # tf's start-up budget (#268), after the suite so its load doesn't move the numbers.
+      # The timing budgets, after the suite so its load doesn't move their numbers (#268).
       - if: ${{ !cancelled() }}
         env:
           SUITE: budget
