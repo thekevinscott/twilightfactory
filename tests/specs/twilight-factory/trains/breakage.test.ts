@@ -189,7 +189,8 @@ describe('A train removed by hand', () => {
 describe('GitHub failing mid-tick', () => {
   /**
    * A failed train of two pull requests must split into two fix trains. If tf read a 500 on the open pull request
-   * list as "no train", it would rebuild `train` first. So the first thing tf pushes must be a fix train.
+   * list as "no train", it would rebuild `train` first. So the first thing tf pushes must be a half, `split-40-a` or
+   * `split-40-b`.
    */
   test('With the open pull request list answering 500 twice, it splits the failed train once GitHub answers, pushing no train first', async ({ terminal }) => {
     const { cwd, origin, main, heads } = trainRepo([12, 15]);
@@ -213,9 +214,9 @@ describe('GitHub failing mid-tick', () => {
       env,
     });
 
-    await pushed(origin, 'train-fix-12');
-    await pushed(origin, 'train-fix-15');
-    expect(pushes()[0]).toMatch(/^train-fix-/);
+    await pushed(origin, 'split-40-a');
+    await pushed(origin, 'split-40-b');
+    expect(pushes()[0]).toMatch(/^split-40-/);
     expect(reads(requests.log, list)).toBeGreaterThanOrEqual(3);
     expect(trainOpened(requests.log)).toEqual([]);
   }, 45_000);
@@ -248,9 +249,9 @@ describe('GitHub failing mid-tick', () => {
       env,
     });
 
-    await pushed(origin, 'train-fix-12');
-    await pushed(origin, 'train-fix-15');
-    expect(pushes()[0]).toMatch(/^train-fix-/);
+    await pushed(origin, 'split-40-a');
+    await pushed(origin, 'split-40-b');
+    expect(pushes()[0]).toMatch(/^split-40-/);
     expect(reads(requests.log, runs)).toBeGreaterThanOrEqual(3);
     expect(trainOpened(requests.log)).toEqual([]);
   }, 45_000);

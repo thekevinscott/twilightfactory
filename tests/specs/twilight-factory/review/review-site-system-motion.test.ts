@@ -2,7 +2,7 @@
  * The system canvas moves (#2213). Each pull request is a circle with its issue's number over a PR button (#2571), queued circles
  * drift like bubbles, and each change in what the loop serves at `/api/system` plays out on screen: circles slide into
  * the train that takes them, a green train slides into main while a new one grows at the top, and a failed train slides
- * down as its circles move into two fix trains.
+ * down as its circles move into its two halves.
  */
 import { type ChildProcess, spawn } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
@@ -201,13 +201,13 @@ describe('Motion on the system canvas', () => {
     expect(grown.some(each => each.height < height / 2)).toBe(true);
   }, 60_000);
 
-  /** A failed train's card slides down and goes, and its circles move into the two fix trains that split it. */
-  test('A failing train slides down and splits into two fix trains', async () => {
+  /** A failed train's card slides down and goes, and its circles move into the two halves it splits into. */
+  test('A failing train slides down and splits into two halves', async () => {
     const { page, served } = await openSystem({ lanes: [lane('train', 20, 'failed', [pull(11), pull(12)])], apart: [] });
     const start = await box(page, 'section.lane[data-branch="train"]');
     const frames = watch(page, ['section.lane[data-pull="20"]', 'li.cell[data-pull="12"]']);
     served.answer = {
-      lanes: [lane('train-fix-11', 21, 'testing', [pull(11)]), lane('train-fix-12', 22, 'testing', [pull(12)])],
+      lanes: [lane('split-20-a', 21, 'testing', [pull(11)]), lane('split-20-b', 22, 'testing', [pull(12)])],
       apart: [],
     };
     const watched = await frames;
@@ -218,7 +218,7 @@ describe('Motion on the system canvas', () => {
     expect(circle.length).toBeGreaterThan(0);
     const from = circle[0] ?? { x: 0, y: 0 };
     const to = circle.at(-1) ?? { x: 0, y: 0 };
-    const fix = await box(page, 'section.lane[data-branch="train-fix-12"]');
+    const fix = await box(page, 'section.lane[data-branch="split-20-b"]');
     expect(to.y).toBeGreaterThanOrEqual(fix.y);
     expect(circle.some(({ y }) => y > from.y + 15 && y < to.y - 15)).toBe(true);
   }, 60_000);
