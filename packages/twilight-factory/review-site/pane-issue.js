@@ -90,13 +90,13 @@ export const issueSlot = ({ changed }) => {
       changed();
     },
     refresh: () => (opened === undefined ? undefined : read(opened)),
-    paint: (list, issues, live) => {
+    paint: (put, list, issues, live) => {
       // The mod's spawn runs after the loop accepts a start, so its refusal arrives later, on the issue's row (#2395).
       const spawnRefused = rowsOf(issues).find(({ number }) => number === opened)?.refusal;
       const shownRefusal = refused ?? (spawnRefused ? startFailed(opened, spawnRefused.kind) : undefined);
-      list.innerHTML = `<hr class="rule" /><div class="issue-view">${viewHtml(detail, issues, live, failure, shownRefusal)}</div>`;
+      put(`<hr class="rule" /><div class="issue-view">${viewHtml(detail, issues, live, failure, shownRefusal)}</div>`);
       const button = list.querySelector('[data-start]');
-      if (button && asked) {
+      if (button && asked && button.textContent !== asked) {
         button.disabled = true;
         button.textContent = asked;
       }
