@@ -69,7 +69,7 @@ const withCheck = (rule: Rule, check: string): Rule => {
   const checks = ((rule.parameters?.required_status_checks ?? []) as StatusCheck[]).filter(({ context }) => context !== check && context !== RETIRED_CHECK);
   return {
     ...rule,
-    parameters: { ...rule.parameters, strict_required_status_checks_policy: true, required_status_checks: [...checks, { context: check }] },
+    parameters: { ...rule.parameters, strict_required_status_checks_policy: false, required_status_checks: [...checks, { context: check }] },
   };
 };
 
@@ -80,7 +80,8 @@ const inPlace = (rules: Rule[], check: string) => {
   return (
     pullRequest !== undefined &&
     (methods === undefined || methods.includes('merge')) &&
-    checks?.strict_required_status_checks_policy === true &&
+    checks !== undefined &&
+    checks.strict_required_status_checks_policy !== true &&
     ((checks.required_status_checks ?? []) as StatusCheck[]).some(({ context }) => context === check) &&
     ((checks.required_status_checks ?? []) as StatusCheck[]).every(({ context }) => context !== RETIRED_CHECK)
   );
@@ -103,7 +104,8 @@ const trainRules = (rules: Rule[], check: string): Rule[] => {
   });
 };
 
-// Trains land by pull request on a main that requires `check` up to date, and tf recreates `train`
+// Trains land by pull request on a main that requires `check`, though not up to date: a green train lands even once
+// main has moved (#2462). tf recreates `train`
 // after each landing, so GitHub must not delete head branches. Main is guarded by a ruleset, which
 // classic protection would only stack beside, so the ruleset is updated in place and its other rules kept (#1820).
 // A ruleset already in place is left alone, repository settings included, so tf's loop can call it every tick (#1877).

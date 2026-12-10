@@ -69,8 +69,11 @@ const fakeGitHub = (rulesets: (typeof mainRuleset)[]) => {
 
 const writes = (requests: Request[]) => requests.filter(({ method }) => method !== 'GET');
 
-/** The existing ruleset is updated in place, so its other rules survive. tf never writes classic branch protection. */
-test("It updates main's ruleset to require the train check up to date in place of Main is green, and writes no classic protection", async () => {
+/**
+ * The existing ruleset is updated in place, so its other rules survive. tf never writes classic branch protection. The
+ * check need not be up to date: a green train lands though main moved since it was built (#2462).
+ */
+test("It updates main's ruleset to require the train check, not up to date, in place of Main is green, and writes no classic protection", async () => {
   const { fetch, requests } = fakeGitHub([mainRuleset]);
   await gh.setUpTrainRules(gh.client('gho_user', { request: { fetch } }), repo, 'train');
   const { id: _id, source_type: _type, source: _source, ...ruleset } = mainRuleset;
@@ -91,7 +94,7 @@ test("It updates main's ruleset to require the train check up to date in place o
           {
             type: 'required_status_checks',
             parameters: {
-              strict_required_status_checks_policy: true,
+              strict_required_status_checks_policy: false,
               do_not_enforce_on_create: false,
               required_status_checks: [{ context: 'train' }],
             },
@@ -117,7 +120,7 @@ test('It drops Main is green from a ruleset that already requires the train chec
       {
         type: 'required_status_checks',
         parameters: {
-          strict_required_status_checks_policy: true,
+          strict_required_status_checks_policy: false,
           do_not_enforce_on_create: false,
           required_status_checks: [{ context: 'Main is green', integration_id: 15_368 }, { context: 'train' }],
         },
@@ -155,9 +158,31 @@ test('It creates a ruleset for main when none targets it', async () => {
             allowed_merge_methods: ['merge'],
           },
         },
-        { type: 'required_status_checks', parameters: { strict_required_status_checks_policy: true, required_status_checks: [{ context: 'train' }] } },
+        { type: 'required_status_checks', parameters: { strict_required_status_checks_policy: false, required_status_checks: [{ context: 'train' }] } },
       ],
     },
   });
   expect(requests.some(({ url }) => url.includes('/protection'))).toBe(false);
+});
+
+/**
+ * A train lands when its tests pass, even once main has moved, so main must not require branches up to date (#2462). A
+ * ruleset that otherwise has every train rule but requires them up to date is not in place: tf turns that off.
+ */
+test('It turns off up-to-date branches on a ruleset that otherwise has the train rules (#2462)', async () => {
+  const strict = {
+    ...mainRuleset,
+    rules: [
+      { ...mainRuleset.rules[3], parameters: { ...mainRuleset.rules[3]?.parameters, allowed_merge_methods: ['merge'] } },
+      {
+        type: 'required_status_checks',
+        parameters: { strict_required_status_checks_policy: true, do_not_enforce_on_create: false, required_status_checks: [{ context: 'train' }] },
+      },
+    ],
+  } as typeof mainRuleset;
+  const { fetch, requests } = fakeGitHub([strict]);
+  await gh.setUpTrainRules(gh.client('gho_user', { request: { fetch } }), repo, 'train');
+  const put = writes(requests).find(({ method }) => method === 'PUT');
+  const body = put?.body as { rules: { type: string; parameters?: { strict_required_status_checks_policy?: boolean } }[] } | undefined;
+  expect(body?.rules.find(({ type }) => type === 'required_status_checks')?.parameters?.strict_required_status_checks_policy).toBe(false);
 });

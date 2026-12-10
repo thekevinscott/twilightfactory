@@ -152,17 +152,23 @@ test("Under merge = train, a failed one-rider train's culprit is held off train 
 
 /**
  * A culprit that failed only on flaky specs gets no commit from its agent, which writes only a comment. Main moving on
- * puts it back on a train, tested with the new main rather than at the head that failed (#1992).
+ * puts it back on a train, tested with the new main rather than at the head that failed (#1992). The train in flight
+ * isn't rebuilt for it when main moves (#2462), so it rides the train after that one lands.
  */
 test('Under merge = train, a held culprit whose agent pushed nothing rides a later train once main gains a commit', async () => {
   const { origin, author, checkout, heads, train } = repos([12, 15], [12]);
-  const github = answering(heads, train);
+  const github = answering(heads, train, origin);
   await trainTick({ cwd: checkout, github: github.github, repo });
   await trainTick({ cwd: checkout, github: github.github, repo });
+  git(author, 'fetch', '-q', 'origin');
   git(author, 'checkout', '-q', '-B', 'main', 'origin/main');
   commit(author, 'later.txt');
   git(author, 'push', '-q', 'origin', 'HEAD:main');
-  // One tick: GitHub here reports the old failed run for any train head, so later ticks would split the rebuilt train.
+  await trainTick({ cwd: checkout, github: github.github, repo });
+  // The train in flight lands, as GitHub lands it once its run passes.
+  git(author, 'fetch', '-q', 'origin');
+  git(author, 'merge', '-q', '--no-ff', '-m', 'Merge train', 'origin/train');
+  git(author, 'push', '-q', 'origin', 'HEAD:main');
   await trainTick({ cwd: checkout, github: github.github, repo });
   const [culprit] = heads;
   expect(contains(origin, culprit.head, 'refs/heads/train')).toBe(true);

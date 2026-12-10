@@ -18,8 +18,8 @@ export interface Train {
   // The required check on train's head; pending until it has finished, including before it starts. Cancelled is
   // neither passed nor failed (#2232).
   ci: 'pending' | 'success' | 'failure' | 'cancelled';
-  // Train doesn't contain main's head.
-  behind: boolean;
+  // GitHub says the train PR doesn't merge cleanly into main. Main moving alone rebuilds nothing (#2462).
+  conflicting: boolean;
   autoMerge: boolean;
   // Feeder heads merged into train since main, from git.
   riders: string[];
@@ -68,7 +68,7 @@ const decide = ({ feeders, train }: TrainInput): TrainState => {
     return overflowing(feeders, train) ? 'NEXT' : 'WAIT';
   }
   // A cancelled run tested nothing, so the train is rebuilt to run again rather than split (#2232).
-  if (train.behind || train.ci === 'cancelled') {
+  if (train.conflicting || train.ci === 'cancelled') {
     return 'BUILD';
   }
   if (!train.autoMerge) {
