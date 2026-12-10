@@ -182,6 +182,7 @@ test('The system tab shows each train as a lane of the pull requests riding it, 
   expect(await lane(page, 'train').locator('li.cell.culprit').count()).toBe(0);
 
   const apart = page.locator('section.apart');
+  expect(await apart.locator('h2').textContent()).toBe('Queued');
   expect(await cells(apart)).toEqual(['#13', '#14', '#15']);
   const reason = (number: number) =>
     apart

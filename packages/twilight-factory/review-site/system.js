@@ -33,7 +33,7 @@ const lane = ({ branch, number, url, state, riders }) => {
 export const systemView = ({ lanes, apart }) => {
   const shown = lanes.length > 0 ? lanes.map(lane) : [empty(NO_TRAIN)];
   if (apart.length > 0) {
-    shown.push(`<section class="apart"><h2>On no train</h2>${cells(apart)}</section>`);
+    shown.push(`<section class="apart"><h2>Queued</h2>${cells(apart)}</section>`);
   }
   return shown.join('');
 };
@@ -125,4 +125,23 @@ export const mountCanvas = view => {
   view.addEventListener('pointercancel', release);
   draw();
   return canvas;
+};
+
+// The loop answers from what it holds, so a poll sends nothing to GitHub.
+export const mountSystem = (view, { pollMs = 3000 } = {}) => {
+  const main = mountCanvas(view);
+  const show = text => main.replaceChildren(Object.assign(document.createElement('p'), { className: 'empty', textContent: text }));
+  const load = async () => {
+    const answer = await fetch('/api/system');
+    const body = await answer.json();
+    if (!answer.ok) {
+      throw new Error(body.error ?? `the system view answered ${answer.status}`);
+    }
+    main.innerHTML = systemView(body);
+  };
+  const poll = () =>
+    load()
+      .catch(error => show(error.message))
+      .finally(() => setTimeout(poll, pollMs));
+  poll();
 };
