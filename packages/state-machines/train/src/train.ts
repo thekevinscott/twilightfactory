@@ -18,8 +18,8 @@ export interface Train {
   // The required check on train's head; pending until it has finished, including before it starts. Cancelled is
   // neither passed nor failed (#2232).
   ci: 'pending' | 'success' | 'failure' | 'cancelled';
-  // Train doesn't contain main's head.
-  behind: boolean;
+  // GitHub says the train PR doesn't merge cleanly into main. Main moving alone rebuilds nothing (#2462).
+  conflicting: boolean;
   autoMerge: boolean;
   // Feeder heads merged into train since main, from git.
   riders: string[];
@@ -30,13 +30,15 @@ export interface Train {
 export interface TrainInput {
   feeders: Feeder[];
   train: Train | null;
+  // A train run waits for a runner, or tf started one this tick: another would only queue behind it (#2330).
+  runnersFull?: boolean;
 }
 
 export type TrainInputs = { [K in keyof TrainInput]: AsyncIterable<TrainInput[K]> };
 
 const candidates = (feeders: Feeder[]): Feeder[] => feeders.filter(f => !(f.merged || f.conflicting));
 
-// Picked without measuring a train run; runners are no constraint (#2217).
+// Picked without measuring a train run (#2217).
 export const NEXT_AFTER_PULLS = 3;
 export const NEXT_AFTER_MS = 30 * 60_000;
 
@@ -58,7 +60,7 @@ const stale = (feeders: Feeder[], { riders, leftOut }: Train): boolean => {
   return candidates(feeders).some(f => !tried.has(f.head));
 };
 
-export const trainState = ({ feeders, train }: TrainInput): TrainState => {
+const decide = ({ feeders, train }: TrainInput): TrainState => {
   if (train === null) {
     return candidates(feeders).length > 0 ? 'BUILD' : 'WAIT';
   }
@@ -66,7 +68,7 @@ export const trainState = ({ feeders, train }: TrainInput): TrainState => {
     return overflowing(feeders, train) ? 'NEXT' : 'WAIT';
   }
   // A cancelled run tested nothing, so the train is rebuilt to run again rather than split (#2232).
-  if (train.behind || train.ci === 'cancelled') {
+  if (train.conflicting || train.ci === 'cancelled') {
     return 'BUILD';
   }
   if (!train.autoMerge) {
@@ -77,6 +79,12 @@ export const trainState = ({ feeders, train }: TrainInput): TrainState => {
     return 'WAIT';
   }
   return stale(feeders, train) ? 'BUILD' : 'WAIT';
+};
+
+// BUILD and NEXT each start a train run, so they wait while the runners are full (#2330).
+export const trainState = (input: TrainInput): TrainState => {
+  const state = decide(input);
+  return input.runnersFull && (state === 'BUILD' || state === 'NEXT') ? 'WAIT' : state;
 };
 
 export const trainMachine = (inputs: TrainInputs): AsyncGenerator<TrainState, void, undefined> => machine(inputs, trainState);

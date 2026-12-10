@@ -2,14 +2,14 @@ import * as gh from 'twilight-gh';
 import { closeSuperseded } from './agent-owner.js';
 import { agentIssues } from './agent-worktree.js';
 import { watchCode } from './code-version.js';
-import { type LoopReads, loopAnswers, serveActiveSession } from './active-session.js';
+import { activeSession, type LoopReads, loopAnswers, serveActiveSession } from './active-session.js';
 import { agentPrompt } from './agent-prompt.js';
 import { journalRequests } from './agent-requests.js';
 import { timing } from './config.js';
 import { tfCore } from './core.js';
 import { githubRepo } from './github-repo.js';
 import { PAUSED } from './rate-limit.js';
-import { dispatch, drillIssue, report, snapshot, trainsOn } from './state.js';
+import { cutRelease, dispatch, drillIssue, report, snapshot, trainsOn } from './state.js';
 import { closedIssues } from './pane-issues.js';
 import { githubToken } from './token.js';
 import { afterPullRunning } from './worktrees.js';
@@ -142,6 +142,10 @@ export const run = (cwd: string) => {
       },
     },
     agents: async () => (await scheduledModule()).listScheduledAgents(cwd),
+    live: async () => {
+      const session = await activeSession(await githubRepo(cwd)).catch(() => undefined);
+      return (await import('./live-agents.js')).liveAgents(cwd, session);
+    },
     runAgent: async (name: string) => (await scheduledModule()).requestScheduledRun(cwd, name),
     test: async (sha: string, args: string[]) => {
       const [{ testRemotely }, { github, repo }, events] = await Promise.all([import('./test-run.js'), core.gitHub(), core.testEvents()]);
@@ -171,6 +175,7 @@ export const run = (cwd: string) => {
       await (await import('./close.js')).closeIssue(cwd, number, pullRequests, async () => core.gitHub());
       return { number };
     },
+    release: async (sha: string) => ({ message: await cutRelease(cwd, sha, async () => core.gitHub()) }),
     dispatch: async (kind: 'plain') => {
       await dispatch(cwd, kind);
       return { kind };

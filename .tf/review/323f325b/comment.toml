@@ -1,0 +1,9 @@
+target = "file"
+commit = "f011f0b9"
+file = "packages/twilight-factory/review-site/system.js"
+line = 138
+column = 1
+level = 3
+comment = "The review site's system view no longer redraws when a poll brings back the same answer. This pull request's train failed on the system view's canvas spec, which caught the lane mid-redraw. That spec and page are outside this pull request's own change (it only touches tf run), so this is a timing flake fixed here to get the train through. Flagged because it touches code unrelated to #2373. Check that the system view still updates when a train changes."
+source = "pr #2387"
+created = 2026-12-10T01:36:21Z

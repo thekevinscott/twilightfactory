@@ -109,7 +109,7 @@ const setUp = () => {
   const train = trainBranch(cwd, 'train', [heads[11] ?? '', heads[12] ?? '']);
   const fix = trainBranch(cwd, 'train-fix-16', [heads[16] ?? '']);
   git(cwd, 'checkout', '-q', 'main');
-  writeFileSync(path.join(cwd, '.twilightfactory.toml'), `[review.server]\nport = ${45_000 + Math.floor(Math.random() * 5000)}\n`);
+  writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
   const titles: Record<number, string> = {
     11: 'Add the first rider',
     12: 'Add the second rider',
@@ -175,6 +175,8 @@ test('The system tab shows each train as a lane of the pull requests riding it, 
   expect(await lane(page, 'train').locator('.state').textContent()).toBe('testing');
   expect(await cells(lane(page, 'train'))).toEqual(['#11', '#12']);
   expect(await lane(page, 'train').locator('li.cell', { hasText: '#11' }).locator('.title').textContent()).toBe('Add the first rider');
+  // Its branch is issue-11, so its circle links issue #11 too (#2213).
+  expect(await lane(page, 'train').locator('li.cell[data-pull="11"] a.issue').getAttribute('href')).toBe(`https://github.com/${REPO}/issues/11`);
 
   expect(await lane(page, 'train-fix-16').locator('.state').textContent()).toBe('failed');
   expect(await cells(lane(page, 'train-fix-16'))).toEqual(['#16']);
@@ -182,6 +184,7 @@ test('The system tab shows each train as a lane of the pull requests riding it, 
   expect(await lane(page, 'train').locator('li.cell.culprit').count()).toBe(0);
 
   const apart = page.locator('section.apart');
+  expect(await apart.locator('h2').textContent()).toBe('Queued');
   expect(await cells(apart)).toEqual(['#13', '#14', '#15']);
   const reason = (number: number) =>
     apart

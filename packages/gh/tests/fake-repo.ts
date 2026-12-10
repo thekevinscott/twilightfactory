@@ -76,6 +76,8 @@ export interface FakeState {
   head: string;
   // Issue numbers deleted from the repo: reading one answers 410.
   gone: Set<number>;
+  // The issues each issue's blocked-by links name, open or closed.
+  blockers: Map<number, number[]>;
   // Seconds, sent as X-Poll-Interval when set.
   pollInterval?: number;
   // Open blockers the list since a time reports for an issue, where it lags the open list (#2167).
@@ -96,7 +98,7 @@ let fakes = 0;
 // A whole repo behind one fetch: issues (pull requests among them, as GitHub lists them), comments and sub-issues by GraphQL, pull
 // requests, tests.yml runs and HEAD. Answers 304 to an etag that still matches, as GitHub does.
 export const fakeRepo = (): { github: Octokit; state: FakeState; requests: Request[] } => {
-  const state: FakeState = { issues: [], comments: new Map(), subIssues: new Map(), runs: [], head: 'abcdef0123', gone: new Set() };
+  const state: FakeState = { issues: [], comments: new Map(), subIssues: new Map(), runs: [], head: 'abcdef0123', gone: new Set(), blockers: new Map() };
   const requests: Request[] = [];
 
   const issues = (params: URLSearchParams) => {
@@ -179,6 +181,11 @@ export const fakeRepo = (): { github: Octokit; state: FakeState; requests: Reque
         parent: parent === undefined ? null : { number: parent, subIssues: subNodes(parent) },
       };
     }
+    for (const { groups } of query.matchAll(/b(?<number>\d+): issue\(number: \d+\)/g)) {
+      const number = Number(groups?.number);
+      const nodes = (state.blockers.get(number) ?? []).map(blocker => ({ number: blocker, state: byNumber(blocker)?.state === 'closed' ? 'CLOSED' : 'OPEN' }));
+      repository[`b${number}`] = { blockedBy: { nodes } };
+    }
     return { data: { repository } };
   };
 
@@ -258,8 +265,9 @@ export const setup = (options: Partial<gh.GHOptions> = {}): Setup => {
   // Resolves once `count` more requests have gone out and what they found has been handled.
   const requested = async (count = 1) => {
     const before = fake.requests.length;
+    // A poll's GraphQL query waits out the second the client leaves between queries.
     // biome-ignore lint/suspicious/noMisplacedAssertion: a helper that only runs inside tests
-    await vi.waitFor(() => expect(fake.requests.length).toBeGreaterThanOrEqual(before + count));
+    await vi.waitFor(() => expect(fake.requests.length).toBeGreaterThanOrEqual(before + count), { timeout: 5000 });
     await hub.idle();
   };
   return { hub, state: fake.state, requests: fake.requests, requested };

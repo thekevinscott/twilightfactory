@@ -6,7 +6,7 @@ import { closeAgentTable } from './agent-table.js';
 import { entity, listen } from './entity.js';
 import { githubRepo } from './github-repo.js';
 import { issueMachines } from './issue-machines.js';
-import { boundedTick } from './main-tick-bound.js';
+import { boundedTick, trainTickMs } from './main-tick-bound.js';
 import { pullRequestEvents } from './pull-request-events.js';
 import { addComment, stopAgentEndWatches } from './pull-request-tick.js';
 import { pausedLine, unlessRateLimit } from './rate-limit.js';
@@ -88,6 +88,9 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
   let stopIssues: (() => void) | undefined;
   // The issue-to-PR map on the issue machines' GH, which the scheduled machine reads too (#1158, #1468).
   let pullRequestMap: gh.IssuePullRequestMap | undefined;
+  // Each open issue's open blockers, from the same GH's issue events, which the pane nests it under (#2183).
+  let blockerMap: gh.IssueBlockers | undefined;
+  const blockers = (issue: number) => blockerMap?.of(issue);
   const runIssues = async (every: number, refresh: number): Promise<void> => {
     const found = await signedIn().catch(() => undefined);
     if (stopped || !agentRequests) {
@@ -102,6 +105,8 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
     const failed = unlessRateLimit(error => screen.notify(`tf: issues: ${message(error)}`));
     const client = clientFor(token);
     const events = new gh.GH({ github: client, repo, interval: every, onError: failed });
+    const named = gh.issueBlockers(events, () => void Promise.all([machines.pane(), machines.state()]));
+    blockerMap = named;
     const issues = issueMachines({
       events,
       github: client,
@@ -119,8 +124,12 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
       clearInterval(timer);
       issues.stop();
       map.stop();
+      named.stop();
       if (pullRequestMap === map) {
         pullRequestMap = undefined;
+      }
+      if (blockerMap === named) {
+        blockerMap = undefined;
       }
       void events.stop();
     };
@@ -144,7 +153,7 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
     main: entity(boundedTick(runMain, seconds => screen.state(`error: main's tick did not finish in ${seconds}s`))),
     pane: entity(
       whenSignedIn((token, repo) =>
-        paneIssues(clientFor(token), repo).then(
+        paneIssues(clientFor(token), repo, blockers).then(
           screen.issues,
           unlessRateLimit(error => screen.fail(message(error))),
         ),
@@ -169,20 +178,25 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
       }),
     ),
     train: entity(
-      whenSignedIn((token, repo) =>
-        trainTick({
-          cwd,
-          github: clientFor(token),
-          repo,
-          config,
-          onRulesError: unlessRateLimit(error => screen.notify(`tf: train rules: ${message(error)}`)),
-        }).catch(unlessRateLimit(error => screen.notify(`tf: train: ${message(error)}`))),
+      boundedTick(
+        whenSignedIn((token, repo) =>
+          trainTick({
+            cwd,
+            github: clientFor(token),
+            repo,
+            config,
+            onRulesError: unlessRateLimit(error => screen.notify(`tf: train rules: ${message(error)}`)),
+            onFixTrainError: error => screen.notify(`tf: train: ${message(error)}`),
+          }).catch(unlessRateLimit(error => screen.notify(`tf: train: ${message(error)}`))),
+        ),
+        seconds => screen.notify(`tf: train: tick did not finish in ${seconds}s`),
+        trainTickMs,
       ),
     ),
     // What a screen's state shows, read here so a screen's read sends nothing (#1391).
     state: entity(
       whenSignedIn(async (token, repo) => {
-        await readState?.({ github: socketClient(token), repo, main: (await inputsFor(token, repo)).first })
+        await readState?.({ github: socketClient(token), repo, main: (await inputsFor(token, repo)).first, blockers })
           .catch(unlessRateLimit(error => screen.notify(`tf: state: ${message(error)}`)))
           .finally(stateRead.resolve);
       }),
@@ -266,7 +280,7 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
     heldGitHub: async (mode: true | 'first' = true) => {
       const { token, repo } = await signedIn();
       await stateRead.promise;
-      return { github: heldClient(token, mode), repo, main: (await inputsFor(token, repo)).first };
+      return { github: heldClient(token, mode), repo, main: (await inputsFor(token, repo)).first, blockers };
     },
     testEvents: async () => tests.events(await signedIn().then(({ token, repo }) => ({ github: clientFor(token), repo })), (await timing(cwd)).watch),
     // A restart reruns every machine once.

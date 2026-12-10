@@ -57,11 +57,11 @@ describe('Source files', () => {
     });
   });
 
-  /** A source file named like a spec file runs that file, plus its package's own tests. */
-  test('a source file runs the spec file of the same name and its package tests', () => {
+  /** A source file named like a spec file runs that file. Its package's unit tests never run in CI (#2361). */
+  test('a source file runs the spec file of the same name', () => {
     expect(pick('packages/gh/src/pull-requests.ts')).toMatchObject({
       mode: 'subset',
-      specs: ['packages/gh/tests/', 'tests/specs/gh/pull-requests.test.ts'],
+      specs: ['tests/specs/gh/pull-requests.test.ts'],
     });
   });
 
@@ -131,15 +131,15 @@ describe('Shared files', () => {
   });
 });
 
-/** Tests inside a package run on their own. */
+/** Packages' unit tests are for agents' own use and never run in CI (#2361). */
 describe('Package tests', () => {
-  /** A change to a package test runs that package's tests folder. */
-  test.each([
-    ['packages/gh/tests/gh.test.ts', 'packages/gh/tests/'],
-    ['packages/state-machines/state-machine/tests/machine.test.ts', 'packages/state-machines/state-machine/tests/'],
-  ])('a change to %s runs its package tests', (path, folder) => {
-    expect(pick(path)).toMatchObject({ mode: 'subset', specs: [folder] });
-  });
+  /** A change to a package test runs no specs. */
+  test.each(['packages/gh/tests/gh.test.ts', 'packages/test-proxy/tests/proxy.test.ts', 'packages/state-machines/state-machine/tests/machine.test.ts'])(
+    'a change to %s runs no specs',
+    path => {
+      expect(pick(path)).toMatchObject({ mode: 'none', specs: [] });
+    },
+  );
 });
 
 /** Docs, lint config and workflows can't change what a spec does. CI no longer lints either (#1831), so these run nothing. */
