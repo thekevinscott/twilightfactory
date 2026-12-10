@@ -1,0 +1,9 @@
+target = "file"
+commit = "2f258336"
+file = "tests/specs/claude-code/tf-mod-search.test.ts"
+line = 52
+column = 1
+level = 2
+comment = "The search spec now waits for the search field's cursor before it types, not only for the highlighted Search label (#2398). The mod highlights the label the moment it asks for the field to take the keys, so on a slow runner the spec could type while the keys were still elsewhere, and the text landed in the Claude Code prompt. That failed a train and named PR #2232, which doesn't touch the mod. Flagged because it changes a spec to fit an issue, and the cause was read from the failure, not reproduced. It also undoes the 'cursor optional' part of an earlier fix (e679642c), which only allowed for the cursor and didn't mean to accept its absence. Check that tf-mod-search stops failing trains."
+source = "issue #2398"
+created = 2026-12-09T22:11:34Z
