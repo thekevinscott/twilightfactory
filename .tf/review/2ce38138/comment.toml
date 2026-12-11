@@ -1,0 +1,11 @@
+target = "pr"
+commit = "554a60fa"
+level = 0
+comment = """
+Changed: The system tab says "Loading…" until its first view arrives, and the loop keeps the newest view it built in memory, so a page that opens the tab draws that one at once and the fresh one when it is built.
+Why: On this repository the loop takes 15 to 20 seconds to build the tab's view, and a direct load or reload of /system showed an empty board all that time (#3225). A click from another tab waits as long; it was not faster when measured.
+Risk: The remembered view is in-memory state in the loop, held for the screen only and never used to decide anything. A page may draw a view minutes old for those seconds before the fresh one replaces it. The slow build itself is untouched.
+Check: Whether the 15 to 20 second view build deserves an issue of its own.
+"""
+source = "issue #3225"
+created = 2026-12-11T12:27:42Z

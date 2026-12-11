@@ -5,7 +5,7 @@ import { Agent, get, type IncomingMessage, ServerResponse } from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createServer, type Plugin, type ProxyOptions, type ServerOptions, type ViteDevServer } from 'vite';
-import { askLoop, loopUrl, reviewKey } from './active-session.js';
+import { askLoop, loopUrl } from './active-session.js';
 import { loadConfig } from './config.js';
 import { githubRepo } from './github-repo.js';
 
@@ -69,37 +69,6 @@ const filesPage: Plugin = {
     });
   },
 };
-
-// The URL tf prints carries the loop's key in its path, so it stays a base other paths join onto. A page load trades
-// it for a cookie the proxy passes on with every write; an /api call under it carries it as that cookie (#2148).
-// The redirect leaves the plain address in the bar, so the cookie outlives the browser's session for the page
-// reopened from it (#2223). 400 days is the longest a browser keeps one.
-const KEY_MAX_AGE = 400 * 24 * 60 * 60;
-const KEYED = /^\/k\/(?<key>[0-9a-f]+)(?<rest>\/.*)$/;
-
-const keyCookie = (port: () => number): Plugin => ({
-  name: 'tf-key-cookie',
-  configureServer(server) {
-    server.middlewares.use((req: IncomingMessage, res: ServerResponse, next: () => void) => {
-      const url = new URL(req.url ?? '/', 'http://tf');
-      const { key, rest } = KEYED.exec(url.pathname)?.groups ?? {};
-      if (key === undefined || rest === undefined) {
-        return next();
-      }
-      const cookie = `tf-review-${port()}=${key}`;
-      if (rest.startsWith('/api/')) {
-        req.url = rest + url.search;
-        req.headers.cookie = req.headers.cookie ? `${req.headers.cookie}; ${cookie}` : cookie;
-        return next();
-      }
-      res.writeHead(302, { 'set-cookie': `${cookie}; Path=/; Max-Age=${KEY_MAX_AGE}; HttpOnly; SameSite=Strict`, location: rest + url.search });
-      res.end();
-    });
-  },
-});
-
-// Undefined with no repo: the site then has no loop to write to.
-const loopKey = async (repo: string | undefined) => (repo === undefined ? undefined : await reviewKey(repo).catch(() => undefined));
 
 const NO_LOOP = JSON.stringify({ error: "tf isn't running" });
 
@@ -180,6 +149,7 @@ const listenOrFind = async (server: ViteDevServer, port: number, url: () => stri
 };
 
 const SITE = fileURLToPath(new URL('../review-site', import.meta.url));
+const PUBLIC = fileURLToPath(new URL('../review-dist', import.meta.url));
 
 // Compiles the page, every module it imports and its stylesheets (asked for as `?direct`) before the URL prints, so the
 // first page load is as fast as the rest instead of waiting on the dev server to compile each file (#2884).
@@ -205,6 +175,9 @@ const load = async (server: ViteDevServer, base: string) => {
   await ask('/mod/', 'text/html');
   const urls = [...server.environments.client.moduleGraph.urlToModuleMap.keys()];
   await Promise.all(urls.map(url => (DIRECT.test(url) ? ask(url.replace(DIRECT, ''), 'text/css') : ask(url))));
+  // The files tab's built VS Code too, or the first click on a fresh server pays for its first reads (#3280).
+  const workbench = await readdir(path.join(PUBLIC, 'workbench')).catch(() => []);
+  await Promise.all(workbench.filter(name => /\.(?:js|css)$/.test(name)).map(name => ask(`/workbench/${name}`)));
 };
 
 // Prints the review site's URL: at once when a server for this checkout already answers, else once it has
@@ -221,7 +194,7 @@ export const reviewServer = async (checkout: string) => {
       configFile: false,
       root: SITE,
       // The files tab's VS Code, built ahead, so the dev server doesn't bundle it on the first click (#2215).
-      publicDir: fileURLToPath(new URL('../review-dist', import.meta.url)),
+      publicDir: PUBLIC,
       tsconfig: 'tsconfig.json',
       logLevel: 'silent',
       clearScreen: false,
@@ -229,7 +202,7 @@ export const reviewServer = async (checkout: string) => {
       define: {
         __TF_FADE__: JSON.stringify({ hold: process.env.TF_FADE_HOLD_MS, duration: process.env.TF_FADE_MS }),
       },
-      plugins: repo === undefined ? [filesPage, noRepo] : [keyCookie(() => port), filesPage],
+      plugins: repo === undefined ? [filesPage, noRepo] : [filesPage],
       server: {
         proxy: repo === undefined ? {} : { '/api': toLoop(repo) },
         // "localhost" can bind ::1 alone, while clients that resolve localhost to 127.0.0.1 get refused (#1216).
@@ -251,6 +224,5 @@ export const reviewServer = async (checkout: string) => {
       await load(server, server.resolvedUrls?.local[0] ?? server.resolvedUrls?.network[0] ?? url());
     }
   }
-  const key = await loopKey(repo);
-  process.stdout.write(key === undefined ? `${url()}\n` : `${url()}k/${key}/\n`);
+  process.stdout.write(`${url()}\n`);
 };
