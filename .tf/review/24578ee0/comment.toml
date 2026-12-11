@@ -1,0 +1,14 @@
+target = "file"
+commit = "e4531403"
+file = "packages/gh/src/pull-request-records.ts"
+line = 1
+column = 1
+level = 3
+comment = """
+Changed: tf's copy of the pull requests now holds each open pull request's changed files and patches, and the issue view's Diff tab reads them from there instead of asking GitHub.
+Why: Every GitHub read should come from the local copy (#3402, #3273).
+Risk: Each changed open pull request costs one extra GitHub read when the copy updates, every 5 minutes at most. Until the copy holds a pull request, its Diff tab is empty and shows +0 −0, and a diff can lag a push by up to 5 minutes.
+Check: That the Diff tab shows a fresh pull request's diff within a few minutes of a push.
+"""
+source = "issue #3402"
+created = 2026-12-11T17:38:45Z
