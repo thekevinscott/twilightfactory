@@ -74,7 +74,7 @@ describe('The local issue copy', () => {
         .filter(({ method }) => method === 'GET')
         .map(({ url }) => new URL(url))
         .filter(({ pathname }) => pathname.endsWith('/issues') || pathname.endsWith('/issues/comments'))
-        .filter(({ pathname, searchParams }) => pathname.endsWith('/comments') || searchParams.get('state') === 'all')
+        .filter(({ searchParams }) => searchParams.get('sort') === 'updated' && searchParams.get('direction') === 'asc')
         .map(({ pathname, searchParams }) => `${pathname.split('/').at(-1)} since=${searchParams.get('since')}`);
     await expect.poll(reads, { timeout: 20_000, interval: 500 }).toEqual(['issues since=2026-02-01T00:00:00Z', 'comments since=2026-01-15T00:00:00Z']);
   }, 40_000);
