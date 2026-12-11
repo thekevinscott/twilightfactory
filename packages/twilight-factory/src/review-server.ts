@@ -5,7 +5,7 @@ import { Agent, get, type IncomingMessage, ServerResponse } from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createServer, type Plugin, type ProxyOptions, type ServerOptions, type ViteDevServer } from 'vite';
-import { askLoop, loopUrl } from './active-session.js';
+import { askLoop, loopUrl, reviewKey } from './active-session.js';
 import { loadConfig } from './config.js';
 import { githubRepo } from './github-repo.js';
 
@@ -98,11 +98,8 @@ const keyCookie = (port: () => number): Plugin => ({
   },
 });
 
-// Undefined when no loop answers: the site then has nothing to write to.
-const loopKey = async (repo: string | undefined) => {
-  const answer = repo === undefined ? undefined : await askLoop(repo, 'GET', '/key').catch(() => undefined);
-  return answer?.status === 200 ? (answer.body.key as string) : undefined;
-};
+// Undefined with no repo: the site then has no loop to write to.
+const loopKey = async (repo: string | undefined) => (repo === undefined ? undefined : await reviewKey(repo).catch(() => undefined));
 
 const NO_LOOP = JSON.stringify({ error: "tf isn't running" });
 
