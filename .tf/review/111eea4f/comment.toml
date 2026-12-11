@@ -1,0 +1,11 @@
+target = "pr"
+commit = "e8d925f8"
+level = 3
+comment = """
+Changed: This cuts one per-issue read only. The other parts of #2956 are not done.
+Why: The journal's calls-by-caller line from #2954 hadn't printed yet when the agent ran, so it picked the per-issue read it could find in the code. Before #2954, the journal showed about 2300 pull-request calls in an hour.
+Risk: The conflict watcher the issue names runs only under `tf pi`, not in the `tf run` loop. Most of the 20 direct pull request list reads already share one URL, and so one ETag. Keeping ETags across restarts would be new stored state, so it was left out.
+Check: The calls-by-caller lines in tf's journal, to see what still costs the most.
+"""
+source = "issue #2956"
+created = 2026-12-11T07:21:41Z

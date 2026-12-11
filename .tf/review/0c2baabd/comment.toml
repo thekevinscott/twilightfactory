@@ -1,0 +1,14 @@
+target = "file"
+commit = "ff6f700a"
+file = "packages/twilight-factory/review-site/system-trains.js"
+line = 1
+column = 1
+level = 2
+comment = """
+Changed: On the System tab a split train now draws inside the nearest open train it was split from. When that train has closed, as a failed regular train usually has, its splits sit in a dashed card named after it, and clicking that card's header opens the whole lineage tree with each split, how it ended and its culprit. An open train's lineage line opens the same tree under its chain.
+Why: Kevin asked for split trains to nest in the train they came from, with the whole lineage on click (#2941).
+Risk: The dashed card for a closed train, and nesting under the nearest open ancestor rather than always under the first train, were picked without Kevin. A split's result shows only while it is open or once it split again: tf stores no outcomes, so a closed leaf shows none.
+Check: That a failed train's splits read clearly as one group on the System tab.
+"""
+source = "issue #2941"
+created = 2026-12-11T08:17:36Z
