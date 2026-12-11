@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { onTestFinished } from 'vitest';
+import { listedRecords, RECORDS_OPERATION } from '../../../pull-request-records.ts';
 
 // Specs of the train drive `tf run` against a bare origin on disk and a fixture folder they build and rewrite (#2370).
 
@@ -172,9 +173,8 @@ export const github = (pulls: Listed[]) => {
   };
   const listPulls = (open: Listed[]) => {
     write('pulls?state=open.json', open.map(listed));
-    write('../../../graphql#Conflicts.json', {
-      data: { repository: { pullRequests: { nodes: open.map(mergeState) } } },
-    });
+    write(`../../../${RECORDS_OPERATION}.json`, listedRecords(dir, repo, open));
+    write('../../../graphql#Conflicts.json', { data: { repository: { pullRequests: { nodes: open.map(mergeState) } } } });
     for (const pull of open) {
       write(`pulls/${pull.number}.json`, listed(pull));
       write(`commits/${pull.sha}.json`, { sha: pull.sha, commit: { message: pull.ref, committer: { date: PUSHED_AT }, author: { date: PUSHED_AT } } });
@@ -211,13 +211,12 @@ export const github = (pulls: Listed[]) => {
       write(`issues/${number}/comments.json`, [
         { id: 700, body: 'Only flaky specs failed.\n\n<!-- tf:agent-comment -->', created_at: createdAt, user: { login: 'thekevinbot', type: 'User' } },
       ]),
-    // Run `id` failed one job, whose annotation says why.
+    // Run `id` failed one job. Its annotation, which says why, is in tf's copy of the run (#3394).
     failedJob: (id: number) => {
       write(`actions/runs/${id}/jobs.json`, {
         total_count: 1,
         jobs: [{ id: 70, name: 'test (1)', status: 'completed', conclusion: 'failure', steps: [{ name: 'Run tests', conclusion: 'failure' }] }],
       });
-      write('check-runs/70/annotations.json', [{ message: 'expected 1 to be 2' }]);
     },
     runs: (sha: string, ...runs: ReturnType<typeof trainRun>[]) =>
       write(`actions/workflows/train-tests.yml/runs?head_sha=${sha}.json`, { total_count: runs.length, workflow_runs: runs }),

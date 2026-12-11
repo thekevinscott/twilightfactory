@@ -26,8 +26,8 @@ const query = async (cwd: string, sql: string): Promise<unknown[]> => {
 };
 
 /**
- * Each open issue the loop hears of becomes a row with its title, body, state and labels, and a pull request does not.
- * The fixture's #9 is a pull request.
+ * Each issue the loop hears of becomes a row with its title, body, state and labels, and a pull request does not.
+ * The fixture's #9 is a pull request, and #10 a closed sub-issue its full issue history holds (#3399).
  */
 test('tf writes each issue to its folder, and dirsql reads them as the issues table', async () => {
   const cwd = gitRepo();
@@ -42,5 +42,6 @@ test('tf writes each issue to its folder, and dirsql reads them as the issues ta
       { number: 6, title: 'A sub-issue', body: '', state: 'open', labels: '[]' },
       { number: 7, title: 'Iceboxed by name', body: '', state: 'open', labels: '["bug","icebox"]' },
       { number: 8, title: 'Iceboxed', body: '', state: 'open', labels: '["bug","icebox"]' },
+      { number: 10, title: 'A closed sub-issue', body: '', state: 'closed', labels: '[]' },
     ]);
 }, 40_000);

@@ -1,0 +1,14 @@
+target = "file"
+commit = "86515dac6"
+file = "packages/gh/src/jobs.ts"
+line = 1
+column = 1
+level = 3
+comment = """
+Changed: gh reads each failed job's annotations as part of filling tf's copy of a run, and counts those reads as its own, not as plain reads.
+Why: #3394 asks that the annotations read leave the plain-read allowlist; filling the copy is gh's job.
+Risk: The same fill still reads the job list and logs as plain reads, which stay on the allowlist for their own issues, so the labelling is uneven until those move too.
+Check: Nothing, for the record.
+"""
+source = "issue #3394"
+created = 2026-12-11T17:38:55Z

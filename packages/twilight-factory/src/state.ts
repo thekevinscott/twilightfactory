@@ -145,7 +145,7 @@ export const snapshot = async (cwd: string, { github, repo, main, blockers }: Si
   try {
     const [state, lists, { marks, closers, refusals }, due, notes, behind] = await Promise.all([
       readState(github, repo, main).then(({ run, ...read }) => withProgress(github, repo, run, read)),
-      openIssues(github, repo, blockers).catch((error: unknown) => ({ error: message(error) })),
+      openIssues(github, repo, cwd, blockers).catch((error: unknown) => ({ error: message(error) })),
       issueMarks(github, repo, cwd),
       release(cwd, github, repo, main, trains),
       tfNotes(github, repo).catch(() => []),
@@ -227,10 +227,10 @@ export const trainsOn = (cwd: string) =>
   );
 
 // The release the button offers, cut only while it is still the one offered: main may have moved since. Only the loop
-// reads the store's releases (#1474, #3397), so the review site's button cuts it there.
-export const cutRelease = async (cwd: string, sha: string, connect: () => Promise<{ github: GitHub; repo: string }>) => {
+// reads the store's releases and runs (#1474, #3397), so the review site's button cuts it there.
+export const cutRelease = async (cwd: string, sha: string, connect: () => Promise<{ github: GitHub; repo: string }>, timedOut?: gh.TimedOut) => {
   const { github, repo } = await connect();
-  const candidate = await gh.releaseCandidate(github, repo, () => latestReleaseTag(cwd), undefined, undefined, await trainsOn(cwd));
+  const candidate = await gh.releaseCandidate(github, repo, () => latestReleaseTag(cwd), undefined, undefined, await trainsOn(cwd), timedOut);
   if (!isDue(candidate) || candidate.sha !== sha) {
     throw new Error(`no release due at ${sha.slice(0, 7)}`);
   }
