@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import * as gh from 'twilight-gh';
 import { type Feeder, type Train, type TrainState, trainState } from 'twilight-train-machine';
+import { storedHeadRun } from './actions-runs.js';
 import { type Config, loadConfig } from './config.js';
 import {
   buildFixTrain,
@@ -195,9 +196,9 @@ const tickFixTrain = async (
   return started;
 };
 
-// Each open train's run on its head, read once per tick.
-const headRuns = async ({ github, repo }: Context, trains: gh.OpenPull[]) =>
-  new Map(await Promise.all(trains.map(async ({ number, headSha }) => [number, await gh.headRun(github, repo, headSha, TRAIN_WORKFLOW)] as const)));
+// Each open train's run on its head, read once per tick from tf's copy of the runs (#3387).
+const headRuns = async ({ cwd }: Context, trains: gh.OpenPull[]) =>
+  new Map(await Promise.all(trains.map(async ({ number, headSha }) => [number, await storedHeadRun(cwd, headSha, TRAIN_WORKFLOW)] as const)));
 
 // The lone pull request of a failed train tested on the current main, with that run: the culprit, sent to its agent (#1805).
 // The agent's task reads it again when the agent starts, after main may have moved on, so it takes `onOldMain` (#2211).
