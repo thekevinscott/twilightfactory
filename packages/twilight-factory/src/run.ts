@@ -214,6 +214,10 @@ export const run = (cwd: string, { ticks = false }: { ticks?: boolean } = {}) =>
       };
       return (await import('./system-view.js')).systemView(cwd, github, repo, main, signedIn.github, trainRun, finishedTrainRuns, issues);
     },
+    failing: async since => {
+      const [{ github, repo }, { failingSpells }] = await Promise.all([core.gitHub(), import('./failing.js')]);
+      return failingSpells(await gh.mainVerdicts(github, repo, since), since);
+    },
     analytics: async () => {
       const { days } = await (await import('./throughput.js')).throughput(cwd, new Date(Date.now() - 6 * 86_400_000).toISOString().slice(0, 10));
       return { throughput: days };
