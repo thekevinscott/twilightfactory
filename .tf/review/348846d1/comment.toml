@@ -1,0 +1,11 @@
+target = "pr"
+commit = "1f3cd06a"
+level = 2
+comment = """
+Changed: Nothing. Dragging an agent out of the list below the chat into its own resizable chat pane can't be built on Claude Code's mod API today, so tf still opens an agent's chat only by switching the main view to it.
+Why: Issue #2923 asks for the drag, and says to name what the API lacks rather than build around it.
+Risk: Three gaps, from the API's own types (mod-types/claude-code/index.d.ts). The agent list's rows take a press, not a drag: pointer events exist only inside a mod's own drawn region, not on an agent row. No pane can draw an agent's chat: the API's one way to show an agent's chat, the same as clicking it in the list, swaps the main view to it, and no call reads an agent's messages for a mod to draw. And only one mod pane shows at a time, docked beside the chat; a second opens as a tab behind tf's pane, not beside it. Building it anyway would mean hand-rolling a chat view from the agent's transcript file, which the issue rules out.
+Check: Whether to ask for these three in Claude Code's mod API (a drag from an agent row, a pane that shows an agent's chat, and two panes side by side), or drop the idea.
+"""
+source = "issue #2923"
+created = 2026-12-11T01:55:07Z
