@@ -86,3 +86,26 @@ test("tf's loop streams every machine's state and inputs over /api/machines", as
   expect(named(machines, 'issue', '55')).toMatchObject({ state: 'WAIT', input: { issue: 'open', labels: ['red'] } });
   expect(named(machines, 'pull-request', '101')).toMatchObject({ state: expect.any(String), input: { conflicted: expect.any(Boolean) } });
 }, 30_000);
+
+/** The review site's state diagram reads one machine on `/api/machine`. It answers from the same record the stream sends, so a diagram and the live view never disagree on a machine's state or inputs, and tf keeps one copy of them (#2706). */
+test('/api/machine answers the state and inputs /api/machines streams', async () => {
+  const cwd = gitRepo();
+  writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
+  const { log } = await proxyRequests();
+  const env = startLoop(cwd, { ...process.env, ...proxyEnv('machine-states/repo', log), GH_TOKEN: 'gho_machine_states' });
+  const site = (await serve(cwd, env)).replace(/k\/[0-9a-f]+\/$/, '');
+
+  const { last } = await followUntil(
+    `${site}api/machines`,
+    each => named(each, 'issue', '55') !== undefined && named(each, 'pull-request', '101') !== undefined,
+  );
+  const issue = await (await fetch(`${site}api/machine?number=55`)).json();
+  const pull = await (await fetch(`${site}api/machine?kind=pull-request&number=101`)).json();
+
+  const streamed = last ?? [];
+  expect({ state: issue.state, inputs: issue.inputs }).toEqual({ state: named(streamed, 'issue', '55')?.state, inputs: named(streamed, 'issue', '55')?.input });
+  expect({ state: pull.state, inputs: pull.inputs }).toEqual({
+    state: named(streamed, 'pull-request', '101')?.state,
+    inputs: named(streamed, 'pull-request', '101')?.input,
+  });
+}, 30_000);

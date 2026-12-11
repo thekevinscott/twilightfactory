@@ -56,9 +56,10 @@ const keepAsk = (board, fresh) => {
   return true;
 };
 
-// A redraw keeps the lanes scrolled where the reader left them.
+// A redraw keeps the lanes scrolled where the reader left them, and each opened lineage open.
 export const redraw = (board, html) => {
   const scrolled = board.querySelector('.trains')?.scrollTop ?? 0;
+  const opened = new Set([...board.querySelectorAll('.lane:has(> details.lineage[open])')].map(each => each.dataset.branch));
   const fresh = document.createElement('template');
   fresh.innerHTML = html;
   if (!keepAsk(board, fresh.content)) {
@@ -67,5 +68,10 @@ export const redraw = (board, html) => {
   const trains = board.querySelector('.trains');
   if (trains) {
     trains.scrollTop = scrolled;
+  }
+  for (const each of board.querySelectorAll('.lane')) {
+    if (opened.has(each.dataset.branch)) {
+      each.querySelector(':scope > details.lineage')?.setAttribute('open', '');
+    }
   }
 };

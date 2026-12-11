@@ -1,0 +1,11 @@
+target = "pr"
+commit = "5af9eeae"
+level = 0
+comment = """
+Changed: Each time tf pushes a train, it writes one small file about that build to `.twilightfactory/trains/`, and the system tab reads them to show where each train came from.
+Why: Kevin wants to click a train and see its lineage, which neither git nor GitHub keeps (#2720).
+Risk: It is stored state, allowed for lineage only. No state machine reads these files, so a lost or wrong file can only make the system tab's lineage line wrong or missing.
+Check: That nothing besides dirsql and the system tab ever reads `.twilightfactory/trains/`.
+"""
+source = "issue #2720"
+created = 2026-12-10T20:51:52Z
