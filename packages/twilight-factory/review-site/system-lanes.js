@@ -8,8 +8,11 @@ const NO_RIDERS = 'No open pull request rides it.';
 const DRIFT_STEPS = 7;
 const DRIFT_STEP_S = 0.9;
 
+// The system view's reason for a pull request no train holds yet.
+export const WAITING = 'waiting for the next train';
+
 // A circle: its issue's number over a PR button, or its own number when it has no issue, with the title and why it
-// waits in the hover (#2213, #2571).
+// waits in the hover (#2213, #2571). A waiting one can be picked for a new train (#2872).
 // One waiting for the next train has a clock at its top left until that train leaves (#2944).
 const cell = ({ number, title, url, issue, culprit, reason, departs }) => {
   const parts = issue
@@ -28,7 +31,8 @@ const cell = ({ number, title, url, issue, culprit, reason, departs }) => {
   const names = ['cell', issue ? 'paired' : '', culprit ? 'culprit' : ''].filter(Boolean).join(' ');
   const hint = [title, reason].filter(Boolean).join(': ');
   const drift = `--drift: -${(number % DRIFT_STEPS) * DRIFT_STEP_S}s`;
-  return `<li class="${names}" data-pull="${number}" title="${escapeHtml(hint)}" style="${drift}">${parts.join('')}</li>`;
+  const waiting = reason === WAITING ? ' data-waiting' : '';
+  return `<li class="${names}" data-pull="${number}"${waiting} title="${escapeHtml(hint)}" style="${drift}">${parts.join('')}</li>`;
 };
 
 // An issue tf's agent works on before it has a pull request: its own circle, with its title in the hover (#2568).

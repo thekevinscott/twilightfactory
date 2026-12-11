@@ -106,7 +106,7 @@ export const endpointCache = ({ github, repo, onError = () => undefined, streams
     entry.reading ??= (async () => {
       const [owner = '', name = ''] = (await repoName()).split('/');
       const client = await github();
-      const response = await asEvent(() => client.request(`GET ${entry.endpoint.route}`, { owner, repo: name, ...entry.endpoint.params }));
+      const response = await asEvent(() => client.request(`GET ${entry.endpoint.route}`, { owner, repo: name, ...entry.endpoint.params }), 'cache');
       if (live(entry)) {
         set(entry, normalize(entry.endpoint, response.data));
       }

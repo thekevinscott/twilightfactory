@@ -1,0 +1,14 @@
+target = "file"
+commit = "cca6e8be0"
+file = "tests/docs-build.ts"
+line = 1
+column = 1
+level = 3
+comment = """
+Changed: The docs specs now build the site from a throwaway folder under packages/docs/.builds, one per build, that reuses the real docs config.
+Why: VitePress keeps a scratch folder it can't be told to move and deletes it after each build, so parallel builds deleted each other's files (#2934).
+Risk: It works around VitePress rather than configuring it. If a VitePress upgrade changes how it finds its config or pages, these specs could build a different site than the real one.
+Check: Nothing, for the record. pages.test.ts still builds in place, since it serves the default output folder and runs once.
+"""
+source = "issue #2934"
+created = 2026-12-11T02:56:39Z
