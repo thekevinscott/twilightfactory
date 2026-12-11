@@ -11,6 +11,9 @@ afterEach(() => {
 });
 
 const HOUR_MS = String(60 * 60 * 1000);
+// The loop prints nothing per tick, so the spec gives it a span of ticks: 15 at this refresh.
+const TICK_MS = 50;
+const TICKS_MS = 15 * TICK_MS;
 
 /** The main machine kept no client between ticks, so every tick listed main's runs again (#1390). One client watches them at the watch interval, and each tick reads what it last heard. A loop that never draws main prints its stderr and requests on failure (#1897). */
 test("tf run's main machine lists main's runs once across many ticks", async () => {
@@ -19,7 +22,7 @@ test("tf run's main machine lists main's runs once across many ticks", async () 
     ...process.env,
     ...proxyEnv('pr-pane/recent', log),
     GH_TOKEN: 'gho_main_one_gh',
-    TF_REFRESH_MS: '200',
+    TF_REFRESH_MS: String(TICK_MS),
     TF_WATCH_MS: HOUR_MS,
     TF_POLL_MS: HOUR_MS,
     XDG_RUNTIME_DIR: runtimeDir(),
@@ -42,7 +45,7 @@ test("tf run's main machine lists main's runs once across many ticks", async () 
       const requests = requestLog(log).map(({ url }) => url);
       throw new Error(`${String(error)}\nstderr:\n${errors}\nrequests:\n${requests.join('\n')}`);
     });
-  await sleep(3000);
+  await sleep(TICKS_MS);
   const listings = requestLog(log).filter(({ url }) => {
     const parsed = new URL(url);
     return parsed.pathname.endsWith('/actions/workflows/tests.yml/runs') && parsed.searchParams.get('branch') === 'main';
