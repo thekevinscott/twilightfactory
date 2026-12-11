@@ -1,4 +1,4 @@
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 // Beside the checkout's settings in .twilightfactory/, which is gitignored.
@@ -11,7 +11,10 @@ const askFile = (cwd: string) => path.join(cwd, DIR, 'train-now');
 
 export const askForTrain = async (cwd: string, pulls: number[] = []) => {
   await mkdir(path.join(cwd, DIR), { recursive: true });
-  await writeFile(askFile(cwd), `${new Date().toISOString()}\n${pulls.join(',')}\n`);
+  // Written aside and renamed in, so a tick that sees the ask never reads it empty and starts every waiting one.
+  const aside = `${askFile(cwd)}.${process.pid}`;
+  await writeFile(aside, `${new Date().toISOString()}\n${pulls.join(',')}\n`);
+  await rename(aside, askFile(cwd));
 };
 
 // The pull requests the ask picked; none means every waiting one.
