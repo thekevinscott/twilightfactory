@@ -5,8 +5,8 @@ export interface LoopReads {
   state: () => Promise<object>;
   status: () => Promise<string[]>;
   issue?: (number: number) => Promise<object>;
-  // One issue's machine as the loop runs it, for the review site's state diagram (#2535).
-  machine?: (number: number) => Promise<object>;
+  // One issue's, pull request's or agent's machine as the loop runs it, for the review site's state diagrams (#2535, #2705).
+  machine?: (query: URLSearchParams) => Promise<object>;
   // `tf issue list`, through the issue backend the loop's client reads (#2662).
   issues?: (query: IssueQuery) => Promise<object>;
   // The loop's first read. The socket listens before it ends, so state and issue wait for it (#1667).
@@ -40,6 +40,8 @@ export interface LoopReads {
   files?: (path: string) => Promise<object | undefined>;
   // The trains and the pull requests riding them, for the review site's system tab (#1926).
   system?: () => Promise<object>;
+  // Calls `listener` after each machine's run, so the system tab's stream reads again; returns the unsubscribe (#2536).
+  systemChanges?: (listener: () => void) => () => void;
   // The review site's issue view starts an agent by claiming the issue, so tf's machines start it (#2105).
   start?: (number: number) => Promise<object>;
   // The review site's pane closes an issue and the pull requests it names, as the mod's x does (#2104).

@@ -233,6 +233,16 @@
     font: 600 0.85rem var(--mono);
   }
 
+  .mod-pane .issue-view .machine .diagram {
+    overflow-x: auto;
+    margin-block: 0.5rem;
+  }
+
+  .mod-pane .issue-view .machine .diagram svg {
+    max-inline-size: 100%;
+    block-size: auto;
+  }
+
   .mod-pane .issue-view .machine .states {
     display: flex;
     flex-wrap: wrap;
@@ -407,73 +417,6 @@
   .mod-pane .pane-layouts button[aria-pressed="true"] {
     color: var(--ink);
     background: var(--paper);
-  }
-
-  /* The issue graph pans and zooms like the system view (#2171, #2204). */
-  .mod-pane .pane-graph {
-    position: relative;
-    block-size: 70vh;
-    margin-block-start: 0.2rem;
-    border-block-start: 1px solid var(--rule);
-    overflow: hidden;
-    cursor: grab;
-    touch-action: none;
-  }
-
-  .mod-pane .pane-graph.panning {
-    cursor: grabbing;
-  }
-
-  .mod-pane .pane-graph .canvas {
-    position: absolute;
-    inset-block-start: 0;
-    inset-inline-start: 0;
-    transform-origin: 0 0;
-  }
-
-  .mod-pane .pane-graph .edges {
-    position: absolute;
-    inset: 0;
-    overflow: visible;
-    fill: none;
-    stroke: var(--muted);
-    stroke-width: 1.5;
-  }
-
-  .mod-pane .pane-graph .column-head {
-    position: absolute;
-    box-sizing: border-box;
-    padding-inline: calc(1 * var(--cell));
-    border-block-end: 1px solid var(--rule);
-    color: var(--muted);
-  }
-
-  .mod-pane .pane-graph .node {
-    position: absolute;
-    display: flex;
-    align-items: center;
-    box-sizing: border-box;
-    padding-inline: calc(1 * var(--cell));
-    border: 1px solid var(--rule);
-    border-radius: 4px;
-    background: var(--paper);
-    overflow: hidden;
-  }
-
-  .mod-pane .pane-graph .node.ringed {
-    background: rgb(136 136 136 / 22%);
-  }
-
-  .mod-pane .pane-graph .node .title {
-    flex: 1;
-    min-inline-size: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .mod-pane .pane-graph .node .pr {
-    flex: none;
-    padding-inline-start: calc(1 * var(--cell));
   }
 
   /* The issue board's columns share the pane's width and scroll sideways once they can't (#2689). */

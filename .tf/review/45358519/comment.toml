@@ -1,0 +1,14 @@
+target = "file"
+commit = "3e6f73db"
+file = "tests/specs/twilight-factory/auto-merge/auto-merge-level.test.ts"
+line = 38
+column = 1
+level = 2
+comment = """
+Changed: The spec for pull requests open before tf started now expects a draft to be marked ready and then put on auto-merge, where it used to expect the draft left alone.
+Why: tf readies drafts so no pull request waits on you (#1233); the old check passed only because the spec stopped watching before the draft's turn came, and faster spec timing (#2748) exposed it.
+Risk: It changes an existing assertion to fit #1233. If drafts should in fact be left alone, this spec now locks in the wrong behaviour.
+Check: That drafts should still be readied and auto-merged, as #1233 says.
+"""
+source = "pr #2755"
+created = 2026-12-10T23:37:22Z

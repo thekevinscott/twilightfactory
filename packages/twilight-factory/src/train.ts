@@ -20,6 +20,7 @@ import { heldBranches, heldCulprits, holdCulprit, releaseHeld } from './held-cul
 import { fetchRefs, git, hasRef, isAncestor, isFeeder, isTrain, lines, MAIN, membersOf, TRAIN, TRAIN_BRANCH, TRAIN_CHECK } from './train-refs.js';
 import { regularTrainPulls } from './train-suspects.js';
 import { dropTrainAsk, trainAsked } from './train-ask.js';
+import { heldPulls } from './train-holder.js';
 
 // One tick of the train machine under merge = "train" (packages/state-machines/train/README.md).
 type GitHub = ReturnType<typeof gh.client>;
@@ -130,6 +131,8 @@ const build = async ({ cwd, github, repo }: Context, candidates: Built[], open: 
   }
 };
 
+const branchesOf = (pulls: gh.OpenPull[]) => new Map(pulls.map(({ number, head }) => [number, head]));
+
 // A fix train is split or rebuilt as fixTrainState decides. One whose members all left, as a culprit's push does, is
 // deleted, which closes its pull request and lets them ride again. Returns whether it started a train run.
 const tickFixTrain = async (
@@ -158,10 +161,10 @@ const tickFixTrain = async (
   // A rebuild keeps this branch and its pull request (#2230). A split goes to new branches, one per half, and this one
   // goes, or it would keep its old head and split again every tick (#2389).
   if (state === 'REBUILD') {
-    await relistRebuilt(github, repo, open.number, open.head, await buildFixTrain(cwd, pulls, open.head));
+    await relistRebuilt(github, repo, open.number, open.head, await buildFixTrain(cwd, pulls, open.head, branchesOf(listed)));
     return true;
   }
-  const started = await splitFailedTrain(cwd, github, repo, { branch: open.head, number: open.number }, pulls, onFixTrainError);
+  const started = await splitFailedTrain(cwd, github, repo, { branch: open.head, number: open.number }, pulls, branchesOf(listed), onFixTrainError);
   await git(cwd, 'push', '-q', 'origin', '--delete', open.head);
   return started;
 };
@@ -239,6 +242,8 @@ export const trainTick = async ({
   const { conflicting } = await gh.mergeStates(github, repo);
   // Released before the build, so a culprit freed by main moving on rides the train rebuilt for that main.
   await releaseHeld(cwd, await heldBranches(cwd, new Set(fixTrains.map(({ head }) => head))), ref => membersOf(cwd, ref, listed));
+  const forked = await forkFixers(context, open, listed, conflicting, runnersFull);
+  runnersFull ||= forked.size > 0;
   // Also before the build: a fix train its culprit's push emptied is deleted here, so that culprit rides this tick's train (#2051).
   for (const pull of fixTrains) {
     const started = await tickFixTrain(context, pull, listed, runs.get(pull.number) ?? null, runnersFull, conflicting);
@@ -250,15 +255,21 @@ export const trainTick = async ({
       listed.map(({ number, headSha }) => ({ number, head: headSha })),
     ),
   );
+  // A newer pull request that would conflict with an older one that keeps conflicting waits for it, as one that
+  // conflicts with main does (#2844).
+  const held = await heldPulls(
+    cwd,
+    listed.map(({ number, headSha }) => ({ number, head: headSha, conflicting: conflicting.has(number) })),
+  );
   const feeders: Pull[] = await Promise.all(
     listed
-      .filter(({ number }) => regular.has(number))
+      .filter(({ number }) => regular.has(number) && !forked.has(number))
       .map(async ({ number, head, headSha }) => ({
         number,
         branch: head,
         head: headSha,
         merged: await isAncestor(cwd, headSha, MAIN),
-        conflicting: conflicting.has(number),
+        conflicting: conflicting.has(number) || held.has(number),
         waited: Date.now() - Number(await git(cwd, 'log', '-1', '--format=%ct', headSha)) * 1000,
       })),
   );
@@ -301,12 +312,13 @@ const act = async (context: Context, state: TrainState, { feeders, train, open, 
 // opens they count as suspects, so the regular train leaves them out until it lands or they leave it.
 const startNextTrain = async ({ cwd, github, repo, onFixTrainError = () => undefined }: Context, feeders: Pull[], onTrain: string[]) => {
   const riding = new Set(onTrain);
-  const waiting = feeders.filter(f => !(f.merged || f.conflicting || riding.has(f.head))).map(({ number }) => number);
+  const waiting = feeders.filter(f => !(f.merged || f.conflicting || riding.has(f.head)));
   if (waiting.length === 0) {
     return;
   }
   const taken = lines(await git(cwd, 'for-each-ref', '--format=%(refname:lstrip=3)', 'refs/remotes/origin/train-*'));
-  await startFixTrain(cwd, github, repo, nextTrainBranch(taken), waiting, onFixTrainError);
+  const branches = new Map(waiting.map(({ number, branch }) => [number, branch]));
+  await startFixTrain(cwd, github, repo, nextTrainBranch(taken), [...branches.keys()], branches, onFixTrainError);
 };
 
 // Kevin forks one pull request off the trains: it gets a fix train of its own on main, which lands it like any other,
@@ -333,7 +345,7 @@ export const forkTrain = async (context: Context, forked: number) => {
   if (!fetched.has(forked)) {
     throw new Error(`#${forked} has no head to fetch`);
   }
-  if (!(await startFixTrain(cwd, github, repo, forkBranch(forked), [forked], onFixTrainError))) {
+  if (!(await startFixTrain(cwd, github, repo, forkBranch(forked), [forked], branchesOf([pull]), onFixTrainError))) {
     return;
   }
   const open = pulls.find(p => p.head === TRAIN_BRANCH && p.base === 'main');
@@ -351,6 +363,39 @@ export const forkTrain = async (context: Context, forked: number) => {
   await build(context, others, open);
 };
 
+// The fixer's pull request, from the branch of an open red issue, never rides or waits behind the regular train: it
+// gets a fork of its own, tested alone and landed when its run passes, ahead of any other train run (#2465).
+const forkFixers = async (context: Context, open: gh.OpenPull | undefined, listed: gh.OpenPull[], conflicting: Set<number>, runnersFull: boolean) => {
+  const { cwd, github, repo, onFixTrainError = () => undefined } = context;
+  const forked = new Set<number>();
+  if (runnersFull) {
+    return forked;
+  }
+  const branches = new Set((await gh.openRedIssues(github, repo)).map(issue => `issue-${issue}`));
+  const fixers = listed.filter(({ head, number }) => branches.has(head) && !conflicting.has(number));
+  if (fixers.length === 0) {
+    return forked;
+  }
+  const riding = new Set(open && (await hasRef(cwd, TRAIN)) ? await riders(cwd) : []);
+  const free = new Set(
+    await regularTrainPulls(
+      cwd,
+      fixers.map(({ number, headSha }) => ({ number, head: headSha })),
+    ),
+  );
+  for (const fixer of fixers) {
+    const { number, headSha } = fixer;
+    if (!free.has(number) || riding.has(headSha) || (await isAncestor(cwd, headSha, MAIN))) {
+      continue;
+    }
+    if (await startFixTrain(cwd, github, repo, forkBranch(number), [number], branchesOf([fixer]), onFixTrainError)) {
+      forked.add(number);
+      return forked;
+    }
+  }
+  return forked;
+};
+
 // Several riders split into two fix trains, once the runners can take their runs; a lone one, the culprit, is held at
 // the failed head, which starts no run.
 const unloadFailedTrain = async (
@@ -366,7 +411,7 @@ const unloadFailedTrain = async (
   if (onBoard.length === 1 && only !== undefined) {
     await holdCulprit(cwd, only, failed.headSha);
   } else if (onBoard.length > 1 && !runnersFull) {
-    await splitFailedTrain(cwd, github, repo, { branch: failed.head, number: failed.number }, onBoard, onFixTrainError);
+    await splitFailedTrain(cwd, github, repo, { branch: failed.head, number: failed.number }, onBoard, branchesOf(listed), onFixTrainError);
   }
 };
 

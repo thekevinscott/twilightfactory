@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
 import { expect, vi } from 'vitest';
-import { startClaude } from '../../claude-code.ts';
+import { claudeSession, startClaude } from '../../claude-code.ts';
 import { pressUntil } from '../../press-until.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
@@ -26,12 +26,15 @@ const ringsStatus = (term: ReturnType<typeof startClaude>) => () => {
   return first !== undefined && [first, ...rest].filter(({ row }) => row === first.row).every(({ row, col }) => term._getCharAt(row, col).reverse);
 };
 
-const until = (check: () => boolean) =>
-  vi.waitFor(() => {
-    if (!check()) {
-      throw new Error('not yet');
-    }
-  });
+const until = (check: () => boolean, timeout?: number) =>
+  vi.waitFor(
+    () => {
+      if (!check()) {
+        throw new Error('not yet');
+      }
+    },
+    { timeout },
+  );
 
 const settle = () =>
   new Promise(resolve => {
@@ -57,6 +60,22 @@ const pickInMenu = async (term: ReturnType<typeof startClaude>, items: string[])
   term.write('\r');
 };
 
+// The dispatch test starts its own session: its chat line says "plain run", which the Esc test checks is gone.
+const session = claudeSession(async terminal => {
+  const { log } = await proxyRequests();
+  const term = startClaude(terminal, { mod, env: { ...proxyEnv('pr-pane/status-menu', log), GH_TOKEN: 'gho_mod' }, cols: 160, cwd: gitRepo() });
+  await expectTerminal(term.getByText(/#91 /)).toBeVisible({ timeout: 15_000 });
+  return { term, log };
+});
+
+// From the status with the menu closed: Down rings the first issue, and Escape there gives the prompt the keys back.
+const backToPrompt = async (term: ReturnType<typeof startClaude>) => {
+  await until(ringsStatus(term), 15_000);
+  await pressUntil(term, '\x1b[B', holdsFocus(term, '#91 Open and in review'), { timeout: 15_000 });
+  term.write('\x1b');
+  await until(() => !holdsFocus(term, '#91 Open and in review')(), 15_000);
+};
+
 /** Picking trigger plain run posts a `tests.yml` dispatch on main with kind plain, and the chat confirms it. */
 test('The status row opens a menu, and picking a run dispatches tests.yml on main', async ({ terminal }) => {
   const { log, next } = await proxyRequests();
@@ -69,22 +88,42 @@ test('The status row opens a menu, and picking a run dispatches tests.yml on mai
 });
 
 /** The measured run kind was dropped, so the menu must not offer it (#957). */
-test('The status row menu offers no measured run', async ({ terminal }) => {
-  const { log } = await proxyRequests();
-  const term = startClaude(terminal, { mod, env: { ...proxyEnv('pr-pane/status-menu', log), GH_TOKEN: 'gho_mod' }, cols: 160, cwd: gitRepo() });
+test('The status row menu offers no measured run', async () => {
+  const { term } = session();
   await openMenu(term);
   await settle();
   await expectTerminal(term.getByText('measured run')).notToBeVisible();
+  term.write('\x1b');
+  await expectTerminal(term.getByText('plain run')).notToBeVisible();
+  await backToPrompt(term);
 });
 
 /** Esc is a safe way out: nothing is dispatched, and the ring goes back to the status where it started (#952). */
-test('Esc closes the status row menu without a dispatch, and the ring goes back to the status', async ({ terminal }) => {
-  const { log } = await proxyRequests();
-  const term = startClaude(terminal, { mod, env: { ...proxyEnv('pr-pane/status-menu', log), GH_TOKEN: 'gho_mod' }, cols: 160, cwd: gitRepo() });
+test('Esc closes the status row menu without a dispatch, and the ring goes back to the status', async () => {
+  const { term, log } = session();
+  const seen = requestLog(log).length;
   await openMenu(term);
   term.write('\x1b');
   await expectTerminal(term.getByText('plain run')).notToBeVisible();
   await until(ringsStatus(term));
   await settle();
-  expect(requestLog(log).filter(isDispatch)).toEqual([]);
+  expect(requestLog(log).slice(seen).filter(isDispatch)).toEqual([]);
+  await backToPrompt(term);
+});
+
+/**
+ * Enter typed right behind the Up that rings the status still opens its menu. The press used to ride the status
+ * button's own press, which a redraw landing with the key drops, so a loaded runner sometimes never saw the menu (#2782).
+ * Two writes, not one: Claude Code reads Up and Enter sent in one write as neither key.
+ */
+test('Enter right after the Up that rings the status opens its menu', async ({ terminal }) => {
+  const { log } = await proxyRequests();
+  const term = startClaude(terminal, { mod, env: { ...proxyEnv('pr-pane/status-menu', log), GH_TOKEN: 'gho_mod' }, cols: 160, cwd: gitRepo() });
+  await expectTerminal(term.getByText(/#91 /)).toBeVisible({ timeout: 15_000 });
+  term.write('\x18');
+  term.write('\t');
+  await until(holdsFocus(term, '#91 Open and in review'));
+  term.write('\x1b[A');
+  term.write('\r');
+  await expectTerminal(term.getByText('trigger plain run')).toBeVisible();
 });
