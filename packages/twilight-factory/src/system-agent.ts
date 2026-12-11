@@ -10,11 +10,11 @@ import { PULL_REQUEST_STATE_FILE } from './implementors/pull-request.js';
 // A failed train's culprit's agent, named as the mod names it, and how it is doing (#2870).
 export interface SystemAgent {
   name: string;
-  status: 'not started' | 'working' | 'pushing a fix' | 'answered' | 'pushed a fix';
+  status: 'not started' | 'working' | 'pushing a fix' | 'answered';
 }
 
-// From the agent machine's state file in the pull request's worktree. Its push deletes the file and moves the head
-// off the train, which the caller sees.
+// From the agent machine's state file in the pull request's worktree. Its push moves the head off the split, which
+// then leaves the tab (#2867).
 // No machine runs when the mod starts or ends an agent, so the system stream reads again when its state file changes.
 const watched = new Set<string>();
 const AGENT_WATCH_MS = 1000;
@@ -52,26 +52,11 @@ const agentStatus = async (cwd: string, branch: string, read: Set<string>): Prom
   return 'not started';
 };
 
-// A fix train's body lists the pull requests its build merged (#2721), so a culprit that pushed is still known.
-const builtMembers = (body: string | undefined) => [...(body ?? '').matchAll(/^- #(?<number>\d+)\s*$/gm)].map(({ groups }) => Number(groups?.number));
-
-const culpritAgent = async (
-  cwd: string,
-  read: Set<string>,
-  members: number[],
-  body: string | undefined,
-  pulls: gh.OpenPull[],
-): Promise<SystemAgent | undefined> => {
+// Only a split of one pull request names its culprit's agent.
+const culpritAgent = async (cwd: string, read: Set<string>, members: number[], pulls: gh.OpenPull[]): Promise<SystemAgent | undefined> => {
   const [only, ...others] = members;
-  if (only !== undefined && others.length === 0) {
-    const pull = pulls.find(({ number }) => number === only);
-    return pull && { name: `pr #${only}`, status: await agentStatus(cwd, pull.head, read) };
-  }
-  const named = builtMembers(body);
-  const [held] = named;
-  if (members.length === 0 && named.length === 1 && pulls.some(({ number }) => number === held)) {
-    return { name: `pr #${held}`, status: 'pushed a fix' };
-  }
+  const pull = only !== undefined && others.length === 0 ? pulls.find(({ number }) => number === only) : undefined;
+  return pull && { name: `pr #${only}`, status: await agentStatus(cwd, pull.head, read) };
 };
 
 // Only a failed train's card names an agent.

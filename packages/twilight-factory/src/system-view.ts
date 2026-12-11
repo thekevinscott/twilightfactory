@@ -196,7 +196,7 @@ export const systemView = async (
     }));
     const { run } = input;
     const culprit = members.length === 1 && fixTrainState(input) === 'CULPRIT';
-    const agent = await laneAgent(run === 'failed', cwd, agentFiles, members, details.get(pull.number)?.body, feeders);
+    const agent = await laneAgent(run === 'failed', cwd, agentFiles, members, feeders);
     runnersFull ||= found !== null && gh.waitingForRunner(found);
     for (const number of members) {
       riding.add(number);

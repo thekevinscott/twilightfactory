@@ -2,10 +2,10 @@ target = "pr"
 commit = "348376f6"
 level = 2
 comment = """
-Changed: A failed train's card in the system tab now names its culprit's agent and says how it is doing: not started, working, pushing a fix, answered, or pushed a fix. While it works, clicking it opens that agent's messages in the chat.
+Changed: A failed train's card in the system tab now names its culprit's agent and says how it is doing: not started, working, pushing a fix, or answered. While it works, clicking it opens that agent's messages in the chat.
 Why: The card read only "failed" while the culprit's agent had already pushed a fix (#2870).
-Risk: Only a working agent can be clicked, since the chat lists only running agents; a finished one shows as plain text. "Pushed a fix" is read from the train's pull request body, which lists the pull request it was built with, so a train whose body names more than one shows no agent once they all leave.
-Check: That a failed split's card reads as you expect while its culprit's agent works and after it pushes.
+Risk: Only a working agent can be clicked, since the chat lists only running agents; a finished one shows as plain text.
+Check: That a failed split's card reads as you expect while its culprit's agent works.
 """
 source = "issue #2870"
 created = 2026-12-11T01:28:28Z
