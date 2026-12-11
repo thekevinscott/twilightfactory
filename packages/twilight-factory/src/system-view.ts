@@ -164,6 +164,10 @@ export const systemView = async (
   for (const open of trains) {
     const ref = `refs/remotes/origin/${open.head}`;
     const members = (await hasRef(cwd, ref)) ? await membersOf(cwd, ref, feeders) : [];
+    // A split whose pull requests have all moved on is about to close (#2867).
+    if (members.length === 0 && open.head !== TRAIN_BRANCH) {
+      continue;
+    }
     // Comments only as the train tick last read them, so a poll sends none (#2634).
     const answers = (_: GitHub, at: string, number: number) => comments(held, at, number).catch(() => []);
     const { input, run: found } = await fixTrainInput(cwd, github, repo, ref, members, open.headSha, undefined, false, answers).catch(() => ({
