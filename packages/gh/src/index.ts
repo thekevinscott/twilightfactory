@@ -212,4 +212,5 @@ export type { Issue, IssueComment, LabeledIssue } from './issue-watchers.js';
 export type { PullRequestHead } from './pull-request-head-watchers.js';
 export type { SubIssueChange } from './sub-issues.js';
 export * from './train-rules.js';
+export * from './pull-request-records.js';
 export { type ActionsRun, CI_WORKFLOWS, type CiActivity, type RunsValues } from './runs-watcher.js';
