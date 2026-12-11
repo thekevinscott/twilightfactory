@@ -2,6 +2,7 @@
  * `tf throughput` counts flaky train failures beside its other numbers (#3216): a train whose tests failed although
  * every pull request on it later landed on main unchanged. Nothing had to change for its tests to pass again, so the
  * failure was a flake. It counts them per day and per failing test, flakiest first, so the worst specs get fixed first.
+ * It reads the train runs and their failing tests from tf's local copy of every run, never from GitHub (#3335).
  */
 import { execFile, execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
@@ -11,7 +12,6 @@ import { promisify } from 'node:util';
 import { describe, expect, test } from 'vitest';
 
 const repo = 'thekevinscott/twilightfactory';
-const at = `repos/${repo}`;
 const DAY = '2026-12-07';
 const RENDERS = 'tests/specs/widget.test.ts > It renders the widget';
 const SAVES = 'tests/specs/widget.test.ts > It saves the widget';
@@ -58,39 +58,36 @@ const land = (cwd: string, branch: string, number: number, riders: [number, stri
   git('update-ref', 'refs/remotes/origin/main', 'HEAD');
 };
 
-const failedRun = (id: number, sha: string, branch: string, minute: number) => ({
+// A failed train run as tf's copy of every run holds it, .tf/runs/<id>.json (#2688), with its one failed job naming each
+// failing test as vitest's summary does.
+const failedRun = (id: number, sha: string, branch: string, minute: number, tests: string[]) => ({
   id,
+  workflow: 'train-tests.yml',
+  name: 'Train tests',
+  title: 'Train tests',
+  event: 'pull_request',
+  branch,
+  sha,
   status: 'completed',
   conclusion: 'failure',
-  created_at: `${DAY}T10:${String(minute).padStart(2, '0')}:00Z`,
-  head_sha: sha,
-  head_branch: branch,
-  display_title: 'Train tests',
-  html_url: `https://github.com/${repo}/actions/runs/${id}`,
-});
-
-// A failed run's one failed job and its log, naming each failing test as vitest's summary does.
-const failedJob = (run: number, tests: string[]) => ({
-  [`${at}/actions/runs/${run}/jobs.json`]: {
-    total_count: 1,
-    jobs: [
-      {
-        id: run * 10,
-        name: 'Train tests',
-        status: 'completed',
-        conclusion: 'failure',
-        started_at: `${DAY}T10:00:00Z`,
-        completed_at: `${DAY}T10:10:00Z`,
-        steps: [
-          { name: 'Set up job', status: 'completed', conclusion: 'success', number: 1 },
-          { name: 'Run tests', status: 'completed', conclusion: 'failure', number: 2 },
-        ],
-      },
-    ],
-  },
-  [`${at}/actions/jobs/${run * 10}/logs.json`]: ['##[group]Run tests', ...tests.flatMap(name => [`FAIL  ${name}`, 'AssertionError: expected 1 to be 2'])].join(
-    '\n',
-  ),
+  attempt: 1,
+  pullRequests: [],
+  createdAt: `${DAY}T10:${String(minute).padStart(2, '0')}:00Z`,
+  startedAt: `${DAY}T10:${String(minute).padStart(2, '0')}:00Z`,
+  updatedAt: `${DAY}T10:${String(minute + 5).padStart(2, '0')}:00Z`,
+  url: `https://github.com/${repo}/actions/runs/${id}`,
+  jobs: [
+    {
+      id: id * 10,
+      name: 'Train tests',
+      status: 'completed',
+      conclusion: 'failure',
+      startedAt: `${DAY}T10:00:00Z`,
+      completedAt: `${DAY}T10:10:00Z`,
+      step: 'Run tests',
+      failures: tests.map(name => ({ test: name, message: 'AssertionError: expected 1 to be 2' })),
+    },
+  ],
 });
 
 /**
@@ -121,21 +118,17 @@ const flakyRepo = () => {
     [7, fixed],
   ]);
 
-  const files: Record<string, unknown> = {
-    [`${at}/actions/workflows/train-tests.yml/runs.json`]: {
-      total_count: 3,
-      workflow_runs: [failedRun(103, broken, 'culprit-7', 30), failedRun(102, alone, 'split-40-a', 20), failedRun(101, both, 'train', 10)],
-    },
-    ...failedJob(101, [RENDERS, SAVES]),
-    ...failedJob(102, [RENDERS]),
-    ...failedJob(103, [LOADS]),
-  };
-  const dir = mkdtempSync(path.join(tmpdir(), 'tf-flakes-fixture-'));
-  for (const [file, body] of Object.entries(files)) {
-    const target = path.join(dir, 'api.github.com', file);
-    mkdirSync(path.dirname(target), { recursive: true });
-    writeFileSync(target, JSON.stringify(body));
+  const runs = path.join(cwd, '.tf', 'runs');
+  mkdirSync(runs, { recursive: true });
+  for (const run of [
+    failedRun(101, both, 'train', 10, [RENDERS, SAVES]),
+    failedRun(102, alone, 'split-40-a', 20, [RENDERS]),
+    failedRun(103, broken, 'culprit-7', 30, [LOADS]),
+  ]) {
+    writeFileSync(path.join(runs, `${run.id}.json`), JSON.stringify(run));
   }
+  // GitHub answers nothing, so every count comes from tf's copy of the runs (#3335).
+  const dir = mkdtempSync(path.join(tmpdir(), 'tf-flakes-fixture-'));
   return { cwd, env: { ...process.env, ...proxyEnv(dir), GH_TOKEN: 'gho_flakes' } };
 };
 
