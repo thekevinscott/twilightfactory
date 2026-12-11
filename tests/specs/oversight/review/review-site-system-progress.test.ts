@@ -81,7 +81,7 @@ test('A running train shows its specs count, its failures so far with their mess
   onTestFinished(() => page.close());
   await page.goto(url);
 
-  await page.locator('nav.pages').getByRole('link', { name: 'system', exact: true }).click();
+  await page.locator('nav.pages').getByRole('link', { name: 'trains', exact: true }).click();
   const shown = lane(page, 'train');
   await shown.locator('header .state', { hasText: 'running specs, 312 of 545, 2 failed' }).waitFor({ timeout: WAIT_MS });
   expect(await shown.locator('header .state').textContent()).toMatch(/running specs, 312 of 545, 2 failed, 1[01]m, about (?:29|30)m left$/);

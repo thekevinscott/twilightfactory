@@ -1,0 +1,14 @@
+target = "file"
+commit = "e920cd3c2"
+file = "packages/gh/src/jobs.ts"
+line = 42
+column = 1
+level = 3
+comment = """
+Changed: Each failing test's message now reaches the culprit's agent, `tf test` and the stored runs in full, where it used to stop after six lines.
+Why: Pane specs put the captured screen in the message, and the cause was in the rows that got cut (#3356).
+Risk: Nothing limits a message's length now, only the count of failing tests (ten per job), so a job with many long failures makes a long agent task.
+Check: That culprit tasks stay a sensible size after a train with several pane failures.
+"""
+source = "issue #3356"
+created = 2026-12-11T16:15:00Z

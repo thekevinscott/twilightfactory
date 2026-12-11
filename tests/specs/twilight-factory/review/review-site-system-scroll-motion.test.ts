@@ -70,7 +70,7 @@ const openSystem = async (answer: () => object) => {
       body: `retry: 100\ndata: ${JSON.stringify({ machines: [], system: answer() })}\n\n`,
     }),
   );
-  await page.goto(new URL('/system/', url).href);
+  await page.goto(new URL('/trains/', url).href);
   await page.locator('section.lane[data-branch="train"]').waitFor({ timeout: WAIT_MS });
   await page.evaluate(() => document.fonts.ready);
   return page;
