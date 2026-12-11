@@ -36,8 +36,6 @@ const drafts = new Map();
 // Sections opened in each card, as hash:section, so a redraw keeps them open.
 const opened = new Set();
 let showHidden = false;
-// The card's last HTML: a redraw that would not change it leaves the card's nodes in place.
-let drawn = null;
 
 // The URL's fragment names the card on screen (#1947).
 const fragment = () => decodeURIComponent(location.hash.slice(1));
@@ -69,7 +67,6 @@ const show = () => {
   forward.disabled = index >= reviews.length - 1;
   if (reviews.length === 0) {
     main.replaceChildren(Object.assign(document.createElement('p'), { className: 'empty', textContent: NONE }));
-    drawn = null;
     return;
   }
   const review = reviews[index];
@@ -81,10 +78,7 @@ const show = () => {
     pullRequest: opened.has(`${review.hash}:pull-request`),
     siblings: siblings(all, review),
   });
-  if (html !== drawn) {
-    drawn = html;
-    morph(main, html);
-  }
+  morph(main, html);
   for (const file of main.querySelectorAll('details.diff')) {
     if (folded.has(`${review.hash}:${file.querySelector('summary').dataset.file}`)) {
       file.open = false;
