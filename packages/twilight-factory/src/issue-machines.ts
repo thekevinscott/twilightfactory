@@ -24,6 +24,8 @@ export { issueAgentPrompt } from './issue-agent-prompt.js';
 export interface IssueMachinesOptions {
   events: Pick<gh.GH, 'on'>;
   github: GitHub;
+  // The runs list's GH, which every waiting `tf test` shares.
+  runs: Pick<gh.GH, 'on'>;
   repo: string;
   cwd: string;
   // Starts the issue's agent: requestAgent. The mod builds its prompt with issueAgentPrompt (`tf prompt`).
@@ -106,6 +108,7 @@ const agentStateOf = (file: string) =>
 export const issueMachines = ({
   events,
   github,
+  runs,
   repo,
   cwd,
   launch,
@@ -271,7 +274,7 @@ export const issueMachines = ({
 
   const stops = [
     // Not an issue's, but it lives as long as the issue machines do, beside #2659's issues (#2688).
-    syncRuns(github, repo, cwd),
+    syncRuns(runs, cwd),
     issueFiles(events, cwd, onError),
     events.on('issues', ({ type, data }) => {
       const entry = track(data.number);
