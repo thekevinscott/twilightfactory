@@ -19,7 +19,7 @@ const WHY = [
   ['left out', 'left out'],
   ['held', 'held'],
 ];
-const why = reason => WHY.find(([start]) => reason.startsWith(start))?.[1] ?? 'not ready';
+export const why = reason => WHY.find(([start]) => reason.startsWith(start))?.[1] ?? 'not ready';
 
 // A circle: its issue's number over a PR button, or its own number when it has no issue, with the title and why it
 // waits in the hover (#2213, #2571). A waiting one can be picked for a new train (#2872).

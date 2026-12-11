@@ -1,6 +1,7 @@
 import { FAILED } from '../mod/hooks/pane-look.ts';
 import { escapeHtml } from '/html.js';
 import { issueView } from '/issue.js';
+import { recordTransitions } from '/machine-transitions.js';
 
 const LOADING = 'Loading…';
 // The mod's label for a failed read; the loop's own words never reach the page (#835).
@@ -79,6 +80,7 @@ export const issueSlot = ({ changed }) => {
   };
   const pullRequestKey = () => (detail?.pullRequest ? `pull-request ${detail.pullRequest.number}` : undefined);
   const decide = machines => {
+    recordTransitions(machines);
     decisions = new Map(machines.map(entry => [`${entry.machine} ${entry.id}`, entry]));
     changed();
   };
