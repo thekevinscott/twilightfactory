@@ -34,6 +34,7 @@ export interface GHEvents {
   runs: RunsValues[keyof RunsValues] | ActionsRun;
   'runs.newest': RunsValues['runs.newest'];
   'runs.ci': RunsValues['runs.ci'];
+  'runs.yield': RunsValues['runs.yield'];
   'runs.run': ActionsRun;
   issues: Issue | LabeledIssue;
   'issues.opened': Issue;
