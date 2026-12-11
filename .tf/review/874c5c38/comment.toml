@@ -1,0 +1,11 @@
+target = "pr"
+commit = "f1f4ca6a"
+level = 2
+comment = """
+Changed: main's card on the System tab now shows, for the last 24 hours, how many pull requests rode a train, how many were named culprits, and how many trains failed.
+Why: Kevin wants to see at a glance whether broken pull requests are rising (#2817).
+Risk: The definitions are my guess. Rode counts every pull request merged into a train whose run finished in the window; a culprit is the lone rider of a failed run; a failed train counts each failed run of `train` or `train-N`, so a train rebuilt and failing twice counts twice. Only GitHub's last 100 finished train runs are read, so a very busy day can undercount, and a train head missing from this checkout's git counts no riders.
+Check: That the numbers match a day you count by hand, and whether a 24-hour window is the period you want.
+"""
+source = "issue #2817"
+created = 2026-12-10T23:33:26Z

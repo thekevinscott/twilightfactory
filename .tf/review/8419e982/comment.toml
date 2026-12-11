@@ -1,0 +1,14 @@
+target = "file"
+commit = "1c09426e3"
+file = "packages/twilight-factory/src/train-holder.ts"
+line = 1
+column = 1
+level = 1
+comment = """
+Changed: When a pull request has merged main in and conflicts with main again, tf keeps newer pull requests that would conflict with it off every train until it lands. Only the oldest such pull request holds others back, and only while its last commit is under a day old.
+Why: A wide move like #2632 conflicted again each time a train landed a newer pull request touching the same folders, so it never landed (#2844).
+Risk: It changes what rides a train. The clash test applies only the newer pull request's own changes onto the older one's head, so a newer one that edits lines main changed since the older one last merged main can wait for nothing. The one-day limit was picked without measuring.
+Check: That a pull request like #2632 lands within a couple of trains, and that no pull request waits behind one that stopped moving.
+"""
+source = "issue #2844"
+created = 2026-12-11T00:38:32Z
