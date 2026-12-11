@@ -7,11 +7,12 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect } from 'vitest';
-import { expect as expectTerminal } from 'curtaincall';
-import { test } from 'curtaincall/vitest';
+import { expect as expectTerminal, type Terminal } from 'curtaincall';
+import { test, type TerminalFactory } from 'curtaincall/vitest';
 
 // The fixture has two open issues, six closed ones and two pull requests.
-const pane = async terminal => (await startTf(terminal, { fixture: 'pr-pane/recent', env: { GH_TOKEN: 'gho_pane' }, cols: 120, rows: 40 })).term;
+const pane = async (terminal: TerminalFactory) =>
+  (await startTf(terminal, { fixture: 'pr-pane/recent', env: { GH_TOKEN: 'gho_pane' }, cols: 120, rows: 40 })).term;
 
 const git = (cwd: string, ...args: string[]) =>
   execFileSync('git', ['-c', 'user.name=tf', '-c', 'user.email=tf@example.com', ...args], { cwd, encoding: 'utf8' }).trim();
@@ -66,7 +67,7 @@ test('It leaves closed issues out of the pane', async ({ terminal }) => {
   await expectTerminal(term.getByText('Closed on the')).notToBeVisible();
 });
 
-const rowOf = (term, text: string | RegExp) => term.getByText(text).cells[0]?.row;
+const rowOf = (term: Terminal, text: string | RegExp) => term.getByText(text).cells[0]?.row;
 
 /** The newest issue sits at the bottom, next to the input, where Up reaches it first. */
 test('It lists the newest open issue last', async ({ terminal }) => {

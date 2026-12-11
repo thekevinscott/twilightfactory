@@ -23,8 +23,15 @@ afterAll(async () => {
   await browser?.close();
 });
 
+// A closed row holds and fades for a second and a half, not the 6.5 s a person sees, as the mod's fade specs set it (#3051).
+const FADE_ENV = { TF_FADE_HOLD_MS: '1000', TF_FADE_MS: '500' };
+
 const serve = (cwd: string) => {
-  const child: ChildProcess = spawn(cli[0], [...cli.slice(1), 'review-server'], { cwd, stdio: ['ignore', 'pipe', 'pipe'] });
+  const child: ChildProcess = spawn(cli[0], [...cli.slice(1), 'review-server'], {
+    cwd,
+    env: { ...process.env, ...FADE_ENV },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
   onTestFinished(() => {
     child.kill('SIGKILL');
   });
@@ -212,7 +219,8 @@ test('The review site marks each row from the live agents, as the mod does', asy
 
 /**
  * An issue that leaves the open list stays a moment as a closed row, 🚫 when closed without a fix, then goes, as the
- * mod's pane fades it out (#2123).
+ * mod's pane fades it out (#2123). The site holds and fades it for as long as the server's TF_FADE_HOLD_MS and
+ * TF_FADE_MS say, as the mod does, so it goes well before the default 6.5 s (#3051).
  */
 test('The review site keeps a row that just closed, then drops it', async () => {
   const gone = { ...SNAPSHOT, issues: SNAPSHOT.issues.filter(({ number }) => number !== 6) };
@@ -222,7 +230,7 @@ test('The review site keeps a row that just closed, then drops it', async () => 
   await expect.poll(() => row.locator('.emoji').textContent(), { timeout: WAIT_MS }).toBe('🚫');
   expect(await row.getAttribute('class')).toContain('fading');
   expect(await rowNumbers(page)).toEqual(['9', '8', '6', '5']);
-  await expect.poll(() => rowNumbers(page), { timeout: 20_000 }).toEqual(['9', '8', '5']);
+  await expect.poll(() => rowNumbers(page), { timeout: 5000 }).toEqual(['9', '8', '5']);
 }, 60_000);
 
 const OPEN_SIX = { number: 6, state: 'open' };
