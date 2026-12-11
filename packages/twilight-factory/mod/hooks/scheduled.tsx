@@ -6,6 +6,7 @@ import { FAILED, runJson } from './failure';
 import { cliPath } from './format';
 import { readPane } from './pane-read';
 import { PANE, resize, scheduledRows, session } from './pane';
+import { terminalCountdown } from './countdown';
 import type { Ui } from './pane';
 import { refusal } from './session';
 import type { ScheduledAgent, ScheduledView } from '../types';
@@ -29,7 +30,13 @@ const rowKey = (name: string) => `scheduled-${name}`;
 const shownFire = (iso: string | undefined) => (iso ? `${iso.slice(0, 10)} ${iso.slice(11, 16)} UTC` : 'no next run');
 
 // An inactive agent's cron starts nothing (#2347), so it shows as off; Run still starts it once.
-const shownNext = (agent: ScheduledAgent) => (agent.active === false ? 'off' : shownFire(agent.next));
+const shownNext = ({ active, next, last }: ScheduledAgent) => {
+  if (active === false) {
+    return 'off';
+  }
+  const clock = next && last ? `  ${terminalCountdown({ ends: next, totalMs: Date.parse(next) - Date.parse(last) })}` : '';
+  return `${shownFire(next)}${clock}`;
+};
 
 async function load($: EngineInterface) {
   const { value, failure } = await readPane<ScheduledAgent[]>($, 'agents');
