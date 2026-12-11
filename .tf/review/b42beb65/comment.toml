@@ -1,0 +1,11 @@
+target = "pr"
+commit = "32783910"
+level = 3
+comment = """
+Changed: Nothing new in tf's behaviour here. This pull request now adds only a spec and one README sentence: a train that failed with several aboard names no culprit when all but one have pushed, and splits off the one left.
+Why: #3135 landed the same fix on main first, so merging main replaced this pull request's own code change with main's (#3279).
+Risk: Main's version and this one differed slightly, in counting members and in skipping empty halves. Main's was kept whole, so this pull request's spec now checks main's code.
+Check: That the spec here and main's failed-train-rider-moved spec are not a duplicate worth folding together.
+"""
+source = "pr #3283"
+created = 2026-12-11T14:00:00Z

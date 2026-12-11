@@ -1,0 +1,14 @@
+target = "file"
+commit = "488e63715"
+file = "packages/twilight-factory/src/flakes.ts"
+line = 73
+column = 1
+level = 3
+comment = """
+Changed: The flaky-train table in tf throughput now counts days in local time, like the merge and token tables.
+Why: main added the flakes table on UTC days while this pull request moved throughput to local days (#3206, #3216).
+Risk: Picked while merging main, without Kevin. A train that failed near midnight now lands on a different day than before.
+Check: nothing, for the record.
+"""
+source = "pr #3209"
+created = 2026-12-11T14:59:42Z

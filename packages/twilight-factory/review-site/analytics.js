@@ -85,51 +85,119 @@ const buckets = (zoom, now) => {
   return starts;
 };
 
-const chart = (name, value, events, starts) => {
-  const sums = starts.map(() => 0);
+// Chart.js is large, so it loads with the first chart rather than with the page, as mermaid does.
+let loaded;
+const chartJs = () => {
+  loaded ??= import('chart.js/auto').then(({ default: Chart }) => Chart);
+  return loaded;
+};
+
+const pad = value => String(value).padStart(2, '0');
+const localDay = at => `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}`;
+const localTime = start => {
+  const at = new Date(start);
+  return `${localDay(at)} ${pad(at.getHours())}:${pad(at.getMinutes())}`;
+};
+const TICKS = {
+  minute: at => localTime(at).slice(11),
+  hour: at => localTime(at).slice(5),
+  day: at => localTime(at).slice(5, 10),
+  week: at => localTime(at).slice(5, 10),
+};
+
+const sums = (value, events, starts) => {
+  const totals = starts.map(() => 0);
   for (const event of events) {
     const at = Date.parse(event.at);
     const index = starts.findLastIndex(start => start <= at);
     if (index >= 0) {
-      sums[index] += value(event);
+      totals[index] += value(event);
     }
   }
-  const most = Math.max(1, ...sums);
-  const bars = sums
-    .map((sum, index) => {
-      const height = (100 * sum) / most;
-      const title = `${new Date(starts[index]).toLocaleString()}: ${sum}`;
-      return `<rect data-start="${starts[index]}" data-value="${sum}" x="${index}" y="${100 - height}" width="0.8" height="${height}"><title>${escapeHtml(title)}</title></rect>`;
-    })
-    .join('');
-  return `<h3>${name} <span class="most">max ${most}</span></h3><svg class="chart" data-metric="${name}" viewBox="0 0 ${starts.length} 100" preserveAspectRatio="none">${bars}</svg>`;
+  return totals;
+};
+
+// The canvas names the buckets that hold something, for a reader without the picture.
+const label = (name, zoom, totals, starts) => {
+  const points = totals.flatMap((sum, index) => (sum === 0 ? [] : [`${localTime(starts[index])} ${sum}`]));
+  return `${name} per ${zoom}: ${points.length > 0 ? points.join(', ') : 'none'}`;
+};
+
+const series = (events, zoom, now) => {
+  const starts = buckets(zoom, now);
+  return { starts, metrics: METRICS.map(([name, value]) => ({ name, totals: sums(value, events ?? [], starts) })) };
 };
 
 const charts = (events, zoom, now) => {
-  const starts = buckets(zoom, now);
+  const { starts, metrics } = series(events, zoom, now);
   const buttons = ORDER.map(name => `<button type="button" data-zoom="${name}"${name === zoom ? ' aria-pressed="true"' : ''}>${name}</button>`).join('');
-  return `<div class="zoom">${buttons}</div>${METRICS.map(([name, value]) => chart(name, value, events ?? [], starts)).join('')}`;
+  const figure = ({ name, totals }) =>
+    `<figure data-metric="${name}"><figcaption>${name}</figcaption><div class="plot"><canvas role="img" aria-label="${escapeHtml(label(name, zoom, totals, starts))}"></canvas></div></figure>`;
+  return `<div class="zoom">${buttons}</div>${metrics.map(figure).join('')}`;
+};
+
+const onScreen = [];
+
+// Draws each metric's bars in `view`, replacing the ones drawn before.
+const drawCharts = async (view, events, zoom, now) => {
+  const Chart = await chartJs();
+  for (const chart of onScreen.splice(0)) {
+    chart.destroy();
+  }
+  const { starts, metrics } = series(events, zoom, now);
+  const style = getComputedStyle(view);
+  const muted = style.getPropertyValue('--muted') || 'gray';
+  const rule = style.getPropertyValue('--rule') || 'gray';
+  const axis = { ticks: { color: muted }, grid: { color: rule } };
+  for (const { name, totals } of metrics) {
+    const canvas = view.querySelector(`figure[data-metric="${name}"] canvas`);
+    if (canvas) {
+      onScreen.push(
+        new Chart(canvas, {
+          type: 'bar',
+          data: {
+            labels: starts.map(TICKS[zoom]),
+            datasets: [{ label: name, data: totals, backgroundColor: muted }],
+          },
+          options: {
+            animation: false,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false }, tooltip: { callbacks: { title: ([item]) => localTime(starts[item.dataIndex]) } } },
+            scales: { x: { ...axis, ticks: { ...axis.ticks, autoSkip: true, maxRotation: 0 } }, y: { ...axis, beginAtZero: true } },
+          },
+        }),
+      );
+    }
+  }
 };
 
 export const analyticsView = ({ throughput, events, tokens }, zoom = 'hour', now = Date.now()) =>
   `<section class="card"><h2>throughput</h2>${charts(events, zoom, now)}${throughputTable(throughput)}</section>${tokensCard(tokens)}`;
+
+// The cards' shape until the first read answers, which can take many seconds, so the tab never reads as broken (#3326).
+const bone = kind => `<div class="bone ${kind}"></div>`;
+const SKELETON = `<div class="skeleton" aria-busy="true" aria-label="loading"><section class="card"><h2>throughput</h2>${bone('zoom')}${METRICS.map(() => bone('chart')).join('')}${bone('table')}</section><section class="card"><h2>tokens</h2>${bone('table')}</section></div>`;
 
 // The numbers move only when something merges, so a slow poll is enough; a zoom redraws from the last read.
 export const mountAnalytics = (view, { pollMs = 60_000 } = {}) => {
   let drawn;
   let body;
   let zoom = 'hour';
-  const show = html => {
+  const show = (html, now = Date.now()) => {
     if (html !== drawn) {
       view.innerHTML = html;
       drawn = html;
+      if (body) {
+        drawCharts(view, body.events, zoom, now).catch(() => undefined);
+      }
     }
   };
   const zoomTo = name => {
     if (ZOOMS[name] && name !== zoom) {
       zoom = name;
       if (body) {
-        show(analyticsView(body, zoom));
+        const now = Date.now();
+        show(analyticsView(body, zoom, now), now);
       }
     }
   };
@@ -137,7 +205,7 @@ export const mountAnalytics = (view, { pollMs = 60_000 } = {}) => {
   view.addEventListener(
     'wheel',
     event => {
-      if (event.target.closest?.('svg.chart')) {
+      if (event.target.closest?.('figure[data-metric]')) {
         event.preventDefault();
         zoomTo(ORDER[ORDER.indexOf(zoom) + (event.deltaY > 0 ? 1 : -1)]);
       }
@@ -151,8 +219,10 @@ export const mountAnalytics = (view, { pollMs = 60_000 } = {}) => {
       throw new Error(read.error ?? `the analytics view answered ${answer.status}`);
     }
     body = read;
-    show(analyticsView(body, zoom));
+    const now = Date.now();
+    show(analyticsView(body, zoom, now), now);
   };
+  show(SKELETON);
   const poll = () =>
     load()
       .catch(error => show(`<p class="empty">${escapeHtml(error.message)}</p>`))

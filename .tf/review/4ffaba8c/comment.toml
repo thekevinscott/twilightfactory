@@ -1,0 +1,11 @@
+target = "pr"
+commit = "c38aa722d"
+level = 3
+comment = """
+Changed: Nothing; this records a failure the pull request leaves alone.
+Why: The failed train also failed the system tab's train-breaks spec, and it still fails on Actions with this branch's fix, while the board specs now pass (#2879).
+Risk: Nothing in this pull request touches the system tab or its counts, so the failure looks like main's. If it is this branch's after all, the next train fails on it again.
+Check: Whether review-site-system-breaks.test.ts passes on main.
+"""
+source = "pr #2896"
+created = 2026-12-11T04:03:12Z
