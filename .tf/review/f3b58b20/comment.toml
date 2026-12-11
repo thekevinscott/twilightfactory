@@ -1,0 +1,11 @@
+target = "pr"
+commit = "e60f8d292"
+level = 3
+comment = """
+Changed: Only the machines moved to the copy. The pane's conflict marks still read each open pull request from GitHub.
+Why: #3400 names the merge-state query; the pane's read shares its GitHub call with other reads that stay on the allowlist.
+Risk: A known gap: that read still costs rate limit on every push, as before.
+Check: That a follow-up moves the pane's conflict marks onto the copy too.
+"""
+source = "issue #3400"
+created = 2026-12-11T17:38:53Z

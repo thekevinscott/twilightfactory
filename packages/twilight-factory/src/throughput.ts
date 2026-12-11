@@ -1,6 +1,7 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { isTrainBranch } from 'twilight-gh';
+import { agentStarts } from './agent-starts.js';
 import { localDay } from './local-day.js';
 import { withLeads, byDay } from './throughput-days.js';
 import { waited } from './throughput-wait.js';
@@ -168,6 +169,7 @@ export const throughput = async (cwd: string, since: string, opened: Record<stri
     merges,
     trains,
     failures,
+    agents: await agentStarts(cwd, from),
     bugs: bugDays(bugIssues, from, merges),
     tokens: await tokens(cwd, tokensSince),
   };
