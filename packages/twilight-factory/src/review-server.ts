@@ -135,9 +135,18 @@ const followReviews = async (repo: string, send: () => void) => {
 
 // Two sessions of one checkout can start at once, as a mod's own server and the review command (#2766). The one
 // that loses the port prints the winner's URL once it answers.
+// Vite takes port 0 by finding a free port, closing it and binding again, so a process in between can take it first.
+const listenFree = async (server: ViteDevServer, port: number, tries = 5): Promise<unknown> =>
+  server.listen().catch(error => {
+    if (port !== 0 || tries <= 1 || !/already in use/.test(String(error))) {
+      throw error;
+    }
+    return listenFree(server, port, tries - 1);
+  });
+
 const listenOrFind = async (server: ViteDevServer, port: number, url: () => string) => {
   try {
-    await server.listen();
+    await listenFree(server, port);
     return { port: (server.httpServer?.address() as AddressInfo | null)?.port ?? port, own: true };
   } catch (error) {
     await server.close();
