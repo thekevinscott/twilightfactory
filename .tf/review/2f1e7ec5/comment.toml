@@ -1,0 +1,14 @@
+target = "file"
+commit = "e65b74ffb"
+file = "packages/twilight-factory/src/train-suspects.ts"
+line = 42
+column = 1
+level = 2
+comment = """
+Changed: A pull request that conflicts with a split, fork or culprit branch stays off the regular train even when it merges cleanly onto main. Only conflicts with a second regular train are waived when it merges onto main.
+Why: A failed train's member that its split dropped for conflicting with another member rode the regular train with no verdict (#2731).
+Risk: tf tells the two apart by the branch's kind, not by membership. A pull request that was never on the failed train but conflicts with a split member now waits for that split too, as it did before #2721.
+Check: That no pull request sits off every train for long while a split of a train it was never on is open.
+"""
+source = "issue #2731"
+created = 2026-12-10T23:41:44Z

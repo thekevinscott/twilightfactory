@@ -93,12 +93,12 @@ describe('Zoomable throughput charts on the system tab', () => {
     await page.locator('#system button[data-zoom="minute"]').click({ timeout: WAIT_MS });
     await expect.poll(() => label('merges'), { timeout: WAIT_MS }).toBe(`merges per minute: ${local(first)} 1, ${local(second)} 1`);
     expect(await label('lines')).toBe(`lines per minute: ${local(first)} 10, ${local(second)} 4`);
-    await expect.poll(drawn, { timeout: WAIT_MS }).toEqual([true, true, true, true]);
+    await expect.poll(drawn, { timeout: WAIT_MS }).toEqual([true, true, true, true, true]);
 
     await page.locator('#system button[data-zoom="hour"]').click();
     await expect.poll(() => label('merges'), { timeout: WAIT_MS }).toBe(`merges per hour: ${local(hour.getTime() - 60 * MINUTE)} 2`);
     expect(await label('lines')).toBe(`lines per hour: ${local(hour.getTime() - 60 * MINUTE)} 14`);
-    await expect.poll(drawn, { timeout: WAIT_MS }).toEqual([true, true, true, true]);
+    await expect.poll(drawn, { timeout: WAIT_MS }).toEqual([true, true, true, true, true]);
     expect(await page.locator('#system svg').count()).toBe(0);
   }, 90_000);
 });
