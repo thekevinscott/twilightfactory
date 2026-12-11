@@ -91,6 +91,31 @@ export const delivery = ({ merge = 'main', issue, open = [] }: { merge?: string;
   return { origin, checkout, fixture, openPulls, branchPulls, recent };
 };
 
+// tf's store copy of pull request #40 from issue-12, as its loop writes it from GitHub (#2694). The pull request machine
+// learns from it that the pull request merged or closed (#3388).
+export const storePull = (checkout: string, { sha, state }: { sha: string; state: 'open' | 'closed' | 'merged' }) => {
+  const dir = path.join(checkout, '.twilightfactory', 'pull-requests');
+  mkdirSync(dir, { recursive: true });
+  const record = {
+    number: 40,
+    title: 'Pull request 40',
+    body: '',
+    url: `https://github.com/${repo}/pull/40`,
+    author: 'thekevinbot',
+    head: BRANCH,
+    base: 'main',
+    headSha: sha,
+    state,
+    createdAt: '2026-11-30T00:00:00Z',
+    updatedAt: '2026-12-01T00:00:00Z',
+    mergedAt: state === 'merged' ? '2026-12-01T00:00:00Z' : null,
+    mergeCommit: null,
+    fixes: [12],
+    comments: [],
+  };
+  writeFileSync(path.join(dir, '40.json'), `${JSON.stringify(record, null, 2)}\n`);
+};
+
 // The issue's worktree, as tf creates it, on a new branch from origin/main.
 export const worktree = (checkout: string) => {
   const dir = path.join(checkout, '.worktrees', BRANCH);
@@ -157,7 +182,7 @@ const pathname = (request: Sent) => new URL(request.url).pathname.replace(`/repo
 export const sentTo = (sent: Sent[], method: string, route: string) =>
   sent.filter(request => request.method === method && pathname(request) === route).map(request => bodyOf(request));
 
-// Each tick reads the recent pull request list once, to stop agents of closed ones.
+// The hub polls the recent pull request list on a timer, so its reads pace the loop's ticks.
 export const ticks = (sent: Sent[]) => sent.filter(request => request.method === 'GET' && request.url.includes('sort=updated')).length;
 
 // Waits out `count` more ticks, so whatever tf would still do has had its chance.
