@@ -1,6 +1,6 @@
 // biome-ignore-all lint/style/noExcessiveLinesPerFile: over the limit on main since #1653; split it in its own change.
 import { atom, read, update } from 'claude-code';
-import type { Register } from 'claude-code';
+import type { Register, UiFocusInput } from 'claude-code';
 
 import { agentEnded, agentRequest, followTranscripts } from './agent-requests';
 import { agentRows } from './agent-row';
@@ -300,10 +300,16 @@ export const register: Register = on => {
     ringedWhileRendering = false;
     return barStale();
   };
+  // Up and Enter that reach Claude Code at once, as on a loaded runner, raise no ui.key: Claude Code moves the ring
+  // itself, from the list's first row back onto ⚙, and the Enter opened the settings (#2855). That move rings the
+  // status, as the pane's own Up does.
+  const upFromList = (e: UiFocusInput) =>
+    e.origin.kind === 'person' && e.element === 'settings' && modal.length === 0 && (table[0] ?? []).includes(session.ringed ?? '');
   on('ui.focus', { component: 'Pane', requestId: PANE }, async ($, e, next) => {
-    session.ringed = cellOf(e.element);
+    const landing = upFromList(e) ? { ...e, element: 'status' } : e;
+    session.ringed = cellOf(landing.element);
     ringMoved(session.ringed);
-    const focused = await next(e);
+    const focused = await next(landing);
     if (rendering > 0) {
       ringedWhileRendering = true;
     } else if (barStale()) {
