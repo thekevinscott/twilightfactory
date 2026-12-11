@@ -4,6 +4,7 @@ import type { DirSQL } from 'dirsql';
 import * as gh from 'twilight-gh';
 import { database, SETTINGS_DIR } from './dirsql.js';
 import type { GitHub } from './implementors/action.js';
+import type { BugIssue } from './throughput.js';
 
 // A copy of GitHub's issues for dirsql to index (#2659). No machine reads it, so a lost or stale file changes nothing.
 // The pane reads each epic's sub-issues from it (#3399).
@@ -204,4 +205,17 @@ export const onStoredSubIssues = (cwd: string, changed: () => void) => {
   }
   listeners.add(changed);
   return () => void listeners.delete(changed);
+};
+
+// The copy's issues labeled `bug` or `red`, for `tf throughput` (#3211). One with both counts as red.
+export const bugIssues = async (cwd: string): Promise<BugIssue[]> => {
+  const db = database(cwd);
+  await db.ready;
+  const labeled = (label: string) => `EXISTS (SELECT 1 FROM json_each(labels) WHERE value = '${label}')`;
+  const rows = await db.query(`SELECT number, created_at, ${labeled('red')} AS red FROM issues WHERE ${labeled('bug')} OR ${labeled('red')}`);
+  return rows.map(row => ({
+    number: Number(row.number),
+    kind: row.red ? 'red' : 'bug',
+    createdAt: typeof row.created_at === 'string' ? row.created_at : null,
+  }));
 };
