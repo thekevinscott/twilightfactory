@@ -211,15 +211,14 @@ const listedDetail = async (github: GitHub, repo: string, number: number): Promi
   };
 };
 
-// One issue with its body, its comments and the newest pull request that closes it, for a screen that isn't tf's own
+// One issue with its body, its comments and the pull request its tabs draw, for a screen that isn't tf's own
 // to drill into. The loop answers it from what its reads hold (#1391).
 export const drillIssue = async ({ github, repo }: SignedIn, number: number) => {
-  const [detail, pullRequest, closing] = await Promise.all([
+  const [detail, pullRequest] = await Promise.all([
     gh.issueDetail(github, repo, number).catch((error: unknown) => (isNotFound(error) ? Promise.reject(error) : listedDetail(github, repo, number))),
     gh.issuePullRequest(github, repo, number).catch(() => undefined),
-    gh.issuePullRequests(github, repo, number).catch(() => []),
   ]);
-  return { ...detail, pullRequest, closingPullRequest: closing[0]?.url };
+  return { ...detail, pullRequest };
 };
 
 export const trainsOn = (cwd: string) =>
