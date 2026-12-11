@@ -177,12 +177,14 @@ for (const file of process.argv.slice(1)) {
 }"'''
 
 # A copy of every pull request in the repository, .twilightfactory/pull-requests/<number>.json (#2694). The review
-# site's pr card reads it for its title, body and url (#3276), its system tab for the open ones (#3390), and the pull request tick for which ones closed (#3388).
-# `head` and `head_sha` join with runs by branch and commit; `state` is open, closed or merged. `draft` is 1 for a draft;
-# `mergeable` is mergeable, conflicting or unknown, as GitHub last computed it when the copy was read.
+# site's pr card reads it, for its title, body and url (#3276), its system tab, for the open ones (#3390), the pull
+# request tick, for which ones closed (#3388), and the pull-request and train machines are to read the open ones (#3386).
+# `head` and `head_sha` join with runs by branch and commit; `state` is open, closed or merged. `mergeable` is
+# mergeable, conflicting or unknown, as GitHub last computed it when the copy was read. `node_id` is GraphQL's id;
+# `draft` and `auto_merge` are 1 or 0; `labels` is a JSON array of names (#3403).
 [[table]]
 name = "pull_requests"
-ddl = "CREATE TABLE pull_requests (number INTEGER PRIMARY KEY, title TEXT, body TEXT, url TEXT, author TEXT, head TEXT, base TEXT, head_sha TEXT, state TEXT, draft INTEGER, mergeable TEXT, created_at TEXT, updated_at TEXT, merged_at TEXT, merge_commit TEXT)"
+ddl = "CREATE TABLE pull_requests (number INTEGER PRIMARY KEY, title TEXT, body TEXT, url TEXT, author TEXT, head TEXT, base TEXT, head_sha TEXT, state TEXT, draft INTEGER, mergeable TEXT, created_at TEXT, updated_at TEXT, merged_at TEXT, merge_commit TEXT, node_id TEXT, auto_merge INTEGER, labels TEXT)"
 glob = "pull-requests/*.json"
 on-file = '''node -e "
 for (const file of process.argv.slice(1)) {
@@ -206,6 +208,9 @@ for (const file of process.argv.slice(1)) {
     updated_at: text(pr.updatedAt),
     merged_at: text(pr.mergedAt),
     merge_commit: text(pr.mergeCommit),
+    node_id: text(pr.nodeId),
+    auto_merge: pr.autoMerge === true ? 1 : 0,
+    labels: JSON.stringify(Array.isArray(pr.labels) ? pr.labels : []),
   }));
 }"'''
 
