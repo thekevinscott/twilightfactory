@@ -2,6 +2,7 @@ import { escapeHtml } from '/html.js';
 import { countdown, runCountdowns, tickCountdowns } from './countdown.js';
 import { mainCard } from './system-main.js';
 import { animate, snapshot, still } from './system-motion.js';
+import { redraw } from './system-redraw.js';
 
 const NO_RIDERS = 'No open pull request rides it.';
 const NO_TRAIN = 'No train is open.';
@@ -170,16 +171,6 @@ export const mountCanvas = view => {
   view.addEventListener('pointercancel', release);
   draw();
   return canvas;
-};
-
-// A redraw keeps the lanes scrolled where the reader left them.
-const redraw = (board, html) => {
-  const scrolled = board.querySelector('.trains')?.scrollTop ?? 0;
-  board.innerHTML = html;
-  const trains = board.querySelector('.trains');
-  if (trains) {
-    trains.scrollTop = scrolled;
-  }
 };
 
 // A browser shuts an EventSource for good on the 503 the review server answers while tf's loop restarts (#2265).

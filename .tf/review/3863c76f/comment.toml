@@ -1,0 +1,11 @@
+target = "pr"
+commit = "7bf5c692"
+level = 3
+comment = """
+Changed: When the system tab redraws, the "Start a train now" button now stays in place and only what sits around it is replaced, so a click that spans a redraw still asks for the train.
+Why: A redraw landing between press and release replaced the button and the click was lost, so no train started; that is why the start-train spec failed on trains after 30 seconds (#3017).
+Risk: The partial redraw is a small piece of our own code rather than a DOM-morphing library, which would have meant a new dependency. Only the button is kept; any other control added to the tab later can lose a click the same way.
+Check: Nothing, for the record. If more controls land on the tab, a morphing library may be the better fix.
+"""
+source = "issue #3017"
+created = 2026-12-11T04:51:59Z
