@@ -1,7 +1,7 @@
 import { mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import * as gh from 'twilight-gh';
-import { SETTINGS_DIR } from './dirsql.js';
+import { database, SETTINGS_DIR } from './dirsql.js';
 
 // A copy of GitHub's pull requests for dirsql to index (#2694). No machine reads it, so a lost or stale file changes
 // nothing.
@@ -9,13 +9,17 @@ export const PULL_REQUESTS_DIR = path.join(SETTINGS_DIR, 'pull-requests');
 
 const FILE = /^\d+\.json$/;
 
-// The newest update on file, so a restart reads only pull requests changed since.
+// The newest update on file, so a restart reads only pull requests changed since. An open one kept before records held
+// files reads them all again, so its diff fills (#3402).
 const newest = (dir: string): Date | undefined => {
   try {
-    const times = readdirSync(dir)
+    const records = readdirSync(dir)
       .filter(name => FILE.test(name))
-      .map(name => Date.parse((JSON.parse(readFileSync(path.join(dir, name), 'utf8')) as gh.PullRequestRecord).updatedAt))
-      .filter(time => !Number.isNaN(time));
+      .map(name => JSON.parse(readFileSync(path.join(dir, name), 'utf8')) as gh.PullRequestRecord);
+    if (records.some(record => record.state === 'open' && !Array.isArray(record.files))) {
+      return undefined;
+    }
+    const times = records.map(record => Date.parse(record.updatedAt)).filter(time => !Number.isNaN(time));
     return times.length > 0 ? new Date(Math.max(...times)) : undefined;
   } catch {
     return undefined;
@@ -39,5 +43,20 @@ export const pullRequestFiles = (github: ReturnType<typeof gh.client>, repo: str
   return () => {
     stop();
     void events.stop();
+  };
+};
+
+// A pull request's diff from tf's copy of the pull requests, each file's header and patch as `git diff` prints them
+// (#3402). Empty until the copy holds it.
+export const storedDiff = async (cwd: string, pullRequest: number) => {
+  const db = database(cwd);
+  await db.ready;
+  const files = await db.query('SELECT path, additions, deletions, patch FROM pull_request_files WHERE pull_request = ? ORDER BY path', [pullRequest]);
+  return {
+    diff: files.flatMap(({ path: name, patch }) =>
+      [`diff --git a/${String(name)} b/${String(name)}`].concat((typeof patch === 'string' ? patch : 'Binary or too large to show').split('\n')),
+    ),
+    additions: files.reduce((sum, { additions }) => sum + Number(additions ?? 0), 0),
+    deletions: files.reduce((sum, { deletions }) => sum + Number(deletions ?? 0), 0),
   };
 };

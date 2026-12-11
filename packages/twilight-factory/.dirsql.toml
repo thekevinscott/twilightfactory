@@ -177,7 +177,7 @@ for (const file of process.argv.slice(1)) {
 }"'''
 
 # A copy of every pull request in the repository, .twilightfactory/pull-requests/<number>.json (#2694). No machine
-# reads it; the review site's pr card does, for its title, body and url (#3276). `head` and `head_sha` join with runs by branch and commit; `state` is open, closed or merged.
+# reads it; the review site's pr card does, for its title, body and url (#3276), and the issue view, for a diff (#3402). `head` and `head_sha` join with runs by branch and commit; `state` is open, closed or merged.
 [[table]]
 name = "pull_requests"
 ddl = "CREATE TABLE pull_requests (number INTEGER PRIMARY KEY, title TEXT, body TEXT, url TEXT, author TEXT, head TEXT, base TEXT, head_sha TEXT, state TEXT, created_at TEXT, updated_at TEXT, merged_at TEXT, merge_commit TEXT)"
@@ -242,6 +242,30 @@ for (const file of process.argv.slice(1)) {
       url: text(comment.url),
       created_at: text(comment.createdAt),
       path: text(comment.path),
+    }));
+  }
+}"'''
+
+# Each open pull request's changed files, one row each, for the issue view's Diff tab (#3402). `patch` is null for a
+# binary or very large file, which GitHub gives no patch for. A closed pull request keeps none.
+[[table]]
+name = "pull_request_files"
+ddl = "CREATE TABLE pull_request_files (pull_request INTEGER, path TEXT, additions INTEGER, deletions INTEGER, patch TEXT, PRIMARY KEY (pull_request, path))"
+glob = "pull-requests/*.json"
+on-file = '''node -e "
+for (const file of process.argv.slice(1)) {
+  let pr;
+  try { pr = JSON.parse(require('node:fs').readFileSync(file, 'utf8')); } catch { continue; }
+  if (!Number.isInteger(pr?.number) || !Array.isArray(pr.files)) { continue; }
+  for (const changed of pr.files) {
+    if (typeof changed?.path !== 'string') { continue; }
+    const count = value => (Number.isInteger(value) ? value : 0);
+    console.log(JSON.stringify({
+      pull_request: pr.number,
+      path: changed.path,
+      additions: count(changed.additions),
+      deletions: count(changed.deletions),
+      patch: typeof changed.patch === 'string' ? changed.patch : null,
     }));
   }
 }"'''

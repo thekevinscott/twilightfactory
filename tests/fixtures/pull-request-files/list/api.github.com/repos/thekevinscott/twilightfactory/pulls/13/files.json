@@ -1,0 +1,15 @@
+[
+  {
+    "filename": "src/a.ts",
+    "status": "modified",
+    "additions": 2,
+    "deletions": 1,
+    "patch": "@@ -1 +1,2 @@\n-export const a = 1;\n+export const a = 2;\n+export const b = 3;"
+  },
+  {
+    "filename": "assets/logo.png",
+    "status": "added",
+    "additions": 0,
+    "deletions": 0
+  }
+]
