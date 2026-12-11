@@ -3,6 +3,7 @@ import { countdown, runCountdowns, tickCountdowns } from './countdown.js';
 import { mountPicking } from './system-drag.js';
 import { mainCard } from './system-main.js';
 import { animate, snapshot, still } from './system-motion.js';
+import { redraw } from './system-redraw.js';
 import { followSystem, readSystem } from './system-stream.js';
 
 const NO_RIDERS = 'No open pull request rides it.';
@@ -173,16 +174,6 @@ export const mountCanvas = view => {
   view.addEventListener('pointercancel', release);
   draw();
   return canvas;
-};
-
-// A redraw keeps the lanes scrolled where the reader left them.
-const redraw = (board, html) => {
-  const scrolled = board.querySelector('.trains')?.scrollTop ?? 0;
-  board.innerHTML = html;
-  const trains = board.querySelector('.trains');
-  if (trains) {
-    trains.scrollTop = scrolled;
-  }
 };
 
 // The first read draws the tab; the loop's stream then sends each change, with no poll (#2536).
