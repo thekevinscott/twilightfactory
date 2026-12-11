@@ -1,0 +1,11 @@
+target = "pr"
+commit = "c38aa722d"
+level = 3
+comment = """
+Changed: Dragging a card on the board ices, thaws or starts an issue. A card at work can also be dragged to Icebox, which only adds the label; an iced card dragged straight to Agent working is thawed, then claimed.
+Why: The drags in #2879. Thawing first is needed because tf never starts an agent on an iced issue.
+Risk: Icing a card whose agent is already working does not stop that agent here; what happens next is up to the issue machine. Dragging from Agent working back to Queued does nothing, since no change means that.
+Check: Whether icing a working card should also stop its agent.
+"""
+source = "issue #2879"
+created = 2026-12-11T01:29:43Z
