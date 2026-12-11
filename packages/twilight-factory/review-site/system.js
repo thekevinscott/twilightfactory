@@ -1,4 +1,5 @@
 import { escapeHtml } from '/html.js';
+import { breaksList } from './system-breaks.js';
 import { mountPicking } from './system-drag.js';
 import { animate, snapshot, still } from './system-motion.js';
 import { followSystem, readSystem } from './system-stream.js';
@@ -80,10 +81,10 @@ const throughputTable = days => {
 };
 
 // Main's state as tf's pane shows it (#2408); under trains that is always passing (#1924).
-const mainCard = (main, days) => {
+const mainCard = (main, days, breaks) => {
   const health = main ? `<p>${span('health', main.label)}</p>` : '';
   const tone = main?.tone ? ` data-tone="${escapeHtml(main.tone)}"` : '';
-  return `<section class="main"${tone}><h2>main</h2>${health}${throughputTable(days)}</section>`;
+  return `<section class="main"${tone}><h2>main</h2>${health}${throughputTable(days)}${breaksList(breaks)}</section>`;
 };
 
 const RUNNERS_FULL = 'The runners are full: it starts once they have room.';
@@ -105,11 +106,11 @@ const startTrain = (apart, { asked = false, runnersFull = false } = {}) => {
 };
 
 // Columns are placed by the stylesheet: queued, trains, main left to right (#2210).
-export const systemView = ({ lanes, apart, nextTrain, main, throughput }) => {
+export const systemView = ({ lanes, apart, nextTrain, main, throughput, breaks }) => {
   const trains = lanes.length > 0 ? lanes.map(lane).join('') : empty(NO_TRAIN);
   const queue = apart.length > 0 ? `<section class="apart" aria-label="Queued">${startTrain(apart, nextTrain)}${cells(apart)}</section>` : '';
   const shown = [`<div class="trains">${trains}</div>`, `<div class="queue">${queue}</div>`];
-  shown.push(mainCard(main, throughput));
+  shown.push(mainCard(main, throughput, breaks));
   return shown.join('');
 };
 

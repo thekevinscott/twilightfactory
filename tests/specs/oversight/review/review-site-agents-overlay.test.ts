@@ -1,7 +1,7 @@
 /**
  * The review site's scheduled-agents list, opened from the robot button at the top right, floats over the page as a
- * dropdown instead of opening inline above the mod tab's content (#2621). Opening it used to push the table/graph toggle
- * and the graph down by the list's height. A click outside it or Escape closes it.
+ * dropdown instead of opening inline above the mod tab's content (#2621). Opening it used to push the layout toggles
+ * and the board down by the list's height. A click outside it or Escape closes it.
  */
 import { type ChildProcess, spawn } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
@@ -51,8 +51,8 @@ const AGENTS = ['qa', 'refactor', 'review', 'tests-coverage', 'tests-flaky', 'te
   active: true,
 }));
 
-// The loop is stubbed at the browser, so the page reads exactly this snapshot and these agents.
-const openGraph = async () => {
+// The loop is stubbed at the browser, so the page reads exactly this snapshot, these agents and no trains.
+const openBoard = async () => {
   const cwd = gitRepo();
   writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
   const url = await serve(cwd);
@@ -62,10 +62,11 @@ const openGraph = async () => {
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ state: SNAPSHOT, settings: {}, agents: [] }) }),
   );
   await page.route('**/api/agents', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ agents: AGENTS }) }));
+  await page.route('**/api/system*', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ lanes: [], apart: [] }) }));
   await page.goto(new URL('mod/', url).href);
   await pane(page).locator('.issue-row[data-number="7"]').waitFor({ timeout: WAIT_MS });
-  await pane(page).locator(layout('graph')).click();
-  await pane(page).locator('.node[data-node="7"]').waitFor({ timeout: WAIT_MS });
+  await pane(page).locator(layout('board')).click();
+  await pane(page).locator('.board-card[data-card="7"]').waitFor({ timeout: WAIT_MS });
   return page;
 };
 
@@ -93,12 +94,12 @@ const openAgents = async (page: Page) => {
 
 /** The agents list is a dropdown over the mod tab, so opening it moves nothing under it. */
 describe('The scheduled agents dropdown', () => {
-  /** The graph's top edge stays put with the list open, and the list's box overlaps the content rather than sitting above it. */
-  test('Opening the agents list leaves the graph where it was and floats over it', async () => {
-    const page = await openGraph();
-    const closed = await boxOf(page, '.mod-pane .pane-graph');
+  /** The board's top edge stays put with the list open, and the list's box overlaps the content rather than sitting above it. */
+  test('Opening the agents list leaves the board where it was and floats over it', async () => {
+    const page = await openBoard();
+    const closed = await boxOf(page, '.mod-pane .pane-board');
     await openAgents(page);
-    const opened = await boxOf(page, '.mod-pane .pane-graph');
+    const opened = await boxOf(page, '.mod-pane .pane-board');
     expect(opened.y).toBe(closed.y);
     const list = await boxOf(page, 'header.status-bar .pane-popover');
     expect(list.y + list.height).toBeGreaterThan(opened.y);
@@ -107,7 +108,7 @@ describe('The scheduled agents dropdown', () => {
 
   /** Escape closes the list, and so does a click anywhere outside it. */
   test('Escape or a click outside closes the agents list', async () => {
-    const page = await openGraph();
+    const page = await openBoard();
     await openAgents(page);
     await page.keyboard.press('Escape');
     await dropdown(page).waitFor({ state: 'hidden', timeout: WAIT_MS });
