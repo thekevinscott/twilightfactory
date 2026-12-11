@@ -91,15 +91,7 @@ describe('Issues filed by source on the analytics tab', () => {
     };
     const label = () => page.locator('#analytics figure[data-chart="filed"] canvas').getAttribute('aria-label', { timeout: WAIT_MS });
 
-    try {
-      await page.locator('#analytics button[data-zoom="minute"]').click({ timeout: WAIT_MS });
-    } catch (error) {
-      const api = await page.evaluate(async () => {
-        const r = await fetch('/api/analytics');
-        return `${r.status} ${(await r.text()).slice(0, 1500)}`;
-      });
-      throw new Error(`DEBUG api=${api} body=${(await page.locator('body').textContent())?.slice(0, 1500)}`, { cause: error });
-    }
+    await page.locator('#analytics button[data-zoom="minute"]').click({ timeout: WAIT_MS });
     await expect
       .poll(label, { timeout: WAIT_MS })
       .toBe(`filed per minute: ${local(first)} failing main 1, ${local(first)} tests-speed 1, ${local(second)} octocat 1, ${local(second)} thekevinbot 1`);
