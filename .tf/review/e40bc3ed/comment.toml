@@ -1,0 +1,14 @@
+target = "file"
+commit = "bb73bd36"
+file = "tests/dialog-grace.ts"
+line = 1
+column = 1
+level = 2
+comment = """
+Changed: The four specs that confirm a dialog (run a scheduled agent now, cut a release, and the read-only release) wait one second after it shows, then press Enter once. They no longer press Down until the choice moves and then Up again.
+Why: Pressing keys until one lands is a retry around a flake (#3465). Claude Code's own question dialog drops answer keys for 150 ms after it is drawn, or 600 ms when it comes back from behind the prompt. The screen shows nothing when that ends, and the mod can't see it either, so it can't show a sign.
+Risk: The wait is a fixed time read from Claude Code's code, not a sign on screen. If a Claude Code update lengthens that grace past one second, these specs fail at the Enter.
+Check: That these four specs stop failing on trains, and that a Claude Code bump that breaks them gets this wait raised.
+"""
+source = "issue #3465"
+created = 2026-12-11T18:57:39Z
