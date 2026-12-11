@@ -180,7 +180,7 @@ test('tf throughput counts the time main spends failing per day', async () => {
   );
   const cwd = gitRepo();
   merged(cwd, 'issue-5', 7, 10, '2026-12-07T10:00:00Z');
-  const env = startLoop(cwd, { ...process.env, ...proxyEnv(fixture), GH_TOKEN: 'gho_throughput' });
+  const env = startLoop(cwd, { ...process.env, ...proxyEnv(fixture), GH_TOKEN: 'gho_throughput', TZ: 'UTC' });
 
   const { stdout } = await promisify(execFile)(cli[0], [...cli.slice(1), 'throughput', '--since', '2026-12-07', '--json'], { cwd, env, encoding: 'utf8' });
   const report = JSON.parse(stdout);
@@ -194,6 +194,25 @@ test('tf throughput counts the time main spends failing per day', async () => {
     { from: '2026-12-07T23:00:00Z', to: '2026-12-08T01:30:00Z', minutes: 150 },
   ]);
 }, 60_000);
+
+/**
+ * Days run midnight to midnight in the machine's own time zone, not UTC: a merge at 9pm in New York on the 10th
+ * belongs to the 10th, though it is already the 11th in UTC, and `--since` names a local day (#3206).
+ */
+test('tf throughput groups merges by day in the local time zone', async () => {
+  const cwd = gitRepo();
+  merged(cwd, 'issue-5', 7, 1, '2026-12-10T02:00:00-05:00');
+  merged(cwd, 'issue-6', 8, 1, '2026-12-10T21:00:00-05:00');
+  merged(cwd, 'issue-7', 9, 1, '2026-12-11T09:00:00-05:00');
+
+  const env = { ...process.env, TZ: 'America/New_York' };
+  const { stdout } = await promisify(execFile)(cli[0], [...cli.slice(1), 'throughput', '--since', '2026-12-10', '--json'], { cwd, encoding: 'utf8', env });
+
+  expect(JSON.parse(stdout).days.map(({ day, merges }: { day: string; merges: number }) => [day, merges])).toEqual([
+    ['2026-12-10', 2],
+    ['2026-12-11', 1],
+  ]);
+});
 
 /**
  * Older fix trains merged each pull request as `Fix train: pull request #N`, with no branch in the subject. Throughput

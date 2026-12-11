@@ -6,6 +6,7 @@
  */
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
+import { connect } from 'node:net';
 import { readdirSync, readFileSync, readlinkSync } from 'node:fs';
 import path from 'node:path';
 import { expect, test, vi } from 'vitest';
@@ -147,3 +148,48 @@ test('The new loop keeps running once a spec says GitHub changed', async () => {
   await githubChanged(log);
   expect(loopsIn(cwd).filter(pid => !before.has(pid))).toHaveLength(1);
 }, 60_000);
+
+// Opens `n` connections to the port, each sending a read of the loop's state, and settles each with the status line it
+// got back, or the code its connection failed with.
+const reads = (port: number, n: number) =>
+  Array.from(
+    { length: n },
+    () =>
+      new Promise<string>(resolve => {
+        let out = '';
+        const socket = connect(port, '127.0.0.1', () => {
+          socket.write('GET /state HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n');
+        });
+        socket.on('data', chunk => {
+          out += chunk;
+        });
+        socket.on('error', (error: NodeJS.ErrnoException) => resolve(error.code ?? String(error)));
+        socket.on('end', () => resolve(out.split('\r\n')[0] ?? ''));
+      }),
+  );
+
+/**
+ * A connect the kernel has finished but the old loop has not yet accepted waits in that loop's queue. When the old loop
+ * lets go of the shared port, the kernel reset those connections, so a read landing just then failed with ECONNRESET
+ * (#3288). They must move to the new loop instead. The old loop is paused here so the connects pile up in its queue.
+ */
+test("Connects queued on the old loop's port are answered by the new loop", async () => {
+  const { cwd, log } = await loopOn();
+  const [pid = ''] = loopsIn(cwd);
+  const [port = 0] = portsOf(pid);
+  process.kill(Number(pid), 'SIGSTOP');
+  const queued = reads(port, 5);
+  await vi.waitFor(() => expect(queuedOn(port)).toBe(5), { timeout: 5000, interval: 20 });
+  await githubChanged(log);
+  expect(await Promise.all(queued)).toEqual(Array.from({ length: 5 }, () => 'HTTP/1.1 200 OK'));
+}, 60_000);
+
+// How many connections to the port the kernel has finished, and so wait in a listener's queue or are taken.
+const queuedOn = (port: number) => {
+  const local = `0100007F:${port.toString(16).toUpperCase().padStart(4, '0')}`;
+  return readFileSync('/proc/net/tcp', 'utf8')
+    .split('\n')
+    .slice(1)
+    .map(line => line.trim().split(/\s+/))
+    .filter(fields => fields[1] === local && fields[3] === '01').length;
+};

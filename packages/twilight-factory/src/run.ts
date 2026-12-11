@@ -186,6 +186,11 @@ export const run = (cwd: string, { ticks = false }: { ticks?: boolean } = {}) =>
       await (await import('./claim.js')).claim(cwd, number, async () => core.gitHub());
       return { number };
     },
+    icebox: async (number: number, on: boolean) => {
+      const { github, repo } = await core.gitHub();
+      await (on ? gh.addLabel : gh.removeLabel)(github, repo, number, gh.ICEBOX_LABEL);
+      return { number, iceboxed: on };
+    },
     close: async (number: number, pullRequests: number[]) => {
       await (await import('./close.js')).closeIssue(cwd, number, pullRequests, async () => core.gitHub());
       return { number };
@@ -215,15 +220,15 @@ export const run = (cwd: string, { ticks = false }: { ticks?: boolean } = {}) =>
       return (await import('./system-view.js')).systemView(cwd, github, repo, main, signedIn.github, trainRun, finishedTrainRuns, issues);
     },
     failing: async since => {
-      const [{ github, repo }, { failingSpells }] = await Promise.all([core.gitHub(), import('./failing.js')]);
-      return failingSpells(await gh.mainVerdicts(github, repo, since), since);
+      const [{ github, repo }, { dayStart, failingSpells }] = await Promise.all([core.gitHub(), import('./failing.js')]);
+      return failingSpells(await gh.mainVerdicts(github, repo, dayStart(since)), since);
     },
     analytics: async () => {
       // Four weeks of merges at their own minute, so the charts zoom out to weeks; the table keeps its week (#3214).
-      const day = (back: number) => new Date(Date.now() - back * 86_400_000).toISOString().slice(0, 10);
-      const { days, merges, tokens } = await (await import('./throughput.js')).throughput(cwd, day(27), day(6));
+      const { throughput, daysAgo } = await import('./throughput.js');
+      const { days, merges, tokens } = await throughput(cwd, daysAgo(27), daysAgo(6));
       return {
-        throughput: days.filter(({ day: date }) => date >= day(6)),
+        throughput: days.filter(({ day }) => day >= daysAgo(6)),
         events: merges.map(({ at, lines, issue }) => ({ at, lines, issue })),
         tokens,
       };

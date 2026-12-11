@@ -208,8 +208,8 @@ export const dispatchWorkflow = async (github: Octokit, repo: string, workflow: 
   await github.rest.actions.createWorkflowDispatch({ ...split(repo), workflow_id: workflow, ref: 'main', inputs });
 };
 
-// The tests runs on main that passed or failed, oldest first by when they finished: each one created since `day`,
-// and the newest one before it, so main's state at the start is known (#3218).
+// The tests runs on main that passed or failed, oldest first by when they finished: each one created since `day`, a UTC
+// instant such as `2026-12-07T05:00:00Z`, and the newest one before it, so main's state at the start is known (#3218).
 export const mainVerdicts = async (github: Octokit, repo: string, day: string): Promise<Run[]> => {
   const list = async (created: string, page: number) =>
     (
