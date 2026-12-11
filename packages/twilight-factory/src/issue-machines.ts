@@ -12,7 +12,7 @@ import type { Launch } from './agent-requests.js';
 import { type Config, loadConfig } from './config.js';
 import { agentTable } from './agent-table.js';
 import { agentWorktree, branchIssue, issueBranch } from './agent-worktree.js';
-import { entity } from './entity.js';
+import { entity, ran } from './entity.js';
 import { decided, forget } from './machine-states.js';
 import { issueFiles } from './issue-files.js';
 import { type GitHub, nothing } from './implementors/action.js';
@@ -287,7 +287,7 @@ export const issueMachines = ({
 
   const stops = [
     // Not an issue's, but it lives as long as the issue machines do, beside #2659's issues (#2688).
-    syncRuns(runs, cwd),
+    syncRuns(runs, cwd, ran),
     issueFiles(events, cwd, onError, { github, repo }),
     events.on('issues', ({ type, data }) => {
       const entry = track(data.number);
