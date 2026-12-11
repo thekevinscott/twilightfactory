@@ -215,9 +215,11 @@ export const run = (cwd: string, { ticks = false }: { ticks?: boolean } = {}) =>
       return (await import('./system-view.js')).systemView(cwd, github, repo, main, signedIn.github, trainRun, finishedTrainRuns, issues);
     },
     analytics: async () => {
-      const { days } = await (await import('./throughput.js')).throughput(cwd, new Date(Date.now() - 6 * 86_400_000).toISOString().slice(0, 10));
-      return { throughput: days };
+      const [{ throughput }, { bugIssues }] = await Promise.all([import('./throughput.js'), import('./issue-files.js')]);
+      const { days, bugs } = await throughput(cwd, new Date(Date.now() - 6 * 86_400_000).toISOString().slice(0, 10), await bugIssues(cwd));
+      return { throughput: days, bugs };
     },
+    bugIssues: async () => ({ issues: await (await import('./issue-files.js')).bugIssues(cwd) }),
     systemChanges: onRan,
   };
   // A second loop for the repository would unlink the running one's socket and act on GitHub beside it (#1635).

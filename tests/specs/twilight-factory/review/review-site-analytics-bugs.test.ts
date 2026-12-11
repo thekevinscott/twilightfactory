@@ -48,7 +48,7 @@ const merged = (cwd: string, branch: string, pullRequest: number, at: string) =>
   git('update-ref', 'refs/remotes/origin/main', 'HEAD');
 };
 
-// An issue in tf's local copy, as the loop writes it from GitHub (#2659). Numbers past the fixture's own issues.
+// An issue in tf's local copy, as the loop writes it from GitHub (#2659). Numbers past the fixture's own issues, which are months older.
 const filed = (cwd: string, number: number, labels: string[], createdAt: string) => {
   const dir = path.join(cwd, '.twilightfactory/issues');
   mkdirSync(dir, { recursive: true });
@@ -65,7 +65,7 @@ describe("tf throughput's bugs on the analytics tab", () => {
     filed(cwd, 902, ['red'], `${day}T09:00:00Z`);
     merged(cwd, 'issue-901', 903, `${day}T10:00:00Z`);
     writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
-    const env = startLoop(cwd, { ...process.env, ...proxyEnv('state/red'), GH_TOKEN: 'gho_review' });
+    const env = startLoop(cwd, { ...process.env, ...proxyEnv('issues-history'), GH_TOKEN: 'gho_review_bugs' });
     const url = await serve(cwd, env);
     const page = await browser.newPage();
     onTestFinished(() => page.close());
