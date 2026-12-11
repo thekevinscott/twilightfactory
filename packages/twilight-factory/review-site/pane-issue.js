@@ -1,6 +1,7 @@
 import { FAILED } from '../mod/hooks/pane-look.ts';
 import { escapeHtml } from '/html.js';
 import { issueView } from '/issue.js';
+import { followTransitions } from '/machine-transitions.js';
 
 const LOADING = 'Loading…';
 // The mod's label for a failed read; the loop's own words never reach the page (#835).
@@ -50,6 +51,12 @@ export const issueSlot = ({ changed }) => {
   let failure;
   let refused;
   let asked;
+  // Followed from the page's start, so an issue opened later already shows what changed before (#2537).
+  followTransitions(() => {
+    if (opened !== undefined) {
+      changed();
+    }
+  });
   // Each machine's last decision from `/api/machines`, by kind and id; the diagrams follow it with no poll (#3074).
   let decisions = new Map();
   let stream;
