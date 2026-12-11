@@ -6,7 +6,7 @@ import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { expect as expectTerminal } from 'curtaincall';
 import { createTerminalFactory, type TerminalFactory } from 'curtaincall/vitest';
-import { afterAll, beforeAll } from 'vitest';
+import { afterAll, beforeAll, onTestFinished } from 'vitest';
 
 // The version is pinned in package.json; the binary comes in the package for this platform.
 const packageJson = createRequire(import.meta.url).resolve('@anthropic-ai/claude-code/package.json');
