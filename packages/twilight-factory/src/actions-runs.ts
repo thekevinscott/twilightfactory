@@ -35,14 +35,18 @@ const cursor = async (dir: string): Promise<number | undefined> => {
   return ids.length > 0 ? Math.max(...ids) : undefined;
 };
 
-const files = (github: GitHub, repo: string, dir: string) => {
+const files = (github: GitHub, repo: string, dir: string, onNew: (run: gh.ActionsRun) => Promise<void>) => {
   const write = async (run: gh.ActionsRun) => {
     await mkdir(dir, { recursive: true });
     await writeFile(path.join(dir, '.gitignore'), '*\n');
     const file = path.join(dir, `${run.id}.json`);
+    const known = await read(file);
     const temp = `${file}.${process.pid}`;
     await writeFile(temp, `${JSON.stringify(run, null, 2)}\n`);
     await rename(temp, file);
+    if (known === undefined) {
+      await onNew(run).catch(() => undefined);
+    }
   };
   // A finished run's jobs are read once per attempt: by gh when it sees the run end, else here when tf first sees it
   // finished without them.
@@ -67,10 +71,17 @@ const files = (github: GitHub, repo: string, dir: string) => {
 // On the runs list's GH, which `tf test` shares. Each start first lists the runs newer than the copy, every run on the
 // first, and writes them oldest first, so a stop mid-way leaves no gap. The watch's runs wait until then. Then it reads
 // the failed runs that ended before tf saw them. After an error each step starts over, after the rate limit's reset or
-// ten minutes. Failures stay quiet: the copy is for queries, and nothing in tf waits on it.
-export const syncRuns = (events: Pick<gh.GH, 'on'>, github: GitHub, repo: string, cwd: string) => {
+// ten minutes. Failures stay quiet: the copy is for queries, and nothing in tf waits on it. `onNew` runs after a run's
+// first write.
+export const syncRuns = (
+  events: Pick<gh.GH, 'on'>,
+  github: GitHub,
+  repo: string,
+  cwd: string,
+  onNew: (run: gh.ActionsRun) => Promise<void> = async () => undefined,
+) => {
   const dir = path.join(cwd, RUNS_DIR);
-  const { put, putQuietly } = files(github, repo, dir);
+  const { put, putQuietly } = files(github, repo, dir, onNew);
   let stopped = false;
   let retry: NodeJS.Timeout | undefined;
   let held: Map<number, gh.ActionsRun> | undefined = new Map();

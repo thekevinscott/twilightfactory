@@ -1,0 +1,11 @@
+target = "pr"
+commit = "a4243c04"
+level = 0
+comment = """
+Changed: With no train running, pull requests dropped on the New train zone now start the train alone, and the others wait for the next one. While the runners are full, tf now keeps that ask until it can build, instead of forgetting it.
+Why: Before, the picks counted only while a train was running; otherwise tf took every waiting pull request (#2892, #2872).
+Risk: It keeps the stored train-now ask file longer. A drop onto a failed train that has not split yet, or a train rebuilt after it conflicts, still takes every waiting pull request.
+Check: That a drop with no train running starts a train with only the dropped pull requests.
+"""
+source = "issue #2892"
+created = 2026-12-11T07:37:00Z

@@ -112,12 +112,17 @@ export interface Outcome {
   body: string;
 }
 
-// tf's mod in Claude Code against a fake model that plays `steps`. Bash and Agent are allowed by settings, so only the
-// mod's guard can refuse a command. Resolves with each Bash step's outcome, in order, once all have come back.
-export const guardSession = async (terminal: TerminalFactory, steps: Step[], cwd = gitRepo()): Promise<Outcome[]> => {
+// tf's mod in Claude Code against a fake model that plays `steps`. By default Bash and Agent are allowed by settings, so only
+// the mod's guard can refuse a command. Resolves with each Bash step's outcome, in order, once all have come back.
+export const guardSession = async (
+  terminal: TerminalFactory,
+  steps: Step[],
+  cwd = gitRepo(),
+  permissions: object = { defaultMode: 'default', allow: ['Agent', 'Bash'] },
+): Promise<Outcome[]> => {
   const { log } = await proxyRequests();
   mkdirSync(path.join(cwd, '.claude'), { recursive: true });
-  writeFileSync(path.join(cwd, '.claude/settings.json'), JSON.stringify({ permissions: { defaultMode: 'default', allow: ['Agent', 'Bash'] } }));
+  writeFileSync(path.join(cwd, '.claude/settings.json'), JSON.stringify({ permissions }));
   // Claude Code starts agents in the background by default, so the main session would take the next step in parallel.
   const env = {
     ...proxyEnv(fakeModel(steps), log),
