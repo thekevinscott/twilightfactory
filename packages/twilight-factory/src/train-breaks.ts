@@ -1,8 +1,9 @@
 import * as gh from 'twilight-gh';
+import { database } from './dirsql.js';
 import { git, lines } from './train-refs.js';
 
-// How often pull requests break trains (#2817), from the trains' finished runs as gh's watch read them and the train
-// merges in git.
+// How often pull requests break trains (#2817), from the trains' finished runs in tf's copy of every run (#2827) and the
+// train merges in git.
 
 export interface TrainBreaks {
   hours: number;
@@ -31,21 +32,29 @@ const ridersOf = async (cwd: string, sha: string): Promise<number[]> => {
   return riders;
 };
 
-export const trainBreaks = async (cwd: string, finished: gh.FinishedTrainRun[], now = Date.now()): Promise<TrainBreaks> => {
-  const since = now - HOURS * 3_600_000;
-  const runs = finished.filter(run => Date.parse(run.createdAt) >= since && gh.tested(run));
+// Cancelled and skipped runs never tested, and a feeder's own run of the workflow skips every job, so its branch leaves it out.
+const finishedTrainRuns = async (cwd: string, since: number) => {
+  const rows = (await database(cwd).query(
+    "SELECT branch, sha, conclusion, created FROM runs WHERE workflow = ? AND status = 'completed' AND conclusion IN ('success', 'failure', 'timed_out')",
+    [gh.TRAIN_WORKFLOW],
+  )) as { branch: string | null; sha: string | null; conclusion: string; created: string | null }[];
+  return rows.filter(row => gh.isTrainBranch(row.branch ?? '') && row.sha && Date.parse(row.created ?? '') >= since);
+};
+
+export const trainBreaks = async (cwd: string, now = Date.now()): Promise<TrainBreaks> => {
+  const runs = await finishedTrainRuns(cwd, now - HOURS * 3_600_000);
   const rode = new Set<number>();
   const culprits = new Set<number>();
   let failed = 0;
   for (const run of runs) {
-    const riders = await ridersOf(cwd, run.headSha);
+    const riders = await ridersOf(cwd, run.sha ?? '');
     for (const rider of riders) {
       rode.add(rider);
     }
-    if (!gh.isRed(run)) {
+    if (run.conclusion === 'success') {
       continue;
     }
-    if (REGULAR.test(run.headBranch)) {
+    if (REGULAR.test(run.branch ?? '')) {
       failed += 1;
     }
     if (riders.length === 1) {
