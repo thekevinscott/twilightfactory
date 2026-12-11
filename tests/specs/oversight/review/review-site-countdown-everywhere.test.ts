@@ -114,6 +114,21 @@ const withTrain = () => {
     total_count: 1,
     workflow_runs: [apiRun(201, 'train', train, 'in_progress', null, ago(10 * MINUTE_MS), ago(MINUTE_MS))],
   });
+  write(dir, `${repo}/actions/runs/201/jobs.json`, {
+    total_count: 1,
+    jobs: [
+      {
+        id: 7,
+        name: 'Train tests',
+        status: 'in_progress',
+        conclusion: null,
+        started_at: ago(10 * MINUTE_MS),
+        completed_at: null,
+        steps: [{ name: 'Specs', number: 1, status: 'in_progress', conclusion: null }],
+      },
+    ],
+  });
+  write(dir, `${repo}/commits/${train}/check-runs.json`, { total_count: 0, check_runs: [] });
   const green = [apiRun(101, 'train', 'b'.repeat(40), 'completed', 'success', ago(6 * 60 * MINUTE_MS), ago(6 * 60 * MINUTE_MS - 40 * MINUTE_MS))];
   write(dir, `${repo}/actions/workflows/train-tests.yml/runs?status=success.json`, { total_count: green.length, workflow_runs: green });
   return { cwd, dir };
