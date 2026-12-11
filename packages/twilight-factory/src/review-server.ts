@@ -161,6 +161,10 @@ export const reviewServer = async (checkout: string) => {
       tsconfig: 'tsconfig.json',
       logLevel: 'silent',
       clearScreen: false,
+      // The page fades a closed row for as long as the mod does, which the same settings shorten in specs (#3051).
+      define: {
+        __TF_FADE__: JSON.stringify({ hold: process.env.TF_FADE_HOLD_MS, duration: process.env.TF_FADE_MS }),
+      },
       plugins: repo === undefined ? [filesPage, noRepo] : [keyCookie(() => port), filesPage],
       server: {
         proxy: repo === undefined ? {} : { '/api': toLoop(repo) },
