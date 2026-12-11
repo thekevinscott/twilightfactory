@@ -4,11 +4,9 @@
  * none. Each answer from tf's loop is stubbed in the browser, so the number is the page's own: its server, its scripts
  * and its drawing. How fast the loop answers /system is system-tab.test.ts's budget (#2268).
  */
-import { type ChildProcess, spawn } from 'node:child_process';
-import { writeFileSync } from 'node:fs';
-import path from 'node:path';
 import { type Browser, chromium, type Page } from 'playwright-core';
 import { afterAll, beforeAll, expect, onTestFinished, test } from 'vitest';
+import { freeReviewPort, serveReview } from '../review-server.ts';
 
 const BUDGET_MS = 500;
 const WAIT_MS = 30_000;
@@ -23,25 +21,8 @@ afterAll(async () => {
 
 const serve = () => {
   const cwd = gitRepo();
-  writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
-  const child: ChildProcess = spawn(cli[0], [...cli.slice(1), 'review-server'], { cwd, stdio: ['ignore', 'pipe', 'pipe'] });
-  onTestFinished(() => {
-    child.kill('SIGKILL');
-  });
-  return new Promise<string>((resolve, reject) => {
-    let out = '';
-    let err = '';
-    child.stderr?.on('data', chunk => {
-      err += String(chunk);
-    });
-    child.stdout?.on('data', chunk => {
-      out += String(chunk);
-      if (out.includes('\n')) {
-        resolve(out.split('\n')[0] ?? '');
-      }
-    });
-    child.on('exit', code => reject(new Error(`review-server exited ${code} before printing a URL: ${err}`)));
-  });
+  freeReviewPort(cwd);
+  return serveReview(cwd);
 };
 
 // A session of 40 turns, as tf's loop streams the latest of a chat. The stream asks the page not to reconnect.

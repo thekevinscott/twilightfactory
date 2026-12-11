@@ -1,0 +1,14 @@
+target = "file"
+commit = "8422fba10"
+file = "tests/specs/oversight/review/review-site-system-start-train.test.ts"
+line = 107
+column = 1
+level = 2
+comment = """
+Changed: When the spec that holds "Start a train now" through a redraw fails, it now says whether the page reloaded mid-click, what the queue showed, every request tf sent and the end of tf's own output. tf itself does nothing differently.
+Why: main failed once on this spec (#3110) with no train started, and nothing in the failure said whether the click, the ask or the train went missing. It passed 24 of 24 local runs, including starved-CPU, cold-cache and parallel runs, and reading the tab and the train tick found no cause.
+Risk: The root cause is not fixed, only made visible. Until it fails again with this output, the flake can recur on main.
+Check: The next failure of this spec on main, and fix the cause it names.
+"""
+source = "issue #3110"
+created = 2026-12-11T08:44:54Z

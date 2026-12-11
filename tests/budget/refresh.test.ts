@@ -17,6 +17,13 @@ const answering = () => async () => Response.json({ data: {} });
 const query = 'query Q($n: Int!) { node(n: $n) { id } }';
 const mutation = 'mutation M($id: ID!) { merge(id: $id) { id } }';
 
+// The paced loop sends about one query a second, so draining its queue would add ~9s per test and check nothing (#3050).
+const settle = (queued: Promise<unknown>[]) => {
+  for (const pending of queued) {
+    pending.catch(() => undefined);
+  }
+};
+
 const timed = async (send: () => Promise<unknown>) => {
   const started = performance.now();
   await send();
@@ -29,7 +36,7 @@ test(`a write behind ${QUEUED} queued GraphQL queries of the loop answers within
   const loop = gh.client(token, { request: { fetch: answering() } });
   const queued = Array.from({ length: QUEUED }, (_, n) => loop.graphql(query, { n }));
   const elapsed = await timed(() => loop.graphql(mutation, { id: 'PR_1' }));
-  await Promise.all(queued);
+  settle(queued);
   // biome-ignore lint/suspicious/noConsole: the CI log keeps the numbers, so the limit can be ratcheted from them.
   console.log(`write behind queued queries in ms: ${elapsed} (budget ${WAIT_MS})`);
   expect(elapsed, "ms for a write behind the loop's queries").toBeLessThanOrEqual(WAIT_MS);
@@ -42,7 +49,7 @@ test(`/state's client answers ${QUEUED} GraphQL queries behind ${QUEUED} queued 
   const socket = gh.client(token, { request: { fetch: answering() } }, { paced: false });
   const queued = Array.from({ length: QUEUED }, (_, n) => loop.graphql(query, { n }));
   const elapsed = await timed(() => Promise.all(Array.from({ length: QUEUED }, (_, n) => socket.graphql(query, { n }))));
-  await Promise.all(queued);
+  settle(queued);
   // biome-ignore lint/suspicious/noConsole: the CI log keeps the numbers, so the limit can be ratcheted from them.
   console.log(`state reads behind queued queries in ms: ${elapsed} (budget ${WAIT_MS})`);
   expect(elapsed, "ms for /state's queries behind the loop's").toBeLessThanOrEqual(WAIT_MS);

@@ -3,16 +3,16 @@
  * (#365).
  */
 import { expect } from 'vitest';
-import { expect as expectTerminal } from 'curtaincall';
-import { test } from 'curtaincall/vitest';
+import { expect as expectTerminal, type Terminal } from 'curtaincall';
+import { test, type TerminalFactory } from 'curtaincall/vitest';
 
 // Issues take rows before chat. Below the pane: chat's floor of 5 rows, Pi's input box (3) and Pi's footer (2).
-const start = async (terminal, fixture: string, rows: number) => {
+const start = async (terminal: TerminalFactory, fixture: string, rows: number) => {
   const { term } = await startTf(terminal, { fixture, env: { GH_TOKEN: 'gho_pane' }, cols: 100, rows });
   await waitForStatus(term, /🟢\s+tests running \(plain\)/);
   return term;
 };
-const line = (term, row: number) => term.getViewableBuffer()[row].join('');
+const line = (term: Terminal, row: number) => term.getViewableBuffer()[row].join('');
 
 /**
  * pr-pane/many has 12 open issues, #112 down to #101. They all fit, so none fold into "+N more" and the rule sits

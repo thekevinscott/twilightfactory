@@ -1,0 +1,14 @@
+target = "file"
+commit = "535468656"
+file = "tests/specs/oversight/tf-mod-close-key.test.ts"
+line = 49
+column = 1
+level = 2
+comment = """
+Changed: The x-key spec that runs with tf's loop no longer starts a second loop of its own; it uses the one the test harness already starts, and waits until that loop names this session as the one that may write.
+Why: Two loops shared one socket and port and took them from each other, and the spare one polled GitHub at full speed on a loaded runner (#3037).
+Risk: The cause was found by reading the code, not from the failing run's logs, so a flake with another cause could remain. tests/specs/reliability/tf-mod-active-session.test.ts starts its own loop the same way and was left alone.
+Check: That this spec stops failing trains, and whether the active-session spec needs the same fix.
+"""
+source = "issue #3037"
+created = 2026-12-11T05:15:13Z

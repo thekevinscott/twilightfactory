@@ -1,11 +1,11 @@
 /** Each issue-row state has its own icon: unclaimed, open pull request, and the two ways a sub-issue closes (#439). */
 import { expect } from 'vitest';
 import { expect as expectTerminal } from 'curtaincall';
-import { test } from 'curtaincall/vitest';
+import { test, type TerminalFactory } from 'curtaincall/vitest';
 
 // The pr-pane/issue-states fixture: #50 is open with nothing on it, open pull request #60 closes #51,
 // and epic #52's sub-issues are #53, closed as completed, and #54, closed as not planned.
-const start = async terminal => {
+const start = async (terminal: TerminalFactory) => {
   const { term } = await startTf(terminal, {
     fixture: 'pr-pane/issue-states',
     env: { GH_TOKEN: 'gho_issue_states', TF_POLL_MS: '50' },

@@ -18,17 +18,21 @@ const read = async (file: string): Promise<gh.ActionsRun | undefined> => {
 const merged = (run: gh.ActionsRun, known: gh.ActionsRun | undefined): gh.ActionsRun =>
   run.jobs === undefined && run.status === 'completed' && known?.jobs !== undefined && known.attempt === run.attempt ? { ...run, jobs: known.jobs } : run;
 
-const writer = (cwd: string) => {
+const writer = (cwd: string, onNew: (run: gh.ActionsRun) => Promise<void>) => {
   const dir = path.join(cwd, RUNS_DIR);
   let queue = Promise.resolve();
   const write = async (run: gh.ActionsRun) => {
     await mkdir(dir, { recursive: true });
     await writeFile(path.join(dir, '.gitignore'), '*\n');
     const file = path.join(dir, `${run.id}.json`);
-    const text = `${JSON.stringify(merged(run, await read(file)), null, 2)}\n`;
+    const known = await read(file);
+    const text = `${JSON.stringify(merged(run, known), null, 2)}\n`;
     const temp = `${file}.${process.pid}`;
     await writeFile(temp, text);
     await rename(temp, file);
+    if (known === undefined) {
+      await onNew(run);
+    }
   };
   return (run: gh.ActionsRun) => {
     queue = queue.then(() => write(run)).catch(() => undefined);
@@ -71,9 +75,15 @@ const backfill = (github: ReturnType<typeof gh.client>, repo: string, cwd: strin
 };
 
 // On the runs list's GH, which `tf test` shares. A failed read is tried again on the next poll, and a failed write on
-// the run's next change.
-export const syncRuns = (events: Pick<gh.GH, 'on'>, github: ReturnType<typeof gh.client>, repo: string, cwd: string) => {
-  const write = writer(cwd);
+// the run's next change. `onNew` runs after a run's first write.
+export const syncRuns = (
+  events: Pick<gh.GH, 'on'>,
+  github: ReturnType<typeof gh.client>,
+  repo: string,
+  cwd: string,
+  onNew: (run: gh.ActionsRun) => Promise<void> = async () => undefined,
+) => {
+  const write = writer(cwd, onNew);
   const off = events.on('runs.run', ({ data }) => write(data));
   const offBackfill = backfill(github, repo, cwd, write);
   return () => {

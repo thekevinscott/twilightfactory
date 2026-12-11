@@ -1,4 +1,4 @@
-// Each machine's last decision, for the live view of tf's system (#2533). Only shown: no machine reads it, and a
+// Each machine's last decision, for the live view of tf's system and the review site's state diagrams (#2533, #2706). Only shown: no machine reads it, and a
 // restart refills it on the first ticks.
 export type MachineKind = 'system' | 'train' | 'fix-train' | 'issue' | 'pull-request' | 'agent' | 'scheduled';
 
@@ -14,6 +14,8 @@ const listeners = new Set<(machines: MachineEntry[]) => void>();
 let sending = false;
 
 export const machineStates = () => [...entries.values()].map(({ entry }) => entry);
+
+export const machineState = (machine: MachineKind, id: string | number) => entries.get(`${machine} ${id}`)?.entry;
 
 // The decisions of one pass of ticks go out as one event.
 const changed = () => {

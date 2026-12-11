@@ -1,6 +1,6 @@
 // biome-ignore-all lint/style/noExcessiveLinesPerFile: over the limit on main since #1653; split it in its own change.
 import { atom, read, update } from 'claude-code';
-import type { Register } from 'claude-code';
+import type { Register, UiFocusInput } from 'claude-code';
 
 import { agentEnded, agentRequest, followTranscripts } from './agent-requests';
 import { agentRows } from './agent-row';
@@ -52,9 +52,11 @@ const AGENTS_MS = 500;
 const RETRY_MS = 5000;
 const REFOCUS_MS = 50;
 
-// The rows the issue list may take in a viewport of `rows`.
-const listRoom = (rows: number | undefined, shown: Snapshot, searching: boolean) =>
-  Math.max(1, (rows ?? 24) - 5 - failureRowCount(shown) - (session.bar ? 1 : 0) - Number(searching));
+// The rows the issue list may take in a pane body of `bodyRows`, less the status row, the rule and the headers.
+// Sized to the terminal, a tall list overflowed the pane, which then scrolled itself under the keys and hid the bar (#2915).
+// The bar counts only once drawn: before, the pane has not grown its row, and the list lost one it had room for.
+const listRoom = (bodyRows: number, shown: Snapshot, searching: boolean, bar: boolean) =>
+  Math.max(1, bodyRows - 3 - failureRowCount(shown) - Number(bar) - Number(searching));
 
 // The review or an opened issue take the pane over until back, as tf's own take its window: a pane opened
 // from a press here would open behind this one.
@@ -298,14 +300,25 @@ export const register: Register = on => {
     ringedWhileRendering = false;
     return barStale();
   };
+  // Up and Enter that reach Claude Code at once, as on a loaded runner, raise no ui.key: Claude Code moves the ring
+  // itself, from the list's first row back onto ⚙, and the Enter opened the settings (#2855). That move rings the
+  // status, as the pane's own Up does.
+  const upFromList = (e: UiFocusInput) =>
+    e.origin.kind === 'person' && e.element === 'settings' && modal.length === 0 && (table[0] ?? []).includes(session.ringed ?? '');
+  let focuses = 0;
   on('ui.focus', { component: 'Pane', requestId: PANE }, async ($, e, next) => {
     const was = session.ringed;
-    const ringing = cellOf(e.element);
+    const landing = upFromList(e) ? { ...e, element: 'status' } : e;
+    const ringing = cellOf(landing.element);
+    focuses += 1;
+    const [focus, keyMoves] = [focuses, session.keyMoves];
     session.ringed = ringing;
     ringMoved(ringing);
-    const focused = await next(e);
-    // A move denied or abandoned left the ring where it was, as the engine's own move for a key that went on under load (#2946).
-    if (focused.deny !== undefined && session.ringed === ringing) {
+    const focused = await next(landing);
+    // A move denied or abandoned left the ring where it was, as the engine's own move for a key that went on under load
+    // (#2946). Only while no later move or key has since moved it: `was` is stale then, and putting it back left the
+    // ring's record behind the ring on screen (#3038).
+    if (focused.deny !== undefined && session.ringed === ringing && focus === focuses && keyMoves === session.keyMoves) {
       session.ringed = was;
     }
     if (rendering > 0) {
@@ -393,7 +406,7 @@ export const register: Register = on => {
       barFor = e.props.isFocused ? session.ringed : undefined;
       const commands = await ringedCommands($, shown, barFor);
       const [live, open, withClosed, searching] = [await read($, agents), await read($, expanded), await read($, closedShown), await searchOpen($)];
-      const room = listRoom(e.viewport?.rows, shown, searching);
+      const room = listRoom(e.props.scroll.bodyRows, shown, searching, commands !== undefined);
       const { shown: listed, faded } = await searched($, shown, await read($, fading));
       const { table: keys, cells, revealed } = scrollList(rowKeys(listed, faded, open, withClosed), room, searching ? [SEARCH] : []);
       table = keys;
