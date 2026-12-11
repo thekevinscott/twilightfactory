@@ -362,3 +362,30 @@ for (const file of process.argv.slice(1)) {
     }));
   }
 }"'''
+
+# The commit statuses tf reads on main, .twilightfactory/statuses/<sha>.json (#3396): main's head and the newest
+# complete run's commit when it failed, from gh's main.statuses and from tf's own marks. The GO reads its `tf/tests`
+# mark here and the fixer its `tf/red-issue` one. `id` is GitHub's, null for a mark GitHub sent none for.
+[[table]]
+name = "commit_statuses"
+ddl = "CREATE TABLE commit_statuses (sha TEXT, id INTEGER, context TEXT, state TEXT, description TEXT, url TEXT, created_at TEXT)"
+glob = "statuses/*.json"
+on-file = '''node -e "
+for (const file of process.argv.slice(1)) {
+  let commit;
+  try { commit = JSON.parse(require('node:fs').readFileSync(file, 'utf8')); } catch { continue; }
+  if (typeof commit?.sha !== 'string' || !Array.isArray(commit.statuses)) { continue; }
+  const text = value => (typeof value === 'string' ? value : null);
+  for (const status of commit.statuses) {
+    if (typeof status?.context !== 'string') { continue; }
+    console.log(JSON.stringify({
+      sha: commit.sha,
+      id: Number.isInteger(status.id) ? status.id : null,
+      context: status.context,
+      state: text(status.state),
+      description: text(status.description),
+      url: text(status.url),
+      created_at: text(status.createdAt),
+    }));
+  }
+}"'''
