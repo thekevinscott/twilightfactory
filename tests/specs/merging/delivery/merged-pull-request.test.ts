@@ -1,18 +1,34 @@
 /**
  * A push to a merged pull request's branch leaves it merged at its old head, so nobody would read those commits (#1806).
  * An agent's commits after the merge go to a pull request of their own into main instead (#1836, #1883, #1886, #1894).
- * Driven through `tf run` against a bare origin and fixture GitHub (#2370).
+ * tf learns of the merge from its local store of pull requests, not from GitHub (#3388). Driven through `tf run` against a bare origin and fixture GitHub (#2370).
  */
 import { expect, test } from 'vitest';
-import { BRANCH, change, delivery, git, moreTicks, PR_STATE, poll, readState, remoteHead, runLoop, sentTo, worktree, writeState } from './delivery-loop.ts';
+import {
+  BRANCH,
+  change,
+  delivery,
+  git,
+  moreTicks,
+  PR_STATE,
+  poll,
+  readState,
+  remoteHead,
+  runLoop,
+  sentTo,
+  storePull,
+  worktree,
+  writeState,
+} from './delivery-loop.ts';
 
-// Pull request #40 from issue-12 merged at its pushed head; the agent's worktree holds one more commit.
+// Pull request #40 from issue-12 merged at its pushed head; the agent's worktree holds one more commit. Only tf's store
+// says it merged: GitHub's recent list is empty, so a tick that read it would never learn of the merge (#3388).
 const merged = (state: object) => {
   const world = delivery();
   const dir = worktree(world.checkout);
   const mergedHead = change(dir, 'fix.txt', 'fix\n', 'Fix the thing');
   git(dir, 'push', '-q', 'origin', `HEAD:refs/heads/${BRANCH}`);
-  world.recent([{ sha: mergedHead, state: 'closed', merged: true }]);
+  storePull(world.checkout, { sha: mergedHead, state: 'merged' });
   world.fixture.write('pulls/40.json', {
     number: 40,
     node_id: 'PR_40',
@@ -49,8 +65,8 @@ test('An agent that finished after its pull request merged has its commits go to
 /**
  * A pull request that merged while its agent works has the agent stopped on the next tick, so it does no more work on a
  * merged branch (#1836). Its commits are kept and go to a new pull request into main (#1886). The closed pull request
- * comes from the recent list tf already reads, with no read of pull requests by branch, so a merge made while tf was down
- * counts too (#1859).
+ * comes from tf's local store of pull requests, with no GitHub read of pull requests by branch, so a merge made while tf
+ * was down counts too (#1859, #3388).
  */
 test('A pull request that merged while its agent works has the agent stopped and its commits sent to a new pull request', async () => {
   const { origin, checkout, fixture, dir, mergedHead, head } = merged({ state: 'working', tries: 1, pid: process.pid });
