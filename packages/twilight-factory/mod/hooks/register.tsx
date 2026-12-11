@@ -349,7 +349,7 @@ export const register: Register = on => {
     }
     // Taken here, not left to the button: Enter right behind the Up that rang the status reached whatever Claude Code
     // still had focused (#2782). With the menu open, its own items take Enter.
-    if (session.ringed === 'status' && shownForKeys().listed && !drawn.some(key => (MENU as readonly string[]).includes(key))) {
+    if (session.ringed === 'status' && shownForKeys().listed && drawn.every(key => !(MENU as readonly string[]).includes(key))) {
       void toggleMenu($);
       return {};
     }
