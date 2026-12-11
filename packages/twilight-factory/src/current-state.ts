@@ -270,8 +270,9 @@ export const currentState = async (
   inputs: MainInputs,
   skipped?: (reason: string) => void,
   drawn?: (state: MainState & { run: gh.Run | null }) => void,
+  cwd = process.cwd(),
 ): Promise<MainState & { run: gh.Run | null }> => {
-  const { github, repo } = inputs;
+  const { github, repo, statuses } = inputs;
   // Read on every refresh so a broken app config shows in the status rather than falling back to the user.
   const app = await gh.readAppConfig(appConfigFile());
   const { state, run, shown, head, failed, input } = await decide(inputs.first);
@@ -284,8 +285,6 @@ export const currentState = async (
   if (state !== 'STOP') {
     await inputs.statusesStored(state === 'GO' && head !== '' ? head : undefined);
   }
-  await systemImplementor({ github, dispatcher: gh.dispatchClient(token, app), repo, head, lastRun: run, failed, skipped, listed, statuses: inputs.statuses })[
-    state
-  ]();
+  await systemImplementor({ cwd, github, dispatcher: gh.dispatchClient(token, app), repo, head, lastRun: run, failed, skipped, listed, statuses })[state]();
   return { ...shown, run };
 };
