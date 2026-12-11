@@ -1,6 +1,6 @@
 import * as gh from 'twilight-gh';
 import { NEXT_AFTER_MS } from 'twilight-train-machine';
-import { branchIssue } from './agent-worktree.js';
+import { agentIssues, branchIssue } from './agent-worktree.js';
 import { type Input, readState } from './current-state.js';
 import { fixTrainState } from './fix-train.js';
 import { fixTrainInput } from './fix-train-input.js';
@@ -9,10 +9,8 @@ import { comments } from './pull-request-comments.js';
 import { mainLabel, type Tone } from './main-label.js';
 import { leftOutHeads } from './train.js';
 import { git, hasRef, isFeeder, isTrain, membersOf, TRAIN_BRANCH } from './train-refs.js';
-import { type Day, throughput } from './throughput.js';
 import { regularTrainPulls } from './train-suspects.js';
 import { trainAsked } from './train-ask.js';
-import { agentWork, queueReason, unpaired, WAITING } from './system-queue.js';
 
 // The review site's system tab (#1926): each open train pull request as a lane of its riders, and every other open
 // pull request apart with why. Read with the loop's held client and git's refs as the train tick last fetched them.
@@ -137,6 +135,8 @@ const runActivity = (found: gh.Run | null, run: keyof typeof STATES, trainRun: (
   return run === 'running' ? { ...doing(found, trainRun(found.id)), ...failures(trainRun(found.id)) } : { runUrl: found.url };
 };
 
+const WAITING = 'waiting for the next train';
+
 // While the train tests, the next one leaves once a pull request waiting for it has waited NEXT_AFTER_MS since its
 // head was committed, as the train machine counts it (#2217, #2618).
 const departure = async (cwd: string, heads: string[]): Promise<SystemDeparture | undefined> => {
@@ -149,6 +149,36 @@ const departure = async (cwd: string, heads: string[]): Promise<SystemDeparture 
 const closingSplit = (open: gh.OpenPull, members: number[]) => members.length === 0 && open.head !== TRAIN_BRANCH;
 
 const breaksOf = (cwd: string, finished: gh.FinishedTrainRun[] | undefined) => (finished ? trainBreaks(cwd, finished).catch(() => undefined) : undefined);
+
+const workingIssues = (
+  paired: Set<number>,
+  { agents, open }: { agents: { issue: number }[]; open: { number: number; title: string; url: string }[] },
+): SystemIssue[] => {
+  const worked = new Set(agents.map(({ issue }) => issue));
+  return open
+    .filter(({ number }) => worked.has(number) && !paired.has(number))
+    .map(({ number, title, url }) => ({ number, title, url }))
+    .toSorted((a, b) => a.number - b.number);
+};
+
+const queueReason = (pull: gh.OpenPull, conflicted: boolean, leftOut: Set<string>, regular: Set<number>) => {
+  if (pull.draft) {
+    return 'a draft';
+  }
+  if (pull.base !== 'main') {
+    return `into ${pull.base}`;
+  }
+  if (conflicted) {
+    return 'conflicts with main';
+  }
+  if (leftOut.has(pull.headSha)) {
+    return 'left out of the last build';
+  }
+  if (!regular.has(pull.number)) {
+    return 'held off the train';
+  }
+  return WAITING;
+};
 
 // The regular train first, then the others by pull request.
 const laneOrder = ({ head, number }: gh.OpenPull) => (head === TRAIN_BRANCH ? -1 : number);
@@ -167,16 +197,14 @@ export const systemView = async (
   working: SystemIssue[];
   nextTrain: SystemNextTrain;
   main?: SystemMain;
-  throughput?: Day[];
   breaks?: TrainBreaks;
 }> => {
   const health = mainState(github, repo, main);
-  const issues = agentWork(cwd, held, repo);
-  // What `tf throughput` prints for its default week, read the same way (#2826).
-  const perDay = throughput(cwd, new Date(Date.now() - 6 * 86_400_000).toISOString().slice(0, 10)).then(
-    ({ days }) => days,
-    () => undefined,
-  );
+  // Held only: tf's state read lists open issues, so the tab sends no issue read of its own.
+  const issues = (async () => {
+    const agents = await agentIssues(cwd);
+    return { agents, open: agents.length > 0 ? await gh.openIssues(held, repo) : [] };
+  })().catch(() => ({ agents: [], open: [] }));
   // Before gh's watch has read the runs, the first ask starts it, and main's card goes without the counts.
   const breaks = breaksOf(cwd, finishedTrainRuns());
   const listed = await gh.openPulls(github, repo);
@@ -207,7 +235,7 @@ export const systemView = async (
   });
   const feeders = pulls.filter(isFeeder);
   const trains = pulls.filter(isTrain).toSorted((a, b) => laneOrder(a) - laneOrder(b));
-  const riding = new Set<number>();
+  const rode: number[] = [];
   const lanes: SystemLane[] = [];
   let runnersFull = false;
   for (const open of trains) {
@@ -225,9 +253,7 @@ export const systemView = async (
     const { run } = input;
     const culprit = members.length === 1 && fixTrainState(input) === 'CULPRIT';
     runnersFull ||= found !== null && gh.waitingForRunner(found);
-    for (const number of members) {
-      riding.add(number);
-    }
+    rode.push(...members);
     lanes.push({
       branch: open.head,
       number: open.number,
@@ -237,6 +263,7 @@ export const systemView = async (
       riders: feeders.filter(({ number }) => members.includes(number)).map(pull => cell(pull, culprit ? { culprit: true } : {})),
     });
   }
+  const riding = new Set(rode);
   const trainPull = trains.find(({ head }) => head === TRAIN_BRANCH);
   const leftOut = new Set(leftOutHeads((trainPull && details.get(trainPull.number)?.body) ?? ''));
   const regular = new Set(
@@ -256,16 +283,14 @@ export const systemView = async (
     : undefined;
   const apart = queued.map(({ pull, reason: why }) => cell(pull, { reason: why, ...(departs && why === WAITING ? { departs } : {}) }));
   // An issue's agent works while tf's worktree issue-<N> exists; once a pull request names the issue, its circle shows it.
-  const paired = new Set(pulls.flatMap(pull => issueOf(pull).issue?.number ?? []));
-  const working = unpaired(await issues, paired);
-  const [shown, week, broke] = await Promise.all([health, perDay, breaks]);
+  const working = workingIssues(new Set(pulls.flatMap(pull => issueOf(pull).issue?.number ?? [])), await issues);
+  const [shown, broke] = await Promise.all([health, breaks]);
   return {
     lanes,
     apart,
     working,
     nextTrain: { asked: await trainAsked(cwd), runnersFull },
     ...(shown ? { main: shown } : {}),
-    ...(week ? { throughput: week } : {}),
     ...(broke ? { breaks: broke } : {}),
   };
 };
