@@ -199,7 +199,7 @@ const tickFixTrain = async (
 // Each open train's run on its head, read once per tick from tf's copy of the runs (#3387). A head the copy has no run
 // for yet, such as one just pushed or one tf started on before the copy filled, is read from GitHub.
 const trainHeadRun = async ({ cwd, github, repo }: Context, sha: string) =>
-  (await storedHeadRun(cwd, sha, TRAIN_WORKFLOW).catch(() => null)) ?? (await gh.headRun(github, repo, sha, TRAIN_WORKFLOW));
+  (await storedHeadRun(cwd, sha, TRAIN_WORKFLOW)) ?? (await gh.headRun(github, repo, sha, TRAIN_WORKFLOW));
 
 const headRuns = async (context: Context, trains: gh.OpenPull[]) =>
   new Map(await Promise.all(trains.map(async ({ number, headSha }) => [number, await trainHeadRun(context, headSha)] as const)));
