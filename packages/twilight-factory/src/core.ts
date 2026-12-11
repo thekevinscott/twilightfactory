@@ -100,13 +100,13 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
   const blockers = (issue: number) => blockerMap.get()?.of(issue);
   const trainRun = (runId: number) => trainRuns.get()?.of(runId);
   let issueMachineSet: ReturnType<typeof issueMachines> | undefined;
-  const runIssues = async (every: number, refresh: number): Promise<void> => {
+  const runIssues = async (every: number, refresh: number, poll: number): Promise<void> => {
     const found = await signedIn().catch(() => undefined);
     if (stopped || !agentRequests) {
       return;
     }
     if (!found) {
-      const retry = setTimeout(() => void runIssues(every, refresh), refresh);
+      const retry = setTimeout(() => void runIssues(every, refresh, poll), refresh);
       stopIssues = () => clearTimeout(retry);
       return;
     }
@@ -121,6 +121,7 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
     const issues = issueMachines({
       events,
       github: client,
+      runs: tests.events({ github: client, repo }, poll),
       repo,
       cwd,
       launch: issue => requestAgent(agentRequests, { kind: 'issue', number: issue }),
@@ -236,7 +237,7 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
           // Only gh events, no timer (#1391). Main's GH reruns it on main's changes.
           listen(hub, { endpoints: [gh.openIssuesEndpoint, gh.openPullsEndpoint, gh.recentCommentsEndpoint], watch: every }, () => void state()),
         ];
-        void runIssues(every, refresh);
+        void runIssues(every, refresh, poll);
         stopListening = () => {
           stopAgentEndWatches();
           for (const stop of stops) {
@@ -289,7 +290,7 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
     },
     // One issue's machine as the loop runs it, for the review site's state diagram (#2535).
     issueMachine: (number: number) => issueMachineSet?.inspect(number),
-    testEvents: async () => tests.events(await signedIn().then(({ token, repo }) => ({ github: clientFor(token), repo })), (await timing(cwd)).watch),
+    testEvents: async () => tests.events(await signedIn().then(({ token, repo }) => ({ github: clientFor(token), repo })), (await timing(cwd)).poll),
     // A restart reruns every machine once.
     show: () => Promise.all(Object.values(machines).map(rerun => rerun())),
     start,

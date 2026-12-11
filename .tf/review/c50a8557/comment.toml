@@ -1,0 +1,14 @@
+target = "file"
+commit = "c9605449f"
+file = "tests/specs/agent-lifecycle/tf-mod-scheduled-agents.test.ts"
+line = 79
+column = 1
+level = 2
+comment = """
+Changed: The robot-list specs now start with both scheduled agents marked as having run at their latest fire, so tf's loop starts no run of its own while the spec presses keys.
+Why: The inactive-agent spec timed out on a wait in a train that didn't touch the robot list (#2868). A new agent counts as due, so the loop started qa's run at a random moment during the spec; the Run-now spec already guarded against this.
+Risk: No log of the failing run was available, so which wait timed out is inferred, not seen. If the cause was something else, the spec can still flake.
+Check: That the spec doesn't fail again on a train.
+"""
+source = "issue #2868"
+created = 2026-12-11T01:27:16Z

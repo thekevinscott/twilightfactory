@@ -4,8 +4,7 @@
  * Each half of a failed batch is tested on its own, and a half that fails splits again until one pull request is left,
  * the culprit. No spec here imports tf's code, as #2367 asks.
  */
-import { test } from 'curtaincall/vitest';
-import { describe, expect, vi } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 import { standInAgents } from '../../../stand-in-agents.ts';
 import { branchHead, contains, env, fixture, git, listed, members, opened, pushed, pushFixTrain, pushTrain, repo, trainRepo } from './train-repos.ts';
 
@@ -16,11 +15,11 @@ describe('A failed train splits', () => {
    * #12 and #15, `split-40-b` with #18 and #21, named after the train's pull request #40 (#2580). Each is main with
    * only its half merged in, so a passing half lands without the other, and each gets its own pull request into main.
    */
-  test('It splits a failed train of four pull requests into its lower and upper halves', async ({ terminal }) => {
+  test('It splits a failed train of four pull requests into its lower and upper halves', async () => {
     const { cwd, origin, main, heads } = trainRepo([12, 15, 18, 21]);
     const train = pushTrain(cwd, main, heads);
     const requests = await proxyRequests();
-    await startTf(terminal, { fixture: fixture(heads, { train, failed: '2099-01-01T01:00:00Z' }), log: requests.log, cwd, env });
+    runTf({ fixture: fixture(heads, { train, failed: '2099-01-01T01:00:00Z' }), log: requests.log, cwd, env });
 
     const lower = await pushed(origin, 'split-40-a');
     const upper = await pushed(origin, 'split-40-b');
@@ -39,11 +38,11 @@ describe('A failed train splits', () => {
    * A fix train's pull request body lists its members, one `- #N` line each (#2401), so whoever opens it on GitHub sees
    * which pull requests it tests. With an odd count the lower half takes the extra one.
    */
-  test("Each fix train's pull request body lists its members", async ({ terminal }) => {
+  test("Each fix train's pull request body lists its members", async () => {
     const { cwd, main, heads } = trainRepo([12, 15, 18]);
     const train = pushTrain(cwd, main, heads);
     const requests = await proxyRequests();
-    await startTf(terminal, { fixture: fixture(heads, { train, failed: '2099-01-01T01:00:00Z' }), log: requests.log, cwd, env });
+    runTf({ fixture: fixture(heads, { train, failed: '2099-01-01T01:00:00Z' }), log: requests.log, cwd, env });
 
     const listedIn = (head: string) =>
       opened(requests.log)
@@ -63,11 +62,11 @@ describe('A failed train splits', () => {
    * train #39, becomes `split-39-aa` with #12 and `split-39-ab` with #15, each with a pull request of its own, and its
    * own branch is deleted (#2580). Each half is now one pull request, so the next failure names the culprit.
    */
-  test('It splits a failed fix train of two pull requests into one fix train per pull request', async ({ terminal }) => {
+  test('It splits a failed fix train of two pull requests into one fix train per pull request', async () => {
     const { cwd, origin, main, heads } = trainRepo([12, 15]);
     const fixTrain = pushFixTrain(cwd, main, heads, [12, 15], 'split-39-a');
     const requests = await proxyRequests();
-    await startTf(terminal, { fixture: fixture(heads, { fixTrains: [{ number: 40, ...fixTrain }] }), log: requests.log, cwd, env });
+    runTf({ fixture: fixture(heads, { fixTrains: [{ number: 40, ...fixTrain }] }), log: requests.log, cwd, env });
 
     const twelve = await pushed(origin, 'split-39-aa');
     const fifteen = await pushed(origin, 'split-39-ab');

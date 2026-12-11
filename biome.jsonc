@@ -140,13 +140,15 @@
           "proxyEnv",
           "proxySession",
           "startTf",
+          "runTf",
           "waitForStatus",
           "requestLog",
           "proxyRequests",
           "startLoop",
           "loopLog",
           "githubChanged",
-          "runtimeDir"
+          "runtimeDir",
+          "whenDone"
         ]
       }
     },

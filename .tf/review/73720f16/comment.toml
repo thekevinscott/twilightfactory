@@ -1,0 +1,14 @@
+target = "file"
+commit = "7318e7711"
+file = "packages/twilight-factory/src/pull-request-tick.ts"
+line = 184
+column = 1
+level = 3
+comment = """
+Changed: Each pull request and agent tick now records its machine's state twice: once for the /api/machines stream from this pull request, and once for the review site's state diagrams that landed on main (#2705).
+Why: Merging main conflicted on the same line in both files. Keeping both calls kept each feature working.
+Risk: Two in-memory records of the same state could drift, and two places now need changing for any later tweak.
+Check: Whether the review site's diagrams should read from the /api/machines record instead, so one of them can go.
+"""
+source = "pr #2698"
+created = 2026-12-11T05:36:40Z
