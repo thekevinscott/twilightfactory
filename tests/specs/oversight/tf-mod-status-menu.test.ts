@@ -89,6 +89,23 @@ test('Esc closes the status row menu without a dispatch, and the ring goes back 
   expect(requestLog(log).filter(isDispatch)).toEqual([]);
 });
 
+/**
+ * Enter typed right behind the Up that rings the status still opens its menu. The press used to ride the status
+ * button's own press, which a redraw landing with the key drops, so a loaded runner sometimes never saw the menu (#2782).
+ * Two writes, not one: Claude Code reads Up and Enter sent in one write as neither key.
+ */
+test('Enter right after the Up that rings the status opens its menu', async ({ terminal }) => {
+  const { log } = await proxyRequests();
+  const term = startClaude(terminal, { mod, env: { ...proxyEnv('pr-pane/status-menu', log), GH_TOKEN: 'gho_mod' }, cols: 160, cwd: gitRepo() });
+  await expectTerminal(term.getByText(/#91 /)).toBeVisible({ timeout: 15_000 });
+  term.write('\x18');
+  term.write('\t');
+  await until(holdsFocus(term, '#91 Open and in review'));
+  term.write('\x1b[A');
+  term.write('\r');
+  await expectTerminal(term.getByText('trigger plain run')).toBeVisible();
+});
+
 const SETTINGS = 'auto-pickup';
 
 // Up then Enter 1 ms behind it, until either opened the menu or the settings. Claude Code reads keys that reach it in one
@@ -116,7 +133,7 @@ const upThenEnter = async (term: ReturnType<typeof startClaude>) => {
  * Code at once raise no hook in the mod, so Claude Code moved the ring itself, from #91 back onto ⚙ at the end of the
  * status row, and the Enter opened the settings instead (#2782, #2855).
  */
-test('Enter right after the Up that rings the status opens its menu', async ({ terminal }) => {
+test('Enter right after the Up that rings the status opens its menu on a loaded runner', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const term = startClaude(terminal, {
     mod,

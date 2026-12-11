@@ -18,15 +18,16 @@ import { arrowKey, enterKey, rowActionKeys, upKey, vimKey } from './keys';
 import { findHome } from './home';
 import { originRepo, startLoop } from './loop';
 import { followNotices } from './notices';
-import { PANE, TITLE, cellOf, refreshAgents, resize, ringAfter, ringMoved, scrollList, session, toReveal } from './pane';
+import { PANE, TITLE, cellOf, focusForKey, refreshAgents, resize, ringAfter, ringMoved, scrollList, session, toReveal } from './pane';
 import { popoverKeys, popovers } from './popovers';
 import { about } from './prompts';
 import { SEARCH, searchField, searchKeys, searchOpen, searched } from './search';
+import { MENU } from './menu';
 import { isSpare, offInBackground } from './session';
 import { relayAgain, relayChat } from './session-chat';
 import type { Arrow } from './table';
 import { isSettingInput, settingsMove } from './settings';
-import { STATUS_KEYS, statusRow } from './status-row';
+import { STATUS_KEYS, statusRow, toggleMenu } from './status-row';
 import { withPremise, workerGuard } from './worker-guard';
 import type { Fading, Opened, Running, Snapshot } from '../types';
 
@@ -65,7 +66,7 @@ function arrow($: Parameters<typeof arrowKey>[0], modal: string[], drawn: string
     const at = Math.max(0, row.indexOf(session.ringed ?? ''));
     const target = key === 'left' || key === 'right' ? row[at + (key === 'left' ? -1 : 1)] : undefined;
     if (target) {
-      void $.ui.focus({ requestId: PANE, key: target }).catch(() => undefined);
+      focusForKey($, target);
     }
     return target;
   }
@@ -76,10 +77,7 @@ function arrow($: Parameters<typeof arrowKey>[0], modal: string[], drawn: string
   if (target && target !== session.ringed) {
     session.ringed = target;
     // The popover draws its ringed setting's name reversed, and a focus raised off a key draws nothing anew.
-    void $.ui
-      .focus({ requestId: PANE, key: target })
-      .then(() => $.ui.invalidate('ui.render'))
-      .catch(() => undefined);
+    focusForKey($, target, () => $.ui.invalidate('ui.render'));
   }
   return target;
 }
@@ -306,10 +304,16 @@ export const register: Register = on => {
   const upFromList = (e: UiFocusInput) =>
     e.origin.kind === 'person' && e.element === 'settings' && modal.length === 0 && (table[0] ?? []).includes(session.ringed ?? '');
   on('ui.focus', { component: 'Pane', requestId: PANE }, async ($, e, next) => {
+    const was = session.ringed;
     const landing = upFromList(e) ? { ...e, element: 'status' } : e;
-    session.ringed = cellOf(landing.element);
-    ringMoved(session.ringed);
+    const ringing = cellOf(landing.element);
+    session.ringed = ringing;
+    ringMoved(ringing);
     const focused = await next(landing);
+    // A move denied or abandoned left the ring where it was, as the engine's own move for a key that went on under load (#2946).
+    if (focused.deny !== undefined && session.ringed === ringing) {
+      session.ringed = was;
+    }
     if (rendering > 0) {
       ringedWhileRendering = true;
     } else if (barStale()) {
@@ -348,9 +352,18 @@ export const register: Register = on => {
   on('ui.key', { component: 'Pane', requestId: PANE, key: 'down' }, async ($, e, next) =>
     !(e.ctrl || e.meta || e.shift) && (moved(arrow($, modal, drawn, table, 'down')) || modal.length > 0) ? {} : next(e),
   );
-  on('ui.key', { component: 'Pane', requestId: PANE, key: 'return' }, async ($, e, next) =>
-    !(e.ctrl || e.meta || e.shift) && enterKey($, session.ringed, shownForKeys().listed) ? {} : next(e),
-  );
+  on('ui.key', { component: 'Pane', requestId: PANE, key: 'return' }, async ($, e, next) => {
+    if (e.ctrl || e.meta || e.shift) {
+      return next(e);
+    }
+    // Taken here, not left to the button: Enter right behind the Up that rang the status reached whatever Claude Code
+    // still had focused (#2782). With the menu open, its own items take Enter.
+    if (session.ringed === 'status' && shownForKeys().listed && drawn.every(key => !(MENU as readonly string[]).includes(key))) {
+      void toggleMenu($);
+      return {};
+    }
+    return enterKey($, session.ringed, shownForKeys().listed) ? {} : next(e);
+  });
   rowActionKeys(on, shownForKeys);
   on('ui.key', { component: 'Pane', requestId: PANE, key: 'j' }, async ($, e, next) =>
     moved(!(e.ctrl || e.meta) && vimKey($, session.ringed, listShown && modal.length === 0, e)) ? {} : next(e),
