@@ -1,0 +1,11 @@
+target = "pr"
+commit = "8391e5096"
+level = 2
+comment = """
+Changed: Eleven system tab specs and the system tab budget now also answer the query that fills tf's copy of pull requests; no assertion changed. The REST allowlist in tests/request-paths.ts stays as it was.
+Why: The tab reads that copy now (#3390), and the open-list, issues and details reads it dropped are still made by the train, the pull-request tick and others.
+Risk: The issue asked to remove the read from the allowlist; removing it would fail the specs of those other callers.
+Check: Nothing, for the record.
+"""
+source = "issue #3390"
+created = 2026-12-11T12:00:00Z
