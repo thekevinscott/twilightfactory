@@ -1,5 +1,4 @@
-import { askLoop, fromLoop } from './active-session.js';
-import { githubRepo } from './github-repo.js';
+import { fromLoop } from './active-session.js';
 
 // `tf state` and `tf status` ask tf's loop, which reads with its one client, so only the loop's client talks to GitHub (#1159).
 // The session the mod runs in, so the answer says whether it may write (#1281).
@@ -33,16 +32,3 @@ export const loopAgents = async (cwd: string) => (await fromLoop(cwd, '/agents')
 export const loopRunAgent = (cwd: string, name: string) => fromLoop(cwd, `/agents/run?${new URLSearchParams({ name })}`, 'POST');
 
 export const loopReport = async (cwd: string) => (await fromLoop(cwd, '/status')).lines as string[];
-
-// `tf release` asks the loop to cut it, since only the loop reads the store's releases (#1474, #3397). The loop's own
-// error, such as a release no longer on offer, is the command's.
-export const loopRelease = async (cwd: string, sha: string) => {
-  const answer = await askLoop(await githubRepo(cwd), 'POST', `/release?${new URLSearchParams({ sha })}`).catch(() => undefined);
-  if (!answer) {
-    throw new Error("tf's loop did not answer: start it with `tf run`");
-  }
-  if (answer.status !== 200 || typeof answer.body.message !== 'string') {
-    throw new Error(typeof answer.body.error === 'string' ? answer.body.error : `tf's loop answered ${answer.status}`);
-  }
-  return answer.body.message;
-};

@@ -2,7 +2,7 @@ target = "pr"
 commit = "82d280011"
 level = 0
 comment = """
-Changed: tf's loop keeps a copy of GitHub's releases under `.twilightfactory/releases/` and checks for a release on offer against it; `tf release` now asks the loop to cut one.
+Changed: tf's loop keeps a copy of GitHub's releases under `.twilightfactory/releases/` and checks for a release on offer against it; `tf release` cuts only the release the loop offers.
 Why: Every GitHub read should come from the local store, and only the loop opens it (#3397, #1474).
 Risk: It adds stored state and a new poll of the releases list every 5 minutes, plus the release webhook. Until the first copy lands, no release is offered, and `tf release` fails when no loop runs.
 Check: That the release button still appears after a green main, and `tf release` works with the loop up.

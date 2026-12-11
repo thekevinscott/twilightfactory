@@ -227,13 +227,24 @@ export const trainsOn = (cwd: string) =>
   );
 
 // The release the button offers, cut only while it is still the one offered: main may have moved since. Only the loop
-// cuts it, since only the loop reads the store's releases (#1474, #3397).
+// reads the store's releases (#1474, #3397), so the review site's button cuts it there.
 export const cutRelease = async (cwd: string, sha: string, connect: () => Promise<{ github: GitHub; repo: string }>) => {
   const { github, repo } = await connect();
   const candidate = await gh.releaseCandidate(github, repo, () => latestReleaseTag(cwd), undefined, undefined, await trainsOn(cwd));
   if (!isDue(candidate) || candidate.sha !== sha) {
     throw new Error(`no release due at ${sha.slice(0, 7)}`);
   }
+  const tag = releaseTag(sha);
+  return `released ${tag} ${await gh.createRelease(github, repo, tag, sha)}`;
+};
+
+// `tf release` cuts what the loop offers, with its own client, so the release goes out from the command that asked.
+export const cutOffered = async (cwd: string, sha: string, offered: unknown, connect: typeof signedIn = signedIn) => {
+  const { due, sha: at } = (offered ?? {}) as { due?: unknown; sha?: unknown };
+  if (due !== true || at !== sha) {
+    throw new Error(`no release due at ${sha.slice(0, 7)}`);
+  }
+  const { github, repo } = await connect(cwd);
   const tag = releaseTag(sha);
   return `released ${tag} ${await gh.createRelease(github, repo, tag, sha)}`;
 };
