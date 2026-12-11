@@ -1,4 +1,5 @@
 import { escapeHtml } from '/html.js';
+import { mountPicking } from './system-drag.js';
 import { animate, snapshot, still } from './system-motion.js';
 
 const NO_RIDERS = 'No open pull request rides it.';
@@ -16,8 +17,11 @@ const link = (url, inner, name = '') => `<a class="${name}" href="${escapeHtml(u
 const DRIFT_STEPS = 7;
 const DRIFT_STEP_S = 0.9;
 
+// The system view's reason for a pull request no train holds yet.
+const WAITING = 'waiting for the next train';
+
 // A circle: its issue's number over a PR button, or its own number when it has no issue, with the title and why it
-// waits in the hover (#2213, #2571).
+// waits in the hover (#2213, #2571). A waiting one can be picked for a new train (#2872).
 const cell = ({ number, title, url, issue, culprit, reason }) => {
   const parts = issue
     ? [link(issue.url, span('number', numbered(issue.number)), 'issue'), link(url, 'PR', 'pull')]
@@ -32,7 +36,8 @@ const cell = ({ number, title, url, issue, culprit, reason }) => {
   const names = ['cell', issue ? 'paired' : '', culprit ? 'culprit' : ''].filter(Boolean).join(' ');
   const hint = [title, reason].filter(Boolean).join(': ');
   const drift = `--drift: -${(number % DRIFT_STEPS) * DRIFT_STEP_S}s`;
-  return `<li class="${names}" data-pull="${number}" title="${escapeHtml(hint)}" style="${drift}">${parts.join('')}</li>`;
+  const waiting = reason === WAITING ? ' data-waiting' : '';
+  return `<li class="${names}" data-pull="${number}"${waiting} title="${escapeHtml(hint)}" style="${drift}">${parts.join('')}</li>`;
 };
 
 const cells = list => `<ul class="riders">${list.map(cell).join('')}</ul>`;
@@ -80,11 +85,10 @@ const mainCard = (main, days) => {
   return `<section class="main"${tone}><h2>main</h2>${health}${throughputTable(days)}</section>`;
 };
 
-// The system view's reason for a pull request no train holds yet.
-const WAITING = 'waiting for the next train';
 const RUNNERS_FULL = 'The runners are full: it starts once they have room.';
 
-// Starts a train at once for the waiting pull requests, as tf does on its own after 30 minutes (#2732).
+// Starts a train at once for the waiting pull requests, or the picked ones, as tf does on its own after 30 minutes
+// (#2732). It heads the queue it starts, so it doesn't sit alone (#2872).
 const startTrain = (apart, { asked = false, runnersFull = false } = {}) => {
   const waiting = apart.filter(({ reason }) => reason === WAITING).length;
   let why = runnersFull ? RUNNERS_FULL : '';
@@ -95,17 +99,15 @@ const startTrain = (apart, { asked = false, runnersFull = false } = {}) => {
   }
   const disabled = waiting === 0 || asked ? ' disabled' : '';
   const line = why ? `<p class="why">${escapeHtml(why)}</p>` : '';
-  return `<section class="ask-train"><button type="button" class="start-train"${disabled}>Start a train now</button>${line}</section>`;
+  const hint = 'Starts the picked pull requests, else every waiting one. Shift-click or drag a box to pick; drag them onto the trains.';
+  return `<div class="ask-train"><button type="button" class="start-train" title="${hint}"${disabled}>Start a train now</button>${line}</div>`;
 };
 
 // Columns are placed by the stylesheet: queued, trains, main left to right (#2210).
 export const systemView = ({ lanes, apart, nextTrain, main, throughput }) => {
   const trains = lanes.length > 0 ? lanes.map(lane).join('') : empty(NO_TRAIN);
-  const queue = [startTrain(apart, nextTrain)];
-  if (apart.length > 0) {
-    queue.push(`<section class="apart" aria-label="Queued">${cells(apart)}</section>`);
-  }
-  const shown = [`<div class="trains">${trains}</div>`, `<div class="queue">${queue.join('')}</div>`];
+  const queue = apart.length > 0 ? `<section class="apart" aria-label="Queued">${startTrain(apart, nextTrain)}${cells(apart)}</section>` : '';
+  const shown = [`<div class="trains">${trains}</div>`, `<div class="queue">${queue}</div>`];
   shown.push(mainCard(main, throughput));
   return shown.join('');
 };
@@ -216,6 +218,8 @@ export const mountSystem = (view, { pollMs = 3000 } = {}) => {
   view.replaceChildren(main);
   // An unchanged answer leaves the DOM alone, so a poll never detaches the elements a reader or a test is holding.
   let drawn;
+  // A drag in progress holds the board still; the next poll draws what came meanwhile.
+  let held = false;
   const show = text => {
     drawn = undefined;
     main.replaceChildren(Object.assign(document.createElement('p'), { className: 'empty', textContent: text }));
@@ -227,30 +231,43 @@ export const mountSystem = (view, { pollMs = 3000 } = {}) => {
       throw new Error(body.error ?? `the system view answered ${answer.status}`);
     }
     const html = systemView(body);
-    if (html !== drawn) {
+    if (html !== drawn && !held) {
       const before = drawn === undefined || still() ? undefined : snapshot(main);
       redraw(main, html);
       drawn = html;
+      picking.mark();
       if (before) {
         animate(main, before);
       }
     }
   };
+  const ask = async (pulls, near) => {
+    const query = pulls.length > 0 ? `?pulls=${pulls.join(',')}` : '';
+    const answer = await fetch(`/api/train/start${query}`, { method: 'POST' }).catch(() => undefined);
+    if (!answer?.ok) {
+      const body = await answer?.json().catch(() => ({}));
+      const why = body?.error ?? `the loop answered ${answer?.status ?? 'nothing'}`;
+      near()?.after(Object.assign(document.createElement('p'), { className: 'why', textContent: `Couldn't ask: ${why}` }));
+      return false;
+    }
+    await load().catch(error => show(error.message));
+    return true;
+  };
+  const picking = mountPicking(main, {
+    onHold: on => {
+      held = on;
+    },
+    onDrop: pulls => ask(pulls, () => main.querySelector('button.start-train')),
+  });
   main.addEventListener('click', async event => {
     const button = event.target.closest('button.start-train');
     if (!button || button.disabled) {
       return;
     }
     button.disabled = true;
-    const answer = await fetch('/api/train/start', { method: 'POST' }).catch(() => undefined);
-    if (!answer?.ok) {
-      const body = await answer?.json().catch(() => ({}));
+    if (!(await ask(picking.picked(), () => button))) {
       button.disabled = false;
-      const why = body?.error ?? `the loop answered ${answer?.status ?? 'nothing'}`;
-      button.after(Object.assign(document.createElement('p'), { className: 'why', textContent: `Couldn't ask: ${why}` }));
-      return;
     }
-    await load().catch(error => show(error.message));
   });
   const poll = () =>
     load()
