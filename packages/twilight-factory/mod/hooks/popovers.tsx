@@ -4,7 +4,7 @@ import { MENU, MENU_ROWS } from './menu';
 import type { Render$, Ui } from './pane';
 import { scheduledKeys, scheduledPopover } from './scheduled';
 import { settingsKeys, settingsPopover } from './settings';
-import { menuEscape, statusMenu } from './status-row';
+import { statusMenu } from './status-row';
 
 // The status menu, the settings or the scheduled agents, drawn last over the list, with their keys in order and the rows they cover.
 export async function popovers($: Render$, ui: Ui, columns: number) {
@@ -16,9 +16,8 @@ export async function popovers($: Render$, ui: Ui, columns: number) {
   return shown && { ...shown, modal: shown.keys };
 }
 
-// Escape closes whichever is open.
+// Escape closes the settings or the scheduled agents; the status menu's is registered on its own (menuEscape).
 export function popoverKeys(on: Parameters<Register>[0]) {
-  menuEscape(on);
   settingsKeys(on);
   scheduledKeys(on);
 }
