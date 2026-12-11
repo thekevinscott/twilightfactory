@@ -61,42 +61,11 @@
   }
 
   .machine .diagram {
-    display: block;
+    overflow-x: auto;
+  }
+
+  .machine .diagram svg {
     max-inline-size: 100%;
     block-size: auto;
-    font: 12px var(--mono);
-  }
-
-  .machine .node rect {
-    fill: var(--night);
-    stroke: var(--rule);
-  }
-
-  .machine .node.decision rect {
-    stroke-dasharray: 3 2;
-  }
-
-  .machine .node.current rect {
-    fill: rgb(255 181 71 / 30%);
-    stroke: rgb(255 181 71);
-    stroke-width: 2;
-  }
-
-  .machine text {
-    fill: var(--ink);
-  }
-
-  .machine marker path {
-    fill: var(--muted);
-  }
-
-  .machine .edge path {
-    fill: none;
-    stroke: var(--muted);
-  }
-
-  .machine .edge .label {
-    fill: var(--muted);
-    font-size: 10px;
   }
 }
