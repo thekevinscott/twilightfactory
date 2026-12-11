@@ -21,6 +21,10 @@ services:
       # jiti caches Pi's extensions under os.tmpdir(), with no setting to move it.
       - ${TEST_CACHE}/jiti:/tmp/jiti
     networks: ["${EGRESS}"]
+    # A spec's loops share their port while one hands it to the next (#2415). When the old one lets go, the kernel
+    # moves connects still queued on it to the new one instead of resetting them (#3288).
+    sysctls:
+      net.ipv4.tcp_migrate_req: 1
 
 networks:
   internet: {}

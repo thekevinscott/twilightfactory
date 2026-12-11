@@ -1,20 +1,21 @@
 import * as gh from 'twilight-gh';
-import { NEXT_AFTER_MS } from 'twilight-train-machine';
 import { agentIssues, branchIssue } from './agent-worktree.js';
-import { type Input, readState } from './current-state.js';
+import type { Input } from './current-state.js';
+import { laneAgent, type SystemAgent, unwatchAgentsBut } from './system-agent.js';
 import { fixTrainState } from './fix-train.js';
 import { fixTrainInput } from './fix-train-input.js';
 import { type TrainBreaks, trainBreaks } from './train-breaks.js';
 import { comments } from './pull-request-comments.js';
-import { mainLabel, type Tone } from './main-label.js';
+import { mainState, type SystemMain } from './system-main.js';
 import { leftOutHeads } from './train.js';
 import { laneLineage, leftOutReasons, type SystemLineage } from './system-lineage.js';
 import { trainRows, trainRunRows } from './train-lineage.js';
-import { git, hasRef, isFeeder, isTrain, membersOf, TRAIN_BRANCH } from './train-refs.js';
+import { hasRef, isFeeder, isTrain, membersOf, TRAIN_BRANCH } from './train-refs.js';
 import { regularTrainPulls } from './train-suspects.js';
 import { type Counts, type LaneRead, type SystemMachine, systemCounts, systemMachines, trainRead } from './system-machines.js';
 import { trainAsked } from './train-ask.js';
 import { runActivity } from './system-run-activity.js';
+import { departure, placeInLine, type SystemDeparture, type SystemPlace } from './system-waits.js';
 
 // The review site's system tab (#1926): each open train pull request as a lane of its riders, and every other open
 // pull request apart with why. Read with the loop's held client and git's refs as the train tick last fetched them.
@@ -32,11 +33,6 @@ export interface SystemCell {
   reason?: string;
   // When the next train leaves, for one waiting for it (#2944).
   departs?: SystemDeparture;
-}
-
-export interface SystemDeparture {
-  ends: string;
-  totalMs: number;
 }
 
 // An issue tf's agent works on with no pull request yet (#2568).
@@ -58,7 +54,10 @@ export interface SystemLane {
   // Its running job on GitHub Actions, else its run (#2724).
   runUrl?: string;
   riders: SystemCell[];
+  agent?: SystemAgent;
   lineage?: SystemLineage;
+  // Its place among the trains waiting for a runner, oldest run first (#3256).
+  place?: SystemPlace;
 }
 
 // For the "Start a train now" button: whether Kevin's ask waits for a train, and whether the runners hold it (#2732).
@@ -66,18 +65,6 @@ export interface SystemNextTrain {
   asked: boolean;
   runnersFull: boolean;
 }
-
-export interface SystemMain {
-  label: string;
-  tone?: Tone;
-}
-
-// Main's state as the pane shows it (#2408), and the system machine's; a failed read leaves the card without one.
-const mainState = (github: GitHub, repo: string, main: Input | undefined): Promise<{ shown?: SystemMain; state?: string }> =>
-  readState(github, repo, main).then(
-    ({ run: _run, ...state }) => ({ shown: mainLabel(state), state: state.state }),
-    () => ({}),
-  );
 
 // A split whose pull requests have all moved on is about to close (#2867).
 const closingSplit = (open: gh.OpenPull, members: number[]) => members.length === 0 && open.head !== TRAIN_BRANCH;
@@ -112,17 +99,6 @@ const queueReason = (pull: gh.OpenPull, conflicted: boolean, leftOut: Map<string
     return 'held off the train';
   }
   return WAITING;
-};
-
-// While the train tests, the next one leaves once a pull request waiting for it has waited NEXT_AFTER_MS since its
-// head was committed, as the train machine counts it (#2217, #2618).
-const departure = async (cwd: string, testing: boolean, heads: string[]): Promise<SystemDeparture | undefined> => {
-  if (!testing) {
-    return undefined;
-  }
-  const committed = await Promise.all(heads.map(sha => git(cwd, 'log', '-1', '--format=%ct', sha).then(Number, () => Number.NaN)));
-  const first = Math.min(...committed.filter(Number.isFinite));
-  return Number.isFinite(first) ? { ends: new Date(first * 1000 + NEXT_AFTER_MS).toISOString(), totalMs: NEXT_AFTER_MS } : undefined;
 };
 
 // Before gh's watch has read the runs, the first ask starts it, and main's card goes without the counts.
@@ -186,6 +162,7 @@ export const systemView = async (
   const feeders = pulls.filter(isFeeder);
   const trains = pulls.filter(isTrain).toSorted((a, b) => laneOrder(a) - laneOrder(b));
   const riding = new Set<number>();
+  const agentFiles = new Set<string>();
   const lanes: SystemLane[] = [];
   const ran: LaneRead[] = [];
   const rows = await trainRows(cwd).catch(() => []);
@@ -205,6 +182,7 @@ export const systemView = async (
     }));
     const { run } = input;
     const culprit = members.length === 1 && fixTrainState(input) === 'CULPRIT';
+    const agent = await laneAgent(run === 'failed', cwd, agentFiles, members, feeders);
     runnersFull ||= found !== null && gh.waitingForRunner(found);
     for (const number of members) {
       riding.add(number);
@@ -218,11 +196,14 @@ export const systemView = async (
       ...runActivity(found, run, trainRun),
       riders: feeders.filter(({ number }) => members.includes(number)).map(rider => cell(rider, culprit ? { culprit: true } : {})),
       ...laneLineage(rows, pull, STATES[run], syncedRuns),
+      ...agent,
     });
   };
   for (const open of trains) {
     await laneOf(open);
   }
+  unwatchAgentsBut(agentFiles);
+  placeInLine(lanes, ran);
   const trainPull = trains.find(({ head }) => head === TRAIN_BRANCH);
   const leftOut = leftOutReasons(trains, rows, leftOutHeads((trainPull && details.get(trainPull.number)?.body) ?? ''));
   const regular = new Set(

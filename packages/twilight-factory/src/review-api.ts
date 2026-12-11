@@ -87,6 +87,11 @@ const answerWrite = async (reads: LoopReads | undefined, res: ServerResponse, ur
     json(res, 200, await reads.start(issue));
     return true;
   }
+  // POST `/issues/<N>/icebox` and `/issues/<N>/thaw` are the board's drags into and out of Icebox (#2879).
+  if (onIssue && (name === 'icebox' || name === 'thaw') && reads?.icebox) {
+    json(res, 200, await reads.icebox(issue, name === 'icebox'));
+    return true;
+  }
   // POST `/issues/<N>/close?pullRequests=<a>,<b>` is the pane's x (#2104).
   if (onIssue && name === 'close' && reads?.close) {
     const pullRequests = (url.searchParams.get('pullRequests') ?? '').split(',').filter(Boolean).map(Number).filter(Number.isInteger);
@@ -127,6 +132,10 @@ const streamNotices = (notices: NonNullable<LoopReads['notices']>, req: Incoming
   res.write(`retry: ${STREAM_RETRY_MS}\n\n`);
 };
 
+// The newest system view any stream built. A view can take many seconds to build, so a page that opens the system tab
+// gets this one at once and the fresh one when it is built (#3225). Held in memory for the screen only.
+const lastViews = new WeakMap<LoopReads, object>();
+
 // Server-sent events, each the whole system: every machine with its state and the inputs it decided from (#2533), and
 // the system tab's view beside them, so the review site has one live stream (#2701). The view is read again after each
 // machine's run; runs during a read fold into one more read after it, and a failed read keeps the last view.
@@ -134,7 +143,7 @@ const streamMachines = (reads: LoopReads, req: IncomingMessage, res: ServerRespo
   res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache' });
   res.flushHeaders();
   let machines: object[] = [];
-  let system: object | undefined;
+  let system = lastViews.get(reads);
   let sent: string | undefined;
   const send = () => {
     const body = JSON.stringify(system === undefined ? { machines } : { machines, system });
@@ -157,7 +166,11 @@ const streamMachines = (reads: LoopReads, req: IncomingMessage, res: ServerRespo
     reading = true;
     do {
       again = false;
-      system = (await view().catch(() => undefined)) ?? system;
+      const built = await view().catch(() => undefined);
+      if (built !== undefined) {
+        system = built;
+        lastViews.set(reads, built);
+      }
       send();
     } while (again);
     reading = false;
@@ -174,6 +187,9 @@ const streamMachines = (reads: LoopReads, req: IncomingMessage, res: ServerRespo
       stop?.();
     }
   });
+  if (system !== undefined) {
+    send();
+  }
   void readSystem();
 };
 

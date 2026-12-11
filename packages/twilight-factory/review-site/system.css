@@ -32,7 +32,7 @@
     inset: 0;
     display: grid;
     grid-template-areas: "working queued trains main";
-    grid-template-columns: auto auto minmax(0, 1fr) minmax(8rem, max-content);
+    grid-template-columns: auto auto minmax(0, 1fr) auto;
     grid-template-rows: minmax(0, 1fr);
     align-items: start;
     gap: 1.25rem;
@@ -238,6 +238,24 @@
     }
   }
 
+  .lane .agent {
+    margin: 0;
+    padding-block: 0.4rem;
+    padding-inline: 1rem;
+    font: 0.85rem var(--mono);
+    color: var(--muted);
+  }
+
+  .lane .open-agent {
+    font: inherit;
+    color: rgb(255 181 71);
+    background: none;
+    border: 0;
+    padding: 0;
+    cursor: pointer;
+    text-decoration: underline;
+  }
+
   .lane .empty {
     padding-inline: 1rem;
   }
@@ -301,60 +319,6 @@
 
   .lineage .culprit {
     color: rgb(255 90 90);
-  }
-
-  .main p {
-    margin: 0;
-    padding-block: 0.75rem;
-    padding-inline: 1rem;
-  }
-
-  .main .health {
-    padding-inline: 0.5rem;
-    border-radius: 3px;
-    background: rgb(80 200 120 / 30%);
-    font: 0.9rem var(--mono);
-  }
-
-  .main h2 {
-    margin: 0;
-    padding-block: 0.5rem;
-    padding-inline: 1rem;
-    color: var(--muted);
-    font: 0.9rem var(--mono);
-  }
-
-  .main .breaks {
-    display: grid;
-    gap: 0.25rem;
-    margin: 0;
-    padding-block: 0.75rem;
-    padding-inline: 1rem;
-    font: 0.75rem var(--mono);
-  }
-
-  .main .breaks .period {
-    color: var(--muted);
-  }
-
-  .main .breaks div {
-    display: flex;
-    justify-content: space-between;
-    gap: 0.5rem;
-  }
-
-  .main .breaks dl {
-    display: grid;
-    gap: 0.25rem;
-    margin: 0;
-  }
-
-  .main .breaks dt {
-    color: var(--muted);
-  }
-
-  .main .breaks dd {
-    margin: 0;
   }
 
   .riders {
@@ -439,6 +403,19 @@
     white-space: nowrap;
   }
 
+  /* Why a queued circle can't be picked for a train (#3226). */
+  .cell .why {
+    position: absolute;
+    inset-block-start: 0.3rem;
+    max-inline-size: 2.8rem;
+    overflow: hidden;
+    color: var(--muted);
+    font-size: 0.45rem;
+    line-height: 1;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
   .cell.culprit {
     border-color: rgb(255 90 90);
     border-width: 2px;
@@ -478,5 +455,16 @@
     .lane[data-state="testing"] > header .state {
       animation: none;
     }
+  }
+
+  .system .skeleton {
+    display: flex;
+    grid-column: 1 / -1;
+    gap: 1.25rem;
+  }
+
+  .system .bone.lane {
+    flex: 1;
+    block-size: 12rem;
   }
 }

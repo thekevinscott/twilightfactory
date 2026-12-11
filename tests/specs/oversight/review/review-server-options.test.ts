@@ -31,9 +31,8 @@ const repoWith = (files: Record<string, string>) => {
   return repo;
 };
 
-// What follows host and port in the address: the review site's write key, there even with no loop up yet (#3147).
-const KEYED = 'k/[0-9a-f]{64}/';
-const at = (host: string, listening: number | string) => new RegExp(`^http://${host.replaceAll('.', '\\.')}:${listening}/${KEYED}$`);
+// The plain address: the review site has no write key since #3228.
+const at = (host: string, listening: number | string) => new RegExp(`^http://${host.replaceAll('.', '\\.')}:${listening}/$`);
 
 // The first line `tf review-server` prints. The process lives on while it serves, so it ends with the test.
 const firstLine = (cwd: string) => {
