@@ -184,10 +184,10 @@ const openList = async ({ get }: PollContext): Promise<string | undefined> => {
 // Changes the open list doesn't show, such as a comment on a closed pull request, wait for this.
 const FULL_MS = 5 * 60_000;
 
-// Poll only. The pull-request and train machines read the open ones, so each poll reads the open list, and reads the
-// records the moment it changes; a GraphQL page costs rate limit, so an unchanged list reads them only every FULL_MS
-// (#3403). A failed read waits the same, so it isn't retried at the poll's pace. The first poll reads every pull request
-// unless `GHOptions.since` says where a caller left off.
+// Poll only. The pull-request and train machines read the open ones, and the pull request tick learns which closed
+// (#3388), so each poll reads the open list, and reads the records the moment it changes; a GraphQL page costs rate
+// limit, so an unchanged list reads them only every FULL_MS (#3403). A failed read waits the same, so it isn't retried
+// at the poll's pace. The first poll reads every pull request unless `GHOptions.since` says where a caller left off.
 export const pullRequestRecordWatcher = () => {
   let fresh = true;
   let list: string | undefined;

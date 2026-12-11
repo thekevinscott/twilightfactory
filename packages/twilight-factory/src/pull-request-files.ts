@@ -3,8 +3,9 @@ import path from 'node:path';
 import * as gh from 'twilight-gh';
 import { SETTINGS_DIR } from './dirsql.js';
 
-// A copy of GitHub's pull requests for dirsql to index (#2694). The pull-request and train machines are to read the open
-// ones from it (#3386), so it is read again as soon as GitHub's open list changes (#3403).
+// A copy of GitHub's pull requests for dirsql to index (#2694). The pull request tick learns from it which pull
+// requests closed (#3388), and the pull-request and train machines are to read the open ones (#3386), so it is read
+// again as soon as GitHub's open list changes (#3403).
 export const PULL_REQUESTS_DIR = path.join(SETTINGS_DIR, 'pull-requests');
 
 const FILE = /^\d+\.json$/;
