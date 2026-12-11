@@ -24,6 +24,7 @@ import { about } from './prompts';
 import { SEARCH, searchField, searchKeys, searchOpen, searched } from './search';
 import { MENU } from './menu';
 import { isSpare, offInBackground } from './session';
+import { keepReviewServed } from './review';
 import { relayAgain, relayChat } from './session-chat';
 import type { Arrow } from './table';
 import { isSettingInput, settingsMove } from './settings';
@@ -203,6 +204,7 @@ export const register: Register = on => {
     $.clock.every(AGENTS_MS, () => void refreshAgents($).catch(() => undefined));
     void followTranscripts($).catch(() => undefined);
     void relayChat($).catch(() => undefined);
+    keepReviewServed($);
     await resumeFading($);
     return next(e);
   });
