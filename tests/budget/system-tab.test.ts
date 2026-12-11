@@ -175,16 +175,18 @@ test.each([
   process.env.XDG_RUNTIME_DIR = env.XDG_RUNTIME_DIR;
   const requests = requestLog(loopLog(log));
 
+  // Ready once the tab shows both trains: it reads pull requests from tf's store, which fills after the loop answers
+  // (#3390), and a tab's first read of each train's run is its setup, not its cost.
   await expect
     .poll(
       () =>
         askLoop(REPO, 'GET', '/system').then(
-          ({ status }) => status,
-          () => 0,
+          ({ status, body }) => (status === 200 && Array.isArray(body.lanes) ? body.lanes.length : -1),
+          () => -1,
         ),
       { timeout: 30_000, interval: 500 },
     )
-    .toBe(200);
+    .toBe(2);
   await quiet(requests);
   expect(requests.length, 'the loop read the fixture through the proxy').toBeGreaterThan(0);
 
