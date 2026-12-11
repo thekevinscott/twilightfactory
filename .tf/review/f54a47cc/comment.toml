@@ -1,14 +1,14 @@
 target = "file"
 commit = "1f3cd06a"
-file = "tests/specs/oversight/tf-mod-pane-scroll.test.ts"
-line = 75
+file = "packages/twilight-factory/mod/hooks/register.tsx"
+line = 55
 column = 1
-level = 2
+level = 3
 comment = """
-Changed: The pane-scroll spec now waits for the command bar to appear under the ringed issue before it sends j, k or G.
-Why: The ring shows on the top issue a moment before the pane grows a row for the bar and draws again; a key sent in that gap is lost on a busy runner, and the spec failed on its first key (#2915).
-Risk: The cause is read from the failure ("#59 does not hold the ring" on the first j) and the code, not reproduced. If keys are also lost later in the walk, the spec can still fail a train.
-Check: That pane-scroll stops failing trains.
+Changed: A list taller than the pane now draws only as many rows as the pane holds, so the command bar shows under it, and the pane-scroll spec waits for that bar before it sends keys.
+Why: The list was sized to the terminal, not the pane, so on a tall list it overflowed the pane, which scrolled itself under the keys and hid the bar; keys sent then could be lost and fail trains for innocent pull requests (#2915).
+Risk: The lost key itself was never caught in the act; it is read from the failure on the first j and from the overflow seen locally. If keys are lost for another reason too, the spec can still fail a train.
+Check: That pane-scroll stops failing trains, and that a long issue list shows its bar on the pane's last row.
 """
 source = "issue #2915"
 created = 2026-12-11T01:53:10Z
