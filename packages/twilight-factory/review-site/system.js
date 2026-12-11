@@ -2,7 +2,7 @@ import { escapeHtml, morph } from '/html.js';
 import { runCountdowns, tickCountdowns } from './countdown.js';
 import { mountPicking } from './system-drag.js';
 import { empty } from './system-html.js';
-import { cells, issueCell, ridersOf, WAITING } from './system-lanes.js';
+import { cells, issueCell, ridersOf, WAITING, why as whyOf } from './system-lanes.js';
 import { machinesView } from './system-machines.js';
 import { mainCard } from './system-main.js';
 import { animate, snapshot, still } from './system-motion.js';
@@ -28,11 +28,22 @@ const RUNNERS_FULL = 'The runners are full: it starts once they have room.';
 
 // Starts a train at once for the waiting pull requests, or the picked ones, as tf does on its own after 30 minutes
 // (#2732). It heads the queue it starts, so it doesn't sit alone (#2872).
+// With none waiting, the line counts the circles drawn beside it by the word each shows, so it can't contradict them (#3316).
+const noneCanRide = apart => {
+  const counts = new Map();
+  for (const { reason = '' } of apart) {
+    const word = whyOf(reason);
+    counts.set(word, (counts.get(word) ?? 0) + 1);
+  }
+  const named = [...counts].map(([word, count]) => `${count} ${word}`);
+  return `None can ride a train: ${named.join(', ')}.`;
+};
+
 const startTrain = (apart, { asked = false, runnersFull = false } = {}) => {
   const waiting = apart.filter(({ reason }) => reason === WAITING).length;
   let why = runnersFull ? RUNNERS_FULL : '';
   if (waiting === 0) {
-    why = 'No pull request is waiting for a train.';
+    why = noneCanRide(apart);
   } else if (asked) {
     why = runnersFull ? `Asked. ${RUNNERS_FULL}` : 'Asked. The train is starting.';
   }
