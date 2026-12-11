@@ -30,8 +30,15 @@ function serveReview($: EngineInterface) {
     .then(() => $.clock.after(AGAIN_MS, () => serveReview($)));
 }
 
-// Once per mod load, from the session's start, so a reload serves the site again before anyone opens the review.
-export function keepReviewServed($: EngineInterface) {
+// Once per mod load, from the session's start when the pane already shows a URL, so a reload serves it again.
+// A session that never opened the review starts no server: one per session loaded CI enough to time out other specs.
+export async function keepShownReviewServed($: EngineInterface) {
+  if ((await read($, review)).url) {
+    keepReviewServed($);
+  }
+}
+
+function keepReviewServed($: EngineInterface) {
   if (serving) {
     return;
   }
